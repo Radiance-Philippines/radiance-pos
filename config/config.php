@@ -20,9 +20,10 @@ define('DEFAULT_MODULE', 'home');
 define('DEFAULT_METHOD', 'index');
 define('MODULE_ASSETS_TRIGGER', '_module');
 define('ERROR_404', 'templates/error_404');
-// The table prefix of the shop's database (owner, 2026-10-21: code without ospos_; the prefix is a setting
-// while old OSPOS still reads the same database; it becomes '' once a shop's tables are renamed)
-define('DB_PREFIX', $rpos_env['DB_PREFIX'] ?? 'ospos_');
+// The table prefix (owner, 2026-10-21: no ospos_ in the code). A shop's SQLite file has none; ospos_ only for
+// a shop still read from its OSPOS MySQL database (config/database.php)
+$rpos_is_mysql = strtolower((string) ($rpos_env['DB_DRIVER'] ?? (empty($rpos_env['MYSQL_DB_NAME']) ? 'sqlite' : 'mysql'))) === 'mysql';
+define('DB_PREFIX', $rpos_env['DB_PREFIX'] ?? ($rpos_is_mysql ? 'ospos_' : ''));
 // Runs before every request (modules/guard): security headers, CSRF, sign-in
 define('INTERCEPTORS', ['guard' => 'check']);
 define('RPOS_VERSION', '0.1.0');
