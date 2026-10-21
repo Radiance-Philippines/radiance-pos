@@ -214,6 +214,42 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {attribute_links} WHERE item_id IS NULL'));
     }
 
+    public function test_bulk_update_sets_the_same_fields_on_every_item(): void
+    {
+        $a = $this->save(null, $this->parsed(['item_number' => 'A']), [], false);
+        $b = $this->save(null, $this->parsed(['item_number' => 'B', 'name' => 'Neozep']), [], false);
+        $this->db->insert('items_taxes', ['item_id' => $a, 'name' => 'OLD', 'percent' => 5000]);
+        $this->assertSame(2, $this->store->bulk_update([$a, $b], ['unit_price' => 999, 'category' => 'PAIN'], [['name' => 'VAT', 'percent' => 12000]]));
+        foreach ([$a, $b] as $id) {
+            $item = $this->store->item($id);
+            $this->assertSame([999, 'PAIN', 475], [$item['unit_price'], $item['category'], $item['cost_price']]);
+            $this->assertSame([['name' => 'VAT', 'percent' => 12000]], $this->db->select('SELECT name, percent FROM {items_taxes} WHERE item_id = :id', ['id' => $id]));
+        }
+        $this->assertSame(['Biogesic', 'Neozep'], [$this->store->item($a)['name'], $this->store->item($b)['name']], 'what was not typed stays');
+        $this->store->bulk_update([$a], ['reorder_level' => 5000], null);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {items_taxes} WHERE item_id = :id', ['id' => $a]), 'taxes left alone');
+    }
+
+    public function test_import_writes_new_and_updated_items_with_their_stock_moves(): void
+    {
+        $this->db->insert('attribute_definitions', ['definition_name' => 'Brand', 'definition_type' => 'TEXT', 'definition_flags' => 1]);
+        $old = $this->save(null, $this->parsed(['item_number' => '4800'], [1 => 10000, 2 => 0]));
+        $rows = [
+            ['item_id' => null, 'item' => ['name' => 'Neozep', 'category' => 'COLDS', 'cost_price' => 500, 'unit_price' => 700, 'description' => '', 'allow_alt_description' => 0, 'is_serialized' => 0, 'item_number' => '4802'], 'taxes' => [], 'quantities' => [1 => 7000, 2 => 0], 'attributes' => [1 => ['type' => 'TEXT', 'value' => 'UNILAB', 'attribute_id' => null]]],
+            ['item_id' => $old, 'item' => ['unit_price' => 800], 'taxes' => [], 'quantities' => [1 => 4000, 2 => null], 'attributes' => []],
+        ];
+        $this->assertSame(2, $this->store->import($rows, 'Quantity Imported from CSV'));
+        $new = (int) $this->db->value("SELECT item_id FROM {items} WHERE name = 'Neozep'");
+        $this->assertSame([1 => 7000, 2 => 0], $this->store->quantities($new));
+        $this->assertSame([7000, 0], array_map('intval', array_column($this->db->select('SELECT trans_inventory FROM {inventory} WHERE trans_items = :id ORDER BY trans_location', ['id' => $new]), 'trans_inventory')), 'a new item: a row at every location, so it is listed');
+        $this->assertSame(800, $this->store->item($old)['unit_price']);
+        $this->assertSame(4000, $this->store->quantities($old)[1]);
+        $this->assertSame(4000, (int) $this->db->value('SELECT SUM(trans_inventory) FROM {inventory} WHERE trans_items = :id AND trans_location = 1', ['id' => $old]), 'the update writes the difference (-6), so the ledger still adds up');
+        $this->assertSame('Quantity Imported from CSV', $this->db->value('SELECT trans_comment FROM {inventory} WHERE trans_items = :id ORDER BY trans_id DESC LIMIT 1', ['id' => $old]));
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {inventory} WHERE trans_items = :id AND trans_location = 2', ['id' => $old]), 'a blank location is left alone');
+        $this->assertSame('UNILAB', $this->db->value('SELECT v.attribute_value FROM {attribute_links} l JOIN {attribute_values} v ON v.attribute_id = l.attribute_id WHERE l.item_id = :id', ['id' => $new]));
+    }
+
     // ------------------------------------------------------------------ the list query on the same data
 
     private function listed(array $get, array $extra_rows = []): array

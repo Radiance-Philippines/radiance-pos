@@ -62,7 +62,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
 </ul>
 
 <form action="<?= rpos_e($action) ?>" id="item_form" enctype="multipart/form-data" method="post" accept-charset="utf-8" novalidate
-    hx-post="<?= rpos_e($action) ?>" hx-encoding="multipart/form-data" hx-target="#item_form_wrap" hx-swap="outerHTML" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
+    hx-post="<?= rpos_e($action) ?>" hx-encoding="multipart/form-data" hx-target="#item_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
     <fieldset id="item_basic_info">
@@ -111,9 +111,17 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?= $select('tax_category_id', $L('taxes_tax_category'), ['' => $L('items_none')] + $tax_categories, $values['tax_category_id'], 'tax_category') ?>
         <?php else : ?>
             <?php foreach ([0, 1] as $i) : ?>
-        <div class="tw-flex tw-gap-2">
-            <?= $text('tax_names[]', $L('items_tax_' . ($i + 1)), rpos_e($taxes[$i]['name']), ['col' => 'tw-col-4', 'id' => 'tax_name_' . ($i + 1), 'error' => 'tax_name_' . $i]) ?>
-            <?= $text('tax_percents[]', $L('items_tax_percents'), rpos_e($taxes[$i]['percent']), ['col' => 'tw-col-4', 'id' => 'tax_percent_name_' . ($i + 1), 'after' => '<b>%</b>', 'left' => '0px', 'group_sm' => true, 'error' => 'tax_percent_' . $i, 'attrs' => ' inputmode="decimal"']) ?>
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption<?= $has_error('tax_percent_' . $i) ?>">
+            <label for="tax_name_<?= $i + 1 ?>" class="tw-form-label tw-col-3 rf-caption-label"><?= rpos_t('items_tax_' . ($i + 1)) ?></label>
+            <div class="tw-col-4">
+                <input type="text" name="tax_names[]" value="<?= rpos_e($taxes[$i]['name']) ?>" id="tax_name_<?= $i + 1 ?>" class="tw-input tw-input-sm">
+            </div>
+            <div class="tw-col-4">
+                <div class="input-group tw-input-group tw-input-group-sm">
+                    <input type="text" name="tax_percents[]" value="<?= rpos_e($taxes[$i]['percent']) ?>" id="tax_percent_name_<?= $i + 1 ?>" class="tw-input tw-input-sm" inputmode="decimal" aria-label="<?= rpos_t('items_tax_percents') ?>">
+                    <span class="tw-input-group-addon tw-input-group-addon-sm"><b>%</b></span>
+                </div>
+            </div>
         </div>
             <?php endforeach; ?>
         <?php endif; ?>

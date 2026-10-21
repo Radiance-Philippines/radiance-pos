@@ -2,6 +2,7 @@
 require_once __DIR__ . '/Item_rules.php';
 require_once __DIR__ . '/Items_list.php';
 require_once __DIR__ . '/Item_store.php';
+require_once __DIR__ . '/Item_import.php';
 
 /**
  * Items (RadOSPOS controllers/Items.php, models/Item.php, views/items/*): the list, the item form, deleting, the
@@ -15,6 +16,7 @@ require_once __DIR__ . '/Item_store.php';
  *   POST items/save/{id}           save it
  *   POST items/attributes/{id}     the form's attribute fields after "Add Attribute"
  *   POST items/delete              delete the ticked items (ids[])
+ *   GET  items/bulk_edit, POST items/bulk_update   the same change on every ticked item
  *   GET  items/inventory/{id}      the inventory adjust dialog ("Update Inventory")
  *   POST items/save_inventory/{id} add / subtract stock
  *   GET  items/count_details/{id}  the stock card ("Inventory Count Details")
@@ -143,7 +145,7 @@ class Items extends Trongate
     public function delete(): void
     {
         $this->open(true);
-        $ids = array_values(array_unique(array_filter(array_map('intval', is_array($_POST['ids'] ?? null) ? $_POST['ids'] : []), static fn (int $id): bool => $id > 0)));
+        $ids = $this->posted_ids($_POST);
         if ($ids === []) {
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_items_select_to_delete')]]);
             header('HX-Reswap: none');
@@ -161,6 +163,129 @@ class Items extends Trongate
         // the list again, with the filters the button sent (it is inside the list's form)
         $list = $this->list($_POST);
         echo $list->body($list->fetch($this->db(), $_POST), true);
+    }
+
+    /** GET items/bulk_edit?ids[]=…: the bulk edit form for the ticked items (views/items/form_bulk.php) */
+    public function bulk_edit(): void
+    {
+        $this->open();
+        echo $this->bulk_form($this->posted_ids($_GET), [], []);
+    }
+
+    /** POST items/bulk_update: the typed fields on every ticked item (Items::bulk_update) */
+    public function bulk_update(): void
+    {
+        $this->open(true);
+        $ids = $this->posted_ids($_POST);
+        if ($ids === []) {
+            echo $this->bulk_form([], $_POST, ['_' => 'items_none_selected']);
+
+            return;
+        }
+        $parsed = Item_rules::parse_bulk($_POST, [
+            'supplier_ids' => array_map('intval', array_column($this->db()->select('SELECT person_id FROM {suppliers}'), 'person_id')),
+            'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
+        ]);
+        if ($parsed['errors'] !== []) {
+            echo $this->bulk_form($ids, $_POST, $parsed['errors']);
+
+            return;
+        }
+        try {
+            $this->store()->bulk_update($ids, $parsed['changes'], $parsed['taxes']);
+        } catch (Throwable $e) {
+            error_log('radiance-pos items/bulk_update: ' . $e->getMessage());
+            echo $this->bulk_form($ids, $_POST, ['_' => 'items_error_updating_multiple']);
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('items_successful_bulk_edit')],
+            'rpos-table-refresh' => ['table' => 'items', 'highlight' => implode(':', $ids)],
+            'rpos-dialog-close' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /** GET items/csv_import: the import dialog (views/items/form_csv_import.php) */
+    public function csv_import(): void
+    {
+        $this->open();
+        echo $this->render('csv_import', ['message' => null]);
+    }
+
+    /** GET items/generate_csv_file: the template, with the person's locations and the shop's attributes */
+    public function generate_csv_file(): void
+    {
+        $this->open();
+        $attributes = array_column($this->db()->select("SELECT definition_name FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP' ORDER BY definition_name"), 'definition_name');
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="import_items.csv"');
+        header('Cache-Control: no-store');
+        echo Item_import::template(array_values($this->locations()), $attributes);
+    }
+
+    /** POST items/import_csv_file: every row checked first, then all written (or none) */
+    public function import_csv_file(): void
+    {
+        $this->open(true);
+        $file = $_FILES['file_path'] ?? null;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_uploaded_file((string) $file['tmp_name'])) {
+            echo $this->render('csv_import', ['message' => \Radiance\Lang::line('items_csv_import_failed')]);
+
+            return;
+        }
+        set_time_limit(240);
+        $rows = Item_import::read((string) $file['tmp_name']);
+        if ($rows === null || $rows === [] || count($rows) > Item_import::MAX_ROWS) {
+            echo $this->render('csv_import', ['message' => \Radiance\Lang::line('items_csv_import_nodata_wrongformat')]);
+
+            return;
+        }
+        $store = $this->store();
+        $definitions = [];
+        foreach ($this->db()->select("SELECT definition_id, definition_name, definition_type FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP'") as $definition) {
+            $values = [];
+            if ($definition['definition_type'] === 'DROPDOWN') {
+                foreach ($this->db()->select('SELECT av.attribute_id, av.attribute_value FROM {attribute_links} al JOIN {attribute_values} av ON av.attribute_id = al.attribute_id WHERE al.item_id IS NULL AND al.definition_id = :d', ['d' => (int) $definition['definition_id']]) as $value) {
+                    $values[(int) $value['attribute_id']] = (string) $value['attribute_value'];
+                }
+            }
+            $definitions[(string) $definition['definition_name']] = ['id' => (int) $definition['definition_id'], 'type' => (string) $definition['definition_type'], 'values' => $values];
+        }
+        $checked = Item_import::check($rows, [
+            // Item::exists: a deleted item is not there for an import
+            'item_exists' => fn (int $id): bool => (int) ($store->item($id)['deleted'] ?? 1) === 0,
+            'barcode_owner' => function (string $number): ?int {
+                $id = $this->db()->value('SELECT item_id FROM {items} WHERE item_number = :n ORDER BY item_id LIMIT 1', ['n' => $number]);
+
+                return $id === null ? null : (int) $id;
+            },
+            'allow_duplicates' => \Radiance\AppConfig::enabled('allow_duplicate_barcodes'),
+            'supplier_ids' => array_map('intval', array_column($this->db()->select('SELECT person_id FROM {suppliers}'), 'person_id')),
+            'locations' => $this->locations(),
+            'definitions' => $definitions,
+            'date_format' => \Radiance\AppConfig::get('dateformat', 'm/d/Y'),
+        ]);
+        if ($checked['failed'] !== []) {
+            echo $this->render('csv_import', ['message' => Item_import::failure_message(\Radiance\Lang::line('items_csv_import_partially_failed'), $checked['failed'])]);
+
+            return;
+        }
+        try {
+            $store->import($checked['rows'], \Radiance\Lang::line('items_inventory_CSV_import_quantity'));
+        } catch (Throwable $e) {
+            error_log('radiance-pos items/import_csv_file: ' . $e->getMessage());
+            echo $this->render('csv_import', ['message' => \Radiance\Lang::line('items_csv_import_failed')]);
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('items_csv_import_success')],
+            'rpos-table-refresh' => ['table' => 'items'],
+            'rpos-dialog-close' => true,
+        ]);
+        header('HX-Reswap: none');
     }
 
     public function inventory(): void
@@ -335,12 +460,37 @@ class Items extends Trongate
         return $rows;
     }
 
+    /**
+     * The stored picture's file name in the shop's folder: as saved, or for an old OSPOS name without an extension
+     * (formerly pic_id), the file that starts with it (Items::update_pic_filename; not written back here)
+     */
+    private function picture_file(string $file): ?string
+    {
+        $file = basename($file);
+        if ($file === '' || $file[0] === '.') {
+            return null;
+        }
+        if (is_file($this->picture_dir() . '/' . $file)) {
+            return $file;
+        }
+        if (pathinfo($file, PATHINFO_EXTENSION) === '') {
+            foreach (glob($this->picture_dir() . '/' . str_replace(['*', '?', '['], '', $file) . '.*') ?: [] as $match) {
+                if (preg_match('/\.(jpe?g|png|gif|webp)$/i', $match) && !str_contains(basename($match), '_thumb.')) {
+                    return basename($match);
+                }
+            }
+        }
+
+        return null;
+    }
+
     private function thumbnail(string $file): string
     {
-        if ($file === '' || !is_file($this->picture_dir() . '/' . basename($file))) {
+        $file = $this->picture_file($file);
+        if ($file === null) {
             return '';
         }
-        $file = rawurlencode(basename($file));
+        $file = rawurlencode($file);
 
         return '<a class="rollover" href="' . rpos_e(rpos_url('items/pic/' . $file)) . '" target="_blank" rel="noopener"><img src="' . rpos_e(rpos_url('items/pic_thumb/' . $file)) . '" alt="" width="52" height="32" loading="lazy" decoding="async" style="object-fit:contain"></a>';
     }
@@ -441,9 +591,42 @@ class Items extends Trongate
             'multi_pack' => \Radiance\AppConfig::get('multi_pack_enabled') === '1',
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
-            'picture_url' => $picture !== '' && is_file($this->picture_dir() . '/' . basename($picture)) ? rpos_url('items/pic/' . rawurlencode(basename($picture))) : '',
+            'picture_url' => ($found = $this->picture_file($picture)) !== null ? rpos_url('items/pic/' . rawurlencode($found)) : '',
             'attributes_html' => $this->attributes_block($item_id, $attributes, -1, $errors),
         ]);
+    }
+
+    /** The bulk edit form: the ticked ids go along hidden; every field starts blank ("do nothing") */
+    private function bulk_form(array $ids, array $posted, array $errors): string
+    {
+        $text = static fn (string $key): string => is_string($posted[$key] ?? null) ? $posted[$key] : '';
+        $taxes = [];
+        foreach ([0, 1] as $i) {
+            $taxes[$i] = [
+                'name' => is_string($posted['tax_names'][$i] ?? null) ? $posted['tax_names'][$i] : ($posted === [] ? \Radiance\AppConfig::get('default_tax_' . ($i + 1) . '_name') : ''),
+                'percent' => is_string($posted['tax_percents'][$i] ?? null) ? $posted['tax_percents'][$i] : ($posted === [] ? \Radiance\AppConfig::get('default_tax_' . ($i + 1) . '_rate') : ''),
+            ];
+        }
+
+        return $this->render('bulk', [
+            'ids' => $ids,
+            'values' => ['name' => $text('name'), 'category' => $text('category'), 'supplier_id' => $text('supplier_id'), 'cost_price' => $text('cost_price'), 'unit_price' => $text('unit_price'), 'reorder_level' => $text('reorder_level'), 'description' => $text('description'), 'allow_alt_description' => $text('allow_alt_description'), 'is_serialized' => $text('is_serialized')],
+            'taxes' => $taxes,
+            'errors' => $errors,
+            'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
+            'suppliers' => array_column($this->db()->select('SELECT person_id, company_name FROM {suppliers} WHERE deleted = 0 ORDER BY company_name'), 'company_name', 'person_id'),
+            'categories' => array_column($this->db()->select("SELECT DISTINCT category FROM {items} WHERE deleted = 0 AND category != '' ORDER BY category"), 'category'),
+            'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+        ]);
+    }
+
+    /** ids[] (the ticked rows) as item ids, or item_ids "1:2:3" as OSPOS posted them */
+    private function posted_ids(array $source): array
+    {
+        $ids = is_array($source['ids'] ?? null) ? $source['ids'] : (is_string($source['item_ids'] ?? null) ? explode(':', $source['item_ids']) : []);
+
+        return array_values(array_unique(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0)));
     }
 
     /** The checks Item_rules::parse_item needs from the database and the shop's settings */

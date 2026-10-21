@@ -109,6 +109,12 @@
     var submit = function (action) {
         var form = document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
         if (!form) { close(); return; }
+        // a form that asks first when some fields are filled (bulk edit: typing a tax replaces every item's taxes)
+        var when = form.getAttribute('data-rpos-confirm-when');
+        if (when) {
+            var filled = Array.prototype.some.call(form.querySelectorAll(when), function (f) { return f.value.trim() !== ''; });
+            if (filled && !window.confirm(form.getAttribute('data-rpos-confirm'))) { return; }
+        }
         var field = form.querySelector('[data-rpos-action]');
         if (field) { field.value = action; }
         if (form.requestSubmit) { form.requestSubmit(); } else if (window.htmx) { htmx.trigger(form, 'submit'); }
@@ -211,9 +217,11 @@
         if (t.type === 'file' && t.closest('[data-provides="fileinput"]')) {
             var box = t.closest('[data-provides="fileinput"]');
             var img = box.querySelector('[data-rpos-preview]');
+            var name = box.querySelector('[data-rpos-filename]');
             var file = t.files && t.files[0];
-            if (file && img) {
-                img.src = URL.createObjectURL(file);
+            if (file) {
+                if (img) { img.src = URL.createObjectURL(file); }
+                if (name) { name.textContent = file.name; }
                 box.classList.remove('fileinput-new');
                 box.classList.add('fileinput-exists');
                 var remove = box.querySelector('[data-rpos-remove-image]');
@@ -241,6 +249,8 @@
             if (input) { input.value = ''; }
             var img = box.querySelector('[data-rpos-preview]');
             if (img) { img.removeAttribute('src'); }
+            var shown = box.querySelector('[data-rpos-filename]');
+            if (shown) { shown.textContent = ''; }
             box.classList.remove('fileinput-exists');
             box.classList.add('fileinput-new');
             var remove = box.querySelector('[data-rpos-remove-image]');

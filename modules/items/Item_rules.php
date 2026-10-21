@@ -188,6 +188,75 @@ final class Item_rules
     }
 
     /**
+     * The bulk edit form (Items::bulk_update): only the fields typed or chosen change, on every selected item.
+     * Fixed on purpose: OSPOS copied every posted field into the UPDATE (any column could be set, deleted included)
+     * and read the taxes by the percent's value instead of its position, so a bulk tax change was lost.
+     * @param array<string, mixed> $post
+     * @param array{supplier_ids: list<int>, destination_tax: bool} $context
+     * @return array{changes: array<string, mixed>, taxes: list<array{name: string, percent: int}>|null, errors: array<string, string>}
+     *   taxes: null = leave each item's taxes alone
+     */
+    public static function parse_bulk(array $post, array $context): array
+    {
+        $errors = [];
+        $changes = [];
+        $text = static fn (string $key): string => is_string($post[$key] ?? null) ? $post[$key] : '';
+        foreach (['name', 'category', 'description'] as $field) {
+            $value = $field === 'description' ? $text($field) : trim($text($field));
+            if ($value !== '') {
+                if (mb_strlen($value) > self::TEXT_MAX) {
+                    $errors[$field] = 'items_error_adding_updating';
+                }
+                $changes[$field] = $value;
+            }
+        }
+        $supplier = $text('supplier_id');
+        if ($supplier !== '') {
+            if (ctype_digit($supplier) && in_array((int) $supplier, $context['supplier_ids'], true)) {
+                $changes['supplier_id'] = (int) $supplier;
+            } else {
+                $errors['supplier_id'] = 'items_error_adding_updating';
+            }
+        }
+        foreach (['cost_price' => [2, 'items_cost_price_number'], 'unit_price' => [2, 'items_unit_price_number'], 'reorder_level' => [3, 'items_reorder_level_number']] as $field => [$scale, $message]) {
+            if (trim($text($field)) === '') {
+                continue;
+            }
+            $value = self::amount($text($field), $scale, true);
+            if ($value === null) {
+                $errors[$field] = $message;
+            } else {
+                $changes[$field] = $value;
+            }
+        }
+        foreach (['allow_alt_description', 'is_serialized'] as $field) {
+            if (in_array($text($field), ['0', '1'], true)) {
+                $changes[$field] = (int) $text($field);
+            }
+        }
+        $taxes = null;
+        if (!$context['destination_tax']) {
+            $names = is_array($post['tax_names'] ?? null) ? array_values($post['tax_names']) : [];
+            $percents = is_array($post['tax_percents'] ?? null) ? array_values($post['tax_percents']) : [];
+            foreach ($percents as $i => $percent_text) {
+                $name = is_string($names[$i] ?? null) ? trim($names[$i]) : '';
+                $percent_text = is_string($percent_text) ? trim($percent_text) : '';
+                if ($name === '' || $percent_text === '') {
+                    continue;
+                }
+                $percent = self::amount($percent_text, 3, false);
+                if ($percent === null) {
+                    $errors['tax_percent_' . $i] = 'items_tax_percent_number';
+                    continue;
+                }
+                $taxes[] = ['name' => $name, 'percent' => $percent];
+            }
+        }
+
+        return ['changes' => $changes, 'taxes' => $taxes, 'errors' => $errors];
+    }
+
+    /**
      * An amount typed by a person, exactly, at the column's scale: "1,234.50" -> 123450 (scale 2). Blank is null when
      * $required, else 0. More decimals than the scale, or not a number, is null.
      */

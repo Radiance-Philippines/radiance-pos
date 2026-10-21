@@ -2,7 +2,7 @@
 /*
  * The items list's toolbar (RadOSPOS views/items/manage.php #toolbar): Delete the ticked items, the date range
  * (items with stock moves in it), the "[Select]" filters, the stock location (only when the person has more than one).
- * Drawn inside the list's form, so each of them goes with every request. Bulk Edit, Generate Barcodes: phase 2.
+ * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes: phase 2.
  */
 $rpos_ranges = [];
 foreach ($ranges as $key => $range) {
@@ -17,6 +17,12 @@ $rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lan
             hx-confirm="<?= rpos_t('items_confirm_delete') ?>" hx-target="#items-body" hx-swap="outerHTML"
             hx-sync="#items-table:replace" hx-indicator="#items-table">
             <span class="glyphicon glyphicon-trash">&nbsp;</span><?= rpos_t('common_delete') ?>
+        </button>
+        <button type="button" id="bulk_edit" class="tw-btn tw-btn-sm modal-dlg print_hide" disabled data-rpos-needs-selection data-rpos-dialog
+            title="<?= rpos_t('items_edit_multiple_items') ?>" data-btn-submit="<?= rpos_t('common_submit') ?>"
+            hx-get="<?= rpos_e(rpos_url('items/bulk_edit')) ?>" hx-include="#items-body input[name='ids[]']:checked"
+            hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="this">
+            <span class="glyphicon glyphicon-edit">&nbsp;</span><?= rpos_t('items_bulk_edit') ?>
         </button>
         <?= Table_list::date_range($filters['start_date'], $filters['end_date'], $rpos_ranges, $date_format) ?>
         <?= Table_list::multiselect('filters', 'filters', $rpos_filter_labels, array_keys(array_filter($filters['flags'])), \Radiance\Lang::line('common_none_selected_text')) ?>

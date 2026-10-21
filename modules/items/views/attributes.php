@@ -9,7 +9,7 @@
     <div class="tw-col-8 rf-host">
         <select name="definition_name" id="definition_name" class="tw-input" data-rpos-local="1"
             hx-post="<?= rpos_e(rpos_url('items/attributes' . ($item_id !== null ? '/' . $item_id : ''))) ?>" hx-trigger="change" hx-target="#attributes" hx-swap="innerHTML"
-            hx-include="#attributes [name^='attribute_links']" hx-indicator="#rpos-dialog">
+            hx-include="#attributes" hx-indicator="#rpos-dialog">
             <option value="-1" selected><?= rpos_t('common_none_selected_text') ?></option>
             <?php foreach ($names as $definition_id => $definition_name) : ?>
             <option value="<?= (int) $definition_id ?>"><?= rpos_e($definition_name) ?></option>

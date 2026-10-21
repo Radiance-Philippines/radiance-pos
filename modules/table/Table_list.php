@@ -130,7 +130,7 @@ final class Table_list
         </div>
         <div class="pull-right search input-group">
             <input class="form-control input-sm search-input" type="search" name="search" value="<?= rpos_e($state['search']) ?>" placeholder="<?= rpos_t('common_search') ?>" aria-label="<?= rpos_t('common_search') ?>" autocomplete="off" spellcheck="false" data-rpos-local="1"
-               <?= $this->hx([], true) ?> hx-trigger="input changed delay:300ms">
+               <?= $this->hx(['offset' => '0'], true) ?> hx-trigger="input changed delay:300ms">
         </div>
         <?= $this->state_inputs($state, false) ?>
     </form>

@@ -18,7 +18,7 @@ $action = rpos_url('items/save_inventory/' . (int) $item['item_id']);
 </ul>
 
 <form action="<?= rpos_e($action) ?>" id="item_form" method="post" accept-charset="utf-8" novalidate
-    hx-post="<?= rpos_e($action) ?>" hx-target="#inventory_form_wrap" hx-swap="outerHTML" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
+    hx-post="<?= rpos_e($action) ?>" hx-target="#inventory_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <fieldset id="inv_item_basic_info">
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
