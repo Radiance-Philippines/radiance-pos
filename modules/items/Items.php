@@ -532,6 +532,7 @@ class Items extends Trongate
             'hsn_code' => (string) ($item['hsn_code'] ?? ''),
             'qty_per_pack' => $qty((int) ($item['qty_per_pack'] ?? 1000)),
             'pack_name' => (string) ($item['pack_name'] ?? \Radiance\Lang::line('items_default_pack_name')),
+            'low_sell_item_id' => $item !== null && (int) ($item['low_sell_item_id'] ?? 0) > 0 ? (string) $item['low_sell_item_id'] : '',
         ];
         foreach ($locations as $location_id => $name) {
             $values['quantity_' . $location_id] = $qty($current[$location_id] ?? 0);

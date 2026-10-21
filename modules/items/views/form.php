@@ -173,6 +173,8 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?php if ($multi_pack) : ?>
         <?= $text('qty_per_pack', $L('items_qty_per_pack'), $v('qty_per_pack'), ['col' => 'tw-col-4', 'attrs' => ' inputmode="decimal"']) ?>
         <?= $text('pack_name', $L('items_pack_name'), $v('pack_name'), ['attrs' => ' maxlength="8"']) ?>
+        <?php /* the low sell item is kept as it is (choosing another one is not ported yet) */ ?>
+        <input type="hidden" name="low_sell_item_id" value="<?= $v('low_sell_item_id') ?>">
         <?php endif; ?>
 
         <?= $check('is_deleted', $L('items_is_deleted'), (bool) $values['is_deleted']) ?>
