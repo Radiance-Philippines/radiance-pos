@@ -1010,7 +1010,7 @@ final class Register
     private function page(string $view, array $data, array $lines): array
     {
         $page = ['view' => $view];
-        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'pos_mode', 'customer_rewards'] as $key) {
+        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'success', 'pos_mode', 'customer_rewards', 'vat_exempt'] as $key) {
             if (array_key_exists($key, $data)) {
                 $page[$key] = $data[$key];
             }
@@ -1024,6 +1024,10 @@ final class Register
                 'discounted_total' => $line->discounted_total, 'print_option' => $line->print_option,
                 'stock_type' => $line->stock_type, 'item_type' => $line->item_type, 'tax_category_id' => $line->tax_category_id,
                 'is_serialized' => $line->is_serialized,
+                // what the register's and the receipt's views print beside the amounts
+                'name' => $line->name, 'item_number' => $line->item_number, 'description' => $line->description,
+                'serialnumber' => $line->serialnumber, 'allow_alt_description' => $line->allow_alt_description,
+                'item_location' => $line->item_location, 'in_stock' => $line->in_stock,
             ];
             $flag = $data['flags'][$key] ?? null;
             if ($flag !== null) {
