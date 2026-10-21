@@ -138,11 +138,11 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 $number = $item['item_number'] !== null && $item['item_number'] !== '' ? $item['item_number'] : (string) $item['item_id']; // DECISIONS Q3
                 ?>
                 <tbody class="cart-line-group mobile:tw-block" id="cart_<?php echo $line_no; ?>" data-line="<?php echo $line_no; ?>"
-                       hx-post="<?php echo $edit_url; ?>" hx-trigger="change, keydown[key=='Enter'&&target.tagName=='INPUT']" hx-include="this" hx-sync="this:drop">
+                       hx-post="<?php echo $edit_url; ?>" hx-trigger="change, keydown[key=='Enter'&&target.tagName=='INPUT']" hx-include="this" hx-sync="this:queue last">
                     <tr class="cart-line mobile:tw-mt-2.5 mobile:tw-grid mobile:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_44px] mobile:tw-items-end mobile:tw-gap-x-2 mobile:tw-gap-y-1.5 mobile:tw-rounded-t-xl mobile:tw-border mobile:tw-border-b-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2 mobile:tw-pt-2.5 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left">
                         <td class="cart-del mobile:tw-col-start-4 mobile:tw-row-span-2 mobile:tw-row-start-1 mobile:tw-self-start mobile:tw-justify-self-end">
                             <button type="button" class="delete_item_button rpos-icon-btn touch:tw-cursor-pointer <?php echo $card_btn; ?> mobile:tw-bg-rose-50 mobile:tw-text-rose-600"
-                                    hx-post="<?php echo rpos_url('sales/delete_item/' . $line_no); ?>" title="<?php echo rpos_t('common_delete'); ?>" aria-label="<?php echo rpos_t('common_delete'); ?>">
+                                    hx-post="<?php echo rpos_url('sales/delete_item/' . $line_no); ?>" hx-sync="this:drop" title="<?php echo rpos_t('common_delete'); ?>" aria-label="<?php echo rpos_t('common_delete'); ?>">
                                 <span class="glyphicon glyphicon-trash"></span>
                             </button>
                         </td>
@@ -181,7 +181,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                                 <input type="text" name="discount" value="<?php echo rpos_e($discount_value); ?>" class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-r-none mobile:tw-float-none mobile:tw-w-auto mobile:tw-min-w-0 mobile:tw-flex-auto <?php echo $touch_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_discount'); ?>">
                                 <span class="tw-relative tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-align-middle mobile:tw-block mobile:tw-w-auto mobile:tw-flex-none">
                                     <button type="button" class="rpos-toggle<?php echo $fixed ? ' rpos-toggle-on' : ''; ?>" aria-pressed="<?php echo $fixed ? 'true' : 'false'; ?>"
-                                            hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-vals='<?php echo rpos_e(json_encode(['discount_type' => $fixed ? '0' : '1'])); ?>'
+                                            hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-sync="this:drop" hx-vals='<?php echo rpos_e(json_encode(['discount_type' => $fixed ? '0' : '1'])); ?>'
                                             title="<?php echo rpos_e($fixed ? $currency_symbol : '%'); ?>"><b><?php echo rpos_e($fixed ? $currency_symbol : '%'); ?></b></button>
                                 </span>
                             </div>
@@ -196,7 +196,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                             <?php endif; ?>
                         </td>
                         <td class="cart-upd mobile:tw-col-start-4 mobile:tw-row-start-4 mobile:tw-self-center mobile:tw-justify-self-end">
-                            <button type="button" class="rpos-icon-btn rpos-refresh <?php echo $card_btn; ?> mobile:tw-bg-slate-100 mobile:tw-text-slate-700" hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody"
+                            <button type="button" class="rpos-icon-btn rpos-refresh <?php echo $card_btn; ?> mobile:tw-bg-slate-100 mobile:tw-text-slate-700" hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-sync="this:drop"
                                     title="<?php echo rpos_t('sales_update'); ?>" aria-label="<?php echo rpos_t('sales_update'); ?>"><span class="glyphicon glyphicon-refresh"></span></button>
                         </td>
                     </tr>

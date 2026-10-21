@@ -463,7 +463,7 @@ class Sales extends Trongate
     {
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $this->db = new Db();
-        foreach (['sales', 'rpos_sales', 'giftcards', 'customers'] as $file) {
+        foreach (['sales', 'rpos_sales', 'giftcards', 'customers', 'employees'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'sales')) {

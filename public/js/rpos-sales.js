@@ -240,6 +240,12 @@
         if (elt && elt.hasAttribute && elt.hasAttribute('data-dialog-close-after') && event.detail.successful) { closeDialog(); }
     });
 
+    // Esc closes the dialog (on keydown); its keyup must not then cancel the sale
+    var escapedDialog = false;
+    document.addEventListener('cancel', function (event) {
+        if (event.target && event.target.id === 'rpos-dialog') { escapedDialog = true; }
+    }, true);
+
     document.addEventListener('close', function (event) {
         if (event.target && event.target.id === 'rpos-dialog') {
             $('rpos-dialog-body').innerHTML = '';
@@ -291,6 +297,7 @@
         if (event.key === 'Escape') {
             var input = event.target;
             if (input && input._rposEscaped) { input._rposEscaped = false; return; }
+            if (escapedDialog) { escapedDialog = false; return; }
             if (dialog && dialog.open) { return; }
             click('cancel_sale_button');
         }
