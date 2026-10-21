@@ -1,0 +1,372 @@
+<?php
+namespace Radiance\Pos;
+
+/**
+ * Receiving stock (OSPOS Receivings controller, Receiving_lib, Receiving::save, with Radiance's changes,
+ * behaviour 30): a line is received in packs (receiving_quantity), its total is packs x pack size x the SELLING
+ * price (SRP), typing a new cost or SRP updates the item, and the stored discount is always 0. Completing adds
+ * packs x pack size to the stock and writes the inventory row "RECV n".
+ *
+ * A line is an array: line, item_id, item_location, description, serialnumber, expiration, quantity (Num),
+ * discount (Num|null), discount_type, cost (Num), srp (Num), receiving_quantity (Num), total (Num).
+ */
+final class Receiving
+{
+    /** @var array<int, array> */
+    public array $cart = [];
+    public ?string $mode = null;
+    public int $supplier_id = -1;
+    public string $comment = '';
+    public ?string $reference = null;
+    public int $location = 1;
+
+    private Shop $shop;
+    private Display $display;
+
+    public function __construct(private Store $store, private int $person_id, private \DateTimeImmutable $now)
+    {
+        $this->boot();
+    }
+
+    private function boot(): void
+    {
+        $this->shop = new Shop($this->store->config());
+        $this->display = new Display($this->shop);
+    }
+
+    public function get_mode(): string
+    {
+        $this->mode ??= 'receive';
+
+        return $this->mode;
+    }
+
+    public function index(): array
+    {
+        $this->boot();
+
+        return $this->reload();
+    }
+
+    public function select_supplier(string $supplier_id): array
+    {
+        $this->boot();
+        if ($this->store->supplier($supplier_id) !== null) {
+            $this->supplier_id = (int) $supplier_id;
+        }
+
+        return $this->reload();
+    }
+
+    public function change_mode(string $mode): array
+    {
+        $this->boot();
+        $this->reference = null;
+        $this->mode = $mode;
+
+        return $this->reload();
+    }
+
+    /** Receivings::add(): an item, a kit, or in return mode a whole receiving ("RECV 1" or its reference) */
+    public function add(string $item): array
+    {
+        $this->boot();
+        $data = [];
+        $mode = $this->get_mode();
+        $quantity = Num::int($mode === 'receive' || $mode === 'requisition' ? 1 : -1);
+        $discount = Num::of($this->shop->get('default_receivings_discount'));
+        $discount_type = (int) $this->shop->get('default_receivings_discount_type');
+        if ($mode === 'return' && $this->is_valid_receipt($item)) {
+            $this->return_entire_receiving($item);
+        } elseif ($this->is_valid_item_kit($item)) {
+            $pieces = explode(' ', $item);
+            $kit_id = count($pieces) > 1 ? $pieces[1] : $item;
+            foreach ($this->store->kit_items($kit_id) as $component) {
+                $this->add_item((string) $component['item_id'], $component['quantity'], $this->location, $discount, $discount_type);
+            }
+        } elseif (!$this->add_item($item, $quantity, $this->location, $discount, $discount_type)) {
+            $data['error'] = ['key' => 'receivings_unable_to_add_item'];
+        }
+
+        return $this->reload($data);
+    }
+
+    /** Receivings::edit_item(): cost, srp, quantity and the pack as the line form posts them */
+    public function edit_item(int $line, array $post): array
+    {
+        $this->boot();
+        $data = [];
+        $cost = $this->display->parse($post['cost'] ?? null);
+        $srp = $this->display->parse($post['srp'] ?? null);
+        $quantity = $this->display->parse($post['quantity'] ?? null);
+        $discount_type = array_key_exists('discount_type', $post) && $post['discount_type'] !== null ? (int) $post['discount_type'] : null;
+        $discount = isset($post['discount']) && $post['discount'] !== '' ? $this->display->parse($post['discount']) : null;
+        $receiving_quantity = Num::of((string) ($post['receiving_quantity'] ?? ''));
+        $valid = true;
+        foreach (['cost' => $cost, 'srp' => $srp, 'quantity' => $quantity] as $field => $value) {
+            if (trim((string) ($post[$field] ?? '')) === '' || $value === null) {
+                $valid = false;
+            }
+        }
+        if ($valid && isset($this->cart[$line])) {
+            $item = &$this->cart[$line];
+            $item['description'] = (string) ($post['description'] ?? '');
+            $item['serialnumber'] = (string) ($post['serialnumber'] ?? '');
+            $item['expiration'] = (string) ($post['exp_date'] ?? '');
+            $item['quantity'] = $quantity;
+            $item['receiving_quantity'] = $receiving_quantity;
+            $item['discount'] = $discount;
+            if ($discount_type !== null) {
+                $item['discount_type'] = $discount_type;
+            }
+            $item['cost'] = $cost;
+            $item['srp'] = $srp;
+            $item['total'] = $this->item_total($quantity, $srp, $discount, $discount_type ?? Line::PERCENT, $receiving_quantity);
+            unset($item);
+        } elseif (!$valid) {
+            $data['error'] = ['key' => 'receivings_error_editing_item'];
+        }
+
+        return $this->reload($data);
+    }
+
+    public function delete_item(int $line): array
+    {
+        $this->boot();
+        unset($this->cart[$line]);
+
+        return $this->reload();
+    }
+
+    /** Receivings::complete(): saves the receiving and returns its receipt */
+    public function complete(?string $payment_type, ?string $amount_tendered): array
+    {
+        $this->boot();
+        $data = ['mode' => $this->get_mode(), 'total' => $this->total(), 'reference' => $this->reference, 'payment_type' => $payment_type, 'stock_location' => $this->location];
+        if ($amount_tendered !== null && $amount_tendered !== '') {
+            $data['amount_tendered'] = $amount_tendered;
+            $data['amount_change'] = $this->display->currency(Num::of($amount_tendered)->sub($data['total']));
+        }
+        $id = $this->save($payment_type);
+        $data['receiving_id'] = 'RECV ' . $id;
+        if ($id === -1) {
+            $data['error_message'] = ['key' => 'receivings_transaction_failed'];
+        }
+        $page = $this->page('receivings/receipt', $data);
+        $this->cart = [];
+        $this->mode = null;
+        $this->supplier_id = -1;
+        $this->comment = '';
+        $this->reference = null;
+
+        return $page;
+    }
+
+    /** Receiving_lib::get_item_total(): packs x pack size x price, less the discount */
+    public function item_total(Num $quantity, Num $price, ?Num $discount, int $discount_type, Num $receiving_quantity): Num
+    {
+        $w = $this->shop->scale;
+        $total = Num::bc_mul(Num::bc_mul($quantity, $receiving_quantity, $w), $price, $w);
+        $discount_amount = $discount ?? Num::zero();
+        if ($discount_type === Line::PERCENT) {
+            $discount_amount = Num::bc_mul($total, Num::bc_div($discount ?? Num::zero(), 100, $w), $w);
+        }
+
+        return Num::bc_sub($total, $discount_amount, $w);
+    }
+
+    public function total(): Num
+    {
+        $total = Num::zero();
+        foreach ($this->cart as $item) {
+            $total = Num::bc_add($total, $this->item_total($item['quantity'], $item['srp'], $item['discount'], $item['discount_type'], $item['receiving_quantity']), $this->shop->scale);
+        }
+
+        return $total;
+    }
+
+    /** Receiving_lib::add_item() */
+    private function add_item(string $key, Num $quantity, int $location, ?Num $discount, int $discount_type, ?Num $receiving_quantity = null, ?string $description = null, ?string $serialnumber = null, ?string $expiration = null, bool $include_deleted = false): bool
+    {
+        $item_id = $this->store->receivable_item_id($key, $include_deleted);
+        if ($item_id === null) {
+            return false;
+        }
+        $maxkey = 0;
+        $existing = null;
+        foreach ($this->cart as $item) {
+            if ($maxkey <= $item['line']) {
+                $maxkey = $item['line'];
+            }
+            if ($item['item_id'] === $item_id && $item['item_location'] === $location) {
+                $existing = $item['line'];
+            }
+        }
+        $info = $this->store->item($item_id);
+        $cost = Schema::num('items', 'cost_price', $info['cost_price']);
+        $srp = Schema::num('items', 'unit_price', $info['unit_price']);
+        $receiving_quantity ??= Schema::num('items', 'receiving_quantity', $info['receiving_quantity']);
+        if ($existing !== null) {
+            $line = &$this->cart[$existing];
+            $line['quantity'] = $line['quantity']->add($quantity);
+            $line['total'] = $this->item_total($line['quantity'], $srp, $discount, $discount_type, $line['receiving_quantity']);
+            unset($line);
+        } else {
+            $this->cart[$maxkey + 1] = [
+                'line' => $maxkey + 1, 'item_id' => $item_id, 'item_location' => $location,
+                'description' => $description !== null && $description !== '' ? $description : (string) $info['description'],
+                'serialnumber' => $serialnumber ?? '', 'expiration' => $expiration ?? '',
+                'quantity' => $quantity, 'discount' => $discount, 'discount_type' => $discount_type,
+                'in_stock' => $this->store->stock($item_id, $location), 'cost' => $cost, 'srp' => $srp,
+                'receiving_quantity' => $receiving_quantity,
+                'total' => $this->item_total($quantity, $srp, $discount, $discount_type, $receiving_quantity),
+            ];
+        }
+
+        return true;
+    }
+
+    private function is_valid_receipt(string $receipt): bool
+    {
+        if ($receipt === '') {
+            return false;
+        }
+        $pieces = explode(' ', $receipt);
+        if (count($pieces) === 2 && preg_match('/(RECV|KIT)/', $pieces[0])) {
+            return ctype_digit($pieces[1]) && $this->store->rows('receivings', ['receiving_id' => (int) $pieces[1]]) !== [];
+        }
+
+        return $this->store->rows('receivings', ['reference' => $receipt]) !== [];
+    }
+
+    private function is_valid_item_kit(string $key): bool
+    {
+        if ($key === '' || $key === '0') {
+            return false;
+        }
+        $pieces = explode(' ', $key);
+        if (count($pieces) === 2 && preg_match('/(KIT)/i', $pieces[0])) {
+            return $this->store->kit_exists($pieces[1]);
+        }
+
+        return !$this->shop->on('allow_duplicate_barcodes') && $this->store->kit_number_exists($key);
+    }
+
+    /** Receiving_lib::return_entire_receiving(): every line back, negative, with its supplier */
+    private function return_entire_receiving(string $receipt): void
+    {
+        $pieces = explode(' ', $receipt);
+        if (preg_match('/(RECV|KIT)/', $pieces[0])) {
+            $receiving_id = (int) ($pieces[1] ?? 0);
+        } else {
+            $receiving_id = (int) ($this->store->rows('receivings', ['reference' => $receipt])[0]['receiving_id'] ?? 0);
+        }
+        $this->cart = [];
+        $this->supplier_id = -1;
+        $this->comment = '';
+        foreach ($this->store->rows('receivings_items', ['receiving_id' => $receiving_id]) as $row) {
+            $this->add_item((string) $row['item_id'], Schema::num('receivings_items', 'quantity_purchased', $row['quantity_purchased'])->neg(), (int) $row['item_location'], Schema::num('receivings_items', 'discount', $row['discount']), (int) $row['discount_type'], Schema::num('receivings_items', 'receiving_quantity', $row['receiving_quantity']), $row['description'], $row['serialnumber'], $row['expiration'], true);
+        }
+        $receiving = $this->store->rows('receivings', ['receiving_id' => $receiving_id])[0] ?? null;
+        $this->supplier_id = $receiving !== null && $receiving['supplier_id'] !== null ? (int) $receiving['supplier_id'] : -1;
+    }
+
+    /** Receiving::save() */
+    private function save(?string $payment_type): int
+    {
+        if ($this->cart === []) {
+            return -1;
+        }
+        $now = $this->now->format('Y-m-d H:i:s');
+        try {
+            return $this->store->transaction(function () use ($payment_type, $now) {
+                $id = $this->store->insert('receivings', [
+                    'receiving_time' => $now,
+                    'supplier_id' => $this->store->supplier($this->supplier_id) !== null ? $this->supplier_id : null,
+                    'employee_id' => $this->person_id,
+                    'payment_type' => $payment_type,
+                    'comment' => $this->comment,
+                    'reference' => $this->reference,
+                ]);
+                foreach ($this->cart as $item) {
+                    $current = $this->store->item($item['item_id']);
+                    $expiration = $item['expiration'] !== '' ? \DateTime::createFromFormat($this->shop->get('dateformat', 'm/d/Y'), $item['expiration']) : false;
+                    $this->store->insert('receivings_items', [
+                        'receiving_id' => $id,
+                        'item_id' => $item['item_id'],
+                        'line' => $item['line'],
+                        'description' => $item['description'],
+                        'serialnumber' => $item['serialnumber'],
+                        'expiration' => $expiration ? $expiration->format('Y-m-d') : null,
+                        'quantity_purchased' => $item['quantity'],
+                        'receiving_quantity' => $item['receiving_quantity'],
+                        'discount' => 0,
+                        'discount_type' => $item['discount_type'],
+                        'item_cost_price' => $item['cost'],
+                        'item_unit_price' => $item['srp'],
+                        'item_location' => $item['item_location'],
+                    ]);
+                    $received = $item['receiving_quantity']->is_zero() ? $item['quantity'] : $item['quantity']->mul($item['receiving_quantity']);
+                    $cost = Schema::num('items', 'cost_price', $current['cost_price']);
+                    $srp = Schema::num('items', 'unit_price', $current['unit_price']);
+                    if (!$cost->eq($item['cost']) || !$srp->eq($item['srp'])) {
+                        $this->store->update('items', ['item_id' => $item['item_id']], ['cost_price' => $item['cost'], 'unit_price' => $item['srp']]);
+                    }
+                    $stock = $this->store->stock($item['item_id'], $item['item_location'])->add($received);
+                    if ($this->store->rows('item_quantities', ['item_id' => $item['item_id'], 'location_id' => $item['item_location']]) === []) {
+                        $this->store->insert('item_quantities', ['item_id' => $item['item_id'], 'location_id' => $item['item_location'], 'quantity' => $stock]);
+                    } else {
+                        $this->store->update('item_quantities', ['item_id' => $item['item_id'], 'location_id' => $item['item_location']], ['quantity' => $stock]);
+                    }
+                    $this->store->insert('inventory', [
+                        'trans_date' => $now,
+                        'trans_items' => $item['item_id'],
+                        'trans_user' => $this->person_id,
+                        'trans_location' => $item['item_location'],
+                        'trans_comment' => 'RECV ' . $id,
+                        'trans_inventory' => $received,
+                    ]);
+                }
+
+                return $id;
+            });
+        } catch (StoreError) {
+            return -1;
+        }
+    }
+
+    private function reload(array $data = []): array
+    {
+        $data['mode'] = $this->get_mode();
+        $data['total'] = $this->total();
+        $data['reference'] = $this->reference;
+
+        return $this->page('receivings/receiving', $data);
+    }
+
+    private function page(string $view, array $data): array
+    {
+        $page = ['view' => $view];
+        foreach (['mode', 'total', 'receiving_id', 'payment_type', 'amount_tendered', 'amount_change', 'reference', 'error', 'error_message', 'stock_location'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $page[$key] = $data[$key];
+            }
+        }
+        $page['lines'] = [];
+        $display = ['total' => $this->display->currency($data['total']), 'lines' => []];
+        foreach ($this->cart as $item) {
+            $page['lines'][] = [
+                'line' => $item['line'], 'item_id' => $item['item_id'], 'quantity' => $item['quantity'],
+                'receiving_quantity' => $item['receiving_quantity'], 'cost' => $item['cost'], 'srp' => $item['srp'],
+                'discount' => $item['discount'], 'discount_type' => $item['discount_type'], 'total' => $item['total'],
+            ];
+            $display['lines'][] = ['cost' => $this->display->currency($item['cost']), 'srp' => $this->display->currency($item['srp']), 'quantity' => $this->display->quantity($item['quantity']), 'total' => $this->display->currency($item['total'])];
+        }
+        $page['display'] = $display;
+        if ($view === 'receivings/receiving') {
+            $page['ui'] = [];
+        }
+
+        return $page;
+    }
+}

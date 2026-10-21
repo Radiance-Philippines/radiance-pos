@@ -1,0 +1,279 @@
+<?php
+namespace Radiance\Pos;
+
+/**
+ * What saving a sale writes (OSPOS Sale::save and friends), as rows of the shop's tables, all or nothing:
+ * sales, sales_payments (gift cards and reward points charged, behaviour 18 fixed: a re-saved suspended sale first
+ * gives back what it took), customers.points and sales_reward_points (points earned on what was paid: payments less
+ * change, without the points spent; the INT column rounds 66.666 to 67), sales_items (a zero-price line without its
+ * discount, behaviour 24; amounts rounded to their columns, behaviour 11), item_quantities and inventory for a
+ * completed sale of stock items (stock may go negative, behaviour 28; a returned deleted item is undeleted),
+ * sales_taxes and sales_items_taxes.
+ *
+ * Every row goes through Store::insert/update in one transaction: a value beyond its column (99,999,999,999,999.99)
+ * undoes the whole sale, as MySQL strict mode did (zero_large-0009).
+ */
+final class SaveRows
+{
+    public const COMPLETED = 0;
+    public const SUSPENDED = 1;
+    public const CANCELED = 2;
+
+    public const SALE_TYPE_POS = 0;
+    public const SALE_TYPE_INVOICE = 1;
+    public const SALE_TYPE_WORK_ORDER = 2;
+    public const SALE_TYPE_QUOTE = 3;
+    public const SALE_TYPE_RETURN = 4;
+
+    public function __construct(private Shop $shop, private Store $store, private string $now)
+    {
+    }
+
+    /**
+     * Sale::save(): returns the sale id, or -1 when nothing was saved (an empty cart, a refused value)
+     *
+     * @param array<int, Line> $lines
+     * @param array<string, Payment> $payments
+     * @param array{0: array, 1: array} $taxes [groups, line taxes]
+     */
+    public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes): int
+    {
+        if ($sale_id !== -1) {
+            $this->clear_suspended_sale_detail($sale_id);
+        }
+        if (count($lines) === 0) {
+            return -1;
+        }
+        $customer = $this->store->customer($customer_id);
+        $sale = [
+            'sale_time' => $this->now,
+            'customer_id' => $customer !== null ? $customer_id : null,
+            'employee_id' => $employee_id,
+            'comment' => $comment,
+            'sale_status' => $status,
+            'invoice_number' => $invoice_number,
+            'quote_number' => $quote_number,
+            'work_order_number' => $work_order_number,
+            'dinner_table_id' => null,
+            'sale_type' => $sale_type,
+        ];
+        try {
+            return $this->store->transaction(function () use ($sale_id, $sale, $status, $lines, $customer_id, $employee_id, $payments, $taxes, $customer) {
+                if ($sale_id === -1) {
+                    $sale_id = $this->store->insert('sales', $sale);
+                } else {
+                    $this->store->update('sales', ['sale_id' => $sale_id], $sale);
+                }
+
+                $used = Num::zero();
+                foreach ($payments as $payment) {
+                    if (str_contains($payment->payment_type, Payment::GIFT_CARD)) {
+                        $number = explode(':', $payment->payment_type)[1] ?? '';
+                        $card = $this->store->giftcard($number);
+                        $value = $card === null ? Num::zero() : Schema::num('giftcards', 'value', $card['value']);
+                        $this->store->update('giftcards', ['giftcard_number' => $number], ['value' => $value->sub($payment->payment_amount)]);
+                    } elseif (str_contains($payment->payment_type, Payment::REWARDS)) {
+                        $points = $this->points($customer_id);
+                        $this->store->update('customers', ['person_id' => $customer_id], ['points' => $points->sub($payment->payment_amount)]);
+                        $used = $used->add($payment->payment_amount);
+                    }
+                    $this->store->insert('sales_payments', [
+                        'sale_id' => $sale_id,
+                        'payment_type' => $payment->payment_type,
+                        'payment_amount' => $payment->payment_amount,
+                        'cash_refund' => $payment->cash_refund,
+                        'cash_adjustment' => $payment->cash_adjustment,
+                        'employee_id' => $employee_id,
+                        'payment_time' => $this->now,
+                        'reference_code' => '',
+                    ]);
+                }
+
+                // points are earned on what the customer paid: every payment but the points spent, less the change
+                $paid = Num::zero();
+                foreach ($payments as $payment) {
+                    if (!str_contains($payment->payment_type, Payment::REWARDS)) {
+                        $paid = $paid->add($payment->payment_amount)->sub($payment->cash_refund);
+                    }
+                }
+                $this->save_customer_rewards($customer_id, $sale_id, $paid, $used);
+
+                foreach ($lines as $line) {
+                    $current = $this->store->item($line->item_id);
+                    $discount = $line->price->is_zero() ? Num::zero() : $line->discount;
+                    $this->store->insert('sales_items', [
+                        'sale_id' => $sale_id,
+                        'item_id' => $line->item_id,
+                        'line' => $line->line,
+                        'description' => mb_substr($line->description, 0, 255),
+                        'serialnumber' => mb_substr($line->serialnumber, 0, 30),
+                        'quantity_purchased' => $line->quantity,
+                        'discount' => $discount,
+                        'discount_type' => $line->discount_type,
+                        'item_cost_price' => $line->cost_price,
+                        'item_unit_price' => $line->price,
+                        'item_location' => $line->item_location,
+                        'print_option' => $line->print_option,
+                    ]);
+                    if ($current !== null && (int) $current['stock_type'] === Cart::HAS_STOCK && $status === self::COMPLETED) {
+                        $this->change_stock($line->item_id, $line->item_location, $this->store->stock($line->item_id, $line->item_location)->sub($line->quantity));
+                        if ($line->quantity->sign() < 0) {
+                            $this->store->update('items', ['item_id' => $line->item_id], ['deleted' => 0]);
+                        }
+                        $this->store->insert('inventory', [
+                            'trans_date' => $this->now,
+                            'trans_items' => $line->item_id,
+                            'trans_user' => $employee_id,
+                            'trans_location' => $line->item_location,
+                            'trans_comment' => 'POS ' . $sale_id,
+                            'trans_inventory' => $line->quantity->neg(),
+                        ]);
+                    }
+                }
+
+                if ($customer_id === -1 || ($customer !== null && (int) $customer['taxable'] !== 0)) {
+                    foreach ($taxes[0] as $tax) {
+                        $this->store->insert('sales_taxes', [
+                            'sale_id' => $sale_id,
+                            'jurisdiction_id' => $tax['jurisdiction_id'],
+                            'tax_category_id' => $tax['tax_category_id'],
+                            'tax_type' => $tax['tax_type'],
+                            'tax_group' => $tax['tax_group'],
+                            'sale_tax_basis' => $tax['sale_tax_basis'],
+                            'sale_tax_amount' => $tax['sale_tax_amount'],
+                            'print_sequence' => $tax['print_sequence'] ?? 0,
+                            'name' => $tax['name'],
+                            'tax_rate' => $tax['tax_rate'],
+                            'sales_tax_code_id' => $tax['sales_tax_code_id'],
+                            'rounding_code' => $tax['rounding_code'],
+                        ]);
+                    }
+                    foreach ($taxes[1] as $item_tax) {
+                        $this->store->insert('sales_items_taxes', [
+                            'sale_id' => $sale_id,
+                            'item_id' => $item_tax['item_id'],
+                            'line' => $item_tax['line'],
+                            'name' => $item_tax['name'],
+                            'percent' => $item_tax['percent'],
+                            'tax_type' => $item_tax['tax_type'],
+                            'rounding_code' => $item_tax['rounding_code'],
+                            'cascade_sequence' => $item_tax['cascade_sequence'],
+                            'item_tax_amount' => $item_tax['item_tax_amount'],
+                            'sales_tax_code_id' => $item_tax['sales_tax_code_id'],
+                            'jurisdiction_id' => $item_tax['jurisdiction_id'],
+                            'tax_category_id' => $item_tax['tax_category_id'],
+                        ]);
+                    }
+                }
+
+                return $sale_id;
+            });
+        } catch (StoreError) {
+            return -1;
+        }
+    }
+
+    /**
+     * Sale::clear_suspended_sale_detail(): a sale saved again starts clean. What its stored payments took from gift
+     * cards and what its points did to the customer are given back first (RadOSPOS fb1918e, behaviour 18).
+     */
+    public function clear_suspended_sale_detail(int $sale_id): void
+    {
+        $this->store->transaction(function () use ($sale_id) {
+            foreach ($this->store->rows('sales_payments', ['sale_id' => $sale_id]) as $stored) {
+                if (str_contains((string) $stored['payment_type'], Payment::GIFT_CARD)) {
+                    $card = explode(':', (string) $stored['payment_type']);
+                    if (isset($card[1])) {
+                        $row = $this->store->giftcard($card[1]);
+                        $value = $row === null ? Num::zero() : Schema::num('giftcards', 'value', $row['value']);
+                        $this->store->update('giftcards', ['giftcard_number' => $card[1]], ['value' => $value->add(Schema::num('sales_payments', 'payment_amount', $stored['payment_amount']))]);
+                    }
+                }
+            }
+            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            $earned = Num::zero();
+            $used = Num::zero();
+            foreach ($this->store->rows('sales_reward_points', ['sale_id' => $sale_id]) as $row) {
+                $earned = $earned->add($row['earned']);
+                $used = $used->add($row['used']);
+            }
+            if ($sale !== null && !empty($sale['customer_id']) && (!$earned->is_zero() || !$used->is_zero())) {
+                $points = $this->points((int) $sale['customer_id']);
+                $this->store->update('customers', ['person_id' => (int) $sale['customer_id']], ['points' => $points->sub($earned)->add($used)]);
+            }
+            foreach (['sales_reward_points', 'sales_payments', 'sales_items_taxes', 'sales_items', 'sales_taxes'] as $table) {
+                $this->store->delete($table, ['sale_id' => $sale_id]);
+            }
+        });
+    }
+
+    /**
+     * Sale::delete(): a sale is never removed, it becomes canceled; a completed one gives its stock back
+     * ("Deleting sale N" in the inventory)
+     */
+    public function delete_sale(int $sale_id, int $employee_id, bool $update_inventory = true): bool
+    {
+        $this->store->transaction(function () use ($sale_id, $employee_id, $update_inventory) {
+            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            if ($update_inventory && $sale !== null && (int) $sale['sale_status'] === self::COMPLETED) {
+                foreach ($this->store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
+                    $item = $this->store->item((int) $row['item_id']);
+                    if ($item !== null && (int) $item['stock_type'] === Cart::HAS_STOCK) {
+                        $quantity = Schema::num('sales_items', 'quantity_purchased', $row['quantity_purchased']);
+                        $this->store->insert('inventory', [
+                            'trans_date' => $this->now,
+                            'trans_items' => (int) $row['item_id'],
+                            'trans_user' => $employee_id,
+                            'trans_comment' => 'Deleting sale ' . $sale_id,
+                            'trans_location' => (int) $row['item_location'],
+                            'trans_inventory' => $quantity,
+                        ]);
+                        $this->change_stock((int) $row['item_id'], (int) $row['item_location'], $this->store->stock((int) $row['item_id'], (int) $row['item_location'])->add($quantity));
+                    }
+                }
+            }
+            $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => self::CANCELED]);
+        });
+
+        return true;
+    }
+
+    public function update_sale_status(int $sale_id, int $status): void
+    {
+        $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
+    }
+
+    /** Sale::save_customer_rewards(): only with rewards on and a customer in a package */
+    private function save_customer_rewards(int $customer_id, int $sale_id, Num $paid, Num $used): void
+    {
+        if (!$this->shop->on('customer_reward_enable')) {
+            return;
+        }
+        $customer = $this->store->customer($customer_id);
+        if ($customer === null || empty($customer['package_id'])) {
+            return;
+        }
+        $package = $this->store->package($customer['package_id']);
+        $percent = Num::of($package === null ? 0 : (float) $package['points_percent']);
+        $earned = $paid->mul($percent)->div(100);
+        $this->store->update('customers', ['person_id' => $customer_id], ['points' => $this->points($customer_id)->add($earned)]);
+        $this->store->insert('sales_reward_points', ['sale_id' => $sale_id, 'earned' => $earned, 'used' => $used]);
+    }
+
+    /** A customer's points as stored (NULL counts as 0) */
+    private function points(int $customer_id): Num
+    {
+        $customer = $this->store->customer($customer_id);
+
+        return $customer === null || $customer['points'] === null ? Num::zero() : Num::int((int) $customer['points']);
+    }
+
+    private function change_stock(int $item_id, int $location, Num $quantity): void
+    {
+        if ($this->store->rows('item_quantities', ['item_id' => $item_id, 'location_id' => $location]) === []) {
+            $this->store->insert('item_quantities', ['item_id' => $item_id, 'location_id' => $location, 'quantity' => $quantity]);
+        } else {
+            $this->store->update('item_quantities', ['item_id' => $item_id, 'location_id' => $location], ['quantity' => $quantity]);
+        }
+    }
+}

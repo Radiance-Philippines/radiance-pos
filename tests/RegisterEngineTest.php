@@ -1,0 +1,154 @@
+<?php
+use PHPUnit\Framework\TestCase;
+use Radiance\Pos\MemoryStore;
+use Radiance\Pos\Num;
+use Radiance\Pos\Register;
+use Radiance\Pos\Tax;
+use Radiance\Pos\Shop;
+
+/**
+ * The register end to end on an in-memory shop with the shops' own tax setup (destination tax, a 12% VAT
+ * jurisdiction included in the price): totals, payments, the rows a completed sale writes (as the shop's file
+ * stores them: centavos, thousandths, ten-thousandths) and the money fixes of RadOSPOS fb1918e.
+ */
+final class RegisterEngineTest extends TestCase
+{
+    private MemoryStore $store;
+
+    protected function setUp(): void
+    {
+        $this->store = new MemoryStore();
+        $config = [
+            'tax_included' => '0', 'use_destination_based_tax' => '1', 'default_tax_code' => '1', 'default_tax_category' => '1',
+            'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2',
+            'cash_rounding_code' => '1', 'currency_symbol' => '₱', 'thousands_separator' => '1', 'sales_invoice_format' => '{CO}',
+            'default_sales_discount' => '0', 'default_sales_discount_type' => '0', 'customer_reward_enable' => '1',
+            'sc_pwd_vat_exempt' => '0', 'line_sequence' => '',
+        ];
+        foreach ($config as $key => $value) {
+            $this->store->seed('app_config', ['key' => $key, 'value' => $value]);
+        }
+        $this->store->seed('tax_codes', ['tax_code_id' => 1, 'tax_code' => 'DEFAULT', 'tax_code_name' => 'default', 'city' => '', 'state' => '', 'deleted' => 0]);
+        $this->store->seed('tax_categories', ['tax_category_id' => 1, 'tax_category' => 'VAT', 'tax_group_sequence' => 10, 'deleted' => 0]);
+        $this->store->seed('tax_jurisdictions', ['jurisdiction_id' => 1, 'jurisdiction_name' => 'Philippines', 'tax_group' => 'VAT', 'tax_type' => 0, 'reporting_authority' => 'BIR', 'tax_group_sequence' => 10, 'cascade_sequence' => 1, 'deleted' => 0]);
+        $this->store->seed('tax_rates', ['tax_rate_id' => 1, 'rate_tax_code_id' => 1, 'rate_tax_category_id' => 1, 'rate_jurisdiction_id' => 1, 'tax_rate' => '12', 'tax_rounding_code' => 1]);
+        $this->store->seed('customers_packages', ['package_id' => 2, 'package_name' => 'Bronze', 'points_percent' => 10, 'deleted' => 0]);
+        $this->item(1, '112.00');
+        $this->item(2, '300.00');
+        $this->customer(101, '20', 'SC', null);
+        $this->customer(102, '0', null, 2);
+        $this->store->seed('giftcards', ['record_time' => '2026-01-01 00:00:00', 'giftcard_id' => 1, 'giftcard_number' => '1001', 'value' => '500.00', 'deleted' => 0, 'person_id' => null]);
+    }
+
+    private function item(int $id, string $price): void
+    {
+        $this->store->seed('items', ['name' => "Item $id", 'category' => 'Test', 'description' => '', 'cost_price' => '60.00', 'unit_price' => $price,
+            'item_id' => $id, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => 0, 'deleted' => 0,
+            'tax_category_id' => 1, 'hsn_code' => '']);
+        $this->store->seed('item_quantities', ['item_id' => $id, 'location_id' => 1, 'quantity' => '100']);
+    }
+
+    private function customer(int $id, string $discount, ?string $code, ?int $package): void
+    {
+        $this->store->seed('people', ['first_name' => 'Customer', 'last_name' => (string) $id, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '',
+            'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '', 'person_id' => $id]);
+        $this->store->seed('customers', ['person_id' => $id, 'taxable' => 1, 'tax_id' => '', 'discount' => $discount, 'discount_type' => 0,
+            'discount_code' => $code, 'package_id' => $package, 'points' => $package === null ? null : 0, 'deleted' => 0, 'date' => '2026-01-01 00:00:00', 'employee_id' => 1, 'consent' => 1]);
+    }
+
+    private function register(): Register
+    {
+        return new Register($this->store, 1, new DateTimeImmutable('2026-10-21 10:00:00'));
+    }
+
+    public function test_a_vat_inclusive_cash_sale_with_change(): void
+    {
+        $register = $this->register();
+        $page = $register->add('1');
+        $this->assertSame('112', $page['total']->text());
+        $this->assertSame('100', $page['subtotal']->text());     // 112.00 less the 12.00 VAT inside it
+        $this->assertSame('12% VAT ₱12.00', $page['display']['taxes'][0]);
+        $this->assertFalse($page['ui']['complete_offered']);
+
+        $page = $register->add_payment('Cash', '200');
+        $this->assertTrue($page['ui']['complete_offered']);
+        $this->assertSame('₱88.00', $page['display']['amount_change']);
+
+        $receipt = $register->complete();
+        $this->assertSame('POS 1', $receipt['sale_id']);
+        $payments = $this->store->rows('sales_payments');
+        $this->assertSame(20000, $payments[0]['payment_amount']);   // centavos
+        $this->assertSame(8800, $payments[0]['cash_refund']);
+        $this->assertSame(120000, $this->store->rows('sales_taxes')[0]['sale_tax_amount']);   // ten-thousandths
+        $this->assertSame(99000, $this->store->rows('item_quantities', ['item_id' => 1])[0]['quantity']);   // thousandths
+        $this->assertSame(-1000, $this->store->rows('inventory')[0]['trans_inventory']);
+        $takings = $register->takings(1);
+        $this->assertSame('112', $takings['amount_due']->text());
+        $this->assertSame('Cash 111.98', 'Cash ' . Num::bc_sub(200, 88.02, 2)->text(2));
+        $this->assertSame('Cash 112.00', $takings['payment_type']);
+    }
+
+    public function test_a_gift_card_is_charged_the_real_total_not_total_plus_vat(): void
+    {
+        // RadOSPOS fb1918e fix 1: the 12% VAT inside 300.00 is not added again (it charged 332.14)
+        $register = $this->register();
+        $register->add('2');
+        $page = $register->add_payment('Gift Card', '1001');
+        $this->assertSame('300', $page['payments'][0]['payment_amount']->text());
+        $register->complete();
+        $this->assertSame(20000, $this->store->rows('giftcards')[0]['value']);
+    }
+
+    public function test_sc_pwd_is_a_plain_discount_unless_the_shop_exempts_it(): void
+    {
+        $register = $this->register();
+        $register->select_customer('101');
+        $page = $register->add('1');
+        $this->assertSame('89.6', $page['total']->text());         // 20% off 112.00, VAT still inside
+        $this->assertCount(1, $page['taxes']);
+
+        $this->store->update('app_config', ['key' => 'sc_pwd_vat_exempt'], ['value' => '1']);
+        $register = $this->register();
+        $register->select_customer('101');
+        $page = $register->add('1');
+        $this->assertSame('80', $page['total']->text());           // 112.00 -> 100.00 without VAT -> 80.00
+        $this->assertSame([], $page['taxes']);
+        $register->add_payment('Cash', '80');
+        $register->complete();
+        $this->assertSame([], $this->store->rows('sales_taxes'));
+        $this->assertSame(10000, $this->store->rows('sales_items')[0]['item_unit_price']);
+    }
+
+    public function test_points_are_earned_on_what_was_paid_less_change(): void
+    {
+        // fix 5: 400 tendered for 300.00 earns 10% of 300.00, not of 400
+        $register = $this->register();
+        $register->select_customer('102');
+        $register->add('2');
+        $register->add_payment('Cash', '400');
+        $register->complete();
+        $this->assertSame(30, $this->store->rows('customers', ['person_id' => 102])[0]['points']);
+        $this->assertEqualsWithDelta(30.0, $this->store->rows('sales_reward_points')[0]['earned'], 1e-9);
+    }
+
+    public function test_a_suspended_sale_charges_its_gift_card_once(): void
+    {
+        // fix 4: resuming and completing gives back what the suspended copy took first
+        $register = $this->register();
+        $register->add('1');
+        $register->add_payment('Gift Card', '1001');
+        $register->suspend();
+        $this->assertSame(38800, $this->store->rows('giftcards')[0]['value']);
+        $register->unsuspend(1);
+        $register->complete();
+        $this->assertSame(38800, $this->store->rows('giftcards')[0]['value']);
+    }
+
+    public function test_tax_group_keys_are_ospos_keys(): void
+    {
+        $this->assertSame('X12-VAT', Tax::group_key(Num::of('12.0000'), 'VAT'));
+        $this->assertSame('X825-Sales', Tax::group_key(Num::of('8.250'), 'Sales'));
+        $shop = new Shop(['currency_decimals' => '2', 'tax_decimals' => '4']);
+        $this->assertSame(6, $shop->scale);
+    }
+}
