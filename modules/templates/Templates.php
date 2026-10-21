@@ -19,7 +19,7 @@ class Templates extends Trongate
         $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $data['rpos_user'] = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]) ?? ['first_name' => '', 'last_name' => ''];
         $data['rpos_menu'] = \Radiance\Grants::menu($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home');
-        $data['rpos_current'] = strtolower((string) (SEGMENTS[1] ?? DEFAULT_MODULE)) ?: DEFAULT_MODULE;
+        $data['rpos_current'] = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE;
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         $this->render('radiance', $data);

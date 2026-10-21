@@ -20,6 +20,20 @@ if ($rest !== '/' && $file !== false && is_file($file) && strpos($file, $public)
     readfile($file);
     return true;
 }
+// the shop's uploads (logo, item pictures), as Hostinger serves public_html/<slug>/uploads
+$uploads = realpath(__DIR__ . '/tenants/' . $slug . '/uploads');
+if ($uploads !== false && strpos($rest, '/uploads/') === 0) {
+    $file = realpath($uploads . substr($rest, strlen('/uploads')));
+    $types = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'];
+    $ext = strtolower(pathinfo((string) $file, PATHINFO_EXTENSION));
+    if ($file !== false && is_file($file) && strpos($file, $uploads . '/') === 0 && isset($types[$ext])) {
+        header('Content-Type: ' . $types[$ext]);
+        readfile($file);
+    } else {
+        http_response_code(404);
+    }
+    return true;
+}
 define('RPOS_TENANT', $slug);
 define('RPOS_TENANT_DIR', __DIR__ . '/tenants/' . $slug);
 $_SERVER['SCRIPT_NAME'] = '/' . $slug . '/index.php';

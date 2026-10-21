@@ -28,7 +28,8 @@
         if (!target) { return; }
         var toggle = target.closest('[data-rpos-toggle]');
         if (toggle) {
-            var panel = document.querySelector(toggle.getAttribute('data-rpos-toggle'));
+            var selector = toggle.getAttribute('data-rpos-toggle');
+            var panel = selector ? document.querySelector(selector) : null;
             if (panel) {
                 var open = panel.classList.toggle('in');
                 toggle.classList.toggle('collapsed', !open);

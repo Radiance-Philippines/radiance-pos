@@ -160,3 +160,6 @@ $lang["reports_dashboards_base_price"] = "Puhunan";
 $lang["reports_dashboards_sale_price"] = "Presyong benta";
 $lang["reports_remittances"] = "Remittance ng mga tauhan ko";
 // CUSTOM CODE END 2022.06.02
+$lang["reports_rating"] = "Rating";
+$lang["reports_rating_last_30_days"] = "Nabenta sa huling 30 araw";
+$lang["reports_rating_last_7_days"] = "Nabenta sa huling 7 araw";

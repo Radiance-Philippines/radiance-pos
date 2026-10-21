@@ -226,9 +226,15 @@ final class ConfigRulesTest extends TestCase
 
     public function test_text_keeps_its_full_value(): void
     {
-        $policy = "\nTHIS RECEIPT SERVES AS A SALES INVOICE.\r\n\"Salamat\" & <b>balik</b> po! ₱ ñ 😀 " . str_repeat('x', 600);
+        $start = "\nTHIS RECEIPT SERVES AS A SALES INVOICE.\r\n\"Salamat\" & <b>balik</b> po! ₱ ñ 😀 ";
+        $policy = $start . str_repeat('x', 500 - mb_strlen($start));
         $r = Rules::info(['company' => "O'Brien & \"Sons\"", 'address' => 'a', 'phone' => 'p', 'return_policy' => $policy]);
-        $this->assertSame($policy, $r['values']['return_policy'], 'stored exactly as typed: no trimming, no cut at 500');
+        $this->assertSame($policy, $r['values']['return_policy'], 'stored exactly as typed: no trimming, all 500 characters');
+
+        // one character more than OSPOS's varchar(500) holds is refused, never cut
+        $long = Rules::info(['company' => 'c', 'address' => 'a', 'phone' => 'p', 'return_policy' => $policy . 'x']);
+        $this->assertSame([], $long['values']);
+        $this->assertArrayHasKey('return_policy', $long['errors']);
         $this->assertSame("O'Brien & \"Sons\"", $r['values']['company']);
 
         // and shown so the browser posts it back unchanged (the leading newline survives the <textarea>)

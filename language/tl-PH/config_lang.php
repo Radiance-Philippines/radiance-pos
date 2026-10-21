@@ -333,3 +333,16 @@ $lang["config_website"] = "Website";
 $lang["config_wholesale_markup"] = "";
 $lang["config_work_order_enable"] = "Suporta sa job order";
 $lang["config_work_order_format"] = "Format ng job order";
+$lang["config_sc_pwd_vat_exempt"] = "Walang VAT ang benta sa SC/PWD";
+$lang["config_sc_pwd_vat_exempt_tooltip"] = "Kapag naka-check, walang VAT ang benta sa customer na SC o PWD: inaalis muna ang VAT sa presyo (P112.00 ay nagiging P100.00) bago ibawas ang 20%, ayon sa patakaran ng BIR para sa VAT-registered. Kapag hindi: may VAT gaya ng dati.";
+// BIR POS accreditation fields (Settings > Buwis); their labels were missing and showed "(TBD)"
+$lang["config_business_min"] = "MIN (Machine Identification No.)";
+$lang["config_business_sn"] = "Serial No. ng makina";
+$lang["config_business_tin"] = "TIN ng negosyo";
+$lang["config_provider_accreditation"] = "Accreditation No.";
+$lang["config_provider_address"] = "Address ng POS provider";
+$lang["config_provider_expire_date"] = "Valid hanggang (accreditation)";
+$lang["config_provider_issue_date"] = "Petsa ng accreditation";
+$lang["config_provider_name"] = "Pangalan ng POS provider";
+$lang["config_provider_ptu_no"] = "PTU No. (Permit to Use)";
+$lang["config_provider_tin"] = "TIN ng POS provider";

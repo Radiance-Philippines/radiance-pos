@@ -160,3 +160,6 @@ $lang["reports_dashboards_base_price"] = "Base Price";
 $lang["reports_dashboards_sale_price"] = "Sale Price";
 $lang["reports_remittances"] = "My Employee Remittance";
 // CUSTOM CODE END 2022.06.02
+$lang["reports_rating"] = "Rating";
+$lang["reports_rating_last_30_days"] = "Last 30 Days Purchased";
+$lang["reports_rating_last_7_days"] = "Last 7 Days Purchased";

@@ -33,4 +33,5 @@ $lang["radiance_notice_error"] = "Nagka-error sa pagproseso. Subukan ulit mamaya
 $lang["radiance_notice_invalid_date"] = "Maling petsa";
 $lang["radiance_news_from"] = "Mula sa radianceph.com";
 $lang["radiance_news_heading"] = "Balita mula sa Radiance";
+$lang["radiance_back_to_top"] = "Bumalik sa itaas";
 $lang["radiance_news_read_more"] = "Basahin pa";

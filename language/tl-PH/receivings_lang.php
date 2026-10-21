@@ -62,3 +62,5 @@ $lang["receivings_transaction_failed"] = "Hindi natuloy ang transaksyon sa recei
 $lang["receivings_unable_to_add_item"] = "Hindi naidagdag ang item sa receiving.";
 $lang["receivings_unsuccessfully_updated"] = "Hindi na-update ang receiving.";
 $lang["receivings_update"] = "I-update";
+// the permission name on the tauhan form (it showed "receivings_change_price (TBD)")
+$lang["receivings_change_price"] = "Magpalit ng puhunan at presyong benta";

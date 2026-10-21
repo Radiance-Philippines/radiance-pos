@@ -33,4 +33,5 @@ $lang["radiance_notice_error"] = "There was an error processing your request. Pl
 $lang["radiance_notice_invalid_date"] = "Invalid date";
 $lang["radiance_news_from"] = "From radianceph.com";
 $lang["radiance_news_heading"] = "News from Radiance";
+$lang["radiance_back_to_top"] = "Back to top";
 $lang["radiance_news_read_more"] = "Read more";

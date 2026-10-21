@@ -333,3 +333,16 @@ $lang["config_website"] = "Website";
 $lang["config_wholesale_markup"] = "";
 $lang["config_work_order_enable"] = "Work Order Support";
 $lang["config_work_order_format"] = "Work Order Format";
+$lang["config_sc_pwd_vat_exempt"] = "SC/PWD Sales VAT-exempt";
+$lang["config_sc_pwd_vat_exempt_tooltip"] = "When ticked, a sale to a customer marked SC or PWD charges no VAT: each price loses the VAT inside it (P112.00 becomes P100.00) before the 20% discount, as the BIR rules for VAT-registered sellers. Off: VAT is charged as before.";
+// BIR POS accreditation fields (Settings > Buwis); their labels were missing and showed "(TBD)"
+$lang["config_business_min"] = "MIN (Machine Identification No.)";
+$lang["config_business_sn"] = "Machine Serial No.";
+$lang["config_business_tin"] = "Business TIN";
+$lang["config_provider_accreditation"] = "Accreditation No.";
+$lang["config_provider_address"] = "POS Provider Address";
+$lang["config_provider_expire_date"] = "Accreditation Valid Until";
+$lang["config_provider_issue_date"] = "Accreditation Date Issued";
+$lang["config_provider_name"] = "POS Provider Name";
+$lang["config_provider_ptu_no"] = "PTU No. (Permit to Use)";
+$lang["config_provider_tin"] = "POS Provider TIN";

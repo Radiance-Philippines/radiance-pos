@@ -13,7 +13,8 @@ use Radiance\Lang;
  * - a checkbox posts a hidden '' first and its own value when ticked (a disabled checkbox posts neither), so an
  *   unticked box saves its "off" value: '0' where OSPOS saved a boolean, '' where it saved the raw post (never NULL);
  * - Application status and its notice are written only for person 1 (C-052: everyone else kept switching the shop off);
- * - every choice must be one the tab offers; text is stored exactly as typed (escaped only when shown).
+ * - every choice must be one the tab offers; text is stored exactly as typed (escaped only when shown), up to the 500
+ *   characters OSPOS's column holds: a longer value is refused with a message (OSPOS cut it silently).
  *
  * Each method returns ['values' => key => text to write, 'errors' => field => message, 'warnings' => [message]].
  */
@@ -369,8 +370,17 @@ final class Batch
     {
     }
 
+    /** app_config.value is varchar(500) in OSPOS: a longer value would be cut on the way back (tools/export-ospos.php) */
+    public const MAX_VALUE = 500;
+
     public function result(): array
     {
+        foreach ($this->values as $key => $value) {
+            if (mb_strlen($value) > self::MAX_VALUE) {
+                $this->error($key, Lang::line('rpos_config_too_long', (string) self::MAX_VALUE));
+            }
+        }
+
         return ['values' => $this->errors === [] ? $this->values : [], 'errors' => $this->errors, 'warnings' => $this->warnings];
     }
 

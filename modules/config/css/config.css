@@ -1,26 +1,11 @@
 /*
  * Settings (modules/config): what the built Radiance CSS in public/css does not draw yet.
- * 1. Rules RadOSPOS's newer public/css/tailwind.css has and radiance-pos's copy lacks (copied as they are): the caption
- *    rows' minimum widths and the repeating rows' + / − on one line. Drop them when public/css is refreshed.
+ * 1. (public/css/tailwind.css, refreshed from RadOSPOS 850e450, now draws the caption rows and the + / − rows.)
  * 2. Native stand-ins for the jQuery plugins RadOSPOS draws with: bootstrap-notify (toasts, top centre),
  *    bootstrap-toggle (% / ₱), jasny fileinput (logo), bootstrap-select (file types), bootstrap-tagsinput (formats).
  * 3. Phone and touch: one column, 44 px targets.
  * Only design tokens (var(--r-*)), so dark mode (html[data-mode=dark]) follows.
  */
-
-/* ---------------------------------------------------------------- 1. from RadOSPOS tailwind.css */
-#ospos .rf-caption .tw-row > [class*=tw-col-], #ospos .rf-caption > [class*=tw-col-] { min-width: 210px; }
-#ospos .rf-caption .tw-input-group > .tw-input { min-width: 64px; }
-#ospos .rf-caption .tw-input-group > select.tw-input { min-width: 104px; }
-#ospos .rf-caption > .tw-row { margin-right: 0; margin-left: 0; }
-#ospos .rf-row-actions:not([style*="display:none"]):not([style*="display: none"]) { display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; }
-#ospos .rf-row-actions:after, #ospos .rf-row-actions:before { content: none; }
-#ospos .rf.rf-row-actions > [class*=tw-col-] { flex: 1 1 0; width: auto; min-width: 0; }
-#ospos .rf-caption.rf-row-actions > .rf-caption-label { flex: 0 0 100%; }
-#ospos .rf-caption.rf-row-actions > [class*=tw-col-] { flex: 0 1 auto; float: none; }
-#ospos .rf-row-actions > span:not([class]) { display: none; }
-#ospos .rf-row-actions > .glyphicon[class*=add_], #ospos .rf-row-actions > .glyphicon[class*=remove_] { flex: none; margin: 0; }
-#ospos .wrapper #required_fields_message { max-width: 780px; padding: 0 15px; text-align: left; }
 
 /* a value is never cut short: a caption row's columns (search suggestions, image limits, label rows) grow to their
    field's own width, at least 210 px, so a choice like "Retail Price" shows whole (RadOSPOS cut it to "Retail Pric") */
