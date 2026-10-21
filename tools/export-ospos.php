@@ -176,7 +176,8 @@ function rpos_export_main(array $argv): int
 
         // 3. verify with the import's checks (MySQL rows against the SQLite rows they came from)
         $my->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
-        $failures = rpos_import_verify($my, $lite, $map, $plan, $expectedSeq, $sample, !isset($o['no-full-compare']));
+        // null: rows without a parent that the shop's file carried from OSPOS are reported, not failed (they went back as they were)
+        $failures = rpos_import_verify($my, $lite, $map, $plan, $expectedSeq, $sample, !isset($o['no-full-compare']), null);
         $my->exec('COMMIT');
         foreach ($counterErrors as $x) {
             rpos_out("  COUNTER: $x");

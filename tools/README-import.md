@@ -21,12 +21,18 @@ reference); a column defined differently in two of them stops the run for the ow
 or `--socket PATH | --host HOST[:PORT]`, `--user`, `--password`, `--db`. Rehearse with `--preflight-only` first.
 The file is built as `<to>.partial` and renamed only when every check passed; an existing target is refused
 unless `--replace` (never while it has a `-wal`/`-shm`: a shop may have it open). Exit 0 = exact, 1 = a
-difference, 2 = refused (orphan rows, schema mismatch, target exists), 3 = error. Keep the printed report.
+difference, 2 = refused (schema mismatch, ENUM/NOT NULL values, target exists), 3 = error. Keep the printed report.
 
 What it checks: before writing, every foreign key on the source (byte for byte, as SQLite compares), ENUM
-values and NOT NULLs: problem rows are listed and nothing is changed or dropped. After: row counts, the exact
-SUM of every DECIMAL column on both sides, 50 random rows per table and every row (column by column, after
-conversion), `PRAGMA foreign_key_check` plus the trigger-enforced key, `PRAGMA integrity_check`, the
+values and NOT NULLs. ENUM and NOT NULL problems stop the run with the rows listed; nothing is changed or dropped.
+**Rows whose parent is gone** (OSPOS's MySQL let them in: 6 of the 23 client databases have some, e.g. stock
+movements of items deleted long ago) are listed and **carried as they are**: the copy runs with `foreign_keys`
+OFF on its own connection, and the verify step requires `PRAGMA foreign_key_check` to find exactly those rows per
+key, no more, no fewer. SQLite checks keys on every new write, so no new orphan can appear; reports join to the
+parent, so these rows stay out of them exactly as in OSPOS. `--refuse-orphans` stops on them instead (an orphan
+of the trigger-enforced key always stops the run). After: row counts, the exact SUM of every DECIMAL column on
+both sides, 50 random rows per table and every row (column by column, after conversion), `PRAGMA
+foreign_key_check` equal to the carried rows, the trigger-enforced key clean, `PRAGMA integrity_check`, the
 AUTOINCREMENT counters (set from MySQL's AUTO_INCREMENT so ids are never reused).
 
 Locally pdo_mysql is not loaded by default:
