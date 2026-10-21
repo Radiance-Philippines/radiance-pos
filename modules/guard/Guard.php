@@ -21,8 +21,9 @@ class Guard extends Trongate
         header('Referrer-Policy: same-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
 
-        if (strpos(ASSUMED_URL, MODULE_ASSETS_TRIGGER) !== false) {
-            return; // a module's css/js file
+        // a module's css/js file: the very test engine/Core.php makes (the path only), so nothing else skips this guard
+        if (strpos((string) parse_url(ASSUMED_URL, PHP_URL_PATH), MODULE_ASSETS_TRIGGER) !== false) {
+            return;
         }
 
         if (empty($_SESSION['rpos_csrf'])) {

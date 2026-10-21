@@ -25,11 +25,11 @@ What a list gets:
 
 | File | What |
 |---|---|
-| `Table.php` | the Trongate module (not reachable by URL): `query()`, `define()`, `assets()`, `dialog()` |
+| `Table.php` | the Trongate module (not reachable by URL): `query()`, `define()`, `dialog()` (`assets()` now prints nothing: the layout loads the files) |
 | `Table_query.php` | the SQL: whitelisted sort, search, paging, count. No framework, unit-tested (`tests/TableQueryTest.php`) |
 | `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the CSV export (`tests/TableListTest.php`) |
 | `views/dialog.php` | the dialog and the toast container, once per page |
-| `css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts. Served by Trongate as `table_module/css/rpos-table.css` |
+| `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts. The layout loads it on every page |
 | `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
 | `public/js/rpos-dialog.js` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
 
@@ -47,7 +47,6 @@ class Items extends Trongate
         $list = $this->list($_GET);
         $this->templates->radiance([
             'view_module' => 'items', 'view_file' => 'manage',
-            'table_assets' => $this->table->assets(),           // print once: stylesheet + scripts
             'table_html' => $list->render($toolbar_html, $list->fetch(new Db(), $_GET)),
             'dialog_html' => $this->table->dialog(),            // print once: dialog + toasts
         ]);
@@ -153,7 +152,6 @@ shop's; `offset` is put on a page and inside the result.
 
 ## Notes
 
-- Trongate sends every URL containing `_module` to its module-asset handler; a search typed with `_module` in it
-  would reach that handler instead of the list (an engine rule; very unlikely in a shop).
-- The stylesheet is served through PHP (Trongate module assets, `Last-Modified` revalidation). When Step 4 rebuilds
-  the CSS, `css/rpos-table.css` belongs in `public/css` and in the layout's `<head>`.
+- Trongate picks module assets by the URL's path only (radiance-pos engine patch), so a search containing `_module`
+  or `/vendor/` reaches the list.
+- The stylesheet and scripts are static files in `public/` loaded by the layout's `<head>`, cached by change time.

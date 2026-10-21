@@ -5,7 +5,7 @@ require_once __DIR__ . '/Table_list.php';
 /**
  * The shared list table (README.md here). A module uses it through Trongate:
  *   $list = $this->table->define([...]);   // a Table_list
- * and prints $this->table->assets() once on its page (the stylesheet and the scripts).
+ * (the layout loads its stylesheet and scripts on every page).
  * Not reachable by URL (block_url), like templates.
  */
 class Table extends Trongate
@@ -38,16 +38,11 @@ class Table extends Trongate
     }
 
     /**
-     * The list's stylesheet (served from this module: modules/table/css) and the scripts (public/js), for a page
-     * drawn inside the Radiance layout, which has no slot in <head>: a stylesheet link is allowed in <body>, and the
-     * scripts are deferred so they run after htmx and rpos.js.
+     * Nothing any more: the layout (modules/templates) loads public/css/rpos-table.css, public/js/rpos-table.js and
+     * public/js/rpos-dialog.js on every page, cached by their change time. Kept so a page that prints it still works.
      */
     public function assets(): string
     {
-        $css = __DIR__ . '/css/rpos-table.css';
-
-        return '<link rel="stylesheet" href="' . rpos_e(BASE_URL . 'table_module/css/rpos-table.css') . '" data-v="' . (is_file($css) ? filemtime($css) : 0) . '">'
-            . '<script src="' . rpos_e(rpos_asset('js/rpos-table.js')) . '" defer></script>'
-            . '<script src="' . rpos_e(rpos_asset('js/rpos-dialog.js')) . '" defer></script>';
+        return '';
     }
 }

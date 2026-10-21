@@ -310,8 +310,9 @@ final class Item_rules
 
     /**
      * Deleting an item puts each location's ledger back to zero (Inventory::reset_quantity): one row of minus the sum
-     * for every location whose rows add up to more than zero. (OSPOS stopped after the first such location; the other
-     * locations' quantities were zeroed without a row, so their ledgers no longer matched.)
+     * for every location whose rows do not add up to zero. OSPOS stopped after the first location with a positive sum
+     * and never reset a negative one, while it zeroed every quantity, so those ledgers no longer matched the stock
+     * (data integrity, going forward; DECISIONS.md: Fixed on purpose).
      * @param array<int, int> $sums location => SUM(trans_inventory) in thousandths
      * @return array<int, int> location => the row to add
      */
@@ -319,7 +320,7 @@ final class Item_rules
     {
         $resets = [];
         foreach ($sums as $location_id => $sum) {
-            if ($sum > 0) {
+            if ($sum !== 0) {
                 $resets[$location_id] = -$sum;
             }
         }

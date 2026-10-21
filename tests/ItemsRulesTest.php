@@ -169,7 +169,7 @@ final class ItemsRulesTest extends TestCase
 
     public function test_deleting_resets_every_location_with_stock(): void
     {
-        $this->assertSame([1 => -12000, 3 => -500], Item_rules::delete_resets([1 => 12000, 2 => 0, 3 => 500, 4 => -2000]));
+        $this->assertSame([1 => -12000, 3 => -500, 4 => 2000], Item_rules::delete_resets([1 => 12000, 2 => 0, 3 => 500, 4 => -2000]));
     }
 
     public function test_notice_wording(): void

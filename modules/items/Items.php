@@ -40,7 +40,6 @@ class Items extends Trongate
             'title' => \Radiance\Lang::line('module_items'),
             'view_module' => 'items',
             'view_file' => 'manage',
-            'table_assets' => $this->table->assets(),
             'table_html' => $list->render($this->toolbar($_GET), $result),
             'dialog_html' => $this->table->dialog(),
         ]);

@@ -8,6 +8,7 @@ dev/tenants/*/backups/
 dev/tenants/*/sessions/
 dev/tenants/*/cache/
 dev/tenants/*/logs/
+dev/tenants/*/uploads/
 storage/
 /vendor/
 /node_modules/

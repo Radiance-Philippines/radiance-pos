@@ -4,7 +4,6 @@
  * the slide-over dialog the forms open in.
  */
 ?>
-<?= $table_assets ?>
 <div id="title_bar" class="tw-btn-toolbar print_hide touch:tw-h-auto">
     <?= Table_list::dialog_link(
         rpos_url('items/csv_import'),

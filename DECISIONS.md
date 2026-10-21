@@ -86,3 +86,10 @@ Rules that follow:
 - A new session id on signing in (`session_regenerate_id`); per-shop cookie name and path; HttpOnly, SameSite=Lax, Secure on https.
 - CSRF on every write, checked before any handler runs (modules/guard).
 - An unknown username takes as long as a wrong password (no way to probe which usernames exist).
+- **Items** (modules/items, 2026-10-22):
+  - Deleting an item puts EVERY location's stock ledger back to zero (positive and negative), matching the quantities it zeroes; OSPOS reset only the first location with positive stock, so the other ledgers no longer matched the stock.
+  - Bulk Edit writes only the form's own columns (OSPOS let any posted field into the UPDATE, `deleted` included) and no longer loses bulk tax changes.
+  - CSV import writes the stock DIFFERENCE to the ledger (OSPOS wrote the new total as if it were a movement), accepts an item's own barcode on update, does not stop at an empty location column, and accepts text and checkbox attributes (OSPOS refused those rows).
+  - A barcode already used by another item is refused on the server too; a kit edited by someone without the kit grant stays a kit; a receiving quantity of 0 becomes 1; an amount with more decimals than the column holds is refused, never rounded.
+  - Pictures get a sanitized unique file name; "Remove image" takes effect on Save (OSPOS removed it with a plain link, a GET).
+- **Display rounds half to even** (core/Money::format, format_quantity), as OSPOS's ICU formatting does (8.5 with no quantity decimals shows "8"); arithmetic stays half up.

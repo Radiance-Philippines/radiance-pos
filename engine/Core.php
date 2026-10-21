@@ -24,9 +24,12 @@ class Core {
         // Initialize controller name based on module name
         $this->current_controller = ucfirst($this->current_module);
 
-        if (strpos(ASSUMED_URL, '/vendor/')) {
+        // radiance-pos patch: decide on the URL's PATH only, so a search such as "?search=x_module" or "/vendor/" in a
+        // query string still reaches its controller (modules/guard makes the same test; README: engine patches)
+        $path = (string) parse_url(ASSUMED_URL, PHP_URL_PATH);
+        if (strpos($path, '/vendor/')) {
             $this->serve_vendor_asset();
-        } elseif (strpos(ASSUMED_URL, MODULE_ASSETS_TRIGGER) === false) {
+        } elseif (strpos($path, MODULE_ASSETS_TRIGGER) === false) {
             $this->serve_controller();
         } else {
             $this->serve_module_asset();

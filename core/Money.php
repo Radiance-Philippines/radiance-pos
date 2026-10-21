@@ -6,6 +6,8 @@ namespace Radiance;
  * INTEGER of value x 10^s (core/schema_map.php gives each column's scale): money in centavos (scale 2), quantities in
  * thousandths (3), tax rates in ten-thousandths (4). Arithmetic is done on integers; text exists only for display and
  * input. Rounding is half up (away from zero), as MySQL ROUND and the fixed OSPOS (RadOSPOS fb1918e) round.
+ * DISPLAY is the exception: OSPOS shows amounts and quantities through ICU (to_currency, to_quantity_decimals), which
+ * rounds half to even, so format() and format_quantity() do too (8.5 with no quantity decimals shows "8", as in OSPOS).
  */
 final class Money
 {
@@ -59,6 +61,24 @@ final class Money
         return $a < 0 ? -$q : $q;
     }
 
+    /** $a / $b rounded half to even, for display only (ICU's default, as OSPOS shows numbers): 85 / 10 = 8, 95 / 10 = 10 */
+    private static function round_div_half_even(int $a, int $b): int
+    {
+        $q = intdiv($a, $b);
+        $r = abs($a % $b) * 2;
+        if ($r > $b || ($r === $b && $q % 2 !== 0)) {
+            $q += $a < 0 ? -1 : 1;
+        }
+
+        return $q;
+    }
+
+    /** Display rescale (half to even); arithmetic uses rescale() */
+    private static function rescale_for_display(int $value, int $from, int $to): int
+    {
+        return $to >= $from ? $value * (10 ** ($to - $from)) : self::round_div_half_even($value, 10 ** ($from - $to));
+    }
+
     /** A value at scale $from expressed at scale $to, half up (e.g. 15425 thousandths of a peso -> 1543 centavos) */
     public static function rescale(int $value, int $from, int $to): int
     {
@@ -76,7 +96,7 @@ final class Money
     public static function format(int $centavos): string
     {
         $decimals = max(0, min(2, (int) AppConfig::get('currency_decimals', '2')));
-        $value = self::rescale($centavos, 2, $decimals);
+        $value = self::rescale_for_display($centavos, 2, $decimals);
         $text = self::to_decimal(abs($value), $decimals);
         if (AppConfig::get('thousands_separator', '1') !== '0' && AppConfig::get('thousands_separator', '1') !== '') {
             $parts = explode('.', $text);
@@ -87,11 +107,11 @@ final class Money
         return ($value < 0 ? '-' : '') . AppConfig::get('currency_symbol', '₱') . $text;
     }
 
-    /** Thousandths as the shop shows quantities (quantity decimals, trailing zeros kept to that many) */
+    /** Thousandths as the shop shows quantities (quantity decimals, trailing zeros kept to that many; half to even) */
     public static function format_quantity(int $thousandths): string
     {
         $decimals = max(0, min(3, (int) AppConfig::get('quantity_decimals', '0')));
 
-        return self::to_decimal(self::rescale($thousandths, 3, $decimals), $decimals);
+        return self::to_decimal(self::rescale_for_display($thousandths, 3, $decimals), $decimals);
     }
 }

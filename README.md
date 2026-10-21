@@ -9,7 +9,7 @@ OSPOS MySQL database.) Decisions: `DECISIONS.md`. Third-party code:
 ## Layout
 | Folder | What |
 |---|---|
-| `engine/` | Trongate v2 (vendored, unpatched) |
+| `engine/` | Trongate v2 (vendored). One patch: `Core.php` picks vendor/module assets by the URL's path only, not its query string (a search containing `_module` reached the asset handler) |
 | `config/` | reads the shop's `.env` (`config.php`), its database (`database.php`), routes |
 | `core/` | plain-PHP domain services (`namespace Radiance`), no framework calls, unit-tested: `Auth`, `Grants`, `AppConfig`, `Lang`, `News`, then money, tax, stock... |
 | `modules/` | one Trongate module per area: `guard` (runs first: headers, CSRF, sign-in), `login`, `home`, `templates` (the Radiance layout), `db` (database access) |

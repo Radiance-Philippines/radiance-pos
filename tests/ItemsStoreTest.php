@@ -163,7 +163,7 @@ final class ItemsStoreTest extends TestCase
             $this->assertSame([1 => 0, 2 => 0], $this->store->quantities($id));
         }
         $sums = $this->db->select('SELECT trans_items, trans_location, SUM(trans_inventory) AS total FROM {inventory} GROUP BY trans_items, trans_location ORDER BY trans_items, trans_location');
-        $this->assertSame([[$a, 1, 0], [$a, 2, 0], [$b, 1, -3000], [$b, 2, 0]], array_map(static fn (array $r): array => [(int) $r['trans_items'], (int) $r['trans_location'], (int) $r['total']], $sums), 'every location with stock is reset (OSPOS only the first); a negative ledger is left as OSPOS leaves it');
+        $this->assertSame([[$a, 1, 0], [$a, 2, 0], [$b, 1, 0], [$b, 2, 0]], array_map(static fn (array $r): array => [(int) $r['trans_items'], (int) $r['trans_location'], (int) $r['total']], $sums), 'every location is reset, a negative ledger too (OSPOS: only the first location with positive stock)');
         $this->assertSame('Deleted', $this->db->value('SELECT trans_comment FROM {inventory} WHERE trans_inventory = -5000'));
     }
 
