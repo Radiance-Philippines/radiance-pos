@@ -1,0 +1,9 @@
+#!/bin/bash
+# Nightly (Hostinger cron): a consistent snapshot of every radiance-pos shop's pos.sqlite (tools/snapshot.php: VACUUM
+# INTO tenants/<slug>/backups/, integrity checked, the newest 14 kept). One log line per shop in ~/radiance-pos/snapshot.log.
+RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
+PHP=${PHP:-/opt/alt/php85/usr/bin/php}
+for tenant in "$RPOS_HOME"/tenants/*/; do
+	[ -f "$tenant/pos.sqlite" ] || continue
+	echo "$(date -u '+%Y-%m-%d %H:%M:%S') $(basename "$tenant"): $("$PHP" "$RPOS_HOME/core/current/tools/snapshot.php" "$tenant" --keep 14 2>&1)"
+done >> "$RPOS_HOME/snapshot.log"
