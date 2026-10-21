@@ -155,5 +155,8 @@ $lang["reports_dashboards"] = "My Dashboard";
 $lang["reports_remittances"] = "My Employee Remittance";
 $lang["reports_base_price"] = "Total Base Price";
 $lang["reports_sale_price"] = "Total Sale Price";
+$lang["reports_dashboards_branch"] = "Branch";
+$lang["reports_dashboards_base_price"] = "Base Price";
+$lang["reports_dashboards_sale_price"] = "Sale Price";
 $lang["reports_remittances"] = "My Employee Remittance";
 // CUSTOM CODE END 2022.06.02

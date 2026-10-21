@@ -42,12 +42,13 @@ class Guard extends Trongate
         $db = new Db();
         \Radiance\AppConfig::load($db);
         \Radiance\Lang::use(\Radiance\AppConfig::get('language_code', 'en-US'));
-        foreach (['common', 'module', 'login'] as $file) {
+        foreach (['common', 'module', 'login', 'radiance'] as $file) {
             \Radiance\Lang::load($file);
         }
         date_default_timezone_set(\Radiance\AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
 
-        $module = strtolower((string) (SEGMENTS[1] ?? DEFAULT_MODULE));
+        // the module as Core dispatches it: Trongate's segments keep the query string (login?next=… is "login")
+        $module = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]);
         if ($module === '') {
             $module = DEFAULT_MODULE;
         }

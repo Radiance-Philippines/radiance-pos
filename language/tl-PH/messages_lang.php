@@ -1,14 +1,14 @@
 <?php
 
-$lang["messages_first_name"] = "First name";
-$lang["messages_last_name"] = "Last name";
-$lang["messages_message"] = "Message";
-$lang["messages_message_placeholder"] = "Your Message here...";
-$lang["messages_message_required"] = "Message required";
-$lang["messages_multiple_phones"] = "(In case of multiple recipients, enter mobile numbers separated by commas)";
-$lang["messages_phone"] = "Phone number";
-$lang["messages_phone_number_required"] = "Phone number required";
-$lang["messages_phone_placeholder"] = "Mobile Number(s) here...";
-$lang["messages_sms_send"] = "Send SMS";
-$lang["messages_successfully_sent"] = "Message unsuccessfully sent to: ";
-$lang["messages_unsuccessfully_sent"] = "Message successfully sent to: ";
+$lang["messages_first_name"] = "Pangalan";
+$lang["messages_last_name"] = "Apelyido";
+$lang["messages_message"] = "Mensahe";
+$lang["messages_message_placeholder"] = "Isulat dito ang mensahe mo...";
+$lang["messages_message_required"] = "Kailangang ilagay ang mensahe";
+$lang["messages_multiple_phones"] = "(Kung marami ang padadalhan, ilagay ang mga mobile number na hiwalay sa kuwit)";
+$lang["messages_phone"] = "Contact number";
+$lang["messages_phone_number_required"] = "Kailangang ilagay ang contact number";
+$lang["messages_phone_placeholder"] = "Ilagay rito ang mobile number...";
+$lang["messages_sms_send"] = "Magpadala ng SMS";
+$lang["messages_successfully_sent"] = "Naipadala ang mensahe sa: ";
+$lang["messages_unsuccessfully_sent"] = "Hindi naipadala ang mensahe sa: ";
