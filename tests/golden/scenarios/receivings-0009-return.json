@@ -1,0 +1,47 @@
+{
+  "family": "receivings",
+  "title": "Receivings return mode: 4 of A sent back to the supplier",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "12.00",
+      "unit_price": "20.00",
+      "stock": "50"
+    },
+    {
+      "key": "B",
+      "cost_price": "3.00",
+      "unit_price": "4.50",
+      "stock": "50"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_mode",
+      "mode": "return"
+    },
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "-4"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

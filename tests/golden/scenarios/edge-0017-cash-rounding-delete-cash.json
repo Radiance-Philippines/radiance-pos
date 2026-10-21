@@ -1,0 +1,45 @@
+{
+  "family": "edge",
+  "title": "Cash rounding (cash decimals 0): a cash payment adds its Cash Adjustment; deleting the cash deletes the adjustment too; then GCash",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "cash_decimals": "0",
+    "cash_rounding_code": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.45",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "delete_payment",
+      "type": "Cash"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

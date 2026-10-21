@@ -1,0 +1,46 @@
+{
+  "family": "discounts",
+  "title": "Discount on a zero-price line (the receipt drops it) and on a priced one",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "25.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

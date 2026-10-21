@@ -1,0 +1,41 @@
+{
+  "family": "edge",
+  "title": "A work order with a cash deposit (a payment type only offered for work orders)",
+  "config": {
+    "invoice_enable": "1",
+    "work_order_enable": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "2500.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "sale_work_order"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash Deposit",
+      "amount": "1000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

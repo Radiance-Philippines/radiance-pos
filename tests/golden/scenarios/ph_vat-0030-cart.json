@@ -1,0 +1,39 @@
+{
+  "family": "ph_vat",
+  "title": "12% VAT jurisdiction (included), the shops' setup: 1234.56 x6, 19.99; paid Cash roundup:1000",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1234.56",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "19.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "6"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:1000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

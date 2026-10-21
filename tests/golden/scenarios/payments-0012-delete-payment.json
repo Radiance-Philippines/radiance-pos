@@ -1,0 +1,43 @@
+{
+  "family": "payments",
+  "title": "Payments: cash 50 taken, deleted, then GCash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "50"
+    },
+    {
+      "op": "delete_payment",
+      "type": "Cash"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

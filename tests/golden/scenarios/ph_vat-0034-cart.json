@@ -1,0 +1,30 @@
+{
+  "family": "ph_vat",
+  "title": "12% VAT jurisdiction (included), the shops' setup: 4.75; paid GCash half + Cash roundup:50",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "4.75",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@half"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:50"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Receive 1,000 units at 1,234.56",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "1000.00",
+      "unit_price": "1234.56"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "1,000"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

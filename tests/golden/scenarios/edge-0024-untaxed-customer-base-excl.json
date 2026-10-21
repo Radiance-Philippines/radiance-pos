@@ -1,0 +1,44 @@
+{
+  "family": "edge",
+  "title": "A customer marked not taxable with a 12% item tax added to the price: no tax charged or saved",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "100.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "taxable": 0
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

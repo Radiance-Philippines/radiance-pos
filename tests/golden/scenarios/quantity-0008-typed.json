@@ -1,0 +1,30 @@
+{
+  "family": "quantity",
+  "title": "Quantity 0, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "12.34",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "0"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

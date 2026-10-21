@@ -1,0 +1,63 @@
+{
+  "family": "dest_multi",
+  "title": "12% VAT added to the price (jurisdiction type 1): 0.01; paid Cash total",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "Philippines",
+        "group": "VAT",
+        "type": 1,
+        "sequence": 10,
+        "cascade": 1
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "12.0000",
+        "rounding": 1
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.01",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

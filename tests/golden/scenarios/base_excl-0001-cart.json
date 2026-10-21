@@ -1,0 +1,93 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 1; GST 12%, State 6%+City 1.5%): 12.50, 2.35, 0.05, 1.00; paid Cash roundup:100",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "12.50",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "2.35",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "State",
+          "percent": "6"
+        },
+        {
+          "name": "City",
+          "percent": "1.5"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "0.05",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "State",
+          "percent": "6"
+        },
+        {
+          "name": "City",
+          "percent": "1.5"
+        }
+      ]
+    },
+    {
+      "key": "D",
+      "unit_price": "1.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "State",
+          "percent": "6"
+        },
+        {
+          "name": "City",
+          "percent": "1.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "family": "returns",
+  "title": "Return where the refund paid out is short of the return total: Complete is offered only once covered",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "-100"
+    },
+    {
+      "op": "complete"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "-12"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

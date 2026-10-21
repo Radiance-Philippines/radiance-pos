@@ -1,0 +1,47 @@
+{
+  "family": "edge",
+  "title": "Receipt line order \"group by category\" (line_sequence 2)",
+  "config": {
+    "line_sequence": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "15.00",
+      "category": "Zeta"
+    },
+    {
+      "key": "B",
+      "unit_price": "25.00",
+      "stock_type": 1,
+      "category": "Alpha"
+    },
+    {
+      "key": "C",
+      "unit_price": "5.00",
+      "category": "Mid"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

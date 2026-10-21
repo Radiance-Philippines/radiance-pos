@@ -1,0 +1,38 @@
+{
+  "family": "sc_pwd",
+  "title": "SC/PWD: SC customer paying by GCash",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1234.56",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

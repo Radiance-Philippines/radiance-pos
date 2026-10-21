@@ -1,0 +1,39 @@
+{
+  "family": "returns",
+  "title": "An exchange in sale mode: one item sold, one returned (quantity -1) on the same sale",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "150.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "49.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "-1"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

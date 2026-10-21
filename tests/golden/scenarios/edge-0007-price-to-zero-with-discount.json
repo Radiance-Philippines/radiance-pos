@@ -1,0 +1,43 @@
+{
+  "family": "edge",
+  "title": "A 10% discounted line whose price is then set to 0: the discount is dropped on the receipt and when saved",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "80.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "20.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "price": "0"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

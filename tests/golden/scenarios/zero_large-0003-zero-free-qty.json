@@ -1,0 +1,25 @@
+{
+  "family": "zero_large",
+  "title": "Zero-price item at quantity 10, paid nothing, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "10"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

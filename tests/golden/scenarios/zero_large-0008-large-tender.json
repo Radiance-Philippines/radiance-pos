@@ -1,0 +1,25 @@
+{
+  "family": "zero_large",
+  "title": "Small sale paid with 1,000,000 cash, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "15.75",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "1000000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

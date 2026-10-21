@@ -1,0 +1,36 @@
+{
+  "family": "quantity",
+  "title": "The same items scanned repeatedly (A five times, B twice): quantities add up on one line",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "5.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "7.25",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A",
+      "times": 5
+    },
+    {
+      "op": "add",
+      "item": "B",
+      "times": 2
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

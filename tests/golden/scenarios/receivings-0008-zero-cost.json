@@ -1,0 +1,38 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Free goods: cost 0.00",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "5.00",
+      "unit_price": "9.00"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "6",
+      "cost": "0.00"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

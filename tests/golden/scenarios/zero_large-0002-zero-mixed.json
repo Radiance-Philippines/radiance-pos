@@ -1,0 +1,39 @@
+{
+  "family": "zero_large",
+  "title": "A zero-price item with a priced one, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "12.50",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

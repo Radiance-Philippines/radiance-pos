@@ -1,0 +1,62 @@
+{
+  "family": "returns",
+  "title": "Return mode, three items (one x2), refunded in cash",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "19.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "1234.56",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "-2"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "-1"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "quantity": "-1"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

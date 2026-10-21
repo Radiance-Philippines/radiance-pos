@@ -1,0 +1,45 @@
+{
+  "family": "base_incl",
+  "title": "Item taxes included in the price (tax decimals 2; VAT 12%+LOCAL 2.5%): 75.50 x5; paid Cash total",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "tax_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "75.50",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "LOCAL",
+          "percent": "2.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "5"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

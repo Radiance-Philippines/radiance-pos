@@ -1,0 +1,98 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 0; GST 12%, VAT 12%+Excise 5%, State 6%+City 1.5%): 7.77 x5, 99.95, 25.00, 9999.99; paid Cash total",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "7.77",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "99.95",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "Excise",
+          "percent": "5"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "25.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "Excise",
+          "percent": "5"
+        }
+      ]
+    },
+    {
+      "key": "D",
+      "unit_price": "9999.99",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "State",
+          "percent": "6"
+        },
+        {
+          "name": "City",
+          "percent": "1.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "5"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

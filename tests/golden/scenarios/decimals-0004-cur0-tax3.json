@@ -1,0 +1,63 @@
+{
+  "family": "decimals",
+  "title": "Currency decimals 0, tax decimals 3 (bcscale 3), item VAT 12% included: 99.95 x5, 7.77 x4; paid Cash roundup:100",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "currency_decimals": "0",
+    "tax_decimals": "3",
+    "cash_decimals": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99.95",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "7.77",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "5"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "4"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

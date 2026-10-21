@@ -1,0 +1,44 @@
+{
+  "family": "rewards",
+  "title": "Rewards: Bronze customer with no points tries to pay with points: refused, cash",
+  "config": {
+    "customer_reward_enable": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "333.33",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "package_id": 2,
+      "points": null
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Reward Points",
+      "amount": "@remaining"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

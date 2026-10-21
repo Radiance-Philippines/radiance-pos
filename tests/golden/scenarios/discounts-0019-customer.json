@@ -1,0 +1,50 @@
+{
+  "family": "discounts",
+  "title": "Customer discount 7.5% (customer chosen before the items)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "discount": "7.5",
+      "discount_type": 0
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "family": "sc_pwd",
+  "title": "SC/PWD: Customer with discount code BNPC (5%)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "5",
+      "discount_type": 0,
+      "discount_code": "BNPC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "4"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

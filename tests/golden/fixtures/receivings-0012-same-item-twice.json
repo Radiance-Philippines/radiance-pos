@@ -1,0 +1,115 @@
+{
+  "id": "receivings-0012-same-item-twice",
+  "family": "receivings",
+  "title": "The same item scanned twice into a receiving",
+  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "00b29ea56935ccc694a5b64894f9d9c279f645de", "application_sha256_16": "158470e3402989e9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
+  "ids": {"item": {"A": 1}, "kit": [], "customer": [], "supplier": [], "giftcard": []},
+  "effective": {
+    "config": {
+      "barcode_formats": "null",
+      "cash_decimals": "2",
+      "cash_rounding_code": "1",
+      "country_codes": "us",
+      "currency_decimals": "2",
+      "currency_symbol": "₱",
+      "customer_reward_enable": "0",
+      "default_receivings_discount": "0",
+      "default_receivings_discount_type": "0",
+      "default_sales_discount": "0",
+      "default_sales_discount_type": "0",
+      "default_tax_category": "1",
+      "default_tax_code": "1",
+      "default_tax_jurisdiction": "1",
+      "invoice_enable": "0",
+      "invoice_type": "invoice",
+      "language_code": "en-US",
+      "last_used_invoice_number": "0",
+      "last_used_quote_number": "0",
+      "last_used_work_order_number": "0",
+      "line_sequence": "",
+      "multi_pack_enabled": "0",
+      "number_locale": "en_PH",
+      "payment_options_order": "cashgcash",
+      "quantity_decimals": "0",
+      "receipt_show_total_discount": "1",
+      "receiving_calculate_average_price": "0",
+      "sales_invoice_format": "{CO}",
+      "sales_quote_format": "Q{QSEQ:6}",
+      "tax_decimals": "2",
+      "tax_included": "0",
+      "thousands_separator": "1",
+      "timezone": "Asia/Hong_Kong",
+      "use_destination_based_tax": "1",
+      "work_order_enable": "0",
+      "work_order_format": "W{WSEQ:6}"
+    },
+    "tax_tables": {
+      "tax_codes": [{"tax_code_id": "1", "tax_code": "DEFAULT", "tax_code_name": "default", "city": "", "state": "", "deleted": "0"}],
+      "tax_categories": [{"tax_category_id": "1", "tax_category": "VAT", "tax_group_sequence": "10", "deleted": "0"}],
+      "tax_jurisdictions": [{"jurisdiction_id": "1", "jurisdiction_name": "Philippines", "tax_group": "VAT", "tax_type": "0", "reporting_authority": "BIR", "tax_group_sequence": "10", "cascade_sequence": "1", "deleted": "0"}],
+      "tax_rates": [{"tax_rate_id": "1", "rate_tax_code_id": "1", "rate_tax_category_id": "1", "rate_jurisdiction_id": "1", "tax_rate": "12.0000", "tax_rounding_code": "1"}]
+    },
+    "reward_packages": [
+      {"package_id": "1", "package_name": "Default", "points_percent": "0"},
+      {"package_id": "2", "package_name": "Bronze", "points_percent": "10"},
+      {"package_id": "3", "package_name": "Silver", "points_percent": "20"},
+      {"package_id": "4", "package_name": "Gold", "points_percent": "30"},
+      {"package_id": "5", "package_name": "Premium", "points_percent": "50"}
+    ]
+  },
+  "steps": [
+    {
+      "op": "recv_add",
+      "input": {"op": "recv_add", "item": "A"},
+      "request": {"route": "receivings/add", "post": {"item": "1"}},
+      "page": {
+        "view": "receivings/receiving",
+        "mode": "receive",
+        "total": "59.9400",
+        "reference": "",
+        "lines": [{"line": "1", "item_id": "1", "quantity": "1", "receiving_quantity": "6.000", "cost": "7.00", "srp": "9.99", "discount": "0", "discount_type": "0", "total": "59.9400"}],
+        "display": {"total": "₱59.94", "lines": [{"cost": "₱7.00", "srp": "₱9.99", "quantity": "1", "total": "₱59.94"}]},
+        "ui": []
+      }
+    },
+    {
+      "op": "recv_add",
+      "input": {"op": "recv_add", "item": "A"},
+      "request": {"route": "receivings/add", "post": {"item": "1"}},
+      "page": {
+        "view": "receivings/receiving",
+        "mode": "receive",
+        "total": "119.8800",
+        "reference": "",
+        "lines": [{"line": "1", "item_id": "1", "quantity": "2", "receiving_quantity": "6.000", "cost": "7.00", "srp": "9.99", "discount": "0", "discount_type": "0", "total": "119.8800"}],
+        "display": {"total": "₱119.88", "lines": [{"cost": "₱7.00", "srp": "₱9.99", "quantity": "2", "total": "₱119.88"}]},
+        "ui": []
+      }
+    },
+    {
+      "op": "recv_complete",
+      "input": {"op": "recv_complete", "payment_type": "Cash", "amount_tendered": ""},
+      "request": {"route": "receivings/complete", "post": {"payment_type": "Cash", "amount_tendered": ""}},
+      "page": {
+        "view": "receivings/receipt",
+        "mode": "receive",
+        "total": "119.8800",
+        "receiving_id": "RECV 1",
+        "payment_type": "Cash",
+        "reference": "",
+        "stock_location": "1",
+        "lines": [{"line": "1", "item_id": "1", "quantity": "2", "receiving_quantity": "6.000", "cost": "7.00", "srp": "9.99", "discount": "0", "discount_type": "0", "total": "119.8800"}],
+        "display": {"total": "₱119.88", "lines": [{"cost": "₱7.00", "srp": "₱9.99", "quantity": "2", "total": "₱119.88"}]}
+      }
+    }
+  ],
+  "db": {
+    "inventory": [{"trans_id": "1", "trans_items": "1", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "RECV 1", "trans_location": "1", "trans_inventory": "12.000"}],
+    "item_quantities": [{"item_id": "1", "location_id": "1", "quantity": "112.000"}],
+    "items": [{"item_id": "1", "cost_price": "7.00", "unit_price": "9.99", "deleted": "0"}],
+    "receivings": [{"receiving_time": "{NOW}", "supplier_id": null, "employee_id": "1", "comment": "", "receiving_id": "1", "payment_type": "Cash", "reference": null}],
+    "receivings_items": [{"receiving_id": "1", "item_id": "1", "description": "", "serialnumber": "", "expiration": null, "line": "1", "quantity_purchased": "2.000", "item_cost_price": "7.00", "item_unit_price": "9.99", "discount": "0.00", "discount_type": "0", "item_location": "1", "receiving_quantity": "6.000"}],
+    "app_config": [{"key": "last_used_invoice_number", "value": "0"}, {"key": "last_used_quote_number", "value": "0"}, {"key": "last_used_work_order_number", "value": "0"}]
+  }
+}

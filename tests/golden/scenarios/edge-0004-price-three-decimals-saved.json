@@ -1,0 +1,30 @@
+{
+  "family": "edge",
+  "title": "A price typed with three decimals (0.125) and saved as it is: the cart, the receipt and the stored price differ",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "price": "0.125",
+      "quantity": "10"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:10"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

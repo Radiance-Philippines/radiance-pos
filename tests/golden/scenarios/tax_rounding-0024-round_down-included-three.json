@@ -1,0 +1,86 @@
+{
+  "family": "tax_rounding",
+  "title": "Tax rounding code 6 (round_down), 10% tax included, tax decimals 2: 10.25, 0.15 x3, 3.35; paid Cash total",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "Tax",
+        "group": "TAX",
+        "type": 0,
+        "sequence": 10,
+        "cascade": 1
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "10.0000",
+        "rounding": 6
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "10.25",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "0.15",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "3.35",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

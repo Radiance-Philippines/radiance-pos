@@ -1,0 +1,32 @@
+{
+  "family": "discounts",
+  "title": "Line discount: Fixed 5.55 per unit on 12.34 x2, the shops' VAT setup, paid cash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "12.34",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2",
+      "discount": "5.55",
+      "discount_type": 1
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

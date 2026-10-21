@@ -1,0 +1,57 @@
+{
+  "family": "cash_rounding",
+  "title": "Cash rounding code 1 (half_up), cash decimals -1 (to tens): 1234.56 + 7.77 x3, paid 1,300 cash",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "cash_rounding_code": "1",
+    "cash_decimals": "-1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1234.56",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "7.77",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "1300"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "family": "returns",
+  "title": "Return of an item that was deleted from the catalogue (OSPOS undeletes it)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "500.00",
+      "cost_price": "1.00",
+      "deleted": 1
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "family": "edge",
+  "title": "Items and a payment entered, then the sale cancelled: nothing is saved, stock untouched",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "200"
+    },
+    {
+      "op": "cancel"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

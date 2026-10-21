@@ -1,0 +1,44 @@
+{
+  "family": "edge",
+  "title": "Receipt line order \"group by type\" (line_sequence 1): a service item and stock items",
+  "config": {
+    "line_sequence": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "15.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "25.00",
+      "stock_type": 1
+    },
+    {
+      "key": "C",
+      "unit_price": "5.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

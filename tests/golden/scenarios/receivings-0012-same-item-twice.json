@@ -1,0 +1,27 @@
+{
+  "family": "receivings",
+  "title": "The same item scanned twice into a receiving",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "7.00",
+      "unit_price": "9.99",
+      "receiving_quantity": "6"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

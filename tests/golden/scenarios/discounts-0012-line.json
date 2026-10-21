@@ -1,0 +1,32 @@
+{
+  "family": "discounts",
+  "title": "Line discount: Fixed discount above the price (line total below 0), the shops' VAT setup, paid cash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "10.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2",
+      "discount": "15",
+      "discount_type": 1
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

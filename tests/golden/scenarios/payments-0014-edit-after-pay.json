@@ -1,0 +1,44 @@
+{
+  "family": "payments",
+  "title": "Payments: paid exactly, then a quantity changed (OSPOS drops the payments), then paid again",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

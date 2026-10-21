@@ -1,0 +1,32 @@
+{
+  "family": "edge",
+  "title": "Thousands separator switched off: a price typed as 1,234.50 and a payment typed as 2,000",
+  "config": {
+    "thousands_separator": ""
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "999.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "price": "1,234.50"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "2,000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

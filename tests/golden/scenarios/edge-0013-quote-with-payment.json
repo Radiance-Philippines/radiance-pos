@@ -1,0 +1,40 @@
+{
+  "family": "edge",
+  "title": "A quote with a cash payment taken: the payment is saved with the (suspended) quote",
+  "config": {
+    "invoice_enable": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "500.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "sale_quote"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

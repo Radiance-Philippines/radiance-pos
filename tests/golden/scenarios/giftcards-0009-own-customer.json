@@ -1,0 +1,54 @@
+{
+  "family": "giftcards",
+  "title": "Gift card: card belonging to the customer of the sale",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "75.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "giftcards": [
+    {
+      "number": "1001",
+      "value": "500.00",
+      "customer": "C"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C"
+    },
+    {
+      "key": "D"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Gift Card",
+      "giftcard": "1001"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "family": "discounts",
+  "title": "Line discount: Fixed 100 on 1000.00 and 10% on 560.00, the shops' VAT setup, paid cash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1000.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "560.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "100",
+      "discount_type": 1
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

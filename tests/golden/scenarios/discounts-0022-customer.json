@@ -1,0 +1,52 @@
+{
+  "family": "discounts",
+  "title": "Customer discount 3 fixed (customer chosen after the items; the first line already has 5%)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "discount": "3",
+      "discount_type": 1
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2",
+      "discount": "5",
+      "discount_type": 0
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

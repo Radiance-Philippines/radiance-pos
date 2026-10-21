@@ -1,0 +1,31 @@
+{
+  "family": "discounts",
+  "title": "Line discount: Percent 10.555 (more decimals than shown), the shops' VAT setup, paid cash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "88.88",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "10.555",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

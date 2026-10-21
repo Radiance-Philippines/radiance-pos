@@ -1,0 +1,108 @@
+{
+  "family": "zero_large",
+  "title": "Eight different cheap lines (0.05 .. 0.99), the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.05",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "0.10",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "0.25",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "D",
+      "unit_price": "0.33",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "E",
+      "unit_price": "0.50",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "F",
+      "unit_price": "0.67",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "G",
+      "unit_price": "0.75",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "H",
+      "unit_price": "0.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "add",
+      "item": "E"
+    },
+    {
+      "op": "add",
+      "item": "F"
+    },
+    {
+      "op": "add",
+      "item": "G"
+    },
+    {
+      "op": "add",
+      "item": "H"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "quantity": "3"
+    },
+    {
+      "op": "edit",
+      "line": 6,
+      "quantity": "3"
+    },
+    {
+      "op": "edit",
+      "line": 8,
+      "quantity": "7"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:10"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

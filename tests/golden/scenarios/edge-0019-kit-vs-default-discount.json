@@ -1,0 +1,49 @@
+{
+  "family": "edge",
+  "title": "Default sales discount 10% and a kit discount of 5%: the larger percent applies to the kit",
+  "config": {
+    "default_sales_discount": "10",
+    "default_sales_discount_type": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "100.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "60.00"
+    }
+  ],
+  "kits": [
+    {
+      "key": "K",
+      "discount": "5",
+      "discount_type": 0,
+      "components": [
+        {
+          "item": "A",
+          "quantity": "1"
+        },
+        {
+          "item": "B",
+          "quantity": "2"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "kit": "K"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

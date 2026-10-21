@@ -1,0 +1,40 @@
+{
+  "family": "giftcards",
+  "title": "Gift card: card number that does not exist: refused, paid in cash",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "75.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Gift Card",
+      "giftcard": "1001"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

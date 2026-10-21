@@ -1,0 +1,107 @@
+{
+  "family": "dest_multi",
+  "title": "Tax categories: VAT 12% (category 1), zero-rated 0% (category 2), exempt (category 3, no rate); an item without a category takes the default: 123.45, 12.50 x5, 9999.99; paid Cash total",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      },
+      {
+        "id": 2,
+        "name": "ZERO",
+        "sequence": 10
+      },
+      {
+        "id": 3,
+        "name": "EXEMPT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "Philippines",
+        "group": "VAT",
+        "type": 0,
+        "sequence": 10,
+        "cascade": 1
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "12.0000",
+        "rounding": 1
+      },
+      {
+        "id": 2,
+        "code": 1,
+        "category": 2,
+        "jurisdiction": 1,
+        "rate": "0.0000",
+        "rounding": 1
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "123.45",
+      "cost_price": "1.00",
+      "tax_category_id": 2
+    },
+    {
+      "key": "B",
+      "unit_price": "12.50",
+      "cost_price": "1.00",
+      "tax_category_id": 2
+    },
+    {
+      "key": "C",
+      "unit_price": "9999.99",
+      "cost_price": "1.00",
+      "tax_category_id": 2
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "5"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

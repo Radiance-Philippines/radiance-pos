@@ -1,0 +1,42 @@
+{
+  "family": "payments",
+  "title": "Payments: Debit card 100 and credit card for the rest (payment options cash, debit, credit); sale of 112.00 + 45.45 on the shops' VAT setup",
+  "config": {
+    "payment_options_order": "cashdebitcredit"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Debit Card",
+      "amount": "100"
+    },
+    {
+      "op": "pay",
+      "type": "Credit Card",
+      "amount": "@remaining"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

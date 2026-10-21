@@ -1,0 +1,117 @@
+{
+  "family": "dest_multi",
+  "title": "Destination tax by customer tax code: EXPORT customer (0%) in sale mode: the shop default code applies",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      },
+      {
+        "id": 2,
+        "code": "EXPORT",
+        "name": "export",
+        "city": "",
+        "state": ""
+      },
+      {
+        "id": 3,
+        "code": "MAKATI",
+        "name": "makati",
+        "city": "Makati",
+        "state": "NCR"
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "Philippines",
+        "group": "VAT",
+        "type": 0,
+        "sequence": 10,
+        "cascade": 1
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "12.0000",
+        "rounding": 1
+      },
+      {
+        "id": 2,
+        "code": 2,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "0.0000",
+        "rounding": 1
+      },
+      {
+        "id": 3,
+        "code": 3,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "5.0000",
+        "rounding": 1
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "sales_tax_code_id": 2
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

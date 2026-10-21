@@ -1,0 +1,766 @@
+{
+  "id": "base_excl-0015-cart",
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 4; untaxed, Tax 0.5%, Sales 8.25%): 9.99, 9.99 x2, 123.45 x4, 49.99 x5; paid Cash roundup:100",
+  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "00b29ea56935ccc694a5b64894f9d9c279f645de", "application_sha256_16": "158470e3402989e9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
+  "ids": {"item": {"A": 1, "B": 2, "C": 3, "D": 4}, "kit": [], "customer": [], "supplier": [], "giftcard": []},
+  "effective": {
+    "config": {
+      "barcode_formats": "null",
+      "cash_decimals": "2",
+      "cash_rounding_code": "1",
+      "country_codes": "us",
+      "currency_decimals": "2",
+      "currency_symbol": "₱",
+      "customer_reward_enable": "0",
+      "default_receivings_discount": "0",
+      "default_receivings_discount_type": "0",
+      "default_sales_discount": "0",
+      "default_sales_discount_type": "0",
+      "default_tax_category": "1",
+      "default_tax_code": "1",
+      "default_tax_jurisdiction": "1",
+      "invoice_enable": "0",
+      "invoice_type": "invoice",
+      "language_code": "en-US",
+      "last_used_invoice_number": "0",
+      "last_used_quote_number": "0",
+      "last_used_work_order_number": "0",
+      "line_sequence": "",
+      "multi_pack_enabled": "0",
+      "number_locale": "en_PH",
+      "payment_options_order": "cashgcash",
+      "quantity_decimals": "0",
+      "receipt_show_total_discount": "1",
+      "receiving_calculate_average_price": "0",
+      "sales_invoice_format": "{CO}",
+      "sales_quote_format": "Q{QSEQ:6}",
+      "tax_decimals": "4",
+      "tax_included": "0",
+      "thousands_separator": "1",
+      "timezone": "Asia/Hong_Kong",
+      "use_destination_based_tax": "0",
+      "work_order_enable": "0",
+      "work_order_format": "W{WSEQ:6}"
+    },
+    "tax_tables": {
+      "tax_codes": [{"tax_code_id": "1", "tax_code": "DEFAULT", "tax_code_name": "default", "city": "", "state": "", "deleted": "0"}],
+      "tax_categories": [{"tax_category_id": "1", "tax_category": "VAT", "tax_group_sequence": "10", "deleted": "0"}],
+      "tax_jurisdictions": [{"jurisdiction_id": "1", "jurisdiction_name": "Philippines", "tax_group": "VAT", "tax_type": "0", "reporting_authority": "BIR", "tax_group_sequence": "10", "cascade_sequence": "1", "deleted": "0"}],
+      "tax_rates": [{"tax_rate_id": "1", "rate_tax_code_id": "1", "rate_tax_category_id": "1", "rate_jurisdiction_id": "1", "tax_rate": "12.0000", "tax_rounding_code": "1"}]
+    },
+    "reward_packages": [
+      {"package_id": "1", "package_name": "Default", "points_percent": "0"},
+      {"package_id": "2", "package_name": "Bronze", "points_percent": "10"},
+      {"package_id": "3", "package_name": "Silver", "points_percent": "20"},
+      {"package_id": "4", "package_name": "Gold", "points_percent": "30"},
+      {"package_id": "5", "package_name": "Premium", "points_percent": "50"}
+    ]
+  },
+  "steps": [
+    {
+      "op": "add",
+      "input": {"op": "add", "item": "A"},
+      "request": {"route": "sales/add", "post": {"item": "1"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "9.990000",
+        "tax_exclusive_subtotal": "9.990000",
+        "discount": "0",
+        "prediscount_subtotal": "9.990000",
+        "total": "9.990000",
+        "non_cash_total": "9.990000",
+        "cash_total": "9.990000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "1",
+        "total_units": "1",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [{"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"}],
+        "taxes": [],
+        "payments": [],
+        "display": {
+          "subtotal": "₱9.99",
+          "total": "₱9.99",
+          "non_cash_total": "₱9.99",
+          "cash_total": "₱9.99",
+          "prediscount_subtotal": "₱9.99",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": [],
+          "lines": [{"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}],
+          "payments": []
+        },
+        "item_taxes": [],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {"cart_types": {"1": "quantity integer, price string, discount string, total string, discounted_total string"}}
+    },
+    {
+      "op": "add",
+      "input": {"op": "add", "item": "B"},
+      "request": {"route": "sales/add", "post": {"item": "2"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "19.980000",
+        "tax_exclusive_subtotal": "19.980000",
+        "discount": "0",
+        "prediscount_subtotal": "19.980000",
+        "total": "20.030000",
+        "non_cash_total": "20.030000",
+        "cash_total": "20.030000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "2",
+        "total_units": "2",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [{"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "9.990000", "sale_tax_amount": "0.05", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}],
+        "payments": [],
+        "display": {
+          "subtotal": "₱19.98",
+          "total": "₱20.03",
+          "non_cash_total": "₱20.03",
+          "cash_total": "₱20.03",
+          "prediscount_subtotal": "₱19.98",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["0.5% Tax ₱0.05"],
+          "lines": [{"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}, {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}],
+          "payments": []
+        },
+        "item_taxes": [{"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.05", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {"cart_types": {"1": "quantity integer, price string, discount string, total string, discounted_total string", "2": "quantity integer, price string, discount string, total string, discounted_total string"}}
+    },
+    {
+      "op": "add",
+      "input": {"op": "add", "item": "C"},
+      "request": {"route": "sales/add", "post": {"item": "3"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "143.430000",
+        "tax_exclusive_subtotal": "143.430000",
+        "discount": "0",
+        "prediscount_subtotal": "143.430000",
+        "total": "143.480000",
+        "non_cash_total": "143.480000",
+        "cash_total": "143.480000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "3",
+        "total_units": "3",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "1", "price": "123.45", "discount": "0", "discount_type": "0", "total": "123.450000", "discounted_total": "123.450000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"}
+        ],
+        "taxes": [{"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "9.990000", "sale_tax_amount": "0.05", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}],
+        "payments": [],
+        "display": {
+          "subtotal": "₱143.43",
+          "total": "₱143.48",
+          "non_cash_total": "₱143.48",
+          "cash_total": "₱143.48",
+          "prediscount_subtotal": "₱143.43",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["0.5% Tax ₱0.05"],
+          "lines": [{"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}, {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}, {"price": "₱123.45", "quantity": "1", "total": "₱123.45", "discounted_total": "₱123.45"}],
+          "payments": []
+        },
+        "item_taxes": [{"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.05", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {
+        "cart_types": {"1": "quantity integer, price string, discount string, total string, discounted_total string", "2": "quantity integer, price string, discount string, total string, discounted_total string", "3": "quantity integer, price string, discount string, total string, discounted_total string"}
+      }
+    },
+    {
+      "op": "add",
+      "input": {"op": "add", "item": "D"},
+      "request": {"route": "sales/add", "post": {"item": "4"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "193.420000",
+        "tax_exclusive_subtotal": "193.420000",
+        "discount": "0",
+        "prediscount_subtotal": "193.420000",
+        "total": "197.590000",
+        "non_cash_total": "197.590000",
+        "cash_total": "197.590000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "4",
+        "total_units": "4",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "1", "price": "123.45", "discount": "0", "discount_type": "0", "total": "123.450000", "discounted_total": "123.450000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "1", "price": "49.99", "discount": "0", "discount_type": "0", "total": "49.990000", "discounted_total": "49.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "49.990000", "sale_tax_amount": "4.12", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "9.990000", "sale_tax_amount": "0.05", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [],
+        "display": {
+          "subtotal": "₱193.42",
+          "total": "₱197.59",
+          "non_cash_total": "₱197.59",
+          "cash_total": "₱197.59",
+          "prediscount_subtotal": "₱193.42",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱4.12", "0.5% Tax ₱0.05"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱123.45", "quantity": "1", "total": "₱123.45", "discounted_total": "₱123.45"},
+            {"price": "₱49.99", "quantity": "1", "total": "₱49.99", "discounted_total": "₱49.99"}
+          ],
+          "payments": []
+        },
+        "item_taxes": [
+          {"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.05", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+          {"line": "4", "item_id": "4", "name": "Sales", "percent": "8.250", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "4.1242", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+        ],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {
+        "cart_types": {
+          "1": "quantity integer, price string, discount string, total string, discounted_total string",
+          "2": "quantity integer, price string, discount string, total string, discounted_total string",
+          "3": "quantity integer, price string, discount string, total string, discounted_total string",
+          "4": "quantity integer, price string, discount string, total string, discounted_total string"
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "input": {"op": "edit", "line": 2, "quantity": "2"},
+      "request": {"route": "sales/edit_item/2", "post": {"description": "", "serialnumber": "", "price": "9.99", "quantity": "2", "discount": "0.00", "location": "1"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "203.410000",
+        "tax_exclusive_subtotal": "203.410000",
+        "discount": "0",
+        "prediscount_subtotal": "203.410000",
+        "total": "207.630000",
+        "non_cash_total": "207.630000",
+        "cash_total": "207.630000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "4",
+        "total_units": "5",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "2", "price": "9.99", "discount": "0", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "1", "price": "123.45", "discount": "0", "discount_type": "0", "total": "123.450000", "discounted_total": "123.450000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "1", "price": "49.99", "discount": "0", "discount_type": "0", "total": "49.990000", "discounted_total": "49.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "49.990000", "sale_tax_amount": "4.12", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "19.980000", "sale_tax_amount": "0.1", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [],
+        "display": {
+          "subtotal": "₱203.41",
+          "total": "₱207.63",
+          "non_cash_total": "₱207.63",
+          "cash_total": "₱207.63",
+          "prediscount_subtotal": "₱203.41",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱4.12", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱123.45", "quantity": "1", "total": "₱123.45", "discounted_total": "₱123.45"},
+            {"price": "₱49.99", "quantity": "1", "total": "₱49.99", "discounted_total": "₱49.99"}
+          ],
+          "payments": []
+        },
+        "item_taxes": [
+          {"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.0999", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+          {"line": "4", "item_id": "4", "name": "Sales", "percent": "8.250", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "4.1242", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+        ],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {
+        "cart_types": {
+          "1": "quantity integer, price string, discount string, total string, discounted_total string",
+          "2": "quantity double, price double, discount double, total string, discounted_total string",
+          "3": "quantity integer, price string, discount string, total string, discounted_total string",
+          "4": "quantity integer, price string, discount string, total string, discounted_total string"
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "input": {"op": "edit", "line": 3, "quantity": "4"},
+      "request": {"route": "sales/edit_item/3", "post": {"description": "", "serialnumber": "", "price": "123.45", "quantity": "4", "discount": "0.00", "location": "1"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "573.760000",
+        "tax_exclusive_subtotal": "573.760000",
+        "discount": "0",
+        "prediscount_subtotal": "573.760000",
+        "total": "577.980000",
+        "non_cash_total": "577.980000",
+        "cash_total": "577.980000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "4",
+        "total_units": "8",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "2", "price": "9.99", "discount": "0", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "4", "price": "123.45", "discount": "0", "discount_type": "0", "total": "493.800000", "discounted_total": "493.800000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "1", "price": "49.99", "discount": "0", "discount_type": "0", "total": "49.990000", "discounted_total": "49.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "49.990000", "sale_tax_amount": "4.12", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "19.980000", "sale_tax_amount": "0.1", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [],
+        "display": {
+          "subtotal": "₱573.76",
+          "total": "₱577.98",
+          "non_cash_total": "₱577.98",
+          "cash_total": "₱577.98",
+          "prediscount_subtotal": "₱573.76",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱4.12", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱123.45", "quantity": "4", "total": "₱493.80", "discounted_total": "₱493.80"},
+            {"price": "₱49.99", "quantity": "1", "total": "₱49.99", "discounted_total": "₱49.99"}
+          ],
+          "payments": []
+        },
+        "item_taxes": [
+          {"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.0999", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+          {"line": "4", "item_id": "4", "name": "Sales", "percent": "8.250", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "4.1242", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+        ],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {
+        "cart_types": {
+          "1": "quantity integer, price string, discount string, total string, discounted_total string",
+          "2": "quantity double, price double, discount double, total string, discounted_total string",
+          "3": "quantity double, price double, discount double, total string, discounted_total string",
+          "4": "quantity integer, price string, discount string, total string, discounted_total string"
+        }
+      }
+    },
+    {
+      "op": "edit",
+      "input": {"op": "edit", "line": 4, "quantity": "5"},
+      "request": {"route": "sales/edit_item/4", "post": {"description": "", "serialnumber": "", "price": "49.99", "quantity": "5", "discount": "0.00", "location": "1"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "773.720000",
+        "tax_exclusive_subtotal": "773.720000",
+        "discount": "0",
+        "prediscount_subtotal": "773.720000",
+        "total": "794.440000",
+        "non_cash_total": "794.440000",
+        "cash_total": "794.440000",
+        "amount_due": "0",
+        "non_cash_amount_due": "0",
+        "cash_amount_due": "0",
+        "amount_change": "0",
+        "payments_total": "0",
+        "payments_cover_total": "",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "4",
+        "total_units": "12",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "warning": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "2", "price": "9.99", "discount": "0", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "4", "price": "123.45", "discount": "0", "discount_type": "0", "total": "493.800000", "discounted_total": "493.800000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "5", "price": "49.99", "discount": "0", "discount_type": "0", "total": "249.950000", "discounted_total": "249.950000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "249.950000", "sale_tax_amount": "20.62", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "19.980000", "sale_tax_amount": "0.1", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [],
+        "display": {
+          "subtotal": "₱773.72",
+          "total": "₱794.44",
+          "non_cash_total": "₱794.44",
+          "cash_total": "₱794.44",
+          "prediscount_subtotal": "₱773.72",
+          "payments_total": "₱0.00",
+          "amount_due": "₱0.00",
+          "cash_amount_due": "₱0.00",
+          "amount_change": "₱0.00",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱20.62", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱123.45", "quantity": "4", "total": "₱493.80", "discounted_total": "₱493.80"},
+            {"price": "₱49.99", "quantity": "5", "total": "₱249.95", "discounted_total": "₱249.95"}
+          ],
+          "payments": []
+        },
+        "item_taxes": [
+          {"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.0999", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+          {"line": "4", "item_id": "4", "name": "Sales", "percent": "8.250", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "20.6209", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+        ],
+        "ui": {"amount_tendered": "0.00", "amount_tendered_cash_mode": "0.00", "complete_offered": false}
+      },
+      "session": {
+        "cart_types": {
+          "1": "quantity integer, price string, discount string, total string, discounted_total string",
+          "2": "quantity double, price double, discount double, total string, discounted_total string",
+          "3": "quantity double, price double, discount double, total string, discounted_total string",
+          "4": "quantity double, price double, discount double, total string, discounted_total string"
+        }
+      }
+    },
+    {
+      "op": "pay",
+      "input": {"op": "pay", "type": "Cash", "amount": "@roundup:100"},
+      "request": {"route": "sales/add_payment", "post": {"payment_type": "Cash", "amount_tendered": "800.00"}},
+      "page": {
+        "view": "sales/register",
+        "mode": "sale",
+        "subtotal": "773.720000",
+        "tax_exclusive_subtotal": "773.720000",
+        "discount": "0",
+        "prediscount_subtotal": "773.720000",
+        "total": "794.440000",
+        "non_cash_total": "794.440000",
+        "cash_total": "794.440000",
+        "amount_due": "-5.560000",
+        "non_cash_amount_due": "-5.560000",
+        "cash_amount_due": "-5.560000",
+        "amount_change": "5.56",
+        "payments_total": "800.000000",
+        "payments_cover_total": "1",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "item_count": "4",
+        "total_units": "12",
+        "selected_payment_type": "",
+        "invoice_number": "{CO}",
+        "quote_number": "",
+        "work_order_number": "",
+        "price_work_orders": "",
+        "pos_mode": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "2", "price": "9.99", "discount": "0", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "4", "price": "123.45", "discount": "0", "discount_type": "0", "total": "493.800000", "discounted_total": "493.800000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "5", "price": "49.99", "discount": "0", "discount_type": "0", "total": "249.950000", "discounted_total": "249.950000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "249.950000", "sale_tax_amount": "20.62", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "19.980000", "sale_tax_amount": "0.1", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "800", "cash_refund": "0", "cash_adjustment": "0"}],
+        "display": {
+          "subtotal": "₱773.72",
+          "total": "₱794.44",
+          "non_cash_total": "₱794.44",
+          "cash_total": "₱794.44",
+          "prediscount_subtotal": "₱773.72",
+          "payments_total": "₱800.00",
+          "amount_due": "-₱5.56",
+          "cash_amount_due": "-₱5.56",
+          "amount_change": "₱5.56",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱20.62", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱123.45", "quantity": "4", "total": "₱493.80", "discounted_total": "₱493.80"},
+            {"price": "₱49.99", "quantity": "5", "total": "₱249.95", "discounted_total": "₱249.95"}
+          ],
+          "payments": ["Cash -₱800.00"]
+        },
+        "item_taxes": [
+          {"line": "2", "item_id": "2", "name": "Tax", "percent": "0.500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.0999", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+          {"line": "4", "item_id": "4", "name": "Sales", "percent": "8.250", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "20.6209", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+        ],
+        "ui": {"amount_tendered": "-5.56", "amount_tendered_cash_mode": "-5.56", "complete_offered": true}
+      },
+      "session": {
+        "cart_types": {
+          "1": "quantity integer, price string, discount string, total string, discounted_total string",
+          "2": "quantity double, price double, discount double, total string, discounted_total string",
+          "3": "quantity double, price double, discount double, total string, discounted_total string",
+          "4": "quantity double, price double, discount double, total string, discounted_total string"
+        },
+        "payment_types": {"Cash": "payment_amount double, cash_refund integer"}
+      }
+    },
+    {
+      "op": "complete",
+      "input": {"op": "complete"},
+      "request": {"route": "sales/complete", "post": {}},
+      "page": {
+        "view": "sales/receipt",
+        "subtotal": "773.720000",
+        "discount": "0",
+        "discount_code": "",
+        "prediscount_subtotal": "773.720000",
+        "total": "794.440000",
+        "non_cash_total": "794.440000",
+        "cash_total": "794.440000",
+        "amount_due": "-5.560000",
+        "non_cash_amount_due": "-5.560000",
+        "cash_amount_due": "-5.560000",
+        "amount_change": "5.56",
+        "payments_total": "800.000000",
+        "payments_cover_total": "1",
+        "cash_rounding": "0",
+        "cash_mode": "0",
+        "invoice_number": "",
+        "quote_number": "",
+        "work_order_number": "",
+        "sale_id": "POS 1",
+        "sale_id_num": "1",
+        "sale_status": "0",
+        "cur_giftcard_value": "",
+        "cur_rewards_value": "",
+        "price_work_orders": "",
+        "print_price_info": "1",
+        "lines": [
+          {"line": "1", "item_id": "1", "quantity": "1", "price": "9.99", "discount": "0", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "2", "quantity": "2", "price": "9.99", "discount": "0", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "3", "item_id": "3", "quantity": "4", "price": "123.45", "discount": "0", "discount_type": "0", "total": "493.800000", "discounted_total": "493.800000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "4", "item_id": "4", "quantity": "5", "price": "49.99", "discount": "0", "discount_type": "0", "total": "249.950000", "discounted_total": "249.950000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "X825-Sales", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.250", "sale_tax_basis": "249.950000", "sale_tax_amount": "20.62", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "X05-Tax", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.500", "sale_tax_basis": "19.980000", "sale_tax_amount": "0.1", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "800", "cash_refund": "5.56", "cash_adjustment": "0"}],
+        "display": {
+          "subtotal": "₱773.72",
+          "total": "₱794.44",
+          "non_cash_total": "₱794.44",
+          "cash_total": "₱794.44",
+          "prediscount_subtotal": "₱773.72",
+          "payments_total": "₱800.00",
+          "amount_due": "-₱5.56",
+          "cash_amount_due": "-₱5.56",
+          "amount_change": "₱5.56",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱20.62", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱123.45", "quantity": "4", "total": "₱493.80", "discounted_total": "₱493.80"},
+            {"price": "₱49.99", "quantity": "5", "total": "₱249.95", "discounted_total": "₱249.95"}
+          ],
+          "payments": ["Cash -₱800.00"]
+        }
+      },
+      "reprint": {
+        "view": "sales/receipt",
+        "subtotal": "773.720000",
+        "discount": "0",
+        "discount_code": "",
+        "prediscount_subtotal": "773.720000",
+        "total": "794.440000",
+        "non_cash_total": "794.440000",
+        "cash_total": "794.440000",
+        "amount_due": "-5.560000",
+        "non_cash_amount_due": "-5.560000",
+        "cash_amount_due": "-5.560000",
+        "amount_change": "5.56",
+        "payments_total": "800.000000",
+        "payments_cover_total": "1",
+        "cash_mode": "0",
+        "selected_payment_type": "",
+        "invoice_number": "",
+        "quote_number": "",
+        "sale_id": "#1",
+        "sale_id_num": "1",
+        "sale_status": "0",
+        "price_work_orders": "",
+        "lines": [
+          {"line": "1", "item_id": "4", "quantity": "5.000", "price": "49.99", "discount": "0.00", "discount_type": "0", "total": "249.950000", "discounted_total": "249.950000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "2", "item_id": "3", "quantity": "4.000", "price": "123.45", "discount": "0.00", "discount_type": "0", "total": "493.800000", "discounted_total": "493.800000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "3", "item_id": "2", "quantity": "2.000", "price": "9.99", "discount": "0.00", "discount_type": "0", "total": "19.980000", "discounted_total": "19.980000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
+          {"line": "4", "item_id": "1", "quantity": "1.000", "price": "9.99", "discount": "0.00", "discount_type": "0", "total": "9.990000", "discounted_total": "9.990000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"}
+        ],
+        "taxes": [
+          {"key": "0", "tax_group": "Sales", "name": "Sales", "tax_type": "1", "tax_rate": "8.2500", "sale_tax_basis": "249.9500", "sale_tax_amount": "20.6200", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""},
+          {"key": "1", "tax_group": "Tax", "name": "Tax", "tax_type": "1", "tax_rate": "0.5000", "sale_tax_basis": "19.9800", "sale_tax_amount": "0.1000", "print_sequence": "1", "rounding_code": "1", "sales_tax_code_id": "", "jurisdiction_id": "", "tax_category_id": ""}
+        ],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "800.00", "cash_refund": "0", "cash_adjustment": "0"}],
+        "display": {
+          "subtotal": "₱773.72",
+          "total": "₱794.44",
+          "non_cash_total": "₱794.44",
+          "cash_total": "₱794.44",
+          "prediscount_subtotal": "₱773.72",
+          "payments_total": "₱800.00",
+          "amount_due": "-₱5.56",
+          "cash_amount_due": "-₱5.56",
+          "amount_change": "₱5.56",
+          "discount_negated": "₱0.00",
+          "taxes": ["8.25% Sales ₱20.62", "0.5% Tax ₱0.10"],
+          "lines": [
+            {"price": "₱49.99", "quantity": "5", "total": "₱249.95", "discounted_total": "₱249.95"},
+            {"price": "₱123.45", "quantity": "4", "total": "₱493.80", "discounted_total": "₱493.80"},
+            {"price": "₱9.99", "quantity": "2", "total": "₱19.98", "discounted_total": "₱19.98"},
+            {"price": "₱9.99", "quantity": "1", "total": "₱9.99", "discounted_total": "₱9.99"}
+          ],
+          "payments": ["Cash -₱800.00"]
+        }
+      },
+      "takings": {"sale_id": "1", "sale_status": "0", "invoice_number": null, "quote_number": null, "customer_id": null, "cash_adjustment": "0.00", "cash_refund": "5.56", "amount_due": "794.44", "amount_tendered": "800.00", "change_due": "5.56", "payment_type": "Cash 794.44"}
+    }
+  ],
+  "db": {
+    "sales": [{"sale_time": "{NOW}", "customer_id": null, "employee_id": "1", "comment": "", "invoice_number": null, "quote_number": null, "sale_id": "1", "sale_status": "0", "dinner_table_id": null, "work_order_number": null, "sale_type": "0"}],
+    "sales_items": [
+      {"sale_id": "1", "item_id": "1", "description": "", "serialnumber": "", "line": "1", "quantity_purchased": "1.000", "item_cost_price": "1.00", "item_unit_price": "9.99", "discount": "0.00", "discount_type": "0", "item_location": "1", "print_option": "0"},
+      {"sale_id": "1", "item_id": "2", "description": "", "serialnumber": "", "line": "2", "quantity_purchased": "2.000", "item_cost_price": "1.00", "item_unit_price": "9.99", "discount": "0.00", "discount_type": "0", "item_location": "1", "print_option": "0"},
+      {"sale_id": "1", "item_id": "3", "description": "", "serialnumber": "", "line": "3", "quantity_purchased": "4.000", "item_cost_price": "1.00", "item_unit_price": "123.45", "discount": "0.00", "discount_type": "0", "item_location": "1", "print_option": "0"},
+      {"sale_id": "1", "item_id": "4", "description": "", "serialnumber": "", "line": "4", "quantity_purchased": "5.000", "item_cost_price": "1.00", "item_unit_price": "49.99", "discount": "0.00", "discount_type": "0", "item_location": "1", "print_option": "0"}
+    ],
+    "sales_items_taxes": [
+      {"sale_id": "1", "item_id": "2", "line": "2", "name": "Tax", "percent": "0.5000", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "0.0999", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null},
+      {"sale_id": "1", "item_id": "4", "line": "4", "name": "Sales", "percent": "8.2500", "tax_type": "1", "rounding_code": "1", "cascade_sequence": "0", "item_tax_amount": "20.6209", "sales_tax_code_id": null, "jurisdiction_id": null, "tax_category_id": null}
+    ],
+    "sales_taxes": [
+      {"sales_taxes_id": "1", "sale_id": "1", "jurisdiction_id": null, "tax_category_id": null, "tax_type": "1", "tax_group": "Sales", "sale_tax_basis": "249.9500", "sale_tax_amount": "20.6200", "print_sequence": "1", "name": "Sales", "tax_rate": "8.2500", "sales_tax_code_id": null, "rounding_code": "1"},
+      {"sales_taxes_id": "2", "sale_id": "1", "jurisdiction_id": null, "tax_category_id": null, "tax_type": "1", "tax_group": "Tax", "sale_tax_basis": "19.9800", "sale_tax_amount": "0.1000", "print_sequence": "1", "name": "Tax", "tax_rate": "0.5000", "sales_tax_code_id": null, "rounding_code": "1"}
+    ],
+    "sales_payments": [{"payment_id": "1", "sale_id": "1", "payment_type": "Cash", "payment_amount": "800.00", "cash_refund": "5.56", "cash_adjustment": "0", "employee_id": "1", "payment_time": "{NOW}", "reference_code": ""}],
+    "inventory": [
+      {"trans_id": "1", "trans_items": "1", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-1.000"},
+      {"trans_id": "2", "trans_items": "2", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-2.000"},
+      {"trans_id": "3", "trans_items": "3", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-4.000"},
+      {"trans_id": "4", "trans_items": "4", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-5.000"}
+    ],
+    "item_quantities": [{"item_id": "1", "location_id": "1", "quantity": "99.000"}, {"item_id": "2", "location_id": "1", "quantity": "98.000"}, {"item_id": "3", "location_id": "1", "quantity": "96.000"}, {"item_id": "4", "location_id": "1", "quantity": "95.000"}],
+    "items": [{"item_id": "1", "cost_price": "1.00", "unit_price": "9.99", "deleted": "0"}, {"item_id": "2", "cost_price": "1.00", "unit_price": "9.99", "deleted": "0"}, {"item_id": "3", "cost_price": "1.00", "unit_price": "123.45", "deleted": "0"}, {"item_id": "4", "cost_price": "1.00", "unit_price": "49.99", "deleted": "0"}],
+    "app_config": [{"key": "last_used_invoice_number", "value": "0"}, {"key": "last_used_quote_number", "value": "0"}, {"key": "last_used_work_order_number", "value": "0"}]
+  }
+}
