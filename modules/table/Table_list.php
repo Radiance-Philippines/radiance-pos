@@ -1,0 +1,491 @@
+<?php
+/**
+ * A list screen's table, drawn on the server: RadOSPOS's bootstrap-table lists (public/js/manage_tables.js,
+ * helpers/tabular_helper.php) with the same markup and classes, so the built Radiance CSS draws them the same way.
+ * HTMX asks for the rows (search, sort, page, page size, filters); public/js/rpos-table.js adds what has to run in
+ * the browser (column chooser, select-all, sticky header, phone cards, dropdowns, date range). modules/table/README.md
+ * has the API.
+ */
+final class Table_list
+{
+    private string $id;
+    private string $url;
+    private string $export_url;
+    private Table_query $query;
+    private string $key;
+    /** @var array<string, array<string, mixed>> */
+    private array $columns;
+    /** @var callable|null */
+    private $card_line;
+    /** @var callable|null */
+    private $prepare;
+    private bool $selectable;
+    private string $no_rows;
+    private int $page_size;
+    private string $storage_key;
+    private string $export_name;
+
+    /** @param array<string, mixed> $definition see modules/table/README.md */
+    public function __construct(array $definition)
+    {
+        $this->id = (string) ($definition['id'] ?? '');
+        if (!preg_match('/^[a-z][a-z0-9_]*$/', $this->id)) {
+            throw new InvalidArgumentException('radiance-pos: a list id is lowercase letters, digits and _');
+        }
+        if (!($definition['query'] ?? null) instanceof Table_query) {
+            throw new InvalidArgumentException('radiance-pos: a list needs its Table_query');
+        }
+        $this->url = (string) ($definition['url'] ?? '');
+        $this->export_url = (string) ($definition['export_url'] ?? '');
+        $this->query = $definition['query'];
+        $this->key = (string) ($definition['key'] ?? 'id');
+        $this->card_line = $definition['card_line'] ?? null;
+        $this->prepare = $definition['prepare'] ?? null;
+        $this->selectable = (bool) ($definition['selectable'] ?? true);
+        $this->no_rows = (string) ($definition['no_rows'] ?? '');
+        $this->page_size = (int) ($definition['page_size'] ?? 25);
+        $this->storage_key = (string) ($definition['storage_key'] ?? '');
+        $this->export_name = (string) ($definition['export_name'] ?? $this->id);
+        $this->columns = [];
+        foreach ($definition['columns'] ?? [] as $field => $column) {
+            $title = (string) ($column['title'] ?? '');
+            $column['title'] = $title;
+            $column['action'] = (bool) ($column['action'] ?? ($title === ''));
+            $column['sortable'] = !$column['action'] && ($column['sortable'] ?? $this->query->is_sortable((string) $field)) && $this->query->is_sortable((string) $field);
+            $column['switchable'] = (bool) ($column['switchable'] ?? !$column['action']);
+            $column['card'] = $column['card'] ?? ($column['action'] ? 'action' : null);
+            $column['class'] = (string) ($column['class'] ?? ($column['action'] ? 'print_hide' : ''));
+            if (!isset($column['value'])) {
+                $source = (string) ($column['field'] ?? $field);
+                $column['value'] = static fn (array $row): string => rpos_e(isset($row[$source]) ? (string) $row[$source] : '');
+            }
+            $this->columns[(string) $field] = $column;
+        }
+    }
+
+    public function id(): string
+    {
+        return $this->id;
+    }
+
+    /**
+     * The rows for a request: the state (clamped into the result), one page of rows, the number matching
+     * @param object $db modules/db Db
+     * @return array{state: array{sort: string, order: string, search: string, limit: int, offset: int, page: int}, rows: list<array<string, mixed>>, total: int}
+     */
+    public function fetch(object $db, array $get): array
+    {
+        $state = $this->query->state($get, $this->page_size);
+        [$count_sql, $count_params] = $this->query->count_sql($state);
+        $total = (int) $db->value($count_sql, $count_params);
+        $state = Table_query::clamp($state, $total);
+        $rows = [];
+        if ($total > 0) {
+            [$sql, $params] = $this->query->rows_sql($state);
+            $rows = $db->select($sql, $params);
+            if ($this->prepare !== null) {
+                $rows = ($this->prepare)($rows);
+            }
+        }
+
+        return ['state' => $state, 'rows' => $rows, 'total' => $total];
+    }
+
+    /**
+     * The whole list: toolbar (the module's own #toolbar, the columns and export menus, the search box), the table and
+     * its pagination. $toolbar is the module's HTML (buttons, filters), drawn inside the list's form so every filter
+     * is sent with every request.
+     */
+    public function render(string $toolbar, array $result): string
+    {
+        $id = $this->id;
+        $state = $result['state'];
+        ob_start(); ?>
+<div class="bootstrap-table bootstrap3 rpos-table" id="<?= $id ?>-table" data-rpos-table="<?= $id ?>" data-storage-key="<?= rpos_e($this->storage_key) ?>">
+    <form class="fixed-table-toolbar" id="<?= $id ?>-query" action="<?= rpos_e($this->url) ?>" method="get"<?= $this->hx([], false) ?> hx-trigger="change[!target.dataset.rposLocal], rpos-table-refresh from:body" data-rpos-table-form autocomplete="off">
+        <div class="bs-bars pull-left"><?= $toolbar ?></div>
+        <div class="columns columns-right btn-group pull-right">
+            <div class="keep-open btn-group" title="<?= rpos_t('tables_columns') ?>">
+                <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="<?= rpos_t('tables_columns') ?>" title="<?= rpos_t('tables_columns') ?>">
+                    <i class="glyphicon glyphicon-th icon-th"></i>
+                    <span class="caret"></span>
+                </button>
+                <ul class="dropdown-menu" role="menu">
+                    <?php $n = 0; foreach ($this->columns as $field => $column) : $n++; if (!$column['switchable']) { continue; } ?>
+                    <li class="dropdown-item-marker" role="menuitem"><label><input type="checkbox" data-field="<?= rpos_e($field) ?>" data-rpos-local="1" value="<?= $n ?>" checked="checked"> <span><?= rpos_e($column['title']) ?></span></label></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div>
+            <?php if ($this->export_url !== '') : ?>
+            <div class="export btn-group">
+                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('common_export_csv') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('common_export_csv') ?>" aria-haspopup="true" aria-expanded="false">
+                    <i class="glyphicon glyphicon-export icon-share"></i>
+                    <span class="caret"></span>
+                </button>
+                <ul class="dropdown-menu" role="menu">
+                    <li role="menuitem" data-type="csv"><a href="<?= rpos_e($this->export_url) ?>" data-rpos-export="<?= rpos_e($this->export_url) ?>">CSV</a></li>
+                </ul>
+            </div>
+            <?php endif; ?>
+        </div>
+        <div class="pull-right search input-group">
+            <input class="form-control input-sm search-input" type="search" name="search" value="<?= rpos_e($state['search']) ?>" placeholder="<?= rpos_t('common_search') ?>" aria-label="<?= rpos_t('common_search') ?>" autocomplete="off" spellcheck="false" data-rpos-local="1"
+               <?= $this->hx([], true) ?> hx-trigger="input changed delay:300ms">
+        </div>
+        <?= $this->state_inputs($state, false) ?>
+    </form>
+    <?= $this->body($result) ?>
+    <div class="clearfix"></div>
+</div>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * The attributes of every request the list makes: GET its url, replace its body, one request at a time (a newer
+     * one cancels the one still running), the loading veil on the table; $vals override the form's own values
+     * @param array<string, string> $vals
+     */
+    private function hx(array $vals, bool $include_form): string
+    {
+        $id = $this->id;
+
+        return ' hx-get="' . rpos_e($this->url) . '" hx-target="#' . $id . '-body" hx-swap="outerHTML"'
+            . ' hx-sync="#' . $id . '-table:replace" hx-indicator="#' . $id . '-table"'
+            . ($include_form ? ' hx-include="#' . $id . '-query"' : '')
+            . ($vals !== [] ? ' hx-vals="' . rpos_e((string) json_encode($vals)) . '"' : '');
+    }
+
+    /**
+     * A row action or a button that opens a record dialog (RadOSPOS's class="modal-dlg" links): GET $url into the
+     * slide-over dialog (public/js/rpos-dialog.js), titled $title; $buttons are the footer buttons
+     * (['submit' => label, 'new' => label]; none = a Close button), as OSPOS's data-btn-* attributes.
+     * $inner is HTML (an icon, or the button's text).
+     * @param array<string, string> $buttons
+     */
+    public static function dialog_link(string $url, string $title, string $inner, array $buttons = [], string $tag = 'a', string $class = 'modal-dlg'): string
+    {
+        $attributes = ' class="' . rpos_e($class) . '" title="' . rpos_e($title) . '" data-rpos-dialog'
+            . ' hx-get="' . rpos_e($url) . '" hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="this"';
+        foreach ($buttons as $name => $label) {
+            $attributes .= ' data-btn-' . preg_replace('/[^a-z]/', '', (string) $name) . '="' . rpos_e($label) . '"';
+        }
+
+        return $tag === 'a'
+            ? '<a href="' . rpos_e($url) . '"' . $attributes . '>' . $inner . '</a>'
+            : '<button type="button"' . $attributes . '>' . $inner . '</button>';
+    }
+
+    /**
+     * A toolbar date range (RadOSPOS's daterangepicker: the "01/01/2010 - 10/21/2026" field with its preset ranges
+     * and a custom From / To), sending start_date and end_date (YYYY-MM-DD) with the list's requests
+     * @param array<string, array{0: string, 1: string}> $ranges label (already in the person's language) => [from, to]
+     */
+    public static function date_range(string $start, string $end, array $ranges, string $date_format): string
+    {
+        $show = static function (string $ymd) use ($date_format): string {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $ymd);
+
+            return $date ? $date->format($date_format) : $ymd;
+        };
+        $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e($date_format) . '">'
+            . '<input type="text" name="daterangepicker" value="' . rpos_e($show($start) . ' - ' . $show($end)) . '" class="tw-input tw-input-sm" id="daterangepicker" style="width: 180px;" readonly data-toggle="dropdown" data-rpos-local="1" aria-haspopup="true" aria-expanded="false" aria-label="' . rpos_t('rpos_table_date_range') . '">'
+            . '<input type="hidden" name="start_date" value="' . rpos_e($start) . '" data-rpos-start>'
+            . '<input type="hidden" name="end_date" value="' . rpos_e($end) . '" data-rpos-end>'
+            . '<div class="dropdown-menu daterangepicker rpos-daterange-menu"><div class="ranges"><ul class="rpos-daterange-ranges">';
+        foreach ($ranges as $label => [$from, $to]) {
+            $active = $from === $start && $to === $end ? ' class="active"' : '';
+            $html .= '<li' . $active . '><button type="button" data-start="' . rpos_e($from) . '" data-end="' . rpos_e($to) . '" data-label="' . rpos_e($show($from) . ' - ' . $show($to)) . '">' . rpos_e($label) . '</button></li>';
+        }
+        $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul></div>'
+            . '<div class="rpos-daterange-custom" hidden>'
+            . '<label>' . rpos_t('datepicker_from') . ' <input type="date" class="tw-input tw-input-sm" value="' . rpos_e($start) . '" data-rpos-from data-rpos-local="1"></label>'
+            . '<label>' . rpos_t('datepicker_to') . ' <input type="date" class="tw-input tw-input-sm" value="' . rpos_e($end) . '" data-rpos-to data-rpos-local="1"></label>'
+            . '<div class="rpos-daterange-buttons"><button type="button" class="tw-btn tw-btn-sm" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button>'
+            . '<button type="button" class="tw-btn tw-btn-info tw-btn-sm" data-rpos-apply>' . rpos_t('datepicker_apply') . '</button></div>'
+            . '</div></div></div>';
+
+        return $html;
+    }
+
+    /**
+     * A toolbar multi-select (RadOSPOS's bootstrap-select "[Select]" with show-tick, "count > 1"): ticks posted as
+     * $name[] with the list's requests
+     * @param array<string, string> $options value => label
+     * @param list<string> $selected
+     */
+    public static function multiselect(string $name, string $id, array $options, array $selected, string $none_text): string
+    {
+        $chosen = array_values(array_filter(array_keys($options), static fn ($v): bool => in_array((string) $v, $selected, true)));
+        $label = count($chosen) === 0 ? $none_text : (count($chosen) === 1 ? $options[$chosen[0]] : str_replace('{0}', (string) count($chosen), \Radiance\Lang::line('rpos_table_selected_count')));
+        $html = '<div class="dropdown bootstrap-select show-tick show-menu-arrow bs3 fit-width rpos-multiselect" data-rpos-multiselect data-none="' . rpos_e($none_text) . '" data-count="' . rpos_e(\Radiance\Lang::line('rpos_table_selected_count')) . '">'
+            . '<button type="button" class="btn dropdown-toggle btn-default btn-sm' . ($chosen === [] ? ' bs-placeholder' : '') . '" data-toggle="dropdown" aria-haspopup="listbox" aria-expanded="false" data-id="' . rpos_e($id) . '" title="' . rpos_e($label) . '">'
+            . '<div class="filter-option"><div class="filter-option-inner"><div class="filter-option-inner-inner">' . rpos_e($label) . '</div></div></div><span class="bs-caret"><span class="caret"></span></span></button>'
+            . '<div class="dropdown-menu"><ul class="dropdown-menu inner" role="listbox" aria-multiselectable="true" id="' . rpos_e($id) . '">';
+        foreach ($options as $value => $text) {
+            $on = in_array((string) $value, $selected, true);
+            $html .= '<li class="' . ($on ? 'selected' : '') . '"><label class="rpos-option"><input type="checkbox" name="' . rpos_e($name) . '[]" value="' . rpos_e((string) $value) . '"' . ($on ? ' checked' : '') . '><span class="text">' . rpos_e($text) . '</span><span class="bs-ok-default check-mark" aria-hidden="true"></span></label></li>';
+        }
+
+        return $html . '</ul></div></div>';
+    }
+
+    /** The hidden sort / order / page size / offset the next request sends (replaced after each one) */
+    public function state_inputs(array $state, bool $oob): string
+    {
+        $id = $this->id;
+
+        return '<div id="' . $id . '-state" hidden' . ($oob ? ' hx-swap-oob="true"' : '') . '>'
+            . '<input type="hidden" name="sort" value="' . rpos_e(!empty($state['sorted']) ? $state['sort'] : '') . '">'
+            . '<input type="hidden" name="order" value="' . rpos_e($state['order']) . '">'
+            . '<input type="hidden" name="limit" value="' . (int) $state['limit'] . '">'
+            . '<input type="hidden" name="offset" value="' . (int) $state['offset'] . '">'
+            . '</div>';
+    }
+
+    /** The part a request replaces: the table, its pagination, and (out of band) the state the form keeps */
+    public function body(array $result, bool $with_state = false): string
+    {
+        $id = $this->id;
+        $state = $result['state'];
+        $rows = $result['rows'];
+        $total = $result['total'];
+        $visible_columns = count($this->columns) + ($this->selectable ? 1 : 0);
+        ob_start(); ?>
+<div id="<?= $id ?>-body" class="rpos-table-body" data-total="<?= (int) $total ?>">
+    <div class="fixed-table-container" style="padding-bottom: 0px;">
+        <div class="fixed-table-body">
+            <div class="fixed-table-loading table table-bordered table-hover" aria-hidden="true">
+                <span class="loading-wrap"><span class="loading-text"><?= rpos_t('tables_loading') ?></span><span class="animation-wrap"><span class="animation-dot"></span></span></span>
+            </div>
+            <table id="<?= $id ?>-grid" class="table-striped table-bordered table table-hover" data-rpos-grid>
+                <thead>
+                    <tr>
+                        <?php if ($this->selectable) : ?>
+                        <th class="bs-checkbox print_hide" style="width: 36px; " data-field="checkbox"><div class="th-inner "><label><input name="btSelectAll" type="checkbox" data-rpos-select-all aria-label="<?= rpos_t('tables_all') ?>"><span></span></label></div><div class="fht-cell"></div></th>
+                        <?php endif; ?>
+                        <?php foreach ($this->columns as $field => $column) : ?>
+                        <?= $this->header_cell($field, $column, $state) ?>
+                        <?php endforeach; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if ($rows === []) : ?>
+                    <tr class="no-records-found"><td colspan="<?= $visible_columns ?>"><?= rpos_e($this->no_rows) ?></td></tr>
+                    <?php endif; ?>
+                    <?php foreach ($rows as $index => $row) : ?>
+                    <?php $key = rpos_e((string) ($row[$this->key] ?? '')); ?>
+                    <tr data-index="<?= (int) $index ?>" data-uniqueid="<?= $key ?>">
+                        <?php if ($this->selectable) : ?>
+                        <td class="bs-checkbox print_hide" style="width: 36px; " data-card="select"><label><input data-index="<?= (int) $index ?>" name="ids[]" value="<?= $key ?>" type="checkbox" aria-label="<?= $key ?>"><span></span></label></td>
+                        <?php endif; ?>
+                        <?php foreach ($this->columns as $field => $column) : ?>
+                        <td class="<?= rpos_e($column['class']) ?>" data-col="<?= rpos_e($field) ?>"<?= $column['card'] !== null ? ' data-card="' . rpos_e((string) $column['card']) . '"' : '' ?>><?= ($column['value'])($row) ?></td>
+                        <?php endforeach; ?>
+                        <?php if ($this->card_line !== null) : ?>
+                        <td class="rpos-card-line" data-card="line" aria-hidden="true"><?= ($this->card_line)($row) ?></td>
+                        <?php endif; ?>
+                    </tr>
+                    <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?= $this->pagination($state, $total) ?>
+</div>
+<?= $with_state ? $this->state_inputs($state, true) : '' ?>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    private function header_cell(string $field, array $column, array $state): string
+    {
+        $classes = 'th-inner ' . ($column['sortable'] ? 'sortable both' : '');
+        $aria = '';
+        $attributes = '';
+        if ($column['sortable']) {
+            $current = !empty($state['sorted']) && $state['sort'] === $field;
+            if ($current) {
+                $classes .= ' ' . $state['order'];
+                $aria = ' aria-sort="' . ($state['order'] === 'desc' ? 'descending' : 'ascending') . '"';
+            }
+            // the first click sorts ascending, the next one flips it (bootstrap-table's sortOrder)
+            $next = $current && $state['order'] === 'asc' ? 'desc' : 'asc';
+            $attributes = ' role="button" tabindex="0"' . $this->hx(['sort' => $field, 'order' => $next, 'offset' => '0'], true) . ' hx-trigger="click, keydown[key==\'Enter\'||key==\' \']"';
+        }
+
+        return '<th class="' . rpos_e($column['class']) . '" data-field="' . rpos_e($field) . '" data-col="' . rpos_e($field) . '"' . $aria . '>'
+            . '<div class="' . rpos_e(trim($classes)) . '"' . $attributes . '>' . rpos_e($column['title']) . '</div><div class="fht-cell"></div></th>';
+    }
+
+    /** "Showing 1 to 25 of 1444 rows", the page size menu, the page links (bootstrap-table's own layout) */
+    public function pagination(array $state, int $total): string
+    {
+        $limit = max(1, (int) $state['limit']);
+        $page = (int) $state['page'];
+        $pages = max(1, (int) ceil($total / $limit));
+        $from = $total === 0 ? 0 : $state['offset'] + 1;
+        $to = min($total, $state['offset'] + $limit);
+        $info = str_replace(['{0}', '{1}', '{2}'], [(string) $from, (string) $to, (string) $total], \Radiance\Lang::line('tables_page_from_to'));
+        [$before, $after] = array_pad(explode('{0}', \Radiance\Lang::line('tables_rows_per_page'), 2), 2, '');
+        $sizes = Table_query::PAGE_SIZES;
+        if (!in_array($limit, $sizes, true)) {
+            $sizes[] = $limit;
+            sort($sizes);
+        }
+        $link = fn (int $offset, string $extra = ''): string => ' href="#"' . $this->hx(['offset' => (string) $offset] + ($extra !== '' ? ['limit' => $extra] : []), true);
+        ob_start(); ?>
+    <div class="fixed-table-pagination" style="display: block;">
+        <div class="pull-left pagination-detail">
+            <span class="pagination-info"><?= rpos_e($info) ?></span>
+            <?php if ($total > $sizes[0]) : /* smartDisplay: no page-size menu when everything fits the smallest page */ ?>
+            <div class="page-list"><?= rpos_e($before) ?><div class="btn-group dropdown dropup">
+                <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                    <span class="page-size"><?= $limit ?></span>
+                    <span class="caret"></span>
+                </button>
+                <ul class="dropdown-menu" role="menu">
+                    <?php foreach ($sizes as $size) : ?>
+                    <li role="menuitem" class="<?= $size === $limit ? 'active' : '' ?>"><a<?= $link(0, (string) $size) ?>><?= $size ?></a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </div><?= rpos_e($after) ?></div>
+            <?php endif; ?>
+        </div>
+        <?php if ($pages > 1) : ?>
+        <div class="pull-right pagination">
+            <ul class="pagination pagination-sm">
+                <?php /* paginationLoop: the previous page of the first page is the last one, and the other way round */ ?>
+                <li class="page-item page-pre"><a class="page-link" aria-label="previous page"<?= $link((($page - 2 + $pages) % $pages) * $limit) ?>>‹</a></li>
+                <?php foreach (self::pages($page, $pages) as $i => $item) : ?>
+                    <?php if ($item === '...') : ?>
+                <li class="page-item <?= $i < array_search($page, self::pages($page, $pages), true) ? 'page-first-separator' : 'page-last-separator' ?> disabled"><a class="page-link" aria-label="" href="#" tabindex="-1">...</a></li>
+                    <?php else : ?>
+                <li class="page-item<?= $item === $page ? ' active' : '' ?>"><a class="page-link" aria-label="to page <?= $item ?>"<?= $item === $page ? ' aria-current="page"' : '' ?><?= $link(($item - 1) * $limit) ?>><?= $item ?></a></li>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+                <li class="page-item page-next"><a class="page-link" aria-label="next page"<?= $link(($page % $pages) * $limit) ?>>›</a></li>
+            </ul>
+        </div>
+        <?php endif; ?>
+    </div>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * The page links bootstrap-table draws (initPagination with paginationSuccessivelySize 5,
+     * paginationPagesBySide 1): page 1 of 58 is 1 2 3 4 5 ... 58; page 30 is 1 ... 29 30 31 ... 58
+     * @return list<int|string> page numbers, '...' for a gap
+     */
+    public static function pages(int $page, int $total_pages, int $successive = 5, int $by_side = 1): array
+    {
+        $page = max(1, min($page, max(1, $total_pages)));
+        if ($total_pages < $successive) {
+            $from = 1;
+            $to = $total_pages;
+        } else {
+            $from = $page - $by_side;
+            $to = $from + ($by_side * 2);
+        }
+        if ($page < ($successive - 1)) {
+            $to = $successive;
+        }
+        if ($successive > $total_pages - $from) {
+            $from = $from - ($successive - ($total_pages - $from)) + 1;
+        }
+        $from = max(1, $from);
+        $to = min($total_pages, $to);
+        $items = [];
+        if ($from > 1) {
+            $max = $by_side >= $from ? $from - 1 : $by_side;
+            for ($i = 1; $i <= $max; $i++) {
+                $items[] = $i;
+            }
+            if (($from - 1) === $max + 1) {
+                $items[] = $from - 1;
+            } elseif (($from - 1) > $max) {
+                $items[] = '...';
+            }
+        }
+        for ($i = $from; $i <= $to; $i++) {
+            $items[] = $i;
+        }
+        if ($total_pages > $to) {
+            $min = $total_pages - ($by_side - 1);
+            if ($to >= $min) {
+                $min = $to + 1;
+            }
+            if (($to + 1) === $min - 1) {
+                $items[] = $to + 1;
+            } elseif ($min > ($to + 1)) {
+                $items[] = '...';
+            }
+            for ($i = $min; $i <= $total_pages; $i++) {
+                $items[] = $i;
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Every row matching the request as CSV (UTF-8 with a BOM so Excel reads ₱ and ñ), the columns the person shows
+     * (columns=a,b,c) or every data column. Streams in pages of 500 rows.
+     * @param object $db modules/db Db
+     */
+    public function csv(object $db, array $get): void
+    {
+        $state = $this->query->state($get, $this->page_size);
+        $wanted = is_string($get['columns'] ?? null) && $get['columns'] !== '' ? explode(',', $get['columns']) : null;
+        $columns = array_filter($this->columns, static fn (array $c, string $field): bool => !$c['action'] && ($wanted === null || in_array($field, $wanted, true)), ARRAY_FILTER_USE_BOTH);
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="' . preg_replace('/[^a-z0-9_-]/i', '', $this->export_name) . '.csv"');
+        header('Cache-Control: no-store');
+        $out = fopen('php://output', 'w');
+        fwrite($out, "\xEF\xBB\xBF");
+        fputcsv($out, array_map(static fn (array $c): string => $c['title'], array_values($columns)), ',', '"', '');
+        $state['limit'] = 500;
+        for ($state['offset'] = 0; ; $state['offset'] += 500) {
+            [$sql, $params] = $this->query->rows_sql($state);
+            $rows = $db->select($sql, $params);
+            if ($rows === []) {
+                break;
+            }
+            if ($this->prepare !== null) {
+                $rows = ($this->prepare)($rows);
+            }
+            foreach ($rows as $row) {
+                $line = [];
+                foreach ($columns as $column) {
+                    $line[] = isset($column['csv']) ? (string) ($column['csv'])($row) : html_entity_decode(strip_tags((string) ($column['value'])($row)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+                }
+                fputcsv($out, self::csv_safe($line), ',', '"', '');
+            }
+            if (count($rows) < 500) {
+                break;
+            }
+        }
+        fclose($out);
+    }
+
+    /**
+     * A cell that starts with = + - @ (or a tab / return) would run as a formula in Excel: prefix it with '
+     * unless it is a plain number (a negative quantity or price stays a number)
+     * @param list<string> $line
+     * @return list<string>
+     */
+    public static function csv_safe(array $line): array
+    {
+        return array_map(static function (string $cell): string {
+            if ($cell !== '' && strpbrk($cell[0], "=+-@\t\r") !== false && !preg_match('/^-?[0-9][0-9,]*(\.[0-9]+)?$/', $cell)) {
+                return "'" . $cell;
+            }
+
+            return $cell;
+        }, $line);
+    }
+}

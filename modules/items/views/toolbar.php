@@ -1,0 +1,33 @@
+<?php
+/*
+ * The items list's toolbar (RadOSPOS views/items/manage.php #toolbar): Delete the ticked items, the date range
+ * (items with stock moves in it), the "[Select]" filters, the stock location (only when the person has more than one).
+ * Drawn inside the list's form, so each of them goes with every request. Bulk Edit, Generate Barcodes: phase 2.
+ */
+$rpos_ranges = [];
+foreach ($ranges as $key => $range) {
+    $rpos_ranges[\Radiance\Lang::line($key)] = $range;
+}
+$rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lang::line($key), Items_list::FILTERS);
+?>
+<div id="toolbar">
+    <div class="tw-float-left form-inline tw-form-inline" role="toolbar">
+        <button type="button" id="delete" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection
+            hx-post="<?= rpos_e(rpos_url('items/delete')) ?>" hx-include="#items-body input[name='ids[]']:checked"
+            hx-confirm="<?= rpos_t('items_confirm_delete') ?>" hx-target="#items-body" hx-swap="outerHTML"
+            hx-sync="#items-table:replace" hx-indicator="#items-table">
+            <span class="glyphicon glyphicon-trash">&nbsp;</span><?= rpos_t('common_delete') ?>
+        </button>
+        <?= Table_list::date_range($filters['start_date'], $filters['end_date'], $rpos_ranges, $date_format) ?>
+        <?= Table_list::multiselect('filters', 'filters', $rpos_filter_labels, array_keys(array_filter($filters['flags'])), \Radiance\Lang::line('common_none_selected_text')) ?>
+        <?php if (count($locations) > 1) : ?>
+        <select name="stock_location" id="stock_location" class="tw-input tw-input-sm rpos-location" aria-label="<?= rpos_t('items_stock_location') ?>">
+            <?php foreach ($locations as $location_id => $location_name) : ?>
+            <option value="<?= (int) $location_id ?>"<?= (int) $location_id === $filters['location_id'] ? ' selected' : '' ?>><?= rpos_e($location_name) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php else : ?>
+        <input type="hidden" name="stock_location" value="<?= (int) $filters['location_id'] ?>">
+        <?php endif; ?>
+    </div>
+</div>
