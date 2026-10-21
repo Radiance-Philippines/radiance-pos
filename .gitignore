@@ -1,0 +1,12 @@
+# shop settings and runtime files never enter git
+.env
+.env.local
+dev/tenants/*/.env
+dev/tenants/*/sessions/
+dev/tenants/*/cache/
+dev/tenants/*/logs/
+storage/
+/vendor/
+/node_modules/
+.phpunit.result.cache
+tools/

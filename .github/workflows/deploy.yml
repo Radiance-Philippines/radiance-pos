@@ -1,0 +1,55 @@
+# A push to main: check it (as CI), then commit the release tree (no tests, no dev files) to the deploy branch.
+# The host unpacks a deploy commit into ~/radiance-pos/core/releases/<time>-<sha> and runs deploy/activate.sh.
+name: Build the release into the deploy branch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: deploy-radiance-pos
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: phpunit:11
+      - name: Check
+        run: |
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+          phpunit
+      - name: Build the release tree
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release"
+          mkdir -p "$out"
+          cp -a config core deploy engine language modules public LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
+          printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
+          for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh; do test -e "$out/$f"; done
+      - name: Commit it to the deploy branch
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"; subject="$(git log -1 --format=%s "$sha")"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin deploy > /dev/null; then
+            git worktree add -B deploy "$RUNNER_TEMP/deploy" origin/deploy
+          else
+            git worktree add --orphan -b deploy "$RUNNER_TEMP/deploy"
+          fi
+          find "$RUNNER_TEMP/deploy" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          cp -a "$RUNNER_TEMP/release/." "$RUNNER_TEMP/deploy/"
+          cd "$RUNNER_TEMP/deploy"
+          git add -A -f .
+          if git diff --cached --quiet; then echo "Nothing changed"; exit 0; fi
+          git commit -q -m "Release ${sha:0:7}: ${subject}"
+          git push origin deploy

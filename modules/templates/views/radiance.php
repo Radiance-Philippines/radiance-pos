@@ -1,0 +1,97 @@
+<?php
+/*
+ * The Radiance page (RadOSPOS views/partial/header.php + footer.php, same structure and classes, so the built
+ * Radiance CSS draws it exactly as on OSPOS): the top bar (clock, dark mode, the signed-in employee, Logout), the
+ * module menu (the shop's grants, home or office group), the page, the aurora footer.
+ * HTMX sends this session's CSRF token on every request (hx-headers on <body>; modules/guard checks it).
+ */
+$rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_name'] ?? ''));
+?><!doctype html>
+<html lang="<?php echo rpos_e(\Radiance\AppConfig::get('language_code', 'en-US')); ?>" id="ospos">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
+    <?php require __DIR__ . '/theme_boot.php'; ?>
+    <title><?php echo rpos_e($rpos_company . ' | ' . ($title ?? 'Radiance POS')); ?></title>
+    <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
+    <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/ospos.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/widgets.css'); ?>">
+    <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
+</head>
+<body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
+    <div class="wrapper">
+        <div class="radiance-topbar print:tw-hidden">
+            <div class="tw-container radiance-topbar-inner">
+                <div class="radiance-topbar-clock">
+                    <span class="glyphicon glyphicon-time" aria-hidden="true"></span>
+                    <span id="liveclock" data-format="<?php echo rpos_e(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')); ?>"><?php echo rpos_e($rpos_now); ?></span>
+                </div>
+
+                <button type="button" class="radiance-topbar-btn radiance-topbar-theme" data-theme-toggle aria-pressed="false" title="Dark mode" aria-label="Dark mode">
+                    <svg class="radiance-theme-icon radiance-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+                    <svg class="radiance-theme-icon radiance-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+                </button>
+
+                <div class="radiance-topbar-actions">
+                    <span class="radiance-topbar-btn radiance-topbar-user">
+                        <span class="radiance-topbar-avatar"><span class="glyphicon glyphicon-user" aria-hidden="true"></span></span>
+                        <span class="radiance-topbar-label"><?php echo rpos_e($rpos_name); ?></span>
+                    </span>
+                    <form method="post" action="<?php echo rpos_url('login/logout'); ?>" class="tw-m-0">
+                        <?php echo rpos_csrf_field(); ?>
+                        <button type="submit" class="radiance-topbar-btn radiance-topbar-logout" title="<?php echo rpos_t('login_logout'); ?>">
+                            <span class="glyphicon glyphicon-log-out" aria-hidden="true"></span><span class="radiance-topbar-label"><?php echo rpos_t('login_logout'); ?></span>
+                        </button>
+                    </form>
+                </div>
+
+                <div class="radiance-topbar-company">
+                    <strong><?php echo rpos_e($rpos_company); ?></strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="tw-navbar radiance-nav print:tw-hidden" role="navigation">
+            <div class="tw-container radiance-nav-inner">
+                <div class="radiance-nav-head">
+                    <button type="button" class="tw-navbar-toggle collapsed radiance-nav-toggle" data-rpos-toggle="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false">
+                        <span class="tw-sr-only">Toggle navigation</span>
+                        <span class="tw-icon-bar"></span>
+                        <span class="tw-icon-bar"></span>
+                        <span class="tw-icon-bar"></span>
+                    </button>
+                    <a class="tw-navbar-brand radiance-brand" href="<?php echo rpos_url(); ?>"><span class="radiance-brand-mark" aria-hidden="true"></span>Point of Sales</a>
+                </div>
+
+                <div class="collapse radiance-nav-collapse" id="navbar-collapse">
+                    <ul class="radiance-modules">
+                        <?php foreach ($rpos_menu as $module) : ?>
+                            <?php $rpos_is_current = $module['module_id'] === $rpos_current; ?>
+                            <li>
+                                <a href="<?php echo rpos_url($module['module_id']); ?>" title="<?php echo rpos_t('module_' . $module['module_id']); ?>"<?php echo $rpos_is_current ? ' aria-current="page"' : ''; ?> class="tw-nav-link<?php echo $rpos_is_current ? ' tw-nav-link-active' : ''; ?> radiance-module">
+                                    <img class="radiance-module-icon" src="<?php echo rpos_module_icon($module['module_id']); ?>" alt="" /><br/>
+                                    <span class="radiance-module-label"><?php echo rpos_t('module_' . $module['module_id']); ?></span>
+                                </a>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <div class="tw-container">
+            <div class="tw-row">
+                <?php display($data); ?>
+            </div>
+        </div>
+    </div>
+
+    <?php require __DIR__ . '/footer.php'; ?>
+</body>
+</html>
