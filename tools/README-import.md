@@ -36,3 +36,16 @@ Locally pdo_mysql is not loaded by default:
 DECIMAL(p,s) is an INTEGER = value x 10^s (centavos, thousandths...), converted by string arithmetic, never a
 float, never rounded (more decimals than the scale is refused). FLOAT stays REAL. Dates and times are TEXT
 exactly as MySQL shows them in its own time zone (OSPOS never sets one), zero dates included. Tables are STRICT.
+
+## The way back: tools/export-ospos.php
+Copies a shop's pos.sqlite into an EMPTY MySQL database that has the shop's OSPOS structure, so old OSPOS can open it
+again (DECISIONS.md: SQLite, "Going back"). Make the target from the shop's frozen OSPOS database, then export:
+
+    mysqldump --no-data --skip-triggers <frozen OSPOS db> | mysql <new empty db>
+    php tools/export-ospos.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <the new db's .env>
+
+It refuses a target that has any row. It copies in foreign-key order, turns scaled integers back into DECIMAL text by
+exact string arithmetic, and sets each AUTO_INCREMENT past the SQLite counter. Then it runs the import's verification:
+counts, every DECIMAL sum, sampled and all rows, integrity_check. Tested 2026-10-21 on pgt: an OSPOS (MySQL) to SQLite
+to MySQL round trip gave per-table CHECKSUMs identical to the original for all 42 tables, apart from one setting
+added to the original afterwards. The next item id was 3104 on both. The export took 17 s.
