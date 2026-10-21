@@ -2,19 +2,39 @@
 /**
  * radiance-pos's database access (replaces Trongate's modules/db/Db.php; the autoloader finds this one).
  *
+ * Each shop is one SQLite file (DECISIONS.md: SQLite), opened with the owner's settings on every connection:
+ * journal_mode = WAL, synchronous = FULL, busy_timeout = 5000, foreign_keys = ON, wal_autocheckpoint = 1000.
+ * MySQL remains only for a shop not yet copied over (DB_DRIVER=mysql) and as the source of tools/import-ospos.php.
+ *
  * Why a fork (VENDOR.md): Trongate's Db has no transactions, runs a SHOW TABLES before every call, and builds
  * INSERT column lists straight from array keys. Here:
- * - tables are written {sales}, {items}, ... and get the shop's prefix (DB_PREFIX, 'ospos_' while old OSPOS
- *   shares the database), so the code never names ospos_;
+ * - tables are written {sales}, {items}, ... and resolved by Db::sql() (a shop's SQLite file has no prefix);
  * - every value is a bound parameter; column names in insert()/update() must be real columns of the table
- *   (checked against SHOW COLUMNS once per table per request), so a posted array can never pick columns;
- * - transaction() wraps money and stock writes; rows to change are read with SELECT ... FOR UPDATE inside it;
- * - one persistent connection per PHP worker: Hostinger caps new MySQL connections per second per account.
+ *   (checked once per table per request), so a posted array can never pick columns;
+ * - transaction() takes the write lock first (SQLite BEGIN IMMEDIATE), so a sale never fails half-way on a lock
+ *   upgrade; in_batches() is the only way bulk writes are done: about 200 rows per commit, then a short pause, so
+ *   a cashier's sale never waits behind an import (measured: 4.2-4.8 s without the pause, 60 ms with it);
+ * - money columns hold whole centavos (INTEGER) and quantities thousandths: core/ does the arithmetic on integers.
  */
 class Db
 {
+    /** The owner's SQLite settings, applied to every connection, in this order */
+    public const SQLITE_PRAGMAS = [
+        'journal_mode = WAL',
+        'synchronous = FULL',
+        'busy_timeout = 5000',
+        'foreign_keys = ON',
+        'wal_autocheckpoint = 1000',
+    ];
+
+    /** Bulk writes: rows per transaction, then a pause (ms) that lets a waiting cashier in */
+    public const BATCH_ROWS = 200;
+    public const BATCH_PAUSE_MS = 20;
+
     /** @var array<string, PDO> */
     private static array $connections = [];
+    /** @var array<string, int> open transaction depth per connection */
+    private static array $depth = [];
     /** @var array<string, array<int, string>> */
     private static array $columns = [];
 
@@ -25,33 +45,58 @@ class Db
         $this->group = $db_group ?? 'default';
     }
 
+    /** A connection to an explicit settings array (tests, tools); kept for the request like the shop's own */
+    public static function connect(string $group, array $config): self
+    {
+        $GLOBALS['databases'][$group] = $config;
+        unset(self::$connections[$group], self::$depth[$group]);
+
+        return new self(null, $group);
+    }
+
+    public function driver(): string
+    {
+        return $this->config()['driver'] ?? 'sqlite';
+    }
+
     public function pdo(): PDO
     {
         if (!isset(self::$connections[$this->group])) {
-            $config = $GLOBALS['databases'][$this->group] ?? null;
-            if (!is_array($config) || empty($config['database'])) {
-                throw new RuntimeException('radiance-pos: no database settings for "' . $this->group . '"');
-            }
-            $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $config['host'], $config['port'] ?? '3306', $config['database']);
-            self::$connections[$this->group] = new PDO($dsn, $config['user'], $config['password'], [
-                PDO::ATTR_PERSISTENT => true,
+            $config = $this->config();
+            $options = [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-                PDO::ATTR_EMULATE_PREPARES => false,
-            ]);
+            ];
+            if (($config['driver'] ?? 'sqlite') === 'mysql') {
+                $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $config['host'], $config['port'] ?? '3306', $config['database']);
+                // Hostinger caps NEW MySQL connections per second: one persistent connection per PHP worker
+                $pdo = new PDO($dsn, $config['user'], $config['password'], $options + [PDO::ATTR_PERSISTENT => true, PDO::ATTR_EMULATE_PREPARES => false]);
+            } else {
+                $path = (string) ($config['path'] ?? '');
+                if ($path === '' || (!is_file($path) && empty($config['create']))) {
+                    throw new RuntimeException('radiance-pos: no database file for "' . $this->group . '"' . ($path !== '' ? ' at ' . $path : ''));
+                }
+                // opening a SQLite file costs ~0.06 ms on the host: no persistent connections
+                $pdo = new PDO('sqlite:' . $path, null, null, $options);
+                foreach (self::SQLITE_PRAGMAS as $pragma) {
+                    $pdo->exec('PRAGMA ' . $pragma);
+                }
+            }
+            self::$connections[$this->group] = $pdo;
+            self::$depth[$this->group] = 0;
         }
 
         return self::$connections[$this->group];
     }
 
-    /** `ospos_sales` for "sales": the shop's prefix, quoted */
+    /** `sales` for "sales" (a SQLite shop file has no prefix; DB_PREFIX only for a shop still on OSPOS MySQL) */
     public static function table(string $name): string
     {
         if (!preg_match('/^[a-z0-9_]+$/', $name)) {
             throw new InvalidArgumentException('radiance-pos: bad table name ' . $name);
         }
 
-        return '`' . DB_PREFIX . $name . '`';
+        return '`' . (defined('DB_PREFIX') ? DB_PREFIX : '') . $name . '`';
     }
 
     /** SQL with {table} names resolved */
@@ -87,7 +132,7 @@ class Db
         return $this->run($sql, $params)->rowCount();
     }
 
-    /** Insert one row; returns the new auto-increment id (0 when the table has none) */
+    /** Insert one row; returns the new row id (0 when the table has none) */
     public function insert(string $table, array $row): int
     {
         $this->check_columns($table, array_keys($row));
@@ -119,37 +164,131 @@ class Db
     }
 
     /**
-     * Run $work inside one transaction: all of it is saved, or none of it. Nested calls join the outer
-     * transaction. $work receives this Db and returns its result.
+     * Run $work inside one transaction: all of it is saved, or none of it. The write lock is taken first (SQLite
+     * BEGIN IMMEDIATE; it waits up to busy_timeout for another writer), so nothing fails half-way on a lock upgrade.
+     * Nested calls join the outer transaction. $work receives this Db and returns its result.
      */
     public function transaction(callable $work): mixed
     {
         $pdo = $this->pdo();
-        if ($pdo->inTransaction()) {
+        if (self::$depth[$this->group] > 0) {
             return $work($this);
         }
-        $pdo->beginTransaction();
+        $this->begin();
+        self::$depth[$this->group] = 1;
         try {
             $result = $work($this);
-            $pdo->commit();
+            $this->commit();
 
             return $result;
         } catch (Throwable $e) {
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
+            $this->rollback();
+            throw $e;
+        } finally {
+            self::$depth[$this->group] = 0;
+        }
+    }
+
+    /**
+     * Bulk writes (imports, bulk edits, sync, copies): $write($db, $row) for each row, committed every BATCH_ROWS
+     * rows with a BATCH_PAUSE_MS pause between commits, so a cashier waiting for the lock gets in. Returns rows done.
+     */
+    public function in_batches(iterable $rows, callable $write, int $size = self::BATCH_ROWS, int $pause_ms = self::BATCH_PAUSE_MS): int
+    {
+        if (self::$depth[$this->group] ?? 0) {
+            throw new LogicException('radiance-pos: in_batches() must not run inside a transaction');
+        }
+        $this->pdo();
+        $done = 0;
+        $open = false;
+        try {
+            foreach ($rows as $row) {
+                if (!$open) {
+                    $this->begin();
+                    self::$depth[$this->group] = 1;
+                    $open = true;
+                }
+                $write($this, $row);
+                $done++;
+                if ($done % $size === 0) {
+                    $this->commit();
+                    self::$depth[$this->group] = 0;
+                    $open = false;
+                    if ($pause_ms > 0) {
+                        usleep($pause_ms * 1000);
+                    }
+                }
+            }
+            if ($open) {
+                $this->commit();
+                self::$depth[$this->group] = 0;
+            }
+        } catch (Throwable $e) {
+            if ($open) {
+                $this->rollback();
+                self::$depth[$this->group] = 0;
             }
             throw $e;
         }
+
+        return $done;
+    }
+
+    private function begin(): void
+    {
+        if ($this->driver() === 'mysql') {
+            $this->pdo()->beginTransaction();
+        } else {
+            $this->pdo()->exec('BEGIN IMMEDIATE');
+        }
+    }
+
+    private function commit(): void
+    {
+        if ($this->driver() === 'mysql') {
+            $this->pdo()->commit();
+        } else {
+            $this->pdo()->exec('COMMIT');
+        }
+    }
+
+    private function rollback(): void
+    {
+        try {
+            if ($this->driver() === 'mysql') {
+                if ($this->pdo()->inTransaction()) {
+                    $this->pdo()->rollBack();
+                }
+            } else {
+                $this->pdo()->exec('ROLLBACK');
+            }
+        } catch (PDOException $e) {
+            // already rolled back (SQLite ends a transaction itself on some errors)
+        }
+    }
+
+    /** @return array<string, mixed> */
+    private function config(): array
+    {
+        $config = $GLOBALS['databases'][$this->group] ?? null;
+        if (!is_array($config)) {
+            throw new RuntimeException('radiance-pos: no database settings for "' . $this->group . '"');
+        }
+
+        return $config;
     }
 
     /** @param array<int, string> $columns */
     private function check_columns(string $table, array $columns): void
     {
-        if (!isset(self::$columns[$table])) {
-            self::$columns[$table] = array_column($this->run_raw('SHOW COLUMNS FROM ' . self::table($table), [])->fetchAll(), 'Field');
+        $key = $this->group . ':' . $table;
+        if (!isset(self::$columns[$key])) {
+            self::$columns[$key] = $this->driver() === 'mysql'
+                ? array_column($this->run_raw('SHOW COLUMNS FROM ' . self::table($table), [])->fetchAll(), 'Field')
+                : array_column($this->run_raw('PRAGMA table_info(' . self::table($table) . ')', [])->fetchAll(), 'name');
         }
         foreach ($columns as $column) {
-            if (!is_string($column) || !in_array($column, self::$columns[$table], true)) {
+            if (!is_string($column) || !in_array($column, self::$columns[$key], true)) {
                 throw new InvalidArgumentException('radiance-pos: ' . $table . ' has no column ' . (is_string($column) ? $column : '#' . $column));
             }
         }

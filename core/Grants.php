@@ -37,8 +37,9 @@ final class Grants
     public static function has_module(object $db, int $person_id, string $module_id): bool
     {
         return (int) $db->value(
-            "SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND (permission_id = :module OR permission_id LIKE CONCAT(:prefix, '\\_%'))",
-            ['person' => $person_id, 'module' => $module_id, 'prefix' => $module_id]
+            "SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND (permission_id = :module OR permission_id LIKE :prefix ESCAPE '!')",
+            // "<module>_" then anything, the same pattern on SQLite and MySQL (an explicit escape character)
+            ['person' => $person_id, 'module' => $module_id, 'prefix' => str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $module_id) . '!_%']
         ) > 0;
     }
 }
