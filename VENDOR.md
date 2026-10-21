@@ -20,7 +20,7 @@
 - htmx.org **2.0.4** (https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js), BSD-0, sha256 `e209dda5c8235479…`.
 
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
-- From Radiance-Philippines/RadOSPOS `release` (ebcd382 and later): the built Radiance CSS (`radiance-base.css`,
+- From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css`, `widgets.css`, `ospos.css`, `login.min.css`), the module icons (`images/menubar/svg`, traced from
   Elegant Themes' Beautiful Flat Icons, GPL-2.0), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
   Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
