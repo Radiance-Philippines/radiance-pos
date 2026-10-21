@@ -9,4 +9,6 @@ storage/
 /vendor/
 /node_modules/
 .phpunit.result.cache
-tools/
+tools/phpunit.phar
+# agent worktrees / local Claude settings
+.claude/
