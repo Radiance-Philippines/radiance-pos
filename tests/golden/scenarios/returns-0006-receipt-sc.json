@@ -1,0 +1,53 @@
+{
+  "family": "returns",
+  "title": "A senior citizen sale (20%) returned by receipt: the customer and the discount come back",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "250.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    },
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "receipt": "POS 1"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

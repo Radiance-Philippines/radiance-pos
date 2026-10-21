@@ -1,0 +1,34 @@
+{
+  "family": "ph_vat",
+  "title": "12% VAT jurisdiction (included), the shops' setup: 66.67, 99.95; paid GCash total",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "66.67",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "99.95",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

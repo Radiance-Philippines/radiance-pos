@@ -1,0 +1,36 @@
+{
+  "family": "rewards",
+  "title": "Rewards switched off: a customer with a package and points earns nothing",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "100.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "package_id": 3,
+      "points": "40"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

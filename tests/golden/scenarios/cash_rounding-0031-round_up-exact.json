@@ -1,0 +1,37 @@
+{
+  "family": "cash_rounding",
+  "title": "Cash rounding code 5 (round_up), cash decimals 1: a total of 11.10, already a multiple of 0.10, paid in cash exactly",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "cash_rounding_code": "5",
+    "cash_decimals": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "11.10",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "family": "dest_multi",
+  "title": "Two taxes inside the price: VAT 12% and a 2.5% local tax, both type 0: 333.33 x2, 1.05; paid Cash total",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "Philippines",
+        "group": "VAT",
+        "type": 0,
+        "sequence": 10,
+        "cascade": 1
+      },
+      {
+        "id": 2,
+        "name": "Local",
+        "group": "LOCAL",
+        "type": 0,
+        "sequence": 20,
+        "cascade": 1
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "12.0000",
+        "rounding": 1
+      },
+      {
+        "id": 2,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 2,
+        "rate": "2.5000",
+        "rounding": 1
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "333.33",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "1.05",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

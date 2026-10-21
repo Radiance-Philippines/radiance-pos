@@ -1,0 +1,31 @@
+{
+  "family": "discounts",
+  "title": "Line discount: Percent 100% on 250.00, the shops' VAT setup, paid cash exactly",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "250.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "100",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

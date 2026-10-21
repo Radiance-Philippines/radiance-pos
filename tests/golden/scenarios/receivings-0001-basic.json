@@ -1,0 +1,37 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Receive 10 at the item's own cost and price",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "12.00",
+      "unit_price": "20.00"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "10"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

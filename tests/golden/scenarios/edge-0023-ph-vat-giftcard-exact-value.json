@@ -1,0 +1,30 @@
+{
+  "family": "edge",
+  "title": "The shops' VAT setup: a gift card worth exactly the sale total (300.00) is charged 300.00, not more",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "300.00"
+    }
+  ],
+  "giftcards": [
+    {
+      "number": "3003",
+      "value": "300.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Gift Card",
+      "giftcard": "3003"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

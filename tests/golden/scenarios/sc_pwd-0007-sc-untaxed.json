@@ -1,0 +1,39 @@
+{
+  "family": "sc_pwd",
+  "title": "SC/PWD: SC customer marked not taxable: no VAT computed",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "250.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC",
+      "taxable": 0
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

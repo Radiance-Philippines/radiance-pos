@@ -1,0 +1,39 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Receive 5, cost 12.50 and price 21.00 typed in: the item is updated",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "12.00",
+      "unit_price": "20.00"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "5",
+      "cost": "12.50",
+      "srp": "21.00"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": "100"
+    }
+  ]
+}

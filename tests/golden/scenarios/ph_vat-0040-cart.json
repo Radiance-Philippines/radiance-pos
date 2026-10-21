@@ -1,0 +1,69 @@
+{
+  "family": "ph_vat",
+  "title": "12% VAT jurisdiction (included), the shops' setup: 2.35 less 5 each, 0.99 x2, 25.00 less 33.33%, 12345.67; paid Cash total",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "2.35",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "0.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "25.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "D",
+      "unit_price": "12345.67",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "5",
+      "discount_type": 1
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "discount": "33.33",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

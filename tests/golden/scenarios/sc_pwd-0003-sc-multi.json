@@ -1,0 +1,61 @@
+{
+  "family": "sc_pwd",
+  "title": "SC/PWD: SC customer, three items (one x3)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "19.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "333.33",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:500"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

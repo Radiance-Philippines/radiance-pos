@@ -1,0 +1,27 @@
+{
+  "family": "quantity",
+  "title": "A serialized item scanned three times: one line per unit",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "1500.00",
+      "cost_price": "1.00",
+      "is_serialized": 1
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A",
+      "times": 3
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

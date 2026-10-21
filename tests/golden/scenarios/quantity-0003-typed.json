@@ -1,0 +1,33 @@
+{
+  "family": "quantity",
+  "title": "Quantity 0.001 with quantity decimals 3, the shops' VAT setup",
+  "config": {
+    "quantity_decimals": "3"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "12.34",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "0.001"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

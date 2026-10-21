@@ -1,0 +1,25 @@
+{
+  "family": "zero_large",
+  "title": "One item at 99,999,999.99, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99999999.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

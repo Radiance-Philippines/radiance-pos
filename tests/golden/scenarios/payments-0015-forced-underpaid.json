@@ -1,0 +1,35 @@
+{
+  "family": "payments",
+  "title": "Payments: completing with 100 of 157.45 paid, posted directly (the register would not offer it)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "100"
+    },
+    {
+      "op": "complete",
+      "force": true
+    }
+  ]
+}

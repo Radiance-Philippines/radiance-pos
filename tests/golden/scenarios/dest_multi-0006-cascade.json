@@ -1,0 +1,79 @@
+{
+  "family": "dest_multi",
+  "title": "State 6% then City 1.5% on the price plus the state tax (cascade 1, 2; both added): 4.75; paid Cash total",
+  "tax_setup": {
+    "codes": [
+      {
+        "id": 1,
+        "code": "DEFAULT",
+        "name": "default",
+        "city": "",
+        "state": ""
+      }
+    ],
+    "categories": [
+      {
+        "id": 1,
+        "name": "VAT",
+        "sequence": 10
+      }
+    ],
+    "jurisdictions": [
+      {
+        "id": 1,
+        "name": "State",
+        "group": "STATE",
+        "type": 1,
+        "sequence": 10,
+        "cascade": 1
+      },
+      {
+        "id": 2,
+        "name": "City",
+        "group": "CITY",
+        "type": 1,
+        "sequence": 20,
+        "cascade": 2
+      }
+    ],
+    "rates": [
+      {
+        "id": 1,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 1,
+        "rate": "6.0000",
+        "rounding": 1
+      },
+      {
+        "id": 2,
+        "code": 1,
+        "category": 1,
+        "jurisdiction": 2,
+        "rate": "1.5000",
+        "rounding": 1
+      }
+    ]
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "4.75",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

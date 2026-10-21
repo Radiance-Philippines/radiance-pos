@@ -1,0 +1,48 @@
+{
+  "family": "edge",
+  "title": "Default sales discount 5% and an SC customer (20%): items added after choosing the customer take 20%, earlier ones keep 5%",
+  "config": {
+    "default_sales_discount": "5",
+    "default_sales_discount_type": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "100.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "50.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

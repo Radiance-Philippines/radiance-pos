@@ -1,0 +1,34 @@
+{
+  "family": "payments",
+  "title": "Payments: Cash 500 for 157.45: change; sale of 112.00 + 45.45 on the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "500"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

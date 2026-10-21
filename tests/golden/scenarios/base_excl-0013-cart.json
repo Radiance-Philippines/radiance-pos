@@ -1,0 +1,40 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 3; VAT 12%+Excise 5%): 9.99; paid Cash roundup:1000",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "3"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "9.99",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "Excise",
+          "percent": "5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:1000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

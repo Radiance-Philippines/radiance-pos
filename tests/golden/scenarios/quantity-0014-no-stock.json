@@ -1,0 +1,45 @@
+{
+  "family": "quantity",
+  "title": "A stock item and a service item (no stock): item count and stock movements",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "50.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "20.00",
+      "cost_price": "1.00",
+      "stock_type": 1
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

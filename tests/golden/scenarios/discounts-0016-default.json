@@ -1,0 +1,52 @@
+{
+  "family": "discounts",
+  "title": "Default sales discount 10% from the settings, three items, one at quantity 4",
+  "config": {
+    "default_sales_discount": "10",
+    "default_sales_discount_type": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "0.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "4"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

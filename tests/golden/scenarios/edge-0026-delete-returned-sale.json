@@ -1,0 +1,33 @@
+{
+  "family": "edge",
+  "title": "A return completed, then deleted from the takings: the returned stock is taken out again",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "60.00",
+      "stock": "10"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    },
+    {
+      "op": "delete_sale",
+      "sale": 1
+    }
+  ]
+}

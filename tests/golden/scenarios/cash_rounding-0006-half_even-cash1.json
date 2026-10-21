@@ -1,0 +1,37 @@
+{
+  "family": "cash_rounding",
+  "title": "Cash rounding code 3 (half_even), cash decimals 1 (currency 2), item VAT 12% included: one item at 0.03 paid in cash, exactly",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "cash_rounding_code": "3",
+    "cash_decimals": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.03",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

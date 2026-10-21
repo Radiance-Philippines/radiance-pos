@@ -1,0 +1,77 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 1; GST 12%, Tax 0.5%, Sales 8.25%): 0.25 less 10%, 12.34 x3, 19.99; paid Cash total",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.25",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "12.34",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "Tax",
+          "percent": "0.5"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "19.99",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "Sales",
+          "percent": "8.25"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

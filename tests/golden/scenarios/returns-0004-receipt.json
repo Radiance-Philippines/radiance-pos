@@ -1,0 +1,64 @@
+{
+  "family": "returns",
+  "title": "A sale (discounts: 10% and 5 fixed) returned whole by its receipt number (POS 1), refunded in cash",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "99.95",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "33.33",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2",
+      "discount": "10",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "3",
+      "discount": "5",
+      "discount_type": 1
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    },
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "receipt": "POS 1"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

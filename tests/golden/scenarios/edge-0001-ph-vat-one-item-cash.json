@@ -1,0 +1,10 @@
+{
+  "family": "edge",
+  "title": "The shops' everyday sale: one item at 112.00 with the 12% VAT jurisdiction (included), paid 200 cash",
+  "items": [{"key": "A", "unit_price": "112.00", "cost_price": "80.00", "stock": "10"}],
+  "steps": [
+    {"op": "add", "item": "A"},
+    {"op": "pay", "type": "Cash", "amount": "200"},
+    {"op": "complete"}
+  ]
+}

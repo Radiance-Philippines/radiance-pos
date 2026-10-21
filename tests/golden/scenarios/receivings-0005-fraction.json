@@ -1,0 +1,40 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Receive 2.5 units (quantity decimals 3)",
+  "config": {
+    "quantity_decimals": "3"
+  },
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "100.00",
+      "unit_price": "149.50"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "2.5"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

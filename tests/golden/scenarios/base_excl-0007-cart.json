@@ -1,0 +1,61 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 2; GST 12%, Sales 8.25%): 112.00 x3, 100.00; paid GCash half + Cash roundup:50",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "100.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "Sales",
+          "percent": "8.25"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "3"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@half"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:50"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 0; VAT 12%+Excise 5%, untaxed, State 6%+City 1.5%): 0.10, 88.88 x2, 0.99 x6, 4.75 x5; paid Cash roundup:100",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "0.10",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "Excise",
+          "percent": "5"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "88.88",
+      "cost_price": "1.00",
+      "taxes": []
+    },
+    {
+      "key": "C",
+      "unit_price": "0.99",
+      "cost_price": "1.00",
+      "taxes": []
+    },
+    {
+      "key": "D",
+      "unit_price": "4.75",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "State",
+          "percent": "6"
+        },
+        {
+          "name": "City",
+          "percent": "1.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "quantity": "6"
+    },
+    {
+      "op": "edit",
+      "line": 4,
+      "quantity": "5"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

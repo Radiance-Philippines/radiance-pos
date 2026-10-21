@@ -1,0 +1,30 @@
+{
+  "family": "zero_large",
+  "title": "An item at 12,345.67 at quantity 999, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "12345.67",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "999"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:1000"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

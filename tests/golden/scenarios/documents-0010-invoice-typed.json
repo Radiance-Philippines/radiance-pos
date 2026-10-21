@@ -1,0 +1,55 @@
+{
+  "family": "documents",
+  "title": "Invoice with the number typed by the cashier (2026-0007)",
+  "config": {
+    "invoice_enable": "1",
+    "work_order_enable": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "sale_invoice"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "invoice_number",
+      "value": "2026-0007"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

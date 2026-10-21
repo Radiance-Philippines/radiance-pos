@@ -1,0 +1,76 @@
+{
+  "family": "giftcards",
+  "title": "Gift card: card of 33.33 on 99.99 (three items of 33.33), rest in GCash",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "33.33",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "33.33",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "33.33",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "giftcards": [
+    {
+      "number": "1001",
+      "value": "33.33"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "pay",
+      "type": "Gift Card",
+      "giftcard": "1001"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@remaining"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

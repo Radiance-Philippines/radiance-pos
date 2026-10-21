@@ -1,0 +1,128 @@
+{
+  "family": "zero_large",
+  "title": "Eight lines of 9,999.99 at quantity 99, the shops' VAT setup",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "C",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "D",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "E",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "F",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "G",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "H",
+      "unit_price": "9999.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "add",
+      "item": "E"
+    },
+    {
+      "op": "add",
+      "item": "F"
+    },
+    {
+      "op": "add",
+      "item": "G"
+    },
+    {
+      "op": "add",
+      "item": "H"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 4,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 5,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 6,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 7,
+      "quantity": "99"
+    },
+    {
+      "op": "edit",
+      "line": 8,
+      "quantity": "99"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

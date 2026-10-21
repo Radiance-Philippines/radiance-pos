@@ -1,0 +1,39 @@
+{
+  "family": "returns",
+  "title": "Sale mode with a returned line worth more than the sold one (net refund)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "150.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "49.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "-1"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

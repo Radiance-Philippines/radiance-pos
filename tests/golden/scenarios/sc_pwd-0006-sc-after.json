@@ -1,0 +1,52 @@
+{
+  "family": "sc_pwd",
+  "title": "SC/PWD: Items added first, then the SC customer chosen",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "88.88",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "12.50",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "2"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "family": "giftcards",
+  "title": "Gift card: card of 100.00 on 300.00 on the shops' VAT setup, rest in cash",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "300.00",
+      "cost_price": "1.00"
+    }
+  ],
+  "giftcards": [
+    {
+      "number": "1001",
+      "value": "100.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Gift Card",
+      "giftcard": "1001"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@remaining"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

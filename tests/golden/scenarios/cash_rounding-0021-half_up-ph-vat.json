@@ -1,0 +1,38 @@
+{
+  "family": "cash_rounding",
+  "title": "Cash rounding code 1 (half_up), cash decimals 0, on the shops' VAT jurisdiction setup: 112.45 + 19.99, paid in cash, exactly",
+  "config": {
+    "cash_rounding_code": "1",
+    "cash_decimals": "0"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.45",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "19.99",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

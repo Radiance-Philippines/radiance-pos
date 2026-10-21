@@ -1,0 +1,64 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 2; VAT 12%+Excise 5%, untaxed): 5.00 x6 less 33.33%, 0.01 x5 less 20%; paid GCash total",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "5.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "Excise",
+          "percent": "5"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "0.01",
+      "cost_price": "1.00",
+      "taxes": []
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "6",
+      "discount": "33.33",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "5",
+      "discount": "20",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "family": "base_incl",
+  "title": "Item taxes included in the price (tax decimals 2; untaxed, VAT 12%, VAT 12.5%): 2.35, 5.00, 199.99, 112.00; paid Cash total",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "tax_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "2.35",
+      "cost_price": "1.00",
+      "taxes": []
+    },
+    {
+      "key": "B",
+      "unit_price": "5.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "199.99",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12.5"
+        }
+      ]
+    },
+    {
+      "key": "D",
+      "unit_price": "112.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

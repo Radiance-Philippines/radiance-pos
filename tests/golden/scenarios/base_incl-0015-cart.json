@@ -1,0 +1,63 @@
+{
+  "family": "base_incl",
+  "title": "Item taxes included in the price (tax decimals 2; untaxed, VAT 12%+LOCAL 2.5%): 5.00 less 20%, 66.67 x2 less 33.33%; paid Cash roundup:100",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "tax_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "5.00",
+      "cost_price": "1.00",
+      "taxes": []
+    },
+    {
+      "key": "B",
+      "unit_price": "66.67",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        },
+        {
+          "name": "LOCAL",
+          "percent": "2.5"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "discount": "20",
+      "discount_type": 0
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2",
+      "discount": "33.33",
+      "discount_type": 0
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

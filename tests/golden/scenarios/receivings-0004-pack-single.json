@@ -1,0 +1,39 @@
+{
+  "family": "receivings",
+  "title": "Receivings: An item bought by the pack of 24, received as single units (x1)",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "8.75",
+      "unit_price": "11.00",
+      "receiving_quantity": "24"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "7",
+      "receiving_quantity": "1"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

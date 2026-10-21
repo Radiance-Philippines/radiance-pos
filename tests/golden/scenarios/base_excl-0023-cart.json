@@ -1,0 +1,96 @@
+{
+  "family": "base_excl",
+  "title": "Item taxes added to the price (tax decimals 1; GST 12%, Tax 0.5%, Sales 8.25%): 2499.50, 33.33 x2, 112.00 x4, 10.00 x5; paid Cash roundup:100",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "0",
+    "tax_decimals": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "2499.50",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    },
+    {
+      "key": "B",
+      "unit_price": "33.33",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "Tax",
+          "percent": "0.5"
+        }
+      ]
+    },
+    {
+      "key": "C",
+      "unit_price": "112.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "Sales",
+          "percent": "8.25"
+        }
+      ]
+    },
+    {
+      "key": "D",
+      "unit_price": "10.00",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "GST",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "add",
+      "item": "C"
+    },
+    {
+      "op": "add",
+      "item": "D"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "edit",
+      "line": 3,
+      "quantity": "4"
+    },
+    {
+      "op": "edit",
+      "line": 4,
+      "quantity": "5"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:100"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

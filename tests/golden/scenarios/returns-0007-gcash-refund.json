@@ -1,0 +1,34 @@
+{
+  "family": "returns",
+  "title": "Return refunded by GCash",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "88.88",
+      "cost_price": "1.00"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "return"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "edit",
+      "line": 1,
+      "quantity": "-3"
+    },
+    {
+      "op": "pay",
+      "type": "GCash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

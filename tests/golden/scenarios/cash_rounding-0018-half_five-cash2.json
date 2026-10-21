@@ -1,0 +1,37 @@
+{
+  "family": "cash_rounding",
+  "title": "Cash rounding code 7 (half_five) with cash decimals 2 = currency decimals: rounds to 0.05; one item at 112.47 paid in cash, rounded up to 10",
+  "config": {
+    "use_destination_based_tax": "0",
+    "tax_included": "1",
+    "cash_rounding_code": "7",
+    "cash_decimals": "2"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.47",
+      "cost_price": "1.00",
+      "taxes": [
+        {
+          "name": "VAT",
+          "percent": "12"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@roundup:10"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

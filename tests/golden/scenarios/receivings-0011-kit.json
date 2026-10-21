@@ -1,0 +1,42 @@
+{
+  "family": "receivings",
+  "title": "Receive a kit: its components are added (2 x A, 1 x B)",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "2.00",
+      "unit_price": "3.00"
+    },
+    {
+      "key": "B",
+      "cost_price": "4.00",
+      "unit_price": "6.50"
+    }
+  ],
+  "kits": [
+    {
+      "key": "K",
+      "components": [
+        {
+          "item": "A",
+          "quantity": "2"
+        },
+        {
+          "item": "B",
+          "quantity": "1"
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_add",
+      "kit": "K"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

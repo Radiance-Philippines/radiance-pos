@@ -1,0 +1,38 @@
+{
+  "family": "receivings",
+  "title": "Receivings: Receive 3 packs of 12 (receiving quantity 12)",
+  "items": [
+    {
+      "key": "A",
+      "cost_price": "8.75",
+      "unit_price": "11.00",
+      "receiving_quantity": "12"
+    }
+  ],
+  "suppliers": [
+    {
+      "key": "S",
+      "company_name": "Golden Supplier"
+    }
+  ],
+  "steps": [
+    {
+      "op": "recv_supplier",
+      "supplier": "S"
+    },
+    {
+      "op": "recv_add",
+      "item": "A"
+    },
+    {
+      "op": "recv_edit",
+      "line": 1,
+      "quantity": "3"
+    },
+    {
+      "op": "recv_complete",
+      "payment_type": "Cash",
+      "amount_tendered": ""
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "family": "edge",
+  "title": "SC customer (20%) chosen, an item added, the customer removed: the 20% stays on the line",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "250.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "remove_customer"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

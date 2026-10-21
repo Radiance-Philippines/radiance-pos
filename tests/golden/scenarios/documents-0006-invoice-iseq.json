@@ -1,0 +1,87 @@
+{
+  "family": "documents",
+  "title": "Documents: Invoices with format INV{ISEQ:5} after last number 41",
+  "config": {
+    "invoice_enable": "1",
+    "work_order_enable": "1",
+    "sales_invoice_format": "INV{ISEQ:5}",
+    "last_used_invoice_number": "41"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "1.00"
+    },
+    {
+      "key": "B",
+      "unit_price": "45.45",
+      "cost_price": "1.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C"
+    }
+  ],
+  "steps": [
+    {
+      "op": "mode",
+      "mode": "sale_invoice"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    },
+    {
+      "op": "mode",
+      "mode": "sale_invoice"
+    },
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "add",
+      "item": "B"
+    },
+    {
+      "op": "edit",
+      "line": 2,
+      "quantity": "2"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}
