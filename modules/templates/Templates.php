@@ -1,0 +1,45 @@
+<?php
+/**
+ * The Radiance layout (the look of RadOSPOS: views/partial/header.php and footer.php there), as Trongate
+ * templates: $this->templates->radiance($data) draws the top bar, the module menu, the page
+ * (view_module / view_file, as display() finds it) and the aurora footer.
+ * Not reachable by URL (block_url).
+ */
+class Templates extends Trongate
+{
+    public function __construct(?string $module_name = null)
+    {
+        parent::__construct($module_name);
+        block_url('templates');
+    }
+
+    public function radiance(array $data): void
+    {
+        $db = new Db();
+        $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        $data['rpos_user'] = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]) ?? ['first_name' => '', 'last_name' => ''];
+        $data['rpos_menu'] = \Radiance\Grants::menu($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home');
+        $data['rpos_current'] = strtolower((string) (SEGMENTS[1] ?? DEFAULT_MODULE)) ?: DEFAULT_MODULE;
+        $data['rpos_company'] = \Radiance\AppConfig::get('company');
+        $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
+        $this->render('radiance', $data);
+    }
+
+    public function error_404(): void
+    {
+        http_response_code(404);
+        $this->render('error_404', []);
+    }
+
+    /** OSPOS keeps PHP date() formats already; this only guards an empty value */
+    private function ospos_format(string $format): string
+    {
+        return trim($format) === '' ? 'm/d/Y h:i:s A' : $format;
+    }
+
+    private function render(string $view, array $data): void
+    {
+        extract($data, EXTR_SKIP);
+        require __DIR__ . '/views/' . $view . '.php';
+    }
+}

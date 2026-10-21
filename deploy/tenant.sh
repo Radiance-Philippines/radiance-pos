@@ -1,0 +1,54 @@
+#!/bin/bash
+# A shop on radiance-pos: its folder on the website and its private settings folder.
+#
+#   deploy/tenant.sh new <site public_html>/<slug> [uploads folder]
+#       needs ~/radiance-pos/tenants/<slug>/.env first (README: One code, many shops);
+#       the optional uploads folder is the shop's OSPOS uploads (logo, item pictures), linked, not copied
+#   deploy/tenant.sh list
+#
+# Layout on the host:
+#   ~/radiance-pos/core/releases/<release>/   one deployed release (the deploy branch)
+#   ~/radiance-pos/core/current -> releases/<release>
+#   ~/radiance-pos/tenants/<slug>/{.env,sessions,cache,logs}
+#   <public_html>/<slug>/index.php            4 lines: the shop, its settings folder, then public/boot.php
+#   <public_html>/<slug>/.htaccess            every address that is not a file goes to index.php
+#   <public_html>/<slug>/{css,js,images}      links into core/current/public
+set -euo pipefail
+RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
+CORE=$RPOS_HOME/core/current
+die() { echo "tenant.sh: $*" >&2; exit 1; }
+
+new_tenant() {
+	local folder=${1%/} uploads=${2:-}
+	local slug; slug=$(basename "$folder")
+	[[ $slug =~ ^[a-z0-9_-]+$ ]] || die "bad slug: $slug"
+	[ -f "$CORE/public/boot.php" ] || die "no release at $CORE (deploy/activate.sh first)"
+	local tenant=$RPOS_HOME/tenants/$slug
+	[ -f "$tenant/.env" ] || die "write $tenant/.env first"
+	[ ! -e "$folder" ] || die "$folder already exists"
+	mkdir -p "$tenant/sessions" "$tenant/cache" "$tenant/logs"
+	chmod 700 "$tenant" "$tenant/sessions" "$tenant/cache"; chmod 750 "$tenant/logs"; chmod 600 "$tenant/.env"
+	mkdir -p "$folder"
+	cat > "$folder/index.php" <<PHP
+<?php
+// $slug, one shop on radiance-pos (deploy/tenant.sh). Its .env, sessions and logs: RPOS_TENANT_DIR.
+define('RPOS_TENANT', '$slug');
+define('RPOS_TENANT_DIR', '$tenant');
+require '$CORE/public/boot.php';
+PHP
+	cp "$CORE/deploy/tenant.htaccess" "$folder/.htaccess"
+	for name in css js images; do ln -s "$CORE/public/$name" "$folder/$name"; done
+	if [ -n "$uploads" ]; then
+		[ -d "$uploads" ] || die "no uploads folder $uploads"
+		ln -s "$uploads" "$folder/uploads"
+	else
+		mkdir -p "$folder/uploads"
+	fi
+	echo "created $folder (tenant $slug)"
+}
+
+case ${1:-} in
+	new) shift; new_tenant "$@" ;;
+	list) grep -l "RPOS_TENANT" "$HOME"/domains/*/public_html/*/index.php 2>/dev/null | sed 's#/index.php$##' ;;
+	*) sed -n '2,10p' "$0"; exit 1 ;;
+esac
