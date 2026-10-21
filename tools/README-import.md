@@ -38,6 +38,14 @@ AUTOINCREMENT counters (set from MySQL's AUTO_INCREMENT so ids are never reused)
 Locally pdo_mysql is not loaded by default:
 `php -d extension=$HOME/.local/share/rentusbcd-mysql/php-ext/x/usr/lib/php/20240924/mysqlnd.so -d extension=$HOME/.local/share/rentusbcd-mysql/php-ext/x/usr/lib/php/20240924/pdo_mysql.so tools/...`
 
+### Besides the database (moving a shop)
+
+- **Uploads:** copy OSPOS `public/uploads/` (the logo, `item_pics/*`) into `tenants/<slug>/uploads/`. Item pictures
+  without an extension are still found.
+- **Encryption key:** the shop's `.env` must carry its OSPOS `ENCRYPTION_KEY` (CodeIgniter's). Without it the saved
+  SMTP, SMS and Mailchimp secrets can be neither read nor saved (Settings warns). Read it server-side; never print it.
+- **The way back** refuses any text longer than its OSPOS column (see below); Settings already refuses a value over 500.
+
 ## How values are stored
 DECIMAL(p,s) is an INTEGER = value x 10^s (centavos, thousandths...), converted by string arithmetic, never a
 float, never rounded (more decimals than the scale is refused). FLOAT stays REAL. Dates and times are TEXT
@@ -50,7 +58,7 @@ again (DECISIONS.md: SQLite, "Going back"). Make the target from the shop's froz
     mysqldump --no-data --skip-triggers <frozen OSPOS db> | mysql <new empty db>
     php tools/export-ospos.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <the new db's .env>
 
-It refuses a target that has any row. It copies in foreign-key order, turns scaled integers back into DECIMAL text by
+It refuses a target that has any row, and any text longer than its OSPOS column (`varchar(N)`: MySQL would refuse or cut it). It copies in foreign-key order, turns scaled integers back into DECIMAL text by
 exact string arithmetic, and sets each AUTO_INCREMENT past the SQLite counter. Then it runs the import's verification:
 counts, every DECIMAL sum, sampled and all rows, integrity_check. Tested 2026-10-21 on pgt: an OSPOS (MySQL) to SQLite
 to MySQL round trip gave per-table CHECKSUMs identical to the original for all 42 tables, apart from one setting

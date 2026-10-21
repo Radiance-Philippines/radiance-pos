@@ -1,0 +1,137 @@
+<?php
+/*
+ * Settings > Pangkalahatan (RadOSPOS views/configs/general_config.php). Application status and its notice are shown to
+ * person 1 only, and only person 1's save writes them (register C-034 / C-052). The bootstrap-toggle (% / ₱), the
+ * bootstrap-select of file types and the Backup button are drawn natively.
+ */
+use RposConfig\Form;
+use RposConfig\Options;
+
+$rpos_discount = static function (string $name, string $label, string $value, bool $fixed) use ($v): string {
+    $symbol = $v('currency_symbol', '₱');
+    $toggle = '<span class="tw-input-group-btn">'
+        . '<input type="hidden" name="' . $name . '_type" value="" data-rpos-off-for="' . $name . '_type">'
+        . '<label class="toggle btn rpos-toggle' . ($fixed ? '' : ' off') . '" title="' . rpos_e($symbol) . ' / %">'
+        . '<input type="checkbox" name="' . $name . '_type" id="' . $name . '_type" value="1"' . ($fixed ? ' checked' : '') . ' data-rpos-discount-toggle>'
+        . '<span class="rpos-toggle-on"><b>' . rpos_e($symbol) . '</b></span><span class="rpos-toggle-off"><b>%</b></span>'
+        . '</label></span>';
+
+    return Form::row(
+        Form::label($label, $name, true),
+        Form::col('tw-col-2', '<div class="input-group tw-input-group">' . Form::input($name, $value, ['type' => 'number', 'min' => '0', 'max' => '100', 'step' => 'any', 'class' => 'tw-input tw-input-sm required']) . $toggle . '</div>')
+    );
+};
+$rpos_restriction = static function (string $name, string $icon, string $tip, int $min, int $max) use ($v): string {
+    return '<div class="tw-col-sm-2"><div class="input-group tw-input-group">'
+        . '<span class="tw-input-group-addon tw-input-group-addon-sm"><span class="glyphicon glyphicon-' . $icon . '"></span></span>'
+        . Form::input($name, $v($name), ['type' => 'number', 'min' => (string) $min, 'max' => (string) $max, 'class' => 'tw-input tw-input-sm required', 'data-toggle' => 'tooltip', 'data-placement' => 'top', 'title' => \Radiance\Lang::line($tip), 'aria-label' => \Radiance\Lang::line($tip)])
+        . '</div></div>';
+};
+$rpos_allowed = explode('|', $v('image_allowed_types'));
+$rpos_suggestion = static function (string $name, string $label, bool $with_none) use ($v): string {
+    return '<div class="tw-col-sm-3"><div class="input-group tw-input-group">'
+        . '<span class="tw-input-group-addon tw-input-group-addon-sm">' . rpos_t($label) . '</span>'
+        . Form::select($name, Options::suggestion_columns($with_none), $v($name), ['aria-label' => \Radiance\Lang::line($label)])
+        . '</div></div>';
+};
+
+echo Form::open('save_general', 'general_config_form');
+?>
+    <div id="config_wrapper">
+        <fieldset id="config_info">
+            <?php echo Form::head('general'); ?>
+
+            <?php if ($person_id === 1) : ?>
+                <div class="<?php echo Form::ROW; ?>">
+                    <?php echo Form::label('config_application_status', 'application_status'); ?>
+                    <div class="tw-col-1">
+                        <?php echo Form::checkbox('application_status', $v('application_status', '1') === '1' || strtolower($v('application_status')) === 'true', ['data-toggle' => 'switch']); ?>
+                        &nbsp;<?php echo Form::tip('config_application_status_tooltip'); ?>
+                    </div>
+                </div>
+
+                <div class="<?php echo Form::ROW; ?>">
+                    <?php echo Form::label('config_application_notice', 'application_notice'); ?>
+                    <div class="tw-col-sm-10">
+                        <?php echo Form::textarea('application_notice', html_entity_decode($v('application_notice'), ENT_QUOTES, 'UTF-8'), ['class' => 'tw-input', 'rows' => '5']); ?>
+                        &nbsp;<?php echo Form::tip('config_application_notice_tooltip'); ?>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <?php echo Form::select_row('config_login_form', 'login_form', Options::translated(Options::LOGIN_FORMS), $v('login_form')); ?>
+
+            <?php echo $rpos_discount('default_sales_discount', 'config_default_sales_discount', $v('default_sales_discount'), $v('default_sales_discount_type') === '1'); ?>
+            <?php echo $rpos_discount('default_receivings_discount', 'config_default_receivings_discount', $v('default_receivings_discount'), $v('default_receivings_discount_type') === '1'); ?>
+
+            <?php echo Form::checkbox_row('config_enforce_privacy', 'enforce_privacy', $v('enforce_privacy') === '1', 'config_enforce_privacy_tooltip'); ?>
+            <?php echo Form::checkbox_row('config_receiving_calculate_average_price', 'receiving_calculate_average_price', $v('receiving_calculate_average_price') === '1'); ?>
+
+            <?php echo Form::text_row('config_lines_per_page', 'lines_per_page', $v('lines_per_page'), 'tw-col-2', true, ['type' => 'number', 'min' => '10', 'max' => '1000']); ?>
+
+            <div class="<?php echo Form::ROW; ?>">
+                <?php echo Form::label('config_image_restrictions', 'image_max_width'); ?>
+                <div class="tw-col-sm-10">
+                    <div class="<?php echo Form::ROW; ?> tw-row">
+                        <?php echo $rpos_restriction('image_max_width', 'resize-horizontal', 'config_image_max_width_tooltip', 128, 3840); ?>
+                        <?php echo $rpos_restriction('image_max_height', 'resize-vertical', 'config_image_max_height_tooltip', 128, 3840); ?>
+                        <?php echo $rpos_restriction('image_max_size', 'hdd', 'config_image_max_size_tooltip', 128, 2048); ?>
+                        <div class="tw-col-sm-4">
+                            <div class="input-group tw-input-group rpos-multi-group">
+                                <span class="tw-input-group-addon tw-input-group-addon-sm"><?php echo rpos_t('config_image_allowed_file_types'); ?></span>
+                                <input type="hidden" name="image_allowed_types_shown" value="1">
+                                <details class="rpos-multi" id="image_allowed_types" data-none="<?php echo rpos_t('common_none_selected_text'); ?>">
+                                    <summary class="tw-input tw-input-sm"><span data-rpos-multi-text><?php echo rpos_e(implode(', ', array_intersect(Options::IMAGE_TYPES, $rpos_allowed)) ?: \Radiance\Lang::line('common_none_selected_text')); ?></span></summary>
+                                    <div class="rpos-multi-menu" role="group" aria-label="<?php echo rpos_t('config_image_allowed_file_types'); ?>">
+                                        <?php foreach (Options::IMAGE_TYPES as $rpos_type) : ?>
+                                            <label class="tw-checkbox-inline"><input type="checkbox" name="image_allowed_types[]" value="<?php echo rpos_e($rpos_type); ?>"<?php echo in_array($rpos_type, $rpos_allowed, true) ? ' checked' : ''; ?>> <?php echo rpos_e($rpos_type); ?></label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                </details>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <?php echo Form::checkbox_row('config_gcaptcha_enable', 'gcaptcha_enable', $v('gcaptcha_enable') === '1', 'config_gcaptcha_tooltip', 'tw-col-1', 'info-sign', 'https://www.google.com/recaptcha/admin'); ?>
+            <?php $rpos_captcha = $v('gcaptcha_enable') === '1'; ?>
+            <?php echo Form::row(Form::label('config_gcaptcha_site_key', 'gcaptcha_site_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_gcaptcha_site_key']), Form::col('tw-col-4', Form::input('gcaptcha_site_key', $v('gcaptcha_site_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
+            <?php echo Form::row(Form::label('config_gcaptcha_secret_key', 'gcaptcha_secret_key', $rpos_captcha, 'tw-col-2', ['id' => 'config_gcaptcha_secret_key']), Form::col('tw-col-4', Form::input('gcaptcha_secret_key', $v('gcaptcha_secret_key'), ['class' => 'tw-input tw-input-sm' . ($rpos_captcha ? ' required' : '')]))); ?>
+
+            <div class="<?php echo Form::ROW; ?>">
+                <?php echo Form::label('config_suggestions_layout', 'suggestions_first_column'); ?>
+                <div class="tw-col-sm-10">
+                    <div class="<?php echo Form::ROW; ?> tw-row">
+                        <?php echo $rpos_suggestion('suggestions_first_column', 'config_suggestions_first_column', false); ?>
+                        <?php echo $rpos_suggestion('suggestions_second_column', 'config_suggestions_second_column', true); ?>
+                        <?php echo $rpos_suggestion('suggestions_third_column', 'config_suggestions_third_column', true); ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="<?php echo Form::ROW; ?>">
+                <?php echo Form::label('config_giftcard_number', 'giftcard_number'); ?>
+                <div class="tw-col-8">
+                    <?php echo Form::radio('giftcard_number', 'series', $v('giftcard_number') === 'series', 'config_giftcard_series'); ?>
+                    <?php echo Form::radio('giftcard_number', 'random', $v('giftcard_number') === 'random', 'config_giftcard_random'); ?>
+                </div>
+            </div>
+
+            <?php echo Form::checkbox_row('config_derive_sale_quantity', 'derive_sale_quantity', $v('derive_sale_quantity') === '1', 'config_derive_sale_quantity_tooltip'); ?>
+            <?php echo Form::checkbox_row('config_show_office_group', 'show_office_group', $office_group); ?>
+            <?php echo Form::checkbox_row('config_multi_pack_enabled', 'multi_pack_enabled', $v('multi_pack_enabled') === '1'); ?>
+            <?php echo Form::checkbox_row('config_include_hsn', 'include_hsn', $v('include_hsn') === '1'); ?>
+            <?php echo Form::checkbox_row('config_category_dropdown', 'category_dropdown', $v('category_dropdown') === '1'); ?>
+
+            <div class="<?php echo Form::ROW; ?>">
+                <?php echo Form::label('config_backup_database', 'backup_db'); ?>
+                <div class="tw-col-2">
+                    <a id="backup_db" class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/backup_db')); ?>" download><?php echo rpos_t('config_backup_button'); ?></a>
+                </div>
+            </div>
+
+            <?php echo Form::submit('submit_general'); ?>
+        </fieldset>
+    </div>
+</form>

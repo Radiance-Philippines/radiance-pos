@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Target: --socket PATH | --host HOST[:PORT], --user, --password, --db; or --env FILE. --prefix (default ospos_).
  * Every target table must be empty (nothing is overwritten); its tables and columns must fit core/schema_map.php.
  * --batch 200 rows per INSERT transaction, --pause-ms 20 after each (the SQLite file is only read), --sample 50.
- * Steps. 1 preflight: target schema fits, target empty. 2 copy: every table in foreign-key order, scaled INTEGER ->
+ * Steps. 1 preflight: target schema fits, target empty, every text fits its OSPOS column length. 2 copy: every table in foreign-key order, scaled INTEGER ->
  * DECIMAL text by exact string arithmetic, then each AUTO_INCREMENT set past the SQLite counter. 3 verify (shared with
  * the import): row counts, every DECIMAL column's exact SUM, sampled rows and every row equal, integrity_check.
  * Exit 0 all equal; 1 a verification difference; 2 refused; 3 an error.
@@ -112,6 +112,31 @@ function rpos_export_main(array $argv): int
             return 2;
         }
         rpos_out('  target structure fits, every table empty');
+
+        // every text fits its OSPOS column (SQLite TEXT has no length; MySQL would refuse or cut a longer value)
+        $tooLong = [];
+        foreach ($map as $t => $tmap) {
+            if (!$plan[$t]['in_source']) {
+                continue;
+            }
+            foreach ($tmap['columns'] as $c => $col) {
+                if (!in_array($c, $plan[$t]['columns'], true) || !preg_match('/^(?:var)?char\((\d+)\)/i', (string) ($col['mysql'] ?? ''), $len)) {
+                    continue;
+                }
+                $n = (int) $lite->query('SELECT COUNT(*) FROM ' . rpos_qi($t) . ' WHERE length(' . rpos_qi($c) . ') > ' . (int) $len[1])->fetchColumn();
+                if ($n > 0) {
+                    $tooLong[] = "$t.$c: $n value(s) longer than its {$col['mysql']}";
+                }
+            }
+        }
+        if ($tooLong) {
+            foreach ($tooLong as $x) {
+                rpos_out("  REFUSED: $x");
+            }
+
+            return 2;
+        }
+        rpos_out('  every text fits its OSPOS column length');
 
         // 2. copy, parents first (the map is in foreign-key order); keys are checked again by the verify step
         rpos_out('COPY');

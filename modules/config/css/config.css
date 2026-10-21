@@ -1,0 +1,107 @@
+/*
+ * Settings (modules/config): what the built Radiance CSS in public/css does not draw yet.
+ * 1. (public/css/tailwind.css, refreshed from RadOSPOS 850e450, now draws the caption rows and the + / − rows.)
+ * 2. Native stand-ins for the jQuery plugins RadOSPOS draws with: bootstrap-notify (toasts, top centre),
+ *    bootstrap-toggle (% / ₱), jasny fileinput (logo), bootstrap-select (file types), bootstrap-tagsinput (formats).
+ * 3. Phone and touch: one column, 44 px targets.
+ * Only design tokens (var(--r-*)), so dark mode (html[data-mode=dark]) follows.
+ */
+
+/* a value is never cut short: a caption row's columns (search suggestions, image limits, label rows) grow to their
+   field's own width, at least 210 px, so a choice like "Retail Price" shows whole (RadOSPOS cut it to "Retail Pric") */
+#ospos .rpos-config .rf-caption .tw-row > [class*=tw-col-] { width: auto; }
+#ospos .wrapper .rpos-config .rf-caption:has(> [class*=tw-col-] > .tw-row) { max-width: none; }
+#ospos .rpos-config .tw-input-group > select.tw-input { flex: 1 1 auto; }
+
+/* "Fields in red are required" */
+#ospos .rpos-config #required_fields_message { font-size: 13px; font-style: italic; color: var(--r-muted); }
+
+/* ---------------------------------------------------------------- the + / − buttons and (i) */
+#ospos .rpos-config button.glyphicon[class*=add_], #ospos .rpos-config button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
+#ospos .rpos-config button.glyphicon[hidden] { display: none; }
+#ospos .rpos-config .rpos-tip { display: inline-flex; align-items: center; margin: 0; padding: 0; vertical-align: middle; }
+#ospos .rpos-config .rpos-tip .glyphicon { cursor: help; }
+#ospos .rpos-config .rpos-tip a { display: inline-flex; color: var(--r-brand); }
+.rpos-tooltip { position: absolute; pointer-events: none; }
+
+/* ---------------------------------------------------------------- errors (jQuery validate's list in OSPOS) */
+#ospos .rpos-config .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
+#ospos .rpos-config .error_message_box:empty { display: none; }
+#ospos .rpos-config .error_message_box li { margin: 2px 0; }
+#ospos .rpos-config .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
+#ospos .rpos-config .has-error .tw-input, #ospos .rpos-config .has-error.rf .rf-group { border-color: var(--ospos-error-border, var(--r-danger)); }
+
+/* ---------------------------------------------------------------- toasts (bootstrap-notify: top centre, 5 s) */
+.rpos-toasts { position: fixed; top: 20px; right: 0; left: 0; z-index: 1031; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px; pointer-events: none; }
+#ospos .rpos-toasts [data-notify="container"].alert { position: relative; width: 100%; max-width: 420px; margin: 0; pointer-events: auto; animation: rpos-toast-in .25s ease-out; }
+#ospos .rpos-toasts .rpos-toast-out { animation: rpos-toast-out .25s ease-in forwards; }
+#ospos .rpos-toasts [data-notify="dismiss"] { display: inline-flex; align-items: center; justify-content: center; }
+@keyframes rpos-toast-in { from { opacity: 0; transform: translateY(-16px); } to { opacity: 1; transform: none; } }
+@keyframes rpos-toast-out { to { opacity: 0; transform: translateY(-16px); } }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-toasts [data-notify="container"].alert, #ospos .rpos-toasts .rpos-toast-out { animation: none; } }
+
+/* ---------------------------------------------------------------- % / ₱ (bootstrap-toggle) */
+#ospos .rpos-config .rpos-toggle { position: relative; display: inline-flex; align-items: stretch; height: 100%; min-width: 56px; min-height: var(--ospos-input-sm-h, 36px); margin: 0 0 0 -1px; padding: 0; cursor: pointer; border: 1px solid var(--r-field); border-radius: 0 var(--r-radius-sm) var(--r-radius-sm) 0; box-shadow: var(--r-shadow-xs); overflow: hidden; user-select: none; }
+#ospos .rpos-config .rpos-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#ospos .rpos-config .rpos-toggle > span { display: none; flex: 1 1 auto; align-items: center; justify-content: center; padding: 0 12px; font-weight: 700; }
+#ospos .rpos-config .rpos-toggle .rpos-toggle-on { color: #fff; background: var(--r-success); }
+#ospos .rpos-config .rpos-toggle .rpos-toggle-off { color: var(--r-soft); background: var(--r-wash-2); }
+#ospos .rpos-config .rpos-toggle:not(.off) .rpos-toggle-on, #ospos .rpos-config .rpos-toggle.off .rpos-toggle-off { display: flex; }
+#ospos .rpos-config .rpos-toggle:focus-within { box-shadow: var(--r-ring); }
+#ospos .rpos-config .tw-input-group > .tw-input-group-btn { display: flex; flex: none; width: auto; }
+#ospos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) { display: flex; flex-wrap: nowrap; }
+#ospos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) > .tw-input { flex: 1 1 auto; width: auto; min-width: 0; }
+
+/* ---------------------------------------------------------------- the logo (jasny fileinput) */
+#ospos .rpos-config .fileinput { display: inline-block; max-width: 100%; }
+#ospos .rpos-config .fileinput.fileinput-new .fileinput-exists, #ospos .rpos-config .fileinput.fileinput-exists .fileinput-new { display: none; }
+#ospos .rpos-config .fileinput .thumbnail { display: flex; align-items: center; justify-content: center; max-width: 100%; }
+#ospos .rpos-config .fileinput-preview img[src=""] { display: none; }
+#ospos .rpos-config .rpos-fileinput-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#ospos .rpos-config .btn-file { position: relative; overflow: hidden; }
+#ospos .rpos-config .btn-file > input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 100px; cursor: pointer; opacity: 0; }
+#ospos .rpos-config .btn-file:focus-within { box-shadow: var(--r-ring); }
+
+/* ---------------------------------------------------------------- file types (bootstrap-select, multiple) */
+#ospos .rpos-config .rpos-multi-group { flex-wrap: nowrap; }
+#ospos .rpos-config .rpos-multi { position: relative; flex: 1 1 auto; min-width: 140px; }
+#ospos .rpos-config .rpos-multi > summary { position: relative; display: flex; align-items: center; height: 100%; min-height: var(--ospos-input-sm-h, 36px); padding-right: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; list-style: none; border-top-left-radius: 0; border-bottom-left-radius: 0; }
+#ospos .rpos-config .rpos-multi > summary::-webkit-details-marker { display: none; }
+#ospos .rpos-config .rpos-multi > summary::after { content: ""; position: absolute; top: 50%; right: 10px; width: 14px; height: 14px; margin-top: -7px; background: currentColor; -webkit-mask: var(--icon-chevron-down) center / contain no-repeat; mask: var(--icon-chevron-down) center / contain no-repeat; }
+#ospos .rpos-config .rpos-multi-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; min-width: 100%; padding: 6px 10px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); box-shadow: var(--r-shadow-lg); }
+#ospos .rpos-config .rpos-multi-menu .tw-checkbox-inline { min-height: 36px; margin: 0; }
+
+/* ---------------------------------------------------------------- barcode formats (bootstrap-tagsinput) */
+#ospos .rpos-config .rpos-tags { display: inline-flex; width: auto; min-width: 230px; max-width: 100%; cursor: text; }
+#ospos .rpos-config .rpos-tags .tag [data-role=remove] { cursor: pointer; }
+#ospos .rpos-config .rpos-tags .tag [data-role=remove]::after { content: "\00d7"; }
+#ospos .rpos-config .rpos-tags input[type=text] { background: transparent; color: var(--r-ink); }
+
+/* ---------------------------------------------------------------- no access */
+#ospos .rpos-no-access { margin: 24px 0; font-size: 16px; color: var(--r-text); }
+
+/* ---------------------------------------------------------------- phone (390 px) and touch: one column, 44 px */
+@media screen and (max-width: 767px) {
+	#ospos .rpos-config .rf-caption > [class*=tw-col-], #ospos .rpos-config .rf-caption .tw-row > [class*=tw-col-] { float: none; width: 100%; min-width: 0; margin-bottom: 8px; }
+	#ospos .rpos-config .rf-caption .tw-col-1 > .rpos-tip, #ospos .rpos-config .rf-caption [class*=tw-col-]:has(> .rpos-tip:only-child) { margin-bottom: 0; }
+	#ospos .rpos-config .rf-row-actions.rf-caption > [class*=tw-col-] { flex: 1 1 100%; }
+	#ospos .rpos-config .rpos-multi-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+	#ospos .rpos-config .tw-float-right[type=submit] { float: none; width: 100%; }
+	#ospos .rpos-config .rpos-fileinput-buttons > * { flex: 1 1 auto; }
+}
+/* a tap leaves the hover look on the pill under the finger (bright in dark mode): no hover look without hover */
+@media (hover: none) {
+	#ospos .rpos-config .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-config .tw-tabs > li > a { display: flex; align-items: center; min-height: 44px; }
+	#ospos .rpos-config .tw-btn, #ospos .rpos-config .rpos-toggle, #ospos .rpos-config .rpos-multi > summary, #ospos .rpos-config .rpos-tags { min-height: 44px; }
+	#ospos .rpos-config .tw-btn { display: inline-flex; align-items: center; justify-content: center; }
+	#ospos .rpos-config .tw-input-sm:not(textarea), #ospos .rpos-config select.tw-input { min-height: 44px; font-size: max(16px, 1em); }
+	#ospos .rpos-config input[type=checkbox]:not(.rpos-toggle input), #ospos .rpos-config input[type=radio] { width: 24px; height: 24px; }
+	#ospos .rpos-config .rf-caption > [class*=tw-col-]:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+	#ospos .rpos-config .rpos-tip .glyphicon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+	#ospos .rpos-config .rpos-multi-menu .tw-checkbox-inline { min-height: 44px; }
+	#ospos .rpos-toasts [data-notify="dismiss"] { top: 4px; right: 4px; width: 44px; height: 44px; }
+	#ospos .rpos-config .rpos-tags .tag [data-role=remove] { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
+}

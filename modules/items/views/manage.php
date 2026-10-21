@@ -1,0 +1,31 @@
+<?php
+/*
+ * The items screen (RadOSPOS views/items/manage.php): the New Item button, the list (modules/table) with its toolbar,
+ * the slide-over dialog the forms open in.
+ */
+?>
+<div id="title_bar" class="tw-btn-toolbar print_hide touch:tw-h-auto">
+    <?= Table_list::dialog_link(
+        rpos_url('items/csv_import'),
+        \Radiance\Lang::line('items_import_items_csv'),
+        '<span class="glyphicon glyphicon-import">&nbsp;</span>' . rpos_t('common_import_csv'),
+        ['submit' => \Radiance\Lang::line('common_submit')],
+        'button',
+        'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg'
+    ) ?>
+
+    <?= Table_list::dialog_link(
+        rpos_url('items/view'),
+        \Radiance\Lang::line('items_new'),
+        '<span class="glyphicon glyphicon-tag">&nbsp;</span>' . rpos_t('items_new'),
+        ['submit' => \Radiance\Lang::line('common_submit'), 'new' => \Radiance\Lang::line('common_new')],
+        'button',
+        'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg'
+    ) ?>
+</div>
+
+<div id="table_holder">
+    <?= $table_html ?>
+</div>
+
+<?= $dialog_html ?>

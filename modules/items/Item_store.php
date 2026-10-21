@@ -1,0 +1,334 @@
+<?php
+/**
+ * The item writes (RadOSPOS Items::save, Items::save_inventory, Item::delete_list with Item_quantity, Inventory,
+ * Item_taxes, Attribute and Notice), each inside one Db::transaction() (the write lock first, all or nothing), and the
+ * bulk delete through Db::in_batches(). Times are written explicitly in the shop's time zone (SQLite's
+ * CURRENT_TIMESTAMP is UTC; OSPOS's MySQL used local time).
+ */
+final class Item_store
+{
+    /** @param object $db modules/db Db */
+    public function __construct(private object $db, private int $person_id)
+    {
+    }
+
+    /** @return array<string, mixed>|null the item's row */
+    public function item(int $item_id): ?array
+    {
+        return $this->db->row('SELECT * FROM {items} WHERE item_id = :id', ['id' => $item_id]);
+    }
+
+    /** @return array<int, int> location => quantity (thousandths) */
+    public function quantities(int $item_id): array
+    {
+        $rows = $this->db->select('SELECT location_id, quantity FROM {item_quantities} WHERE item_id = :id', ['id' => $item_id]);
+
+        return array_map('intval', array_column($rows, 'quantity', 'location_id'));
+    }
+
+    /** Item::item_number_exists: any other item (deleted ones too) with this barcode, unless the shop allows duplicates */
+    public function barcode_taken(string $item_number, ?int $item_id): bool
+    {
+        if (\Radiance\AppConfig::enabled('allow_duplicate_barcodes')) {
+            return false;
+        }
+
+        return (int) $this->db->value(
+            'SELECT COUNT(*) FROM {items} WHERE item_number = :number' . ($item_id !== null ? ' AND item_id != :id' : ''),
+            ['number' => $item_number] + ($item_id !== null ? ['id' => $item_id] : [])
+        ) > 0;
+    }
+
+    /**
+     * Save the item form (Items::save). $parsed is Item_rules::parse_item()'s result without errors.
+     * @param array{item: array<string, mixed>, quantities: array<int, int>, taxes: list<array{name: string, percent: int}>} $parsed
+     * @param array<int, string> $locations the person's stock locations (id => name)
+     * @param array<int, array{type: string, value: string, attribute_id: int|null}> $attributes definition => posted value
+     * @param array{destination_tax: bool, comment: string, picture: string|null, remove_picture: bool} $options
+     * @return int the item id
+     */
+    public function save(?int $item_id, array $parsed, array $locations, array $attributes, array $options): int
+    {
+        return $this->db->transaction(function (object $db) use ($item_id, $parsed, $locations, $attributes, $options): int {
+            $item = $parsed['item'];
+            $existing = $item_id !== null ? $this->item($item_id) : null;
+            $now = date('Y-m-d H:i:s');
+            if ($options['picture'] !== null) {
+                $item['pic_filename'] = $options['picture'];
+            } elseif ($options['remove_picture']) {
+                $item['pic_filename'] = null;
+            }
+
+            // C-025: a new retail price is announced to everyone with a stock location (before the save, as OSPOS)
+            if ($existing !== null && (int) $existing['unit_price'] !== (int) $item['unit_price']) {
+                $notice = Item_rules::srp_notice($item_id, $item['name'], \Radiance\Money::format((int) $existing['unit_price']), \Radiance\Money::format((int) $item['unit_price']));
+                $this->notice($notice, -1, $now);
+            }
+
+            $new_item = $existing === null;
+            if ($new_item) {
+                $item += ['low_sell_item_id' => 0];
+                $item_id = $db->insert('items', $item);
+                if (!array_key_exists('low_sell_item_id', $parsed['item'])) {
+                    // Item::save: a new item sells from its own stock (low_sell_item_id = -1 becomes its id)
+                    $db->update('items', ['low_sell_item_id' => $item_id], 'item_id = :id', ['id' => $item_id]);
+                }
+            } else {
+                if (!array_key_exists('low_sell_item_id', $item)) {
+                    $item['low_sell_item_id'] = $item_id; // Items::save: no low sell item posted = the item itself
+                }
+                $db->update('items', $item, 'item_id = :id', ['id' => $item_id]);
+            }
+
+            if (!$options['destination_tax']) {
+                // Item_taxes::save: the item's taxes are replaced by the posted ones
+                $db->exec('DELETE FROM {items_taxes} WHERE item_id = :id', ['id' => $item_id]);
+                $seen = [];
+                foreach ($parsed['taxes'] as $tax) {
+                    $key = $tax['name'] . '|' . $tax['percent'];
+                    if (!isset($seen[$key])) {
+                        $seen[$key] = true;
+                        $db->insert('items_taxes', ['item_id' => $item_id, 'name' => $tax['name'], 'percent' => $tax['percent']]);
+                    }
+                }
+            }
+
+            // the quantity at each location: changed ones (and all of a new item) get an inventory row
+            $current = $new_item ? [] : $this->quantities($item_id);
+            foreach (Item_rules::quantity_changes($current, $parsed['quantities'], $new_item) as $location_id => $change) {
+                $this->set_quantity($item_id, $location_id, $change['new']);
+                $db->insert('inventory', [
+                    'trans_date' => $now,
+                    'trans_items' => $item_id,
+                    'trans_user' => $this->person_id,
+                    'trans_location' => $location_id,
+                    'trans_comment' => $options['comment'],
+                    'trans_inventory' => $change['change'],
+                ]);
+                // C-026
+                $notice = Item_rules::inventory_notice($item_id, $item['name'], $change['old'], $change['change'], $change['new'], $locations[$location_id] ?? (string) $location_id, $options['comment']);
+                $this->notice($notice, $location_id, $now);
+            }
+
+            $this->save_attributes($item_id, $attributes);
+
+            return $item_id;
+        });
+    }
+
+    /**
+     * The inventory dialog (Items::save_inventory): a row in {inventory} for the change, the location's quantity moved by
+     * it, and the notice to that location's people
+     * @return array{old: int, change: int, total: int}
+     */
+    public function adjust(int $item_id, int $location_id, string $change_text, string $comment): ?array
+    {
+        return $this->db->transaction(function (object $db) use ($item_id, $location_id, $change_text, $comment): ?array {
+            $item = $this->item($item_id);
+            if ($item === null) {
+                return null;
+            }
+            $old = (int) ($db->value('SELECT quantity FROM {item_quantities} WHERE item_id = :id AND location_id = :loc', ['id' => $item_id, 'loc' => $location_id]) ?? 0);
+            $adjust = Item_rules::adjust($old, $change_text);
+            if ($adjust === null) {
+                return null;
+            }
+            $now = date('Y-m-d H:i:s');
+            $db->insert('inventory', [
+                'trans_date' => $now,
+                'trans_items' => $item_id,
+                'trans_user' => $this->person_id,
+                'trans_location' => $location_id,
+                'trans_comment' => $comment,
+                'trans_inventory' => $adjust['change'],
+            ]);
+            $this->set_quantity($item_id, $location_id, $adjust['total']);
+            $this->notice(Item_rules::inventory_notice($item_id, (string) $item['name'], $old, $adjust['change'], $adjust['total'], null, $comment), $location_id, $now);
+
+            return ['old' => $old, 'change' => $adjust['change'], 'total' => $adjust['total']];
+        });
+    }
+
+    /**
+     * Delete items (Item::delete_list): deleted = 1, every quantity 0, and each location's inventory put back to zero
+     * with a row worded $comment. In batches (Db::in_batches): a long selection never holds a cashier's sale.
+     * @param list<int> $item_ids
+     * @return int items deleted
+     */
+    public function delete(array $item_ids, string $comment): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        return $this->db->in_batches($item_ids, function (object $db, int $item_id) use ($comment, $now): void {
+            $db->exec('UPDATE {item_quantities} SET quantity = 0 WHERE item_id = :id', ['id' => $item_id]);
+            $db->exec('UPDATE {items} SET deleted = 1 WHERE item_id = :id', ['id' => $item_id]);
+            $sums = [];
+            foreach ($db->select('SELECT trans_location, SUM(trans_inventory) AS total FROM {inventory} WHERE trans_items = :id GROUP BY trans_location', ['id' => $item_id]) as $row) {
+                $sums[(int) $row['trans_location']] = (int) $row['total'];
+            }
+            foreach (Item_rules::delete_resets($sums) as $location_id => $reset) {
+                $db->insert('inventory', [
+                    'trans_date' => $now,
+                    'trans_items' => $item_id,
+                    'trans_user' => $this->person_id,
+                    'trans_location' => $location_id,
+                    'trans_comment' => $comment,
+                    'trans_inventory' => $reset,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * Bulk edit (Item::update_multiple + Item_taxes::save_multiple): the same changes on every item, in batches
+     * (Db::in_batches). $taxes null leaves the taxes alone; a list replaces each item's taxes.
+     * @param list<int> $item_ids
+     * @param array<string, mixed> $changes columns checked by Item_rules::parse_bulk
+     * @param list<array{name: string, percent: int}>|null $taxes
+     * @return int items updated
+     */
+    public function bulk_update(array $item_ids, array $changes, ?array $taxes): int
+    {
+        return $this->db->in_batches($item_ids, function (object $db, int $item_id) use ($changes, $taxes): void {
+            if ($changes !== []) {
+                $db->update('items', $changes, 'item_id = :id', ['id' => $item_id]);
+            }
+            if ($taxes !== null) {
+                $db->exec('DELETE FROM {items_taxes} WHERE item_id = :id', ['id' => $item_id]);
+                $seen = [];
+                foreach ($taxes as $tax) {
+                    if (!isset($seen[$tax['name'] . '|' . $tax['percent']])) {
+                        $seen[$tax['name'] . '|' . $tax['percent']] = true;
+                        $db->insert('items_taxes', ['item_id' => $item_id, 'name' => $tax['name'], 'percent' => $tax['percent']]);
+                    }
+                }
+            }
+        });
+    }
+
+    /**
+     * Write the rows Item_import::check() accepted (Items::import_csv_file's save, save_tax_data,
+     * save_inventory_quantities, save_attribute_data), in batches (Db::in_batches)
+     * @param list<array{item_id: int|null, item: array<string, mixed>, taxes: list<array{name: string, percent: int}>, quantities: array<int, int|null>, attributes: array<int, array{type: string, value: string|int, attribute_id: int|null}>}> $rows
+     * @return int rows written
+     */
+    public function import(array $rows, string $comment): int
+    {
+        $now = date('Y-m-d H:i:s');
+
+        return $this->db->in_batches($rows, function (object $db, array $row) use ($comment, $now): void {
+            $item_id = $row['item_id'];
+            if ($item_id === null) {
+                $item_id = $db->insert('items', $row['item']);
+            } elseif ($row['item'] !== []) {
+                $db->update('items', $row['item'], 'item_id = :id', ['id' => $item_id]);
+            }
+            // save_tax_data: the row's taxes replace the item's (none = none, as OSPOS)
+            $db->exec('DELETE FROM {items_taxes} WHERE item_id = :id', ['id' => $item_id]);
+            $seen = [];
+            foreach ($row['taxes'] as $tax) {
+                if (!isset($seen[$tax['name'] . '|' . $tax['percent']])) {
+                    $seen[$tax['name'] . '|' . $tax['percent']] = true;
+                    $db->insert('items_taxes', ['item_id' => $item_id, 'name' => $tax['name'], 'percent' => $tax['percent']]);
+                }
+            }
+            $current = $row['item_id'] === null ? [] : $this->quantities($item_id);
+            foreach ($row['quantities'] as $location_id => $quantity) {
+                if ($quantity === null) {
+                    continue; // an update with that location left blank
+                }
+                $old = $current[$location_id] ?? 0;
+                if ($row['item_id'] !== null && $old === $quantity) {
+                    continue;
+                }
+                $this->set_quantity($item_id, $location_id, $quantity);
+                $db->insert('inventory', [
+                    'trans_date' => $now,
+                    'trans_items' => $item_id,
+                    'trans_user' => $this->person_id,
+                    'trans_location' => $location_id,
+                    'trans_comment' => $comment,
+                    'trans_inventory' => $quantity - $old,
+                ]);
+            }
+            foreach ($row['attributes'] as $definition_id => $attribute) {
+                $db->exec('DELETE FROM {attribute_links} WHERE item_id = :id AND definition_id = :d AND sale_id IS NULL AND receiving_id IS NULL', ['id' => $item_id, 'd' => $definition_id]);
+                $attribute_id = $attribute['attribute_id'];
+                if ($attribute['type'] !== 'DROPDOWN') {
+                    $column = match ($attribute['type']) {
+                        'DATE' => 'attribute_date',
+                        'DECIMAL' => 'attribute_decimal',
+                        default => 'attribute_value',
+                    };
+                    $found = $db->value('SELECT attribute_id FROM {attribute_values} WHERE ' . $column . ' = :v ORDER BY attribute_id LIMIT 1', ['v' => $attribute['value']]);
+                    $attribute_id = $found !== null ? (int) $found : $db->insert('attribute_values', [$column => $attribute['value']]);
+                }
+                $db->insert('attribute_links', ['attribute_id' => $attribute_id, 'item_id' => $item_id, 'definition_id' => $definition_id]);
+            }
+        });
+    }
+
+    /** Item_quantity::save: insert or update one location's quantity */
+    private function set_quantity(int $item_id, int $location_id, int $quantity): void
+    {
+        $changed = $this->db->exec('UPDATE {item_quantities} SET quantity = :q WHERE item_id = :id AND location_id = :loc', ['q' => $quantity, 'id' => $item_id, 'loc' => $location_id]);
+        if ($changed === 0) {
+            $this->db->insert('item_quantities', ['item_id' => $item_id, 'location_id' => $location_id, 'quantity' => $quantity]);
+        }
+    }
+
+    /**
+     * Notice::save + sync_persons_with_notice for the people with that location (Employee::get_employees_with_access_to_location:
+     * a sales or items permission on it; -1 = any location)
+     * @param array{title: string, message: string} $notice
+     */
+    private function notice(array $notice, int $location_id, string $now): void
+    {
+        $notice_id = $this->db->insert('notices', [
+            'category' => 'UPDATE',
+            'title' => $notice['title'],
+            'message' => $notice['message'],
+            'author_id' => $this->person_id,
+            'stock_location' => $location_id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $people = $this->db->select(
+            'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
+            . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
+            . " WHERE perm.module_id IN ('sales', 'items')" . ($location_id !== -1 ? ' AND sl.location_id = :loc' : '')
+            . ' GROUP BY g.person_id',
+            $location_id !== -1 ? ['loc' => $location_id] : []
+        );
+        foreach ($people as $person) {
+            $this->db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => (int) $person['person_id']]);
+        }
+    }
+
+    /**
+     * Items::save's attributes: the item's own links are replaced by the posted ones; a typed value is found among the
+     * stored values (Attribute::value_exists) or added, a dropdown links the chosen value
+     * @param array<int, array{type: string, value: string, attribute_id: int|null}> $attributes
+     */
+    private function save_attributes(int $item_id, array $attributes): void
+    {
+        $this->db->exec('DELETE FROM {attribute_links} WHERE item_id = :id AND sale_id IS NULL AND receiving_id IS NULL', ['id' => $item_id]);
+        foreach ($attributes as $definition_id => $attribute) {
+            $attribute_id = $attribute['attribute_id'];
+            if ($attribute['type'] !== 'DROPDOWN') {
+                $column = match ($attribute['type']) {
+                    'DATE' => 'attribute_date',
+                    'DECIMAL' => 'attribute_decimal',
+                    default => 'attribute_value',
+                };
+                $value = $attribute['type'] === 'DECIMAL' ? (int) $attribute['value'] : $attribute['value'];
+                $found = $this->db->value('SELECT attribute_id FROM {attribute_values} WHERE ' . $column . ' = :v ORDER BY attribute_id LIMIT 1', ['v' => $value]);
+                $attribute_id = $found !== null ? (int) $found : $this->db->insert('attribute_values', [$column => $value]);
+            }
+            if ($attribute_id === null) {
+                continue;
+            }
+            $this->db->insert('attribute_links', ['attribute_id' => $attribute_id, 'item_id' => $item_id, 'definition_id' => $definition_id]);
+        }
+    }
+}
