@@ -18,15 +18,20 @@ declare(strict_types=1);
  * --sample 50                 random rows per table compared column by column
  * --no-full-compare           skip comparing every row (tables without a primary key are always compared in full)
  * --preflight-only            only the checks that run before anything is written
+ * --refuse-orphans            stop on rows whose parent is missing instead of carrying them (below)
  *
  * Steps. 1 preflight (nothing written yet): the source's tables and columns must fit core/schema_map.php; every foreign
- * key is checked on the source (byte for byte, as SQLite will): an orphan row stops the run with the exact rows listed,
- * nothing is dropped or changed; ENUM values and NOT NULL likewise. 2 copy: the owner's PRAGMAs, migrations/0001, then
+ * key is checked on the source (byte for byte, as SQLite will). Rows whose parent is gone (OSPOS's MySQL let them in:
+ * 6 of the 23 client databases have some, 2026-10-21) are listed and CARRIED AS THEY ARE: the copy runs with
+ * foreign_keys OFF and the verify step requires PRAGMA foreign_key_check to find exactly those rows, no more, no fewer
+ * (old data is never changed; SQLite checks keys on new writes, so no new orphan can appear). An orphan of a
+ * trigger-enforced key, an ENUM value outside its list or a NULL in a NOT NULL column stops the run with the exact rows
+ * listed; nothing is dropped or changed. 2 copy: the owner's PRAGMAs, migrations/0001, then
  * every table in foreign-key order, streamed (unbuffered) in primary-key order from one consistent, READ ONLY MySQL
  * snapshot; DECIMAL text -> scaled INTEGER by exact string arithmetic (never a float, never rounded); AUTOINCREMENT
  * counters set to MySQL's AUTO_INCREMENT. 3 verify on a fresh connection: row counts; for every DECIMAL column the exact
- * SUM on both sides; sampled rows and (by default) every row equal after conversion; PRAGMA foreign_key_check (plus the
- * trigger-enforced key) and integrity_check clean; the counters.
+ * SUM on both sides; sampled rows and (by default) every row equal after conversion; PRAGMA foreign_key_check equal to
+ * the carried orphans (the trigger-enforced key clean) and integrity_check ok; the counters.
  * Exit 0 all equal; 1 a verification difference; 2 refused (options, target, schema, orphans); 3 an error.
  * MySQL is never written: a READ ONLY session and transaction, SELECTs only.
  */
@@ -176,6 +181,20 @@ function rpos_mysql_order(array $map, array $cols): string
     return implode(', ', $parts);
 }
 
+/**
+ * The same order on the SQLite side: text by its bytes too (COLLATE BINARY), since a text column copied from a
+ * *_ci MySQL column is declared COLLATE NOCASE and would otherwise sort 'SAMBAVILLE' after 'change_price'
+ */
+function rpos_sqlite_order(array $map, array $cols): string
+{
+    $parts = [];
+    foreach ($cols as $c) {
+        $parts[] = rpos_qi($c) . (rpos_is_texty($map['columns'][$c]) ? ' COLLATE BINARY' : '');
+    }
+
+    return implode(', ', $parts);
+}
+
 /* ---------------------------------------------------------------- 1. preflight */
 
 /**
@@ -260,12 +279,14 @@ function rpos_import_plan(array $map, array $source, string $migrationSql): arra
 /**
  * The data SQLite would refuse, found on the source before anything is written: foreign-key orphans (compared byte for
  * byte, as SQLite compares), ENUM values outside the list, NULL where the schema says NOT NULL. Every row is listed.
+ * Orphans come back apart from the rest, one entry per key, since they can be carried as they are.
  *
- * @return list<string>
+ * @return array{problems: list<string>, orphans: list<array{fk: string, table: string, count: int, trigger: bool, lines: list<string>}>}
  */
 function rpos_import_data_checks(PDO $my, array $map, array $plan, array $nullChecks): array
 {
     $problems = [];
+    $orphans = [];
     foreach ($map as $t => $tmap) {
         if (!$plan[$t]['in_source']) {
             continue;
@@ -300,11 +321,12 @@ function rpos_import_data_checks(PDO $my, array $map, array $plan, array $nullCh
                 $rows[] = $row;
             }
             if ($rows) {
-                $problems[] = "foreign key {$fk['name']}: " . count($rows) . " row(s) of $t whose " . implode(', ', $fk['columns']) . " has no {$fk['references']}." . implode(', ', $fk['ref_columns'])
-                    . ($parent['in_source'] ? '' : ' (that table is not in the source)') . ':';
+                $lines = ["foreign key {$fk['name']}: " . count($rows) . " row(s) of $t whose " . implode(', ', $fk['columns']) . " has no {$fk['references']}." . implode(', ', $fk['ref_columns'])
+                    . ($parent['in_source'] ? '' : ' (that table is not in the source)') . ':'];
                 foreach ($rows as $row) {
-                    $problems[] = '    ' . rpos_row_label($show, $row);
+                    $lines[] = '    ' . rpos_row_label($show, $row);
                 }
+                $orphans[] = ['fk' => $fk['name'], 'table' => $t, 'count' => count($rows), 'trigger' => $fk['enforced'] === 'trigger', 'lines' => $lines];
             }
         }
 
@@ -335,7 +357,7 @@ function rpos_import_data_checks(PDO $my, array $map, array $plan, array $nullCh
         }
     }
 
-    return $problems;
+    return ['problems' => $problems, 'orphans' => $orphans];
 }
 
 /* ---------------------------------------------------------------- 2. copy */
@@ -534,7 +556,7 @@ function rpos_compare_ordered(PDO $my, PDO $lite, string $t, array $tmap, array 
     $cols = $plan['columns'];
     $pk = $tmap['primary'];
     $gm = rpos_mysql_stream($my, 'SELECT ' . implode(', ', array_map('rpos_qm', $cols)) . ' FROM ' . rpos_qm($plan['source']) . ' ORDER BY ' . rpos_mysql_order($tmap, $pk));
-    $gs = rpos_sqlite_stream($lite->query('SELECT ' . rpos_cols_sql($cols) . ' FROM ' . rpos_qi($t) . ' ORDER BY ' . rpos_cols_sql($pk)));
+    $gs = rpos_sqlite_stream($lite->query('SELECT ' . rpos_cols_sql($cols) . ' FROM ' . rpos_qi($t) . ' ORDER BY ' . rpos_sqlite_order($tmap, $pk)));
     $pkPos = array_map(static fn (string $c): int => (int) array_search($c, $cols, true), $pk);
     $n = 0;
     $problems = [];
@@ -630,7 +652,45 @@ function rpos_compare_sample(PDO $my, PDO $lite, string $t, array $tmap, array $
 }
 
 /** @return int the number of failed checks (0 = the copy is exact) */
-function rpos_import_verify(PDO $my, PDO $lite, array $map, array $plan, array $expectedSeq, int $sample, bool $full): int
+/** PRAGMA foreign_key_check rows counted per foreign key name (schema_map's names, found by the key's columns) */
+function rpos_foreign_key_check_by_name(PDO $lite, array $map, array $rows): array
+{
+    $names = [];
+    $counts = [];
+    foreach ($rows as [$table, , , $id]) {
+        if (!isset($names[$table])) {
+            $names[$table] = [];
+            $cols = [];
+            foreach ($lite->query('PRAGMA foreign_key_list(' . rpos_qi((string) $table) . ')')->fetchAll(PDO::FETCH_ASSOC) as $k) {
+                $cols[(int) $k['id']][] = $k['from'];
+            }
+            foreach ($cols as $kid => $from) {
+                foreach ($map[$table]['foreign'] ?? [] as $f) {
+                    if ($f['columns'] === $from) {
+                        $names[$table][$kid] = $f['name'];
+                    }
+                }
+            }
+        }
+        $name = $names[$table][(int) $id] ?? "$table key #$id";
+        $counts[$name] = ($counts[$name] ?? 0) + 1;
+    }
+    ksort($counts);
+
+    return $counts;
+}
+
+/** ['inventory_ibfk_1' => 3210] -> "inventory_ibfk_1 3210" */
+function rpos_counts_text(array $counts): string
+{
+    return implode(', ', array_map(static fn (string $k, int $n): string => "$k $n", array_keys($counts), $counts));
+}
+
+/**
+ * $carried: the orphan rows the preflight found, per foreign key name => count; PRAGMA foreign_key_check must find
+ * exactly those. null (the export, whose source is the SQLite file itself) reports what it finds without failing.
+ */
+function rpos_import_verify(PDO $my, PDO $lite, array $map, array $plan, array $expectedSeq, int $sample, bool $full, ?array $carried = []): int
 {
     $failures = 0;
     $details = [];
@@ -704,11 +764,21 @@ function rpos_import_verify(PDO $my, PDO $lite, array $map, array $plan, array $
 
     rpos_out();
     $fk = $lite->query('PRAGMA foreign_key_check')->fetchAll(PDO::FETCH_NUM);
-    rpos_out('PRAGMA foreign_key_check: ' . ($fk ? count($fk) . ' VIOLATION(S)' : 'clean'));
-    foreach (array_slice($fk, 0, 20) as $r) {
-        $details[] = "foreign_key_check: $r[0] rowid $r[1] -> $r[2] (key #$r[3])";
+    $found = rpos_foreign_key_check_by_name($lite, $map, $fk);
+    if ($carried === null) {
+        rpos_out('PRAGMA foreign_key_check: ' . ($fk ? count($fk) . ' row(s) without a parent, carried from OSPOS as they are (' . rpos_counts_text($found) . ')' : 'clean'));
+    } else {
+        ksort($carried);
+        if ($found === $carried) {
+            rpos_out('PRAGMA foreign_key_check: ' . ($fk ? count($fk) . ' carried row(s) without a parent, exactly the ones MySQL has (' . rpos_counts_text($found) . ')' : 'clean'));
+        } else {
+            rpos_out('PRAGMA foreign_key_check: ' . count($fk) . ' row(s) without a parent (' . rpos_counts_text($found) . '), MySQL has ' . (array_sum($carried) ?: 'none') . ($carried ? ' (' . rpos_counts_text($carried) . ')' : '') . ': DIFFERENT');
+            foreach (array_slice($fk, 0, 20) as $r) {
+                $details[] = "foreign_key_check: $r[0] rowid $r[1] -> $r[2] (key #$r[3])";
+            }
+            $failures++;
+        }
     }
-    $failures += $fk ? 1 : 0;
     foreach ($map as $t => $tmap) {
         foreach ($tmap['foreign'] as $f) {
             if ($f['enforced'] !== 'trigger') {
@@ -762,7 +832,7 @@ function rpos_import_usage(): string
 {
     return "usage: php tools/import-ospos.php (--socket PATH | --host HOST[:PORT] [--port N] | --env FILE) [--user U] [--password P]\n"
         . "         [--db DB] [--prefix ospos_] --to FILE.sqlite [--replace] [--batch 200] [--pause-ms 20] [--sample 50]\n"
-        . "         [--no-full-compare] [--preflight-only]\n";
+        . "         [--no-full-compare] [--preflight-only] [--refuse-orphans]\n";
 }
 
 function rpos_seconds(int $since): string
@@ -784,7 +854,7 @@ function rpos_import_main(array $argv): int
 {
     $started = hrtime(true);
     try {
-        $o = rpos_cli_options($argv, ['socket', 'host', 'port', 'user', 'password', 'db', 'env', 'prefix', 'to', 'batch', 'pause-ms', 'sample', 'schema-map', 'migration'], ['replace', 'no-full-compare', 'preflight-only', 'help']);
+        $o = rpos_cli_options($argv, ['socket', 'host', 'port', 'user', 'password', 'db', 'env', 'prefix', 'to', 'batch', 'pause-ms', 'sample', 'schema-map', 'migration'], ['replace', 'no-full-compare', 'preflight-only', 'refuse-orphans', 'help']);
     } catch (InvalidArgumentException $e) {
         fwrite(STDERR, $e->getMessage() . "\n" . rpos_import_usage());
 
@@ -896,7 +966,17 @@ function rpos_import_main(array $argv): int
 
             return 2;
         }
-        $problems = rpos_import_data_checks($my, $map, $plan, $checked['null_checks']);
+        $data = rpos_import_data_checks($my, $map, $plan, $checked['null_checks']);
+        $problems = $data['problems'];
+        $orphans = $data['orphans'];
+        // rows whose parent is gone are carried as they are, unless asked not to or a trigger (which ignores
+        // foreign_keys OFF) would refuse them
+        if (isset($o['refuse-orphans']) || array_filter($orphans, static fn (array $x): bool => $x['trigger'])) {
+            foreach ($orphans as $x) {
+                array_push($problems, ...$x['lines']);
+            }
+            $orphans = [];
+        }
         if ($problems) {
             rpos_out('  The source has data SQLite would refuse. Nothing was dropped or changed; decide with the owner:');
             foreach ($problems as $x) {
@@ -906,7 +986,17 @@ function rpos_import_main(array $argv): int
 
             return 2;
         }
-        rpos_out('  schema fits, every foreign key has its parent, ENUM and NOT NULL values fit (' . rpos_seconds($t1) . ')');
+        $carried = [];
+        if ($orphans) {
+            rpos_out('  Rows whose parent is gone in OSPOS: CARRIED AS THEY ARE (old data is never changed; SQLite checks keys on new writes):');
+            foreach ($orphans as $x) {
+                $carried[$x['fk']] = $x['count'];
+                foreach ($x['lines'] as $line) {
+                    rpos_out('  ' . $line);
+                }
+            }
+        }
+        rpos_out('  schema fits, ' . ($carried ? array_sum($carried) . ' row(s) without a parent carried (' . rpos_counts_text($carried) . '), every other' : 'every') . ' foreign key has its parent, ENUM and NOT NULL values fit (' . rpos_seconds($t1) . ')');
         if ($preflightOnly) {
             rpos_out('RESULT: PREFLIGHT OK (nothing written)');
 
@@ -917,6 +1007,9 @@ function rpos_import_main(array $argv): int
         $t2 = hrtime(true);
         rpos_remove_sqlite($partial);
         $lite = rpos_sqlite_open($partial);
+        if ($carried) {
+            $lite->exec('PRAGMA foreign_keys = OFF'); // this connection only: the carried rows go in as they are
+        }
         $lite->exec('BEGIN IMMEDIATE');
         $lite->exec($migrationSql);
         $lite->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
@@ -947,7 +1040,7 @@ function rpos_import_main(array $argv): int
         $t3 = hrtime(true);
         rpos_out();
         $lite = rpos_sqlite_open($partial);
-        $failures = rpos_import_verify($my, $lite, $map, $plan, $expectedSeq, $sample, $full);
+        $failures = rpos_import_verify($my, $lite, $map, $plan, $expectedSeq, $sample, $full, $carried);
         $lite = null;
         $my->exec('COMMIT');
         $verifyTime = rpos_seconds($t3);
