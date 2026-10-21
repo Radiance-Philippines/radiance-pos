@@ -1,13 +1,13 @@
 <?php
 
-$lang["login_gcaptcha"] = "I'm not a robot.";
-$lang["login_go"] = "Go";
-$lang["login_invalid_gcaptcha"] = "Invalid I'm not a robot.";
-$lang["login_invalid_installation"] = "The installation is not correct, check your php.ini file.";
-$lang["login_invalid_username_and_password"] = "Invalid Username or Password.";
-$lang["login_login"] = "Login";
-$lang["login_logout"] = "";
-$lang["login_migration_needed"] = "";
+$lang["login_gcaptcha"] = "Hindi ako robot.";
+$lang["login_go"] = "Tara na";
+$lang["login_invalid_gcaptcha"] = "Patunayan munang hindi ka robot.";
+$lang["login_invalid_installation"] = "Mali ang installation. Tingnan ang php.ini file mo.";
+$lang["login_invalid_username_and_password"] = "Mali ang username at/o password.";
+$lang["login_login"] = "Mag-log in";
+$lang["login_logout"] = "Mag-log out";
+$lang["login_migration_needed"] = "Magsisimula ang database migration sa %1 pagka-log in mo.";
 $lang["login_password"] = "Password";
 $lang["login_username"] = "Username";
-$lang["login_welcome"] = "";
+$lang["login_welcome"] = "Mag-log in para magpatuloy sa POS";

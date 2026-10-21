@@ -33,7 +33,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                     <span id="liveclock" data-format="<?php echo rpos_e(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')); ?>"><?php echo rpos_e($rpos_now); ?></span>
                 </div>
 
-                <button type="button" class="radiance-topbar-btn radiance-topbar-theme" data-theme-toggle aria-pressed="false" title="Dark mode" aria-label="Dark mode">
+                <button type="button" class="radiance-topbar-btn radiance-topbar-theme" data-theme-toggle aria-pressed="false" title="<?php echo rpos_t('radiance_dark_mode'); ?>" aria-label="<?php echo rpos_t('radiance_dark_mode'); ?>">
                     <svg class="radiance-theme-icon radiance-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
                     <svg class="radiance-theme-icon radiance-theme-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
                 </button>
@@ -61,12 +61,12 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
             <div class="tw-container radiance-nav-inner">
                 <div class="radiance-nav-head">
                     <button type="button" class="tw-navbar-toggle collapsed radiance-nav-toggle" data-rpos-toggle="#navbar-collapse" aria-controls="navbar-collapse" aria-expanded="false">
-                        <span class="tw-sr-only">Toggle navigation</span>
+                        <span class="tw-sr-only"><?php echo rpos_t('radiance_toggle_navigation'); ?></span>
                         <span class="tw-icon-bar"></span>
                         <span class="tw-icon-bar"></span>
                         <span class="tw-icon-bar"></span>
                     </button>
-                    <a class="tw-navbar-brand radiance-brand" href="<?php echo rpos_url(); ?>"><span class="radiance-brand-mark" aria-hidden="true"></span>Point of Sales</a>
+                    <a class="tw-navbar-brand radiance-brand" href="<?php echo rpos_url(); ?>"><span class="radiance-brand-mark" aria-hidden="true"></span><?php echo rpos_t('radiance_point_of_sales'); ?></a>
                 </div>
 
                 <div class="collapse radiance-nav-collapse" id="navbar-collapse">

@@ -27,15 +27,15 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
   <main class="tw-flex tw-grow tw-items-center tw-justify-around">
     <div class="radiance-login-layout">
       <aside class="radiance-news" aria-labelledby="radiance-news-title">
-        <p class="radiance-news-eyebrow">From radianceph.com</p>
-        <h2 id="radiance-news-title" class="radiance-news-heading">News from Radiance</h2>
+        <p class="radiance-news-eyebrow"><?php echo rpos_t('radiance_news_from'); ?></p>
+        <h2 id="radiance-news-title" class="radiance-news-heading"><?php echo rpos_t('radiance_news_heading'); ?></h2>
         <ul class="radiance-news-list">
           <?php foreach ($news as $post) : ?>
             <li class="radiance-news-item">
               <?php if ($post['date'] !== '') : ?><p class="radiance-news-date"><?php echo rpos_e($post['date']); ?></p><?php endif; ?>
               <h3 class="radiance-news-title"><?php echo rpos_e($post['title']); ?></h3>
               <?php if ($post['summary'] !== '') : ?><p class="radiance-news-summary"><?php echo rpos_e($post['summary']); ?></p><?php endif; ?>
-              <a class="radiance-news-more" href="<?php echo rpos_e($post['url']); ?>" target="_blank" rel="noopener">Read more<span class="tw-sr-only">: <?php echo rpos_e($post['title']); ?></span> &rarr;</a>
+              <a class="radiance-news-more" href="<?php echo rpos_e($post['url']); ?>" target="_blank" rel="noopener"><?php echo rpos_t('radiance_news_read_more'); ?><span class="tw-sr-only">: <?php echo rpos_e($post['title']); ?></span> &rarr;</a>
             </li>
           <?php endforeach; ?>
         </ul>

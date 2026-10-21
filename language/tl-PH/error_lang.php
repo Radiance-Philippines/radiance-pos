@@ -1,4 +1,4 @@
 <?php
 
-$lang["error_no_permission_module"] = "You do not have permission to access the module named";
-$lang["error_unknown"] = "Unexpected error";
+$lang["error_no_permission_module"] = "Wala kang permission na buksan ang module na";
+$lang["error_unknown"] = "Hindi inaasahang error";
