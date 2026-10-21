@@ -4,18 +4,30 @@
         <span class="radiance-aurora-blob radiance-aurora-blob-1"></span>
         <span class="radiance-aurora-blob radiance-aurora-blob-2"></span>
         <span class="radiance-aurora-blob radiance-aurora-blob-3"></span>
-        <svg class="radiance-aurora-waves" viewBox="0 0 1440 160" preserveAspectRatio="none">
-            <defs>
-                <linearGradient id="radiance-aurora-a" x1="0" x2="1" y1="0" y2="0">
-                    <stop offset="0" stop-color="#38bdf8"/><stop offset=".5" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/>
-                </linearGradient>
-                <linearGradient id="radiance-aurora-b" x1="0" x2="1" y1="0" y2="0">
-                    <stop offset="0" stop-color="#a78bfa"/><stop offset=".5" stop-color="#38bdf8"/><stop offset="1" stop-color="#34d399"/>
-                </linearGradient>
-            </defs>
-            <path class="radiance-aurora-wave radiance-aurora-wave-1" fill="url(#radiance-aurora-a)" d="M0,96 C180,56 360,136 540,104 C720,72 900,32 1080,64 C1260,96 1350,120 1440,100 L1440,160 L0,160 Z"/>
-            <path class="radiance-aurora-wave radiance-aurora-wave-2" fill="url(#radiance-aurora-b)" d="M0,120 C200,88 400,152 600,124 C800,96 1000,72 1200,100 C1320,116 1380,128 1440,120 L1440,160 L0,160 Z"/>
-        </svg>
+        <?php /* each wave is two identical periods side by side in a 200%-wide layer that slides by half its
+                 width, forever, so the light flows past with no seam; the second layer runs the other way */ ?>
+        <div class="radiance-aurora-flow radiance-aurora-flow-1">
+            <svg class="radiance-aurora-waves" viewBox="0 0 2880 160" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="radiance-aurora-a" x1="0" x2="1" y1="0" y2="0">
+                        <stop offset="0" stop-color="#38bdf8"/><stop offset=".1667" stop-color="#2dd4bf"/><stop offset=".3333" stop-color="#818cf8"/>
+                        <stop offset=".5" stop-color="#38bdf8"/><stop offset=".6667" stop-color="#2dd4bf"/><stop offset=".8333" stop-color="#818cf8"/><stop offset="1" stop-color="#38bdf8"/>
+                    </linearGradient>
+                </defs>
+                <path class="radiance-aurora-wave radiance-aurora-wave-1" fill="url(#radiance-aurora-a)" d="M0,100 C160,70 320,60 480,80 C640,100 800,130 960,112 C1120,94 1280,130 1440,100 C1600,70 1760,60 1920,80 C2080,100 2240,130 2400,112 C2560,94 2720,130 2880,100 L2880,160 L0,160 Z"/>
+            </svg>
+        </div>
+        <div class="radiance-aurora-flow radiance-aurora-flow-2">
+            <svg class="radiance-aurora-waves" viewBox="0 0 2880 160" preserveAspectRatio="none">
+                <defs>
+                    <linearGradient id="radiance-aurora-b" x1="0" x2="1" y1="0" y2="0">
+                        <stop offset="0" stop-color="#a78bfa"/><stop offset=".1667" stop-color="#38bdf8"/><stop offset=".3333" stop-color="#34d399"/>
+                        <stop offset=".5" stop-color="#a78bfa"/><stop offset=".6667" stop-color="#38bdf8"/><stop offset=".8333" stop-color="#34d399"/><stop offset="1" stop-color="#a78bfa"/>
+                    </linearGradient>
+                </defs>
+                <path class="radiance-aurora-wave radiance-aurora-wave-2" fill="url(#radiance-aurora-b)" d="M0,124 C200,104 400,100 600,118 C800,136 1000,146 1200,128 C1280,120.8 1360,132 1440,124 C1640,104 1840,100 2040,118 C2240,136 2440,146 2640,128 C2720,120.8 2800,132 2880,124 L2880,160 L0,160 Z"/>
+            </svg>
+        </div>
     </div>
     <div class="radiance-footer-body">
         <a class="radiance-footer-brand" href="https://radianceph.com/" target="_blank" rel="noopener">
