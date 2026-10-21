@@ -32,7 +32,8 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/release"
           mkdir -p "$out"
-          cp -a config core deploy engine language modules public LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
+          # tools/ + migrations/: the OSPOS copy (import-ospos.php), the nightly snapshot and the SQLite schema run on the host
+          cp -a config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
           printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
           for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh; do test -e "$out/$f"; done
       - name: Commit it to the deploy branch
