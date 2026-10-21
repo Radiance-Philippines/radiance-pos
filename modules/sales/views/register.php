@@ -1,0 +1,506 @@
+<?php
+/*
+ * The register (RadOSPOS views/sales/register.php, same structure and classes): drawn from the money engine's
+ * page ($page) and redrawn by HTMX after every action into #rpos-register (views/register_page.php).
+ * Desktop: cart 70% / sale 29%; tablet (mobile:, < 992px) cart lines as cards beside the sale; phone (< 768px)
+ * everything stacked with the fixed total bar. touch: = coarse pointer or phone (44px targets, 16px inputs).
+ */
+use Radiance\Pos\Cart;
+use Radiance\Pos\Line;
+use Radiance\Pos\Num;
+
+$touch_btn   = 'touch:tw-py-[11px]';
+$touch_input = 'touch:tw-h-[44px] touch:tw-text-base';
+$li          = 'mobile:!tw-float-none mobile:!tw-m-0';
+$form_label  = 'sm:tw-mb-0 sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right mobile:!tw-m-0 mobile:!tw-p-0';
+$cart_input  = 'tw-input tw-input-sm mobile:tw-w-full mobile:tw-min-w-0 ' . $touch_input;
+$cell_label  = 'tw-hidden mobile:tw-mb-0.5 mobile:tw-block mobile:tw-truncate mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500';
+$card_btn    = 'mobile:tw-flex mobile:tw-h-11 mobile:tw-w-11 mobile:tw-items-center mobile:tw-justify-center mobile:tw-rounded-lg mobile:tw-text-lg';
+$alert       = 'tw-alert tw-pr-[35px] phone:tw-mx-2 phone:tw-mb-2';
+
+$lines = $page['lines'];
+$shown = $page['display'];
+$ui = $page['ui'];
+$cart_count = count($lines);
+$pos_mode = !empty($page['pos_mode']);
+$cover = !empty($page['payments_cover_total']);
+// Phone keypad for number fields; return mode keeps the full keyboard for the minus sign (no minus on the iOS pad)
+$signed_inputmode = $mode === 'return' ? 'text' : 'decimal';
+$selected_payment = $page['selected_payment_type'] ?? null;
+if ($selected_payment === null || !isset($payment_options[$selected_payment])) {
+    $selected_payment = (string) array_key_first($payment_options);
+}
+$tabindex = 0;
+$money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n);
+?>
+<div id="rpos-register-messages">
+    <?php foreach ($messages as [$kind, $text]) : ?>
+        <?php if ($text !== '') : ?>
+            <div class="<?php echo $alert; ?> tw-alert-<?php echo $kind; ?>" role="<?php echo $kind === 'danger' ? 'alert' : 'status'; ?>"><?php echo rpos_e($text); ?></div>
+        <?php endif; ?>
+    <?php endforeach; ?>
+</div>
+
+<div id="register_wrapper" class="tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
+
+    <?php // Top register controls ?>
+    <form id="mode_form" class="tw-card phone:tw-mb-2 phone:tw-rounded-xl" hx-post="<?php echo rpos_url('sales/change_mode'); ?>" hx-trigger="change">
+        <div class="tw-card-body tw-p-[.7em]">
+            <ul class="mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-2">
+                <li class="first_li tw-float-left <?php echo $li; ?> phone:tw-hidden">
+                    <label for="rpos-mode" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_mode'); ?></label>
+                </li>
+                <li class="tw-float-left <?php echo $li; ?>">
+                    <select name="mode" id="rpos-mode" class="rpos-picker">
+                        <?php foreach ($modes as $value => $label) : ?>
+                            <option value="<?php echo rpos_e($value); ?>"<?php echo $value === $mode ? ' selected' : ''; ?>><?php echo rpos_e($label); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </li>
+                <?php if (count($locations) > 1) : ?>
+                    <li class="tw-float-left <?php echo $li; ?> phone:tw-hidden">
+                        <label for="rpos-location" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_stock_location'); ?></label>
+                    </li>
+                    <li class="tw-float-left <?php echo $li; ?>">
+                        <select name="stock_location" id="rpos-location" class="rpos-picker">
+                            <?php foreach ($locations as $id => $name) : ?>
+                                <option value="<?php echo (int) $id; ?>"<?php echo $id === $location ? ' selected' : ''; ?>><?php echo rpos_e($name); ?></option>
+                            <?php endforeach; ?>
+                        </select>
+                    </li>
+                    <?php // phones: the selects take line 1, the buttons go to line 2 ?>
+                    <li class="tw-hidden phone:tw-order-1 phone:tw-block phone:tw-h-0 phone:tw-basis-full" aria-hidden="true"></li>
+                <?php endif; ?>
+
+                <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
+                    <button type="button" class="tw-btn tw-btn-sm <?php echo $touch_btn; ?> phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5" id="show_suspended_sales_button"
+                            hx-get="<?php echo rpos_url('sales/suspended'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_suspended_sales'); ?>"
+                            title="<?php echo rpos_t('sales_suspended_sales'); ?>">
+                        <span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspended_sales'); ?>
+                    </button>
+                </li>
+            </ul>
+        </div>
+    </form>
+
+    <form id="add_item_form" class="tw-card phone:tw-mb-2 phone:tw-rounded-xl" hx-post="<?php echo rpos_url('sales/add'); ?>" autocomplete="off">
+        <div class="tw-card-body tw-p-[.7em]">
+            <ul class="mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-2">
+                <li class="first_li tw-float-left <?php echo $li; ?> mobile:tw-basis-full">
+                    <label for="item" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_find_or_scan_item_or_receipt'); ?></label>
+                </li>
+                <li class="rpos-suggest-host tw-float-left <?php echo $li; ?> mobile:tw-min-w-0 mobile:tw-flex-1">
+                    <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>"
+                           class="tw-input tw-input-sm mobile:tw-w-full <?php echo $touch_input; ?> phone:tw-h-12"
+                           autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+                           role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="item_suggestions"
+                           placeholder="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
+                           hx-get="<?php echo rpos_url('sales/item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
+                    <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
+                </li>
+            </ul>
+        </div>
+    </form>
+
+    <?php // Sale Items List (mobile: one card per line, newest first) ?>
+    <table class="sales_table_100 mobile:tw-block mobile:tw-w-full" id="register">
+        <thead class="mobile:tw-hidden">
+            <tr>
+                <th style="width: 5%;"><?php echo rpos_t('common_delete'); ?></th>
+                <th style="width: 15%;"><?php echo rpos_t('sales_item_number'); ?></th>
+                <th style="width: 30%;"><?php echo rpos_t('sales_item_name'); ?></th>
+                <th style="width: 10%;"><?php echo rpos_t('sales_price'); ?></th>
+                <th style="width: 10%;"><?php echo rpos_t('sales_quantity'); ?></th>
+                <th style="width: 15%;"><?php echo rpos_t('sales_discount'); ?></th>
+                <th style="width: 10%;"><?php echo rpos_t('sales_total'); ?></th>
+                <th style="width: 5%;"><?php echo rpos_t('sales_update'); ?></th>
+            </tr>
+        </thead>
+
+        <?php if ($cart_count === 0) : ?>
+            <tbody id="cart_contents" class="mobile:tw-block">
+                <tr class="mobile:tw-block">
+                    <td colspan="8" class="mobile:tw-block mobile:tw-bg-transparent mobile:tw-px-0 mobile:tw-pb-0 mobile:tw-pt-2">
+                        <div class="tw-alert tw-alert-info tw-pr-[35px]"><?php echo rpos_t('sales_no_items_in_cart'); ?></div>
+                    </td>
+                </tr>
+            </tbody>
+        <?php else : ?>
+            <?php foreach (array_reverse(array_keys($lines)) as $index) : ?>
+                <?php
+                $item = $lines[$index];
+                $item_shown = $shown['lines'][$index];
+                $line_no = (int) $item['line'];
+                $edit_url = rpos_url('sales/edit_item/' . $line_no);
+                $fixed = (int) $item['discount_type'] === Line::FIXED;
+                // the discount as RadOSPOS shows it: fixed in currency, percent at 2 decimals
+                $discount_value = $fixed ? $display->currency_no_money($item['discount']) : $display->decimals($item['discount']);
+                $number = $item['item_number'] !== null && $item['item_number'] !== '' ? $item['item_number'] : (string) $item['item_id']; // DECISIONS Q3
+                ?>
+                <tbody class="cart-line-group mobile:tw-block" id="cart_<?php echo $line_no; ?>" data-line="<?php echo $line_no; ?>"
+                       hx-post="<?php echo $edit_url; ?>" hx-trigger="change, keydown[key=='Enter'&&target.tagName=='INPUT']" hx-include="this" hx-sync="this:drop">
+                    <tr class="cart-line mobile:tw-mt-2.5 mobile:tw-grid mobile:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_44px] mobile:tw-items-end mobile:tw-gap-x-2 mobile:tw-gap-y-1.5 mobile:tw-rounded-t-xl mobile:tw-border mobile:tw-border-b-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2 mobile:tw-pt-2.5 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left">
+                        <td class="cart-del mobile:tw-col-start-4 mobile:tw-row-span-2 mobile:tw-row-start-1 mobile:tw-self-start mobile:tw-justify-self-end">
+                            <button type="button" class="delete_item_button rpos-icon-btn touch:tw-cursor-pointer <?php echo $card_btn; ?> mobile:tw-bg-rose-50 mobile:tw-text-rose-600"
+                                    hx-post="<?php echo rpos_url('sales/delete_item/' . $line_no); ?>" title="<?php echo rpos_t('common_delete'); ?>" aria-label="<?php echo rpos_t('common_delete'); ?>">
+                                <span class="glyphicon glyphicon-trash"></span>
+                            </button>
+                        </td>
+                        <td class="cart-num mobile:tw-col-span-3 mobile:tw-col-start-1 mobile:tw-row-start-2 mobile:tw-self-start mobile:tw-text-xs mobile:tw-text-slate-500"><span class="tw-hidden mobile:tw-mr-1 mobile:tw-inline mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide"><?php echo rpos_t('sales_item_number'); ?></span><?php echo rpos_e($number); ?></td>
+                        <td class="cart-name mobile:tw-col-span-3 mobile:tw-col-start-1 mobile:tw-row-start-1 mobile:tw-self-start mobile:tw-break-words mobile:tw-text-[15px] mobile:tw-font-bold mobile:tw-leading-snug">
+                            <?php echo rpos_e($item['name']); ?>
+                            <br/>
+                            <?php if ((int) $item['stock_type'] === Cart::HAS_STOCK) : ?>
+                                <?php echo rpos_sales_t('rpos_sales_stock_in',$display->quantity($item['in_stock']), $stock_names[(int) $item['item_location']] ?? ''); ?>
+                            <?php endif; ?>
+                        </td>
+
+                        <td class="cart-price mobile:tw-col-start-1 mobile:tw-row-start-3">
+                            <span class="<?php echo $cell_label; ?>"><?php echo rpos_t('sales_price'); ?></span>
+                            <?php if ($can_change_price) : ?>
+                                <input type="text" name="price" value="<?php echo rpos_e($display->currency_no_money($item['price'])); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_price'); ?>">
+                            <?php else : ?>
+                                <?php echo rpos_e($item_shown['price']); ?>
+                                <input type="hidden" name="price" value="<?php echo rpos_e($display->currency_no_money($item['price'])); ?>">
+                            <?php endif; ?>
+                        </td>
+
+                        <td class="cart-qty mobile:tw-col-start-2 mobile:tw-row-start-3">
+                            <span class="<?php echo $cell_label; ?>"><?php echo rpos_t('sales_quantity'); ?></span>
+                            <?php if ($item['is_serialized']) : ?>
+                                <?php echo rpos_e($item_shown['quantity']); ?>
+                                <input type="hidden" name="quantity" value="<?php echo rpos_e($item['quantity']->text()); ?>">
+                            <?php else : ?>
+                                <input type="text" name="quantity" value="<?php echo rpos_e($item_shown['quantity']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_quantity'); ?>">
+                            <?php endif; ?>
+                        </td>
+
+                        <td class="cart-disc mobile:tw-col-span-2 mobile:tw-col-start-3 mobile:tw-row-start-3">
+                            <span class="<?php echo $cell_label; ?>"><?php echo rpos_t('sales_discount'); ?></span>
+                            <div class="rpos-discount tw-relative tw-table tw-border-separate mobile:tw-flex mobile:tw-w-full">
+                                <input type="text" name="discount" value="<?php echo rpos_e($discount_value); ?>" class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-r-none mobile:tw-float-none mobile:tw-w-auto mobile:tw-min-w-0 mobile:tw-flex-auto <?php echo $touch_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_discount'); ?>">
+                                <span class="tw-relative tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-align-middle mobile:tw-block mobile:tw-w-auto mobile:tw-flex-none">
+                                    <button type="button" class="rpos-toggle<?php echo $fixed ? ' rpos-toggle-on' : ''; ?>" aria-pressed="<?php echo $fixed ? 'true' : 'false'; ?>"
+                                            hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-vals='<?php echo rpos_e(json_encode(['discount_type' => $fixed ? '0' : '1'])); ?>'
+                                            title="<?php echo rpos_e($fixed ? $currency_symbol : '%'); ?>"><b><?php echo rpos_e($fixed ? $currency_symbol : '%'); ?></b></button>
+                                </span>
+                            </div>
+                        </td>
+
+                        <td class="cart-total mobile:tw-col-span-3 mobile:tw-col-start-1 mobile:tw-row-start-4 mobile:tw-flex mobile:tw-min-h-touch mobile:tw-items-center mobile:tw-justify-between mobile:tw-gap-2 mobile:tw-border-0 mobile:tw-border-t mobile:tw-border-dashed mobile:tw-border-slate-200 mobile:!tw-pt-1.5 mobile:tw-text-[17px] mobile:tw-font-bold">
+                            <span class="tw-hidden mobile:tw-block mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500"><?php echo rpos_t('sales_total'); ?></span>
+                            <?php if ((int) $item['item_type'] === Cart::ITEM_AMOUNT_ENTRY) : ?>
+                                <input type="text" name="discounted_total" value="<?php echo rpos_e($display->currency_no_money($item['discounted_total'])); ?>" class="<?php echo $cart_input; ?> mobile:tw-max-w-[60%]" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();">
+                            <?php else : ?>
+                                <?php echo rpos_e($item_shown['discounted_total']); ?>
+                            <?php endif; ?>
+                        </td>
+                        <td class="cart-upd mobile:tw-col-start-4 mobile:tw-row-start-4 mobile:tw-self-center mobile:tw-justify-self-end">
+                            <button type="button" class="rpos-icon-btn rpos-refresh <?php echo $card_btn; ?> mobile:tw-bg-slate-100 mobile:tw-text-slate-700" hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody"
+                                    title="<?php echo rpos_t('sales_update'); ?>" aria-label="<?php echo rpos_t('sales_update'); ?>"><span class="glyphicon glyphicon-refresh"></span></button>
+                        </td>
+                    </tr>
+                    <tr class="cart-line-extra mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-x-2 mobile:tw-gap-y-1 mobile:tw-rounded-b-xl mobile:tw-border mobile:tw-border-t-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2.5 mobile:tw-text-xs mobile:tw-text-slate-500 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left mobile:[&>td:first-child]:tw-hidden mobile:[&>td:last-child]:tw-hidden">
+                        <td> </td>
+                        <?php if ($item['allow_alt_description']) : ?>
+                            <td style="color: #2F4F4F;"><?php echo rpos_t('sales_description_abbrv'); ?></td>
+                        <?php endif; ?>
+                        <td colspan="2" style="text-align: left;" class="mobile:tw-flex-auto">
+                            <?php if ($item['allow_alt_description']) : ?>
+                                <input type="text" name="description" value="<?php echo rpos_e($item['description']); ?>" class="<?php echo $cart_input; ?>" onclick="this.select();" maxlength="255" aria-label="<?php echo rpos_t('sales_description_abbrv'); ?>">
+                            <?php elseif ($item['description'] !== '') : ?>
+                                <?php echo rpos_e($item['description']); ?>
+                            <?php else : ?>
+                                <?php echo rpos_t('sales_no_description'); ?>
+                            <?php endif; ?>
+                        </td>
+                        <td><?php echo $item['is_serialized'] ? rpos_t('sales_serial') : ''; ?></td>
+                        <td colspan="4" style="text-align: left;" class="mobile:tw-flex-auto">
+                            <?php if ($item['is_serialized']) : ?>
+                                <input type="text" name="serialnumber" value="<?php echo rpos_e($item['serialnumber']); ?>" class="<?php echo $cart_input; ?>" onclick="this.select();" maxlength="30" aria-label="<?php echo rpos_t('sales_serial'); ?>">
+                            <?php endif; ?>
+                        </td>
+                        <td>&nbsp;</td>
+                    </tr>
+                </tbody>
+            <?php endforeach; ?>
+        <?php endif; ?>
+    </table>
+</div>
+
+<?php // Overall Sale ?>
+<div id="overall_sale" class="tw-card tablet:tw-ml-[1%] tablet:tw-w-[40%] phone:tw-mx-2 phone:tw-mt-3 phone:tw-w-auto phone:tw-float-none phone:tw-scroll-mt-2 phone:tw-py-3">
+    <div class="tw-card-body tw-py-0">
+        <?php if ($customer !== null) : ?>
+            <table class="sales_table_100">
+                <tr>
+                    <th style="width: 55%;"><?php echo rpos_t('sales_customer'); ?></th>
+                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['name']); ?></th>
+                </tr>
+                <?php if ($customer['email'] !== '') : ?>
+                    <tr>
+                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_email'); ?></th>
+                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['email']); ?></th>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($customer['address'] !== '') : ?>
+                    <tr>
+                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_address'); ?></th>
+                        <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['address']); ?></th>
+                    </tr>
+                <?php endif; ?>
+                <?php if ($customer['location'] !== '') : ?>
+                    <tr>
+                        <th style="width: 55%;"><?php echo rpos_t('sales_customer_location'); ?></th>
+                        <th style="width: 45%; text-align: right;"><?php echo nl2br(rpos_e($customer['location'])); ?></th>
+                    </tr>
+                <?php endif; ?>
+                <tr>
+                    <th style="width: 55%;"><?php echo rpos_e(trim($customer['discount_code'] . ' ' . \Radiance\Lang::line('sales_customer_discount'))); ?></th>
+                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['discount']); ?></th>
+                </tr>
+                <?php if (!empty($customer['rewards'])) : ?>
+                    <tr>
+                        <th style="width: 55%;"><?php echo rpos_t('rewards_package'); ?></th>
+                        <th style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['package_name']); ?></th>
+                    </tr>
+                    <tr>
+                        <th style="width: 55%;"><?php echo rpos_t('customers_available_points'); ?></th>
+                        <th style="width: 45%; text-align: right;"><?php echo rpos_e((string) $customer['rewards']['points']); ?></th>
+                    </tr>
+                <?php endif; ?>
+                <tr>
+                    <th style="width: 55%;"><?php echo rpos_t('sales_customer_total'); ?></th>
+                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($customer['total']); ?></th>
+                </tr>
+            </table>
+
+            <button type="button" class="tw-btn tw-btn-danger tw-btn-sm tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-w-full" id="remove_customer_button" hx-post="<?php echo rpos_url('sales/remove_customer'); ?>"
+                    title="<?php echo rpos_e(\Radiance\Lang::line('common_remove') . ' ' . \Radiance\Lang::line('customers_customer')); ?>">
+                <span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_e(\Radiance\Lang::line('common_remove') . ' ' . \Radiance\Lang::line('customers_customer')); ?>
+            </button>
+        <?php else : ?>
+            <form id="select_customer_form" class="tw-clearfix" hx-post="<?php echo rpos_url('sales/select_customer'); ?>" autocomplete="off">
+                <div id="select_customer">
+                    <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
+                    <div class="rpos-suggest-host">
+                        <input type="text" name="customer" id="customer" value="" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
+                               placeholder="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customer_suggestions"
+                               hx-get="<?php echo rpos_url('sales/customer_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#customer_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
+                        <div id="customer_suggestions" class="rpos-suggest" role="listbox" data-for="customer"></div>
+                    </div>
+
+                    <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
+                    <div class="radiance-customer-actions">
+                        <button type="button" class="tw-btn tw-btn-info tw-btn-sm <?php echo $touch_btn; ?>" id="new_customer_button"
+                                hx-get="<?php echo rpos_url('sales/new_customer'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_new_customer'); ?>"
+                                title="<?php echo rpos_t('sales_new_customer'); ?>">
+                            <span class="glyphicon glyphicon-user">&nbsp;</span><?php echo rpos_t('sales_new_customer'); ?>
+                        </button>
+                        <button type="button" class="tw-btn tw-btn-sm touch:tw-hidden" id="show_keyboard_help"
+                                hx-get="<?php echo rpos_url('sales/help'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_key_title'); ?>"
+                                title="<?php echo rpos_t('sales_key_title'); ?>">
+                            <span class="glyphicon glyphicon-share-alt">&nbsp;</span><?php echo rpos_t('sales_key_help'); ?>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        <?php endif; ?>
+
+        <table class="sales_table_100 phone:tw-scroll-mt-2" id="sale_totals">
+            <tr>
+                <th style="width: 55%;"><?php echo rpos_e(str_replace('%1', (string) $page['item_count'], \Radiance\Lang::line('sales_quantity_of_items'))); ?></th>
+                <th style="width: 45%; text-align: right;"><?php echo rpos_e($page['total_units']->text()); ?></th>
+            </tr>
+            <tr>
+                <th style="width: 55%;"><?php echo rpos_t('sales_sub_total'); ?></th>
+                <th style="width: 45%; text-align: right;"><?php echo rpos_e($shown['subtotal']); ?></th>
+            </tr>
+
+            <?php if (!empty($page['vat_exempt'])) : ?>
+                <tr><th colspan="2" style="width: 100%;" id="rpos-vat-exempt"><?php echo rpos_t('rpos_sales_vat_exempt'); ?></th></tr>
+            <?php endif; ?>
+            <?php foreach ($page['taxes'] as $tax) : ?>
+                <tr>
+                    <th style="width: 55%;"><?php echo rpos_e($tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group']); ?></th>
+                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($display->currency_tax($tax['sale_tax_amount'])); ?></th>
+                </tr>
+            <?php endforeach; ?>
+
+            <tr>
+                <th style="width: 55%; font-size: 150%"><?php echo rpos_t('sales_total_amount'); ?></th>
+                <th style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($shown['total']); ?></span></th>
+            </tr>
+        </table>
+
+        <?php if ($cart_count > 0) : ?>
+            <table class="sales_table_100" id="payment_totals">
+                <tr>
+                    <th style="width: 55%;"><?php echo rpos_t('sales_payments_received'); ?></th>
+                    <th style="width: 45%; text-align: right;"><?php echo rpos_e($shown['payments_total']); ?></th>
+                </tr>
+                <tr>
+                    <th style="width: 55%; font-size: 150%; color: red;"><?php echo rpos_t('sales_change_amount'); ?></th>
+                    <th style="width: 45%; font-size: 150%; text-align: right; color: red;"><span id="sale_amount_due"><?php echo rpos_e($shown['amount_due']); ?></span></th>
+                </tr>
+            </table>
+
+            <?php
+            // what check_payment_type() switches to as the payment type changes (RadOSPOS register.php)
+            $payment_state = [
+                'cash_mode' => (string) ($page['cash_mode'] ?? ''),
+                'total' => $shown['total'],
+                'non_cash_total' => $shown['non_cash_total'] ?? $shown['total'],
+                'amount_due' => $shown['amount_due'],
+                'cash_amount_due' => $shown['cash_amount_due'] ?? $shown['amount_due'],
+                'tendered' => $ui['amount_tendered'],
+                'tendered_cash' => $ui['amount_tendered_cash_mode'],
+                'giftcard' => \Radiance\Lang::line('sales_giftcard'),
+                'cash' => \Radiance\Lang::line('sales_cash'),
+                'label_tendered' => \Radiance\Lang::line('sales_amount_tendered'),
+                'label_giftcard' => \Radiance\Lang::line('sales_giftcard_number'),
+                'signed_inputmode' => $signed_inputmode,
+            ];
+            ?>
+            <div id="payment_details" class="phone:tw-float-none phone:tw-rounded-xl phone:tw-p-2.5 phone:[&_td]:tw-py-1 phone:[&_td]:tw-pl-0 phone:[&_td]:tw-pr-1 phone:[&_td]:tw-align-middle" data-payment="<?php echo rpos_e(json_encode($payment_state, JSON_UNESCAPED_UNICODE)); ?>">
+                <form id="add_payment_form" hx-post="<?php echo rpos_url('sales/add_payment'); ?>" autocomplete="off">
+                    <table class="sales_table_100">
+                        <tr>
+                            <td><label for="payment_types"><?php echo rpos_t('sales_payment'); ?></label></td>
+                            <td>
+                                <select name="payment_type" id="payment_types" class="rpos-picker"<?php echo $cover ? ' disabled' : ''; ?>>
+                                    <?php foreach ($payment_options as $value => $label) : ?>
+                                        <option value="<?php echo rpos_e($value); ?>"<?php echo $value === $selected_payment ? ' selected' : ''; ?>><?php echo rpos_e($label); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><label for="amount_tendered" id="amount_tendered_label"><?php echo rpos_t('sales_amount_tendered'); ?></label></td>
+                            <td>
+                                <div class="rpos-suggest-host">
+                                    <input type="text" name="amount_tendered" id="amount_tendered" class="tw-input tw-input-sm <?php echo $touch_input; ?>" size="5" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();"
+                                           value="<?php echo rpos_e($cover ? '0' : $ui['amount_tendered']); ?>" inputmode="<?php echo $signed_inputmode; ?>"<?php echo $cover ? ' disabled' : ''; ?>
+                                           hx-get="<?php echo rpos_url('sales/giftcard_search'); ?>" hx-trigger="keyup[this.dataset.giftcard==='1'] changed delay:300ms" hx-target="#giftcard_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
+                                    <div id="giftcard_suggestions" class="rpos-suggest" role="listbox" data-for="amount_tendered"></div>
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+                </form>
+
+                <?php if ($cover) : ?>
+                    <?php
+                    // Only in sale or return mode; a Due payment needs a customer (Due is not offered, Q1)
+                    $due_payment = false;
+                    foreach ($page['payments'] as $payment) {
+                        $due_payment = $due_payment || $payment['payment_type'] === \Radiance\Lang::line('sales_due');
+                    }
+                    ?>
+                    <?php if ($pos_mode && (!$due_payment || $customer !== null)) : ?>
+                        <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="finish_sale_button" tabindex="<?php echo ++$tabindex; ?>"
+                                hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t('sales_complete_sale'); ?></button>
+                    <?php endif; ?>
+                <?php else : ?>
+                    <button type="submit" form="add_payment_form" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="add_payment_button" tabindex="<?php echo ++$tabindex; ?>"><span class="glyphicon glyphicon-credit-card">&nbsp;</span><?php echo rpos_t('sales_add_payment'); ?></button>
+                <?php endif; ?>
+
+                <?php if (count($page['payments']) > 0) : ?>
+                    <table class="sales_table_100" id="payment_list">
+                        <thead>
+                            <tr>
+                                <th style="width: 10%;"><?php echo rpos_t('common_delete'); ?></th>
+                                <th style="width: 60%;"><?php echo rpos_t('sales_payment_type'); ?></th>
+                                <th style="width: 20%;"><?php echo rpos_t('sales_payment_amount'); ?></th>
+                            </tr>
+                        </thead>
+                        <tbody id="payment_contents">
+                            <?php foreach ($page['payments'] as $payment) : ?>
+                                <tr>
+                                    <td>
+                                        <button type="button" class="delete_payment_button rpos-icon-btn touch:tw-cursor-pointer phone:tw-inline-flex phone:tw-h-11 phone:tw-w-11 phone:tw-items-center phone:tw-justify-center phone:tw-text-lg phone:tw-text-rose-600"
+                                                hx-post="<?php echo rpos_url('sales/delete_payment'); ?>" hx-vals='<?php echo rpos_e(json_encode(['payment_id' => (string) $payment['key']], JSON_UNESCAPED_UNICODE)); ?>'
+                                                title="<?php echo rpos_t('common_delete'); ?>" aria-label="<?php echo rpos_t('common_delete'); ?>"><span class="glyphicon glyphicon-trash"></span></button>
+                                    </td>
+                                    <td><?php echo rpos_e($payment['payment_type']); ?></td>
+                                    <td style="text-align: right;"><?php echo rpos_e($money($payment['payment_amount'])); ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                <?php endif; ?>
+            </div>
+
+            <div id="buttons_sale" class="phone:tw-mt-2 phone:tw-flex phone:tw-gap-2">
+                <button type="button" class="tw-btn tw-btn-sm tw-float-left tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1 phone:!tw-float-none" id="suspend_sale_button"
+                        hx-post="<?php echo rpos_url('sales/suspend'); ?>"><span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspend_sale'); ?></button>
+                <?php if (!$pos_mode && $customer !== null) : ?>
+                    <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1" id="finish_invoice_quote_button"
+                            hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_e($mode_label); ?></button>
+                <?php endif; ?>
+                <button type="button" class="tw-btn tw-btn-sm tw-btn-danger tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1 phone:!tw-float-none" id="cancel_sale_button"
+                        hx-post="<?php echo rpos_url('sales/cancel'); ?>" hx-confirm="<?php echo rpos_t('sales_confirm_cancel_sale'); ?>"><span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_t('sales_cancel_sale'); ?></button>
+            </div>
+
+            <?php if ($cover || !$pos_mode) : ?>
+                <div class="tw-mx-auto tw-clearfix tw-px-[15px]" id="rpos-sale-extras">
+                    <div class="tw-row">
+                        <div>
+                            <div class="tw-relative tw-float-left tw-min-h-px tw-w-full">
+                                <label for="comment" id="comment_label"><?php echo rpos_t('common_comments'); ?></label>
+                                <textarea name="comment" id="comment" class="tw-input tw-input-sm touch:tw-text-base" rows="2"
+                                          hx-post="<?php echo rpos_url('sales/set_comment'); ?>" hx-trigger="input changed delay:300ms" hx-swap="none"><?php echo rpos_e($comment); ?></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="tw-row">
+                        <div>
+                            <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
+                                <label for="sales_print_after_sale" class="tw-relative tw-my-[10px] tw-block phone:tw-m-0 phone:tw-flex phone:tw-min-h-touch phone:tw-items-center phone:tw-gap-2">
+                                    <input type="checkbox" name="sales_print_after_sale" id="sales_print_after_sale" value="1" class="tw-absolute -tw-ml-5 phone:tw-static phone:tw-m-0 phone:tw-h-[22px] phone:tw-w-[22px]"<?php echo $print_after_sale ? ' checked' : ''; ?>
+                                           hx-post="<?php echo rpos_url('sales/set_print_after_sale'); ?>" hx-trigger="change" hx-swap="none" hx-vals='js:{sales_print_after_sale: document.getElementById("sales_print_after_sale").checked}'>
+                                    <?php echo rpos_t('sales_print_after_sale'); ?>
+                                </label>
+                            </div>
+                            <?php if ($mode === 'sale_work_order') : ?>
+                                <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
+                                    <label for="price_work_orders" class="tw-relative tw-my-[10px] tw-block phone:tw-m-0 phone:tw-flex phone:tw-min-h-touch phone:tw-items-center phone:tw-gap-2">
+                                        <input type="checkbox" name="price_work_orders" id="price_work_orders" value="1" class="tw-absolute -tw-ml-5 phone:tw-static phone:tw-m-0 phone:tw-h-[22px] phone:tw-w-[22px]"<?php echo !empty($page['price_work_orders']) ? ' checked' : ''; ?>
+                                               hx-post="<?php echo rpos_url('sales/set_price_work_orders'); ?>" hx-trigger="change" hx-swap="none" hx-vals='js:{price_work_orders: document.getElementById("price_work_orders").checked}'>
+                                        <?php echo rpos_t('sales_include_prices'); ?>
+                                    </label>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+                    </div>
+                    <?php if ($mode === 'sale_invoice' && $invoice_enabled) : ?>
+                        <div class="tw-row">
+                            <div>
+                                <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
+                                    <label for="sales_invoice_number" class="tw-relative tw-my-[10px] tw-block phone:tw-m-0 phone:tw-flex phone:tw-min-h-touch phone:tw-items-center phone:tw-gap-2"><?php echo rpos_t('sales_invoice_enable'); ?></label>
+                                </div>
+                                <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
+                                    <div class="tw-relative tw-table tw-border-separate">
+                                        <span class="tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-rounded-l-btn-sm tw-border tw-border-r-0 tw-border-solid tw-border-[color:var(--ospos-input-border)] tw-bg-slate-50 tw-px-[10px] tw-py-[5px] tw-text-center tw-align-middle tw-text-[12px] tw-font-normal tw-leading-none">#</span>
+                                        <input type="text" name="sales_invoice_number" id="sales_invoice_number" value="<?php echo rpos_e((string) ($page['invoice_number'] ?? '')); ?>" maxlength="32"
+                                               class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-l-none <?php echo $touch_input; ?>"
+                                               hx-post="<?php echo rpos_url('sales/set_invoice_number'); ?>" hx-trigger="input changed delay:300ms" hx-swap="none">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php if ($cart_count > 0) : ?>
+    <?php // Phone only: keeps the total in view and jumps to the payment section ?>
+    <a href="#sale_totals" class="mobile-pay-bar tw-hidden phone:tw-fixed phone:tw-inset-x-0 phone:tw-bottom-0 phone:tw-z-[1020] phone:tw-flex phone:tw-min-h-[56px] phone:tw-items-center phone:tw-justify-between phone:tw-gap-3 phone:tw-bg-slate-900 phone:tw-px-3.5 phone:tw-pb-[calc(8px_+_env(safe-area-inset-bottom,0px))] phone:tw-pt-2 phone:tw-text-white phone:tw-no-underline phone:tw-shadow-[0_-8px_24px_-8px_rgba(15,23,42,.45)] phone:tw-rounded-t-2xl phone:hover:tw-text-white phone:hover:tw-no-underline phone:focus:tw-text-white" data-scroll-to="sale_totals">
+        <span class="tw-text-[20px] tw-font-bold"><?php echo rpos_e($shown['total']); ?></span>
+        <span class="tw-whitespace-nowrap tw-rounded-full tw-bg-emerald-500 tw-px-4 tw-py-[9px] tw-text-[15px] tw-font-bold"><?php echo rpos_t($cover ? 'sales_complete_sale' : 'sales_add_payment'); ?> <span class="glyphicon glyphicon-chevron-down"></span></span>
+    </a>
+<?php endif; ?>
