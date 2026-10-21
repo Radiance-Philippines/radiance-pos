@@ -34,6 +34,33 @@ setting `sc_pwd_vat_exempt` (Settings > Buwis, off) makes an SC/PWD sale VAT-exe
 loses the VAT inside it, then the 20% comes off (112.00 -> 100.00 -> 80.00). A return by receipt keeps the
 VAT-free price. SC/PWD is Radiance's own feature; upstream OSPOS has none.
 
+## Provisional answers to the register's open questions (CUSTOMIZATIONS.md)
+The owner said "proceed until finished" (2026-10-21) while these were still open. The build follows the
+recommended answer below until the owner says otherwise; each change is one place to revisit.
+- Q1 Due / Check: not offered at the register (as RadOSPOS today).
+- Q2 CHANGE AMOUNT 0 and an empty tender box until paid: kept (Radiance's register).
+- Q3 Item # in the carts: the barcode (item_number), falling back to the id.
+- Q4 Reprint number: "POS 123", scannable for a return (fix).
+- Q5 BIR receipt: VAT from the sale's real tax rows, VAT-exempt sales (SC/PWD setting) shown as exempt.
+- Q6 Receivings receipt: returns and requisitions print their lines (fix).
+- Q7 Receiving prices: overwrite cost and retail as RadOSPOS release does; the default receivings discount is
+  saved as applied (fix).
+- Q8 Group A shops: the release behaviour (above).
+- Q9 Expiry dates: kept on any item that has one; no new report yet.
+- Q10 SC/PWD: 20% percent discount (never a fixed ₱20), with the optional VAT exemption (see Money behaviour).
+- Q11 My Dashboard, Q16 My Remittance: the same figures as Summary / Daily Sales.
+- Q12 "My Employee Remittance" report link: dropped.
+- Q13 Item ratings: today included, completed sales only, deleted items left out (fix).
+- Q14 Inventory Summary: as RadOSPOS today (Total Forecasted Profit, no low-sell quantity).
+- Q15 Tax in reports with tax_included = 0: upstream's figures (tax added to the total; profit without tax).
+- Q17 Kill switch: the username "super"; the message follows the language.
+- Q18 Order integration: dropped.
+- Q19 Logo on save: kept unless removed with its button (fix).
+- Q20 End of life in radiance-pos: no banner, never read-only; linked mode and the Store bridge stay for a
+  staying shop that later moves.
+- Q21 Hard-coded English: translated, except the BIR receipt's legal wording.
+- Q22 Over-long values: the copy keeps the full text.
+
 ## SQLite: what it means for the build (measured on the Hostinger account, 2026-10-21)
 The host fits: local ext4 disk (file locking is safe), PHP 8.5 has pdo_sqlite with SQLite 3.53.4.
 
