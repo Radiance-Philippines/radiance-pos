@@ -17,6 +17,23 @@ added here with the owner's answer before it ships.
 | 2026-10-21 | Interactivity with **HTMX** (not Trongate MX). | plan |
 | 2026-10-21 | **SQLite, one file per shop** (`~/radiance-pos/tenants/<slug>/pos.sqlite`, outside the website), in WAL mode, instead of Hostinger's MySQL. Settings on every connection: `journal_mode = WAL`, `synchronous = FULL`, `busy_timeout = 5000`, `foreign_keys = ON`, `wal_autocheckpoint = 1000`. | "pls assess if sqlite (filespeed?) vs mysql", "WAL mode", "lets go with sqlite." + the owner's PRAGMA list |
 
+## Money behaviour (owner, 2026-10-21: "fix all that if necessary")
+The golden master (tests/golden, 390 recorded OSPOS sales) found OSPOS money bugs. Most are upstream bugs: the
+latest upstream release (3.4.2) still has 1, 3 and 4. They were fixed in RadOSPOS fb1918e, and radiance-pos does
+the same; the fixtures are recorded from fb1918e:
+1. Gift cards / reward points are charged, and cash is rounded, on the real total: VAT already inside the price
+   is not added again.
+2. An overpayment with no Cash line saves (the change row has cash_adjustment 0).
+3. The sale total is rounded half up to the currency, as the sales list and reports show it.
+4. A suspended sale charges its gift card / points once, and earns its points once.
+5. Points are earned on what was paid (payments less change, without points spent).
+
+**SC/PWD:** by default it is a plain 20% customer discount, with VAT still charged as today (the owner: "just
+let them be just charge still the clients will be mad... make it a checkbox a user can enable"). The shop
+setting `sc_pwd_vat_exempt` (Settings > Buwis, off) makes an SC/PWD sale VAT-exempt the BIR way: each price
+loses the VAT inside it, then the 20% comes off (112.00 -> 100.00 -> 80.00). A return by receipt keeps the
+VAT-free price. SC/PWD is Radiance's own feature; upstream OSPOS has none.
+
 ## SQLite: what it means for the build (measured on the Hostinger account, 2026-10-21)
 The host fits: local ext4 disk (file locking is safe), PHP 8.5 has pdo_sqlite with SQLite 3.53.4.
 
