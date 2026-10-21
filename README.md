@@ -1,8 +1,9 @@
 # radiance-pos
 
 Radiance's point of sale for the shops that stay on it (₱1,999/mo): Open Source Point of Sale (RadOSPOS)
-rewritten on **Trongate v2 + HTMX + Tailwind + MySQL**, on **PHP 8.5**, running on each shop's existing OSPOS
-database with the same business rules and the same look. Decisions: `DECISIONS.md`. Third-party code:
+rewritten on **Trongate v2 + HTMX + Tailwind**, on **PHP 8.5**, with each shop in its own **SQLite** file (WAL),
+the same business rules and the same look. (Until the SQLite store lands, sign-in and home still read a copy of an
+OSPOS MySQL database.) Decisions: `DECISIONS.md`. Third-party code:
 `VENDOR.md`.
 
 ## Layout
@@ -21,13 +22,13 @@ database with the same business rules and the same look. Decisions: `DECISIONS.m
 ## One code, many shops
 A shop is a folder on the website (`stay.radianceph.com/<slug>/`) holding a 4-line `index.php` that names the
 shop and its settings folder, then loads `public/boot.php` from the current release. Its `.env`, sessions, cache
-and logs are in `~/radiance-pos/tenants/<slug>/`, never in `public_html`. The `.env` keys are the ones the OSPOS
-shared core already uses (`MYSQL_HOST_NAME`, `MYSQL_USERNAME`, `MYSQL_PASSWORD`, `MYSQL_DB_NAME`,
-`ENCRYPTION_KEY`) plus `BASE_URL` and `DB_PREFIX`, so a shop moves by copying its settings.
+and logs are in `~/radiance-pos/tenants/<slug>/`, never in `public_html`. The shop's data is
+`~/radiance-pos/tenants/<slug>/pos.sqlite` (DECISIONS.md: SQLite); its OSPOS data is copied in when it moves.
 
 ## Tables
-SQL names tables in braces: `SELECT ... FROM {sales} s JOIN {sales_items} i ...`. `Db::sql()` adds the shop's
-prefix (`DB_PREFIX`, `ospos_` while old OSPOS shares the database). Never write `ospos_` in the code.
+SQL names tables in braces: `SELECT ... FROM {sales} s JOIN {sales_items} i ...`. `Db::sql()` resolves them (no
+prefix in a shop's SQLite file). Never write `ospos_` in the code. Money is whole centavos (INTEGER), quantities
+thousandths; writes a cashier waits on use `BEGIN IMMEDIATE`; bulk writes commit in small batches with a short pause.
 
 ## Run it locally
 1. A copy of a shop's database in the local MariaDB (never a live one).
