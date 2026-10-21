@@ -1,0 +1,123 @@
+//! rpos-report <report> --db <pos.sqlite> --params '<json>'
+//!
+//! Prints the report as JSON on stdout (see reports/README.md). On any failure: {"error": "..."} on stderr and
+//! exit code 1 (2 for a wrong command line). The database is opened read-only; nothing is written anywhere.
+
+use serde_json::{Map, Value};
+use std::io::Write;
+use std::time::Instant;
+
+fn usage() -> String {
+    format!(
+        "usage: rpos-report <report> --db <pos.sqlite> [--params '<json>' | --params-file <file>] [--timeout <seconds>]\n       rpos-report --list | --version\nreports: {}",
+        rpos_report::REPORTS.join(", ")
+    )
+}
+
+fn error_json(msg: &str) -> String {
+    let mut m = Map::new();
+    m.insert("error".into(), Value::String(msg.to_string()));
+    Value::Object(m).to_string()
+}
+
+fn die(code: i32, msg: &str) -> ! {
+    let _ = writeln!(std::io::stderr(), "{}", error_json(msg));
+    std::process::exit(code);
+}
+
+fn main() {
+    // a decimal overflow or another impossible state stops the report with a clean JSON error, never a half answer
+    std::panic::set_hook(Box::new(|info| {
+        let msg = if let Some(s) = info.payload().downcast_ref::<String>() {
+            s.clone()
+        } else if let Some(s) = info.payload().downcast_ref::<&str>() {
+            s.to_string()
+        } else {
+            "internal error".to_string()
+        };
+        let _ = writeln!(std::io::stderr(), "{}", error_json(&msg));
+        std::process::exit(1);
+    }));
+
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--version") {
+        println!("rpos-report {} (SQLite {})", env!("CARGO_PKG_VERSION"), rusqlite::version());
+        return;
+    }
+    if args.iter().any(|a| a == "--list") {
+        println!("{}", Value::from(rpos_report::REPORTS.to_vec()));
+        return;
+    }
+    let mut report: Option<String> = None;
+    let mut db: Option<String> = None;
+    let mut params: Option<String> = None;
+    let mut timeout: Option<f64> = None;
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--db" => {
+                i += 1;
+                db = args.get(i).cloned();
+            }
+            "--params" => {
+                i += 1;
+                params = args.get(i).cloned();
+            }
+            "--timeout" => {
+                i += 1;
+                let t = args.get(i).cloned().unwrap_or_default();
+                timeout = Some(t.parse::<f64>().ok().filter(|v| *v > 0.0).unwrap_or_else(|| die(2, &format!("--timeout must be a number of seconds, not {}", t))));
+            }
+            "--params-file" => {
+                i += 1;
+                let f = args.get(i).cloned().unwrap_or_default();
+                params = Some(std::fs::read_to_string(&f).unwrap_or_else(|e| die(2, &format!("cannot read {}: {}", f, e))));
+            }
+            "-h" | "--help" => {
+                println!("{}", usage());
+                return;
+            }
+            a if a.starts_with("--") => die(2, &format!("unknown option {}\n{}", a, usage())),
+            a => {
+                if report.is_some() {
+                    die(2, &format!("one report at a time ({})\n{}", a, usage()));
+                }
+                report = Some(a.to_string());
+            }
+        }
+        i += 1;
+    }
+    let report = report.unwrap_or_else(|| die(2, &usage()));
+    let db = db.unwrap_or_else(|| die(2, &format!("--db is required\n{}", usage())));
+    let params: Map<String, Value> = match params {
+        None => Map::new(),
+        Some(text) => match serde_json::from_str::<Value>(&text) {
+            Ok(Value::Object(m)) => m,
+            Ok(_) => die(2, "--params must be a JSON object"),
+            Err(e) => die(2, &format!("--params is not JSON: {}", e)),
+        },
+    };
+    let started = Instant::now();
+    if let Some(secs) = timeout {
+        // a report that runs too long stops with exit code 124 (as timeout(1)), never leaving the caller waiting
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs_f64(secs));
+            let _ = writeln!(std::io::stderr(), "{}", error_json(&format!("report stopped after {} s (--timeout)", secs)));
+            std::process::exit(124);
+        });
+    }
+    match rpos_report::run(&report, &db, params) {
+        Ok(Value::Object(mut m)) => {
+            let ms = started.elapsed().as_secs_f64() * 1000.0;
+            m.insert("timing_ms".into(), Value::from((ms * 1000.0).round() / 1000.0));
+            let out = Value::Object(m).to_string();
+            let stdout = std::io::stdout();
+            let mut lock = stdout.lock();
+            if lock.write_all(out.as_bytes()).and_then(|_| lock.write_all(b"\n")).is_err() {
+                std::process::exit(1);
+            }
+        }
+        Ok(_) => die(1, "internal error: no report object"),
+        Err(e) => die(1, &e),
+    }
+}

@@ -1,0 +1,19 @@
+[package]
+name = "rpos-report"
+version = "0.1.0"
+description = "radiance-pos report engine: OSPOS's reports, figure for figure, from a shop's SQLite file (read-only)"
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "rpos-report"
+path = "src/main.rs"
+
+[lib]
+name = "rpos_report"
+path = "src/lib.rs"
+
+[dependencies]
+rusqlite = { version = "0.39", features = ["bundled"] }
+serde_json = { version = "1", features = ["preserve_order"] }
