@@ -1,0 +1,38 @@
+{
+  "family": "edge",
+  "title": "SC/PWD VAT exemption OFF (the default): SC is 20% off 112.00 = 89.60, VAT charged (unchanged)",
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "60.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

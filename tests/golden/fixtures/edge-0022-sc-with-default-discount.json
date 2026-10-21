@@ -2,7 +2,7 @@
   "id": "edge-0022-sc-with-default-discount",
   "family": "edge",
   "title": "Default sales discount 5% and an SC customer (20%): items added after choosing the customer take 20%, earlier ones keep 5%",
-  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "00b29ea56935ccc694a5b64894f9d9c279f645de", "application_sha256_16": "158470e3402989e9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "02a8dd0b37daa9c9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
   "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
   "ids": {"item": {"A": 1, "B": 2}, "kit": [], "customer": {"C": 101}, "supplier": [], "giftcard": []},
   "effective": {

@@ -2,7 +2,7 @@
   "id": "edge-0023-ph-vat-giftcard-exact-value",
   "family": "edge",
   "title": "The shops' VAT setup: a gift card worth exactly the sale total (300.00) is charged 300.00, not more",
-  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "00b29ea56935ccc694a5b64894f9d9c279f645de", "application_sha256_16": "158470e3402989e9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "02a8dd0b37daa9c9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
   "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
   "ids": {"item": {"A": 1}, "kit": [], "customer": [], "supplier": [], "giftcard": {"3003": 1}},
   "effective": {
@@ -146,7 +146,7 @@
         "pos_mode": "1",
         "lines": [{"line": "1", "item_id": "1", "quantity": "1", "price": "300.00", "discount": "0", "discount_type": "0", "total": "300.0000", "discounted_total": "300.0000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}],
         "taxes": [{"key": "X12-VAT", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "300", "sale_tax_amount": "32.14", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "Gift Card:3003", "payment_type": "Gift Card:3003", "payment_amount": "300.00", "cash_refund": "0", "cash_adjustment": "0"}],
+        "payments": [{"key": "Gift Card:3003", "payment_type": "Gift Card:3003", "payment_amount": "300.0000", "cash_refund": "0", "cash_adjustment": "0"}],
         "display": {
           "subtotal": "₱267.86",
           "total": "₱300.00",
@@ -200,7 +200,7 @@
         "print_price_info": "1",
         "lines": [{"line": "1", "item_id": "1", "quantity": "1", "price": "300.00", "discount": "0", "discount_type": "0", "total": "300.0000", "discounted_total": "300.0000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}],
         "taxes": [{"key": "X12-VAT", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "300", "sale_tax_amount": "32.14", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "Gift Card:3003", "payment_type": "Gift Card:3003", "payment_amount": "300.00", "cash_refund": "0", "cash_adjustment": "0"}],
+        "payments": [{"key": "Gift Card:3003", "payment_type": "Gift Card:3003", "payment_amount": "300.0000", "cash_refund": "0", "cash_adjustment": "0"}],
         "display": {
           "subtotal": "₱267.86",
           "total": "₱300.00",

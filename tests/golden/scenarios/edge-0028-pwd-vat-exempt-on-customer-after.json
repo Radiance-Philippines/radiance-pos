@@ -1,0 +1,41 @@
+{
+  "family": "edge",
+  "title": "SC/PWD VAT exemption ON: item first, then the PWD customer: repriced to 100.00, 80.00",
+  "config": {
+    "sc_pwd_vat_exempt": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "60.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "P",
+      "first_name": "Juan",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "PWD"
+    }
+  ],
+  "steps": [
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "customer",
+      "customer": "P"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

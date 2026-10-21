@@ -1,0 +1,44 @@
+{
+  "family": "edge",
+  "title": "SC/PWD VAT exemption ON: SC customer then removed: 112.00 with VAT again",
+  "config": {
+    "sc_pwd_vat_exempt": "1"
+  },
+  "items": [
+    {
+      "key": "A",
+      "unit_price": "112.00",
+      "cost_price": "60.00"
+    }
+  ],
+  "customers": [
+    {
+      "key": "C",
+      "first_name": "Lola",
+      "discount": "20",
+      "discount_type": 0,
+      "discount_code": "SC"
+    }
+  ],
+  "steps": [
+    {
+      "op": "customer",
+      "customer": "C"
+    },
+    {
+      "op": "add",
+      "item": "A"
+    },
+    {
+      "op": "remove_customer"
+    },
+    {
+      "op": "pay",
+      "type": "Cash",
+      "amount": "@total"
+    },
+    {
+      "op": "complete"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "id": "cash_rounding-0023-half_five-ph-vat",
   "family": "cash_rounding",
   "title": "Cash rounding code 7 (half_five), cash decimals 2, on the shops' VAT jurisdiction setup: 112.45 + 19.99, paid in cash, exactly",
-  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "00b29ea56935ccc694a5b64894f9d9c279f645de", "application_sha256_16": "158470e3402989e9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "02a8dd0b37daa9c9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
   "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
   "ids": {"item": {"A": 1, "B": 2}, "kit": [], "customer": [], "supplier": [], "giftcard": []},
   "effective": {
@@ -208,7 +208,7 @@
           {"line": "2", "item_id": "2", "quantity": "1", "price": "19.99", "discount": "0", "discount_type": "0", "total": "19.9900", "discounted_total": "19.9900", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
         ],
         "taxes": [{"key": "X12-VAT", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "132.4400", "sale_tax_amount": "14.19", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.019999999999982", "cash_refund": "0", "cash_adjustment": "1"}],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.0099999999999909", "cash_refund": "0", "cash_adjustment": "1"}],
         "display": {
           "subtotal": "₱118.25",
           "total": "₱132.45",
@@ -222,7 +222,7 @@
           "discount_negated": "₱0.00",
           "taxes": ["12% VAT ₱14.19"],
           "lines": [{"price": "₱112.45", "quantity": "1", "total": "₱112.45", "discounted_total": "₱112.45"}, {"price": "₱19.99", "quantity": "1", "total": "₱19.99", "discounted_total": "₱19.99"}],
-          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.02"]
+          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.01"]
         },
         "item_taxes": [
           {"line": "1", "item_id": "1", "name": "VAT", "percent": "12.0000", "tax_type": "0", "rounding_code": "1", "cascade_sequence": "1", "item_tax_amount": "12.0483", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"},
@@ -271,7 +271,7 @@
           {"line": "2", "item_id": "2", "quantity": "1", "price": "19.99", "discount": "0", "discount_type": "0", "total": "19.9900", "discounted_total": "19.9900", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
         ],
         "taxes": [{"key": "X12-VAT", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "132.4400", "sale_tax_amount": "14.19", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.019999999999982", "cash_refund": "0", "cash_adjustment": "1"}],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.0099999999999909", "cash_refund": "0", "cash_adjustment": "1"}],
         "display": {
           "subtotal": "₱118.25",
           "total": "₱132.44",
@@ -285,7 +285,7 @@
           "discount_negated": "₱0.00",
           "taxes": ["12% VAT ₱14.19"],
           "lines": [{"price": "₱112.45", "quantity": "1", "total": "₱112.45", "discounted_total": "₱112.45"}, {"price": "₱19.99", "quantity": "1", "total": "₱19.99", "discounted_total": "₱19.99"}],
-          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.02"]
+          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.01"]
         }
       },
       "reprint": {
@@ -316,7 +316,7 @@
           {"line": "2", "item_id": "1", "quantity": "1.000", "price": "112.45", "discount": "0.00", "discount_type": "0", "total": "112.4500", "discounted_total": "112.4500", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
         ],
         "taxes": [{"key": "0", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "132.4400", "sale_tax_amount": "14.1900", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
-        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.02", "cash_refund": "0", "cash_adjustment": "1"}],
+        "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0", "cash_adjustment": "0"}, {"key": "Cash Adjustment", "payment_type": "Cash Adjustment", "payment_amount": "0.01", "cash_refund": "0", "cash_adjustment": "1"}],
         "display": {
           "subtotal": "₱118.25",
           "total": "₱132.45",
@@ -330,10 +330,10 @@
           "discount_negated": "₱0.00",
           "taxes": ["12% VAT ₱14.19"],
           "lines": [{"price": "₱19.99", "quantity": "1", "total": "₱19.99", "discounted_total": "₱19.99"}, {"price": "₱112.45", "quantity": "1", "total": "₱112.45", "discounted_total": "₱112.45"}],
-          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.02"]
+          "payments": ["Cash -₱132.45", "Cash Adjustment -₱0.01"]
         }
       },
-      "takings": {"sale_id": "1", "sale_status": "0", "invoice_number": null, "quote_number": null, "customer_id": null, "cash_adjustment": "0.02", "cash_refund": "0.00", "amount_due": "132.48", "amount_tendered": "132.45", "change_due": "-0.03", "payment_type": "Cash 132.45, Cash Adjustment 0.02"}
+      "takings": {"sale_id": "1", "sale_status": "0", "invoice_number": null, "quote_number": null, "customer_id": null, "cash_adjustment": "0.01", "cash_refund": "0.00", "amount_due": "132.46", "amount_tendered": "132.45", "change_due": "-0.01", "payment_type": "Cash 132.45, Cash Adjustment 0.01"}
     }
   ],
   "db": {
@@ -349,7 +349,7 @@
     "sales_taxes": [{"sales_taxes_id": "1", "sale_id": "1", "jurisdiction_id": "1", "tax_category_id": "1", "tax_type": "0", "tax_group": "VAT", "sale_tax_basis": "132.4400", "sale_tax_amount": "14.1900", "print_sequence": "20", "name": "VAT", "tax_rate": "12.0000", "sales_tax_code_id": "1", "rounding_code": "1"}],
     "sales_payments": [
       {"payment_id": "1", "sale_id": "1", "payment_type": "Cash", "payment_amount": "132.45", "cash_refund": "0.00", "cash_adjustment": "0", "employee_id": "1", "payment_time": "{NOW}", "reference_code": ""},
-      {"payment_id": "2", "sale_id": "1", "payment_type": "Cash Adjustment", "payment_amount": "0.02", "cash_refund": "0.00", "cash_adjustment": "1", "employee_id": "1", "payment_time": "{NOW}", "reference_code": ""}
+      {"payment_id": "2", "sale_id": "1", "payment_type": "Cash Adjustment", "payment_amount": "0.01", "cash_refund": "0.00", "cash_adjustment": "1", "employee_id": "1", "payment_time": "{NOW}", "reference_code": ""}
     ],
     "inventory": [{"trans_id": "1", "trans_items": "1", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-1.000"}, {"trans_id": "2", "trans_items": "2", "trans_user": "1", "trans_date": "{NOW}", "trans_comment": "POS 1", "trans_location": "1", "trans_inventory": "-1.000"}],
     "item_quantities": [{"item_id": "1", "location_id": "1", "quantity": "99.000"}, {"item_id": "2", "location_id": "1", "quantity": "99.000"}],

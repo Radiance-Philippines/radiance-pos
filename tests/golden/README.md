@@ -168,7 +168,7 @@ Each item names a fixture where it shows.
 
 **The shops' tax setup (destination tax, VAT jurisdiction type 0 "included", `tax_included` off)**
 
-1. `Sale_lib::get_total()` adds every tax to the total whenever `tax_included` is off, also taxes of type 0 that are
+1. **Fixed in RadOSPOS fb1918e (2026-10-21; still in upstream 3.4.2).** `Sale_lib::get_total()` adds every tax to the total whenever `tax_included` is off, also taxes of type 0 that are
    already inside the price. The register's own total is right (`get_totals()` handles the type), but
    `get_total()` decides the amount taken from a **gift card** or **reward points** (`min(amount due, balance)`)
    and the **cash rounding adjustment**. A card or points balance larger than the sale is charged the sale plus its
@@ -176,7 +176,7 @@ Each item names a fixture where it shows.
    `rewards-0004-spend-all`; a card worth less than that is fine (`giftcards-0005`, `edge-0023`). With cash rounding
    on this setup the adjustment is computed on total + VAT (132.44 shown as 132 cash, adjustment +0.37 instead of
    -0.44): `cash_rounding-*-ph-vat`.
-2. **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
+2. **Fixed in RadOSPOS fb1918e (upstream fixed it in 3.3.9, lost again in the CI4 rewrite).** **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
    `cash_adjustment` value; the INSERT of NULL into that NOT NULL column fails, the whole sale is rolled back and
    `complete()` shows a blank page with the cart still open (`db_errors` in the fixture). GCash 200 for 157.45:
    `payments-0005-gcash-over`; also 1 above. (`zero_large-0009-max-price` fails the same way, there because the
@@ -208,7 +208,7 @@ Each item names a fixture where it shows.
 
 **Totals, display and stored values**
 
-10. Totals are never rounded to the currency: 1.25 × 12.34 = 15.425 is the sale total. The screen shows ₱15.42
+10. **Fixed in RadOSPOS fb1918e (still in upstream 3.4.2): totals are rounded half up to the currency.** Totals are never rounded to the currency: 1.25 × 12.34 = 15.425 is the sale total. The screen shows ₱15.42
     (ICU formats half to even), the takings show 15.43 (MySQL ROUND, half away from zero), and paying the 15.42
     shown leaves 0.005 due, which is not below the 0.005 threshold, so Complete is not offered. `quantity-0002`,
     `decimals-0008` (60.45 shown as 60.4 with one currency decimal, stored and listed as 60.50), `decimals-0001`.
@@ -233,10 +233,10 @@ Each item names a fixture where it shows.
     (`cash_rounding-0026`, `-0028`). Adjustments are kept as floats (0.030000000000001) until stored.
 16. The takings row adds the cash adjustment once per sale line (its SUM runs over the items × payments join):
     1257.87 + 2 × 2.13 = 1262.13 for a 1260.00 sale. `cash_rounding-0015..0017`, `cash_rounding-*-ph-vat`.
-17. Reward points are earned on the sum of all payments, so on the change handed back and on the points spent
+17. **Fixed in RadOSPOS fb1918e: points are earned on payments less change, without points spent (upstream fixed the change part in 3.3.8). The INT column stays.** Reward points are earned on the sum of all payments, so on the change handed back and on the points spent
     (400 tendered for 333.33 earns 40), and stored in an INT column (66.666 → 67, 1.234 → 1) while
     `sales_reward_points` keeps the float. `rewards-0001`, `-0002`, `-0003`, `-0008`.
-18. Suspending a sale saves its payments, and saving deducts gift cards: a card used before suspending is charged
+18. **Fixed in RadOSPOS fb1918e (still in upstream 3.4.2): re-saving a suspended sale gives back what it took first.** Suspending a sale saves its payments, and saving deducts gift cards: a card used before suspending is charged
     at suspend and again at completion (its value goes to -50.00). `edge-0002-suspend-giftcard-twice`.
 19. An unknown gift card number is refused as "cannot be used for this sale: invalid Customer" (the card lookup
     returns customer 0). `giftcards-0010-unknown`. On a return, the gift card is credited (`giftcards-0012`).
@@ -252,7 +252,7 @@ Each item names a fixture where it shows.
 22. A customer's discount replaces the default sales discount even when it is 0.00 (`edge-0021`); choosing a
     customer applies its discount only to lines without one (`edge-0022`, `sc_pwd-0005`), and removing the customer
     leaves it on the lines (`edge-0025`).
-23. SC / PWD (`discount_code`) is a plain customer discount: 20% off the VAT-inclusive price, VAT still computed on
+23. **Owner, 2026-10-21: stays as is by default; Settings > Buwis "SC/PWD Sales VAT-exempt" (sc_pwd_vat_exempt, off) makes an SC/PWD sale VAT-free: each price loses its VAT (112.00 -> 100.00) before the 20% (`edge-0027..0031`).** SC / PWD (`discount_code`) is a plain customer discount: 20% off the VAT-inclusive price, VAT still computed on
     the rest; nothing is VAT-exempt unless the customer is marked not taxable. `sc_pwd-*`.
 24. A zero-price line keeps its discount in the cart but the receipt and the saved row drop it. `edge-0007`,
     `discounts-0024`.
