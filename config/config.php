@@ -23,7 +23,9 @@ define('ERROR_404', 'templates/error_404');
 // The table prefix (owner, 2026-10-21: no ospos_ in the code). A shop's SQLite file has none; ospos_ only for
 // a shop still read from its OSPOS MySQL database (config/database.php)
 $rpos_is_mysql = strtolower((string) ($rpos_env['DB_DRIVER'] ?? (empty($rpos_env['MYSQL_DB_NAME']) ? 'sqlite' : 'mysql'))) === 'mysql';
-define('DB_PREFIX', $rpos_env['DB_PREFIX'] ?? ($rpos_is_mysql ? 'ospos_' : ''));
+// a SQLite file never has one, whatever an old .env says (staging kept DB_PREFIX=ospos_ from its MySQL days
+// and every query asked for ospos_app_config)
+define('DB_PREFIX', $rpos_is_mysql ? ($rpos_env['DB_PREFIX'] ?? 'ospos_') : '');
 // Runs before every request (modules/guard): security headers, CSRF, sign-in
 define('INTERCEPTORS', ['guard' => 'check']);
 define('RPOS_VERSION', '0.1.0');
