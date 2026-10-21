@@ -22,17 +22,17 @@ CREATE TABLE "rpos_migrations" (
 
 -- ospos_app_config
 CREATE TABLE "app_config" (
-    "key" TEXT NOT NULL,                                      -- varchar(50)
-    "value" TEXT NOT NULL,                                    -- varchar(500)
+    "key" TEXT COLLATE NOCASE NOT NULL,                       -- varchar(50)
+    "value" TEXT COLLATE NOCASE NOT NULL,                     -- varchar(500)
     PRIMARY KEY ("key")
 ) STRICT;
 
 -- ospos_attribute_definitions
 CREATE TABLE "attribute_definitions" (
     "definition_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(10) auto_increment
-    "definition_name" TEXT NOT NULL,                          -- varchar(255)
-    "definition_type" TEXT NOT NULL,                          -- varchar(45)
-    "definition_unit" TEXT,                                   -- varchar(16)
+    "definition_name" TEXT COLLATE NOCASE NOT NULL,           -- varchar(255)
+    "definition_type" TEXT COLLATE NOCASE NOT NULL,           -- varchar(45)
+    "definition_unit" TEXT COLLATE NOCASE,                    -- varchar(16)
     "definition_flags" INTEGER NOT NULL,                      -- tinyint(1)
     "definition_fk" INTEGER,                                  -- int(10)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
@@ -45,7 +45,7 @@ CREATE INDEX "attribute_definitions__definition_type" ON "attribute_definitions"
 -- ospos_attribute_values
 CREATE TABLE "attribute_values" (
     "attribute_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "attribute_value" TEXT,                                   -- varchar(255)
+    "attribute_value" TEXT COLLATE NOCASE,                    -- varchar(255)
     "attribute_date" TEXT,                                    -- date
     "attribute_decimal" INTEGER                               -- decimal(7,3): value x 1000
 ) STRICT;
@@ -56,7 +56,7 @@ CREATE UNIQUE INDEX "attribute_values__attribute_value" ON "attribute_values" ("
 -- ospos_customers_packages
 CREATE TABLE "customers_packages" (
     "package_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "package_name" TEXT,                                      -- varchar(255)
+    "package_name" TEXT COLLATE NOCASE,                       -- varchar(255)
     "points_percent" REAL NOT NULL DEFAULT 0,                 -- float
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
@@ -64,7 +64,7 @@ CREATE TABLE "customers_packages" (
 -- ospos_dinner_tables
 CREATE TABLE "dinner_tables" (
     "dinner_table_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "name" TEXT NOT NULL,                                     -- varchar(30)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(30)
     "status" INTEGER NOT NULL DEFAULT 0,                      -- tinyint(1)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
@@ -73,8 +73,8 @@ CREATE INDEX "dinner_tables__status" ON "dinner_tables" ("status");
 -- ospos_expense_categories
 CREATE TABLE "expense_categories" (
     "expense_category_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(10) auto_increment
-    "category_name" TEXT,                                     -- varchar(255)
-    "category_description" TEXT NOT NULL,                     -- varchar(255)
+    "category_name" TEXT COLLATE NOCASE,                      -- varchar(255)
+    "category_description" TEXT COLLATE NOCASE NOT NULL,      -- varchar(255)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
 CREATE INDEX "expense_categories__category_description" ON "expense_categories" ("category_description");
@@ -83,14 +83,14 @@ CREATE UNIQUE INDEX "expense_categories__category_name" ON "expense_categories" 
 -- ospos_item_kits
 CREATE TABLE "item_kits" (
     "item_kit_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "item_kit_number" TEXT,                                   -- varchar(255)
-    "name" TEXT NOT NULL,                                     -- varchar(255)
+    "item_kit_number" TEXT COLLATE NOCASE,                    -- varchar(255)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
     "item_id" INTEGER NOT NULL DEFAULT 0,                     -- int(10)
     "kit_discount" INTEGER NOT NULL DEFAULT 0,                -- decimal(15,2): value x 100
     "kit_discount_type" INTEGER NOT NULL DEFAULT 0,           -- tinyint(1)
     "price_option" INTEGER NOT NULL DEFAULT 0,                -- tinyint(1)
     "print_option" INTEGER NOT NULL DEFAULT 0,                -- tinyint(1)
-    "description" TEXT NOT NULL                               -- varchar(255)
+    "description" TEXT COLLATE NOCASE NOT NULL                -- varchar(255)
 ) STRICT;
 CREATE INDEX "item_kits__item_kit_number" ON "item_kits" ("item_kit_number");
 CREATE INDEX "item_kits__name" ON "item_kits" ("name", "description");
@@ -103,10 +103,10 @@ CREATE TABLE "migrations" (
 
 -- ospos_modules
 CREATE TABLE "modules" (
-    "name_lang_key" TEXT NOT NULL,                            -- varchar(255)
-    "desc_lang_key" TEXT NOT NULL,                            -- varchar(255)
+    "name_lang_key" TEXT COLLATE NOCASE NOT NULL,             -- varchar(255)
+    "desc_lang_key" TEXT COLLATE NOCASE NOT NULL,             -- varchar(255)
     "sort" INTEGER NOT NULL,                                  -- int(10)
-    "module_id" TEXT NOT NULL,                                -- varchar(255)
+    "module_id" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(255)
     PRIMARY KEY ("module_id")
 ) STRICT;
 CREATE UNIQUE INDEX "modules__desc_lang_key" ON "modules" ("desc_lang_key");
@@ -114,18 +114,18 @@ CREATE UNIQUE INDEX "modules__name_lang_key" ON "modules" ("name_lang_key");
 
 -- ospos_people
 CREATE TABLE "people" (
-    "first_name" TEXT NOT NULL,                               -- varchar(255)
-    "last_name" TEXT NOT NULL,                                -- varchar(255)
+    "first_name" TEXT COLLATE NOCASE NOT NULL,                -- varchar(255)
+    "last_name" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(255)
     "gender" INTEGER,                                         -- int(1)
-    "phone_number" TEXT NOT NULL,                             -- varchar(255)
-    "email" TEXT NOT NULL,                                    -- varchar(255)
-    "address_1" TEXT NOT NULL,                                -- varchar(255)
-    "address_2" TEXT NOT NULL,                                -- varchar(255)
-    "city" TEXT NOT NULL,                                     -- varchar(255)
-    "state" TEXT NOT NULL,                                    -- varchar(255)
-    "zip" TEXT NOT NULL,                                      -- varchar(255)
-    "country" TEXT NOT NULL,                                  -- varchar(255)
-    "comments" TEXT NOT NULL,                                 -- text
+    "phone_number" TEXT COLLATE NOCASE NOT NULL,              -- varchar(255)
+    "email" TEXT COLLATE NOCASE NOT NULL,                     -- varchar(255)
+    "address_1" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(255)
+    "address_2" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(255)
+    "city" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
+    "state" TEXT COLLATE NOCASE NOT NULL,                     -- varchar(255)
+    "zip" TEXT COLLATE NOCASE NOT NULL,                       -- varchar(255)
+    "country" TEXT COLLATE NOCASE NOT NULL,                   -- varchar(255)
+    "comments" TEXT COLLATE NOCASE NOT NULL,                  -- text
     "person_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT    -- int(10) auto_increment
 ) STRICT;
 CREATE INDEX "people__email" ON "people" ("email");
@@ -133,13 +133,13 @@ CREATE INDEX "people__first_name" ON "people" ("first_name", "last_name", "email
 
 -- ospos_employees
 CREATE TABLE "employees" (
-    "username" TEXT NOT NULL,                                 -- varchar(255)
-    "password" TEXT NOT NULL,                                 -- varchar(255)
+    "username" TEXT COLLATE NOCASE NOT NULL,                  -- varchar(255)
+    "password" TEXT COLLATE NOCASE NOT NULL,                  -- varchar(255)
     "person_id" INTEGER NOT NULL PRIMARY KEY,                 -- int(10)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
     "hash_version" INTEGER NOT NULL DEFAULT 2,                -- tinyint(1)
-    "language" TEXT,                                          -- varchar(48)
-    "language_code" TEXT,                                     -- varchar(8)
+    "language" TEXT COLLATE NOCASE,                           -- varchar(48)
+    "language_code" TEXT COLLATE NOCASE,                      -- varchar(8)
     CONSTRAINT "employees_ibfk_1" FOREIGN KEY ("person_id") REFERENCES "people" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
 CREATE INDEX "employees__person_id" ON "employees" ("person_id");
@@ -157,7 +157,7 @@ CREATE TABLE "cash_up" (
     "closed_amount_card" INTEGER NOT NULL,                    -- decimal(15,2): value x 100
     "closed_amount_check" INTEGER NOT NULL,                   -- decimal(15,2): value x 100
     "closed_amount_total" INTEGER NOT NULL,                   -- decimal(15,2): value x 100
-    "description" TEXT NOT NULL,                              -- varchar(255)
+    "description" TEXT COLLATE NOCASE NOT NULL,               -- varchar(255)
     "open_employee_id" INTEGER NOT NULL,                      -- int(10)
     "close_employee_id" INTEGER NOT NULL,                     -- int(10)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
@@ -172,7 +172,7 @@ CREATE INDEX "cash_up__open_employee_id" ON "cash_up" ("open_employee_id");
 CREATE TABLE "giftcards" (
     "record_time" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,    -- timestamp
     "giftcard_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "giftcard_number" TEXT,                                   -- varchar(255)
+    "giftcard_number" TEXT COLLATE NOCASE,                    -- varchar(255)
     "value" INTEGER NOT NULL,                                 -- decimal(15,2): value x 100
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
     "person_id" INTEGER,                                      -- int(10)
@@ -184,14 +184,14 @@ CREATE INDEX "giftcards__person_id" ON "giftcards" ("person_id");
 -- ospos_notices
 CREATE TABLE "notices" (
     "notice_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,   -- int(11) auto_increment
-    "category" TEXT NOT NULL CHECK ("category" IN ('EMPLOYEE', 'MEMO', 'SYSTEM', 'UPDATE', 'WARNING')),  -- enum('EMPLOYEE','MEMO','SYSTEM','UPDATE','WARNING')
-    "title" TEXT NOT NULL,                                    -- varchar(255)
-    "message" TEXT NOT NULL,                                  -- text
+    "category" TEXT COLLATE NOCASE NOT NULL CHECK ("category" IN ('EMPLOYEE', 'MEMO', 'SYSTEM', 'UPDATE', 'WARNING')),  -- enum('EMPLOYEE','MEMO','SYSTEM','UPDATE','WARNING')
+    "title" TEXT COLLATE NOCASE NOT NULL,                     -- varchar(255)
+    "message" TEXT COLLATE NOCASE NOT NULL,                   -- text
     "stock_location" INTEGER NOT NULL DEFAULT -1,             -- int(11)
     "author_id" INTEGER,                                      -- int(11)
     "acknowledgeable" INTEGER DEFAULT 0,                      -- tinyint(1)
     "isAcknowledged" INTEGER DEFAULT 0,                       -- tinyint(1)
-    "acknowledgement_type" TEXT DEFAULT 'NONE' CHECK ("acknowledgement_type" IN ('NONE', 'RECEIVING')),  -- enum('NONE','RECEIVING')
+    "acknowledgement_type" TEXT COLLATE NOCASE DEFAULT 'NONE' CHECK ("acknowledgement_type" IN ('NONE', 'RECEIVING')),  -- enum('NONE','RECEIVING')
     "acknowledged_by" INTEGER,                                -- int(11)
     "acknowledged_at" TEXT,                                   -- timestamp
     "created_at" TEXT DEFAULT CURRENT_TIMESTAMP,              -- timestamp
@@ -218,7 +218,7 @@ CREATE INDEX "notice_persons__person_id" ON "notice_persons" ("person_id");
 
 -- ospos_radiance_nonces
 CREATE TABLE "radiance_nonces" (
-    "nonce" TEXT NOT NULL,                                    -- varchar(64)
+    "nonce" TEXT COLLATE NOCASE NOT NULL,                     -- varchar(64)
     "seen_at" INTEGER NOT NULL,                               -- int(10) unsigned
     PRIMARY KEY ("nonce")
 ) STRICT;
@@ -231,11 +231,11 @@ CREATE TABLE "sales_taxes" (
     "jurisdiction_id" INTEGER,                                -- int(11)
     "tax_category_id" INTEGER,                                -- int(11)
     "tax_type" INTEGER NOT NULL,                              -- smallint(2)
-    "tax_group" TEXT NOT NULL,                                -- varchar(32)
+    "tax_group" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(32)
     "sale_tax_basis" INTEGER NOT NULL,                        -- decimal(15,4): value x 10000
     "sale_tax_amount" INTEGER NOT NULL,                       -- decimal(15,4): value x 10000
     "print_sequence" INTEGER NOT NULL DEFAULT 0,              -- tinyint(1)
-    "name" TEXT NOT NULL,                                     -- varchar(255)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
     "tax_rate" INTEGER NOT NULL,                              -- decimal(15,4): value x 10000
     "sales_tax_code_id" INTEGER,                              -- int(11)
     "rounding_code" INTEGER NOT NULL DEFAULT 0                -- tinyint(1)
@@ -245,8 +245,8 @@ CREATE INDEX "sales_taxes__print_sequence" ON "sales_taxes" ("sale_id", "print_s
 -- ospos_sessions
 -- (no primary key in OSPOS)
 CREATE TABLE "sessions" (
-    "id" TEXT NOT NULL,                                       -- varchar(40)
-    "ip_address" TEXT NOT NULL,                               -- varchar(45)
+    "id" TEXT COLLATE NOCASE NOT NULL,                        -- varchar(40)
+    "ip_address" TEXT COLLATE NOCASE NOT NULL,                -- varchar(45)
     "timestamp" INTEGER NOT NULL DEFAULT 0,                   -- int(10) unsigned
     "data" BLOB NOT NULL                                      -- mediumblob
 ) STRICT;
@@ -257,14 +257,14 @@ CREATE INDEX "sessions__ip_address" ON "sessions" ("ip_address");
 -- ospos_stock_locations
 CREATE TABLE "stock_locations" (
     "location_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "location_name" TEXT,                                     -- varchar(255)
+    "location_name" TEXT COLLATE NOCASE,                      -- varchar(255)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
 
 -- ospos_permissions
 CREATE TABLE "permissions" (
-    "permission_id" TEXT NOT NULL,                            -- varchar(255)
-    "module_id" TEXT NOT NULL,                                -- varchar(255)
+    "permission_id" TEXT COLLATE NOCASE NOT NULL,             -- varchar(255)
+    "module_id" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(255)
     "location_id" INTEGER,                                    -- int(10)
     PRIMARY KEY ("permission_id"),
     CONSTRAINT "permissions_ibfk_1" FOREIGN KEY ("module_id") REFERENCES "modules" ("module_id") ON DELETE CASCADE ON UPDATE RESTRICT,
@@ -275,9 +275,9 @@ CREATE INDEX "permissions__permissions_ibfk_2" ON "permissions" ("location_id");
 
 -- ospos_grants
 CREATE TABLE "grants" (
-    "permission_id" TEXT NOT NULL,                            -- varchar(255)
+    "permission_id" TEXT COLLATE NOCASE NOT NULL,             -- varchar(255)
     "person_id" INTEGER NOT NULL,                             -- int(10)
-    "menu_group" TEXT DEFAULT 'home',                         -- varchar(32)
+    "menu_group" TEXT COLLATE NOCASE DEFAULT 'home',          -- varchar(32)
     PRIMARY KEY ("permission_id", "person_id"),
     CONSTRAINT "grants_ibfk_1" FOREIGN KEY ("permission_id") REFERENCES "permissions" ("permission_id") ON DELETE CASCADE ON UPDATE RESTRICT,
     CONSTRAINT "grants_ibfk_2" FOREIGN KEY ("person_id") REFERENCES "employees" ("person_id") ON DELETE CASCADE ON UPDATE RESTRICT
@@ -287,10 +287,10 @@ CREATE INDEX "grants__grants_ibfk_2" ON "grants" ("person_id");
 -- ospos_suppliers
 CREATE TABLE "suppliers" (
     "person_id" INTEGER NOT NULL PRIMARY KEY,                 -- int(10)
-    "company_name" TEXT NOT NULL,                             -- varchar(255)
-    "agency_name" TEXT NOT NULL,                              -- varchar(255)
-    "account_number" TEXT,                                    -- varchar(255)
-    "tax_id" TEXT NOT NULL DEFAULT '',                        -- varchar(32)
+    "company_name" TEXT COLLATE NOCASE NOT NULL,              -- varchar(255)
+    "agency_name" TEXT COLLATE NOCASE NOT NULL,               -- varchar(255)
+    "account_number" TEXT COLLATE NOCASE,                     -- varchar(255)
+    "tax_id" TEXT COLLATE NOCASE NOT NULL DEFAULT '',         -- varchar(32)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
     "category" INTEGER NOT NULL,                              -- tinyint(1)
     CONSTRAINT "suppliers_ibfk_1" FOREIGN KEY ("person_id") REFERENCES "people" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT
@@ -305,12 +305,12 @@ CREATE TABLE "expenses" (
     "expense_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(10) auto_increment
     "date" TEXT DEFAULT CURRENT_TIMESTAMP,                    -- timestamp
     "amount" INTEGER NOT NULL,                                -- decimal(15,2): value x 100
-    "payment_type" TEXT NOT NULL,                             -- varchar(40)
+    "payment_type" TEXT COLLATE NOCASE NOT NULL,              -- varchar(40)
     "expense_category_id" INTEGER NOT NULL,                   -- int(11)
-    "description" TEXT NOT NULL,                              -- varchar(255)
+    "description" TEXT COLLATE NOCASE NOT NULL,               -- varchar(255)
     "employee_id" INTEGER NOT NULL,                           -- int(10)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
-    "supplier_tax_code" TEXT,                                 -- varchar(255)
+    "supplier_tax_code" TEXT COLLATE NOCASE,                  -- varchar(255)
     "tax_amount" INTEGER,                                     -- decimal(15,2): value x 100
     "supplier_id" INTEGER,                                    -- int(10)
     CONSTRAINT "expenses_ibfk_1" FOREIGN KEY ("expense_category_id") REFERENCES "expense_categories" ("expense_category_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -326,17 +326,17 @@ CREATE INDEX "expenses__payment_type" ON "expenses" ("payment_type");
 
 -- ospos_items
 CREATE TABLE "items" (
-    "name" TEXT NOT NULL,                                     -- varchar(255)
-    "category" TEXT NOT NULL,                                 -- varchar(255)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
+    "category" TEXT COLLATE NOCASE NOT NULL,                  -- varchar(255)
     "supplier_id" INTEGER,                                    -- int(11)
-    "item_number" TEXT,                                       -- varchar(255)
-    "description" TEXT NOT NULL,                              -- varchar(255)
+    "item_number" TEXT COLLATE NOCASE,                        -- varchar(255)
+    "description" TEXT COLLATE NOCASE NOT NULL,               -- varchar(255)
     "cost_price" INTEGER NOT NULL,                            -- decimal(15,2): value x 100
     "unit_price" INTEGER NOT NULL,                            -- decimal(15,2): value x 100
     "reorder_level" INTEGER NOT NULL DEFAULT 0,               -- decimal(15,3): value x 1000
     "receiving_quantity" INTEGER NOT NULL DEFAULT 1000,       -- decimal(15,3): value x 1000
     "item_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,     -- int(10) auto_increment
-    "pic_filename" TEXT,                                      -- varchar(255)
+    "pic_filename" TEXT COLLATE NOCASE,                       -- varchar(255)
     "allow_alt_description" INTEGER NOT NULL,                 -- tinyint(1)
     "is_serialized" INTEGER NOT NULL,                         -- tinyint(1)
     "stock_type" INTEGER NOT NULL DEFAULT 0,                  -- tinyint(1)
@@ -344,9 +344,9 @@ CREATE TABLE "items" (
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
     "tax_category_id" INTEGER,                                -- int(10)
     "qty_per_pack" INTEGER NOT NULL DEFAULT 1000,             -- decimal(15,3): value x 1000
-    "pack_name" TEXT DEFAULT 'Each',                          -- varchar(8)
+    "pack_name" TEXT COLLATE NOCASE DEFAULT 'Each',           -- varchar(8)
     "low_sell_item_id" INTEGER DEFAULT 0,                     -- int(10)
-    "hsn_code" TEXT NOT NULL DEFAULT '',                      -- varchar(32)
+    "hsn_code" TEXT COLLATE NOCASE NOT NULL DEFAULT '',       -- varchar(32)
     CONSTRAINT "items_ibfk_1" FOREIGN KEY ("supplier_id") REFERENCES "suppliers" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
 CREATE INDEX "items__deleted" ON "items" ("deleted", "item_type");
@@ -360,7 +360,7 @@ CREATE TABLE "inventory" (
     "trans_items" INTEGER NOT NULL DEFAULT 0,                 -- int(11)
     "trans_user" INTEGER NOT NULL DEFAULT 0,                  -- int(11)
     "trans_date" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,     -- timestamp
-    "trans_comment" TEXT NOT NULL,                            -- text
+    "trans_comment" TEXT COLLATE NOCASE NOT NULL,             -- text
     "trans_location" INTEGER NOT NULL,                        -- int(11)
     "trans_inventory" INTEGER NOT NULL DEFAULT 0,             -- decimal(15,3): value x 1000
     CONSTRAINT "inventory_ibfk_1" FOREIGN KEY ("trans_items") REFERENCES "items" ("item_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -399,7 +399,7 @@ CREATE INDEX "item_quantities__location_id" ON "item_quantities" ("location_id")
 -- ospos_items_taxes
 CREATE TABLE "items_taxes" (
     "item_id" INTEGER NOT NULL,                               -- int(10)
-    "name" TEXT NOT NULL,                                     -- varchar(255)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
     "percent" INTEGER NOT NULL,                               -- decimal(15,3): value x 1000
     PRIMARY KEY ("item_id", "name", "percent"),
     CONSTRAINT "items_taxes_ibfk_1" FOREIGN KEY ("item_id") REFERENCES "items" ("item_id") ON DELETE CASCADE ON UPDATE RESTRICT
@@ -410,10 +410,10 @@ CREATE TABLE "receivings" (
     "receiving_time" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,  -- timestamp
     "supplier_id" INTEGER,                                    -- int(10)
     "employee_id" INTEGER NOT NULL DEFAULT 0,                 -- int(10)
-    "comment" TEXT,                                           -- text
+    "comment" TEXT COLLATE NOCASE,                            -- text
     "receiving_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(10) auto_increment
-    "payment_type" TEXT,                                      -- varchar(20)
-    "reference" TEXT,                                         -- varchar(32)
+    "payment_type" TEXT COLLATE NOCASE,                       -- varchar(20)
+    "reference" TEXT COLLATE NOCASE,                          -- varchar(32)
     CONSTRAINT "receivings_ibfk_1" FOREIGN KEY ("employee_id") REFERENCES "employees" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT "receivings_ibfk_2" FOREIGN KEY ("supplier_id") REFERENCES "suppliers" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
@@ -426,8 +426,8 @@ CREATE INDEX "receivings__supplier_id" ON "receivings" ("supplier_id");
 CREATE TABLE "receivings_items" (
     "receiving_id" INTEGER NOT NULL DEFAULT 0,                -- int(10)
     "item_id" INTEGER NOT NULL DEFAULT 0,                     -- int(10)
-    "description" TEXT,                                       -- varchar(30)
-    "serialnumber" TEXT,                                      -- varchar(30)
+    "description" TEXT COLLATE NOCASE,                        -- varchar(30)
+    "serialnumber" TEXT COLLATE NOCASE,                       -- varchar(30)
     "expiration" TEXT,                                        -- date
     "line" INTEGER NOT NULL,                                  -- int(3)
     "quantity_purchased" INTEGER NOT NULL DEFAULT 0,          -- decimal(15,3): value x 1000
@@ -446,7 +446,7 @@ CREATE INDEX "receivings_items__item_id" ON "receivings_items" ("item_id");
 -- ospos_tax_categories
 CREATE TABLE "tax_categories" (
     "tax_category_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(10) auto_increment
-    "tax_category" TEXT NOT NULL,                             -- varchar(32)
+    "tax_category" TEXT COLLATE NOCASE NOT NULL,              -- varchar(32)
     "tax_group_sequence" INTEGER NOT NULL,                    -- tinyint(1)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
@@ -454,24 +454,24 @@ CREATE TABLE "tax_categories" (
 -- ospos_tax_codes
 CREATE TABLE "tax_codes" (
     "tax_code_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "tax_code" TEXT NOT NULL,                                 -- varchar(32)
-    "tax_code_name" TEXT NOT NULL DEFAULT '',                 -- varchar(255)
-    "city" TEXT NOT NULL DEFAULT '',                          -- varchar(255)
-    "state" TEXT NOT NULL DEFAULT '',                         -- varchar(255)
+    "tax_code" TEXT COLLATE NOCASE NOT NULL,                  -- varchar(32)
+    "tax_code_name" TEXT COLLATE NOCASE NOT NULL DEFAULT '',  -- varchar(255)
+    "city" TEXT COLLATE NOCASE NOT NULL DEFAULT '',           -- varchar(255)
+    "state" TEXT COLLATE NOCASE NOT NULL DEFAULT '',          -- varchar(255)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)
 ) STRICT;
 
 -- ospos_customers
 CREATE TABLE "customers" (
     "person_id" INTEGER NOT NULL PRIMARY KEY,                 -- int(10)
-    "company_name" TEXT,                                      -- varchar(255)
-    "account_number" TEXT,                                    -- varchar(255)
+    "company_name" TEXT COLLATE NOCASE,                       -- varchar(255)
+    "account_number" TEXT COLLATE NOCASE,                     -- varchar(255)
     "taxable" INTEGER NOT NULL DEFAULT 1,                     -- tinyint(1)
-    "tax_id" TEXT NOT NULL DEFAULT '',                        -- varchar(32)
+    "tax_id" TEXT COLLATE NOCASE NOT NULL DEFAULT '',         -- varchar(32)
     "sales_tax_code_id" INTEGER,                              -- int(11)
     "discount" INTEGER NOT NULL DEFAULT 0,                    -- decimal(15,2): value x 100
     "discount_type" INTEGER NOT NULL DEFAULT 0,               -- tinyint(1)
-    "discount_code" TEXT,                                     -- varchar(10)
+    "discount_code" TEXT COLLATE NOCASE,                      -- varchar(10)
     "package_id" INTEGER,                                     -- int(11)
     "points" INTEGER,                                         -- int(11)
     "deleted" INTEGER NOT NULL DEFAULT 0,                     -- tinyint(1)
@@ -493,13 +493,13 @@ CREATE TABLE "sales" (
     "sale_time" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,      -- timestamp
     "customer_id" INTEGER,                                    -- int(10)
     "employee_id" INTEGER NOT NULL DEFAULT 0,                 -- int(10)
-    "comment" TEXT,                                           -- text
-    "invoice_number" TEXT,                                    -- varchar(32)
-    "quote_number" TEXT,                                      -- varchar(32)
+    "comment" TEXT COLLATE NOCASE,                            -- text
+    "invoice_number" TEXT COLLATE NOCASE,                     -- varchar(32)
+    "quote_number" TEXT COLLATE NOCASE,                       -- varchar(32)
     "sale_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,     -- int(10) auto_increment
     "sale_status" INTEGER NOT NULL DEFAULT 0,                 -- tinyint(1)
     "dinner_table_id" INTEGER,                                -- int(11)
-    "work_order_number" TEXT,                                 -- varchar(32)
+    "work_order_number" TEXT COLLATE NOCASE,                  -- varchar(32)
     "sale_type" INTEGER NOT NULL DEFAULT 0,                   -- tinyint(1)
     CONSTRAINT "sales_ibfk_1" FOREIGN KEY ("employee_id") REFERENCES "employees" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT "sales_ibfk_2" FOREIGN KEY ("customer_id") REFERENCES "customers" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
@@ -552,8 +552,8 @@ CREATE INDEX "customers_points__sale_id" ON "customers_points" ("sale_id");
 CREATE TABLE "sales_items" (
     "sale_id" INTEGER NOT NULL DEFAULT 0,                     -- int(10)
     "item_id" INTEGER NOT NULL DEFAULT 0,                     -- int(10)
-    "description" TEXT,                                       -- varchar(255)
-    "serialnumber" TEXT,                                      -- varchar(30)
+    "description" TEXT COLLATE NOCASE,                        -- varchar(255)
+    "serialnumber" TEXT COLLATE NOCASE,                       -- varchar(30)
     "line" INTEGER NOT NULL DEFAULT 0,                        -- int(3)
     "quantity_purchased" INTEGER NOT NULL DEFAULT 0,          -- decimal(15,3): value x 1000
     "item_cost_price" INTEGER NOT NULL,                       -- decimal(15,2): value x 100
@@ -578,7 +578,7 @@ CREATE TABLE "sales_items_taxes" (
     "sale_id" INTEGER NOT NULL,                               -- int(10)
     "item_id" INTEGER NOT NULL,                               -- int(10)
     "line" INTEGER NOT NULL DEFAULT 0,                        -- int(3)
-    "name" TEXT NOT NULL,                                     -- varchar(255)
+    "name" TEXT COLLATE NOCASE NOT NULL,                      -- varchar(255)
     "percent" INTEGER NOT NULL DEFAULT 0,                     -- decimal(15,4): value x 10000
     "tax_type" INTEGER NOT NULL DEFAULT 0,                    -- tinyint(1)
     "rounding_code" INTEGER NOT NULL DEFAULT 0,               -- tinyint(1)
@@ -609,13 +609,13 @@ CREATE TRIGGER "sales_items_taxes_ibfk_1__parent_update" BEFORE UPDATE OF "sale_
 CREATE TABLE "sales_payments" (
     "payment_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
     "sale_id" INTEGER NOT NULL,                               -- int(10)
-    "payment_type" TEXT NOT NULL,                             -- varchar(40)
+    "payment_type" TEXT COLLATE NOCASE NOT NULL,              -- varchar(40)
     "payment_amount" INTEGER NOT NULL,                        -- decimal(15,2): value x 100
     "cash_refund" INTEGER NOT NULL DEFAULT 0,                 -- decimal(15,2): value x 100
     "cash_adjustment" INTEGER NOT NULL DEFAULT 0,             -- tinyint(4)
     "employee_id" INTEGER,                                    -- int(11)
     "payment_time" TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,   -- timestamp
-    "reference_code" TEXT NOT NULL DEFAULT '',                -- varchar(40)
+    "reference_code" TEXT COLLATE NOCASE NOT NULL DEFAULT '',  -- varchar(40)
     CONSTRAINT "sales_payments_ibfk_1" FOREIGN KEY ("sale_id") REFERENCES "sales" ("sale_id") ON DELETE RESTRICT ON UPDATE RESTRICT,
     CONSTRAINT "sales_payments_ibfk_2" FOREIGN KEY ("employee_id") REFERENCES "employees" ("person_id") ON DELETE RESTRICT ON UPDATE RESTRICT
 ) STRICT;
@@ -636,10 +636,10 @@ CREATE INDEX "sales_reward_points__sale_id" ON "sales_reward_points" ("sale_id")
 -- ospos_tax_jurisdictions
 CREATE TABLE "tax_jurisdictions" (
     "jurisdiction_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,  -- int(11) auto_increment
-    "jurisdiction_name" TEXT,                                 -- varchar(255)
-    "tax_group" TEXT NOT NULL,                                -- varchar(32)
+    "jurisdiction_name" TEXT COLLATE NOCASE,                  -- varchar(255)
+    "tax_group" TEXT COLLATE NOCASE NOT NULL,                 -- varchar(32)
     "tax_type" INTEGER NOT NULL,                              -- smallint(2)
-    "reporting_authority" TEXT,                               -- varchar(255)
+    "reporting_authority" TEXT COLLATE NOCASE,                -- varchar(255)
     "tax_group_sequence" INTEGER NOT NULL DEFAULT 0,          -- tinyint(1)
     "cascade_sequence" INTEGER NOT NULL DEFAULT 0,            -- tinyint(1)
     "deleted" INTEGER NOT NULL DEFAULT 0                      -- tinyint(1)

@@ -489,7 +489,7 @@ function rpos_read_schema(PDO $pdo, string $db, string $prefix): array
         throw new RuntimeException("database $db has no {$prefix}tables");
     }
 
-    $sql = 'SELECT TABLE_NAME AS t, COLUMN_NAME AS c, COLUMN_TYPE AS ct, IS_NULLABLE AS nullable, COLUMN_DEFAULT AS def, EXTRA AS extra
+    $sql = 'SELECT TABLE_NAME AS t, COLUMN_NAME AS c, COLUMN_TYPE AS ct, IS_NULLABLE AS nullable, COLUMN_DEFAULT AS def, EXTRA AS extra, COLLATION_NAME AS coll
             FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION';
     foreach (rpos_mysql_rows($pdo, $sql, [$db]) as $r) {
         $t = $bySource[$r['t']] ?? null;
@@ -512,6 +512,9 @@ function rpos_read_schema(PDO $pdo, string $db, string $prefix): array
             'default' => $default,
             'auto_increment' => str_contains($extra, 'auto_increment'),
             'on_update_now' => str_contains($extra, 'on update'),
+            // MySQL's *_ci collations compare text without case: "Admin" signs in as "admin", a barcode typed in
+            // lower case finds the item, ORDER BY name ignores case. COLLATE NOCASE keeps that (ASCII letters).
+            'nocase' => $type['sqlite'] === 'TEXT' && str_ends_with(strtolower((string) $r['coll']), '_ci'),
         ];
         if (str_contains($extra, 'on update') && $type['type'] !== 'datetime') {
             throw new UnexpectedValueException("$where: ON UPDATE on a non-date column");
@@ -775,7 +778,7 @@ function rpos_column_comment(array $col): string
 
 function rpos_column_sql(array $col, bool $inlinePrimary): string
 {
-    $sql = rpos_qi($col['name']) . ' ' . $col['sqlite'];
+    $sql = rpos_qi($col['name']) . ' ' . $col['sqlite'] . (!empty($col['nocase']) ? ' COLLATE NOCASE' : '');
     if ($inlinePrimary) {
         $sql .= ' NOT NULL PRIMARY KEY' . ($col['auto_increment'] ? ' AUTOINCREMENT' : '');
     } elseif (!$col['nullable']) {
@@ -972,6 +975,9 @@ function rpos_render_map(array $tables, array $order, array $meta): string
                 if (isset($col[$k])) {
                     $entry[$k] = $col[$k];
                 }
+            }
+            if (!empty($col['nocase'])) {
+                $entry['nocase'] = true;
             }
             $entry['mysql'] = $col['mysql'];
             $out[] = '            ' . var_export($c, true) . ' => ' . rpos_php_literal($entry) . ',';
