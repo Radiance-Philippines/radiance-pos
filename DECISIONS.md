@@ -5,16 +5,36 @@ added here with the owner's answer before it ships.
 
 | Date | Decision | Owner's words / source |
 |---|---|---|
-| 2026-10-21 | radiance-pos is OSPOS rewritten on **Trongate v2 + HTMX + Tailwind + MySQL**, new repo, same business logic, same look and feel. | "REWRITE EVERYTHING … NEW VERSION FOR TRONGATE V2", "NON NEGO NEW REPO", "SAME BUSINESS LOGIC", "SAME LOOK AND FEEL" |
+| 2026-10-21 | radiance-pos is OSPOS rewritten on **Trongate v2 + HTMX + Tailwind**, new repo, same business logic, same look and feel. (The database was MySQL; replaced by SQLite, below.) | "REWRITE EVERYTHING … NEW VERSION FOR TRONGATE V2", "NON NEGO NEW REPO", "SAME BUSINESS LOGIC", "SAME LOOK AND FEEL" |
 | 2026-10-21 | It is the **"stay" option** (₱1,999/mo); every other shop still moves to Radiance Store in January 2027; the dates stay. | plan question |
-| 2026-10-21 | It runs on **each shop's existing OSPOS database**, no data migration; only additive changes (indexes, new tables). Old data is never touched; fixes apply going forward. | plan question |
+| 2026-10-21 | ~~It runs on each shop's existing OSPOS database, no data migration.~~ **Replaced by SQLite (below):** each shop's OSPOS data is copied into its own SQLite file when it moves. The OSPOS database itself is never changed; fixes apply going forward. | plan question; replaced by the owner's "lets go with sqlite." |
 | 2026-10-21 | **Everything OSPOS does**, every module, report and Radiance customisation. | plan question |
 | 2026-10-21 | Security and data-integrity bugs are fixed outright; every money or report difference goes to the owner first. | plan question |
 | 2026-10-21 | **PHP 8.5** (Hostinger). | "pls do php 8.5" |
-| 2026-10-21 | **No `ospos_` in the code**: tables are written `{sales}`; the prefix is a per-shop setting (`DB_PREFIX`, `ospos_` while old OSPOS still reads the database). A shop's tables are renamed only after it has left old OSPOS; data persists either way. | "pls remove ospos_ prefixes on table names", "i cannot decide as long as data persists. non nego." |
+| 2026-10-21 | **No `ospos_` in the code**: tables are written `{sales}`. With SQLite (below) a shop's own file has no prefix at all; its data persists because it is copied over and checked. | "pls remove ospos_ prefixes on table names", "i cannot decide as long as data persists. non nego." |
 | 2026-10-21 | The **report engine is written in Rust**, called from PHP (exec / shell_exec; the owner enables them and symlink in hPanel). | "add to queue report engine will be written in rust i will enable symlink, shell_exec and exec on hpanel" |
 | 2026-10-21 | Staging is **stay.radianceph.com** (its own Hostinger website, PHP 8.5). | plan question |
 | 2026-10-21 | Interactivity with **HTMX** (not Trongate MX). | plan |
+| 2026-10-21 | **SQLite, one file per shop** (`~/radiance-pos/tenants/<slug>/pos.sqlite`, outside the website), in WAL mode, instead of Hostinger's MySQL. Settings on every connection: `journal_mode = WAL`, `synchronous = FULL`, `busy_timeout = 5000`, `foreign_keys = ON`, `wal_autocheckpoint = 1000`. | "pls assess if sqlite (filespeed?) vs mysql", "WAL mode", "lets go with sqlite." + the owner's PRAGMA list |
+
+## SQLite: what it means for the build (measured on the Hostinger account, 2026-10-21)
+The host fits: local ext4 disk (file locking is safe), PHP 8.5 has pdo_sqlite with SQLite 3.53.4.
+
+| Same POS workload | Hostinger MySQL | SQLite (WAL) |
+|---|---|---|
+| open a connection | 1.34 ms | 0.06 ms |
+| one item lookup | 0.05 ms | 0.006 ms |
+| save one sale (5 lines + stock, own commit) | 0.74 ms | 0.14 ms (`synchronous = NORMAL`); 1.2 ms with the owner's `FULL` |
+| daily totals / top items report, 200k lines | 175 / 247 ms | 91 / 405 ms |
+
+Rules that follow:
+- **Every write that a cashier waits on takes the lock first** (`BEGIN IMMEDIATE`), so it never fails half-way on a lock upgrade.
+- **Bulk writes commit in small batches and pause between them** (about 200 rows, then about 20 ms). Imports, bulk edits, the Store sync and the OSPOS copy all follow this. Measured: an import done as one transaction, or in batches with no pause, held a cashier's sale for 4.2–4.8 s, close to `busy_timeout = 5000`, after which the sale would fail. With the pause the slowest sale took 60 ms. Reports kept running normally (about 100 ms) during writes, because WAL lets readers and the writer work at the same time.
+- **Money is stored as whole centavos (INTEGER)**, and quantities as thousandths, matching OSPOS's DECIMAL(15,2) and (15,3). SQLite has no exact decimal type: its REAL is binary floating point (ROUND(2.675, 2) gives 2.67, where MySQL DECIMAL gives 2.68), so totals could not match OSPOS to the centavo otherwise. Arithmetic is done in PHP on integers, and formatting happens only for display.
+- **Moving a shop = copying its OSPOS data** (MySQL to SQLite, in batches). The copy is rehearsed on a database copy first and checked: record counts, then every sale's stored totals. The old folder then becomes read-only. **Going back** uses the reverse export (SQLite to the OSPOS tables), part of the same kit, so sales made after the move are not lost.
+- **Backups:** Hostinger's file backup can copy the file mid-write. Each shop therefore gets a nightly consistent snapshot (`VACUUM INTO` a dated file, the last 14 kept) plus an off-box copy.
+- The Rust report engine reads the shop's file directly.
+- The forked `modules/db/Db.php` changes accordingly: the settings above on each connection, no persistent connections (opening costs 0.06 ms), `PRAGMA table_info` instead of `SHOW COLUMNS`, and `BEGIN IMMEDIATE` instead of `SELECT … FOR UPDATE`.
 
 ## Fixed on purpose (security / data integrity, going forward)
 - reCAPTCHA is checked **before** the password (OSPOS signed the person in first; a failed reCAPTCHA still left a session).
