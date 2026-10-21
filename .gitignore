@@ -2,6 +2,9 @@
 .env
 .env.local
 dev/tenants/*/.env
+dev/tenants/*/.env.*
+dev/tenants/*/pos.sqlite*
+dev/tenants/*/backups/
 dev/tenants/*/sessions/
 dev/tenants/*/cache/
 dev/tenants/*/logs/
