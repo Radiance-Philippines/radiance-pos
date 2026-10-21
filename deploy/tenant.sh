@@ -26,6 +26,9 @@ new_tenant() {
 	local tenant=$RPOS_HOME/tenants/$slug
 	[ -f "$tenant/.env" ] || die "write $tenant/.env first"
 	[ ! -e "$folder" ] || die "$folder already exists"
+	# the web server serves css / js / images through the links below, so it must be able to pass through
+	# ~/radiance-pos (711: no listing) and read the core; the shops' own folders stay private (700)
+	chmod 711 "$RPOS_HOME"; chmod 755 "$RPOS_HOME/core"
 	mkdir -p "$tenant/sessions" "$tenant/cache" "$tenant/logs"
 	chmod 700 "$tenant" "$tenant/sessions" "$tenant/cache"; chmod 750 "$tenant/logs"; chmod 600 "$tenant/.env"
 	mkdir -p "$folder"

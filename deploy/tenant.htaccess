@@ -1,5 +1,7 @@
 # radiance-pos shop folder (deploy/tenant.sh)
-Options -Indexes +FollowSymLinks
+# Hostinger honours SymLinksIfOwnerMatch, not FollowSymLinks: with the latter the css / js / images links are not
+# followed, every asset falls through to index.php and the page has no styles (staging, 2026-10-21)
+Options -Indexes +SymLinksIfOwnerMatch
 <FilesMatch "^\.">
     Require all denied
 </FilesMatch>
