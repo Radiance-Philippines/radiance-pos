@@ -17,7 +17,9 @@ require_once __DIR__ . '/Cashup_rules.php';
  *   Total  = Closed Cash - Open Cash - In/Out Cash + Dues + Cards + Checks (Cashups::_calculate_total)
  * With the shop's date_or_time_format off (the usual), "since the open date" is whole days: DATE(sale_time) and
  * DATE(expense date) from the open DAY to today; with it on, sale_time / date between the open moment and now.
- * The sales' payments are summed as stored (centavos), so the figures equal RadOSPOS's for the same day.
+ * The sales' payments are summed as stored (centavos), so the figures equal RadOSPOS's for the same day. (core/Pos
+ * Takings works one sale at a time and the Daily Sales summary takes every completed sale; the cash-up takes only
+ * the POS, invoice and return sales, as reports/Summary_payments does, so it has its own sum.)
  */
 final class Cashup_store
 {
@@ -61,10 +63,10 @@ final class Cashup_store
         $transfer = (int) $cashup['transfer_amount_cash'];
         $from = (string) $cashup['open_date'];
         $payments = $this->payments($from, $now, $date_and_time);
-        $cash_sales = $payments['Cash'] ?? 0;
+        $cash_sales = $payments[\Radiance\Pos\Payment::CASH] ?? 0;
         $cash_expenses = $this->cash_expenses($from, $now, $date_and_time);
         $cash = $open + $transfer + $cash_sales - $cash_expenses;
-        $due = $payments['Due'] ?? 0;
+        $due = $payments[\Radiance\Pos\Payment::DUE] ?? 0;
         $card = ($payments['Debit Card'] ?? 0) + ($payments['Credit Card'] ?? 0);
         $check = $payments['Check'] ?? 0;
 
@@ -113,7 +115,7 @@ final class Cashup_store
 
         return (int) $this->db->value(
             "SELECT COALESCE(SUM(e.amount), 0) FROM {expenses} e WHERE e.deleted = 0 AND e.payment_type LIKE :cash ESCAPE '!' AND " . $range,
-            $params + ['cash' => Office_rules::like('Cash')]
+            $params + ['cash' => Office_rules::like(\Radiance\Pos\Payment::CASH)]
         );
     }
 
