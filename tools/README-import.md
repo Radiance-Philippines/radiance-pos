@@ -38,6 +38,11 @@ AUTOINCREMENT counters (set from MySQL's AUTO_INCREMENT so ids are never reused)
 Locally pdo_mysql is not loaded by default:
 `php -d extension=$HOME/.local/share/rentusbcd-mysql/php-ext/x/usr/lib/php/20240924/mysqlnd.so -d extension=$HOME/.local/share/rentusbcd-mysql/php-ext/x/usr/lib/php/20240924/pdo_mysql.so tools/...`
 
+After the copy, bring the file up to this release's migrations (0002 adds the report roll-ups; `deploy/activate.sh`
+also runs this for every shop whenever a release goes live):
+
+    php tools/migrate.php ~/radiance-pos/tenants/<slug>/pos.sqlite
+
 ### Besides the database (moving a shop)
 
 - **Uploads:** copy OSPOS `public/uploads/` (the logo, `item_pics/*`) into `tenants/<slug>/uploads/`. Item pictures

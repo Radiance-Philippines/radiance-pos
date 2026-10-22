@@ -13,6 +13,12 @@ previous=$(readlink "$link" 2>/dev/null || true)
 ln -sfn "releases/$release" "$link.next" && mv -Tf "$link.next" "$link"
 echo "core/current -> releases/$release (was ${previous:-nothing})"
 failed=0
+# every shop file gets the release's migrations (additive, one transaction each; tools/migrate.php)
+PHP=${PHP:-/opt/alt/php85/usr/bin/php}
+for db in "$RPOS_HOME"/tenants/*/pos.sqlite; do
+	[ -f "$db" ] || continue
+	echo "migrate $(basename "$(dirname "$db")"): $("$PHP" "$RELEASES/$release/tools/migrate.php" "$db" 2>&1)" || failed=1
+done
 for index in "$HOME"/domains/*/public_html/*/index.php; do
 	grep -q "RPOS_TENANT" "$index" 2>/dev/null || continue
 	folder=$(basename "$(dirname "$index")"); domain=$(echo "$index" | sed -E 's|.*/domains/([^/]+)/public_html/.*|\1|')
