@@ -231,6 +231,18 @@ final class MemoryStore implements Store
         return $out;
     }
 
+    public function count_sales(string $what, string $year = ''): int
+    {
+        $match = match ($what) {
+            'invoices' => static fn (array $s): bool => $s['invoice_number'] !== null,
+            'suspended_invoices' => static fn (array $s): bool => $s['invoice_number'] !== null && (int) $s['sale_status'] === SaveRows::SUSPENDED,
+            'invoices_in_year' => static fn (array $s): bool => $s['invoice_number'] !== null && substr((string) $s['sale_time'], 0, 4) === $year,
+            'quotes_in_year' => static fn (array $s): bool => $s['quote_number'] !== null && substr((string) $s['sale_time'], 0, 4) === $year,
+        };
+
+        return count(array_filter($this->tables['sales'] ?? [], $match));
+    }
+
     // ---- writes ----
 
     public function insert(string $table, array $row): int

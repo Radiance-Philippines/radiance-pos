@@ -62,6 +62,12 @@ interface Store
     /** Saved rows of a table matching every column => value of $where, in key order */
     public function rows(string $table, array $where = []): array;
 
+    /**
+     * How many saved sales a numbering token counts (Token_lib's {CO} {SCO} {YCO} {QCO}): 'invoices', 'suspended_invoices',
+     * 'invoices_in_year', 'quotes_in_year'; $year for the *_in_year ones. A count, so a big shop never reads every sale.
+     */
+    public function count_sales(string $what, string $year = ''): int;
+
     /** Insert a row (PHP values; decimals as Num); returns the new auto-increment id (0 if the table has none) */
     public function insert(string $table, array $row): int;
 

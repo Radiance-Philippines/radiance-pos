@@ -36,11 +36,24 @@ final class Lang
         }
     }
 
+    /**
+     * A line with its placeholders filled: OSPOS's numbered %1, %2 (most OSPOS lines) or printf's %s (radiance-pos's
+     * own). A line whose placeholders do not fit the arguments comes back unfilled rather than failing the page.
+     */
     public static function line(string $key, string ...$args): string
     {
         $line = self::$lines[$key] ?? $key;
-
-        return $args === [] ? $line : vsprintf(str_replace('%s', '%s', $line), $args);
+        if ($args === []) {
+            return $line;
+        }
+        if (preg_match('/%[1-9]/', $line)) {
+            return (string) preg_replace_callback('/%([1-9][0-9]?)/', static fn (array $m): string => $args[(int) $m[1] - 1] ?? $m[0], $line);
+        }
+        try {
+            return vsprintf($line, $args);
+        } catch (\ValueError | \ArgumentCountError) {
+            return $line;
+        }
     }
 
     private static function dir(string $code): string

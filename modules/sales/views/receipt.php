@@ -7,9 +7,8 @@
 $r = $receipt;
 $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block phone:tw-w-full phone:tw-px-1.5';
 $template = in_array($r['template'], ['receipt_default', 'receipt_short'], true) ? $r['template'] : 'receipt_default';
-$rpos_css = APPPATH . 'modules/sales/css/rpos-sales.css';
 ?>
-<style><?php readfile($rpos_css); ?></style>
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
 <div class="rpos-receipt-page" id="rpos-receipt-page" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
      data-autoreturn="<?php echo (int) \Radiance\AppConfig::get('print_delay_autoreturn', '0'); ?>" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">

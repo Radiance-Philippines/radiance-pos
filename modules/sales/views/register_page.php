@@ -2,12 +2,10 @@
 /*
  * The register page inside the Radiance layout: the register itself (views/register.php, redrawn by HTMX into
  * #rpos-register after every action), one dialog for Suspended / Shortcuts / New customer, the cashier's CSS
- * (inlined: a module asset URL cannot carry a ?v= version, so a new release could be served from an old cache)
- * and behaviour (public/js/rpos-sales.js: suggestions, payment type, shortcuts, dialog).
+ * (public/css/rpos-sales.css, versioned by rpos_asset) and behaviour (public/js/rpos-sales.js: suggestions, payment type, shortcuts, dialog).
  */
-$rpos_css = APPPATH . 'modules/sales/css/rpos-sales.css';
 ?>
-<style><?php readfile($rpos_css); ?></style>
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
 <div id="rpos-register" class="rpos-register tw-clearfix" hx-target="this" hx-swap="innerHTML" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <?php echo $register_html; ?>

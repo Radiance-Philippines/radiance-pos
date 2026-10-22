@@ -1,5 +1,5 @@
 /*
- * The cashier's own CSS (inlined into the register and receipt pages, views/register_page.php). RadOSPOS draws the register
+ * The cashier's own CSS (linked from the register and receipt pages, modules/sales/views). RadOSPOS draws the register
  * with register.css + receipt.css + ospos_print.css (bundled in dist/opensourcepos.min.css) under the Radiance
  * Tailwind layer (public/css/tailwind.css, rules prefixed #ospos, so they still win over the plain rules here).
  * Also here: what replaces RadOSPOS's jQuery plugins, drawn the Radiance way: the bootstrap-select pickers

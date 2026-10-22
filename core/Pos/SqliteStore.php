@@ -245,6 +245,20 @@ final class SqliteStore implements Store
         return $this->db->select('SELECT * FROM {' . $table . '} WHERE ' . $this->where($table, $where, $params) . ' ORDER BY rowid', $params);
     }
 
+    public function count_sales(string $what, string $year = ''): int
+    {
+        // a year as a sale_time range, so the sale_time index is used
+        $range = ['from' => sprintf('%04d-01-01 00:00:00', (int) $year), 'to' => sprintf('%04d-01-01 00:00:00', (int) $year + 1)];
+        [$sql, $params] = match ($what) {
+            'invoices' => ['invoice_number IS NOT NULL', []],
+            'suspended_invoices' => ['invoice_number IS NOT NULL AND sale_status = :status', ['status' => SaveRows::SUSPENDED]],
+            'invoices_in_year' => ['invoice_number IS NOT NULL AND sale_time >= :from AND sale_time < :to', $range],
+            'quotes_in_year' => ['quote_number IS NOT NULL AND sale_time >= :from AND sale_time < :to', $range],
+        };
+
+        return (int) $this->db->value('SELECT COUNT(*) FROM {sales} WHERE ' . $sql, $params);
+    }
+
     // ---- writes ----
 
     public function insert(string $table, array $row): int
