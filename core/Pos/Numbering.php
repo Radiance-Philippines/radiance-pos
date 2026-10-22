@@ -47,13 +47,13 @@ final class Numbering
             case 'CU':
                 return $customer === null ? '' : trim($customer['first_name'] . ' ' . $customer['last_name']);
             case 'CO':
-                return (string) $this->count(fn ($s) => $s['invoice_number'] !== null);
+                return (string) $this->store->count_sales('invoices');
             case 'SCO':
-                return (string) $this->count(fn ($s) => $s['invoice_number'] !== null && (int) $s['sale_status'] === SaveRows::SUSPENDED);
+                return (string) $this->store->count_sales('suspended_invoices');
             case 'YCO':
-                return (string) $this->count(fn ($s) => $s['invoice_number'] !== null && substr((string) $s['sale_time'], 0, 4) === $this->now->format('Y'));
+                return (string) $this->store->count_sales('invoices_in_year', $this->now->format('Y'));
             case 'QCO':
-                return (string) $this->count(fn ($s) => $s['quote_number'] !== null && substr((string) $s['sale_time'], 0, 4) === $this->now->format('Y'));
+                return (string) $this->store->count_sales('quotes_in_year', $this->now->format('Y'));
             case 'ISEQ':
                 return (string) $this->next('last_used_invoice_number');
             case 'QSEQ':
@@ -63,11 +63,6 @@ final class Numbering
             default:
                 return '';
         }
-    }
-
-    private function count(callable $match): int
-    {
-        return count(array_filter($this->store->rows('sales'), $match));
     }
 
     /** Appconfig::acquire_save_next_*_sequence() */

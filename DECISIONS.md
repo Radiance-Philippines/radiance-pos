@@ -97,4 +97,9 @@ Rules that follow:
   - A field the page disabled keeps its stored value (OSPOS saved it empty: on the pgt copy `default_tax_1_rate`, `invoice_type` and `line_sequence` had already been wiped); an unticked box saves '0' or '', never NULL; text is stored exactly as typed, up to OSPOS's 500 characters (a longer value is refused, OSPOS cut it).
   - The SMTP and SMS passwords are never sent to the page; a blank field keeps the saved one (OSPOS printed the encrypted value, so every save encrypted it again).
   - A bad logo blocks the whole save (OSPOS saved the text and reported the upload error afterwards).
+- **Cashier** (modules/sales, 2026-10-22):
+  - Only a SUSPENDED sale can be resumed. RadOSPOS resumed any sale id, so resuming a completed sale and completing it again took its stock twice.
+  - Complete is accepted only when the register on screen offered it: a line edit arriving with the Complete click could otherwise save a sale whose payments the edit had just cleared.
+  - A posted price is ignored without the items + sales_change_price grants (the server checks, not only the page).
+  - The invoice / quote / work-order counters ({CO} {SCO} {YCO} {QCO}) are counted in SQL, not by reading every sale.
 - **Display rounds half to even** (core/Money::format, format_quantity), as OSPOS's ICU formatting does (8.5 with no quantity decimals shows "8"); arithmetic stays half up.

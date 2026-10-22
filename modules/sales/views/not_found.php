@@ -1,0 +1,3 @@
+<?php /* A receipt asked for a sale that does not exist */ ?>
+<div class="tw-alert tw-alert-warning tw-pr-[35px] phone:tw-mx-2"><?php echo rpos_t('rpos_sales_receipt_not_found'); ?></div>
+<p class="phone:tw-mx-2"><a class="tw-btn tw-btn-info tw-btn-sm" href="<?php echo rpos_url('sales'); ?>"><span class="glyphicon glyphicon-shopping-cart">&nbsp;</span><?php echo rpos_t('sales_register'); ?></a></p>
