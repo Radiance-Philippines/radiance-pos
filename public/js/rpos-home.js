@@ -130,6 +130,15 @@
             follow(t.closest('[data-rpos-notice-form]'));
         }
     });
+    // the form coming back with its errors: htmx would give the new rows that have an id (#employee_input_group,
+    // #location_input_group) the old rows' classes until it settles, so the floating labels (rpos-float.js) would be
+    // laid out on those and lose them afterwards; the old rows drop their ids first
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        var target = event.detail && event.detail.target;
+        if (target && target.matches && target.matches('[data-rpos-notice-form]')) {
+            Array.prototype.forEach.call(target.querySelectorAll('.form-group[id]'), function (row) { row.removeAttribute('id'); });
+        }
+    });
     document.addEventListener('htmx:load', function (event) { prepare(event.detail && event.detail.elt); });
     document.addEventListener('DOMContentLoaded', function () { prepare(document.body); });
 })();
