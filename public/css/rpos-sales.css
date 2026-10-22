@@ -218,7 +218,12 @@ input#amount_tendered:disabled { display: none; }
     #ospos .rpos-document-page #page-wrap { padding: 12px; overflow-x: auto; }
     #ospos .rpos-document-page #page-wrap #meta { width: 100%; float: none; margin-top: 12px; }
     #ospos .rpos-document-page #page-wrap #customer-title { height: auto; float: none; margin-top: 12px; }
-    #ospos .rpos-document-page #page-wrap #items { font-size: 13px; }
+    #ospos .rpos-document-page #page-wrap #items { font-size: 12px; }
+    #ospos .rpos-document-page #page-wrap #items th, #ospos .rpos-document-page #page-wrap #items td { padding: 3px 2px; white-space: nowrap; }
+    #ospos .rpos-document-page #page-wrap #items th, #ospos .rpos-document-page #page-wrap #items td.item-name { white-space: normal; }
+    #ospos .rpos-document-page #page-wrap #items td.item-name { width: auto; min-width: 72px; }
+    #ospos .rpos-document-page #page-wrap #items td.total-value { padding: 6px 2px; white-space: nowrap; }
+    #ospos .rpos-document-page #page-wrap #terms h5 { letter-spacing: 4px; }
 }
 @media print {
     #ospos .rpos-document-page #page-wrap { margin: 0; padding: 0; border: 0; box-shadow: none; }
@@ -237,6 +242,7 @@ input#amount_tendered:disabled { display: none; }
     #ospos .rpos-takings-bar { display: flex; gap: 8px; margin: 0 8px 8px; }
     #ospos .rpos-takings-bar > .tw-btn { flex: 1 1 0; float: none !important; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     #ospos .rpos-takings tr[data-uniqueid="-"] { background: var(--r-wash); }
+    #ospos .rpos-takings tr[data-uniqueid="-"] td[data-card="action"], #ospos .rpos-takings tr[data-uniqueid="-"] td[data-card="open"] { display: none; }
     #ospos #payment_summary .radiance-report-stats { margin: 12px 8px 8px; }
 }
 @media screen and (pointer: coarse) {

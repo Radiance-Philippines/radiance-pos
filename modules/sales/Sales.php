@@ -98,7 +98,7 @@ class Sales extends Trongate
             'view_module' => 'sales',
             'view_file' => 'manage',
             'table_html' => $this->takings_body($list->render($this->takings_toolbar($_GET), $result)),
-            'summary_html' => $this->takings_summary($_GET, false),
+            'summary_html' => $this->takings_summary($_GET, false, $result['total'] > 0),
             'dialog_html' => $this->table->dialog(),
         ]);
     }
@@ -802,8 +802,9 @@ class Sales extends Trongate
     private function takings_rows(array $get): void
     {
         $list = $this->takings_list($get);
-        echo $this->takings_body($list->body($list->fetch($this->db, $get), true));
-        echo $this->takings_summary($get, true);
+        $result = $list->fetch($this->db, $get);
+        echo $this->takings_body($list->body($result, true));
+        echo $this->takings_summary($get, true, $result['total'] > 0);
         echo $this->takings_bulk_button($this->takings_filters($get)['flags']['only_deleted'], true);
     }
 
@@ -813,12 +814,17 @@ class Sales extends Trongate
         return (string) preg_replace('#<label><input data-index="\d+" name="ids\[\]" value="-" type="checkbox" aria-label="-"><span></span></label>#', '', $html);
     }
 
-    /** The payments summary under the table (get_sales_manage_payments_summary) */
-    private function takings_summary(array $get, bool $oob): string
+    /**
+     * The payments summary under the table (get_sales_manage_payments_summary), shown while the list has rows (RadOSPOS
+     * filled it only then, and left the previous day's figures standing under an empty list: here it is emptied)
+     */
+    private function takings_summary(array $get, bool $oob, bool $rows): string
     {
-        $filters = $this->takings_filters($get);
-        [$sql, $params] = Sales_list::summary_sql($filters);
-        $summary = Sales_list::summary($this->db->select($sql, $params), Payment::GIFT_CARD);
+        $summary = null;
+        if ($rows) {
+            [$sql, $params] = Sales_list::summary_sql($this->takings_filters($get));
+            $summary = Sales_list::summary($this->db->select($sql, $params), Payment::GIFT_CARD);
+        }
 
         return (string) $this->view('payment_summary', ['summary' => $summary, 'display' => $this->register->display(), 'oob' => $oob], true);
     }
