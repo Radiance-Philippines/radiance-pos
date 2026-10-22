@@ -25,6 +25,20 @@ final class Office_rules
     /** DECIMAL(15,2): 13 digits before the point */
     public const WHOLE_DIGITS = 13;
 
+    /**
+     * The person holds a permission of this module ({permissions}.module_id). Not Grants::has_module's name prefix:
+     * "expenses_" would let the expenses_categories grant alone open Expenses. RadOSPOS's has_module_grant refused
+     * that, but it also refused someone holding only "expenses" (it took expenses_categories for a sub-permission
+     * of Expenses that must be held as well); here the Expenses grant opens Expenses.
+     */
+    public static function granted(object $db, int $person_id, string $module_id): bool
+    {
+        return (int) $db->value(
+            'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id WHERE g.person_id = :person AND p.module_id = :module',
+            ['person' => $person_id, 'module' => $module_id]
+        ) > 0;
+    }
+
     /** A posted text field as it was typed ('' when missing or not text) */
     public static function text(array $post, string $field): string
     {

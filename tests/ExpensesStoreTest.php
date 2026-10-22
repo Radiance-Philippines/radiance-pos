@@ -76,6 +76,27 @@ final class ExpensesStoreTest extends TestCase
         return ['start_date' => $from, 'end_date' => $to, 'flags' => array_merge(array_fill_keys(array_keys(Expenses_list::FILTERS), false), array_fill_keys($ticks, true))];
     }
 
+    public function test_each_office_screen_needs_a_permission_of_its_own_module(): void
+    {
+        $this->db->transaction(function (Db $db): void {
+            foreach (['expenses' => 108, 'expenses_categories' => 109, 'giftcards' => 90, 'cashups' => 110] as $module => $sort) {
+                $db->insert('modules', ['name_lang_key' => 'module_' . $module, 'desc_lang_key' => 'module_' . $module . '_desc', 'sort' => $sort, 'module_id' => $module]);
+                $db->insert('permissions', ['permission_id' => $module, 'module_id' => $module]);
+            }
+            $db->insert('grants', ['permission_id' => 'expenses_categories', 'person_id' => 2, 'menu_group' => 'office']);
+            $db->insert('grants', ['permission_id' => 'expenses', 'person_id' => 1, 'menu_group' => 'home']);
+        });
+        // the categories grant alone does not open Expenses (Grants::has_module's "expenses_" prefix would)
+        $this->assertTrue(\Radiance\Grants::has_module($this->db, 2, 'expenses'));
+        $this->assertFalse(Office_rules::granted($this->db, 2, 'expenses'));
+        $this->assertTrue(Office_rules::granted($this->db, 2, 'expenses_categories'));
+        // the Expenses grant alone opens Expenses (RadOSPOS refused it), not the categories
+        $this->assertTrue(Office_rules::granted($this->db, 1, 'expenses'));
+        $this->assertFalse(Office_rules::granted($this->db, 1, 'expenses_categories'));
+        $this->assertFalse(Office_rules::granted($this->db, 1, 'giftcards'));
+        $this->assertFalse(Office_rules::granted($this->db, 99, 'cashups'));
+    }
+
     public function test_categories_are_saved_checked_and_deleted_softly(): void
     {
         $id = $this->category('Utilities', 'Kuryente at tubig <b>&</b>');

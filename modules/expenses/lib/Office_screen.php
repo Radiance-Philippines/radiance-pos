@@ -77,10 +77,11 @@ abstract class Office_screen extends Trongate
             header('Allow: POST');
             exit;
         }
-        if (!\Radiance\Grants::has_module($this->db(), $this->person_id, $this->module_id())) {
+        if (!Office_rules::granted($this->db(), $this->person_id, $this->module_id())) {
             $this->refuse(\Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_' . $this->module_id()));
         }
     }
+
 
     /** 403 with a reason: a toast for HTMX, plain text otherwise */
     protected function refuse(string $message, int $status = 403): never
