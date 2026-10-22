@@ -6,15 +6,17 @@
  * so the engine's answer is kept for a while in the shop's cache folder (outside the website) and the page asks for
  * its pages and sorts from it: the same snapshot, without running the report again for each click.
  *
- *   <token>.rows     PHP serialize: the answer without its details, the person it belongs to, the details' index
- *   <token>.details  one JSON line per sale / receiving (only detailed reports), read by offset for the page shown
+ *   p<person>-<token>.rows     PHP serialize: the answer without its details, its person, the details' index
+ *   p<person>-<token>.details  one JSON line per sale / receiving (detailed reports), read by offset for the page shown
  *
  * A token is 32 random hex digits and only its owner (the signed-in person who made it) can read it. Snapshots older
- * than LIFETIME are removed when a new one is written; a page that asks for a removed one runs the report again.
+ * than LIFETIME go when a new one is written, and a person keeps their KEEP newest (a 2-year detailed report of a
+ * big shop is 160 MB on disk); a page that asks for a removed one runs the report again.
  */
 final class Report_snapshot
 {
     public const LIFETIME = 7200;
+    public const KEEP = 4;
 
     public function __construct(private string $dir)
     {
@@ -45,10 +47,11 @@ final class Report_snapshot
             throw new RuntimeException('radiance-pos reports: cannot make the report cache folder ' . $this->dir);
         }
         $this->prune();
+        $person = (int) ($meta['person'] ?? 0);
         $token = bin2hex(random_bytes(16));
         $index = [];
         if (isset($answer['details']) && is_array($answer['details'])) {
-            $file = $this->path($token, 'details');
+            $file = $this->path($token, 'details', $person);
             $out = fopen($file, 'wb');
             if ($out === false) {
                 throw new RuntimeException('radiance-pos reports: cannot write ' . $file);
@@ -65,11 +68,12 @@ final class Report_snapshot
             unset($answer['details'], $answer['rewards']);
         }
         $answer['_meta'] = $meta + ['created' => time(), 'index' => $index];
-        $file = $this->path($token, 'rows');
+        $file = $this->path($token, 'rows', $person);
         if (file_put_contents($file, serialize($answer), LOCK_EX) === false) {
             throw new RuntimeException('radiance-pos reports: cannot write ' . $file);
         }
         @chmod($file, 0600);
+        $this->keep_newest($person, $token);
 
         return [$token, $answer];
     }
@@ -83,7 +87,7 @@ final class Report_snapshot
         if (!self::valid_token($token)) {
             return null;
         }
-        $file = $this->path($token, 'rows');
+        $file = $this->path($token, 'rows', $person_id);
         if (!is_file($file)) {
             return null;
         }
@@ -92,8 +96,8 @@ final class Report_snapshot
             return null;
         }
         @touch($file);
-        if (is_file($this->path($token, 'details'))) {
-            @touch($this->path($token, 'details'));
+        if (is_file($this->path($token, 'details', $person_id))) {
+            @touch($this->path($token, 'details', $person_id));
         }
 
         return $data;
@@ -107,7 +111,7 @@ final class Report_snapshot
     public function details(string $token, array $snapshot, array $ids): array
     {
         $index = $snapshot['_meta']['index'] ?? [];
-        $file = $this->path($token, 'details');
+        $file = $this->path($token, 'details', (int) ($snapshot['_meta']['person'] ?? 0));
         if ($index === [] || !self::valid_token($token) || !is_file($file)) {
             return [];
         }
@@ -144,8 +148,29 @@ final class Report_snapshot
         }
     }
 
-    private function path(string $token, string $part): string
+    /** A person's snapshots beyond the KEEP newest go (the one just written stays) */
+    private function keep_newest(int $person, string $token): void
     {
-        return $this->dir . '/' . $token . '.' . $part;
+        $files = glob($this->dir . '/p' . $person . '-*.rows') ?: [];
+        if (count($files) <= self::KEEP) {
+            return;
+        }
+        $times = [];
+        foreach ($files as $file) {
+            $times[$file] = (int) @filemtime($file);
+        }
+        arsort($times);
+        foreach (array_slice(array_keys($times), self::KEEP) as $file) {
+            if (str_contains($file, $token)) {
+                continue;
+            }
+            @unlink($file);
+            @unlink(substr($file, 0, -strlen('.rows')) . '.details');
+        }
+    }
+
+    private function path(string $token, string $part, int $person): string
+    {
+        return $this->dir . '/p' . $person . '-' . $token . '.' . $part;
     }
 }

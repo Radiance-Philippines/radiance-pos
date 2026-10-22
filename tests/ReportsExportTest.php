@@ -87,9 +87,24 @@ final class ReportsExportTest extends TestCase
         $this->assertSame([[['name' => 'B'], ['name' => 'C']], [['used' => '1', 'earned' => '2']]], $details['9']);
         $this->assertSame([[['name' => 'A']], null], $details['7']);
         $this->assertArrayNotHasKey('12', $details);
-        $this->assertSame('600', substr(sprintf('%o', fileperms($dir . '/' . $token . '.rows')), -3));
+        $this->assertSame('600', substr(sprintf('%o', fileperms($dir . '/p3-' . $token . '.rows')), -3));
         $store->prune(time() + Report_snapshot::LIFETIME + 10);
         $this->assertNull($store->load($token, 3), 'old snapshots go');
+        // a person keeps their newest few; someone else's stay
+        [$other] = $store->save($answer, ['person' => 4]);
+        $tokens = [];
+        for ($i = 0; $i < Report_snapshot::KEEP + 2; $i++) {
+            [$tokens[]] = $store->save($answer, ['person' => 3]);
+            touch($dir . '/p3-' . end($tokens) . '.rows', time() - 100 + $i);
+        }
+        $this->assertCount(Report_snapshot::KEEP, glob($dir . '/p3-*.rows'));
+        $this->assertCount(Report_snapshot::KEEP, glob($dir . '/p3-*.details'), 'with their lines');
+        $this->assertNotNull($store->load(end($tokens), 3), 'the newest stays');
+        $this->assertNull($store->load($tokens[0], 3), 'the oldest went');
+        $this->assertNotNull($store->load($other, 4));
+        foreach (glob($dir . '/*') ?: [] as $f) {
+            unlink($f);
+        }
         @rmdir($dir);
     }
 }
