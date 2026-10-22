@@ -2,7 +2,8 @@
 /*
  * The items list's toolbar (RadOSPOS views/items/manage.php #toolbar): Delete the ticked items, the date range
  * (items with stock moves in it), the "[Select]" filters, the stock location (only when the person has more than one).
- * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes: phase 2.
+ * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes opens the ticked items'
+ * barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).
  */
 $rpos_ranges = [];
 foreach ($ranges as $key => $range) {
@@ -24,6 +25,11 @@ $rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lan
             hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="this">
             <span class="glyphicon glyphicon-edit">&nbsp;</span><?= rpos_t('items_bulk_edit') ?>
         </button>
+        <button type="button" id="generate_barcodes" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection
+            title="<?= rpos_t('items_generate_barcodes') ?>" data-rpos-barcodes="<?= rpos_e(rpos_url('barcodes/items')) ?>" data-rpos-barcodes-rows="#items-body">
+            <span class="glyphicon glyphicon-barcode">&nbsp;</span><?= rpos_t('items_generate_barcodes') ?>
+        </button>
+        <script src="<?= rpos_asset('js/rpos-barcodes.js') ?>" defer></script>
         <?= Table_list::date_range($filters['start_date'], $filters['end_date'], $rpos_ranges, $date_format) ?>
         <?= Table_list::multiselect('filters', 'filters', $rpos_filter_labels, array_keys(array_filter($filters['flags'])), \Radiance\Lang::line('common_none_selected_text')) ?>
         <?php if (count($locations) > 1) : ?>
