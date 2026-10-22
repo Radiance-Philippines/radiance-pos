@@ -179,6 +179,10 @@ final class Options
         if ($fonts === []) {
             $fonts = array_combine(self::BARCODE_FONTS, self::BARCODE_FONTS);
         }
+        // Arial.ttf is not shipped (Monotype's licence does not allow it) but stays a choice, as on RadOSPOS: the barcode
+        // sheet draws it with the device's own Arial
+        $fonts += ['Arial.ttf' => 'Arial.ttf'];
+        ksort($fonts, SORT_FLAG_CASE | SORT_STRING);
 
         return ['0' => Lang::line('config_none')] + $fonts;
     }

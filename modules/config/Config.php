@@ -7,12 +7,15 @@ require_once __DIR__ . '/lib/Store.php';
 require_once __DIR__ . '/lib/Logo.php';
 require_once __DIR__ . '/lib/Mailchimp.php';
 require_once __DIR__ . '/lib/Form.php';
+require_once __DIR__ . '/lib/SystemInfo.php';
+require_once __DIR__ . '/lib/Licenses.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
 use RposConfig\Crypt;
 use RposConfig\Form;
+use RposConfig\Licenses;
 use RposConfig\Logo;
 use RposConfig\Mailchimp;
 use RposConfig\NumberLocale;
@@ -20,6 +23,7 @@ use RposConfig\Options;
 use RposConfig\ReservedName;
 use RposConfig\Rules;
 use RposConfig\Store;
+use RposConfig\SystemInfo;
 
 /**
  * Settings (RadOSPOS controllers/Config.php and views/configs/*.php): the shop's app_config, its stock locations,
@@ -31,6 +35,7 @@ use RposConfig\Store;
  *   GET  config/logo               the stored logo (from the shop's uploads folder)
  *   POST config/check_number_locale, config/check_mailchimp_api_key   JSON, as OSPOS's ajax_* calls
  *   GET  config/backup_db          a consistent copy of the shop's database file (VACUUM INTO), downloaded
+ *   GET  config/system_quick_check System Info's PRAGMA quick_check line (HTMX, once the tab shows)
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction().
  */
@@ -50,10 +55,13 @@ class Config extends Trongate
         'table' => ['config_table', 'config_table_configuration'],
         'system' => ['config_system_conf', 'config_system_conf'],
     ];
+    /** system_config.php's pills: System Info first (named "Setup & Conf" there too), License last (no Order: Q18) */
     public const SYSTEM_TABS = [
+        'system_info' => ['config_system_conf', 'config_system_conf'],
         'email' => ['config_email', 'config_email_configuration'],
         'message' => ['config_message', 'config_message_configuration'],
         'integrations' => ['config_integrations', 'config_integrations_configuration'],
+        'license' => ['config_license', 'config_license_configuration'],
     ];
 
     private ?Db $db = null;
@@ -61,7 +69,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra'] as $file) {
             Lang::load($file);
         }
     }
@@ -327,6 +335,23 @@ class Config extends Trongate
         @unlink($file);
     }
 
+    /** System Info's quick check line (asked for once the tab shows: PRAGMA quick_check reads the whole file) */
+    public function system_quick_check(): void
+    {
+        $this->allow();
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: no-store');
+        $db = $this->db();
+        if ($db->driver() !== 'sqlite') {
+            echo '-';
+
+            return;
+        }
+        $check = SystemInfo::quick_check($db);
+        $colour = $check['result'] === 'ok' ? 'var(--r-success-dark, #047857)' : 'var(--r-danger, #e11d48)';
+        echo '<span style="color: ' . $colour . '">' . rpos_e($check['result']) . ' ' . ($check['result'] === 'ok' ? '&#x2713;' : '&#x2717;') . '</span> (' . $check['ms'] . ' ms)';
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private function db(): Db
@@ -393,7 +418,7 @@ class Config extends Trongate
             $data['tab'] = 'system';
             $data['sub'] = $tab;
         } elseif ($tab === 'system') {
-            $data['sub'] = 'email';
+            $data['sub'] = 'system_info';
         }
         switch ($data['sub'] ?? $tab) {
             case 'general':
@@ -426,9 +451,43 @@ class Config extends Trongate
                 // the lists are asked of Mailchimp only when this tab opens (OSPOS asked on every Settings page)
                 $data['mailchimp_lists'] = Mailchimp::lists($data['mailchimp_api_key']);
                 break;
+            case 'system_info':
+                $data['info'] = $this->system_info($db);
+                break;
+            case 'license':
+                $data['licenses'] = Licenses::all(APPPATH . 'public/license', trim(AppConfig::get('application_name') . ' ' . AppConfig::get('application_version')), APPPATH . 'VENDOR.md');
+                break;
         }
 
         return $data;
+    }
+
+    /** What System Info shows (views/system_info.php) */
+    private function system_info(Db $db): array
+    {
+        $tenant = defined('RPOS_TENANT_DIR') ? (string) RPOS_TENANT_DIR : APPPATH . 'storage';
+        $database = $db->driver() === 'sqlite' ? SystemInfo::database($db) : null;
+        $extensions = [];
+        foreach (SystemInfo::EXTENSIONS as $label => $extension) {
+            $extensions[$label] = extension_loaded($extension);
+        }
+
+        return [
+            'ospos_version' => AppConfig::get('application_version'),
+            'version' => RPOS_VERSION,
+            'build' => SystemInfo::build(APPPATH . 'public'),
+            'language_code' => Lang::code(),
+            'timezone' => AppConfig::get('timezone'),
+            'extensions' => $extensions,
+            'browser' => SystemInfo::browser((string) ($_SERVER['HTTP_USER_AGENT'] ?? '')),
+            'server_software' => (string) ($_SERVER['SERVER_SOFTWARE'] ?? ''),
+            'php_version' => PHP_VERSION,
+            'db_version' => $database !== null ? 'SQLite ' . $database['version'] : 'MySQL ' . (string) $db->value('SELECT VERSION()'),
+            'server_port' => (string) ($_SERVER['SERVER_PORT'] ?? ''),
+            'os' => php_uname('s') . ' ' . php_uname('r'),
+            'database' => $database,
+            'checks' => SystemInfo::checks(SystemInfo::places($tenant, Logo::dir(), $tenant . '/uploads/item_pics', $database['file'] ?? null)),
+        ];
     }
 
     private function barcode_fonts(): array

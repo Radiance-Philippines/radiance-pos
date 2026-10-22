@@ -23,7 +23,13 @@ class Templates extends Trongate
         $db = new Db();
         $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $data['rpos_user'] = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]) ?? ['first_name' => '', 'last_name' => ''];
-        $data['rpos_menu'] = \Radiance\Grants::menu($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home');
+        // linked mode (C-076): a module Radiance Store manages leaves the menu and the home / office grid, and the banner
+        // says selling continues here (RadOSPOS Secure_Controller + views/partial/header.php)
+        $data['rpos_menu'] = Guard::menu_without_locked(\Radiance\Grants::menu($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home'));
+        if (isset($data['modules']) && is_array($data['modules'])) {
+            $data['modules'] = Guard::menu_without_locked($data['modules']);
+        }
+        $data['rpos_linked'] = Guard::linked();
         $data['rpos_current'] = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE;
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));

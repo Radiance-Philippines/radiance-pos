@@ -52,7 +52,8 @@ final class Lang
         if ($args === []) {
             return $line;
         }
-        if (preg_match('/%[1-9]/', $line)) {
+        // printf's own numbered form (%1$s) goes to vsprintf; OSPOS's bare %1, %2 are filled here
+        if (preg_match('/%[1-9][0-9]?(?!\$)/', $line) && !preg_match('/%[1-9][0-9]?\$/', $line)) {
             return (string) preg_replace_callback('/%([1-9][0-9]?)/', static fn (array $m): string => $args[(int) $m[1] - 1] ?? $m[0], $line);
         }
         try {
