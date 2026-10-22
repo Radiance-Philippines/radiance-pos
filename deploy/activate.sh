@@ -1,26 +1,40 @@
 #!/bin/bash
-# Run ON the host after a release is unpacked into ~/radiance-pos/core/releases/<release>: point core/current at
-# it, check every shop on radiance-pos still answers its sign-in page, and go back to the previous release if one
-# does not. Keeps the 3 newest releases (and the one current points at).
-#   deploy/activate.sh <release>
+# Run ON the host after a release is unpacked into ~/radiance-pos/core/releases/<release>: point a release line at
+# it, migrate and check every shop on that line, and go back to the line's previous release if one does not answer.
+#   deploy/activate.sh <release> [current|canary]
+# Two lines, as RadOSPOS (C-067): core/canary (demo) gets a release first, core/current (every paying shop) after it
+# passed there. A shop's line is the core/<line> its folder's index.php requires (deploy/tenant.sh channel). Keeps
+# the 3 newest releases and the ones either line points at.
 set -euo pipefail
 RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
 RELEASES=$RPOS_HOME/core/releases
 release=${1:?release name}
-link=$RPOS_HOME/core/current
+channel=${2:-current}
+case $channel in current|canary) ;; *) echo "line must be current or canary" >&2; exit 1 ;; esac
+link=$RPOS_HOME/core/$channel
 [ -f "$RELEASES/$release/public/boot.php" ] || { echo "no release $release" >&2; exit 1; }
 previous=$(readlink "$link" 2>/dev/null || true)
 ln -sfn "releases/$release" "$link.next" && mv -Tf "$link.next" "$link"
-echo "core/current -> releases/$release (was ${previous:-nothing})"
-failed=0
-# every shop file gets the release's migrations (additive, one transaction each; tools/migrate.php)
-PHP=${PHP:-/opt/alt/php85/usr/bin/php}
-for db in "$RPOS_HOME"/tenants/*/pos.sqlite; do
-	[ -f "$db" ] || continue
-	echo "migrate $(basename "$(dirname "$db")"): $("$PHP" "$RELEASES/$release/tools/migrate.php" "$db" 2>&1)" || failed=1
-done
+echo "core/$channel -> releases/$release (was ${previous:-nothing})"
+
+# the shop folders on this line: their index.php requires core/<channel>/public/boot.php
+folders=()
 for index in "$HOME"/domains/*/public_html/*/index.php; do
 	grep -q "RPOS_TENANT" "$index" 2>/dev/null || continue
+	grep -q "/core/$channel/public/boot.php" "$index" || continue
+	folders+=("$index")
+done
+failed=0
+# their shop files get the release's migrations (additive, one transaction each; tools/migrate.php)
+PHP=${PHP:-/opt/alt/php85/usr/bin/php}
+for index in ${folders[@]+"${folders[@]}"}; do
+	tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
+	db=$tenant/pos.sqlite
+	[ -f "$db" ] || continue
+	out=$("$PHP" "$RELEASES/$release/tools/migrate.php" "$db" 2>&1) || failed=1
+	echo "migrate $(basename "$tenant"): $out"
+done
+for index in ${folders[@]+"${folders[@]}"}; do
 	folder=$(basename "$(dirname "$index")"); domain=$(echo "$index" | sed -E 's|.*/domains/([^/]+)/public_html/.*|\1|')
 	# follow redirects with a cookie jar: Hostinger's CDN (hcdn) sometimes answers a cookie-less request with a 307
 	# back to the same page (2026-10-23 both releases rolled back on it while every shop was up)
@@ -30,10 +44,13 @@ for index in "$HOME"/domains/*/public_html/*/index.php; do
 done
 if [ "$failed" = 1 ] && [ -n "$previous" ]; then
 	ln -sfn "$previous" "$link.next" && mv -Tf "$link.next" "$link"
-	echo "a shop did not answer: core/current is back on $previous" >&2
+	echo "a shop did not answer: core/$channel is back on $previous" >&2
 	exit 1
 fi
+keep_current=$(readlink -f "$RPOS_HOME/core/current" 2>/dev/null || true)
+keep_canary=$(readlink -f "$RPOS_HOME/core/canary" 2>/dev/null || true)
 ls -1dt "$RELEASES"/*/ | tail -n +4 | while read -r old; do
-	[ "$(readlink -f "$old")" = "$(readlink -f "$link")" ] || rm -rf "$old"
+	target=$(readlink -f "$old")
+	[ "$target" = "$keep_current" ] || [ "$target" = "$keep_canary" ] || rm -rf "$old"
 done
-echo "deployed $release"
+echo "deployed $release to $channel (${#folders[@]} shops)"
