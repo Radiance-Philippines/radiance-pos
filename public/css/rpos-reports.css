@@ -1,0 +1,76 @@
+/*
+ * modules/reports: what the report pages need on top of the Radiance CSS (public/css/tailwind.css already holds
+ * RadOSPOS's report rules: .radiance-report-filters chips, slim report rows, the totals, the Chartist colours) and
+ * modules/table's (public/css/rpos-table.css):
+ * 1. the date range field inside its chip (modules/table's widget, drawn as RadOSPOS's daterangepicker input);
+ * 2. the table: at 768 px and wider it scrolls inside its own box, sized by public/js/rpos-reports.js so the totals
+ *    stay under it (d0a62a3), its head sticky at the top of the box; on phones the page scrolls and a copy of the head
+ *    stays under the menu (9e81b5e); reports keep their tables on phones (C-092), scrolling sideways in their box;
+ * 3. a row's lines (bootstrap-table's detail view) and the + / - button;
+ * 4. the chart box, the failure message, the print view.
+ */
+
+/* ------------------------------------------------------------------ 1. the inputs */
+#ospos .radiance-report-filter > .rpos-daterange { display: flex; align-items: center; }
+#ospos .radiance-report-filter > .rpos-daterange > input[type=text] { width: auto !important; min-width: 180px; height: 34px; margin: 0; padding: 0 12px 0 2px; font-size: 14px; font-weight: 600; color: var(--r-ink); background-color: transparent; border: 0; box-shadow: none !important; cursor: pointer; }
+@supports (field-sizing: content) { #ospos .radiance-report-filter > .rpos-daterange > input[type=text] { field-sizing: content; } }
+#ospos .radiance-report-filter > .rpos-daterange > .dropdown-menu { top: calc(100% + 6px); left: -12px; }
+#ospos .radiance-report-filter > select.tw-input { cursor: pointer; }
+#ospos .rpos-report-filters-box { position: relative; }
+#ospos .rpos-report-filters-box .radiance-report-filters { margin: 12px 0; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .radiance-report-filter > .rpos-daterange > input[type=text] { height: 42px; }
+}
+@media screen and (max-width: 767px) {
+    #ospos .radiance-report-filter > .rpos-daterange { flex: 1 1 auto; }
+    #ospos .radiance-report-filter > .rpos-daterange > input[type=text] { width: 100% !important; }
+    #ospos .radiance-report-filter > .rpos-daterange > .dropdown-menu { left: auto; right: -1px; }
+    #ospos .rpos-report-filters-box .radiance-report-filters { margin: 8px; }
+}
+
+/* ------------------------------------------------------------------ 2. the table */
+#ospos .rpos-report .fixed-table-toolbar .bs-bars { max-width: calc(100% - 110px); }
+#ospos .rpos-report-fixed .fixed-table-body { overflow: auto; }
+#ospos .rpos-report-fixed [data-rpos-report-grid] > thead > tr > th { position: sticky; top: 0; z-index: 3; }
+#ospos .rpos-report .rpos-report-sticky { position: fixed; z-index: 100; overflow: hidden; display: none; background: var(--r-wash); border-bottom: 1px solid var(--r-line); }
+#ospos .rpos-report .rpos-report-sticky.is-shown { display: block; }
+#ospos .rpos-report .rpos-report-sticky .table { margin: 0; table-layout: fixed; }
+#ospos .rpos-report .rpos-report-sticky .table thead th { white-space: nowrap; }
+#ospos .rpos-report td.rpos-report-edit { width: 1%; }
+@media screen and (max-width: 767px) {
+    /* modules/table turns list rows into cards on phones; a report keeps its table, scrolling sideways in its box */
+    #ospos .bootstrap-table.rpos-table.rpos-report .fixed-table-container { margin: 0 8px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); overflow: clip; }
+    #ospos .bootstrap-table.rpos-table.rpos-report .fixed-table-body { overflow-x: auto; overflow-y: hidden; }
+    #ospos .rpos-report .fixed-table-toolbar .bs-bars { max-width: none; }
+}
+
+/* ------------------------------------------------------------------ 3. a row's lines */
+/* the + / - is drawn as every icon link of a table (tailwind.css: 32 px, the brand wash on hover and focus) */
+#ospos .rpos-report td.rpos-report-expand { width: 1%; }
+#ospos .rpos-report .detail-icon:focus-visible { color: var(--r-brand-dark); background: var(--r-brand-soft); outline: 2px solid var(--r-brand); outline-offset: -2px; }
+#ospos .rpos-report tr.detail-view > td { padding: 6px 10px !important; white-space: normal !important; }
+#ospos .rpos-report tr.detail-view[hidden] { display: none; }
+#ospos .rpos-report .rpos-report-lines + .rpos-report-lines { margin-top: 8px; }
+#ospos .rpos-report .rpos-report-lines .fixed-table-toolbar { display: none; }
+#ospos .rpos-report .rpos-report-lines .fixed-table-container { box-shadow: none; }
+#ospos .rpos-report .rpos-report-lines .fixed-table-body { overflow-x: auto; }
+#ospos .rpos-report .rpos-report-lines .table tbody td { white-space: nowrap; }
+/* ------------------------------------------------------------------ 4. chart, failure, print */
+#ospos .rpos-report-page #chart1.ct-chart { position: relative; }
+#ospos .rpos-report-failed { margin: 12px 0; }
+@media screen and (max-width: 767px) { #ospos .rpos-report-failed { margin: 8px; } }
+#ospos[data-mode=dark] .chartist-tooltip { color: #0f172a; }
+.rpos-report-print { padding: 16px 0; background: #fff; }
+.rpos-report-print .rpos-report-print-company { margin: 0 0 4px; font-weight: 700; }
+.rpos-report-print .rpos-report-print-table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 12px; }
+.rpos-report-print .rpos-report-print-table th, .rpos-report-print .rpos-report-print-table td { padding: 4px 6px; border: 1px solid #cbd5e1; text-align: left; white-space: nowrap; }
+.rpos-report-print .rpos-report-print-table thead th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; }
+.rpos-report-print .rpos-report-print-actions { margin-top: 16px; }
+@media print {
+    .rpos-report-print { padding: 0; }
+    .rpos-report-print .print_hide { display: none !important; }
+    .rpos-report-print .rpos-report-print-table { font-size: 10px; }
+    .rpos-report-print .rpos-report-print-table thead { display: table-header-group; }
+    #ospos .rpos-report-fixed .fixed-table-body { height: auto !important; overflow: visible; }
+    #ospos .rpos-report .rpos-report-sticky { display: none !important; }
+}
