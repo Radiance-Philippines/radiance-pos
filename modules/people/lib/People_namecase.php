@@ -99,8 +99,18 @@ final class People_namecase
         return self::replace('Macmurdo', 'MacMurdo', $string);
     }
 
+    /** A word character as the original's mb_ereg (Oniguruma) has it: letters, combining marks, digits, connectors */
+    private const WORD = '[\p{L}\p{M}\p{Nd}\p{Pc}]';
+
+    /**
+     * \w and \b spelled out as Oniguruma's, so every PCRE version gives the original's result: PHP 8.5's PCRE2 does not
+     * count a combining mark as a word character, so "ŞAHİN" (İ lowercases to i + U+0307) became "Şahi̇N"
+     */
     private static function pattern(string $pattern): string
     {
+        $w = self::WORD;
+        $pattern = str_replace(['\b', '\w'], ["(?:(?<={$w})(?!{$w})|(?<!{$w})(?={$w}))", $w], $pattern);
+
         return '/(*UCP)' . str_replace('/', '\/', $pattern) . '/u';
     }
 
