@@ -25,6 +25,8 @@ final class Report_page
     private string $kind;
     private Report_format $format;
     private ?array $options = null;
+    /** the engine's own time for the last answer (ms), on the page as data-rpos-report-ms */
+    private ?float $engine_ms = null;
 
     /**
      * @param object $db modules/db Db
@@ -182,7 +184,10 @@ final class Report_page
         $params = Report_filters::engine_params($this->report, $this->kind, $values, $this->now()->format('Y-m-d H:i:s'));
         self::room_for_big_answers();
         try {
-            return \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
+            $answer = \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
+            $this->engine_ms = is_numeric($answer['timing_ms'] ?? null) ? (float) $answer['timing_ms'] : null;
+
+            return $answer;
         } catch (\RuntimeException $e) {
             error_log('radiance-pos reports ' . $this->report . ': ' . $e->getMessage());
             throw new Report_refusal(self::failure_message($e->getMessage()), 503);
@@ -215,7 +220,7 @@ final class Report_page
         }
         $done = true;
         $limit = self::bytes((string) ini_get('memory_limit'));
-        if ($limit !== -1 && $limit < 1536 * 1048576) {
+        if ($limit !== -1 && $limit < 1536 * 1048576 && function_exists('ini_set')) {
             @ini_set('memory_limit', '1536M');
         }
         register_shutdown_function(static function (): void {
@@ -613,7 +618,9 @@ final class Report_page
         }
         $tail .= '<script src="' . rpos_asset('js/rpos-reports.js') . '" defer></script>';
 
-        return $head . '<div class="rpos-report-page" data-rpos-report-page="' . rpos_e($this->report) . '">' . $html . '</div>' . $tail;
+        $ms = $this->engine_ms !== null ? ' data-rpos-report-ms="' . round($this->engine_ms, 1) . '"' : '';
+
+        return $head . '<div class="rpos-report-page" data-rpos-report-page="' . rpos_e($this->report) . '"' . $ms . '>' . $html . '</div>' . $tail;
     }
 
     /**

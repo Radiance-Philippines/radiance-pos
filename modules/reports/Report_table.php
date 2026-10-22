@@ -69,67 +69,98 @@ final class Report_table
     }
 
     /**
-     * The request's sort, order, page size and offset (bootstrap-table's), clamped into the rows: a sort only by a
-     * sortable column; none asked = the first date_sorter column newest first, else the engine's order
-     * @return array{sort: string, order: string, limit: int, offset: int, page: int, sorted: bool, search: string}
+     * The request's sort, order, page size and offset (bootstrap-table's), clamped into the rows. bootstrap-table
+     * sorted its rows where they stood, so every sort kept the order of the one before for equal values (Sold By
+     * after the default newest first lists each seller's sales newest first): "sorts" carries those earlier sorts,
+     * newest first, one per column. None yet = the first date_sorter column newest first (d09de4d), else the
+     * engine's order. A sort keeps the page, as bootstrap-table's did.
+     * @return array{sort: string, order: string, limit: int, offset: int, page: int, sorted: bool, search: string, sorts: list<array{0: string, 1: string}>}
      */
     public function state(array $get, int $total): array
     {
         $sortable = [];
         foreach ($this->columns as $column) {
             if ($column['sortable']) {
-                $sortable[$column['key']] = $column;
+                $sortable[$column['key']] = true;
+            }
+        }
+        $history = [];
+        foreach (explode(',', is_string($get['sorts'] ?? null) ? $get['sorts'] : '') as $item) {
+            [$key, $order] = array_pad(explode(':', $item, 2), 2, 'asc');
+            if (isset($sortable[$key]) && !isset($history[$key]) && count($history) < 20) {
+                $history[$key] = $order === 'desc' ? 'desc' : 'asc';
             }
         }
         $sort = is_string($get['sort'] ?? null) ? $get['sort'] : '';
         if (isset($sortable[$sort])) {
-            $order = ($get['order'] ?? '') === 'desc' ? 'desc' : 'asc';
-            $sorted = true;
-        } else {
-            $sort = '';
-            $order = 'asc';
-            $sorted = false;
+            unset($history[$sort]);
+            $history = [$sort => ($get['order'] ?? '') === 'desc' ? 'desc' : 'asc'] + $history;
+        } elseif ($history === []) {
             foreach ($this->columns as $column) {
                 if ($column['sorter'] === 'date') {
-                    $sort = $column['key'];
-                    $order = 'desc';
-                    $sorted = true;
+                    $history = [$column['key'] => 'desc'];
                     break;
                 }
             }
         }
+        $sorts = [];
+        foreach ($history as $key => $order) {
+            $sorts[] = [(string) $key, $order];
+        }
         $state = [
-            'sort' => $sort,
-            'order' => $order,
+            'sort' => $sorts[0][0] ?? '',
+            'order' => $sorts[0][1] ?? 'asc',
             'search' => '',
             'limit' => Table_query::limit($get['limit'] ?? null, max(1, (int) $this->definition['page_size'])),
             'offset' => max(0, (int) (is_scalar($get['offset'] ?? null) ? $get['offset'] : 0)),
             'page' => 1,
-            'sorted' => $sorted,
+            'sorted' => $sorts !== [],
+            'sorts' => $sorts,
         ];
 
         return Table_query::clamp($state, $total);
     }
 
+    /** The sorts as the state form sends them back ("total:desc,sale_time:desc") */
+    public static function sorts_text(array $state): string
+    {
+        return implode(',', array_map(static fn (array $s): string => $s[0] . ':' . $s[1], $state['sorts'] ?? []));
+    }
+
     /**
-     * The rows' positions in the order asked (a stable sort: equal keys keep the report's order, in either direction)
+     * The rows' positions in the order asked: by the newest sort, equal values by the sorts before it, then in the
+     * report's order (bootstrap-table's stable sorts, one after the other)
      * @param list<array<string, mixed>> $rows
      * @return list<int>
      */
     public function order(array $rows, array $state): array
     {
         $positions = array_keys($rows);
-        $column = null;
-        foreach ($this->columns as $c) {
-            if ($state['sorted'] && $c['key'] === $state['sort']) {
-                $column = $c;
-            }
-        }
-        if ($column === null || $rows === []) {
+        if ($rows === [] || empty($state['sorts'])) {
             return $positions;
         }
-        [$keys, $flags] = self::sort_keys($rows, $column);
-        array_multisort($keys, $state['order'] === 'desc' ? SORT_DESC : SORT_ASC, $flags, $positions, SORT_ASC, SORT_NUMERIC);
+        $by_key = [];
+        foreach ($this->columns as $c) {
+            $by_key[$c['key']] = $c;
+        }
+        $args = [];
+        $keysets = [];
+        foreach ($state['sorts'] as $i => [$key, $order]) {
+            if (!isset($by_key[$key])) {
+                continue;
+            }
+            [$keysets[$i], $flags] = self::sort_keys($rows, $by_key[$key]);
+            $args[] = &$keysets[$i];
+            $args[] = $order === 'desc' ? SORT_DESC : SORT_ASC;
+            $args[] = $flags;
+        }
+        if ($args === []) {
+            return $positions;
+        }
+        $args[] = &$positions;
+        $args[] = SORT_ASC;
+        $args[] = SORT_NUMERIC;
+        array_multisort(...$args);
 
         return $positions;
     }
@@ -249,6 +280,7 @@ final class Report_table
         <input type="hidden" name="<?= rpos_e($name) ?>" value="<?= rpos_e($value) ?>"<?= $name === 'snapshot' ? ' id="' . $id . '-snapshot"' : '' ?>>
         <?php endforeach; ?>
         <?= $list->state_inputs($state, false) ?>
+        <?= $this->sorts_input($state, false) ?>
     </form>
     <?= $this->body($page) ?>
     <div class="clearfix"></div>
@@ -327,7 +359,12 @@ final class Report_table
     /** The rows request's answer: the body, and the state the form keeps (out of band) */
     public function rows_response(array $page): string
     {
-        return $this->body($page) . $this->list()->state_inputs($page['state'], true);
+        return $this->body($page) . $this->list()->state_inputs($page['state'], true) . $this->sorts_input($page['state'], true);
+    }
+
+    private function sorts_input(array $state, bool $oob): string
+    {
+        return '<input type="hidden" name="sorts" id="' . $this->id() . '-sorts" value="' . rpos_e(self::sorts_text($state)) . '"' . ($oob ? ' hx-swap-oob="true"' : '') . '>';
     }
 
     private function header_cell(array $column, array $state): string
@@ -345,7 +382,7 @@ final class Report_table
             $next = $current && $state['order'] === 'asc' ? 'desc' : 'asc';
             $attributes = ' role="button" tabindex="0" hx-get="' . rpos_e((string) $this->definition['url']) . '" hx-target="#' . $id . '-body" hx-swap="outerHTML"'
                 . ' hx-sync="#' . $id . '-table:replace" hx-indicator="#' . $id . '-table" hx-include="#' . $id . '-query"'
-                . ' hx-vals="' . rpos_e((string) json_encode(['sort' => $column['key'], 'order' => $next, 'offset' => '0'])) . '"'
+                . ' hx-vals="' . rpos_e((string) json_encode(['sort' => $column['key'], 'order' => $next])) . '"'
                 . ' hx-trigger="click, keydown[key==\'Enter\'||key==\' \']"';
         }
 
