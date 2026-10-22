@@ -35,5 +35,6 @@ $lang["radiance_notice_show_more"] = "Show more (%1 more)";
 $lang["radiance_news_from"] = "From radianceph.com";
 $lang["radiance_news_heading"] = "News from Radiance";
 $lang["radiance_back_to_top"] = "Back to top";
+$lang["radiance_no_records"] = "No records to display.";
 $lang["radiance_profit_after_tax"] = "After tax";
 $lang["radiance_news_read_more"] = "Read more";

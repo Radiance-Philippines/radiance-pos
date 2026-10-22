@@ -50,6 +50,12 @@ jobs:
           mkdir -p "$out"
           # tools/ + migrations/: the OSPOS copy (import-ospos.php), the nightly snapshot and the SQLite schema run on the host
           cp -a bin config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
+          # the app's own CSS and JS go out minified (owner, 2026-10-23: "are the css and js all minified for max speed?");
+          # the repository keeps them readable. tailwind.css, radiance-base.css and lib/ are minified already.
+          npx --yes esbuild@0.28.2 "$out"/public/js/rpos*.js --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/js"
+          npx --yes esbuild@0.28.2 "$out"/public/css/rpos*.css --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/css"
+          cp "$RUNNER_TEMP"/min/js/*.js "$out/public/js/" && cp "$RUNNER_TEMP"/min/css/*.css "$out/public/css/"
+          for f in "$out"/public/js/rpos*.js; do node --check "$f"; done
           printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
           for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report; do test -e "$out/$f"; done
       - name: Commit it to the deploy branch

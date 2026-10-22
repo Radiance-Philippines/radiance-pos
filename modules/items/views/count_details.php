@@ -68,6 +68,9 @@
         </tr>
     </thead>
     <tbody id="inventory_result">
+        <?php if ($rows === []) : /* an empty table says so (owner, 2026-10-23) */ ?>
+        <tr class="radiance-empty-row"><td colspan="4"><?= rpos_t('radiance_no_records') ?></td></tr>
+        <?php endif; ?>
         <?php foreach ($rows as $row) : ?>
         <tr>
             <td><?= rpos_e((string) $row['trans_date']) ?></td>
