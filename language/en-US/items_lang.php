@@ -79,6 +79,7 @@ $lang["items_one_or_multiple"] = "item(s)";
 $lang["items_pack_name"] = "Pack Name";
 $lang["items_qty_per_pack"] = "Quantity per pack";
 $lang["items_quantity"] = "Quantity";
+$lang["items_quantity_at_location"] = "Quantity %1";
 $lang["items_quantity_number"] = "Quantity must be a number.";
 $lang["items_quantity_required"] = "Quantity is a required field.";
 $lang["items_receiving_quantity"] = "Receiving Quantity";
