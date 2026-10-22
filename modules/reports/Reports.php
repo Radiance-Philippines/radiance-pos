@@ -1,0 +1,242 @@
+<?php
+require_once __DIR__ . '/../table/Table_query.php';
+require_once __DIR__ . '/../table/Table_list.php';
+require_once __DIR__ . '/../items/Items_list.php';
+require_once __DIR__ . '/Report_catalog.php';
+require_once __DIR__ . '/Report_filters.php';
+require_once __DIR__ . '/Report_format.php';
+require_once __DIR__ . '/Report_snapshot.php';
+require_once __DIR__ . '/Report_table.php';
+require_once __DIR__ . '/Report_export.php';
+require_once __DIR__ . '/Report_page.php';
+
+use Radiance\AppConfig;
+use Radiance\Grants;
+use Radiance\Lang;
+
+/**
+ * Reports (RadOSPOS controllers/Reports.php + views/reports/*): the Reports page and every report, drawn from the
+ * report engine's answers (core/Reports.php runs bin/rpos-report; the figures are proven against RadOSPOS by
+ * tests/reports-golden).
+ *
+ *   GET  reports                                   the three groups of links (listing.php), by grant
+ *   GET  reports/<report>                           opens the report for today (ae31a81, C-044): a redirect to its URL
+ *   GET  reports/<report>/<inputs...>               the report: summary_*, graphical_summary_*, detailed_sales,
+ *                                                   detailed_receivings, specific_*, inventory_*, summary_dashboards;
+ *                                                   the URLs are RadOSPOS's (Report_filters)
+ *   GET  reports/rows?snapshot=&path=&sort=&order=&limit=&offset=   a page of a report's table (HTMX)
+ *   GET  reports/export/<json|xml|csv|txt|sql|excel>?...             the table's Export menu
+ *   GET  reports/printable?...                     the table to print (and the menu's PDF)
+ *
+ * Grants as RadOSPOS: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
+ * report's stock location list holds the person's own locations and a URL naming another one is refused. The
+ * engine runs with 2 threads and its roll-ups (core/Reports.php's defaults). Every failure is a page that says what
+ * happened, never a blank one: the engine missing or exec() disabled (Reports::run throws), a report too large for
+ * the host's memory, a wrong URL.
+ */
+class Reports extends Trongate
+{
+    private Db $db;
+    private int $person_id = 0;
+
+    // =========================================================================================================
+    // The Reports page and the reports
+    // =========================================================================================================
+
+    public function index(): void
+    {
+        $this->open();
+        $grants = array_map(static fn (array $r): string => (string) $r['permission_id'],
+            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
+        $line = static fn (string $key): string => ($text = Lang::line($key)) === $key ? '' : $text;
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line)]);
+    }
+
+    public function summary_sales(): void { $this->report('summary_sales'); }
+    public function summary_categories(): void { $this->report('summary_categories'); }
+    public function summary_expenses_categories(): void { $this->report('summary_expenses_categories'); }
+    public function summary_customers(): void { $this->report('summary_customers'); }
+    public function summary_suppliers(): void { $this->report('summary_suppliers'); }
+    public function summary_items(): void { $this->report('summary_items'); }
+    public function summary_employees(): void { $this->report('summary_employees'); }
+    public function summary_taxes(): void { $this->report('summary_taxes'); }
+    public function summary_sales_taxes(): void { $this->report('summary_sales_taxes'); }
+    public function summary_discounts(): void { $this->report('summary_discounts'); }
+    public function summary_payments(): void { $this->report('summary_payments'); }
+    public function summary_dashboards(): void { $this->report('summary_dashboards'); }
+    public function graphical_summary_sales(): void { $this->report('graphical_summary_sales'); }
+    public function graphical_summary_categories(): void { $this->report('graphical_summary_categories'); }
+    public function graphical_summary_expenses_categories(): void { $this->report('graphical_summary_expenses_categories'); }
+    public function graphical_summary_customers(): void { $this->report('graphical_summary_customers'); }
+    public function graphical_summary_suppliers(): void { $this->report('graphical_summary_suppliers'); }
+    public function graphical_summary_items(): void { $this->report('graphical_summary_items'); }
+    public function graphical_summary_employees(): void { $this->report('graphical_summary_employees'); }
+    public function graphical_summary_taxes(): void { $this->report('graphical_summary_taxes'); }
+    public function graphical_summary_sales_taxes(): void { $this->report('graphical_summary_sales_taxes'); }
+    public function graphical_summary_discounts(): void { $this->report('graphical_summary_discounts'); }
+    public function graphical_summary_payments(): void { $this->report('graphical_summary_payments'); }
+    public function specific_customer(): void { $this->report('specific_customer'); }
+    public function specific_employee(): void { $this->report('specific_employee'); }
+    public function specific_discount(): void { $this->report('specific_discount'); }
+    public function specific_supplier(): void { $this->report('specific_supplier'); }
+    public function detailed_sales(): void { $this->report('detailed_sales'); }
+    public function detailed_receivings(): void { $this->report('detailed_receivings'); }
+    public function inventory_low(): void { $this->report('inventory_low'); }
+    public function inventory_summary(): void { $this->report('inventory_summary'); }
+    public function inventory_rating(): void { $this->report('inventory_rating'); }
+
+    /** GET reports/rows: one page of a report's table, from the snapshot its page made (again from the engine when it is gone) */
+    public function rows(): void
+    {
+        $this->open();
+        $request = $this->request_report((string) ($_GET['path'] ?? ''));
+        if ($request === null) {
+            $this->htmx_refusal(Lang::line('rpos_reports_bad_input'));
+        }
+        $page = $this->reports_page($request['report']);
+        $refresh = !empty($_GET['refresh']);
+        $snapshot = $refresh ? null : $page->load_snapshot($_GET['snapshot'] ?? null);
+        $fresh = false;
+        if ($snapshot === null) {
+            try {
+                $snapshot = $page->snapshot_for($request['segments']);
+            } catch (Report_refusal $e) {
+                $this->htmx_refusal($e->getMessage());
+            }
+            $fresh = true;
+        }
+        echo $page->rows_html($snapshot, $_GET, $fresh);
+    }
+
+    /** GET reports/export/<type>: every row of the report as a file (Report_export) */
+    public function export(): void
+    {
+        $this->open();
+        $type = strtolower(explode('?', (string) (SEGMENTS[3] ?? ''))[0]);
+        $request = $this->request_report((string) ($_GET['path'] ?? ''));
+        if ($request === null || !isset(Report_export::TYPES[$type]) || $type === 'pdf') {
+            $this->refuse(400, Lang::line('rpos_reports_bad_input'));
+        }
+        $page = $this->reports_page($request['report']);
+        try {
+            $snapshot = $page->load_snapshot($_GET['snapshot'] ?? null) ?? $page->snapshot_for($request['segments']);
+        } catch (Report_refusal $e) {
+            $this->refuse($e->status, $e->getMessage());
+        }
+        [$titles, $rows] = $page->export_rows($snapshot, $_GET);
+        [$content_type, $file] = Report_export::headers($type, $request['report']);
+        header('Content-Type: ' . $content_type);
+        header('Content-Disposition: attachment; filename="' . $file . '"');
+        header('Cache-Control: no-store');
+        $out = fopen('php://output', 'w');
+        Report_export::write($out, $type, $titles, $rows, Lang::line(Report_catalog::get($request['report'])['title'] ?? 'reports_report'));
+        fclose($out);
+    }
+
+    /** GET reports/printable: the whole table, ready to print (the Print button and the Export menu's PDF) */
+    public function printable(): void
+    {
+        $this->open();
+        $request = $this->request_report((string) ($_GET['path'] ?? ''));
+        if ($request === null) {
+            $this->refuse(400, Lang::line('rpos_reports_bad_input'));
+        }
+        $page = $this->reports_page($request['report']);
+        try {
+            $snapshot = $page->load_snapshot($_GET['snapshot'] ?? null) ?? $page->snapshot_for($request['segments']);
+        } catch (Report_refusal $e) {
+            $this->refuse($e->status, $e->getMessage());
+        }
+        echo $page->printable_html($snapshot, $_GET);
+    }
+
+    // =========================================================================================================
+    // Plumbing
+    // =========================================================================================================
+
+    /** A report's page: its grant, its inputs (a bare link opens it for today), the engine, the page */
+    private function report(string $report): void
+    {
+        $this->open();
+        $page = $this->reports_page($report);
+        $segments = [];
+        foreach (array_slice(SEGMENTS, 3) as $segment) {
+            $segments[] = explode('?', (string) $segment)[0];
+        }
+        $kind = (string) Report_catalog::get($report)['kind'];
+        // _open_report(): a bare link goes to the report with its defaults
+        if ($kind !== '' && $segments === []) {
+            redirect(BASE_URL . $page->default_path());
+            exit;
+        }
+        $this->page_html($page->html($segments), $page->title_for_layout());
+    }
+
+    private function reports_page(string $report): Report_page
+    {
+        $permission = Report_catalog::permission($report);
+        if ($permission === null) {
+            $this->refuse(404, Lang::line('rpos_reports_unknown'));
+        }
+        if (!Grants::has($this->db, $this->person_id, $permission)) {
+            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $permission . ')');
+        }
+
+        return new Report_page($report, $this->db, $this->person_id);
+    }
+
+    /**
+     * The report a rows / export / print request is for: its path as the page's URL ("reports/<report>/<inputs...>")
+     * @return array{report: string, segments: list<string>}|null
+     */
+    private function request_report(string $path): ?array
+    {
+        $parts = explode('/', trim($path, '/'));
+        if (count($parts) < 2 || $parts[0] !== 'reports' || Report_catalog::get($parts[1]) === null) {
+            return null;
+        }
+
+        return ['report' => $parts[1], 'segments' => array_slice($parts, 2)];
+    }
+
+    /** The Reports module grant (Secure_Controller('reports')), the wording, the menu group */
+    private function open(): void
+    {
+        $this->db = new Db();
+        $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports'] as $file) {
+            Lang::load($file);
+        }
+        $_SESSION['rpos_menu_group'] = 'home';
+        if (!Grants::has_module($this->db, $this->person_id, 'reports')) {
+            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports'));
+        }
+    }
+
+    private function page(string $view, array $data): void
+    {
+        $this->templates->radiance(['title' => $data['title'] ?? Lang::line('module_reports'), 'view_module' => 'reports', 'view_file' => $view] + $data);
+    }
+
+    private function page_html(string $html, string $title): void
+    {
+        $this->templates->radiance(['title' => $title, 'view_module' => 'reports', 'view_file' => 'shell', 'html' => $html]);
+    }
+
+    private function refuse(int $code, string $message): never
+    {
+        http_response_code($code);
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            $this->htmx_refusal($message);
+        }
+        $this->page('refused', ['title' => Lang::line('module_reports'), 'message' => $message]);
+        exit;
+    }
+
+    private function htmx_refusal(string $message): never
+    {
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'danger', 'message' => $message]], JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        exit;
+    }
+}
