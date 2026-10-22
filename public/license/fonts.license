@@ -1,0 +1,16 @@
+The barcode sheet's fonts (Settings > Barcode > Font), as RadOSPOS ships them:
+
+SansationLight.ttf - Sansation 1.2
+(c) 2008 Bernd Montag - "feel free to distribute - feel free to use personal
+and commercial"
+
+b-de-bonita-shadow.ttf - B de bonita 2.002
+Copyright (c) 2011-2012, Fernando Haro (deFharo, http://defharo.com),
+with Reserved Font Name "B de bonita".
+SIL Open Font License, Version 1.1 - http://scripts.sil.org/OFL
+
+fontawesome-webfont.ttf - FontAwesome 4.0.2 (Dave Gandy, http://fontawesome.io)
+SIL Open Font License, Version 1.1 - http://scripts.sil.org/OFL
+
+Arial (Monotype) is not shipped: its licence does not allow passing it on.
+The sheet uses the device's own Arial.
