@@ -144,7 +144,8 @@ class Cashups extends Office_screen
             'no_rows' => $L('cashups_no_cashups_to_display'),
             'columns' => [
                 'cashup_id' => ['title' => $L('cashups_id')],
-                'open_date' => ['title' => $L('cashups_opened_date'), 'card' => 'headline'] + $date('open_date'),
+                // no "...name" column, so the phone card has no headline (RadOSPOS table_cards.js)
+                'open_date' => ['title' => $L('cashups_opened_date')] + $date('open_date'),
                 'open_employee_id' => ['title' => $L('cashups_open_employee')] + $name('open'),
                 'open_amount_cash' => ['title' => $L('cashups_open_amount_cash')] + $money('open_amount_cash'),
                 'transfer_amount_cash' => ['title' => $L('cashups_transfer_amount_cash')] + $money('transfer_amount_cash'),

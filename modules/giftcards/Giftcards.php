@@ -145,9 +145,9 @@ class Giftcards extends Office_screen
             'no_rows' => $L('giftcards_no_giftcards_to_display'),
             'columns' => [
                 'giftcard_id' => ['title' => $L('common_id')],
-                'last_name' => ['title' => $L('common_last_name')],
+                'last_name' => ['title' => $L('common_last_name'), 'card' => 'headline'],
                 'first_name' => ['title' => $L('common_first_name')],
-                'giftcard_number' => ['title' => $L('giftcards_giftcard_number'), 'card' => 'headline'],
+                'giftcard_number' => ['title' => $L('giftcards_giftcard_number')],
                 'value' => [
                     'title' => $L('giftcards_card_value'),
                     'value' => fn (array $r): string => rpos_e($this->currency((int) $r['value'])),
@@ -159,7 +159,7 @@ class Giftcards extends Office_screen
                     'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('giftcards/view/' . (int) $r['giftcard_id']), $L('giftcards_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
                 ],
             ],
-            // a phone shows each card as its number, then its value and customer
+            // a phone shows each row as a card; as RadOSPOS's table_cards.js, the first "...name" column is its headline
             'card_line' => fn (array $r): string => implode(' · ', array_map('rpos_e', array_filter([$this->currency((int) $r['value']), trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')), '#' . (int) $r['giftcard_id']], static fn (string $s): bool => $s !== ''))),
         ]);
     }

@@ -23,7 +23,7 @@
     ) ?>
 </div>
 
-<div id="table_holder">
+<div id="table_holder" class="rpos-office-list">
     <?= $table_html ?>
 </div>
 

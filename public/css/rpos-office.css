@@ -32,3 +32,11 @@
     #ospos .rpos-office-form [data-rpos-office-datepick] { min-width: 44px; }
     #ospos .rpos-office-form input[type=checkbox] { width: 24px; height: 24px; }
 }
+
+/* a phone card leaves out a column with nothing in it, as bootstrap-table's card view did in RadOSPOS (a gift card
+   without a customer shows no Last Name / First Name) */
+@media screen and (max-width: 767px) {
+    #ospos .rpos-office-list [data-rpos-grid] > tbody > tr > td[data-col]:not([data-card]):empty { display: none !important; }
+    /* the tick box stays top right on a card without a headline (cash-ups), as on RadOSPOS's cards */
+    #ospos .rpos-office-list [data-rpos-grid] > tbody > tr > td[data-card=select] { margin-left: auto; }
+}
