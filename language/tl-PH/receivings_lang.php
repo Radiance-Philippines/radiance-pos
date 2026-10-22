@@ -34,7 +34,7 @@ $lang["receivings_new_supplier"] = "Bagong supplier";
 // CUSTOM CODE 11.09.2024 - added language for Serial
 $lang["receivings_no_serial"] = "Walang batch/serial";
 $lang["receivings_one_or_multiple"] = "receiving";
-$lang["receivings_print_after_sale"] = "I-print pagkatapos ng benta";
+$lang["receivings_print_after_sale"] = "I-print pagkatapos ng receiving";
 $lang["receivings_quantity"] = "Qty.";
 $lang["receivings_receipt"] = "Resibo ng receiving";
 $lang["receivings_receipt_number"] = "Numero ng receiving";
