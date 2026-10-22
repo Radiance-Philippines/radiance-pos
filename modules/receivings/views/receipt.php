@@ -32,7 +32,12 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block p
         <?php endif; ?>
     </div>
 
-    <div id="receipt_wrapper" class="phone:tw-px-3">
+    <?php /* the receipt comes out of a printer on screen, as the sales receipt (owner, 2026-10-23: "wheres the print effect on receiving???") */ ?>
+    <div class="phone:tw-px-3">
+    <div class="radiance-printer">
+    <div class="radiance-printer-head print_hide" aria-hidden="true"><span class="radiance-printer-led"></span><span class="radiance-printer-slit"></span></div>
+    <div class="radiance-printer-feed">
+    <div id="receipt_wrapper">
         <div id="receipt_header">
             <?php if ($r['logo'] !== '') : ?>
                 <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>
@@ -112,6 +117,9 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block p
             <?php echo $r['barcode']; ?><br>
             <?php echo rpos_e($r['number']); ?>
         </div>
+    </div>
+    </div>
+    </div>
     </div>
 </div>
 
