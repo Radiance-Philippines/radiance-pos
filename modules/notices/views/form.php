@@ -22,7 +22,13 @@ foreach ($locations as $rpos_id => $rpos_name) {
 $rpos_location = $rpos_category === 'SYSTEM' ? (string) Notice_store::ALL : ($rpos_category === 'EMPLOYEE' || $rpos_category === '' ? '' : $values['stock_location']);
 // the employee picker: the shared "[Select]" multi-select (modules/table); RadOSPOS's bootstrap-select showed its
 // own "Nothing selected" (its live search and Select All were lost when the page rebuilt the picker)
+// drawn as RadOSPOS's form drew it: the picker fills the input group (input-group-btn form-control, not fit-width)
 $rpos_picker = Table_list::multiselect('employee', 'employee', $employees, $picked, \Radiance\Lang::line('rpos_home_nothing_selected'));
+$rpos_picker = str_replace(
+    ['bootstrap-select show-tick show-menu-arrow bs3 fit-width rpos-multiselect', 'btn dropdown-toggle btn-default btn-sm'],
+    ['bootstrap-select show-tick input-group-btn form-control bs3 rpos-multiselect', 'btn dropdown-toggle btn-default'],
+    $rpos_picker
+);
 ?>
 <div id="notice_form_wrap" class="rpos-notice-form" data-rpos-dialog-default="submit" data-rpos-notice-form>
 <div id="required_fields_message"><?= rpos_t('common_fields_required_message') ?></div>
