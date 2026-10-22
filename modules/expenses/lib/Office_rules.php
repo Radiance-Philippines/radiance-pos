@@ -3,7 +3,8 @@ require_once dirname(__DIR__, 2) . '/config/lib/NumberLocale.php';
 
 /**
  * What the four office screens (gift cards, expenses, expense categories, cash-ups) check the same way. Plain PHP,
- * no framework and no connection, unit-tested (tests/ExpensesRulesTest.php):
+ * no framework, unit-tested (tests/ExpensesRulesTest.php, the grant on a shop file in tests/ExpensesStoreTest.php):
+ * - the grant: a permission of the screen's own module;
  * - a typed amount is read in the shop's number format (Settings > Wika at rehiyon: number_locale and the thousands
  *   separator, modules/config NumberLocale) exactly, never through a float; more decimals than the column holds, or
  *   more digits than its DECIMAL(15,2) takes, is refused (OSPOS's parse_decimals() read "12abc" as 12 and MySQL

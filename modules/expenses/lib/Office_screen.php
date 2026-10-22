@@ -6,8 +6,8 @@ require_once __DIR__ . '/Office_rules.php';
 /**
  * What the four office screens share (RadOSPOS Secure_Controller.php and the manage/form pattern of Giftcards,
  * Expenses, Expenses_categories and Cashups): the list page, its rows (HTMX) and its CSV, and the plumbing every
- * handler runs first: the module's grant (Employee::has_module_grant: the module or one of its permissions), POST for
- * a write (modules/guard has already checked its CSRF token). Not a module of its own (no Office_screen.php route):
+ * handler runs first: the module's grant (a permission of the module itself, Office_rules::granted), POST for a write
+ * (modules/guard has already checked its CSRF token). Not a module of its own (no Office_screen.php route):
  * modules/giftcards, expenses, expenses_categories and cashups extend it.
  */
 abstract class Office_screen extends Trongate
@@ -81,7 +81,6 @@ abstract class Office_screen extends Trongate
             $this->refuse(\Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_' . $this->module_id()));
         }
     }
-
 
     /** 403 with a reason: a toast for HTMX, plain text otherwise */
     protected function refuse(string $message, int $status = 403): never
