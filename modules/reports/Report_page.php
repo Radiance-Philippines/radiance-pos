@@ -330,11 +330,31 @@ final class Report_page
         if ($this->def['view'] === 'graphical') {
             return $this->graphical_html($values, $answer);
         }
-        [$token, $snapshot] = $this->snapshots()->save($answer, $this->meta($values, $answer));
+        try {
+            [$token, $snapshot] = $this->keep($answer, $values);
+        } catch (Report_refusal $e) {
+            http_response_code($e->status);
+
+            return $this->failure_html($values, $e->getMessage(), false);
+        }
         unset($answer);
         $snapshot['_token'] = $token;
 
         return $this->tabular_html($values, $snapshot);
+    }
+
+    /**
+     * The answer kept for its page (Report_snapshot); a cache folder that cannot be written is a refusal with a reason
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function keep(array $answer, array $values): array
+    {
+        try {
+            return $this->snapshots()->save($answer, $this->meta($values, $answer));
+        } catch (\RuntimeException $e) {
+            error_log('radiance-pos reports ' . $this->report . ': ' . $e->getMessage());
+            throw new Report_refusal(Lang::line('rpos_reports_failed') . ' ' . $e->getMessage(), 503);
+        }
     }
 
     private function snapshots(): Report_snapshot
@@ -377,7 +397,7 @@ final class Report_page
     {
         $values = $this->values($segments);
         $answer = $this->run($values);
-        [$token, $snapshot] = $this->snapshots()->save($answer, $this->meta($values, $answer));
+        [$token, $snapshot] = $this->keep($answer, $values);
         $snapshot['_token'] = $token;
 
         return $snapshot;

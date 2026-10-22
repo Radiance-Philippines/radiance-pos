@@ -263,6 +263,9 @@ final class ReportsPageTest extends TestCase
         $missing = $this->page('summary_sales', 1, ['binary' => self::$dir . '/no-engine'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('This report could not be made. The report engine is not installed (bin/rpos-report).', $missing);
         $this->assertStringContainsString('Transactions Summary Report', $missing);
+        touch(self::$dir . '/not-a-folder');
+        $cache = $this->page('summary_sales', 1, ['snapshots' => self::$dir . '/not-a-folder/reports'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
+        $this->assertStringContainsString('This report could not be made. radiance-pos reports: cannot make the report cache folder', $cache);
         $refused = $this->page('graphical_summary_payments')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']);
         $this->assertStringContainsString('The report engine says: OSPOS cannot run the payments report for one location', $refused, 'OSPOS fails there too (reports/README.md)');
     }
