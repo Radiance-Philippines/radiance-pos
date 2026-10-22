@@ -342,9 +342,27 @@ final class Tax_rules
      */
     public static function message(array $error): string
     {
-        $args = array_map(static fn (string $arg): string => str_starts_with($arg, 'lang:') ? \Radiance\Lang::line(substr($arg, 5)) : (string) substr($arg, 5), $error['args']);
+        $line = \Radiance\Lang::line($error['key']);
+        $args = [];
+        foreach ($error['args'] as $i => $arg) {
+            $args[] = str_starts_with($arg, 'lang:') ? self::label(substr($arg, 5), !str_starts_with($line, '%' . ($i + 1))) : (string) substr($arg, 5);
+        }
 
         return \Radiance\Lang::line($error['key'], ...$args);
+    }
+
+    /**
+     * A label for a sentence: inside one it starts small ("Kailangang ilagay ang pangalan ng tax code"), unless it is
+     * written in title case ("Choose the Tax Code.") or in capitals (VAT)
+     */
+    private static function label(string $key, bool $inside): string
+    {
+        $label = \Radiance\Lang::line($key);
+        if ($inside && preg_match('/^\p{Lu}\p{Ll}/u', $label) && !preg_match('/^\S+\s+\p{Lu}/u', $label)) {
+            $label = mb_strtolower(mb_substr($label, 0, 1)) . mb_substr($label, 1);
+        }
+
+        return $label;
     }
 
     /** The row's hidden id: a stored id, or null for a row added on the page (-1) */

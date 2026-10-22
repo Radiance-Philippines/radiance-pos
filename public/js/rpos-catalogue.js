@@ -35,7 +35,7 @@
                 a.setAttribute('aria-selected', on ? 'true' : 'false');
             }
         });
-        $$('.tab-pane', pane.parentNode).forEach(function (p) {
+        $$(':scope > .tab-pane', pane.parentNode).forEach(function (p) {
             var on = p === pane;
             p.classList.toggle('active', on);
             p.classList.toggle('in', on);

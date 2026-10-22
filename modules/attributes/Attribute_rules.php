@@ -88,7 +88,9 @@ final class Attribute_rules
                 $errors['definition_type'] = self::error('attributes_definition_type_required');
                 $type = $from ?? 'GROUP';
             }
-        } elseif (!in_array($type, self::allowed_types($from, $category), true)) {
+        } elseif (!in_array($type, self::allowed_types($from, $category), true) || ($from === 'DROPDOWN' && $type === 'TEXT')) {
+            // DROPDOWN -> TEXT is in OSPOS's list, but RadOSPOS refuses it (Attribute::convert_definition_data returns
+            // false and nothing is saved): said here before anything is written
             $errors['definition_type'] = self::error('rpos_catalogue_attribute_type_fixed', 'text:' . $type);
         }
 
@@ -211,9 +213,24 @@ final class Attribute_rules
     /** @param array{key: string, args: list<string>} $error */
     public static function message(array $error): string
     {
-        $args = array_map(static fn (string $arg): string => str_starts_with($arg, 'lang:') ? \Radiance\Lang::line(substr($arg, 5)) : (string) substr($arg, 5), $error['args']);
+        $line = \Radiance\Lang::line($error['key']);
+        $args = [];
+        foreach ($error['args'] as $i => $arg) {
+            $args[] = str_starts_with($arg, 'lang:') ? self::label(substr($arg, 5), !str_starts_with($line, '%' . ($i + 1))) : (string) substr($arg, 5);
+        }
 
         return \Radiance\Lang::line($error['key'], ...$args);
+    }
+
+    /** A label for a sentence: inside one it starts small, unless it is in title case or in capitals */
+    private static function label(string $key, bool $inside): string
+    {
+        $label = \Radiance\Lang::line($key);
+        if ($inside && preg_match('/^\p{Lu}\p{Ll}/u', $label) && !preg_match('/^\S+\s+\p{Lu}/u', $label)) {
+            $label = mb_strtolower(mb_substr($label, 0, 1)) . mb_substr($label, 1);
+        }
+
+        return $label;
     }
 
     /** @return array{key: string, args: list<string>} */

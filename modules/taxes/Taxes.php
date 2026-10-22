@@ -290,8 +290,9 @@ class Taxes extends Trongate
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('taxes_no_taxes_to_display'),
             'columns' => [
-                'tax_code' => ['title' => $L('taxes_tax_code'), 'card' => 'headline'],
-                'tax_code_name' => ['title' => $L('taxes_tax_code_name')],
+                'tax_code' => ['title' => $L('taxes_tax_code')],
+                // RadOSPOS's phone card takes the name column as its headline (table_cards.js)
+                'tax_code_name' => ['title' => $L('taxes_tax_code_name'), 'card' => 'headline'],
                 'jurisdiction_name' => ['title' => $L('taxes_jurisdiction_name')],
                 'tax_category' => ['title' => $L('taxes_tax_category')],
                 'tax_rate' => [
@@ -308,7 +309,7 @@ class Taxes extends Trongate
                     'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('taxes/view/' . (int) $r['tax_rate_id']), $L('taxes_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
                 ],
             ],
-            'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([(string) ($r['tax_category'] ?? ''), (string) ($r['jurisdiction_name'] ?? ''), Tax_rules::rate_text((int) $r['tax_rate']) . '%'], static fn (string $s): bool => $s !== ''))),
+            'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([(string) ($r['tax_code'] ?? ''), (string) ($r['tax_category'] ?? ''), (string) ($r['jurisdiction_name'] ?? ''), Tax_rules::rate_text((int) $r['tax_rate']) . '%'], static fn (string $s): bool => $s !== ''))),
         ]);
     }
 
