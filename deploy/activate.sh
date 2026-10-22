@@ -22,7 +22,9 @@ done
 for index in "$HOME"/domains/*/public_html/*/index.php; do
 	grep -q "RPOS_TENANT" "$index" 2>/dev/null || continue
 	folder=$(basename "$(dirname "$index")"); domain=$(echo "$index" | sed -E 's|.*/domains/([^/]+)/public_html/.*|\1|')
-	code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://$domain/$folder/login" || echo 000)
+	# follow redirects with a cookie jar: Hostinger's CDN (hcdn) sometimes answers a cookie-less request with a 307
+	# back to the same page (2026-10-23 both releases rolled back on it while every shop was up)
+	jar=$(mktemp); code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-redirs 5 -c "$jar" -b "$jar" --max-time 20 "https://$domain/$folder/login" || echo 000); rm -f "$jar"
 	echo "$code https://$domain/$folder/login"
 	[ "$code" = 200 ] || failed=1
 done
