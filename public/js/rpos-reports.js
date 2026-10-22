@@ -70,6 +70,19 @@
         if (target.matches('select[name]') || target.matches('[data-rpos-start]')) { run(); }
     });
 
+    // a shop reporting by date and time: modules/table fills Custom's From / To with the range as the URL has it
+    // ("2025-03-31 12:00:00"); a datetime-local box takes it with a T
+    document.addEventListener('click', function (event) {
+        var custom = event.target && event.target.closest ? event.target.closest('[data-rpos-report-filters] [data-rpos-custom]') : null;
+        if (!custom) { return; }
+        var widget = custom.closest('[data-rpos-daterange]');
+        [['[data-rpos-from]', '[data-rpos-start]'], ['[data-rpos-to]', '[data-rpos-end]']].forEach(function (pair) {
+            var box = widget.querySelector(pair[0]);
+            var value = widget.querySelector(pair[1]).value;
+            if (box && box.type === 'datetime-local') { box.value = value.replace(' ', 'T'); }
+        });
+    });
+
     // ---------------------------------------------------------------- the table's box
     var tables = function () { return document.querySelectorAll('[data-rpos-report-table]'); };
 
