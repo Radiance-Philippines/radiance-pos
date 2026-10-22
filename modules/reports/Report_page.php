@@ -718,38 +718,19 @@ final class Report_page
     }
 
     /**
-     * The date range field (modules/table's, as Daily Sales has it: OSPOS's preset ranges and a custom From / To);
-     * with the shop reporting by date and time the ranges run from 00:00:00 to 23:59:59 and From / To take a time
+     * The date range field (modules/table's: RadOSPOS's daterangepicker with its preset ranges and two calendars); with
+     * the shop reporting by date and time the ranges run from 00:00:00 to 23:59:59 and the calendars take a time
      */
     private function date_range(string $start, string $end): string
     {
         $with_time = $this->date_and_time();
-        $format = AppConfig::get('dateformat', 'm/d/Y') . ($with_time ? ' ' . AppConfig::get('timeformat', 'h:i:s A') : '');
-        $show = static fn (string $d): string => date($format, strtotime($d) ?: 0);
         $ranges = [];
         foreach (Items_list::date_ranges($this->now()->setTime(0, 0), (int) AppConfig::get('financial_year', '1')) as $key => [$from, $to]) {
             $ranges[Lang::line($key)] = $with_time ? [$from . ' 00:00:00', $to . ' 23:59:59'] : [$from, $to];
         }
-        $input = static fn (string $v): string => $with_time ? str_replace(' ', 'T', $v) : $v;
-        $type = $with_time ? 'datetime-local" step="1' : 'date';
-        $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e(AppConfig::get('dateformat', 'm/d/Y')) . '">'
-            . '<input type="text" name="daterangepicker" value="' . rpos_e($show($start) . ' - ' . $show($end)) . '" class="tw-input tw-input-sm" id="daterangepicker" readonly data-toggle="dropdown" data-rpos-local="1" aria-haspopup="true" aria-expanded="false" aria-label="' . rpos_t('reports_date_range') . '">'
-            . '<input type="hidden" name="start_date" value="' . rpos_e($start) . '" data-rpos-start data-rpos-local="1">'
-            . '<input type="hidden" name="end_date" value="' . rpos_e($end) . '" data-rpos-end data-rpos-local="1">'
-            . '<div class="dropdown-menu daterangepicker rpos-daterange-menu"><div class="ranges"><ul class="rpos-daterange-ranges">';
-        foreach ($ranges as $label => [$from, $to]) {
-            $active = $from === $start && $to === $end ? ' class="active"' : '';
-            $html .= '<li' . $active . '><button type="button" data-start="' . rpos_e($from) . '" data-end="' . rpos_e($to) . '" data-label="' . rpos_e($show($from) . ' - ' . $show($to)) . '">' . rpos_e($label) . '</button></li>';
-        }
-        $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul></div>'
-            . '<div class="rpos-daterange-custom" hidden>'
-            . '<label>' . rpos_t('datepicker_from') . ' <input type="' . $type . '" class="tw-input tw-input-sm" value="' . rpos_e($input($start)) . '" data-rpos-from data-rpos-local="1"></label>'
-            . '<label>' . rpos_t('datepicker_to') . ' <input type="' . $type . '" class="tw-input tw-input-sm" value="' . rpos_e($input($end)) . '" data-rpos-to data-rpos-local="1"></label>'
-            . '<div class="rpos-daterange-buttons"><button type="button" class="tw-btn tw-btn-sm" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button>'
-            . '<button type="button" class="tw-btn tw-btn-info tw-btn-sm" data-rpos-apply>' . rpos_t('datepicker_apply') . '</button></div>'
-            . '</div></div></div>';
 
-        return $html;
+        return Table_list::date_range($start, $end, $ranges, AppConfig::get('dateformat', 'm/d/Y'), $with_time ? AppConfig::get('timeformat', 'h:i:s A') : '',
+            ['local' => true, 'aria' => Lang::line('reports_date_range'), 'width' => null]);
     }
 
     /**

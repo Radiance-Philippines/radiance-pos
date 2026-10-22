@@ -1,4 +1,5 @@
 <?php
+use Radiance\Lang;
 /**
  * A list screen's table, drawn on the server: RadOSPOS's bootstrap-table lists (public/js/manage_tables.js,
  * helpers/tabular_helper.php) with the same markup and classes, so the built Radiance CSS draws them the same way.
@@ -178,35 +179,55 @@ final class Table_list
     }
 
     /**
-     * A toolbar date range (RadOSPOS's daterangepicker: the "01/01/2010 - 10/21/2026" field with its preset ranges
-     * and a custom From / To), sending start_date and end_date (YYYY-MM-DD) with the list's requests
+     * A toolbar date range: RadOSPOS's daterangepicker (bootstrap-daterangepicker 2.1.27, views/partial/daterangepicker.php
+     * there, alwaysShowCalendars): the "01/01/2010 - 10/21/2026" field opens the preset ranges with Apply / Cancel under
+     * them, and beside them the start and end boxes over two linked month calendars (2010-01-01 to today; a shop
+     * reporting by date and time also gets the hour / minute / second selects). public/js/rpos-table.js draws the
+     * calendars with the plugin's own markup and classes, so its CSS (public/css/lib/daterangepicker.css) and the
+     * Radiance rules in tailwind.css style them as in RadOSPOS. Sends start_date and end_date (YYYY-MM-DD, or with
+     * $time_format "YYYY-MM-DD HH:MM:SS") with the list's requests.
      * @param array<string, array{0: string, 1: string}> $ranges label (already in the person's language) => [from, to]
+     * @param array{local?: bool, aria?: string, width?: string|null} $options local: the hidden start / end do not refresh a
+     *        list by themselves (the reports page reloads instead); aria: the field's label; width: the field's CSS width (180px; null for none)
      */
-    public static function date_range(string $start, string $end, array $ranges, string $date_format): string
+    public static function date_range(string $start, string $end, array $ranges, string $date_format, string $time_format = '', array $options = []): string
     {
-        $show = static function (string $ymd) use ($date_format): string {
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d', $ymd);
+        $with_time = $time_format !== '';
+        $show = static function (string $value) use ($date_format, $time_format, $with_time): string {
+            $date = DateTimeImmutable::createFromFormat($with_time ? '!Y-m-d H:i:s' : '!Y-m-d', $value);
 
-            return $date ? $date->format($date_format) : $ymd;
+            return $date ? $date->format($with_time ? $date_format . ' ' . $time_format : $date_format) : $value;
         };
-        $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e($date_format) . '">'
-            . '<input type="text" name="daterangepicker" value="' . rpos_e($show($start) . ' - ' . $show($end)) . '" class="tw-input tw-input-sm" id="daterangepicker" style="width: 180px;" readonly data-toggle="dropdown" data-rpos-local="1" aria-haspopup="true" aria-expanded="false" aria-label="' . rpos_t('rpos_table_date_range') . '">'
-            . '<input type="hidden" name="start_date" value="' . rpos_e($start) . '" data-rpos-start>'
-            . '<input type="hidden" name="end_date" value="' . rpos_e($end) . '" data-rpos-end>'
-            . '<div class="dropdown-menu daterangepicker rpos-daterange-menu"><div class="ranges"><ul class="rpos-daterange-ranges">';
+        $local = !empty($options['local']) ? ' data-rpos-local="1"' : '';
+        $width_value = array_key_exists('width', $options) ? $options['width'] : '180px';
+        $width = $width_value !== null ? ' style="width: ' . rpos_e($width_value) . ';"' : '';
+        // OSPOS takes the calendar's names from CodeIgniter's English calendar_lang in every language
+        $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+        $days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+        $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e($date_format) . '"'
+            . ($with_time ? ' data-time-format="' . rpos_e($time_format) . '"' : '')
+            . ' data-min="2010-01-01" data-max="' . date('Y-m-d') . '" data-first-day="' . (int) Lang::line('datepicker_weekstart') . '"'
+            . ' data-months="' . rpos_e(json_encode($months)) . '" data-days="' . rpos_e(json_encode($days)) . '">'
+            . '<input type="text" name="daterangepicker" value="' . rpos_e($show($start) . ' - ' . $show($end)) . '" class="tw-input tw-input-sm" id="daterangepicker"' . $width . ' readonly data-toggle="dropdown" data-rpos-local="1" aria-haspopup="true" aria-expanded="false" aria-label="' . rpos_e($options['aria'] ?? Lang::line('rpos_table_date_range')) . '">'
+            . '<input type="hidden" name="start_date" value="' . rpos_e($start) . '" data-rpos-start' . $local . '>'
+            . '<input type="hidden" name="end_date" value="' . rpos_e($end) . '" data-rpos-end' . $local . '>'
+            . '<div class="dropdown-menu daterangepicker rpos-daterange-menu ltr show-calendar opensright"><div class="ranges"><ul class="rpos-daterange-ranges">';
         foreach ($ranges as $label => [$from, $to]) {
             $active = $from === $start && $to === $end ? ' class="active"' : '';
             $html .= '<li' . $active . '><button type="button" data-start="' . rpos_e($from) . '" data-end="' . rpos_e($to) . '" data-label="' . rpos_e($show($from) . ' - ' . $show($to)) . '">' . rpos_e($label) . '</button></li>';
         }
-        $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul></div>'
-            . '<div class="rpos-daterange-custom" hidden>'
-            . '<label>' . rpos_t('datepicker_from') . ' <input type="date" class="tw-input tw-input-sm" value="' . rpos_e($start) . '" data-rpos-from data-rpos-local="1"></label>'
-            . '<label>' . rpos_t('datepicker_to') . ' <input type="date" class="tw-input tw-input-sm" value="' . rpos_e($end) . '" data-rpos-to data-rpos-local="1"></label>'
-            . '<div class="rpos-daterange-buttons"><button type="button" class="tw-btn tw-btn-sm" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button>'
-            . '<button type="button" class="tw-btn tw-btn-info tw-btn-sm" data-rpos-apply>' . rpos_t('datepicker_apply') . '</button></div>'
-            . '</div></div></div>';
+        $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul>'
+            . '<div class="range_inputs"><button type="button" class="applyBtn btn tw-btn tw-btn-sm tw-btn-success" disabled data-rpos-apply>' . rpos_t('datepicker_apply') . '</button> '
+            . '<button type="button" class="cancelBtn btn tw-btn tw-btn-sm tw-btn-default" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button></div></div>';
+        foreach (['left' => 'datepicker_from', 'right' => 'datepicker_to'] as $side => $label) {
+            $html .= '<div class="calendar ' . $side . '" data-rpos-side="' . $side . '"><div class="daterangepicker_input">'
+                . '<input class="input-mini form-control tw-input" type="text" value="" autocomplete="off" data-rpos-local="1" data-rpos-box="' . $side . '" aria-label="' . rpos_t($label) . '">'
+                . '<i class="glyphicon glyphicon-calendar" aria-hidden="true"></i>'
+                . ($with_time ? '<div class="calendar-time"><div data-rpos-time="' . $side . '"></div><i class="glyphicon glyphicon-time" aria-hidden="true"></i></div>' : '')
+                . '</div><div class="calendar-table"></div></div>';
+        }
 
-        return $html;
+        return $html . '</div></div>';
     }
 
     /**
