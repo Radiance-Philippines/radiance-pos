@@ -25,6 +25,7 @@ $lang["employees_password"] = "Password";
 $lang["employees_password_minlength"] = "Dapat hindi bababa sa 8 character ang password.";
 $lang["employees_password_must_match"] = "Hindi magkapareho ang password.";
 $lang["employees_password_not_must_match"] = "Dapat magkaiba ang kasalukuyan at bagong password.";
+$lang["employees_mismatch_error"] = "Ang sarili mong account lang ang mapapalitan mo.";
 $lang["employees_password_required"] = "Kailangang ilagay ang password.";
 $lang["employees_permission_desc"] = "I-check ang mga box sa ibaba para bigyan ng access sa mga module.";
 $lang["employees_permission_info"] = "Mga permission";
