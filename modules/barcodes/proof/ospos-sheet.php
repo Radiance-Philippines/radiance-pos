@@ -8,6 +8,7 @@
  *
  *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> items <id,id,…> [location] > sheet.html
  *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> kits '<json kits>' > sheet.html
+ *   RPOS_CONFIG='{"barcode_type":"Ean13",…}' in the environment: Settings > Barcode values to use instead of the stored
  *     kits: [{"id":1,"name":"…","cost_price":"12.50","unit_price":"20.00"}, …] (totals as Item_kits computes them)
  */
 [$script, $rel, $socket, $database, $what, $list] = $argv + [null, null, null, null, null, null];
@@ -23,6 +24,9 @@ $db->set_charset('utf8mb4');
 $config = [];
 foreach ($db->query('SELECT `key`, `value` FROM ospos_app_config')->fetch_all(MYSQLI_ASSOC) as $row) {
     $config[$row['key']] = $row['value'];
+}
+foreach (json_decode((string) getenv('RPOS_CONFIG'), true) ?: [] as $key => $value) {
+    $config[$key] = (string) $value;
 }
 $lang = [];
 foreach (['items', 'config', 'common'] as $file) {
@@ -82,7 +86,8 @@ function &get_instance()
 }
 function base_url()
 {
-    return 'https://127.0.0.1:8443/rel/public/';
+    // where css/barcode_font.css and fonts/ are served from (the same origin as the page, or the fonts do not load)
+    return getenv('RPOS_BASE_URL') ?: 'https://127.0.0.1:8443/rel/public/';
 }
 $CI->barcode_lib = new Barcode_lib();
 

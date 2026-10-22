@@ -19,7 +19,6 @@ $rpos_text = static fn (array $row): string => rpos_e($row[0]) . ($row[1] ? '&#8
 <html lang="<?= rpos_e(\Radiance\Lang::code()) ?>">
 <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title><?= rpos_t('items_generate_barcodes') ?></title>
     <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-barcodes.css')) ?>">
