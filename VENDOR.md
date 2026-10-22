@@ -31,3 +31,18 @@
 ## NameCase — modules/people/lib/People_namecase.php
 - tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),
   ported to PHP 8.5 as it is; its expected values on 63 names were generated with the original on PHP 7.4.
+
+## Barcode encoders — modules/barcodes/lib/Symbology.php
+- A port of emberlabs Barcode Creator (MIT, © 2011 emberlabs.org; the Code 39 drawing is based on Charles J.
+  Scheffold's public-domain generator) and PEAR Image_Barcode2's EAN (PHP License 3.0, © 2005 The PHP Group / Didier
+  Fournout), as RadOSPOS ships them; every pixel run checked against RadOSPOS's own classes (modules/barcodes/proof).
+
+## Barcode fonts — public/fonts
+- SansationLight.ttf (Sansation 1.2, © 2008 Bernd Montag, "free to distribute, personal and commercial"),
+  b-de-bonita-shadow.ttf (B de bonita 2.002, deFharo, SIL OFL 1.1, Reserved Font Name "B de bonita"),
+  fontawesome-webfont.ttf (FontAwesome 4.0.2, SIL OFL 1.1), from RadOSPOS. **Arial.ttf is left out on purpose**
+  (Monotype's licence does not allow passing it on); the sheet uses the device's own Arial.
+
+## Licence texts — public/license
+- The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, and the ones above).
+

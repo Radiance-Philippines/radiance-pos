@@ -17,6 +17,15 @@ final class LangTest extends TestCase
         $this->assertSame('Gift Card %1 remaining value is %2!', Lang::line('giftcards_remaining_balance'));
     }
 
+    public function test_printf_numbered_placeholders_stay_printf(): void
+    {
+        $ref = new ReflectionProperty(Lang::class, 'lines');
+        $lines = $ref->getValue();
+        $lines['t_positional'] = '%1$s must be a number from %2$s to %3$s.';
+        $ref->setValue(null, $lines);
+        $this->assertSame('Barcode Width must be a number from 60 to 350.', Lang::line('t_positional', 'Barcode Width', '60', '350'));
+    }
+
     public function test_printf_placeholders_and_a_line_that_does_not_fit(): void
     {
         $this->assertStringContainsString('800', Lang::line('rpos_items_image_dimensions', '800', '680'));

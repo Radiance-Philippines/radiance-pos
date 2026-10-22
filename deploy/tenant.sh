@@ -12,7 +12,7 @@
 #   ~/radiance-pos/tenants/<slug>/{.env,sessions,cache,logs}
 #   <public_html>/<slug>/index.php            4 lines: the shop, its settings folder, then public/boot.php
 #   <public_html>/<slug>/.htaccess            every address that is not a file goes to index.php
-#   <public_html>/<slug>/{css,js,images}      links into core/current/public
+#   <public_html>/<slug>/{css,js,images,fonts} links into core/current/public
 set -euo pipefail
 RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
 CORE=$RPOS_HOME/core/current
@@ -40,7 +40,7 @@ define('RPOS_TENANT_DIR', '$tenant');
 require '$CORE/public/boot.php';
 PHP
 	cp "$CORE/deploy/tenant.htaccess" "$folder/.htaccess"
-	for name in css js images; do ln -s "$CORE/public/$name" "$folder/$name"; done
+	for name in css js images fonts; do ln -s "$CORE/public/$name" "$folder/$name"; done
 	if [ -n "$uploads" ]; then
 		[ -d "$uploads" ] || die "no uploads folder $uploads"
 		ln -s "$uploads" "$folder/uploads"

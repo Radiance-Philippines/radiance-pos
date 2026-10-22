@@ -30,7 +30,7 @@ class Login extends Trongate
         );
         if ($result !== \Radiance\Auth::OK) {
             http_response_code(422);
-            $message = $result === \Radiance\Auth::UNPAID ? 'Please pay your subscription to continue using POS!' : \Radiance\Lang::line($result);
+            $message = $result === \Radiance\Auth::UNPAID ? \Radiance\Lang::line('rpos_radiance_unpaid') : \Radiance\Lang::line($result);
             $this->page(['error' => $message, 'username' => $username]);
 
             return;

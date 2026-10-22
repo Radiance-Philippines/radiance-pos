@@ -3,7 +3,7 @@
  * Settings > Setup & Conf > Setup & Conf (RadOSPOS views/configs/system_info.php, register C-068): what to send when
  * reporting a problem, and the shop's own folders checked against the permissions this host needs
  * (modules/config/lib/SystemInfo.php). The labels on the left, the details on the right; "Copy Info" copies the
- * details (public/js/rpos-barcodes-sysinfo.js), the browser's time zone is compared with the shop's.
+ * details (public/js/rpos-system-info.js), the browser's time zone is compared with the shop's.
  * Paths are never shown in full, setting values never. Kept from RadOSPOS: green ✓ / red ✗ per line, the
  * security warning with one line of advice per problem.
  *
@@ -18,7 +18,7 @@ $rpos_db = $info['database'];
 $rpos_problems = array_values(array_filter($info['checks'], static fn (array $c): bool => $c['problem'] !== null));
 $rpos_section = 'style="font-weight: 700; margin: 0 0 6px"';
 ?>
-<script src="<?php echo rpos_e(rpos_asset('js/rpos-barcodes-sysinfo.js')); ?>" defer></script>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-system-info.js')); ?>" defer></script>
 <div id="config_wrapper" class="tw-col-sm-12 rpos-sysinfo" data-rpos-sysinfo data-rpos-timezone="<?php echo rpos_e($info['timezone']); ?>" data-rpos-copied="<?php echo rpos_t('rpos_sysinfo_copied'); ?>">
     <?php echo rpos_t('config_server_notice'); ?>
     <div class="tw-container mobile:tw-w-auto" id="issuetemplate">
