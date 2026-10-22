@@ -142,6 +142,12 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         })();
         </script>
 
+        <?php if (!empty($rpos_linked)) : ?>
+            <div class="tw-alert tw-alert-info tw-text-center radiance-linked-notice">
+                <?php echo rpos_t('rpos_radiance_linked_notice'); ?>
+            </div>
+        <?php endif; ?>
+
         <div class="tw-container">
             <div class="tw-row">
                 <?php display($data); ?>
