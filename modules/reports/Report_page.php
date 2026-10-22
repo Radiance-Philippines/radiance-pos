@@ -1,0 +1,775 @@
+<?php
+use Radiance\AppConfig;
+use Radiance\Grants;
+use Radiance\Lang;
+
+/** A report that cannot be shown for this request: the HTTP status and the person's message */
+final class Report_refusal extends RuntimeException
+{
+    public function __construct(string $message, public int $status = 400)
+    {
+        parent::__construct($message);
+    }
+}
+
+/**
+ * One report for one person: its inputs (the lists the person may choose from, the values of the URL), the
+ * engine's answer, and the page RadOSPOS draws for it (views/reports/tabular.php, tabular_details.php,
+ * graphical.php, filters.php): the title and dates, the inputs above the report, the table (Report_table) or the
+ * chart (Chartist, public/js/rpos-reports.js), the totals under it with "After tax" under Profit (17ace1a).
+ * Needs a database (Db, or any object with select/row/value), the shop's settings (AppConfig) and wording (Lang).
+ */
+final class Report_page
+{
+    private array $def;
+    private string $kind;
+    private Report_format $format;
+    private ?array $options = null;
+    /** the engine's own time for the last answer (ms), on the page as data-rpos-report-ms */
+    private ?float $engine_ms = null;
+
+    /**
+     * @param object $db modules/db Db
+     * @param array{db?: string, binary?: string, timeout?: int, snapshots?: string, now?: string} $engine tests: the
+     *   engine's database and binary, the snapshot folder, the time
+     */
+    public function __construct(private string $report, private object $db, private int $person_id, private array $engine = [])
+    {
+        $def = Report_catalog::get($report);
+        if ($def === null) {
+            throw new InvalidArgumentException('radiance-pos reports: no report ' . $report);
+        }
+        $this->def = $def;
+        $this->kind = (string) $def['kind'];
+        $this->format = Report_format::from_app_config();
+    }
+
+    // =========================================================================================================
+    // Inputs
+    // =========================================================================================================
+
+    private function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable($this->engine['now'] ?? 'now');
+    }
+
+    private function date_and_time(): bool
+    {
+        return AppConfig::get('date_or_time_format', '') !== '';
+    }
+
+    /** report_filter_options(): every list this report's inputs offer (the person's own locations only) */
+    public function options(): array
+    {
+        if ($this->options !== null) {
+            return $this->options;
+        }
+        $line = static fn (string $key): string => Lang::line($key);
+        $options = [];
+        $types = Report_filters::type_options($this->kind, AppConfig::enabled('invoice_enable'), AppConfig::enabled('work_order_enable'), $line);
+        if ($types !== []) {
+            $options['type'] = $types;
+        }
+        $module = Report_filters::location_module($this->kind);
+        if ($module !== null) {
+            $options['location'] = Report_filters::location_options($this->allowed_locations($module), Lang::line('reports_all'));
+        }
+        if (in_array($this->kind, ['discounts', 'specific_discount'], true)) {
+            $options['discount_type'] = ['0' => Lang::line('reports_discount_percent'), '1' => Lang::line('reports_discount_fixed')];
+        }
+        $entity = $this->def['entity'] ?? null;
+        if ($entity !== null) {
+            $options['entity'] = $this->entities($entity);
+        }
+        if ($this->kind === 'customer') {
+            $options['payment_type'] = array_map($line, Report_filters::PAYMENT_TYPES);
+        }
+        if ($this->kind === 'inventory') {
+            $options['item_count'] = array_map($line, Report_filters::ITEM_COUNTS);
+        }
+
+        return $this->options = $options;
+    }
+
+    /** Stock_location::get_allowed_locations($module): the person's locations of that module, not deleted */
+    private function allowed_locations(string $module): array
+    {
+        $out = [];
+        foreach ($this->db->select(
+            'SELECT DISTINCT s.location_id, s.location_name FROM {stock_locations} s
+             JOIN {permissions} p ON p.location_id = s.location_id
+             JOIN {grants} g ON g.permission_id = p.permission_id
+             WHERE g.person_id = :person AND p.permission_id LIKE :module AND s.deleted = 0 ORDER BY s.location_id',
+            ['person' => $this->person_id, 'module' => $module . '%']
+        ) as $row) {
+            $out[(int) $row['location_id']] = (string) $row['location_name'];
+        }
+
+        return $out;
+    }
+
+    /** The specific reports' first list: customers / employees / suppliers by name (their get_all()), or 0% .. 100% */
+    private function entities(string $entity): array
+    {
+        $out = [];
+        if ($entity === 'discount') {
+            for ($i = 0; $i <= 100; $i += 10) {
+                $out[(string) $i] = $i . '%';
+            }
+
+            return $out;
+        }
+        $sql = match ($entity) {
+            'customer' => 'SELECT p.person_id, p.first_name, p.last_name, c.company_name FROM {customers} c JOIN {people} p ON p.person_id = c.person_id WHERE c.deleted = 0 ORDER BY p.last_name, p.person_id',
+            'employee' => 'SELECT p.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0 ORDER BY p.last_name, p.person_id',
+            default => 'SELECT p.person_id, p.first_name, p.last_name, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.category = 0 AND s.deleted = 0 ORDER BY s.company_name, p.person_id',
+        };
+        foreach ($this->db->select($sql) as $row) {
+            $out[(string) $row['person_id']] = self::entity_name($entity, $row);
+        }
+
+        return $out;
+    }
+
+    /** "First Last [ Company ]" (customers), "Company (First Last)" (suppliers), "First Last" (employees) */
+    public static function entity_name(string $entity, array $row): string
+    {
+        $name = (string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? '');
+
+        return match ($entity) {
+            'customer' => $name . (isset($row['company_name']) ? ' [ ' . $row['company_name'] . ' ]' : ''),
+            'supplier' => (string) ($row['company_name'] ?? '') . ' (' . $name . ')',
+            default => $name,
+        };
+    }
+
+    /** @return array<string, string> */
+    public function defaults(): array
+    {
+        return Report_filters::defaults($this->kind, $this->options(), Report_filters::today($this->now(), $this->date_and_time()), (int) AppConfig::get('default_sales_discount_type', '0'));
+    }
+
+    /** The report's URL path for today (_open_report) */
+    public function default_path(): string
+    {
+        return Report_filters::path($this->report, $this->kind, $this->defaults());
+    }
+
+    /**
+     * The URL's values, checked
+     * @param list<string> $segments
+     * @return array<string, string>
+     */
+    public function values(array $segments): array
+    {
+        $checked = Report_filters::values($this->kind, $segments, $this->defaults(), $this->options(), $this->date_and_time());
+        if ($checked['error'] !== null) {
+            throw new Report_refusal(Lang::line($checked['error']), $checked['error'] === 'rpos_reports_location_refused' ? 403 : 400);
+        }
+
+        return $checked['values'];
+    }
+
+    // =========================================================================================================
+    // The engine
+    // =========================================================================================================
+
+    /**
+     * The engine's answer for these values (Reports::run: 2 threads, roll-ups on). A failure becomes a refusal
+     * with the person's wording; a report too large for PHP's memory a page saying so (the shutdown handler)
+     * @return array<string, mixed>
+     */
+    public function run(array $values): array
+    {
+        $params = Report_filters::engine_params($this->report, $this->kind, $values, $this->now()->format('Y-m-d H:i:s'));
+        self::room_for_big_answers();
+        try {
+            $answer = \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
+            $this->engine_ms = is_numeric($answer['timing_ms'] ?? null) ? (float) $answer['timing_ms'] : null;
+
+            return $answer;
+        } catch (\RuntimeException $e) {
+            error_log('radiance-pos reports ' . $this->report . ': ' . $e->getMessage());
+            throw new Report_refusal(self::failure_message($e->getMessage()), 503);
+        }
+    }
+
+    /** The person's wording of an engine failure (core/Reports.php's messages) */
+    public static function failure_message(string $message): string
+    {
+        $reason = match (true) {
+            str_contains($message, 'exec() is disabled') => Lang::line('rpos_reports_exec_disabled'),
+            str_contains($message, 'not installed'), str_contains($message, 'could not start') => Lang::line('rpos_reports_engine_missing'),
+            str_contains($message, 'no shop database') => Lang::line('rpos_reports_no_database'),
+            str_contains($message, 'took longer than') => Lang::line('rpos_reports_timeout', (string) \Radiance\Reports::TIMEOUT_SECONDS),
+            default => Lang::line('rpos_reports_engine_error', (string) preg_replace('/^radiance-pos reports: [a-z_]+ failed \(exit \d+\): /', '', $message)),
+        };
+
+        return Lang::line('rpos_reports_failed') . ' ' . $reason;
+    }
+
+    /**
+     * A detailed report of a big shop decodes to a few hundred MB in PHP (a year of hss: 323 MB): the limit is raised
+     * for the report (where the host allows it), and running out still ends in a page that says so
+     */
+    private static function room_for_big_answers(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+        $limit = self::bytes((string) ini_get('memory_limit'));
+        if ($limit !== -1 && $limit < 1536 * 1048576 && function_exists('ini_set')) {
+            @ini_set('memory_limit', '1536M');
+        }
+        register_shutdown_function(static function (): void {
+            $error = error_get_last();
+            if ($error === null || !in_array($error['type'], [E_ERROR, E_CORE_ERROR], true) || !str_contains((string) $error['message'], 'memory size')) {
+                return;
+            }
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+            if (!headers_sent()) {
+                http_response_code(507);
+                header('Content-Type: text/html; charset=utf-8');
+            }
+            echo '<!doctype html><html lang="' . rpos_e(Lang::code()) . '"><head><meta charset="utf-8"><title>' . rpos_t('module_reports') . '</title>'
+                . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '"><link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '"></head>'
+                . '<body id="ospos"><div class="tw-container"><div class="tw-alert tw-alert-danger" style="margin:24px 0">' . rpos_t('rpos_reports_too_large')
+                . '</div><p><a href="' . rpos_e(rpos_url('reports')) . '">' . rpos_t('module_reports') . '</a></p></div></body></html>';
+        });
+    }
+
+    private static function bytes(string $text): int
+    {
+        $text = trim($text);
+        if ($text === '' || $text === '-1') {
+            return -1;
+        }
+        $unit = strtolower(substr($text, -1));
+        $n = (int) $text;
+
+        return match ($unit) {
+            'g' => $n * 1073741824,
+            'm' => $n * 1048576,
+            'k' => $n * 1024,
+            default => $n,
+        };
+    }
+
+    // =========================================================================================================
+    // Pages
+    // =========================================================================================================
+
+    /** The title the layout puts in the window's title bar */
+    public function title_for_layout(): string
+    {
+        return Lang::line('module_reports');
+    }
+
+    /** The report's own title (the specific reports: the customer's, employee's or supplier's name, or "10% Discount Report") */
+    public function title(array $values): string
+    {
+        $entity = $this->def['entity'] ?? null;
+        if ($entity === null) {
+            return Lang::line((string) $this->def['title']);
+        }
+        $report = Lang::line('reports_report');
+        if ($entity === 'discount') {
+            return $values['entity'] . '% ' . Lang::line('reports_discount') . ' ' . $report;
+        }
+        $table = $entity === 'customer' ? '{customers}' : ($entity === 'employee' ? '{employees}' : '{suppliers}');
+        $company = $entity === 'employee' ? 'NULL AS company_name' : 'x.company_name';
+        $row = $this->db->row("SELECT p.first_name, p.last_name, $company FROM {people} p JOIN $table x ON x.person_id = p.person_id WHERE p.person_id = :id", ['id' => (int) $values['entity']]) ?? [];
+
+        return match ($entity) {
+            'supplier' => self::entity_name('supplier', $row) . ' ' . $report,
+            default => trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? '')) . ' ' . $report,
+        };
+    }
+
+    /** _get_subtitle_report(): the dates in the shop's format; Item ratings its week; the other inventory reports none */
+    public function subtitle(array $values): string
+    {
+        if ($this->report === 'inventory_rating') {
+            $now = $this->now();
+
+            return Lang::line('rpos_reports_rating_subtitle', $now->modify('-7 days')->format('Y-m-d'), $now->format('Y-m-d'));
+        }
+        if (!in_array('start', Report_filters::layout($this->kind), true)) {
+            return '';
+        }
+        $format = AppConfig::get('dateformat', 'm/d/Y') . ($this->date_and_time() ? ' ' . AppConfig::get('timeformat', 'h:i:s A') : '');
+        $show = static fn (string $d): string => date($format, strtotime($d) ?: 0);
+
+        return $show($values['start']) . ' - ' . $show($values['end']);
+    }
+
+    /**
+     * The whole page for a request's segments: the report, or (with the same title and inputs) what went wrong
+     * @param list<string> $segments
+     */
+    public function html(array $segments): string
+    {
+        try {
+            $values = $this->values($segments);
+        } catch (Report_refusal $e) {
+            http_response_code($e->status);
+
+            return $this->failure_html($this->defaults(), $e->getMessage(), $this->def['view'] === 'graphical');
+        }
+        try {
+            $answer = $this->run($values);
+        } catch (Report_refusal $e) {
+            http_response_code($e->status);
+
+            return $this->failure_html($values, $e->getMessage(), $this->def['view'] === 'graphical');
+        }
+        if ($this->def['view'] === 'graphical') {
+            return $this->graphical_html($values, $answer);
+        }
+        try {
+            [$token, $snapshot] = $this->keep($answer, $values);
+        } catch (Report_refusal $e) {
+            http_response_code($e->status);
+
+            return $this->failure_html($values, $e->getMessage(), false);
+        }
+        unset($answer);
+        $snapshot['_token'] = $token;
+
+        return $this->tabular_html($values, $snapshot);
+    }
+
+    /**
+     * The answer kept for its page (Report_snapshot); a cache folder that cannot be written is a refusal with a reason
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function keep(array $answer, array $values): array
+    {
+        try {
+            return $this->snapshots()->save($answer, $this->meta($values, $answer));
+        } catch (\RuntimeException $e) {
+            error_log('radiance-pos reports ' . $this->report . ': ' . $e->getMessage());
+            throw new Report_refusal(Lang::line('rpos_reports_failed') . ' ' . $e->getMessage(), 503);
+        }
+    }
+
+    private function snapshots(): Report_snapshot
+    {
+        return new Report_snapshot($this->engine['snapshots'] ?? Report_snapshot::default_dir());
+    }
+
+    private function meta(array $values, array $answer): array
+    {
+        return [
+            'report' => $this->report,
+            'person' => $this->person_id,
+            'values' => $values,
+            'path' => Report_filters::path($this->report, $this->kind, $values),
+            'any_rewards' => !empty($answer['rewards']),
+        ];
+    }
+
+    /**
+     * A snapshot of this person for this report, with its token
+     * @return array<string, mixed>|null
+     */
+    public function load_snapshot(mixed $token): ?array
+    {
+        $snapshot = $this->snapshots()->load($token, $this->person_id);
+        if ($snapshot === null || ($snapshot['_meta']['report'] ?? '') !== $this->report) {
+            return null;
+        }
+        $snapshot['_token'] = (string) $token;
+
+        return $snapshot;
+    }
+
+    /**
+     * The report again from the engine, kept as a new snapshot (a rows request whose snapshot is gone, or a refresh
+     * after the sale or receiving was edited from the report)
+     * @param list<string> $segments
+     */
+    public function snapshot_for(array $segments): array
+    {
+        $values = $this->values($segments);
+        $answer = $this->run($values);
+        [$token, $snapshot] = $this->keep($answer, $values);
+        $snapshot['_token'] = $token;
+
+        return $snapshot;
+    }
+
+    private function table(array $snapshot): Report_table
+    {
+        $line = static fn (string $key): string => Lang::line($key);
+        $locations = [];
+        if (!empty($this->def['location_columns'])) {
+            foreach (is_array($snapshot['locations'] ?? null) ? $snapshot['locations'] : [] as $id => $name) {
+                $locations[(string) $id] = (string) $name;
+            }
+        }
+        $columns = Report_table::resolve($this->def['columns'], $snapshot['columns'] ?? [], $line, $locations);
+        $details = null;
+        if (isset($this->def['details'])) {
+            $by_key = [];
+            foreach ($snapshot['detail_columns'] ?? [] as $column) {
+                $by_key[(string) $column['key']] = $column;
+            }
+            $details = [];
+            foreach ($this->def['details'] as [$key, $title]) {
+                $details[] = ['key' => $key, 'title_text' => Lang::line($title), 'engine' => $by_key[$key] ?? ['key' => $key, 'kind' => 'text']]
+                    + ($key === 'quantity' && isset($by_key['receiving_quantity']) ? ['pack_engine' => $by_key['receiving_quantity']] : []);
+            }
+            if (isset($this->def['attributes'])) {
+                foreach ($this->attribute_definitions((int) $this->def['attributes']) as $id => $name) {
+                    $details[] = ['key' => 'attribute_' . $id, 'attribute' => (string) $id, 'title_text' => $name, 'engine' => ['key' => 'attribute_' . $id, 'kind' => 'text']];
+                }
+            }
+        }
+        $edit = null;
+        if (($this->def['edit'] ?? null) === 'sales' && Grants::has($this->db, $this->person_id, 'reports_sales')) {
+            $edit = static fn (array $row): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $row['id']), Lang::line('sales_update'), '<span class="glyphicon glyphicon-edit"></span>',
+                ['submit' => Lang::line('common_submit')] + ((int) ($row['sale_status'] ?? 0) === 2 ? ['restore' => Lang::line('common_restore')] : ['delete' => Lang::line('common_delete')]), 'a', 'modal-dlg print_hide');
+        } elseif (($this->def['edit'] ?? null) === 'receivings' && Grants::has($this->db, $this->person_id, 'reports_receivings')) {
+            $edit = static fn (array $row): string => Table_list::dialog_link(rpos_url('receivings/edit/' . (int) $row['id']), Lang::line('receivings_update'), '<span class="glyphicon glyphicon-edit"></span>',
+                ['submit' => Lang::line('common_submit'), 'delete' => Lang::line('common_delete')], 'a', 'modal-dlg print_hide');
+        }
+
+        return new Report_table([
+            'id' => 'report_' . $this->report,
+            'url' => rpos_url('reports/rows'),
+            'export_url' => rpos_url('reports/export'),
+            'storage_key' => (string) $this->person_id,
+            'page_size' => (int) AppConfig::get('lines_per_page', '25'),
+            'columns' => $columns,
+            'details' => $details,
+            'edit' => $edit,
+            'no_rows' => Lang::line('reports_no_reports_to_display'),
+            'rewards' => AppConfig::enabled('customer_reward_enable'),
+            'any_rewards' => !empty($snapshot['_meta']['any_rewards']),
+            'uniqueid' => isset($this->def['details']) || $this->report === 'specific_supplier' ? 'id' : '',
+        ], $this->format);
+    }
+
+    /** Attribute::get_definitions_by_flags(): the attributes a detailed report shows after its lines' columns */
+    private function attribute_definitions(int $flag): array
+    {
+        $out = [];
+        foreach ($this->db->select("SELECT definition_id, definition_name FROM {attribute_definitions} WHERE (definition_flags & $flag) <> 0 AND deleted = 0 AND definition_type <> 'GROUP' ORDER BY definition_id") as $row) {
+            $out[(int) $row['definition_id']] = (string) $row['definition_name'];
+        }
+
+        return $out;
+    }
+
+    /** One page of the table's rows from a snapshot */
+    private function table_page(Report_table $table, array $snapshot, array $get): array
+    {
+        $page = $table->page($snapshot['rows'] ?? [], $get);
+        $page['details'] = [];
+        if (isset($this->def['details'])) {
+            $ids = array_map(static fn (array $r): string => (string) ($r['id'] ?? ''), $page['rows']);
+            $page['details'] = $this->snapshots()->details((string) $snapshot['_token'], $snapshot, $ids);
+        }
+
+        return $page;
+    }
+
+    private function tabular_html(array $values, array $snapshot): string
+    {
+        $table = $this->table($snapshot);
+        $page = $this->table_page($table, $snapshot, $_GET);
+        $hidden = ['snapshot' => (string) $snapshot['_token'], 'path' => (string) $snapshot['_meta']['path']];
+        $html = $this->head_html($values)
+            . '<div id="table_holder" class="radiance-report-table">' . $table->render($this->filters_html($values), $hidden, $page) . '</div>'
+            . $this->summary_html($snapshot, 'report_summary', false)
+            . $this->default_columns_script($table);
+
+        return $this->wrap($html, $values);
+    }
+
+    /** The rows request's answer: the body, the state, and (out of band) the new snapshot's token and totals */
+    public function rows_html(array $snapshot, array $get, bool $fresh): string
+    {
+        $table = $this->table($snapshot);
+        $html = $table->rows_response($this->table_page($table, $snapshot, $get));
+        if ($fresh) {
+            $html .= '<input type="hidden" name="snapshot" id="' . $table->id() . '-snapshot" value="' . rpos_e((string) $snapshot['_token']) . '" hx-swap-oob="true">'
+                . $this->summary_html($snapshot, 'report_summary', true);
+        }
+
+        return $html;
+    }
+
+    /**
+     * Every row in the order asked, the columns the person shows ($get['columns'], else the visible ones), as the
+     * page prints them
+     * @return array{0: list<string>, 1: iterable<list<string>>}
+     */
+    public function export_rows(array $snapshot, array $get): array
+    {
+        $table = $this->table($snapshot);
+        $columns = $this->shown_columns($table, $get);
+        $rows = $snapshot['rows'] ?? [];
+        $state = $table->state($get, count($rows));
+        $positions = $table->order($rows, $state);
+        $titles = array_map(static fn (array $c): string => (string) $c['title_text'], $columns);
+        $lines = (static function () use ($positions, $rows, $columns, $table): Generator {
+            foreach ($positions as $p) {
+                $line = [];
+                foreach ($columns as $column) {
+                    $line[] = $table->cell($column, $rows[$p]);
+                }
+                yield $line;
+            }
+        })();
+
+        return [$titles, $lines];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function shown_columns(Report_table $table, array $get): array
+    {
+        $wanted = is_string($get['columns'] ?? null) && $get['columns'] !== '' ? explode(',', $get['columns']) : null;
+
+        return array_values(array_filter($table->columns(), static fn (array $c): bool => $wanted === null ? (bool) $c['visible'] : in_array($c['key'], $wanted, true)));
+    }
+
+    /** The table to print: every row in the order asked, the columns shown, the totals; prints itself */
+    public function printable_html(array $snapshot, array $get): string
+    {
+        $values = $snapshot['_meta']['values'] ?? $this->defaults();
+        [$titles, $lines] = $this->export_rows($snapshot, $get);
+        $e = static fn (string $t): string => rpos_e($t);
+        ob_start(); ?>
+<!doctype html>
+<html lang="<?= $e(Lang::code()) ?>" id="ospos">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $e(AppConfig::get('company') . ' | ' . $this->title($values)) ?></title>
+    <link rel="stylesheet" href="<?= rpos_asset('css/radiance-base.css') ?>">
+    <link rel="stylesheet" href="<?= rpos_asset('css/tailwind.css') ?>">
+    <link rel="stylesheet" href="<?= rpos_asset('css/rpos-reports.css') ?>">
+</head>
+<body class="rpos-report-print">
+    <div class="wrapper"><div class="tw-container">
+    <p class="rpos-report-print-company"><?= $e(AppConfig::get('company')) ?></p>
+    <div id="page_title"><?= $e($this->title($values)) ?></div>
+    <div id="page_subtitle"><?= $e($this->subtitle($values)) ?></div>
+    <table class="table table-bordered rpos-report-print-table">
+        <thead><tr><?php foreach ($titles as $title) : ?><th><?= $e($title) ?></th><?php endforeach; ?></tr></thead>
+        <tbody>
+        <?php foreach ($lines as $line) : ?>
+            <tr><?php foreach ($line as $cell) : ?><td><?= $e($cell) ?></td><?php endforeach; ?></tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?= $this->summary_html($snapshot, 'report_summary', false) ?>
+    <p class="print_hide rpos-report-print-actions"><button type="button" class="tw-btn tw-btn-info tw-btn-sm" onclick="window.print()"><?= rpos_t('common_print') ?></button></p>
+    </div></div>
+    <script>window.addEventListener('load', function () { window.print(); });</script>
+</body>
+</html>
+        <?php
+
+        return (string) ob_get_clean();
+    }
+
+    private function graphical_html(array $values, array $answer): string
+    {
+        $chart = $this->def['chart'];
+        $data = $answer['chart'] ?? ['type' => $chart['type'], 'labels' => [], 'series' => []];
+        $config = [
+            'type' => (string) ($data['type'] ?? $chart['type']),
+            'labels' => $data['labels'] ?? [],
+            'series' => $data['series'] ?? [],
+            'x_title' => isset($chart['labels_x']) ? Lang::line($chart['labels_x']) : '',
+            'y_title' => isset($chart['labels_y']) ? Lang::line($chart['labels_y']) : '',
+            'currency' => (bool) $chart['currency'],
+            'symbol' => AppConfig::get('currency_symbol', '₱'),
+        ];
+        $html = $this->head_html($values)
+            . '<div class="rpos-report-filters-box" id="report_filters_box" data-rpos-table="report_filters_box">' . $this->filters_html($values) . '</div>'
+            . '<div class="ct-chart" id="chart1" data-rpos-report-chart></div>'
+            . $this->summary_html($answer, 'chart_report_summary', false)
+            . '<script type="application/json" id="rpos-report-chart">' . json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . '</script>';
+
+        return $this->wrap($html, $values, true);
+    }
+
+    private function failure_html(array $values, string $message, bool $graphical): string
+    {
+        $html = $this->head_html($values)
+            . '<div class="rpos-report-filters-box" id="report_filters_box" data-rpos-table="report_filters_box">' . $this->filters_html($values) . '</div>'
+            . '<div class="tw-alert tw-alert-danger rpos-report-failed" role="alert" data-rpos-report-failed>' . rpos_e($message) . '</div>';
+
+        return $this->wrap($html, $values, $graphical);
+    }
+
+    private function head_html(array $values): string
+    {
+        return '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+            . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->subtitle($values)) . '</div>';
+    }
+
+    /** The page's stylesheets and scripts around its content (the dialogs' own scripts where the report edits) */
+    private function wrap(string $html, array $values, bool $chart = false): string
+    {
+        $head = '<link rel="stylesheet" href="' . rpos_asset('css/rpos-reports.css') . '">';
+        $tail = '';
+        if ($chart) {
+            // Chartist's and its tooltip's rules as RadOSPOS's dist/opensourcepos.min.css has them (labels 1.2rem)
+            $head .= '<link rel="stylesheet" href="' . rpos_asset('js/lib/chartist.min.css') . '">';
+            foreach (['chartist.min.js', 'chartist-plugin-axistitle.min.js', 'chartist-plugin-pointlabels.min.js', 'chartist-plugin-tooltip.min.js', 'chartist-plugin-barlabels.min.js'] as $file) {
+                $tail .= '<script src="' . rpos_asset('js/lib/' . $file) . '" defer></script>';
+            }
+        }
+        if (($this->def['edit'] ?? null) === 'sales') {
+            $head .= '<link rel="stylesheet" href="' . rpos_asset('css/rpos-sales.css') . '">';
+            $tail .= '<script src="' . rpos_asset('js/rpos-sales-manage.js') . '" defer></script>';
+        } elseif (($this->def['edit'] ?? null) === 'receivings') {
+            $head .= '<link rel="stylesheet" href="' . rpos_asset('css/rpos-receivings.css') . '">';
+            $tail .= '<script src="' . rpos_asset('js/rpos-receivings.js') . '" defer></script>';
+        }
+        $tail .= '<script src="' . rpos_asset('js/rpos-reports.js') . '" defer></script>';
+
+        $ms = $this->engine_ms !== null ? ' data-rpos-report-ms="' . round($this->engine_ms, 1) . '"' : '';
+
+        return $head . '<div class="rpos-report-page" data-rpos-report-page="' . rpos_e($this->report) . '"' . $ms . '>' . $html . '</div>' . $tail;
+    }
+
+    /**
+     * The totals under the report (tabular.php / tabular_details.php / graphical.php): each summary figure, and under
+     * Profit the smaller After tax figure as the engine gives it (none where the page printed none)
+     */
+    private function summary_html(array $answer, string $id, bool $oob): string
+    {
+        $summary = is_array($answer['summary'] ?? null) ? $answer['summary'] : [];
+        $html = '<div id="' . $id . '" class="radiance-report-stats"' . ($oob ? ' hx-swap-oob="true"' : '') . '>';
+        foreach ($answer['summary_columns'] ?? [] as $column) {
+            $key = (string) $column['key'];
+            if ($key === 'profit_after_tax' || !array_key_exists($key, $summary)) {
+                continue;
+            }
+            $html .= '<div class="radiance-stat"><span class="radiance-stat-label">' . rpos_t('reports_' . $key) . '</span><span class="radiance-stat-value">'
+                . rpos_e($this->format->summary($column, $summary[$key])) . '</span>';
+            if ($key === 'profit' && isset($summary['profit_after_tax'])) {
+                $after = ['key' => 'profit_after_tax', 'kind' => 'money', 'scale' => (int) ($column['scale'] ?? 2), 'format' => 'currency'];
+                foreach ($answer['summary_columns'] as $c) {
+                    if ($c['key'] === 'profit_after_tax') {
+                        $after = $c;
+                    }
+                }
+                $html .= '<span class="radiance-stat-sub">' . rpos_t('radiance_profit_after_tax') . ' ' . rpos_e($this->format->summary($after, $summary['profit_after_tax'])) . '</span>';
+            }
+            $html .= '</div>';
+        }
+
+        return $html . '</div>';
+    }
+
+    /**
+     * The report's inputs above it (views/reports/filters.php): the date range with OSPOS's presets, then each list,
+     * holding this report's values; changing one opens the report with it (public/js/rpos-reports.js builds the URL
+     * from the layout). One stock location: no location list, as RadOSPOS.
+     */
+    private function filters_html(array $values): string
+    {
+        $visible = Report_filters::visible($this->kind);
+        if ($visible === []) {
+            return '';
+        }
+        $options = $this->options();
+        $entity_label = ['customer' => 'reports_customer', 'employee' => 'reports_employee', 'supplier' => 'reports_supplier', 'discount' => 'reports_discount'];
+        $labels = [
+            'type' => Lang::line($this->kind === 'receivings' ? 'reports_receiving_type' : 'reports_sale_type'),
+            'entity' => isset($this->def['entity']) ? Lang::line($entity_label[$this->def['entity']]) : '',
+            'discount_type' => Lang::line('reports_discount_type'),
+            'payment_type' => Lang::line('reports_payment_type'),
+            'location' => Lang::line('reports_stock_location'),
+            'item_count' => Lang::line('reports_item_count'),
+        ];
+        $html = '<form id="report_filters" class="radiance-report-filters print_hide" onsubmit="return false" aria-label="' . rpos_t('reports_report_input') . '"'
+            . ' data-rpos-report-filters data-base="' . rpos_e(rpos_url('reports/' . $this->report)) . '"'
+            . ' data-layout="' . rpos_e((string) json_encode(Report_filters::layout($this->kind))) . '"'
+            . ' data-values="' . rpos_e((string) json_encode($values, JSON_UNESCAPED_UNICODE)) . '">';
+        foreach ($visible as $name) {
+            if ($name === 'dates') {
+                $html .= '<div class="radiance-report-filter radiance-report-filter-dates"><label for="daterangepicker">' . rpos_t('reports_date_range') . '</label>'
+                    . $this->date_range($values['start'], $values['end']) . '</div>';
+            } elseif ($name === 'location' && count($options['location'] ?? []) <= 2) {
+                continue;
+            } elseif (!empty($options[$name])) {
+                $html .= '<div class="radiance-report-filter"><label for="report_filter_' . $name . '">' . rpos_e($labels[$name]) . '</label>'
+                    . '<select name="' . $name . '" id="report_filter_' . $name . '" class="tw-input tw-input-sm" data-rpos-local="1">';
+                foreach ($options[$name] as $value => $text) {
+                    $html .= '<option value="' . rpos_e((string) $value) . '"' . ((string) $value === (string) ($values[$name] ?? '') ? ' selected="selected"' : '') . '>' . rpos_e($text) . '</option>';
+                }
+                $html .= '</select></div>';
+            }
+        }
+
+        return $html . '</form>';
+    }
+
+    /**
+     * The date range field (modules/table's, as Daily Sales has it: OSPOS's preset ranges and a custom From / To);
+     * with the shop reporting by date and time the ranges run from 00:00:00 to 23:59:59 and From / To take a time
+     */
+    private function date_range(string $start, string $end): string
+    {
+        $with_time = $this->date_and_time();
+        $format = AppConfig::get('dateformat', 'm/d/Y') . ($with_time ? ' ' . AppConfig::get('timeformat', 'h:i:s A') : '');
+        $show = static fn (string $d): string => date($format, strtotime($d) ?: 0);
+        $ranges = [];
+        foreach (Items_list::date_ranges($this->now()->setTime(0, 0), (int) AppConfig::get('financial_year', '1')) as $key => [$from, $to]) {
+            $ranges[Lang::line($key)] = $with_time ? [$from . ' 00:00:00', $to . ' 23:59:59'] : [$from, $to];
+        }
+        $input = static fn (string $v): string => $with_time ? str_replace(' ', 'T', $v) : $v;
+        $type = $with_time ? 'datetime-local" step="1' : 'date';
+        $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e(AppConfig::get('dateformat', 'm/d/Y')) . '">'
+            . '<input type="text" name="daterangepicker" value="' . rpos_e($show($start) . ' - ' . $show($end)) . '" class="tw-input tw-input-sm" id="daterangepicker" readonly data-toggle="dropdown" data-rpos-local="1" aria-haspopup="true" aria-expanded="false" aria-label="' . rpos_t('reports_date_range') . '">'
+            . '<input type="hidden" name="start_date" value="' . rpos_e($start) . '" data-rpos-start data-rpos-local="1">'
+            . '<input type="hidden" name="end_date" value="' . rpos_e($end) . '" data-rpos-end data-rpos-local="1">'
+            . '<div class="dropdown-menu daterangepicker rpos-daterange-menu"><div class="ranges"><ul class="rpos-daterange-ranges">';
+        foreach ($ranges as $label => [$from, $to]) {
+            $active = $from === $start && $to === $end ? ' class="active"' : '';
+            $html .= '<li' . $active . '><button type="button" data-start="' . rpos_e($from) . '" data-end="' . rpos_e($to) . '" data-label="' . rpos_e($show($from) . ' - ' . $show($to)) . '">' . rpos_e($label) . '</button></li>';
+        }
+        $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul></div>'
+            . '<div class="rpos-daterange-custom" hidden>'
+            . '<label>' . rpos_t('datepicker_from') . ' <input type="' . $type . '" class="tw-input tw-input-sm" value="' . rpos_e($input($start)) . '" data-rpos-from data-rpos-local="1"></label>'
+            . '<label>' . rpos_t('datepicker_to') . ' <input type="' . $type . '" class="tw-input tw-input-sm" value="' . rpos_e($input($end)) . '" data-rpos-to data-rpos-local="1"></label>'
+            . '<div class="rpos-daterange-buttons"><button type="button" class="tw-btn tw-btn-sm" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button>'
+            . '<button type="button" class="tw-btn tw-btn-info tw-btn-sm" data-rpos-apply>' . rpos_t('datepicker_apply') . '</button></div>'
+            . '</div></div></div>';
+
+        return $html;
+    }
+
+    /**
+     * Comments starts hidden (8496173): before modules/table's script reads the column choices, a column hidden by
+     * default that the person never chose is written as hidden (localStorage[employee]["rpos-table:<list>"][field])
+     */
+    private function default_columns_script(Report_table $table): string
+    {
+        $hidden = [];
+        foreach ($table->columns() as $column) {
+            if (!$column['visible']) {
+                $hidden[] = $column['key'];
+            }
+        }
+        if ($hidden === []) {
+            return '';
+        }
+
+        return '<script>(function () { try { var key = ' . json_encode((string) $this->person_id) . ', list = ' . json_encode('rpos-table:' . $table->id())
+            . ', hidden = ' . json_encode($hidden) . '; var all = JSON.parse(localStorage.getItem(key) || "{}"); all[list] = all[list] || {};'
+            . ' hidden.forEach(function (f) { if (!(f in all[list])) { all[list][f] = false; } }); localStorage.setItem(key, JSON.stringify(all)); } catch (e) {} })();</script>';
+    }
+}
