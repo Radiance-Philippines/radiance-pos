@@ -281,7 +281,7 @@ final class Table_list
                         <td class="bs-checkbox print_hide" style="width: 36px; " data-card="select"><label><input data-index="<?= (int) $index ?>" name="ids[]" value="<?= $key ?>" type="checkbox" aria-label="<?= $key ?>"><span></span></label></td>
                         <?php endif; ?>
                         <?php foreach ($this->columns as $field => $column) : ?>
-                        <td class="<?= rpos_e($column['class']) ?>" data-col="<?= rpos_e($field) ?>"<?= $column['card'] !== null ? ' data-card="' . rpos_e((string) $column['card']) . '"' : '' ?>><?= ($column['value'])($row) ?></td>
+                        <td class="<?= rpos_e($column['class']) ?>" data-col="<?= rpos_e($field) ?>"<?= $column['card'] !== null ? ' data-card="' . rpos_e((string) $column['card']) . '"' : ' data-label="' . rpos_e($column['title']) . '"' ?>><?= ($column['value'])($row) ?></td>
                         <?php endforeach; ?>
                         <?php if ($this->card_line !== null) : ?>
                         <td class="rpos-card-line" data-card="line" aria-hidden="true"><?= ($this->card_line)($row) ?></td>
@@ -340,7 +340,7 @@ final class Table_list
     <div class="fixed-table-pagination" style="display: block;">
         <div class="pull-left pagination-detail">
             <span class="pagination-info"><?= rpos_e($info) ?></span>
-            <?php if ($total > $sizes[0]) : /* smartDisplay: no page-size menu when everything fits the smallest page */ ?>
+            <?php /* the page-size menu always shows, as on RadOSPOS (even "25 rows per page" with 4 rows) */ ?>
             <div class="page-list"><?= rpos_e($before) ?><div class="btn-group dropdown dropup">
                 <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <span class="page-size"><?= $limit ?></span>
@@ -352,7 +352,6 @@ final class Table_list
                     <?php endforeach; ?>
                 </ul>
             </div><?= rpos_e($after) ?></div>
-            <?php endif; ?>
         </div>
         <?php if ($pages > 1) : ?>
         <div class="pull-right pagination">
