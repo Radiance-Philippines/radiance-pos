@@ -1,0 +1,51 @@
+/*
+ * The barcode sheet (modules/barcodes/views/sheet.php): RadOSPOS public/css/barcode_font.css (the barcode fonts, by the
+ * body's "font_<file name>" class) and print rules. Nothing else: the sheet keeps the browser's own table layout,
+ * as RadOSPOS's page does.
+ *
+ * Fonts (public/fonts, copied from RadOSPOS): SansationLight.ttf (Bernd Montag, free to use and distribute),
+ * b-de-bonita-shadow.ttf (SIL Open Font License 1.1). Arial.ttf is NOT copied: Monotype's licence does not allow
+ * passing it on; "Arial" is the device's own (every Windows PC, Mac, iPhone and iPad has it), then the
+ * metric-compatible Liberation Sans / Arimo. RadOSPOS's JUNEBUG has no file (its own CSS named one that was never
+ * shipped), so it is the device's own too.
+ */
+@font-face {
+    font-family: 'SansationLight';
+    src: local('SansationLight'), url('../fonts/SansationLight.ttf') format('truetype');
+}
+.font_SansationLight { font-family: 'SansationLight' !important; }
+
+@font-face {
+    font-family: 'Arial';
+    src: local('Arial'), local('ArialMT');
+}
+.font_Arial { font-family: 'Arial', 'Liberation Sans', 'Arimo', 'Helvetica Neue', Helvetica, sans-serif !important; }
+
+@font-face {
+    font-family: 'JUNEBUG';
+    src: local('JUNEBUG');
+}
+.font_JUNEBUG { font-family: 'JUNEBUG' !important; }
+
+@font-face {
+    font-family: 'b-de-bonita-shadow';
+    src: local('B de bonita'), url('../fonts/b-de-bonita-shadow.ttf') format('truetype');
+}
+.font_b-de-bonita-shadow { font-family: 'b-de-bonita-shadow' !important; }
+
+/* a sheet of labels: white paper, black ink, also when the device is in dark mode */
+html { color-scheme: light; background: #fff; color: #000; }
+
+/* a label whose value the barcode type cannot hold (RadOSPOS stopped the page, or drew spaces) */
+.rpos-barcode-error { display: inline-block; max-width: 250px; padding: 4px 6px; color: #b91c1c; border: 1px dashed #b91c1c; }
+
+/* screen only: an item whose new item number another item already has */
+.rpos-barcodes-note { margin: 0 0 8px; padding: 6px 10px; font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif; color: #92400e; background: #fffbeb; border: 1px solid #fde68a; border-radius: 6px; }
+.rpos-barcodes-note p { margin: 0; }
+
+@media print {
+    .rpos-barcodes-note { display: none; }
+    /* a label is never split over two pages */
+    tr, td, .rpos-label { break-inside: avoid; page-break-inside: avoid; }
+    .rpos-barcode { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
