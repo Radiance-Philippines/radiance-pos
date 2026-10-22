@@ -1,0 +1,120 @@
+<?php
+/*
+ * The receivings receipt (RadOSPOS views/receivings/receipt.php): Print and back to the receiving screen, plus Update
+ * (the Edit dialog, with Delete) for reports_receivings; print_hide keeps them off the paper. The shop, "Receivings
+ * Receipt", the time, the supplier, RECV n, the reference, the employee, then each line at its SRP with "qty [location]
+ * x pack" and its total, the receiving's total, and the payment (not for a requisition). Every line is printed: a
+ * return's or a requisition's negative lines too (DECISIONS Q6; RadOSPOS left them out but counted them in the
+ * total). With "Print After Sale" the browser prints at once, then goes back to the receiving screen.
+ */
+use Radiance\Pos\Line;
+
+$r = $receipt;
+$d = $r['display'];
+$receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block phone:tw-w-full phone:tw-px-1.5';
+?>
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
+
+<div class="rpos-receipt-page rpos-recv-receipt" id="rpos-receipt-page" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
+     data-autoreturn="<?php echo (int) $r['autoreturn']; ?>" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>" data-receiving-id="<?php echo (int) $r['receiving_id']; ?>">
+    <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_40%]" id="control_buttons" style="text-align:right">
+        <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
+        <a href="<?php echo rpos_url('receivings'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-save">&nbsp;</span><?php echo rpos_t('receivings_register'); ?></a>
+        <?php if ($r['can_edit']) : ?>
+            <?php echo str_replace('<a href=', '<a id="show_edit_button" href=', Table_list::dialog_link(
+                rpos_url('receivings/edit/' . (int) $r['receiving_id']),
+                \Radiance\Lang::line('receivings_update'),
+                '<span class="glyphicon glyphicon-edit">&nbsp;</span>' . rpos_t('receivings_update'),
+                ['submit' => \Radiance\Lang::line('common_submit'), 'delete' => \Radiance\Lang::line('common_delete')],
+                'a',
+                $receipt_btn
+            )); ?>
+        <?php endif; ?>
+    </div>
+
+    <div id="receipt_wrapper" class="phone:tw-px-3">
+        <div id="receipt_header">
+            <?php if ($r['logo'] !== '') : ?>
+                <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>
+            <?php endif; ?>
+            <?php if ($r['show_company']) : ?>
+                <div id="company_name"><?php echo rpos_e($r['company']); ?></div>
+            <?php endif; ?>
+            <div id="company_address"><?php echo nl2br(rpos_e($r['address'])); ?></div>
+            <div id="company_phone"><?php echo rpos_e($r['phone']); ?></div>
+            <div id="sale_receipt"><?php echo rpos_t('receivings_receipt'); ?></div>
+            <div id="sale_time"><?php echo rpos_e($r['time']); ?></div>
+        </div>
+
+        <div id="receipt_general_info">
+            <?php if ($r['supplier'] !== null) : ?>
+                <div id="customer"><?php echo rpos_e(\Radiance\Lang::line('suppliers_supplier') . ': ' . $r['supplier']); ?></div>
+            <?php endif; ?>
+            <div id="sale_id"><?php echo rpos_e(\Radiance\Lang::line('receivings_id') . ': ' . $r['number']); ?></div>
+            <?php if ($r['reference'] !== '') : ?>
+                <div id="reference"><?php echo rpos_e(\Radiance\Lang::line('receivings_reference') . ': ' . $r['reference']); ?></div>
+            <?php endif; ?>
+            <div id="employee"><?php echo rpos_e(\Radiance\Lang::line('employees_employee') . ': ' . $r['employee']); ?></div>
+        </div>
+
+        <table id="receipt_items">
+            <tr>
+                <th style="width:40%;"><?php echo rpos_t('items_item'); ?></th>
+                <th style="width:20%;"><?php echo rpos_t('common_price'); ?></th>
+                <th style="width:20%;"><?php echo rpos_t('sales_quantity'); ?></th>
+                <th style="width:15%;text-align:right;"><?php echo rpos_t('sales_total'); ?></th>
+            </tr>
+            <?php foreach ($r['lines'] as $item) : ?>
+                <tr>
+                    <td><?php echo rpos_e($item['name']); ?></td>
+                    <td><?php echo rpos_e($item['srp']); ?></td>
+                    <td><?php echo rpos_e($item['quantity'] . ($r['show_locations'] ? '  [' . $item['location'] . ']' : '')); ?>&nbsp;&nbsp;&nbsp;x <?php echo rpos_e($item['pack']); ?></td>
+                    <td><div class="total-value"><?php echo rpos_e($item['total']); ?></div></td>
+                </tr>
+                <tr>
+                    <td><?php echo rpos_e($item['serialnumber']); ?></td>
+                </tr>
+                <?php if ($item['discount']->gt(0)) : ?>
+                    <tr>
+                        <?php if ($item['discount_type'] === Line::FIXED) : ?>
+                            <td colspan="3" class="discount"><?php echo rpos_e($d->currency($item['discount']) . ' ' . \Radiance\Lang::line('sales_discount')); ?></td>
+                        <?php else : ?>
+                            <td colspan="3" class="discount"><?php echo rpos_e($d->decimals($item['discount']) . ' ' . \Radiance\Lang::line('sales_discount_included')); ?></td>
+                        <?php endif; ?>
+                    </tr>
+                <?php endif; ?>
+            <?php endforeach; ?>
+            <tr>
+                <td colspan="3" style="text-align:right;border-top:2px solid #000000;"><?php echo rpos_t('sales_total'); ?></td>
+                <td style="border-top:2px solid #000000;"><div class="total-value"><?php echo rpos_e($r['total']); ?></div></td>
+            </tr>
+            <?php if ($r['show_payment']) : ?>
+                <tr>
+                    <td colspan="3" style="text-align:right;"><?php echo rpos_t('sales_payment'); ?></td>
+                    <td><div class="total-value"><?php echo rpos_e($r['payment_type']); ?></div></td>
+                </tr>
+                <?php if ($r['amount_change'] !== null) : ?>
+                    <tr>
+                        <td colspan="3" style="text-align:right;"><?php echo rpos_t('sales_amount_tendered'); ?></td>
+                        <td><div class="total-value"><?php echo rpos_e((string) $r['amount_tendered']); ?></div></td>
+                    </tr>
+                    <tr>
+                        <td colspan="3" style="text-align:right;"><?php echo rpos_t('sales_change_due'); ?></td>
+                        <td><div class="total-value"><?php echo rpos_e($r['amount_change']); ?></div></td>
+                    </tr>
+                <?php endif; ?>
+            <?php endif; ?>
+        </table>
+
+        <div id="sale_return_policy"><?php echo nl2br(rpos_e($r['return_policy'])); ?></div>
+
+        <div id="barcode">
+            <?php echo $r['barcode']; ?><br>
+            <?php echo rpos_e($r['number']); ?>
+        </div>
+    </div>
+</div>
+
+<?php echo $dialog_html ?? ''; ?>
+
+<script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>

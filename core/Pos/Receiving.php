@@ -8,7 +8,12 @@ namespace Radiance\Pos;
  * packs x pack size to the stock and writes the inventory row "RECV n".
  *
  * A line is an array: line, item_id, item_location, description, serialnumber, expiration, quantity (Num),
- * discount (Num|null), discount_type, cost (Num), srp (Num), receiving_quantity (Num), total (Num).
+ * discount (Num|null), discount_type, in_stock (Num), cost (Num), srp (Num), receiving_quantity (Num), total (Num).
+ *
+ * Besides the golden master's flow (receive, return, kits): the requisition (Receivings::requisition_complete: each
+ * line moves from the stock source to the destination), the reprint of a saved receiving (Receivings::receipt) and,
+ * after a save, what each line did to the item ($saved: the prices before and after, the quantity received), from
+ * which the receivings module writes RadOSPOS's notices in the same transaction.
  */
 final class Receiving
 {
@@ -18,7 +23,16 @@ final class Receiving
     public int $supplier_id = -1;
     public string $comment = '';
     public ?string $reference = null;
+    /** the stock source (Receiving_lib::get_stock_source): where lines are received, or taken from in a requisition */
     public int $location = 1;
+    /** the stock destination of a requisition (Receiving_lib::get_stock_destination) */
+    public int $destination = 1;
+    /**
+     * What the last save did, per line in cart order: item_id, location, name, received (Num: packs x pack size),
+     * cost_before, srp_before, cost, srp (Num), prices_changed (bool)
+     * @var list<array<string, mixed>>
+     */
+    public array $saved = [];
 
     private Shop $shop;
     private Display $display;
@@ -162,6 +176,74 @@ final class Receiving
         return $page;
     }
 
+    /**
+     * Receivings::requisition_complete(): from the stock source to the destination, each line becomes two, + its
+     * quantity at the destination and - at the source (at the item's current cost and SRP, so no price changes), then
+     * the receiving is saved as complete() saves it. Kept from the line: its pack (RadOSPOS took the item's pack
+     * again, so a line shown "x1" moved the full pack: fixed). No money moves: the two lines carry no discount (RadOSPOS
+     * passed the discount type as the discount; it saved 0 anyway).
+     */
+    public function requisition_complete(): array
+    {
+        $this->boot();
+        if ($this->location === $this->destination) {
+            return $this->reload(['error' => ['key' => 'receivings_error_requisition']]);
+        }
+        foreach ($this->cart as $item) {
+            unset($this->cart[$item['line']]);
+            $this->add_item((string) $item['item_id'], $item['quantity'], $this->destination, Num::zero(), Line::PERCENT, $item['receiving_quantity']);
+            $this->add_item((string) $item['item_id'], $item['quantity']->neg(), $this->location, Num::zero(), Line::PERCENT, $item['receiving_quantity']);
+        }
+
+        return $this->complete(null, null);
+    }
+
+    /**
+     * Receivings::receipt(): a saved receiving printed again, its lines as saved: the cost and SRP it was received at
+     * (RadOSPOS reprinted at the item's current prices, and its argument shift made the pack the receiving id: C-022,
+     * fixed), deleted items included, in line order (the receipt prints the last first, as at completion). Null when there is no such receiving. The
+     * cart in progress is left alone (RadOSPOS reprinted through the session cart and emptied it).
+     */
+    public function receipt(int $receiving_id): ?array
+    {
+        $this->boot();
+        $receiving = $this->store->rows('receivings', ['receiving_id' => $receiving_id])[0] ?? null;
+        if ($receiving === null) {
+            return null;
+        }
+        $lines = [];
+        foreach ($this->store->rows('receivings_items', ['receiving_id' => $receiving_id]) as $row) {
+            $quantity = Schema::num('receivings_items', 'quantity_purchased', $row['quantity_purchased']);
+            $srp = Schema::num('receivings_items', 'item_unit_price', $row['item_unit_price']);
+            $discount = Schema::num('receivings_items', 'discount', $row['discount']);
+            $receiving_quantity = Schema::num('receivings_items', 'receiving_quantity', $row['receiving_quantity']);
+            $expiration = '';
+            if ($row['expiration'] !== null && ($date = \DateTime::createFromFormat('!Y-m-d', (string) $row['expiration'])) !== false) {
+                $expiration = $date->format($this->shop->get('dateformat', 'm/d/Y'));
+            }
+            $lines[(int) $row['line']] = [
+                'line' => (int) $row['line'], 'item_id' => (int) $row['item_id'], 'item_location' => (int) $row['item_location'],
+                'description' => (string) $row['description'], 'serialnumber' => (string) $row['serialnumber'], 'expiration' => $expiration,
+                'quantity' => $quantity, 'discount' => $discount, 'discount_type' => (int) $row['discount_type'],
+                'in_stock' => $this->store->stock((int) $row['item_id'], (int) $row['item_location']),
+                'cost' => Schema::num('receivings_items', 'item_cost_price', $row['item_cost_price']), 'srp' => $srp,
+                'receiving_quantity' => $receiving_quantity,
+                'total' => $this->item_total($quantity, $srp, $discount, (int) $row['discount_type'], $receiving_quantity),
+            ];
+        }
+        ksort($lines);
+        $cart = $this->cart;
+        $this->cart = $lines;
+        $total = $this->total();
+        $page = $this->page('receivings/receipt', [
+            'total' => $total, 'receiving_id' => 'RECV ' . $receiving_id, 'payment_type' => $receiving['payment_type'],
+            'reference' => $receiving['reference'], 'stock_location' => $lines === [] ? $this->location : (int) reset($lines)['item_location'],
+        ]);
+        $this->cart = $cart;
+
+        return $page;
+    }
+
     /** Receiving_lib::get_item_total(): packs x pack size x price, less the discount */
     public function item_total(Num $quantity, Num $price, ?Num $discount, int $discount_type, Num $receiving_quantity): Num
     {
@@ -278,8 +360,10 @@ final class Receiving
             return -1;
         }
         $now = $this->now->format('Y-m-d H:i:s');
+        $this->saved = [];
         try {
             return $this->store->transaction(function () use ($payment_type, $now) {
+                $saved = [];
                 $id = $this->store->insert('receivings', [
                     'receiving_time' => $now,
                     'supplier_id' => $this->store->supplier($this->supplier_id) !== null ? $this->supplier_id : null,
@@ -300,7 +384,9 @@ final class Receiving
                         'expiration' => $expiration ? $expiration->format('Y-m-d') : null,
                         'quantity_purchased' => $item['quantity'],
                         'receiving_quantity' => $item['receiving_quantity'],
-                        'discount' => 0,
+                        // DECISIONS Q7: the discount the cart applied (the shop's default receivings discount on a line
+                        // not edited since), so the saved receiving adds up to the total shown; RadOSPOS saved 0
+                        'discount' => $item['discount'] ?? Num::zero(),
                         'discount_type' => $item['discount_type'],
                         'item_cost_price' => $item['cost'],
                         'item_unit_price' => $item['srp'],
@@ -309,9 +395,12 @@ final class Receiving
                     $received = $item['receiving_quantity']->is_zero() ? $item['quantity'] : $item['quantity']->mul($item['receiving_quantity']);
                     $cost = Schema::num('items', 'cost_price', $current['cost_price']);
                     $srp = Schema::num('items', 'unit_price', $current['unit_price']);
-                    if (!$cost->eq($item['cost']) || !$srp->eq($item['srp'])) {
+                    $changed = !$cost->eq($item['cost']) || !$srp->eq($item['srp']);
+                    if ($changed) {
                         $this->store->update('items', ['item_id' => $item['item_id']], ['cost_price' => $item['cost'], 'unit_price' => $item['srp']]);
                     }
+                    $saved[] = ['item_id' => (int) $item['item_id'], 'location' => (int) $item['item_location'], 'name' => (string) $current['name'],
+                        'received' => $received, 'cost_before' => $cost, 'srp_before' => $srp, 'cost' => $item['cost'], 'srp' => $item['srp'], 'prices_changed' => $changed];
                     $stock = $this->store->stock($item['item_id'], $item['item_location'])->add($received);
                     if ($this->store->rows('item_quantities', ['item_id' => $item['item_id'], 'location_id' => $item['item_location']]) === []) {
                         $this->store->insert('item_quantities', ['item_id' => $item['item_id'], 'location_id' => $item['item_location'], 'quantity' => $stock]);
@@ -327,6 +416,7 @@ final class Receiving
                         'trans_inventory' => $received,
                     ]);
                 }
+                $this->saved = $saved;
 
                 return $id;
             });
@@ -359,6 +449,8 @@ final class Receiving
                 'line' => $item['line'], 'item_id' => $item['item_id'], 'quantity' => $item['quantity'],
                 'receiving_quantity' => $item['receiving_quantity'], 'cost' => $item['cost'], 'srp' => $item['srp'],
                 'discount' => $item['discount'], 'discount_type' => $item['discount_type'], 'total' => $item['total'],
+                'item_location' => $item['item_location'], 'in_stock' => $item['in_stock'], 'description' => $item['description'],
+                'serialnumber' => $item['serialnumber'], 'expiration' => $item['expiration'],
             ];
             $display['lines'][] = ['cost' => $this->display->currency($item['cost']), 'srp' => $this->display->currency($item['srp']), 'quantity' => $this->display->quantity($item['quantity']), 'total' => $this->display->currency($item['total'])];
         }
