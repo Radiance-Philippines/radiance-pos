@@ -21,9 +21,6 @@
 #ospos .rpos-office-form #remove_supplier_button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
 #ospos .rpos-office-form #supplier_name[readonly] { color: var(--r-text); background: var(--r-wash); }
 
-/* the cash-up Notes / Deleted boxes, the expense Deleted box */
-#ospos .rpos-office-form input[type=checkbox] { width: 18px; height: 18px; margin: 8px 0 0; }
-
 /* the expenses payments summary prints under the list */
 @media print {
     #ospos #payment_summary #report_summary { box-shadow: none; }
