@@ -14,7 +14,8 @@ $rpos_id = $controller_name;
             hx-sync="#<?= $rpos_id ?>-table:replace" hx-indicator="#<?= $rpos_id ?>-table">
             <span class="glyphicon glyphicon-trash">&nbsp;</span><?= rpos_t('common_delete') ?>
         </button>
-        <button type="button" id="email" class="tw-btn tw-btn-sm" disabled data-rpos-email="#<?= $rpos_id ?>-table">
+        <?php /* OSPOS's id="email" is the form's email field too (its label then pointed at this button) */ ?>
+        <button type="button" id="email_selected" class="tw-btn tw-btn-sm" disabled data-rpos-email="#<?= $rpos_id ?>-table">
             <span class="glyphicon glyphicon-envelope">&nbsp;</span><?= rpos_t('common_email') ?>
         </button>
     </div>

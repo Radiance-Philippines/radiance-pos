@@ -368,7 +368,7 @@ class Customers extends Persons
     private function tax_codes(): array
     {
         $codes = [];
-        foreach ($this->db()->select('SELECT tax_code_id, tax_code, tax_code_name FROM {tax_codes} WHERE deleted = 0 ORDER BY tax_code_name') as $row) {
+        foreach ($this->db()->select('SELECT tax_code_id, tax_code, tax_code_name FROM {tax_codes} WHERE deleted = 0 ORDER BY tax_code_name, tax_code_id') as $row) {
             $codes[(int) $row['tax_code_id']] = $row['tax_code'] . ' ' . $row['tax_code_name'];
         }
 

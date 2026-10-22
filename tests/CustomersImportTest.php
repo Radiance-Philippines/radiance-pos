@@ -91,6 +91,14 @@ final class CustomersImportTest extends TestCase
         $this->assertSame('Customer import successful with some failures: (12): 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 15, 18', Customer_import::failure_message('Customer import successful with some failures:', $checked['failed']));
     }
 
+    public function testAWindowsFileKeepsItsLetters(): void
+    {
+        $content = implode(',', Customer_import::COLUMNS) . "\n" . "Jos\xE9,Pe\xF1aflor,1,y,,,,,,,,,,,,0,0,y\n" . "Ma\xC3\xB1a,UTF-8,1,y,,,,,,,,,,,,0,0,y\n";
+        $rows = Customer_import::read($this->csv($content));
+        $this->assertSame(['José', 'Peñaflor'], array_slice($rows[1], 0, 2));
+        $this->assertSame('Maña', $rows[2][0]);
+    }
+
     public function testNoFileNoRowsTooManyRows(): void
     {
         $this->assertNull(Customer_import::read('/nonexistent/file.csv'));

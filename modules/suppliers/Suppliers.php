@@ -87,13 +87,13 @@ class Suppliers extends Persons
         $term = is_string($_GET['term'] ?? null) ? $_GET['term'] : '';
         $like = self::like($term);
         $rows = [];
-        foreach ($this->db()->select("SELECT s.person_id, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.company_name LIKE :t ESCAPE '!' ORDER BY s.company_name", ['t' => $like]) as $r) {
+        foreach ($this->db()->select("SELECT s.person_id, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.company_name LIKE :t ESCAPE '!' ORDER BY s.company_name, s.person_id", ['t' => $like]) as $r) {
             $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r['company_name']];
         }
-        foreach ($this->db()->select("SELECT DISTINCT s.person_id, s.agency_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.agency_name LIKE :t ESCAPE '!' AND s.agency_name IS NOT NULL ORDER BY s.agency_name", ['t' => $like]) as $r) {
+        foreach ($this->db()->select("SELECT DISTINCT s.person_id, s.agency_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.agency_name LIKE :t ESCAPE '!' AND s.agency_name IS NOT NULL ORDER BY s.agency_name, s.person_id", ['t' => $like]) as $r) {
             $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r['agency_name']];
         }
-        foreach ($this->db()->select("SELECT s.person_id, p.first_name, p.last_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND (p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name", ['t' => $like]) as $r) {
+        foreach ($this->db()->select("SELECT s.person_id, p.first_name, p.last_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND (p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name, s.person_id", ['t' => $like]) as $r) {
             $rows[] = ['value' => (int) $r['person_id'], 'label' => $r['first_name'] . ' ' . $r['last_name']];
         }
         $this->json(array_slice($rows, 0, 25));

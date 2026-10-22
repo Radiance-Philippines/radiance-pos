@@ -16,7 +16,8 @@ require_once __DIR__ . '/Customer_rules.php';
  * Fixed on purpose (data integrity): a gender other than blank, 1 (M) or 0 (F), a discount that is not a number with at
  * most 2 decimals, a discount type other than blank, 0 or 1, or a value longer than its column fails the line (MySQL
  * stored 0, or cut it: a blank gender became F); a duplicate email fails the line even when the account number is new
- * (OSPOS let it in then); an entirely empty line is skipped instead of being reported as failed.
+ * (OSPOS let it in then); an entirely empty line is skipped instead of being reported as failed; a cell that is not
+ * UTF-8 is read as Windows-1252 (Excel's "CSV" on Windows), so "Peñaflor" stays whole (MySQL cut it at the ñ).
  */
 final class Customer_import
 {
@@ -50,7 +51,8 @@ final class Customer_import
         $i = 0;
         while (($cells = fgetcsv($file, null, ',', '"', '')) !== false) {
             $i++;
-            $rows[$i] = array_map(static fn ($c): string => (string) $c, $cells);
+            // a file Excel saved as Windows-1252 (not UTF-8) keeps its ñ and é
+            $rows[$i] = array_map(static fn ($c): string => mb_check_encoding((string) $c, 'UTF-8') ? (string) $c : (string) mb_convert_encoding((string) $c, 'UTF-8', 'Windows-1252'), $cells);
             if ($i > self::MAX_ROWS) {
                 fclose($file);
 

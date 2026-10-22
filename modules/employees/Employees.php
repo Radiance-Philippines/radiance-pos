@@ -112,12 +112,12 @@ class Employees extends Persons
         $term = self::like(is_string($_GET['term'] ?? null) ? $_GET['term'] : '');
         $base = "SELECT e.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE ";
         $rows = [];
-        foreach ($this->db()->select($base . "(p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name", ['t' => $term]) as $r) {
+        foreach ($this->db()->select($base . "(p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name, e.person_id", ['t' => $term]) as $r) {
             $rows[] = ['value' => (int) $r['person_id'], 'label' => $r['first_name'] . ' ' . $r['last_name']];
         }
         foreach (['email', 'username', 'phone_number'] as $column) {
             $table = $column === 'username' ? 'e' : 'p';
-            foreach ($this->db()->select($base . "$table.$column LIKE :t ESCAPE '!' ORDER BY $table.$column", ['t' => $term]) as $r) {
+            foreach ($this->db()->select($base . "$table.$column LIKE :t ESCAPE '!' ORDER BY $table.$column, e.person_id", ['t' => $term]) as $r) {
                 $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r[$column]];
             }
         }

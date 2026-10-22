@@ -3,7 +3,7 @@
  * (its built Tailwind CSS draws the rest). Served by Trongate as people_module/css/people.css, loaded by the people lists.
  * Only design tokens, so dark mode follows.
  */
-#ospos #customer_basic_info, #ospos #employee_basic_info, #ospos #employee_login_info, #ospos #employee_permission_info,
+#ospos #csv_form #item_basic_info, #ospos #customer_basic_info, #ospos #employee_basic_info, #ospos #employee_login_info, #ospos #employee_permission_info,
 #ospos #supplier_basic_info { padding: 5px; }
 #ospos #employee_permission_info p { font-weight: 700; }
 /* "Fields in red are required": 3px, then the (empty) error box's 7px, as RadOSPOS spaces it above the tabs */
