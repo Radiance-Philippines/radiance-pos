@@ -1,5 +1,5 @@
 #!/bin/bash
-# Nightly (Hostinger cron after snapshot-all.sh: 18:30 UTC = 02:30 Manila): build every shop's report roll-ups
+# Nightly, run by deploy/snapshot-all.sh right after the snapshots (Hostinger cron 18:00 UTC = 02:00 Manila): build every shop's report roll-ups
 # (owner, 2026-10-22: "daily + monthly roll up", #18). rpos-report rollup builds the closed days that are dirty or
 # never built, then their months, in transactions of at most 200 rows with a 20 ms pause, so a cashier is never held.
 # Low priority, one shop at a time, one log line per shop in ~/radiance-pos/rollup.log. A report reads live wherever a
