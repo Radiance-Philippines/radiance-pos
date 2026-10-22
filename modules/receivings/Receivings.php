@@ -469,6 +469,10 @@ class Receivings extends Trongate
         if (!$requisition && $this->receiving->get_mode() === 'receive' && array_key_exists('recv_reference', $_POST)) {
             $this->receiving->reference = $this->post('recv_reference');
         }
+        if ($this->receiving->reference === '') {
+            // no reference typed: none (RadOSPOS saved NULL unless the box had been typed in and emptied again)
+            $this->receiving->reference = null;
+        }
         if (array_key_exists('recv_print_after_sale', $_POST)) {
             $_SESSION[self::PRINT_AFTER] = in_array($this->post('recv_print_after_sale'), ['1', 'true'], true) ? 'true' : 'false';
         }

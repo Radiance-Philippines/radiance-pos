@@ -334,7 +334,11 @@ final class Receiving
         return !$this->shop->on('allow_duplicate_barcodes') && $this->store->kit_number_exists($key);
     }
 
-    /** Receiving_lib::return_entire_receiving(): every line back, negative, with its supplier */
+    /**
+     * Receiving_lib::return_entire_receiving(): every line back, negative, with its supplier. The lines come in the
+     * order RadOSPOS's MySQL returned them (Receiving::get_receiving_items has no ORDER BY: InnoDB reads the primary
+     * key, receiving_id, item_id, line), so the return's lines are numbered as RadOSPOS numbers them
+     */
     private function return_entire_receiving(string $receipt): void
     {
         $pieces = explode(' ', $receipt);
@@ -346,7 +350,9 @@ final class Receiving
         $this->cart = [];
         $this->supplier_id = -1;
         $this->comment = '';
-        foreach ($this->store->rows('receivings_items', ['receiving_id' => $receiving_id]) as $row) {
+        $rows = $this->store->rows('receivings_items', ['receiving_id' => $receiving_id]);
+        usort($rows, static fn (array $a, array $b): int => [(int) $a['item_id'], (int) $a['line']] <=> [(int) $b['item_id'], (int) $b['line']]);
+        foreach ($rows as $row) {
             $this->add_item((string) $row['item_id'], Schema::num('receivings_items', 'quantity_purchased', $row['quantity_purchased'])->neg(), (int) $row['item_location'], Schema::num('receivings_items', 'discount', $row['discount']), (int) $row['discount_type'], Schema::num('receivings_items', 'receiving_quantity', $row['receiving_quantity']), $row['description'], $row['serialnumber'], $row['expiration'], true);
         }
         $receiving = $this->store->rows('receivings', ['receiving_id' => $receiving_id])[0] ?? null;
