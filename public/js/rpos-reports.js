@@ -296,6 +296,17 @@
         if (!box || !source || !window.Chartist) { return; }
         var c = JSON.parse(source.textContent || '{}');
         var money = function (value) { return c.currency ? c.symbol + value : value; };
+        // Chartist writes axis labels and the tooltip plugin its text as HTML (RadOSPOS's xss_clean ran before them):
+        // an item named "<img onerror=...>" must stay text. Pie slice labels are SVG text and stay as they are.
+        var esc = function (text) {
+            return String(text == null ? '' : text).replace(/[&<>"']/g, function (ch) {
+                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+            });
+        };
+        c.series = (c.series || []).map(function (point) {
+            return point && typeof point === 'object' ? { meta: esc(point.meta), value: point.value } : point;
+        });
+        if (c.type !== 'pie') { c.labels = (c.labels || []).map(esc); }
         var titles = function () {
             return Chartist.plugins.ctAxisTitle({
                 axisX: { axisTitle: c.x_title, axisClass: 'ct-axis-title', offset: { x: 0, y: 58 }, textAnchor: 'middle' },

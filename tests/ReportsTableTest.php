@@ -203,6 +203,22 @@ final class ReportsTableTest extends TestCase
         $this->assertStringContainsString('<tr class="no-records-found"><td colspan="4">No Items to display.</td></tr>', $html);
     }
 
+    public function testRewardPointsUnderTheLines(): void
+    {
+        $line_columns = [['key' => 'name', 'title_text' => 'Name', 'engine' => ['key' => 'name', 'kind' => 'text', 'format' => 'text']]];
+        $rows = [self::rows()[0], self::rows()[1]];
+        $page = ['state' => self::table()->state([], 2), 'rows' => $rows, 'total' => 2,
+            'details' => ['1' => [[['name' => 'A']], [['used' => '0', 'earned' => '1.5']]], '2' => [[['name' => 'B']], null]]];
+        // the shop gives points and the report has some: every row's lines get the points table (RadOSPOS appended it to each)
+        $html = self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => true])->body($page);
+        $this->assertStringContainsString('<th data-field="0" data-numeric="1"><div class="th-inner sortable both" role="button" tabindex="0">Points Used</div>', $html);
+        $this->assertStringContainsString('<td data-sort="0">0</td><td data-sort="1.5">1.5</td>', $html);
+        $this->assertSame(2, substr_count($html, 'Points Earned'));
+        // points off, or none in the report: no points table
+        $this->assertStringNotContainsString('Points Used', self::table(['details' => $line_columns, 'rewards' => false, 'any_rewards' => true])->body($page));
+        $this->assertStringNotContainsString('Points Used', self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => false])->body($page));
+    }
+
     public function testSeparatorRow(): void
     {
         $table = self::table();
