@@ -1,0 +1,120 @@
+<?php
+require_once __DIR__ . '/Office_rules.php';
+
+/**
+ * The expense reads and writes (RadOSPOS models/Expense.php) on the shop's file, each write one Db::transaction().
+ * Deleting marks the expenses deleted (the Deleted filter lists them; the form's Deleted box brings one back).
+ */
+final class Expense_store
+{
+    /** @param object $db modules/db Db */
+    public function __construct(private object $db)
+    {
+    }
+
+    /** Expense::get_info(): the expense (deleted or not) with its supplier's company, category and employee names */
+    public function expense(int $expense_id): ?array
+    {
+        return $this->db->row(
+            'SELECT e.*, s.company_name AS supplier_name, c.category_name, p.first_name, p.last_name
+             FROM {expenses} e
+             LEFT JOIN {suppliers} s ON s.person_id = e.supplier_id
+             LEFT JOIN {expense_categories} c ON c.expense_category_id = e.expense_category_id
+             LEFT JOIN {people} p ON p.person_id = e.employee_id
+             WHERE e.expense_id = :id',
+            ['id' => $expense_id]
+        );
+    }
+
+    /**
+     * Expense_category::get_all(0, 0, true): the categories not deleted, by name; $keep (the expense's own) stays in
+     * the list even when deleted
+     * @return array<int, string> id => name
+     */
+    public function categories(?int $keep = null): array
+    {
+        $out = [];
+        foreach ($this->db->select(
+            'SELECT expense_category_id, category_name FROM {expense_categories} WHERE deleted = 0' . ($keep !== null ? ' OR expense_category_id = :keep' : '') . ' ORDER BY category_name, expense_category_id',
+            $keep !== null ? ['keep' => $keep] : []
+        ) as $row) {
+            $out[(int) $row['expense_category_id']] = (string) $row['category_name'];
+        }
+
+        return $out;
+    }
+
+    /** A category the form may choose (not deleted) */
+    public function category(int $id): ?array
+    {
+        return $this->db->row('SELECT * FROM {expense_categories} WHERE expense_category_id = :id AND deleted = 0', ['id' => $id]);
+    }
+
+    /** A supplier the form may choose (not deleted, as the suggestions list them) */
+    public function supplier(int $person_id): ?array
+    {
+        return $this->db->row('SELECT s.person_id, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.person_id = :id AND s.deleted = 0', ['id' => $person_id]);
+    }
+
+    /** An employee the form may choose (not deleted, as Employee::get_all lists them) */
+    public function employee(int $person_id): ?array
+    {
+        return $this->db->row('SELECT person_id FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $person_id]);
+    }
+
+    /**
+     * Supplier::get_search_suggestions($term, unique = true), as suppliers/suggest answered the expense form:
+     * companies, then agencies, then names; at most 25
+     * @return list<array{value: int, label: string}>
+     */
+    public function supplier_suggestions(string $term): array
+    {
+        $params = ['t' => Office_rules::like($term)];
+        $rows = [];
+        foreach ($this->db->select("SELECT s.person_id, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.company_name LIKE :t ESCAPE '!' ORDER BY s.company_name, s.person_id", $params) as $r) {
+            $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r['company_name']];
+        }
+        foreach ($this->db->select("SELECT DISTINCT s.person_id, s.agency_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND s.agency_name LIKE :t ESCAPE '!' AND s.agency_name IS NOT NULL ORDER BY s.agency_name, s.person_id", $params) as $r) {
+            $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r['agency_name']];
+        }
+        foreach ($this->db->select("SELECT s.person_id, p.first_name, p.last_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND (p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name, s.person_id", $params) as $r) {
+            $rows[] = ['value' => (int) $r['person_id'], 'label' => $r['first_name'] . ' ' . $r['last_name']];
+        }
+
+        return array_slice($rows, 0, 25);
+    }
+
+    /**
+     * Expense::save(): a new expense ($expense_id null, or not an expense) or the changed one
+     * @return int the expense's id
+     */
+    public function save(?int $expense_id, array $expense): int
+    {
+        return $this->db->transaction(function (object $db) use ($expense_id, $expense): int {
+            if ($expense_id !== null && $this->expense($expense_id) !== null) {
+                $db->update('expenses', $expense, 'expense_id = :id', ['id' => $expense_id]);
+
+                return $expense_id;
+            }
+
+            return $db->insert('expenses', $expense);
+        });
+    }
+
+    /** Expense::delete_list(): the ticked expenses marked deleted, in one transaction */
+    public function delete(array $expense_ids): int
+    {
+        if ($expense_ids === []) {
+            return 0;
+        }
+
+        return $this->db->transaction(function (object $db) use ($expense_ids): int {
+            $done = 0;
+            foreach ($expense_ids as $id) {
+                $done += $db->exec('UPDATE {expenses} SET deleted = 1 WHERE expense_id = :id', ['id' => (int) $id]);
+            }
+
+            return $done;
+        });
+    }
+}
