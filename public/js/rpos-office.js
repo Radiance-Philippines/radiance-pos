@@ -191,6 +191,8 @@
 
     var openPicker = function (field) {
         if (!field) { return; }
+        // a picker closed without a pick leaves its input behind: one at a time
+        Array.prototype.forEach.call(document.querySelectorAll('.rpos-office-native-date'), function (old) { old.parentNode.removeChild(old); });
         var native = document.createElement('input');
         native.type = 'datetime-local';
         native.step = '1';
@@ -198,10 +200,11 @@
         native.tabIndex = -1;
         native.setAttribute('aria-hidden', 'true');
         native.value = field.getAttribute('data-iso') || '';
-        var box = field.getBoundingClientRect();
-        native.style.left = (box.left + window.scrollX) + 'px';
-        native.style.top = (box.bottom + window.scrollY) + 'px';
-        document.body.appendChild(native);
+        // inside the field's own group: the dialog is modal, so anything outside it could not open a picker
+        var host = field.parentNode;
+        native.style.left = field.offsetLeft + 'px';
+        native.style.top = (field.offsetTop + field.offsetHeight) + 'px';
+        host.appendChild(native);
         var done = function () { if (native.parentNode) { native.parentNode.removeChild(native); } };
         native.addEventListener('change', function () {
             if (native.value) {
