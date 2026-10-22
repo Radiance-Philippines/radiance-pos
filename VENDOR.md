@@ -11,7 +11,9 @@
   with OSPOS's employees), `module_relations`, `image_uploader`.
 - **Replaced**: `modules/db/Db.php` (transactions, the table prefix, checked column names, no SHOW TABLES per
   call) and `modules/templates` (the Radiance layout).
-- **Engine patches: none.** `ENV` is never `dev` (config/config.php forces it), so the engine's dev-only paths
+- **Engine patches: one.** `engine/Core.php` decides vendor/module assets on the URL's PATH only (not the query
+  string), so a search containing `_module` or `/vendor/` reaches its controller; `modules/guard` makes the same test.
+  Re-apply it on an upgrade. `ENV` is never `dev` (config/config.php forces it), so the engine's dev-only paths
   (auto-login, the SQL import wizard that redirects to trongate_control) never run.
 - Upgrading: diff the new release's `engine/` and the kept modules against these files, review, copy, run the
   tests. Never copy `setup` or `trongate_control` back.
@@ -25,3 +27,7 @@
   Elegant Themes' Beautiful Flat Icons, GPL-2.0), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
   Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
+
+## NameCase — modules/people/lib/People_namecase.php
+- tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),
+  ported to PHP 8.5 as it is; its expected values on 63 names were generated with the original on PHP 7.4.

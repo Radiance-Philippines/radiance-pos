@@ -1,0 +1,15 @@
+<?php
+/* radiance-pos's own wording for modules/customers, suppliers, employees (OSPOS's own stays in customers_lang.php,
+ * suppliers_lang.php, employees_lang.php and common_lang.php). Same keys, same order as en-US. */
+
+$lang["rpos_people_too_long"] = "Masyadong mahaba ang %s (hanggang %s na character lang).";
+$lang["rpos_people_text_too_long"] = "Masyadong mahaba ang %s.";
+$lang["rpos_people_choose"] = "Pumili ng isa sa mga nakalista para sa %s.";
+$lang["rpos_people_number"] = "Dapat numero ang %s, hanggang 2 decimal lang.";
+$lang["rpos_people_discount_follows_code"] = "Sumusunod ang discount sa code ng discount: 20.00 kung SC o PWD, 0.00 kung wala.";
+$lang["rpos_people_no_view_super"] = "Wala kang pahintulot na tingnan ang tauhang ito.";
+$lang["rpos_people_no_edit_super"] = "Wala kang pahintulot na baguhin ang tauhang ito.";
+$lang["rpos_people_login_locked"] = "May mga permission ang tauhang ito na wala sa iyo, kaya ang super user lang ang pwedeng magpalit ng username o password niya.";
+$lang["rpos_people_grant_not_held"] = "Hindi mo pwedeng ibigay ang permission na wala sa iyo.";
+$lang["rpos_people_not_held_note"] = "Ang mga kupas na box ay mga permission na wala sa iyo: pwede mong tanggalin, pero hindi mo pwedeng ibigay.";
+$lang["rpos_people_password_too_long"] = "Hanggang %s na character lang ang password.";

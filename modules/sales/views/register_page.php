@@ -1,7 +1,8 @@
 <?php
 /*
  * The register page inside the Radiance layout: the register itself (views/register.php, redrawn by HTMX into
- * #rpos-register after every action), one dialog for Suspended / Shortcuts / New customer, the cashier's CSS
+ * #rpos-register after every action), one dialog for Suspended / Shortcuts / New customer (#rpos-sales-dialog), the
+ * slide-over of modules/table for New Item (the items module's form), the cashier's CSS
  * (public/css/rpos-sales.css, versioned by rpos_asset) and behaviour (public/js/rpos-sales.js: suggestions, payment type, shortcuts, dialog).
  */
 ?>
@@ -11,14 +12,17 @@
     <?php echo $register_html; ?>
 </div>
 
-<dialog id="rpos-dialog" class="rpos-dialog" aria-labelledby="rpos-dialog-title">
+<dialog id="rpos-sales-dialog" class="rpos-dialog" aria-labelledby="rpos-sales-dialog-title">
     <div class="rpos-dialog-card">
         <div class="rpos-dialog-head">
-            <h2 id="rpos-dialog-title" class="rpos-dialog-title"></h2>
+            <h2 id="rpos-sales-dialog-title" class="rpos-dialog-title"></h2>
             <button type="button" class="rpos-dialog-close" data-dialog-close aria-label="<?php echo rpos_t('common_close'); ?>" title="<?php echo rpos_t('common_close'); ?>">&times;</button>
         </div>
-        <div id="rpos-dialog-body" class="rpos-dialog-body" hx-target="this" hx-swap="innerHTML"></div>
+        <div id="rpos-sales-dialog-body" class="rpos-dialog-body" hx-target="this" hx-swap="innerHTML"></div>
     </div>
 </dialog>
+
+<?php // the slide-over and the toasts of modules/table, for the New Item form ?>
+<?php echo $dialog_html; ?>
 
 <script src="<?php echo rpos_asset('js/rpos-sales.js'); ?>" defer></script>

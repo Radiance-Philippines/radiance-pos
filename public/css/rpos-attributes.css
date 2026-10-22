@@ -1,0 +1,20 @@
+/*
+ * Attributes (modules/attributes): what the built Radiance CSS in public/css does not draw yet in the definition form:
+ * the + after "Attribute Values", the values' trash, and "Attribute Visibility" (bootstrap-select there, the shared
+ * "[Select]" multi-select of modules/table here) inside the dialog. Only design tokens (var(--r-*)), so dark mode follows.
+ */
+#ospos .rpos-attribute-form #add_attribute_value { cursor: pointer; }
+#ospos .rpos-attribute-form #add_attribute_value:focus-visible { outline: 2px solid var(--r-brand); outline-offset: -2px; }
+#ospos .rpos-attribute-form #definition_list_group:empty { display: none; }
+#ospos .rpos-attribute-form #definition_list_group > li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ospos .rpos-attribute-form #definition_list_group a[data-rpos-attribute-remove] { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 28px; min-height: 20px; color: var(--r-brand); }
+#ospos .rpos-attribute-form #definition_list_group a[data-rpos-attribute-remove] .glyphicon { float: none; }
+#ospos .rpos-attribute-form .rpos-multiselect > .dropdown-menu { z-index: 30; }
+#ospos .rpos-attribute-form .rpos-multiselect.open > .dropdown-menu { display: block; }
+
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-attribute-form #add_attribute_value { min-width: 44px; min-height: 44px; }
+	#ospos .rpos-attribute-form #definition_list_group a[data-rpos-attribute-remove] { min-width: 44px; min-height: 32px; }
+	#ospos .rpos-attribute-form .rpos-multiselect > .dropdown-toggle { min-height: 44px; }
+	#ospos .rpos-attribute-form .rpos-multiselect .rpos-option { min-height: 44px; }
+}

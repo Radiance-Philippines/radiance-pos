@@ -73,4 +73,23 @@ final class Code128
         return '<svg class="rpos-barcode" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' . $label . '" width="' . ($width * $module) . '" height="' . $height
             . '" viewBox="0 0 ' . ($width * $module) . ' ' . $height . '" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><g fill="#000">' . $rects . '</g></svg>';
     }
+
+    /** The same barcode as PNG bytes (mail programs drop SVG); null without GD */
+    public static function png(string $text, int $height = 50, int $module = 2): ?string
+    {
+        if (!function_exists('imagecreatetruecolor')) {
+            return null;
+        }
+        [$bars, $width] = self::bars($text);
+        $image = imagecreatetruecolor($width * $module, $height);
+        imagefill($image, 0, 0, imagecolorallocate($image, 255, 255, 255));
+        $black = imagecolorallocate($image, 0, 0, 0);
+        foreach ($bars as [$x, $w]) {
+            imagefilledrectangle($image, $x * $module, 0, ($x + $w) * $module - 1, $height - 1, $black);
+        }
+        ob_start();
+        imagepng($image);
+
+        return (string) ob_get_clean();
+    }
 }

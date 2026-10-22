@@ -1,0 +1,99 @@
+<?php
+require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
+
+/**
+ * The employee writes (RadOSPOS models/Employee.php): the person, the employee and the grants in one Db::transaction()
+ * (Employee::save_employee: the grants are replaced by the form's), and the delete (the grants removed, the employee
+ * marked deleted). Password hashes are written here and never read back to a page.
+ */
+final class Employee_store
+{
+    /** @param object $db modules/db Db */
+    public function __construct(private object $db)
+    {
+    }
+
+    /** Employee::get_info: the employee with its person, or null (the password hash is left out) */
+    public function employee(int $person_id): ?array
+    {
+        return $this->db->row(
+            'SELECT e.person_id, e.username, e.deleted, e.hash_version, e.language, e.language_code, p.first_name, p.last_name, p.gender,
+                    p.phone_number, p.email, p.address_1, p.address_2, p.city, p.state, p.zip, p.country, p.comments
+             FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :id',
+            ['id' => $person_id]
+        );
+    }
+
+    /** @return array<string, string> permission => menu group */
+    public function grants(int $person_id): array
+    {
+        return array_map('strval', array_column($this->db->select('SELECT permission_id, menu_group FROM {grants} WHERE person_id = :id', ['id' => $person_id]), 'menu_group', 'permission_id'));
+    }
+
+    /** Employee::username_exists: another employee (deleted ones too) has this username (case-insensitive, as MySQL) */
+    public function username_taken(string $username, ?int $person_id): bool
+    {
+        return (int) $this->db->value(
+            'SELECT COUNT(*) FROM {employees} WHERE username = :u' . ($person_id !== null ? ' AND person_id != :id' : ''),
+            ['u' => $username] + ($person_id !== null ? ['id' => $person_id] : [])
+        ) > 0;
+    }
+
+    /** @return list<array{module_id: string, sort: int}> Module::get_all_modules */
+    public function modules(): array
+    {
+        return $this->db->select('SELECT module_id, sort FROM {modules} ORDER BY sort, module_id');
+    }
+
+    /** @return array<string, string> every permission => its module (Module::get_all_permissions) */
+    public function permissions(): array
+    {
+        return array_map('strval', array_column($this->db->select('SELECT permission_id, module_id FROM {permissions}'), 'module_id', 'permission_id'));
+    }
+
+    /**
+     * Employee::save_employee: $person_id null (or not an employee) adds one
+     * @param array<string, mixed> $employee username, language, and password + hash_version when one was typed
+     * @param array<string, string> $grants permission => menu group, replacing the employee's
+     * @return int the employee's person id
+     */
+    public function save(?int $person_id, array $person, array $employee, array $grants): int
+    {
+        return $this->db->transaction(function (object $db) use ($person_id, $person, $employee, $grants): int {
+            if ($person_id !== null && $this->employee($person_id) === null) {
+                $person_id = null;
+            }
+            $new = $person_id === null;
+            $person_id = People_store::save($db, $person_id, $person);
+            if ($new) {
+                $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
+            } else {
+                $db->update('employees', $employee, 'person_id = :id', ['id' => $person_id]);
+            }
+            $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => $person_id]);
+            foreach ($grants as $permission => $menu_group) {
+                $db->insert('grants', ['permission_id' => (string) $permission, 'person_id' => $person_id, 'menu_group' => $menu_group]);
+            }
+
+            return $person_id;
+        });
+    }
+
+    /** Employee::delete_list: their grants removed and the employees marked deleted, all or none */
+    public function delete(array $person_ids): int
+    {
+        if ($person_ids === []) {
+            return 0;
+        }
+
+        return $this->db->transaction(function (object $db) use ($person_ids): int {
+            $done = 0;
+            foreach ($person_ids as $id) {
+                $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
+                $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
+            }
+
+            return $done;
+        });
+    }
+}

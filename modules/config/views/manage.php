@@ -4,8 +4,7 @@
  * $.notifyDefaults placement in RadOSPOS). This module's own CSS and scripts are loaded here, not in the shared layout.
  */
 ?>
-<?php /* a module asset (Trongate serves modules/config/css/ at config_module/css/); it takes no ?v= query */ ?>
-<link rel="stylesheet" href="<?php echo rpos_e(rpos_url('config_module/css/config.css')); ?>">
+<link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-config.css')); ?>">
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-config.js'); ?>" defer></script>
 <div id="config_page" class="rpos-config"
