@@ -4,15 +4,15 @@ use super::summary::{self, Where};
 use super::Ctx;
 use crate::collate;
 use crate::dec::Dec;
+use crate::facts::Kinds;
 use crate::out::{RawVal, Report, Row};
-use crate::sales;
 use crate::FxMap as HashMap;
-use std::collections::HashSet;
 
 struct TaxGroup {
     percent: String,
     name: Option<String>,
-    sales: HashSet<i64>,
+    first: (i64, i64, i64),
+    sales: i64,
     subtotal: Option<Dec>,
     tax: Option<Dec>,
     total: Option<Dec>,
@@ -28,62 +28,57 @@ fn add(a: &mut Option<Dec>, v: Option<Dec>) {
 }
 
 /// Per tax percent: the sales, and ROUND(SUM()) of the lines' subtotal, tax and total, over completed sales. A
-/// line without tax is in "0.00%"; a line with two taxes counts in both.
+/// line without tax is in "0.00%"; a line with two taxes counts in both. Per row OSPOS works out
+///   prices without tax (tax_included 0): subtotal = a, total = b x (1 + percent / 100), or a without a tax row;
+///   prices with tax: subtotal = b x (100 / (100 + percent)) (the quotient cut after MariaDB's 9 digits; NULL
+///   without a tax row), total = a;
+/// with a = q x p - ROUND(q x p x d / 100) for a percent discount, else q x (p - d), and b = the same for a percent
+/// discount, else q x p - d (OSPOS's own CASEs differ there). Both are linear in the row, so the sums per exact
+/// percent (the facts) give the same figures.
 pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_need(
-        ctx,
-        sales::Need { taxes: true, tax_names: true, pays: sales::Pays::Adjustments, ..sales::Need::default() },
-    )?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, taxes: true, ..Kinds::default() }, false, &Where::Completed)?;
     let d = ctx.cfg.currency_decimals;
     let hundred = Dec::new(100, 0);
     let mut groups: Vec<TaxGroup> = Vec::new();
     let mut index: HashMap<Vec<u16>, usize> = HashMap::default();
-    let none: Vec<sales::TaxRow> = Vec::new();
-    for l in &b.data.lines {
-        if !b.keeps(l, &Where::Completed) {
-            continue;
+    let mut gfacts: Vec<&crate::facts::TaxGroupFact> = b.facts.tax_groups.iter().collect();
+    gfacts.sort_by_key(|g| g.first);
+    for g in gfacts {
+        let key = collate::key(&g.ptext);
+        let gi = match index.get(&key) {
+            Some(&i) => i,
+            None => {
+                groups.push(TaxGroup {
+                    percent: g.ptext.clone(),
+                    name: g.name.clone(),
+                    first: g.first,
+                    sales: 0,
+                    subtotal: None,
+                    tax: None,
+                    total: None,
+                });
+                index.insert(key, groups.len() - 1);
+                groups.len() - 1
+            }
+        };
+        groups[gi].sales += g.n_sales;
+        if g.first < groups[gi].first {
+            groups[gi].first = g.first;
+            groups[gi].name = g.name.clone();
         }
-        // LEFT JOIN sales_items_taxes on (sale, item, line): one row per tax of the line, or one without tax
-        let taxes = b.tax_rows.get(&(l.sale_id, l.item_id, l.line)).unwrap_or(&none);
-        let rows: Vec<Option<&sales::TaxRow>> = if taxes.is_empty() { vec![None] } else { taxes.iter().map(Some).collect() };
-        for t in rows {
-            let name = t.map(|t| t.name.clone());
-            let percent = t.map(|t| t.percent);
-            // CONCAT(IFNULL(ROUND(percent, decimals), 0), '%'): the IFNULL keeps the decimals ("0.00%")
-            let ptext = format!("{}%", percent.map(|p| p.round(d)).unwrap_or(Dec::zero().round(d)).text());
-            let qp = l.q.mul(l.price);
-            // the CASE of the subtotal / total: the fixed-discount branch differs between them (OSPOS's own code)
-            let price_pct = qp.sub(qp.mul(l.discount).div(hundred, 4).unwrap().round(d));
-            let per_unit = l.q.mul(l.price.sub(l.discount)); // q x (price - discount)
-            let per_line = qp.sub(l.discount); // q x price - discount
-            let (subtotal, total) = if ctx.cfg.tax_included {
-                let base = if l.discount_type == 0 { price_pct } else { per_line };
-                // x (100 / (100 + percent)): the quotient keeps MariaDB's 9 digits
-                let sub = percent.map(|p| base.mul(hundred.div(hundred.add(p), 4).unwrap()));
-                let tot_case = if l.discount_type == 0 { price_pct } else { per_unit };
-                (sub, Some(tot_case))
-            } else {
-                let sub = if l.discount_type == 0 { price_pct } else { per_unit };
-                let base = if l.discount_type == 0 { price_pct } else { per_line };
-                let tot = percent.map(|p| base.mul(Dec::new(1, 0).add(p.div(hundred, 4).unwrap())));
-                (Some(sub), tot.or(Some(sub)))
-            };
-            let tax = Some(t.map(|t| t.amount).unwrap_or(Dec::zero()));
-            let key = collate::key(&ptext);
-            let gi = match index.get(&key) {
-                Some(&i) => i,
-                None => {
-                    groups.push(TaxGroup { percent: ptext.clone(), name, sales: HashSet::new(), subtotal: None, tax: None, total: None });
-                    index.insert(key, groups.len() - 1);
-                    groups.len() - 1
-                }
-            };
-            let g = &mut groups[gi];
-            g.sales.insert(l.sale_id);
-            add(&mut g.subtotal, subtotal);
-            add(&mut g.tax, tax);
-            add(&mut g.total, total);
-        }
+    }
+    for r in &b.facts.tax_rates {
+        let Some(&gi) = index.get(&collate::key(&r.ptext)) else { continue };
+        let (subtotal, total) = if ctx.cfg.tax_included {
+            (r.percent.map(|p| r.b.mul(hundred.div(hundred.add(p), 4).unwrap())), Some(r.a))
+        } else {
+            let tot = r.percent.map(|p| r.b.mul(Dec::new(1, 0).add(p.div(hundred, 4).unwrap())));
+            (Some(r.a), tot.or(Some(r.a)))
+        };
+        let g = &mut groups[gi];
+        add(&mut g.subtotal, subtotal);
+        add(&mut g.tax, Some(r.tax));
+        add(&mut g.total, total);
     }
     // GROUP BY percent: MariaDB returns the groups in the order of the percent text
     groups.sort_by(|a, b| collate::cmp(&a.percent, &b.percent));
@@ -104,7 +99,7 @@ pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
         let mut row = Row::new(ctx.exact);
         row.text("tax_name", g.name.as_deref());
         row.text("tax_percent", Some(&g.percent));
-        row.int("report_count", g.sales.len() as i64);
+        row.int("report_count", g.sales);
         let subtotal = g.subtotal.map(|v| v.round(d));
         let tax = g.tax.map(|v| v.round(d));
         let total = g.total.map(|v| v.round(d));
@@ -126,16 +121,14 @@ struct SalesTaxGroup {
     authority: Option<String>,
     jurisdiction: Option<String>,
     category: Option<String>,
+    first_id: i64,
     rate: Dec,
     tax: Dec,
 }
 
 /// Per reporting authority, jurisdiction and tax category: the sum of the sales' tax amounts (sales_taxes)
 pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_need(
-        ctx,
-        sales::Need { taxes: true, pays: sales::Pays::Adjustments, sales_taxes: true, ..sales::Need::default() },
-    )?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, sales_taxes: true, ..Kinds::default() }, false, &Where::Completed)?;
     // the tax categories and jurisdictions the sales taxes join to (INNER JOINs)
     let mut categories: HashMap<i64, Option<String>> = HashMap::default();
     ctx.each("SELECT tax_category_id, tax_category FROM tax_categories", |r| {
@@ -149,11 +142,9 @@ pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
     })?;
     let mut groups: Vec<SalesTaxGroup> = Vec::new();
     let mut index: HashMap<(Option<Vec<u16>>, Option<Vec<u16>>, Option<Vec<u16>>), usize> = HashMap::default();
-    for row in &b.sales_taxes {
-        match b.data.heads.get(&row.sale_id) {
-            Some(h) if h.status == 0 => {}
-            _ => continue,
-        }
+    let mut rows: Vec<&crate::facts::SalesTaxFact> = b.facts.sales_taxes.iter().collect();
+    rows.sort_by_key(|t| t.first_id);
+    for row in rows {
         let (Some(category), Some((authority, jurisdiction))) =
             (row.category_id.and_then(|c| categories.get(&c)), row.jurisdiction_id.and_then(|j| jurisdictions.get(&j)))
         else {
@@ -171,14 +162,20 @@ pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
                     authority: authority.clone(),
                     jurisdiction: jurisdiction.clone(),
                     category: category.clone(),
-                    rate: row.rate,
+                    first_id: row.first_id,
+                    rate: row.first_rate,
                     tax: Dec::new(0, 4),
                 });
                 index.insert(key, groups.len() - 1);
                 groups.len() - 1
             }
         };
-        groups[gi].tax = groups[gi].tax.add(row.amount);
+        let g = &mut groups[gi];
+        g.tax = g.tax.add(row.amount);
+        if row.first_id < g.first_id {
+            g.first_id = row.first_id;
+            g.rate = row.first_rate;
+        }
     }
     groups.sort_by(|a, b| {
         collate::cmp_opt(a.authority.as_deref(), b.authority.as_deref())

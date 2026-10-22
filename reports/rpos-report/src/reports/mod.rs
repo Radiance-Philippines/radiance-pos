@@ -22,6 +22,8 @@ pub struct Ctx<'a> {
     pub labels: Labels,
     pub p: Params,
     pub exact: bool,
+    /// read built roll-ups (false: --no-rollup)
+    pub use_rollup: bool,
 }
 
 impl<'a> Ctx<'a> {

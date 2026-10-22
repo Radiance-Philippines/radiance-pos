@@ -27,13 +27,17 @@ final class Reports
             'sales_credit', 'sales_debit'],
     ];
 
+    /** The engine's pool for one report (it never takes more than cores - 2; Hostinger's shared hosting is small) */
+    public const THREADS = 2;
+
     /**
      * @param array<string, mixed> $params the report's inputs (reports/README.md)
      * @param string|null $db the shop's pos.sqlite (default: the tenant's, see database())
      * @param string|null $binary the engine (default: <app root>/bin/rpos-report)
+     * @param array{threads?: int, rollup?: bool} $options threads (default 2), rollup (false: read everything live)
      * @return array<string, mixed>
      */
-    public static function run(string $report, array $params, ?string $db = null, ?string $binary = null, ?int $timeout = null): array
+    public static function run(string $report, array $params, ?string $db = null, ?string $binary = null, ?int $timeout = null, array $options = []): array
     {
         if (!preg_match('/^[a-z_]+$/', $report)) {
             throw new \RuntimeException('radiance-pos reports: not a report name: ' . $report);
@@ -61,7 +65,8 @@ final class Reports
             throw new \RuntimeException('radiance-pos reports: cannot make a temporary file in ' . sys_get_temp_dir());
         }
         try {
-            $command = self::command($report, $db, $json, $binary, $timeout) . ' >' . escapeshellarg($out) . ' 2>' . escapeshellarg($err);
+            $command = self::command($report, $db, $json, $binary, $timeout, (int) ($options['threads'] ?? self::THREADS), (bool) ($options['rollup'] ?? true))
+                . ' >' . escapeshellarg($out) . ' 2>' . escapeshellarg($err);
             $lines = [];
             $code = 1;
             $result = exec($command, $lines, $code);
@@ -92,12 +97,14 @@ final class Reports
     }
 
     /** The command line (every value quoted with escapeshellarg); timeout(1) around it when the host has it */
-    public static function command(string $report, string $db, string $params_json, string $binary, int $timeout): string
+    public static function command(string $report, string $db, string $params_json, string $binary, int $timeout, int $threads = self::THREADS, bool $rollup = true): string
     {
         $cmd = escapeshellarg($binary) . ' ' . escapeshellarg($report)
             . ' --db ' . escapeshellarg($db)
             . ' --params ' . escapeshellarg($params_json)
-            . ' --timeout ' . max(1, $timeout);
+            . ' --timeout ' . max(1, $timeout)
+            . ' --threads ' . max(1, $threads)
+            . ($rollup ? '' : ' --no-rollup');
         foreach (['/usr/bin/timeout', '/bin/timeout'] as $t) {
             if (is_executable($t)) {
                 return escapeshellarg($t) . ' -k 2 ' . (max(1, $timeout) + 2) . ' ' . $cmd;

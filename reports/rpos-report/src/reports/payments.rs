@@ -8,17 +8,9 @@ use crate::db::location;
 use crate::dec::Dec;
 use crate::out::{RawVal, Report, Row};
 use crate::php::Num;
+use crate::facts::Kinds;
 use crate::sales;
 use crate::FxMap as HashMap;
-
-struct ItemsTemp {
-    trans_amount: Option<Dec>,
-}
-
-struct PayTemp {
-    total_payments: Dec,
-    total_refund: Option<Dec>,
-}
 
 /// summary_payments forces the sale type "complete" and every location; the graphical version passes its inputs
 pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
@@ -36,6 +28,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         labels: ctx.labels.clone(),
         p,
         exact: ctx.exact,
+        use_rollup: ctx.use_rollup,
     };
     let ctx = &sub;
     if location(&ctx.p)?.is_some() {
@@ -43,63 +36,11 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         // page fails (graphical payments report with a location)
         return Err("OSPOS cannot run the payments report for one location: its query names sales_items.item_location without joining sales_items (Unknown column)".into());
     }
-    let b = summary::base_need(
-        ctx,
-        sales::Need { taxes: true, pays: sales::Pays::All, sales_taxes: true, ..sales::Need::default() },
-    )?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, payments: true, ..Kinds::default() }, false, &Where::Common)?;
     let d = ctx.cfg.currency_decimals;
-
-    // sumpay_taxes_temp: added taxes per sale (any status) in the date range
-    let mut taxes: HashMap<i64, Dec> = HashMap::default();
-    for t in &b.sales_taxes {
-        if t.tax_type == 1 {
-            let e = taxes.entry(t.sale_id).or_insert(Dec::new(0, 4));
-            *e = e.add(t.amount);
-        }
-    }
-    // sumpay_items_temp: the sale price of every sale in the range (LEFT JOIN: a sale without lines is NULL),
-    // then its added taxes on top (the UPDATE)
-    let mut items: HashMap<i64, ItemsTemp> = b.data.heads.keys().map(|id| (*id, ItemsTemp { trans_amount: None })).collect();
-    for l in &b.data.lines {
-        let sp = l.sp;
-        let e = items.get_mut(&l.sale_id).unwrap();
-        e.trans_amount = Some(match e.trans_amount {
-            None => sp,
-            Some(x) => x.add(sp),
-        });
-    }
-    for (id, t) in items.iter_mut() {
-        if let Some(a) = t.trans_amount {
-            t.trans_amount = Some(a.add(taxes.get(id).copied().unwrap_or(Dec::zero())));
-        }
-    }
-    // sumpay_payments_temp: per sale (LEFT JOIN: a sale without payments has 0 payments and NULL refunds)
-    let pay_rows = &b.pay_rows;
-    let mut pays: HashMap<i64, PayTemp> =
-        b.data.heads.keys().map(|id| (*id, PayTemp { total_payments: Dec::new(0, 2), total_refund: None })).collect();
-    let mut by_sale: HashMap<i64, Vec<&sales::PayRow>> = HashMap::default();
-    for p in pay_rows {
-        let e = pays.get_mut(&p.sale_id).unwrap();
-        if p.adjustment == 0 {
-            e.total_payments = e.total_payments.add(p.amount);
-        }
-        e.total_refund = Some(match e.total_refund {
-            None => p.refund,
-            Some(x) => x.add(p.refund),
-        });
-        by_sale.entry(p.sale_id).or_default().push(p);
-    }
-
-    // the completed sales of the report (its _where), by sale id
     let sale_type = ctx.sale_type();
-    let mut kept: Vec<(i64, i64)> = b
-        .data
-        .heads
-        .iter()
-        .filter(|(_, h)| h.status == 0 && sales::sale_type_ok(&sale_type, h.status, h.sale_type))
-        .map(|(id, h)| (*id, h.sale_type))
-        .collect();
-    kept.sort();
+
+    // the completed sales of the report (its _where), grouped by sale type (sumpay_items_temp / sumpay_payments_temp)
     struct TypeGroup {
         label: Option<String>,
         count: i64,
@@ -118,8 +59,12 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
             _ => None,
         }
     };
-    for (id, typ) in &kept {
-        let label = lab(*typ);
+    let addo = |a: &mut Option<Dec>, v: Dec| *a = Some(a.map(|x| x.add(v)).unwrap_or(v));
+    let mut ps: Vec<&crate::facts::PaySaleFact> =
+        b.facts.pay_sales.iter().filter(|p| sales::sale_type_ok(&sale_type, 0, p.sale_type)).collect();
+    ps.sort_by_key(|p| p.sale_type);
+    for p in ps {
+        let label = lab(p.sale_type);
         let key = label.as_deref().map(collate::key);
         let gi = match tindex.get(&key) {
             Some(&i) => i,
@@ -130,40 +75,23 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
             }
         };
         let g = &mut tgroups[gi];
-        g.count += 1;
-        let ta = items.get(id).and_then(|t| t.trans_amount);
-        let pt = pays.get(id);
-        if let Some(a) = ta {
-            g.amount = Some(match g.amount {
-                None => a,
-                Some(x) => x.add(a),
-            });
+        g.count += p.n_sales;
+        if p.n_amount > 0 {
+            addo(&mut g.amount, p.amount);
         }
-        if let Some(p) = pt {
-            g.payments = Some(match g.payments {
-                None => p.total_payments,
-                Some(x) => x.add(p.total_payments),
-            });
-            if let Some(rf) = p.total_refund {
-                g.refunded = Some(match g.refunded {
-                    None => rf,
-                    Some(x) => x.add(rf),
-                });
-            }
+        addo(&mut g.payments, p.paid);
+        if p.n_refund > 0 {
+            addo(&mut g.refunded, p.refund);
         }
-        if let Some(a) = ta {
-            let paid = pt.map(|p| p.total_payments).unwrap_or(Dec::zero());
-            let due = a.sub(paid);
-            if due.signum() > 0 {
-                g.due = g.due.add(due);
-            }
-        }
+        g.due = g.due.add(p.due);
     }
     tgroups.sort_by(|a, b| collate::cmp_opt(a.label.as_deref(), b.label.as_deref()));
 
-    // the payments of those sales, by payment type (LEFT JOIN: sales without a payment are the NULL type)
+    // the payments of those sales, by payment type (LEFT JOIN: sales without a payment are the NULL type); a group's
+    // text is its first payment's (by sale, then payment)
     struct PayGroup {
         label: Option<String>,
+        first: (i64, i64),
         count: i64,
         amount: Option<Dec>,
         payments: Option<Dec>,
@@ -171,31 +99,29 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
     }
     let mut pgroups: Vec<PayGroup> = Vec::new();
     let mut pindex: HashMap<Option<Vec<u16>>, usize> = HashMap::default();
-    for (id, _) in &kept {
-        let list = by_sale.get(id);
-        let rows: Vec<Option<&sales::PayRow>> = match list {
-            Some(l) => l.iter().map(|p| Some(*p)).collect(),
-            None => vec![None],
-        };
-        for p in rows {
-            let ptype = p.map(|p| p.payment_type.clone());
-            let key = ptype.as_deref().map(collate::key);
-            let gi = match pindex.get(&key) {
-                Some(&i) => i,
-                None => {
-                    pgroups.push(PayGroup { label: ptype, count: 0, amount: None, payments: None, refunded: None });
-                    pindex.insert(key, pgroups.len() - 1);
-                    pgroups.len() - 1
-                }
-            };
-            let g = &mut pgroups[gi];
-            g.count += 1;
-            if let Some(p) = p {
-                let net = p.amount.sub(p.refund);
-                g.amount = Some(g.amount.map(|x| x.add(net)).unwrap_or(net));
-                g.payments = Some(g.payments.map(|x| x.add(p.amount)).unwrap_or(p.amount));
-                g.refunded = Some(g.refunded.map(|x| x.add(p.refund)).unwrap_or(p.refund));
+    let mut pf: Vec<&crate::facts::PaymentFact> =
+        b.facts.payments.iter().filter(|p| sales::sale_type_ok(&sale_type, 0, p.sale_type)).collect();
+    pf.sort_by_key(|p| p.first);
+    for p in pf {
+        let key = p.payment_type.as_deref().map(collate::key);
+        let gi = match pindex.get(&key) {
+            Some(&i) => i,
+            None => {
+                pgroups.push(PayGroup { label: p.payment_type.clone(), first: p.first, count: 0, amount: None, payments: None, refunded: None });
+                pindex.insert(key, pgroups.len() - 1);
+                pgroups.len() - 1
             }
+        };
+        let g = &mut pgroups[gi];
+        g.count += p.n;
+        if p.payment_type.is_some() {
+            addo(&mut g.amount, p.net);
+            addo(&mut g.payments, p.amount);
+            addo(&mut g.refunded, p.refund);
+        }
+        if p.first < g.first {
+            g.first = p.first;
+            g.label = p.payment_type.clone();
         }
     }
     pgroups.sort_by(|a, b| collate::cmp_opt(a.label.as_deref(), b.label.as_deref()));

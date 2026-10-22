@@ -51,6 +51,19 @@ pub fn sale_price(q: Dec, price: Dec, discount: Dec, discount_type: i64, decimal
 }
 
 /// A report's sale type filter (Summary_report::__common_where and its copies in the other models)
+pub fn sale_type_sql(sale_type: &str) -> String {
+    match sale_type {
+        "complete" => "s.sale_status = 0 AND s.sale_type IN (0, 1, 4)".into(),
+        "sales" => "s.sale_status = 0 AND s.sale_type IN (0, 1)".into(),
+        "quotes" => "s.sale_status = 1 AND s.sale_type = 3".into(),
+        "work_orders" => "s.sale_status = 1 AND s.sale_type = 2".into(),
+        "canceled" => "s.sale_status = 2".into(),
+        "returns" => "s.sale_status = 0 AND s.sale_type = 4".into(),
+        _ => String::new(),
+    }
+}
+
+/// The sale type filter as SQL on `s` (the same test as sale_type_ok; '' = every sale)
 pub fn sale_type_ok(sale_type: &str, status: i64, typ: i64) -> bool {
     match sale_type {
         "complete" => status == 0 && (typ == 0 || typ == 1 || typ == 4),
@@ -498,6 +511,20 @@ pub struct Figures {
 }
 
 impl Acc {
+    /// Adds a fact (a live line, or a roll-up row of lines); the distinct sales are counted from the sale facts
+    pub fn add_fact(&mut self, f: &crate::facts::LineFact) {
+        self.n += f.n as usize;
+        add_opt(&mut self.sp, f.sp);
+        if let Some(t) = f.tax {
+            add_opt(&mut self.tax, t);
+        }
+        if let Some(a) = f.adj {
+            add_opt(&mut self.adjustment, a);
+        }
+        add_opt(&mut self.cost, f.cost);
+        add_opt(&mut self.qty, f.qty);
+    }
+
     pub fn add(&mut self, l: &Line) {
         self.n += 1;
         add_opt(&mut self.sp, l.sp);
@@ -598,10 +625,11 @@ impl TempRow {
 
 /// sales_items_temp for the sales matching `sales_where`, in the table's order (sale, item, line); a line whose
 /// item is gone is left out (INNER JOIN items)
-pub fn temp_rows(src: &Source, cfg: &Config, range: &Range) -> Result<Vec<TempRow>, String> {
+/// (`extra`: a condition on the sale, `s`, that the report's filters imply; its sales keep every line)
+pub fn temp_rows(src: &Source, cfg: &Config, range: &Range, extra: &str) -> Result<Vec<TempRow>, String> {
     let conn = src.conn;
     let need = Need { texts: true, taxes: true, tax_names: false, pays: Pays::All, sales_taxes: false };
-    let loaded = load(src, range, "", need)?;
+    let loaded = load(src, range, extra, need)?;
     let data = loaded.data;
     let pays = loaded.pays;
     let items = items(conn)?;

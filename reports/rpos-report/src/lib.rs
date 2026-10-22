@@ -5,9 +5,11 @@ pub mod collate;
 mod collate_table;
 pub mod db;
 pub mod dec;
+pub mod facts;
 pub mod out;
 pub mod php;
 pub mod reports;
+pub mod rollup;
 pub mod sales;
 
 /// FxHash (rustc's hasher): the engine's maps are keyed by ids; SipHash's protection against crafted keys is not
@@ -108,9 +110,23 @@ pub fn max_threads() -> usize {
     cores.saturating_sub(2).max(1)
 }
 
-/// Runs one report on a shop's database: the JSON answer as text (without timing_ms). `threads`: the size of the pool the
-/// sales are read with (month shards; 1 = no sharding), capped at max_threads()
-pub fn run(report: &str, db_path: &str, params: Map<String, Value>, threads: usize) -> Result<String, String> {
+/// How a report runs
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// the size of the pool the sales are read with (month shards; 1 = no sharding), capped at max_threads()
+    pub threads: usize,
+    /// read closed days / months from the roll-ups when they are built (false: everything live)
+    pub rollup: bool,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options { threads: 2, rollup: true }
+    }
+}
+
+/// Runs one report on a shop's database: the JSON answer as text (without timing_ms)
+pub fn run(report: &str, db_path: &str, params: Map<String, Value>, opts: Options) -> Result<String, String> {
     if !REPORTS.contains(&report) {
         return Err(format!("unknown report: {}", report));
     }
@@ -124,8 +140,8 @@ pub fn run(report: &str, db_path: &str, params: Map<String, Value>, threads: usi
     // their own snapshots, fenced at the last sale / payment / receiving that existed when the report started
     conn.execute_batch("BEGIN").map_err(|e| e.to_string())?;
     let fence = sales::fence(&conn)?;
-    let threads = threads.clamp(1, max_threads());
-    let ctx = reports::Ctx { conn: &conn, path: db_path, threads, fence, cfg, labels, p, exact };
+    let threads = opts.threads.clamp(1, max_threads());
+    let ctx = reports::Ctx { conn: &conn, path: db_path, threads, fence, cfg, labels, p, exact, use_rollup: opts.rollup };
     let rep = reports::run(&ctx, report)?;
     prof("report computed");
     conn.execute_batch("COMMIT").map_err(|e| e.to_string())?;

@@ -18,7 +18,7 @@ HARNESS_DIR=$(cd "$(dirname "$0")" && pwd)
 OSPOS_SRC=${OSPOS_SRC:-/home/bassi/Github/RadOSPOS-rel}
 RG_ROOT=${RG_ROOT:-/tmp/claude-1000/rg}
 FIXTURES=${FIXTURES:-$HOME/.local/share/radiance-pos-bench/report-fixtures}
-DATASETS=${DATASETS:-"pgt=ospos_pgt hss=ospos_hss_bench"}
+DATASETS=${DATASETS:-"pgt=ospos_rpt_pgt hss=ospos_hss_bench"}
 RO_USER=${RO_USER:-rpos_report_ro}
 MYSQL_BIN=${MYSQL_BIN:-/home/bassi/.local/share/ospos-dev/mariadb/bin}
 RG_SOCKET=${RG_SOCKET:-/home/bassi/.local/share/ospos-dev/run/mysql.sock}

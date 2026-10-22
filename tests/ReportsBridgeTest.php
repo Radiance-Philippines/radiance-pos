@@ -176,6 +176,10 @@ final class ReportsBridgeTest extends TestCase
         $this->assertStringContainsString(escapeshellarg("/tmp/a shop's/pos.sqlite"), $cmd);
         $this->assertStringContainsString(escapeshellarg('{"note":"it\'s; $(x)"}'), $cmd);
         $this->assertStringContainsString('--timeout 30', $cmd);
+        $this->assertStringContainsString('--threads 2', $cmd);
+        $this->assertStringNotContainsString('--no-rollup', $cmd);
+        $live = Reports::command('summary_sales', '/tmp/pos.sqlite', '{}', '/app/bin/rpos-report', 30, 1, false);
+        $this->assertStringContainsString('--threads 1 --no-rollup', $live);
         $this->assertTrue(Reports::exec_enabled());
         $this->assertStringEndsWith('/bin/rpos-report', Reports::binary());
     }

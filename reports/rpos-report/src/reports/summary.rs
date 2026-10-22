@@ -5,8 +5,9 @@ use super::Ctx;
 use crate::collate;
 use crate::db::{location, Range};
 use crate::dec::Dec;
+use crate::facts::{Facts, Kinds, LineFact, SaleFact};
 use crate::out::{Col, RawVal, Report, Row};
-use crate::sales::{self, Acc, Data, Figures, Line, Need, Pays, TaxRow};
+use crate::sales::{self, Acc, Figures};
 use crate::FxMap as HashMap;
 
 /// Which sales a Summary_report reads (its `_where`)
@@ -17,40 +18,31 @@ pub enum Where {
     Completed,
 }
 
-/// The report's date range, its sales and lines, and the temporary tables of __common_select
+/// The report's facts (live and roll-up) and its filters
 pub struct Base {
-    pub data: Data,
-    pub tax_rows: HashMap<(i64, i64, i64), Vec<TaxRow>>,
-    pub pay_rows: Vec<sales::PayRow>,
-    pub sales_taxes: Vec<sales::SalesTaxRow>,
+    pub facts: Facts,
     pub location: Option<i64>,
     pub sale_type: String,
 }
 
-pub fn base(ctx: &Ctx) -> Result<Base, String> {
-    // of sales_payments_temp the summaries read the cash adjustments only
-    base_need(ctx, Need { taxes: true, pays: Pays::Adjustments, ..Need::default() })
-}
-
-/// The sales of the report's date range as `need` says (Summary_taxes also needs each tax row's name, the payments
-/// report every payment and the sales taxes)
-pub fn base_need(ctx: &Ctx, need: Need) -> Result<Base, String> {
+/// The facts of the report's date range (`by_day`: the report groups by day, so no month roll-up). Only the sales
+/// the report's `_where` can keep are read live (the status / type filter; the location is a line's, kept in the
+/// facts).
+pub fn base_kinds(ctx: &Ctx, kinds: Kinds, by_day: bool, w: &Where) -> Result<Base, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
-    let loaded = sales::load(&ctx.src(), &range, "", need)?;
-    // each line carries its sales_items_taxes_temp row (SUM(ROUND(item_tax_amount))) and its sale's cash adjustment
-    Ok(Base {
-        data: loaded.data,
-        tax_rows: loaded.tax_rows,
-        pay_rows: loaded.pay_rows,
-        sales_taxes: loaded.sales_taxes,
-        location: location(&ctx.p)?,
-        sale_type: ctx.sale_type(),
-    })
+    // (the payments report's common summary keeps every status its sale type keeps; its payment facts are of
+    // completed sales only)
+    let extra = match w {
+        Where::Common => sales::sale_type_sql(&ctx.sale_type()),
+        Where::Completed => "s.sale_status = 0".to_string(),
+    };
+    let facts = crate::rollup::facts_for(&ctx.src(), &ctx.cfg, &range, &extra, kinds, by_day, ctx.use_rollup)?;
+    Ok(Base { facts, location: location(&ctx.p)?, sale_type: ctx.sale_type() })
 }
 
 impl Base {
     /// Does a line pass the report's `_where`?
-    pub fn keeps(&self, l: &Line, w: &Where) -> bool {
+    pub fn keeps(&self, l: &LineFact, w: &Where) -> bool {
         match w {
             Where::Common => {
                 self.location.map(|loc| l.location == loc).unwrap_or(true) && sales::sale_type_ok(&self.sale_type, l.status, l.sale_type)
@@ -59,9 +51,16 @@ impl Base {
         }
     }
 
-    pub fn add(&self, acc: &mut Acc, l: &Line, cfg: &crate::db::Config) {
-        let _ = cfg;
-        acc.add(l);
+    /// Does a sale count (COUNT(DISTINCT sale_id) over the lines the `_where` keeps)?
+    pub fn keeps_sale(&self, s: &SaleFact) -> bool {
+        s.location == self.location && sales::sale_type_ok(&self.sale_type, s.status, s.sale_type)
+    }
+
+    /// The kept line facts in OSPOS's reading order (by their first line)
+    pub fn lines(&self, w: &Where) -> Vec<&LineFact> {
+        let mut v: Vec<&LineFact> = self.facts.lines.iter().filter(|l| self.keeps(l, w)).collect();
+        v.sort_by_key(|l| l.first);
+        v
     }
 }
 
@@ -99,10 +98,8 @@ pub fn raw_figures(f: &Figures) -> HashMap<&'static str, RawVal> {
 /// report's own joins: a customers summary also counts sales without a customer)
 pub fn common_summary(ctx: &Ctx, b: &Base, w: &Where) -> Result<Figures, String> {
     let mut acc = Acc::default();
-    for l in &b.data.lines {
-        if b.keeps(l, w) {
-            b.add(&mut acc, l, &ctx.cfg);
-        }
+    for l in b.facts.lines.iter().filter(|l| b.keeps(l, w)) {
+        acc.add_fact(l);
     }
     Ok(acc.figures(&ctx.cfg))
 }
@@ -133,22 +130,20 @@ struct Group {
 }
 
 pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
-    let b = base(ctx)?;
+    let kinds = Kinds { lines: true, sales: true, ..Kinds::default() };
+    let b = base_kinds(ctx, kinds, report == "summary_sales", &Where::Common)?;
     let items = sales::items(ctx.conn)?;
     let people = sales::people(ctx.conn)?;
     let suppliers = if report == "summary_suppliers" { sales::suppliers(ctx.conn)? } else { HashMap::default() };
     // lines in the order MariaDB reads them (by sale line); the first line of a group gives its non-aggregated text
     let mut groups: Vec<Group> = Vec::new();
     let mut index: HashMap<GroupKey, usize> = HashMap::default();
-    for l in &b.data.lines {
-        if !b.keeps(l, &Where::Common) {
-            continue;
-        }
+    for l in b.lines(&Where::Common) {
         // the report's own INNER JOINs: a line without its item / person / supplier is left out
         let (key, sort_text, sort_tie, label, label2, price): (GroupKey, Option<String>, i64, Option<String>, Option<String>, Option<Dec>) =
             match report {
                 "summary_sales" => {
-                    let day = l.sale_time.get(..10).unwrap_or(&l.sale_time).to_string();
+                    let day = l.day.to_string();
                     (GroupKey::Text(day.clone()), Some(day.clone()), 0, Some(day), None, None)
                 }
                 "summary_categories" => {
@@ -184,7 +179,20 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
             }
         };
         // MAX(name), MAX(CONCAT(...)): one item / person per group, so one value
-        b.add(&mut groups[gi].acc, l, &ctx.cfg);
+        groups[gi].acc.add_fact(l);
+    }
+    // COUNT(DISTINCT sale_id) of the day / customer / employee groups
+    if matches!(report, "summary_sales" | "summary_customers" | "summary_employees") {
+        for s in b.facts.sales.iter().filter(|s| b.keeps_sale(s)) {
+            let key = match report {
+                "summary_sales" => GroupKey::Text(s.day.to_string()),
+                "summary_customers" => GroupKey::Id(s.customer_id.unwrap_or(i64::MIN)),
+                _ => GroupKey::Id(s.employee_id),
+            };
+            if let Some(&gi) = index.get(&key) {
+                groups[gi].acc.sales += s.n as usize;
+            }
+        }
     }
     // ORDER BY: sale_date / category / name / last_name / supplier text (MariaDB's order for equal keys is its own)
     groups.sort_by(|a, b| {

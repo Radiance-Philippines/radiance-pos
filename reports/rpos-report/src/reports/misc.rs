@@ -6,7 +6,8 @@ use crate::collate;
 use crate::db::{add_days, Range};
 use crate::dec::Dec;
 use crate::out::{RawVal, Report, Row};
-use crate::sales::m2;
+use crate::facts::{Facts, Kinds};
+use crate::sales::{self, m2};
 use crate::FxMap as HashMap;
 use std::collections::BTreeMap;
 
@@ -14,7 +15,7 @@ use std::collections::BTreeMap;
 /// is SUM(discount) for fixed discounts and SUM(unit price) x discount / 100 for percent discounts (OSPOS ignores
 /// the quantity there).
 pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base(ctx)?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, discounts: true, ..Kinds::default() }, false, &Where::Common)?;
     let dt = ctx.p.str_or("discount_type", "0");
     let fixed = match dt.trim() {
         "1" => true,
@@ -24,13 +25,14 @@ pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
     let want_type = if fixed { 1 } else { 0 };
     // GROUP BY / ORDER BY sales_items.discount (the value in centavos)
     let mut groups: BTreeMap<i128, (i64, Dec)> = BTreeMap::new();
-    for l in &b.data.lines {
-        if !b.keeps(l, &Where::Common) || l.discount_type != want_type || l.discount.signum() <= 0 {
+    for f in &b.facts.discounts {
+        let kept = b.location.map(|loc| f.location == loc).unwrap_or(true) && sales::sale_type_ok(&b.sale_type, f.status, f.sale_type);
+        if !kept || f.discount_type != want_type || f.discount.signum() <= 0 {
             continue;
         }
-        let e = groups.entry(l.discount.v).or_insert((0, Dec::new(0, 2)));
-        e.0 += 1;
-        e.1 = e.1.add(if fixed { l.discount } else { l.price });
+        let e = groups.entry(f.discount.widen(2).v).or_insert((0, Dec::new(0, 2)));
+        e.0 += f.n;
+        e.1 = e.1.add(if fixed { f.sum_discount } else { f.sum_price });
     }
     let c = ctx.cols();
     let d = ctx.cfg.currency_decimals;
@@ -150,8 +152,20 @@ pub fn summary_dashboards(ctx: &Ctx) -> Result<Report, String> {
     } else {
         return Err(format!("dates must be YYYY-MM-DD (or YYYY-MM-DD HH:MM:SS): {} / {}", start, end));
     };
-    let range = Range { lo: lo.clone(), hi: hi.clone(), hi_exclusive: false, start: start.clone(), end: end.clone() };
-    let data = crate::sales::load(&ctx.src(), &range, "s.sale_status = 0", crate::sales::Need::default())?.data;
+    let kinds = Kinds { dashboard: true, ..Kinds::default() };
+    let facts = if crate::db::valid_date_text(&start) && crate::db::valid_date_text(&end) && ctx.use_rollup {
+        // whole days start..end from the roll-ups (or live), and the sales at exactly midnight after the end, live
+        let days = Range { lo: start.clone(), hi: add_days(&end, 1), hi_exclusive: true, start: start.clone(), end: end.clone() };
+        let mut f = crate::rollup::facts_for(&ctx.src(), &ctx.cfg, &days, "s.sale_status = 0", kinds, false, true)?;
+        let edge = Range { lo: hi.clone(), hi: hi.clone(), hi_exclusive: false, start: hi.clone(), end: hi.clone() };
+        let loaded = crate::sales::load(&ctx.src(), &edge, "s.sale_status = 0", kinds.need())?;
+        f.extend(Facts::from_loaded(&loaded, ctx.cfg.currency_decimals, kinds));
+        f
+    } else {
+        let range = Range { lo: lo.clone(), hi: hi.clone(), hi_exclusive: false, start: start.clone(), end: end.clone() };
+        let loaded = crate::sales::load(&ctx.src(), &range, "s.sale_status = 0", kinds.need())?;
+        Facts::from_loaded(&loaded, ctx.cfg.currency_decimals, kinds)
+    };
     let mut locations: HashMap<i64, Option<String>> = HashMap::default();
     ctx.each("SELECT location_id, location_name FROM stock_locations", |r| {
         locations.insert(r.get(0)?, r.get(1)?);
@@ -165,14 +179,11 @@ pub fn summary_dashboards(ctx: &Ctx) -> Result<Report, String> {
     let mut groups: BTreeMap<i64, G> = BTreeMap::new();
     let mut all_base: Option<Dec> = None;
     let mut all_sale: Option<Dec> = None;
-    let hundred = Dec::new(100, 0);
-    for l in &data.lines {
+    for f in &facts.dashboard {
         // INNER JOIN stock_locations ON item_location
-        let Some(name) = locations.get(&l.location) else { continue };
-        let cost = l.cost();
-        let qp = l.q.mul(l.price);
-        let sale = qp.sub(qp.mul(l.discount.div(hundred, 4).unwrap()));
-        let g = groups.entry(l.location).or_insert(G { name: name.clone(), base: Dec::new(0, 5), sale: Dec::new(0, 11) });
+        let Some(name) = locations.get(&f.location) else { continue };
+        let (cost, sale) = (f.base, f.sale);
+        let g = groups.entry(f.location).or_insert(G { name: name.clone(), base: Dec::new(0, 5), sale: Dec::new(0, 11) });
         g.base = g.base.add(cost);
         g.sale = g.sale.add(sale);
         all_base = Some(all_base.map(|x| x.add(cost)).unwrap_or(cost));

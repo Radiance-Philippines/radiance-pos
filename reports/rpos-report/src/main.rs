@@ -9,7 +9,7 @@ use std::time::Instant;
 
 fn usage() -> String {
     format!(
-        "usage: rpos-report <report> --db <pos.sqlite> [--params '<json>' | --params-file <file>] [--timeout <seconds>]\n       [--threads N (default 2, at most cores - 2)]\n       rpos-report --list | --version\nreports: {}",
+        "usage: rpos-report <report> --db <pos.sqlite> [--params '<json>' | --params-file <file>] [--timeout <seconds>]\n       [--threads N (default 2, at most cores - 2)] [--no-rollup]\n       rpos-report rollup --db <pos.sqlite> [--today YYYY-MM-DD] [--pause-ms 20] [--rebuild]\n       rpos-report --list | --version\nreports: {}",
         rpos_report::REPORTS.join(", ")
     )
 }
@@ -53,6 +53,10 @@ fn main() {
     let mut params: Option<String> = None;
     let mut timeout: Option<f64> = None;
     let mut threads: usize = 2;
+    let mut rollup = true;
+    let mut today: Option<String> = None;
+    let mut pause_ms: u64 = 20;
+    let mut rebuild = false;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -63,6 +67,17 @@ fn main() {
             "--params" => {
                 i += 1;
                 params = args.get(i).cloned();
+            }
+            "--no-rollup" => rollup = false,
+            "--rebuild" => rebuild = true,
+            "--today" => {
+                i += 1;
+                today = args.get(i).cloned();
+            }
+            "--pause-ms" => {
+                i += 1;
+                let t = args.get(i).cloned().unwrap_or_default();
+                pause_ms = t.parse::<u64>().unwrap_or_else(|_| die(2, &format!("--pause-ms must be a number, not {}", t)));
             }
             "--threads" => {
                 i += 1;
@@ -95,6 +110,34 @@ fn main() {
     }
     let report = report.unwrap_or_else(|| die(2, &usage()));
     let db = db.unwrap_or_else(|| die(2, &format!("--db is required\n{}", usage())));
+    if report == "rollup" {
+        // the roll-up builder (the shop's nightly job): closed days, then closed months
+        let today = today.unwrap_or_else(|| local_today());
+        if !rpos_report::db::valid_date_text(&today) {
+            die(2, &format!("--today must be YYYY-MM-DD, not {}", today));
+        }
+        let started = Instant::now();
+        let opts = rpos_report::rollup::BuildOptions {
+            today: today.clone(),
+            pause: std::time::Duration::from_millis(pause_ms),
+            rebuild,
+            threads: threads.clamp(1, rpos_report::max_threads()),
+        };
+        match rpos_report::rollup::build(&db, &opts) {
+            Ok(st) => {
+                println!(
+                    "{{\"rollup\":\"done\",\"today\":\"{}\",\"days_built\":{},\"months_built\":{},\"days_left_dirty\":{},\"timing_ms\":{:.1}}}",
+                    today,
+                    st.days,
+                    st.months,
+                    st.kept_dirty,
+                    started.elapsed().as_secs_f64() * 1000.0
+                );
+                return;
+            }
+            Err(e) => die(1, &e),
+        }
+    }
     let params: Map<String, Value> = match params {
         None => Map::new(),
         Some(text) => match serde_json::from_str::<Value>(&text) {
@@ -112,7 +155,7 @@ fn main() {
             std::process::exit(124);
         });
     }
-    match rpos_report::run(&report, &db, params, threads) {
+    match rpos_report::run(&report, &db, params, rpos_report::Options { threads, rollup }) {
         Ok(mut out) => {
             let ms = started.elapsed().as_secs_f64() * 1000.0;
             // the answer ends with '}': timing_ms is its last field
@@ -125,5 +168,14 @@ fn main() {
             }
         }
         Err(e) => die(1, &e),
+    }
+}
+
+/// Today's date on this machine's clock (TZ decides; the nightly job passes --today in the shop's zone)
+fn local_today() -> String {
+    let out = std::process::Command::new("date").arg("+%Y-%m-%d").output();
+    match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
+        _ => die(2, "--today is required (no date command)"),
     }
 }

@@ -150,7 +150,18 @@ fn locations(ctx: &Ctx) -> Result<(bool, HashMap<i64, Option<String>>), String> 
 pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
     let f = filter(ctx, report)?;
-    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range)?;
+    // the sale-level filters read only the sales they keep (a kept sale keeps every line: its details show them all)
+    let mut conds: Vec<String> = Vec::new();
+    let st = sales::sale_type_sql(&f.sale_type);
+    if !st.is_empty() {
+        conds.push(st);
+    }
+    match report {
+        "specific_customer" => conds.push(format!("s.customer_id = {}", f.entity)),
+        "specific_employee" => conds.push(format!("s.employee_id = {}", f.entity)),
+        _ => {}
+    }
+    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range, &conds.join(" AND "))?;
     crate::prof("temp rows built");
     let d = ctx.cfg.currency_decimals;
     let td = ctx.cfg.tax_shown_decimals();
@@ -428,7 +439,7 @@ fn put_discount(row: &mut Row, disc: Dec, dtype: i64, d: u32) {
 pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
     let f = filter(ctx, "specific_supplier")?;
-    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range)?;
+    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range, &sales::sale_type_sql(&f.sale_type))?;
     let d = ctx.cfg.currency_decimals;
     let td = ctx.cfg.tax_shown_decimals();
     let qd = ctx.cfg.quantity_decimals;
