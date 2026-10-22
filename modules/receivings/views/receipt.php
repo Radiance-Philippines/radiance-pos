@@ -68,7 +68,7 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block p
                 <tr>
                     <td><?php echo rpos_e($item['name']); ?></td>
                     <td><?php echo rpos_e($item['srp']); ?></td>
-                    <td><?php echo rpos_e($item['quantity'] . ($r['show_locations'] ? '  [' . $item['location'] . ']' : '')); ?>&nbsp;&nbsp;&nbsp;x <?php echo rpos_e($item['pack']); ?></td>
+                    <td><?php echo rpos_e($item['quantity'] . ($r['show_locations'] ? '  [' . $item['location'] . ']' : '')); ?>&nbsp;&nbsp;&nbsp;<span class="rpos-recv-pack">x <?php echo rpos_e($item['pack']); ?></span></td>
                     <td><div class="total-value"><?php echo rpos_e($item['total']); ?></div></td>
                 </tr>
                 <tr>

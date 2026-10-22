@@ -376,7 +376,7 @@ class Receivings extends Trongate
     {
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $this->db = new Db();
-        foreach (['receivings', 'rpos_receivings', 'sales', 'items', 'suppliers', 'employees', 'reports'] as $file) {
+        foreach (['receivings', 'rpos_receivings', 'sales', 'items', 'suppliers', 'employees', 'reports', 'error'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'receivings')) {

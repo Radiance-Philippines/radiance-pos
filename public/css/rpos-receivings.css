@@ -129,6 +129,7 @@
     #ospos .rpos-recv #register tr.cart-line-extra > td.cart-extra-value { flex: 1 1 40%; text-align: left !important; }
     #ospos .rpos-recv #register tr.cart-line-extra .tw-input { max-width: none; width: 100%; }
     #ospos .rpos-recv .delete_item_button { color: #e11d48; background: #fff1f2; }
+    #ospos[data-mode=dark] .rpos-recv .delete_item_button { color: #fb7185; background: rgb(225 29 72 / .16); }
     #ospos .rpos-recv .rpos-refresh { color: var(--r-text); background: var(--r-wash); }
     #ospos .rpos-recv #mode_form .rpos-recv-break { display: block; flex-basis: 100%; height: 0; }
 }
@@ -156,7 +157,9 @@
 .discount { font-weight: bold; text-align: right; }
 #ospos .rpos-receipt-page #control_buttons > a { text-decoration: none; }
 #ospos .rpos-receipt-page #control_buttons > a > .tw-btn, #ospos .rpos-receipt-page #control_buttons > .tw-btn, #ospos .rpos-receipt-page #control_buttons > a.tw-btn { margin: 0 0 8px 4px; }
-#ospos .rpos-recv-receipt #receipt_wrapper { max-width: 720px; margin: 0 auto 24px; }
+/* RadOSPOS's page draws the receipt's cells with 3px (its bundled CSS); the card itself comes from tailwind.css */
+#ospos .rpos-recv-receipt #receipt_items td { padding: 3px; }
+#ospos .rpos-recv-receipt .rpos-recv-pack { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- ospos_print.css: only the receipt on paper */
 @media print {
@@ -164,5 +167,4 @@
     #ospos .radiance-topbar, #ospos .radiance-nav, #ospos #footer, #ospos .rpos-dialog, #ospos #control_buttons { display: none !important; }
     #receipt_wrapper { font-size: 75%; }
     #sale_return_policy { width: 100%; text-align: center; }
-    #ospos .rpos-recv-receipt #receipt_wrapper { max-width: none; margin: 0; }
 }
