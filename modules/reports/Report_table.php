@@ -91,17 +91,19 @@ final class Report_table
                 $history[$key] = $order === 'desc' ? 'desc' : 'asc';
             }
         }
-        $sort = is_string($get['sort'] ?? null) ? $get['sort'] : '';
-        if (isset($sortable[$sort])) {
-            unset($history[$sort]);
-            $history = [$sort => ($get['order'] ?? '') === 'desc' ? 'desc' : 'asc'] + $history;
-        } elseif ($history === []) {
+        if ($history === []) {
+            // the sort the table opened with comes first (bootstrap-table's sortName / sortOrder at init)
             foreach ($this->columns as $column) {
                 if ($column['sorter'] === 'date') {
                     $history = [$column['key'] => 'desc'];
                     break;
                 }
             }
+        }
+        $sort = is_string($get['sort'] ?? null) ? $get['sort'] : '';
+        if (isset($sortable[$sort])) {
+            unset($history[$sort]);
+            $history = [$sort => ($get['order'] ?? '') === 'desc' ? 'desc' : 'asc'] + $history;
         }
         $sorts = [];
         foreach ($history as $key => $order) {
