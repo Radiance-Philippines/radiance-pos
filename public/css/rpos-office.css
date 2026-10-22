@@ -1,0 +1,41 @@
+/*
+ * The office screens (modules/giftcards, expenses, expenses_categories, cashups): what the built Radiance CSS in
+ * public/css does not draw yet. The look-up suggestions use jQuery UI's own classes (.ui-autocomplete.ui-menu, drawn
+ * by tailwind.css); here they are only placed under their field (jQuery UI positioned them with inline styles). Only
+ * design tokens (var(--r-*)), so dark mode follows.
+ */
+#ospos .rpos-office-form .rpos-office-suggest-host { position: relative; }
+#ospos .rpos-office-form .rpos-office-suggest { position: absolute; z-index: 30; top: 100%; right: 15px; left: 15px; }
+#ospos .rpos-office-form .rpos-office-suggest:empty { display: none; }
+#ospos .rpos-office-form .rpos-office-suggest .ui-autocomplete { position: static; display: block; max-height: min(50vh, 320px); margin: 4px 0 0; overflow-y: auto; list-style: none; }
+#ospos .rpos-office-form .rpos-office-suggest .ui-menu-item { cursor: pointer; }
+#ospos .rpos-office-form .rpos-office-suggest .ui-menu-item[aria-selected=true] > .ui-menu-item-wrapper,
+#ospos .rpos-office-form .rpos-office-suggest .ui-menu-item:hover > .ui-menu-item-wrapper { color: var(--r-brand-ink); background: var(--r-brand-wash); }
+
+/* a date field: the calendar beside it (and a click on a read-only date) opens the picker */
+#ospos .rpos-office-form [data-rpos-office-datepick] { cursor: pointer; }
+#ospos .rpos-office-form input[data-rpos-office-datetime][readonly] { cursor: pointer; }
+.rpos-office-native-date { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+
+/* the Supplier row: the box and RadOSPOS's red X on one line */
+#ospos .rpos-office-form #remove_supplier_button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
+
+/* the expenses payments summary prints under the list */
+@media print {
+    #ospos #payment_summary #report_summary { box-shadow: none; }
+}
+
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-office-form .rpos-office-suggest .ui-menu-item-wrapper { min-height: 44px; display: flex; align-items: center; }
+    #ospos .rpos-office-form #remove_supplier_button { min-width: 44px; min-height: 44px; }
+    #ospos .rpos-office-form [data-rpos-office-datepick] { min-width: 44px; }
+    #ospos .rpos-office-form input[type=checkbox] { width: 24px; height: 24px; }
+}
+
+/* a phone card leaves out a column with nothing in it, as bootstrap-table's card view did in RadOSPOS (a gift card
+   without a customer shows no Last Name / First Name) */
+@media screen and (max-width: 767px) {
+    #ospos .rpos-office-list [data-rpos-grid] > tbody > tr > td[data-col]:not([data-card]):empty { display: none !important; }
+    /* the tick box stays top right on a card without a headline (cash-ups), as on RadOSPOS's cards */
+    #ospos .rpos-office-list [data-rpos-grid] > tbody > tr > td[data-card=select] { margin-left: auto; }
+}
