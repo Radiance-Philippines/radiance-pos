@@ -58,6 +58,13 @@ class Rg_reports extends Reports
         if (!empty($req['now'])) {
             $this->db->query('SET TIMESTAMP = UNIX_TIMESTAMP(' . $this->db->escape($req['now']) . ')');
         }
+        // a run may raise MariaDB's session limits for OSPOS's MEMORY temporary tables (16 MB by default: a long
+        // range on a big shop fails with "The table ... is full"); recorded in the fixture's config
+        foreach (isset($req['mysql_session']) ? $req['mysql_session'] : array() as $var => $value) {
+            if (in_array($var, array('max_heap_table_size', 'tmp_table_size', 'tmp_memory_table_size'), true)) {
+                $this->db->query('SET SESSION ' . $var . ' = ' . (int) $value);
+            }
+        }
         foreach (isset($req['config']) ? $req['config'] : array() as $key => $value) {
             $this->config->set_item($key, $value);
         }
@@ -67,7 +74,7 @@ class Rg_reports extends Reports
             'language_code', 'invoice_enable', 'work_order_enable', 'customer_reward_enable', 'timezone') as $key) {
             $config[$key] = $this->config->item($key);
         }
-        $config['mysql_now'] = $this->db->query('SELECT NOW() AS now, CURDATE() AS today, @@session.time_zone AS tz')->row_array();
+        $config['mysql_now'] = $this->db->query('SELECT NOW() AS now, CURDATE() AS today, @@session.time_zone AS tz, @@session.max_heap_table_size AS max_heap_table_size')->row_array();
         $GLOBALS['rg']['config'] = $config;
 
         // the report's model, watched (Reports loads it again with $this->load->model, which keeps this instance)
@@ -83,6 +90,7 @@ class Rg_reports extends Reports
         foreach ($GLOBALS['rg']['calls'] as $call) {
             $model_ms += $call['ms'];
         }
-        $GLOBALS['rg']['timing'] = array('controller_ms' => round($controller_ms, 3), 'model_ms' => round($model_ms, 3));
+        $GLOBALS['rg']['timing'] = array('controller_ms' => round($controller_ms, 3), 'model_ms' => round($model_ms, 3),
+            'php_peak_mb' => round(memory_get_peak_usage(true) / 1048576));
     }
 }

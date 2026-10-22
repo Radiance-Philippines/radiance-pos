@@ -101,6 +101,7 @@ foreach ($matrix['runs'] as $run) {
         'args' => rg_args($run['report'], $run['params']),
         'now' => isset($run['params']['now']) ? $run['params']['now'] : $matrix['now'],
         'config' => isset($run['params']['config']) ? $run['params']['config'] : array(),
+        'mysql_session' => isset($run['mysql_session']) ? $run['mysql_session'] : array(),
         'out' => $out,
     );
     $req_file = $rg_root . '/runs/' . $dataset . '/' . $run['id'] . '.req.json';
@@ -142,7 +143,8 @@ while ($queue || $running) {
     usleep(20000);
 }
 
-// index of every fixture of the dataset: status and OSPOS's time
+// index of every fixture of the dataset: status and OSPOS's time (a year of detailed sales is a big fixture)
+ini_set('memory_limit', '4G');
 $index = array();
 foreach ($matrix['runs'] as $run) {
     $file = $fixtures . '/' . $run['id'] . '.json.gz';
@@ -158,6 +160,7 @@ foreach ($matrix['runs'] as $run) {
         'controller_ms' => isset($f['timing']['controller_ms']) ? $f['timing']['controller_ms'] : null,
         'model_ms' => isset($f['timing']['model_ms']) ? $f['timing']['model_ms'] : null,
     );
+    unset($f);
 }
 file_put_contents($fixtures . '/index.json', json_encode($index, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 printf("%s: recorded %d, failed %d, %.1f s; index %s\n", $dataset, $done - count($failed), count($failed), microtime(true) - $started, $fixtures . '/index.json');

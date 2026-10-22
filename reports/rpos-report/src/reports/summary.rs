@@ -6,8 +6,8 @@ use crate::collate;
 use crate::db::{location, Range};
 use crate::dec::Dec;
 use crate::out::{Col, RawVal, Report, Row};
-use crate::sales::{self, Acc, Figures, LineTax, Pay, LINE_COLS, LINE_NCOLS};
-use std::collections::HashMap;
+use crate::sales::{self, Acc, Data, Figures, Line, Need, Pays, TaxRow};
+use crate::FxMap as HashMap;
 
 /// Which sales a Summary_report reads (its `_where`)
 pub enum Where {
@@ -17,35 +17,52 @@ pub enum Where {
     Completed,
 }
 
+/// The report's date range, its sales and lines, and the temporary tables of __common_select
 pub struct Base {
-    pub range: Range,
-    pub taxes: HashMap<(i64, i64, i64), LineTax>,
-    pub pays: HashMap<i64, Pay>,
+    pub data: Data,
+    pub tax_rows: HashMap<(i64, i64, i64), Vec<TaxRow>>,
+    pub pay_rows: Vec<sales::PayRow>,
+    pub sales_taxes: Vec<sales::SalesTaxRow>,
+    pub location: Option<i64>,
+    pub sale_type: String,
 }
 
-/// The temporary tables of __common_select for the report's date range
 pub fn base(ctx: &Ctx) -> Result<Base, String> {
-    let range = Range::from_params(&ctx.p, &ctx.cfg)?;
-    let w = sales::range_where(&range);
-    // Summary_report keeps only SUM(ROUND(item_tax_amount)) per line ("tax")
-    let taxes = sales::line_taxes(ctx.conn, &w, ctx.cfg.currency_decimals)?;
-    let pays = sales::payments(ctx.conn, &w)?;
-    Ok(Base { range, taxes, pays })
+    // of sales_payments_temp the summaries read the cash adjustments only
+    base_need(ctx, Need { taxes: true, pays: Pays::Adjustments, ..Need::default() })
 }
 
-/// The SQL condition on the lines for a `_where`
-pub fn where_sql(ctx: &Ctx, b: &Base, w: &Where) -> Result<String, String> {
-    let mut sql = sales::range_where(&b.range);
-    match w {
-        Where::Common => {
-            if let Some(loc) = location(&ctx.p)? {
-                sql.push_str(&format!(" AND si.item_location = {}", loc));
+/// The sales of the report's date range as `need` says (Summary_taxes also needs each tax row's name, the payments
+/// report every payment and the sales taxes)
+pub fn base_need(ctx: &Ctx, need: Need) -> Result<Base, String> {
+    let range = Range::from_params(&ctx.p, &ctx.cfg)?;
+    let loaded = sales::load(&ctx.src(), &range, "", need)?;
+    // each line carries its sales_items_taxes_temp row (SUM(ROUND(item_tax_amount))) and its sale's cash adjustment
+    Ok(Base {
+        data: loaded.data,
+        tax_rows: loaded.tax_rows,
+        pay_rows: loaded.pay_rows,
+        sales_taxes: loaded.sales_taxes,
+        location: location(&ctx.p)?,
+        sale_type: ctx.sale_type(),
+    })
+}
+
+impl Base {
+    /// Does a line pass the report's `_where`?
+    pub fn keeps(&self, l: &Line, w: &Where) -> bool {
+        match w {
+            Where::Common => {
+                self.location.map(|loc| l.location == loc).unwrap_or(true) && sales::sale_type_ok(&self.sale_type, l.status, l.sale_type)
             }
-            sql.push_str(&format!(" AND ({})", sales::sale_type_sql(&ctx.sale_type(), "s.sale_status", "s.sale_type")));
+            Where::Completed => l.status == 0,
         }
-        Where::Completed => sql.push_str(" AND s.sale_status = 0"),
     }
-    Ok(sql)
+
+    pub fn add(&self, acc: &mut Acc, l: &Line, cfg: &crate::db::Config) {
+        let _ = cfg;
+        acc.add(l);
+    }
 }
 
 /// The five summary figures as OSPOS's summary shows them (every one through to_currency)
@@ -69,7 +86,7 @@ pub fn put_summary(ctx: &Ctx, rep: &mut Report, f: &Figures) {
 
 pub fn raw_figures(f: &Figures) -> HashMap<&'static str, RawVal> {
     let v = |d: Option<Dec>| d.map(RawVal::Dec).unwrap_or(RawVal::Null);
-    let mut m = HashMap::new();
+    let mut m = HashMap::default();
     m.insert("subtotal", v(f.subtotal));
     m.insert("tax", RawVal::Dec(f.tax));
     m.insert("total", v(f.total));
@@ -81,16 +98,12 @@ pub fn raw_figures(f: &Figures) -> HashMap<&'static str, RawVal> {
 /// Summary_report::getSummaryData: the common figures over every line the report's `_where` keeps (without the
 /// report's own joins: a customers summary also counts sales without a customer)
 pub fn common_summary(ctx: &Ctx, b: &Base, w: &Where) -> Result<Figures, String> {
-    let cond = where_sql(ctx, b, w)?;
-    let sql = format!(
-        "SELECT {LINE_COLS} FROM sales_items si JOIN sales s ON s.sale_id = si.sale_id WHERE {cond}"
-    );
     let mut acc = Acc::default();
-    ctx.each(&sql, |r| {
-        let l = sales::read_line(r)?;
-        acc.add(&l, &ctx.cfg, b.taxes.get(&(l.sale_id, l.item_id, l.line)), b.pays.get(&l.sale_id));
-        Ok(())
-    })?;
+    for l in &b.data.lines {
+        if b.keeps(l, w) {
+            b.add(&mut acc, l, &ctx.cfg);
+        }
+    }
     Ok(acc.figures(&ctx.cfg))
 }
 
@@ -121,28 +134,17 @@ struct Group {
 
 pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     let b = base(ctx)?;
-    let cond = where_sql(ctx, &b, &Where::Common)?;
-    let (select, join) = match report {
-        "summary_sales" => ("", ""),
-        "summary_categories" | "summary_items" => (", i.name, i.category, i.unit_price", " JOIN items i ON i.item_id = si.item_id"),
-        "summary_customers" => (", p.first_name, p.last_name", " JOIN people p ON p.person_id = s.customer_id"),
-        "summary_employees" => (", p.first_name, p.last_name", " JOIN people p ON p.person_id = s.employee_id"),
-        "summary_suppliers" => (
-            ", i.supplier_id, c.company_name, p.first_name, p.last_name",
-            " JOIN items i ON i.item_id = si.item_id JOIN suppliers c ON c.person_id = i.supplier_id JOIN people p ON p.person_id = i.supplier_id",
-        ),
-        _ => return Err(format!("unknown summary report {}", report)),
-    };
-    // rows in the order MariaDB reads them (by sale line); the first row of a group gives its non-aggregated text
-    let sql = format!(
-        "SELECT {LINE_COLS}{select} FROM sales_items si JOIN sales s ON s.sale_id = si.sale_id{join} WHERE {cond}
-         ORDER BY si.sale_id, si.item_id, si.line"
-    );
+    let items = sales::items(ctx.conn)?;
+    let people = sales::people(ctx.conn)?;
+    let suppliers = if report == "summary_suppliers" { sales::suppliers(ctx.conn)? } else { HashMap::default() };
+    // lines in the order MariaDB reads them (by sale line); the first line of a group gives its non-aggregated text
     let mut groups: Vec<Group> = Vec::new();
-    let mut index: HashMap<GroupKey, usize> = HashMap::new();
-    let n = LINE_NCOLS;
-    ctx.each(&sql, |r| {
-        let l = sales::read_line(r)?;
+    let mut index: HashMap<GroupKey, usize> = HashMap::default();
+    for l in &b.data.lines {
+        if !b.keeps(l, &Where::Common) {
+            continue;
+        }
+        // the report's own INNER JOINs: a line without its item / person / supplier is left out
         let (key, sort_text, sort_tie, label, label2, price): (GroupKey, Option<String>, i64, Option<String>, Option<String>, Option<Dec>) =
             match report {
                 "summary_sales" => {
@@ -150,26 +152,25 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
                     (GroupKey::Text(day.clone()), Some(day.clone()), 0, Some(day), None, None)
                 }
                 "summary_categories" => {
-                    let cat: String = r.get(n + 1)?;
+                    let Some(item) = items.get(&l.item_id) else { continue };
+                    let cat = item.category.clone();
                     (GroupKey::Weights(collate::key(&cat)), Some(cat.clone()), 0, Some(cat), None, None)
                 }
                 "summary_items" => {
-                    let name: String = r.get(n)?;
-                    let cat: String = r.get(n + 1)?;
-                    let price: i64 = r.get(n + 2)?;
-                    (GroupKey::Id(l.item_id), Some(name.clone()), l.item_id, Some(name), Some(cat), Some(sales::m2(price)))
+                    let Some(item) = items.get(&l.item_id) else { continue };
+                    (GroupKey::Id(l.item_id), Some(item.name.clone()), l.item_id, Some(item.name.clone()), Some(item.category.clone()), Some(item.unit_price))
                 }
                 "summary_customers" | "summary_employees" => {
-                    let first: String = r.get(n)?;
-                    let last: String = r.get(n + 1)?;
-                    let id = if report == "summary_customers" { l.customer_id.unwrap_or(0) } else { l.employee_id };
+                    let id = if report == "summary_customers" { l.customer_id } else { Some(l.employee_id) };
+                    let Some((first, last)) = id.and_then(|i| people.get(&i)) else { continue };
+                    let id = id.unwrap_or(0);
                     (GroupKey::Id(id), Some(last.clone()), id, Some(format!("{} {}", first, last)), None, None)
                 }
                 _ => {
-                    let sup: i64 = r.get(n)?;
-                    let company: String = r.get(n + 1)?;
-                    let first: String = r.get(n + 2)?;
-                    let last: String = r.get(n + 3)?;
+                    let Some(item) = items.get(&l.item_id) else { continue };
+                    let Some(sup) = item.supplier_id else { continue };
+                    let Some(company) = suppliers.get(&sup) else { continue };
+                    let Some((first, last)) = people.get(&sup) else { continue };
                     let label = format!("{} ({} {})", company, first, last);
                     (GroupKey::Id(sup), Some(label.clone()), sup, Some(label), None, None)
                 }
@@ -183,10 +184,8 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
             }
         };
         // MAX(name), MAX(CONCAT(...)): one item / person per group, so one value
-        let g = &mut groups[gi];
-        g.acc.add(&l, &ctx.cfg, b.taxes.get(&(l.sale_id, l.item_id, l.line)), b.pays.get(&l.sale_id));
-        Ok(())
-    })?;
+        b.add(&mut groups[gi].acc, l, &ctx.cfg);
+    }
     // ORDER BY: sale_date / category / name / last_name / supplier text (MariaDB's order for equal keys is its own)
     groups.sort_by(|a, b| {
         collate::cmp_opt(a.sort_text.as_deref(), b.sort_text.as_deref()).then(a.sort_tie.cmp(&b.sort_tie))
@@ -210,7 +209,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
         if matches!(report, "summary_customers" | "summary_employees" | "summary_suppliers" | "summary_items") {
             row.order(collate::hex_key_opt(g.sort_text.as_deref()));
         }
-        let mut raw: HashMap<&'static str, RawVal> = HashMap::new();
+        let mut raw: HashMap<&'static str, RawVal> = HashMap::default();
         let label_raw = g.label.clone().map(RawVal::Text).unwrap_or(RawVal::Null);
         match report {
             "summary_sales" => {
@@ -241,7 +240,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
             }
         }
         if matches!(report, "summary_sales" | "summary_customers" | "summary_employees") {
-            row.dec("sales", Some(Dec::new(g.acc.sales.len() as i128, 0)), qd);
+            row.dec("sales", Some(Dec::new(g.acc.sales as i128, 0)), qd);
         }
         row.dec("quantity", g.acc.qty, qd);
         put_figures(ctx, &mut row, &f);

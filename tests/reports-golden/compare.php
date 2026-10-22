@@ -113,6 +113,8 @@ final class Cmp
     public int $tie_reorders = 0;
     /** texts OSPOS's page shows altered by xss_clean (tabs, "% 1"...) where the model's own text equals the engine's */
     public int $xss = 0;
+    /** payment lists with the same payments in MariaDB's own order */
+    public int $pay_order = 0;
 
     public function __construct(array $config)
     {
@@ -139,7 +141,8 @@ final class Cmp
 
     /**
      * Is a displayed cell the engine's value of that column? 1 = equal, 2 = a text equal to the model's own text
-     * (the page shows it altered by xss_clean), 0 = different
+     * (the page shows it altered by xss_clean), 3 = a sale's payment list with the same payments in another order
+     * (MariaDB's GROUP_CONCAT follows its unstable filesort of all payments by sale), 0 = different
      */
     public function equal(array $col, $shown, $value, $raw = null, bool $has_raw = false): int
     {
@@ -147,10 +150,23 @@ final class Cmp
         $scale = $col['scale'] ?? 0;
         if ($format === 'text' || $col['kind'] === 'text') {
             $b = $value === null ? '' : (string) $value;
-            if (($shown === null ? '' : (string) $shown) === $b) {
+            $a = $shown === null ? '' : (string) $shown;
+            if ($a === $b) {
                 return 1;
             }
-            return ($has_raw && ($raw === null ? '' : (string) $raw) === $b) ? 2 : 0;
+            if ($has_raw && ($raw === null ? '' : (string) $raw) === $b) {
+                return 2;
+            }
+            if ($col['key'] === 'payment_type' && strpos($a, ', ') !== false) {
+                $x = explode(', ', $a);
+                $y = explode(', ', $b);
+                sort($x);
+                sort($y);
+                if ($x === $y) {
+                    return 3;
+                }
+            }
+            return 0;
         }
         if ($format === 'date' || $format === 'datetime') {
             return (int) ((string) $shown === (string) $this->date_text($value, $format === 'datetime'));
@@ -176,6 +192,9 @@ final class Cmp
         $eq = $this->equal($col, $shown, $value, $raw, $has_raw);
         if ($eq === 2) {
             $this->xss++;
+        }
+        if ($eq === 3) {
+            $this->pay_order++;
         }
         if ($eq === 0) {
             $this->diff($where, $shown, $is_date ? $this->date_text($value, $col['format'] === 'datetime') : $value);
@@ -436,7 +455,7 @@ foreach ($runs as $n => $run) {
     $file = $fix_dir . '/' . $run['id'] . '.json.gz';
     $report = $run['report'];
     $stat = &$per_report[$report];
-    $stat = $stat ?? array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
+    $stat = $stat ?? array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
     $stat['runs']++;
     if (!is_file($file)) {
         $stat['missing']++;
@@ -552,9 +571,6 @@ foreach ($runs as $n => $run) {
             }
         } elseif ($view['view'] === 'reports/graphical') {
             $chart = $engine['chart'] ?? array('labels' => array(), 'series' => array());
-            $c->texts++;
-            $ospos_labels = array_map('strval', $vars['labels_1']);
-            $engine_labels = array_map(fn ($v) => (string) $v, $chart['labels']);
             $model_rows = $calls['getData'] ?? array();
             $raw_labels = array();
             foreach (is_array($model_rows) ? $model_rows : array() as $mr) {
@@ -565,46 +581,78 @@ foreach ($runs as $n => $run) {
                     }
                 }
             }
-            if ($ospos_labels !== $engine_labels && !(count($raw_labels) === count($engine_labels) && $raw_labels === $engine_labels)) {
-                $c->diff('chart.labels', $vars['labels_1'], $chart['labels']);
+            // a chart point: its label and its value (or {meta, value}); the engine's points follow its rows, so a
+            // point carries its row's sort key and points with equal keys may come in MariaDB's own order
+            $aligned = count($engine['rows']) === count($chart['labels']);
+            $same = function ($o, $e) {
+                if (is_array($o)) {
+                    return is_array($e) && exact_equal($o['value'], $e['value'] ?? null) && (string) $o['meta'] === (string) ($e['meta'] ?? '');
+                }
+                return !is_array($e) && exact_equal($o, $e);
+            };
+            $label_ok = fn ($i, $j) => (string) $vars['labels_1'][$i] === (string) $chart['labels'][$j]
+                || ((count($raw_labels) === count($chart['labels'])) && ($raw_labels[$i] ?? null) === (string) $chart['labels'][$j]);
+            $n_o = count($vars['labels_1']);
+            $n_e = count($chart['labels']);
+            if ($n_o !== $n_e || count($vars['series_data_1']) !== count($chart['series'])) {
+                $c->diff('chart.points', $n_o, $n_e);
                 $ok = false;
-            }
-            // points with equal labels may come in MariaDB's own order: pair each point with an equal-label point
-            $series = $chart['series'];
-            $order = array();
-            $taken = array();
-            foreach ($engine_labels as $i => $label) {
-                $order[$i] = $i;
-            }
-            foreach ($vars['series_data_1'] as $i => $point) {
-                $ev = $series[$i] ?? null;
-                $same = fn ($a, $b) => is_array($a) ? exact_equal($a['value'], $b['value'] ?? null) && (string) $a['meta'] === (string) ($b['meta'] ?? '') : exact_equal($a, $b);
-                if ($ev !== null && !$same($point, $ev)) {
-                    foreach ($engine_labels as $j => $label) {
-                        if (!isset($taken[$j]) && $label === ($engine_labels[$i] ?? null) && $same($point, $series[$j])) {
-                            $order[$i] = $j;
-                            break;
+            } else {
+                $match = array();
+                $used = array();
+                $positional = true;
+                for ($i = 0; $i < $n_o; $i++) {
+                    if (!$label_ok($i, $i) || !$same($vars['series_data_1'][$i], $chart['series'][$i])) {
+                        $positional = false;
+                        break;
+                    }
+                }
+                for ($i = 0; $i < $n_o; $i++) {
+                    if ($positional) {
+                        $match[$i] = $i;
+                        continue;
+                    }
+                    $found = null;
+                    for ($d = 0; $d < $n_e && $found === null; $d++) {
+                        foreach ($d === 0 ? array($i) : array($i - $d, $i + $d) as $j) {
+                            if ($j >= 0 && $j < $n_e && !isset($used[$j]) && $label_ok($i, $j) && $same($vars['series_data_1'][$i], $chart['series'][$j])) {
+                                $found = $j;
+                                break;
+                            }
                         }
                     }
-                }
-                $taken[$order[$i] ?? $i] = true;
-            }
-            foreach ($vars['series_data_1'] as $i => $point) {
-                $ep = $chart['series'][$order[$i] ?? $i] ?? null;
-                if (is_array($point)) {
-                    $c->texts++;
-                    if ((string) $point['meta'] !== (string) ($ep['meta'] ?? '')) {
-                        $c->diff("chart.series[$i].meta", $point['meta'], $ep['meta'] ?? null);
+                    if ($found === null) {
+                        $c->diff("chart.point[$i]", array($vars['labels_1'][$i], $vars['series_data_1'][$i]), array($chart['labels'][$i] ?? null, $chart['series'][$i] ?? null));
                         $ok = false;
+                        break;
                     }
-                    $ok = $c->exact_cell("chart.series[$i].value", $point['value'], $ep['value'] ?? null) && $ok;
-                } else {
-                    $ok = $c->exact_cell("chart.series[$i]", $point, $ep) && $ok;
+                    $used[$found] = true;
+                    $match[$i] = $found;
                 }
-            }
-            if (count($vars['series_data_1']) !== count($chart['series'])) {
-                $c->diff('chart.series', count($vars['series_data_1']), count($chart['series']));
-                $ok = false;
+                if (!$positional && $ok) {
+                    $prev = null;
+                    foreach ($match as $i => $j) {
+                        $key = $aligned ? ($engine['rows'][$j]['_order'] ?? null) : null;
+                        if ($key === null || ($prev !== null && strcmp($prev, $key) > 0)) {
+                            $c->diff("chart.point[$i].order", $j, $key);
+                            $ok = false;
+                            break;
+                        }
+                        $prev = $key;
+                    }
+                    $c->tie_reorders++;
+                }
+                foreach ($match as $i => $j) {
+                    $c->texts++;
+                    $point = $vars['series_data_1'][$i];
+                    $ep = $chart['series'][$j];
+                    if (is_array($point)) {
+                        $c->texts++;
+                        $ok = $c->exact_cell("chart.series[$i].value", $point['value'], $ep['value'] ?? null) && $ok;
+                    } else {
+                        $ok = $c->exact_cell("chart.series[$i]", $point, $ep) && $ok;
+                    }
+                }
             }
             $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'], $engine['summary_columns']) && $ok;
         } else {
@@ -657,6 +705,7 @@ foreach ($runs as $n => $run) {
     $stat['texts'] += $c->texts;
     $stat['ties'] += $c->tie_reorders;
     $stat['xss'] += $c->xss;
+    $stat['pay_order'] += $c->pay_order;
     if ($status !== 'equal' && $status !== 'both_refused') {
         $report_out[$run['id']] = array('status' => $status, 'error' => $error, 'diffs' => $c->diffs);
         if ($verbose) {
@@ -676,17 +725,17 @@ foreach ($runs as $n => $run) {
 }
 
 ksort($per_report);
-$tot = array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
+$tot = array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
 $lines = array();
-$lines[] = sprintf('| %-38s | %5s | %5s | %9s | %9s | %7s | %5s | %5s | %6s | %5s | %5s |', 'report', 'runs', 'equal', 'figures', 'exact', 'texts', 'xss', 'ties', 'OSPOS!', 'both!', 'DIFF');
-$lines[] = '|' . str_repeat('-', 40) . '|------:|------:|----------:|----------:|--------:|------:|------:|-------:|------:|------:|';
+$lines[] = sprintf('| %-38s | %5s | %5s | %9s | %9s | %7s | %5s | %5s | %5s | %6s | %5s | %5s |', 'report', 'runs', 'equal', 'figures', 'exact', 'texts', 'xss', 'pays', 'ties', 'OSPOS!', 'both!', 'DIFF');
+$lines[] = '|' . str_repeat('-', 40) . '|------:|------:|----------:|----------:|--------:|------:|------:|------:|-------:|------:|------:|';
 foreach ($per_report as $r => $s) {
     foreach ($tot as $k => $_) {
         $tot[$k] += $s[$k];
     }
-    $lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %6d | %5d | %5d |', $r, $s['runs'], $s['equal'], $s['figures'], $s['exact'], $s['texts'], $s['xss'], $s['ties'], $s['ospos_failed'], $s['both_refused'], $s['different'] + $s['missing']);
+    $lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', $r, $s['runs'], $s['equal'], $s['figures'], $s['exact'], $s['texts'], $s['xss'], $s['pay_order'], $s['ties'], $s['ospos_failed'], $s['both_refused'], $s['different'] + $s['missing']);
 }
-$lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %6d | %5d | %5d |', '**total**', $tot['runs'], $tot['equal'], $tot['figures'], $tot['exact'], $tot['texts'], $tot['xss'], $tot['ties'], $tot['ospos_failed'], $tot['both_refused'], $tot['different'] + $tot['missing']);
+$lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', '**total**', $tot['runs'], $tot['equal'], $tot['figures'], $tot['exact'], $tot['texts'], $tot['xss'], $tot['pay_order'], $tot['ties'], $tot['ospos_failed'], $tot['both_refused'], $tot['different'] + $tot['missing']);
 echo implode("\n", $lines), "\n";
 printf("%s: %d runs, %d equal, %d different, %d OSPOS failed (engine answered), %d refused by both, %d without fixture; %.1f s\n",
     $dataset, $tot['runs'], $tot['equal'], $tot['different'], $tot['ospos_failed'], $tot['both_refused'], $tot['missing'], microtime(true) - $started);
@@ -697,7 +746,7 @@ echo "details: $fix_dir/compare-report.json\n";
 if (isset($opts['results'])) {
     $md = "# Report golden master: $dataset\n\n";
     $md .= "rpos-report against RadOSPOS (" . ($fx['recorded_from']['ospos_commit'] ?? '?') . ", PHP " . ($fx['recorded_from']['php'] ?? '?') . ', ' . ($fx['recorded_from']['database'] ?? '?') . ") on the same shop, " . date('Y-m-d') . ".\n";
-    $md .= "Counts only (the fixtures hold client data and stay outside git). figures = displayed numbers compared, exact = model values compared, texts = displayed texts and dates, xss = texts the OSPOS page shows altered by its xss_clean (a tab as a space, a percent sign cut) where the model text equals the engine text, ties = runs where OSPOS ordered equal sort keys its own way (rows matched by content), OSPOS! = OSPOS failed and the engine answered, both! = both refused, DIFF = differences.\n\n";
+    $md .= "Counts only (the fixtures hold client data and stay outside git). figures = displayed numbers compared, exact = model values compared, texts = displayed texts and dates, xss = texts the OSPOS page shows altered by its xss_clean (a tab as a space, a percent sign cut) where the model text equals the engine text, pays = payment lists of multi-payment sales with the same payments in another order (MariaDB concatenates them in the order of its unstable filesort), ties = runs where OSPOS ordered equal sort keys its own way (rows matched by content), OSPOS! = OSPOS failed and the engine answered, both! = both refused, DIFF = differences.\n\n";
     $md .= implode("\n", $lines) . "\n";
     file_put_contents(__DIR__ . "/RESULTS-$dataset.md", $md);
     echo "written: tests/reports-golden/RESULTS-$dataset.md\n";

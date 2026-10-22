@@ -9,7 +9,7 @@ use std::time::Instant;
 
 fn usage() -> String {
     format!(
-        "usage: rpos-report <report> --db <pos.sqlite> [--params '<json>' | --params-file <file>] [--timeout <seconds>]\n       rpos-report --list | --version\nreports: {}",
+        "usage: rpos-report <report> --db <pos.sqlite> [--params '<json>' | --params-file <file>] [--timeout <seconds>]\n       [--threads N (default 2, at most cores - 2)]\n       rpos-report --list | --version\nreports: {}",
         rpos_report::REPORTS.join(", ")
     )
 }
@@ -52,6 +52,7 @@ fn main() {
     let mut db: Option<String> = None;
     let mut params: Option<String> = None;
     let mut timeout: Option<f64> = None;
+    let mut threads: usize = 2;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -62,6 +63,11 @@ fn main() {
             "--params" => {
                 i += 1;
                 params = args.get(i).cloned();
+            }
+            "--threads" => {
+                i += 1;
+                let t = args.get(i).cloned().unwrap_or_default();
+                threads = t.parse::<usize>().ok().filter(|v| *v >= 1).unwrap_or_else(|| die(2, &format!("--threads must be 1 or more, not {}", t)));
             }
             "--timeout" => {
                 i += 1;
@@ -106,18 +112,18 @@ fn main() {
             std::process::exit(124);
         });
     }
-    match rpos_report::run(&report, &db, params) {
-        Ok(Value::Object(mut m)) => {
+    match rpos_report::run(&report, &db, params, threads) {
+        Ok(mut out) => {
             let ms = started.elapsed().as_secs_f64() * 1000.0;
-            m.insert("timing_ms".into(), Value::from((ms * 1000.0).round() / 1000.0));
-            let out = Value::Object(m).to_string();
+            // the answer ends with '}': timing_ms is its last field
+            out.pop();
+            out.push_str(&format!(",\"timing_ms\":{}}}\n", (ms * 1000.0).round() / 1000.0));
             let stdout = std::io::stdout();
             let mut lock = stdout.lock();
-            if lock.write_all(out.as_bytes()).and_then(|_| lock.write_all(b"\n")).is_err() {
+            if lock.write_all(out.as_bytes()).is_err() {
                 std::process::exit(1);
             }
         }
-        Ok(_) => die(1, "internal error: no report object"),
         Err(e) => die(1, &e),
     }
 }

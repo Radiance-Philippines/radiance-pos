@@ -8,7 +8,8 @@ use crate::dec::Dec;
 use crate::out::{Report, Row};
 use crate::sales::{m2, q3};
 use serde_json::{Map, Value};
-use std::collections::{HashMap, HashSet};
+use crate::FxMap as HashMap;
+use std::collections::HashSet;
 
 /// One row of receivings_items_temp (one receiving line)
 struct RecvRow {
@@ -42,8 +43,9 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
                 r.employee_id, r.supplier_id, ri.quantity_purchased, ri.receiving_quantity, ri.item_cost_price,
                 ri.item_unit_price, ri.discount, ri.discount_type, i.name, i.item_number, i.category
          FROM receivings_items ri JOIN receivings r ON r.receiving_id = ri.receiving_id JOIN items i ON i.item_id = ri.item_id
-         WHERE {} ORDER BY ri.receiving_id, ri.item_id, ri.line",
-        range.sql("r.receiving_time")
+         WHERE {} AND r.receiving_id <= {} ORDER BY ri.receiving_id, ri.item_id, ri.line",
+        range.sql("r.receiving_time"),
+        ctx.fence.receiving
     );
     let mut temp: Vec<RecvRow> = Vec::new();
     ctx.each(&sql, |r| {
@@ -84,14 +86,14 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
         Ok(())
     })?;
     // the people and suppliers the summary joins (INNER JOIN people on the employee, LEFT JOIN suppliers)
-    let mut people: HashMap<i64, String> = HashMap::new();
+    let mut people: HashMap<i64, String> = HashMap::default();
     ctx.each("SELECT person_id, first_name, last_name FROM people", |r| {
         let f: String = r.get(1)?;
         let l: String = r.get(2)?;
         people.insert(r.get(0)?, format!("{} {}", f, l));
         Ok(())
     })?;
-    let mut suppliers: HashMap<i64, String> = HashMap::new();
+    let mut suppliers: HashMap<i64, String> = HashMap::default();
     ctx.each("SELECT person_id, company_name FROM suppliers", |r| {
         suppliers.insert(r.get(0)?, r.get(1)?);
         Ok(())
@@ -110,7 +112,7 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
         reference: Option<String>,
     }
     let mut sums: Vec<Sum> = Vec::new();
-    let mut idx: HashMap<i64, usize> = HashMap::new();
+    let mut idx: HashMap<i64, usize> = HashMap::default();
     let mut grand: Option<Dec> = None;
     for r in &temp {
         let loc_ok = loc.map(|l| r.location == l).unwrap_or(true);
@@ -209,9 +211,9 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
     // the lines of each listed receiving: GROUP BY receiving_id, item_id (the largest value of each column)
     let listed: HashSet<i64> = sums.iter().map(|s| s.id).collect();
     let defs = attribute_definitions(ctx, 4)?;
-    let attrs = if defs.is_empty() { HashMap::new() } else { attribute_values(ctx, &defs, "receiving_id", &listed)? };
+    let attrs = if defs.is_empty() { HashMap::default() } else { attribute_values(ctx, &defs, "receiving_id", &listed)? };
     let (multi, names) = {
-        let mut names: HashMap<i64, Option<String>> = HashMap::new();
+        let mut names: HashMap<i64, Option<String>> = HashMap::default();
         let mut active = 0;
         ctx.each("SELECT location_id, location_name, deleted FROM stock_locations", |r| {
             let deleted: i64 = r.get(2)?;
@@ -234,8 +236,8 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
         c.discount("discount"),
         c.int("discount_type"),
     ];
-    let mut details = Map::new();
-    let mut by: HashMap<i64, Vec<&RecvRow>> = HashMap::new();
+    let mut details: Vec<(String, Vec<String>)> = Vec::new();
+    let mut by: HashMap<i64, Vec<&RecvRow>> = HashMap::default();
     for r in &temp {
         if listed.contains(&r.receiving_id) {
             by.entry(r.receiving_id).or_default().push(r);
@@ -306,7 +308,7 @@ pub fn run(ctx: &Ctx) -> Result<Report, String> {
             }
             out.push(row.to_json());
         }
-        details.insert(s.id.to_string(), Value::Array(out));
+        details.push((s.id.to_string(), out));
     }
     rep.details = Some(details);
     let mut srow = Row::summary(ctx.exact);
@@ -343,7 +345,7 @@ pub fn attribute_values(
 ) -> Result<HashMap<(i64, i64), Map<String, Value>>, String> {
     let def_ids: Vec<String> = defs.iter().map(|d| d.0.to_string()).collect();
     let fmt = date_format_mysql(ctx.cfg.get("dateformat").unwrap_or("m/d/Y"));
-    let mut raw: HashMap<(i64, i64), Vec<(i64, Option<String>, Option<String>, Option<i64>)>> = HashMap::new();
+    let mut raw: HashMap<(i64, i64), Vec<(i64, Option<String>, Option<String>, Option<i64>)>> = HashMap::default();
     ctx.each(
         &format!(
             "SELECT l.{link_col}, l.item_id, l.definition_id, v.attribute_value, v.attribute_date, v.attribute_decimal
@@ -362,10 +364,10 @@ pub fn attribute_values(
             Ok(())
         },
     )?;
-    let mut out = HashMap::new();
+    let mut out = HashMap::default();
     for (key, mut list) in raw {
         list.sort_by_key(|x| x.0);
-        let mut indexed: HashMap<String, String> = HashMap::new();
+        let mut indexed: HashMap<String, String> = HashMap::default();
         let mut put = |text: String| {
             let parts: Vec<&str> = text.split('_').collect();
             if parts.len() > 1 {

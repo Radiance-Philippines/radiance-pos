@@ -15,6 +15,9 @@ use rusqlite::Connection;
 
 pub struct Ctx<'a> {
     pub conn: &'a Connection,
+    pub path: &'a str,
+    pub threads: usize,
+    pub fence: crate::sales::Fence,
     pub cfg: Config,
     pub labels: Labels,
     pub p: Params,
@@ -22,6 +25,17 @@ pub struct Ctx<'a> {
 }
 
 impl<'a> Ctx<'a> {
+    /// Where the sales loaders read from (main connection, the file for the shards, the pool, the fence)
+    pub fn src(&self) -> crate::sales::Source<'_> {
+        crate::sales::Source {
+            conn: self.conn,
+            path: self.path,
+            threads: self.threads,
+            fence: self.fence,
+            decimals: self.cfg.currency_decimals,
+        }
+    }
+
     pub fn cols(&self) -> Cols<'_> {
         Cols { cfg: &self.cfg }
     }

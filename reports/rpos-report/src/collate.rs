@@ -11,6 +11,10 @@ use std::cmp::Ordering;
 #[inline]
 pub fn weight(c: char) -> u32 {
     let cp = c as u32;
+    if cp < 0x80 {
+        // ASCII: only a-z weigh differently (as A-Z)
+        return if (0x61..=0x7A).contains(&cp) { cp - 0x20 } else { cp };
+    }
     if cp > 0xFFFF {
         return 0xFFFD; // utf8mb3 holds no character outside the BMP
     }
@@ -45,6 +49,9 @@ pub fn num_key(v: i128) -> String {
 }
 
 pub fn cmp(a: &str, b: &str) -> Ordering {
+    if a == b {
+        return Ordering::Equal;
+    }
     let mut ia = a.trim_end_matches(' ').chars();
     let mut ib = b.trim_end_matches(' ').chars();
     loop {
@@ -79,7 +86,7 @@ pub fn max_text(current: &mut Option<String>, candidate: Option<&str>) {
         match current {
             None => *current = Some(c.to_string()),
             Some(m) => {
-                if cmp(c, m) == Ordering::Greater {
+                if c != m.as_str() && cmp(c, m) == Ordering::Greater {
                     *current = Some(c.to_string());
                 }
             }

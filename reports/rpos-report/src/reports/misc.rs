@@ -6,8 +6,9 @@ use crate::collate;
 use crate::db::{add_days, Range};
 use crate::dec::Dec;
 use crate::out::{RawVal, Report, Row};
-use crate::sales::{m2, q3};
-use std::collections::{BTreeMap, HashMap};
+use crate::sales::m2;
+use crate::FxMap as HashMap;
+use std::collections::BTreeMap;
 
 /// Per discount value (lines with a discount above 0 of the chosen type): the count of lines and the total, which
 /// is SUM(discount) for fixed discounts and SUM(unit price) x discount / 100 for percent discounts (OSPOS ignores
@@ -20,21 +21,17 @@ pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
         "0" => false,
         other => return Err(format!("discount_type must be 0 (percent) or 1 (fixed), not {}", other)),
     };
-    let cond = summary::where_sql(ctx, &b, &Where::Common)?;
-    let sql = format!(
-        "SELECT si.discount, si.item_unit_price FROM sales_items si JOIN sales s ON s.sale_id = si.sale_id
-         WHERE {cond} AND si.discount_type = {} AND si.discount > 0",
-        if fixed { 1 } else { 0 }
-    );
-    let mut groups: BTreeMap<i64, (i64, Dec)> = BTreeMap::new();
-    ctx.each(&sql, |r| {
-        let disc: i64 = r.get(0)?;
-        let price: i64 = r.get(1)?;
-        let e = groups.entry(disc).or_insert((0, Dec::new(0, 2)));
+    let want_type = if fixed { 1 } else { 0 };
+    // GROUP BY / ORDER BY sales_items.discount (the value in centavos)
+    let mut groups: BTreeMap<i128, (i64, Dec)> = BTreeMap::new();
+    for l in &b.data.lines {
+        if !b.keeps(l, &Where::Common) || l.discount_type != want_type || l.discount.signum() <= 0 {
+            continue;
+        }
+        let e = groups.entry(l.discount.v).or_insert((0, Dec::new(0, 2)));
         e.0 += 1;
-        e.1 = e.1.add(if fixed { m2(disc) } else { m2(price) });
-        Ok(())
-    })?;
+        e.1 = e.1.add(if fixed { l.discount } else { l.price });
+    }
     let c = ctx.cols();
     let d = ctx.cfg.currency_decimals;
     let mut rep = Report::default();
@@ -45,17 +42,17 @@ pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
             sum.clone()
         } else {
             // SUM(item_unit_price) * discount / 100.0
-            sum.mul(m2(*disc)).div(Dec::new(1000, 1), 4).unwrap()
+            sum.mul(Dec::new(*disc, 2)).div(Dec::new(1000, 1), 4).unwrap()
         };
         let text = if fixed {
-            format!("{}{}", ctx.cfg.currency_symbol, m2(*disc).text())
+            format!("{}{}", ctx.cfg.currency_symbol, Dec::new(*disc, 2).text())
         } else {
-            format!("{}%", m2(*disc).text())
+            format!("{}%", Dec::new(*disc, 2).text())
         };
         row.dec("total", Some(total), d);
         row.text("discount", Some(&text));
         row.int("count", *count);
-        let mut raw = HashMap::new();
+        let mut raw = HashMap::default();
         raw.insert("discount", RawVal::Text(text));
         raw.insert("count", RawVal::Dec(Dec::new(*count as i128, 0)));
         rep.raw_rows.push(raw);
@@ -77,7 +74,7 @@ pub fn summary_expenses_categories(ctx: &Ctx) -> Result<Report, String> {
         tax: Option<Dec>,
     }
     let mut groups: Vec<G> = Vec::new();
-    let mut index: HashMap<Option<Vec<u16>>, usize> = HashMap::new();
+    let mut index: HashMap<Option<Vec<u16>>, usize> = HashMap::default();
     let mut total_amount: Option<Dec> = None;
     let mut total_tax: Option<Dec> = None;
     let addo = |a: &mut Option<Dec>, v: Option<Dec>| {
@@ -125,7 +122,7 @@ pub fn summary_expenses_categories(ctx: &Ctx) -> Result<Report, String> {
         row.int("count", g.count);
         row.dec("total_amount", g.amount, d);
         row.dec("total_tax_amount", g.tax, d);
-        let mut raw = HashMap::new();
+        let mut raw = HashMap::default();
         raw.insert("category_name", g.name.clone().map(RawVal::Text).unwrap_or(RawVal::Null));
         raw.insert("total_amount", g.amount.map(RawVal::Dec).unwrap_or(RawVal::Null));
         rep.raw_rows.push(raw);
@@ -153,14 +150,13 @@ pub fn summary_dashboards(ctx: &Ctx) -> Result<Report, String> {
     } else {
         return Err(format!("dates must be YYYY-MM-DD (or YYYY-MM-DD HH:MM:SS): {} / {}", start, end));
     };
-    let sql = format!(
-        "SELECT si.item_location, l.location_name, si.quantity_purchased, si.item_unit_price, si.discount, si.item_cost_price
-         FROM sales_items si JOIN sales s ON si.sale_id = s.sale_id JOIN stock_locations l ON si.item_location = l.location_id
-         WHERE s.sale_status = 0 AND s.sale_time >= '{}' AND s.sale_time <= '{}'
-         ORDER BY si.sale_id, si.item_id, si.line",
-        lo.replace('\'', "''"),
-        hi.replace('\'', "''")
-    );
+    let range = Range { lo: lo.clone(), hi: hi.clone(), hi_exclusive: false, start: start.clone(), end: end.clone() };
+    let data = crate::sales::load(&ctx.src(), &range, "s.sale_status = 0", crate::sales::Need::default())?.data;
+    let mut locations: HashMap<i64, Option<String>> = HashMap::default();
+    ctx.each("SELECT location_id, location_name FROM stock_locations", |r| {
+        locations.insert(r.get(0)?, r.get(1)?);
+        Ok(())
+    })?;
     struct G {
         name: Option<String>,
         base: Dec,
@@ -170,22 +166,18 @@ pub fn summary_dashboards(ctx: &Ctx) -> Result<Report, String> {
     let mut all_base: Option<Dec> = None;
     let mut all_sale: Option<Dec> = None;
     let hundred = Dec::new(100, 0);
-    ctx.each(&sql, |r| {
-        let loc: i64 = r.get(0)?;
-        let name: Option<String> = r.get(1)?;
-        let q = q3(r.get(2)?);
-        let p = m2(r.get(3)?);
-        let disc = m2(r.get(4)?);
-        let cost = m2(r.get(5)?).mul(q);
-        let qp = q.mul(p);
-        let sale = qp.sub(qp.mul(disc.div(hundred, 4).unwrap()));
-        let g = groups.entry(loc).or_insert(G { name, base: Dec::new(0, 5), sale: Dec::new(0, 11) });
+    for l in &data.lines {
+        // INNER JOIN stock_locations ON item_location
+        let Some(name) = locations.get(&l.location) else { continue };
+        let cost = l.cost();
+        let qp = l.q.mul(l.price);
+        let sale = qp.sub(qp.mul(l.discount.div(hundred, 4).unwrap()));
+        let g = groups.entry(l.location).or_insert(G { name: name.clone(), base: Dec::new(0, 5), sale: Dec::new(0, 11) });
         g.base = g.base.add(cost);
         g.sale = g.sale.add(sale);
         all_base = Some(all_base.map(|x| x.add(cost)).unwrap_or(cost));
         all_sale = Some(all_sale.map(|x| x.add(sale)).unwrap_or(sale));
-        Ok(())
-    })?;
+    }
     let c = ctx.cols();
     let d = ctx.cfg.currency_decimals;
     let mut rep = Report::default();
@@ -196,7 +188,7 @@ pub fn summary_dashboards(ctx: &Ctx) -> Result<Report, String> {
         row.dec("base_price", Some(g.base), d);
         row.dec("sale_price", Some(g.sale.at_scale(11)), d);
         row.dec("profit", Some(g.sale.sub(g.base).at_scale(11)), d);
-        rep.raw_rows.push(HashMap::new());
+        rep.raw_rows.push(HashMap::default());
         rep.rows.push(row.to_json());
     }
     let mut s = Row::summary(ctx.exact);

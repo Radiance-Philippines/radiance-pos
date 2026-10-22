@@ -8,7 +8,7 @@ use crate::out::{Report, Row};
 use crate::php;
 use crate::sales::{m2, q3};
 use serde_json::Value;
-use std::collections::HashMap;
+use crate::FxMap as HashMap;
 
 fn name_sql(ctx: &Ctx) -> &'static str {
     if ctx.cfg.multi_pack {
@@ -63,7 +63,7 @@ pub fn low(ctx: &Ctx) -> Result<Report, String> {
         row.text("location_name", r.location.as_deref());
         rep.rows.push(row.to_json());
     }
-    rep.summary = Some(Value::Object(Default::default()));
+    rep.summary = Some("{}".to_string());
     Ok(rep)
 }
 
@@ -243,11 +243,11 @@ pub fn rating(ctx: &Ctx) -> Result<Report, String> {
         month: Option<Dec>,
     }
     let mut items: Vec<It> = Vec::new();
-    let mut idx: HashMap<i64, usize> = HashMap::new();
+    let mut idx: HashMap<i64, usize> = HashMap::default();
     ctx.each("SELECT item_id, name FROM items ORDER BY item_id", |r| {
         let id: i64 = r.get(0)?;
         idx.insert(id, items.len());
-        items.push(It { id, name: r.get(1)?, has_lines: false, listed: false, week: None, per_loc: HashMap::new(), month: None });
+        items.push(It { id, name: r.get(1)?, has_lines: false, listed: false, week: None, per_loc: HashMap::default(), month: None });
         Ok(())
     })?;
     // the 7-day lines: sales_items LEFT JOIN sales, WHERE (status 0 or no sale) AND (in the window or no sale)

@@ -11,4 +11,4 @@ opt-level = 3
 codegen-units = 4
 panic = "abort"
 strip = true
-lto = "thin"
+lto = false

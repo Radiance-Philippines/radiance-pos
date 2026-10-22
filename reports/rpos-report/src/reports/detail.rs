@@ -9,7 +9,7 @@ use crate::out::{Report, Row};
 use crate::php::Num;
 use crate::sales::{self, TempRow};
 use serde_json::{Map, Value};
-use std::collections::HashMap;
+use crate::FxMap as HashMap;
 
 /// Which temp rows a report keeps
 fn keep(ctx: &Ctx, report: &str, r: &TempRow, filter: &Filter) -> bool {
@@ -116,7 +116,7 @@ fn max_i(a: &mut i64, b: i64) {
 }
 
 fn reward_rows(ctx: &Ctx, ids: &[i64]) -> Result<HashMap<i64, Vec<(f64, f64)>>, String> {
-    let mut out: HashMap<i64, Vec<(f64, f64)>> = HashMap::new();
+    let mut out: HashMap<i64, Vec<(f64, f64)>> = HashMap::default();
     if ids.is_empty() {
         return Ok(out);
     }
@@ -133,7 +133,7 @@ fn reward_rows(ctx: &Ctx, ids: &[i64]) -> Result<HashMap<i64, Vec<(f64, f64)>>, 
 
 /// The multiple_locations() test and the location names (for "3 [Main]" in a detail line)
 fn locations(ctx: &Ctx) -> Result<(bool, HashMap<i64, Option<String>>), String> {
-    let mut names = HashMap::new();
+    let mut names = HashMap::default();
     let mut active = 0;
     ctx.each("SELECT location_id, location_name, deleted FROM stock_locations", |r| {
         let id: i64 = r.get(0)?;
@@ -150,14 +150,15 @@ fn locations(ctx: &Ctx) -> Result<(bool, HashMap<i64, Option<String>>), String> 
 pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
     let f = filter(ctx, report)?;
-    let temp = sales::temp_rows(ctx.conn, &ctx.cfg, &sales::range_where(&range))?;
+    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range)?;
+    crate::prof("temp rows built");
     let d = ctx.cfg.currency_decimals;
     let td = ctx.cfg.tax_shown_decimals();
     let qd = ctx.cfg.quantity_decimals;
 
     // GROUP BY sale_id over the kept rows; the summary sums the same rows
     let mut sums: Vec<SaleSum> = Vec::new();
-    let mut idx: HashMap<i64, usize> = HashMap::new();
+    let mut idx: HashMap<i64, usize> = HashMap::default();
     let z2 = Dec::new(0, 2);
     let z5 = Dec::new(0, 5);
     let mut total = (None::<Dec>, None::<Dec>, None::<Dec>, None::<Dec>, None::<Dec>);
@@ -173,7 +174,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
                     sale_id: r.sale_id,
                     type_code: None,
                     status: r.status,
-                    sale_time: r.sale_time.clone(),
+                    sale_time: r.sale_time.to_string(),
                     q: Dec::new(0, 3),
                     employee_name: None,
                     customer_name: None,
@@ -192,8 +193,8 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
         let s = &mut sums[i];
         collate::max_text(&mut s.type_code, Some(&r.type_code(&ctx.labels)));
         max_i(&mut s.status, r.status);
-        if r.sale_time > s.sale_time {
-            s.sale_time = r.sale_time.clone();
+        if *r.sale_time > *s.sale_time {
+            s.sale_time = r.sale_time.to_string();
         }
         s.q = s.q.add(r.q);
         collate::max_text(&mut s.employee_name, r.employee_name.as_deref());
@@ -213,6 +214,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     }
     // ORDER BY MAX(sale_time) (equal times: MariaDB's own order; here by sale id)
     sums.sort_by(|a, b| a.sale_time.cmp(&b.sale_time).then(a.sale_id.cmp(&b.sale_id)));
+    crate::prof("sales summed");
 
     let c = ctx.cols();
     let mut rep = Report::default();
@@ -265,10 +267,11 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     }
 
     // each listed sale's lines: every line of the sale, whatever the filter
+    crate::prof("rows made");
     let listed: std::collections::HashSet<i64> = sums.iter().map(|s| s.sale_id).collect();
     let (multi, loc_names) = locations(ctx)?;
     let defs = super::receivings::attribute_definitions(ctx, 2)?;
-    let mut details: Map<String, Value> = Map::new();
+    let mut details: Vec<(String, Vec<String>)> = Vec::with_capacity(sums.len());
     rep.detail_columns = vec![
         c.text("name"),
         c.text("category"),
@@ -284,7 +287,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
         c.discount("discount"),
         c.int("discount_type"),
     ];
-    let mut by_sale: HashMap<i64, Vec<&TempRow>> = HashMap::new();
+    let mut by_sale: HashMap<i64, Vec<&TempRow>> = HashMap::default();
     for r in &temp {
         if listed.contains(&r.sale_id) {
             by_sale.entry(r.sale_id).or_default().push(r);
@@ -293,7 +296,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     let attrs = if report == "detailed_sales" && !defs.is_empty() {
         super::receivings::attribute_values(ctx, &defs, "sale_id", &listed)?
     } else {
-        HashMap::new()
+        HashMap::default()
     };
     for s in &sums {
         let lines = by_sale.remove(&s.sale_id).unwrap_or_default();
@@ -377,9 +380,10 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
                 out.push(row.to_json());
             }
         }
-        details.insert(s.sale_id.to_string(), Value::Array(out));
+        details.push((s.sale_id.to_string(), out));
     }
     rep.details = Some(details);
+    crate::prof("details made");
     let ids: Vec<i64> = sums.iter().map(|s| s.sale_id).collect();
     let rewards = reward_rows(ctx, &ids)?;
     if !rewards.is_empty() {
@@ -424,7 +428,7 @@ fn put_discount(row: &mut Row, disc: Dec, dtype: i64, d: u32) {
 pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
     let range = Range::from_params(&ctx.p, &ctx.cfg)?;
     let f = filter(ctx, "specific_supplier")?;
-    let temp = sales::temp_rows(ctx.conn, &ctx.cfg, &sales::range_where(&range))?;
+    let temp = sales::temp_rows(&ctx.src(), &ctx.cfg, &range)?;
     let d = ctx.cfg.currency_decimals;
     let td = ctx.cfg.tax_shown_decimals();
     let qd = ctx.cfg.quantity_decimals;
@@ -447,7 +451,7 @@ pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
         disc: Dec,
     }
     let mut items: Vec<ItemSum> = Vec::new();
-    let mut idx: HashMap<i64, usize> = HashMap::new();
+    let mut idx: HashMap<i64, usize> = HashMap::default();
     let mut total = (None::<Dec>, None::<Dec>, None::<Dec>, None::<Dec>, None::<Dec>);
     let addo = |a: &mut Option<Dec>, v: Dec| *a = Some(a.map(|x| x.add(v)).unwrap_or(v));
     for r in &temp {
@@ -462,7 +466,7 @@ pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
                     item_id: r.item_id,
                     type_code: None,
                     status: r.status,
-                    sale_time: r.sale_time.clone(),
+                    sale_time: r.sale_time.to_string(),
                     name: None,
                     category: None,
                     item_number: None,
@@ -482,8 +486,8 @@ pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
         let s = &mut items[i];
         collate::max_text(&mut s.type_code, Some(&r.type_code(&ctx.labels)));
         max_i(&mut s.status, r.status);
-        if r.sale_time > s.sale_time {
-            s.sale_time = r.sale_time.clone();
+        if *r.sale_time > *s.sale_time {
+            s.sale_time = r.sale_time.to_string();
         }
         collate::max_text(&mut s.name, r.name.as_deref());
         collate::max_text(&mut s.category, r.category.as_deref());

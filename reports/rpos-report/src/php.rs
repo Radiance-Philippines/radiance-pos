@@ -96,6 +96,24 @@ pub fn shown(n: Num, decimals: u32) -> i128 {
 
 /// The figure shown for MySQL's text of a DECIMAL value
 pub fn shown_dec(d: &Dec, decimals: u32) -> i128 {
+    // A decimal of at most 15 significant digits comes back from a double unchanged (shortest form = its own
+    // digits), so ICU's HALF EVEN applies to the exact value: no text, no float
+    let mut v = d.v;
+    let mut s = d.s;
+    while s > 0 && v % 10 == 0 {
+        v /= 10;
+        s -= 1;
+    }
+    if v.unsigned_abs() < 1_000_000_000_000_000 {
+        if s <= decimals {
+            return v * p10(decimals - s);
+        }
+        let f = p10(s - decimals);
+        let q = v / f;
+        let r = (v % f).abs() * 2;
+        let up = r > f || (r == f && q % 2 != 0);
+        return if up { q + v.signum() } else { q };
+    }
     shown(Num::of_dec(d), decimals)
 }
 

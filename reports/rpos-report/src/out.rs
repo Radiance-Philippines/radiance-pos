@@ -78,63 +78,112 @@ impl<'a> Cols<'a> {
     }
 }
 
-fn big(v: i128) -> Value {
+fn big(v: i128) -> i64 {
     match i64::try_from(v) {
-        Ok(i) => Value::from(i),
+        Ok(i) => i,
         Err(_) => crate::fail("figure does not fit 64 bits"),
     }
 }
 
-/// One output row (columns in order) plus the exact values on request
+/// Appends a JSON string literal (the escapes serde_json writes)
+pub fn push_str_json(buf: &mut String, s: &str) {
+    buf.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => buf.push_str("\\\""),
+            '\\' => buf.push_str("\\\\"),
+            '\n' => buf.push_str("\\n"),
+            '\r' => buf.push_str("\\r"),
+            '\t' => buf.push_str("\\t"),
+            '\u{8}' => buf.push_str("\\b"),
+            '\u{c}' => buf.push_str("\\f"),
+            c if (c as u32) < 0x20 => buf.push_str(&format!("\\u{:04x}", c as u32)),
+            c => buf.push(c),
+        }
+    }
+    buf.push('"');
+}
+
+/// One output row, written as JSON text as it is built (a year of detailed sales is 200k rows), plus the exact
+/// values on request
 pub struct Row {
-    pub m: Map<String, Value>,
-    pub exact: Option<Map<String, Value>>,
+    m: String,
+    exact: Option<String>,
     /// a summary: OSPOS passes it through xss_clean before to_currency, so a NULL figure shows as 0.00
     pub null_is_zero: bool,
 }
 
 impl Row {
     pub fn new(exact: bool) -> Row {
-        Row { m: Map::new(), exact: if exact { Some(Map::new()) } else { None }, null_is_zero: false }
+        Row { m: String::with_capacity(256), exact: if exact { Some(String::new()) } else { None }, null_is_zero: false }
     }
 
     /// The summary under a report: a NULL figure (no rows) shows as 0.00 ("" through to_currency)
     pub fn summary(exact: bool) -> Row {
-        Row { m: Map::new(), exact: if exact { Some(Map::new()) } else { None }, null_is_zero: true }
+        let mut r = Row::new(exact);
+        r.null_is_zero = true;
+        r
     }
 
-    fn ex(&mut self, key: &str, v: Value) {
+    fn key(buf: &mut String, key: &str) {
+        buf.push(if buf.is_empty() { '{' } else { ',' });
+        push_str_json(buf, key);
+        buf.push(':');
+    }
+
+    fn put(&mut self, key: &str, json: &str) {
+        Row::key(&mut self.m, key);
+        self.m.push_str(json);
+    }
+
+    fn put_i64(&mut self, key: &str, v: i64) {
+        Row::key(&mut self.m, key);
+        self.m.push_str(itoa(v).as_str());
+    }
+
+    fn ex(&mut self, key: &str, v: Option<&str>) {
         if let Some(e) = self.exact.as_mut() {
-            e.insert(key.into(), v);
+            Row::key(e, key);
+            match v {
+                None => e.push_str("null"),
+                Some(t) => push_str_json(e, t),
+            }
         }
     }
 
     pub fn null(&mut self, key: &str) {
-        self.m.insert(key.into(), Value::Null);
-        self.ex(key, Value::Null);
+        self.put(key, "null");
+        self.ex(key, None);
     }
 
     pub fn text(&mut self, key: &str, v: Option<&str>) {
-        let val = v.map(|s| Value::String(s.to_string())).unwrap_or(Value::Null);
-        self.m.insert(key.into(), val);
+        Row::key(&mut self.m, key);
+        match v {
+            None => self.m.push_str("null"),
+            Some(t) => push_str_json(&mut self.m, t),
+        }
     }
 
     pub fn int(&mut self, key: &str, v: i64) {
-        self.m.insert(key.into(), Value::from(v));
-        self.ex(key, Value::String(v.to_string()));
+        self.put_i64(key, v);
+        if self.exact.is_some() {
+            self.ex(key, Some(&v.to_string()));
+        }
     }
 
     /// A MySQL DECIMAL value as OSPOS shows it (ICU, HALF EVEN) at `scale`
     pub fn dec(&mut self, key: &str, v: Option<Dec>, scale: u32) {
         match v {
             None if self.null_is_zero => {
-                self.m.insert(key.into(), Value::from(0));
-                self.ex(key, Value::Null);
+                self.put(key, "0");
+                self.ex(key, None);
             }
             None => self.null(key),
             Some(d) => {
-                self.m.insert(key.into(), big(php::shown_dec(&d, scale)));
-                self.ex(key, Value::String(d.text()));
+                self.put_i64(key, big(php::shown_dec(&d, scale)));
+                if self.exact.is_some() {
+                    self.ex(key, Some(&d.text()));
+                }
             }
         }
     }
@@ -144,16 +193,20 @@ impl Row {
         match v {
             None => self.null(key),
             Some(d) => {
-                self.m.insert(key.into(), big(d.scaled(scale)));
-                self.ex(key, Value::String(d.text()));
+                self.put_i64(key, big(d.scaled(scale)));
+                if self.exact.is_some() {
+                    self.ex(key, Some(&d.text()));
+                }
             }
         }
     }
 
     /// A PHP float as OSPOS shows it (to_currency of the float)
     pub fn float(&mut self, key: &str, f: f64, scale: u32) {
-        self.m.insert(key.into(), big(php::shown(Num::Float(f), scale)));
-        self.ex(key, Value::String(format!("{:?}", f)));
+        self.put_i64(key, big(php::shown(Num::Float(f), scale)));
+        if self.exact.is_some() {
+            self.ex(key, Some(&format!("{:?}", f)));
+        }
     }
 
     /// A PHP number (int or float) as to_currency shows it
@@ -163,35 +216,48 @@ impl Row {
 
     /// A PHP number shown as `shown` (e.g. after PHP turned it into text and back), recorded as `n`
     pub fn num_as(&mut self, key: &str, shown: Num, n: Num, scale: u32) {
-        self.m.insert(key.into(), big(php::shown(shown, scale)));
+        self.put_i64(key, big(php::shown(shown, scale)));
         let t = match n {
             Num::Int(i) => i.to_string(),
             Num::Float(f) => format!("{:?}", f),
         };
-        self.ex(key, Value::String(t));
+        self.ex(key, Some(&t));
     }
 
     pub fn raw(&mut self, key: &str, v: Value) {
-        self.m.insert(key.into(), v);
+        let t = v.to_string();
+        self.put(key, &t);
     }
 
     /// The row's sort key as it was sorted (exact mode only): a text that sorts in the report's order, without the
     /// engine's own tie-break, so a comparison can accept MariaDB's order among equal keys
     pub fn order(&mut self, key: String) {
         if self.exact.is_some() {
-            self.m.insert("_order".into(), Value::String(key));
+            Row::key(&mut self.m, "_order");
+            push_str_json(&mut self.m, &key);
         }
     }
 
-    pub fn to_json(self) -> Value {
+    /// The row as JSON text
+    pub fn to_json(self) -> String {
         let mut m = self.m;
-        if let Some(e) = self.exact {
+        if let Some(mut e) = self.exact {
             if !e.is_empty() {
-                m.insert("_exact".into(), Value::Object(e));
+                e.push('}');
+                Row::key(&mut m, "_exact");
+                m.push_str(&e);
             }
         }
-        Value::Object(m)
+        if m.is_empty() {
+            m.push('{');
+        }
+        m.push('}');
+        m
     }
+}
+
+fn itoa(v: i64) -> String {
+    v.to_string()
 }
 
 /// A raw value OSPOS's graphical controller reads from a model row (after xss_clean: MySQL's text or PHP's number)
@@ -236,20 +302,21 @@ impl RawVal {
     }
 }
 
-/// The whole answer
+/// The whole answer (rows, summary and details already written as JSON text)
 #[derive(Default)]
 pub struct Report {
     pub columns: Vec<Col>,
-    pub rows: Vec<Value>,
+    pub rows: Vec<String>,
     pub summary_columns: Vec<Col>,
-    pub summary: Option<Value>,
+    pub summary: Option<String>,
     pub detail_columns: Vec<Col>,
-    pub details: Option<Map<String, Value>>,
+    /// per listed sale / receiving (in the list's order): its lines
+    pub details: Option<Vec<(String, Vec<String>)>>,
     pub rewards: Option<Map<String, Value>>,
     pub chart: Option<Value>,
     pub extra: Map<String, Value>,
     /// the model rows' raw values the graphical controller reads, by key
-    pub raw_rows: Vec<std::collections::HashMap<&'static str, RawVal>>,
+    pub raw_rows: Vec<crate::FxMap<&'static str, RawVal>>,
     /// the model summary's raw values
-    pub raw_summary: std::collections::HashMap<&'static str, RawVal>,
+    pub raw_summary: crate::FxMap<&'static str, RawVal>,
 }

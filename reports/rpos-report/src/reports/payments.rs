@@ -8,8 +8,8 @@ use crate::db::location;
 use crate::dec::Dec;
 use crate::out::{RawVal, Report, Row};
 use crate::php::Num;
-use crate::sales::{self, m2, p4, q3};
-use std::collections::HashMap;
+use crate::sales;
+use crate::FxMap as HashMap;
 
 struct ItemsTemp {
     trans_amount: Option<Dec>,
@@ -27,85 +27,79 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         p.raw.insert("sale_type".into(), "complete".into());
         p.raw.insert("location_id".into(), "all".into());
     }
-    let sub = Ctx { conn: ctx.conn, cfg: ctx.cfg.clone(), labels: ctx.labels.clone(), p, exact: ctx.exact };
+    let sub = Ctx {
+        conn: ctx.conn,
+        path: ctx.path,
+        threads: ctx.threads,
+        fence: ctx.fence,
+        cfg: ctx.cfg.clone(),
+        labels: ctx.labels.clone(),
+        p,
+        exact: ctx.exact,
+    };
     let ctx = &sub;
     if location(&ctx.p)?.is_some() {
         // OSPOS's query filters on sales_items.item_location without joining sales_items: MySQL refuses it and the
         // page fails (graphical payments report with a location)
         return Err("OSPOS cannot run the payments report for one location: its query names sales_items.item_location without joining sales_items (Unknown column)".into());
     }
-    let b = summary::base(ctx)?;
+    let b = summary::base_need(
+        ctx,
+        sales::Need { taxes: true, pays: sales::Pays::All, sales_taxes: true, ..sales::Need::default() },
+    )?;
     let d = ctx.cfg.currency_decimals;
-    let range_w = sales::range_where(&b.range);
 
     // sumpay_taxes_temp: added taxes per sale (any status) in the date range
-    let mut taxes: HashMap<i64, Dec> = HashMap::new();
-    ctx.each(
-        &format!("SELECT st.sale_id, st.sale_tax_amount FROM sales_taxes st JOIN sales s ON s.sale_id = st.sale_id WHERE {range_w} AND st.tax_type = 1"),
-        |r| {
-            let id: i64 = r.get(0)?;
-            let a = p4(r.get(1)?);
-            let e = taxes.entry(id).or_insert(Dec::new(0, 4));
-            *e = e.add(a);
-            Ok(())
-        },
-    )?;
+    let mut taxes: HashMap<i64, Dec> = HashMap::default();
+    for t in &b.sales_taxes {
+        if t.tax_type == 1 {
+            let e = taxes.entry(t.sale_id).or_insert(Dec::new(0, 4));
+            *e = e.add(t.amount);
+        }
+    }
     // sumpay_items_temp: the sale price of every sale in the range (LEFT JOIN: a sale without lines is NULL),
     // then its added taxes on top (the UPDATE)
-    let mut items: HashMap<i64, ItemsTemp> = HashMap::new();
-    ctx.each(
-        &format!(
-            "SELECT s.sale_id, si.quantity_purchased, si.item_unit_price, si.discount, si.discount_type
-             FROM sales s LEFT JOIN sales_items si ON si.sale_id = s.sale_id WHERE {range_w}"
-        ),
-        |r| {
-            let id: i64 = r.get(0)?;
-            let q: Option<i64> = r.get(1)?;
-            let e = items.entry(id).or_insert(ItemsTemp { trans_amount: None });
-            if let Some(q) = q {
-                let sp = sales::sale_price(q3(q), m2(r.get(2)?), m2(r.get(3)?), r.get(4)?, d);
-                e.trans_amount = Some(match e.trans_amount {
-                    None => sp,
-                    Some(x) => x.add(sp),
-                });
-            }
-            Ok(())
-        },
-    )?;
+    let mut items: HashMap<i64, ItemsTemp> = b.data.heads.keys().map(|id| (*id, ItemsTemp { trans_amount: None })).collect();
+    for l in &b.data.lines {
+        let sp = l.sp;
+        let e = items.get_mut(&l.sale_id).unwrap();
+        e.trans_amount = Some(match e.trans_amount {
+            None => sp,
+            Some(x) => x.add(sp),
+        });
+    }
     for (id, t) in items.iter_mut() {
         if let Some(a) = t.trans_amount {
             t.trans_amount = Some(a.add(taxes.get(id).copied().unwrap_or(Dec::zero())));
         }
     }
     // sumpay_payments_temp: per sale (LEFT JOIN: a sale without payments has 0 payments and NULL refunds)
-    let mut pays: HashMap<i64, PayTemp> = HashMap::new();
-    ctx.each(
-        &format!(
-            "SELECT s.sale_id, p.payment_amount, p.cash_refund, p.cash_adjustment
-             FROM sales s LEFT JOIN sales_payments p ON p.sale_id = s.sale_id WHERE {range_w}"
-        ),
-        |r| {
-            let id: i64 = r.get(0)?;
-            let amount: Option<i64> = r.get(1)?;
-            let refund: Option<i64> = r.get(2)?;
-            let adj: Option<i64> = r.get(3)?;
-            let e = pays.entry(id).or_insert(PayTemp { total_payments: Dec::new(0, 2), total_refund: None });
-            if adj == Some(0) {
-                e.total_payments = e.total_payments.add(m2(amount.unwrap_or(0)));
-            }
-            if let Some(rf) = refund {
-                e.total_refund = Some(match e.total_refund {
-                    None => m2(rf),
-                    Some(x) => x.add(m2(rf)),
-                });
-            }
-            Ok(())
-        },
-    )?;
+    let pay_rows = &b.pay_rows;
+    let mut pays: HashMap<i64, PayTemp> =
+        b.data.heads.keys().map(|id| (*id, PayTemp { total_payments: Dec::new(0, 2), total_refund: None })).collect();
+    let mut by_sale: HashMap<i64, Vec<&sales::PayRow>> = HashMap::default();
+    for p in pay_rows {
+        let e = pays.get_mut(&p.sale_id).unwrap();
+        if p.adjustment == 0 {
+            e.total_payments = e.total_payments.add(p.amount);
+        }
+        e.total_refund = Some(match e.total_refund {
+            None => p.refund,
+            Some(x) => x.add(p.refund),
+        });
+        by_sale.entry(p.sale_id).or_default().push(p);
+    }
 
-    // the completed sales of the report (its _where), grouped by sale type
-    let mut cond = format!("{} AND s.sale_status = 0", sales::range_where(&b.range));
-    cond.push_str(&format!(" AND ({})", sales::sale_type_sql(&ctx.sale_type(), "s.sale_status", "s.sale_type")));
+    // the completed sales of the report (its _where), by sale id
+    let sale_type = ctx.sale_type();
+    let mut kept: Vec<(i64, i64)> = b
+        .data
+        .heads
+        .iter()
+        .filter(|(_, h)| h.status == 0 && sales::sale_type_ok(&sale_type, h.status, h.sale_type))
+        .map(|(id, h)| (*id, h.sale_type))
+        .collect();
+    kept.sort();
     struct TypeGroup {
         label: Option<String>,
         count: i64,
@@ -115,7 +109,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         due: Dec,
     }
     let mut tgroups: Vec<TypeGroup> = Vec::new();
-    let mut tindex: HashMap<Option<Vec<u16>>, usize> = HashMap::new();
+    let mut tindex: HashMap<Option<Vec<u16>>, usize> = HashMap::default();
     let lab = |t: i64| -> Option<String> {
         match t {
             0 => Some(ctx.labels.get("reports_code_pos").to_string()),
@@ -124,9 +118,8 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
             _ => None,
         }
     };
-    ctx.each(&format!("SELECT s.sale_id, s.sale_type FROM sales s WHERE {cond} ORDER BY s.sale_id"), |r| {
-        let id: i64 = r.get(0)?;
-        let label = lab(r.get(1)?);
+    for (id, typ) in &kept {
+        let label = lab(*typ);
         let key = label.as_deref().map(collate::key);
         let gi = match tindex.get(&key) {
             Some(&i) => i,
@@ -138,8 +131,8 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         };
         let g = &mut tgroups[gi];
         g.count += 1;
-        let ta = items.get(&id).and_then(|t| t.trans_amount);
-        let pt = pays.get(&id);
+        let ta = items.get(id).and_then(|t| t.trans_amount);
+        let pt = pays.get(id);
         if let Some(a) = ta {
             g.amount = Some(match g.amount {
                 None => a,
@@ -165,8 +158,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
                 g.due = g.due.add(due);
             }
         }
-        Ok(())
-    })?;
+    }
     tgroups.sort_by(|a, b| collate::cmp_opt(a.label.as_deref(), b.label.as_deref()));
 
     // the payments of those sales, by payment type (LEFT JOIN: sales without a payment are the NULL type)
@@ -178,16 +170,15 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         refunded: Option<Dec>,
     }
     let mut pgroups: Vec<PayGroup> = Vec::new();
-    let mut pindex: HashMap<Option<Vec<u16>>, usize> = HashMap::new();
-    ctx.each(
-        &format!(
-            "SELECT p.payment_type, p.payment_amount, p.cash_refund FROM sales s LEFT JOIN sales_payments p ON p.sale_id = s.sale_id
-             WHERE {cond} ORDER BY s.sale_id, p.payment_id"
-        ),
-        |r| {
-            let ptype: Option<String> = r.get(0)?;
-            let amount: Option<i64> = r.get(1)?;
-            let refund: Option<i64> = r.get(2)?;
+    let mut pindex: HashMap<Option<Vec<u16>>, usize> = HashMap::default();
+    for (id, _) in &kept {
+        let list = by_sale.get(id);
+        let rows: Vec<Option<&sales::PayRow>> = match list {
+            Some(l) => l.iter().map(|p| Some(*p)).collect(),
+            None => vec![None],
+        };
+        for p in rows {
+            let ptype = p.map(|p| p.payment_type.clone());
             let key = ptype.as_deref().map(collate::key);
             let gi = match pindex.get(&key) {
                 Some(&i) => i,
@@ -199,15 +190,14 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
             };
             let g = &mut pgroups[gi];
             g.count += 1;
-            if let (Some(a), Some(rf)) = (amount, refund) {
-                let net = m2(a).sub(m2(rf));
+            if let Some(p) = p {
+                let net = p.amount.sub(p.refund);
                 g.amount = Some(g.amount.map(|x| x.add(net)).unwrap_or(net));
-                g.payments = Some(g.payments.map(|x| x.add(m2(a))).unwrap_or(m2(a)));
-                g.refunded = Some(g.refunded.map(|x| x.add(m2(rf))).unwrap_or(m2(rf)));
+                g.payments = Some(g.payments.map(|x| x.add(p.amount)).unwrap_or(p.amount));
+                g.refunded = Some(g.refunded.map(|x| x.add(p.refund)).unwrap_or(p.refund));
             }
-            Ok(())
-        },
-    )?;
+        }
+    }
     pgroups.sort_by(|a, b| collate::cmp_opt(a.label.as_deref(), b.label.as_deref()));
 
     let c = ctx.cols();
@@ -237,7 +227,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         row.dec("trans_payments", Some(g.payments.unwrap_or(Dec::zero())), d);
         row.dec("trans_refunded", Some(g.refunded.unwrap_or(Dec::zero())), d);
         row.dec("trans_due", Some(g.due), d);
-        rep.raw_rows.push(HashMap::new());
+        rep.raw_rows.push(HashMap::default());
         rep.rows.push(row.to_json());
     }
     // the separator row ('<HR>' in the model, '--' in every cell on the page)
@@ -246,7 +236,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
     for k in ["trans_group", "trans_type", "trans_sales", "trans_amount", "trans_payments", "trans_refunded", "trans_due"] {
         sep.raw(k, serde_json::Value::Null);
     }
-    rep.raw_rows.push(HashMap::new());
+    rep.raw_rows.push(HashMap::default());
     rep.rows.push(sep.to_json());
 
     let giftcard = ctx.labels.get("sales_giftcard").to_string();
@@ -276,7 +266,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         row.dec("trans_payments", g.payments, d);
         row.dec("trans_refunded", g.refunded, d);
         row.dec("trans_due", Some(Dec::zero()), d);
-        let mut raw = HashMap::new();
+        let mut raw = HashMap::default();
         raw.insert("trans_group", RawVal::Text(payments_label.clone()));
         raw.insert("trans_type", g.label.clone().map(RawVal::Text).unwrap_or(RawVal::Null));
         raw.insert("trans_amount", g.amount.map(RawVal::Dec).unwrap_or(RawVal::Null));
@@ -292,7 +282,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         row.num("trans_payments", gift_amount, d);
         row.num("trans_refunded", Num::Int(0), d);
         row.num("trans_due", Num::Int(0), d);
-        let mut raw = HashMap::new();
+        let mut raw = HashMap::default();
         raw.insert("trans_group", RawVal::Text(payments_label.clone()));
         raw.insert("trans_type", RawVal::Text(giftcard.clone()));
         raw.insert("trans_amount", RawVal::Num(gift_amount));
