@@ -1,0 +1,242 @@
+<?php
+require_once dirname(__DIR__) . '/people/Persons.php';
+require_once __DIR__ . '/lib/Employee_rules.php';
+require_once __DIR__ . '/lib/Employee_store.php';
+
+/**
+ * Employees (RadOSPOS controllers/Employees.php, models/Employee.php, views/employees/form.php): the list, the
+ * employee form (Information / Login / Permissions), deleting. Everything needs the "employees" grant; every write
+ * is a POST (CSRF checked by modules/guard) in one transaction. The super user's rules (C-031, C-032, C-103): only
+ * person 1 opens or saves person 1; person 1 and the person signed in cannot be deleted.
+ *
+ *   GET  employees                  the list (modules/table): ID, last / first name, email, phone
+ *   GET  employees/search           its rows (HTMX);  GET employees/export: the rows as CSV
+ *   GET  employees/view/{id}        the employee form (no id: a new employee), into the slide-over dialog
+ *   POST employees/save/{id}        save it, with its grants
+ *   POST employees/delete           delete the ticked employees (ids[])
+ *   GET  employees/suggest?term=    the employee look-up (Employee::get_search_suggestions), JSON
+ */
+class Employees extends Persons
+{
+    protected function module_id(): string
+    {
+        return 'employees';
+    }
+
+    /** employees/view/{id}; Trongate's own view() is still there for a call with a view name */
+    public function view(string $view = '', array $data = [], ?bool $return_as_str = null): ?string
+    {
+        if ($view !== '') {
+            return parent::view($view, $data, $return_as_str);
+        }
+        $this->open();
+        $id = $this->segment_id();
+        if ($id === Employee_rules::SUPER_USER_ID && $this->person_id !== Employee_rules::SUPER_USER_ID) {
+            $this->refuse(\Radiance\Lang::line('rpos_people_no_view_super'));
+        }
+        $employee = $id !== null ? $this->store()->employee($id) : null;
+        echo $this->form($employee, null, []);
+
+        return null;
+    }
+
+    public function save(): void
+    {
+        $this->open(true);
+        $id = $this->segment_id();
+        if ($id === Employee_rules::SUPER_USER_ID && $this->person_id !== Employee_rules::SUPER_USER_ID) {
+            $this->refuse(\Radiance\Lang::line('rpos_people_no_edit_super'));
+        }
+        $store = $this->store();
+        $existing = $id !== null ? $store->employee($id) : null;
+        $id = $existing !== null ? $id : null;
+        $target = $id !== null ? $store->grants($id) : [];
+        $editor = $store->grants($this->person_id);
+        $super = $this->person_id === Employee_rules::SUPER_USER_ID;
+        $locked = $id !== null && $id !== $this->person_id && Employee_rules::outranks($target, $editor, $super);
+
+        $person = People_rules::parse($_POST, true);
+        $login = Employee_rules::parse_login($_POST, [
+            'existing' => $existing,
+            'locked' => $locked,
+            'username_taken' => static fn (string $username): bool => $store->username_taken($username, $id),
+        ]);
+        $grants = Employee_rules::parse_grants($_POST, $this->tree($target, $editor), $target, $store->permissions());
+        $errors = $person['errors'] + $login['errors'] + $grants['errors'];
+        if ($errors !== []) {
+            echo $this->form($existing, $_POST, $errors);
+
+            return;
+        }
+        $name = $person['person']['first_name'] . ' ' . $person['person']['last_name'];
+        try {
+            $saved = $store->save($id, $person['person'], $login['employee'], $grants['grants']);
+        } catch (Throwable $e) {
+            error_log('radiance-pos employees/save: ' . $e->getMessage());
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_error_adding_updating') . ' ' . $name]]);
+            echo $this->form($existing, $_POST, ['_' => ['employees_error_adding_updating', []]]);
+
+            return;
+        }
+        $this->saved(\Radiance\Lang::line($id === null ? 'employees_successful_adding' : 'employees_successful_updating') . ' ' . $name, $saved);
+    }
+
+    public function delete(): void
+    {
+        $this->open(true);
+        $ids = People_store::ids($_POST);
+        if ($ids === []) {
+            $this->deleted(false, \Radiance\Lang::line('employees_none_selected'));
+
+            return;
+        }
+        // Employee::delete_list: never yourself, never the super user
+        if (in_array($this->person_id, $ids, true) || in_array(Employee_rules::SUPER_USER_ID, $ids, true)) {
+            $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
+
+            return;
+        }
+        try {
+            $this->store()->delete($ids);
+            $this->deleted(true, \Radiance\Lang::line('employees_successful_deleted') . ' ' . count($ids) . ' ' . \Radiance\Lang::line('employees_one_or_multiple'));
+        } catch (Throwable $e) {
+            error_log('radiance-pos employees/delete: ' . $e->getMessage());
+            $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
+        }
+    }
+
+    /** Employee::get_search_suggestions(term, include_deleted = true): names, emails, usernames, phones, at most 5 */
+    public function suggest(): void
+    {
+        $this->open();
+        $term = self::like(is_string($_GET['term'] ?? null) ? $_GET['term'] : '');
+        $base = "SELECT e.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE ";
+        $rows = [];
+        foreach ($this->db()->select($base . "(p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name", ['t' => $term]) as $r) {
+            $rows[] = ['value' => (int) $r['person_id'], 'label' => $r['first_name'] . ' ' . $r['last_name']];
+        }
+        foreach (['email', 'username', 'phone_number'] as $column) {
+            $table = $column === 'username' ? 'e' : 'p';
+            foreach ($this->db()->select($base . "$table.$column LIKE :t ESCAPE '!' ORDER BY $table.$column", ['t' => $term]) as $r) {
+                $rows[] = ['value' => (int) $r['person_id'], 'label' => (string) $r[$column]];
+            }
+        }
+        $this->json(array_slice($rows, 0, 5));
+    }
+
+    // ------------------------------------------------------------------ the list
+
+    protected function list(array $get): Table_list
+    {
+        $query = $this->table->query([
+            'select' => 'people.person_id, people.last_name, people.first_name, people.email, people.phone_number',
+            'from' => '{employees} employees JOIN {people} people ON employees.person_id = people.person_id',
+            'where' => ['employees.deleted = 0'],
+            'sortable' => [
+                'people.person_id' => 'people.person_id',
+                'last_name' => 'people.last_name',
+                'first_name' => 'people.first_name',
+                'email' => 'people.email',
+                'phone_number' => 'people.phone_number',
+            ],
+            // Employee::search: names, email, phone, username, "first last"
+            'search' => ['people.first_name', 'people.last_name', 'people.email', 'people.phone_number', 'employees.username', "people.first_name || ' ' || people.last_name"],
+            // OSPOS sends no sort at first, and MySQL returns the rows in key order
+            'default_sort' => ['people.person_id', 'asc'],
+            'tiebreak' => 'people.person_id',
+        ]);
+
+        return $this->define_list($query, $this->people_columns([], []), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']));
+    }
+
+    // ------------------------------------------------------------------ the form
+
+    /** The permissions editor's rows for this employee, as this editor may change them */
+    private function tree(array $target, array $editor): array
+    {
+        // the wording of every module and sub-permission (OSPOS loads all its language files)
+        foreach (['module', 'reports', 'sales', 'items', 'receivings', 'item_kits', 'giftcards', 'expenses', 'expenses_categories', 'cashups', 'taxes', 'attributes', 'notices', 'config'] as $file) {
+            \Radiance\Lang::load($file);
+        }
+        $store = $this->store();
+        $modules_of = $store->permissions();
+        $permissions = [];
+        foreach ($modules_of as $permission => $module) {
+            $permissions[] = ['permission_id' => (string) $permission, 'module_id' => $module];
+        }
+
+        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, $this->person_id === Employee_rules::SUPER_USER_ID, static function (string $permission_id) use ($modules_of): ?string {
+            [$key, $fallback] = Employee_rules::label_key((string) ($modules_of[$permission_id] ?? ''), $permission_id);
+            $line = \Radiance\Lang::line($key);
+
+            return $line === $key ? $fallback : $line;
+        });
+    }
+
+    /**
+     * The employee form (views/employees/form.php): $employee the stored one (null: new), $posted what was sent back
+     * when there is something to fix
+     */
+    private function form(?array $employee, ?array $posted, array $errors): string
+    {
+        $store = $this->store();
+        $id = $employee !== null ? (int) $employee['person_id'] : null;
+        $target = $id !== null ? $store->grants($id) : [];
+        $editor = $store->grants($this->person_id);
+        $super = $this->person_id === Employee_rules::SUPER_USER_ID;
+        $locked = $id !== null && $id !== $this->person_id && Employee_rules::outranks($target, $editor, $super);
+        $tree = $this->tree($target, $editor);
+
+        $code = (string) ($employee['language_code'] ?? '');
+        $language = $code . ':' . (string) ($employee['language'] ?? '');
+        if ($code === '' || !isset(Employee_rules::LANGUAGES[$language])) {
+            $language = ':'; // "System Language" (an unknown stored value too)
+        }
+        $username = (string) ($employee['username'] ?? '');
+        $person = $employee ?? [];
+        if ($posted !== null) {
+            $person = self::posted_person($posted);
+            if (!$locked && is_string($posted['username'] ?? null)) {
+                $username = $posted['username'];
+            }
+            if (is_string($posted['language'] ?? null)) {
+                $language = $posted['language'];
+            }
+            // the boxes as they were sent
+            $ticked = array_flip(array_filter(is_array($posted['grants'] ?? null) ? $posted['grants'] : [], 'is_string'));
+            $groups = is_array($posted['menu_group'] ?? null) ? $posted['menu_group'] : [];
+            foreach ($tree as &$module) {
+                $module['granted'] = isset($ticked[$module['module_id']]);
+                if (is_string($groups[$module['module_id']] ?? null) && isset(Employee_rules::MENU_GROUPS[$groups[$module['module_id']]])) {
+                    $module['menu_group'] = $groups[$module['module_id']];
+                }
+                foreach ($module['subs'] as &$sub) {
+                    $sub['granted'] = isset($ticked[$sub['permission_id']]);
+                }
+                unset($sub);
+            }
+            unset($module);
+        }
+        $not_held = false;
+        foreach ($tree as $module) {
+            $not_held = $not_held || !$module['can_grant'] || in_array(false, array_column($module['subs'], 'can_grant'), true);
+        }
+
+        return $this->render('form', [
+            'person_id' => $id,
+            'errors' => $errors,
+            'error_box' => $this->error_box($errors),
+            'basic_info' => $this->basic_info($person, $errors),
+            'username' => $username,
+            'language' => $language,
+            'locked' => $locked,
+            'tree' => $tree,
+            'not_held' => $not_held,
+        ]);
+    }
+
+    private function store(): Employee_store
+    {
+        return new Employee_store($this->db());
+    }
+}
