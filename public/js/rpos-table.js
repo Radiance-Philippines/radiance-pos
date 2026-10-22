@@ -85,7 +85,8 @@
             var field = box.getAttribute('data-field');
             var shown = prefs[field] !== false;
             box.checked = shown;
-            if (!shown) { rules.push('#' + table.id + ' [data-col="' + cssEscape(field) + '"]'); }
+            // two ids, so a hidden column also stays out of the phone cards (their field rule has one id)
+            if (!shown) { rules.push('#ospos #' + table.id + ' [data-col="' + cssEscape(field) + '"]'); }
         });
         var style = document.getElementById(table.id + '-columns');
         if (!style) {

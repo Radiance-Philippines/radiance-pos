@@ -109,7 +109,7 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('<tr class="no-records-found"><td colspan="5">No Products to display.</td></tr>', $html);
         $this->assertStringContainsString('Showing 0 to 0 of 0 rows', $html);
         $this->assertStringNotContainsString('ul class="pagination', $html);
-        $this->assertStringNotContainsString('page-list', $html, 'no page-size menu when everything fits the smallest page');
+        $this->assertStringContainsString('page-list', $html, 'the page-size menu always shows, as on RadOSPOS');
     }
 
     public function test_the_default_sort_shows_no_arrow(): void
