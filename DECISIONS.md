@@ -52,6 +52,7 @@ recommended answer below until the owner says otherwise; each change is one plac
 - Q12 "My Employee Remittance" report link: dropped.
 - Q13 Item ratings: today included, completed sales only, deleted items left out (fix).
 - Q14 Inventory Summary: as RadOSPOS today (Total Forecasted Profit, no low-sell quantity).
+- Report tables (owner, 2026-10-22): slim one-line rows, and the Comments column hidden by default (still in the column chooser), as RadOSPOS 8496173. The radiance-pos report screens follow it.
 - Q15 Tax in reports with tax_included = 0: upstream's figures (tax added to the total). **Profit: OWNER DECIDED 2026-10-22: profit = total − cost in every report, the tax is never deducted** ("WHY ARE YOU DEDUCTING TAX ON THE PROFIT??? AGAIN TAX IS JUST SUGGESTIVE"; RadOSPOS 4fa2c5f, live on every client): detailed/specific reports total − cost, summary reports sold-for (after discounts, with cash rounding) − cost.
 - Q17 Kill switch: the username "super"; the message follows the language.
 - Q18 Order integration: dropped.
