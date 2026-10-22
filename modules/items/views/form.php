@@ -5,7 +5,7 @@
  * (.rf-caption), so the Radiance CSS draws it the same. Posted with HTMX into the dialog; a problem comes back as
  * this form again, with the messages in #error_message_box and the fields marked .has-error.
  */
-$L = static fn (string $key): string => \Radiance\Lang::line($key);
+$L = static fn (string $key, string ...$args): string => \Radiance\Lang::line($key, ...$args);
 $v = static fn (string $field): string => rpos_e((string) ($values[$field] ?? ''));
 $has_error = static fn (string $field): string => isset($errors[$field]) ? ' has-error' : '';
 $action = rpos_url('items/save' . ($item_id !== null ? '/' . $item_id : ''));
@@ -131,7 +131,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?php endif; ?>
 
         <?php foreach ($locations as $location_id => $location_name) : ?>
-        <?= $text('quantity_' . $location_id, $L('items_quantity') . ' ' . $location_name, $v('quantity_' . $location_id), ['required' => true, 'col' => 'tw-col-4', 'class' => 'required quantity tw-input', 'attrs' => ' inputmode="decimal" onclick="this.select();"']) ?>
+        <?= $text('quantity_' . $location_id, $L('items_quantity_at_location', $location_name), $v('quantity_' . $location_id), ['required' => true, 'col' => 'tw-col-4', 'class' => 'required quantity tw-input', 'attrs' => ' inputmode="decimal" onclick="this.select();"']) ?>
         <?php endforeach; ?>
 
         <?= $text('receiving_quantity', $L('items_receiving_quantity'), $v('receiving_quantity'), ['required' => true, 'col' => 'tw-col-4', 'class' => 'required tw-input tw-input-sm', 'attrs' => ' inputmode="decimal" onclick="this.select();"']) ?>
