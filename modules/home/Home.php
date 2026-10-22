@@ -1,10 +1,35 @@
 <?php
+require_once __DIR__ . '/lib/Home_profile.php';
+require_once __DIR__ . '/lib/Home_remittance.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
+
 /**
- * The home page: a tile for every module the employee may open (their grants on the home menu), as on OSPOS
- * (RadOSPOS views/home/home.php).
+ * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
+ *
+ *   GET  home                       the home page: a tile for every module the employee may open
+ *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
+ *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
+ *   POST home/save_password         the signed-in person's own password (current, new, repeat)
+ *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
+ *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
+ *   GET  home/remittance            My Remittance: the person's own figures for today
+ *
+ * Every signed-in employee may use them (RadOSPOS: Home has no module of its own to grant), and only for themselves
+ * (C-102): a person id in the address that is not the signed-in one (RadOSPOS's home/notice/5) gets
+ * employees_mismatch_error, and nothing reads a person from the request. Writes are POSTs (modules/guard has already
+ * checked their CSRF token) in one Db::transaction().
+ *
+ * Fixed on purpose (security), as RadOSPOS release did on 2026-10-22 (8281262): the password change works on the
+ * signed-in account only (RadOSPOS checked the password of the POSTED username, then changed the account in the
+ * URL) and its rules are checked on the server (the 8-character minimum was checked in the browser only); a
+ * password over 72 bytes is refused (bcrypt would cut it).
  */
 class Home extends Trongate
 {
+    private ?Db $db = null;
+    private int $person_id = 0;
+
     public function index(): void
     {
         $_SESSION['rpos_menu_group'] = 'home';
@@ -12,7 +37,200 @@ class Home extends Trongate
             'title' => \Radiance\Lang::line('module_home'),
             'view_module' => 'home',
             'view_file' => 'home',
-            'modules' => \Radiance\Grants::menu(new Db(), (int) $_SESSION['rpos_person_id'], 'home'),
+            'modules' => \Radiance\Grants::menu($this->db(), (int) $_SESSION['rpos_person_id'], 'home'),
         ]);
+    }
+
+    // ------------------------------------------------------------------ Profile
+
+    /** GET: the Profile dialog (RadOSPOS change_password: views/home/form_change_password.php) */
+    public function profile(): void
+    {
+        $this->open();
+        echo $this->profile_form([]);
+    }
+
+    /** POST: the quick language switch (Home::language); a success reloads the page so all of it follows */
+    public function language(): void
+    {
+        $this->open(true);
+        $columns = Home_profile::language_columns(
+            is_string($_POST['language'] ?? null) ? $_POST['language'] : '',
+            \Radiance\AppConfig::get('language_code', 'en-US'),
+            self::has_language(...)
+        );
+        $saved = false;
+        if ($columns !== null) {
+            try {
+                $this->db()->transaction(fn (Db $db): int => $db->update('employees', $columns, 'person_id = :id', ['id' => $this->person_id]));
+                $saved = true;
+            } catch (Throwable $e) {
+                error_log('radiance-pos home/language: ' . $e->getMessage());
+            }
+        }
+        if (!$saved) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('radiance_language_failed')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        // RadOSPOS reloads the page (window.location.reload()) so every word follows the new language
+        header('HX-Refresh: true');
+    }
+
+    /** POST: change the signed-in person's own password (Home::save) */
+    public function save_password(): void
+    {
+        $this->open(true);
+        $account = $this->db()->row('SELECT password FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+        $problem = Home_profile::password_problem($_POST, static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
+        if ($problem !== null) {
+            [$field, $key, $args] = $problem;
+            if ($key === 'employees_current_password_invalid') {
+                $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line($key)]]);
+            }
+            echo $this->profile_form([$field => [$key, $args]]);
+
+            return;
+        }
+        try {
+            $this->db()->transaction(fn (Db $db): int => $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]));
+        } catch (Throwable $e) {
+            error_log('radiance-pos home/save_password: ' . $e->getMessage());
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_unsuccessful_change_password')]]);
+            echo $this->profile_form(['_' => ['employees_unsuccessful_change_password', []]]);
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('employees_successful_change_password')],
+            'rpos-dialog-close' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /** The Profile dialog's content; $errors: field => [key, args] ('_' = the whole form) */
+    private function profile_form(array $errors): string
+    {
+        $username = (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]);
+
+        return $this->render('profile', [
+            'languages' => Home_profile::languages(self::has_language(...)),
+            'current' => \Radiance\Lang::code(),
+            'username' => $username,
+            'errors' => $errors,
+        ]);
+    }
+
+    // ------------------------------------------------------------------ the notice board
+
+    /** GET: the Notice board, its first page (Home::notice) */
+    public function notice(): void
+    {
+        $this->open();
+        echo $this->render('notice', $this->notice_page('', '', 0));
+    }
+
+    /** GET: one page of cards for the search (300 ms after typing stops), the category and "Show more" */
+    public function notice_list(): void
+    {
+        $this->open();
+        $search = trim(is_string($_GET['search'] ?? null) ? mb_substr($_GET['search'], 0, 255) : '');
+        $category = strtoupper(is_string($_GET['category'] ?? null) ? $_GET['category'] : '');
+        $offset = is_string($_GET['offset'] ?? null) && ctype_digit($_GET['offset']) ? (int) $_GET['offset'] : 0;
+        echo $this->render('notice_cards', $this->notice_page($search, $category, $offset));
+    }
+
+    /** Home::notice_page: the person's notices, 20 from $offset, and how many there are */
+    private function notice_page(string $search, string $category, int $offset): array
+    {
+        if (!in_array($category, Notice_store::CATEGORIES, true)) {
+            $category = '';
+        }
+        $offset = max(0, $offset);
+        $store = new Notice_store($this->db());
+        $notices = $store->board($this->person_id, $search, $category, $offset);
+        $total = $store->board_count($this->person_id, $search, $category);
+
+        return ['notices' => $notices, 'notice_total' => $total, 'notice_offset' => $offset, 'notice_shown' => $offset + count($notices)];
+    }
+
+    // ------------------------------------------------------------------ My Remittance
+
+    /** GET: My Remittance, the signed-in person's figures for today (Home::remittance) */
+    public function remittance(): void
+    {
+        $this->open();
+        $today = date('Y-m-d');
+        $remittance = new Home_remittance($this->db());
+        $person = $this->db()->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $this->person_id]) ?? ['first_name' => '', 'last_name' => ''];
+        echo $this->render('remittance', [
+            'person' => $person,
+            'branches' => $remittance->branches($this->person_id, $today, $today, (int) \Radiance\AppConfig::get('currency_decimals', '2')),
+            'sales' => $remittance->sales($this->person_id, $today, $today),
+        ]);
+    }
+
+    // ------------------------------------------------------------------ plumbing
+
+    /**
+     * Every handler: the wording, the signed-in person (modules/guard let only a signed-in one through), POST for a
+     * write, and C-102: a person id in the address must be the signed-in one
+     */
+    private function open(bool $write = false): void
+    {
+        foreach (['employees', 'notices', 'sales', 'rpos_people', 'rpos_home'] as $file) {
+            \Radiance\Lang::load($file);
+        }
+        $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        if ($write && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
+        $segment = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        if ($this->person_id <= 0 || ($segment !== '' && $segment !== (string) $this->person_id)) {
+            $this->refuse(\Radiance\Lang::line('rpos_home_mismatch_error'));
+        }
+    }
+
+    /** 403 with a reason: a toast for HTMX, plain text otherwise */
+    private function refuse(string $message): never
+    {
+        http_response_code(403);
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
+            header('HX-Reswap: none');
+        } else {
+            header('Content-Type: text/plain; charset=utf-8');
+            echo $message;
+        }
+        exit;
+    }
+
+    /** A language this install has a folder for */
+    private static function has_language(string $code): bool
+    {
+        return preg_match('/^[A-Za-z-]+$/', $code) === 1 && is_dir(dirname(__DIR__, 2) . '/language/' . $code);
+    }
+
+    private function db(): Db
+    {
+        return $this->db ??= new Db();
+    }
+
+    /** HTMX events (HX-Trigger), plain ASCII JSON (a header is read as Latin-1) */
+    private function trigger(array $events): void
+    {
+        header('HX-Trigger: ' . json_encode($events, JSON_HEX_TAG | JSON_HEX_AMP));
+    }
+
+    private function render(string $view, array $data): string
+    {
+        extract($data, EXTR_SKIP);
+        ob_start();
+        require __DIR__ . '/views/' . $view . '.php';
+
+        return (string) ob_get_clean();
     }
 }

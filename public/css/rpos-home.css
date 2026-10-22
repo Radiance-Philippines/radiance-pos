@@ -1,0 +1,38 @@
+/*
+ * radiance-pos rules for the top bar's dialogs (modules/home) and the Notices / Messages modules. The look itself
+ * is RadOSPOS's built CSS (tailwind.css, widgets.css: the top bar pills, .radiance-profile-*, .tw-card, .tw-badge,
+ * .tw-data-table); this only covers what HTMX and the server-drawn widgets add.
+ */
+
+/* the employee picker's live search and Select All / Deselect All (bootstrap-select's liveSearch + actionsBox) */
+.rpos-pick-tools {
+    padding: 4px 8px 6px;
+}
+.rpos-pick-tools .tw-input {
+    width: 100%;
+}
+.rpos-pick-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+.rpos-pick-actions .tw-btn {
+    flex: 1 1 0;
+}
+.rpos-notice-form .rpos-multiselect,
+.rpos-notice-form .rpos-multiselect > .dropdown-toggle {
+    width: 100%;
+}
+.rpos-notice-form .rpos-multiselect .dropdown-menu.inner {
+    max-height: 40vh;
+    overflow-y: auto;
+}
+
+/* "Show more" under the notice cards */
+.radiance-notice-more-wrap {
+    margin: 4px 0 12px;
+}
+.radiance-notice-more.htmx-request,
+.radiance-notice-more[disabled] {
+    opacity: .6;
+}
