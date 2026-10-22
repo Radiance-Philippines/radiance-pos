@@ -117,22 +117,28 @@ input#amount_tendered:disabled { display: none; }
     #ospos #add_item_form .rpos-suggest-list { width: 100%; }
 }
 
-/* ---------------------------------------------------------------- the dialog (bootstrap3-dialog) */
-#ospos #rpos-sales-dialog { width: min(750px, calc(100vw - 24px)); max-height: calc(100vh - 48px); padding: 0; color: var(--r-text); background: transparent; border: 0; overflow: visible; }
+/* ---------------------------------------------------------------- the dialog (bootstrap3-dialog)
+   New customer, Shortcuts and Naka-hold slide in from the right like every record dialog, as on RadOSPOS (C-090:
+   560 px, full width on phones): the form scrolls inside, the buttons stay at the bottom (owner, 2026-10-23: "bakit
+   naman ho nasa gilid???" — it sat in the top-left corner) */
+#ospos dialog#rpos-sales-dialog { position: fixed; inset: 0 0 0 auto; width: 560px; max-width: 100vw; height: 100%; max-height: none; margin: 0; padding: 0; color: var(--r-text); background: transparent; border: 0; overflow: visible; }
+#ospos dialog#rpos-sales-dialog[open] { animation: rpos-sales-slide-in .28s cubic-bezier(.32, .72, 0, 1); }
+@keyframes rpos-sales-slide-in { from { transform: translateX(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { #ospos dialog#rpos-sales-dialog[open] { animation: none; } }
 #ospos #rpos-sales-dialog::backdrop { background: rgba(15, 23, 42, .45); }
-#ospos .rpos-dialog-card { display: flex; flex-direction: column; max-height: calc(100vh - 48px); background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: var(--r-shadow-md); overflow: hidden; }
+#ospos .rpos-dialog-card { display: flex; flex-direction: column; height: 100%; background: var(--ospos-bg); border: 0 solid var(--r-line); border-left-width: 1px; border-radius: var(--r-radius-xl, 16px) 0 0 var(--r-radius-xl, 16px); box-shadow: var(--r-shadow-xl, var(--r-shadow-md)); overflow: hidden; }
 #ospos .rpos-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--r-line); }
 #ospos .rpos-dialog-title { margin: 0; font-size: 17px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-dialog-close { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; margin: -6px -8px -6px 0; font-size: 26px; line-height: 1; color: var(--r-muted); background: transparent; border: 0; border-radius: 999px; cursor: pointer; }
 #ospos .rpos-dialog-close:hover { background: var(--r-wash); }
-#ospos .rpos-dialog-body { padding: 16px 18px 18px; overflow-y: auto; text-align: left; }
+#ospos .rpos-dialog-body { flex: 1 1 auto; padding: 16px 18px 18px; overflow-y: auto; overscroll-behavior: contain; text-align: left; }
 #ospos .rpos-dialog-body .tw-data-table { width: 100%; }
 #ospos .rpos-table-scroll { overflow-x: auto; }
 #ospos .rpos-help-title { margin: 4px 0 8px; font-size: 14px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-help-title:not(:first-child) { margin-top: 18px; }
 @media screen and (max-width: 767px) {
-    #ospos #rpos-sales-dialog { width: 100vw; max-width: 100vw; max-height: 100dvh; margin: 0; }
-    #ospos .rpos-dialog-card { max-height: 100dvh; min-height: 100dvh; border-radius: 0; }
+    #ospos dialog#rpos-sales-dialog { width: 100vw; height: 100dvh; }
+    #ospos .rpos-dialog-card { border-width: 0; border-radius: 0; }
 }
 
 /* the quick New Customer form */
