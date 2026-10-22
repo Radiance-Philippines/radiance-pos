@@ -118,15 +118,17 @@
     #ospos .rpos-recv #register tbody.rpos-recv-priced tr.cart-line > .cart-total { border-top: 0 !important; padding-top: 0; }
     #ospos .rpos-recv #register tr.cart-line > .cart-upd { grid-area: upd; align-self: center; justify-self: end; }
     #ospos .rpos-recv #register tr.cart-line .tw-input { width: 100%; min-width: 0; max-width: none; }
-    #ospos .rpos-recv .rpos-cell-label { display: block; margin: 0 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); }
+    #ospos .rpos-recv .rpos-cell-label { display: block; margin: 0 0 2px; overflow-wrap: anywhere; font-size: 11px; font-weight: 700; line-height: 1.25; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); }
     #ospos .rpos-recv .rpos-cell-label-inline { display: inline; margin-right: 4px; }
     #ospos .rpos-recv .cart-total .rpos-cell-label { margin: 0; }
+    /* the description, serial number and expiry: a label beside its box, a plain text across */
     #ospos .rpos-recv #register tr.cart-line-extra {
-        display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 0 10px 10px; background: var(--ospos-bg);
+        display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 6px 8px; padding: 0 10px 10px; background: var(--ospos-bg);
         border: 1px solid var(--r-line); border-top: 0; border-radius: 0 0 12px 12px; font-size: 12px;
     }
     #ospos .rpos-recv #register tr.cart-line-extra > td.cart-extra-fill { display: none; }
-    #ospos .rpos-recv #register tr.cart-line-extra > td.cart-extra-value { flex: 1 1 40%; text-align: left !important; }
+    #ospos .rpos-recv #register tr.cart-line-extra > td.cart-extra-value { text-align: left !important; }
+    #ospos .rpos-recv #register tr.cart-line-extra > td.cart-extra-value:not(.cart-extra-label + td) { grid-column: 1 / -1; }
     #ospos .rpos-recv #register tr.cart-line-extra .tw-input { max-width: none; width: 100%; }
     #ospos .rpos-recv .delete_item_button { color: #e11d48; background: #fff1f2; }
     #ospos[data-mode=dark] .rpos-recv .delete_item_button { color: #fb7185; background: rgb(225 29 72 / .16); }
