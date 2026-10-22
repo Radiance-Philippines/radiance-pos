@@ -86,8 +86,8 @@ final class ExpensesStoreTest extends TestCase
             $db->insert('grants', ['permission_id' => 'expenses_categories', 'person_id' => 2, 'menu_group' => 'office']);
             $db->insert('grants', ['permission_id' => 'expenses', 'person_id' => 1, 'menu_group' => 'home']);
         });
-        // the categories grant alone does not open Expenses (Grants::has_module's "expenses_" prefix would)
-        $this->assertTrue(\Radiance\Grants::has_module($this->db, 2, 'expenses'));
+        // the categories grant alone does not open Expenses (Grants::has_module now matches the permission's module)
+        $this->assertFalse(\Radiance\Grants::has_module($this->db, 2, 'expenses'));
         $this->assertFalse(Office_rules::granted($this->db, 2, 'expenses'));
         $this->assertTrue(Office_rules::granted($this->db, 2, 'expenses_categories'));
         // the Expenses grant alone opens Expenses (RadOSPOS refused it), not the categories

@@ -33,13 +33,16 @@ final class Grants
         return (int) $db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND permission_id = :perm', ['person' => $person_id, 'perm' => $permission_id]) > 0;
     }
 
-    /** Employee::has_module_grant: the module, or any permission under it (module_x) */
+    /**
+     * Employee::has_module_grant: a grant of any permission that belongs to the module (permissions.module_id). A
+     * name prefix is not enough: "expenses_categories" starts with "expenses_", so the categories grant alone opened
+     * Expenses (security, 2026-10-22); a grant of a permission that no longer exists counts for nothing.
+     */
     public static function has_module(object $db, int $person_id, string $module_id): bool
     {
         return (int) $db->value(
-            "SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND (permission_id = :module OR permission_id LIKE :prefix ESCAPE '!')",
-            // "<module>_" then anything, the same pattern on SQLite and MySQL (an explicit escape character)
-            ['person' => $person_id, 'module' => $module_id, 'prefix' => str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $module_id) . '!_%']
+            'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id WHERE g.person_id = :person AND p.module_id = :module',
+            ['person' => $person_id, 'module' => $module_id]
         ) > 0;
     }
 }

@@ -15,6 +15,7 @@ final class DbSqliteTest extends TestCase
         $pdo->exec('CREATE TABLE ospos_people (person_id INTEGER PRIMARY KEY, first_name TEXT NOT NULL)');
         $pdo->exec('CREATE TABLE ospos_grants (permission_id TEXT NOT NULL, person_id INTEGER NOT NULL REFERENCES ospos_people (person_id), menu_group TEXT, PRIMARY KEY (permission_id, person_id))');
         $pdo->exec('CREATE TABLE ospos_items (item_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_price INTEGER NOT NULL)');
+        $pdo->exec('CREATE TABLE ospos_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT NOT NULL)');
     }
 
     protected function tearDown(): void
@@ -105,10 +106,15 @@ final class DbSqliteTest extends TestCase
     public function test_module_grants_match_the_module_and_its_own_permissions_only(): void
     {
         $this->db->insert('people', ['person_id' => 1, 'first_name' => 'Ana']);
-        $this->db->insert('grants', ['permission_id' => 'reports_sales', 'person_id' => 1]);
-        $this->db->insert('grants', ['permission_id' => 'itemsx', 'person_id' => 1]);
+        foreach (['reports_sales' => 'reports', 'itemsx' => 'itemsx', 'expenses_categories' => 'expenses_categories'] as $permission => $module) {
+            $this->db->insert('permissions', ['permission_id' => $permission, 'module_id' => $module]);
+            $this->db->insert('grants', ['permission_id' => $permission, 'person_id' => 1]);
+        }
+        $this->db->insert('grants', ['permission_id' => 'items_gone', 'person_id' => 1]); // a permission that no longer exists
         $this->assertTrue(\Radiance\Grants::has_module($this->db, 1, 'reports'));
-        $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'items'), '"itemsx" is not a permission under "items"');
+        $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'items'), '"itemsx" and a vanished "items_gone" are not permissions of "items"');
+        $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'expenses'), 'the categories grant is not an Expenses grant (prefix "expenses_")');
+        $this->assertTrue(\Radiance\Grants::has_module($this->db, 1, 'expenses_categories'));
         $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'customers'));
     }
 }
