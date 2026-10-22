@@ -49,10 +49,16 @@
         }
     };
 
+    // the register's own dialog (Suspended, Shortcuts, New customer) or the slide-over (New Item) is open
+    var anyDialogOpen = function () {
+        var own = $('rpos-sales-dialog');
+        var slide = $('rpos-dialog');
+        return !!((own && own.open) || (slide && slide.open));
+    };
+
     var drawn = function () {
         checkPaymentType();
-        var dialog = $('rpos-dialog');
-        if (finePointer && $('item') && !(dialog && dialog.open)) {
+        if (finePointer && $('item') && !anyDialogOpen()) {
             $('item').focus();
         }
         if (completeAfterPayment) {
@@ -213,9 +219,9 @@
     });
 
     document.addEventListener('htmx:afterSwap', function (event) {
-        var dialog = $('rpos-dialog');
-        if (!dialog || event.detail.target !== $('rpos-dialog-body')) { return; }
-        if (dialogOpener && $('rpos-dialog-title')) { $('rpos-dialog-title').textContent = dialogOpener.getAttribute('data-dialog-title'); }
+        var dialog = $('rpos-sales-dialog');
+        if (!dialog || event.detail.target !== $('rpos-sales-dialog-body')) { return; }
+        if (dialogOpener && $('rpos-sales-dialog-title')) { $('rpos-sales-dialog-title').textContent = dialogOpener.getAttribute('data-dialog-title'); }
         dialogOpener = null;
         if (!dialog.open) { dialog.showModal(); }
         var first = dialog.querySelector('.rpos-dialog-body input:not([type=hidden]), .rpos-dialog-body select, .rpos-dialog-body button');
@@ -223,13 +229,13 @@
     });
 
     var closeDialog = function () {
-        var dialog = $('rpos-dialog');
+        var dialog = $('rpos-sales-dialog');
         if (dialog && dialog.open) { dialog.close(); }
     };
 
     document.addEventListener('click', function (event) {
         if (event.target.closest && event.target.closest('[data-dialog-close]')) { closeDialog(); }
-        var dialog = $('rpos-dialog');
+        var dialog = $('rpos-sales-dialog');
         if (dialog && event.target === dialog) { closeDialog(); } // a click on the backdrop
     });
 
@@ -243,12 +249,12 @@
     // Esc closes the dialog (on keydown); its keyup must not then cancel the sale
     var escapedDialog = false;
     document.addEventListener('cancel', function (event) {
-        if (event.target && event.target.id === 'rpos-dialog') { escapedDialog = true; }
+        if (event.target && (event.target.id === 'rpos-sales-dialog' || event.target.id === 'rpos-dialog')) { escapedDialog = true; }
     }, true);
 
     document.addEventListener('close', function (event) {
-        if (event.target && event.target.id === 'rpos-dialog') {
-            $('rpos-dialog-body').innerHTML = '';
+        if (event.target && event.target.id === 'rpos-sales-dialog') {
+            $('rpos-sales-dialog-body').innerHTML = '';
             drawn();
         }
     }, true);
@@ -258,6 +264,8 @@
     document.addEventListener('htmx:responseError', function (event) {
         var box = $('rpos-register-messages');
         if (!box) { return; }
+        // a refusal that explains itself (HX-Trigger) is already a toast (the New Item form, public/js/rpos-dialog.js)
+        if (event.detail.xhr.getResponseHeader('HX-Trigger')) { return; }
         var text = event.detail.xhr.responseText || ('HTTP ' + event.detail.xhr.status);
         var alert = document.createElement('div');
         alert.className = 'tw-alert tw-alert-danger tw-pr-[35px] phone:tw-mx-2 phone:tw-mb-2';
@@ -277,7 +285,6 @@
 
     document.addEventListener('keyup', function (event) {
         if (!$('rpos-register')) { return; }
-        var dialog = $('rpos-dialog');
         if (event.altKey) {
             switch (event.key) {
                 case '1': focusSelect('item'); break;
@@ -298,9 +305,22 @@
             var input = event.target;
             if (input && input._rposEscaped) { input._rposEscaped = false; return; }
             if (escapedDialog) { escapedDialog = false; return; }
-            if (dialog && dialog.open) { return; }
+            if (anyDialogOpen()) { return; }
             click('cancel_sale_button');
         }
+    });
+
+    // ---------------------------------------------------------------- New Item (RadOSPOS table_support.handle_submit)
+
+    // the item form of the New Item dialog was saved (Submit closes the dialog, New keeps it open for the next
+    // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location
+    document.addEventListener('rpos-table-refresh', function (event) {
+        var detail = event.detail || {};
+        var item = $('item');
+        var form = $('add_item_form');
+        if (detail.table !== 'items' || !detail.highlight || !item || !form) { return; }
+        item.value = String(detail.highlight).split(':')[0];
+        form.requestSubmit();
     });
 
     // ---------------------------------------------------------------- receipt

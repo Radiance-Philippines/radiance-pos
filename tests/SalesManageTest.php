@@ -1,0 +1,439 @@
+<?php
+use PHPUnit\Framework\TestCase;
+use Radiance\Pos\Num;
+use Radiance\Pos\Register;
+use Radiance\Pos\Shop;
+use Radiance\Pos\SqliteStore;
+
+require_once __DIR__ . '/SqliteStoreTest.php';
+require_once __DIR__ . '/../modules/table/Table_query.php';
+require_once __DIR__ . '/../modules/sales/Code128.php';
+require_once __DIR__ . '/../modules/sales/Sales_list.php';
+require_once __DIR__ . '/../modules/sales/Sales_edit.php';
+require_once __DIR__ . '/../modules/sales/Sales_print.php';
+require_once __DIR__ . '/../modules/sales/Sales_mail.php';
+
+/**
+ * Daily Sales (modules/sales Sales_list, Sales_edit, Sales_print, Sales_mail) on a real shop file: the list's
+ * figures as OSPOS's SQL works them out, its filters, search and payments summary; the Update dialog's rules and the
+ * integrity fixes; Delete and Restore with the stock; the BIR receipt's VAT block from the sale's own tax rows; the
+ * mail (a capture transport: no mail is ever sent).
+ */
+final class SalesManageTest extends TestCase
+{
+    private string $file;
+    private Db $db;
+    private SqliteStore $store;
+
+    protected function setUp(): void
+    {
+        $this->file = SqliteGoldenReplay::fresh_file();
+        $this->db = SqliteGoldenReplay::connect($this->file, 'sales_manage');
+        SqliteGoldenReplay::seed_basic($this->db);
+        $this->store = new SqliteStore($this->db);
+        date_default_timezone_set('Asia/Manila');
+    }
+
+    protected function tearDown(): void
+    {
+        SqliteGoldenReplay::remove($this->file);
+    }
+
+    private function shop(): Shop
+    {
+        return new Shop($this->store->config());
+    }
+
+    /** A sale rung up at the register (the engine), saved as the web register saves it */
+    private function ring(array $items, array $payments, ?string $customer = null, string $when = '2026-10-22 09:00:00'): int
+    {
+        $register = new Register($this->store, 1, new DateTimeImmutable($when));
+        if ($customer !== null) {
+            $register->select_customer($customer);
+        }
+        foreach ($items as $item) {
+            $register->add($item);
+        }
+        foreach ($payments as [$type, $amount]) {
+            $register->add_payment($type, $amount);
+        }
+        $page = $this->store->transaction(fn () => $register->complete());
+
+        return (int) $page['sale_id_num'];
+    }
+
+    /** A sale written row by row (for exact rounding cases) */
+    private function sale_rows(array $lines, array $payments, array $taxes = [], string $when = '2026-10-22 10:00:00', int $status = 0): int
+    {
+        $id = $this->db->insert('sales', ['sale_time' => $when, 'customer_id' => null, 'employee_id' => 1, 'comment' => '', 'invoice_number' => null, 'quote_number' => null, 'sale_status' => $status, 'dinner_table_id' => null, 'work_order_number' => null, 'sale_type' => 0]);
+        foreach ($lines as $i => [$item, $qty, $price, $discount, $type]) {
+            $this->db->insert('sales_items', ['sale_id' => $id, 'item_id' => $item, 'line' => $i + 1, 'description' => '', 'serialnumber' => '', 'quantity_purchased' => $qty, 'item_cost_price' => 0, 'item_unit_price' => $price, 'discount' => $discount, 'discount_type' => $type, 'item_location' => 1, 'print_option' => 0]);
+        }
+        foreach ($taxes as [$line, $item, $amount, $type]) {
+            $this->db->insert('sales_items_taxes', ['sale_id' => $id, 'item_id' => $item, 'line' => $line, 'name' => 'VAT', 'percent' => 120000, 'tax_type' => $type, 'rounding_code' => 1, 'cascade_sequence' => 0, 'item_tax_amount' => $amount]);
+        }
+        foreach ($payments as [$type, $amount, $refund, $adjustment]) {
+            $this->db->insert('sales_payments', ['sale_id' => $id, 'payment_type' => $type, 'payment_amount' => $amount, 'cash_refund' => $refund, 'cash_adjustment' => $adjustment, 'employee_id' => 1, 'payment_time' => $when, 'reference_code' => '']);
+        }
+
+        return $id;
+    }
+
+    /** The list rows for a request, keyed by sale id */
+    private function rows(array $get = []): array
+    {
+        $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22', 'limit' => 100];
+        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+        $query = new Table_query(Sales_list::spec($filters, 2));
+        $state = Table_query::clamp($query->state($get, 25), 1000);
+        [$sql, $params] = $query->rows_sql($state);
+        $out = [];
+        foreach ($this->db->select($sql, $params) as $row) {
+            $out[(int) $row['sale_id']] = $row;
+        }
+
+        return $out;
+    }
+
+    private function summary(array $get = []): array
+    {
+        $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22'];
+        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+        [$sql, $params] = Sales_list::summary_sql($filters);
+
+        return Sales_list::summary($this->db->select($sql, $params));
+    }
+
+    // ------------------------------------------------------------------------------------------------ the list
+
+    public function test_the_list_shows_what_the_register_saved(): void
+    {
+        $cash = $this->ring(['1'], [['Cash', '150']]);
+        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $rows = $this->rows();
+        $this->assertSame([1120000, 15000, 380000, 'Cash 112.00'], [$rows[$cash]['amount_due_e4'], $rows[$cash]['paid'], $rows[$cash]['change_due_e4'], $rows[$cash]['payment_type']]);
+        // the change of a GCash payment is a Cash row of 0.00 refunding 100.00, listed first (the payment_type index)
+        $this->assertSame([3000000, 40000, 1000000, 'Cash -100.00, GCash 400.00'], [$rows[$gcash]['amount_due_e4'], $rows[$gcash]['paid'], $rows[$gcash]['change_due_e4'], $rows[$gcash]['payment_type']]);
+        // the same amount due as Sale::get_info (Takings) for these sales (VAT inside the price)
+        $takings = new Radiance\Pos\Takings($this->shop(), $this->store);
+        foreach ([$cash, $gcash] as $id) {
+            $this->assertTrue($takings->sale($id)['amount_due']->eq(Num::scaled((int) $rows[$id]['amount_due_e4'], 4)));
+        }
+    }
+
+    public function test_the_amount_due_rounds_as_ospos_sql_does(): void
+    {
+        // 3 x 10.99 less 12.5% (4.12125 -> 4.12) + 2 x (5.00 - 0.75) = 28.85 + 8.50; added tax 2.0412 + 1.0200 (summed
+        // unrounded); a 0.04 cash adjustment counted once per line (behaviour 16): 40.4112 + 0.08
+        $id = $this->sale_rows(
+            [[1, 3000, 1099, 1250, 0], [2, 2000, 500, 75, 1]],
+            [['Cash', 4050, 0, 0], ['Cash Adjustment', 4, 0, 1]],
+            [[1, 1, 20412, 1], [2, 2, 10200, 1]]
+        );
+        $row = $this->rows()[$id];
+        $this->assertSame(404912, (int) $row['amount_due_e4']);
+        $this->assertSame(4050, (int) $row['paid'], 'the cash adjustment is not paid');
+        $this->assertSame(405000 - 404912, (int) $row['change_due_e4']);
+        $this->assertSame('Cash 40.50, Cash Adjustment 0.04', $row['payment_type']);
+        // a negative (return) line rounds away from zero: -1 x 9.99 less 15% = -9.99 + 1.50 (1.4985 -> 1.50)
+        $return = $this->sale_rows([[1, -1000, 999, 1500, 0]], [['Cash', -849, 0, 0]], [], '2026-10-22 11:00:00');
+        $this->assertSame(-84900, (int) $this->rows()[$return]['amount_due_e4']);
+        $this->assertSame(['amount_due_e4' => 404912 - 84900, 'paid' => 4050 - 849, 'change_due_e4' => 88], Sales_list::page_totals([$row, $this->rows()[$return]]));
+    }
+
+    public function test_a_sale_without_payments_has_no_amount_tendered(): void
+    {
+        $id = $this->sale_rows([[1, 1000, 11200, 0, 0]], []);
+        $row = $this->rows()[$id];
+        $this->assertNull($row['paid']);
+        $this->assertNull($row['change_due_e4']);
+        $this->assertArrayHasKey($id, $this->rows(['filters' => ['only_cash']]), 'OSPOS: Cash also takes the sales with no payment');
+    }
+
+    public function test_filters_search_and_receipt_number(): void
+    {
+        $cash = $this->ring(['1'], [['Cash', '150']], '101');
+        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $due = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $old = $this->ring(['1'], [['Cash', '112']], null, '2026-10-20 09:00:00');
+        $this->assertSame([$cash, $gcash, $due], array_keys($this->rows()), 'today, by sale id');
+        $this->assertSame([$cash, $gcash, $due, $old], array_keys($this->rows(['start_date' => '2026-10-20'])));
+        $this->assertSame([$cash, $gcash], array_keys($this->rows(['filters' => ['only_cash']])), 'Cash matches GCash too (LIKE %Cash%)');
+        $this->assertSame([$due], array_keys($this->rows(['filters' => ['only_due']])));
+        $this->assertSame([], array_keys($this->rows(['filters' => ['only_invoices']])));
+        $this->assertSame([$cash], array_keys($this->rows(['search' => 'Customer 1'])), 'first last');
+        $this->assertSame([$gcash], array_keys($this->rows(['search' => 'pos ' . $gcash])), 'a receipt number, any case');
+        $this->assertSame([], array_keys($this->rows(['search' => 'POS 99999'])), 'no such sale: a name search');
+        $by_amount = array_keys($this->rows(['sort' => 'amount_due', 'order' => 'desc']));
+        $this->assertSame($gcash, $by_amount[0]);
+        $this->assertSame([$cash, $due], array_slice($by_amount, 1), 'equal amounts in id order');
+    }
+
+    public function test_the_payments_summary(): void
+    {
+        $this->ring(['1'], [['Cash', '150']]);
+        $this->ring(['2'], [['GCash', '400']]);
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Gift Card:A1', 5000, 0, 0], ['Gift Card:B2', 6200, 0, 0]]);
+        $summary = $this->summary();
+        $this->assertSame([['Cash', 11200 - 10000], ['GCash', 40000], ['Gift Card', 11200]], $summary['rows'], 'gift cards as one, last');
+        $this->assertSame(1200 + 40000 + 11200, $summary['total']);
+        $this->assertSame([['Cash', 1200], ['GCash', 40000]], $this->summary(['filters' => ['only_cash']])['rows']);
+    }
+
+    public function test_the_deleted_filter_lists_deleted_sales(): void
+    {
+        $kept = $this->ring(['1'], [['Cash', '150']]);
+        $gone = $this->ring(['2'], [['Cash', '300']]);
+        (new Sales_edit($this->db, $this->store, $this->shop()))->delete([$gone], 1, '2026-10-22 12:00:00');
+        $this->assertSame([$kept], array_keys($this->rows()));
+        $this->assertSame([$gone], array_keys($this->rows(['filters' => ['only_deleted']])));
+        $this->assertSame([['Cash', 30000]], $this->summary(['filters' => ['only_deleted']])['rows']);
+    }
+
+    // ------------------------------------------------------------------------------------------------ Update
+
+    private function edit(): Sales_edit
+    {
+        return new Sales_edit($this->db, $this->store, $this->shop());
+    }
+
+    private function post(int $sale_id, array $changes = []): array
+    {
+        $form = $this->edit()->form($sale_id);
+        $post = ['date' => date('m/d/Y h:i:s A', strtotime($form['sale']['sale_time'])), 'customer_id' => (string) ($form['sale']['customer_id'] ?? ''), 'employee_id' => '1', 'comment' => '', 'number_of_payments' => (string) count($form['payments'])];
+        foreach ($form['payments'] as $i => $p) {
+            $post['payment_id_' . $i] = (string) $p['payment_id'];
+            $post['payment_type_' . $i] = $p['payment_type'];
+            $post['refund_type_' . $i] = 'Cash';
+        }
+
+        return $changes + $post;
+    }
+
+    private function plan(int $sale_id, array $post, bool $invoice_field = false): array
+    {
+        $options = ['Cash' => 'Cash', 'GCash' => 'GCash'];
+
+        return $this->edit()->plan($sale_id, $post, $options, static fn (string $t): ?Num => preg_match('/^-?[\d,]+(\.\d+)?$/', $t) ? Num::of(str_replace(',', '', $t)) : null, 'm/d/Y h:i:s A', $invoice_field);
+    }
+
+    public function test_saving_a_comment_keeps_the_change_row(): void
+    {
+        $id = $this->ring(['2'], [['GCash', '400']]);
+        $plan = $this->plan($id, $this->post($id, ['comment' => 'checked']));
+        $this->assertSame([], $plan['errors']);
+        $this->assertSame([], $plan['payments'], 'nothing to change in the payments');
+        $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
+        $this->assertSame(2, count($this->store->rows('sales_payments', ['sale_id' => $id])), 'OSPOS deleted the Cash 0.00 / refund 100.00 row');
+        $this->assertSame('checked', $this->store->rows('sales', ['sale_id' => $id])[0]['comment']);
+        $this->assertSame(1000000, (int) $this->rows()[$id]['change_due_e4']);
+    }
+
+    public function test_payment_types_change_only_on_this_sale_and_only_to_offered_types(): void
+    {
+        $id = $this->ring(['1'], [['Cash', '150']]);
+        $other = $this->ring(['2'], [['Cash', '300']]);
+        $other_payment = (int) $this->store->rows('sales_payments', ['sale_id' => $other])[0]['payment_id'];
+        $post = $this->post($id);
+        $post['payment_type_0'] = 'GCash';
+        $post['number_of_payments'] = '2';
+        $post['payment_id_1'] = (string) $other_payment; // a crafted post naming another sale's payment
+        $post['payment_type_1'] = 'GCash';
+        $plan = $this->plan($id, $post);
+        $this->assertCount(1, $plan['payments']);
+        $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
+        $this->assertSame('GCash', $this->store->rows('sales_payments', ['sale_id' => $id])[0]['payment_type']);
+        $this->assertSame('Cash', $this->store->rows('sales_payments', ['payment_id' => $other_payment])[0]['payment_type'], 'another sale is never touched');
+        $post = $this->post($id);
+        $post['payment_type_0'] = 'Gift Card:XYZ';
+        $this->assertSame([], $this->plan($id, $post)['payments'], 'a type the form did not offer is not taken');
+    }
+
+    public function test_a_type_the_form_no_longer_offers_is_kept(): void
+    {
+        $id = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $post = $this->post($id); // the form shows "Due" selected (it adds the payment's own type)
+        $this->assertSame([], $this->plan($id, $post)['payments']);
+        $post['payment_type_0'] = 'Cash';
+        $this->assertSame('Cash', $this->plan($id, $post)['payments'][0][2]['payment_type'], 'still changeable to an offered type');
+    }
+
+    public function test_a_refund_given_another_way_becomes_that_payment(): void
+    {
+        $id = $this->ring(['2'], [['GCash', '400']]);
+        $form = $this->edit()->form($id);
+        $post = $this->post($id);
+        $change_row = array_search('Cash', array_column($form['payments'], 'payment_type'), true);
+        $post['refund_type_' . $change_row] = 'Credit Card';
+        $options = ['Cash' => 'Cash', 'GCash' => 'GCash', 'Credit Card' => 'Credit Card'];
+        $parse = static fn (string $t): ?Num => Num::of($t);
+        $plan = $this->edit()->plan($id, $post, $options, $parse, 'm/d/Y h:i:s A', false);
+        $this->assertSame('Credit Card', $plan['payments'][0][2]['payment_type']);
+        $this->assertSame('-100.00', $plan['payments'][0][2]['payment_amount']->text(2));
+        $this->assertTrue($plan['payments'][0][2]['cash_refund']->is_zero());
+        // as OSPOS: a refund type with "Cash" in its name counts as cash (strstr), so GCash changes nothing
+        $post['refund_type_' . $change_row] = 'GCash';
+        $this->assertSame([], $this->edit()->plan($id, $post, $options, $parse, 'm/d/Y h:i:s A', false)['payments']);
+    }
+
+    public function test_a_balance_due_takes_a_new_payment_with_its_change(): void
+    {
+        $id = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 5000, 0, 0]]);
+        $this->assertTrue($this->edit()->form($id)['balance_due']->eq('62'));
+        $plan = $this->plan($id, $this->post($id, ['payment_type_new' => 'GCash', 'payment_amount_new' => '1,000.00']));
+        $this->assertSame([], $plan['errors']);
+        [$what, , $row] = $plan['payments'][0];
+        $this->assertSame('insert', $what);
+        $this->assertSame('GCash', $row['payment_type']);
+        $this->assertTrue($row['payment_amount']->eq('1000'));
+        $this->assertTrue($row['cash_refund']->eq('938'), 'tendered 1,050.00 over 112.00');
+        $this->assertSame(['sales_must_enter_numeric'], $this->plan($id, $this->post($id, ['payment_type_new' => 'GCash', 'payment_amount_new' => 'abc']))['errors'][0]);
+        $this->assertSame([], $this->plan($id, $this->post($id, ['payment_type_new' => Sales_edit::UNASSIGNED, 'payment_amount_new' => '62']))['payments']);
+    }
+
+    public function test_the_dialogs_checks(): void
+    {
+        $id = $this->ring(['1'], [['Cash', '150']]);
+        $this->assertSame([['sales_date_required']], $this->plan($id, $this->post($id, ['date' => '13/45/2026 99:00:00 XM']))['errors']);
+        $this->assertSame([['rpos_sales_customer_unknown']], $this->plan($id, $this->post($id, ['customer_id' => '999']))['errors']);
+        $this->assertSame([['rpos_sales_employee_unknown']], $this->plan($id, $this->post($id, ['employee_id' => '']))['errors']);
+        $other = $this->ring(['1'], [['Cash', '150']]);
+        $this->db->exec("UPDATE {sales} SET invoice_number = 'INV7' WHERE sale_id = :id", ['id' => $other]);
+        $this->assertSame([['sales_invoice_number_duplicate', 'INV7']], $this->plan($id, $this->post($id, ['invoice_number' => 'INV7']), true)['errors']);
+        // invoices off: the form has no invoice box, the stored number stays (OSPOS saved NULL)
+        $plan = $this->plan($other, $this->post($other));
+        $this->assertSame('INV7', $plan['sale']['invoice_number']);
+    }
+
+    public function test_a_new_date_moves_the_stock_rows_and_a_new_customer_takes_the_points(): void
+    {
+        $id = $this->ring(['1'], [['Cash', '150']], '101');
+        $this->db->insert('people', ['first_name' => 'Other', 'last_name' => 'Buyer', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '', 'person_id' => 102]);
+        $this->db->insert('customers', ['person_id' => 102, 'taxable' => 1, 'tax_id' => '', 'discount' => 0, 'discount_type' => 0, 'deleted' => 0, 'date' => '2026-01-01 00:00:00', 'employee_id' => 1, 'consent' => 1, 'points' => 5]);
+        $this->db->exec('UPDATE {customers} SET points = 30 WHERE person_id = 101');
+        $this->db->insert('sales_reward_points', ['sale_id' => $id, 'earned' => 12, 'used' => 2]);
+        $plan = $this->plan($id, $this->post($id, ['date' => '10/21/2026 08:30:00 AM', 'customer_id' => '102']));
+        $this->assertSame([], $plan['errors']);
+        $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
+        $this->assertSame('2026-10-21 08:30:00', $this->store->rows('sales', ['sale_id' => $id])[0]['sale_time']);
+        $this->assertSame(['2026-10-21 08:30:00'], array_column($this->store->rows('inventory', ['trans_comment' => 'POS ' . $id]), 'trans_date'));
+        $this->assertSame(20, (int) $this->store->customer(101)['points']);
+        $this->assertSame(15, (int) $this->store->customer(102)['points']);
+    }
+
+    // ------------------------------------------------------------------------------------------------ Delete / Restore
+
+    public function test_delete_gives_the_stock_back_once_and_restore_takes_only_a_deleted_sale(): void
+    {
+        $id = $this->ring(['1', '1'], [['Cash', '300']]);
+        $stock = fn (): int => (int) $this->db->value('SELECT quantity FROM {item_quantities} WHERE item_id = 1 AND location_id = 1');
+        $this->assertSame(98000, $stock());
+        $edit = $this->edit();
+        $this->assertSame(0, $edit->restore([$id]), 'a completed sale is not restored (OSPOS made it suspended, then its stock was taken twice)');
+        $this->assertSame(1, $edit->delete([$id], 1, '2026-10-22 12:00:00'));
+        $this->assertSame(100000, $stock());
+        $this->assertSame(2, (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status']);
+        $this->assertSame(['Deleting sale ' . $id], array_unique(array_column($this->db->select("SELECT trans_comment FROM {inventory} WHERE trans_comment LIKE 'Deleting%'"), 'trans_comment')));
+        $this->assertSame(0, $edit->delete([$id], 1, '2026-10-22 12:00:00'), 'a deleted sale is not deleted again');
+        $this->assertSame(100000, $stock());
+        $this->assertSame(1, $edit->restore([$id]));
+        $this->assertSame(1, (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status'], 'suspended, to be resumed');
+        $this->assertSame(100000, $stock(), 'a suspended sale holds no stock');
+        // resumed and completed at the register, it takes its stock again, once
+        $register = new Register($this->store, 1, new DateTimeImmutable('2026-10-22 13:00:00'));
+        $register->unsuspend($id);
+        $this->store->transaction(fn () => $register->complete());
+        $this->assertSame(98000, $stock());
+    }
+
+    public function test_a_gift_card_stays_charged_through_delete_restore_and_complete(): void
+    {
+        $this->db->insert('giftcards', ['record_time' => '2026-10-01 00:00:00', 'giftcard_number' => 'GC1', 'value' => 50000, 'deleted' => 0, 'person_id' => null]);
+        $id = $this->ring(['1'], [['Gift Card', 'GC1']]);
+        $value = fn (): int => (int) $this->db->value("SELECT value FROM {giftcards} WHERE giftcard_number = 'GC1'");
+        $this->assertSame(50000 - 11200, $value());
+        $edit = $this->edit();
+        $edit->delete([$id], 1, '2026-10-22 12:00:00');
+        $this->assertSame(50000 - 11200, $value(), 'as OSPOS: a deleted sale keeps its gift card payment');
+        $edit->restore([$id]);
+        $register = new Register($this->store, 1, new DateTimeImmutable('2026-10-22 13:00:00'));
+        $register->unsuspend($id);
+        $this->store->transaction(fn () => $register->complete());
+        $this->assertSame(50000 - 11200, $value(), 'completed again: charged once, not twice and not given back');
+    }
+
+    // ------------------------------------------------------------------------------------------------ BIR
+
+    public function test_the_bir_vat_block_comes_from_the_sales_tax_rows(): void
+    {
+        $id = $this->ring(['1', '2'], [['Cash', '500']]);
+        $register = new Register($this->store, 1, new DateTimeImmutable('2026-10-22 12:00:00'));
+        $page = $register->receipt($id);
+        $bir = Sales_print::bir($this->store, $this->shop(), $id, $page, false);
+        // 112.00 + 300.00 with 12% VAT inside: VAT 44.14 (4.71 + 32.14 + ... as the engine groups it), VATable = basis - VAT
+        $vat = Num::zero();
+        $basis = Num::zero();
+        foreach ($this->store->rows('sales_taxes', ['sale_id' => $id]) as $row) {
+            $vat = $vat->add(Num::scaled((int) $row['sale_tax_amount'], 4));
+            $basis = $basis->add(Num::scaled((int) $row['sale_tax_basis'], 4));
+        }
+        $this->assertSame($vat->text(4), $bir['vat']->text(4));
+        $this->assertSame($basis->sub($vat)->text(4), $bir['vat_sales']->text(4));
+        $this->assertSame('0.0000', $bir['non_vat']->text(4));
+        $this->assertSame($basis->sub($vat)->text(4), $bir['total_sales']->text(4));
+        $this->assertSame('412.00', $bir['total']->text(2));
+        $this->assertSame('0.00', $bir['vat_exemption']->text(2));
+    }
+
+    public function test_untaxed_lines_are_non_vat_and_an_exempt_sale_shows_its_exemption(): void
+    {
+        $id = $this->sale_rows([[1, 1000, 10000, 2000, 0], [2, 1000, 5000, 0, 0]], [['Cash', 13000, 0, 0]]);
+        $page = (new Register($this->store, 1, new DateTimeImmutable('2026-10-22 12:00:00')))->receipt($id);
+        $bir = Sales_print::bir($this->store, $this->shop(), $id, $page, false);
+        $this->assertTrue($bir['non_vat']->eq('130'), '80.00 + 50.00, no tax rows');
+        $this->assertTrue($bir['vat_sales']->is_zero());
+        // SC/PWD exempt (the lines' prices are already VAT-free): the VAT they would carry, 12% of 100.00 + 50.00
+        $exempt = Sales_print::bir($this->store, $this->shop(), $id, $page, true);
+        $this->assertTrue($exempt['non_vat']->eq('130'));
+        $this->assertTrue($exempt['vat_exemption']->eq('18'));
+        $this->assertSame('2', Sales_print::units($page['lines']));
+        $this->db->exec("INSERT INTO {app_config} (`key`, `value`) VALUES ('sc_pwd_vat_exempt', '1')");
+        $this->assertTrue(Sales_print::was_vat_exempt($this->store, $this->shop(), $id, ['discount_code' => 'SC']));
+        $this->assertFalse(Sales_print::was_vat_exempt($this->store, $this->shop(), $id, ['discount_code' => '']));
+    }
+
+    // ------------------------------------------------------------------------------------------------ mail
+
+    public function test_mail_is_offered_only_when_the_shop_has_it_set_up_and_goes_to_the_capture(): void
+    {
+        $settings = ['email' => 'shop@example.com', 'company' => "PGT\r\nBcc: x@y.z", 'protocol' => 'smtp', 'smtp_host' => '', 'smtp_port' => '465', 'mailpath' => '/nonexistent/sendmail'];
+        $this->assertFalse((new Sales_mail($settings))->configured(), 'smtp without a host');
+        $this->assertTrue((new Sales_mail(['smtp_host' => 'smtp.example.com'] + $settings))->configured());
+        $this->assertFalse((new Sales_mail(['protocol' => 'sendmail'] + $settings))->configured(), 'no sendmail there');
+        $this->assertFalse((new Sales_mail(['email' => ''] + $settings, static fn (): bool => true))->configured(), 'no sender address');
+        $sent = [];
+        $mail = new Sales_mail($settings, static function (array $m) use (&$sent): bool {
+            $sent[] = $m;
+
+            return true;
+        });
+        $this->assertTrue($mail->configured());
+        $this->assertFalse($mail->send('not an address', 'Receipt', '<p>x</p>'));
+        $this->assertFalse($mail->send("buyer@example.com\r\nBcc: evil@example.com", 'Receipt', '<p>x</p>'), 'an address with a line break is not an address');
+        $this->assertTrue($mail->send('buyer@example.com', "Receipt\nBcc: evil@example.com", '<p>₱112.00</p>'));
+        $this->assertCount(1, $sent);
+        $this->assertStringNotContainsString("\nBcc:", $sent[0]['headers'], 'no header can be added');
+        $this->assertStringContainsString('Content-Type: text/html; charset=UTF-8', $sent[0]['headers']);
+        $this->assertSame('<p>₱112.00</p>', base64_decode(str_replace("\r\n", '', $sent[0]['body'])));
+        $this->assertSame('Dear Juan, In attachment the receipt for sale INV7 (POS 12)', Sales_mail::invoice_text('Dear {CU}, In attachment the receipt for sale {ISEQ} ({CO}){XX}', 'INV7', 12, 'Juan'));
+    }
+
+    public function test_the_barcode_png_for_mail(): void
+    {
+        $png = Code128::png('POS 12');
+        $this->assertNotNull($png);
+        $this->assertSame("\x89PNG", substr($png, 0, 4));
+        [, $width] = Code128::bars('POS 12');
+        $this->assertSame($width * 2, getimagesizefromstring($png)[0]);
+    }
+}

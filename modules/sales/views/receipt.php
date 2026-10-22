@@ -1,20 +1,31 @@
 <?php
 /*
- * The receipt page (RadOSPOS views/sales/receipt.php): Print and back-to-register buttons (print_hide keeps them
- * off the paper), and the receipt coming out of a printer on screen (owner, 2026-10-21; still with reduced motion,
- * never printed). With "print after sale" the browser prints at once and goes back to the register, as RadOSPOS.
+ * The receipt page (RadOSPOS views/sales/receipt.php): Print, Send Receipt (the customer has an email and the shop
+ * sends mail), back to the register, Daily Sales (reports_sales); print_hide keeps them off the paper. The receipt
+ * comes out of a printer on screen (owner, 2026-10-21; still with reduced motion, never printed), in the shop's
+ * template (Settings > Resibo: default, short, BIR, tablet short / long). With "print after sale" the browser
+ * prints at once and goes back to the register; with "Email Receipt" ticked the mail goes as the page opens.
  */
 $r = $receipt;
 $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block phone:tw-w-full phone:tw-px-1.5';
-$template = in_array($r['template'], ['receipt_default', 'receipt_short'], true) ? $r['template'] : 'receipt_default';
+$templates = ['receipt_default', 'receipt_short', 'receipt_bir', 'receipt_tablet_short', 'receipt_tablet_long'];
+$template = in_array($r['template'], $templates, true) ? $r['template'] : 'receipt_default';
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
 <div class="rpos-receipt-page" id="rpos-receipt-page" data-print-after-sale="<?php echo $r['print_after_sale'] ? '1' : '0'; ?>"
      data-autoreturn="<?php echo (int) \Radiance\AppConfig::get('print_delay_autoreturn', '0'); ?>" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
-    <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
+    <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%] phone:[&>button]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
+        <?php if ($r['can_send']) : ?>
+            <button type="button" class="<?php echo $receipt_btn; ?>" id="show_email_button" hx-post="<?php echo rpos_e(rpos_url('sales/send_receipt/' . (int) $r['sale_id'])); ?>" hx-swap="none"<?php echo $r['auto_email'] ? ' hx-trigger="click, load"' : ''; ?>>
+                <span class="glyphicon glyphicon-envelope">&nbsp;</span><?php echo rpos_t('sales_send_receipt'); ?>
+            </button>
+        <?php endif; ?>
         <a href="<?php echo rpos_url('sales'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-shopping-cart">&nbsp;</span><?php echo rpos_t('sales_register'); ?></a>
+        <?php if ($r['can_takings']) : ?>
+            <a href="<?php echo rpos_url('sales/manage'); ?>" class="<?php echo $receipt_btn; ?>" id="show_takings_button"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('sales_takings'); ?></a>
+        <?php endif; ?>
     </div>
 
     <div class="phone:tw-px-3">
@@ -26,5 +37,7 @@ $template = in_array($r['template'], ['receipt_default', 'receipt_short'], true)
         </div>
     </div>
 </div>
+
+<?php echo $dialog_html ?? ''; ?>
 
 <script src="<?php echo rpos_asset('js/rpos-sales.js'); ?>" defer></script>
