@@ -1,13 +1,14 @@
 <?php
 /*
  * The Radiance page (RadOSPOS views/partial/header.php + footer.php, same structure and classes, so the built
- * Radiance CSS draws it exactly as on OSPOS): the top bar (clock, dark mode, the signed-in employee, Logout), the
- * module menu (the shop's grants, home or office group), the page, the aurora footer.
+ * Radiance CSS draws it exactly as on OSPOS): the top bar (clock, dark mode, the signed-in employee's Profile,
+ * My Remittance, Notice, Logout, the shop's name), the module menu (the shop's grants, home or office group), the
+ * page, the aurora footer, and the slide-over dialog the top bar's buttons open (once per page).
  * HTMX sends this session's CSRF token on every request (hx-headers on <body>; modules/guard checks it).
  */
 $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_name'] ?? ''));
 ?><!doctype html>
-<html lang="<?php echo rpos_e(\Radiance\AppConfig::get('language_code', 'en-US')); ?>" id="ospos">
+<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="ospos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,10 +24,12 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/widgets.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-table.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-forms.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
@@ -45,10 +48,35 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 </button>
 
                 <div class="radiance-topbar-actions">
-                    <span class="radiance-topbar-btn radiance-topbar-user">
-                        <span class="radiance-topbar-avatar"><span class="glyphicon glyphicon-user" aria-hidden="true"></span></span>
-                        <span class="radiance-topbar-label"><?php echo rpos_e($rpos_name); ?></span>
-                    </span>
+                    <?php
+                    // the cashier's own actions as pill buttons (RadOSPOS header.php): Profile (the name), My Remittance
+                    // and Notice open their dialog, titled as there (the two with the time the page was drawn); Logout
+                    // stays a POST. Phones: the four share one line (44 px targets, tailwind.css)
+                    echo Table_list::dialog_link(
+                        rpos_url('home/profile'),
+                        \Radiance\Lang::line('radiance_profile'),
+                        '<span class="radiance-topbar-avatar"><span class="glyphicon glyphicon-user" aria-hidden="true"></span></span><span class="radiance-topbar-label">' . rpos_e($rpos_name) . '</span>',
+                        ['submit' => \Radiance\Lang::line('common_submit')],
+                        'a',
+                        'modal-dlg radiance-topbar-btn radiance-topbar-user'
+                    );
+                    echo Table_list::dialog_link(
+                        rpos_url('home/remittance'),
+                        \Radiance\Lang::line('radiance_my_remittance_title', $rpos_now),
+                        '<span class="glyphicon glyphicon-piggy-bank" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_my_remittance') . '</span>',
+                        [],
+                        'a',
+                        'modal-dlg radiance-topbar-btn'
+                    );
+                    echo Table_list::dialog_link(
+                        rpos_url('home/notice'),
+                        \Radiance\Lang::line('radiance_notice_board_title', $rpos_now),
+                        '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>',
+                        [],
+                        'a',
+                        'modal-dlg radiance-topbar-btn'
+                    );
+                    ?>
                     <form method="post" action="<?php echo rpos_url('login/logout'); ?>" class="tw-m-0">
                         <?php echo rpos_csrf_field(); ?>
                         <button type="submit" class="radiance-topbar-btn radiance-topbar-logout" title="<?php echo rpos_t('login_logout'); ?>">
@@ -122,5 +150,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     </div>
 
     <?php require __DIR__ . '/footer.php'; ?>
+    <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
+    <?php echo $this->table->dialog(); ?>
 </body>
 </html>

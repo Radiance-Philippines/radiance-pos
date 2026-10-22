@@ -1,0 +1,269 @@
+<?php
+/**
+ * The notices on the shop's file (RadOSPOS models/Notice.php, controllers/Notices.php save / delete / acknowledged,
+ * Employee::get_employees_with_access_to_location, Stock_location::get_allowed_locations): the board's pages, the
+ * notice form's save with its recipients, the delete, the acknowledgement of a receiving notice. Every write is one
+ * Db::transaction() (the write lock first, all or nothing). Unit-tested: tests/NoticesStoreTest.php.
+ *
+ * Fixed on purpose (data integrity), see Notices.php for the list.
+ */
+final class Notice_store
+{
+    /** The categories (constants.php NOTICE_CATEGORIES), in the form's order */
+    public const CATEGORIES = ['EMPLOYEE', 'MEMO', 'SYSTEM', 'UPDATE', 'WARNING'];
+
+    /** stock_location of a notice to every employee / to the employees picked by name */
+    public const ALL = -1;
+    public const TARGET_EMPLOYEES = -2;
+
+    /** The notice board's page (Home::NOTICE_PAGE) */
+    public const PAGE = 20;
+
+    /** @param object $db modules/db Db */
+    public function __construct(private object $db)
+    {
+    }
+
+    // ------------------------------------------------------------------ the notice board (one person's notices)
+
+    /**
+     * Notice::get_notices_by_person: a person's notices, newest first, one page; $search matches the title (LIKE, as
+     * CodeIgniter's like(): %, _ and ! taken literally), $category one of CATEGORIES ('' = all)
+     * @return list<array<string, mixed>>
+     */
+    public function board(int $person_id, string $search, string $category, int $offset, int $limit = self::PAGE): array
+    {
+        [$where, $params] = $this->board_filter($person_id, $search, $category);
+
+        return $this->db->select(
+            'SELECT np.notice_id, n.title, n.message, n.category, n.created_at, n.acknowledgeable, n.isAcknowledged'
+            . ' FROM {notice_persons} np JOIN {notices} n ON np.notice_id = n.notice_id' . $where
+            . ' ORDER BY n.created_at DESC, n.notice_id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
+            $params
+        );
+    }
+
+    /** Notice::count_notices_by_person: how many board() would list without its page */
+    public function board_count(int $person_id, string $search, string $category): int
+    {
+        [$where, $params] = $this->board_filter($person_id, $search, $category);
+
+        return (int) $this->db->value('SELECT COUNT(*) FROM {notice_persons} np JOIN {notices} n ON np.notice_id = n.notice_id' . $where, $params);
+    }
+
+    /** @return array{0: string, 1: array<string, mixed>} */
+    private function board_filter(int $person_id, string $search, string $category): array
+    {
+        $where = ' WHERE np.person_id = :person';
+        $params = ['person' => $person_id];
+        if ($search !== '') {
+            $where .= " AND n.title LIKE :search ESCAPE '!'";
+            $params['search'] = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $search) . '%';
+        }
+        if ($category !== '') {
+            $where .= ' AND n.category = :category';
+            $params['category'] = $category;
+        }
+
+        return [$where, $params];
+    }
+
+    // ------------------------------------------------------------------ one notice
+
+    /** Notice::get_info: the notice with its location's name, or null */
+    public function notice(int $notice_id): ?array
+    {
+        return $this->db->row(
+            'SELECT n.*, sl.location_name FROM {notices} n LEFT JOIN {stock_locations} sl ON sl.location_id = n.stock_location WHERE n.notice_id = :id',
+            ['id' => $notice_id]
+        );
+    }
+
+    /** @return list<int> Notice::get_persons */
+    public function recipients(int $notice_id): array
+    {
+        return array_map('intval', array_column($this->db->select('SELECT person_id FROM {notice_persons} WHERE notice_id = :id ORDER BY person_id', ['id' => $notice_id]), 'person_id'));
+    }
+
+    /** The first and last name of a person (the form's Author), or null */
+    public function person(int $person_id): ?array
+    {
+        return $this->db->row('SELECT person_id, first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]);
+    }
+
+    // ------------------------------------------------------------------ who a notice goes to
+
+    /**
+     * Stock_location::get_allowed_locations('items'): the locations the person holds an items permission for, not
+     * deleted, as id => name (the form's Location list)
+     * @return array<int, string>
+     */
+    public function allowed_locations(int $person_id): array
+    {
+        $rows = $this->db->select(
+            "SELECT DISTINCT sl.location_id, sl.location_name FROM {stock_locations} sl"
+            . ' JOIN {permissions} perm ON perm.location_id = sl.location_id'
+            . ' JOIN {grants} g ON g.permission_id = perm.permission_id'
+            . " WHERE g.person_id = :person AND perm.permission_id LIKE 'items%' AND sl.deleted = 0 ORDER BY sl.location_id",
+            ['person' => $person_id]
+        );
+        $locations = [];
+        foreach ($rows as $row) {
+            $locations[(int) $row['location_id']] = (string) $row['location_name'];
+        }
+
+        return $locations;
+    }
+
+    /**
+     * The form's employee list (employees/suggest there): every employee not deleted, by last name, as id => name
+     * @return array<int, string>
+     */
+    public function employees(): array
+    {
+        $names = [];
+        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0 ORDER BY p.last_name, p.first_name, e.person_id') as $row) {
+            $names[(int) $row['person_id']] = trim($row['first_name'] . ' ' . $row['last_name']);
+        }
+
+        return $names;
+    }
+
+    /**
+     * Who a saved notice goes to (Notices::save): EMPLOYEE the people picked; SYSTEM or "All" (-1) every employee not
+     * deleted (Employee::get_all); a location the people holding a sales or items permission on it
+     * (Employee::get_employees_with_access_to_location, C-036)
+     * @param list<int> $picked
+     * @return list<int>
+     */
+    public function recipients_for(string $category, int $stock_location, array $picked): array
+    {
+        if ($category === 'EMPLOYEE') {
+            return array_values(array_unique(array_map('intval', $picked)));
+        }
+        if ($category === 'SYSTEM' || $stock_location === self::ALL) {
+            return array_keys($this->employees());
+        }
+        if ($stock_location <= 0) {
+            return [];
+        }
+
+        return array_map('intval', array_column($this->db->select(
+            'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
+            . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
+            . " WHERE perm.module_id IN ('sales', 'items') AND sl.location_id = :loc GROUP BY g.person_id ORDER BY g.person_id",
+            ['loc' => $stock_location]
+        ), 'person_id'));
+    }
+
+    // ------------------------------------------------------------------ writes
+
+    /**
+     * Notice::save + sync_persons_with_notice, in one transaction: a new notice (null) or the stored one updated
+     * (category, title, message, location, author: the form's fields; an automatic notice keeps its acknowledgement
+     * fields), then its recipients made exactly $recipients
+     * @param array{category: string, title: string, message: string, stock_location: int} $notice
+     * @param list<int> $recipients
+     * @return int the notice id
+     */
+    public function save(?int $notice_id, array $notice, array $recipients, int $author_id, string $now): int
+    {
+        return $this->db->transaction(function (object $db) use ($notice_id, $notice, $recipients, $author_id, $now): int {
+            $row = [
+                'category' => $notice['category'],
+                'title' => $notice['title'],
+                'message' => $notice['message'],
+                'author_id' => $author_id,
+                'stock_location' => $notice['stock_location'],
+                // MySQL's ON UPDATE CURRENT_TIMESTAMP, in the shop's own time (SQLite's CURRENT_TIMESTAMP is UTC)
+                'updated_at' => $now,
+            ];
+            if ($notice_id !== null && $this->notice($notice_id) !== null) {
+                $db->update('notices', $row, 'notice_id = :id', ['id' => $notice_id]);
+            } else {
+                $notice_id = $db->insert('notices', $row + ['created_at' => $now]);
+            }
+            $this->sync($notice_id, $recipients);
+
+            return $notice_id;
+        });
+    }
+
+    /** sync_persons_with_notice: the ones no longer chosen removed, the new ones added (UNIQUE notice + person) */
+    private function sync(int $notice_id, array $recipients): void
+    {
+        $have = $this->recipients($notice_id);
+        $want = array_values(array_unique(array_map('intval', $recipients)));
+        foreach (array_diff($have, $want) as $gone) {
+            $this->db->exec('DELETE FROM {notice_persons} WHERE notice_id = :id AND person_id = :person', ['id' => $notice_id, 'person' => $gone]);
+        }
+        foreach (array_diff($want, $have) as $new) {
+            $this->db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => $new]);
+        }
+    }
+
+    /** Notice::delete_list: the notices gone for good (their recipients with them, ON DELETE CASCADE); returns how many */
+    public function delete(array $notice_ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $notice_ids), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return 0;
+        }
+
+        return $this->db->transaction(function (object $db) use ($ids): int {
+            $done = 0;
+            foreach ($ids as $id) {
+                $db->exec('DELETE FROM {notice_persons} WHERE notice_id = :id', ['id' => $id]);
+                $done += $db->exec('DELETE FROM {notices} WHERE notice_id = :id', ['id' => $id]);
+            }
+
+            return $done;
+        });
+    }
+
+    /**
+     * Notices::acknowledged: a receiving notice (acknowledgement_type RECEIVING, acknowledgeable) addressed to this
+     * person and not yet acknowledged gets isAcknowledged, acknowledged_by, acknowledged_at and "Acknowledged by:
+     * First, Last" at the end of its message; the receiving its title links to (data-receiving-id: the notice's own,
+     * never one from the request) gets the same line in its comment. One transaction.
+     * @return string 'ok', or why not: 'not_possible' (no such notice, not a receiving notice, already acknowledged),
+     *   'not_yours' (the notice is not addressed to this person)
+     */
+    public function acknowledge(int $notice_id, int $person_id, string $now): string
+    {
+        return $this->db->transaction(function (object $db) use ($notice_id, $person_id, $now): string {
+            $notice = $this->notice($notice_id);
+            if ($notice === null || (string) $notice['acknowledgement_type'] !== 'RECEIVING' || empty($notice['acknowledgeable']) || !empty($notice['isAcknowledged'])) {
+                return 'not_possible';
+            }
+            if (!in_array($person_id, $this->recipients($notice_id), true)) {
+                return 'not_yours';
+            }
+            $person = $this->person($person_id) ?? ['first_name' => '', 'last_name' => ''];
+            $name = $person['first_name'] . ', ' . $person['last_name'];
+            $receiving_id = self::receiving_id((string) $notice['title']);
+            if ($receiving_id > 0) {
+                $comment = $db->row('SELECT comment FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving_id]);
+                if ($comment !== null) {
+                    $line = 'Acknowledged by: ' . $name;
+                    $db->update('receivings', ['comment' => (string) $comment['comment'] !== '' ? $comment['comment'] . "\n" . $line : $line], 'receiving_id = :id', ['id' => $receiving_id]);
+                }
+            }
+            $db->update('notices', [
+                'isAcknowledged' => 1,
+                'acknowledged_by' => $person_id,
+                'acknowledged_at' => $now,
+                'message' => $notice['message'] . "\n\n" . "<b>Acknowledged by:</b> <span class='badge'>" . $name . '</span>',
+                'updated_at' => $now,
+            ], 'notice_id = :id', ['id' => $notice_id]);
+
+            return 'ok';
+        });
+    }
+
+    /** The receiving a notice's title links to (data-receiving-id="123"), 0 when none */
+    public static function receiving_id(string $title): int
+    {
+        return preg_match('/data-receiving-id="(\d+)"/', $title, $m) ? (int) $m[1] : 0;
+    }
+}

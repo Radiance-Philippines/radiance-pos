@@ -28,9 +28,19 @@ class Table extends Trongate
         return new Table_query($spec);
     }
 
-    /** The slide-over dialog and the toasts (views/dialog.php), once per page */
+    /** Whether this request has already been given the dialog (every Table instance shares it) */
+    private static bool $dialog_printed = false;
+
+    /**
+     * The slide-over dialog and the toasts (views/dialog.php), once per request: the first call gets the markup, any
+     * later one '' (the layout asks for it at the end of every page, so a page that printed it keeps its own)
+     */
     public function dialog(): string
     {
+        if (self::$dialog_printed) {
+            return '';
+        }
+        self::$dialog_printed = true;
         ob_start();
         require __DIR__ . '/views/dialog.php';
 
