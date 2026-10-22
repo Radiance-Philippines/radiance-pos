@@ -71,12 +71,30 @@ final class Report_export
         foreach ($rows as $row) {
             $object = [];
             foreach ($titles as $i => $title) {
-                $object[$title] = $row[$i] ?? '';
+                $object[$title] = self::json_value($row[$i] ?? '');
             }
             fwrite($out, ($first ? '' : ',') . json_encode((object) $object, $flags));
             $first = false;
         }
         fwrite($out, ']}');
+    }
+
+    /**
+     * tableExport's JSON cell: a figure that reads as a number once its thousands commas go is a JSON number;
+     * anything else, an empty cell too, stays text ("₱635.00", "")
+     */
+    public static function json_value(string $text): int|float|string
+    {
+        $plain = str_replace(',', '', trim($text));
+        if ($plain === '') {
+            return $text;
+        }
+        if (!is_numeric($plain) || !is_finite((float) $plain)) {
+            return $text;
+        }
+        $number = (float) $plain;
+
+        return floor($number) === $number && abs($number) < 2 ** 53 ? (int) $number : $number;
     }
 
     private static function x(string $text): string
@@ -125,7 +143,9 @@ final class Report_export
         fwrite($out, '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">'
             . '<meta http-equiv="content-type" content="application/vnd.ms-excel; charset=UTF-8"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet>'
             . '<x:Name>' . $e($sheet) . '</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]-->'
-            . '<style>br {mso-data-placement:same-cell;}</style></head><body><div class="Section1"><table><thead><tr>');
+            . '<style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}'
+            . 'div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}'
+            . 'div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class="Section1"><table><thead><tr>');
         foreach ($titles as $title) {
             fwrite($out, '<th>' . $e($title) . '</th>');
         }

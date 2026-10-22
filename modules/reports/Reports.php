@@ -129,7 +129,7 @@ class Reports extends Trongate
         header('Content-Disposition: attachment; filename="' . $file . '"');
         header('Cache-Control: no-store');
         $out = fopen('php://output', 'w');
-        Report_export::write($out, $type, $titles, $rows, Lang::line(Report_catalog::get($request['report'])['title'] ?? 'reports_report'));
+        Report_export::write($out, $type, $titles, $rows);
         fclose($out);
     }
 

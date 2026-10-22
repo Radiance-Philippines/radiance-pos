@@ -41,16 +41,13 @@
     /* modules/table turns list rows into cards on phones; a report keeps its table, scrolling sideways in its box */
     #ospos .bootstrap-table.rpos-table.rpos-report .fixed-table-container { margin: 0 8px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); overflow: clip; }
     #ospos .bootstrap-table.rpos-table.rpos-report .fixed-table-body { overflow-x: auto; overflow-y: hidden; }
-    #ospos .rpos-report .fixed-table-toolbar .bs-bars { float: none !important; max-width: none; }
-    #ospos .rpos-report .fixed-table-toolbar .columns { margin: 0 8px 8px !important; }
-    #ospos .rpos-report .fixed-table-pagination { margin: 0 8px; }
+    #ospos .rpos-report .fixed-table-toolbar .bs-bars { max-width: none; }
 }
 
 /* ------------------------------------------------------------------ 3. a row's lines */
-#ospos .rpos-report td.rpos-report-expand { width: 44px; padding-top: 2px !important; padding-bottom: 2px !important; text-align: center; }
-#ospos .rpos-report .detail-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; color: var(--r-brand-dark, #0369a1); background: var(--r-brand-soft, #e0f2fe); border-radius: var(--r-radius-sm, 14px); text-decoration: none; }
-#ospos .rpos-report .detail-icon:hover, #ospos .rpos-report .detail-icon:focus-visible { background: var(--r-brand-wash, #bae6fd); }
-#ospos .rpos-report .detail-icon .glyphicon { font-size: 14px; }
+/* the + / - is drawn as every icon link of a table (tailwind.css: 32 px, the brand wash on hover and focus) */
+#ospos .rpos-report td.rpos-report-expand { width: 1%; }
+#ospos .rpos-report .detail-icon:focus-visible { color: var(--r-brand-dark); background: var(--r-brand-soft); outline: 2px solid var(--r-brand); outline-offset: -2px; }
 #ospos .rpos-report tr.detail-view > td { padding: 6px 10px !important; white-space: normal !important; }
 #ospos .rpos-report tr.detail-view[hidden] { display: none; }
 #ospos .rpos-report .rpos-report-lines + .rpos-report-lines { margin-top: 8px; }
@@ -58,10 +55,6 @@
 #ospos .rpos-report .rpos-report-lines .fixed-table-container { box-shadow: none; }
 #ospos .rpos-report .rpos-report-lines .fixed-table-body { overflow-x: auto; }
 #ospos .rpos-report .rpos-report-lines .table tbody td { white-space: nowrap; }
-@media screen and (pointer: coarse) {
-    #ospos .rpos-report .detail-icon { width: 44px; height: 40px; }
-}
-
 /* ------------------------------------------------------------------ 4. chart, failure, print */
 #ospos .rpos-report-page #chart1.ct-chart { position: relative; }
 #ospos .rpos-report-failed { margin: 12px 0; }
