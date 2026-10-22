@@ -25,6 +25,7 @@ $lang["employees_password"] = "Password";
 $lang["employees_password_minlength"] = "Password must be at least 8 characters in length.";
 $lang["employees_password_must_match"] = "Passwords do not match.";
 $lang["employees_password_not_must_match"] = "Current password and new password must be unique.";
+$lang["employees_mismatch_error"] = "You can only change your own account.";
 $lang["employees_password_required"] = "Password is required.";
 $lang["employees_permission_desc"] = "Check the boxes below to grant access to modules.";
 $lang["employees_permission_info"] = "Permissions";

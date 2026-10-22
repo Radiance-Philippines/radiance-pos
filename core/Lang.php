@@ -19,6 +19,12 @@ final class Lang
         self::$code = is_dir(self::dir($code)) ? $code : 'en-US';
     }
 
+    /** The language in use after the fallback (en-US when the asked one has no folder): the page's lang attribute */
+    public static function code(): string
+    {
+        return self::$code;
+    }
+
     public static function load(string $file): void
     {
         $file = preg_replace('/[^a-z_]/', '', $file);

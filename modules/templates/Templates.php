@@ -1,8 +1,13 @@
 <?php
+require_once dirname(__DIR__) . '/table/Table_list.php';
+
 /**
  * The Radiance layout (the look of RadOSPOS: views/partial/header.php and footer.php there), as Trongate
  * templates: $this->templates->radiance($data) draws the top bar, the module menu, the page
  * (view_module / view_file, as display() finds it) and the aurora footer.
+ * The top bar's Profile, My Remittance and Notice buttons open modules/home's dialogs in the slide-over dialog
+ * (modules/table), which the layout prints at the end of every page unless the page already did (Table::dialog()
+ * gives it once per request).
  * Not reachable by URL (block_url).
  */
 class Templates extends Trongate
