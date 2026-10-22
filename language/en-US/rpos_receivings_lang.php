@@ -1,0 +1,15 @@
+<?php
+/*
+ * radiance-pos's own receivings wording (keys RadOSPOS's receivings_lang.php does not have, or had hard-coded in
+ * English: the "[29 in stock]" under an item). Same keys, same order, in language/tl-PH/rpos_receivings_lang.php.
+ */
+
+$lang["rpos_receivings_stock_in"] = "[%1 in %2]";
+$lang["rpos_receivings_too_long"] = "%1 is too long (%2 characters at most).";
+$lang["rpos_receivings_line_too_long"] = "The description of %1 is too long (%2 characters at most). Shorten it, then finish again.";
+$lang["rpos_receivings_needs_sqlite"] = "Receivings work on the shop's own SQLite file. This shop is still read from MySQL.";
+$lang["rpos_receivings_no_location"] = "You may not receive stock at any location.";
+$lang["rpos_receivings_busy"] = "Another receiving or sale is being saved. Try again in a moment.";
+$lang["rpos_receivings_not_found"] = "There is no receiving with that number.";
+$lang["rpos_receivings_supplier_unknown"] = "Choose the supplier from the list, or leave the box empty.";
+$lang["rpos_receivings_employee_unknown"] = "Choose the employee from the list.";
