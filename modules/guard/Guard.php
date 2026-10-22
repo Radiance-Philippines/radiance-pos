@@ -2,18 +2,40 @@
 /**
  * Runs before every request (config INTERCEPTORS), ahead of Trongate's dispatch:
  * - security headers;
+ * - the Radiance Store bridge (modules/radiance_sync) goes straight through: its signature is its only key, checked
+ *   before any database work, and it keeps no session (RadOSPOS: a CI_Controller outside Secure_Controller, open even
+ *   on a read-only OSPOS). A POST to it still needs the CSRF token first, as CodeIgniter's CSRF check came first there;
  * - CSRF: every POST/PUT/PATCH/DELETE must carry this session's token, as the csrf_token field or the
  *   X-CSRF-Token header (HTMX sends it from the <meta name="csrf-token"> in the layout). Trongate only checks
  *   CSRF inside validation->run(), so a handler that forgot it would be open; here nothing is.
+ * - linked mode (C-076, RadOSPOS hooks/radiance_link.php): while the shop's .env says RADIANCE_LINKED=true, Radiance
+ *   Store manages the catalogue and the receivings, so every receivings action and the item / item kit writes are
+ *   refused (403) before the module runs; selling continues. modules/templates hides Receivings and shows the banner;
  * - sign-in: everything except the sign-in page needs a signed-in OSPOS employee; an HTMX request gets
  *   HX-Redirect instead of a page;
  * - the shop's settings (AppConfig) and the language (Lang: the signed-in employee's own, else the shop's, C-099) are
  *   loaded once for the request.
+ * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 only "super"
+ * signs in): as in RadOSPOS it closes nothing else, so a signed-in employee keeps working and the bridge stays open.
+ * End of life (C-073..C-075): radiance-pos is the staying shops' app, never read-only and without the banner (Q20).
  */
 class Guard extends Trongate
 {
     /** Modules reachable without signing in */
     private const OPEN = ['login'];
+
+    /** The bridge: no CSRF, no sign-in, no session, no database before its signature is checked */
+    private const BRIDGE = 'radiance_sync';
+
+    /**
+     * RadOSPOS radiance_locked_actions(): module => '*' (every action) or its refused actions. remove_logo (the
+     * item picture) is part of items/save in radiance-pos; kept so the list reads as RadOSPOS's.
+     */
+    public const LINKED_LOCKS = [
+        'receivings' => '*',
+        'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo'],
+        'item_kits' => ['save', 'delete'],
+    ];
 
     public function check(): void
     {
@@ -24,6 +46,13 @@ class Guard extends Trongate
 
         // a module's css/js file: the very test engine/Core.php makes (the path only), so nothing else skips this guard
         if (strpos((string) parse_url(ASSUMED_URL, PHP_URL_PATH), MODULE_ASSETS_TRIGGER) !== false) {
+            return;
+        }
+
+        // the module and method as Core dispatches them: Trongate's segments keep the query string (login?next=… is "login")
+        [$module, $method] = self::route();
+        $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+        if ($module === self::BRIDGE && !$post) {
             return;
         }
 
@@ -40,20 +69,25 @@ class Guard extends Trongate
                 exit;
             }
         }
+        // a POST reaches the bridge only with this session's token, as CodeIgniter's CSRF check let it through in RadOSPOS
+        if ($module === self::BRIDGE) {
+            return;
+        }
 
         $db = new Db();
         \Radiance\AppConfig::load($db);
         \Radiance\Lang::use(self::language_code($db, (int) ($_SESSION['rpos_person_id'] ?? 0)));
-        foreach (['common', 'module', 'login', 'radiance'] as $file) {
+        foreach (['common', 'module', 'login', 'radiance', 'rpos_radiance'] as $file) {
             \Radiance\Lang::load($file);
         }
         date_default_timezone_set(\Radiance\AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
 
-        // the module as Core dispatches it: Trongate's segments keep the query string (login?next=… is "login")
-        $module = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]);
-        if ($module === '') {
-            $module = DEFAULT_MODULE;
+        // linked mode comes before sign-in, as RadOSPOS's pre_controller hook ran before Secure_Controller
+        $refusal = self::linked_refusal($GLOBALS['rpos_env'] ?? [], $module, $method);
+        if ($refusal !== null) {
+            self::refuse_linked($refusal);
         }
+
         if (in_array($module, self::OPEN, true) || !empty($_SESSION['rpos_person_id'])) {
             return;
         }
@@ -83,5 +117,119 @@ class Guard extends Trongate
         $own = trim((string) $db->value('SELECT language_code FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $person_id]));
 
         return $own !== '' ? $own : $shop;
+    }
+
+    // ------------------------------------------------------------------ linked mode (C-076)
+
+    /** RadOSPOS radiance_linked(): the shop's .env says RADIANCE_LINKED=true (exactly) */
+    public static function linked(?array $env = null): bool
+    {
+        $env ??= $GLOBALS['rpos_env'] ?? [];
+
+        return ($env['RADIANCE_LINKED'] ?? null) === 'true';
+    }
+
+    /** RadOSPOS radiance_locked_module(): a whole module managed in Radiance Store, so it leaves the menu */
+    public static function locked_module(string $module_id, ?array $env = null): bool
+    {
+        return self::linked($env) && (self::LINKED_LOCKS[strtolower($module_id)] ?? null) === '*';
+    }
+
+    /**
+     * The menu (or the home / office grid) without the modules linked mode takes away
+     * @param array<int, array<string, mixed>> $modules rows with module_id
+     * @return array<int, array<string, mixed>>
+     */
+    public static function menu_without_locked(array $modules, ?array $env = null): array
+    {
+        if (!self::linked($env)) {
+            return $modules;
+        }
+
+        return array_values(array_filter($modules, static fn ($m): bool => !self::locked_module((string) ($m['module_id'] ?? ''), $env)));
+    }
+
+    /**
+     * The refusal's language key when linked mode refuses $module/$method (RadOSPOS radiance_link_guard), else null:
+     * receivings for any receivings action, products for the item and item kit writes
+     */
+    public static function linked_refusal(array $env, string $module, string $method): ?string
+    {
+        if (!self::linked($env)) {
+            return null;
+        }
+        $module = strtolower($module);
+        $method = strtolower($method);
+        $locked = self::LINKED_LOCKS[$module] ?? null;
+        if ($locked === null || ($locked !== '*' && !in_array($method, $locked, true))) {
+            return null;
+        }
+
+        return $module === 'receivings' ? 'rpos_radiance_linked_receivings' : 'rpos_radiance_linked_products';
+    }
+
+    /**
+     * The 403 linked mode answers (RadOSPOS radiance_link_guard): JSON {"success":false,"message":...} to an HTMX, AJAX
+     * or POST request (an HTMX one also gets the message as a toast and keeps its page), a short page otherwise
+     * @return array{status: int, headers: array<int, string>, body: string}
+     */
+    public static function linked_response(string $key, array $server): array
+    {
+        $message = \Radiance\Lang::line($key);
+        $htmx = !empty($server['HTTP_HX_REQUEST']);
+        $ajax = strtolower((string) ($server['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+        if ($htmx || $ajax || ($server['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $headers = ['Content-Type: application/json'];
+            if ($htmx) {
+                $headers[] = 'HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'danger', 'message' => $message]], JSON_HEX_TAG | JSON_HEX_AMP);
+                $headers[] = 'HX-Reswap: none';
+            }
+
+            return ['status' => 403, 'headers' => $headers, 'body' => (string) json_encode(['success' => false, 'message' => $message])];
+        }
+
+        $e = static fn (string $text): string => htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+        $body = '<!DOCTYPE html><html lang="' . $e(\Radiance\Lang::code()) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
+            . '<title>' . $e(\Radiance\Lang::line('rpos_radiance_linked_title')) . '</title></head>'
+            . '<body style="font-family:sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5">'
+            . '<h1 style="font-size:1.25rem">' . $e($message) . '</h1>'
+            . '<p>' . $e(\Radiance\Lang::line('rpos_radiance_linked_selling')) . '</p>'
+            . '<p><a href="' . $e(rtrim(BASE_URL, '/') . '/sales') . '">' . $e(\Radiance\Lang::line('rpos_radiance_linked_back')) . '</a></p></body></html>';
+
+        return ['status' => 403, 'headers' => ['Content-Type: text/html; charset=utf-8'], 'body' => $body];
+    }
+
+    private static function refuse_linked(string $key): never
+    {
+        [$module, $method] = self::route();
+        error_log('Radiance link refused ' . $module . '/' . $method);
+        $response = self::linked_response($key, $_SERVER);
+        http_response_code($response['status']);
+        foreach ($response['headers'] as $header) {
+            header($header);
+        }
+        echo $response['body'];
+        exit;
+    }
+
+    /** @return array{0: string, 1: string} this request's module and method */
+    private static function route(): array
+    {
+        return self::clean_route(SEGMENTS, DEFAULT_MODULE, DEFAULT_METHOD);
+    }
+
+    /**
+     * The module and method Core dispatches for $segments, cleaned exactly as engine/Core.php serve_controller() cleans
+     * them (lowercase, no query string, the module reduced to a-z 0-9 - _), so "Receivings." cannot reach Receivings
+     * past linked mode
+     * @param array<int, string> $segments SEGMENTS: [shop, module, method, ...]
+     * @return array{0: string, 1: string}
+     */
+    public static function clean_route(array $segments, string $default_module = 'home', string $default_method = 'index'): array
+    {
+        $module = (string) preg_replace('/[^a-z0-9-_]/', '', strtolower(explode('?', (string) ($segments[1] ?? ''))[0]));
+        $method = strtolower(explode('?', (string) ($segments[2] ?? ''))[0]);
+
+        return [$module !== '' ? $module : $default_module, $method !== '' ? $method : $default_method];
     }
 }
