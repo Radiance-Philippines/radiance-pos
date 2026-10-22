@@ -15,8 +15,8 @@ require_once __DIR__ . '/lib/Expense_store.php';
  *   GET  expenses/view/{id}          the expense form (no id: a new expense), into the slide-over dialog
  *   POST expenses/save/{id}          save it
  *   POST expenses/delete             delete the ticked expenses (ids[])
- *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (suppliers/suggest in RadOSPOS, which
- *                                    needed the suppliers grant too, so the box stayed empty for an expenses-only clerk)
+ *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (suppliers/suggest in RadOSPOS: with the
+ *                                    suppliers grant too, as there)
  *
  * modules/expenses/lib also holds what the four office screens share (Office_screen, Office_rules).
  */
@@ -97,12 +97,16 @@ class Expenses extends Office_screen
         }
     }
 
-    /** The Supplier box's suggestions, as you type */
+    /**
+     * The Supplier box's suggestions, as you type. Only for someone who may also open Suppliers: RadOSPOS asked
+     * suppliers/suggest, which refused anyone without that grant (the box then suggests nothing, as it did there)
+     */
     public function suggest_supplier(): void
     {
         $this->open();
         $term = is_string($_GET['term'] ?? null) ? mb_substr(trim($_GET['term']), 0, Table_query::SEARCH_MAX) : '';
-        echo $this->render_office('suggestions', ['suggestions' => $term !== '' ? $this->store()->supplier_suggestions($term) : [], 'for' => 'supplier_name']);
+        $allowed = \Radiance\Grants::has_module($this->db(), $this->person_id, 'suppliers');
+        echo $this->render_office('suggestions', ['suggestions' => $term !== '' && $allowed ? $this->store()->supplier_suggestions($term) : [], 'for' => 'supplier_name']);
     }
 
     // ------------------------------------------------------------------ the list

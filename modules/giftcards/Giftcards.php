@@ -13,7 +13,8 @@ require_once __DIR__ . '/lib/Giftcard_store.php';
  *   GET  giftcards/view/{id}             the gift card form (no id: a new card), into the slide-over dialog
  *   POST giftcards/save/{id}             save it
  *   POST giftcards/delete                delete the ticked cards (ids[])
- *   GET  giftcards/suggest_customer?term=   the Customer box's suggestions (Customers::suggest in RadOSPOS)
+ *   GET  giftcards/suggest_customer?term=   the Customer box's suggestions (Customers::suggest in RadOSPOS: with the
+ *                                        customers grant too, as there)
  *
  * RadOSPOS shows no value history for a card (a sale paid by gift card lowers its value; the sales keep the
  * payments), so there is none here either.
@@ -96,12 +97,17 @@ class Giftcards extends Office_screen
         }
     }
 
-    /** The Customer box's suggestions, as you type */
+    /**
+     * The Customer box's suggestions, as you type. Only for someone who may also open Customers: RadOSPOS asked
+     * customers/suggest, which refused anyone without that grant, so the customers' names and phone numbers stay with
+     * the people allowed to see them (the box then suggests nothing, as it did there)
+     */
     public function suggest_customer(): void
     {
         $this->open();
         $term = is_string($_GET['term'] ?? null) ? mb_substr(trim($_GET['term']), 0, Table_query::SEARCH_MAX) : '';
-        echo $this->render_office('suggestions', ['suggestions' => $term !== '' ? $this->store()->customer_suggestions($term) : [], 'for' => 'person_name']);
+        $allowed = \Radiance\Grants::has_module($this->db(), $this->person_id, 'customers');
+        echo $this->render_office('suggestions', ['suggestions' => $term !== '' && $allowed ? $this->store()->customer_suggestions($term) : [], 'for' => 'person_name']);
     }
 
     // ------------------------------------------------------------------ the list
