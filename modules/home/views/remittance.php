@@ -32,6 +32,9 @@ use Radiance\Money;
                                 <th><?= rpos_t('radiance_remittance_branch') ?></th>
                                 <th><?= rpos_t('radiance_remittance_amount') ?></th>
                             </tr>
+                            <?php if ($branches === []) : /* an empty table says so (owner, 2026-10-23) */ ?>
+                            <tr class="radiance-empty-row"><td colspan="2"><?= rpos_t('radiance_no_records') ?></td></tr>
+                            <?php endif; ?>
                             <?php foreach ($branches as $rpos_branch) : ?>
                             <tr>
                                 <td><?= rpos_e($rpos_branch['location_name']) ?></td>
@@ -55,6 +58,9 @@ use Radiance\Money;
                                 <th><?= rpos_t('sales_amount_tendered') ?></th>
                                 <th><?= rpos_t('sales_change_due') ?></th>
                             </tr>
+                            <?php if ($sales === []) : ?>
+                            <tr class="radiance-empty-row"><td colspan="4"><?= rpos_t('radiance_no_records') ?></td></tr>
+                            <?php endif; ?>
                             <?php foreach ($sales as $rpos_sale) : ?>
                             <tr>
                                 <td><a href="<?= rpos_e(rpos_url('sales/receipt/' . $rpos_sale['sale_id'])) ?>">POS <?= (int) $rpos_sale['sale_id'] ?></a></td>

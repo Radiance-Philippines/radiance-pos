@@ -35,5 +35,6 @@ $lang["radiance_notice_show_more"] = "Ipakita pa (%1 pa)";
 $lang["radiance_news_from"] = "Mula sa radianceph.com";
 $lang["radiance_news_heading"] = "Balita mula sa Radiance";
 $lang["radiance_back_to_top"] = "Bumalik sa itaas";
+$lang["radiance_no_records"] = "Walang record na maipapakita.";
 $lang["radiance_profit_after_tax"] = "Pagkatapos ng buwis";
 $lang["radiance_news_read_more"] = "Basahin pa";
