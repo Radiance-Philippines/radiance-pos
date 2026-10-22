@@ -5,8 +5,6 @@
  * (rpos-float.js, RadOSPOS's radiance-float.js) and the people helpers (rpos-people.js) are this page's own scripts.
  */
 ?>
-<?php /* a module asset (Trongate serves modules/people/css/ at people_module/css/); it takes no ?v= query */ ?>
-<link rel="stylesheet" href="<?= rpos_e(rpos_url('people_module/css/people.css')) ?>">
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>
 <script src="<?= rpos_asset('js/rpos-people.js') ?>" defer></script>
 <div id="title_bar" class="tw-btn-toolbar phone:tw-px-2 touch:tw-h-auto">
