@@ -1,0 +1,58 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+require_once dirname(__DIR__) . '/tools/migrate.php';
+
+final class MigrateTest extends TestCase
+{
+    private string $file;
+
+    protected function setUp(): void
+    {
+        $this->file = sys_get_temp_dir() . '/rpos-migrate-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $db = new PDO('sqlite:' . $this->file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql'));
+        $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (['', '-wal', '-shm'] as $suffix) {
+            @unlink($this->file . $suffix);
+        }
+    }
+
+    private function db(): PDO
+    {
+        return new PDO('sqlite:' . $this->file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    }
+
+    public function test_applies_every_later_migration_once_in_order(): void
+    {
+        $dir = dirname(__DIR__) . '/migrations';
+        $later = array_slice(array_keys(rpos_migration_files($dir)), 1);
+        $this->assertNotEmpty($later, 'there is at least 0002');
+        $this->assertSame(['would apply ' . basename(rpos_migration_files($dir)[$later[0]], '.sql')], array_slice(rpos_migrate($this->db(), $dir, true), 0, 1));
+
+        $lines = rpos_migrate($this->db(), $dir);
+        $this->assertCount(count($later), $lines);
+        $versions = array_map('intval', $this->db()->query('SELECT version FROM rpos_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame(array_merge([1], $later), $versions);
+        $this->assertSame(1, (int) $this->db()->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'rollup_dirty'")->fetchColumn());
+
+        $this->assertSame([], rpos_migrate($this->db(), $dir), 'a second run applies nothing');
+    }
+
+    public function test_refuses_a_file_that_is_not_a_shop(): void
+    {
+        $other = sys_get_temp_dir() . '/rpos-migrate-other-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $db = new PDO('sqlite:' . $other, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec('CREATE TABLE x (a INTEGER)');
+        try {
+            $this->expectException(DomainException::class);
+            rpos_migrate($db, dirname(__DIR__) . '/migrations');
+        } finally {
+            @unlink($other);
+        }
+    }
+}

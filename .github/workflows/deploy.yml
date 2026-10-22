@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -23,6 +23,22 @@ jobs:
           php-version: '8.5'
           coverage: none
           tools: phpunit:11
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: reports
+      - name: Report engine (rpos-report, static musl)
+        run: |
+          set -euo pipefail
+          # Hostinger runs glibc 2.34: the release binary is fully static (musl; the bundled SQLite needs musl-gcc)
+          sudo apt-get update -qq && sudo apt-get install -y -qq musl-tools
+          rustup target add x86_64-unknown-linux-musl
+          cargo test --release --manifest-path reports/Cargo.toml -- --test-threads=2
+          CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --target x86_64-unknown-linux-musl --manifest-path reports/Cargo.toml
+          mkdir -p bin
+          cp reports/target/x86_64-unknown-linux-musl/release/rpos-report bin/rpos-report
+          strip bin/rpos-report
+          file bin/rpos-report | grep -q 'statically linked'
+          bin/rpos-report --version
       - name: Check
         run: |
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
@@ -33,9 +49,9 @@ jobs:
           out="$RUNNER_TEMP/release"
           mkdir -p "$out"
           # tools/ + migrations/: the OSPOS copy (import-ospos.php), the nightly snapshot and the SQLite schema run on the host
-          cp -a config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
+          cp -a bin config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
           printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
-          for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh; do test -e "$out/$f"; done
+          for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report; do test -e "$out/$f"; done
       - name: Commit it to the deploy branch
         run: |
           set -euo pipefail
