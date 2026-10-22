@@ -1,0 +1,28 @@
+{
+    "dataset": "hss2y",
+    "db": "ospos_hss_bench",
+    "generated_from": "by hand: the owner's headline case, a sales report for 2 years (2024 and 2025 of hss); OSPOS's MEMORY temporary tables need MariaDB's heap limit raised for it (with the default 16 MB the report fails: the default_heap run)",
+    "now": "2026-09-09 12:00:00",
+    "ranges": {
+        "two_years": ["2024-01-01", "2025-12-31"]
+    },
+    "runs": [
+        {
+            "id": "summary_sales.two_years.complete.all.default_heap",
+            "report": "summary_sales",
+            "params": {"start_date": "2024-01-01", "end_date": "2025-12-31", "sale_type": "complete", "location_id": "all", "now": "2026-09-09 12:00:00"}
+        },
+        {
+            "id": "summary_sales.two_years.complete.all",
+            "report": "summary_sales",
+            "params": {"start_date": "2024-01-01", "end_date": "2025-12-31", "sale_type": "complete", "location_id": "all", "now": "2026-09-09 12:00:00"},
+            "mysql_session": {"max_heap_table_size": 1073741824, "tmp_table_size": 1073741824}
+        },
+        {
+            "id": "detailed_sales.two_years.complete.all",
+            "report": "detailed_sales",
+            "params": {"start_date": "2024-01-01", "end_date": "2025-12-31", "sale_type": "complete", "location_id": "all", "now": "2026-09-09 12:00:00"},
+            "mysql_session": {"max_heap_table_size": 1073741824, "tmp_table_size": 1073741824}
+        }
+    ]
+}
