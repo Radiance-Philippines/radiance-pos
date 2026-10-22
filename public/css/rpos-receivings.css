@@ -101,7 +101,7 @@
         border: 1px solid var(--r-line); border-bottom: 0; border-radius: 12px 12px 0 0;
     }
     #ospos .rpos-recv #register tbody.rpos-recv-priced tr.cart-line {
-        grid-template-areas: "name name name del" "num num num del" "cost srp qty qty" "pack pack total upd";
+        grid-template-areas: "name name name del" "num num num del" "cost srp qty qty" "pack total total upd";
     }
     #ospos .rpos-recv #register tr.cart-line > .cart-del { grid-area: del; align-self: start; justify-self: end; }
     #ospos .rpos-recv #register tr.cart-line > .cart-num { grid-area: num; align-self: start; font-size: 12px; color: var(--r-muted); }

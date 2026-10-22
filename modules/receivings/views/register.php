@@ -230,7 +230,7 @@ $tabindex = 0;
                         <?php if ($item['is_serialized']) : ?>
                             <td class="cart-extra-label"><label for="exp_date_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('receivings_expiration_date_abbrv') . ':'); ?></label></td>
                             <td colspan="1" class="cart-extra-value" style="text-align: center;">
-                                <input type="date" name="exp_date" id="exp_date_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['exp_date']); ?>" min="<?php echo rpos_e($today); ?>" class="<?php echo $cart_input; ?> datepicker">
+                                <input type="date" name="exp_date" id="exp_date_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['exp_date']); ?>" min="<?php echo rpos_e($today); ?>" class="<?php echo $cart_input; ?>">
                             </td>
                         <?php else : ?>
                             <td colspan="1" class="cart-extra-fill"></td>

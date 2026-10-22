@@ -221,7 +221,7 @@ final class Receivings_store
                 if ($db->value('SELECT 1 FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving_id]) === null) {
                     continue;
                 }
-                foreach ($db->select('SELECT * FROM {receivings_items} WHERE receiving_id = :id ORDER BY rowid', ['id' => $receiving_id]) as $item) {
+                foreach ($db->select('SELECT * FROM {receivings_items} WHERE receiving_id = :id ORDER BY item_id, line', ['id' => $receiving_id]) as $item) {
                     $quantity = Schema::num('receivings_items', 'quantity_purchased', $item['quantity_purchased']);
                     $pack = Schema::num('receivings_items', 'receiving_quantity', $item['receiving_quantity']);
                     $change = ($pack->is_zero() ? $quantity : $quantity->mul($pack))->neg();

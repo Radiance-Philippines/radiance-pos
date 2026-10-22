@@ -51,8 +51,8 @@ $employee = (int) $sent('employee_id', (string) (int) $row['employee_id']);
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
             <div class="tw-col-8 rf-host">
-                <input type="text" name="reference" id="reference" value="<?php echo rpos_e($sent('reference', (string) ($row['reference'] ?? ''))); ?>" class="tw-input tw-input-sm" placeholder=" " maxlength="<?php echo Receivings_rules::MAX_REFERENCE; ?>">
-                <label for="reference" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?php echo rpos_t('receivings_reference'); ?></label>
+                <input type="text" name="reference" id="recv_edit_reference" value="<?php echo rpos_e($sent('reference', (string) ($row['reference'] ?? ''))); ?>" class="tw-input tw-input-sm" placeholder=" " maxlength="<?php echo Receivings_rules::MAX_REFERENCE; ?>">
+                <label for="recv_edit_reference" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?php echo rpos_t('receivings_reference'); ?></label>
             </div>
         </div>
 
