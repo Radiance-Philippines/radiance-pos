@@ -1,6 +1,12 @@
 <?php
 require_once __DIR__ . '/Code128.php';
 require_once __DIR__ . '/lang.php';
+require_once __DIR__ . '/../table/Table_query.php';
+require_once __DIR__ . '/../table/Table_list.php';
+require_once __DIR__ . '/Sales_list.php';
+require_once __DIR__ . '/Sales_edit.php';
+require_once __DIR__ . '/Sales_print.php';
+require_once __DIR__ . '/Sales_mail.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -25,6 +31,10 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/customer_search?customer=
  *   GET  sales/suspended, sales/help, sales/new_customer   the dialogs
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
+ *   GET  sales/invoice/<id>            the invoice (or tax invoice) of a saved sale
+ *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
+ *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the Update dialog, POST sales/save/<id>;
+ *   POST sales/delete, sales/restore   sales_delete; POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
  *
  * The sale lives in $_SESSION between requests (RegisterState, as text). Prices come from the engine: a posted
  * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
@@ -43,6 +53,8 @@ class Sales extends Trongate
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
+    /** the Daily Sales export runs: no Total row */
+    private bool $exporting = false;
 
     // =========================================================================================================
     // Pages
@@ -58,12 +70,156 @@ class Sales extends Trongate
         }
         $this->save_state();
         $_SESSION['rpos_menu_group'] = 'home';
+        $_SESSION['rpos_allow_temp_items'] = 1; // Sales::index: the New Item form offers temporary items
+        Lang::load('bootstrap_tables');
+        Lang::load('datepicker');
+        Lang::load('rpos_table');
         $this->templates->radiance([
             'title' => Lang::line('sales_register'),
             'view_module' => 'sales',
             'view_file' => 'register_page',
             'register_html' => $this->register_html($page),
+            'dialog_html' => $this->table->dialog(),
         ]);
+    }
+
+    // =========================================================================================================
+    // Daily Sales (Arawang benta): sales/manage, the reports_sales grant
+    // =========================================================================================================
+
+    public function manage(): void
+    {
+        $this->open_takings();
+        $list = $this->takings_list($_GET);
+        $result = $list->fetch($this->db, $_GET);
+        $_SESSION['rpos_menu_group'] = 'home';
+        $this->templates->radiance([
+            'title' => Lang::line('sales_takings'),
+            'view_module' => 'sales',
+            'view_file' => 'manage',
+            'table_html' => $this->takings_body($list->render($this->takings_toolbar($_GET), $result)),
+            'summary_html' => $this->takings_summary($_GET, false),
+            'dialog_html' => $this->table->dialog(),
+        ]);
+    }
+
+    /** The rows again (HTMX), with the payments summary under the table (out of band) */
+    public function search(): void
+    {
+        $this->open_takings();
+        $this->takings_rows($_GET);
+    }
+
+    public function export(): void
+    {
+        $this->open_takings();
+        $this->exporting = true;
+        $this->takings_list($_GET)->csv($this->db, $_GET);
+    }
+
+    /** sales/edit/<id>: the Update dialog (RadOSPOS views/sales/form.php) */
+    public function edit(): void
+    {
+        $this->open_takings();
+        $sale_id = $this->url_id();
+        $form = $sale_id === null ? null : $this->editor()->form($sale_id);
+        if ($form === null) {
+            http_response_code(404);
+            echo rpos_t('rpos_sales_receipt_not_found');
+
+            return;
+        }
+        echo $this->edit_form($form, [], []);
+    }
+
+    /** POST sales/save/<id>: Submit, or the dialog's Delete / Restore (rpos_action) */
+    public function save(): void
+    {
+        $this->require_post();
+        $this->open_takings();
+        $sale_id = $this->url_id();
+        $editor = $this->editor();
+        $form = $sale_id === null ? null : $editor->form($sale_id);
+        if ($form === null) {
+            $this->toast('danger', Lang::line('sales_unsuccessfully_updated'));
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $action = $this->post('rpos_action');
+        if ($action === 'delete' || $action === 'restore') {
+            $this->void_sales([$sale_id], $action);
+
+            return;
+        }
+        $display = $this->register->display();
+        $plan = $editor->plan($sale_id, $_POST, $this->edit_payment_options(), fn (string $text) => $text === '' ? null : $display->parse($text),
+            AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), AppConfig::enabled('invoice_enable'));
+        if ($plan['errors'] !== []) {
+            echo $this->edit_form($form, $_POST, $plan['errors']);
+
+            return;
+        }
+        try {
+            $editor->apply($sale_id, $plan, $this->person_id, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+        } catch (\Throwable $e) {
+            error_log('radiance-pos sales/save: ' . $e->getMessage());
+            echo $this->edit_form($form, $_POST, [['sales_unsuccessfully_updated']]);
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => Lang::line('sales_successfully_updated')],
+            'rpos-table-refresh' => ['table' => 'sales', 'highlight' => (string) $sale_id],
+            'rpos-dialog-close' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /** POST sales/delete (the toolbar's ticked rows, ids[]) */
+    public function delete(): void
+    {
+        $this->require_post();
+        $this->open_takings();
+        $this->void_sales($this->posted_ids(), 'delete', true);
+    }
+
+    /** POST sales/restore (the toolbar's ticked rows of the Deleted filter) */
+    public function restore(): void
+    {
+        $this->require_post();
+        $this->open_takings();
+        $this->void_sales($this->posted_ids(), 'restore', true);
+    }
+
+    /** The customer box of the Update dialog (Customers::suggest) */
+    public function pick_customer(): void
+    {
+        $this->open_takings();
+        $this->partial('pick', ['suggestions' => $this->customer_suggestions(trim($this->get('term'))), 'target' => 'customer']);
+    }
+
+    /** The employee box of the Update dialog (Employees::suggest: names, then emails, usernames; deleted ones too) */
+    public function pick_employee(): void
+    {
+        $this->open_takings();
+        $term = trim($this->get('term'));
+        $out = [];
+        if ($term !== '') {
+            $like = Table_query::like($term);
+            foreach ([
+                ['p.first_name LIKE :t ESCAPE \'!\' OR p.last_name LIKE :t ESCAPE \'!\' OR (p.first_name || \' \' || p.last_name) LIKE :t ESCAPE \'!\'', 'p.last_name', null],
+                ['p.email LIKE :t ESCAPE \'!\'', 'p.email', 'email'],
+                ['e.username LIKE :t ESCAPE \'!\'', 'e.username', 'username'],
+                ['p.phone_number LIKE :t ESCAPE \'!\'', 'p.phone_number', 'phone_number'],
+            ] as [$where, $order, $label]) {
+                foreach ($this->db->select("SELECT p.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE $where ORDER BY $order COLLATE NOCASE", ['t' => $like]) as $row) {
+                    $out[] = ['value' => (string) $row['person_id'], 'label' => $label === null ? $row['first_name'] . ' ' . $row['last_name'] : (string) $row[$label],
+                        'name' => $row['first_name'] . ' ' . $row['last_name']];
+                }
+            }
+        }
+        $this->partial('pick', ['suggestions' => array_slice($out, 0, 5), 'target' => 'employee']);
     }
 
     /** Item, kit and (in return mode) receipt suggestions, as RadOSPOS item_search (names, then item numbers, then kits) */
@@ -86,24 +242,7 @@ class Sales extends Trongate
     {
         $this->open(false);
         $term = trim($this->get('customer'));
-        $suggestions = [];
-        if ($term !== '') {
-            $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term) . '%';
-            $rows = $this->db->select(
-                "SELECT c.person_id, p.first_name, p.last_name, p.phone_number, c.company_name
-                 FROM {customers} c JOIN {people} p ON p.person_id = c.person_id
-                 WHERE c.deleted = 0 AND (p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!'
-                    OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!' OR p.email LIKE :t ESCAPE '!'
-                    OR p.phone_number LIKE :t ESCAPE '!' OR c.company_name LIKE :t ESCAPE '!')
-                 ORDER BY p.last_name LIMIT 25",
-                ['t' => $like]
-            );
-            foreach ($rows as $row) {
-                $suggestions[] = ['value' => (string) $row['person_id'], 'label' => $row['first_name'] . ' ' . $row['last_name']
-                    . (!empty($row['company_name']) ? ' [' . $row['company_name'] . ']' : '') . (!empty($row['phone_number']) ? ' [' . $row['phone_number'] . ']' : '')];
-            }
-        }
-        $this->partial('suggestions', ['suggestions' => $suggestions, 'target' => 'customer', 'term' => $term]);
+        $this->partial('suggestions', ['suggestions' => $this->customer_suggestions($term), 'target' => 'customer', 'term' => $term]);
     }
 
     /** Gift card numbers (Giftcards::suggest) for the payment box */
@@ -162,22 +301,18 @@ class Sales extends Trongate
         $this->partial('new_customer', ['values' => [], 'errors' => []]);
     }
 
-    /** The receipt of a sale: right after Complete the page the engine returned (printer animation), else a reprint */
+    /**
+     * The receipt of a sale: right after Complete the page the engine returned (printer animation; an invoice, quote
+     * or work order prints as that document), else a reprint in the shop's receipt template (Settings > Resibo)
+     */
     public function receipt(): void
     {
         $this->open();
-        $sale_id = (int) segment(3);
-        $fresh = null;
-        if (isset($_SESSION[self::RECEIPT]) && is_string($_SESSION[self::RECEIPT])) {
-            $saved = @unserialize($_SESSION[self::RECEIPT], ['allowed_classes' => [Num::class]]);
-            if (is_array($saved) && (int) ($saved['page']['sale_id_num'] ?? 0) === $sale_id) {
-                $fresh = $saved;
-            }
-        }
+        $sale_id = $this->url_id() ?? 0;
+        $fresh = $this->fresh_receipt($sale_id);
         $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
         if ($sale === null) {
-            http_response_code(404);
-            $this->templates->radiance(['title' => Lang::line('sales_receipt'), 'view_module' => 'sales', 'view_file' => 'not_found']);
+            $this->not_found();
 
             return;
         }
@@ -195,16 +330,81 @@ class Sales extends Trongate
         $data = $this->receipt_data($page, $sale, $time, $employee_id);
         $data['animate'] = $fresh !== null && empty($fresh['shown']);
         $data['print_after_sale'] = $print && $data['animate'];
+        // RadOSPOS: "Email Receipt" ticked at the register sends it as the receipt opens
+        $data['auto_email'] = $data['animate'] && !empty($fresh['email_receipt']) && $data['can_send'];
         if ($fresh !== null && empty($fresh['shown'])) {
             $fresh['shown'] = true;
             $_SESSION[self::RECEIPT] = serialize($fresh);
         }
+        $kind = $data['is_document'] ? $this->document_kind((string) ($page['view'] ?? '')) : null;
         $this->templates->radiance([
-            'title' => Lang::line('sales_receipt'),
+            'title' => $kind === null ? Lang::line('sales_receipt') : $data['title'],
             'view_module' => 'sales',
-            'view_file' => 'receipt',
-            'receipt' => $data,
+            'view_file' => $kind === null ? 'receipt' : 'document',
+            'receipt' => $data + ['kind' => $kind],
+            'dialog_html' => $this->table->dialog(),
         ]);
+    }
+
+    /** Sales::invoice(): the saved sale printed as the shop's invoice type (invoice or tax invoice) */
+    public function invoice(): void
+    {
+        $this->open();
+        $sale_id = $this->url_id() ?? 0;
+        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale === null) {
+            $this->not_found();
+
+            return;
+        }
+        $data = $this->receipt_data($this->register->receipt($sale_id), $sale, (string) $sale['sale_time'], (int) $sale['employee_id']);
+        $kind = AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : 'invoice';
+        $data['title'] = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_invoice');
+        $data['animate'] = false;
+        $data['print_after_sale'] = false;
+        $data['auto_email'] = false;
+        $this->templates->radiance([
+            'title' => $data['title'],
+            'view_module' => 'sales',
+            'view_file' => 'document',
+            'receipt' => $data + ['kind' => $kind],
+            'dialog_html' => $this->table->dialog(),
+        ]);
+    }
+
+    /** POST sales/send_receipt/<id>: the receipt to the customer's email (Sales::send_receipt) */
+    public function send_receipt(): void
+    {
+        $this->require_post();
+        $this->open(false);
+        $this->send_mail('receipt');
+    }
+
+    /** POST sales/send_pdf/<id>/<invoice|quote|work_order>: the document to the customer's email (no PDF: in the mail) */
+    public function send_pdf(): void
+    {
+        $this->require_post();
+        $this->open(false);
+        $type = explode('?', (string) (SEGMENTS[4] ?? 'invoice'))[0];
+        $this->send_mail(in_array($type, ['invoice', 'quote', 'work_order'], true) ? $type : 'invoice');
+    }
+
+    /**
+     * POST sales/discard_suspended_sale: the quote / work order just printed is canceled (Sale::delete_suspended_sale;
+     * RadOSPOS did it with a plain link, a GET)
+     */
+    public function discard_suspended_sale(): void
+    {
+        $this->require_post();
+        $this->open();
+        $sale_id = (int) ($this->register->suspended_id ?? 0);
+        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED) {
+            $this->write(fn () => (new SaveRows($this->register->shop, $this->store, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s')))->update_sale_status($sale_id, SaveRows::CANCELED));
+        }
+        $this->register->suspended_id = null;
+        $this->save_state();
+        redirect(BASE_URL . 'sales');
     }
 
     // =========================================================================================================
@@ -325,6 +525,13 @@ class Sales extends Trongate
         $this->quiet(fn () => $this->register->set_price_work_orders($this->post('price_work_orders') === 'true' ? 'true' : 'false'));
     }
 
+    public function set_email_receipt(): void
+    {
+        $this->quiet(function (): void {
+            $_SESSION['rpos_sale_email_receipt'] = $this->post('email_receipt') === 'true' ? 'true' : 'false';
+        });
+    }
+
     public function set_print_after_sale(): void
     {
         $this->quiet(function (): void {
@@ -359,6 +566,7 @@ class Sales extends Trongate
             'page' => $page,
             'time' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'),
             'print_after_sale' => $this->print_after_sale(),
+            'email_receipt' => $this->email_receipt(),
         ]);
         $url = BASE_URL . 'sales/receipt/' . (int) $page['sale_id_num'];
         if ($this->htmx()) {
@@ -449,6 +657,320 @@ class Sales extends Trongate
         header('HX-Reswap: innerHTML');
         header('HX-Trigger: rpos-dialog-close');
         echo $this->register_html($page);
+    }
+
+    // =========================================================================================================
+    // Daily Sales plumbing
+    // =========================================================================================================
+
+    /**
+     * Daily Sales and the Update dialog need reports_sales (RadOSPOS checked it on the list only; its edit and save
+     * answered anyone with the sales module: fixed)
+     */
+    private function open_takings(): void
+    {
+        $this->open(false);
+        foreach (['bootstrap_tables', 'datepicker', 'rpos_table', 'common'] as $file) {
+            Lang::load($file);
+        }
+        if (!Grants::has($this->db, $this->person_id, 'reports_sales')) {
+            $message = Lang::line('error_no_permission_module') . ' ' . Lang::line('sales_takings');
+            http_response_code(403);
+            if ($this->htmx()) {
+                $this->toast('danger', $message);
+                header('HX-Reswap: none');
+                exit;
+            }
+            $this->templates->radiance(['title' => Lang::line('sales_takings'), 'view_module' => 'sales', 'view_file' => 'refused', 'message' => $message]);
+            exit;
+        }
+    }
+
+    /** The request's filters (Sales::search) */
+    private function takings_filters(array $get): array
+    {
+        return Sales_list::filters(
+            $get,
+            (new DateTimeImmutable('today'))->format('Y-m-d'),
+            AppConfig::enabled('invoice_enable'),
+            fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [],
+            function (string $number): ?int {
+                $row = $this->store->rows('sales', ['invoice_number' => $number])[0] ?? null;
+
+                return $row === null ? null : (int) $row['sale_id'];
+            }
+        );
+    }
+
+    /** The list (tabular_helper get_sales_manage_table_headers / get_sale_data_row) */
+    private function takings_list(array $get): Table_list
+    {
+        $filters = $this->takings_filters($get);
+        $display = $this->register->display();
+        $deleted = $filters['flags']['only_deleted'];
+        $invoices = AppConfig::enabled('invoice_enable');
+        $format = AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A');
+        $L = static fn (string $key): string => Lang::line($key);
+        $e4 = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 4);
+        $cents = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 2);
+        // the cell as RadOSPOS shows it (to_currency: empty for none); the export as a plain amount
+        $money = static fn (string $key, callable $num): array => [
+            'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_e($display->currency($num($r[$key]) ?? Num::zero())) . '</b>' : rpos_e(($n = $num($r[$key])) === null ? '' : $display->currency($n)),
+            'csv' => static fn (array $r): string => ($n = $num($r[$key])) === null ? '' : $n->round(max(0, min(2, (int) AppConfig::get('currency_decimals', '2'))), Num::HALF_EVEN)->text(max(0, min(2, (int) AppConfig::get('currency_decimals', '2')))),
+        ];
+        $dash = static fn (callable $cell): callable => static fn (array $r): string => !empty($r['_total']) ? '-' : $cell($r);
+        $columns = [
+            'sale_id' => ['title' => $L('common_id'), 'value' => static fn (array $r): string => !empty($r['_total']) ? '-' : (string) (int) $r['sale_id']],
+            'sale_time' => [
+                'title' => $L('sales_sale_time'),
+                'card' => 'headline',
+                'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(date($format, strtotime((string) $r['sale_time']) ?: 0)),
+                'csv' => static fn (array $r): string => date($format, strtotime((string) $r['sale_time']) ?: 0),
+            ],
+            'customer_name' => ['title' => $L('customers_customer'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['customer_name'] ?? '')))],
+            'amount_due' => ['title' => $L('sales_amount_due')] + $money('amount_due_e4', $e4),
+            'amount_tendered' => ['title' => $L('sales_amount_tendered')] + $money('paid', $cents),
+            'change_due' => ['title' => $L('sales_change_due')] + $money('change_due_e4', $e4),
+            'payment_type' => ['title' => $L('sales_payment_type'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['payment_type'] ?? '')))],
+        ];
+        if ($invoices) {
+            $columns['invoice_number'] = ['title' => $L('sales_invoice_number'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['invoice_number'] ?? '')))];
+            $columns['invoice'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
+                : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
+        }
+        $columns['receipt'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
+        $buttons = ['submit' => $L('common_submit')] + ($deleted ? ['restore' => $L('common_restore')] : ['delete' => $L('common_delete')]);
+        $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('sales_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons))];
+
+        return $this->table->define([
+            'id' => 'sales',
+            'url' => rpos_url('sales/search'),
+            'export_url' => rpos_url('sales/export'),
+            'export_name' => 'sales',
+            'query' => $this->table->query(Sales_list::spec($filters, (int) AppConfig::get('currency_decimals', '2'))),
+            'key' => 'sale_id',
+            'page_size' => (int) AppConfig::get('lines_per_page', '25'),
+            'storage_key' => (string) $this->person_id,
+            'no_rows' => $L('sales_no_sales_to_display'),
+            // the page's Total row under the sales (get_sale_data_last_row), not in the export
+            'prepare' => fn (array $rows): array => $this->exporting || $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
+            'columns' => $columns,
+            'card_line' => static function (array $r) use ($display, $e4): string {
+                if (!empty($r['_total'])) {
+                    return rpos_e($display->currency($e4((int) $r['amount_due_e4']) ?? Num::zero()));
+                }
+
+                return implode(' · ', array_filter(['POS ' . (int) $r['sale_id'], rpos_e($display->currency($e4((int) $r['amount_due_e4']) ?? Num::zero())), rpos_e((string) ($r['payment_type'] ?? '')), rpos_e((string) ($r['customer_name'] ?? ''))], static fn (string $s): bool => $s !== ''));
+            },
+        ]);
+    }
+
+    /** The list's #toolbar: Delete (Restore with the Deleted filter), the date range, the "[Select]" filters */
+    private function takings_toolbar(array $get): string
+    {
+        $filters = $this->takings_filters($get);
+        $ranges = [];
+        require_once __DIR__ . '/../items/Items_list.php';
+        foreach (Items_list::date_ranges(new DateTimeImmutable('today'), (int) AppConfig::get('financial_year', '1')) as $key => $range) {
+            $ranges[Lang::line($key)] = $range;
+        }
+
+        return (string) $this->view('manage_toolbar', [
+            'filters' => $filters,
+            'ranges' => $ranges,
+            'date_format' => AppConfig::get('dateformat', 'm/d/Y'),
+            'filter_labels' => array_map(static fn (string $key): string => Lang::line($key), Sales_list::FILTERS),
+            'bulk_html' => $this->takings_bulk_button($filters['flags']['only_deleted'], false),
+        ], true);
+    }
+
+    /** The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request) */
+    private function takings_bulk_button(bool $deleted, bool $oob): string
+    {
+        $action = $deleted ? 'restore' : 'delete';
+
+        return '<span id="sales-bulk-action"' . ($oob ? ' hx-swap-oob="true"' : '') . '>'
+            . '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection'
+            . ' hx-post="' . rpos_e(rpos_url('sales/' . $action)) . '" hx-include="#sales-body input[name=\'ids[]\']:checked"'
+            . ' hx-confirm="' . rpos_t($deleted ? 'sales_confirm_restore' : 'sales_confirm_delete') . '" hx-target="#sales-body" hx-swap="outerHTML"'
+            . ' hx-sync="#sales-table:replace" hx-indicator="#sales-table">'
+            . '<span class="glyphicon glyphicon-' . ($deleted ? 'refresh' : 'trash') . '">&nbsp;</span>' . rpos_t($deleted ? 'common_restore' : 'common_delete')
+            . '</button></span>';
+    }
+
+    /** The rows for $get (the list's own request or a toolbar POST), the summary and the toolbar button out of band */
+    private function takings_rows(array $get): void
+    {
+        $list = $this->takings_list($get);
+        echo $this->takings_body($list->body($list->fetch($this->db, $get), true));
+        echo $this->takings_summary($get, true);
+        echo $this->takings_bulk_button($this->takings_filters($get)['flags']['only_deleted'], true);
+    }
+
+    /** The Total row has no tick box (RadOSPOS empties its first cell) */
+    private function takings_body(string $html): string
+    {
+        return (string) preg_replace('#<label><input data-index="\d+" name="ids\[\]" value="-" type="checkbox" aria-label="-"><span></span></label>#', '', $html);
+    }
+
+    /** The payments summary under the table (get_sales_manage_payments_summary) */
+    private function takings_summary(array $get, bool $oob): string
+    {
+        $filters = $this->takings_filters($get);
+        [$sql, $params] = Sales_list::summary_sql($filters);
+        $summary = Sales_list::summary($this->db->select($sql, $params), Payment::GIFT_CARD);
+
+        return (string) $this->view('payment_summary', ['summary' => $summary, 'display' => $this->register->display(), 'oob' => $oob], true);
+    }
+
+    private function editor(): Sales_edit
+    {
+        return new Sales_edit($this->db, $this->store, $this->register->shop);
+    }
+
+    /**
+     * The Update dialog: the stored sale, or what was sent back with what to fix
+     * @param list<array> $errors language keys with their arguments
+     */
+    private function edit_form(array $form, array $posted, array $errors): string
+    {
+        $options = $this->edit_payment_options();
+
+        return (string) $this->view('form', [
+            'form' => $form,
+            'posted' => $posted,
+            'errors' => array_map(fn (array $e): string => Lang::line(...$e), $errors),
+            'display' => $this->register->display(),
+            'options' => $options,
+            'new_options' => $options + [Sales_edit::UNASSIGNED => Lang::line('common_none_selected_text')],
+            'invoice_enable' => AppConfig::enabled('invoice_enable'),
+            'currency_symbol' => AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+            'date_format' => AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'),
+            'can_mail' => Sales_mail::from_settings()->configured() && AppConfig::enabled('invoice_enable'),
+        ], true);
+    }
+
+    /**
+     * The payment types the Update dialog offers (Sale::get_payment_options(false)): the locale's order, no gift
+     * card, Cash Adjustment when the shop rounds cash
+     */
+    private function edit_payment_options(): array
+    {
+        $options = [];
+        foreach ($this->payment_options() as $value => $label) {
+            if ($value === Lang::line('sales_giftcard') || $value === Lang::line('sales_rewards') || $value === Lang::line('sales_cash_deposit') || $value === Lang::line('sales_credit_deposit')) {
+                continue;
+            }
+            $options[$value] = $label;
+        }
+        if ($this->register->shop->cash_rounding()) {
+            $options[Payment::CASH_ADJUSTMENT] = Lang::line('sales_cash_adjustment');
+        }
+
+        return $options;
+    }
+
+    /**
+     * Delete / Restore (sales_delete), for the toolbar (answers the rows) or the dialog (closes it, refreshes the
+     * list)
+     * @param list<int> $ids
+     */
+    private function void_sales(array $ids, string $action, bool $rows = false): void
+    {
+        if (!Grants::has($this->db, $this->person_id, 'sales_delete')) {
+            $this->toast('danger', Lang::line('sales_not_authorized'));
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $editor = $this->editor();
+        try {
+            $done = $this->write(fn () => $action === 'delete'
+                ? $editor->delete($ids, $this->person_id, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'))
+                : $editor->restore($ids));
+            $ok = is_int($done) && $done > 0;
+        } catch (\Throwable $e) {
+            error_log('radiance-pos sales/' . $action . ': ' . $e->getMessage());
+            $ok = false;
+            $done = 0;
+        }
+        $message = $ok
+            ? Lang::line($action === 'delete' ? 'sales_successfully_deleted' : 'sales_successfully_restored') . ' ' . $done . ' ' . Lang::line('sales_one_or_multiple')
+            : Lang::line($action === 'delete' ? 'sales_unsuccessfully_deleted' : 'sales_unsuccessfully_restored');
+        if ($rows) {
+            $this->toast($ok ? 'success' : 'danger', $message);
+            $this->takings_rows($_POST);
+
+            return;
+        }
+        $this->trigger(['rpos-toast' => ['type' => $ok ? 'success' : 'danger', 'message' => $message], 'rpos-table-refresh' => ['table' => 'sales'], 'rpos-dialog-close' => true]);
+        header('HX-Reswap: none');
+    }
+
+    /** @return list<int> the ticked sale ids (ids[]) */
+    private function posted_ids(): array
+    {
+        $ids = [];
+        foreach (is_array($_POST['ids'] ?? null) ? $_POST['ids'] : [] as $id) {
+            if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /** The id in sales/<method>/{id} (Trongate keeps the query string on the last segment) */
+    private function url_id(): ?int
+    {
+        $segment = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+
+        return ctype_digit($segment) && (int) $segment > 0 ? (int) $segment : null;
+    }
+
+    /** HTMX events (HX-Trigger), plain ASCII JSON: a header is read as Latin-1 */
+    private function trigger(array $events): void
+    {
+        header('HX-Trigger: ' . json_encode($events, JSON_HEX_TAG | JSON_HEX_AMP));
+    }
+
+    private function toast(string $type, string $message): void
+    {
+        $this->trigger(['rpos-toast' => ['type' => $type, 'message' => $message]]);
+    }
+
+    /** The currency symbol after the amount (number_locale), as the item form decides it */
+    private function currency_after(): bool
+    {
+        $formatter = new \NumberFormatter(AppConfig::get('number_locale', 'en_PH') ?: 'en_PH', \NumberFormatter::CURRENCY);
+        $pattern = (string) $formatter->getPattern();
+
+        return strpos($pattern, '¤') !== false && strpos($pattern, '¤') > strpos($pattern, '#');
+    }
+
+    /** Customers::suggest (first / last / full name, email, phone, company; not deleted; by last name) */
+    private function customer_suggestions(string $term): array
+    {
+        $suggestions = [];
+        if ($term !== '') {
+            $rows = $this->db->select(
+                "SELECT c.person_id, p.first_name, p.last_name, p.phone_number, c.company_name
+                 FROM {customers} c JOIN {people} p ON p.person_id = c.person_id
+                 WHERE c.deleted = 0 AND (p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!'
+                    OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!' OR p.email LIKE :t ESCAPE '!'
+                    OR p.phone_number LIKE :t ESCAPE '!' OR c.company_name LIKE :t ESCAPE '!')
+                 ORDER BY p.last_name LIMIT 25",
+                ['t' => Table_query::like($term)]
+            );
+            foreach ($rows as $row) {
+                $suggestions[] = ['value' => (string) $row['person_id'], 'label' => $row['first_name'] . ' ' . $row['last_name']
+                    . (!empty($row['company_name']) ? ' [' . $row['company_name'] . ']' : '') . (!empty($row['phone_number']) ? ' [' . $row['phone_number'] . ']' : ''),
+                    'name' => $row['first_name'] . ' ' . $row['last_name']];
+            }
+        }
+
+        return $suggestions;
     }
 
     // =========================================================================================================
@@ -573,6 +1095,9 @@ class Sales extends Trongate
             'invoice_enabled' => AppConfig::enabled('invoice_enable'),
             'currency_symbol' => AppConfig::get('currency_symbol', '₱'),
             'stock_names' => $this->stock_names(),
+            'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
+            'can_mail' => Sales_mail::from_settings()->configured(),
+            'email_receipt' => $this->email_receipt(),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {
@@ -609,10 +1134,14 @@ class Sales extends Trongate
         return $data;
     }
 
-    /** A receipt page's data: the engine's page plus the shop, the customer, the cashier and the barcode */
+    /**
+     * A printout's data: the engine's page plus the shop, the customer, the cashier, the barcode, and what the BIR,
+     * tablet, invoice, quote and work order layouts print besides (Sales::_load_sale_data / complete())
+     */
     private function receipt_data(array $page, array $sale, string $time, int $employee_id): array
     {
         $display = $this->register->display();
+        $shop = $this->register->shop;
         $employee = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $employee_id]) ?? ['first_name' => '', 'last_name' => ''];
         $customer = isset($page['customer_id']) ? $this->store->customer($page['customer_id']) : null;
         $stamp = strtotime($time) ?: time();
@@ -622,24 +1151,71 @@ class Sales extends Trongate
         $title = match (true) {
             str_contains($view, 'quote') => Lang::line('sales_quote'),
             str_contains($view, 'work_order') => Lang::line('sales_work_order'),
+            str_contains($view, 'tax_invoice') => Lang::line('sales_tax_invoice'),
             str_contains($view, 'invoice') => Lang::line('sales_invoice'),
             default => Lang::line('sales_receipt'),
         };
         $payments = [];
         $giftcard = false;
+        $only_check = false;
         foreach ($page['payments'] ?? [] as $i => $payment) {
             $shown = (string) ($page['display']['payments'][$i] ?? '');
-            $payments[] = ['type' => explode(':', (string) $payment['payment_type'])[0], 'amount' => (string) substr($shown, (int) strrpos($shown, ' ') + 1)];
-            $giftcard = $giftcard || str_starts_with((string) $payment['payment_type'], Payment::GIFT_CARD);
+            $type = (string) $payment['payment_type'];
+            $payments[] = [
+                'type' => explode(':', $type)[0],
+                'amount' => (string) substr($shown, (int) strrpos($shown, ' ') + 1), // negated, as the default receipt prints it
+                'paid' => $display->currency($payment['payment_amount']),          // as the BIR, tablet, quote and work order print it
+                'paid_negated' => $display->currency($payment['payment_amount']->neg(), $payment['payment_amount']->is_zero()),
+            ];
+            $giftcard = $giftcard || str_starts_with($type, Payment::GIFT_CARD);
+            $only_check = $only_check || $type === Lang::line('sales_check');
         }
         $taxes = [];
         foreach ($page['taxes'] ?? [] as $tax) {
-            $taxes[] = ['label' => $tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group'], 'amount' => $display->currency_tax($tax['sale_tax_amount'])];
+            $taxes[] = [
+                'label' => $tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group'],
+                'amount' => $display->currency_tax($tax['sale_tax_amount']),
+                'vatable' => $display->currency(($page['prediscount_subtotal'] ?? Num::zero())->sub($tax['sale_tax_amount'])), // C-013, as RadOSPOS
+            ];
+        }
+        $hsn = [];
+        if (AppConfig::get('include_hsn') === '1' || AppConfig::get('invoice_type') === 'tax_invoice') {
+            foreach ($page['lines'] as $line) {
+                $hsn[(int) $line['item_id']] ??= (string) ($this->store->item((int) $line['item_id'])['hsn_code'] ?? '');
+            }
         }
         $lines = [];
         foreach ($page['lines'] as $i => $line) {
-            $lines[] = $line + ['shown' => $page['display']['lines'][$i]];
+            $lines[] = $line + [
+                'shown' => $page['display']['lines'][$i],
+                'hsn_code' => $hsn[(int) $line['item_id']] ?? '',
+                'unit_after_discount' => $display->currency(Sales_print::unit_after_discount($line)),
+                'discount_shown' => (int) $line['discount_type'] === Line::FIXED ? $display->currency($line['discount']) : $display->decimals($line['discount']) . '%',
+            ];
         }
+        $template = AppConfig::get('receipt_template', 'receipt_default');
+        $vat_exempt = !empty($page['vat_exempt']) || Sales_print::was_vat_exempt($this->store, $shop, $sale_id, $customer);
+        $customer_name = $customer === null ? null : (!empty($customer['company_name']) ? (string) $customer['company_name'] : $customer['first_name'] . ' ' . $customer['last_name']);
+        $company_info = implode("\n", [AppConfig::get('address'), AppConfig::get('phone')]);
+        if (AppConfig::get('account_number') !== '') {
+            $company_info .= "\n" . Lang::line('sales_account_number') . ': ' . AppConfig::get('account_number');
+        }
+        if (AppConfig::get('tax_id') !== '') {
+            $company_info .= "\n" . Lang::line('sales_tax_id') . ': ' . AppConfig::get('tax_id');
+        }
+        $customer_info = '';
+        if ($customer !== null) {
+            $location = (!empty($customer['zip']) || !empty($customer['city'])) ? $customer['zip'] . ' ' . $customer['city'] . "\n" . $customer['state'] : '';
+            $customer_info = implode("\n", [$customer_name, (string) $customer['address_1'], $location]);
+            if (!empty($customer['account_number'])) {
+                $customer_info .= "\n" . Lang::line('sales_account_number') . ': ' . $customer['account_number'];
+            }
+            if ((string) ($customer['tax_id'] ?? '') !== '') {
+                $customer_info .= "\n" . Lang::line('sales_tax_id') . ': ' . $customer['tax_id'];
+            }
+        }
+        $email = $customer === null ? '' : (string) ($customer['email'] ?? '');
+        $amount_change = ($page['amount_change'] ?? null) instanceof Num ? $page['amount_change'] : Num::zero();
 
         return [
             'page' => $page,
@@ -653,27 +1229,117 @@ class Sales extends Trongate
             'logo' => AppConfig::get('company_logo'),
             'address' => AppConfig::get('address'),
             'phone' => AppConfig::get('phone'),
+            'company_info' => $company_info,
             'font_size' => (int) AppConfig::get('receipt_font_size', '12'),
             'time' => date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), $stamp),
+            'date' => date(AppConfig::get('dateformat', 'm/d/Y'), $stamp),
             'employee' => trim($employee['first_name'] . ' ' . mb_substr((string) $employee['last_name'], 0, 1)),
-            'customer' => $customer === null ? null : (!empty($customer['company_name']) ? (string) $customer['company_name'] : $customer['first_name'] . ' ' . $customer['last_name']),
+            'customer' => $customer_name,
+            'customer_info' => $customer_info,
+            'customer_email' => $email,
+            'comments' => (string) ($sale['comment'] ?? ''),
             'invoice_number' => $page['invoice_number'] ?? null,
             'quote_number' => $page['quote_number'] ?? null,
-            'work_order_number' => $page['work_order_number'] ?? null,
+            'work_order_number' => $page['work_order_number'] ?? ($sale['work_order_number'] ?? null),
             'lines' => $lines,
             'taxes' => $taxes,
             'payments' => $payments,
+            'only_check' => $only_check,
+            'amount_change' => $amount_change,
             'giftcard_balance' => $giftcard && ($page['cur_giftcard_value'] ?? null) instanceof Num ? $display->currency($page['cur_giftcard_value']) : null,
             'print_price_info' => ($page['print_price_info'] ?? true) !== false,
             'return_policy' => AppConfig::get('return_policy'),
+            'payment_message' => AppConfig::get('payment_message'),
+            'invoice_default_comments' => AppConfig::get('invoice_default_comments'),
+            'quote_default_comments' => AppConfig::get('quote_default_comments'),
+            'include_hsn' => AppConfig::get('include_hsn') === '1',
             'show_taxes' => AppConfig::enabled('receipt_show_taxes'),
             'show_total_discount' => AppConfig::enabled('receipt_show_total_discount'),
             'show_tax_ind' => AppConfig::enabled('receipt_show_tax_ind'),
             'show_description' => AppConfig::enabled('receipt_show_description'),
             'show_serialnumber' => AppConfig::enabled('receipt_show_serialnumber'),
             'barcode' => Code128::svg($number, max(30, min(120, (int) AppConfig::get('barcode_height', '50')))),
-            'template' => AppConfig::get('receipt_template', 'receipt_default'),
+            'template' => $template,
+            'units' => Sales_print::units($page['lines']),
+            'vat_exempt' => $vat_exempt,
+            'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
+            'bir_settings' => $template === 'receipt_bir' ? array_map(static fn (string $key): string => AppConfig::get($key), [
+                'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',
+                'provider_name' => 'provider_name', 'provider_address' => 'provider_address', 'provider_tin' => 'provider_tin',
+                'provider_accreditation' => 'provider_accreditation', 'provider_issue_date' => 'provider_issue_date',
+                'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no',
+            ]) : [],
+            'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
+            'can_send' => $email !== '' && Sales_mail::from_settings()->configured(),
         ];
+    }
+
+    /** The page of the sale just completed (kept in the session until another sale), if it is this sale */
+    private function fresh_receipt(int $sale_id): ?array
+    {
+        if (!isset($_SESSION[self::RECEIPT]) || !is_string($_SESSION[self::RECEIPT])) {
+            return null;
+        }
+        $saved = @unserialize($_SESSION[self::RECEIPT], ['allowed_classes' => [Num::class]]);
+
+        return is_array($saved) && (int) ($saved['page']['sale_id_num'] ?? 0) === $sale_id && $sale_id > 0 ? $saved : null;
+    }
+
+    /** Which document an engine page prints: invoice, tax_invoice, quote, work_order (an empty invoice type: invoice) */
+    private function document_kind(string $view): string
+    {
+        return match (true) {
+            str_contains($view, 'quote') => 'quote',
+            str_contains($view, 'work_order') => 'work_order',
+            str_contains($view, 'tax_invoice') => 'tax_invoice',
+            default => 'invoice',
+        };
+    }
+
+    private function not_found(): void
+    {
+        http_response_code(404);
+        $this->templates->radiance(['title' => Lang::line('sales_receipt'), 'view_module' => 'sales', 'view_file' => 'not_found']);
+    }
+
+    /**
+     * Sales::send_receipt / send_pdf: the printout to the customer's email, when the shop has email set up. The
+     * answer is a toast: sent to / not sent to <email>, or the customer has no email.
+     */
+    private function send_mail(string $type): void
+    {
+        $sale_id = $this->url_id() ?? 0;
+        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale === null) {
+            $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $fresh = $this->fresh_receipt($sale_id);
+        $page = $fresh !== null ? $fresh['page'] : $this->register->receipt($sale_id);
+        $data = $this->receipt_data($page, $sale, $fresh !== null ? $fresh['time'] : (string) $sale['sale_time'], $fresh !== null ? $this->person_id : (int) $sale['employee_id']);
+        $to = $data['customer_email'];
+        $mail = Sales_mail::from_settings();
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            $this->toast('danger', Lang::line($type === 'receipt' ? 'sales_receipt_no_email' : 'sales_invoice_no_email'));
+        } elseif (!$mail->configured()) {
+            $this->toast('danger', Lang::line('rpos_sales_mail_not_set_up'));
+        } else {
+            if ($type === 'receipt') {
+                $subject = Lang::line('sales_receipt');
+                $html = (string) $this->view('receipt_email', ['receipt' => $data], true);
+            } else {
+                $number = (string) ($data[$type . '_number'] ?? '');
+                $subject = Lang::line('sales_' . $type) . ' ' . $number;
+                $text = Sales_mail::invoice_text(AppConfig::get('invoice_email_message'), $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
+                $html = '<p>' . nl2br(rpos_e($text)) . '</p>' . (string) $this->view('document_email', ['receipt' => $data + ['kind' => $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type]], true);
+            }
+            $sent = $mail->send($to, $subject, $html);
+            $key = $type === 'receipt' ? ($sent ? 'sales_receipt_sent' : 'sales_receipt_unsent') : ($sent ? 'sales_' . $type . '_sent' : 'sales_' . $type . '_unsent');
+            $this->toast($sent ? 'success' : 'danger', Lang::line($key) . ' ' . $to);
+        }
+        header('HX-Reswap: none');
     }
 
     /** Sale_lib::get_register_mode_options() */
@@ -760,6 +1426,16 @@ class Sales extends Trongate
     private function can_change_price(): bool
     {
         return Grants::has($this->db, $this->person_id, 'items') && Grants::has($this->db, $this->person_id, 'sales_change_price');
+    }
+
+    /** Sale_lib::is_email_receipt() */
+    private function email_receipt(): bool
+    {
+        return match (AppConfig::get('email_receipt_check_behaviour')) {
+            'always' => true,
+            'never' => false,
+            default => ($_SESSION['rpos_sale_email_receipt'] ?? '') === 'true',
+        };
     }
 
     /** Sale_lib::is_print_after_sale() */

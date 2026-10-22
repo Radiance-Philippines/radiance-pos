@@ -74,11 +74,19 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
                     <button type="button" class="tw-btn tw-btn-sm <?php echo $touch_btn; ?> phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5" id="show_suspended_sales_button"
-                            hx-get="<?php echo rpos_url('sales/suspended'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_suspended_sales'); ?>"
+                            hx-get="<?php echo rpos_url('sales/suspended'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_suspended_sales'); ?>"
                             title="<?php echo rpos_t('sales_suspended_sales'); ?>">
                         <span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspended_sales'); ?>
                     </button>
                 </li>
+
+                <?php if ($can_takings) : ?>
+                    <li class="tw-float-right <?php echo $li; ?> phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
+                        <a href="<?php echo rpos_url('sales/manage'); ?>" class="tw-btn tw-btn-primary tw-btn-sm <?php echo $touch_btn; ?> phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5" id="sales_takings_button" title="<?php echo rpos_t('sales_takings'); ?>">
+                            <span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('sales_takings'); ?>
+                        </a>
+                    </li>
+                <?php endif; ?>
             </ul>
         </div>
     </form>
@@ -97,6 +105,17 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                            placeholder="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
                            hx-get="<?php echo rpos_url('sales/item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
+                </li>
+                <li class="tw-float-right <?php echo $li; ?>">
+                    <?php // RadOSPOS: the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
+                    <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
+                        rpos_url('items/view'),
+                        \Radiance\Lang::line('sales_new_item'),
+                        '<span class="glyphicon glyphicon-tag">&nbsp;</span>' . rpos_t('sales_new_item'),
+                        ['submit' => \Radiance\Lang::line('common_submit'), 'new' => \Radiance\Lang::line('common_new')],
+                        'button',
+                        'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg mobile:!tw-float-none ' . $touch_btn . ' phone:tw-inline-flex phone:tw-h-12 phone:tw-items-center'
+                    )); ?>
                 </li>
             </ul>
         </div>
@@ -294,12 +313,12 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
                         <button type="button" class="tw-btn tw-btn-info tw-btn-sm <?php echo $touch_btn; ?>" id="new_customer_button"
-                                hx-get="<?php echo rpos_url('sales/new_customer'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_new_customer'); ?>"
+                                hx-get="<?php echo rpos_url('sales/new_customer'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_new_customer'); ?>"
                                 title="<?php echo rpos_t('sales_new_customer'); ?>">
                             <span class="glyphicon glyphicon-user">&nbsp;</span><?php echo rpos_t('sales_new_customer'); ?>
                         </button>
                         <button type="button" class="tw-btn tw-btn-sm touch:tw-hidden" id="show_keyboard_help"
-                                hx-get="<?php echo rpos_url('sales/help'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_key_title'); ?>"
+                                hx-get="<?php echo rpos_url('sales/help'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_key_title'); ?>"
                                 title="<?php echo rpos_t('sales_key_title'); ?>">
                             <span class="glyphicon glyphicon-share-alt">&nbsp;</span><?php echo rpos_t('sales_key_help'); ?>
                         </button>
@@ -463,6 +482,15 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                                     <?php echo rpos_t('sales_print_after_sale'); ?>
                                 </label>
                             </div>
+                            <?php if ($customer !== null && $customer['email'] !== '' && $can_mail) : ?>
+                                <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
+                                    <label for="email_receipt" class="tw-relative tw-my-[10px] tw-block phone:tw-m-0 phone:tw-flex phone:tw-min-h-touch phone:tw-items-center phone:tw-gap-2">
+                                        <input type="checkbox" name="email_receipt" id="email_receipt" value="1" class="tw-absolute -tw-ml-5 phone:tw-static phone:tw-m-0 phone:tw-h-[22px] phone:tw-w-[22px]"<?php echo $email_receipt ? ' checked' : ''; ?>
+                                               hx-post="<?php echo rpos_url('sales/set_email_receipt'); ?>" hx-trigger="change" hx-swap="none" hx-vals='js:{email_receipt: document.getElementById("email_receipt").checked}'>
+                                        <?php echo rpos_t('sales_email_receipt'); ?>
+                                    </label>
+                                </div>
+                            <?php endif; ?>
                             <?php if ($mode === 'sale_work_order') : ?>
                                 <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
                                     <label for="price_work_orders" class="tw-relative tw-my-[10px] tw-block phone:tw-m-0 phone:tw-flex phone:tw-min-h-touch phone:tw-items-center phone:tw-gap-2">

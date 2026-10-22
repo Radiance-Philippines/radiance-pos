@@ -7,7 +7,7 @@
 $v = static fn (string $key): string => rpos_e($values[$key] ?? '');
 $field = 'tw-input tw-input-sm touch:tw-h-[44px] touch:tw-text-base';
 ?>
-<form id="rpos-customer-form" class="rpos-form" hx-post="<?php echo rpos_url('sales/save_customer'); ?>" hx-target="#rpos-dialog-body" hx-swap="innerHTML" autocomplete="off">
+<form id="rpos-customer-form" class="rpos-form" hx-post="<?php echo rpos_url('sales/save_customer'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" autocomplete="off">
     <?php if ($errors !== []) : ?>
         <div class="tw-alert tw-alert-danger tw-pr-[35px]" role="alert">
             <?php foreach ($errors as $error) : ?>

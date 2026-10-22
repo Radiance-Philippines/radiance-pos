@@ -1,0 +1,217 @@
+<?php
+require_once __DIR__ . '/../config/lib/Crypt.php';
+
+/**
+ * Sending a receipt or an invoice by email (RadOSPOS libraries/Email_lib.php: CodeIgniter's Email with the shop's
+ * Settings > System > Email values): HTML mail from the shop's email address and name, by the shop's protocol:
+ *   mail      PHP mail()
+ *   sendmail  the shop's mailpath (-oi -t)
+ *   smtp      the shop's SMTP host / port / user / password (decrypted with modules/config/lib/Crypt.php), ssl or
+ *             tls (STARTTLS), smtp_timeout
+ * Offered only when the shop has email set up (configured()): a sender address, and the protocol has what it needs.
+ * A capture transport (a callable) takes the place of sending: the tests use it, never real mail; a local shop's
+ * .env RPOS_MAIL_CAPTURE=<folder> writes each message there as a .eml file instead of sending it.
+ * No PDF: RadOSPOS attached the invoice as a PDF made with dompdf, which radiance-pos does not have; the invoice
+ * is in the mail itself (HTML).
+ */
+final class Sales_mail
+{
+    /** @var callable|null fn(array $message): bool */
+    private $transport;
+
+    /** @param array<string, string> $settings app_config values (email, company, protocol, mailpath, smtp_*) with smtp_pass in clear */
+    public function __construct(private array $settings, ?callable $transport = null)
+    {
+        $this->transport = $transport;
+    }
+
+    /** The shop's own settings; the capture folder of a local shop's .env replaces sending */
+    public static function from_settings(): self
+    {
+        $settings = [];
+        foreach (['email', 'company', 'protocol', 'mailpath', 'smtp_host', 'smtp_user', 'smtp_port', 'smtp_timeout', 'smtp_crypto'] as $key) {
+            $settings[$key] = \Radiance\AppConfig::get($key);
+        }
+        $stored = \Radiance\AppConfig::get('smtp_pass');
+        $settings['smtp_pass'] = $stored === '' ? '' : (string) (\RposConfig\Crypt::decrypt($stored, \RposConfig\Crypt::key()) ?? '');
+        $capture = (string) ($GLOBALS['rpos_env']['RPOS_MAIL_CAPTURE'] ?? '');
+        $transport = null;
+        if ($capture !== '') {
+            $transport = static function (array $message) use ($capture): bool {
+                if (!is_dir($capture) && !@mkdir($capture, 0700, true)) {
+                    return false;
+                }
+
+                return file_put_contents($capture . '/' . date('Ymd-His') . '-' . bin2hex(random_bytes(3)) . '.eml', $message['headers'] . "\r\n\r\n" . $message['body']) !== false;
+            };
+        }
+
+        return new self($settings, $transport);
+    }
+
+    /** The shop can send mail: a sender address, and what the protocol needs */
+    public function configured(): bool
+    {
+        if (!filter_var($this->settings['email'] ?? '', FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+        if ($this->transport !== null) {
+            return true;
+        }
+
+        return match ($this->settings['protocol'] ?? 'mail') {
+            'smtp' => trim($this->settings['smtp_host'] ?? '') !== '' && (int) ($this->settings['smtp_port'] ?? 0) > 0,
+            'sendmail' => self::runnable((string) ($this->settings['mailpath'] ?? '')),
+            default => function_exists('mail') && self::runnable((string) ini_get('sendmail_path')),
+        };
+    }
+
+    /** A command line's program can be run ("/usr/sbin/sendmail -t -i") */
+    private static function runnable(string $command): bool
+    {
+        $program = strtok(trim($command), ' ');
+
+        return $program !== false && $program !== '' && is_file($program) && is_executable($program);
+    }
+
+    /**
+     * The mail as it is sent: headers (From the shop, To, Subject, HTML in UTF-8) and the body. Line breaks in the
+     * address, name and subject are dropped, so nothing can add a header.
+     * @return array{to: string, subject: string, headers: string, body: string}
+     */
+    public function message(string $to, string $subject, string $html): array
+    {
+        $clean = static fn (string $s): string => trim(str_replace(["\r", "\n"], ' ', $s));
+        $encode = static fn (string $s): string => preg_match('/[^\x20-\x7e]/', $s) ? '=?UTF-8?B?' . base64_encode($s) . '?=' : $s;
+        $from = $clean((string) $this->settings['email']);
+        $name = str_replace('"', '', $clean((string) ($this->settings['company'] ?? '')));
+        $to = $clean($to);
+        $subject = $clean($subject);
+        $headers = implode("\r\n", [
+            'Date: ' . date('r'),
+            'From: ' . ($name !== '' ? $encode($name) . ' ' : '') . '<' . $from . '>',
+            'To: <' . $to . '>',
+            'Subject: ' . $encode($subject),
+            'Message-ID: <' . bin2hex(random_bytes(8)) . '@' . (explode('@', $from)[1] ?? 'localhost') . '>',
+            'MIME-Version: 1.0',
+            'Content-Type: text/html; charset=UTF-8',
+            'Content-Transfer-Encoding: base64',
+            'User-Agent: OSPOS',
+        ]);
+
+        return ['to' => $to, 'subject' => $subject, 'headers' => $headers, 'body' => rtrim(chunk_split(base64_encode($html), 76, "\r\n"))];
+    }
+
+    /** Email_lib::sendEmail(): true when the mail was handed over */
+    public function send(string $to, string $subject, string $html): bool
+    {
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL) || !$this->configured()) {
+            return false;
+        }
+        $message = $this->message($to, $subject, $html);
+        try {
+            if ($this->transport !== null) {
+                return (bool) ($this->transport)($message);
+            }
+
+            return match ($this->settings['protocol'] ?? 'mail') {
+                'smtp' => $this->smtp($message),
+                'sendmail' => $this->sendmail($message),
+                default => $this->php_mail($message),
+            };
+        } catch (\Throwable $e) {
+            error_log('radiance-pos mail: ' . $e->getMessage());
+
+            return false;
+        }
+    }
+
+    private function php_mail(array $message): bool
+    {
+        // mail() takes To and Subject apart, and the other headers
+        $headers = preg_replace('/^(To|Subject): .*\r\n/m', '', $message['headers'] . "\r\n");
+
+        return mail($message['to'], $this->header_value($message['headers'], 'Subject'), $message['body'], rtrim((string) $headers));
+    }
+
+    private function sendmail(array $message): bool
+    {
+        $pipe = @popen(trim((string) $this->settings['mailpath']) . ' -oi -t', 'w');
+        if ($pipe === false) {
+            return false;
+        }
+        fwrite($pipe, $message['headers'] . "\r\n\r\n" . $message['body'] . "\r\n");
+
+        return pclose($pipe) === 0;
+    }
+
+    private function smtp(array $message): bool
+    {
+        $host = trim((string) $this->settings['smtp_host']);
+        $port = (int) $this->settings['smtp_port'];
+        $timeout = max(1, (int) ($this->settings['smtp_timeout'] ?? 5));
+        $crypto = (string) ($this->settings['smtp_crypto'] ?? '');
+        $socket = @stream_socket_client(($crypto === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port, $errno, $error, $timeout);
+        if ($socket === false) {
+            error_log('radiance-pos mail: ' . $error);
+
+            return false;
+        }
+        stream_set_timeout($socket, $timeout);
+        $say = static function (?string $line, int $expect) use ($socket): bool {
+            if ($line !== null) {
+                fwrite($socket, $line . "\r\n");
+            }
+            $reply = '';
+            while (($row = fgets($socket, 515)) !== false) {
+                $reply .= $row;
+                if (strlen($row) < 4 || $row[3] !== '-') {
+                    break;
+                }
+            }
+
+            return (int) substr($reply, 0, 3) === $expect;
+        };
+        $me = gethostname() ?: 'localhost';
+        $ok = $say(null, 220) && $say('EHLO ' . $me, 250);
+        if ($ok && $crypto === 'tls') {
+            $ok = $say('STARTTLS', 220) && stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT) && $say('EHLO ' . $me, 250);
+        }
+        if ($ok && ($this->settings['smtp_user'] ?? '') !== '') {
+            $ok = $say('AUTH LOGIN', 334) && $say(base64_encode((string) $this->settings['smtp_user']), 334) && $say(base64_encode((string) $this->settings['smtp_pass']), 235);
+        }
+        $ok = $ok && $say('MAIL FROM:<' . $this->settings['email'] . '>', 250) && $say('RCPT TO:<' . $message['to'] . '>', 250) && $say('DATA', 354);
+        if ($ok) {
+            // a line starting with a dot is doubled (RFC 5321 4.5.2)
+            $data = preg_replace('/^\./m', '..', $message['headers'] . "\r\n\r\n" . $message['body']);
+            $ok = $say($data . "\r\n.", 250);
+        }
+        $say('QUIT', 221);
+        fclose($socket);
+
+        return $ok;
+    }
+
+    private function header_value(string $headers, string $name): string
+    {
+        return preg_match('/^' . preg_quote($name, '/') . ': (.*)$/m', $headers, $m) ? trim($m[1]) : '';
+    }
+
+    /**
+     * The invoice mail's text (Settings > invoice_email_message) with OSPOS's tokens for it: {ISEQ} the invoice
+     * number, {CO} "POS n", {CU} the customer's name; other tokens are left out
+     */
+    public static function invoice_text(string $text, ?string $invoice_number, int $sale_id, string $customer): string
+    {
+        return (string) preg_replace_callback('/\{([^\s\{\}:]+)(?::([^\s\{\}:]+))?\}/', static function (array $m) use ($invoice_number, $sale_id, $customer): string {
+            $value = match ($m[1]) {
+                'ISEQ' => (string) $invoice_number,
+                'CO' => 'POS ' . $sale_id,
+                'CU' => $customer,
+                default => '',
+            };
+
+            return !empty($m[2]) ? str_pad($value, (int) $m[2], '0', STR_PAD_LEFT) : $value;
+        }, $text);
+    }
+}
