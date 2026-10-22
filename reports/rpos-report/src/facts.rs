@@ -132,6 +132,9 @@ pub struct Kinds {
     pub sales_taxes: bool,
     pub payments: bool,
     pub dashboard: bool,
+    /// the report adds its lines and sales only per day, location, sale status and type (no item, customer or
+    /// employee): from the roll-ups it reads rollup_totals and the sale counts added up, a few rows per day
+    pub coarse: bool,
 }
 
 impl Kinds {
@@ -147,7 +150,16 @@ impl Kinds {
     }
 
     pub fn all() -> Kinds {
-        Kinds { lines: true, sales: true, discounts: true, taxes: true, sales_taxes: true, payments: true, dashboard: true }
+        Kinds {
+            lines: true,
+            sales: true,
+            discounts: true,
+            taxes: true,
+            sales_taxes: true,
+            payments: true,
+            dashboard: true,
+            coarse: false,
+        }
     }
 }
 
@@ -448,6 +460,36 @@ impl Facts {
         self.pay_sales.extend(o.pay_sales);
         self.payments.extend(o.payments);
         self.dashboard.extend(o.dashboard);
+    }
+
+    /// The line facts added up per location, sale status and type only (what a rollup_totals row holds), in key
+    /// order; item, customer and employee are 0 / None and `first` is the first of their first lines
+    pub fn totals(&self) -> Vec<LineFact> {
+        let mut t: BTreeMap<(i64, i64, i64), LineFact> = BTreeMap::new();
+        for l in &self.lines {
+            match t.entry((l.location, l.status, l.sale_type)) {
+                std::collections::btree_map::Entry::Vacant(v) => {
+                    let mut x = l.clone();
+                    x.item_id = 0;
+                    x.customer_id = None;
+                    x.employee_id = 0;
+                    v.insert(x);
+                }
+                std::collections::btree_map::Entry::Occupied(mut o) => {
+                    let e = o.get_mut();
+                    e.n += l.n;
+                    addd(&mut e.sp, l.sp);
+                    addo(&mut e.tax, l.tax);
+                    addo(&mut e.adj, l.adj);
+                    addd(&mut e.cost, l.cost);
+                    addd(&mut e.qty, l.qty);
+                    if l.first < e.first {
+                        e.first = l.first;
+                    }
+                }
+            }
+        }
+        t.into_values().collect()
     }
 
     /// The facts added up per key (what a roll-up row holds): `day` keeps the lines' day (a day's roll-up) or takes

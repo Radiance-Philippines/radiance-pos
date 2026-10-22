@@ -112,7 +112,7 @@ fn main() {
     let db = db.unwrap_or_else(|| die(2, &format!("--db is required\n{}", usage())));
     if report == "rollup" {
         // the roll-up builder (the shop's nightly job): closed days, then closed months
-        let today = today.unwrap_or_else(|| local_today());
+        let today = today.unwrap_or_else(|| shop_today(&db));
         if !rpos_report::db::valid_date_text(&today) {
             die(2, &format!("--today must be YYYY-MM-DD, not {}", today));
         }
@@ -171,10 +171,18 @@ fn main() {
     }
 }
 
-/// Today's date on this machine's clock (TZ decides; the nightly job passes --today in the shop's zone)
-fn local_today() -> String {
-    let out = std::process::Command::new("date").arg("+%Y-%m-%d").output();
-    match out {
+/// Today in the shop's time zone (app_config timezone, as OSPOS sets PHP's zone), from the host's zoneinfo
+fn shop_today(db: &str) -> String {
+    let tz = rpos_report::db::open(db)
+        .ok()
+        .and_then(|c| c.query_row("SELECT value FROM app_config WHERE key = 'timezone'", [], |r| r.get::<_, String>(0)).ok())
+        .filter(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_alphanumeric() || "/_+-".contains(c)));
+    let mut cmd = std::process::Command::new("date");
+    cmd.arg("+%Y-%m-%d");
+    if let Some(tz) = tz {
+        cmd.env("TZ", tz);
+    }
+    match cmd.output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).trim().to_string(),
         _ => die(2, "--today is required (no date command)"),
     }

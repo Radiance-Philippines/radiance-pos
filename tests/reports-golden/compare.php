@@ -24,6 +24,8 @@ require __DIR__ . '/../../core/autoload.php';
 use Radiance\Reports;
 
 $opts = getopt('', array('dataset:', 'db:', 'bin:', 'filter:', 'verbose', 'results', 'fixtures:'));
+$recorded_with = array();
+$recorded_env = '?';
 $dataset = $opts['dataset'] ?? '';
 if (!preg_match('/^[a-z0-9_]+$/', $dataset)) {
     fwrite(STDERR, "usage: compare.php --dataset=pgt [--db=pos.sqlite] [--bin=rpos-report] [--filter=text] [--verbose] [--results]\n");
@@ -385,10 +387,32 @@ function match_rows(Cmp $c, string $label, array $shown, array $engine, array $c
 }
 
 /** The figures a summary shows against the engine summary */
-function compare_summary(Cmp $c, array $display, ?array $engine, array $cols): bool
+function compare_summary(Cmp $c, array $display, ?array $engine, array $cols, ?array $after = null): bool
 {
     $ok = true;
     $colmap = col_map($cols);
+    // RadOSPOS 17ace1a: the "After tax" figure under the Profit total (html '' = not shown); a fixture recorded by a
+    // RadOSPOS without it has null here and nothing to compare
+    if ($after !== null) {
+        $e = $engine['profit_after_tax'] ?? null;
+        $html = (string) ($after['html'] ?? '');
+        if ($html === '') {
+            if ($e !== null) {
+                $c->diff('summary.profit_after_tax', '(not shown)', $e);
+                $ok = false;
+            }
+        } elseif (!isset($colmap['profit_after_tax'])) {
+            $c->diff('summary.profit_after_tax', $html, '(no such column)');
+            $ok = false;
+        } else {
+            $text = html_entity_decode(strip_tags($html), ENT_QUOTES, 'UTF-8');
+            $label = (string) ($after['label'] ?? '');
+            if ($label !== '' && strpos($text, $label . ' ') === 0) {
+                $text = substr($text, strlen($label) + 1);
+            }
+            $ok = $c->cell('summary.profit_after_tax', $colmap['profit_after_tax'], $text, $e) && $ok;
+        }
+    }
     foreach ($display as $k => $v) {
         if (!isset($colmap[$k])) {
             $c->diff("summary.$k", $v, '(no such column)');
@@ -462,6 +486,10 @@ foreach ($runs as $n => $run) {
         continue;
     }
     $fx = json_decode(gzdecode((string) file_get_contents($file)), true);
+    // which RadOSPOS recorded it (a report whose OSPOS code changed is recorded again; the others keep theirs)
+    $src = $fx['recorded_from'] ?? array();
+    $recorded_with[substr((string) ($src['ospos_commit'] ?? '?'), 0, 7)][$report] = true;
+    $recorded_env = 'PHP ' . ($src['php'] ?? '?') . ', ' . ($src['database'] ?? '?');
     $config = $fx['config'] ?? array();
     date_default_timezone_set($config['timezone'] ?: 'UTC');
     $c = new Cmp($config);
@@ -565,7 +593,7 @@ foreach ($runs as $n => $run) {
                     }
                 }
             }
-            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'], $engine['summary_columns']) && $ok;
+            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'], $engine['summary_columns'], $fx['display']['profit_after_tax'] ?? null) && $ok;
             foreach (($calls['getSummaryData'] ?? array()) as $k => $v) {
                 $ok = $c->exact_cell("summary.$k", $v, $engine['summary']['_exact'][$k] ?? null) && $ok;
             }
@@ -654,7 +682,7 @@ foreach ($runs as $n => $run) {
                     }
                 }
             }
-            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'], $engine['summary_columns']) && $ok;
+            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'], $engine['summary_columns'], $fx['display']['profit_after_tax'] ?? null) && $ok;
         } else {
             $model = $calls['getData'] ?? array();
             $pairs = match_rows($c, 'rows', $vars['data'], $engine['rows'], $cols, array(), is_array($model) ? array_values($model) : array());
@@ -681,7 +709,7 @@ foreach ($runs as $n => $run) {
                     }
                 }
             }
-            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'] ?? array(), $engine['summary_columns'] ?? array()) && $ok;
+            $ok = compare_summary($c, $fx['display']['summary'] ?? array(), $engine['summary'] ?? array(), $engine['summary_columns'] ?? array(), $fx['display']['profit_after_tax'] ?? null) && $ok;
             $summary_raw = $calls['getSummaryData'] ?? null;
             if ($report === 'summary_dashboards' && is_array($summary_raw)) {
                 $summary_raw = $summary_raw[0] ?? array();
@@ -745,7 +773,12 @@ echo "details: $fix_dir/compare-report.json\n";
 
 if (isset($opts['results'])) {
     $md = "# Report golden master: $dataset\n\n";
-    $md .= "rpos-report against RadOSPOS (" . ($fx['recorded_from']['ospos_commit'] ?? '?') . ", PHP " . ($fx['recorded_from']['php'] ?? '?') . ', ' . ($fx['recorded_from']['database'] ?? '?') . ") on the same shop, " . date('Y-m-d') . ".\n";
+    $with = array();
+    ksort($recorded_with);
+    foreach ($recorded_with as $commit => $reports) {
+        $with[] = "$commit (" . count($reports) . ' reports: ' . implode(', ', array_keys($reports)) . ')';
+    }
+    $md .= "rpos-report against RadOSPOS " . implode('; ', $with) . ", $recorded_env, on the same shop, " . date('Y-m-d') . ".\n";
     $md .= "Counts only (the fixtures hold client data and stay outside git). figures = displayed numbers compared, exact = model values compared, texts = displayed texts and dates, xss = texts the OSPOS page shows altered by its xss_clean (a tab as a space, a percent sign cut) where the model text equals the engine text, pays = payment lists of multi-payment sales with the same payments in another order (MariaDB concatenates them in the order of its unstable filesort), ties = runs where OSPOS ordered equal sort keys its own way (rows matched by content), OSPOS! = OSPOS failed and the engine answered, both! = both refused, DIFF = differences.\n\n";
     $md .= implode("\n", $lines) . "\n";
     file_put_contents(__DIR__ . "/RESULTS-$dataset.md", $md);

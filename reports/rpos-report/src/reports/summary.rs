@@ -64,10 +64,21 @@ impl Base {
     }
 }
 
-/// The five summary figures as OSPOS's summary shows them (every one through to_currency)
+/// The five summary figures as OSPOS's summary shows them (every one through to_currency), and the smaller "After
+/// tax" figure RadOSPOS 17ace1a shows under the profit
 pub fn summary_cols(ctx: &Ctx) -> Vec<Col> {
     let c = ctx.cols();
-    vec![c.money("subtotal"), c.money("tax"), c.money("total"), c.money("cost"), c.money("profit")]
+    vec![c.money("subtotal"), c.money("tax"), c.money("total"), c.money("cost"), c.money("profit"), c.money("profit_after_tax")]
+}
+
+/// RadOSPOS 17ace1a (helpers/report_helper.php report_profit_after_tax_html): the summary's profit less its tax,
+/// as `to_currency(bcsub(profit, tax, 4))` (bcmath cuts after 4 decimals, then ICU rounds half even); null where
+/// the page shows nothing (the profit or the tax is NULL: a report without rows)
+pub fn put_after_tax(row: &mut Row, profit: Option<Dec>, tax: Option<Dec>, d: u32) {
+    match (profit, tax) {
+        (Some(p), Some(t)) => row.dec("profit_after_tax", Some(p.sub(t).trunc(4)), d),
+        _ => row.null("profit_after_tax"),
+    }
 }
 
 pub fn put_summary(ctx: &Ctx, rep: &mut Report, f: &Figures) {
@@ -78,6 +89,7 @@ pub fn put_summary(ctx: &Ctx, rep: &mut Report, f: &Figures) {
     row.dec("total", f.total, d);
     row.dec("cost", f.cost, d);
     row.dec("profit", f.profit, d);
+    put_after_tax(&mut row, f.profit, Some(f.tax), d);
     rep.summary = Some(row.to_json());
     rep.summary_columns = summary_cols(ctx);
     rep.raw_summary = raw_figures(f);
@@ -130,7 +142,8 @@ struct Group {
 }
 
 pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
-    let kinds = Kinds { lines: true, sales: true, ..Kinds::default() };
+    // sales by day add only per day, location, status and type
+    let kinds = Kinds { lines: true, sales: true, coarse: report == "summary_sales", ..Kinds::default() };
     let b = base_kinds(ctx, kinds, report == "summary_sales", &Where::Common)?;
     let items = sales::items(ctx.conn)?;
     let people = sales::people(ctx.conn)?;

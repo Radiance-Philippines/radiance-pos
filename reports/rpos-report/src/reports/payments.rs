@@ -36,7 +36,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         // page fails (graphical payments report with a location)
         return Err("OSPOS cannot run the payments report for one location: its query names sales_items.item_location without joining sales_items (Unknown column)".into());
     }
-    let b = summary::base_kinds(ctx, Kinds { lines: true, payments: true, ..Kinds::default() }, false, &Where::Common)?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, payments: true, coarse: true, ..Kinds::default() }, false, &Where::Common)?;
     let d = ctx.cfg.currency_decimals;
     let sale_type = ctx.sale_type();
 

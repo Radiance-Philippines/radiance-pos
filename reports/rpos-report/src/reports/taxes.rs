@@ -36,7 +36,7 @@ fn add(a: &mut Option<Dec>, v: Option<Dec>) {
 /// discount, else q x p - d (OSPOS's own CASEs differ there). Both are linear in the row, so the sums per exact
 /// percent (the facts) give the same figures.
 pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_kinds(ctx, Kinds { lines: true, taxes: true, ..Kinds::default() }, false, &Where::Completed)?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, taxes: true, coarse: true, ..Kinds::default() }, false, &Where::Completed)?;
     let d = ctx.cfg.currency_decimals;
     let hundred = Dec::new(100, 0);
     let mut groups: Vec<TaxGroup> = Vec::new();
@@ -128,7 +128,7 @@ struct SalesTaxGroup {
 
 /// Per reporting authority, jurisdiction and tax category: the sum of the sales' tax amounts (sales_taxes)
 pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_kinds(ctx, Kinds { lines: true, sales_taxes: true, ..Kinds::default() }, false, &Where::Completed)?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, sales_taxes: true, coarse: true, ..Kinds::default() }, false, &Where::Completed)?;
     // the tax categories and jurisdictions the sales taxes join to (INNER JOINs)
     let mut categories: HashMap<i64, Option<String>> = HashMap::default();
     ctx.each("SELECT tax_category_id, tax_category FROM tax_categories", |r| {

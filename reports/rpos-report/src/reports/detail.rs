@@ -419,6 +419,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     srow.dec("total", total.2, d);
     srow.dec("cost", total.3, d);
     srow.dec("profit", total.4, d);
+    super::summary::put_after_tax(&mut srow, total.4, total.1, d);
     rep.summary = Some(srow.to_json());
     rep.summary_columns = super::summary::summary_cols(ctx);
     Ok(rep)
@@ -562,6 +563,7 @@ pub fn specific_supplier(ctx: &Ctx) -> Result<Report, String> {
     srow.dec("total", total.2, d);
     srow.dec("cost", total.3, d);
     srow.dec("profit", total.4, d);
+    super::summary::put_after_tax(&mut srow, total.4, total.1, d);
     rep.summary = Some(srow.to_json());
     rep.summary_columns = super::summary::summary_cols(ctx);
     let _ = Num::Int(0);

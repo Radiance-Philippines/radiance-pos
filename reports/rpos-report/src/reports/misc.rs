@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 /// is SUM(discount) for fixed discounts and SUM(unit price) x discount / 100 for percent discounts (OSPOS ignores
 /// the quantity there).
 pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_kinds(ctx, Kinds { lines: true, discounts: true, ..Kinds::default() }, false, &Where::Common)?;
+    let b = summary::base_kinds(ctx, Kinds { lines: true, discounts: true, coarse: true, ..Kinds::default() }, false, &Where::Common)?;
     let dt = ctx.p.str_or("discount_type", "0");
     let fixed = match dt.trim() {
         "1" => true,

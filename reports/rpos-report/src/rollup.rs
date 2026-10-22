@@ -4,9 +4,10 @@
 //! (today, a day changed since it was built, a day not built yet) live. Roll-up rows hold the same facts the live
 //! report adds up (src/facts.rs), so the answer is the same byte for byte; `--no-rollup` reads everything live.
 //!
-//! The builder (`rpos-report rollup --db <file>`) builds every closed day that is dirty or not built yet, one day
-//! per write transaction (BEGIN IMMEDIATE) with a short pause between days (DECISIONS.md: bulk writes never hold a
-//! cashier), then every closed month whose days are all built and clean, from those days.
+//! The builder (`rpos-report rollup --db <file>`) builds every closed day that is dirty or not built yet, then every
+//! closed month whose days are all built and clean, from those days. It reads a day, then writes it in transactions
+//! of at most 200 rows (BEGIN IMMEDIATE) with a 20 ms pause after each (DECISIONS.md: bulk writes never hold a
+//! cashier); a period counts as built only in its last transaction.
 
 use crate::db::{add_days, Config, Range};
 use crate::dec::Dec;
@@ -16,24 +17,37 @@ use crate::facts::{
 };
 use crate::sales;
 use crate::FxMap as HashMap;
+use rusqlite::types::Value;
 use rusqlite::{params, Connection, OpenFlags};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::Duration;
 
 /// The layout of the roll-up rows this engine writes and reads
-pub const LAYOUT: &str = "1";
+pub const LAYOUT: &str = "2";
+
+/// Rows per write transaction (DECISIONS.md: bulk writes commit about 200 rows, then pause about 20 ms)
+const BATCH: usize = 200;
 
 fn e(err: rusqlite::Error) -> String {
     err.to_string()
 }
 
+/// Does the file have this engine's roll-up tables (migrations/0002, rollup_totals included)?
+fn has_tables(conn: &Connection) -> Result<bool, String> {
+    let n: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('rollup_meta', 'rollup_totals')",
+            [],
+            |r| r.get(0),
+        )
+        .map_err(e)?;
+    Ok(n == 2)
+}
+
 /// Are the roll-ups there and built the way this report would add (same layout, same currency decimals)?
 pub fn usable(conn: &Connection, cfg: &Config) -> Result<bool, String> {
-    let has: i64 = conn
-        .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rollup_meta'", [], |r| r.get(0))
-        .map_err(e)?;
-    if has == 0 {
+    if !has_tables(conn)? {
         return Ok(false);
     }
     let meta = read_meta(conn)?;
@@ -176,7 +190,33 @@ pub fn read(conn: &Connection, periods: &[String], kinds: Kinds, decimals: u32) 
         }
         Ok(())
     };
-    if kinds.lines {
+    if kinds.lines && kinds.coarse {
+        each(
+            &format!(
+                "SELECT period, location, status, sale_type, n, sp, tax, tax_n, adj, adj_n, cost, qty, first_sale
+                 FROM rollup_totals WHERE period IN ({inlist})"
+            ),
+            &mut |r| {
+                f.lines.push(LineFact {
+                    day: day(r.get(0)?),
+                    location: r.get(1)?,
+                    status: r.get(2)?,
+                    sale_type: r.get(3)?,
+                    item_id: 0,
+                    customer_id: None,
+                    employee_id: 0,
+                    n: r.get(4)?,
+                    sp: d(r.get(5)?, 5),
+                    tax: if r.get::<_, i64>(7)? > 0 { Some(d(r.get(6)?, decimals)) } else { None },
+                    adj: if r.get::<_, i64>(9)? > 0 { Some(d(r.get(8)?, 2)) } else { None },
+                    cost: d(r.get(10)?, 5),
+                    qty: d(r.get(11)?, 3),
+                    first: (r.get(12)?, 0, 0),
+                });
+                Ok(())
+            },
+        )?;
+    } else if kinds.lines {
         each(
             &format!(
                 "SELECT period, location, status, sale_type, item_id, customer_id, employee_id, n, sp, tax, tax_n, adj, adj_n,
@@ -204,10 +244,19 @@ pub fn read(conn: &Connection, periods: &[String], kinds: Kinds, decimals: u32) 
         )?;
     }
     if kinds.sales {
-        each(
-            &format!(
+        // coarse: the counts added up over customers and employees (a sale has one of each, so the sum is exact)
+        let sql = if kinds.coarse {
+            format!(
+                "SELECT period, location, status, sale_type, NULL, 0, SUM(n_sales) FROM rollup_sales WHERE period IN ({inlist})
+                 GROUP BY period, location, status, sale_type"
+            )
+        } else {
+            format!(
                 "SELECT period, location, status, sale_type, customer_id, employee_id, n_sales FROM rollup_sales WHERE period IN ({inlist})"
-            ),
+            )
+        };
+        each(
+            &sql,
             &mut |r| {
                 f.sales.push(SaleFact {
                     day: day(r.get(0)?),
@@ -402,164 +451,199 @@ pub fn open_rw(path: &str) -> Result<Connection, String> {
     Ok(conn)
 }
 
-fn write_facts(tx: &Connection, period: &str, f: &Facts, decimals: u32) -> Result<(), String> {
+/// One statement of a roll-up write
+type Op = (&'static str, Vec<Value>);
+
+fn v<T: Into<Value>>(x: T) -> Value {
+    x.into()
+}
+
+/// The statements that replace a period's roll-up rows: the deletes, then one insert per fact
+fn fact_ops(period: &str, f: &Facts, decimals: u32) -> Result<Vec<Op>, String> {
+    let mut ops: Vec<Op> = Vec::new();
     for t in [
-        "rollup_lines",
-        "rollup_sales",
-        "rollup_discounts",
-        "rollup_tax_groups",
-        "rollup_tax_rates",
-        "rollup_sales_taxes",
-        "rollup_pay_sales",
-        "rollup_payments",
-        "rollup_dashboard",
+        "DELETE FROM rollup_lines WHERE period = ?1",
+        "DELETE FROM rollup_totals WHERE period = ?1",
+        "DELETE FROM rollup_sales WHERE period = ?1",
+        "DELETE FROM rollup_discounts WHERE period = ?1",
+        "DELETE FROM rollup_tax_groups WHERE period = ?1",
+        "DELETE FROM rollup_tax_rates WHERE period = ?1",
+        "DELETE FROM rollup_sales_taxes WHERE period = ?1",
+        "DELETE FROM rollup_pay_sales WHERE period = ?1",
+        "DELETE FROM rollup_payments WHERE period = ?1",
+        "DELETE FROM rollup_dashboard WHERE period = ?1",
     ] {
-        tx.execute(&format!("DELETE FROM {t} WHERE period = ?1"), [period]).map_err(e)?;
+        ops.push((t, vec![v(period.to_string())]));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_lines (period, location, status, sale_type, item_id, customer_id, employee_id, n, sp, tax, tax_n,
-                 adj, adj_n, cost, qty, first_sale, first_item, first_line) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
-            )
-            .map_err(e)?;
-        for l in &f.lines {
-            st.execute(params![
-                period,
-                l.location,
-                l.status,
-                l.sale_type,
-                l.item_id,
-                l.customer_id,
-                l.employee_id,
-                l.n,
-                int(l.sp, 5)?,
-                int(l.tax.unwrap_or(Dec::zero()), decimals)?,
-                l.tax.is_some() as i64,
-                int(l.adj.unwrap_or(Dec::zero()), 2)?,
-                l.adj.is_some() as i64,
-                int(l.cost, 5)?,
-                int(l.qty, 3)?,
-                l.first.0,
-                l.first.1,
-                l.first.2
-            ])
-            .map_err(e)?;
-        }
+    let p = || v(period.to_string());
+    for l in &f.lines {
+        ops.push((
+            "INSERT INTO rollup_lines (period, location, status, sale_type, item_id, customer_id, employee_id, n, sp, tax, tax_n,
+             adj, adj_n, cost, qty, first_sale, first_item, first_line) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
+            vec![
+                p(),
+                v(l.location),
+                v(l.status),
+                v(l.sale_type),
+                v(l.item_id),
+                v(l.customer_id),
+                v(l.employee_id),
+                v(l.n),
+                v(int(l.sp, 5)?),
+                v(int(l.tax.unwrap_or(Dec::zero()), decimals)?),
+                v(l.tax.is_some() as i64),
+                v(int(l.adj.unwrap_or(Dec::zero()), 2)?),
+                v(l.adj.is_some() as i64),
+                v(int(l.cost, 5)?),
+                v(int(l.qty, 3)?),
+                v(l.first.0),
+                v(l.first.1),
+                v(l.first.2),
+            ],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_sales (period, location, status, sale_type, customer_id, employee_id, n_sales) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            )
-            .map_err(e)?;
-        for s in &f.sales {
-            st.execute(params![period, s.location, s.status, s.sale_type, s.customer_id, s.employee_id, s.n]).map_err(e)?;
-        }
+    for l in f.totals() {
+        ops.push((
+            "INSERT INTO rollup_totals (period, location, status, sale_type, n, sp, tax, tax_n, adj, adj_n, cost, qty, first_sale)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+            vec![
+                p(),
+                v(l.location),
+                v(l.status),
+                v(l.sale_type),
+                v(l.n),
+                v(int(l.sp, 5)?),
+                v(int(l.tax.unwrap_or(Dec::zero()), decimals)?),
+                v(l.tax.is_some() as i64),
+                v(int(l.adj.unwrap_or(Dec::zero()), 2)?),
+                v(l.adj.is_some() as i64),
+                v(int(l.cost, 5)?),
+                v(int(l.qty, 3)?),
+                v(l.first.0),
+            ],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_discounts (period, location, status, sale_type, discount_type, discount, n, sum_discount, sum_price)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )
-            .map_err(e)?;
-        for x in &f.discounts {
-            st.execute(params![
-                period,
-                x.location,
-                x.status,
-                x.sale_type,
-                x.discount_type,
-                int(x.discount, 2)?,
-                x.n,
-                int(x.sum_discount, 2)?,
-                int(x.sum_price, 2)?
-            ])
-            .map_err(e)?;
-        }
+    for s in &f.sales {
+        ops.push((
+            "INSERT INTO rollup_sales (period, location, status, sale_type, customer_id, employee_id, n_sales) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            vec![p(), v(s.location), v(s.status), v(s.sale_type), v(s.customer_id), v(s.employee_id), v(s.n)],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_tax_groups (period, ptext, n_sales, first_sale, first_item, first_line, first_name) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            )
-            .map_err(e)?;
-        for g in &f.tax_groups {
-            st.execute(params![period, g.ptext, g.n_sales, g.first.0, g.first.1, g.first.2, g.name]).map_err(e)?;
-        }
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_tax_rates (period, ptext, percent, n, sum_a, sum_b, sum_tax) VALUES (?1,?2,?3,?4,?5,?6,?7)",
-            )
-            .map_err(e)?;
-        for r in &f.tax_rates {
-            let p = match r.percent {
-                Some(p) => Some(int(p, 4)?),
-                None => None,
-            };
-            st.execute(params![period, r.ptext, p, r.n, int(r.a, 5)?, int(r.b, 5)?, int(r.tax, 4)?]).map_err(e)?;
-        }
+    for x in &f.discounts {
+        ops.push((
+            "INSERT INTO rollup_discounts (period, location, status, sale_type, discount_type, discount, n, sum_discount, sum_price)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            vec![
+                p(),
+                v(x.location),
+                v(x.status),
+                v(x.sale_type),
+                v(x.discount_type),
+                v(int(x.discount, 2)?),
+                v(x.n),
+                v(int(x.sum_discount, 2)?),
+                v(int(x.sum_price, 2)?),
+            ],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_sales_taxes (period, jurisdiction_id, category_id, sum_amount, first_id, first_rate) VALUES (?1,?2,?3,?4,?5,?6)",
-            )
-            .map_err(e)?;
-        for t in &f.sales_taxes {
-            st.execute(params![period, t.jurisdiction_id, t.category_id, int(t.amount, 4)?, t.first_id, int(t.first_rate, 4)?])
-                .map_err(e)?;
-        }
+    for g in &f.tax_groups {
+        ops.push((
+            "INSERT INTO rollup_tax_groups (period, ptext, n_sales, first_sale, first_item, first_line, first_name) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            vec![p(), v(g.ptext.clone()), v(g.n_sales), v(g.first.0), v(g.first.1), v(g.first.2), v(g.name.clone())],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_pay_sales (period, sale_type, n_sales, sum_amount, n_amount, sum_paid, sum_refund, n_refund, sum_due)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )
-            .map_err(e)?;
-        for p in &f.pay_sales {
-            st.execute(params![
-                period,
-                p.sale_type,
-                p.n_sales,
-                int(p.amount, 5)?,
-                p.n_amount,
-                int(p.paid, 2)?,
-                int(p.refund, 2)?,
-                p.n_refund,
-                int(p.due, 5)?
-            ])
-            .map_err(e)?;
-        }
-        let mut st = tx
-            .prepare_cached(
-                "INSERT INTO rollup_payments (period, sale_type, payment_type, n, sum_net, sum_amount, sum_refund, first_sale, first_payment)
-                 VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-            )
-            .map_err(e)?;
-        for p in &f.payments {
-            st.execute(params![
-                period,
-                p.sale_type,
-                p.payment_type,
-                p.n,
-                int(p.net, 2)?,
-                int(p.amount, 2)?,
-                int(p.refund, 2)?,
-                p.first.0,
-                p.first.1
-            ])
-            .map_err(e)?;
-        }
+    for r in &f.tax_rates {
+        let pct = match r.percent {
+            Some(x) => Some(int(x, 4)?),
+            None => None,
+        };
+        ops.push((
+            "INSERT INTO rollup_tax_rates (period, ptext, percent, n, sum_a, sum_b, sum_tax) VALUES (?1,?2,?3,?4,?5,?6,?7)",
+            vec![p(), v(r.ptext.clone()), v(pct), v(r.n), v(int(r.a, 5)?), v(int(r.b, 5)?), v(int(r.tax, 4)?)],
+        ));
     }
-    {
-        let mut st = tx
-            .prepare_cached("INSERT INTO rollup_dashboard (period, location, n, sum_base, sum_sale) VALUES (?1,?2,?3,?4,?5)")
-            .map_err(e)?;
-        for x in &f.dashboard {
-            st.execute(params![period, x.location, x.n, int(x.base, 5)?, int(x.sale, 9)?]).map_err(e)?;
+    for t in &f.sales_taxes {
+        ops.push((
+            "INSERT INTO rollup_sales_taxes (period, jurisdiction_id, category_id, sum_amount, first_id, first_rate) VALUES (?1,?2,?3,?4,?5,?6)",
+            vec![p(), v(t.jurisdiction_id), v(t.category_id), v(int(t.amount, 4)?), v(t.first_id), v(int(t.first_rate, 4)?)],
+        ));
+    }
+    for x in &f.pay_sales {
+        ops.push((
+            "INSERT INTO rollup_pay_sales (period, sale_type, n_sales, sum_amount, n_amount, sum_paid, sum_refund, n_refund, sum_due)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            vec![
+                p(),
+                v(x.sale_type),
+                v(x.n_sales),
+                v(int(x.amount, 5)?),
+                v(x.n_amount),
+                v(int(x.paid, 2)?),
+                v(int(x.refund, 2)?),
+                v(x.n_refund),
+                v(int(x.due, 5)?),
+            ],
+        ));
+    }
+    for x in &f.payments {
+        ops.push((
+            "INSERT INTO rollup_payments (period, sale_type, payment_type, n, sum_net, sum_amount, sum_refund, first_sale, first_payment)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
+            vec![
+                p(),
+                v(x.sale_type),
+                v(x.payment_type.clone()),
+                v(x.n),
+                v(int(x.net, 2)?),
+                v(int(x.amount, 2)?),
+                v(int(x.refund, 2)?),
+                v(x.first.0),
+                v(x.first.1),
+            ],
+        ));
+    }
+    for x in &f.dashboard {
+        ops.push((
+            "INSERT INTO rollup_dashboard (period, location, n, sum_base, sum_sale) VALUES (?1,?2,?3,?4,?5)",
+            vec![p(), v(x.location), v(x.n), v(int(x.base, 5)?), v(int(x.sale, 9)?)],
+        ));
+    }
+    Ok(ops)
+}
+
+/// Writes a period's roll-up rows in small transactions (BEGIN IMMEDIATE, at most `batch` statements, then the
+/// pause), so a cashier waits at most one short commit. Until the last one the period does not count as built: a
+/// period being rebuilt is dirty (read live), a new one is not built yet. `finish` runs in the last transaction.
+fn write_batched(
+    rw: &Connection,
+    ops: &[Op],
+    batch: usize,
+    pause: Duration,
+    finish: &mut dyn FnMut(&Connection) -> Result<(), String>,
+) -> Result<(), String> {
+    let chunks: Vec<&[Op]> = if ops.is_empty() { vec![&[]] } else { ops.chunks(batch.max(1)).collect() };
+    let last = chunks.len() - 1;
+    for (i, chunk) in chunks.iter().enumerate() {
+        rw.execute_batch("BEGIN IMMEDIATE").map_err(e)?;
+        let r = (|| -> Result<(), String> {
+            for (sql, vals) in chunk.iter() {
+                let mut st = rw.prepare_cached(sql).map_err(e)?;
+                st.execute(rusqlite::params_from_iter(vals.iter())).map_err(e)?;
+            }
+            if i == last {
+                finish(rw)?;
+            }
+            Ok(())
+        })();
+        match r {
+            Ok(()) => rw.execute_batch("COMMIT").map_err(e)?,
+            Err(err) => {
+                let _ = rw.execute_batch("ROLLBACK");
+                return Err(err);
+            }
+        }
+        if i < last {
+            std::thread::sleep(pause);
         }
     }
     Ok(())
@@ -581,11 +665,8 @@ fn next_seq(tx: &Connection) -> Result<i64, String> {
 /// Builds the roll-ups of a shop's file (see the module comment)
 pub fn build(path: &str, opts: &BuildOptions) -> Result<BuildStats, String> {
     let rw = open_rw(path)?;
-    let has: i64 = rw
-        .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rollup_meta'", [], |r| r.get(0))
-        .map_err(e)?;
-    if has == 0 {
-        return Err("no roll-up tables in this file: apply migrations/0002_report_rollups.sql first".into());
+    if !has_tables(&rw)? {
+        return Err("no roll-up tables in this file (or not all): apply migrations/0002_report_rollups.sql first".into());
     }
     let ro = crate::db::open(path)?;
     let cfg = Config::load(&ro, None)?;
@@ -659,35 +740,26 @@ pub fn build(path: &str, opts: &BuildOptions) -> Result<BuildStats, String> {
         let facts = Facts::from_loaded(&loaded, decimals, kinds).compact(&period);
         ro.execute_batch("COMMIT").map_err(e)?;
         drop(ro);
-        rw.execute_batch("BEGIN IMMEDIATE").map_err(e)?;
-        let r = (|| -> Result<bool, String> {
-            write_facts(&rw, &day, &facts, decimals)?;
-            let seq = next_seq(&rw)?;
-            let at = now_utc(&rw)?;
+        let ops = fact_ops(&day, &facts, decimals)?;
+        let mut kept = false;
+        write_batched(&rw, &ops, BATCH, opts.pause, &mut |rw| {
+            let seq = next_seq(rw)?;
+            let at = now_utc(rw)?;
             rw.execute(
                 "INSERT INTO rollup_days (day, seq, built_at) VALUES (?1, ?2, ?3) ON CONFLICT(day) DO UPDATE SET seq = excluded.seq, built_at = excluded.built_at",
                 params![day, seq, at],
             )
             .map_err(e)?;
             // clean only if nobody changed the day since it was read
-            let n_now: Option<i64> =
-                rw.query_row("SELECT n FROM rollup_dirty WHERE day = ?1", [&day], |r| r.get(0)).ok();
+            let n_now: Option<i64> = rw.query_row("SELECT n FROM rollup_dirty WHERE day = ?1", [&day], |r| r.get(0)).ok();
             if n_now.is_some() && n_now == n_seen {
                 rw.execute("DELETE FROM rollup_dirty WHERE day = ?1", [&day]).map_err(e)?;
             }
-            Ok(n_now.is_some() && n_now != n_seen)
-        })();
-        match r {
-            Ok(kept) => {
-                rw.execute_batch("COMMIT").map_err(e)?;
-                if kept {
-                    stats.kept_dirty += 1;
-                }
-            }
-            Err(err) => {
-                let _ = rw.execute_batch("ROLLBACK");
-                return Err(err);
-            }
+            kept = n_now.is_some() && n_now != n_seen;
+            Ok(())
+        })?;
+        if kept {
+            stats.kept_dirty += 1;
         }
         stats.days += 1;
         touched_months.insert(day[..7].to_string());
@@ -751,25 +823,17 @@ pub fn build(path: &str, opts: &BuildOptions) -> Result<BuildStats, String> {
         ro.execute_batch("COMMIT").map_err(e)?;
         let period: Arc<str> = Arc::from(m.as_str());
         let facts = facts.compact(&period);
-        rw.execute_batch("BEGIN IMMEDIATE").map_err(e)?;
-        let r = (|| -> Result<(), String> {
-            write_facts(&rw, &m, &facts, decimals)?;
-            let seq = next_seq(&rw)?;
-            let at = now_utc(&rw)?;
+        let ops = fact_ops(&m, &facts, decimals)?;
+        write_batched(&rw, &ops, BATCH, opts.pause, &mut |rw| {
+            let seq = next_seq(rw)?;
+            let at = now_utc(rw)?;
             rw.execute(
                 "INSERT INTO rollup_months (month, seq, built_at) VALUES (?1, ?2, ?3) ON CONFLICT(month) DO UPDATE SET seq = excluded.seq, built_at = excluded.built_at",
                 params![m, seq, at],
             )
             .map_err(e)?;
             Ok(())
-        })();
-        match r {
-            Ok(()) => rw.execute_batch("COMMIT").map_err(e)?,
-            Err(err) => {
-                let _ = rw.execute_batch("ROLLBACK");
-                return Err(err);
-            }
-        }
+        })?;
         stats.months += 1;
         std::thread::sleep(opts.pause);
     }

@@ -108,6 +108,15 @@ impl Dec {
         }
     }
 
+    /// PHP bcmath's result at scale `s`: the digits after it cut off (toward zero), as bcsub(a, b, s) gives it
+    pub fn trunc(self, s: u32) -> Dec {
+        if s >= self.s {
+            self.widen(s)
+        } else {
+            Dec { v: self.v / p10(self.s - s), s }
+        }
+    }
+
     /// The integer at scale `s` (exact when s >= self.s, else half up)
     pub fn scaled(self, s: u32) -> i128 {
         self.at_scale(s).v
@@ -186,6 +195,13 @@ mod tests {
         assert_eq!(Dec::new(12344, 3).round(2).text(), "12.34");
         assert_eq!(Dec::new(5, 0).round(2).text(), "5.00");
         assert_eq!(Dec::new(-4, 3).round(2).text(), "0.00");
+    }
+
+    #[test]
+    fn trunc_cuts_toward_zero_as_bcmath() {
+        assert_eq!(Dec::new(1234567, 5).trunc(4).text(), "12.3456");
+        assert_eq!(Dec::new(-1234567, 5).trunc(4).text(), "-12.3456");
+        assert_eq!(Dec::new(5, 2).trunc(4).text(), "0.0500");
     }
 
     #[test]

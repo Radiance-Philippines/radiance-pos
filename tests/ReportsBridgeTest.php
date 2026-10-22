@@ -101,7 +101,9 @@ final class ReportsBridgeTest extends TestCase
         $this->assertSame(21808, $row['total']); // Radiance: subtotal less tax when prices exclude tax (C-042)
         $this->assertSame(17500, $row['cost']);
         $this->assertSame(6925, $row['profit']);
-        $this->assertSame(['subtotal' => 24425, 'tax' => 2617, 'total' => 21808, 'cost' => 17500, 'profit' => 6925], $r['summary']);
+        // profit never deducts the tax (RadOSPOS 4fa2c5f); the "After tax" figure under it (17ace1a) is profit - tax
+        $this->assertSame(['subtotal' => 24425, 'tax' => 2617, 'total' => 21808, 'cost' => 17500, 'profit' => 6925,
+            'profit_after_tax' => 4308], $r['summary']);
         $columns = array_column($r['columns'], null, 'key');
         $this->assertSame(['key' => 'subtotal', 'kind' => 'money', 'scale' => 2, 'format' => 'currency'], $columns['subtotal']);
         $this->assertIsFloat($r['timing_ms'] + 0.0);

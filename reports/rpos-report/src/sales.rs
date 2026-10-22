@@ -544,7 +544,9 @@ impl Acc {
 
     /// Summary_report::__common_select: with prices including tax the total is the sale price and the subtotal
     /// is the total less tax; otherwise (Radiance, C-042) the subtotal is the sale price and the total is the
-    /// sale price LESS tax; both plus the cash adjustments (summed once per line).
+    /// sale price LESS tax; both plus the cash adjustments (summed once per line). The profit is what the items sold
+    /// for less cost, never less tax (RadOSPOS 4fa2c5f, owner 2026-10-22: "TAX IS JUST SUGGESTIVE"):
+    /// ROUND(SUM(sale price)) + cash adjustments - cost, whatever tax_included says.
     pub fn figures(&self, cfg: &Config) -> Figures {
         let d = cfg.currency_decimals;
         let tax = self.tax.unwrap_or(Dec::zero());
@@ -561,8 +563,8 @@ impl Acc {
                 }
             }
         };
-        let profit = match (subtotal, self.cost) {
-            (Some(s), Some(c)) => Some(s.sub(c)),
+        let profit = match (rounded, self.cost) {
+            (Some(r), Some(c)) => Some(r.add(adj).sub(c)),
             _ => None,
         };
         Figures { subtotal, tax, total, cost: self.cost, profit }
@@ -658,7 +660,8 @@ pub fn temp_rows(src: &Source, cfg: &Config, range: &Range, extra: &str) -> Resu
             (r_sp.sub(internal).add(adj), r_sp.add(added).add(adj))
         };
         let cost = l.cost();
-        let profit = subtotal.sub(cost);
+        // RadOSPOS 4fa2c5f (owner, 2026-10-22: the tax is never deducted from the profit): total - cost
+        let profit = total.sub(cost);
         let head = data.heads.get(&l.sale_id);
         out.push(TempRow {
             sale_id: l.sale_id,
@@ -821,9 +824,9 @@ fn load_one(conn: &Connection, sales_where: &str, need: Need, fence: Fence, deci
 /// The month boundaries a range is sharded on: the first day of every month after the range's first sale's month,
 /// up to its last sale (an all-time range does not make empty shards for the years before the shop opened)
 fn month_shards(conn: &Connection, range: &Range) -> Result<Vec<(String, String, bool)>, String> {
-    let (first, last): (Option<String>, Option<String>) = conn
-        .query_row("SELECT MIN(sale_time), MAX(sale_time) FROM sales", [], |r| Ok((r.get(0)?, r.get(1)?)))
-        .map_err(e)?;
+    // two queries: SQLite answers a lone MIN() or MAX() from the sale_time index, but MIN() and MAX() together scan it
+    let first: Option<String> = conn.query_row("SELECT MIN(sale_time) FROM sales", [], |r| r.get(0)).map_err(e)?;
+    let last: Option<String> = conn.query_row("SELECT MAX(sale_time) FROM sales", [], |r| r.get(0)).map_err(e)?;
     let (Some(first), Some(last)) = (first, last) else { return Ok(vec![]) };
     let start = if range.lo.as_str() > first.as_str() { range.lo.clone() } else { first };
     let stop = if range.hi.as_str() < last.as_str() { range.hi.clone() } else { last };

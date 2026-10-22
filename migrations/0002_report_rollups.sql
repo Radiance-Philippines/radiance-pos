@@ -58,6 +58,25 @@ CREATE TABLE IF NOT EXISTS "rollup_lines" (
 ) STRICT;
 CREATE INDEX IF NOT EXISTS "rollup_lines__period" ON "rollup_lines" ("period");
 
+-- the same lines added up per location, sale status and type only (a few rows a day): what sales by day and the
+-- summary row of the discounts, taxes and payments reports add
+CREATE TABLE IF NOT EXISTS "rollup_totals" (
+    "period" TEXT NOT NULL,
+    "location" INTEGER NOT NULL,
+    "status" INTEGER NOT NULL,
+    "sale_type" INTEGER NOT NULL,
+    "n" INTEGER NOT NULL,              -- lines
+    "sp" INTEGER NOT NULL,             -- scale 5
+    "tax" INTEGER NOT NULL,            -- scale = currency decimals
+    "tax_n" INTEGER NOT NULL,          -- 1 if a line has a tax row (else the SUM is NULL)
+    "adj" INTEGER NOT NULL,            -- scale 2
+    "adj_n" INTEGER NOT NULL,          -- 1 if a line's sale has a payment row (else NULL)
+    "cost" INTEGER NOT NULL,           -- scale 5
+    "qty" INTEGER NOT NULL,            -- scale 3
+    "first_sale" INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS "rollup_totals__period" ON "rollup_totals" ("period");
+
 -- sales counted once (COUNT(DISTINCT sale_id)): per location of their lines, and once more with location NULL
 CREATE TABLE IF NOT EXISTS "rollup_sales" (
     "period" TEXT NOT NULL,
