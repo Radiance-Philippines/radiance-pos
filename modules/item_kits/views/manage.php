@@ -5,8 +5,7 @@
  * RadOSPOS's radiance-float.js does; rpos-catalogue.js runs the form (suggestions, item rows).
  */
 ?>
-<?php /* a module asset (Trongate serves modules/item_kits/css/ at item_kits_module/css/); it takes no ?v= query */ ?>
-<link rel="stylesheet" href="<?= rpos_e(rpos_url('item_kits_module/css/item_kits.css')) ?>">
+<link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-item-kits.css')) ?>">
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>
 <script src="<?= rpos_asset('js/rpos-catalogue.js') ?>" defer></script>
 

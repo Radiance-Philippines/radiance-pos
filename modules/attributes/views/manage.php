@@ -5,8 +5,7 @@
  * fields as RadOSPOS's radiance-float.js does; rpos-catalogue.js runs the form.
  */
 ?>
-<?php /* a module asset (Trongate serves modules/attributes/css/ at attributes_module/css/); it takes no ?v= query */ ?>
-<link rel="stylesheet" href="<?= rpos_e(rpos_url('attributes_module/css/attributes.css')) ?>">
+<link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-attributes.css')) ?>">
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>
 <script src="<?= rpos_asset('js/rpos-catalogue.js') ?>" defer></script>
 

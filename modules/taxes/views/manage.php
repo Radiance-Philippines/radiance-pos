@@ -6,8 +6,7 @@
  * into the fields as RadOSPOS's radiance-float.js does.
  */
 ?>
-<?php /* a module asset (Trongate serves modules/taxes/css/ at taxes_module/css/); it takes no ?v= query */ ?>
-<link rel="stylesheet" href="<?= rpos_e(rpos_url('taxes_module/css/taxes.css')) ?>">
+<link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-taxes.css')) ?>">
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>
 <script src="<?= rpos_asset('js/rpos-catalogue.js') ?>" defer></script>
 
