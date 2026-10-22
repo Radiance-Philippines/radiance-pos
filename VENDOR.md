@@ -46,3 +46,8 @@
 ## Licence texts — public/license
 - The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, and the ones above).
 
+## Chartist — public/js/lib/chartist*
+- Chartist.js 0.9.8 (MIT / WTFPL, Gion Kunz) with chartist-plugin-axistitle 0.0.7, -barlabels 0.0.5,
+  -pointlabels 0.0.4 and -tooltip 0.0.17 (MIT / WTFPL): the .min.js files RadOSPOS ships in public/bower_components.
+  chartist.min.css holds the Chartist and tooltip rules taken from RadOSPOS's dist/opensourcepos.min.css (labels 1.2rem).
+
