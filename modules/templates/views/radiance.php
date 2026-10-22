@@ -20,6 +20,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/ospos.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/daterangepicker.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/widgets.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-table.css'); ?>">

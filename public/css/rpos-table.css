@@ -99,20 +99,24 @@
 #ospos .rpos-multiselect .check-mark { flex: none; width: .5em; height: 1em; margin: -4px 4px 0 8px; border-style: solid; border-width: 0 .2em .2em 0; border-color: var(--r-brand); transform: rotate(45deg); visibility: hidden; }
 #ospos .rpos-multiselect li.selected .check-mark { visibility: visible; }
 
-/* the date range: the field opens the ranges (daterangepicker's look, from tailwind.css) */
+/* the date range: RadOSPOS's daterangepicker (public/css/lib/daterangepicker.css, the Radiance rules in tailwind.css),
+   opened under its field instead of placed by the plugin's script; rpos-table.js keeps it inside the window */
 #ospos .rpos-daterange { position: relative; display: inline-block; vertical-align: middle; }
 #ospos .rpos-daterange > input[readonly] { cursor: pointer; background-color: var(--ospos-input-bg, var(--ospos-bg)); }
 /* as wide as the range it shows (a touch screen's larger text no longer cuts it) */
 @supports (field-sizing: content) { #ospos .rpos-daterange > input[readonly] { width: auto !important; min-width: 180px; field-sizing: content; } }
-#ospos .rpos-daterange > .dropdown-menu { padding: 8px; min-width: 220px; z-index: 1002; }
-#ospos .rpos-daterange .ranges ul { width: auto; min-width: 200px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-daterange > .daterangepicker { top: 100%; left: 0; right: auto; margin-top: 4px; z-index: 1002; }
+/* the plugin hangs its menu on <body>; under the field it must not shrink to the field's width: ranges and calendars
+   side by side from 730 px (the plugin's own breakpoints), the calendars under the ranges from 564 px */
+@media (min-width: 564px) { #ospos .rpos-daterange > .daterangepicker { width: max-content; } }
+#ospos .rpos-daterange .ranges ul { margin: 0; padding: 0; list-style: none; }
 #ospos .rpos-daterange .ranges li { padding: 0; cursor: pointer; }
-#ospos .rpos-daterange .ranges li > button { display: block; width: 100%; padding: 7px 10px; font: inherit; color: inherit; text-align: left; white-space: nowrap; background: transparent; border: 0; border-radius: inherit; cursor: pointer; }
+#ospos .rpos-daterange .ranges li > button { display: block; width: 100%; padding: 7px 10px; font: inherit; color: inherit; text-align: left; background: transparent; border: 0; border-radius: inherit; cursor: pointer; }
 #ospos .rpos-daterange .ranges li > button:focus-visible { outline: 2px solid var(--r-brand); outline-offset: -2px; }
-#ospos .rpos-daterange-custom { display: grid; gap: 8px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--r-line-soft); }
-#ospos .rpos-daterange-custom[hidden] { display: none; }
-#ospos .rpos-daterange-custom label { display: grid; gap: 4px; margin: 0; font-size: 13px; font-weight: 600; color: var(--r-soft); }
-#ospos .rpos-daterange-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+#ospos .rpos-daterange .range_inputs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+#ospos .rpos-daterange .range_inputs .btn[disabled] { opacity: .55; cursor: not-allowed; }
+#ospos .rpos-daterange .daterangepicker_input .input-mini { width: 100%; }
+#ospos .rpos-daterange .calendar-time select { width: auto; display: inline-block; }
 #ospos .rpos-location { width: auto; display: inline-block; }
 
 /* ------------------------------------------------------------------ phones: each row is a card */

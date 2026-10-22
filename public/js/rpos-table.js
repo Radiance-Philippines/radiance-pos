@@ -9,7 +9,7 @@
  * - the sticky header: a copy of the table head fixed at the top of the window while the table scrolls under it, as
  *   wide as the table's own box (bootstrap-table's sticky-header extension; the 1170 px cap is not applied);
  * - phones (< 768 px): rows are cards (CSS); tapping a card opens its record;
- * - the date range presets / custom From-To, the CSV export of the current filter, the row a save or a stock change
+ * - the date range (RadOSPOS's daterangepicker: presets beside two calendars), the CSV export of the current filter, the row a save or a stock change
  *   touched lit up for a moment (OSPOS's highlight_row).
  */
 (function () {
@@ -179,12 +179,226 @@
         }
     };
 
-    // PHP date() letters of the shop's date format, as the field shows the range
-    var showDate = function (ymd, format) {
-        var p = ymd.split('-');
-        if (p.length !== 3) { return ymd; }
-        var map = { d: p[2], j: String(+p[2]), m: p[1], n: String(+p[1]), Y: p[0], y: p[0].slice(-2) };
-        return format.replace(/[djmnYy]/g, function (c) { return map[c]; });
+    // ---------------------------------------------------------------- date range
+    // RadOSPOS's daterangepicker (bootstrap-daterangepicker 2.1.27, alwaysShowCalendars, 2010-01-01 to today): a preset
+    // applies at once; on the two linked calendars a first click picks the start and a second the end (hovering shows
+    // the range), the boxes above them take a typed date, Apply sends the range, Cancel closes. The markup and classes
+    // are the plugin's, so public/css/lib/daterangepicker.css and the Radiance rules draw it the same way.
+    var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var hms = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+    var startOfDay = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+    var endOfDay = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59); };
+    var monthIndex = function (d) { return d.getFullYear() * 12 + d.getMonth(); };
+    // "2026-10-23" or "2026-10-23 13:05:00" (the hidden start_date / end_date, a preset's data-start / data-end)
+    var parseValue = function (value) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value || '');
+        return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null;
+    };
+
+    // PHP date() letters of the shop's date and time formats, as OSPOS shows a date
+    var formatDate = function (d, format, months) {
+        var h12 = d.getHours() % 12 || 12;
+        var map = {
+            d: pad(d.getDate()), j: String(d.getDate()), m: pad(d.getMonth() + 1), n: String(d.getMonth() + 1),
+            Y: String(d.getFullYear()), y: String(d.getFullYear()).slice(-2), F: months[d.getMonth()], M: months[d.getMonth()].slice(0, 3),
+            H: pad(d.getHours()), G: String(d.getHours()), h: pad(h12), g: String(h12), i: pad(d.getMinutes()), s: pad(d.getSeconds()),
+            A: d.getHours() < 12 ? 'AM' : 'PM', a: d.getHours() < 12 ? 'am' : 'pm'
+        };
+        var out = '';
+        for (var i = 0; i < format.length; i++) {
+            var c = format.charAt(i);
+            if (c === '\\' && i + 1 < format.length) { out += format.charAt(++i); continue; }
+            out += Object.prototype.hasOwnProperty.call(map, c) ? map[c] : c;
+        }
+        return out;
+    };
+
+    // a date typed in that format back to a Date, or null when it does not read as one
+    var parseDate = function (text, format, months) {
+        var pattern = '', keys = [];
+        for (var i = 0; i < format.length; i++) {
+            var c = format.charAt(i);
+            if ('djmnHGhgis'.indexOf(c) >= 0) { pattern += '(\\d{1,2})'; keys.push(c); }
+            else if (c === 'Y') { pattern += '(\\d{4})'; keys.push(c); }
+            else if (c === 'y') { pattern += '(\\d{2})'; keys.push(c); }
+            else if (c === 'F' || c === 'M') { pattern += '([A-Za-z]+)'; keys.push(c); }
+            else if (c === 'A' || c === 'a') { pattern += '([AaPp][Mm])'; keys.push('A'); }
+            else if (c === ' ') { pattern += '\\s+'; }
+            else { pattern += c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&'); }
+        }
+        var m = new RegExp('^\\s*' + pattern + '\\s*$').exec(text || '');
+        if (!m) { return null; }
+        var v = { Y: 0, n: 0, j: 0, H: 0, i: 0, s: 0, A: '' };
+        keys.forEach(function (key, index) {
+            var part = m[index + 1];
+            if (key === 'Y') { v.Y = +part; } else if (key === 'y') { v.Y = 2000 + +part; }
+            else if (key === 'm' || key === 'n') { v.n = +part; } else if (key === 'd' || key === 'j') { v.j = +part; }
+            else if (key === 'F' || key === 'M') {
+                months.forEach(function (name, n) { if (name.toLowerCase().indexOf(part.toLowerCase()) === 0) { v.n = n + 1; } });
+            } else if (key === 'i') { v.i = +part; } else if (key === 's') { v.s = +part; } else if (key === 'A') { v.A = part.toUpperCase(); }
+            else { v.H = +part; }
+        });
+        if (v.A === 'PM' && v.H < 12) { v.H += 12; }
+        if (v.A === 'AM' && v.H === 12) { v.H = 0; }
+        var date = new Date(v.Y, v.n - 1, v.j, v.H, v.i, v.s);
+        return v.Y && v.n && v.j && date.getMonth() === v.n - 1 && date.getDate() === v.j ? date : null;
+    };
+
+    var pickers = new WeakMap();
+    var pickerOf = function (widget) {
+        var p = pickers.get(widget);
+        if (!p) {
+            var json = function (name, fallback) { try { return JSON.parse(widget.getAttribute(name)) || fallback; } catch (e) { return fallback; } };
+            p = {
+                format: widget.getAttribute('data-format') || 'm/d/Y',
+                timeFormat: widget.getAttribute('data-time-format') || '',
+                min: parseValue(widget.getAttribute('data-min')) || new Date(2010, 0, 1),
+                firstDay: +(widget.getAttribute('data-first-day') || 0),
+                months: json('data-months', MONTHS),
+                days: json('data-days', ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
+            };
+            p.max = endOfDay(parseValue(widget.getAttribute('data-max')) || new Date());
+            p.shown = p.timeFormat ? p.format + ' ' + p.timeFormat : p.format;
+            pickers.set(widget, p);
+        }
+        return p;
+    };
+
+    var clamp = function (p, d) { return d < p.min ? new Date(p.min) : (d > p.max ? new Date(p.max) : d); };
+    var valueOf = function (p, d) { return p.timeFormat ? ymd(d) + ' ' + hms(d) : ymd(d); };
+
+    // the calendars show the start's month and the next one; never a month after today's (updateMonthsInView)
+    var updateMonths = function (p) {
+        var inView = function (d) { return p.left && (monthIndex(d) === monthIndex(p.left) || monthIndex(d) === monthIndex(p.left) + 1); };
+        if (!(inView(p.start) && (!p.end || inView(p.end)))) {
+            p.left = new Date(p.start.getFullYear(), p.start.getMonth(), 1);
+        }
+        if (monthIndex(p.left) + 1 > monthIndex(p.max)) {
+            p.left = new Date(p.max.getFullYear(), p.max.getMonth() - 1, 1);
+        }
+    };
+
+    var renderCalendar = function (widget, p, side) {
+        var month = side === 'left' ? p.left : new Date(p.left.getFullYear(), p.left.getMonth() + 1, 1);
+        var year = month.getFullYear(), m = month.getMonth();
+        var daysInLastMonth = new Date(year, m, 0).getDate();
+        var dayOfWeek = month.getDay();
+        var startDay = daysInLastMonth - dayOfWeek + p.firstDay + 1;
+        if (startDay > daysInLastMonth) { startDay -= 7; }
+        if (dayOfWeek === p.firstDay) { startDay = daysInLastMonth - 6; }
+        var day = new Date(year, m - 1, startDay, 12);
+        var lastDay = new Date(year, m + 1, 0);
+        var today = ymd(new Date());
+        var html = '<table class="table-condensed"><thead><tr>'
+            + (side === 'left' && p.min < month ? '<th class="prev available"><i class="glyphicon glyphicon-chevron-left"></i></th>' : '<th></th>')
+            + '<th colspan="5" class="month">' + p.months[m] + ' ' + year + '</th>'
+            + (side === 'right' && startOfDay(p.max) > lastDay ? '<th class="next available"><i class="glyphicon glyphicon-chevron-right"></i></th>' : '<th></th>')
+            + '</tr><tr>';
+        for (var d = 0; d < 7; d++) { html += '<th>' + p.days[(d + p.firstDay) % 7] + '</th>'; }
+        html += '</tr></thead><tbody>';
+        for (var row = 0; row < 6; row++) {
+            html += '<tr>';
+            for (var col = 0; col < 7; col++) {
+                var key = ymd(day), classes = [];
+                if (key === today) { classes.push('today'); }
+                if (day.getDay() === 0 || day.getDay() === 6) { classes.push('weekend'); }
+                if (day.getMonth() !== m) { classes.push('off'); }
+                var disabled = key < ymd(p.min) || key > ymd(p.max);
+                if (disabled) { classes.push('off', 'disabled'); }
+                if (key === ymd(p.start)) { classes.push('active', 'start-date'); }
+                if (p.end && key === ymd(p.end)) { classes.push('active', 'end-date'); }
+                if (p.end && day > p.start && day < p.end) { classes.push('in-range'); }
+                if (!disabled) { classes.push('available'); }
+                html += '<td class="' + classes.join(' ') + '" data-date="' + key + '">' + day.getDate() + '</td>';
+                day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1, 12);
+            }
+            html += '</tr>';
+        }
+        widget.querySelector('.calendar.' + side + ' .calendar-table').innerHTML = html + '</tbody></table>';
+    };
+
+    // a shop reporting by date and time: hour (1-12), minute, second and AM / PM under each box, as OSPOS (timePicker,
+    // timePickerSeconds, 12-hour); the end's are off until an end is picked
+    var renderTime = function (widget, p, side) {
+        var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
+        if (!holder) { return; }
+        var d = side === 'left' ? p.start : (p.end || p.start);
+        var off = side === 'right' && !p.end ? ' disabled' : '';
+        var select = function (cls, from, to, current, twoDigits) {
+            var out = '<select class="' + cls + '" data-rpos-local="1"' + off + '>';
+            for (var i = from; i <= to; i++) { out += '<option value="' + i + '"' + (i === current ? ' selected' : '') + '>' + (twoDigits ? pad(i) : i) + '</option>'; }
+            return out + '</select>';
+        };
+        var pm = d.getHours() >= 12;
+        holder.innerHTML = select('hourselect', 1, 12, d.getHours() % 12 || 12, false) + ' : '
+            + select('minuteselect', 0, 59, d.getMinutes(), true) + ' : ' + select('secondselect', 0, 59, d.getSeconds(), true) + ' '
+            + '<select class="ampmselect" data-rpos-local="1"' + off + '><option value="AM"' + (pm ? '' : ' selected') + '>AM</option><option value="PM"' + (pm ? ' selected' : '') + '>PM</option></select>';
+    };
+
+    var timeOf = function (widget, side, fallback) {
+        var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
+        var get = function (cls) { var el = holder && holder.querySelector('.' + cls); return el ? el.value : null; };
+        if (!holder || get('hourselect') === null) { return fallback; }
+        var hour = +get('hourselect') % 12 + (get('ampmselect') === 'PM' ? 12 : 0);
+        return [hour, +get('minuteselect'), +get('secondselect')];
+    };
+
+    var updateBoxes = function (widget, p) {
+        each(widget.querySelectorAll('[data-rpos-box]'), function (box) {
+            if (document.activeElement === box) { return; }
+            var d = box.getAttribute('data-rpos-box') === 'left' ? p.start : p.end;
+            box.value = d ? formatDate(d, p.shown, p.months) : '';
+        });
+        // the box the next click fills is lit (the plugin's .active): the start once a range is whole, else the end
+        each(widget.querySelectorAll('[data-rpos-box]'), function (box) {
+            box.classList.toggle('active', (box.getAttribute('data-rpos-box') === 'left') === !!p.end);
+        });
+        widget.querySelector('[data-rpos-apply]').disabled = !(p.end && p.start <= p.end);
+    };
+
+    // the preset the range is, else Custom (calculateChosenLabel); none while only a start is picked
+    var markPreset = function (widget, p) {
+        var items = widget.querySelectorAll('.rpos-daterange-ranges li');
+        var found = false;
+        each(items, function (item) {
+            var b = item.querySelector('[data-start]');
+            var on = !!(p.end && b && !found && b.getAttribute('data-start') === valueOf(p, p.start) && b.getAttribute('data-end') === valueOf(p, p.end));
+            found = found || on;
+            item.classList.toggle('active', on);
+        });
+        if (p.end && !found && items.length) { items[items.length - 1].classList.add('active'); }
+    };
+
+    var render = function (widget) {
+        var p = pickerOf(widget);
+        renderCalendar(widget, p, 'left');
+        renderCalendar(widget, p, 'right');
+        if (p.timeFormat) { renderTime(widget, p, 'left'); renderTime(widget, p, 'right'); }
+        updateBoxes(widget, p);
+        markPreset(widget, p);
+    };
+
+    // the menu stays inside the window (the plugin's "opens" placement)
+    var place = function (widget) {
+        var menu = widget.querySelector('.rpos-daterange-menu');
+        menu.style.left = '';
+        var box = menu.getBoundingClientRect();
+        var over = box.right - (document.documentElement.clientWidth - 8);
+        if (over > 0) { menu.style.left = -Math.min(over, Math.max(0, box.left - 8)) + 'px'; }
+    };
+
+    var openPicker = function (widget) {
+        var p = pickerOf(widget);
+        p.start = clamp(p, parseValue(widget.querySelector('[data-rpos-start]').value) || startOfDay(new Date()));
+        p.end = clamp(p, parseValue(widget.querySelector('[data-rpos-end]').value) || p.start);
+        if (!p.timeFormat) { p.start = startOfDay(p.start); p.end = endOfDay(p.end); }
+        if (p.end < p.start) { p.end = p.timeFormat ? new Date(p.start) : endOfDay(p.start); }
+        p.left = null;
+        updateMonths(p);
+        render(widget);
+        place(widget);
     };
 
     var setRange = function (widget, start, end, label) {
@@ -196,9 +410,38 @@
             var b = item.querySelector('[data-start]');
             item.classList.toggle('active', !!b && b.getAttribute('data-start') === start && b.getAttribute('data-end') === end);
         });
-        widget.querySelector('.rpos-daterange-custom').hidden = true;
         widget.classList.remove('open');
         startInput.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    // a first click picks the start, the next (on or after it) the end (clickDate)
+    var pickDay = function (widget, p, day) {
+        if (p.end || day < startOfDay(p.start)) {
+            var t = p.timeFormat ? timeOf(widget, 'left', [0, 0, 0]) : [0, 0, 0];
+            p.start = clamp(p, new Date(day.getFullYear(), day.getMonth(), day.getDate(), t[0], t[1], t[2]));
+            p.end = null;
+        } else {
+            var e = p.timeFormat ? timeOf(widget, 'right', [23, 59, 59]) : [23, 59, 59];
+            p.end = clamp(p, new Date(day.getFullYear(), day.getMonth(), day.getDate(), e[0], e[1], e[2]));
+            if (p.end < p.start) { p.end = new Date(p.start); }
+        }
+        updateMonths(p);
+        render(widget);
+    };
+
+    // a date typed in a box (formInputsChanged): both boxes must read; an end before the start moves the start
+    var typed = function (widget, p, box) {
+        var start = parseDate(widget.querySelector('[data-rpos-box="left"]').value, p.shown, p.months);
+        var end = parseDate(widget.querySelector('[data-rpos-box="right"]').value, p.shown, p.months);
+        if (start && end) {
+            if (!p.timeFormat) { start = startOfDay(start); end = endOfDay(end); }
+            if (box.getAttribute('data-rpos-box') === 'right' && end < start) { start = p.timeFormat ? new Date(end) : startOfDay(end); }
+            p.start = clamp(p, start);
+            p.end = clamp(p, end < p.start ? (p.timeFormat ? new Date(p.start) : endOfDay(p.start)) : end);
+            updateMonths(p);
+        }
+        box.blur();
+        render(widget);
     };
 
     document.addEventListener('click', function (event) {
@@ -206,26 +449,106 @@
         if (!target || !target.closest) { return; }
         var widget = target.closest('[data-rpos-daterange]');
         if (!widget) { return; }
+        var p = pickerOf(widget);
+        if (target.closest('[data-toggle="dropdown"]')) {
+            // after the dropdown code has opened or closed it
+            setTimeout(function () { if (widget.classList.contains('open')) { openPicker(widget); } }, 0);
+            return;
+        }
         var preset = target.closest('[data-start]');
-        var custom = widget.querySelector('.rpos-daterange-custom');
+        var cell = target.closest('td.available');
         if (preset) {
             setRange(widget, preset.getAttribute('data-start'), preset.getAttribute('data-end'), preset.getAttribute('data-label'));
         } else if (target.closest('[data-rpos-custom]')) {
-            custom.hidden = false;
-            widget.querySelector('[data-rpos-from]').value = widget.querySelector('[data-rpos-start]').value;
-            widget.querySelector('[data-rpos-to]').value = widget.querySelector('[data-rpos-end]').value;
-            widget.querySelector('[data-rpos-from]').focus();
+            widget.querySelector('[data-rpos-box="left"]').focus();
+        } else if (cell) {
+            pickDay(widget, p, parseValue(cell.getAttribute('data-date')));
+        } else if (target.closest('th.prev.available')) {
+            p.left = new Date(p.left.getFullYear(), p.left.getMonth() - 1, 1);
+            render(widget);
+        } else if (target.closest('th.next.available')) {
+            p.left = new Date(p.left.getFullYear(), p.left.getMonth() + 1, 1);
+            render(widget);
         } else if (target.closest('[data-rpos-apply]')) {
-            var from = widget.querySelector('[data-rpos-from]').value;
-            var to = widget.querySelector('[data-rpos-to]').value;
-            if (!from || !to) { return; }
-            if (from > to) { var swap = from; from = to; to = swap; }
-            var format = widget.getAttribute('data-format') || 'm/d/Y';
-            setRange(widget, from, to, showDate(from, format) + ' - ' + showDate(to, format));
+            if (!(p.end && p.start <= p.end)) { return; }
+            setRange(widget, valueOf(p, p.start), valueOf(p, p.end), formatDate(p.start, p.shown, p.months) + ' - ' + formatDate(p.end, p.shown, p.months));
         } else if (target.closest('[data-rpos-cancel]')) {
-            custom.hidden = true;
             widget.classList.remove('open');
         }
+    });
+
+    // hovering a day while only the start is picked shows the range it would make, and its date in the other box
+    // (hoverDate); hovering a preset shows its dates in the boxes (hoverRange). A mouse only: a tap's emulated hover
+    // would overwrite the boxes on a phone
+    document.addEventListener('pointerover', function (event) {
+        if (event.pointerType !== 'mouse') { return; }
+        var target = event.target;
+        var widget = target && target.closest ? target.closest('[data-rpos-daterange].open') : null;
+        if (!widget) { return; }
+        var p = pickerOf(widget);
+        var cell = target.closest('td.available');
+        var preset = target.closest('.rpos-daterange-ranges [data-start]');
+        if (cell) {
+            var day = parseValue(cell.getAttribute('data-date'));
+            var box = widget.querySelector('[data-rpos-box="' + (p.end ? 'left' : 'right') + '"]');
+            if (document.activeElement !== box) { box.value = formatDate(day, p.shown, p.months); }
+            if (!p.end) {
+                each(widget.querySelectorAll('.calendar tbody td'), function (td) {
+                    var date = td.getAttribute('data-date');
+                    td.classList.toggle('in-range', (date > ymd(p.start) && date < ymd(day)) || date === ymd(day));
+                });
+            }
+        } else if (preset) {
+            var from = parseValue(preset.getAttribute('data-start')), to = parseValue(preset.getAttribute('data-end'));
+            if (from && to) {
+                widget.querySelector('[data-rpos-box="left"]').value = formatDate(from, p.shown, p.months);
+                widget.querySelector('[data-rpos-box="right"]').value = formatDate(to, p.shown, p.months);
+            }
+        }
+    });
+
+    document.addEventListener('pointerout', function (event) {
+        if (event.pointerType !== 'mouse') { return; }
+        var target = event.target;
+        var widget = target && target.closest ? target.closest('[data-rpos-daterange].open') : null;
+        if (widget && target.closest('.rpos-daterange-ranges [data-start]') && !(event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest('.rpos-daterange-ranges [data-start]'))) {
+            updateBoxes(widget, pickerOf(widget));
+        }
+    });
+
+    document.addEventListener('change', function (event) {
+        var target = event.target;
+        var widget = target && target.closest ? target.closest('[data-rpos-daterange]') : null;
+        if (!widget || !widget.classList.contains('open')) { return; }
+        var p = pickerOf(widget);
+        if (target.matches('[data-rpos-box]')) {
+            typed(widget, p, target);
+        } else if (target.matches('.calendar-time select')) {
+            // timeChanged: the start's or the end's time
+            var side = target.closest('[data-rpos-time]').getAttribute('data-rpos-time');
+            var t = timeOf(widget, side, [0, 0, 0]);
+            if (side === 'left') {
+                p.start = clamp(p, new Date(p.start.getFullYear(), p.start.getMonth(), p.start.getDate(), t[0], t[1], t[2]));
+                if (p.end && p.end < p.start) { p.end = new Date(p.start); }
+            } else if (p.end) {
+                p.end = clamp(p, new Date(p.end.getFullYear(), p.end.getMonth(), p.end.getDate(), t[0], t[1], t[2]));
+                if (p.end < p.start) { p.end = new Date(p.start); }
+            }
+            render(widget);
+        }
+    });
+
+    // Enter or Tab in a box reads it (formInputsKeydown); Enter never submits the toolbar
+    document.addEventListener('keydown', function (event) {
+        var box = event.target && event.target.matches && event.target.matches('[data-rpos-box]') ? event.target : null;
+        if (!box || (event.key !== 'Enter' && event.key !== 'Tab')) { return; }
+        var widget = box.closest('[data-rpos-daterange]');
+        if (event.key === 'Enter') { event.preventDefault(); }
+        typed(widget, pickerOf(widget), box);
+    });
+
+    window.addEventListener('resize', function () {
+        each(document.querySelectorAll('[data-rpos-daterange].open'), place);
     });
 
     // Enter in the search box (or any toolbar field) never reloads the page: the list follows as you type

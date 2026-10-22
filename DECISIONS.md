@@ -82,6 +82,11 @@ Rules that follow:
 - The Rust report engine reads the shop's file directly.
 - The forked `modules/db/Db.php` changes accordingly: the settings above on each connection, no persistent connections (opening costs 0.06 ms), `PRAGMA table_info` instead of `SHOW COLUMNS`, and `BEGIN IMMEDIATE` instead of `SELECT … FOR UPDATE`.
 
+- **Date range calendars** (2026-10-23): every date range field opens RadOSPOS's daterangepicker again (presets, Apply /
+  Cancel, start and end boxes over two calendars, 2010-01-01 to today, time selects for a shop reporting by date and
+  time). One difference on purpose: OSPOS lists "Su" twice in the calendar's day names (daterangepicker.php passes eight),
+  which draws an empty eighth column; radiance-pos draws the seven days.
+
 ## Fixed on purpose (security / data integrity, going forward)
 - reCAPTCHA is checked **before** the password (OSPOS signed the person in first; a failed reCAPTCHA still left a session).
 - A new session id on signing in (`session_regenerate_id`); per-shop cookie name and path; HttpOnly, SameSite=Lax, Secure on https.

@@ -46,6 +46,12 @@
 ## Licence texts — public/license
 - The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, and the ones above).
 
+## daterangepicker — public/css/lib/daterangepicker.css
+- bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as RadOSPOS loads it from
+  public/bower_components. Only the stylesheet: public/js/rpos-table.js draws the plugin's markup (presets, Apply / Cancel,
+  the start and end boxes, two linked calendars, the time selects) without jQuery or moment (owner, 2026-10-23:
+  "bakit nawala yung date picker???").
+
 ## Chartist — public/js/lib/chartist*
 - Chartist.js 0.9.8 (MIT / WTFPL, Gion Kunz) with chartist-plugin-axistitle 0.0.7, -barlabels 0.0.5,
   -pointlabels 0.0.4 and -tooltip 0.0.17 (MIT / WTFPL): the .min.js files RadOSPOS ships in public/bower_components.

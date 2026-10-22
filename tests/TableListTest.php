@@ -156,6 +156,28 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('data-start="2026-10-21" data-end="2026-10-21" data-label="10/21/2026 - 10/21/2026">Today</button>', $html);
     }
 
+    public function test_the_date_range_has_the_daterangepickers_two_calendars(): void
+    {
+        // owner, 2026-10-23: "bakit nawala yung date picker???" (RadOSPOS shows the presets beside two calendars)
+        $html = Table_list::date_range('2026-10-01', '2026-10-21', ['Today' => ['2026-10-21', '2026-10-21']], 'm/d/Y');
+        $this->assertStringContainsString('<div class="dropdown-menu daterangepicker rpos-daterange-menu ltr show-calendar opensright">', $html);
+        $this->assertStringContainsString('<div class="calendar left" data-rpos-side="left"><div class="daterangepicker_input">', $html);
+        $this->assertStringContainsString('<div class="calendar right" data-rpos-side="right"><div class="daterangepicker_input">', $html);
+        $this->assertSame(2, substr_count($html, '<div class="calendar-table"></div>'));
+        $this->assertStringContainsString('class="applyBtn btn tw-btn tw-btn-sm tw-btn-success" disabled data-rpos-apply>', $html);
+        $this->assertStringContainsString('data-min="2010-01-01" data-max="' . date('Y-m-d') . '"', $html);
+        $this->assertStringNotContainsString('calendar-time', $html, 'no time selects for a shop reporting by date');
+        // the calendar boxes and selects never go out with the list's requests
+        $this->assertStringNotContainsString('name="daterangepicker_start"', $html);
+
+        $timed = Table_list::date_range('2026-10-21 00:00:00', '2026-10-21 23:59:59', [], 'm/d/Y', 'h:i:s A', ['local' => true, 'width' => null]);
+        $this->assertStringContainsString('value="10/21/2026 12:00:00 AM - 10/21/2026 11:59:59 PM"', $timed);
+        $this->assertStringContainsString('data-time-format="h:i:s A"', $timed);
+        $this->assertSame(2, substr_count($timed, '<div class="calendar-time">'));
+        $this->assertStringContainsString('<input type="hidden" name="start_date" value="2026-10-21 00:00:00" data-rpos-start data-rpos-local="1">', $timed);
+        $this->assertStringNotContainsString('style="width', $timed);
+    }
+
     public function test_a_list_id_is_checked(): void
     {
         $this->expectException(InvalidArgumentException::class);
