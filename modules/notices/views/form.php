@@ -1,7 +1,7 @@
 <?php
 /*
  * The notice form (RadOSPOS views/notices/form.php): Author (who saves it, read only), Title, Category, Employee/s
- * (EMPLOYEE only: bootstrap-select's multiple picker, with its live search and Select All / Deselect All), Location
+ * (EMPLOYEE only: a multiple picker, as bootstrap-select's there), Location
  * (MEMO, UPDATE, WARNING: "All" or one of the author's locations; SYSTEM: "All", fixed), Message. The same markup and
  * classes; rpos-float.js floats the labels; rpos-home.js shows the rows the category needs, as the form's script did.
  * Posted with HTMX into the dialog; a problem comes back as this form again, a success closes it and refreshes the list.
@@ -20,13 +20,9 @@ foreach ($locations as $rpos_id => $rpos_name) {
     $rpos_locations[(string) $rpos_id] = $rpos_name;
 }
 $rpos_location = $rpos_category === 'SYSTEM' ? (string) Notice_store::ALL : ($rpos_category === 'EMPLOYEE' || $rpos_category === '' ? '' : $values['stock_location']);
-// the employee picker: the shared "[Select]" multi-select (modules/table), with bootstrap-select's live search and
-// Select All / Deselect All in its menu
-$rpos_picker = Table_list::multiselect('employee', 'employee', $employees, $picked, \Radiance\Lang::line('rpos_home_notice_select_employees'));
-$rpos_picker = preg_replace('/<div class="dropdown-menu">/', '<div class="dropdown-menu"><div class="rpos-pick-tools">'
-    . '<input type="text" class="tw-input tw-input-sm" data-rpos-pick-search autocomplete="off" aria-label="' . rpos_t('common_search') . '" placeholder="' . rpos_t('common_search') . '">'
-    . '<div class="rpos-pick-actions"><button type="button" class="tw-btn tw-btn-default tw-btn-sm" data-rpos-pick-all="1">' . rpos_t('rpos_home_select_all') . '</button>'
-    . '<button type="button" class="tw-btn tw-btn-default tw-btn-sm" data-rpos-pick-all="0">' . rpos_t('rpos_home_deselect_all') . '</button></div></div>', $rpos_picker, 1);
+// the employee picker: the shared "[Select]" multi-select (modules/table); RadOSPOS's bootstrap-select showed its
+// own "Nothing selected" (its live search and Select All were lost when the page rebuilt the picker)
+$rpos_picker = Table_list::multiselect('employee', 'employee', $employees, $picked, \Radiance\Lang::line('rpos_home_nothing_selected'));
 ?>
 <div id="notice_form_wrap" class="rpos-notice-form" data-rpos-dialog-default="submit" data-rpos-notice-form>
 <div id="required_fields_message"><?= rpos_t('common_fields_required_message') ?></div>

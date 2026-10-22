@@ -4,8 +4,8 @@
  * - Profile: a tap on the language already in use does nothing (it is a "#" link);
  * - the Notice board: Enter in its search box only searches (the dialog would otherwise press its Close button);
  * - the notice form (modules/notices): the Employee / Location rows follow the category, as views/notices/form.php
- *   did (EMPLOYEE: pick employees; SYSTEM: "All", fixed; MEMO / UPDATE / WARNING: a location; none: neither),
- *   and the employee picker gets bootstrap-select's live search and Select All / Deselect All.
+ *   did (EMPLOYEE: pick employees; SYSTEM: "All", fixed; MEMO / UPDATE / WARNING: a location; none: neither), and
+ *   its employee picker opens, closes and names what is picked inside the dialog.
  */
 (function () {
     'use strict';
@@ -17,25 +17,23 @@
         if (language && language.getAttribute('aria-pressed') === 'true') {
             event.preventDefault();
         }
-        var all = t.closest('[data-rpos-pick-all]');
-        if (all) {
-            event.preventDefault();
-            var on = all.getAttribute('data-rpos-pick-all') === '1';
-            var menu = all.closest('.dropdown-menu');
-            Array.prototype.forEach.call(menu.querySelectorAll('li:not([hidden]) input[type="checkbox"]'), function (box) {
-                if (box.checked !== on) {
-                    box.checked = on;
-                    box.dispatchEvent(new Event('change', { bubbles: true }));
-                }
-            });
-        }
+    });
+
+    // after the dialog put its focus on the first field (rpos-dialog.js): Profile starts at the current password (the
+    // username is read only), My Remittance has nothing to type, so the focus waits on the dialog's title
+    document.addEventListener('htmx:afterSwap', function (event) {
+        var target = event.detail && event.detail.target;
+        if (!target || target.id !== 'rpos-dialog-message' || window.matchMedia('(pointer: coarse)').matches) { return; }
+        var field = target.querySelector('[data-rpos-home="profile"] #current_password')
+            || (target.querySelector('[data-rpos-home="remittance"]') ? document.getElementById('rpos-dialog-title') : null);
+        if (field) { field.focus({ preventScroll: true }); }
     });
 
     // capture: before the dialog's own Enter handler (public/js/rpos-dialog.js), which presses the default button
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' || event.isComposing) { return; }
         var t = event.target;
-        if (t && t.closest && (t.closest('[data-rpos-home="notice"] input') || t.closest('[data-rpos-pick-search]'))) {
+        if (t && t.closest && t.closest('[data-rpos-home="notice"] input')) {
             event.preventDefault();
             event.stopPropagation();
         }
@@ -104,10 +102,6 @@
             closePickers(widget);
             widget.classList.toggle('open', open);
             toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-            if (open) {
-                var search = widget.querySelector('[data-rpos-pick-search]');
-                if (search && !window.matchMedia('(pointer: coarse)').matches) { search.focus({ preventScroll: true }); }
-            }
             return;
         }
         if (!t.closest(PICKER + ' .dropdown-menu')) { closePickers(null); }
@@ -124,14 +118,6 @@
         }
     }, true);
 
-    var pickSearch = function (input) {
-        var text = input.value.trim().toLowerCase();
-        var menu = input.closest('.dropdown-menu');
-        Array.prototype.forEach.call(menu.querySelectorAll('ul.inner > li'), function (li) {
-            li.hidden = text !== '' && li.textContent.toLowerCase().indexOf(text) === -1;
-        });
-    };
-
     var prepare = function (root) {
         if (!root || !root.querySelectorAll) { return; }
         var forms = root.matches && root.matches('[data-rpos-notice-form]') ? [root] : root.querySelectorAll('[data-rpos-notice-form]');
@@ -143,10 +129,6 @@
         if (t && t.id === 'category' && t.closest && t.closest('[data-rpos-notice-form]')) {
             follow(t.closest('[data-rpos-notice-form]'));
         }
-    });
-    document.addEventListener('input', function (event) {
-        var t = event.target;
-        if (t && t.matches && t.matches('[data-rpos-pick-search]')) { pickSearch(t); }
     });
     document.addEventListener('htmx:load', function (event) { prepare(event.detail && event.detail.elt); });
     document.addEventListener('DOMContentLoaded', function () { prepare(document.body); });
