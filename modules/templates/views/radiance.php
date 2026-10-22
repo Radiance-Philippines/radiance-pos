@@ -30,6 +30,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
+        <?php /* the top bar and the module menu stay on screen while the page scrolls (owner, 2026-10-22), as RadOSPOS 83fe8c1 */ ?>
+        <div class="radiance-header" id="radiance_header">
         <div class="radiance-topbar print:tw-hidden">
             <div class="tw-container radiance-topbar-inner">
                 <div class="radiance-topbar-clock">
@@ -88,6 +90,29 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 </div>
             </div>
         </div>
+        </div>
+        <script>
+        // Sticky header: on a phone only the menu bar stays (the header sticks at minus the top bar's height). The list
+        // table's own sticky header sits under it (rpos-table.js reads radiance_sticky_offset) and scrolling to a field
+        // clears it (--radiance-sticky-h, scroll-padding-top).
+        (function () {
+            var header = document.getElementById('radiance_header');
+            var topbar = header.querySelector('.radiance-topbar');
+            var phone = window.matchMedia('(max-width: 767px)');
+            var offset = function () {
+                var away = phone.matches && topbar ? topbar.offsetHeight : 0;
+                header.style.top = -away + 'px';
+                return header.offsetHeight - away;
+            };
+            var set = function () {
+                document.documentElement.style.setProperty('--radiance-sticky-h', offset() + 'px');
+            };
+            window.radiance_sticky_offset = offset;
+            set();
+            window.addEventListener('resize', set);
+            window.addEventListener('load', set);
+        })();
+        </script>
 
         <div class="tw-container">
             <div class="tw-row">

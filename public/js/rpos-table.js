@@ -314,7 +314,9 @@
                 if (!grid || !holder || !holder.firstChild || !box || PHONE.matches) { return; }
                 var rect = grid.getBoundingClientRect();
                 var head = grid.tHead.getBoundingClientRect();
-                var show = rect.top < 0 && rect.bottom > head.height * 2;
+                // under the page's own sticky header (modules/templates), not behind it
+                var top = window.radiance_sticky_offset ? window.radiance_sticky_offset() : 0;
+                var show = rect.top < top && rect.bottom > top + head.height * 2;
                 if (!show) {
                     holder.classList.remove('fix-sticky');
                     holder.style.display = 'none';
@@ -323,6 +325,7 @@
                 var outer = box.getBoundingClientRect();
                 holder.classList.add('fix-sticky');
                 holder.style.display = 'block';
+                holder.style.top = top + 'px';
                 holder.style.left = outer.left + 'px';
                 holder.style.width = outer.width + 'px';
                 holder.firstChild.style.transform = 'translateX(' + (-scroller.scrollLeft) + 'px)';
