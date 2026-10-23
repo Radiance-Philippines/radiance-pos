@@ -53,8 +53,6 @@ class Sales extends Trongate
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
-    /** the Daily Sales export runs: no Total row */
-    private bool $exporting = false;
 
     // =========================================================================================================
     // Pages
@@ -108,13 +106,6 @@ class Sales extends Trongate
     {
         $this->open_takings();
         $this->takings_rows($_GET);
-    }
-
-    public function export(): void
-    {
-        $this->open_takings();
-        $this->exporting = true;
-        $this->takings_list($_GET)->csv($this->db, $_GET);
     }
 
     /** sales/edit/<id>: the Update dialog (RadOSPOS views/sales/form.php) */
@@ -713,10 +704,9 @@ class Sales extends Trongate
         $L = static fn (string $key): string => Lang::line($key);
         $e4 = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 4);
         $cents = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 2);
-        // the cell as RadOSPOS shows it (to_currency: empty for none); the export as a plain amount
+        // the cell as RadOSPOS shows it (to_currency: empty for none)
         $money = static fn (string $key, callable $num): array => [
             'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_e($display->currency($num($r[$key]) ?? Num::zero())) . '</b>' : rpos_e(($n = $num($r[$key])) === null ? '' : $display->currency($n)),
-            'csv' => static fn (array $r): string => ($n = $num($r[$key])) === null ? '' : $n->round(max(0, min(2, (int) AppConfig::get('currency_decimals', '2'))), Num::HALF_EVEN)->text(max(0, min(2, (int) AppConfig::get('currency_decimals', '2')))),
         ];
         $dash = static fn (callable $cell): callable => static fn (array $r): string => !empty($r['_total']) ? '-' : $cell($r);
         $columns = [
@@ -725,7 +715,6 @@ class Sales extends Trongate
                 'title' => $L('sales_sale_time'),
                 'card' => 'headline',
                 'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(date($format, strtotime((string) $r['sale_time']) ?: 0)),
-                'csv' => static fn (array $r): string => date($format, strtotime((string) $r['sale_time']) ?: 0),
             ],
             'customer_name' => ['title' => $L('customers_customer'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['customer_name'] ?? '')))],
             'amount_due' => ['title' => $L('sales_amount_due')] + $money('amount_due_e4', $e4),
@@ -746,15 +735,14 @@ class Sales extends Trongate
         return $this->table->define([
             'id' => 'sales',
             'url' => rpos_url('sales/search'),
-            'export_url' => rpos_url('sales/export'),
             'export_name' => 'sales',
             'query' => $this->table->query(Sales_list::spec($filters, (int) AppConfig::get('currency_decimals', '2'))),
             'key' => 'sale_id',
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('sales_no_sales_to_display'),
-            // the page's Total row under the sales (get_sale_data_last_row), not in the export
-            'prepare' => fn (array $rows): array => $this->exporting || $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
+            // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's
+            'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
             'columns' => $columns,
             'card_line' => static function (array $r) use ($display, $e4): string {
                 if (!empty($r['_total'])) {

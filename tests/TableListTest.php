@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/table/Table_list.php: bootstrap-table's page links, the markup RadOSPOS's CSS draws (classes, sort arrows,
- * "Showing 1 to 25 of N rows"), escaping, the export menu, and the report CSV's formula guard.
+ * "Showing 1 to 25 of N rows"), escaping and the export menu.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -58,7 +58,7 @@ final class TableListTest extends TestCase
         return new Table_list([
             'id' => 'products',
             'url' => 'http://shop.test/demo/products/search',
-            'export_url' => 'http://shop.test/demo/products/export',
+            'export_name' => 'products',
             'query' => $query,
             'key' => 'id',
             'page_size' => 25,
@@ -178,10 +178,15 @@ final class TableListTest extends TestCase
         $this->assertSame('1c8380c4d64b8615ca952d0241ef49a1d215f08343008cd4e100c6c13bedb1b4', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.plugin.autotable.js'));
     }
 
-    public function test_csv_cells_that_would_run_as_formulas_are_quoted(): void
+    public function test_a_list_without_an_export_name_has_no_export_menu(): void
     {
-        $this->assertSame(["'=HYPERLINK(\"x\")", "'+1", "'@SUM(A1)", '-2', '-12.50', '1,234.50', 'Biogesic', ''], Table_list::csv_safe(['=HYPERLINK("x")', '+1', '@SUM(A1)', '-2', '-12.50', '1,234.50', 'Biogesic', '']));
-        $this->assertSame(["'-cmd"], Table_list::csv_safe(['-cmd']));
+        $list = new Table_list([
+            'id' => 'plain',
+            'query' => new Table_query(['from' => '{x} x', 'sortable' => ['id' => 'x.id'], 'default_sort' => ['id', 'asc']]),
+            'columns' => ['id' => ['title' => 'ID']],
+        ]);
+        $this->assertStringNotContainsString('class="export btn-group"', $list->render('', $this->fetched([], [], 0)));
+        $this->assertFalse(method_exists(Table_list::class, 'csv'), 'no server file: the export is the page on screen (public/js/rpos-export.js)');
     }
 
     public function test_the_multiselect_names_its_choice(): void

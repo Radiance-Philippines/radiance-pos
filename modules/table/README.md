@@ -27,7 +27,7 @@ What a list gets:
 |---|---|
 | `Table.php` | the Trongate module (not reachable by URL): `query()`, `define()`, `dialog()` (`assets()` now prints nothing: the layout loads the files) |
 | `Table_query.php` | the SQL: whitelisted sort, search, paging, count. No framework, unit-tested (`tests/TableQueryTest.php`) |
-| `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the CSV export (`tests/TableListTest.php`) |
+| `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the export menu (`tests/TableListTest.php`) |
 | `views/dialog.php` | the dialog and the toast container: `Table::dialog()` prints them once per request and the layout calls it at the end of the body, so every page has them |
 | `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts. The layout loads it on every page |
 | `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
@@ -59,11 +59,6 @@ class Items extends Trongate
         echo $list->body($list->fetch(new Db(), $_GET), true);
     }
 
-    public function export(): void   // GET: CSV of the current filter
-    {
-        $this->list($_GET)->csv(new Db(), $_GET);
-    }
-
     private function list(array $get): Table_list
     {
         $query = $this->table->query([
@@ -81,8 +76,7 @@ class Items extends Trongate
         return $this->table->define([
             'id' => 'items',                                          // DOM ids items-table, items-body, items-query, items-grid
             'url' => rpos_url('items/search'),
-            'export_url' => rpos_url('items/export'),                 // optional: no export menu without it
-            'export_name' => 'items',                                 // the CSV's file name
+            'export_name' => 'items',                                 // optional: the Export data menu, its files items.json, items.csv...
             'query' => $query,
             'key' => 'item_id',                                       // the row's id: data-uniqueid, the checkbox value
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '10'),
@@ -96,9 +90,8 @@ class Items extends Trongate
                 'unit_price' => [
                     'title' => 'Retail Price',
                     'value' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),  // HTML, escaped by you
-                    'csv' => fn (array $r): string => \Radiance\Money::to_decimal((int) $r['unit_price'], 2),     // optional: plain text for the export
                 ],
-                'edit' => [                                           // no title: an action column (not in the chooser, not exported)
+                'edit' => [                                           // no title: an action column (not in the chooser; exported empty, as RadOSPOS)
                     'title' => '',
                     'card' => 'open',                                 // a tap on the phone card clicks it
                     'value' => fn (array $r): string => Table_list::dialog_link(rpos_url('items/view/' . (int) $r['item_id']), 'Update Item', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit']),
@@ -111,8 +104,8 @@ class Items extends Trongate
 ```
 
 A column: `title` (text, already in the person's language), `field` (the row key shown, escaped; default the
-column's key), or `value` (a function returning **escaped HTML**), `csv` (plain text for the export; default the
-value without tags), `card` (`headline`, `open`, `action`; untitled columns are actions), `class`, `switchable`
+column's key), or `value` (a function returning **escaped HTML**; the export reads it as RadOSPOS's tableExport read
+the cell), `card` (`headline`, `open`, `action`; untitled columns are actions), `class`, `switchable`
 (in the column chooser; default true for titled columns), `sortable` (default: the key is in the query's
 `sortable`; a column can only sort if the query allows it).
 

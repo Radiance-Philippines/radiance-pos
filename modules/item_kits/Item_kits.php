@@ -45,12 +45,6 @@ class Item_kits extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     /**
      * item_kits/view/{id}: the kit form (Item_kits::view). Trongate's view() helper has this name; called with a view
      * name it still does what Trongate's does.
@@ -186,13 +180,11 @@ class Item_kits extends Trongate
         $shop = new \Radiance\Pos\Shop($this->money_config());
         $money = static fn (string $field): array => [
             'value' => static fn (array $r): string => rpos_e($display->currency($r[$field])),
-            'csv' => static fn (array $r): string => $display->currency_no_money($r[$field]),
         ];
 
         return $this->table->define([
             'id' => 'item_kits',
             'url' => rpos_url('item_kits/search'),
-            'export_url' => rpos_url('item_kits/export'),
             'export_name' => 'item_kits',
             'query' => $query,
             'key' => 'item_kit_id',

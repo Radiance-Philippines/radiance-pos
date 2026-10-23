@@ -14,7 +14,6 @@ final class Table_list
 
     private string $id;
     private string $url;
-    private string $export_url;
     private Table_query $query;
     private string $key;
     /** @var array<string, array<string, mixed>> */
@@ -40,7 +39,6 @@ final class Table_list
             throw new InvalidArgumentException('radiance-pos: a list needs its Table_query');
         }
         $this->url = (string) ($definition['url'] ?? '');
-        $this->export_url = (string) ($definition['export_url'] ?? '');
         $this->query = $definition['query'];
         $this->key = (string) ($definition['key'] ?? 'id');
         $this->card_line = $definition['card_line'] ?? null;
@@ -49,7 +47,7 @@ final class Table_list
         $this->no_rows = (string) ($definition['no_rows'] ?? '');
         $this->page_size = (int) ($definition['page_size'] ?? 25);
         $this->storage_key = (string) ($definition['storage_key'] ?? '');
-        $this->export_name = (string) ($definition['export_name'] ?? $this->id);
+        $this->export_name = (string) ($definition['export_name'] ?? '');
         $this->columns = [];
         foreach ($definition['columns'] ?? [] as $field => $column) {
             $title = (string) ($column['title'] ?? '');
@@ -120,7 +118,7 @@ final class Table_list
                     <?php endforeach; ?>
                 </ul>
             </div>
-            <?php if ($this->export_url !== '') : ?>
+            <?php if ($this->export_name !== '') : ?>
             <?php /* bootstrap-table's export button as RadOSPOS shows it: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
             <div class="export btn-group" data-rpos-export-name="<?= rpos_e($this->export_name) ?>">
                 <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
@@ -456,62 +454,5 @@ final class Table_list
         }
 
         return $items;
-    }
-
-    /**
-     * Every row matching the request as CSV (UTF-8 with a BOM so Excel reads ₱ and ñ), the columns the person shows
-     * (columns=a,b,c) or every data column. Streams in pages of 500 rows.
-     * @param object $db modules/db Db
-     */
-    public function csv(object $db, array $get): void
-    {
-        $state = $this->query->state($get, $this->page_size);
-        $wanted = is_string($get['columns'] ?? null) && $get['columns'] !== '' ? explode(',', $get['columns']) : null;
-        $columns = array_filter($this->columns, static fn (array $c, string $field): bool => !$c['action'] && ($wanted === null || in_array($field, $wanted, true)), ARRAY_FILTER_USE_BOTH);
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . preg_replace('/[^a-z0-9_-]/i', '', $this->export_name) . '.csv"');
-        header('Cache-Control: no-store');
-        $out = fopen('php://output', 'w');
-        fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, array_map(static fn (array $c): string => $c['title'], array_values($columns)), ',', '"', '');
-        $state['limit'] = 500;
-        for ($state['offset'] = 0; ; $state['offset'] += 500) {
-            [$sql, $params] = $this->query->rows_sql($state);
-            $rows = $db->select($sql, $params);
-            if ($rows === []) {
-                break;
-            }
-            if ($this->prepare !== null) {
-                $rows = ($this->prepare)($rows);
-            }
-            foreach ($rows as $row) {
-                $line = [];
-                foreach ($columns as $column) {
-                    $line[] = isset($column['csv']) ? (string) ($column['csv'])($row) : html_entity_decode(strip_tags((string) ($column['value'])($row)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                }
-                fputcsv($out, self::csv_safe($line), ',', '"', '');
-            }
-            if (count($rows) < 500) {
-                break;
-            }
-        }
-        fclose($out);
-    }
-
-    /**
-     * A cell that starts with = + - @ (or a tab / return) would run as a formula in Excel: prefix it with '
-     * unless it is a plain number (a negative quantity or price stays a number)
-     * @param list<string> $line
-     * @return list<string>
-     */
-    public static function csv_safe(array $line): array
-    {
-        return array_map(static function (string $cell): string {
-            if ($cell !== '' && strpbrk($cell[0], "=+-@\t\r") !== false && !preg_match('/^-?[0-9][0-9,]*(\.[0-9]+)?$/', $cell)) {
-                return "'" . $cell;
-            }
-
-            return $cell;
-        }, $line);
     }
 }

@@ -14,8 +14,6 @@ abstract class Office_screen extends Trongate
 {
     protected ?Db $db = null;
     protected int $person_id = 0;
-    /** the CSV export is running (a list leaves its Total row out) */
-    protected bool $exporting = false;
 
     /** giftcards | expenses | expenses_categories | cashups: the URL, the grant, the language prefix */
     abstract protected function module_id(): string;
@@ -46,14 +44,6 @@ abstract class Office_screen extends Trongate
     {
         $this->open();
         $this->rows($_GET);
-    }
-
-    /** GET: every row of the current filter as CSV */
-    public function export(): void
-    {
-        $this->open();
-        $this->exporting = true;
-        $this->list($_GET)->csv($this->db(), $_GET);
     }
 
     /** The rows for $get (the list's own request, or a toolbar POST that sent the list's form along) */
@@ -197,14 +187,6 @@ abstract class Office_screen extends Trongate
     protected function amount_text(int $centavos): string
     {
         return $this->display()->currency_no_money(\Radiance\Pos\Num::scaled($centavos, 2));
-    }
-
-    /** The CSV's plain amount (no symbol, no grouping, the currency's decimals) */
-    protected function amount_csv(int $centavos): string
-    {
-        $decimals = max(0, min(2, (int) \Radiance\AppConfig::get('currency_decimals', '2')));
-
-        return \Radiance\Pos\Num::scaled($centavos, 2)->round($decimals, \Radiance\Pos\Num::HALF_EVEN)->text($decimals);
     }
 
     /** currency_side(): the symbol comes after the amount in the shop's number format */
