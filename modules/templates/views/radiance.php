@@ -112,7 +112,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                             <?php $rpos_is_current = $module['module_id'] === $rpos_current; ?>
                             <li>
                                 <a href="<?php echo rpos_url($module['module_id']); ?>" title="<?php echo rpos_t('module_' . $module['module_id']); ?>"<?php echo $rpos_is_current ? ' aria-current="page"' : ''; ?> class="tw-nav-link<?php echo $rpos_is_current ? ' tw-nav-link-active' : ''; ?> radiance-module">
-                                    <img class="radiance-module-icon" src="<?php echo rpos_module_icon($module['module_id']); ?>" alt="" /><br/>
+                                    <img class="radiance-module-icon" src="<?php echo rpos_module_icon($module['module_id']); ?>" alt="" width="32" height="32" decoding="async" data-rpos-skeleton /><br/>
                                     <span class="radiance-module-label"><?php echo rpos_t('module_' . $module['module_id']); ?></span>
                                 </a>
                             </li>
