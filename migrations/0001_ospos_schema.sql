@@ -330,7 +330,7 @@ CREATE TABLE "items" (
     "category" TEXT COLLATE NOCASE NOT NULL,                  -- varchar(255)
     "supplier_id" INTEGER,                                    -- int(11)
     "item_number" TEXT COLLATE NOCASE,                        -- varchar(255)
-    "description" TEXT COLLATE NOCASE NOT NULL,               -- varchar(255)
+    "description" TEXT COLLATE NOCASE,                        -- varchar(255); NULL in 3 shops whose column OSPOS allowed NULL in (2026-10-23)
     "cost_price" INTEGER NOT NULL,                            -- decimal(15,2): value x 100
     "unit_price" INTEGER NOT NULL,                            -- decimal(15,2): value x 100
     "reorder_level" INTEGER NOT NULL DEFAULT 0,               -- decimal(15,3): value x 1000
