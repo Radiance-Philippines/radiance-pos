@@ -202,7 +202,7 @@ class Attributes extends Trongate
             'no_rows' => $L('attributes_no_attributes_to_display'),
             'columns' => [
                 'definition_id' => ['title' => $L('attributes_definition_id')],
-                'definition_name' => ['title' => $L('attributes_definition_name'), 'card' => 'headline'],
+                'definition_name' => ['title' => $L('attributes_definition_name')],
                 'definition_type' => ['title' => $L('attributes_definition_type')],
                 'definition_flags' => [
                     'title' => $L('attributes_definition_flags'),

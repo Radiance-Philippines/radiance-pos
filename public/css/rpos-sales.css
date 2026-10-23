@@ -247,8 +247,9 @@ input#amount_tendered:disabled { display: none; }
 @media screen and (max-width: 767px) {
     #ospos .rpos-takings-bar { display: flex; gap: 8px; margin: 0 8px 8px; }
     #ospos .rpos-takings-bar > .tw-btn { flex: 1 1 0; float: none !important; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    #ospos .rpos-takings tr[data-uniqueid="-"] { background: var(--r-wash); }
-    #ospos .rpos-takings tr[data-uniqueid="-"] td[data-card="action"], #ospos .rpos-takings tr[data-uniqueid="-"] td[data-card="open"] { display: none; }
+    /* the Total row draws no card: RadOSPOS's views/sales/manage.php empties the last row's first cell after each load
+       (the total row's select box), and in the card view that cell is the whole card */
+    #ospos .rpos-takings .has-card-view tr[data-uniqueid="-"] .card-views { display: none; }
     #ospos #payment_summary .radiance-report-stats { margin: 12px 8px 8px; }
 }
 @media screen and (pointer: coarse) {

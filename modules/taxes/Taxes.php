@@ -291,8 +291,7 @@ class Taxes extends Trongate
             'no_rows' => $L('taxes_no_taxes_to_display'),
             'columns' => [
                 'tax_code' => ['title' => $L('taxes_tax_code')],
-                // RadOSPOS's phone card takes the name column as its headline (table_cards.js)
-                'tax_code_name' => ['title' => $L('taxes_tax_code_name'), 'card' => 'headline'],
+                'tax_code_name' => ['title' => $L('taxes_tax_code_name')],
                 'jurisdiction_name' => ['title' => $L('taxes_jurisdiction_name')],
                 'tax_category' => ['title' => $L('taxes_tax_category')],
                 'tax_rate' => [

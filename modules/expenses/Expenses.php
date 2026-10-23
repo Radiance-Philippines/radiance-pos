@@ -168,8 +168,7 @@ class Expenses extends Office_screen
                     'value' => static fn (array $r): string => $total($r) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(Office_rules::show_datetime($r['date'], $format)),
                     'csv' => static fn (array $r): string => Office_rules::show_datetime($r['date'], $format),
                 ],
-                // the first "...name" column heads the phone card (RadOSPOS table_cards.js)
-                'supplier_name' => ['title' => $L('expenses_supplier_name'), 'card' => 'headline', 'value' => $text('supplier_name')],
+                'supplier_name' => ['title' => $L('expenses_supplier_name'), 'value' => $text('supplier_name')],
                 'supplier_tax_code' => ['title' => $L('expenses_supplier_tax_code'), 'value' => $text('supplier_tax_code')],
                 'amount' => ['title' => $L('expenses_amount')] + $money('amount'),
                 'tax_amount' => ['title' => $L('expenses_tax_amount')] + $money('tax_amount'),

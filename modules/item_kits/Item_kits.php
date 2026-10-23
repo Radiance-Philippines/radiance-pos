@@ -203,7 +203,7 @@ class Item_kits extends Trongate
             'columns' => [
                 'item_kit_id' => ['title' => $L('item_kits_kit')],
                 'item_kit_number' => ['title' => $L('item_kits_item_kit_number')],
-                'name' => ['title' => $L('item_kits_name'), 'card' => 'headline'],
+                'name' => ['title' => $L('item_kits_name')],
                 'description' => ['title' => $L('item_kits_description')],
                 'total_cost_price' => ['title' => $L('items_cost_price')] + $money('total_cost_price'),
                 'total_unit_price' => ['title' => $L('items_unit_price')] + $money('total_unit_price'),

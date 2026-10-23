@@ -65,7 +65,7 @@ final class TableListTest extends TestCase
             'no_rows' => 'No Products to display.',
             'columns' => [
                 'id' => ['title' => 'ID'],
-                'name' => ['title' => 'Name', 'card' => 'headline'],
+                'name' => ['title' => 'Name'],
                 'price' => ['title' => 'Price', 'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['price']))],
                 'edit' => ['title' => '', 'value' => static fn (array $r): string => Table_list::dialog_link('http://shop.test/demo/products/view/' . (int) $r['id'], 'Update', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit'])],
             ],
@@ -103,13 +103,45 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('data-btn-submit="Submit"', $html);
     }
 
-    public function test_no_rows_says_so_and_has_no_page_links(): void
+    public function test_no_rows_says_so_and_hides_the_pagination(): void
     {
         $html = $this->list()->body($this->fetched(['search' => 'zzz'], [], 0));
         $this->assertStringContainsString('<tr class="no-records-found"><td colspan="5">No Products to display.</td></tr>', $html);
-        $this->assertStringContainsString('Showing 0 to 0 of 0 rows', $html);
         $this->assertStringNotContainsString('ul class="pagination', $html);
-        $this->assertStringContainsString('page-list', $html, 'the page-size menu always shows, as on RadOSPOS');
+        $this->assertStringContainsString('<div class="fixed-table-pagination" style="display: none;">', $html, 'bootstrap-table hides "Showing 0 to 0 of 0 rows" under an empty list');
+    }
+
+    public function test_the_pagination_shows_under_rows(): void
+    {
+        $html = $this->list()->body($this->fetched([], [['id' => 1, 'name' => 'A', 'price' => 1]], 4));
+        $this->assertStringContainsString('<div class="fixed-table-pagination">', $html, 'no display of its own: the CSS stacks it on a phone, as on RadOSPOS');
+        $this->assertStringContainsString('page-list', $html, 'the page-size button shows even with fewer rows than a page, as on RadOSPOS');
+        $this->assertStringContainsString('<span class="page-size">25</span>', $html);
+        $this->assertSame(1, preg_match_all('/<li role="menuitem"[^>]*><a[^>]*>(\d+)<\/a>/', $html, $m));
+        $this->assertSame(['10'], $m[1], '4 rows: the menu offers only 10');
+    }
+
+    /** @return array<string, array{int, int, list<int>}> page size, rows, the sizes offered (bootstrap-table smartDisplay) */
+    public static function pageSizes(): array
+    {
+        return [
+            'no rows' => [25, 0, [10]],
+            '4 rows (RadOSPOS customers)' => [25, 4, [10]],
+            '10 rows' => [25, 10, [10]],
+            '11 rows' => [25, 11, [10, 25]],
+            '25 rows' => [25, 25, [10, 25]],
+            '34 rows (RadOSPOS Daily Sales)' => [25, 34, [10, 25, 50]],
+            '51 rows' => [25, 51, [10, 25, 50, 100]],
+            '1444 rows' => [25, 1444, [10, 25, 50, 100]],
+            "the shop's own size, 20, 15 rows" => [20, 15, [10, 20]],
+            "the shop's own size, 20, 30 rows" => [20, 30, [10, 20, 25, 50]],
+        ];
+    }
+
+    #[DataProvider('pageSizes')]
+    public function test_the_page_size_menu_offers_what_the_rows_need(int $limit, int $total, array $sizes): void
+    {
+        $this->assertSame($sizes, Table_list::page_sizes($limit, $total));
     }
 
     public function test_the_default_sort_shows_no_arrow(): void

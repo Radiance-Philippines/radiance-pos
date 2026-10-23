@@ -8,7 +8,8 @@
  *   only with a selection;
  * - the sticky header: a copy of the table head fixed at the top of the window while the table scrolls under it, as
  *   wide as the table's own box (bootstrap-table's sticky-header extension; the 1170 px cap is not applied);
- * - phones (< 768 px): rows are cards (CSS); tapping a card opens its record;
+ * - phones (< 768 px): each row becomes bootstrap-table's card view (RadOSPOS's table_cards.js), drawn by RadOSPOS's
+ *   own rules in widgets.css and tailwind.css; tapping a card ticks it, its edit button opens the record;
  * - the date range (RadOSPOS's daterangepicker: presets beside two calendars), the CSV export of the current filter, the row a save or a stock change
  *   touched lit up for a moment (OSPOS's highlight_row).
  */
@@ -136,24 +137,22 @@
         } else if (target.matches('.columns .keep-open input[data-field]')) {
             savePref(table, target.getAttribute('data-field'), target.checked);
             applyColumns(table);
+            // a hidden name column hands the headline to the next one (bootstrap-table redraws the cards)
+            cards(table, true);
             sticky.rebuild(table);
         } else if (target.closest('[data-rpos-multiselect]')) {
             multiselectLabel(target.closest('[data-rpos-multiselect]'));
         }
     });
 
-    // clickToSelect, and on a phone a tap on a card opens it
+    // clickToSelect: a click on a row (on a phone, anywhere on its card) ticks it; its links and buttons (the card's
+    // edit button) do their own thing, as bootstrap-table with RadOSPOS's dialog links
     document.addEventListener('click', function (event) {
         var target = event.target;
         if (!target || !target.closest) { return; }
         var cell = target.closest('[data-rpos-table] tbody td');
         if (!cell || target.closest('a, button, input, label, select, textarea, [role="button"]')) { return; }
         var row = cell.parentElement;
-        if (PHONE.matches) {
-            var open = row.querySelector('[data-card="open"] a, [data-card="open"] button');
-            if (open) { open.click(); }
-            return;
-        }
         var box = row.querySelector('input[name="ids[]"]');
         if (box) {
             box.checked = !box.checked;
@@ -681,6 +680,106 @@
         }
     });
 
+    // ---------------------------------------------------------------- phone cards
+    // RadOSPOS turns on bootstrap-table's card view at 767 px and below (public/js/table_cards.js there, bootstrap-table
+    // 1.18.3 initRow): a row is one cell holding .card-views, with a .card-view per column (the select box first, then
+    // each column's title over its value; an empty value leaves an empty .card-view, which the CSS hides). The first
+    // shown column whose field ends in "name" is the headline, the untitled ones (edit, receipt, stock...) the action
+    // strip. Built here from the server's cells, so RadOSPOS's own rules (widgets.css, tailwind.css) draw the cards; the
+    // cells (with the same nodes, so their checkbox and links keep their state) come back when the window widens.
+    var carded = new WeakMap();
+
+    var cardTitles = function (grid) {
+        var titles = {};
+        each(grid.tHead ? grid.tHead.querySelectorAll('th[data-col]') : [], function (th) {
+            var inner = th.querySelector('.th-inner');
+            titles[th.getAttribute('data-col')] = (inner ? inner.textContent : '').trim();
+        });
+        return titles;
+    };
+
+    // table_cards.js mark_headline: the first visible field matching /name$/i
+    var headlineOf = function (table, grid) {
+        var prefs = loadPrefs(table);
+        var found = null;
+        each(grid.tHead ? grid.tHead.querySelectorAll('th[data-col]') : [], function (th) {
+            var field = th.getAttribute('data-col');
+            if (found === null && prefs[field] !== false && /name$/i.test(field)) { found = field; }
+        });
+        return found;
+    };
+
+    var toCard = function (row, titles, headline, span) {
+        var cells = Array.prototype.slice.call(row.cells);
+        var moved = [];
+        var td = document.createElement('td');
+        var views = document.createElement('div');
+        td.colSpan = span;
+        views.className = 'card-views';
+        cells.forEach(function (cell) {
+            if (cell.getAttribute('data-card') === 'line') { return; }
+            var view = document.createElement('div');
+            var holder = view;
+            if (cell.classList.contains('bs-checkbox')) {
+                view.className = 'card-view' + (cell.classList.contains('print_hide') ? ' print_hide' : '');
+            } else {
+                var field = cell.getAttribute('data-col') || '';
+                var title = titles[field] || '';
+                view.className = 'card-view' + (field === headline ? ' card-view-headline' : '') + (title === '' ? ' card-view-action' : '');
+                // the column chooser's rule hides it with its cell ([data-col])
+                view.setAttribute('data-col', field);
+                if (cell.firstChild) {
+                    var label = document.createElement('span');
+                    label.className = 'card-view-title';
+                    label.textContent = title;
+                    holder = document.createElement('span');
+                    holder.className = 'card-view-value';
+                    view.appendChild(label);
+                    view.appendChild(holder);
+                }
+            }
+            while (cell.firstChild) { holder.appendChild(cell.firstChild); }
+            moved.push([cell, holder]);
+            views.appendChild(view);
+        });
+        td.appendChild(views);
+        carded.set(row, { cells: cells, moved: moved });
+        row.textContent = '';
+        row.appendChild(td);
+    };
+
+    var fromCard = function (row) {
+        var saved = carded.get(row);
+        if (!saved) { return; }
+        saved.moved.forEach(function (pair) {
+            while (pair[1].firstChild) { pair[0].appendChild(pair[1].firstChild); }
+        });
+        row.textContent = '';
+        saved.cells.forEach(function (cell) { row.appendChild(cell); });
+        carded.delete(row);
+    };
+
+    // a list's rows as cards on a phone, as table cells otherwise; rebuild: draw the cards again (columns changed)
+    var cards = function (table, rebuild) {
+        var grid = table.querySelector('[data-rpos-grid]');
+        var body = grid && grid.tBodies[0];
+        var container = grid && grid.closest('.fixed-table-container');
+        if (!body || !container) { return; }
+        var phone = PHONE.matches;
+        // bootstrap-table's resetView: also styles the empty list's message (the dashed box)
+        container.classList.toggle('has-card-view', phone);
+        each(body.rows, function (row) {
+            if (carded.has(row) && (!phone || rebuild)) { fromCard(row); }
+        });
+        if (!phone) { return; }
+        var titles = cardTitles(grid);
+        var headline = headlineOf(table, grid);
+        var span = grid.tHead && grid.tHead.rows[0] ? grid.tHead.rows[0].cells.length : 1;
+        each(body.rows, function (row) {
+            if (row.hasAttribute('data-index') && !carded.has(row)) { toCard(row, titles, headline, span); }
+        });
+    };
+
     // ---------------------------------------------------------------- after every load of rows
     var highlight = function (table) {
         var ids = pendingHighlight[table.getAttribute('data-rpos-table')];
@@ -698,6 +797,7 @@
     var init = function () {
         each(document.querySelectorAll('[data-rpos-table]'), function (table) {
             applyColumns(table);
+            cards(table, false);
             syncSelection(table);
             each(table.querySelectorAll('[data-rpos-multiselect]'), multiselectLabel);
             sticky.rebuild(table);
@@ -709,6 +809,12 @@
     document.addEventListener('rpos-table-refresh', function (event) {
         var detail = event.detail || {};
         if (detail.table && detail.highlight) { pendingHighlight[detail.table] = detail.highlight; }
+    });
+
+    // new rows become cards as they are swapped in, before the browser paints them (settling comes 20 ms later)
+    document.addEventListener('htmx:afterSwap', function (event) {
+        var table = tableOf(event.target);
+        if (table) { cards(table, false); }
     });
 
     document.addEventListener('htmx:afterSettle', function (event) {

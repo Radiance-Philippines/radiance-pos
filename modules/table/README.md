@@ -12,12 +12,12 @@ What a list gets:
 |---|---|
 | sort | a click on a header: ascending, then descending; only whitelisted columns (SQL `ORDER BY` from the whitelist, never from the request); equal values in id order |
 | search | as you type, one request per typed burst (`hx-trigger="input changed delay:300ms"`: also catches paste and the clear button); `LIKE '%text%'` on each search column, OR-ed, with `%`, `_` and `!` escaped (`ESCAPE '!'`), bound parameters; a new search starts at page 1 |
-| pages | page sizes 10 / 25 / 50 / 100 (and the shop's `lines_per_page` if it is another number; it is the default); "Showing 1 to 25 of 1444 rows"; bootstrap-table's page links (`1 2 3 4 5 ... 58`); a page past the end shows the last page |
+| pages | page sizes 10 / 25 / 50 / 100 (and the shop's `lines_per_page` if it is another number; it is the default), the menu cut as bootstrap-table's smartDisplay (a size shows if it is the first or the one before it is under the row count: 4 rows offer 10, 30 rows 10 / 25 / 50); "Showing 1 to 25 of 1444 rows"; bootstrap-table's page links (`1 2 3 4 5 ... 58`); a page past the end shows the last page; none of it under an empty list |
 | selection | row checkboxes (`ids[]`), select-all for the page, a click on a row ticks it (clickToSelect), `.selected` rows; toolbar buttons marked `data-rpos-needs-selection` are enabled only with a selection |
 | columns | the column chooser, remembered per employee in localStorage (as OSPOS: `localStorage[employee]["rpos-table:<list>"][field]`) |
 | CSV export | every row of the current filter (not just the page), the columns shown, UTF-8 with a BOM, formula-like cells quoted |
 | sticky header | a copy of the head fixed at the top of the window while the table scrolls under it, as wide as the table's box (the 1170 px cap in tailwind.css is lifted), sorting works from it |
-| phones (< 768 px) | each row is a compact card: the headline column, the select box, one line (`card_line`), the row's action buttons; a tap on the card opens its record |
+| phones (< 768 px) | each row is bootstrap-table's card view, built from the cells by `rpos-table.js` and drawn by RadOSPOS's own `widgets.css` / `tailwind.css`: the select box in the corner, every shown column's title over its value (empty values left out), the first shown column whose key ends in `name` as the headline (RadOSPOS `table_cards.js`), the untitled columns as bordered buttons under a divider; a tap on the card ticks it, its edit button opens the record; an empty list's message in the dashed box |
 | dialog | `dialog_link()` opens a record form in the slide-over dialog (RadOSPOS's `modal-dlg`), as a native `<dialog>` |
 | toasts | top centre (C-091), above an open dialog |
 
@@ -91,7 +91,7 @@ class Items extends Trongate
             'prepare' => fn (array $rows): array => $rows,            // optional: add data to a page of rows (one query, not one per row)
             'columns' => [
                 'items.item_id' => ['title' => 'ID', 'field' => 'item_id'],
-                'name' => ['title' => 'Item Name', 'card' => 'headline'],
+                'name' => ['title' => 'Item Name'],
                 'unit_price' => [
                     'title' => 'Retail Price',
                     'value' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),  // HTML, escaped by you
@@ -99,11 +99,10 @@ class Items extends Trongate
                 ],
                 'edit' => [                                           // no title: an action column (not in the chooser, not exported)
                     'title' => '',
-                    'card' => 'open',                                 // a tap on the phone card clicks it
                     'value' => fn (array $r): string => Table_list::dialog_link(rpos_url('items/view/' . (int) $r['item_id']), 'Update Item', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit']),
                 ],
             ],
-            'card_line' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),   // the phone card's second line (HTML)
+            'card_line' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),   // optional: a one-line summary (HTML), not drawn (the card view shows the columns)
         ]);
     }
 }
@@ -111,7 +110,8 @@ class Items extends Trongate
 
 A column: `title` (text, already in the person's language), `field` (the row key shown, escaped; default the
 column's key), or `value` (a function returning **escaped HTML**), `csv` (plain text for the export; default the
-value without tags), `card` (`headline`, `open`, `action`; untitled columns are actions), `class`, `switchable`
+value without tags), `card` (the cell's `data-card`: `action` for an untitled column, `open` on the edit link; the
+phone card picks its headline and buttons itself, as RadOSPOS), `class`, `switchable`
 (in the column chooser; default true for titled columns), `sortable` (default: the key is in the query's
 `sortable`; a column can only sort if the query allows it).
 

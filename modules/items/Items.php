@@ -390,7 +390,6 @@ class Items extends Trongate
                 'item_number' => ['title' => $L('items_item_number')],
                 'name' => [
                     'title' => $L('items_name'),
-                    'card' => 'headline',
                     'value' => static fn (array $r): string => rpos_e($multi_pack ? $r['name'] . Item_rules::NAME_SEPARATOR . $r['pack_name'] : (string) $r['name']),
                 ],
                 'category' => ['title' => $L('items_category')],
