@@ -32,3 +32,4 @@ $lang["rpos_config_upload_failed"] = "The image could not be saved. Try again.";
 $lang["rpos_config_backup_unavailable"] = "A backup can be downloaded only from a shop's own database file.";
 $lang["rpos_config_backup_failed"] = "The backup could not be made. Try again.";
 $lang["rpos_config_password_saved"] = "A password is saved. Leave this blank to keep it.";
+$lang["rpos_config_items_selected"] = "{0} items selected";

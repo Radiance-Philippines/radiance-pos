@@ -140,7 +140,7 @@ final class Form
     {
         $html = self::checkbox($name, $checked, [], $value);
         if ($tip_key !== null) {
-            $html .= '&nbsp;' . self::tip($tip_key, $tip_icon, $tip_href);
+            $html .= "\n&nbsp;\n" . self::tip($tip_key, $tip_icon, $tip_href); // RadOSPOS: a space, &nbsp, a space, then the (i)
         }
 
         return self::row(self::label($label_key, $name), self::col($col, $html));

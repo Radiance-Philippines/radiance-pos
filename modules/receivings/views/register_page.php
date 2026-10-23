@@ -15,4 +15,6 @@
 <?php // the slide-over and the toasts of modules/table, for the New Item and New Supplier forms ?>
 <?php echo $dialog_html; ?>
 
+<?php // the New Supplier / New Item forms' floating labels, as on the Suppliers page (rpos-float.js, RadOSPOS's radiance-float.js) ?>
+<script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>

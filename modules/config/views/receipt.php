@@ -14,7 +14,7 @@ $rpos_px = static function (string $label, string $name, int $max, string $unit,
 $rpos_behaviour = static function (string $name) use ($v): string {
     $html = '';
     foreach (Options::CHECK_BEHAVIOURS as $choice) {
-        $html .= Form::radio($name, $choice, $v($name) === $choice, 'config_' . $name . '_' . $choice);
+        $html .= Form::radio($name, $choice, $v($name) === $choice, 'config_' . $name . '_' . $choice) . "\n"; // RadOSPOS: the labels one per line (a space between them)
     }
 
     return Form::row(Form::label('config_' . $name, $name), Form::col('tw-col-8', $html));

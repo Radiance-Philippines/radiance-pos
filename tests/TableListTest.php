@@ -231,6 +231,13 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('<div class="filter-option-inner-inner">2 selected</div>', Table_list::multiselect('filters', 'filters', $options, ['a', 'c'], '[Select]'));
     }
 
+    public function test_the_multiselect_tick_comes_before_the_text_as_bootstrap_select_draws_it(): void
+    {
+        $html = Table_list::multiselect('employee', 'employee', ['2' => 'Company Admin'], ['2'], '[Select]');
+        $this->assertStringContainsString('<span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">Company Admin</span>', $html);
+        $this->assertStringNotContainsString('bs-ok-default', $html);
+    }
+
     public function test_the_date_range_shows_the_shops_date_format(): void
     {
         $html = Table_list::date_range('2010-01-01', '2026-10-21', ['Today' => ['2026-10-21', '2026-10-21']], 'm/d/Y');

@@ -29,7 +29,7 @@ use Radiance\Pos\SqliteStore;
  *   POST sales/<action>                every register action, sent by HTMX; answers the register again (partial)
  *   GET  sales/item_search?item=       item / kit / receipt suggestions (typed, 300 ms debounce)
  *   GET  sales/customer_search?customer=
- *   GET  sales/suspended, sales/help, sales/new_customer   the dialogs
+ *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
  *   GET  sales/invoice/<id>            the invoice (or tax invoice) of a saved sale
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
@@ -256,10 +256,11 @@ class Sales extends Trongate
     {
         $this->open(false);
         $sql = "SELECT s.sale_id, s.sale_type, s.quote_number, s.work_order_number, s.sale_time, s.customer_id, s.employee_id, s.comment,
-                       cp.first_name AS c_first, cp.last_name AS c_last, ep.first_name AS e_first, ep.last_name AS e_last
+                       cp.first_name AS c_first, cp.last_name AS c_last, ep.first_name AS e_first, ep.last_name AS e_last, dt.name AS dinner_table
                 FROM {sales} s
                 LEFT JOIN {people} cp ON cp.person_id = s.customer_id
                 LEFT JOIN {people} ep ON ep.person_id = s.employee_id
+                LEFT JOIN {dinner_tables} dt ON dt.dinner_table_id = s.dinner_table_id
                 WHERE s.sale_status = :status";
         $params = ['status' => SaveRows::SUSPENDED];
         if ($this->register->customer_id !== -1) {
@@ -275,21 +276,13 @@ class Sales extends Trongate
             };
         }
         unset($row);
-        $this->partial('suspended', ['suspended_sales' => $rows, 'dateformat' => AppConfig::get('dateformat', 'm/d/Y')]);
+        $this->partial('suspended', ['suspended_sales' => $rows, 'dateformat' => AppConfig::get('dateformat', 'm/d/Y'), 'dinner_tables' => AppConfig::enabled('dinner_table_enable')]);
     }
 
     public function help(): void
     {
         $this->open(false);
         $this->partial('help', []);
-    }
-
-    /** The quick New Customer form (the customers module's full form is its own screen) */
-    public function new_customer(): void
-    {
-        $this->open(false);
-        Lang::load('customers');
-        $this->partial('new_customer', ['values' => [], 'errors' => []]);
     }
 
     /**
@@ -589,65 +582,6 @@ class Sales extends Trongate
     public function cancel(): void
     {
         $this->act(fn () => $this->register->cancel(), true);
-    }
-
-    /** The quick New Customer form posted: saved, then chosen for this sale (RadOSPOS handle_submit) */
-    public function save_customer(): void
-    {
-        $this->require_post();
-        $this->open(false);
-        Lang::load('customers');
-        $values = [];
-        foreach (['first_name', 'last_name', 'phone_number', 'email', 'discount_code', 'consent'] as $field) {
-            $values[$field] = trim($this->post($field));
-        }
-        $errors = [];
-        if ($values['first_name'] === '') {
-            $errors[] = Lang::line('common_first_name_required');
-        }
-        if ($values['last_name'] === '') {
-            $errors[] = Lang::line('common_last_name_required');
-        }
-        if ($values['consent'] === '') {
-            $errors[] = Lang::line('customers_consent_required');
-        }
-        if ($values['email'] !== '' && !filter_var($values['email'], FILTER_VALIDATE_EMAIL)) {
-            $errors[] = Lang::line('common_email_invalid_format');
-        }
-        if (!in_array($values['discount_code'], ['', 'SC', 'PWD'], true)) {
-            $values['discount_code'] = '';
-        }
-        if ($values['email'] !== '' && $errors === []) {
-            $taken = $this->db->value('SELECT 1 FROM {people} p JOIN {customers} c ON c.person_id = p.person_id WHERE c.deleted = 0 AND p.email = :e', ['e' => strtolower($values['email'])]);
-            if ($taken !== null) {
-                $errors[] = Lang::line('customers_email_duplicate');
-            }
-        }
-        if ($errors !== []) {
-            $this->partial('new_customer', ['values' => $values, 'errors' => $errors]);
-
-            return;
-        }
-        $name = static fn (string $text): string => mb_convert_case(mb_strtolower($text), MB_CASE_TITLE, 'UTF-8'); // Customers::nameize
-        $person_id = $this->db->transaction(function (Db $db) use ($values, $name): int {
-            $id = $db->insert('people', ['first_name' => $name($values['first_name']), 'last_name' => $name($values['last_name']), 'gender' => null,
-                'phone_number' => $values['phone_number'], 'email' => strtolower($values['email']), 'address_1' => '', 'address_2' => '',
-                'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
-            $sc_pwd = $values['discount_code'] !== '';
-            $db->insert('customers', ['person_id' => $id, 'company_name' => null, 'account_number' => null, 'taxable' => 1, 'tax_id' => '',
-                'sales_tax_code_id' => null, 'discount' => $sc_pwd ? 2000 : 0, 'discount_type' => Line::PERCENT, // DECISIONS Q10: 20%, never a fixed 20
-                'discount_code' => $values['discount_code'], 'package_id' => null, 'points' => null, 'deleted' => 0,
-                'date' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'), 'employee_id' => $this->person_id, 'consent' => 1]);
-
-            return $id;
-        });
-        $page = $this->register->select_customer((string) $person_id);
-        $page['success'] = Lang::line('customers_successful_adding') . ' ' . $name($values['first_name']) . ' ' . $name($values['last_name']);
-        $this->save_state();
-        header('HX-Retarget: #rpos-register');
-        header('HX-Reswap: innerHTML');
-        header('HX-Trigger: rpos-dialog-close');
-        echo $this->register_html($page);
     }
 
     // =========================================================================================================

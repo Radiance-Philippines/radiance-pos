@@ -1,9 +1,10 @@
 /*
  * The cashier's page behaviour (RadOSPOS register.php's inline jQuery, without jQuery): the item / customer /
  * gift card suggestions (HTMX fetches them, 300 ms after typing; arrows + Enter pick one, a scan's Enter adds the
- * item), the payment type switch (check_payment_type), the Alt+1..9 / Esc shortcuts, the one dialog (Suspended,
- * Shortcuts, New customer) and the receipt's print. HTMX redraws #rpos-register after every action; this file
- * only listens on document, so it keeps working across the swaps.
+ * item), the payment type switch (check_payment_type), the Alt+1..9 / Esc shortcuts, the new customer / item going
+ * into the sale once its form in the slide-over (public/js/rpos-dialog.js: Suspended, Shortcuts, New Customer, New
+ * Item) is saved, and the receipt's print. HTMX redraws #rpos-register after every action; this file only listens
+ * on document, so it keeps working across the swaps.
  */
 (function () {
     'use strict';
@@ -49,11 +50,10 @@
         }
     };
 
-    // the register's own dialog (Suspended, Shortcuts, New customer) or the slide-over (New Item) is open
+    // the slide-over (Suspended, Shortcuts, New Customer, New Item) is open
     var anyDialogOpen = function () {
-        var own = $('rpos-sales-dialog');
         var slide = $('rpos-dialog');
-        return !!((own && own.open) || (slide && slide.open));
+        return !!(slide && slide.open);
     };
 
     var drawn = function () {
@@ -209,38 +209,15 @@
         }
     });
 
-    // ---------------------------------------------------------------- the dialog
+    // ---------------------------------------------------------------- the dialog (public/js/rpos-dialog.js)
 
-    var dialogOpener = null;
-
-    document.addEventListener('htmx:beforeRequest', function (event) {
-        var elt = event.detail.elt;
-        if (elt && elt.hasAttribute && elt.hasAttribute('data-dialog-title')) { dialogOpener = elt; }
-    });
-
-    document.addEventListener('htmx:afterSwap', function (event) {
-        var dialog = $('rpos-sales-dialog');
-        if (!dialog || event.detail.target !== $('rpos-sales-dialog-body')) { return; }
-        if (dialogOpener && $('rpos-sales-dialog-title')) { $('rpos-sales-dialog-title').textContent = dialogOpener.getAttribute('data-dialog-title'); }
-        dialogOpener = null;
-        if (!dialog.open) { dialog.showModal(); }
-        var first = dialog.querySelector('.rpos-dialog-body input:not([type=hidden]), .rpos-dialog-body select, .rpos-dialog-body button');
-        if (first && finePointer) { first.focus(); }
-    });
-
+    // closes the slide-over (rpos-dialog.js listens for this event)
     var closeDialog = function () {
-        var dialog = $('rpos-sales-dialog');
-        if (dialog && dialog.open) { dialog.close(); }
+        var dialog = $('rpos-dialog');
+        if (dialog && dialog.open) { document.dispatchEvent(new CustomEvent('rpos-dialog-close')); }
     };
 
-    document.addEventListener('click', function (event) {
-        if (event.target.closest && event.target.closest('[data-dialog-close]')) { closeDialog(); }
-        var dialog = $('rpos-sales-dialog');
-        if (dialog && event.target === dialog) { closeDialog(); } // a click on the backdrop
-    });
-
-    document.addEventListener('rpos-dialog-close', closeDialog);
-
+    // Unsuspend (in the Suspended list) redraws the register, then the list closes (RadOSPOS posted it and reloaded)
     document.addEventListener('htmx:afterRequest', function (event) {
         var elt = event.detail.elt;
         if (elt && elt.hasAttribute && elt.hasAttribute('data-dialog-close-after') && event.detail.successful) { closeDialog(); }
@@ -249,14 +226,17 @@
     // Esc closes the dialog (on keydown); its keyup must not then cancel the sale
     var escapedDialog = false;
     document.addEventListener('cancel', function (event) {
-        if (event.target && (event.target.id === 'rpos-sales-dialog' || event.target.id === 'rpos-dialog')) { escapedDialog = true; }
+        if (event.target && event.target.id === 'rpos-dialog') { escapedDialog = true; }
     }, true);
 
+    // closed: the focus goes back to the button that opened it; when that button is gone (the register was redrawn:
+    // a new customer chosen, a sale unsuspended) the register takes it again, as RadOSPOS's reloaded page did
     document.addEventListener('close', function (event) {
-        if (event.target && event.target.id === 'rpos-sales-dialog') {
-            $('rpos-sales-dialog-body').innerHTML = '';
-            drawn();
-        }
+        if (!event.target || event.target.id !== 'rpos-dialog' || !$('rpos-register')) { return; }
+        setTimeout(function () {
+            var active = document.activeElement;
+            if (!active || active === document.body || !document.contains(active)) { drawn(); }
+        }, 0);
     }, true);
 
     // ---------------------------------------------------------------- what the server refused
@@ -310,17 +290,22 @@
         }
     });
 
-    // ---------------------------------------------------------------- New Item (RadOSPOS table_support.handle_submit)
+    // ---------------------------------------------------- New Item, New Customer (RadOSPOS table_support.handle_submit)
 
     // the item form of the New Item dialog was saved (Submit closes the dialog, New keeps it open for the next
-    // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location
+    // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location.
+    // The customer form of New Customer was saved: the new customer is chosen for the sale (#select_customer_form).
     document.addEventListener('rpos-table-refresh', function (event) {
         var detail = event.detail || {};
-        var item = $('item');
-        var form = $('add_item_form');
-        if (detail.table !== 'items' || !detail.highlight || !item || !form) { return; }
-        item.value = String(detail.highlight).split(':')[0];
-        form.requestSubmit();
+        if (!detail.highlight) { return; }
+        var id = String(detail.highlight).split(':')[0];
+        if (detail.table === 'items' && $('item') && $('add_item_form')) {
+            $('item').value = id;
+            $('add_item_form').requestSubmit();
+        } else if (detail.table === 'customers' && $('customer') && $('select_customer_form')) {
+            $('customer').value = id;
+            $('select_customer_form').requestSubmit();
+        }
     });
 
     // ---------------------------------------------------------------- receipt

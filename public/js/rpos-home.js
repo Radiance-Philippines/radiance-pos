@@ -19,16 +19,6 @@
         }
     });
 
-    // after the dialog put its focus on the first field (rpos-dialog.js): Profile starts at the current password (the
-    // username is read only), My Remittance has nothing to type, so the focus waits on the dialog's title
-    document.addEventListener('htmx:afterSwap', function (event) {
-        var target = event.detail && event.detail.target;
-        if (!target || target.id !== 'rpos-dialog-message' || window.matchMedia('(pointer: coarse)').matches) { return; }
-        var field = target.querySelector('[data-rpos-home="profile"] #current_password')
-            || (target.querySelector('[data-rpos-home="remittance"]') ? document.getElementById('rpos-dialog-title') : null);
-        if (field) { field.focus({ preventScroll: true }); }
-    });
-
     // capture: before the dialog's own Enter handler (public/js/rpos-dialog.js), which presses the default button
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' || event.isComposing) { return; }

@@ -8,7 +8,12 @@
  *   field presses the default button (New in a "New ..." dialog, else Submit), as OSPOS's hotkey;
  * - the server answers "rpos-dialog-close" (HX-Trigger) to close it, "rpos-toast" to show a message at the top centre;
  * - Esc, the x, or a click beside the panel close it; focus goes back to what opened it;
+ * - nothing is focused when it opens (bootstrap3-dialog focuses the dialog itself, never a field): the focus waits on
+ *   the title, so a phone keeps its keyboard down and a cashier's next key goes nowhere unexpected;
  * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity.
+ * The dialog and the toasts are moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the
+ * page's .wrapper, so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the
+ * form inside, as on OSPOS.
  */
 (function () {
     'use strict';
@@ -17,6 +22,14 @@
     var opener = null;
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     var closing = null;
+
+    var lift = function () {
+        ['rpos-dialog', 'rpos-toasts'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el && el.parentNode !== document.body) { document.body.appendChild(el); }
+        });
+    };
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', lift); } else { lift(); }
 
     var buttonSpecs = function (link) {
         var specs = [];
@@ -47,20 +60,15 @@
         var d = dialog();
         if (closing) { clearTimeout(closing); closing = null; }
         if (!d.open) {
+            lift();
             d.style.display = 'block';
             d.showModal();
             document.body.classList.add('modal-open');
             requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('in'); }); });
         }
-        focusFirst();
-    };
-
-    var focusFirst = function () {
-        // a touch screen keeps its keyboard down until a field is tapped
-        if (window.matchMedia('(pointer: coarse)').matches) { return; }
-        var d = dialog();
-        var field = d.querySelector('#rpos-dialog-message input:not([type="hidden"]):not([disabled]):not([type="file"]), #rpos-dialog-message select:not([disabled]), #rpos-dialog-message textarea:not([disabled])');
-        if (field) { field.focus({ preventScroll: true }); } else { d.querySelector('[data-rpos-dialog-close]').focus(); }
+        // as OSPOS: no field is focused; the title (tabindex -1, autofocus) holds the focus
+        var title = document.getElementById('rpos-dialog-title');
+        if (title && d.contains(document.activeElement) === false) { title.focus({ preventScroll: true }); }
     };
 
     var close = function () {
@@ -143,7 +151,10 @@
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' || event.isComposing) { return; }
         var t = event.target;
-        if (!t || !t.closest || !t.closest('#rpos-dialog-message')) { return; }
+        if (!t || !t.closest) { return; }
+        // the focus still on the title, where the dialog put it: Enter presses the default button, as OSPOS's hotkey
+        var onTitle = t.id === 'rpos-dialog-title' && dialog() && dialog().open && !!document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
+        if (!onTitle && !t.closest('#rpos-dialog-message')) { return; }
         if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.type === 'file' || t.type === 'checkbox' || t.type === 'radio') { return; }
         if (t.tagName === 'SELECT') { return; }
         event.preventDefault();
@@ -204,6 +215,33 @@
     document.addEventListener('htmx:sendError', function () { toast(unexpected(), 'danger'); });
 
     // ---------------------------------------------------------------- form helpers
+
+    // a type-ahead text field over a hidden id (the item's Tax Category, RadOSPOS's autocomplete fill_value): a name
+    // picked from its list puts that option's id in the hidden field; anything else leaves the id as it was
+    var datalistId = function (t) {
+        var name = t && t.getAttribute && t.getAttribute('data-rpos-datalist-id');
+        if (!name || !t.form || !t.list) { return; }
+        var hidden = t.form.querySelector('input[type="hidden"][name="' + name + '"]');
+        if (!hidden) { return; }
+        Array.prototype.forEach.call(t.list.options, function (option) {
+            if (option.value === t.value) { hidden.value = option.getAttribute('data-id'); }
+        });
+    };
+    document.addEventListener('input', function (event) { datalistId(event.target); });
+
+    // a field that opens once others have something, checked when one of them is left (bulk edit's Tax 2 after Tax 1,
+    // RadOSPOS form_bulk.php's blur handler); emptied again, it closes again
+    document.addEventListener('focusout', function (event) {
+        var t = event.target;
+        if (!t || !t.form || !t.matches) { return; }
+        Array.prototype.forEach.call(t.form.querySelectorAll('[data-rpos-open-after]'), function (field) {
+            var sources = field.getAttribute('data-rpos-open-after');
+            if (!t.matches(sources)) { return; }
+            var filled = Array.prototype.some.call(t.form.querySelectorAll(sources), function (f) { return f.value !== ''; });
+            field.disabled = !filled;
+        });
+    });
+
     var prepare = function (root) {
         if (!root || !root.querySelectorAll) { return; }
         Array.prototype.forEach.call(root.querySelectorAll('[data-provides="fileinput"]'), function (box) {
@@ -228,6 +266,7 @@
                 if (remove) { remove.disabled = true; }
             }
         }
+        datalistId(t);
         var map = t.getAttribute && t.getAttribute('data-rpos-quantities');
         if (map) {
             try {
