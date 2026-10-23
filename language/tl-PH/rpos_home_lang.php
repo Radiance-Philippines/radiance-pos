@@ -22,3 +22,21 @@ $lang["rpos_home_notice_acknowledge_failed"] = "Hindi nakumpirma ang anunsyo.";
 $lang["rpos_home_notice_acknowledge_not_possible"] = "Hindi maaaring kumpirmahin ang anunsyong ito.";
 $lang["rpos_home_notice_not_yours"] = "Hindi para sa iyo ang anunsyong ito.";
 $lang["rpos_home_sms_phone_number"] = "Ilagay ang contact number nang numero lang.";
+
+// the Home page's "Today" panels (owner, 2026-10-24)
+$lang["rpos_home_today"] = "Ngayong araw";
+$lang["rpos_home_my_sales"] = "Benta ko ngayong araw";
+$lang["rpos_home_sales_count"] = "%1 na transaksyon";
+$lang["rpos_home_sales_count_one"] = "1 transaksyon";
+$lang["rpos_home_no_sales"] = "Wala pang benta ngayong araw.";
+$lang["rpos_home_open_remittance"] = "Buksan ang Remittance ko";
+$lang["rpos_home_notices"] = "Mga anunsyo";
+$lang["rpos_home_open_board"] = "Buksan ang lahat ng anunsyo";
+$lang["rpos_home_low_stock"] = "Paubos na stock";
+$lang["rpos_home_low_stock_none"] = "Walang item na nasa reorder level o mas mababa pa.";
+$lang["rpos_home_more_items"] = "at %1 pa";
+$lang["rpos_home_see_report"] = "Tingnan ang report";
+$lang["rpos_home_expiring"] = "Malapit nang mag-expire";
+$lang["rpos_home_expiring_none"] = "Walang stock na mag-e-expire sa susunod na 60 araw.";
+$lang["rpos_home_expired"] = "Expired na";
+$lang["rpos_home_panel_failed"] = "Hindi ito ma-load.";

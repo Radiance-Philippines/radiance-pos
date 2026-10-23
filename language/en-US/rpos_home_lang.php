@@ -22,3 +22,21 @@ $lang["rpos_home_notice_acknowledge_failed"] = "Failed to acknowledge the notice
 $lang["rpos_home_notice_acknowledge_not_possible"] = "Acknowledgement not possible for this notice.";
 $lang["rpos_home_notice_not_yours"] = "This notice is not addressed to you.";
 $lang["rpos_home_sms_phone_number"] = "Enter the phone number in digits.";
+
+// the Home page's "Today" panels (owner, 2026-10-24)
+$lang["rpos_home_today"] = "Today";
+$lang["rpos_home_my_sales"] = "My sales today";
+$lang["rpos_home_sales_count"] = "%1 transactions";
+$lang["rpos_home_sales_count_one"] = "1 transaction";
+$lang["rpos_home_no_sales"] = "No sales yet today.";
+$lang["rpos_home_open_remittance"] = "Open My Remittance";
+$lang["rpos_home_notices"] = "Notices";
+$lang["rpos_home_open_board"] = "Open the notice board";
+$lang["rpos_home_low_stock"] = "Low stock";
+$lang["rpos_home_low_stock_none"] = "No item is at or below its reorder level.";
+$lang["rpos_home_more_items"] = "and %1 more";
+$lang["rpos_home_see_report"] = "See the report";
+$lang["rpos_home_expiring"] = "Expiring soon";
+$lang["rpos_home_expiring_none"] = "Nothing in stock expires in the next 60 days.";
+$lang["rpos_home_expired"] = "Expired";
+$lang["rpos_home_panel_failed"] = "This could not be loaded.";
