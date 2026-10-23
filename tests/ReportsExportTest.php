@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
  * modules/reports/Report_export.php: the Export menu's files byte for byte as RadOSPOS's own tableExport.jquery.plugin
  * wrote them for the same report table (tests/fixtures/report_export_tableexport.json: its output in Chrome for
  * tables of awkward cells: & < quotes, tabs, line breaks, figures, formula-like cells, an empty report); the CSV
- * with the BOM radiance-pos adds (DECISIONS.md). And modules/reports/Report_snapshot.php: a report kept for its page.
+ * (no BOM, as RadOSPOS; owner 2026-10-23). And modules/reports/Report_snapshot.php: a report kept for its page.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -47,24 +47,21 @@ final class ReportsExportTest extends TestCase
     {
         $case = self::fixture()[$name];
         $expected = $case['files'][$type]['text'];
-        if ($type === 'csv') {
-            $expected = "\xEF\xBB\xBF" . $expected;
-        }
         $this->assertSame($expected, self::file($type, $case));
     }
 
     public function test_the_shapes_in_plain_words(): void
     {
         $case = ['titles' => ['Date', 'Total', 'Sold To'], 'rows' => [['03/29/2025', '-₱3.00', 'O\'Neil & "Sons" <b>'], ['-6', '1,234', "5\"\t"]], 'message' => null];
-        $this->assertSame("\xEF\xBB\xBF" . "Date,Total,\"Sold To\"\n03/29/2025,'-₱3.00,\"O'Neil & \"\"Sons\"\" <b>\"\n'-6,\"1,234\",5\"\"\n", self::file('csv', $case),
+        $this->assertSame("Date,Total,\"Sold To\"\n03/29/2025,'-₱3.00,\"O'Neil & \"\"Sons\"\" <b>\"\n'-6,\"1,234\",5\"\"\n", self::file('csv', $case),
             'quoted only for a comma, a space or a line break; = + - @ guarded, a negative figure too; each line trimmed');
         $this->assertStringContainsString('<column-3>O\'Neil & "Sons" <b></column-3>', self::file('xml', $case), 'nothing escaped, as RadOSPOS');
         $this->assertStringContainsString('<td>\'-₱3.00</td><td>O\'Neil & "Sons" <b></td>', self::file('excel', $case));
         $this->assertStringContainsString('{"Date":-6,"Total":1234,"Sold To":"5\""}', self::file('json', $case));
         $empty = ['titles' => ['Date', 'Total'], 'rows' => [], 'message' => 'No Items to display.'];
-        $this->assertSame("\xEF\xBB\xBF" . "Date,Total\n\"No Items to display.\",\n", self::file('csv', $empty), 'bootstrap-table\'s message row');
+        $this->assertSame("Date,Total\n\"No Items to display.\",\n", self::file('csv', $empty), 'bootstrap-table\'s message row');
         $this->assertStringContainsString('<tbody><tr><td colspan="2">No Items to display.</td></tr></tbody>', self::file('excel', $empty));
-        $this->assertSame("Date,Total\n", substr(self::file('csv', ['message' => null] + $empty), 3), 'a detailed report: no message row');
+        $this->assertSame("Date,Total\n", self::file('csv', ['message' => null] + $empty), 'a detailed report: no message row');
     }
 
     public function testJson(): void
