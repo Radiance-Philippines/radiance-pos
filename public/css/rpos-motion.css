@@ -27,6 +27,8 @@
 #ospos .rpos-skeleton-trow { height: 37px; }
 /* the dialog opens at once on the tap; its skeleton shows only if its content takes a moment (rpos-dialog.js) */
 #ospos .rpos-dialog-loading { animation: rpos-wait 0s .2s backwards; }
+/* a dialog as wide as its content will make it (Suspended: 750 px from 768 px, its own <style>), from the start */
+@media (min-width: 768px) { #ospos dialog.rpos-dialog.rpos-dialog-sized .modal-dialog { width: var(--rpos-dialog-width) !important; } }
 /* fields: a label over a box (the dialog's own skeleton, rpos-table.css) */
 #ospos .rpos-skeleton-fields { display: grid; gap: 14px; }
 /* lines: a short paragraph */
@@ -58,8 +60,6 @@
 #ospos .rpos-skeleton-line-main > .rpos-skeleton-box { flex: none; width: 9%; height: 36px; }
 #ospos .rpos-skeleton-line-extra { display: flex; align-items: center; height: 37px; padding: 0 8%; border-bottom: 1px solid var(--r-line-soft, var(--r-line)); }
 #ospos .rpos-skeleton-line-card { display: none; }
-/* a dialog as wide as its content will make it (Suspended: 750 px from 768 px, its own <style>), from the start */
-@media (min-width: 768px) { #ospos dialog.rpos-dialog.rpos-dialog-sized .modal-dialog { width: var(--rpos-dialog-width) !important; } }
 @media screen and (max-width: 991px) { #ospos .rpos-skeleton-line-main { height: 95px; } } /* a narrow table's line wraps */
 #ospos #register > tbody.rpos-skeleton-line.is-card, #ospos #register > tbody.rpos-skeleton-line.is-card > tr, #ospos #register > tbody.rpos-skeleton-line.is-card > tr > td { display: block; }
 #ospos .rpos-skeleton-line.is-card .rpos-skeleton-line-main, #ospos .rpos-skeleton-line.is-card .rpos-skeleton-line-extra { display: none; }
@@ -91,7 +91,7 @@
 #ospos #chart1.is-drawn > .rpos-skeleton-chart { display: none; }
 #ospos body.rpos-report-loading #chart1 > .rpos-skeleton-chart { display: flex; animation: rpos-wait 0s .2s backwards; }
 @media screen and (max-width: 767px) {
-    #ospos .rpos-skeleton-chart { padding: 16px 12px 48px 52px; }
+    #ospos .rpos-skeleton-chart { padding: 16px 18px 48px 52px; }
     #ospos .rpos-skeleton-chart.rpos-skeleton-chart-hbar { padding: 16px 16px 48px 84px; }
 }
 
