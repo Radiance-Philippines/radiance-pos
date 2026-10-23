@@ -61,8 +61,10 @@
 .fix-sticky table thead { background: #fff; }
 
 /* ------------------------------------------------------------------ 2. radiance-pos */
-/* the loading veil shows only for a request that takes a moment (no flash on a fast one) */
-#ospos .rpos-table.htmx-request .fixed-table-loading { visibility: visible; opacity: 1; transition-delay: .2s; }
+/* the loading veil shows only for a request that takes a moment (no flash on a fast one); rpos-table-loading: any
+   request for the rows, also one that is not the list's own (a toolbar's Delete, a report refreshed after a save) */
+#ospos .rpos-table.htmx-request .fixed-table-loading,
+#ospos .rpos-table.rpos-table-loading .fixed-table-loading { visibility: visible; opacity: 1; transition-delay: .2s; }
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading { background: rgba(15, 23, 42, .85); }
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading .loading-wrap .animation-dot,
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading .loading-wrap .animation-wrap::after,
@@ -173,7 +175,7 @@
     #ospos .rpos-skeleton-row .rpos-skeleton-bar:first-child { width: 60% !important; height: 14px; flex-basis: 100%; max-width: 60%; }
 }
 /* a report re-run with other filters loads as a whole page: its table shows the skeleton meanwhile (rpos-reports.js) */
-#ospos body.rpos-report-loading .fixed-table-loading { visibility: visible; opacity: 1; }
+#ospos body.rpos-report-loading .fixed-table-loading { visibility: visible; opacity: 1; transition-delay: .2s; }
 /* the dialog opens at once on the tap and shows field-shaped bars until its form arrives (rpos-dialog.js) */
 #ospos .rpos-dialog-loading { display: grid; gap: 14px; padding: 6px 0 4px; }
 #ospos .rpos-skeleton-field { display: grid; gap: 7px; }

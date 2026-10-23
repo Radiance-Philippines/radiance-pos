@@ -361,9 +361,9 @@ class Items extends Trongate
         $money = static fn (string $field): array => [
             'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r[$field])),
         ];
-        $action = static fn (string $path, string $title, string $glyph, array $buttons): array => [
+        $action = static fn (string $path, string $title, string $glyph, array $buttons, string $loading = ''): array => [
             'title' => '',
-            'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url($path . '/' . (int) $r['item_id']), $title, '<span class="glyphicon ' . $glyph . '"></span>', $buttons),
+            'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url($path . '/' . (int) $r['item_id']), $title, '<span class="glyphicon ' . $glyph . '"></span>', $buttons, 'a', 'modal-dlg', $loading),
         ];
         $submit = ['submit' => $L('common_submit')];
 
@@ -401,7 +401,7 @@ class Items extends Trongate
                     'value' => fn (array $r): string => $this->thumbnail((string) ($r['pic_filename'] ?? '')),
                 ],
                 'inventory' => $action('items/inventory', $L('items_count'), 'glyphicon-pushpin', $submit),
-                'stock' => $action('items/count_details', $L('items_details_count'), 'glyphicon-list-alt', []),
+                'stock' => $action('items/count_details', $L('items_details_count'), 'glyphicon-list-alt', [], 'fields+rows'),
                 'edit' => ['card' => 'open'] + $action('items/view', $L('items_update'), 'glyphicon-edit', $submit),
             ],
             // a phone shows each item as a card: its name, then one line
@@ -481,7 +481,7 @@ class Items extends Trongate
         }
         $file = rawurlencode($file);
 
-        return '<a class="rollover" href="' . rpos_e(rpos_url('items/pic/' . $file)) . '" target="_blank" rel="noopener"><img src="' . rpos_e(rpos_url('items/pic_thumb/' . $file)) . '" alt="" width="52" height="32" loading="lazy" decoding="async" style="object-fit:contain"></a>';
+        return '<a class="rollover" href="' . rpos_e(rpos_url('items/pic/' . $file)) . '" target="_blank" rel="noopener"><img src="' . rpos_e(rpos_url('items/pic_thumb/' . $file)) . '" alt="" width="52" height="32" loading="lazy" decoding="async" style="object-fit:contain" data-rpos-skeleton="box"></a>';
     }
 
     // ------------------------------------------------------------------ the item form
@@ -582,6 +582,7 @@ class Items extends Trongate
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
             'picture_url' => ($found = $this->picture_file($picture)) !== null ? rpos_url('items/pic/' . rawurlencode($found)) : '',
+            'picture_size' => $found !== null ? $this->picture_size($found) : null,
             'attributes_html' => $this->attributes_block($item_id, $attributes, -1, $errors),
         ]);
     }
@@ -838,6 +839,18 @@ class Items extends Trongate
     }
 
     // ------------------------------------------------------------------ pictures
+
+    /**
+     * The stored picture's own width and height (null when it cannot be read): the form's picture box keeps that room,
+     * with a placeholder, while the picture loads, so the fields under it do not move when it arrives
+     * @return array{0: int, 1: int}|null
+     */
+    private function picture_size(string $file): ?array
+    {
+        $size = @getimagesize($this->picture_dir() . '/' . $file);
+
+        return is_array($size) && $size[0] > 0 && $size[1] > 0 ? [(int) $size[0], (int) $size[1]] : null;
+    }
 
     /** The shop's own picture folder, outside the website (tenants/<slug>/uploads/item_pics) */
     private function picture_dir(): string

@@ -60,6 +60,10 @@
             bar.appendChild(b);
         });
         d.classList.toggle('modal-dlg-wide', link.classList.contains('modal-dlg-wide'));
+        // as wide as its content will make it, from the start (data-rpos-dialog-width: Suspended's 750 px)
+        var width = parseInt(link.getAttribute('data-rpos-dialog-width') || '', 10);
+        d.classList.toggle('rpos-dialog-sized', width > 0);
+        if (width > 0) { d.style.setProperty('--rpos-dialog-width', width + 'px'); } else { d.style.removeProperty('--rpos-dialog-width'); }
     };
 
     var show = function () {
@@ -113,7 +117,7 @@
         try {
             var specs = {};
             Array.prototype.forEach.call(link.attributes, function (at) { if (/^data-btn-/.test(at.name)) { specs[at.name] = at.value; } });
-            sessionStorage.setItem('rpos-dialog:' + address, JSON.stringify({ title: link.getAttribute('title') || '', btn: specs, wide: link.classList.contains('modal-dlg-wide') }));
+            sessionStorage.setItem('rpos-dialog:' + address, JSON.stringify({ title: link.getAttribute('title') || '', btn: specs, wide: link.classList.contains('modal-dlg-wide'), loading: link.getAttribute('data-rpos-loading') || '', width: link.getAttribute('data-rpos-dialog-width') || '' }));
         } catch (e) {}
     };
     // a new entry for the dialog, so Back closes it; but only on a page of its own: over an HTMX history entry (a
@@ -166,6 +170,8 @@
             found.setAttribute('title', saved.title || '');
             Object.keys(saved.btn || {}).forEach(function (name) { found.setAttribute(name, saved.btn[name]); });
             if (saved.wide) { found.classList.add('modal-dlg-wide'); }
+            if (saved.loading) { found.setAttribute('data-rpos-loading', saved.loading); }
+            if (saved.width) { found.setAttribute('data-rpos-dialog-width', saved.width); }
             document.body.appendChild(found);
         }
         // this page's own entry already carries the address: the dialog keeps it rather than adding one (closing it
@@ -179,11 +185,16 @@
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
     if (document.readyState === 'complete') { whenReady(); } else { window.addEventListener('DOMContentLoaded', whenReady); }
 
-    // field-shaped grey bars while the form loads (a label over a box, five of them; the words for screen readers)
-    var skeleton = function () {
-        var widths = [28, 36, 22, 40, 30];
+    // grey bars shaped like what is loading while it loads (the words for screen readers): a form's fields (a label
+    // over a box, five of them), or what the link names in data-rpos-loading (rows: a table such as Suspended or the
+    // stock card; board: the Notice board; tables: My Remittance; "fields+rows" one under the other), drawn by
+    // public/js/rpos-motion.js
+    var skeleton = function (shape) {
         var html = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-sr">' + loadingLabel() + '</span>';
-        widths.forEach(function (w) {
+        if (shape && shape !== 'fields' && window.rposMotion) {
+            return html + '<div aria-hidden="true">' + window.rposMotion.skeleton(shape) + '</div></div>';
+        }
+        [28, 36, 22, 40, 30].forEach(function (w) {
             html += '<div class="rpos-skeleton-field" aria-hidden="true"><span class="rpos-skeleton-bar" style="width: ' + w + '%"></span><span class="rpos-skeleton-box"></span></div>';
         });
         return html + '</div>';
@@ -199,7 +210,7 @@
         if (!link) { return; }
         opener = link;
         setup(link);
-        target.innerHTML = skeleton();
+        target.innerHTML = skeleton(link.getAttribute('data-rpos-loading'));
         show();
         enterHistory(link);
     });
@@ -391,7 +402,8 @@
             var name = box.querySelector('[data-rpos-filename]');
             var file = t.files && t.files[0];
             if (file) {
-                if (img) { img.src = URL.createObjectURL(file); }
+                // the chosen file's own size, not the stored picture's (Items: the box held its room while it loaded)
+                if (img) { img.removeAttribute('width'); img.removeAttribute('height'); img.classList.add('is-loaded'); img.src = URL.createObjectURL(file); }
                 if (name) { name.textContent = file.name; }
                 box.classList.remove('fileinput-new');
                 box.classList.add('fileinput-exists');

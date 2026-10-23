@@ -29,7 +29,8 @@ What a list gets:
 | `Table_query.php` | the SQL: whitelisted sort, search, paging, count. No framework, unit-tested (`tests/TableQueryTest.php`) |
 | `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the export menu (`tests/TableListTest.php`) |
 | `views/dialog.php` | the dialog and the toast container: `Table::dialog()` prints them once per request and the layout calls it at the end of the body, so every page has them |
-| `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts. The layout loads it on every page |
+| `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts, the skeleton bars. The layout loads it on every page |
+| `public/css/rpos-motion.css`, `public/js/rpos-motion.js` | every screen's loading states and motion, one system: the skeleton shapes put where something loads (only after 0.2 s), content coming in, menus opening and closing, the press; all off under reduced motion. The layout loads them on every page |
 | `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
 | `public/js/rpos-dialog.js` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
 | `public/js/rpos-export.js` | the Export data menu's seven files (tableExport.jquery.plugin's algorithm on the table's cells; `window.rposExport.file(list, type)`); the PDF libraries in `public/js/lib` load on the first PDF |
@@ -129,10 +130,12 @@ shop's; `offset` is put on a page and inside the result.
 
 ### Dialogs and events
 
-- `Table_list::dialog_link($url, $title, $inner_html, $buttons, $tag = 'a', $class = 'modal-dlg')`: a link (or a
-  button) that GETs `$url` into the dialog. `$buttons`: `['submit' => label]`, add `'new' => label` for a "New ..."
-  dialog (saves and stays open); none = a Close button. Enter in a field presses the default button: the form's
-  wrapper says which with `data-rpos-dialog-default="submit|new|close"`.
+- `Table_list::dialog_link($url, $title, $inner_html, $buttons, $tag = 'a', $class = 'modal-dlg', $loading = '')`: a
+  link (or a button) that GETs `$url` into the dialog. `$buttons`: `['submit' => label]`, add `'new' => label` for a
+  "New ..." dialog (saves and stays open); none = a Close button. Enter in a field presses the default button: the
+  form's wrapper says which with `data-rpos-dialog-default="submit|new|close"`. `$loading` is the skeleton shown while
+  the dialog loads when its content is not a form's fields: `rows`, `board`, `tables`, or two joined (`fields+rows`);
+  `data-rpos-dialog-width="750"` on the link opens it at the width its content will give it.
 - The form in the dialog: `hx-post`, `hx-target` its own wrapper, `hx-swap="outerHTML"`, `hx-sync="this:drop"`,
   `data-rpos-dialog-form`, and a hidden `<input name="rpos_action" data-rpos-action>` (`submit` or `new`).
   `data-rpos-confirm="..."` with `data-rpos-confirm-when="#a, #b"` asks first when one of those fields is filled.

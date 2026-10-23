@@ -60,7 +60,7 @@ $rpos_section = 'style="font-weight: 700; margin: 0 0 6px"';
                 &#187; <?php echo rpos_t('rpos_sysinfo_size'); ?>: <?php echo rpos_e($rpos_db['size'] !== null ? SystemInfo::size($rpos_db['size']) : '-'); ?><?php if ($rpos_db['wal_size'] !== null) : ?> (WAL: <?php echo rpos_e(SystemInfo::size($rpos_db['wal_size'])); ?>)<?php endif; ?><br>
                 &#187; <?php echo rpos_t('rpos_sysinfo_journal_mode'); ?>: <?php echo $rpos_db['settings']['journal_mode'] === 'WAL' ? $rpos_good('WAL') : $rpos_bad(rpos_e($rpos_db['settings']['journal_mode'])); ?><br>
                 &#187; <?php echo rpos_t('rpos_sysinfo_connection'); ?>: <?php $rpos_settings = 'synchronous ' . $rpos_db['settings']['synchronous'] . ', foreign_keys ' . $rpos_db['settings']['foreign_keys'] . ', busy_timeout ' . $rpos_db['settings']['busy_timeout'] . ' ms'; echo $rpos_db['settings_ok'] ? $rpos_good(rpos_e($rpos_settings)) : $rpos_bad(rpos_e($rpos_settings)); ?><br>
-                &#187; <?php echo rpos_t('rpos_sysinfo_quick_check'); ?>: <span hx-get="<?php echo rpos_e(rpos_url('config/system_quick_check')); ?>" hx-trigger="load" hx-swap="outerHTML">&#8230;</span><br><br>
+                &#187; <?php echo rpos_t('rpos_sysinfo_quick_check'); ?>: <span class="rpos-skeleton-inline" hx-get="<?php echo rpos_e(rpos_url('config/system_quick_check')); ?>" hx-trigger="load" hx-swap="outerHTML" aria-busy="true"><span class="rpos-sr">&#8230;</span></span><br><br>
             </div>
         </div>
         <?php endif; ?>

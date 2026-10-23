@@ -66,13 +66,14 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
                     <?php // RadOSPOS: a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
-                    <?php echo str_replace('<button type="button"', '<button type="button" id="show_suspended_sales_button"', Table_list::dialog_link(
+                    <?php echo str_replace('<button type="button"', '<button type="button" data-rpos-dialog-width="750" id="show_suspended_sales_button"', Table_list::dialog_link(
                         rpos_url('sales/suspended'),
                         \Radiance\Lang::line('sales_suspended_sales'),
                         '<span class="glyphicon glyphicon-align-justify">&nbsp;</span>' . rpos_t('sales_suspended_sales'),
                         [],
                         'button',
-                        'tw-btn tw-btn-sm modal-dlg ' . $touch_btn . ' phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5'
+                        'tw-btn tw-btn-sm modal-dlg ' . $touch_btn . ' phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5',
+                        'rows'
                     )); ?>
                 </li>
 
@@ -324,7 +325,8 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                             '<span class="glyphicon glyphicon-share-alt">&nbsp;</span>' . rpos_t('sales_key_help'),
                             [],
                             'button',
-                            'tw-btn tw-btn-sm modal-dlg touch:tw-hidden'
+                            'tw-btn tw-btn-sm modal-dlg touch:tw-hidden',
+                            'rows'
                         )); ?>
                     </div>
                 </div>

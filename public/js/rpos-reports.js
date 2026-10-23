@@ -60,9 +60,22 @@
         var url = form.getAttribute('data-base') + '/' + layout.map(function (name) {
             return encodeURIComponent(values[name] == null ? '' : values[name]);
         }).join('/');
+        // while the next page loads: the table's skeleton (rpos-table.css), the chart's (rpos-motion.css), the totals'
+        // figures shimmering in place
         document.body.classList.add('rpos-report-loading');
+        if (window.rposMotion) {
+            each(document.querySelectorAll('.radiance-report-stats .radiance-stat-value'), function (value) { waiting.push(window.rposMotion.pending(value)); });
+        }
         window.location.href = url;
     };
+    var waiting = [];
+    // back to this page from the next one (the browser's page cache): it is not loading any more
+    window.addEventListener('pageshow', function (event) {
+        if (!event.persisted) { return; }
+        document.body.classList.remove('rpos-report-loading');
+        waiting.forEach(function (stop) { stop(); });
+        waiting = [];
+    });
 
     document.addEventListener('change', function (event) {
         var target = event.target;
@@ -363,7 +376,10 @@
         fit();
         if (chartBox()) {
             fitChart();
-            drawChart();
+            try { drawChart(); } finally {
+                // its skeleton (Report_page::chart_skeleton) goes; it shows again while other filters load
+                chartBox().classList.add('is-drawn');
+            }
         }
     };
     window.addEventListener('resize', function () { fit(); fitChart(); });

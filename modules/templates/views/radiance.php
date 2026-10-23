@@ -27,8 +27,10 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-table.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-forms.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-export.js'); ?>" defer data-jspdf="<?php echo rpos_asset('js/lib/jspdf.min.js'); ?>" data-autotable="<?php echo rpos_asset('js/lib/jspdf.plugin.autotable.js'); ?>"></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
@@ -69,7 +71,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                         '<span class="glyphicon glyphicon-piggy-bank" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_my_remittance') . '</span>',
                         [],
                         'a',
-                        'modal-dlg radiance-topbar-btn'
+                        'modal-dlg radiance-topbar-btn',
+                        'tables'
                     );
                     echo Table_list::dialog_link(
                         rpos_url('home/notice'),
@@ -77,7 +80,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                         '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>',
                         [],
                         'a',
-                        'modal-dlg radiance-topbar-btn'
+                        'modal-dlg radiance-topbar-btn',
+                        'board'
                     );
                     ?>
                     <form method="post" action="<?php echo rpos_url('login/logout'); ?>" class="tw-m-0">

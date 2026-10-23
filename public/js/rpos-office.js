@@ -253,6 +253,9 @@
                 var field = form.querySelector('[name="' + name + '"]');
                 body.append(name, field ? field.value : '');
             });
+            // the Total is worked out on the server: a bar in its place until it comes (public/js/rpos-motion.js)
+            var total = form.querySelector('[name="closed_amount_total"]');
+            var stop = window.rposMotion && total ? window.rposMotion.pending(total, 'rpos-pending-field') : function () {};
             fetch(form.getAttribute('data-rpos-office-cashup'), {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -261,9 +264,9 @@
             }).then(function (response) {
                 return response.ok ? response.json() : null;
             }).then(function (data) {
-                var total = form.querySelector('[name="closed_amount_total"]');
+                stop();
                 if (data && total && typeof data.total === 'string') { total.value = data.total; }
-            }).catch(function () { /* the Total is worked out again on Submit */ });
+            }).catch(function () { stop(); /* the Total is worked out again on Submit */ });
         }, 150);
     });
 })();
