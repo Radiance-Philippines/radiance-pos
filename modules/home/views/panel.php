@@ -1,7 +1,10 @@
 <?php
 /*
  * One "Today" panel of the Home page (Home::panel), with its title, put in place of its skeleton.
- * $panel: today ($branches, $sales), notices ($notices, $total), low_stock / expiring ($stock), news ($news)
+ * $panel: today ($branches, $sales), sales_week ($days, $report_url, $failed?), notices ($notices, $total),
+ * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), news ($news)
+ * The two charts are plain HTML bars (one series each, so no legend: the title names it), each bar's figures in a tip
+ * on hover or tap (focus) and in its accessible name; the report the link opens is the table view.
  */
 use Radiance\AppConfig;
 use Radiance\Lang;
@@ -13,6 +16,14 @@ $rpos_date = static function (string $ymd): string {
     return $d ? $d->format(AppConfig::get('dateformat', 'm/d/Y')) : $ymd;
 };
 $rpos_now = date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'));
+// ₱850, ₱12.3K, ₱1.2M: the figure on a bar's cap (the tip has the exact amount)
+$rpos_compact = static function (int $centavos): string {
+    $pesos = abs($centavos) / 100;
+    [$value, $unit] = $pesos >= 1000000 ? [$pesos / 1000000, 'M'] : ($pesos >= 1000 ? [$pesos / 1000, 'K'] : [$pesos, '']);
+    $text = $unit === '' ? number_format($value, 0) : rtrim(rtrim(number_format($value, 1), '0'), '.') . $unit;
+
+    return ($centavos < 0 ? '-' : '') . AppConfig::get('currency_symbol', '₱') . $text;
+};
 ?>
 <?php if ($panel === 'today') : ?>
     <?php $rpos_total = array_sum(array_column($branches, 'sale_price')); ?>
@@ -29,6 +40,70 @@ $rpos_now = date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('t
     </ul>
     <?php endif; ?>
     <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/remittance'), Lang::line('radiance_my_remittance_title', $rpos_now), rpos_t('rpos_home_open_remittance') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
+
+<?php elseif ($panel === 'sales_week') : ?>
+    <?php
+    $rpos_week = array_sum(array_column($days, 'amount'));
+    $rpos_count = array_sum(array_column($days, 'sales'));
+    $rpos_top = max(1, max(array_map(static fn (array $d): int => max(0, $d['amount']), $days)));
+    $rpos_weekdays = explode(',', Lang::line('rpos_home_weekdays'));
+    $rpos_last = count($days) - 1;
+    $rpos_peak = array_search(max(array_column($days, 'amount')), array_column($days, 'amount'), true);
+    ?>
+    <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_sales_week'); ?></h2>
+    <?php if (!empty($failed)) : ?>
+    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
+    <?php else : ?>
+    <p class="rpos-home-figure"><?php echo rpos_e(Money::format($rpos_week)); ?></p>
+    <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t('rpos_home_week_none') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
+    <ol class="rpos-home-columns">
+        <?php foreach ($days as $rpos_i => $rpos_day) : ?>
+        <?php
+        $rpos_d = DateTimeImmutable::createFromFormat('!Y-m-d', $rpos_day['date']);
+        $rpos_weekday = $rpos_weekdays[(int) $rpos_d->format('w')] ?? $rpos_d->format('D');
+        $rpos_sales = $rpos_day['sales'] === 1 ? Lang::line('rpos_home_sales_count_one') : Lang::line('rpos_home_sales_count', (string) $rpos_day['sales']);
+        $rpos_tip = $rpos_weekday . ' ' . $rpos_date($rpos_day['date']) . ' · ' . Money::format($rpos_day['amount']) . ' · ' . $rpos_sales;
+        $rpos_label = $rpos_day['amount'] > 0 && ($rpos_i === $rpos_last || $rpos_i === $rpos_peak);
+        ?>
+        <li class="rpos-home-column<?php echo $rpos_i === $rpos_last ? ' is-today' : ''; ?>" tabindex="0" aria-label="<?php echo rpos_e($rpos_tip); ?>" style="--rpos-i: <?php echo (int) $rpos_i; ?>">
+            <span class="rpos-home-column-plot" aria-hidden="true">
+                <?php if ($rpos_label) : ?><span class="rpos-home-column-value"><?php echo rpos_e($rpos_compact($rpos_day['amount'])); ?></span><?php endif; ?>
+                <span class="rpos-home-column-bar" style="height: <?php echo round(max(0, $rpos_day['amount']) / $rpos_top * 100, 2); ?>%"></span>
+            </span>
+            <span class="rpos-home-column-day" aria-hidden="true"><?php echo rpos_e($rpos_weekday); ?><small><?php echo (int) $rpos_d->format('j'); ?></small></span>
+            <span class="rpos-home-tip" aria-hidden="true"><?php echo rpos_e($rpos_tip); ?></span>
+        </li>
+        <?php endforeach; ?>
+    </ol>
+    <?php endif; ?>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+
+<?php elseif ($panel === 'top_items') : ?>
+    <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_top_items'); ?></h2>
+    <?php if (!empty($failed)) : ?>
+    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
+    <?php elseif ($items['rows'] === []) : ?>
+    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_top_none'); ?></p>
+    <?php else : ?>
+    <?php $rpos_most = max(1, $items['rows'][0]['quantity']); ?>
+    <ol class="rpos-home-bars">
+        <?php foreach ($items['rows'] as $rpos_i => $rpos_item) : ?>
+        <?php
+        $rpos_quantity = Money::format_quantity(Money::rescale($rpos_item['quantity'], $items['scale'], 3));
+        $rpos_tip = $rpos_item['name'] . ' · ' . Lang::line('rpos_home_sold', $rpos_quantity) . ' · ' . Money::format($rpos_item['subtotal']);
+        ?>
+        <li class="rpos-home-bar-row" tabindex="0" aria-label="<?php echo rpos_e($rpos_tip); ?>" style="--rpos-i: <?php echo (int) $rpos_i; ?>">
+            <span class="rpos-home-bar-name" aria-hidden="true"><?php echo rpos_e($rpos_item['name']); ?></span>
+            <span class="rpos-home-bar-track" aria-hidden="true">
+                <span class="rpos-home-bar" style="width: <?php echo round($rpos_item['quantity'] / $rpos_most * 100, 2); ?>%"></span>
+                <b><?php echo rpos_e($rpos_quantity); ?></b>
+            </span>
+            <span class="rpos-home-tip" aria-hidden="true"><?php echo rpos_e($rpos_tip); ?></span>
+        </li>
+        <?php endforeach; ?>
+    </ol>
+    <?php endif; ?>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
 
 <?php elseif ($panel === 'notices') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_notices'); ?><?php if ($total > 0) : ?> <span class="rpos-home-count"><?php echo (int) $total; ?></span><?php endif; ?></h2>

@@ -8,6 +8,9 @@
  * - expiring: the receivings' expiry dates (receivings_items.expiration, a Radiance column) of items still in stock at that
  *   location: what expires within the next EXPIRY_AHEAD_DAYS days and what already expired in the last
  *   EXPIRED_BACK_DAYS, one line per item, location and date, the soonest first.
+ * - the charts (owner, 2026-10-24: "if possible add some charts"), from the report engine so each figure is the
+ *   report's own: the shop's sales for the last CHART_DAYS days (Transactions summary) and the best sellers over them
+ *   (Items summary); this class only shapes the reports' answers.
  * Today's own sales come from Home_remittance (My Remittance's figures), the notices from Notice_store, the news from
  * core/News. Read only. Unit-tested: tests/HomeDashboardTest.php.
  */
@@ -16,10 +19,45 @@ final class Home_dashboard
     public const LIMIT = 5;
     public const EXPIRY_AHEAD_DAYS = 60;
     public const EXPIRED_BACK_DAYS = 30;
+    /** The charts' range: the last 7 days, today included */
+    public const CHART_DAYS = 7;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
     {
+    }
+
+    /**
+     * The panels a person sees (owner, 2026-10-24: "make sure that this dashboard is permission aware"), each with the
+     * grant the screen it summarises needs; Home::panel checks it again when a panel is fetched (404 otherwise):
+     * - today (their own sales today): the Sales module;
+     * - sales_week (the shop's sales, 7 days): the Transactions summary report (reports_sales);
+     * - notices (their own notices) and news: everyone, as the top bar's Notice;
+     * - low_stock, expiring: the Low Inventory report (reports_inventory);
+     * - top_items (the week's best sellers): the Items summary report (reports_items).
+     * @param object $db modules/db Db
+     * @return list<string> in the page's order
+     */
+    public static function panels(object $db, int $person_id): array
+    {
+        $can = static fn (string $permission): bool => \Radiance\Grants::has($db, $person_id, $permission);
+        $panels = [];
+        if (\Radiance\Grants::has_module($db, $person_id, 'sales')) {
+            $panels[] = 'today';
+        }
+        if ($can('reports_sales')) {
+            $panels[] = 'sales_week';
+        }
+        $panels[] = 'notices';
+        if ($can('reports_inventory')) {
+            array_push($panels, 'low_stock', 'expiring');
+        }
+        if ($can('reports_items')) {
+            $panels[] = 'top_items';
+        }
+        $panels[] = 'news';
+
+        return $panels;
     }
 
     /**
@@ -38,6 +76,67 @@ final class Home_dashboard
         }
 
         return ['count' => (int) $this->db->value('SELECT COUNT(*)' . $from), 'rows' => $rows];
+    }
+
+    /** The first day of the DAYS days ending today (the charts' range), Y-m-d */
+    public static function first_day(string $today, int $days = self::CHART_DAYS): string
+    {
+        $day = DateTimeImmutable::createFromFormat('!Y-m-d', $today);
+        if ($day === false) {
+            throw new InvalidArgumentException('radiance-pos: today is Y-m-d');
+        }
+
+        return $day->modify('-' . ($days - 1) . ' days')->format('Y-m-d');
+    }
+
+    /**
+     * The shop's sales day by day from the Transactions summary report (summary_sales, completed sales, every
+     * location: the report's own default) over first_day..today, so each bar is that report's row for the day: its
+     * Subtotal (what was charged, tax never taken off, the base the report's Profit uses) and its number of sales;
+     * a day without sales is 0
+     * @param array<string, mixed> $report Reports::run('summary_sales', ...)
+     * @return list<array{date: string, amount: int, sales: int}> amount in centavos, oldest first
+     */
+    public static function week_sales(array $report, string $today, int $days = self::CHART_DAYS): array
+    {
+        $by_day = [];
+        foreach ($report['rows'] ?? [] as $row) {
+            $by_day[(string) $row['sale_date']] = ['amount' => (int) $row['subtotal'], 'sales' => (int) $row['sales']];
+        }
+        $first = DateTimeImmutable::createFromFormat('!Y-m-d', self::first_day($today, $days));
+        $out = [];
+        for ($i = 0; $i < $days; $i++) {
+            $date = $first->modify('+' . $i . ' days')->format('Y-m-d');
+            $out[] = ['date' => $date] + ($by_day[$date] ?? ['amount' => 0, 'sales' => 0]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The week's best sellers from the Items summary report (summary_items, same range and inputs): the LIMIT items
+     * sold the most by quantity (a return counts against its item), ties by name; nothing with 0 or less
+     * @param array<string, mixed> $report Reports::run('summary_items', ...)
+     * @return array{scale: int, rows: list<array{name: string, quantity: int, subtotal: int}>} quantity at the
+     *   report's quantity scale (scale decimals), subtotal in centavos
+     */
+    public static function top_items(array $report): array
+    {
+        $scale = 0;
+        foreach ($report['columns'] ?? [] as $column) {
+            if (($column['key'] ?? '') === 'quantity') {
+                $scale = (int) ($column['scale'] ?? 0);
+            }
+        }
+        $rows = [];
+        foreach ($report['rows'] ?? [] as $row) {
+            if ((int) $row['quantity'] > 0) {
+                $rows[] = ['name' => (string) $row['item_name'], 'quantity' => (int) $row['quantity'], 'subtotal' => (int) $row['subtotal']];
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => [$b['quantity'], $a['name']] <=> [$a['quantity'], $b['name']]);
+
+        return ['scale' => $scale, 'rows' => array_slice($rows, 0, self::LIMIT)];
     }
 
     /**

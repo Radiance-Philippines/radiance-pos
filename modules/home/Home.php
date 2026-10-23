@@ -2,6 +2,7 @@
 require_once __DIR__ . '/lib/Home_profile.php';
 require_once __DIR__ . '/lib/Home_remittance.php';
 require_once __DIR__ . '/lib/Home_dashboard.php';
+require_once dirname(__DIR__) . '/reports/Report_filters.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
@@ -50,20 +51,10 @@ class Home extends Trongate
 
     // ------------------------------------------------------------------ the "Today" panels
 
-    /**
-     * The panels this person sees: everyone their own sales today, their notices and the news; the stock panels
-     * with the grant of the report they open (reports_inventory, RadOSPOS's Low Inventory report)
-     * @return list<string>
-     */
+    /** The panels this person sees, each with its own grant (Home_dashboard::panels) */
     private function panels(int $person_id): array
     {
-        $panels = ['today', 'notices'];
-        if (\Radiance\Grants::has($this->db(), $person_id, 'reports_inventory')) {
-            array_push($panels, 'low_stock', 'expiring');
-        }
-        $panels[] = 'news';
-
-        return $panels;
+        return Home_dashboard::panels($this->db(), $person_id);
     }
 
     /** GET home/panel/<name>: one panel's content (the page shows a skeleton until it arrives) */
@@ -92,6 +83,23 @@ class Home extends Trongate
             $data['stock'] = (new Home_dashboard($this->db()))->low_stock();
         } elseif ($name === 'expiring') {
             $data['stock'] = (new Home_dashboard($this->db()))->expiring($today);
+        } elseif ($name === 'sales_week' || $name === 'top_items') {
+            // the report's own default inputs (Report_filters: completed sales, every location) over the last 7 days
+            $params = ['start_date' => Home_dashboard::first_day($today), 'end_date' => $today, 'sale_type' => 'complete', 'location_id' => 'all'];
+            try {
+                $report = \Radiance\Reports::run($name === 'sales_week' ? 'summary_sales' : 'summary_items', $params);
+            } catch (\RuntimeException $e) {
+                error_log('radiance-pos home ' . $name . ': ' . $e->getMessage());
+                $data['failed'] = true;
+                $report = [];
+            }
+            $data['report_url'] = rpos_url(\Report_filters::path($name === 'sales_week' ? 'summary_sales' : 'summary_items', 'sales',
+                ['start' => $params['start_date'], 'end' => $today, 'type' => 'complete', 'location' => 'all', 'discount_type' => '0']));
+            if ($name === 'sales_week') {
+                $data['days'] = Home_dashboard::week_sales($report, $today);
+            } else {
+                $data['items'] = Home_dashboard::top_items($report);
+            }
         } else {
             $data['news'] = \Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache', 3);
         }

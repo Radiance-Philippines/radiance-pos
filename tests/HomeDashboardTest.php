@@ -5,7 +5,8 @@ use PHPUnit\Framework\TestCase;
  * modules/home/lib/Home_dashboard.php: the Home page's low-stock and expiring panels (owner, 2026-10-24). Low stock
  * is the Low Inventory report's rule (stock items, not deleted, at or below the reorder level, in a location that
  * is not deleted), the closest to running out first; expiring is the receivings' expiry dates of items still in
- * stock there, from 30 days back to 60 days ahead, one line per item, location and date.
+ * stock there, from 30 days back to 60 days ahead, one line per item, location and date. The charts shape the report
+ * engine's answers (Transactions and Items summary, the last 7 days); each panel shows only with its screen's grant.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
 require_once __DIR__ . '/../modules/home/lib/Home_dashboard.php';
@@ -69,5 +70,51 @@ final class HomeDashboardTest extends TestCase
         $this->assertSame([['ASCORBIC', '2026-10-14', true], ['PARACETAMOL', '2026-11-01', false], ['PARACETAMOL', '2026-12-20', false]],
             array_map(static fn (array $r): array => [$r['name'], $r['expiration'], $r['expired']], $soon['rows']));
         $this->assertSame('warehouse', $soon['rows'][2]['location_name']);
+    }
+
+    public function testEachPanelNeedsTheGrantOfTheScreenItSummarises(): void
+    {
+        foreach (['reports_inventory', 'reports_items'] as $permission) {
+            $this->db->insert('permissions', ['permission_id' => $permission, 'module_id' => 'reports', 'location_id' => null]);
+            $this->db->insert('grants', ['permission_id' => $permission, 'person_id' => 1, 'menu_group' => '--']);
+        }
+        $this->assertSame(['today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'], Home_dashboard::panels($this->db, 1));
+        // the manager: sales and the Transactions summary, not the stock or items reports
+        $this->assertSame(['today', 'sales_week', 'notices', 'news'], Home_dashboard::panels($this->db, 3));
+        // the cashier: sales only, so no shop-wide figures
+        $this->assertSame(['today', 'notices', 'news'], Home_dashboard::panels($this->db, 4));
+        // no grants at all: only what everyone has
+        $this->assertSame(['notices', 'news'], Home_dashboard::panels($this->db, 99));
+    }
+
+    public function testTheWeeksSalesAreTheTransactionsSummaryRowsDayByDay(): void
+    {
+        $this->assertSame('2026-10-18', Home_dashboard::first_day('2026-10-24'));
+        $report = ['rows' => [
+            ['sale_date' => '2026-10-20', 'sales' => 21, 'quantity' => 85, 'subtotal' => 42000, 'tax' => 4497, 'total' => 37503],
+            ['sale_date' => '2026-10-24', 'sales' => 1, 'quantity' => 2, 'subtotal' => -1500, 'tax' => 0, 'total' => -1500],
+        ]];
+        $days = Home_dashboard::week_sales($report, '2026-10-24');
+        $this->assertSame(['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'], array_column($days, 'date'));
+        // the Subtotal (tax never taken off), a day without sales as 0, a day of returns below 0 as it is
+        $this->assertSame([0, 0, 42000, 0, 0, 0, -1500], array_column($days, 'amount'));
+        $this->assertSame([0, 0, 21, 0, 0, 0, 1], array_column($days, 'sales'));
+        $this->assertSame(0, array_sum(array_column(Home_dashboard::week_sales([], '2026-10-24'), 'amount')));
+    }
+
+    public function testTheBestSellersAreTheItemsSummarysTopFiveByQuantity(): void
+    {
+        $row = static fn (string $name, int $quantity): array => ['item_name' => $name, 'category' => '-', 'unit_price' => 100, 'quantity' => $quantity, 'subtotal' => $quantity * 100];
+        $report = ['columns' => [['key' => 'item_name'], ['key' => 'quantity', 'kind' => 'quantity', 'scale' => 0]], 'rows' => [
+            $row('ZINC', 3), $row('ALCOHOL', 12), $row('RETURNED', -2), $row('BIOGESIC', 12), $row('NONE', 0),
+            $row('SYRINGE', 7), $row('MASK', 5), $row('GAUZE', 4),
+        ]];
+        $top = Home_dashboard::top_items($report);
+        $this->assertSame(0, $top['scale']);
+        // the most first, ties by name, nothing sold 0 or less, five at most
+        $this->assertSame(['ALCOHOL', 'BIOGESIC', 'SYRINGE', 'MASK', 'GAUZE'], array_column($top['rows'], 'name'));
+        $this->assertSame([12, 12, 7, 5, 4], array_column($top['rows'], 'quantity'));
+        $this->assertSame(1200, $top['rows'][0]['subtotal']);
+        $this->assertSame(['scale' => 0, 'rows' => []], Home_dashboard::top_items([]));
     }
 }
