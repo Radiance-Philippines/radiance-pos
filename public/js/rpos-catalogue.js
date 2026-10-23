@@ -3,7 +3,8 @@
  * scripts of RadOSPOS views/taxes/*, views/item_kits/form.php and views/attributes/form.php (jQuery there, plain
  * ES2015 here: the Windows 7 cashier PCs run Chrome 109). HTMX does the requests; the server checks everything again.
  * - Taxes: the tabs (the open one kept in the address's #fragment); the repeating rows' + (a copy of the row after
- *   it, emptied, id -1, "Tax Code n") and − (hidden while one row is left).
+ *   it, emptied, id -1, "Tax Code n") and − (always shown, as RadOSPOS: its hide_show_remove counted every input
+ *   whose name holds "tax_code" / "jurisdiction" / "tax_category", at least two per row; the last row is kept).
  * - Item kits: "Add Item" and "Kit Item" suggestions (typed, 300 ms debounce, arrows + Enter or a click), a chosen item
  *   added as a row (sequence 0, quantity 1) or, when already there, its quantity + 1; the trash removes a row.
  * - Attributes: the type list as OSPOS limits it, the fields each type shows, dropdown values (+ / trash), and the
@@ -68,9 +69,8 @@
 
     // ------------------------------------------------------------ repeating rows (+ / −)
     function showRemove(rows) {
-        var list = $$('[data-rpos-cat-row]', rows);
         $$('[data-rpos-cat-remove]', rows).forEach(function (btn) {
-            btn.style.display = list.length > 1 ? '' : 'none';
+            btn.style.display = '';
         });
     }
 

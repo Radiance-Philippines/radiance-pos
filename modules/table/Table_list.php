@@ -246,7 +246,8 @@ final class Table_list
             . '<div class="dropdown-menu"><ul class="dropdown-menu inner" role="listbox" aria-multiselectable="true" id="' . rpos_e($id) . '">';
         foreach ($options as $value => $text) {
             $on = in_array((string) $value, $selected, true);
-            $html .= '<li class="' . ($on ? 'selected' : '') . '"><label class="rpos-option"><input type="checkbox" name="' . rpos_e($name) . '[]" value="' . rpos_e((string) $value) . '"' . ($on ? ' checked' : '') . '><span class="text">' . rpos_e($text) . '</span><span class="bs-ok-default check-mark" aria-hidden="true"></span></label></li>';
+            // bootstrap-select's option: the tick (glyphicon-ok) before the text, shown on a chosen line only
+            $html .= '<li class="' . ($on ? 'selected' : '') . '"><label class="rpos-option"><input type="checkbox" name="' . rpos_e($name) . '[]" value="' . rpos_e((string) $value) . '"' . ($on ? ' checked' : '') . '><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">' . rpos_e($text) . '</span></label></li>';
         }
 
         return $html . '</ul></div></div>';

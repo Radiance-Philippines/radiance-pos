@@ -7,10 +7,9 @@
  * Only design tokens (var(--r-*)), so dark mode (html[data-mode=dark]) follows.
  */
 
-/* a value is never cut short: a caption row's columns (search suggestions, image limits, label rows) grow to their
-   field's own width, at least 210 px, so a choice like "Retail Price" shows whole (RadOSPOS cut it to "Retail Pric") */
-#ospos .rpos-config .rf-caption .tw-row > [class*=tw-col-] { width: auto; }
-#ospos .wrapper .rpos-config .rf-caption:has(> [class*=tw-col-] > .tw-row) { max-width: none; }
+/* a caption row's columns (search suggestions, image limits, label rows) keep RadOSPOS's widths: the row is at most
+   780 px (tailwind.css), so "Allowed file types" wraps onto a row of its own, as there; RadOSPOS 850e450's
+   tailwind.css shows "Retail Price" whole in its 210 px column */
 #ospos .rpos-config .tw-input-group > select.tw-input { flex: 1 1 auto; }
 
 /* "Fields in red are required" */
@@ -19,14 +18,14 @@
 /* ---------------------------------------------------------------- the + / − buttons and (i) */
 #ospos .rpos-config button.glyphicon[class*=add_], #ospos .rpos-config button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
 #ospos .rpos-config button.glyphicon[hidden] { display: none; }
-#ospos .rpos-config .rpos-tip { display: inline-flex; align-items: center; margin: 0; padding: 0; vertical-align: middle; }
+/* the (i): RadOSPOS's <label class="tw-form-label"> around the glyph, laid out by tailwind.css as there */
 #ospos .rpos-config .rpos-tip .glyphicon { cursor: help; }
-#ospos .rpos-config .rpos-tip a { display: inline-flex; color: var(--r-brand); }
+#ospos .rpos-config .rpos-tip a { color: var(--r-brand); }
 .rpos-tooltip { position: absolute; pointer-events: none; }
 
 /* ---------------------------------------------------------------- errors (jQuery validate's list in OSPOS) */
 #ospos .rpos-config .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
-#ospos .rpos-config .error_message_box:empty { display: none; }
+#ospos .rpos-config .error_message_box:empty { margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
 #ospos .rpos-config .error_message_box li { margin: 2px 0; }
 #ospos .rpos-config .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
 #ospos .rpos-config .has-error .tw-input, #ospos .rpos-config .has-error.rf .rf-group { border-color: var(--ospos-error-border, var(--r-danger)); }
@@ -62,14 +61,12 @@
 #ospos .rpos-config .btn-file > input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 100px; cursor: pointer; opacity: 0; }
 #ospos .rpos-config .btn-file:focus-within { box-shadow: var(--r-ring); }
 
-/* ---------------------------------------------------------------- file types (bootstrap-select, multiple) */
-#ospos .rpos-config .rpos-multi-group { flex-wrap: nowrap; }
-#ospos .rpos-config .rpos-multi { position: relative; flex: 1 1 auto; min-width: 140px; }
-#ospos .rpos-config .rpos-multi > summary { position: relative; display: flex; align-items: center; height: 100%; min-height: var(--ospos-input-sm-h, 36px); padding-right: 30px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; list-style: none; border-top-left-radius: 0; border-bottom-left-radius: 0; }
-#ospos .rpos-config .rpos-multi > summary::-webkit-details-marker { display: none; }
-#ospos .rpos-config .rpos-multi > summary::after { content: ""; position: absolute; top: 50%; right: 10px; width: 14px; height: 14px; margin-top: -7px; background: currentColor; -webkit-mask: var(--icon-chevron-down) center / contain no-repeat; mask: var(--icon-chevron-down) center / contain no-repeat; }
-#ospos .rpos-config .rpos-multi-menu { position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 8px; min-width: 100%; padding: 6px 10px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); box-shadow: var(--r-shadow-lg); }
-#ospos .rpos-config .rpos-multi-menu .tw-checkbox-inline { min-height: 36px; margin: 0; }
+/* ---------------------------------------------------------------- file types (bootstrap-select, multiple)
+   the shared multi-select (public/css/rpos-table.css .rpos-multiselect, tailwind.css's bootstrap-select look); it fills
+   its input group as RadOSPOS's data-width 100% */
+#ospos .rpos-config .rpos-multiselect.input-group-btn { display: table-cell; width: 100%; }
+#ospos .rpos-config .rpos-multiselect > .dropdown-toggle { width: 100%; }
+#ospos .rpos-config .rpos-multiselect > .dropdown-toggle .filter-option { padding-right: inherit; } /* bootstrap-select .bs3 */
 
 /* ---------------------------------------------------------------- barcode formats (bootstrap-tagsinput) */
 #ospos .rpos-config .rpos-tags { display: inline-flex; width: auto; min-width: 230px; max-width: 100%; cursor: text; }
@@ -80,28 +77,12 @@
 /* ---------------------------------------------------------------- no access */
 #ospos .rpos-no-access { margin: 24px 0; font-size: 16px; color: var(--r-text); }
 
-/* ---------------------------------------------------------------- phone (390 px) and touch: one column, 44 px */
-@media screen and (max-width: 767px) {
-	#ospos .rpos-config .rf-caption > [class*=tw-col-], #ospos .rpos-config .rf-caption .tw-row > [class*=tw-col-] { float: none; width: 100%; min-width: 0; margin-bottom: 8px; }
-	#ospos .rpos-config .rf-caption .tw-col-1 > .rpos-tip, #ospos .rpos-config .rf-caption [class*=tw-col-]:has(> .rpos-tip:only-child) { margin-bottom: 0; }
-	#ospos .rpos-config .rf-row-actions.rf-caption > [class*=tw-col-] { flex: 1 1 100%; }
-	#ospos .rpos-config .rpos-multi-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-	#ospos .rpos-config .tw-float-right[type=submit] { float: none; width: 100%; }
-	#ospos .rpos-config .rpos-fileinput-buttons > * { flex: 1 1 auto; }
-}
+/* ---------------------------------------------------------------- phone (390 px) and touch
+   as RadOSPOS: tailwind.css alone sizes the tabs, fields, 16 px checkboxes and the small Submit on the right */
 /* a tap leaves the hover look on the pill under the finger (bright in dark mode): no hover look without hover */
 @media (hover: none) {
 	#ospos .rpos-config .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
 }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-config .tw-tabs > li > a { display: flex; align-items: center; min-height: 44px; }
-	#ospos .rpos-config .tw-btn, #ospos .rpos-config .rpos-toggle, #ospos .rpos-config .rpos-multi > summary, #ospos .rpos-config .rpos-tags { min-height: 44px; }
-	#ospos .rpos-config .tw-btn { display: inline-flex; align-items: center; justify-content: center; }
-	#ospos .rpos-config .tw-input-sm:not(textarea), #ospos .rpos-config select.tw-input { min-height: 44px; font-size: max(16px, 1em); }
-	#ospos .rpos-config input[type=checkbox]:not(.rpos-toggle input), #ospos .rpos-config input[type=radio] { width: 24px; height: 24px; }
-	#ospos .rpos-config .rf-caption > [class*=tw-col-]:has(> input[type=checkbox]) { display: flex; align-items: center; gap: 10px; min-height: 44px; }
-	#ospos .rpos-config .rpos-tip .glyphicon { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-	#ospos .rpos-config .rpos-multi-menu .tw-checkbox-inline { min-height: 44px; }
 	#ospos .rpos-toasts [data-notify="dismiss"] { top: 4px; right: 4px; width: 44px; height: 44px; }
-	#ospos .rpos-config .rpos-tags .tag [data-role=remove] { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
 }

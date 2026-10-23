@@ -90,14 +90,16 @@
 #ospos .rpos-multiselect > .dropdown-menu { min-width: 100%; max-height: 360px; overflow: auto; }
 #ospos .rpos-multiselect .dropdown-menu.inner { display: block; position: static; float: none; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
 #ospos .rpos-multiselect .dropdown-menu.inner > li { position: relative; }
-#ospos .rpos-multiselect .rpos-option { display: flex; align-items: center; gap: 8px; margin: 0; padding: 8px 10px; font-weight: 400; line-height: 20px; color: var(--r-text); white-space: nowrap; border-radius: var(--r-radius-xs); cursor: pointer; }
+#ospos .rpos-multiselect .rpos-option { display: flex; align-items: center; margin: 0; padding: 8px 10px; font-weight: 400; line-height: 20px; color: var(--r-text); white-space: nowrap; border-radius: var(--r-radius-xs); cursor: pointer; }
 #ospos .rpos-multiselect .rpos-option:hover { color: var(--r-ink); background: var(--r-wash-2); }
 #ospos .rpos-multiselect .rpos-option input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
 #ospos .rpos-multiselect .rpos-option:has(input:focus-visible) { outline: 2px solid var(--r-brand); outline-offset: -2px; }
-#ospos .rpos-multiselect .rpos-option .text { flex: 1 1 auto; }
+/* bootstrap-select's show-tick: room for the tick after the text (span.text margin-right 34px); the tick (glyphicon-ok)
+   shows on a chosen line only, before its text (tailwind.css: position static, margin-left 8px, brand colour) */
+#ospos .rpos-multiselect .rpos-option .text { flex: 1 1 auto; margin-right: 34px; }
 #ospos .rpos-multiselect li.selected .rpos-option { color: var(--r-brand-ink); background: var(--r-brand-wash); font-weight: 600; }
-#ospos .rpos-multiselect .check-mark { flex: none; width: .5em; height: 1em; margin: -4px 4px 0 8px; border-style: solid; border-width: 0 .2em .2em 0; border-color: var(--r-brand); transform: rotate(45deg); visibility: hidden; }
-#ospos .rpos-multiselect li.selected .check-mark { visibility: visible; }
+#ospos .rpos-multiselect .rpos-option .check-mark { display: none; }
+#ospos .rpos-multiselect li.selected .rpos-option .check-mark { display: block; flex: none; }
 
 /* the date range: RadOSPOS's daterangepicker (public/css/lib/daterangepicker.css, the Radiance rules in tailwind.css),
    opened under its field instead of placed by the plugin's script; rpos-table.js keeps it inside the window */
@@ -156,8 +158,10 @@
 #ospos dialog.rpos-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; background: transparent; overflow: hidden; }
 #ospos dialog.rpos-dialog:not([open]) { display: none !important; }
 #ospos dialog.rpos-dialog[open] { display: block; }
-#ospos dialog.rpos-dialog::backdrop { background: rgb(0 0 0 / 0); transition: background-color .28s; }
-#ospos dialog.rpos-dialog.in::backdrop { background: rgb(0 0 0 / .5); }
+/* OSPOS's .modal-backdrop (radiance-base.css there): the slate ink (#0f172a; black in dark mode) at 55%, the page blurred 3 px */
+#ospos dialog.rpos-dialog::backdrop { background-color: rgb(15 23 42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .15s linear; }
+#ospos[data-mode=dark] dialog.rpos-dialog::backdrop { background-color: #000; }
+#ospos dialog.rpos-dialog.in::backdrop { opacity: .55; }
 @media (prefers-reduced-motion: reduce) { #ospos dialog.rpos-dialog::backdrop { transition: none; } }
 #ospos dialog.rpos-dialog .bootstrap-dialog-title { font-size: 18px; font-weight: 700; color: var(--r-ink); outline: none; }
 #ospos dialog.rpos-dialog .bootstrap-dialog-header { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 12px; }
@@ -166,7 +170,7 @@
 #ospos dialog.rpos-dialog.htmx-request .bootstrap-dialog-footer-buttons .btn { opacity: .5; pointer-events: none; }
 #ospos dialog.rpos-dialog #required_fields_message { margin: 0 0 12px; text-align: center; font-style: italic; }
 #ospos dialog.rpos-dialog .error_message_box { margin: 0 0 10px 20px; padding: 0; color: var(--r-danger); font-weight: 700; }
-#ospos dialog.rpos-dialog .error_message_box[hidden] { display: none; }
+#ospos dialog.rpos-dialog .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, it keeps OSPOS's 7 px (.error_message_box margin-bottom) */
 #ospos dialog.rpos-dialog .error_message_box label { margin: 0; font-weight: 700; color: inherit; }
 #ospos dialog.rpos-dialog .rf input:disabled,
 #ospos dialog.rpos-dialog .rf textarea:disabled { color: var(--r-muted); cursor: default; }
@@ -181,7 +185,7 @@
 /* the picture field (jasny-bootstrap's fileinput, which RadOSPOS loaded from its dist CSS) */
 #ospos .fileinput-exists .fileinput-new,
 #ospos .fileinput-new .fileinput-exists { display: none; }
-#ospos .fileinput .thumbnail { display: inline-block; margin-bottom: 8px; overflow: hidden; text-align: center; vertical-align: middle; border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); background: var(--r-wash); }
+#ospos :where(.fileinput) { display: inline-block; margin-bottom: 9px; } #ospos .fileinput :where(.thumbnail) { display: inline-block; overflow: hidden; text-align: center; vertical-align: middle; } /* jasny's base, below tailwind.css's dashed box and the hidden state above */
 #ospos .fileinput .thumbnail > img { max-height: 100%; }
 #ospos .btn-file { position: relative; overflow: hidden; vertical-align: middle; }
 #ospos .fileinput.input-group { display: flex; align-items: stretch; width: 100%; }

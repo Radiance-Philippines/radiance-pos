@@ -172,6 +172,25 @@ final class ConfigRulesTest extends TestCase
         $this->assertMatchesRegularExpression('#<option value="Asia/Manila" selected>#', $html);
     }
 
+    public function test_the_file_types_picker_is_one_column_of_ticks_that_counts_its_choice(): void
+    {
+        $html = $this->render('general', ['c' => ['image_allowed_types' => 'jpg|gif|png', 'currency_symbol' => '₱'], 'office_group' => false]);
+        // RadOSPOS's selectpicker, data-selected-text-format "count > 1": closed, it counts the three types
+        $this->assertStringContainsString('data-id="image_allowed_types" title="3 items selected"><div class="filter-option"><div class="filter-option-inner"><div class="filter-option-inner-inner">3 items selected</div>', $html);
+        $this->assertStringContainsString('<li class="selected"><label class="rpos-option"><input type="checkbox" name="image_allowed_types[]" value="gif" checked><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">gif</span></label></li>', $html);
+        $this->assertStringContainsString('<li class=""><label class="rpos-option"><input type="checkbox" name="image_allowed_types[]" value="webp"><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">webp</span></label></li>', $html);
+        $this->assertStringNotContainsString('rpos-multi-menu', $html);
+        // one type: its name; none: the picker's "nothing selected"
+        $this->assertStringContainsString('<div class="filter-option-inner-inner">png</div>', $this->render('general', ['c' => ['image_allowed_types' => 'png'], 'office_group' => false]));
+        $this->assertStringContainsString('<div class="filter-option-inner-inner">' . Lang::line('common_none_selected_text') . '</div>', $this->render('general', ['c' => ['image_allowed_types' => ''], 'office_group' => false]));
+    }
+
+    public function test_an_info_tip_follows_its_box_after_a_space_as_on_ospos(): void
+    {
+        $html = \RposConfig\Form::checkbox_row('config_enforce_privacy', 'enforce_privacy', false, 'config_enforce_privacy_tooltip');
+        $this->assertMatchesRegularExpression('#id="enforce_privacy" value="enforce_privacy">\n&nbsp;\n<label class="tw-form-label rpos-tip"><span class="glyphicon glyphicon-info-sign"#', $html);
+    }
+
     // ------------------------------------------------------------ C-058 and the logo
 
     public function test_saving_information_without_a_new_logo_does_not_touch_the_logo(): void

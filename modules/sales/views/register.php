@@ -73,11 +73,15 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 <?php endif; ?>
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
-                    <button type="button" class="tw-btn tw-btn-sm <?php echo $touch_btn; ?> phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5" id="show_suspended_sales_button"
-                            hx-get="<?php echo rpos_url('sales/suspended'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_suspended_sales'); ?>"
-                            title="<?php echo rpos_t('sales_suspended_sales'); ?>">
-                        <span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspended_sales'); ?>
-                    </button>
+                    <?php // RadOSPOS: a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
+                    <?php echo str_replace('<button type="button"', '<button type="button" id="show_suspended_sales_button"', Table_list::dialog_link(
+                        rpos_url('sales/suspended'),
+                        \Radiance\Lang::line('sales_suspended_sales'),
+                        '<span class="glyphicon glyphicon-align-justify">&nbsp;</span>' . rpos_t('sales_suspended_sales'),
+                        [],
+                        'button',
+                        'tw-btn tw-btn-sm modal-dlg ' . $touch_btn . ' phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5'
+                    )); ?>
                 </li>
 
                 <?php if ($can_takings) : ?>
@@ -312,16 +316,23 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
-                        <button type="button" class="tw-btn tw-btn-info tw-btn-sm <?php echo $touch_btn; ?>" id="new_customer_button"
-                                hx-get="<?php echo rpos_url('sales/new_customer'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_new_customer'); ?>"
-                                title="<?php echo rpos_t('sales_new_customer'); ?>">
-                            <span class="glyphicon glyphicon-user">&nbsp;</span><?php echo rpos_t('sales_new_customer'); ?>
-                        </button>
-                        <button type="button" class="tw-btn tw-btn-sm touch:tw-hidden" id="show_keyboard_help"
-                                hx-get="<?php echo rpos_url('sales/help'); ?>" hx-target="#rpos-sales-dialog-body" hx-swap="innerHTML" data-dialog-title="<?php echo rpos_t('sales_key_title'); ?>"
-                                title="<?php echo rpos_t('sales_key_title'); ?>">
-                            <span class="glyphicon glyphicon-share-alt">&nbsp;</span><?php echo rpos_t('sales_key_help'); ?>
-                        </button>
+                        <?php // RadOSPOS: the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
+                        <?php echo str_replace('<button type="button"', '<button type="button" id="new_customer_button"', Table_list::dialog_link(
+                            rpos_url('customers/view'),
+                            \Radiance\Lang::line('sales_new_customer'),
+                            '<span class="glyphicon glyphicon-user">&nbsp;</span>' . rpos_t('sales_new_customer'),
+                            ['submit' => \Radiance\Lang::line('common_submit')],
+                            'button',
+                            'tw-btn tw-btn-info tw-btn-sm modal-dlg ' . $touch_btn
+                        )); ?>
+                        <?php echo str_replace('<button type="button"', '<button type="button" id="show_keyboard_help"', Table_list::dialog_link(
+                            rpos_url('sales/help'),
+                            \Radiance\Lang::line('sales_key_title'),
+                            '<span class="glyphicon glyphicon-share-alt">&nbsp;</span>' . rpos_t('sales_key_help'),
+                            [],
+                            'button',
+                            'tw-btn tw-btn-sm modal-dlg touch:tw-hidden'
+                        )); ?>
                     </div>
                 </div>
             </form>

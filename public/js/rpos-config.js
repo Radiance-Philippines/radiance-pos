@@ -525,20 +525,69 @@
 	});
 
 	// ------------------------------------------------------------ file types (bootstrap-select, multiple)
-	document.addEventListener('change', function (e) {
-		var multi = e.target.closest && e.target.closest('details.rpos-multi');
-		if (!multi) {
-			return;
-		}
-		var chosen = $$('input[type="checkbox"]:checked', multi).map(function (box) { return box.value; });
-		$('[data-rpos-multi-text]', multi).textContent = chosen.length ? chosen.join(', ') : multi.getAttribute('data-none');
-	});
-	document.addEventListener('click', function (e) {
-		$$('details.rpos-multi[open]').forEach(function (multi) {
-			if (!multi.contains(e.target)) {
-				multi.open = false;
+	// RadOSPOS's selectpicker: the button opens one column of ticks; a click ticks or unticks a type and the menu stays
+	// open; closed, it names the one type chosen, or "3 items selected" (data-selected-text-format "count > 1")
+	var MULTI = '#config_page [data-rpos-multiselect]';
+	function closeMultis(except) {
+		$$(MULTI + '.open').forEach(function (multi) {
+			if (multi !== except) {
+				multi.classList.remove('open');
+				$('[data-toggle="dropdown"]', multi).setAttribute('aria-expanded', 'false');
 			}
 		});
+	}
+	function multiLabel(multi) {
+		var chosen = [];
+		$$('input[type="checkbox"]', multi).forEach(function (box) {
+			var item = box.closest('li');
+			if (item) {
+				item.classList.toggle('selected', box.checked);
+			}
+			if (box.checked) {
+				chosen.push(box.parentElement.textContent.trim());
+			}
+		});
+		var label = chosen.length === 0 ? multi.getAttribute('data-none') : (chosen.length === 1 ? chosen[0] : multi.getAttribute('data-count').replace('{0}', chosen.length));
+		var button = $('[data-toggle="dropdown"]', multi);
+		$('.filter-option-inner-inner', multi).textContent = label;
+		button.title = label;
+		button.classList.toggle('bs-placeholder', chosen.length === 0);
+	}
+	document.addEventListener('click', function (e) {
+		var toggle = e.target.closest && e.target.closest(MULTI + ' [data-toggle="dropdown"]');
+		if (toggle) {
+			e.preventDefault();
+			var multi = toggle.closest('[data-rpos-multiselect]');
+			var open = !multi.classList.contains('open');
+			closeMultis(multi);
+			multi.classList.toggle('open', open);
+			toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+			if (open) {
+				// bootstrap-select's dropupAuto: upwards when the list does not fit below and there is more room above
+				multi.classList.remove('dropup');
+				var menu = $('.dropdown-menu', multi);
+				var box = toggle.getBoundingClientRect();
+				var below = window.innerHeight - box.bottom;
+				if (menu.offsetHeight + 6 > below && box.top > below) {
+					multi.classList.add('dropup');
+				}
+			}
+			return;
+		}
+		if (!(e.target.closest && e.target.closest(MULTI + ' .dropdown-menu'))) {
+			closeMultis(null);
+		}
+	});
+	document.addEventListener('change', function (e) {
+		var multi = e.target.closest && e.target.closest(MULTI);
+		if (multi) {
+			multiLabel(multi);
+		}
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape') {
+			closeMultis(null);
+		}
 	});
 
 	// ------------------------------------------------------------ barcode formats (bootstrap-tagsinput)

@@ -108,7 +108,21 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?= $text('unit_price', $L('items_unit_price'), $v('unit_price'), $money_opts(['required' => true, 'attrs' => ' inputmode="decimal" onclick="this.select();"'])) ?>
 
         <?php if ($destination_tax) : ?>
-        <?= $select('tax_category_id', $L('taxes_tax_category'), ['' => $L('items_none')] + $tax_categories, $values['tax_category_id'], 'tax_category') ?>
+        <?php // RadOSPOS: a type-ahead text field (the shop's tax categories) over the hidden id that is saved; as there, a name typed that is not on the list, or an emptied field, leaves the id as it was (public/js/rpos-dialog.js) ?>
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf<?= $has_error('tax_category_id') ?>">
+            <div class="tw-col-8">
+                <div class="input-group tw-input-group tw-input-group-sm rf-group">
+                    <input type="text" name="tax_category" value="<?= rpos_e((string) ($tax_categories[(int) $values['tax_category_id']] ?? '')) ?>" id="tax_category" class="tw-input tw-input-sm" size="50" autocomplete="off" placeholder=" " list="item_tax_categories" data-rpos-datalist-id="tax_category_id"><label for="tax_category" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 0px;"><?= rpos_t('taxes_tax_category') ?></label>
+                    <input type="hidden" name="tax_category_id" value="<?= $v('tax_category_id') ?>">
+                </div>
+                <datalist id="item_tax_categories">
+                    <?php $rpos_by_name = $tax_categories; uasort($rpos_by_name, 'strcasecmp'); // Tax_category::get_tax_category_suggestions: ORDER BY tax_category ?>
+                    <?php foreach ($rpos_by_name as $tax_category_id => $tax_category) : ?>
+                    <option value="<?= rpos_e((string) $tax_category) ?>" data-id="<?= (int) $tax_category_id ?>"></option>
+                    <?php endforeach; ?>
+                </datalist>
+            </div>
+        </div>
         <?php else : ?>
             <?php foreach ([0, 1] as $i) : ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption<?= $has_error('tax_percent_' . $i) ?>">

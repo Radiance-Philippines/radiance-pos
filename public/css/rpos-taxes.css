@@ -1,7 +1,7 @@
 /*
  * Taxes (modules/taxes): what the built Radiance CSS in public/css does not draw yet, as modules/config/css/config.css
- * does for Settings (the same rules, scoped to .rpos-taxes): the + / − buttons, the tab's error list, and phones /
- * touch (one column, 44 px targets). Only design tokens (var(--r-*)), so dark mode follows.
+ * does for Settings (the same rules, scoped to .rpos-taxes): the + / − buttons and the tab's error list. Only design
+ * tokens (var(--r-*)), so dark mode follows.
  */
 
 /* "Fields in red are required" */
@@ -12,22 +12,12 @@
 
 /* errors (jQuery validate's list in OSPOS) */
 #ospos .rpos-taxes .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
-#ospos .rpos-taxes .error_message_box[hidden] { display: none; }
+#ospos .rpos-taxes .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
 #ospos .rpos-taxes .error_message_box li { margin: 2px 0; }
 #ospos .rpos-taxes .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
 #ospos .rpos-taxes .has-error .tw-input { border-color: var(--ospos-error-border, var(--r-danger)); }
 
-/* phone (390 px) and touch */
-@media screen and (max-width: 767px) {
-	#ospos .rpos-taxes .rf-caption > [class*=tw-col-] { float: none; width: 100%; min-width: 0; margin-bottom: 8px; }
-	#ospos .rpos-taxes .rf-row-actions.rf-caption > [class*=tw-col-] { flex: 1 1 100%; }
-	#ospos .rpos-taxes .tw-float-right[type=submit] { float: none; width: 100%; }
-}
+/* phone (390 px) and touch: as RadOSPOS, tailwind.css alone sizes the tabs, the fields and the small Submit on the right */
 @media (hover: none) {
 	#ospos .rpos-taxes .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
-}
-@media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-taxes .tw-tabs > li > a { display: flex; align-items: center; min-height: 44px; }
-	#ospos .rpos-taxes .tab-pane .tw-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
-	#ospos .rpos-taxes .tab-pane .tw-input-sm:not(textarea), #ospos .rpos-taxes .tab-pane select.tw-input { min-height: 44px; font-size: max(16px, 1em); }
 }

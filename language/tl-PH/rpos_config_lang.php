@@ -32,3 +32,4 @@ $lang["rpos_config_upload_failed"] = "Hindi na-save ang larawan. Subukan ulit.";
 $lang["rpos_config_backup_unavailable"] = "Makaka-download lang ng backup mula sa sariling database file ng shop.";
 $lang["rpos_config_backup_failed"] = "Hindi nagawa ang backup. Subukan ulit.";
 $lang["rpos_config_password_saved"] = "May naka-save nang password. Iwanang blangko para hindi ito mapalitan.";
+$lang["rpos_config_items_selected"] = "{0} ang napili";
