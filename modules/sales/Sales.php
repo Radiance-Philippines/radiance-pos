@@ -67,7 +67,6 @@ class Sales extends Trongate
             unset($_SESSION[self::FLASH]);
         }
         $this->save_state();
-        $_SESSION['rpos_menu_group'] = 'home';
         $_SESSION['rpos_allow_temp_items'] = 1; // Sales::index: the New Item form offers temporary items
         Lang::load('bootstrap_tables');
         Lang::load('datepicker');
@@ -90,7 +89,6 @@ class Sales extends Trongate
         $this->open_takings();
         $list = $this->takings_list($_GET);
         $result = $list->fetch($this->db, $_GET);
-        $_SESSION['rpos_menu_group'] = 'home';
         $this->templates->radiance([
             'title' => Lang::line('sales_takings'),
             'view_module' => 'sales',

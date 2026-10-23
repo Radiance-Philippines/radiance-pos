@@ -64,7 +64,6 @@ class Receivings extends Trongate
             unset($_SESSION[self::FLASH]);
         }
         $this->save_state();
-        $_SESSION['rpos_menu_group'] = 'home';
         $this->templates->radiance([
             'title' => Lang::line('receivings_register'),
             'view_module' => 'receivings',
@@ -754,7 +753,6 @@ class Receivings extends Trongate
             'barcode' => Code128::svg($number, max(30, min(120, (int) AppConfig::get('barcode_height', '50')))),
             'print_after_sale' => $print,
             'autoreturn' => (int) AppConfig::get('print_delay_autoreturn', '0'),
-            'can_edit' => $this->can_edit_receivings(),
         ];
     }
 

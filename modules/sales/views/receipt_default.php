@@ -113,6 +113,9 @@ $lines = $r['lines'];
             <?php endforeach; ?>
         <?php endif; ?>
 
+        <tr>
+        </tr>
+
         <?php if ($r['print_price_info']) : ?>
             <tr>
                 <td style="text-align:left;border-top: 2px solid black;"><b><?php echo rpos_t('rpos_sales_receipt_total'); ?></b></td>

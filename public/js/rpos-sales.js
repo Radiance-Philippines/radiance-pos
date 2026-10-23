@@ -56,9 +56,10 @@
         return !!(slide && slide.open);
     };
 
+    // RadOSPOS register.php: $('#item').focus() on every load, whatever the screen (a touch screen too)
     var drawn = function () {
         checkPaymentType();
-        if (finePointer && $('item') && !anyDialogOpen()) {
+        if ($('item') && !anyDialogOpen()) {
             $('item').focus();
         }
         if (completeAfterPayment) {
@@ -67,6 +68,35 @@
             if (finish) { finish.click(); }
         }
     };
+
+    // ---------------------------------------------------------------- the hint in the item and customer boxes
+
+    // RadOSPOS register.php: leaving #item or #customer writes its hint into the box ($(this).val(hint)), and a click
+    // empties a box that holds a hint (clear_fields: the value matched against "item hint|customer hint")
+    var hinted = function (input) {
+        return input && input.matches && input.matches('#rpos-register #item[data-rpos-hint], #rpos-register #customer[data-rpos-hint]');
+    };
+    var holdsHint = function (value) {
+        var hints = [$('item'), $('customer')].filter(Boolean).map(function (box) { return box.getAttribute('data-rpos-hint'); });
+        try {
+            return new RegExp(hints.join('|')).test(value);
+        } catch (e) {
+            return hints.some(function (hint) { return value.indexOf(hint) !== -1; });
+        }
+    };
+    document.addEventListener('focusout', function (event) {
+        if (hinted(event.target)) { event.target.value = event.target.getAttribute('data-rpos-hint'); }
+    });
+    document.addEventListener('click', function (event) {
+        if (hinted(event.target) && holdsHint(event.target.value)) { event.target.value = ''; }
+    });
+    // and a double click searches the box's text again ($(this).autocomplete('search'): jQuery UI needs one character)
+    document.addEventListener('dblclick', function (event) {
+        var input = event.target;
+        var list = hinted(input) ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null;
+        if (!list || input.value.trim() === '' || !window.htmx) { return; }
+        window.htmx.ajax('GET', input.getAttribute('hx-get'), { source: input, target: list, swap: 'innerHTML' });
+    });
 
     // ---------------------------------------------------------------- suggestions
 

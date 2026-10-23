@@ -1,7 +1,7 @@
 <?php
 /*
- * The receivings receipt (RadOSPOS views/receivings/receipt.php): Print and back to the receiving screen, plus Update
- * (the Edit dialog, with Delete) for reports_receivings; print_hide keeps them off the paper. The shop, "Receivings
+ * The receivings receipt (RadOSPOS views/receivings/receipt.php): Print and back to the receiving screen, as there
+ * (the Edit dialog is opened from Detailed Receivings); print_hide keeps them off the paper. The shop, "Receivings
  * Receipt", the time, the supplier, RECV n, the reference, the employee, then each line at its SRP with "qty [location]
  * x pack" and its total, the receiving's total, and the payment (not for a requisition). Every line is printed: a
  * return's or a requisition's negative lines too (DECISIONS Q6; RadOSPOS left them out but counted them in the
@@ -11,7 +11,7 @@ use Radiance\Pos\Line;
 
 $r = $receipt;
 $d = $r['display'];
-$receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block phone:tw-w-full phone:tw-px-1.5';
+$receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; // RadOSPOS receivings/receipt.php's classes
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
@@ -20,16 +20,6 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm touch:tw-py-[11px] phone:tw-block p
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_40%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
         <a href="<?php echo rpos_url('receivings'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-save">&nbsp;</span><?php echo rpos_t('receivings_register'); ?></a>
-        <?php if ($r['can_edit']) : ?>
-            <?php echo str_replace('<a href=', '<a id="show_edit_button" href=', Table_list::dialog_link(
-                rpos_url('receivings/edit/' . (int) $r['receiving_id']),
-                \Radiance\Lang::line('receivings_update'),
-                '<span class="glyphicon glyphicon-edit">&nbsp;</span>' . rpos_t('receivings_update'),
-                ['submit' => \Radiance\Lang::line('common_submit'), 'delete' => \Radiance\Lang::line('common_delete')],
-                'a',
-                $receipt_btn
-            )); ?>
-        <?php endif; ?>
     </div>
 
     <?php /* the receipt comes out of a printer on screen, as the sales receipt (owner, 2026-10-23: "wheres the print effect on receiving???") */ ?>

@@ -15,7 +15,8 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <title><?php echo rpos_e($company . ' | Radiance POS | ' . \Radiance\Lang::line('login_login')); ?></title>
+    <?php // "<shop> | POS | Login", joined by no-break spaces as RadOSPOS views/login.php writes it ?>
+    <title><?php echo rpos_e($company) . '&nbsp;|&nbsp;' . rpos_t('common_software_short') . '&nbsp;|&nbsp;' . rpos_t('login_login'); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -63,15 +64,15 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <h3 class="tw-m-0 tw-mt-1 tw-text-center tw-text-2xl tw-font-bold tw-tracking-tight tw-text-slate-900"><?php echo rpos_t('login_welcome'); ?></h3>
 
             <?php if (!empty($error)) : ?>
-              <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-danger" role="alert"><?php echo rpos_e($error); ?></div>
+              <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-danger" role="alert"><div class="error"><?php echo rpos_e($error); ?></div></div>
             <?php endif; ?>
 
             <div class="tw-relative focus-within:tw-z-[2] tw-mt-6">
-              <input class="<?php echo $field_input; ?>" id="input-username" name="username" type="text" autocomplete="username" autocapitalize="none" placeholder="<?php echo rpos_t('login_username'); ?>" value="<?php echo rpos_e($username ?? ''); ?>" required>
+              <input class="<?php echo $field_input; ?>" id="input-username" name="username" type="text" autocomplete="username" autocapitalize="none" placeholder="<?php echo rpos_t('login_username'); ?>">
               <label class="<?php echo $field_label; ?>" for="input-username"><?php echo rpos_t('login_username'); ?></label>
             </div>
             <div class="tw-relative focus-within:tw-z-[2] tw-mb-5 tw-mt-3">
-              <input class="<?php echo $field_input; ?>" id="input-password" name="password" type="password" autocomplete="current-password" placeholder="<?php echo rpos_t('login_password'); ?>" required>
+              <input class="<?php echo $field_input; ?>" id="input-password" name="password" type="password" autocomplete="current-password" placeholder="<?php echo rpos_t('login_password'); ?>">
               <label class="<?php echo $field_label; ?>" for="input-password"><?php echo rpos_t('login_password'); ?></label>
             </div>
 

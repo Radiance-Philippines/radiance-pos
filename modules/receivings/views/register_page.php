@@ -6,6 +6,8 @@
  * (public/js/rpos-receivings.js: suggestions, the line edits, the new item / supplier going into the receiving).
  */
 ?>
+<?php // the pickers: bootstrap-select's own CSS, as RadOSPOS bundles it (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
+<link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
 <div id="rpos-register" class="rpos-register rpos-recv tw-clearfix" hx-target="this" hx-swap="innerHTML" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>">
@@ -18,3 +20,4 @@
 <?php // the New Supplier / New Item forms' floating labels, as on the Suppliers page (rpos-float.js, RadOSPOS's radiance-float.js) ?>
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-picker.js'); ?>" defer></script>

@@ -1,7 +1,8 @@
 /*
  * The receiving screen's behaviour (RadOSPOS views/receivings/receiving.php's inline jQuery, without jQuery), as the
  * cashier's public/js/rpos-sales.js does it: the item and supplier suggestions (HTMX fetches them 300 ms after
- * typing; arrows + Enter pick one, a scan's Enter adds the item), the item box focused after every draw, a new item
+ * typing; arrows + Enter pick one, a scan's Enter adds the item), the item box focused after every draw and its hint
+ * written into the box when it is left (RadOSPOS has no placeholder there), a new item
  * or supplier saved in the slide-over goes into the receiving (table_support.handle_submit), the receipt's print
  * (and "Print After Sale": print, then back to the receiving screen), and the Edit dialog: its supplier box and its
  * red Delete button, asked first. HTMX redraws #rpos-register after every action; this file only listens on
@@ -11,7 +12,6 @@
     'use strict';
 
     var $ = function (id) { return document.getElementById(id); };
-    var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
 
     // ---------------------------------------------------------------- the screen after every draw
 
@@ -20,11 +20,27 @@
         return !!(slide && slide.open);
     };
 
+    // RadOSPOS receiving.php: $('#item').focus() on every load, whatever the screen (a touch screen too)
     var drawn = function () {
-        if (finePointer && $('item') && !anyDialogOpen()) {
+        if ($('item') && !anyDialogOpen()) {
             $('item').focus();
         }
     };
+
+    // ---------------------------------------------------------------- the hint in the item and supplier boxes
+
+    // RadOSPOS receiving.php: $('#item').blur() / $('#supplier').blur() set the value attribute to the hint and
+    // $('#item,#supplier').click() sets it to '' (jQuery attr('value')): the box shows the hint, or nothing, only while
+    // nothing has been typed into it; typed text stays
+    var hintBox = function (input) {
+        return input && input.matches && input.matches('#rpos-register #item[data-rpos-hint], #rpos-register #supplier[data-rpos-hint]');
+    };
+    document.addEventListener('focusout', function (event) {
+        if (hintBox(event.target)) { event.target.setAttribute('value', event.target.getAttribute('data-rpos-hint')); }
+    });
+    document.addEventListener('click', function (event) {
+        if (hintBox(event.target)) { event.target.setAttribute('value', ''); }
+    });
 
     // ---------------------------------------------------------------- suggestions (#item, #supplier)
 
@@ -143,17 +159,6 @@
             document.querySelectorAll('#rpos-register .rpos-suggest').forEach(closeSuggestions);
         }
     }, true);
-
-    // ---------------------------------------------------------------- the phone's total bar
-
-    document.addEventListener('click', function (event) {
-        var bar = event.target.closest ? event.target.closest('[data-scroll-to]') : null;
-        if (bar) {
-            event.preventDefault();
-            var to = $(bar.getAttribute('data-scroll-to'));
-            if (to) { to.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
-        }
-    });
 
     // ---------------------------------------------------------------- what the server refused
 
