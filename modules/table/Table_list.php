@@ -166,13 +166,16 @@ final class Table_list
      * A row action or a button that opens a record dialog (RadOSPOS's class="modal-dlg" links): GET $url into the
      * slide-over dialog (public/js/rpos-dialog.js), titled $title; $buttons are the footer buttons
      * (['submit' => label, 'new' => label]; none = a Close button), as OSPOS's data-btn-* attributes.
-     * $inner is HTML (an icon, or the button's text).
+     * $inner is HTML (an icon, or the button's text). $loading names the skeleton the dialog shows while it loads when
+     * it is not a form's fields: rows (a table), board (the Notice board), tables (My Remittance), or two of them one
+     * under the other ("fields+rows": the stock card); public/js/rpos-motion.js
      * @param array<string, string> $buttons
      */
-    public static function dialog_link(string $url, string $title, string $inner, array $buttons = [], string $tag = 'a', string $class = 'modal-dlg'): string
+    public static function dialog_link(string $url, string $title, string $inner, array $buttons = [], string $tag = 'a', string $class = 'modal-dlg', string $loading = ''): string
     {
         $attributes = ' class="' . rpos_e($class) . '" title="' . rpos_e($title) . '" data-rpos-dialog'
-            . ' hx-get="' . rpos_e($url) . '" hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="this"';
+            . ' hx-get="' . rpos_e($url) . '" hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="this"'
+            . (preg_match('/^(fields|rows|cards|board|tables)(\+(fields|rows|cards|board|tables))?$/', $loading) === 1 ? ' data-rpos-loading="' . $loading . '"' : '');
         foreach ($buttons as $name => $label) {
             $attributes .= ' data-btn-' . preg_replace('/[^a-z]/', '', (string) $name) . '="' . rpos_e($label) . '"';
         }

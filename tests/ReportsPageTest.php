@@ -232,7 +232,8 @@ final class ReportsPageTest extends TestCase
     public function testChartPage(): void
     {
         $html = $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
-        $this->assertStringContainsString('<div class="ct-chart" id="chart1" data-rpos-report-chart></div>', $html);
+        // the chart's box, holding its skeleton (bars on a baseline for a line chart) until Chartist draws it
+        $this->assertStringContainsString('<div class="ct-chart" id="chart1" data-rpos-report-chart><div class="rpos-skeleton-chart rpos-skeleton-chart-bar" aria-hidden="true">', $html);
         $this->assertStringContainsString('id="chart_report_summary"', $html);
         preg_match('#<script type="application/json" id="rpos-report-chart">(.*?)</script>#', $html, $m);
         $chart = json_decode($m[1], true);

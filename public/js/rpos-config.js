@@ -660,6 +660,11 @@
 		}
 	});
 
+	// a loading state while a JSON call runs (public/js/rpos-motion.js; nothing when it is missing)
+	function pendingOf(el, name) {
+		return window.rposMotion && el ? window.rposMotion.pending(el, name) : function () {};
+	}
+
 	// ------------------------------------------------------------ JSON calls (OSPOS's $.post)
 	function post(path, data) {
 		var body = new URLSearchParams();
@@ -684,6 +689,8 @@
 		if (!form || form.id !== 'locale_config_form' || ['number_locale', 'currency_symbol', 'currency_code', 'thousands_separator'].indexOf(e.target.name) < 0) {
 			return;
 		}
+		// the example is worked out again on the server: it shimmers until it comes (public/js/rpos-motion.js)
+		var stop = pendingOf($('#number_locale_example'), 'rpos-pending-text');
 		post('config/check_number_locale', {
 			number_locale: field(form, 'number_locale').value,
 			save_number_locale: byName(form, 'save_number_locale').value,
@@ -696,7 +703,8 @@
 			field(form, 'currency_symbol').value = r.currency_symbol;
 			field(form, 'currency_code').value = r.currency_code;
 			field(form, 'number_locale').closest('.form-group').classList.toggle('has-error', !r.success);
-		}).catch(function () {});
+			stop();
+		}).catch(stop);
 	});
 
 	// integrations_config.php: a typed Mailchimp key fetches its lists
@@ -705,13 +713,16 @@
 			return;
 		}
 		var form = e.target.form;
+		// the key's lists, asked of Mailchimp: a bar in the list field until they come
+		var stop = pendingOf(field(form, 'mailchimp_list_id'), 'rpos-pending-field');
 		post('config/check_mailchimp_api_key', { mailchimp_api_key: e.target.value }).then(function (r) {
+			stop();
 			toast(r.message, r.success ? 'success' : 'danger');
 			var select = field(form, 'mailchimp_list_id');
 			select.innerHTML = '';
 			Object.keys(r.mailchimp_lists || {}).forEach(function (id) { select.add(new Option(r.mailchimp_lists[id], id)); });
 			select.selectedIndex = 0;
-		}).catch(function () {});
+		}).catch(stop);
 	});
 
 	// discount type toggle (bootstrap-toggle): the label shows ₱ when ticked, % when not
