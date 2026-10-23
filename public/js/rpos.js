@@ -18,6 +18,18 @@
         };
         return format.replace(/[djmnYyHGhgisAa]/g, function (c) { return map[c]; });
     };
+    // an image with a skeleton (the module icons): the grey placeholder goes once it has loaded, or failed to
+    var settle = function (img) { img.classList.add('is-loaded'); };
+    var settleAll = function (root) {
+        Array.prototype.forEach.call((root || document).querySelectorAll('img[data-rpos-skeleton]:not(.is-loaded)'), function (img) {
+            if (img.complete) { settle(img); }
+        });
+    };
+    document.addEventListener('load', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
+    document.addEventListener('error', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
+    settleAll(document);
+    document.addEventListener('htmx:afterSettle', function (event) { settleAll(event.target); });
+
     var clock = document.getElementById('liveclock');
     if (clock && clock.getAttribute('data-format')) {
         setInterval(function () { clock.textContent = formatDate(clock.getAttribute('data-format'), new Date()); }, 1000);

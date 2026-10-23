@@ -154,6 +154,9 @@
 #ospos .rpos-skeleton-bar { height: 10px; }
 @keyframes rpos-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { #ospos .rpos-skeleton-bar, #ospos .rpos-skeleton-box { animation: none; } }
+/* a module icon still loading (Home, Office, the menu): a grey circle with the same sweep until it arrives (rpos.js) */
+#ospos img[data-rpos-skeleton]:not(.is-loaded) { border-radius: 50% !important; corner-shape: round !important; color: transparent; background: linear-gradient(90deg, var(--r-line) 25%, var(--r-line-soft) 37%, var(--r-line) 63%); background-size: 400% 100%; animation: rpos-shimmer 1.4s ease infinite; }
+@media (prefers-reduced-motion: reduce) { #ospos img[data-rpos-skeleton]:not(.is-loaded) { animation: none; } }
 /* a list or a report: over its rows, the header kept as a darker bar */
 #ospos .fixed-table-loading .rpos-skeleton { position: absolute; inset: 0; overflow: hidden; background: var(--ospos-bg, #fff); }
 #ospos .rpos-skeleton-head, #ospos .rpos-skeleton-row { display: flex; align-items: center; gap: 4%; padding: 0 14px; border-bottom: 1px solid var(--r-line-soft, var(--r-line)); }

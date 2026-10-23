@@ -29,7 +29,7 @@
 
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
-  `tailwind.css`, `widgets.css`, `ospos.css`, `login.min.css`), the module icons (`images/menubar/svg`, traced from
+  `tailwind.css`, `widgets.css`, `ospos.css`, `login.min.css`), the module icons (`images/menubar/svg`, made 57% smaller with svgo 3.3.2 --multipass on 2026-10-24, the same picture to the eye; traced from
   Elegant Themes' Beautiful Flat Icons, GPL-2.0), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
   Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.

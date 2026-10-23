@@ -4,7 +4,7 @@
         <?php $id = $module['module_id']; ?>
         <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('module_' . $id . '_desc'); ?>">
             <a class="tw-block" href="<?php echo rpos_url($id); ?>">
-                <img class="phone:tw-h-auto phone:tw-max-w-full" src="<?php echo rpos_module_icon($id); ?>" alt="<?php echo rpos_t('module_' . $id); ?>" />
+                <img class="phone:tw-h-auto phone:tw-max-w-full" src="<?php echo rpos_module_icon($id); ?>" alt="<?php echo rpos_t('module_' . $id); ?>" width="64" height="64" decoding="async" data-rpos-skeleton />
             </a>
             <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url($id); ?>"><?php echo rpos_t('module_' . $id); ?></a>
         </div>
