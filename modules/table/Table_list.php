@@ -183,6 +183,32 @@ final class Table_list
     }
 
     /**
+     * bootstrap-table's loading overlay over a list's or a report's rows while HTMX fetches a page, a sort or a
+     * search: grey shimmering bars shaped like the table (phones: like the cards) instead of the bare "Loading,
+     * please wait..." (owner, 2026-10-24: skeletons for lists, reports and dialogs). The text stays for screen readers.
+     */
+    public static function loading_overlay(int $rows = 8): string
+    {
+        $widths = [[10, 34, 18, 14, 12], [8, 42, 14, 18, 10], [12, 28, 20, 12, 16], [9, 38, 16, 16, 12]];
+        $bars = static function (array $row): string {
+            $out = '';
+            foreach ($row as $width) {
+                $out .= '<span class="rpos-skeleton-bar" style="width: ' . $width . '%"></span>';
+            }
+
+            return $out;
+        };
+        $html = '<div class="fixed-table-loading table table-bordered table-hover" aria-hidden="true"><div class="rpos-skeleton">'
+            . '<div class="rpos-skeleton-head">' . $bars([8, 20, 14, 12, 10]) . '</div>';
+        for ($i = 0; $i < $rows; $i++) {
+            $html .= '<div class="rpos-skeleton-row">' . $bars($widths[$i % count($widths)]) . '</div>';
+        }
+
+        return $html . '</div><span class="loading-wrap"><span class="loading-text">' . rpos_t('tables_loading') . '</span>'
+            . '<span class="animation-wrap"><span class="animation-dot"></span></span></span></div>';
+    }
+
+    /**
      * A toolbar date range: RadOSPOS's daterangepicker (bootstrap-daterangepicker 2.1.27, views/partial/daterangepicker.php
      * there, alwaysShowCalendars): the "01/01/2010 - 10/21/2026" field opens the preset ranges with Apply / Cancel under
      * them, and beside them the start and end boxes over two linked month calendars (2010-01-01 to today; a shop
@@ -282,9 +308,7 @@ final class Table_list
 <div id="<?= $id ?>-body" class="rpos-table-body" data-total="<?= (int) $total ?>">
     <div class="fixed-table-container" style="padding-bottom: 0px;">
         <div class="fixed-table-body">
-            <div class="fixed-table-loading table table-bordered table-hover" aria-hidden="true">
-                <span class="loading-wrap"><span class="loading-text"><?= rpos_t('tables_loading') ?></span><span class="animation-wrap"><span class="animation-dot"></span></span></span>
-            </div>
+            <?= self::loading_overlay() ?>
             <table id="<?= $id ?>-grid" class="table-striped table-bordered table table-hover" data-rpos-grid>
                 <thead>
                     <tr>

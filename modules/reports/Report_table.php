@@ -309,9 +309,7 @@ final class Report_table
 <div id="<?= $id ?>-body" class="rpos-table-body" data-total="<?= (int) $page['total'] ?>">
     <div class="fixed-table-container" style="padding-bottom: 0px;">
         <div class="fixed-table-body" data-rpos-report-scroll>
-            <div class="fixed-table-loading table table-bordered table-hover" aria-hidden="true">
-                <span class="loading-wrap"><span class="loading-text"><?= rpos_t('tables_loading') ?></span><span class="animation-wrap"><span class="animation-dot"></span></span></span>
-            </div>
+            <?= Table_list::loading_overlay() ?>
             <table id="<?= $id ?>-grid" class="table-striped table-bordered table table-hover" data-rpos-report-grid>
                 <thead>
                     <tr>
