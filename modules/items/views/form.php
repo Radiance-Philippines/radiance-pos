@@ -165,7 +165,9 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
                 <div class="fileinput <?= $picture_url !== '' ? 'fileinput-exists' : 'fileinput-new' ?>" data-provides="fileinput">
                     <div class="fileinput-new thumbnail" style="width: 100px; height: 100px;"></div>
                     <div class="fileinput-preview fileinput-exists thumbnail" style="max-width: 100px; max-height: 100px;">
-                        <img alt="<?= rpos_t('items_image') ?>" src="<?= rpos_e($picture_url) ?>" style="max-height: 100%; max-width: 100%;" data-rpos-preview>
+                        <?php // the stored picture's size holds its room while it loads (a rounded placeholder there, rpos-motion.css) ?>
+                        <?php $picture_size = $picture_size ?? null; ?>
+                        <img alt="<?= rpos_t('items_image') ?>" src="<?= rpos_e($picture_url) ?>" style="max-height: 100%; max-width: 100%;<?= $picture_size !== null ? ' height: auto;' : '' ?>"<?= $picture_size !== null ? ' width="' . $picture_size[0] . '" height="' . $picture_size[1] . '"' : '' ?><?= $picture_url !== '' ? ' data-rpos-skeleton="box"' : '' ?> data-rpos-preview>
                     </div>
                     <div>
                         <span class="tw-btn tw-btn-sm btn-file">
