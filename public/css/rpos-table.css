@@ -65,7 +65,7 @@
    request for the rows, also one that is not the list's own (a toolbar's Delete, a report refreshed after a save) */
 #ospos .rpos-table.htmx-request .fixed-table-loading,
 #ospos .rpos-table.rpos-table-loading .fixed-table-loading { visibility: visible; opacity: 1; transition-delay: .2s; }
-#ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading { background: rgba(15, 23, 42, .85); }
+#ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading { background: rgba(28,25,23, .85); }
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading .loading-wrap .animation-dot,
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading .loading-wrap .animation-wrap::after,
 #ospos[data-mode=dark] .bootstrap-table .fixed-table-container .fixed-table-body .fixed-table-loading .loading-wrap .animation-wrap::before { background: var(--r-brand); }

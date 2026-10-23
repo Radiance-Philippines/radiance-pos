@@ -59,7 +59,7 @@
 #ospos .rpos-report-page #chart1.ct-chart { position: relative; }
 #ospos .rpos-report-failed { margin: 12px 0; }
 @media screen and (max-width: 767px) { #ospos .rpos-report-failed { margin: 8px; } }
-#ospos[data-mode=dark] .chartist-tooltip { color: #0f172a; }
+#ospos[data-mode=dark] .chartist-tooltip { color: #1c1917; }
 .rpos-report-print { padding: 16px 0; background: #fff; }
 .rpos-report-print .rpos-report-print-company { margin: 0 0 4px; font-weight: 700; }
 .rpos-report-print .rpos-report-print-table { width: 100%; margin: 12px 0; border-collapse: collapse; font-size: 12px; }

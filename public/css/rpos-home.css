@@ -120,7 +120,7 @@
 #ospos .rpos-home-column:nth-child(-n+3):hover .rpos-home-tip, #ospos .rpos-home-column:nth-child(-n+3):focus .rpos-home-tip,
 #ospos .rpos-home-column:nth-child(n+5):hover .rpos-home-tip, #ospos .rpos-home-column:nth-child(n+5):focus .rpos-home-tip,
 #ospos .rpos-home-bar-row:hover .rpos-home-tip, #ospos .rpos-home-bar-row:focus .rpos-home-tip { transform: translate(0, 0); }
-#ospos[data-mode=dark] .rpos-home-tip { color: #0f172a; background: #f8fafc; }
+#ospos[data-mode=dark] .rpos-home-tip { color: #1c1917; background: #fafaf9; }
 #ospos .rpos-home-columns-skeleton { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: end; gap: 18px; height: 150px; padding: 0 12px; border-bottom: 1px solid var(--r-line); }
 #ospos .rpos-home-columns-skeleton .rpos-skeleton-box { display: block; width: 100%; max-width: 24px; justify-self: center; border-radius: 4px 4px 0 0; }
 @keyframes rpos-home-grow-y { from { transform: scaleY(0); } }
