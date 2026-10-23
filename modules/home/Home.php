@@ -1,13 +1,18 @@
 <?php
 require_once __DIR__ . '/lib/Home_profile.php';
 require_once __DIR__ . '/lib/Home_remittance.php';
+require_once __DIR__ . '/lib/Home_dashboard.php';
+require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
 
 /**
  * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
  *
- *   GET  home                       the home page: a tile for every module the employee may open
+ *   GET  home                       the home page: "Today" (owner, 2026-10-24: My sales today, notices, low stock,
+ *                                   expiring soon, Radiance news), and on phones first a tile for every module the
+ *                                   employee may open (the menu hides behind ☰ there)
+ *   GET  home/panel/<name>          one "Today" panel, loaded by the page (today, notices, low_stock, expiring, news)
  *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
  *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
@@ -33,12 +38,64 @@ class Home extends Trongate
     public function index(): void
     {
         $_SESSION['rpos_menu_group'] = 'home';
+        \Radiance\Lang::load('rpos_home');
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_home'),
             'view_module' => 'home',
             'view_file' => 'home',
             'modules' => \Radiance\Grants::menu($this->db(), (int) $_SESSION['rpos_person_id'], 'home'),
+            'panels' => $this->panels((int) $_SESSION['rpos_person_id']),
         ]);
+    }
+
+    // ------------------------------------------------------------------ the "Today" panels
+
+    /**
+     * The panels this person sees: everyone their own sales today, their notices and the news; the stock panels
+     * with the grant of the report they open (reports_inventory, RadOSPOS's Low Inventory report)
+     * @return list<string>
+     */
+    private function panels(int $person_id): array
+    {
+        $panels = ['today', 'notices'];
+        if (\Radiance\Grants::has($this->db(), $person_id, 'reports_inventory')) {
+            array_push($panels, 'low_stock', 'expiring');
+        }
+        $panels[] = 'news';
+
+        return $panels;
+    }
+
+    /** GET home/panel/<name>: one panel's content (the page shows a skeleton until it arrives) */
+    public function panel(): void
+    {
+        foreach (['employees', 'notices', 'sales', 'items', 'reports', 'radiance', 'rpos_home'] as $file) {
+            \Radiance\Lang::load($file);
+        }
+        $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        $name = strtolower(explode('?', (string) (SEGMENTS[3] ?? ''))[0]);
+        if ($this->person_id <= 0 || !in_array($name, $this->panels($this->person_id), true)) {
+            http_response_code(404);
+            exit;
+        }
+        $today = date('Y-m-d');
+        $data = ['panel' => $name];
+        if ($name === 'today') {
+            $remittance = new Home_remittance($this->db());
+            $data['branches'] = $remittance->branches($this->person_id, $today, $today, (int) \Radiance\AppConfig::get('currency_decimals', '2'));
+            $data['sales'] = count(array_unique(array_column($remittance->sales($this->person_id, $today, $today), 'sale_id')));
+        } elseif ($name === 'notices') {
+            $store = new Notice_store($this->db());
+            $data['notices'] = $store->board($this->person_id, '', '', 0, 3);
+            $data['total'] = $store->board_count($this->person_id, '', '');
+        } elseif ($name === 'low_stock') {
+            $data['stock'] = (new Home_dashboard($this->db()))->low_stock();
+        } elseif ($name === 'expiring') {
+            $data['stock'] = (new Home_dashboard($this->db()))->expiring($today);
+        } else {
+            $data['news'] = \Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache', 3);
+        }
+        echo $this->render('panel', $data);
     }
 
     // ------------------------------------------------------------------ Profile
