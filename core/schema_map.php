@@ -346,7 +346,7 @@ return [
             'category' => ['type' => 'text', 'nullable' => false, 'nocase' => true, 'mysql' => 'varchar(255)'],
             'supplier_id' => ['type' => 'int', 'nullable' => true, 'mysql' => 'int(11)'],
             'item_number' => ['type' => 'text', 'nullable' => true, 'nocase' => true, 'mysql' => 'varchar(255)'],
-            'description' => ['type' => 'text', 'nullable' => false, 'nocase' => true, 'mysql' => 'varchar(255)'],
+            'description' => ['type' => 'text', 'nullable' => true, 'nocase' => true, 'mysql' => 'varchar(255)'],
             'cost_price' => ['type' => 'decimal', 'scale' => 2, 'precision' => 15, 'nullable' => false, 'mysql' => 'decimal(15,2)'],
             'unit_price' => ['type' => 'decimal', 'scale' => 2, 'precision' => 15, 'nullable' => false, 'mysql' => 'decimal(15,2)'],
             'reorder_level' => ['type' => 'decimal', 'scale' => 3, 'precision' => 15, 'nullable' => false, 'mysql' => 'decimal(15,3)'],
