@@ -142,7 +142,6 @@ class Giftcards extends Office_screen
         return $this->table->define([
             'id' => 'giftcards',
             'url' => rpos_url('giftcards/search'),
-            'export_url' => rpos_url('giftcards/export'),
             'export_name' => 'giftcards',
             'query' => $query,
             'key' => 'giftcard_id',
@@ -151,13 +150,12 @@ class Giftcards extends Office_screen
             'no_rows' => $L('giftcards_no_giftcards_to_display'),
             'columns' => [
                 'giftcard_id' => ['title' => $L('common_id')],
-                'last_name' => ['title' => $L('common_last_name'), 'card' => 'headline'],
+                'last_name' => ['title' => $L('common_last_name')],
                 'first_name' => ['title' => $L('common_first_name')],
                 'giftcard_number' => ['title' => $L('giftcards_giftcard_number')],
                 'value' => [
                     'title' => $L('giftcards_card_value'),
                     'value' => fn (array $r): string => rpos_e($this->currency((int) $r['value'])),
-                    'csv' => fn (array $r): string => $this->amount_csv((int) $r['value']),
                 ],
                 'edit' => [
                     'title' => '',

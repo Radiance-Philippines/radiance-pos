@@ -123,13 +123,13 @@ class Reports extends Trongate
         } catch (Report_refusal $e) {
             $this->refuse($e->status, $e->getMessage());
         }
-        [$titles, $rows] = $page->export_rows($snapshot, $_GET);
-        [$content_type, $file] = Report_export::headers($type, $request['report']);
+        [$titles, $rows, $no_rows] = $page->export_rows($snapshot, $_GET);
+        [$content_type, $file] = Report_export::headers($type, Report_export::FILE_NAME);
         header('Content-Type: ' . $content_type);
         header('Content-Disposition: attachment; filename="' . $file . '"');
         header('Cache-Control: no-store');
         $out = fopen('php://output', 'w');
-        Report_export::write($out, $type, $titles, $rows);
+        Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows);
         fclose($out);
     }
 

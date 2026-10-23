@@ -1,9 +1,12 @@
 <?php
 /*
  * Bulk edit (RadOSPOS views/items/form_bulk.php): every field starts blank and only what is typed or chosen changes,
- * on every ticked item. Taxes (the base tax system only): typing Tax 1 replaces all their taxes, after a confirm.
+ * on every ticked item. Taxes: Tax 1 and Tax 2 on every shop, as RadOSPOS; typing Tax 1 replaces all their taxes, after
+ * a confirm (the base tax system only: on a destination-tax shop the save leaves items_taxes alone).
  */
 $L = static fn (string $key): string => \Radiance\Lang::line($key);
+// RadOSPOS disables Tax 2 when the form opens and opens it once Tax 1 has something; a form sent back keeps it open
+$tax_2_closed = $errors === [] || trim($taxes[0]['name'] . $taxes[0]['percent']) === '';
 $err = static fn (string $field): string => isset($errors[$field]) ? ' has-error' : '';
 $money_addon = '<span class="tw-input-group-addon tw-input-group-addon-sm"><b>' . rpos_e($currency_symbol) . '</b></span>';
 $text_field = static function (string $name, string $label, string $value, string $col, string $addon_html = '', string $left = '15px', string $attrs = '') use ($err): string {
@@ -35,7 +38,7 @@ $choice = static function (string $name, string $label, array $options, string $
 
 <form action="<?= rpos_e(rpos_url('items/bulk_update')) ?>" id="item_form" method="post" accept-charset="utf-8" novalidate
     hx-post="<?= rpos_e(rpos_url('items/bulk_update')) ?>" hx-target="#bulk_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form
-    <?php if (!$destination_tax) : ?>data-rpos-confirm="<?= rpos_t('items_confirm_bulk_edit_wipe_taxes') ?>" data-rpos-confirm-when="#tax_name_1, #tax_percent_name_1"<?php endif; ?>>
+    data-rpos-confirm="<?= rpos_t('items_confirm_bulk_edit_wipe_taxes') ?>" data-rpos-confirm-when="#tax_name_1, #tax_percent_name_1">
     <?= rpos_csrf_field() ?>
     <?php foreach ($ids as $id) : ?>
     <input type="hidden" name="ids[]" value="<?= (int) $id ?>">
@@ -51,22 +54,21 @@ $choice = static function (string $name, string $label, array $options, string $
         <?= $choice('supplier_id', $L('items_supplier'), ['' => $L('items_none')] + $suppliers, $values['supplier_id']) ?>
         <?= $text_field('cost_price', $L('items_cost_price'), $values['cost_price'], 'tw-col-4', $currency_after ? '' : $money_addon, $currency_after ? '15px' : '23px', ' inputmode="decimal"') ?>
         <?= $text_field('unit_price', $L('items_unit_price'), $values['unit_price'], 'tw-col-4', $currency_after ? '' : $money_addon, $currency_after ? '15px' : '23px', ' inputmode="decimal"') ?>
-        <?php if (!$destination_tax) : ?>
-            <?php foreach ([0, 1] as $i) : ?>
+        <?php // RadOSPOS shows Tax 1 and Tax 2 on every shop; Tax 2 opens once Tax 1 has something (on leaving it). A destination-tax shop's save leaves the items' taxes alone (Item_rules::parse_bulk) ?>
+        <?php foreach ([0, 1] as $i) : ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption<?= $err('tax_percent_' . $i) ?>">
-            <label for="tax_name_<?= $i + 1 ?>" class="tw-form-label tw-col-3 rf-caption-label"><?= rpos_t('items_tax_' . ($i + 1)) ?></label>
+            <label for="tax_percent_<?= $i + 1 ?>" class="tw-form-label tw-col-3 rf-caption-label"><?= rpos_t('items_tax_' . ($i + 1)) ?></label>
             <div class="tw-col-4">
-                <input type="text" name="tax_names[]" value="<?= rpos_e($taxes[$i]['name']) ?>" id="tax_name_<?= $i + 1 ?>" class="tw-input tw-input-sm">
+                <input type="text" name="tax_names[]" value="<?= rpos_e($taxes[$i]['name']) ?>" id="tax_name_<?= $i + 1 ?>" class="tw-input tw-input-sm"<?= $i === 1 && $tax_2_closed ? ' disabled data-rpos-open-after="#tax_name_1, #tax_percent_name_1"' : '' ?>>
             </div>
             <div class="tw-col-4">
                 <div class="input-group tw-input-group tw-input-group-sm">
-                    <input type="text" name="tax_percents[]" value="<?= rpos_e($taxes[$i]['percent']) ?>" id="tax_percent_name_<?= $i + 1 ?>" class="tw-input tw-input-sm" inputmode="decimal" aria-label="<?= rpos_t('items_tax_percents') ?>">
-                    <span class="tw-input-group-addon tw-input-group-addon-sm"><b>%</b></span>
+                    <input type="text" name="tax_percents[]" value="<?= rpos_e($taxes[$i]['percent']) ?>" id="tax_percent_name_<?= $i + 1 ?>" class="tw-input tw-input-sm" inputmode="decimal" aria-label="<?= rpos_t('items_tax_percents') ?>"<?= $i === 1 && $tax_2_closed ? ' disabled data-rpos-open-after="#tax_name_1, #tax_percent_name_1"' : '' ?>>
+                    <span class="input-group tw-input-group tw-input-group-addon"><b>%</b></span>
                 </div>
             </div>
         </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
+        <?php endforeach; ?>
         <?= $text_field('reorder_level', $L('items_reorder_level'), $values['reorder_level'], 'tw-col-4', '', '15px', ' inputmode="decimal"') ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
             <div class="tw-col-8 rf-host">

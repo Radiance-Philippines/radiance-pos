@@ -57,3 +57,14 @@
   -pointlabels 0.0.4 and -tooltip 0.0.17 (MIT / WTFPL): the .min.js files RadOSPOS ships in public/bower_components.
   chartist.min.css holds the Chartist and tooltip rules taken from RadOSPOS's dist/opensourcepos.min.css (labels 1.2rem).
 
+
+## jsPDF and jsPDF-AutoTable — public/js/lib/jspdf.min.js, public/js/lib/jspdf.plugin.autotable.js
+- jsPDF 1.3.5 (MIT, © 2010-2016 James Hall; dist/jspdf.min.js, sha256 `60777f13c397e68e…`) and jsPDF-AutoTable 2.0.17
+  (MIT, © 2014 Simon Bengtsson; dist/jspdf.plugin.autotable.js, sha256 `1c8380c4d64b8615…`): byte for byte the files
+  RadOSPOS ships in public/bower_components. public/js/rpos-export.js loads them the first time a list's PDF is asked
+  for (the layout names them: data-jspdf, data-autotable). Licence texts in public/license.
+
+## tableExport.jquery.plugin — ported in public/js/rpos-export.js and modules/reports/Report_export.php
+- tableExport.jquery.plugin 1.10.22 (MIT, © 2015-2021 hhurz), with bootstrap-table 1.18.3's export extension menu: not
+  shipped. Its algorithm for JSON, XML, CSV, TXT, SQL, MS-Excel and PDF is ported without jQuery (the lists, in the
+  browser) and to PHP (the reports, on the server), so the files come out as RadOSPOS's do. Licence text in public/license.

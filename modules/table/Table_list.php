@@ -9,9 +9,11 @@ use Radiance\Lang;
  */
 final class Table_list
 {
+    /** The export menu, in RadOSPOS's order and wording (bootstrap-table export's TYPE_NAME, the same in every language) */
+    public const EXPORT_TYPES = ['json' => 'JSON', 'xml' => 'XML', 'csv' => 'CSV', 'txt' => 'TXT', 'sql' => 'SQL', 'excel' => 'MS-Excel', 'pdf' => 'PDF'];
+
     private string $id;
     private string $url;
-    private string $export_url;
     private Table_query $query;
     private string $key;
     /** @var array<string, array<string, mixed>> */
@@ -37,7 +39,6 @@ final class Table_list
             throw new InvalidArgumentException('radiance-pos: a list needs its Table_query');
         }
         $this->url = (string) ($definition['url'] ?? '');
-        $this->export_url = (string) ($definition['export_url'] ?? '');
         $this->query = $definition['query'];
         $this->key = (string) ($definition['key'] ?? 'id');
         $this->card_line = $definition['card_line'] ?? null;
@@ -46,7 +47,7 @@ final class Table_list
         $this->no_rows = (string) ($definition['no_rows'] ?? '');
         $this->page_size = (int) ($definition['page_size'] ?? 25);
         $this->storage_key = (string) ($definition['storage_key'] ?? '');
-        $this->export_name = (string) ($definition['export_name'] ?? $this->id);
+        $this->export_name = (string) ($definition['export_name'] ?? '');
         $this->columns = [];
         foreach ($definition['columns'] ?? [] as $field => $column) {
             $title = (string) ($column['title'] ?? '');
@@ -117,14 +118,17 @@ final class Table_list
                     <?php endforeach; ?>
                 </ul>
             </div>
-            <?php if ($this->export_url !== '') : ?>
-            <div class="export btn-group">
-                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('common_export_csv') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('common_export_csv') ?>" aria-haspopup="true" aria-expanded="false">
+            <?php if ($this->export_name !== '') : ?>
+            <?php /* bootstrap-table's export button as RadOSPOS shows it: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
+            <div class="export btn-group" data-rpos-export-name="<?= rpos_e($this->export_name) ?>">
+                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
                     <i class="glyphicon glyphicon-export icon-share"></i>
                     <span class="caret"></span>
                 </button>
                 <ul class="dropdown-menu" role="menu">
-                    <li role="menuitem" data-type="csv"><a href="<?= rpos_e($this->export_url) ?>" data-rpos-export="<?= rpos_e($this->export_url) ?>">CSV</a></li>
+                    <?php foreach (self::EXPORT_TYPES as $type => $label) : ?>
+                    <li role="menuitem" data-type="<?= $type ?>"><a href="#" data-rpos-export-type="<?= $type ?>"><?= $label ?></a></li>
+                    <?php endforeach; ?>
                 </ul>
             </div>
             <?php endif; ?>
@@ -246,7 +250,8 @@ final class Table_list
             . '<div class="dropdown-menu"><ul class="dropdown-menu inner" role="listbox" aria-multiselectable="true" id="' . rpos_e($id) . '">';
         foreach ($options as $value => $text) {
             $on = in_array((string) $value, $selected, true);
-            $html .= '<li class="' . ($on ? 'selected' : '') . '"><label class="rpos-option"><input type="checkbox" name="' . rpos_e($name) . '[]" value="' . rpos_e((string) $value) . '"' . ($on ? ' checked' : '') . '><span class="text">' . rpos_e($text) . '</span><span class="bs-ok-default check-mark" aria-hidden="true"></span></label></li>';
+            // bootstrap-select's option: the tick (glyphicon-ok) before the text, shown on a chosen line only
+            $html .= '<li class="' . ($on ? 'selected' : '') . '"><label class="rpos-option"><input type="checkbox" name="' . rpos_e($name) . '[]" value="' . rpos_e((string) $value) . '"' . ($on ? ' checked' : '') . '><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">' . rpos_e($text) . '</span></label></li>';
         }
 
         return $html . '</ul></div></div>';
@@ -341,7 +346,10 @@ final class Table_list
             . '<div class="' . rpos_e(trim($classes)) . '"' . $attributes . '>' . rpos_e($column['title']) . '</div><div class="fht-cell"></div></th>';
     }
 
-    /** "Showing 1 to 25 of 1444 rows", the page size menu, the page links (bootstrap-table's own layout) */
+    /**
+     * "Showing 1 to 25 of 1444 rows", the page size menu, the page links (bootstrap-table's own layout); hidden under a
+     * list with no rows, as bootstrap-table hides it ("when data is empty, hide the pagination")
+     */
     public function pagination(array $state, int $total): string
     {
         $limit = max(1, (int) $state['limit']);
@@ -351,17 +359,16 @@ final class Table_list
         $to = min($total, $state['offset'] + $limit);
         $info = str_replace(['{0}', '{1}', '{2}'], [(string) $from, (string) $to, (string) $total], \Radiance\Lang::line('tables_page_from_to'));
         [$before, $after] = array_pad(explode('{0}', \Radiance\Lang::line('tables_rows_per_page'), 2), 2, '');
-        $sizes = Table_query::PAGE_SIZES;
-        if (!in_array($limit, $sizes, true)) {
-            $sizes[] = $limit;
-            sort($sizes);
-        }
+        $sizes = self::page_sizes($limit, $total);
         $link = fn (int $offset, string $extra = ''): string => ' href="#"' . $this->hx(['offset' => (string) $offset] + ($extra !== '' ? ['limit' => $extra] : []), true);
         ob_start(); ?>
-    <div class="fixed-table-pagination" style="display: block;">
+    <?php /* no display of its own under rows: jQuery's show() gives RadOSPOS's the one its CSS gives (widgets.css stacks
+             it in a centred column on a phone) */ ?>
+    <div class="fixed-table-pagination"<?= $total === 0 ? ' style="display: none;"' : '' ?>>
         <div class="pull-left pagination-detail">
             <span class="pagination-info"><?= rpos_e($info) ?></span>
-            <?php /* the page-size menu always shows, as on RadOSPOS (even "25 rows per page" with 4 rows) */ ?>
+            <?php /* the page-size button always shows, as on RadOSPOS (even "25 rows per page" with 4 rows); its menu only
+                     offers the sizes the rows need */ ?>
             <div class="page-list"><?= rpos_e($before) ?><div class="btn-group dropdown dropup">
                 <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <span class="page-size"><?= $limit ?></span>
@@ -394,6 +401,29 @@ final class Table_list
         <?php
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * The page size menu: 10 / 25 / 50 / 100 (and the shop's lines_per_page when it is another number), cut as
+     * bootstrap-table's smartDisplay cuts its pageList: a size shows when it is the first, or the one before it is
+     * smaller than the number of rows (4 rows: 10; 30 rows: 10 25 50; 1444 rows: all four)
+     * @return list<int>
+     */
+    public static function page_sizes(int $limit, int $total): array
+    {
+        $sizes = Table_query::PAGE_SIZES;
+        if (!in_array($limit, $sizes, true)) {
+            $sizes[] = $limit;
+            sort($sizes);
+        }
+        $shown = [];
+        foreach ($sizes as $i => $size) {
+            if ($i === 0 || $sizes[$i - 1] < $total) {
+                $shown[] = $size;
+            }
+        }
+
+        return $shown;
     }
 
     /**
@@ -450,62 +480,5 @@ final class Table_list
         }
 
         return $items;
-    }
-
-    /**
-     * Every row matching the request as CSV (UTF-8 with a BOM so Excel reads ₱ and ñ), the columns the person shows
-     * (columns=a,b,c) or every data column. Streams in pages of 500 rows.
-     * @param object $db modules/db Db
-     */
-    public function csv(object $db, array $get): void
-    {
-        $state = $this->query->state($get, $this->page_size);
-        $wanted = is_string($get['columns'] ?? null) && $get['columns'] !== '' ? explode(',', $get['columns']) : null;
-        $columns = array_filter($this->columns, static fn (array $c, string $field): bool => !$c['action'] && ($wanted === null || in_array($field, $wanted, true)), ARRAY_FILTER_USE_BOTH);
-        header('Content-Type: text/csv; charset=utf-8');
-        header('Content-Disposition: attachment; filename="' . preg_replace('/[^a-z0-9_-]/i', '', $this->export_name) . '.csv"');
-        header('Cache-Control: no-store');
-        $out = fopen('php://output', 'w');
-        fwrite($out, "\xEF\xBB\xBF");
-        fputcsv($out, array_map(static fn (array $c): string => $c['title'], array_values($columns)), ',', '"', '');
-        $state['limit'] = 500;
-        for ($state['offset'] = 0; ; $state['offset'] += 500) {
-            [$sql, $params] = $this->query->rows_sql($state);
-            $rows = $db->select($sql, $params);
-            if ($rows === []) {
-                break;
-            }
-            if ($this->prepare !== null) {
-                $rows = ($this->prepare)($rows);
-            }
-            foreach ($rows as $row) {
-                $line = [];
-                foreach ($columns as $column) {
-                    $line[] = isset($column['csv']) ? (string) ($column['csv'])($row) : html_entity_decode(strip_tags((string) ($column['value'])($row)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-                }
-                fputcsv($out, self::csv_safe($line), ',', '"', '');
-            }
-            if (count($rows) < 500) {
-                break;
-            }
-        }
-        fclose($out);
-    }
-
-    /**
-     * A cell that starts with = + - @ (or a tab / return) would run as a formula in Excel: prefix it with '
-     * unless it is a plain number (a negative quantity or price stays a number)
-     * @param list<string> $line
-     * @return list<string>
-     */
-    public static function csv_safe(array $line): array
-    {
-        return array_map(static function (string $cell): string {
-            if ($cell !== '' && strpbrk($cell[0], "=+-@\t\r") !== false && !preg_match('/^-?[0-9][0-9,]*(\.[0-9]+)?$/', $cell)) {
-                return "'" . $cell;
-            }
-
-            return $cell;
-        }, $line);
     }
 }

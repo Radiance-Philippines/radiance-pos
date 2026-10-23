@@ -4,7 +4,9 @@
 #   deploy/tenant.sh new <site public_html>/<slug> [uploads folder]
 #       needs ~/radiance-pos/tenants/<slug>/.env first (README: One code, many shops);
 #       the optional uploads folder is the shop's OSPOS uploads (logo, item pictures), linked, not copied
-#   deploy/tenant.sh list
+#   deploy/tenant.sh channel <site public_html>/<slug> <current|canary>
+#       which release line the shop runs (C-067: demo on canary gets a release first; deploy/activate.sh <rel> <line>)
+#   deploy/tenant.sh list        every shop folder and its release line
 #
 # Layout on the host:
 #   ~/radiance-pos/core/releases/<release>/   one deployed release (the deploy branch)
@@ -50,8 +52,21 @@ PHP
 	echo "created $folder (tenant $slug)"
 }
 
+set_channel() {
+	local folder=${1%/} channel=${2:-}
+	case $channel in current|canary) ;; *) die "line must be current or canary" ;; esac
+	[ -f "$folder/index.php" ] && grep -q "RPOS_TENANT" "$folder/index.php" || die "$folder is not a radiance-pos shop folder"
+	[ -f "$RPOS_HOME/core/$channel/public/boot.php" ] || die "no release on core/$channel yet (deploy/activate.sh <release> $channel first)"
+	sed -i -E "s#$RPOS_HOME/core/(current|canary)/public/boot.php#$RPOS_HOME/core/$channel/public/boot.php#" "$folder/index.php"
+	for name in css js images fonts; do ln -sfn "$RPOS_HOME/core/$channel/public/$name" "$folder/$name"; done
+	echo "$folder runs core/$channel"
+}
+
 case ${1:-} in
 	new) shift; new_tenant "$@" ;;
-	list) grep -l "RPOS_TENANT" "$HOME"/domains/*/public_html/*/index.php 2>/dev/null | sed 's#/index.php$##' ;;
-	*) sed -n '2,10p' "$0"; exit 1 ;;
+	channel) shift; set_channel "$@" ;;
+	list) for index in $(grep -l "RPOS_TENANT" "$HOME"/domains/*/public_html/*/index.php 2>/dev/null); do
+			echo "${index%/index.php} $(grep -oE 'core/(current|canary)/public/boot.php' "$index" | cut -d/ -f2)"
+		done ;;
+	*) sed -n '2,13p' "$0"; exit 1 ;;
 esac

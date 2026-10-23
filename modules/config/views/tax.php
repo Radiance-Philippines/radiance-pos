@@ -49,7 +49,9 @@ echo Form::open('save_tax', 'tax_config_form');
 
             <?php echo Form::text_row('config_tax_id', 'tax_id', $v('tax_id')); ?>
             <?php echo Form::checkbox_row('config_tax_included', 'tax_included', $v('tax_included') === '1', null, 'tw-col-2'); ?>
-            <?php echo Form::checkbox_row('config_sc_pwd_vat_exempt', 'sc_pwd_vat_exempt', $v('sc_pwd_vat_exempt') === '1', 'config_sc_pwd_vat_exempt_tooltip', 'tw-col-2'); ?>
+            <?php // RadOSPOS tax_config.php: the box, then the (i) itself (no label around it, unlike the other tabs' rows) ?>
+            <?php echo Form::row(Form::label('config_sc_pwd_vat_exempt', 'sc_pwd_vat_exempt'), Form::col('tw-col-2', Form::checkbox('sc_pwd_vat_exempt', $v('sc_pwd_vat_exempt') === '1') . "\n"
+                . '<span class="glyphicon glyphicon-info-sign" data-toggle="tooltip" data-placement="right" tabindex="0" role="img" aria-label="' . rpos_t('config_sc_pwd_vat_exempt_tooltip') . '" title="' . rpos_t('config_sc_pwd_vat_exempt_tooltip') . '"></span>')); ?>
 
             <?php echo $rpos_tax_row('1'); ?>
             <?php echo $rpos_tax_row('2'); ?>

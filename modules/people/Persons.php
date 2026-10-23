@@ -45,13 +45,6 @@ abstract class Persons extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    /** GET: every row of the current filter as CSV */
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     // ------------------------------------------------------------------ the list's columns
 
     /**
@@ -61,7 +54,7 @@ abstract class Persons extends Trongate
      * @param array<string, array<string, mixed>> $after columns after the phone number (customers' Total Spent)
      * @return array<string, array<string, mixed>>
      */
-    protected function people_columns(array $before, array $after, string $headline = 'last_name'): array
+    protected function people_columns(array $before, array $after): array
     {
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $module = $this->module_id();
@@ -71,11 +64,9 @@ abstract class Persons extends Trongate
             'email' => [
                 'title' => $L('common_email'),
                 'value' => static fn (array $r): string => (string) $r['email'] === '' ? '' : '<a href="' . rpos_e('mailto:' . $r['email']) . '">' . rpos_e((string) $r['email']) . '</a>',
-                'csv' => static fn (array $r): string => (string) $r['email'],
             ],
             'phone_number' => ['title' => $L('common_phone_number')],
         ] + $after;
-        $columns[$headline]['card'] = 'headline';
         if ($this->messages_available()) {
             $columns['messages'] = [
                 'title' => '',
@@ -105,7 +96,6 @@ abstract class Persons extends Trongate
         return $this->table->define([
             'id' => $module,
             'url' => rpos_url($module . '/search'),
-            'export_url' => rpos_url($module . '/export'),
             'export_name' => $module,
             'query' => $query,
             'key' => 'person_id',

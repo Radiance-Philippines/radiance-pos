@@ -121,21 +121,17 @@ class Cashups extends Office_screen
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $money = fn (string $field): array => [
             'value' => fn (array $r): string => rpos_e($this->currency((int) $r[$field])),
-            'csv' => fn (array $r): string => $this->amount_csv((int) $r[$field]),
         ];
         $date = static fn (string $field): array => [
             'value' => static fn (array $r): string => rpos_e(Office_rules::show_datetime($r[$field], $format)),
-            'csv' => static fn (array $r): string => Office_rules::show_datetime($r[$field], $format),
         ];
         $name = static fn (string $who): array => [
             'value' => static fn (array $r): string => rpos_e(($r[$who . '_first_name'] ?? '') . ' ' . ($r[$who . '_last_name'] ?? '')),
-            'csv' => static fn (array $r): string => ($r[$who . '_first_name'] ?? '') . ' ' . ($r[$who . '_last_name'] ?? ''),
         ];
 
         return $this->table->define([
             'id' => 'cashups',
             'url' => rpos_url('cashups/search'),
-            'export_url' => rpos_url('cashups/export'),
             'export_name' => 'cashups',
             'query' => $this->table->query(Cashups_list::spec($filters)),
             'key' => 'cashup_id',
@@ -155,7 +151,6 @@ class Cashups extends Office_screen
                 'note' => [
                     'title' => $L('cashups_note'),
                     'value' => static fn (array $r): string => (int) $r['note'] !== 0 ? '<span class="glyphicon glyphicon-ok"></span>' : '<span class="glyphicon glyphicon-remove"></span>',
-                    'csv' => static fn (array $r): string => (int) $r['note'] !== 0 ? '1' : '0',
                 ],
                 'closed_amount_due' => ['title' => $L('cashups_closed_amount_due')] + $money('closed_amount_due'),
                 'closed_amount_card' => ['title' => $L('cashups_closed_amount_card')] + $money('closed_amount_card'),

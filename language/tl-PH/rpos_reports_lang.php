@@ -1,7 +1,6 @@
 <?php
 /* radiance-pos's own wording for modules/reports (OSPOS's own stays in reports_lang.php). Same keys, same order as en-US. */
 
-$lang["rpos_reports_export_data"] = "I-export ang data";
 $lang["rpos_reports_show_lines"] = "Ipakita ang mga linya";
 $lang["rpos_reports_failed"] = "Hindi nagawa ang report na ito.";
 $lang["rpos_reports_exec_disabled"] = "Hindi gumagana ang report engine: naka-disable ang exec() sa host na ito (hPanel > PHP Configuration > Disabled functions).";

@@ -45,12 +45,6 @@ class Attributes extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     /**
      * attributes/view/{id}: the definition form (Attributes::view). Trongate's view() helper has this name; called with
      * a view name it still does what Trongate's does.
@@ -193,7 +187,6 @@ class Attributes extends Trongate
         return $this->table->define([
             'id' => 'attributes',
             'url' => rpos_url('attributes/search'),
-            'export_url' => rpos_url('attributes/export'),
             'export_name' => 'attributes',
             'query' => $query,
             'key' => 'definition_id',
@@ -202,7 +195,7 @@ class Attributes extends Trongate
             'no_rows' => $L('attributes_no_attributes_to_display'),
             'columns' => [
                 'definition_id' => ['title' => $L('attributes_definition_id')],
-                'definition_name' => ['title' => $L('attributes_definition_name'), 'card' => 'headline'],
+                'definition_name' => ['title' => $L('attributes_definition_name')],
                 'definition_type' => ['title' => $L('attributes_definition_type')],
                 'definition_flags' => [
                     'title' => $L('attributes_definition_flags'),

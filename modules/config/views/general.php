@@ -46,7 +46,8 @@ echo Form::open('save_general', 'general_config_form');
                     <?php echo Form::label('config_application_status', 'application_status'); ?>
                     <div class="tw-col-1">
                         <?php echo Form::checkbox('application_status', $v('application_status', '1') === '1' || strtolower($v('application_status')) === 'true', ['data-toggle' => 'switch']); ?>
-                        &nbsp;<?php echo Form::tip('config_application_status_tooltip'); ?>
+                        &nbsp;
+                        <?php echo Form::tip('config_application_status_tooltip'); ?>
                     </div>
                 </div>
 
@@ -54,7 +55,8 @@ echo Form::open('save_general', 'general_config_form');
                     <?php echo Form::label('config_application_notice', 'application_notice'); ?>
                     <div class="tw-col-sm-10">
                         <?php echo Form::textarea('application_notice', html_entity_decode($v('application_notice'), ENT_QUOTES, 'UTF-8'), ['class' => 'tw-input', 'rows' => '5']); ?>
-                        &nbsp;<?php echo Form::tip('config_application_notice_tooltip'); ?>
+                        &nbsp;
+                        <?php echo Form::tip('config_application_notice_tooltip'); ?>
                     </div>
                 </div>
             <?php endif; ?>
@@ -77,17 +79,25 @@ echo Form::open('save_general', 'general_config_form');
                         <?php echo $rpos_restriction('image_max_height', 'resize-vertical', 'config_image_max_height_tooltip', 128, 3840); ?>
                         <?php echo $rpos_restriction('image_max_size', 'hdd', 'config_image_max_size_tooltip', 128, 2048); ?>
                         <div class="tw-col-sm-4">
-                            <div class="input-group tw-input-group rpos-multi-group">
+                            <div class="input-group tw-input-group">
                                 <span class="tw-input-group-addon tw-input-group-addon-sm"><?php echo rpos_t('config_image_allowed_file_types'); ?></span>
                                 <input type="hidden" name="image_allowed_types_shown" value="1">
-                                <details class="rpos-multi" id="image_allowed_types" data-none="<?php echo rpos_t('common_none_selected_text'); ?>">
-                                    <summary class="tw-input tw-input-sm"><span data-rpos-multi-text><?php echo rpos_e(implode(', ', array_intersect(Options::IMAGE_TYPES, $rpos_allowed)) ?: \Radiance\Lang::line('common_none_selected_text')); ?></span></summary>
-                                    <div class="rpos-multi-menu" role="group" aria-label="<?php echo rpos_t('config_image_allowed_file_types'); ?>">
+                                <?php
+                                // RadOSPOS's selectpicker (multiple, data-selected-text-format "count > 1", data-width 100%): one
+                                // column of ticks; closed it names the one type chosen, or says "3 items selected"
+                                $rpos_chosen = array_values(array_intersect(Options::IMAGE_TYPES, $rpos_allowed));
+                                $rpos_count = \Radiance\Lang::line('rpos_config_items_selected');
+                                $rpos_text = count($rpos_chosen) === 0 ? \Radiance\Lang::line('common_none_selected_text') : (count($rpos_chosen) === 1 ? $rpos_chosen[0] : str_replace('{0}', (string) count($rpos_chosen), $rpos_count));
+                                ?>
+                                <div class="dropdown bootstrap-select show-tick input-group-btn show-menu-arrow bs3 rpos-multiselect" style="width: 100%;" data-rpos-multiselect data-none="<?php echo rpos_t('common_none_selected_text'); ?>" data-count="<?php echo rpos_e($rpos_count); ?>">
+                                    <button type="button" class="btn dropdown-toggle btn-default btn-sm<?php echo $rpos_chosen === [] ? ' bs-placeholder' : ''; ?>" data-toggle="dropdown" aria-haspopup="listbox" aria-expanded="false" data-id="image_allowed_types" title="<?php echo rpos_e($rpos_text); ?>"><div class="filter-option"><div class="filter-option-inner"><div class="filter-option-inner-inner"><?php echo rpos_e($rpos_text); ?></div></div> </div><span class="bs-caret"><span class="caret"></span></span></button>
+                                    <div class="dropdown-menu open"><ul class="dropdown-menu inner" role="listbox" aria-multiselectable="true" id="image_allowed_types" aria-label="<?php echo rpos_t('config_image_allowed_file_types'); ?>">
                                         <?php foreach (Options::IMAGE_TYPES as $rpos_type) : ?>
-                                            <label class="tw-checkbox-inline"><input type="checkbox" name="image_allowed_types[]" value="<?php echo rpos_e($rpos_type); ?>"<?php echo in_array($rpos_type, $rpos_allowed, true) ? ' checked' : ''; ?>> <?php echo rpos_e($rpos_type); ?></label>
+                                        <?php $rpos_on = in_array($rpos_type, $rpos_allowed, true); ?>
+                                        <li class="<?php echo $rpos_on ? 'selected' : ''; ?>"><label class="rpos-option"><input type="checkbox" name="image_allowed_types[]" value="<?php echo rpos_e($rpos_type); ?>"<?php echo $rpos_on ? ' checked' : ''; ?>><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text"><?php echo rpos_e($rpos_type); ?></span></label></li>
                                         <?php endforeach; ?>
-                                    </div>
-                                </details>
+                                    </ul></div>
+                                </div>
                             </div>
                         </div>
                     </div>

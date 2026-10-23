@@ -29,7 +29,7 @@ use Radiance\Pos\SqliteStore;
  *   POST sales/<action>                every register action, sent by HTMX; answers the register again (partial)
  *   GET  sales/item_search?item=       item / kit / receipt suggestions (typed, 300 ms debounce)
  *   GET  sales/customer_search?customer=
- *   GET  sales/suspended, sales/help, sales/new_customer   the dialogs
+ *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
  *   GET  sales/invoice/<id>            the invoice (or tax invoice) of a saved sale
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
@@ -53,8 +53,6 @@ class Sales extends Trongate
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
-    /** the Daily Sales export runs: no Total row */
-    private bool $exporting = false;
 
     // =========================================================================================================
     // Pages
@@ -108,13 +106,6 @@ class Sales extends Trongate
     {
         $this->open_takings();
         $this->takings_rows($_GET);
-    }
-
-    public function export(): void
-    {
-        $this->open_takings();
-        $this->exporting = true;
-        $this->takings_list($_GET)->csv($this->db, $_GET);
     }
 
     /** sales/edit/<id>: the Update dialog (RadOSPOS views/sales/form.php) */
@@ -265,10 +256,11 @@ class Sales extends Trongate
     {
         $this->open(false);
         $sql = "SELECT s.sale_id, s.sale_type, s.quote_number, s.work_order_number, s.sale_time, s.customer_id, s.employee_id, s.comment,
-                       cp.first_name AS c_first, cp.last_name AS c_last, ep.first_name AS e_first, ep.last_name AS e_last
+                       cp.first_name AS c_first, cp.last_name AS c_last, ep.first_name AS e_first, ep.last_name AS e_last, dt.name AS dinner_table
                 FROM {sales} s
                 LEFT JOIN {people} cp ON cp.person_id = s.customer_id
                 LEFT JOIN {people} ep ON ep.person_id = s.employee_id
+                LEFT JOIN {dinner_tables} dt ON dt.dinner_table_id = s.dinner_table_id
                 WHERE s.sale_status = :status";
         $params = ['status' => SaveRows::SUSPENDED];
         if ($this->register->customer_id !== -1) {
@@ -284,21 +276,13 @@ class Sales extends Trongate
             };
         }
         unset($row);
-        $this->partial('suspended', ['suspended_sales' => $rows, 'dateformat' => AppConfig::get('dateformat', 'm/d/Y')]);
+        $this->partial('suspended', ['suspended_sales' => $rows, 'dateformat' => AppConfig::get('dateformat', 'm/d/Y'), 'dinner_tables' => AppConfig::enabled('dinner_table_enable')]);
     }
 
     public function help(): void
     {
         $this->open(false);
         $this->partial('help', []);
-    }
-
-    /** The quick New Customer form (the customers module's full form is its own screen) */
-    public function new_customer(): void
-    {
-        $this->open(false);
-        Lang::load('customers');
-        $this->partial('new_customer', ['values' => [], 'errors' => []]);
     }
 
     /**
@@ -600,65 +584,6 @@ class Sales extends Trongate
         $this->act(fn () => $this->register->cancel(), true);
     }
 
-    /** The quick New Customer form posted: saved, then chosen for this sale (RadOSPOS handle_submit) */
-    public function save_customer(): void
-    {
-        $this->require_post();
-        $this->open(false);
-        Lang::load('customers');
-        $values = [];
-        foreach (['first_name', 'last_name', 'phone_number', 'email', 'discount_code', 'consent'] as $field) {
-            $values[$field] = trim($this->post($field));
-        }
-        $errors = [];
-        if ($values['first_name'] === '') {
-            $errors[] = Lang::line('common_first_name_required');
-        }
-        if ($values['last_name'] === '') {
-            $errors[] = Lang::line('common_last_name_required');
-        }
-        if ($values['consent'] === '') {
-            $errors[] = Lang::line('customers_consent_required');
-        }
-        if ($values['email'] !== '' && !filter_var($values['email'], FILTER_VALIDATE_EMAIL)) {
-            $errors[] = Lang::line('common_email_invalid_format');
-        }
-        if (!in_array($values['discount_code'], ['', 'SC', 'PWD'], true)) {
-            $values['discount_code'] = '';
-        }
-        if ($values['email'] !== '' && $errors === []) {
-            $taken = $this->db->value('SELECT 1 FROM {people} p JOIN {customers} c ON c.person_id = p.person_id WHERE c.deleted = 0 AND p.email = :e', ['e' => strtolower($values['email'])]);
-            if ($taken !== null) {
-                $errors[] = Lang::line('customers_email_duplicate');
-            }
-        }
-        if ($errors !== []) {
-            $this->partial('new_customer', ['values' => $values, 'errors' => $errors]);
-
-            return;
-        }
-        $name = static fn (string $text): string => mb_convert_case(mb_strtolower($text), MB_CASE_TITLE, 'UTF-8'); // Customers::nameize
-        $person_id = $this->db->transaction(function (Db $db) use ($values, $name): int {
-            $id = $db->insert('people', ['first_name' => $name($values['first_name']), 'last_name' => $name($values['last_name']), 'gender' => null,
-                'phone_number' => $values['phone_number'], 'email' => strtolower($values['email']), 'address_1' => '', 'address_2' => '',
-                'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
-            $sc_pwd = $values['discount_code'] !== '';
-            $db->insert('customers', ['person_id' => $id, 'company_name' => null, 'account_number' => null, 'taxable' => 1, 'tax_id' => '',
-                'sales_tax_code_id' => null, 'discount' => $sc_pwd ? 2000 : 0, 'discount_type' => Line::PERCENT, // DECISIONS Q10: 20%, never a fixed 20
-                'discount_code' => $values['discount_code'], 'package_id' => null, 'points' => null, 'deleted' => 0,
-                'date' => (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'), 'employee_id' => $this->person_id, 'consent' => 1]);
-
-            return $id;
-        });
-        $page = $this->register->select_customer((string) $person_id);
-        $page['success'] = Lang::line('customers_successful_adding') . ' ' . $name($values['first_name']) . ' ' . $name($values['last_name']);
-        $this->save_state();
-        header('HX-Retarget: #rpos-register');
-        header('HX-Reswap: innerHTML');
-        header('HX-Trigger: rpos-dialog-close');
-        echo $this->register_html($page);
-    }
-
     // =========================================================================================================
     // Daily Sales plumbing
     // =========================================================================================================
@@ -713,19 +638,16 @@ class Sales extends Trongate
         $L = static fn (string $key): string => Lang::line($key);
         $e4 = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 4);
         $cents = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 2);
-        // the cell as RadOSPOS shows it (to_currency: empty for none); the export as a plain amount
+        // the cell as RadOSPOS shows it (to_currency: empty for none)
         $money = static fn (string $key, callable $num): array => [
             'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_e($display->currency($num($r[$key]) ?? Num::zero())) . '</b>' : rpos_e(($n = $num($r[$key])) === null ? '' : $display->currency($n)),
-            'csv' => static fn (array $r): string => ($n = $num($r[$key])) === null ? '' : $n->round(max(0, min(2, (int) AppConfig::get('currency_decimals', '2'))), Num::HALF_EVEN)->text(max(0, min(2, (int) AppConfig::get('currency_decimals', '2')))),
         ];
         $dash = static fn (callable $cell): callable => static fn (array $r): string => !empty($r['_total']) ? '-' : $cell($r);
         $columns = [
             'sale_id' => ['title' => $L('common_id'), 'value' => static fn (array $r): string => !empty($r['_total']) ? '-' : (string) (int) $r['sale_id']],
             'sale_time' => [
                 'title' => $L('sales_sale_time'),
-                'card' => 'headline',
                 'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(date($format, strtotime((string) $r['sale_time']) ?: 0)),
-                'csv' => static fn (array $r): string => date($format, strtotime((string) $r['sale_time']) ?: 0),
             ],
             'customer_name' => ['title' => $L('customers_customer'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['customer_name'] ?? '')))],
             'amount_due' => ['title' => $L('sales_amount_due')] + $money('amount_due_e4', $e4),
@@ -735,25 +657,25 @@ class Sales extends Trongate
         ];
         if ($invoices) {
             $columns['invoice_number'] = ['title' => $L('sales_invoice_number'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['invoice_number'] ?? '')))];
-            $columns['invoice'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
+            // headed by a no-break space, as RadOSPOS's '&nbsp' title (the export reads it: JSON writes 0 for it)
+            $columns['invoice'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
                 : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
         }
-        $columns['receipt'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
+        $columns['receipt'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
         $buttons = ['submit' => $L('common_submit')] + ($deleted ? ['restore' => $L('common_restore')] : ['delete' => $L('common_delete')]);
         $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('sales_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons))];
 
         return $this->table->define([
             'id' => 'sales',
             'url' => rpos_url('sales/search'),
-            'export_url' => rpos_url('sales/export'),
             'export_name' => 'sales',
             'query' => $this->table->query(Sales_list::spec($filters, (int) AppConfig::get('currency_decimals', '2'))),
             'key' => 'sale_id',
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('sales_no_sales_to_display'),
-            // the page's Total row under the sales (get_sale_data_last_row), not in the export
-            'prepare' => fn (array $rows): array => $this->exporting || $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
+            // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's
+            'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
             'columns' => $columns,
             'card_line' => static function (array $r) use ($display, $e4): string {
                 if (!empty($r['_total'])) {
@@ -784,18 +706,22 @@ class Sales extends Trongate
         ], true);
     }
 
-    /** The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request) */
+    /**
+     * The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request). A
+     * child of the toolbar itself, as RadOSPOS's #delete, so the phone toolbar (widgets.css) gives it the whole row;
+     * the list's answer swaps it out of band by its data-rpos-sales-bulk (its id changes with the action).
+     */
     private function takings_bulk_button(bool $deleted, bool $oob): string
     {
         $action = $deleted ? 'restore' : 'delete';
 
-        return '<span id="sales-bulk-action"' . ($oob ? ' hx-swap-oob="true"' : '') . '>'
-            . '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection'
+        return '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection data-rpos-sales-bulk'
+            . ($oob ? ' hx-swap-oob="outerHTML:[data-rpos-sales-bulk]"' : '')
             . ' hx-post="' . rpos_e(rpos_url('sales/' . $action)) . '" hx-include="#sales-body input[name=\'ids[]\']:checked"'
             . ' hx-confirm="' . rpos_t($deleted ? 'sales_confirm_restore' : 'sales_confirm_delete') . '" hx-target="#sales-body" hx-swap="outerHTML"'
             . ' hx-sync="#sales-table:replace" hx-indicator="#sales-table">'
             . '<span class="glyphicon glyphicon-' . ($deleted ? 'refresh' : 'trash') . '">&nbsp;</span>' . rpos_t($deleted ? 'common_restore' : 'common_delete')
-            . '</button></span>';
+            . '</button>';
     }
 
     /** The rows for $get (the list's own request or a toolbar POST), the summary and the toolbar button out of band */

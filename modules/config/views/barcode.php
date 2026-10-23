@@ -36,7 +36,8 @@ echo Form::open('save_barcode', 'barcode_config_form');
                 <div class="tw-col-8">
                     <?php echo Form::radio('barcode_content', 'id', $v('barcode_content') === 'id', 'config_barcode_id'); ?>
                     <?php echo Form::radio('barcode_content', 'number', $v('barcode_content') === 'number', 'config_barcode_number'); ?>
-                    &nbsp;&nbsp;
+                    &nbsp;
+                    &nbsp;
                     <label class="tw-checkbox-inline">
                         <?php echo Form::checkbox('barcode_generate_if_empty', $v('barcode_generate_if_empty') === '1'); ?>
                         <?php echo rpos_t('config_barcode_generate_if_empty'); ?>

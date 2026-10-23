@@ -59,12 +59,6 @@ class Taxes extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     /**
      * taxes/view/{id}: the tax rate form (Taxes::view). Trongate's view() helper has this name; called with a view
      * name it still does what Trongate's does.
@@ -282,7 +276,6 @@ class Taxes extends Trongate
         return $this->table->define([
             'id' => 'tax_rates',
             'url' => rpos_url('taxes/search'),
-            'export_url' => rpos_url('taxes/export'),
             'export_name' => 'taxes',
             'query' => $query,
             'key' => 'tax_rate_id',
@@ -291,8 +284,7 @@ class Taxes extends Trongate
             'no_rows' => $L('taxes_no_taxes_to_display'),
             'columns' => [
                 'tax_code' => ['title' => $L('taxes_tax_code')],
-                // RadOSPOS's phone card takes the name column as its headline (table_cards.js)
-                'tax_code_name' => ['title' => $L('taxes_tax_code_name'), 'card' => 'headline'],
+                'tax_code_name' => ['title' => $L('taxes_tax_code_name')],
                 'jurisdiction_name' => ['title' => $L('taxes_jurisdiction_name')],
                 'tax_category' => ['title' => $L('taxes_tax_category')],
                 'tax_rate' => [

@@ -52,12 +52,6 @@ class Items extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     /**
      * items/view/{id}: the item form (OSPOS's own address). Trongate's view() helper has this name; called with a view
      * name it still does what Trongate's does.
@@ -366,7 +360,6 @@ class Items extends Trongate
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $money = static fn (string $field): array => [
             'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r[$field])),
-            'csv' => static fn (array $r): string => \Radiance\Money::to_decimal((int) $r[$field], 2),
         ];
         $action = static fn (string $path, string $title, string $glyph, array $buttons): array => [
             'title' => '',
@@ -377,7 +370,6 @@ class Items extends Trongate
         return $this->table->define([
             'id' => 'items',
             'url' => rpos_url('items/search'),
-            'export_url' => rpos_url('items/export'),
             'export_name' => 'items',
             'query' => $query,
             'key' => 'item_id',
@@ -390,7 +382,6 @@ class Items extends Trongate
                 'item_number' => ['title' => $L('items_item_number')],
                 'name' => [
                     'title' => $L('items_name'),
-                    'card' => 'headline',
                     'value' => static fn (array $r): string => rpos_e($multi_pack ? $r['name'] . Item_rules::NAME_SEPARATOR . $r['pack_name'] : (string) $r['name']),
                 ],
                 'category' => ['title' => $L('items_category')],
@@ -408,7 +399,6 @@ class Items extends Trongate
                 'item_pic' => [
                     'title' => $L('items_image'),
                     'value' => fn (array $r): string => $this->thumbnail((string) ($r['pic_filename'] ?? '')),
-                    'csv' => static fn (array $r): string => (string) ($r['pic_filename'] ?? ''),
                 ],
                 'inventory' => $action('items/inventory', $L('items_count'), 'glyphicon-pushpin', $submit),
                 'stock' => $action('items/count_details', $L('items_details_count'), 'glyphicon-list-alt', []),
