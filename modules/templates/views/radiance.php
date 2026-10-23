@@ -15,7 +15,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
-    <title><?php echo rpos_e($rpos_company . ' | ' . \Radiance\AppConfig::get('application_name') . ' ' . \Radiance\AppConfig::get('application_version')); ?></title>
+    <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
@@ -27,12 +27,14 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-table.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-forms.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-export.js'); ?>" defer data-jspdf="<?php echo rpos_asset('js/lib/jspdf.min.js'); ?>" data-autotable="<?php echo rpos_asset('js/lib/jspdf.plugin.autotable.js'); ?>"></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
