@@ -3,3 +3,6 @@
 
 $lang["rpos_table_date_range"] = "Saklaw ng petsa";
 $lang["rpos_table_selected_count"] = "{0} ang napili";
+// the export button: RadOSPOS shows bootstrap-table export's own English in every language (its locale sets no formatExport)
+$lang["rpos_table_export"] = "Export";
+$lang["rpos_table_export_data"] = "Export data";

@@ -15,7 +15,7 @@ What a list gets:
 | pages | page sizes 10 / 25 / 50 / 100 (and the shop's `lines_per_page` if it is another number; it is the default); "Showing 1 to 25 of 1444 rows"; bootstrap-table's page links (`1 2 3 4 5 ... 58`); a page past the end shows the last page |
 | selection | row checkboxes (`ids[]`), select-all for the page, a click on a row ticks it (clickToSelect), `.selected` rows; toolbar buttons marked `data-rpos-needs-selection` are enabled only with a selection |
 | columns | the column chooser, remembered per employee in localStorage (as OSPOS: `localStorage[employee]["rpos-table:<list>"][field]`) |
-| CSV export | every row of the current filter (not just the page), the columns shown, UTF-8 with a BOM, formula-like cells quoted |
+| export | RadOSPOS's "Export data" menu (bootstrap-table's export extension as `manage_tables.js` sets it: exportDataType `basic`): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of the page on screen with the columns shown, made in the browser by `public/js/rpos-export.js` with tableExport.jquery.plugin's rules, byte for byte RadOSPOS's files (PDF: jsPDF + AutoTable), named `<export_name>.<ext>` |
 | sticky header | a copy of the head fixed at the top of the window while the table scrolls under it, as wide as the table's box (the 1170 px cap in tailwind.css is lifted), sorting works from it |
 | phones (< 768 px) | each row is a compact card: the headline column, the select box, one line (`card_line`), the row's action buttons; a tap on the card opens its record |
 | dialog | `dialog_link()` opens a record form in the slide-over dialog (RadOSPOS's `modal-dlg`), as a native `<dialog>` |
@@ -32,6 +32,7 @@ What a list gets:
 | `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts. The layout loads it on every page |
 | `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
 | `public/js/rpos-dialog.js` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
+| `public/js/rpos-export.js` | the Export data menu's seven files (tableExport.jquery.plugin's algorithm on the table's cells; `window.rposExport.file(list, type)`); the PDF libraries in `public/js/lib` load on the first PDF |
 
 Wording: `bootstrap_tables_lang.php` (OSPOS's own), `common_lang.php`, `datepicker_lang.php`, and the module's own
 `rpos_table_lang.php` (en-US and tl-PH, same keys). Load `bootstrap_tables`, `datepicker` and `rpos_table` in the

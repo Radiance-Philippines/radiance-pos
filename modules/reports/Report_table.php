@@ -264,7 +264,7 @@ final class Report_table
                 </ul>
             </div>
             <div class="export btn-group">
-                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_reports_export_data') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_reports_export_data') ?>" aria-haspopup="true" aria-expanded="false">
+                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
                     <i class="glyphicon glyphicon-export icon-share"></i>
                     <span class="caret"></span>
                 </button>

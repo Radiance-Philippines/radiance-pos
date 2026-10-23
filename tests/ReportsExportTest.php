@@ -1,10 +1,12 @@
 <?php
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/reports/Report_export.php: the Export menu's files in tableExport.jquery.plugin's shapes (checked byte for
- * byte against RadOSPOS's own downloads of the same report: TXT, XML, SQL identical; CSV with a BOM; JSON's numbers).
- * And modules/reports/Report_snapshot.php: a report kept for its page.
+ * modules/reports/Report_export.php: the Export menu's files byte for byte as RadOSPOS's own tableExport.jquery.plugin
+ * wrote them for the same report table (tests/fixtures/report_export_tableexport.json: its output in Chrome for
+ * tables of awkward cells: & < quotes, tabs, line breaks, figures, formula-like cells, an empty report); the CSV
+ * with the BOM radiance-pos adds (DECISIONS.md). And modules/reports/Report_snapshot.php: a report kept for its page.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -13,53 +15,92 @@ require_once __DIR__ . '/../modules/reports/Report_snapshot.php';
 
 final class ReportsExportTest extends TestCase
 {
-    private const TITLES = ['Date', 'Transactions', 'Total', 'Sold To'];
-    private const ROWS = [['03/31/2025', '8', '₱1,635.00', ''], ['03/29/2025', '1,234', '-₱3.00', 'O\'Neil & "Sons" <b>']];
+    private static function fixture(): array
+    {
+        return json_decode((string) file_get_contents(__DIR__ . '/fixtures/report_export_tableexport.json'), true)['cases'];
+    }
 
-    private static function file(string $type): string
+    private static function file(string $type, array $case): string
     {
         $out = fopen('php://memory', 'w+');
-        Report_export::write($out, $type, self::TITLES, self::ROWS);
+        Report_export::write($out, $type, $case['titles'], $case['rows'], 'Table', $case['message']);
         rewind($out);
 
         return (string) stream_get_contents($out);
     }
 
-    public function testCsvAndTxt(): void
+    /** @return array<string, array{string, string}> */
+    public static function files(): array
     {
-        $csv = self::file('csv');
-        $this->assertSame("\xEF\xBB\xBF" . "Date,Transactions,Total,\"Sold To\"\n03/31/2025,8,\"₱1,635.00\",\n03/29/2025,\"1,234\",'-₱3.00,\"O'Neil & \"\"Sons\"\" <b>\"\n", $csv,
-            'quoted where needed; a cell starting with - that is not a number is guarded');
-        $this->assertSame(substr($csv, 3), self::file('txt'), 'TXT: the same lines without the BOM');
+        $all = [];
+        foreach (self::fixture() as $name => $case) {
+            foreach (['json', 'xml', 'csv', 'txt', 'sql', 'excel'] as $type) {
+                $all[$name . ' ' . $type] = [$name, $type];
+            }
+        }
+
+        return $all;
+    }
+
+    #[DataProvider('files')]
+    public function test_the_file_is_tableexports_own(string $name, string $type): void
+    {
+        $case = self::fixture()[$name];
+        $expected = $case['files'][$type]['text'];
+        if ($type === 'csv') {
+            $expected = "\xEF\xBB\xBF" . $expected;
+        }
+        $this->assertSame($expected, self::file($type, $case));
+    }
+
+    public function test_the_shapes_in_plain_words(): void
+    {
+        $case = ['titles' => ['Date', 'Total', 'Sold To'], 'rows' => [['03/29/2025', '-₱3.00', 'O\'Neil & "Sons" <b>'], ['-6', '1,234', "5\"\t"]], 'message' => null];
+        $this->assertSame("\xEF\xBB\xBF" . "Date,Total,\"Sold To\"\n03/29/2025,'-₱3.00,\"O'Neil & \"\"Sons\"\" <b>\"\n'-6,\"1,234\",5\"\"\n", self::file('csv', $case),
+            'quoted only for a comma, a space or a line break; = + - @ guarded, a negative figure too; each line trimmed');
+        $this->assertStringContainsString('<column-3>O\'Neil & "Sons" <b></column-3>', self::file('xml', $case), 'nothing escaped, as RadOSPOS');
+        $this->assertStringContainsString('<td>\'-₱3.00</td><td>O\'Neil & "Sons" <b></td>', self::file('excel', $case));
+        $this->assertStringContainsString('{"Date":-6,"Total":1234,"Sold To":"5\""}', self::file('json', $case));
+        $empty = ['titles' => ['Date', 'Total'], 'rows' => [], 'message' => 'No Items to display.'];
+        $this->assertSame("\xEF\xBB\xBF" . "Date,Total\n\"No Items to display.\",\n", self::file('csv', $empty), 'bootstrap-table\'s message row');
+        $this->assertStringContainsString('<tbody><tr><td colspan="2">No Items to display.</td></tr></tbody>', self::file('excel', $empty));
+        $this->assertSame("Date,Total\n", substr(self::file('csv', ['message' => null] + $empty), 3), 'a detailed report: no message row');
     }
 
     public function testJson(): void
     {
-        $json = json_decode(self::file('json'), true);
-        $this->assertSame([self::TITLES], $json['header']);
-        $this->assertSame(['Date' => '03/31/2025', 'Transactions' => 8, 'Total' => '₱1,635.00', 'Sold To' => ''], $json['data'][0]);
-        $this->assertSame(1234, $json['data'][1]['Transactions'], 'a figure with thousands commas is a number, as tableExport\'s parseNumber');
         $this->assertSame(12.5, Report_export::json_value('12.50'));
         $this->assertSame(12, Report_export::json_value('12.0000'));
         $this->assertSame(-6, Report_export::json_value('-6'));
         $this->assertSame('98.36%', Report_export::json_value('98.36%'));
+        $this->assertSame(1234, Report_export::json_value('1,234'), 'thousands commas go (parseNumber)');
+        $this->assertSame('', Report_export::json_value(''));
+        $this->assertSame(0, Report_export::json_value('  '), 'a cell of only spaces reads as 0');
+        $this->assertSame(26, Report_export::json_value('0x1A'), 'jQuery 2.1.4 isNumeric and Number()');
+        $this->assertSame('₱635.00', Report_export::json_value('₱635.00'));
+        $this->assertSame('Infinity', Report_export::json_value('Infinity'));
+        $this->assertSame('123456789012345680000', Report_export::js_number(123456789012345678901.0));
+        $this->assertSame('9007199254740992', Report_export::js_number(9007199254740993.0));
+        $this->assertSame('0.000001', Report_export::js_number(0.000001));
+        $this->assertSame('1e-7', Report_export::js_number(0.0000001));
+        $this->assertSame('1e+21', Report_export::js_number(1e21));
+        $this->assertSame('-1234.5', Report_export::js_number(-1234.5));
+        $this->assertSame('0', Report_export::js_number(-0.0));
     }
 
-    public function testXmlSqlExcel(): void
+    public function test_the_files_names_and_types(): void
     {
-        $this->assertSame('<?xml version="1.0" encoding="utf-8"?><tabledata><fields><field>Date</field><field>Transactions</field><field>Total</field><field>Sold To</field></fields><data>'
-            . '<row id="1"><column-1>03/31/2025</column-1><column-2>8</column-2><column-3>₱1,635.00</column-3><column-4></column-4></row>'
-            . '<row id="2"><column-1>03/29/2025</column-1><column-2>1,234</column-2><column-3>-₱3.00</column-3><column-4>O&apos;Neil &amp; &quot;Sons&quot; &lt;b&gt;</column-4></row></data></tabledata>', self::file('xml'));
-        $this->assertSame("INSERT INTO `Table` (`Date`,`Transactions`,`Total`,`Sold To`) VALUES ('03/31/2025','8','₱1,635.00',''),('03/29/2025','1,234','-₱3.00','O''Neil & \"Sons\" <b>');", self::file('sql'));
-        $xls = self::file('excel');
-        $this->assertStringStartsWith('<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"', $xls);
-        $this->assertStringContainsString('<x:Name>Table</x:Name>', $xls);
-        $this->assertStringContainsString('<thead><tr><th>Date</th><th>Transactions</th><th>Total</th><th>Sold To</th></tr></thead>', $xls);
-        $this->assertStringContainsString('<td>O&#039;Neil &amp; &quot;Sons&quot; &lt;b&gt;</td>', $xls);
-        $this->assertSame(['application/vnd.ms-excel; charset=utf-8', 'summary_sales.xls'], Report_export::headers('excel', 'summary_sales'));
-        $this->assertSame('text/csv; charset=utf-8', Report_export::headers('csv', '../x')[0]);
+        $this->assertSame('tableExport', Report_export::FILE_NAME, 'RadOSPOS\'s report tables give tableExport no fileName');
+        $this->assertSame(['application/vnd.ms-excel; charset=utf-8', 'tableExport.xls'], Report_export::headers('excel', Report_export::FILE_NAME));
+        $this->assertSame(['text/csv; charset=utf-8', 'tableExport.csv'], Report_export::headers('csv', Report_export::FILE_NAME));
         $this->assertSame('x.csv', Report_export::headers('csv', '../x')[1]);
+        foreach (self::fixture() as $case) {
+            foreach ($case['files'] as $type => $file) {
+                $this->assertSame(Report_export::headers($type, Report_export::FILE_NAME)[1], $file['name'], $type);
+            }
+        }
     }
+
 
     public function testUnknownType(): void
     {

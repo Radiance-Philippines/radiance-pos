@@ -735,10 +735,11 @@ class Sales extends Trongate
         ];
         if ($invoices) {
             $columns['invoice_number'] = ['title' => $L('sales_invoice_number'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['invoice_number'] ?? '')))];
-            $columns['invoice'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
+            // headed by a no-break space, as RadOSPOS's '&nbsp' title (the export reads it: JSON writes 0 for it)
+            $columns['invoice'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
                 : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
         }
-        $columns['receipt'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
+        $columns['receipt'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
         $buttons = ['submit' => $L('common_submit')] + ($deleted ? ['restore' => $L('common_restore')] : ['delete' => $L('common_delete')]);
         $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('sales_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons))];
 

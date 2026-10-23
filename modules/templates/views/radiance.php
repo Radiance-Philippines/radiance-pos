@@ -29,6 +29,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-export.js'); ?>" defer data-jspdf="<?php echo rpos_asset('js/lib/jspdf.min.js'); ?>" data-autotable="<?php echo rpos_asset('js/lib/jspdf.plugin.autotable.js'); ?>"></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
 </head>

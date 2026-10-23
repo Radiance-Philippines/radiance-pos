@@ -9,6 +9,9 @@ use Radiance\Lang;
  */
 final class Table_list
 {
+    /** The export menu, in RadOSPOS's order and wording (bootstrap-table export's TYPE_NAME, the same in every language) */
+    public const EXPORT_TYPES = ['json' => 'JSON', 'xml' => 'XML', 'csv' => 'CSV', 'txt' => 'TXT', 'sql' => 'SQL', 'excel' => 'MS-Excel', 'pdf' => 'PDF'];
+
     private string $id;
     private string $url;
     private string $export_url;
@@ -118,13 +121,16 @@ final class Table_list
                 </ul>
             </div>
             <?php if ($this->export_url !== '') : ?>
-            <div class="export btn-group">
-                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('common_export_csv') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('common_export_csv') ?>" aria-haspopup="true" aria-expanded="false">
+            <?php /* bootstrap-table's export button as RadOSPOS shows it: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
+            <div class="export btn-group" data-rpos-export-name="<?= rpos_e($this->export_name) ?>">
+                <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
                     <i class="glyphicon glyphicon-export icon-share"></i>
                     <span class="caret"></span>
                 </button>
                 <ul class="dropdown-menu" role="menu">
-                    <li role="menuitem" data-type="csv"><a href="<?= rpos_e($this->export_url) ?>" data-rpos-export="<?= rpos_e($this->export_url) ?>">CSV</a></li>
+                    <?php foreach (self::EXPORT_TYPES as $type => $label) : ?>
+                    <li role="menuitem" data-type="<?= $type ?>"><a href="#" data-rpos-export-type="<?= $type ?>"><?= $label ?></a></li>
+                    <?php endforeach; ?>
                 </ul>
             </div>
             <?php endif; ?>
