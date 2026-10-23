@@ -179,7 +179,17 @@
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
     if (document.readyState === 'complete') { whenReady(); } else { window.addEventListener('DOMContentLoaded', whenReady); }
 
-    // a dialog link was pressed: the dialog opens now, "Loading…" in it until the form arrives
+    // field-shaped grey bars while the form loads (a label over a box, five of them; the words for screen readers)
+    var skeleton = function () {
+        var widths = [28, 36, 22, 40, 30];
+        var html = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-sr">' + loadingLabel() + '</span>';
+        widths.forEach(function (w) {
+            html += '<div class="rpos-skeleton-field" aria-hidden="true"><span class="rpos-skeleton-bar" style="width: ' + w + '%"></span><span class="rpos-skeleton-box"></span></div>';
+        });
+        return html + '</div>';
+    };
+
+    // a dialog link was pressed: the dialog opens now, the skeleton in it until the form arrives
     var loadingLabel = function () { return (dialog() && dialog().getAttribute('data-loading-label')) || 'Loading…'; };
     document.addEventListener('htmx:beforeRequest', function (event) {
         var target = event.detail && event.detail.target;
@@ -189,7 +199,7 @@
         if (!link) { return; }
         opener = link;
         setup(link);
-        target.innerHTML = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-dialog-spinner" aria-hidden="true"></span>' + loadingLabel() + '</div>';
+        target.innerHTML = skeleton();
         show();
         enterHistory(link);
     });

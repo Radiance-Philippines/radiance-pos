@@ -148,11 +148,35 @@
 #ospos dialog.rpos-dialog { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; background: transparent; overflow: hidden; }
 #ospos dialog.rpos-dialog:not([open]) { display: none !important; }
 #ospos dialog.rpos-dialog[open] { display: block; }
-/* the dialog opens at once on the click and shows this until its form arrives (rpos-dialog.js) */
-#ospos .rpos-dialog-loading { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 120px; color: var(--r-muted); font-size: 14px; }
-#ospos .rpos-dialog-spinner { width: 20px; height: 20px; border: 2px solid var(--r-line); border-top-color: var(--r-brand); border-radius: 50%; animation: rpos-spin .8s linear infinite; }
-@keyframes rpos-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #ospos .rpos-dialog-spinner { animation-duration: 2.4s; } }
+/* skeletons (owner, 2026-10-24: "and skeletions??" -> lists, reports and dialogs): grey bars shaped like what is
+   loading, a light sweeping across them; still for a person who asked for less motion */
+#ospos .rpos-skeleton-bar, #ospos .rpos-skeleton-box { display: block; flex: none; border-radius: 6px; background: linear-gradient(90deg, var(--r-line) 25%, var(--r-line-soft) 37%, var(--r-line) 63%); background-size: 400% 100%; animation: rpos-shimmer 1.4s ease infinite; }
+#ospos .rpos-skeleton-bar { height: 10px; }
+@keyframes rpos-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-skeleton-bar, #ospos .rpos-skeleton-box { animation: none; } }
+/* a list or a report: over its rows, the header kept as a darker bar */
+#ospos .fixed-table-loading .rpos-skeleton { position: absolute; inset: 0; overflow: hidden; background: var(--ospos-bg, #fff); }
+#ospos .rpos-skeleton-head, #ospos .rpos-skeleton-row { display: flex; align-items: center; gap: 4%; padding: 0 14px; border-bottom: 1px solid var(--r-line-soft, var(--r-line)); }
+#ospos .rpos-skeleton-head { height: 41px; background: var(--r-wash); }
+#ospos .rpos-skeleton-head .rpos-skeleton-bar { height: 8px; opacity: .8; }
+#ospos .rpos-skeleton-row { height: 37px; }
+#ospos .fixed-table-loading .loading-wrap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* phones: the rows are cards, so are their skeletons */
+@media screen and (max-width: 767px) {
+    #ospos .fixed-table-loading .rpos-skeleton { padding-top: 2px; }
+    #ospos .rpos-skeleton-head { display: none; }
+    #ospos .rpos-skeleton-row { flex-wrap: wrap; height: auto; gap: 10px 4%; margin: 0 8px 8px; padding: 14px; border: 1px solid var(--r-line); border-radius: 12px; }
+    #ospos .rpos-skeleton-row .rpos-skeleton-bar { width: 46% !important; height: 10px; }
+    #ospos .rpos-skeleton-row .rpos-skeleton-bar:first-child { width: 60% !important; height: 14px; flex-basis: 100%; max-width: 60%; }
+}
+/* a report re-run with other filters loads as a whole page: its table shows the skeleton meanwhile (rpos-reports.js) */
+#ospos body.rpos-report-loading .fixed-table-loading { visibility: visible; opacity: 1; }
+/* the dialog opens at once on the tap and shows field-shaped bars until its form arrives (rpos-dialog.js) */
+#ospos .rpos-dialog-loading { display: grid; gap: 14px; padding: 6px 0 4px; }
+#ospos .rpos-skeleton-field { display: grid; gap: 7px; }
+#ospos .rpos-skeleton-field .rpos-skeleton-bar { height: 9px; }
+#ospos .rpos-skeleton-box { height: 38px; width: 100%; border-radius: 8px; }
+#ospos .rpos-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* OSPOS's .modal-backdrop (radiance-base.css there): the slate ink (#0f172a; black in dark mode) at 55%, the page blurred 3 px */
 #ospos dialog.rpos-dialog::backdrop { background-color: rgb(15 23 42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .15s linear; }
 #ospos[data-mode=dark] dialog.rpos-dialog::backdrop { background-color: #000; }
