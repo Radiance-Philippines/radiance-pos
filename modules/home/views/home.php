@@ -7,10 +7,13 @@
  * the grant of the screen it summarises (Home::panels). Each panel loads by itself (Home::panel) behind a skeleton, so
  * the page shows at once. The module tiles (RadOSPOS views/home/home.php: icon + name, the description as tooltip)
  * stay for phones only, where the menu hides behind ☰; on a wider screen the menu bar already has them.
- * $modules (Grants::menu), $panels (Home::panels)
+ * The panels are a bento ("Pls bentofy"): tiles of one or two cells that meet edge to edge, placed per screen size by
+ * Home_dashboard::bento for exactly this person's panels (four columns from 1200px, two on a tablet and on a phone).
+ * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento)
  */
 $rpos_titles = [
     'today' => rpos_t('rpos_home_my_sales'),
+    'shop_today' => rpos_t('rpos_home_shop_today'),
     'sales_week' => rpos_t('rpos_home_sales_week'),
     'notices' => rpos_t('rpos_home_notices'),
     'low_stock' => rpos_t('rpos_home_low_stock'),
@@ -34,7 +37,14 @@ $rpos_titles = [
 
 <div class="rpos-home-today" aria-label="<?php echo rpos_t('rpos_home_today'); ?>">
     <?php foreach ($panels as $rpos_panel) : ?>
-    <section class="rpos-home-panel rpos-home-panel-<?php echo $rpos_panel; ?>" hx-get="<?php echo rpos_e(rpos_url('home/panel/' . $rpos_panel)); ?>" hx-trigger="load" hx-swap="innerHTML" aria-busy="true">
+    <?php
+    $rpos_place = '';
+    foreach (['wide' => 'd', 'tablet' => 't', 'phone' => 'p'] as $rpos_size => $rpos_key) {
+        $rpos_tile = $bento[$rpos_size][$rpos_panel];
+        $rpos_place .= '--' . $rpos_key . '-c: ' . $rpos_tile['col'] . '; --' . $rpos_key . '-r: ' . $rpos_tile['row'] . '; --' . $rpos_key . '-w: ' . $rpos_tile['w'] . '; --' . $rpos_key . '-h: ' . $rpos_tile['h'] . '; ';
+    }
+    ?>
+    <section class="rpos-home-panel rpos-home-panel-<?php echo $rpos_panel; ?>" style="<?php echo trim($rpos_place); ?>" hx-get="<?php echo rpos_e(rpos_url('home/panel/' . $rpos_panel)); ?>" hx-trigger="load" hx-swap="innerHTML" aria-busy="true">
         <h2 class="rpos-home-panel-title"><?php echo $rpos_titles[$rpos_panel]; ?></h2>
         <?php if ($rpos_panel === 'sales_week') : ?>
         <div class="rpos-home-panel-skeleton" aria-hidden="true">

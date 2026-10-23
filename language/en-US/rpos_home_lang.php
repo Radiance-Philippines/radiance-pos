@@ -46,3 +46,5 @@ $lang["rpos_home_weekdays"] = "Sun,Mon,Tue,Wed,Thu,Fri,Sat";
 $lang["rpos_home_top_items"] = "Best sellers, last 7 days";
 $lang["rpos_home_top_none"] = "No items sold in the last 7 days.";
 $lang["rpos_home_sold"] = "%1 sold";
+$lang["rpos_home_shop_today"] = "Shop sales today";
+$lang["rpos_home_shop_no_sales"] = "No sales yet today.";

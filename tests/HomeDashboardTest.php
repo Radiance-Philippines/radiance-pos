@@ -78,9 +78,9 @@ final class HomeDashboardTest extends TestCase
             $this->db->insert('permissions', ['permission_id' => $permission, 'module_id' => 'reports', 'location_id' => null]);
             $this->db->insert('grants', ['permission_id' => $permission, 'person_id' => 1, 'menu_group' => '--']);
         }
-        $this->assertSame(['today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'], Home_dashboard::panels($this->db, 1));
+        $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'], Home_dashboard::panels($this->db, 1));
         // the manager: sales and the Transactions summary, not the stock or items reports
-        $this->assertSame(['today', 'sales_week', 'notices', 'news'], Home_dashboard::panels($this->db, 3));
+        $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'news'], Home_dashboard::panels($this->db, 3));
         // the cashier: sales only, so no shop-wide figures
         $this->assertSame(['today', 'notices', 'news'], Home_dashboard::panels($this->db, 4));
         // no grants at all: only what everyone has
@@ -116,5 +116,68 @@ final class HomeDashboardTest extends TestCase
         $this->assertSame([12, 12, 7, 5, 4], array_column($top['rows'], 'quantity'));
         $this->assertSame(1200, $top['rows'][0]['subtotal']);
         $this->assertSame(['scale' => 0, 'rows' => []], Home_dashboard::top_items([]));
+    }
+
+    /**
+     * Draws a layout as rows of panel initials, '.' for a gap
+     * @param array<string, array{col: int, row: int, w: int, h: int}> $tiles
+     * @return list<string>
+     */
+    private static function drawn(array $tiles, int $columns): array
+    {
+        $mark = ['today' => 'T', 'shop_today' => 'S', 'sales_week' => 'W', 'notices' => 'N', 'low_stock' => 'L', 'expiring' => 'E', 'top_items' => 'B', 'news' => 'R'];
+        $rows = 0;
+        foreach ($tiles as $t) {
+            $rows = max($rows, $t['row'] + $t['h'] - 1);
+        }
+        $grid = array_fill(1, $rows, str_repeat('.', $columns));
+        foreach ($tiles as $name => $t) {
+            for ($r = $t['row']; $r < $t['row'] + $t['h']; $r++) {
+                for ($c = $t['col']; $c < $t['col'] + $t['w']; $c++) {
+                    $grid[$r][$c - 1] = $mark[$name];
+                }
+            }
+        }
+
+        return array_values($grid);
+    }
+
+    public function testTheBentoMeetsEdgeToEdgeForEveryonesPanels(): void
+    {
+        $all = ['today', 'shop_today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'];
+        $wide = static fn (array $panels): array => self::drawn(Home_dashboard::bento($panels, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER), 4);
+        // the owner: both figures in the first column, the chart beside them, the notices; then the stock, best sellers, news
+        $this->assertSame(['TWWN', 'SWWN', 'LEBR', 'LEBR'], $wide($all));
+        // the manager: no stock or items reports; the news takes the last band across, one row tall
+        $this->assertSame(['TWWN', 'SWWN', 'RRRR'], $wide(['today', 'shop_today', 'sales_week', 'notices', 'news']));
+        // the cashier: their own sales, the notices, the news
+        $this->assertSame(['TNRR', 'TNRR'], $wide(['today', 'notices', 'news']));
+        // nobody's grants: the notices, then the news across the rest (its posts side by side)
+        $this->assertSame(['NRRR', 'NRRR'], $wide(['notices', 'news']));
+        // stock only (the Low Inventory report, nothing of sales)
+        $this->assertSame(['NLER', 'NLER'], $wide(['notices', 'low_stock', 'expiring', 'news']));
+        $tablet = static fn (array $panels): array => self::drawn(Home_dashboard::bento($panels, 2, Home_dashboard::SHAPES), 2);
+        $this->assertSame(['TS', 'WW', 'WW', 'NL', 'NL', 'EB', 'EB', 'RR'], $tablet($all));
+        // the cashier's tablet: the news under their figure, the notices down the right
+        $this->assertSame(['TN', 'RN', 'RN'], $tablet(['today', 'notices', 'news']));
+        $phone = static fn (array $panels): array => self::drawn(Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES), 2);
+        $this->assertSame(['TS', 'WW', 'NN', 'LL', 'EE', 'BB', 'RR'], $phone($all));
+        // one figure alone takes the row
+        $this->assertSame(['TT', 'NN', 'RR'], $phone(['today', 'notices', 'news']));
+        // every layout of every mix of grants has no gap
+        $optional = [['today'], ['shop_today', 'sales_week'], ['low_stock', 'expiring'], ['top_items']];
+        for ($mask = 0; $mask < 16; $mask++) {
+            $panels = [];
+            foreach ($optional as $bit => $names) {
+                if ($mask & (1 << $bit)) {
+                    array_push($panels, ...$names);
+                }
+            }
+            $panels = array_values(array_intersect($all, array_merge($panels, ['notices', 'news'])));
+            foreach ([[4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER], [2, Home_dashboard::SHAPES, []], [2, Home_dashboard::PHONE_SHAPES, []]] as [$columns, $shapes, $order]) {
+                $drawn = self::drawn(Home_dashboard::bento($panels, $columns, $shapes, $order), $columns);
+                $this->assertStringNotContainsString('.', implode('', $drawn), implode(',', $panels) . ' in ' . $columns . ' columns: ' . implode('/', $drawn));
+            }
+        }
     }
 }
