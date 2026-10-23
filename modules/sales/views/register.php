@@ -51,22 +51,14 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     <label for="rpos-mode" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_mode'); ?></label>
                 </li>
                 <li class="tw-float-left <?php echo $li; ?>">
-                    <select name="mode" id="rpos-mode" class="rpos-picker">
-                        <?php foreach ($modes as $value => $label) : ?>
-                            <option value="<?php echo rpos_e($value); ?>"<?php echo $value === $mode ? ' selected' : ''; ?>><?php echo rpos_e($label); ?></option>
-                        <?php endforeach; ?>
-                    </select>
+                    <?php echo \Radiance\Picker::select('mode', (string) $mode, $modes, ['id' => 'rpos-mode']); ?>
                 </li>
                 <?php if (count($locations) > 1) : ?>
                     <li class="tw-float-left <?php echo $li; ?> phone:tw-hidden">
                         <label for="rpos-location" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_stock_location'); ?></label>
                     </li>
                     <li class="tw-float-left <?php echo $li; ?>">
-                        <select name="stock_location" id="rpos-location" class="rpos-picker">
-                            <?php foreach ($locations as $id => $name) : ?>
-                                <option value="<?php echo (int) $id; ?>"<?php echo $id === $location ? ' selected' : ''; ?>><?php echo rpos_e($name); ?></option>
-                            <?php endforeach; ?>
-                        </select>
+                        <?php echo \Radiance\Picker::select('stock_location', (string) $location, $locations, ['id' => 'rpos-location']); ?>
                     </li>
                     <?php // phones: the selects take line 1, the buttons go to line 2 ?>
                     <li class="tw-hidden phone:tw-order-1 phone:tw-block phone:tw-h-0 phone:tw-basis-full" aria-hidden="true"></li>
@@ -106,7 +98,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                            class="tw-input tw-input-sm mobile:tw-w-full <?php echo $touch_input; ?> phone:tw-h-12"
                            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
                            role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="item_suggestions"
-                           placeholder="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
+                           data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
                            hx-get="<?php echo rpos_url('sales/item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                 </li>
@@ -303,12 +295,13 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 <span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_e(\Radiance\Lang::line('common_remove') . ' ' . \Radiance\Lang::line('customers_customer')); ?>
             </button>
         <?php else : ?>
-            <form id="select_customer_form" class="tw-clearfix" hx-post="<?php echo rpos_url('sales/select_customer'); ?>" autocomplete="off">
-                <div id="select_customer">
+            <form id="select_customer_form" hx-post="<?php echo rpos_url('sales/select_customer'); ?>" autocomplete="off">
+                <div class="tw-clearfix" id="select_customer">
                     <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
                     <div class="rpos-suggest-host">
-                        <input type="text" name="customer" id="customer" value="" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
-                               placeholder="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
+                        <?php // RadOSPOS: the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
+                        <input type="text" name="customer" id="customer" value="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
+                               data-rpos-hint="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customer_suggestions"
                                hx-get="<?php echo rpos_url('sales/customer_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#customer_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                         <div id="customer_suggestions" class="rpos-suggest" role="listbox" data-for="customer"></div>
@@ -399,11 +392,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                         <tr>
                             <td><label for="payment_types"><?php echo rpos_t('sales_payment'); ?></label></td>
                             <td>
-                                <select name="payment_type" id="payment_types" class="rpos-picker"<?php echo $cover ? ' disabled' : ''; ?>>
-                                    <?php foreach ($payment_options as $value => $label) : ?>
-                                        <option value="<?php echo rpos_e($value); ?>"<?php echo $value === $selected_payment ? ' selected' : ''; ?>><?php echo rpos_e($label); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <?php echo \Radiance\Picker::select('payment_type', (string) $selected_payment, $payment_options, ['id' => 'payment_types', 'disabled' => $cover]); ?>
                             </td>
                         </tr>
                         <tr>

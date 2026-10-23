@@ -621,8 +621,12 @@ final class Report_page
 
     private function head_html(array $values): string
     {
+        // a report with the date range field shows its dates there; the line under the title stays for paper only
+        // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant"; RadOSPOS report_has_date_filter)
+        $paper_only = in_array('dates', Report_filters::visible($this->kind), true) ? ' radiance-print-only' : '';
+
         return '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
-            . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->subtitle($values)) . '</div>';
+            . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight' . $paper_only . '">' . rpos_e($this->subtitle($values)) . '</div>';
     }
 
     /** The page's stylesheets and scripts around its content (the dialogs' own scripts where the report edits) */
