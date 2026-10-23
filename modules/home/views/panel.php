@@ -1,7 +1,7 @@
 <?php
 /*
  * One "Today" panel of the Home page (Home::panel), with its title, put in place of its skeleton.
- * $panel: today ($branches, $sales), sales_week ($days, $report_url, $failed?), notices ($notices, $total),
+ * $panel: today ($branches, $sales), shop_today ($days: today only, $report_url, $failed?), sales_week ($days, $report_url, $failed?), notices ($notices, $total),
  * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), news ($news)
  * The two charts are plain HTML bars (one series each, so no legend: the title names it), each bar's figures in a tip
  * on hover or tap (focus) and in its accessible name; the report the link opens is the table view.
@@ -24,6 +24,8 @@ $rpos_compact = static function (int $centavos): string {
 
     return ($centavos < 0 ? '-' : '') . AppConfig::get('currency_symbol', '₱') . $text;
 };
+// a list tile with nothing in it: a quiet check mark (Lucide circle-check) and the sentence, in the tile's middle
+$rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-state"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg><p class="rpos-home-empty">' . rpos_t($key) . '</p></div>';
 ?>
 <?php if ($panel === 'today') : ?>
     <?php $rpos_total = array_sum(array_column($branches, 'sale_price')); ?>
@@ -40,6 +42,17 @@ $rpos_compact = static function (int $centavos): string {
     </ul>
     <?php endif; ?>
     <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/remittance'), Lang::line('radiance_my_remittance_title', $rpos_now), rpos_t('rpos_home_open_remittance') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
+
+<?php elseif ($panel === 'shop_today') : ?>
+    <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_shop_today'); ?></h2>
+    <?php if (!empty($failed)) : ?>
+    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
+    <?php else : ?>
+    <?php $rpos_count = (int) $days[0]['sales']; ?>
+    <p class="rpos-home-figure"><?php echo rpos_e(Money::format((int) $days[0]['amount'])); ?></p>
+    <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t('rpos_home_shop_no_sales') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
+    <?php endif; ?>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
 
 <?php elseif ($panel === 'sales_week') : ?>
     <?php
@@ -67,8 +80,10 @@ $rpos_compact = static function (int $centavos): string {
         ?>
         <li class="rpos-home-column<?php echo $rpos_i === $rpos_last ? ' is-today' : ''; ?>" tabindex="0" aria-label="<?php echo rpos_e($rpos_tip); ?>" style="--rpos-i: <?php echo (int) $rpos_i; ?>">
             <span class="rpos-home-column-plot" aria-hidden="true">
-                <?php if ($rpos_label) : ?><span class="rpos-home-column-value"><?php echo rpos_e($rpos_compact($rpos_day['amount'])); ?></span><?php endif; ?>
-                <span class="rpos-home-column-bar" style="height: <?php echo round(max(0, $rpos_day['amount']) / $rpos_top * 100, 2); ?>%"></span>
+                <span class="rpos-home-column-area" style="--rpos-h: <?php echo round(max(0, $rpos_day['amount']) / $rpos_top * 100, 2); ?>%">
+                    <span class="rpos-home-column-bar"></span>
+                    <?php if ($rpos_label) : ?><span class="rpos-home-column-value"><?php echo rpos_e($rpos_compact($rpos_day['amount'])); ?></span><?php endif; ?>
+                </span>
             </span>
             <span class="rpos-home-column-day" aria-hidden="true"><?php echo rpos_e($rpos_weekday); ?><small><?php echo (int) $rpos_d->format('j'); ?></small></span>
             <span class="rpos-home-tip" aria-hidden="true"><?php echo rpos_e($rpos_tip); ?></span>
@@ -83,7 +98,7 @@ $rpos_compact = static function (int $centavos): string {
     <?php if (!empty($failed)) : ?>
     <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
     <?php elseif ($items['rows'] === []) : ?>
-    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_top_none'); ?></p>
+    <?php echo $rpos_empty('rpos_home_top_none'); ?>
     <?php else : ?>
     <?php $rpos_most = max(1, $items['rows'][0]['quantity']); ?>
     <ol class="rpos-home-bars">
@@ -108,7 +123,7 @@ $rpos_compact = static function (int $centavos): string {
 <?php elseif ($panel === 'notices') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_notices'); ?><?php if ($total > 0) : ?> <span class="rpos-home-count"><?php echo (int) $total; ?></span><?php endif; ?></h2>
     <?php if ($notices === []) : ?>
-    <p class="rpos-home-empty"><?php echo rpos_t('notices_no_notices_to_display'); ?></p>
+    <?php echo $rpos_empty('notices_no_notices_to_display'); ?>
     <?php else : ?>
     <ul class="rpos-home-list rpos-home-notices">
         <?php foreach ($notices as $rpos_notice) : ?>
@@ -125,7 +140,7 @@ $rpos_compact = static function (int $centavos): string {
 <?php elseif ($panel === 'low_stock' || $panel === 'expiring') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t($panel === 'low_stock' ? 'rpos_home_low_stock' : 'rpos_home_expiring'); ?><?php if ($stock['count'] > 0) : ?> <span class="rpos-home-count rpos-home-count-warn"><?php echo (int) $stock['count']; ?></span><?php endif; ?></h2>
     <?php if ($stock['rows'] === []) : ?>
-    <p class="rpos-home-empty"><?php echo rpos_t($panel === 'low_stock' ? 'rpos_home_low_stock_none' : 'rpos_home_expiring_none'); ?></p>
+    <?php echo $rpos_empty($panel === 'low_stock' ? 'rpos_home_low_stock_none' : 'rpos_home_expiring_none'); ?>
     <?php else : ?>
     <ul class="rpos-home-list">
         <?php foreach ($stock['rows'] as $rpos_row) : ?>

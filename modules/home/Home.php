@@ -40,12 +40,18 @@ class Home extends Trongate
     {
         $_SESSION['rpos_menu_group'] = 'home';
         \Radiance\Lang::load('rpos_home');
+        $panels = $this->panels((int) $_SESSION['rpos_person_id']);
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_home'),
             'view_module' => 'home',
             'view_file' => 'home',
             'modules' => \Radiance\Grants::menu($this->db(), (int) $_SESSION['rpos_person_id'], 'home'),
-            'panels' => $this->panels((int) $_SESSION['rpos_person_id']),
+            'panels' => $panels,
+            'bento' => [
+                'wide' => Home_dashboard::bento($panels, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER),
+                'tablet' => Home_dashboard::bento($panels, 2, Home_dashboard::SHAPES),
+                'phone' => Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES),
+            ],
         ]);
     }
 
@@ -83,19 +89,21 @@ class Home extends Trongate
             $data['stock'] = (new Home_dashboard($this->db()))->low_stock();
         } elseif ($name === 'expiring') {
             $data['stock'] = (new Home_dashboard($this->db()))->expiring($today);
-        } elseif ($name === 'sales_week' || $name === 'top_items') {
-            // the report's own default inputs (Report_filters: completed sales, every location) over the last 7 days
-            $params = ['start_date' => Home_dashboard::first_day($today), 'end_date' => $today, 'sale_type' => 'complete', 'location_id' => 'all'];
+        } elseif ($name === 'shop_today' || $name === 'sales_week' || $name === 'top_items') {
+            // the report's own default inputs (Report_filters: completed sales, every location): today, or the last 7 days
+            $params = ['start_date' => $name === 'shop_today' ? $today : Home_dashboard::first_day($today), 'end_date' => $today, 'sale_type' => 'complete', 'location_id' => 'all'];
             try {
-                $report = \Radiance\Reports::run($name === 'sales_week' ? 'summary_sales' : 'summary_items', $params);
+                $report = \Radiance\Reports::run($name === 'top_items' ? 'summary_items' : 'summary_sales', $params);
             } catch (\RuntimeException $e) {
                 error_log('radiance-pos home ' . $name . ': ' . $e->getMessage());
                 $data['failed'] = true;
                 $report = [];
             }
-            $data['report_url'] = rpos_url(\Report_filters::path($name === 'sales_week' ? 'summary_sales' : 'summary_items', 'sales',
+            $data['report_url'] = rpos_url(\Report_filters::path($name === 'top_items' ? 'summary_items' : 'summary_sales', 'sales',
                 ['start' => $params['start_date'], 'end' => $today, 'type' => 'complete', 'location' => 'all', 'discount_type' => '0']));
-            if ($name === 'sales_week') {
+            if ($name === 'shop_today') {
+                $data['days'] = Home_dashboard::week_sales($report, $today, 1);
+            } elseif ($name === 'sales_week') {
                 $data['days'] = Home_dashboard::week_sales($report, $today);
             } else {
                 $data['items'] = Home_dashboard::top_items($report);

@@ -46,3 +46,5 @@ $lang["rpos_home_weekdays"] = "Lin,Lun,Mar,Miy,Huw,Biy,Sab";
 $lang["rpos_home_top_items"] = "Pinakamabenta, huling 7 araw";
 $lang["rpos_home_top_none"] = "Walang naibentang item sa huling 7 araw.";
 $lang["rpos_home_sold"] = "%1 naibenta";
+$lang["rpos_home_shop_today"] = "Benta ng tindahan ngayong araw";
+$lang["rpos_home_shop_no_sales"] = "Wala pang benta ang tindahan ngayong araw.";

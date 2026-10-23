@@ -22,6 +22,18 @@ final class Home_dashboard
     /** The charts' range: the last 7 days, today included */
     public const CHART_DAYS = 7;
 
+    /**
+     * The bento (owner, 2026-10-24: "Pls bentofy"): every tile's size in grid cells [columns, rows] on a laptop or
+     * tablet: the figures one cell, the week's chart two by two, the lists one wide and two tall
+     */
+    public const SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 2], 'notices' => [1, 2],
+        'low_stock' => [1, 2], 'expiring' => [1, 2], 'top_items' => [1, 2], 'news' => [1, 2]];
+    /** On a phone (two columns): the two figures side by side, everything else across */
+    public const PHONE_SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 1], 'notices' => [2, 1],
+        'low_stock' => [2, 1], 'expiring' => [2, 1], 'top_items' => [2, 1], 'news' => [2, 1]];
+    /** The order the laptop's four columns are filled in: both figures in the first column, the chart beside them */
+    public const WIDE_ORDER = ['today', 'sales_week', 'notices', 'shop_today', 'low_stock', 'expiring', 'top_items', 'news'];
+
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
     {
@@ -31,7 +43,7 @@ final class Home_dashboard
      * The panels a person sees (owner, 2026-10-24: "make sure that this dashboard is permission aware"), each with the
      * grant the screen it summarises needs; Home::panel checks it again when a panel is fetched (404 otherwise):
      * - today (their own sales today): the Sales module;
-     * - sales_week (the shop's sales, 7 days): the Transactions summary report (reports_sales);
+     * - shop_today, sales_week (the shop's sales today and over 7 days): the Transactions summary report (reports_sales);
      * - notices (their own notices) and news: everyone, as the top bar's Notice;
      * - low_stock, expiring: the Low Inventory report (reports_inventory);
      * - top_items (the week's best sellers): the Items summary report (reports_items).
@@ -46,7 +58,7 @@ final class Home_dashboard
             $panels[] = 'today';
         }
         if ($can('reports_sales')) {
-            $panels[] = 'sales_week';
+            array_push($panels, 'shop_today', 'sales_week');
         }
         $panels[] = 'notices';
         if ($can('reports_inventory')) {
@@ -58,6 +70,99 @@ final class Home_dashboard
         $panels[] = 'news';
 
         return $panels;
+    }
+
+    /**
+     * The bento's layout: the panels placed in a grid of $columns columns in $order (each where it first fits, the
+     * top rows first), then every gap filled by widening or lengthening the tile beside it, so the tiles meet edge to
+     * edge whatever panels this person has; the news, when it ends up across the whole last band, takes one row
+     * @param list<string> $panels
+     * @param array<string, array{0: int, 1: int}> $shapes [columns, rows] per panel
+     * @param list<string> $order the order to place them in (default: the page's)
+     * @return array<string, array{col: int, row: int, w: int, h: int}> 1-based grid lines' starts and spans
+     */
+    public static function bento(array $panels, int $columns, array $shapes, array $order = []): array
+    {
+        $names = array_values(array_filter($order, static fn (string $n): bool => in_array($n, $panels, true)));
+        foreach ($panels as $name) {
+            if (!in_array($name, $names, true)) {
+                $names[] = $name;
+            }
+        }
+        $cells = [];
+        $tiles = [];
+        $free = static function (int $row, int $col, int $w, int $h) use (&$cells): bool {
+            for ($r = $row; $r < $row + $h; $r++) {
+                for ($c = $col; $c < $col + $w; $c++) {
+                    if (isset($cells[$r][$c])) {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        };
+        $take = static function (string $name, int $row, int $col, int $w, int $h) use (&$cells): void {
+            for ($r = $row; $r < $row + $h; $r++) {
+                for ($c = $col; $c < $col + $w; $c++) {
+                    $cells[$r][$c] = $name;
+                }
+            }
+        };
+        foreach ($names as $name) {
+            [$w, $h] = $shapes[$name] ?? [1, 1];
+            $w = max(1, min($w, $columns));
+            $h = max(1, $h);
+            for ($row = 1; !isset($tiles[$name]); $row++) {
+                for ($col = 1; $col + $w - 1 <= $columns; $col++) {
+                    if ($free($row, $col, $w, $h)) {
+                        $tiles[$name] = ['col' => $col, 'row' => $row, 'w' => $w, 'h' => $h];
+                        $take($name, $row, $col, $w, $h);
+                        break;
+                    }
+                }
+            }
+        }
+        $rows = 0;
+        foreach ($tiles as $t) {
+            $rows = max($rows, $t['row'] + $t['h'] - 1);
+        }
+        // a gap: the tile on its left grows right, else the one on its right grows left, else the one above grows
+        // down, else the one below grows up; each only over cells that are all free
+        do {
+            $changed = false;
+            for ($r = 1; $r <= $rows; $r++) {
+                for ($c = 1; $c <= $columns; $c++) {
+                    if (isset($cells[$r][$c])) {
+                        continue;
+                    }
+                    foreach ([[0, -1], [0, 1], [-1, 0], [1, 0]] as [$dr, $dc]) {
+                        $name = $cells[$r + $dr][$c + $dc] ?? null;
+                        if ($name === null) {
+                            continue;
+                        }
+                        $t = $tiles[$name];
+                        $grow = $dr === 0
+                            ? ['row' => $t['row'], 'col' => $c, 'w' => 1, 'h' => $t['h']]
+                            : ['row' => $r, 'col' => $t['col'], 'w' => $t['w'], 'h' => 1];
+                        if (!$free($grow['row'], $grow['col'], $grow['w'], $grow['h'])) {
+                            continue;
+                        }
+                        $take($name, $grow['row'], $grow['col'], $grow['w'], $grow['h']);
+                        $tiles[$name] = $dr === 0
+                            ? ['col' => min($t['col'], $c), 'row' => $t['row'], 'w' => $t['w'] + 1, 'h' => $t['h']]
+                            : ['col' => $t['col'], 'row' => min($t['row'], $r), 'w' => $t['w'], 'h' => $t['h'] + 1];
+                        $changed = true;
+                        break;
+                    }
+                }
+            }
+        } while ($changed);
+        if (isset($tiles['news']) && $tiles['news']['w'] === $columns && $tiles['news']['row'] + $tiles['news']['h'] - 1 === $rows) {
+            $tiles['news']['h'] = 1;
+        }
+
+        return $tiles;
     }
 
     /**
