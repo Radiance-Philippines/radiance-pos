@@ -3,7 +3,7 @@
  * The Radiance page (RadOSPOS views/partial/header.php + footer.php, same structure and classes, so the built
  * Radiance CSS draws it exactly as on OSPOS): the top bar (clock, dark mode, the signed-in employee's Profile,
  * My Remittance, Notice, Logout, the shop's name), the module menu (the shop's grants, home or office group), the
- * page, the aurora footer, and the slide-over dialog the top bar's buttons open (once per page).
+ * page, the aurora footer, the back-to-top button, and the slide-over dialog the top bar's buttons open (once per page).
  * HTMX sends this session's CSRF token on every request (hx-headers on <body>; modules/guard checks it).
  */
 $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_name'] ?? ''));
@@ -157,6 +157,36 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     </div>
 
     <?php require __DIR__ . '/footer.php'; ?>
+
+    <?php // long pages (RadOSPOS partial/footer.php, owner 2026-10-21: "for long pages add a back to top"): appears after about one screen of scrolling ?>
+    <button type="button" class="radiance-to-top" data-to-top aria-label="<?php echo rpos_t('radiance_back_to_top'); ?>" title="<?php echo rpos_t('radiance_back_to_top'); ?>" tabindex="-1">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+    </button>
+    <script>
+    (function () {
+        var button = document.querySelector('[data-to-top]');
+        var footer = document.getElementById('footer');
+        var footerInView = false;
+        var update = function () {
+            // hidden once the footer shows: at the end of a page the form's own Submit sits at the bottom right
+            var on = window.scrollY > Math.max(600, window.innerHeight) && !footerInView;
+            button.classList.toggle('is-visible', on);
+            button.tabIndex = on ? 0 : -1;
+        };
+        if (footer && 'IntersectionObserver' in window) {
+            new IntersectionObserver(function (entries) {
+                footerInView = entries[0].isIntersecting;
+                update();
+            }).observe(footer);
+        }
+        window.addEventListener('scroll', update, { passive: true });
+        update();
+        button.addEventListener('click', function () {
+            var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+        });
+    })();
+    </script>
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
 </body>
