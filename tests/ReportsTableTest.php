@@ -169,6 +169,7 @@ final class ReportsTableTest extends TestCase
             $this->assertStringContainsString('<li role="menuitem" data-type="' . $type . '"><a href="http://shop.test/demo/reports/export/' . $type . '" data-rpos-export="http://shop.test/demo/reports/export/' . $type . '">' . $label . '</a></li>', $html);
         }
         $this->assertStringContainsString('data-rpos-report-print="http://shop.test/demo/reports/export/pdf">PDF</a>', $html);
+        $this->assertStringContainsString('aria-label="Export" data-toggle="dropdown" type="button" title="Export data"', $html, 'bootstrap-table export\'s own English, as RadOSPOS shows it in every language');
         $this->assertStringContainsString('<input type="hidden" name="sorts" id="report_test-sorts" value="sale_time:desc">', $html);
         $this->assertMatchesRegularExpression('#<th class="" data-field="sale_time" data-col="sale_time" aria-sort="descending"><div class="th-inner sortable both desc" role="button"#', $html);
         $this->assertStringContainsString('<div class="th-inner">Payment Type</div>', $html, 'not sortable');

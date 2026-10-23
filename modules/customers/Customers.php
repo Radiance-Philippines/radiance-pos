@@ -215,7 +215,6 @@ class Customers extends Persons
                 'title' => \Radiance\Lang::line('common_total_spent'),
                 'sortable' => false,
                 'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) ($r['total'] ?? 0))),
-                'csv' => static fn (array $r): string => \Radiance\Money::to_decimal((int) ($r['total'] ?? 0), 2),
             ],
         ]);
         $store = $this->store();

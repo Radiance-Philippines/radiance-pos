@@ -146,27 +146,24 @@ class Expenses extends Office_screen
         $text = static fn (string $field): callable => $dash(static fn (array $r): string => rpos_e((string) ($r[$field] ?? '')));
         $money = fn (string $field): array => [
             'value' => fn (array $r): string => $total($r) ? '<b>' . rpos_e($this->currency((int) $r[$field])) . '</b>' : ($r[$field] === null ? '' : rpos_e($this->currency((int) $r[$field]))),
-            'csv' => fn (array $r): string => $r[$field] === null ? '' : $this->amount_csv((int) $r[$field]),
         ];
 
         return $this->table->define([
             'id' => 'expenses',
             'url' => rpos_url('expenses/search'),
-            'export_url' => rpos_url('expenses/export'),
             'export_name' => 'expenses',
             'query' => $this->table->query(Expenses_list::spec($filters)),
             'key' => 'expense_id',
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('expenses_no_expenses_to_display'),
-            // the page's Total row under the expenses (get_expenses_data_last_row), not in the export
-            'prepare' => fn (array $rows): array => $this->exporting || $rows === [] ? $rows : array_merge($rows, [['expense_id' => '-', '_total' => true] + Expenses_list::page_totals($rows)]),
+            // the page's Total row under the expenses (get_expenses_data_last_row); the export takes it too, as RadOSPOS's
+            'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['expense_id' => '-', '_total' => true] + Expenses_list::page_totals($rows)]),
             'columns' => [
                 'expense_id' => ['title' => $L('expenses_expense_id'), 'value' => static fn (array $r): string => $total($r) ? '-' : (string) (int) $r['expense_id']],
                 'date' => [
                     'title' => $L('expenses_date'),
                     'value' => static fn (array $r): string => $total($r) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(Office_rules::show_datetime($r['date'], $format)),
-                    'csv' => static fn (array $r): string => Office_rules::show_datetime($r['date'], $format),
                 ],
                 'supplier_name' => ['title' => $L('expenses_supplier_name'), 'value' => $text('supplier_name')],
                 'supplier_tax_code' => ['title' => $L('expenses_supplier_tax_code'), 'value' => $text('supplier_tax_code')],
@@ -178,7 +175,6 @@ class Expenses extends Office_screen
                 'created_by' => [
                     'title' => $L('expenses_employee'),
                     'value' => $dash(static fn (array $r): string => rpos_e(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''))),
-                    'csv' => static fn (array $r): string => ($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? ''),
                 ],
                 'edit' => [
                     'title' => '',

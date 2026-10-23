@@ -223,7 +223,11 @@ final class Report_page
         if ($limit !== -1 && $limit < 1536 * 1048576 && function_exists('ini_set')) {
             @ini_set('memory_limit', '1536M');
         }
-        register_shutdown_function(static function (): void {
+        // room for the page below: at the limit the last allocation fails wherever it falls, so the handler starts by
+        // giving back memory kept for it (inside PHP's own chunks, so the page's small strings fit without a new one)
+        $reserve = str_repeat("\0", 256 * 1024);
+        register_shutdown_function(static function () use (&$reserve): void {
+            $reserve = null;
             $error = error_get_last();
             if ($error === null || !in_array($error['type'], [E_ERROR, E_CORE_ERROR], true) || !str_contains((string) $error['message'], 'memory size')) {
                 return;
@@ -528,7 +532,11 @@ final class Report_page
             }
         })();
 
-        return [$titles, $lines];
+        // a report without rows exports bootstrap-table's message row, as RadOSPOS; a detailed report's message cell was
+        // dropped there with the detail column (a row of empty cells), so it exports no row here
+        $no_rows = $rows === [] && ($this->def['view'] ?? '') !== 'details' ? Lang::line('reports_no_reports_to_display') : null;
+
+        return [$titles, $lines, $no_rows];
     }
 
     /** @return list<array<string, mixed>> */

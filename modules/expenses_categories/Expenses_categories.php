@@ -116,7 +116,6 @@ class Expenses_categories extends Office_screen
         return $this->table->define([
             'id' => 'expenses_categories',
             'url' => rpos_url('expenses_categories/search'),
-            'export_url' => rpos_url('expenses_categories/export'),
             'export_name' => 'expenses_categories',
             'query' => $query,
             'key' => 'expense_category_id',

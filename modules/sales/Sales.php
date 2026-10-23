@@ -53,8 +53,6 @@ class Sales extends Trongate
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
-    /** the Daily Sales export runs: no Total row */
-    private bool $exporting = false;
 
     // =========================================================================================================
     // Pages
@@ -108,13 +106,6 @@ class Sales extends Trongate
     {
         $this->open_takings();
         $this->takings_rows($_GET);
-    }
-
-    public function export(): void
-    {
-        $this->open_takings();
-        $this->exporting = true;
-        $this->takings_list($_GET)->csv($this->db, $_GET);
     }
 
     /** sales/edit/<id>: the Update dialog (RadOSPOS views/sales/form.php) */
@@ -713,10 +704,9 @@ class Sales extends Trongate
         $L = static fn (string $key): string => Lang::line($key);
         $e4 = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 4);
         $cents = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 2);
-        // the cell as RadOSPOS shows it (to_currency: empty for none); the export as a plain amount
+        // the cell as RadOSPOS shows it (to_currency: empty for none)
         $money = static fn (string $key, callable $num): array => [
             'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_e($display->currency($num($r[$key]) ?? Num::zero())) . '</b>' : rpos_e(($n = $num($r[$key])) === null ? '' : $display->currency($n)),
-            'csv' => static fn (array $r): string => ($n = $num($r[$key])) === null ? '' : $n->round(max(0, min(2, (int) AppConfig::get('currency_decimals', '2'))), Num::HALF_EVEN)->text(max(0, min(2, (int) AppConfig::get('currency_decimals', '2')))),
         ];
         $dash = static fn (callable $cell): callable => static fn (array $r): string => !empty($r['_total']) ? '-' : $cell($r);
         $columns = [
@@ -724,7 +714,6 @@ class Sales extends Trongate
             'sale_time' => [
                 'title' => $L('sales_sale_time'),
                 'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(date($format, strtotime((string) $r['sale_time']) ?: 0)),
-                'csv' => static fn (array $r): string => date($format, strtotime((string) $r['sale_time']) ?: 0),
             ],
             'customer_name' => ['title' => $L('customers_customer'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['customer_name'] ?? '')))],
             'amount_due' => ['title' => $L('sales_amount_due')] + $money('amount_due_e4', $e4),
@@ -734,25 +723,25 @@ class Sales extends Trongate
         ];
         if ($invoices) {
             $columns['invoice_number'] = ['title' => $L('sales_invoice_number'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['invoice_number'] ?? '')))];
-            $columns['invoice'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
+            // headed by a no-break space, as RadOSPOS's '&nbsp' title (the export reads it: JSON writes 0 for it)
+            $columns['invoice'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
                 : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
         }
-        $columns['receipt'] = ['title' => '', 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
+        $columns['receipt'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
         $buttons = ['submit' => $L('common_submit')] + ($deleted ? ['restore' => $L('common_restore')] : ['delete' => $L('common_delete')]);
         $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('sales_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons))];
 
         return $this->table->define([
             'id' => 'sales',
             'url' => rpos_url('sales/search'),
-            'export_url' => rpos_url('sales/export'),
             'export_name' => 'sales',
             'query' => $this->table->query(Sales_list::spec($filters, (int) AppConfig::get('currency_decimals', '2'))),
             'key' => 'sale_id',
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('sales_no_sales_to_display'),
-            // the page's Total row under the sales (get_sale_data_last_row), not in the export
-            'prepare' => fn (array $rows): array => $this->exporting || $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
+            // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's
+            'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
             'columns' => $columns,
             'card_line' => static function (array $r) use ($display, $e4): string {
                 if (!empty($r['_total'])) {

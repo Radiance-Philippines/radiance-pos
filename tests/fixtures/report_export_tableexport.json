@@ -1,0 +1,289 @@
+{
+ "_source": "RadOSPOS public/bower_components: jquery 2.1.4, tableExport.jquery.plugin 1.10.22, run in Chrome on the report table these headings and cells make (scratch tool report-fixture.mjs); CSV as the plugin writes it, without the BOM radiance-pos adds",
+ "cases": {
+  "cells": {
+   "titles": [
+    "Date",
+    "Sold To",
+    "Total",
+    "We`ird, \"title\""
+   ],
+   "rows": [
+    [
+     "03/31/2025",
+     "A & B",
+     "₱1,635.00",
+     "8"
+    ],
+    [
+     "03/29/2025",
+     "O'Neil & \"Sons\" <b>",
+     "-₱3.00",
+     "1,234"
+    ],
+    [
+     "5\"",
+     "tab\there",
+     "trailing\t",
+     " lead"
+    ],
+    [
+     "-6",
+     "+63",
+     "=1+1",
+     "@x"
+    ],
+    [
+     "0x1A",
+     "12%",
+     "",
+     " "
+    ],
+    [
+     "multi\nline",
+     "a\r\nb",
+     "nb sp",
+     "soft­hy"
+    ],
+    [
+     "1e3",
+     "00123",
+     "9007199254740993",
+     "123456789012345678901"
+    ],
+    [
+     "0.000001",
+     "1e-7",
+     "Infinity",
+     "a,b"
+    ],
+    [
+     "x'y",
+     "back`tick",
+     "&lt;",
+     "<br>"
+    ],
+    [
+     "1.50",
+     "-0",
+     ".5",
+     "5."
+    ],
+    [
+     " ",
+     "\n",
+     "-",
+     "12.0000"
+    ],
+    [
+     "a\rb",
+     "0b101",
+     "0o17",
+     "1e400"
+    ]
+   ],
+   "message": null,
+   "files": {
+    "json": {
+     "name": "tableExport.json",
+     "text": "{\"header\":[[\"Date\",\"Sold To\",\"Total\",\"We`ird, \\\"title\\\"\"]],\"data\":[{\"Date\":\"03/31/2025\",\"Sold To\":\"A & B\",\"Total\":\"₱1,635.00\",\"We`ird, \\\"title\\\"\":8},{\"Date\":\"03/29/2025\",\"Sold To\":\"O'Neil & \\\"Sons\\\" <b>\",\"Total\":\"-₱3.00\",\"We`ird, \\\"title\\\"\":1234},{\"Date\":\"5\\\"\",\"Sold To\":\"tab\\there\",\"Total\":\"trailing\",\"We`ird, \\\"title\\\"\":\"lead\"},{\"Date\":-6,\"Sold To\":63,\"Total\":\"=1+1\",\"We`ird, \\\"title\\\"\":\"@x\"},{\"Date\":26,\"Sold To\":\"12%\",\"Total\":\"\",\"We`ird, \\\"title\\\"\":0},{\"Date\":\"multi line\",\"Sold To\":\"a b\",\"Total\":\"nb sp\",\"We`ird, \\\"title\\\"\":\"softhy\"},{\"Date\":1000,\"Sold To\":123,\"Total\":9007199254740992,\"We`ird, \\\"title\\\"\":123456789012345680000},{\"Date\":0.000001,\"Sold To\":1e-7,\"Total\":\"Infinity\",\"We`ird, \\\"title\\\"\":\"a,b\"},{\"Date\":\"x'y\",\"Sold To\":\"back`tick\",\"Total\":\"&lt;\",\"We`ird, \\\"title\\\"\":\"<br>\"},{\"Date\":1.5,\"Sold To\":0,\"Total\":0.5,\"We`ird, \\\"title\\\"\":5},{\"Date\":0,\"Sold To\":0,\"Total\":\"-\",\"We`ird, \\\"title\\\"\":12},{\"Date\":\"a b\",\"Sold To\":5,\"Total\":15,\"We`ird, \\\"title\\\"\":\"1e400\"}]}"
+    },
+    "xml": {
+     "name": "tableExport.xml",
+     "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><tabledata><fields><field>Date</field><field>Sold To</field><field>Total</field><field>We`ird, \"title\"</field></fields><data><row id=\"1\"><column-1>03/31/2025</column-1><column-2>A & B</column-2><column-3>₱1,635.00</column-3><column-4>8</column-4></row><row id=\"2\"><column-1>03/29/2025</column-1><column-2>O'Neil & \"Sons\" <b></column-2><column-3>-₱3.00</column-3><column-4>1,234</column-4></row><row id=\"3\"><column-1>5\"</column-1><column-2>tab\there</column-2><column-3>trailing</column-3><column-4>lead</column-4></row><row id=\"4\"><column-1>-6</column-1><column-2>+63</column-2><column-3>=1+1</column-3><column-4>@x</column-4></row><row id=\"5\"><column-1>0x1A</column-1><column-2>12%</column-2><column-3></column-3><column-4></column-4></row><row id=\"6\"><column-1>multi line</column-1><column-2>a b</column-2><column-3>nb sp</column-3><column-4>softhy</column-4></row><row id=\"7\"><column-1>1e3</column-1><column-2>00123</column-2><column-3>9007199254740993</column-3><column-4>123456789012345678901</column-4></row><row id=\"8\"><column-1>0.000001</column-1><column-2>1e-7</column-2><column-3>Infinity</column-3><column-4>a,b</column-4></row><row id=\"9\"><column-1>x'y</column-1><column-2>back`tick</column-2><column-3>&lt;</column-3><column-4><br></column-4></row><row id=\"10\"><column-1>1.50</column-1><column-2>-0</column-2><column-3>.5</column-3><column-4>5.</column-4></row><row id=\"11\"><column-1></column-1><column-2></column-2><column-3>-</column-3><column-4>12.0000</column-4></row><row id=\"12\"><column-1>a b</column-1><column-2>0b101</column-2><column-3>0o17</column-3><column-4>1e400</column-4></row></data></tabledata>"
+    },
+    "csv": {
+     "name": "tableExport.csv",
+     "text": "Date,\"Sold To\",Total,\"We`ird, \"\"title\"\"\"\n03/31/2025,\"A & B\",\"₱1,635.00\",8\n03/29/2025,\"O'Neil & \"\"Sons\"\" <b>\",'-₱3.00,\"1,234\"\n5\"\",tab\there,trailing,lead\n'-6,'+63,'=1+1,'@x\n0x1A,12%,,\n\"multi line\",\"a b\",\"nb sp\",softhy\n1e3,00123,9007199254740993,123456789012345678901\n0.000001,1e-7,Infinity,\"a,b\"\nx'y,back`tick,&lt;,<br>\n1.50,'-0,.5,5.\n,,'-,12.0000\n\"a b\",0b101,0o17,1e400\n"
+    },
+    "txt": {
+     "name": "tableExport.txt",
+     "text": "Date,\"Sold To\",Total,\"We`ird, \"\"title\"\"\"\n03/31/2025,\"A & B\",\"₱1,635.00\",8\n03/29/2025,\"O'Neil & \"\"Sons\"\" <b>\",'-₱3.00,\"1,234\"\n5\"\",tab\there,trailing,lead\n'-6,'+63,'=1+1,'@x\n0x1A,12%,,\n\"multi line\",\"a b\",\"nb sp\",softhy\n1e3,00123,9007199254740993,123456789012345678901\n0.000001,1e-7,Infinity,\"a,b\"\nx'y,back`tick,&lt;,<br>\n1.50,'-0,.5,5.\n,,'-,12.0000\n\"a b\",0b101,0o17,1e400\n"
+    },
+    "sql": {
+     "name": "tableExport.sql",
+     "text": "INSERT INTO `Table` (`Date`,`Sold To`,`Total`,`We``ird, \"title\"`) VALUES ('03/31/2025','A & B','₱1,635.00','8'),('03/29/2025','O''Neil & \"Sons\" <b>','-₱3.00','1,234'),('5\"','tab\there','trailing','lead'),('-6','+63','=1+1','@x'),('0x1A','12%','',''),('multi line','a b','nb sp','softhy'),('1e3','00123','9007199254740993','123456789012345678901'),('0.000001','1e-7','Infinity','a,b'),('x''y','back`tick','&lt;','<br>'),('1.50','-0','.5','5.'),('','','-','12.0000'),('a b','0b101','0o17','1e400');"
+    },
+    "excel": {
+     "name": "tableExport.xls",
+     "text": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\"><meta http-equiv=\"content-type\" content=\"application/vnd.ms-excel; charset=UTF-8\"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Table</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class=\"Section1\"><table><thead><tr><th>Date</th><th>Sold To</th><th>Total</th><th>We`ird, \"title\"</th></tr></thead><tbody><tr><td>03/31/2025</td><td>A & B</td><td>₱1,635.00</td><td>8</td></tr><tr><td>03/29/2025</td><td>O'Neil & \"Sons\" <b></td><td>'-₱3.00</td><td>1,234</td></tr><tr><td>5\"</td><td>tab\there</td><td>trailing</td><td>lead</td></tr><tr><td>'-6</td><td>'+63</td><td>'=1+1</td><td>'@x</td></tr><tr><td>0x1A</td><td>12%</td><td></td><td></td></tr><tr><td>multi line</td><td>a b</td><td>nb sp</td><td>softhy</td></tr><tr><td>1e3</td><td>00123</td><td>9007199254740993</td><td>123456789012345678901</td></tr><tr><td>0.000001</td><td>1e-7</td><td>Infinity</td><td>a,b</td></tr><tr><td>x'y</td><td>back`tick</td><td>&lt;</td><td><br></td></tr><tr><td>1.50</td><td>'-0</td><td>.5</td><td>5.</td></tr><tr><td></td><td></td><td>'-</td><td>12.0000</td></tr><tr><td>a b</td><td>0b101</td><td>0o17</td><td>1e400</td></tr></tbody></table></div></body></html>"
+    }
+   }
+  },
+  "one_column": {
+   "titles": [
+    "Only"
+   ],
+   "rows": [
+    [
+     ""
+    ],
+    [
+     "x"
+    ],
+    [
+     "  "
+    ],
+    [
+     ""
+    ]
+   ],
+   "message": null,
+   "files": {
+    "json": {
+     "name": "tableExport.json",
+     "text": "{\"header\":[[\"Only\"]],\"data\":[{\"Only\":\"\"},{\"Only\":\"x\"},{\"Only\":0},{\"Only\":\"\"}]}"
+    },
+    "xml": {
+     "name": "tableExport.xml",
+     "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><tabledata><fields><field>Only</field></fields><data><row id=\"1\"><column-1>x</column-1></row></data></tabledata>"
+    },
+    "csv": {
+     "name": "tableExport.csv",
+     "text": "Only\nx\n"
+    },
+    "txt": {
+     "name": "tableExport.txt",
+     "text": "Only\nx\n"
+    },
+    "sql": {
+     "name": "tableExport.sql",
+     "text": "INSERT INTO `Table` (`Only`) VALUES ('x');"
+    },
+    "excel": {
+     "name": "tableExport.xls",
+     "text": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\"><meta http-equiv=\"content-type\" content=\"application/vnd.ms-excel; charset=UTF-8\"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Table</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class=\"Section1\"><table><thead><tr><th>Only</th></tr></thead><tbody><tr><td></td></tr><tr><td>x</td></tr><tr><td></td></tr><tr><td></td></tr></tbody></table></div></body></html>"
+    }
+   }
+  },
+  "keys": {
+   "titles": [
+    "B",
+    "2",
+    "A",
+    "2",
+    "10",
+    " ",
+    "1.50",
+    ""
+   ],
+   "rows": [
+    [
+     "1",
+     "2",
+     "3",
+     "4",
+     "5",
+     "6",
+     "7",
+     "8"
+    ],
+    [
+     "a",
+     "b",
+     "c",
+     "d",
+     "e",
+     "f",
+     "g",
+     "h"
+    ]
+   ],
+   "message": null,
+   "files": {
+    "json": {
+     "name": "tableExport.json",
+     "text": "{\"header\":[[\"B\",2,\"A\",2,10,0,1.5,\"\"]],\"data\":[{\"0\":6,\"2\":4,\"10\":5,\"B\":1,\"A\":3,\"1.5\":7,\"\":8},{\"0\":\"f\",\"2\":\"d\",\"10\":\"e\",\"B\":\"a\",\"A\":\"c\",\"1.5\":\"g\",\"\":\"h\"}]}"
+    },
+    "xml": {
+     "name": "tableExport.xml",
+     "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><tabledata><fields><field>B</field><field>2</field><field>A</field><field>2</field><field>10</field><field></field><field>1.50</field><field></field></fields><data><row id=\"1\"><column-1>1</column-1><column-2>2</column-2><column-3>3</column-3><column-4>4</column-4><column-5>5</column-5><column-6>6</column-6><column-7>7</column-7><column-8>8</column-8></row><row id=\"2\"><column-1>a</column-1><column-2>b</column-2><column-3>c</column-3><column-4>d</column-4><column-5>e</column-5><column-6>f</column-6><column-7>g</column-7><column-8>h</column-8></row></data></tabledata>"
+    },
+    "csv": {
+     "name": "tableExport.csv",
+     "text": "B,2,A,2,10,,1.50,\n1,2,3,4,5,6,7,8\na,b,c,d,e,f,g,h\n"
+    },
+    "txt": {
+     "name": "tableExport.txt",
+     "text": "B,2,A,2,10,,1.50,\n1,2,3,4,5,6,7,8\na,b,c,d,e,f,g,h\n"
+    },
+    "sql": {
+     "name": "tableExport.sql",
+     "text": "INSERT INTO `Table` (`B`,`2`,`A`,`2`,`10`,``,`1.50`,``) VALUES ('1','2','3','4','5','6','7','8'),('a','b','c','d','e','f','g','h');"
+    },
+    "excel": {
+     "name": "tableExport.xls",
+     "text": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\"><meta http-equiv=\"content-type\" content=\"application/vnd.ms-excel; charset=UTF-8\"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Table</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class=\"Section1\"><table><thead><tr><th>B</th><th>2</th><th>A</th><th>2</th><th>10</th><th></th><th>1.50</th><th></th></tr></thead><tbody><tr><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td><td>6</td><td>7</td><td>8</td></tr><tr><td>a</td><td>b</td><td>c</td><td>d</td><td>e</td><td>f</td><td>g</td><td>h</td></tr></tbody></table></div></body></html>"
+    }
+   }
+  },
+  "empty": {
+   "titles": [
+    "Date",
+    "Transactions",
+    "Total"
+   ],
+   "rows": [],
+   "message": "No Items to display.",
+   "files": {
+    "json": {
+     "name": "tableExport.json",
+     "text": "{\"header\":[[\"Date\",\"Transactions\",\"Total\"]],\"data\":[{\"Date\":\"No Items to display.\",\"Transactions\":\"\",\"Total\":\"\"}]}"
+    },
+    "xml": {
+     "name": "tableExport.xml",
+     "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><tabledata><fields><field>Date</field><field>Transactions</field><field>Total</field></fields><data><row id=\"1\"><column-1>No Items to display.</column-1><column-2></column-2><column-3></column-3></row></data></tabledata>"
+    },
+    "csv": {
+     "name": "tableExport.csv",
+     "text": "Date,Transactions,Total\n\"No Items to display.\",,\n"
+    },
+    "txt": {
+     "name": "tableExport.txt",
+     "text": "Date,Transactions,Total\n\"No Items to display.\",,\n"
+    },
+    "sql": {
+     "name": "tableExport.sql",
+     "text": "INSERT INTO `Table` (`Date`,`Transactions`,`Total`) VALUES ('No Items to display.','','');"
+    },
+    "excel": {
+     "name": "tableExport.xls",
+     "text": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\"><meta http-equiv=\"content-type\" content=\"application/vnd.ms-excel; charset=UTF-8\"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Table</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class=\"Section1\"><table><thead><tr><th>Date</th><th>Transactions</th><th>Total</th></tr></thead><tbody><tr><td colspan=\"3\">No Items to display.</td></tr></tbody></table></div></body></html>"
+    }
+   }
+  },
+  "empty_one": {
+   "titles": [
+    "Date"
+   ],
+   "rows": [],
+   "message": "-guarded message",
+   "files": {
+    "json": {
+     "name": "tableExport.json",
+     "text": "{\"header\":[[\"Date\"]],\"data\":[{\"Date\":\"-guarded message\"}]}"
+    },
+    "xml": {
+     "name": "tableExport.xml",
+     "text": "<?xml version=\"1.0\" encoding=\"utf-8\"?><tabledata><fields><field>Date</field></fields><data><row id=\"1\"><column-1>-guarded message</column-1></row></data></tabledata>"
+    },
+    "csv": {
+     "name": "tableExport.csv",
+     "text": "Date\n\"'-guarded message\"\n"
+    },
+    "txt": {
+     "name": "tableExport.txt",
+     "text": "Date\n\"'-guarded message\"\n"
+    },
+    "sql": {
+     "name": "tableExport.sql",
+     "text": "INSERT INTO `Table` (`Date`) VALUES ('-guarded message');"
+    },
+    "excel": {
+     "name": "tableExport.xls",
+     "text": "<html xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\" xmlns=\"http://www.w3.org/TR/REC-html40\"><meta http-equiv=\"content-type\" content=\"application/vnd.ms-excel; charset=UTF-8\"><head><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Table</x:Name><x:WorksheetOptions><x:DisplayGridlines/></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>@page { size:portrait; mso-page-orientation:portrait; }@page Section1 {size:595.28pt 841.89pt; margin:1.0in 1.25in 1.0in 1.25in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section1 {page:Section1;}@page Section2 {size:841.89pt 595.28pt;mso-page-orientation:portrait;margin:1.25in 1.0in 1.25in 1.0in;mso-header-margin:.5in;mso-footer-margin:.5in;mso-paper-source:0;}div.Section2 {page:Section2;}br {mso-data-placement:same-cell;}</style></head><body><div class=\"Section1\"><table><thead><tr><th>Date</th></tr></thead><tbody><tr><td colspan=\"1\">'-guarded message</td></tr></tbody></table></div></body></html>"
+    }
+   }
+  }
+ }
+}

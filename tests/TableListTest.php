@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/table/Table_list.php: bootstrap-table's page links, the markup RadOSPOS's CSS draws (classes, sort arrows,
- * "Showing 1 to 25 of N rows"), escaping, and the CSV export's formula guard.
+ * "Showing 1 to 25 of N rows"), escaping and the export menu.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -58,7 +58,7 @@ final class TableListTest extends TestCase
         return new Table_list([
             'id' => 'products',
             'url' => 'http://shop.test/demo/products/search',
-            'export_url' => 'http://shop.test/demo/products/export',
+            'export_name' => 'products',
             'query' => $query,
             'key' => 'id',
             'page_size' => 25,
@@ -161,13 +161,64 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('hx-trigger="input changed delay:300ms"', $html, 'one request per typed burst');
         $this->assertStringContainsString('<input type="checkbox" data-field="name" data-rpos-local="1" value="2" checked="checked"> <span>Name</span>', $html);
         $this->assertStringNotContainsString('data-field="edit" data-rpos-local', $html, 'actions are not in the column chooser');
-        $this->assertStringContainsString('data-rpos-export="http://shop.test/demo/products/export"', $html);
+        $this->assertStringContainsString('<div class="export btn-group" data-rpos-export-name="products">', $html);
     }
 
-    public function test_csv_cells_that_would_run_as_formulas_are_quoted(): void
+    public function test_the_export_menu_is_bootstrap_table_exports_as_radospos_sets_it(): void
     {
-        $this->assertSame(["'=HYPERLINK(\"x\")", "'+1", "'@SUM(A1)", '-2', '-12.50', '1,234.50', 'Biogesic', ''], Table_list::csv_safe(['=HYPERLINK("x")', '+1', '@SUM(A1)', '-2', '-12.50', '1,234.50', 'Biogesic', '']));
-        $this->assertSame(["'-cmd"], Table_list::csv_safe(['-cmd']));
+        $html = $this->list()->render('', $this->fetched([], [], 0));
+        $this->assertMatchesRegularExpression('#<div class="export btn-group" data-rpos-export-name="products">\s*<button class="btn btn-default btn-sm dropdown-toggle" aria-label="Export" data-toggle="dropdown" type="button" title="Export data"#', $html);
+        preg_match_all('#<li role="menuitem" data-type="([a-z]+)"><a href="\#" data-rpos-export-type="\1">([^<]+)</a></li>#', $html, $items);
+        $this->assertSame(['json', 'xml', 'csv', 'txt', 'sql', 'excel', 'pdf'], $items[1], 'manage_tables.js exportTypes, in its order');
+        $this->assertSame(['JSON', 'XML', 'CSV', 'TXT', 'SQL', 'MS-Excel', 'PDF'], $items[2], 'the extension\'s TYPE_NAME');
+        $this->assertStringNotContainsString('data-rpos-export=', $html, 'made in the browser from the page on screen, no server file');
+        $this->assertSame(array_combine($items[1], $items[2]), Table_list::EXPORT_TYPES);
+    }
+
+    public function test_the_export_wording_is_the_same_english_in_both_languages(): void
+    {
+        // RadOSPOS shows bootstrap-table export's own "Export data" / "Export": its locale has no formatExport
+        foreach (['en-US', 'tl-PH'] as $code) {
+            $lang = [];
+            include __DIR__ . '/../language/' . $code . '/rpos_table_lang.php';
+            $this->assertSame('Export data', $lang['rpos_table_export_data'], $code);
+            $this->assertSame('Export', $lang['rpos_table_export'], $code);
+        }
+    }
+
+    public function test_a_heading_of_a_no_break_space_is_an_action_column(): void
+    {
+        // Daily Sales' invoice and receipt columns: RadOSPOS's '&nbsp' titles, which the export reads (JSON: 0)
+        $list = new Table_list([
+            'id' => 'sales',
+            'query' => new Table_query(['from' => '{sales} s', 'sortable' => ['id' => 's.id'], 'default_sort' => ['id', 'asc']]),
+            'columns' => ['id' => ['title' => 'ID'], 'receipt' => ['title' => "\u{00A0}", 'action' => true, 'value' => static fn (array $r): string => '']],
+        ]);
+        $html = $list->render('', $this->fetched([], [['id' => 1]], 1));
+        $this->assertStringContainsString('data-field="receipt" data-col="receipt"><div class="th-inner">' . "\u{00A0}" . '</div>', $html);
+        $this->assertStringNotContainsString('data-field="receipt" data-rpos-local', $html, 'not in the column chooser');
+        $this->assertStringContainsString('<td class="print_hide" data-col="receipt" data-card="action">', $html);
+    }
+
+    public function test_the_layout_loads_the_export_and_names_its_pdf_libraries(): void
+    {
+        $layout = (string) file_get_contents(__DIR__ . '/../modules/templates/views/radiance.php');
+        $this->assertStringContainsString('<script src="<?php echo rpos_asset(\'js/rpos-export.js\'); ?>" defer data-jspdf="<?php echo rpos_asset(\'js/lib/jspdf.min.js\'); ?>" data-autotable="<?php echo rpos_asset(\'js/lib/jspdf.plugin.autotable.js\'); ?>"></script>', $layout);
+        $this->assertFileExists(__DIR__ . '/../public/js/rpos-export.js');
+        // RadOSPOS's own files, byte for byte (bower_components: jspdf 1.3.5 dist/jspdf.min.js, jspdf-autotable 2.0.17)
+        $this->assertSame('60777f13c397e68e4672ac871dab37c47de2eda3fccfc2a632b2f758b3097c86', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.min.js'));
+        $this->assertSame('1c8380c4d64b8615ca952d0241ef49a1d215f08343008cd4e100c6c13bedb1b4', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.plugin.autotable.js'));
+    }
+
+    public function test_a_list_without_an_export_name_has_no_export_menu(): void
+    {
+        $list = new Table_list([
+            'id' => 'plain',
+            'query' => new Table_query(['from' => '{x} x', 'sortable' => ['id' => 'x.id'], 'default_sort' => ['id', 'asc']]),
+            'columns' => ['id' => ['title' => 'ID']],
+        ]);
+        $this->assertStringNotContainsString('class="export btn-group"', $list->render('', $this->fetched([], [], 0)));
+        $this->assertFalse(method_exists(Table_list::class, 'csv'), 'no server file: the export is the page on screen (public/js/rpos-export.js)');
     }
 
     public function test_the_multiselect_names_its_choice(): void

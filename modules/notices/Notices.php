@@ -62,12 +62,6 @@ class Notices extends Trongate
         echo $list->body($list->fetch($this->db(), $_GET), true);
     }
 
-    public function export(): void
-    {
-        $this->open();
-        $this->list($_GET)->csv($this->db(), $_GET);
-    }
-
     /** notices/view/{id}: the notice form; Trongate's own view() is still there for a call with a view name */
     public function view(string $view = '', array $data = [], ?bool $return_as_str = null): ?string
     {
@@ -222,7 +216,6 @@ class Notices extends Trongate
         return $this->table->define([
             'id' => 'notices',
             'url' => rpos_url('notices/search'),
-            'export_url' => rpos_url('notices/export'),
             'export_name' => 'notices',
             'query' => $query,
             'key' => 'notice_id',
@@ -231,12 +224,11 @@ class Notices extends Trongate
             'no_rows' => $L('notices_no_notices_to_display'),
             'columns' => [
                 'notice_id' => ['title' => $L('common_id')],
-                'category' => ['title' => $L('notices_category'), 'value' => static fn (array $r): string => rpos_e($category_label($r)), 'csv' => $category_label],
-                'location' => ['title' => $L('notices_location'), 'value' => static fn (array $r): string => rpos_e($location_label($r)), 'csv' => $location_label],
+                'category' => ['title' => $L('notices_category'), 'value' => static fn (array $r): string => rpos_e($category_label($r))],
+                'location' => ['title' => $L('notices_location'), 'value' => static fn (array $r): string => rpos_e($location_label($r))],
                 'title' => [
                     'title' => $L('notices_title'),
                     'value' => static fn (array $r): string => Notice_html::html((string) $r['title']),
-                    'csv' => static fn (array $r): string => Notice_html::text((string) $r['title']),
                 ],
                 'edit' => [
                     'title' => '',
