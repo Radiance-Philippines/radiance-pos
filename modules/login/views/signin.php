@@ -63,6 +63,20 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <p class="tw-m-0 tw-text-center tw-text-xs tw-font-semibold tw-uppercase tw-tracking-wider tw-text-sky-700"><?php echo rpos_e($company); ?></p>
             <h3 class="tw-m-0 tw-mt-1 tw-text-center tw-text-2xl tw-font-bold tw-tracking-tight tw-text-slate-900"><?php echo rpos_t('login_welcome'); ?></h3>
 
+            <?php
+            // a local test copy (ENV=local and DEV_SIGNIN=user:password in its .env, opened on this computer) shows its
+            // test sign-in and fills it in with one tap; a shop's site (ENV=live) never does (owner, 2026-10-24: "if you
+            // are going to display this locally please allow dev login or atleast show the creds")
+            $rpos_dev = ENV === 'local' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true) ? (string) ($GLOBALS['rpos_env']['DEV_SIGNIN'] ?? '') : '';
+            [$rpos_dev_user, $rpos_dev_pass] = array_pad(explode(':', $rpos_dev, 2), 2, '');
+            ?>
+            <?php if ($rpos_dev_user !== '') : ?>
+              <div class="tw-alert tw-mb-0 tw-mt-4 tw-rounded-xl tw-p-3 tw-alert-info tw-text-sm" role="note">
+                Local test copy: <b><?php echo rpos_e($rpos_dev_user); ?></b> / <b><?php echo rpos_e($rpos_dev_pass); ?></b>
+                <button type="button" class="tw-btn tw-btn-info tw-btn-sm tw-ml-2" onclick="var f=this.form;f.username.value=<?php echo rpos_e(json_encode($rpos_dev_user)); ?>;f.password.value=<?php echo rpos_e(json_encode($rpos_dev_pass)); ?>;f.submit();">Sign in</button>
+              </div>
+            <?php endif; ?>
+
             <?php if (!empty($error)) : ?>
               <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-danger" role="alert"><div class="error"><?php echo rpos_e($error); ?></div></div>
             <?php endif; ?>
