@@ -11,8 +11,9 @@
  *   XML    <tabledata><fields><field>…</field></fields><data><row id="1"><column-1>…</column-1></row></data></tabledata>,
  *          nothing escaped (as RadOSPOS: a & or < in a cell is written as it is)
  *   CSV    comma; quoted when the cell has a comma, a space or a line break; quotes doubled; a cell starting with
- *          = + - @ prefixed with ' (a negative figure too); UTF-8 with a BOM (Excel reads ₱ and ñ: DECISIONS.md)
- *   TXT    the same lines as CSV, plain text, no BOM
+ *          = + - @ prefixed with ' (a negative figure too); UTF-8 with no BOM, as RadOSPOS's and the lists' (owner,
+ *          2026-10-23: drop it to match OSPOS)
+ *   TXT    the same lines as CSV, plain text
  *   SQL    INSERT INTO `Table` (`title`, …) VALUES ('…', …), (…);
  *   MS-Excel  the Excel 2000 HTML workbook (.xls) tableExport made, nothing escaped, cells guarded as in CSV
  *   PDF    the print view (the browser saves it as a PDF; tableExport's jsPDF had no ₱ in its fonts: DECISIONS.md)
@@ -60,7 +61,7 @@ final class Report_export
     {
         $rows = self::or_message($rows, count($titles), $no_rows);
         match ($type) {
-            'csv', 'txt' => self::csv($out, $titles, $rows, $type === 'csv'),
+            'csv', 'txt' => self::csv($out, $titles, $rows),
             'json' => self::json($out, $titles, $rows),
             'xml' => self::xml($out, $titles, $rows),
             'sql' => self::sql($out, $titles, $rows),
@@ -114,7 +115,7 @@ final class Report_export
     }
 
     /** @param resource $out */
-    private static function csv($out, array $titles, iterable $rows, bool $bom): void
+    private static function csv($out, array $titles, iterable $rows): void
     {
         $line = static function (array $cells): string {
             $values = array_map(static function (string $cell): string {
@@ -125,7 +126,6 @@ final class Report_export
 
             return implode(',', $values);
         };
-        fwrite($out, $bom ? "\xEF\xBB\xBF" : '');
         $any = false;
         foreach ((static function () use ($titles, $rows): Generator {
             yield $titles;
