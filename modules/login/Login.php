@@ -2,17 +2,24 @@
 /**
  * Signing in and out with the shop's OSPOS employees (core/Auth.php has the rules).
  *   GET  login          the sign-in page (RadOSPOS views/login.php: radianceph.com's news beside one portrait card)
- *   POST login/submit   username + password (+ reCAPTCHA when the shop turned it on)
+ *   POST login/submit   username + password (+ reCAPTCHA when the shop turned it on); refused, it goes back to the
+ *                       sign-in page with the message once and both fields empty, as OSPOS's page after a failed
+ *                       sign-in (its form posts to login itself)
  *   POST login/logout   signs out (a POST with the CSRF token, never a link)
  */
 class Login extends Trongate
 {
+    /** the refusal shown once by the next sign-in page */
+    private const FLASH = 'rpos_login_error';
+
     public function index(): void
     {
         if (!empty($_SESSION['rpos_person_id'])) {
             redirect(BASE_URL);
         }
-        $this->page();
+        $error = isset($_SESSION[self::FLASH]) && is_string($_SESSION[self::FLASH]) ? $_SESSION[self::FLASH] : '';
+        unset($_SESSION[self::FLASH]);
+        $this->page(['error' => $error]);
     }
 
     public function submit(): void
@@ -29,11 +36,8 @@ class Login extends Trongate
             (string) ($_POST['g-recaptcha-response'] ?? '')
         );
         if ($result !== \Radiance\Auth::OK) {
-            http_response_code(422);
-            $message = $result === \Radiance\Auth::UNPAID ? \Radiance\Lang::line('rpos_radiance_unpaid') : \Radiance\Lang::line($result);
-            $this->page(['error' => $message, 'username' => $username]);
-
-            return;
+            $_SESSION[self::FLASH] = $result === \Radiance\Auth::UNPAID ? \Radiance\Lang::line('rpos_radiance_unpaid') : \Radiance\Lang::line($result);
+            redirect(BASE_URL . 'login');
         }
         session_regenerate_id(true); // a new session id once signed in: an id seen before signing in is worthless
         $_SESSION['rpos_person_id'] = $person_id;

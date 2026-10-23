@@ -199,7 +199,7 @@ class Reports extends Trongate
         return ['report' => $parts[1], 'segments' => array_slice($parts, 2)];
     }
 
-    /** The Reports module grant (Secure_Controller('reports')), the wording, the menu group */
+    /** The Reports module grant (Secure_Controller('reports')) and the wording; the menu group stays as it was (only Home and Office set it) */
     private function open(): void
     {
         $this->db = new Db();
@@ -207,7 +207,6 @@ class Reports extends Trongate
         foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports'] as $file) {
             Lang::load($file);
         }
-        $_SESSION['rpos_menu_group'] = 'home';
         if (!Grants::has_module($this->db, $this->person_id, 'reports')) {
             $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports'));
         }

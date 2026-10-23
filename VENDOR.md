@@ -21,6 +21,12 @@
 ## htmx — public/js/lib/htmx.min.js
 - htmx.org **2.0.4** (https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js), BSD-0, sha256 `e209dda5c8235479…`.
 
+## bootstrap-select — public/css/lib/bootstrap-select.min.css
+- bootstrap-select **1.13.18** (SnapAppointments, MIT), `dist/css/bootstrap-select.min.css` exactly as RadOSPOS ships
+  it (`public/bower_components/bootstrap-select`, bundled into its `dist/opensourcepos.min.css`), sha256
+  `a58e1dc9c68f4888…`. Only the CSS: the register pages' pickers are drawn with the plugin's markup by
+  `core/Picker.php` and opened by `public/js/rpos-picker.js` (no jQuery).
+
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css`, `widgets.css`, `ospos.css`, `login.min.css`), the module icons (`images/menubar/svg`, traced from
