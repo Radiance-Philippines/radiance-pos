@@ -6,8 +6,10 @@
  * #rpos-dialog-message, sets the title and the footer buttons, and closes it on "rpos-dialog-close".
  * The toasts (top centre, C-091) sit in a popover so they show above an open dialog.
  */
+// its "Loading, please wait..." while a form loads (bootstrap-table's wording, as OSPOS's lists show it)
+\Radiance\Lang::load('bootstrap_tables');
 ?>
-<dialog id="rpos-dialog" class="modal bootstrap-dialog modal-dlg type-primary size-normal rpos-dialog" aria-labelledby="rpos-dialog-title" data-close-label="<?= rpos_t('common_close') ?>" data-error-label="<?= rpos_t('error_unknown') ?>">
+<dialog id="rpos-dialog" class="modal bootstrap-dialog modal-dlg type-primary size-normal rpos-dialog" aria-labelledby="rpos-dialog-title" data-close-label="<?= rpos_t('common_close') ?>" data-error-label="<?= rpos_t('error_unknown') ?>" data-loading-label="<?= rpos_t('tables_loading') ?>">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">

@@ -30,5 +30,57 @@ ini_set('log_errors', '1');
 ini_set('error_log', RPOS_TENANT_DIR . '/logs/php-errors.log');
 ini_set('display_errors', '0');
 
+// A dialog's address opened as a page (a tap before the page's scripts were ready, a new tab, a refresh, a bookmark)
+// answers with the bare form the dialog shows. A browser that NAVIGATED there (Sec-Fetch-Mode: navigate; HTMX and
+// fetch() never do) is sent instead to the page behind it, the one it came from or else the module's own page, with
+// ?rpos_open=<the dialog's address>, and public/js/rpos-dialog.js opens the same dialog over it (owner, 2026-10-24:
+// "when a url for example notice i refresh it the modal doesn't open so as the ui").
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '') === 'navigate' && empty($_SERVER['HTTP_HX_REQUEST'])) {
+    ob_start(static function (string $out) use ($rpos_path): string {
+        return rpos_dialog_as_page($out, $rpos_path, (string) ($_SERVER['REQUEST_URI'] ?? ''), (string) ($_SERVER['HTTP_REFERER'] ?? ''), http_response_code() ?: 200, headers_list());
+    });
+}
+
+/**
+ * The page to send a navigated-to dialog address to, or the response as it is. Only a 200 HTML answer that is not a
+ * whole page (no doctype / <html>) and not a download counts as a dialog's form.
+ * @param list<string> $headers
+ */
+function rpos_dialog_as_page(string $out, string $base, string $uri, string $referer, int $status, array $headers): string
+{
+    $head = strtolower(ltrim(substr($out, 0, 300)));
+    if ($status !== 200 || $out === '' || str_starts_with($head, '<!doctype') || str_starts_with($head, '<html')) {
+        return $out;
+    }
+    foreach ($headers as $line) {
+        $line = strtolower($line);
+        if (str_starts_with($line, 'location:') || str_starts_with($line, 'content-disposition:')
+            || (str_starts_with($line, 'content-type:') && !str_contains($line, 'text/html'))) {
+            return $out;
+        }
+    }
+    $path = (string) parse_url($uri, PHP_URL_PATH);
+    if (!str_starts_with($path, $base)) {
+        return $out;
+    }
+    $open = substr($path, strlen($base)) . (($query = parse_url($uri, PHP_URL_QUERY)) ? '?' . $query : '');
+    // behind it: the shop page it was opened from (not this same address, not another dialog's), else its module's page
+    $behind = $base . explode('/', $open)[0];
+    $from = parse_url($referer);
+    if (is_array($from) && ($from['host'] ?? '') === ($_SERVER['HTTP_HOST'] ?? '') && str_starts_with((string) ($from['path'] ?? ''), $base)
+        && (string) $from['path'] !== $path) {
+        parse_str((string) ($from['query'] ?? ''), $params);
+        unset($params['rpos_open']);
+        $behind = (string) $from['path'] . ($params ? '?' . http_build_query($params) : '');
+    }
+    $target = $behind . (str_contains($behind, '?') ? '&' : '?') . 'rpos_open=' . rawurlencode($open);
+    $url = htmlspecialchars($target, ENT_QUOTES);
+
+    return '<!doctype html><html><head><meta charset="utf-8"><meta name="robots" content="noindex">'
+        . '<meta http-equiv="refresh" content="0; url=' . $url . '"><title></title></head><body>'
+        . '<script>location.replace(' . json_encode($target, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) . ');</script>'
+        . '<a href="' . $url . '">' . $url . '</a></body></html>';
+}
+
 chdir(__DIR__);
 require __DIR__ . '/index.php';

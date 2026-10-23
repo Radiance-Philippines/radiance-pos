@@ -10,6 +10,12 @@
  * - Esc, the x, or a click beside the panel close it; focus goes back to what opened it;
  * - nothing is focused when it opens (bootstrap3-dialog focuses the dialog itself, never a field): the focus waits on
  *   the title, so a phone keeps its keyboard down and a cashier's next key goes nowhere unexpected;
+ * - it opens AT ONCE on the click with "Loading…" in it, as bootstrap3-dialog did (BootstrapDialog.show with a
+ *   message that loads), and a load that fails says so inside it;
+ * - it is a page of its own in the browser's history: Back (a phone's back button too) closes it, and the address
+ *   carries ?rpos_open=<its address> while it is open, so a refresh opens it again; a page opened with ?rpos_open
+ *   (public/boot.php sends a dialog's address opened as a page there) opens that dialog over itself (owner,
+ *   2026-10-24: "when a url for example notice i refresh it the modal doesn't open", "modal doesn't feel modal");
  * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity.
  * The dialog and the toasts are moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the
  * page's .wrapper, so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the
@@ -71,9 +77,10 @@
         if (title && d.contains(document.activeElement) === false) { title.focus({ preventScroll: true }); }
     };
 
-    var close = function () {
+    var close = function (fromHistory) {
         var d = dialog();
         if (!d || !d.open) { return; }
+        if (fromHistory !== true) { leaveHistory(); }
         d.classList.remove('in');
         var done = function () {
             closing = null;
@@ -87,16 +94,132 @@
         closing = setTimeout(done, reduced.matches ? 0 : 300);
     };
 
+    // ---------------------------------------------------------------- history: Back closes it, a refresh reopens it
+    var OPEN = 'rpos_open';
+    var pushed = false;
+    var shop = function () { return location.pathname.split('/').filter(Boolean)[0] || ''; };
+    // a dialog's address relative to the shop: "https://…/pgt/home/notice?x" -> "home/notice?x"
+    var addressOf = function (link) {
+        var a = document.createElement('a');
+        a.href = link.getAttribute('hx-get') || link.getAttribute('href') || '';
+        return a.pathname.replace(new RegExp('^/' + shop() + '/'), '') + (a.search || '');
+    };
+    var withOpen = function (address) {
+        var url = new URL(location.href);
+        if (address) { url.searchParams.set(OPEN, address); } else { url.searchParams.delete(OPEN); }
+        return url.pathname + url.search + url.hash;
+    };
+    var remember = function (link, address) {
+        try {
+            var specs = {};
+            Array.prototype.forEach.call(link.attributes, function (at) { if (/^data-btn-/.test(at.name)) { specs[at.name] = at.value; } });
+            sessionStorage.setItem('rpos-dialog:' + address, JSON.stringify({ title: link.getAttribute('title') || '', btn: specs, wide: link.classList.contains('modal-dlg-wide') }));
+        } catch (e) {}
+    };
+    // a new entry for the dialog, so Back closes it; but only on a page of its own: over an HTMX history entry (a
+    // Settings tab) Back would make HTMX redraw that page from its cache, so there the address is only rewritten
+    var enterHistory = function (link) {
+        var address = addressOf(link);
+        if (!address) { return; }
+        remember(link, address);
+        var state = history.state || {};
+        if (pushed || state.rposDialog || state.htmx) {
+            history.replaceState(Object.assign({}, state, { rposDialog: address }), '', withOpen(address));
+        } else {
+            history.pushState({ rposDialog: address }, '', withOpen(address));
+            pushed = true;
+        }
+    };
+    var leaveHistory = function () {
+        if (pushed && history.state && history.state.rposDialog) {
+            pushed = false;
+            history.back();
+            return;
+        }
+        pushed = false;
+        var state = Object.assign({}, history.state || {});
+        delete state.rposDialog;
+        history.replaceState(Object.keys(state).length ? state : null, '', withOpen(''));
+    };
+    // Back (or a phone's back button) while it is open: it closes, as a modal does
+    window.addEventListener('popstate', function () {
+        var d = dialog();
+        if (d && d.open && !(history.state && history.state.rposDialog)) { pushed = false; close(true); }
+    });
+
+    // a page opened with ?rpos_open=<address> (a refresh of an open dialog, or a dialog's address opened as a page):
+    // that dialog over it, through its own link when the page has one (its title and buttons), else a stand-in
+    var reopen = function () {
+        var address = new URL(location.href).searchParams.get(OPEN);
+        if (!address || !window.htmx) { return; }
+        var found = null;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-dialog][hx-get]'), function (link) {
+            if (!found && addressOf(link) === address) { found = link; }
+        });
+        if (!found) {
+            var saved = {};
+            try { saved = JSON.parse(sessionStorage.getItem('rpos-dialog:' + address) || '{}'); } catch (e) {}
+            found = document.createElement('button');
+            found.type = 'button';
+            found.hidden = true;
+            found.setAttribute('data-rpos-dialog', '');
+            found.setAttribute('title', saved.title || '');
+            Object.keys(saved.btn || {}).forEach(function (name) { found.setAttribute(name, saved.btn[name]); });
+            if (saved.wide) { found.classList.add('modal-dlg-wide'); }
+            document.body.appendChild(found);
+        }
+        // this page's own entry already carries the address: the dialog keeps it rather than adding one (closing it
+        // then only takes ?rpos_open off the address)
+        history.replaceState(Object.assign({}, history.state || {}, { rposDialog: address }), '', location.href);
+        pushed = false;
+        // a request, never a click: a link htmx has not taken over yet would be followed as a page (and come back here)
+        htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
+    };
+    // after htmx has taken over the page (its own DOMContentLoaded handler runs before this one)
+    var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
+    if (document.readyState === 'complete') { whenReady(); } else { window.addEventListener('DOMContentLoaded', whenReady); }
+
+    // a dialog link was pressed: the dialog opens now, "Loading…" in it until the form arrives
+    var loadingLabel = function () { return (dialog() && dialog().getAttribute('data-loading-label')) || 'Loading…'; };
+    document.addEventListener('htmx:beforeRequest', function (event) {
+        var target = event.detail && event.detail.target;
+        var elt = event.detail && event.detail.elt;
+        if (!target || target.id !== 'rpos-dialog-message' || !elt || !elt.closest) { return; }
+        var link = elt.closest('[data-rpos-dialog]');
+        if (!link) { return; }
+        opener = link;
+        setup(link);
+        target.innerHTML = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-dialog-spinner" aria-hidden="true"></span>' + loadingLabel() + '</div>';
+        show();
+        enterHistory(link);
+    });
+
+    // the form did not come: say so inside the dialog instead of leaving it loading
+    var failed = function (event) {
+        var target = event.detail && event.detail.target;
+        if (!target || target.id !== 'rpos-dialog-message' || !target.querySelector('.rpos-dialog-loading')) { return; }
+        var xhr = event.detail.xhr;
+        var box = document.createElement('div');
+        box.className = 'tw-alert tw-alert-danger';
+        box.setAttribute('role', 'alert');
+        box.textContent = (xhr && xhr.status ? xhr.status + ' ' : '') + unexpected();
+        target.innerHTML = '';
+        target.appendChild(box);
+    };
+    document.addEventListener('htmx:responseError', failed);
+    document.addEventListener('htmx:sendError', failed);
+
     // a dialog link's response has been put into the dialog: dress it and slide it in
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
         var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
         var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
-        if (link) {
+        if (link && !(dialog() && dialog().open)) {
             opener = link;
             setup(link);
             show();
+            enterHistory(link);
         }
         prepare(target);
     });
