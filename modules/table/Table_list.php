@@ -341,7 +341,10 @@ final class Table_list
             . '<div class="' . rpos_e(trim($classes)) . '"' . $attributes . '>' . rpos_e($column['title']) . '</div><div class="fht-cell"></div></th>';
     }
 
-    /** "Showing 1 to 25 of 1444 rows", the page size menu, the page links (bootstrap-table's own layout) */
+    /**
+     * "Showing 1 to 25 of 1444 rows", the page size menu, the page links (bootstrap-table's own layout); hidden under a
+     * list with no rows, as bootstrap-table hides it ("when data is empty, hide the pagination")
+     */
     public function pagination(array $state, int $total): string
     {
         $limit = max(1, (int) $state['limit']);
@@ -351,17 +354,16 @@ final class Table_list
         $to = min($total, $state['offset'] + $limit);
         $info = str_replace(['{0}', '{1}', '{2}'], [(string) $from, (string) $to, (string) $total], \Radiance\Lang::line('tables_page_from_to'));
         [$before, $after] = array_pad(explode('{0}', \Radiance\Lang::line('tables_rows_per_page'), 2), 2, '');
-        $sizes = Table_query::PAGE_SIZES;
-        if (!in_array($limit, $sizes, true)) {
-            $sizes[] = $limit;
-            sort($sizes);
-        }
+        $sizes = self::page_sizes($limit, $total);
         $link = fn (int $offset, string $extra = ''): string => ' href="#"' . $this->hx(['offset' => (string) $offset] + ($extra !== '' ? ['limit' => $extra] : []), true);
         ob_start(); ?>
-    <div class="fixed-table-pagination" style="display: block;">
+    <?php /* no display of its own under rows: jQuery's show() gives RadOSPOS's the one its CSS gives (widgets.css stacks
+             it in a centred column on a phone) */ ?>
+    <div class="fixed-table-pagination"<?= $total === 0 ? ' style="display: none;"' : '' ?>>
         <div class="pull-left pagination-detail">
             <span class="pagination-info"><?= rpos_e($info) ?></span>
-            <?php /* the page-size menu always shows, as on RadOSPOS (even "25 rows per page" with 4 rows) */ ?>
+            <?php /* the page-size button always shows, as on RadOSPOS (even "25 rows per page" with 4 rows); its menu only
+                     offers the sizes the rows need */ ?>
             <div class="page-list"><?= rpos_e($before) ?><div class="btn-group dropdown dropup">
                 <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
                     <span class="page-size"><?= $limit ?></span>
@@ -394,6 +396,29 @@ final class Table_list
         <?php
 
         return (string) ob_get_clean();
+    }
+
+    /**
+     * The page size menu: 10 / 25 / 50 / 100 (and the shop's lines_per_page when it is another number), cut as
+     * bootstrap-table's smartDisplay cuts its pageList: a size shows when it is the first, or the one before it is
+     * smaller than the number of rows (4 rows: 10; 30 rows: 10 25 50; 1444 rows: all four)
+     * @return list<int>
+     */
+    public static function page_sizes(int $limit, int $total): array
+    {
+        $sizes = Table_query::PAGE_SIZES;
+        if (!in_array($limit, $sizes, true)) {
+            $sizes[] = $limit;
+            sort($sizes);
+        }
+        $shown = [];
+        foreach ($sizes as $i => $size) {
+            if ($i === 0 || $sizes[$i - 1] < $total) {
+                $shown[] = $size;
+            }
+        }
+
+        return $shown;
     }
 
     /**

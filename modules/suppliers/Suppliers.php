@@ -128,7 +128,7 @@ class Suppliers extends Persons
             'company_name' => ['title' => $L('suppliers_company_name')],
             'agency_name' => ['title' => $L('suppliers_agency_name')],
             'category' => ['title' => $L('suppliers_category'), 'value' => static fn (array $r): string => rpos_e(Supplier_rules::category_name((int) $r['category']))],
-        ], [], 'company_name');
+        ], []);
 
         return $this->define_list($query, $columns, static fn (array $r): string => self::card_parts([trim($r['first_name'] . ' ' . $r['last_name']), $r['phone_number']], (int) $r['person_id']));
     }

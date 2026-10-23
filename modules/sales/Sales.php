@@ -723,7 +723,6 @@ class Sales extends Trongate
             'sale_id' => ['title' => $L('common_id'), 'value' => static fn (array $r): string => !empty($r['_total']) ? '-' : (string) (int) $r['sale_id']],
             'sale_time' => [
                 'title' => $L('sales_sale_time'),
-                'card' => 'headline',
                 'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_t('sales_total') . '</b>' : rpos_e(date($format, strtotime((string) $r['sale_time']) ?: 0)),
                 'csv' => static fn (array $r): string => date($format, strtotime((string) $r['sale_time']) ?: 0),
             ],
@@ -784,18 +783,22 @@ class Sales extends Trongate
         ], true);
     }
 
-    /** The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request) */
+    /**
+     * The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request). A
+     * child of the toolbar itself, as RadOSPOS's #delete, so the phone toolbar (widgets.css) gives it the whole row;
+     * the list's answer swaps it out of band by its data-rpos-sales-bulk (its id changes with the action).
+     */
     private function takings_bulk_button(bool $deleted, bool $oob): string
     {
         $action = $deleted ? 'restore' : 'delete';
 
-        return '<span id="sales-bulk-action"' . ($oob ? ' hx-swap-oob="true"' : '') . '>'
-            . '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection'
+        return '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection data-rpos-sales-bulk'
+            . ($oob ? ' hx-swap-oob="outerHTML:[data-rpos-sales-bulk]"' : '')
             . ' hx-post="' . rpos_e(rpos_url('sales/' . $action)) . '" hx-include="#sales-body input[name=\'ids[]\']:checked"'
             . ' hx-confirm="' . rpos_t($deleted ? 'sales_confirm_restore' : 'sales_confirm_delete') . '" hx-target="#sales-body" hx-swap="outerHTML"'
             . ' hx-sync="#sales-table:replace" hx-indicator="#sales-table">'
             . '<span class="glyphicon glyphicon-' . ($deleted ? 'refresh' : 'trash') . '">&nbsp;</span>' . rpos_t($deleted ? 'common_restore' : 'common_delete')
-            . '</button></span>';
+            . '</button>';
     }
 
     /** The rows for $get (the list's own request or a toolbar POST), the summary and the toolbar button out of band */

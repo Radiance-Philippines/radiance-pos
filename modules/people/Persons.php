@@ -61,7 +61,7 @@ abstract class Persons extends Trongate
      * @param array<string, array<string, mixed>> $after columns after the phone number (customers' Total Spent)
      * @return array<string, array<string, mixed>>
      */
-    protected function people_columns(array $before, array $after, string $headline = 'last_name'): array
+    protected function people_columns(array $before, array $after): array
     {
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $module = $this->module_id();
@@ -75,7 +75,6 @@ abstract class Persons extends Trongate
             ],
             'phone_number' => ['title' => $L('common_phone_number')],
         ] + $after;
-        $columns[$headline]['card'] = 'headline';
         if ($this->messages_available()) {
             $columns['messages'] = [
                 'title' => '',

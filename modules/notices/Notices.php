@@ -235,7 +235,6 @@ class Notices extends Trongate
                 'location' => ['title' => $L('notices_location'), 'value' => static fn (array $r): string => rpos_e($location_label($r)), 'csv' => $location_label],
                 'title' => [
                     'title' => $L('notices_title'),
-                    'card' => 'headline',
                     'value' => static fn (array $r): string => Notice_html::html((string) $r['title']),
                     'csv' => static fn (array $r): string => Notice_html::text((string) $r['title']),
                 ],
