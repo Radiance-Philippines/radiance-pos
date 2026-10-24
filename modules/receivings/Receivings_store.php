@@ -2,6 +2,8 @@
 use Radiance\Pos\Num;
 use Radiance\Pos\Schema;
 
+require_once dirname(__DIR__) . '/orders/lib/Order_store.php';
+
 /**
  * The receivings module's reads and writes besides the money engine (core/Pos Receiving saves the receiving, its
  * lines, the stock and the item prices): who may receive where, the cart's item and supplier details, the notices
@@ -215,7 +217,8 @@ final class Receivings_store
      * then the lines and the receiving are removed (their attribute links go with them), all in one transaction. What
      * goes back out is what came in (packs x pack size, or the quantity with no pack: RadOSPOS multiplied by the pack
      * even when it was 0, so such a line's stock stayed). RadOSPOS's "keep the stock" switch in the address is not
-     * offered. The item prices the receiving set stay, as in RadOSPOS.
+     * offered. The item prices the receiving set stay, as in RadOSPOS. A receiving filled from an order to a supplier
+     * (modules/orders) no longer counts as received there: the order is partly received, or open / sent, again.
      * @param list<int> $receiving_ids
      * @return int receivings deleted
      */
@@ -249,6 +252,7 @@ final class Receivings_store
                 }
                 $db->exec('DELETE FROM {receivings_items} WHERE receiving_id = :id', ['id' => $receiving_id]);
                 $db->exec('DELETE FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving_id]);
+                (new Order_store($db))->forget_receiving($receiving_id, $now);
                 $done++;
             }
 

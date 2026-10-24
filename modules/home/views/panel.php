@@ -168,7 +168,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <?php endif; ?>
     <?php endif; ?>
     <?php if ($panel === 'low_stock') : ?>
-    <p class="rpos-home-more"><a href="<?php echo rpos_e(rpos_url('reports/inventory_low')); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><?php if (!empty($can_order) && $stock['count'] > 0) : ?><a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>"><?php echo rpos_t('rpos_home_start_order'); ?> &rarr;</a> · <?php endif; ?><a href="<?php echo rpos_e(rpos_url('reports/inventory_low')); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
     <?php endif; ?>
 
 <?php else : ?>

@@ -61,6 +61,13 @@ final class Rules
         // live notices and staff chat (radiance-pos, #27): on unless turned off here
         $r->flag('rpos_live');
         $r->number('rpos_chat_retention_months', 'rpos_config_chat_retention', true, 1, 24);
+        // orders to suppliers (#78): the lead time and the days of cover Start from Low stock orders for, whole days
+        foreach (['rpos_order_lead_days' => 'rpos_config_order_lead_days', 'rpos_order_cover_days' => 'rpos_config_order_cover_days'] as $key => $label) {
+            $days = $r->number($key, $label, true, 0, 365);
+            if ($days !== null && $days !== '' && !ctype_digit($days)) {
+                $r->error($key, Lang::line('rpos_config_number_range', Lang::line($label), '0', '365'));
+            }
+        }
         $r->number('lines_per_page', 'config_lines_per_page', true, 10, 1000, 'config_lines_per_page_required', 'config_lines_per_page_number');
         $r->number('image_max_width', 'config_image_max_width_tooltip', true, 128, 3840);
         $r->number('image_max_height', 'config_image_max_height_tooltip', true, 128, 3840);

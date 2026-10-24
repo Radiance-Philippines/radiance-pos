@@ -5,6 +5,7 @@ require_once __DIR__ . '/Receivings_store.php';
 require_once __DIR__ . '/../table/Table_query.php';
 require_once __DIR__ . '/../table/Table_list.php';
 require_once __DIR__ . '/../sales/Code128.php';
+require_once __DIR__ . '/../orders/lib/Order_store.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -30,6 +31,12 @@ use Radiance\Pos\SqliteStore;
  *   POST receivings/requisition_complete   Finish in a requisition: the stock moves from source to destination
  *   GET  receivings/receipt/<id>           the receipt (just finished: print after sale; later: a reprint)
  *   GET  receivings/edit/<id>, POST receivings/save/<id>, POST receivings/delete   the Edit dialog (reports_receivings)
+ *   Orders to suppliers (modules/orders, #77): the "Order" mode makes one (the cart, its supplier and location,
+ *   saved by POST receivings/save_order as an order: no stock, cost, SRP or notice changes);
+ *   POST receivings/from_order/<id>        the order's still-to-come quantities into Receive mode: Finish receives as
+ *                                          always and notes on the order what came (Order_store::record_receipt)
+ *   POST receivings/edit_order/<id>        an open order back into Order mode; Save order changes that order
+ *   POST receivings/unlink_order           the screen no longer fills that order
  *
  * The receiving lives in $_SESSION between requests (Receivings_state, as text). Cost and SRP come from the engine:
  * a posted price is used only with receivings_change_price and the items module, outside a requisition (C-017; the
@@ -41,6 +48,8 @@ class Receivings extends Trongate
     private const RECEIPT = 'rpos_recv_receipt';
     private const FLASH = 'rpos_recv_flash';
     private const PRINT_AFTER = 'rpos_recv_print_after_sale';
+    /** The order the screen fills (Receive mode: receiving it; Order mode: changing it), its id; none when unset */
+    private const ORDER = 'rpos_recv_order';
 
     private Db $db;
     private SqliteStore $store;
@@ -141,8 +150,13 @@ class Receivings extends Trongate
             $destination = (int) $this->post('stock_destination');
             if (($source === 0 || $source === $this->receiving->location) && ($destination === 0 || $destination === $this->receiving->destination)) {
                 $mode = $this->post('mode');
+                $mode = isset($this->modes()[$mode]) ? $mode : $this->receiving->get_mode();
+                if ($mode !== $this->receiving->get_mode()) {
+                    // the order the screen filled belongs to the mode it was filled for
+                    unset($_SESSION[self::ORDER]);
+                }
 
-                return $this->receiving->change_mode(isset($this->modes()[$mode]) ? $mode : $this->receiving->get_mode());
+                return $this->receiving->change_mode($mode);
             }
             if (isset($this->locations[$source])) {
                 $this->receiving->location = $source;
@@ -177,7 +191,8 @@ class Receivings extends Trongate
             $post = [
                 'quantity' => $this->post('quantity'),
                 'cost' => $this->can_change_price() ? $this->post('cost') : $line['cost']->text(),
-                'srp' => $this->can_change_price() ? $this->post('srp') : $line['srp']->text(),
+                // an order has no SRP box: the line keeps the item's (an order never changes it)
+                'srp' => $this->can_change_price() && $this->receiving->get_mode() !== 'order' ? $this->post('srp') : $line['srp']->text(),
                 'description' => (int) ($item['allow_alt_description'] ?? 0) === 1 ? $this->post('description') : $line['description'],
                 'serialnumber' => $serialized ? trim($this->post('serialnumber')) : '',
                 'exp_date' => $serialized ? Receivings_rules::picked_date($this->post('exp_date'), $this->dateformat()) : '',
@@ -259,6 +274,104 @@ class Receivings extends Trongate
     public function requisition_complete(): void
     {
         $this->finish(true);
+    }
+
+    // =========================================================================================================
+    // Orders to suppliers (modules/orders, owner 2026-10-25: "Order mode in Receivings (Recommended)", #77)
+    // =========================================================================================================
+
+    /**
+     * Order mode's Save order: the cart becomes an order to its supplier for the stock source, with the note typed
+     * (or, when the screen was filling an open order, that order changes). Only the order tables are written: no
+     * stock, cost, SRP, inventory row or notice. The cart must be the one on screen, have a supplier, and every
+     * quantity must be more than 0. Saved, the order's page opens.
+     */
+    public function save_order(): void
+    {
+        $this->require_post();
+        $this->open();
+        if ($this->receiving->get_mode() !== 'order' || !hash_equals($this->version(), $this->post('cart_version')) || $this->receiving->cart === []) {
+            $this->respond($this->receiving->index());
+
+            return;
+        }
+        if (array_key_exists('comment', $_POST)) {
+            $this->receiving->comment = $this->post('comment');
+        }
+        $error = null;
+        if ($this->receiving->supplier_id === -1 || $this->data->supplier($this->receiving->supplier_id) === null) {
+            $error = Lang::line('rpos_orders_need_supplier');
+        } elseif (mb_strlen($this->receiving->comment, 'UTF-8') > Order_rules::MAX_COMMENT) {
+            $error = Lang::line('rpos_receivings_too_long', Lang::line('rpos_orders_note'), (string) Order_rules::MAX_COMMENT);
+        }
+        foreach ($this->receiving->cart as $line) {
+            if ($line['quantity']->sign() <= 0 || $line['quantity']->gt(Order_rules::MAX_PACKS)) {
+                $error ??= Lang::line('rpos_orders_need_quantity', (string) ($this->data->item((int) $line['item_id'])['name'] ?? $line['item_id']), (string) Order_rules::MAX_PACKS);
+            }
+        }
+        $lines = Order_rules::lines_from_cart($this->receiving->cart);
+        if ($error !== null) {
+            $page = $this->receiving->index();
+            $page['error'] = $error;
+            $this->save_state();
+            $this->respond($page);
+
+            return;
+        }
+        $orders = new Order_store($this->db);
+        $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        $order = ['supplier_id' => $this->receiving->supplier_id, 'location_id' => $this->receiving->location, 'employee_id' => $this->person_id, 'comment' => $this->receiving->comment];
+        $editing = $this->linked_order();
+        try {
+            if ($editing !== null) {
+                $id = (int) $editing['order_id'];
+                if (!$orders->replace($id, $order, $lines, $now)) {
+                    throw new RuntimeException('PO ' . $id . ' is no longer open');
+                }
+            } else {
+                $id = $orders->create($order, $lines, $now);
+            }
+        } catch (\Throwable $e) {
+            error_log('radiance-pos receivings/save_order: ' . $e->getMessage());
+            $page = $this->receiving->index();
+            $page['error'] = Lang::line($editing !== null ? 'rpos_orders_not_open' : 'rpos_orders_save_failed', Order_rules::number((int) ($editing['order_id'] ?? 0)));
+            $this->save_state();
+            $this->respond($page);
+
+            return;
+        }
+        $this->clear();
+        $this->save_state();
+        $_SESSION[Order_rules::FLASH] = ['success', Lang::line($editing !== null ? 'rpos_orders_updated' : 'rpos_orders_saved', Order_rules::number($id))];
+        $this->go(rpos_url('orders/show/' . $id));
+    }
+
+    /**
+     * An order's still-to-come quantities into Receive mode (the order's page, Receive): its supplier and location,
+     * each item once with what has not come yet (whole packs of the order's pack when they divide it, else pieces), at
+     * the order's cost for a person who may type a cost (receivings_change_price + Items, C-017), else at the item's.
+     * The receiving in progress is replaced (the order's page asks first). Everything stays editable; Finish receives
+     * exactly as any receiving, and notes what came on the order.
+     */
+    public function from_order(): void
+    {
+        $this->fill_from_order('receive');
+    }
+
+    /** An open order back into Order mode to change it (its page, Change): Save order then changes that order */
+    public function edit_order(): void
+    {
+        $this->fill_from_order('order');
+    }
+
+    /** The screen stops filling the order (its lines stay on screen) */
+    public function unlink_order(): void
+    {
+        $this->act(function (): array {
+            unset($_SESSION[self::ORDER]);
+
+            return $this->receiving->index();
+        });
     }
 
     // =========================================================================================================
@@ -375,7 +488,7 @@ class Receivings extends Trongate
     {
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $this->db = new Db();
-        foreach (['receivings', 'rpos_receivings', 'sales', 'items', 'suppliers', 'employees', 'reports', 'error'] as $file) {
+        foreach (['receivings', 'rpos_receivings', 'rpos_orders', 'sales', 'items', 'suppliers', 'employees', 'reports', 'error'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'receivings')) {
@@ -457,7 +570,8 @@ class Receivings extends Trongate
         $this->require_post();
         $this->open();
         $requisition = $requisition || $this->receiving->get_mode() === 'requisition';
-        if (!hash_equals($this->version(), $this->post('cart_version')) || $this->receiving->cart === []) {
+        // an order is saved by save_order, never received from Order mode (a stale form must not move stock)
+        if ($this->receiving->get_mode() === 'order' || !hash_equals($this->version(), $this->post('cart_version')) || $this->receiving->cart === []) {
             $this->respond($this->receiving->index());
 
             return;
@@ -503,14 +617,19 @@ class Receivings extends Trongate
         $before = Receivings_state::save($this->receiving);
         $mode = $this->receiving->get_mode();
         $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        // the order this receiving fills (Receive mode only): what came is noted on it in the same transaction
+        $order = $mode === 'receive' ? $this->linked_order() : null;
         try {
-            $page = $this->store->transaction(function () use ($requisition, $payment_type, $tendered, $now): array {
+            $page = $this->store->transaction(function () use ($requisition, $payment_type, $tendered, $now, $order): array {
                 $page = $requisition ? $this->receiving->requisition_complete() : $this->receiving->complete($payment_type, $tendered);
                 $id = (int) substr((string) ($page['receiving_id'] ?? 'RECV -1'), 5);
                 if (($page['view'] ?? '') === 'receivings/receipt' && $id > 0) {
                     $display = $this->display();
                     $notices = Receivings_rules::notices($this->receiving->saved, $id, rpos_url('receivings/receipt/' . $id), fn (Num $n): string => $display->currency($n), $this->data->location_names());
                     $this->data->after_save($id, $this->receiving->saved, $notices, $now);
+                    if ($order !== null) {
+                        (new Order_store($this->db))->record_receipt((int) $order['order_id'], $id, $this->receiving->saved, $now);
+                    }
                 }
 
                 return $page;
@@ -555,9 +674,109 @@ class Receivings extends Trongate
         redirect($url);
     }
 
-    /** Receiving_lib::clear_all(): mode, cart, supplier, comment, reference */
+    /**
+     * from_order / edit_order: the order's lines into the screen in $mode (receive: what is still to come; order: as
+     * ordered). Refused with a toast (the order's page stays) when the order cannot be received or changed any more,
+     * or is for a location the person may not receive at. Items deleted since are left out, and said.
+     */
+    private function fill_from_order(string $mode): void
+    {
+        $this->require_post();
+        $this->open();
+        $orders = new Order_store($this->db);
+        $id = $this->url_id() ?? 0;
+        $order = $id > 0 ? $orders->order($id) : null;
+        $status = (string) ($order['status'] ?? '');
+        if ($order === null || !($mode === 'order' ? Order_rules::can_edit($status) : Order_rules::is_live($status))) {
+            $this->toast('danger', Lang::line($mode === 'order' ? 'rpos_orders_not_open' : 'rpos_orders_not_live', Order_rules::number($id)));
+            header('HX-Reswap: none');
+
+            return;
+        }
+        if (!isset($this->locations[(int) $order['location_id']])) {
+            $this->toast('danger', Lang::line('rpos_orders_not_your_location', (string) $order['location_name']));
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $this->clear();
+        $this->receiving->mode = $mode;
+        $this->receiving->location = (int) $order['location_id'];
+        $this->receiving->select_supplier((string) $order['supplier_id']);
+        if ($mode === 'order') {
+            $this->receiving->comment = (string) $order['comment'];
+        }
+        // each item once: what is still to come (or ordered) of it over its lines, in the first line's pack
+        $items = [];
+        foreach ($orders->lines($id) as $line) {
+            $units = $mode === 'receive' ? max(0, $line['ordered'] - $line['received']) : $line['ordered'];
+            if ($units <= 0) {
+                continue;
+            }
+            $item = &$items[$line['item_id']];
+            $item ??= ['units' => 0, 'packs' => 0, 'pack' => (int) $line['receiving_quantity'], 'same_pack' => true, 'cost' => (int) $line['cost_price'], 'name' => (string) ($line['name'] ?? $line['item_id'])];
+            $item['units'] += $units;
+            $item['packs'] += (int) $line['quantity'];
+            $item['same_pack'] = $item['same_pack'] && $item['pack'] === (int) $line['receiving_quantity'];
+            unset($item);
+        }
+        $missing = [];
+        foreach ($items as $item_id => $item) {
+            [$quantity, $pack] = $mode === 'order' && $item['same_pack'] ? [$item['packs'], $item['pack']] : Order_rules::remaining_cart($item['units'], $item['pack']);
+            // C-017: the order's cost only for a person who may type a cost; anyone else receives at the item's
+            $cost = $this->can_change_price() ? Num::scaled($item['cost'], 2) : null;
+            if (!$this->receiving->add_item_id((int) $item_id, Num::scaled($quantity, 3), Num::scaled($pack, 3), $cost)) {
+                $missing[] = $item['name'];
+            }
+        }
+        $_SESSION[self::ORDER] = $id;
+        $page = $this->receiving->index();
+        if ($missing !== []) {
+            $page['warning'] = Lang::line('rpos_orders_items_gone', implode(', ', $missing));
+        }
+        $_SESSION[self::FLASH] = array_intersect_key($page, array_flip(['warning']));
+        $this->save_state();
+        $this->go(rpos_url('receivings'));
+    }
+
+    /**
+     * The order the screen fills, while it still may: received in Receive mode (open, sent, partly received), changed in
+     * Order mode (open). Anything else (another mode, an order cancelled or sent meanwhile) lets it go.
+     */
+    private function linked_order(): ?array
+    {
+        $id = (int) ($_SESSION[self::ORDER] ?? 0);
+        if ($id <= 0) {
+            return null;
+        }
+        $order = (new Order_store($this->db))->order($id);
+        $mode = $this->receiving->get_mode();
+        $status = (string) ($order['status'] ?? '');
+        if ($order === null || !($mode === 'order' ? Order_rules::can_edit($status) : $mode === 'receive' && Order_rules::is_live($status))) {
+            unset($_SESSION[self::ORDER]);
+
+            return null;
+        }
+
+        return $order;
+    }
+
+    /** To another page: HX-Redirect for HTMX, else a redirect */
+    private function go(string $url): void
+    {
+        if ($this->htmx()) {
+            header('HX-Redirect: ' . $url);
+            http_response_code(204);
+
+            return;
+        }
+        redirect($url);
+    }
+
+    /** Receiving_lib::clear_all(): mode, cart, supplier, comment, reference; and the order the screen filled */
     private function clear(): void
     {
+        unset($_SESSION[self::ORDER]);
         $this->receiving->cart = [];
         $this->receiving->mode = null;
         $this->receiving->supplier_id = -1;
@@ -627,10 +846,22 @@ class Receivings extends Trongate
         $names = $this->data->location_names();
         $quantity_decimals = (int) AppConfig::get('quantity_decimals', '0');
         $grouping = !in_array(AppConfig::get('thousands_separator'), ['', '0'], true);
+        // Order mode: each line at its cost (packs x pack size x cost, what the supplier is asked for), with what is on
+        // order already, so the same item is not ordered twice
+        $order_mode = $mode === 'order';
+        $link = $this->linked_order();
+        // an order being changed is not "on order" for itself
+        $on_order = $order_mode ? (new Order_store($this->db))->on_order($this->receiving->location, (int) ($link['order_id'] ?? 0)) : [];
+        $order_total = 0;
         $lines = [];
         foreach ($page['lines'] ?? [] as $i => $line) {
             $item = $this->data->item((int) $line['item_id']) ?? [];
             $attributes = $this->data->attribute_values((int) $line['item_id'], null, $dateformat);
+            $line_cost_total = 0;
+            if ($order_mode) {
+                $line_cost_total = Order_store::total(Order_rules::lines_from_cart([$line]));
+                $order_total += $line_cost_total;
+            }
             $lines[] = [
                 'line' => (int) $line['line'],
                 'item_id' => (int) $line['item_id'],
@@ -644,7 +875,8 @@ class Receivings extends Trongate
                 'quantity_input' => Receivings_rules::input_amount($line['quantity'], $quantity_decimals, $grouping),
                 'packs' => Receivings_rules::pack_choices(Schema::num('items', 'receiving_quantity', $item['receiving_quantity'] ?? null), $line['receiving_quantity'], fn (Num $n): string => $display->quantity($n)),
                 'pack' => $line['receiving_quantity']->text(),
-                'total' => $page['display']['lines'][$i]['total'] ?? $display->currency($line['total']),
+                'total' => $order_mode ? $display->currency(Num::scaled($line_cost_total, 2)) : ($page['display']['lines'][$i]['total'] ?? $display->currency($line['total'])),
+                'on_order' => $order_mode && ($on_order[(int) $line['item_id']] ?? 0) > 0 ? Lang::line('rpos_orders_on_order_now', Order_rules::quantity_text($on_order[(int) $line['item_id']])) : '',
                 'allow_alt_description' => (int) ($item['allow_alt_description'] ?? 0) === 1,
                 'is_serialized' => (int) ($item['is_serialized'] ?? 0) === 1,
                 'description' => (string) $line['description'],
@@ -679,7 +911,7 @@ class Receivings extends Trongate
             'show_prices' => Grants::has($this->db, $this->person_id, 'receivings_change_price'),
             'can_change_price' => $this->can_change_price(),
             'supplier' => $supplier,
-            'total' => $page['display']['total'] ?? $display->currency($page['total'] ?? Num::zero()),
+            'total' => $order_mode ? $display->currency(Num::scaled($order_total, 2)) : ($page['display']['total'] ?? $display->currency($page['total'] ?? Num::zero())),
             'comment' => $this->receiving->comment,
             'reference' => (string) ($this->receiving->reference ?? ''),
             'print_after_sale' => $this->print_after_sale(),
@@ -689,6 +921,9 @@ class Receivings extends Trongate
             'can_suppliers' => Grants::has_module($this->db, $this->person_id, 'suppliers'),
             'can_items' => Grants::has_module($this->db, $this->person_id, 'items'),
             'today' => (new DateTimeImmutable('today'))->format('Y-m-d'),
+            'order_mode' => $order_mode,
+            'order_link' => $link === null ? null : ['id' => (int) $link['order_id'], 'number' => Order_rules::number((int) $link['order_id']),
+                'supplier' => trim((string) $link['company_name']) !== '' ? (string) $link['company_name'] : trim($link['supplier_first_name'] . ' ' . $link['supplier_last_name'])],
         ];
     }
 
@@ -801,13 +1036,15 @@ class Receivings extends Trongate
         return AppConfig::get('dateformat', 'm/d/Y') ?: 'm/d/Y';
     }
 
-    /** Receivings::_reload's modes: Receive, Return, and Requisition when the person has more than one location */
+    /** Receivings::_reload's modes: Receive, Return, and Requisition when the person has more than one location; Order */
     private function modes(): array
     {
         $modes = ['receive' => Lang::line('receivings_receiving'), 'return' => Lang::line('receivings_return')];
         if (count($this->locations) > 1) {
             $modes['requisition'] = Lang::line('receivings_requisition');
         }
+        // radiance-pos: an order to the supplier (owner, 2026-10-25: "Order mode in Receivings (Recommended)", #77)
+        $modes['order'] = Lang::line('rpos_orders_mode');
 
         return $modes;
     }
