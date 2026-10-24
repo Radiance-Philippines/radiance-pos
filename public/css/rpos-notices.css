@@ -31,6 +31,7 @@
 #ospos .rpos-nc-more > summary { padding: 2px 0; font-size: 13px; font-weight: 600; color: var(--r-brand-dark); cursor: pointer; list-style-position: inside; }
 #ospos .rpos-nc-more > .rpos-nc-row { margin-top: 8px; }
 #ospos .rpos-nc-comment { display: grid; gap: 2px; margin: 8px 0 0; padding: 8px 12px; font-size: 13px; color: var(--r-text); background: var(--r-wash); border-left: 3px solid var(--r-brand); border-radius: 0 var(--r-radius-sm) var(--r-radius-sm) 0; }
+#ospos .rpos-nc-ack { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--r-success-ink); }
 
 /* dark: the same marks on stone, the tints from the dark palette */
 #ospos[data-mode=dark] .rpos-nc-row { border-color: rgba(255, 255, 255, .1); }
@@ -40,6 +41,7 @@
 #ospos[data-mode=dark] .rpos-nc-delta.is-down { color: #fda4af; background: rgba(244, 63, 94, .14); box-shadow: inset 0 0 0 1px rgba(251, 113, 133, .3); }
 #ospos[data-mode=dark] .rpos-nc-loc { border-color: rgba(255, 255, 255, .12); }
 #ospos[data-mode=dark] .rpos-nc-comment { background: rgba(255, 255, 255, .04); }
+#ospos[data-mode=dark] .rpos-nc-ack { color: #6ee7b7; }
 
 @media (max-width: 480px) {
     #ospos .rpos-nc-row .rpos-nc-icon { min-width: 34px; height: 34px; }

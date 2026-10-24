@@ -55,4 +55,5 @@ $lang["rpos_home_notice_received"] = "natanggap";
 $lang["rpos_home_notice_comment"] = "Komento";
 $lang["rpos_home_notice_show_all"] = "Ipakita lahat (%1 item)";
 $lang["rpos_home_notice_stock"] = "stock %1";
+$lang["rpos_home_notice_acknowledged_by"] = "Kinumpirma ni %1";
 $lang["rpos_home_notice_item_gone"] = "Wala na sa Mga item";

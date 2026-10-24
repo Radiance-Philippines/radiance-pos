@@ -30,6 +30,7 @@ final class NoticeEntriesTest extends TestCase
         $this->assertSame([
             'entries' => [['kind' => 'stock', 'item_id' => 1493, 'name' => 'SILKA SOAP PAPAYA & CO 45G', 'before' => '3', 'change' => '-1', 'after' => '2', 'location' => 'Lipa']],
             'comment' => 'Manual Edit of Quantity',
+            'acknowledged_by' => null,
         ], Notice_entries::parse($notice['message']));
         // the inventory dialog names no location, and an empty comment is no comment
         $plain = Item_rules::inventory_notice(7, 'Biogesic', 1500, 1000, 2500, null, '');
@@ -49,6 +50,9 @@ final class NoticeEntriesTest extends TestCase
             ['kind' => 'received', 'item_id' => 12, 'name' => 'BIOGESIC', 'received' => '20', 'location' => 'Lipa'],
             ['kind' => 'received', 'item_id' => 13, 'name' => 'NEOZEP', 'from' => '₱7.00', 'to' => '₱7.50', 'received' => '5', 'location' => 'Lipa'],
         ], Notice_entries::parse($recv)['entries']);
+        // acknowledged (Notice_store::acknowledge, and OSPOS before it): who did it, under the lines
+        $acked = Notice_entries::parse($recv . "\n\n<b>Acknowledged by:</b> <span class='badge'>Admin, Company</span>");
+        $this->assertSame([2, 'Admin, Company'], [count($acked['entries']), $acked['acknowledged_by']]);
         $title = '<a href="https://pos.radianceph.com/pgt/public/receivings/receipt/88" target="_blank" rel="noopener noreferrer" data-receiving-id="88">RECV 88 INVENTORY UPDATES</a>';
         $this->assertSame(['text' => 'RECV 88 INVENTORY UPDATES', 'receiving_id' => 88], Notice_entries::receiving_title($title));
         $this->assertNull(Notice_entries::receiving_title('ITEM BIOGESIC SRP UPDATE'));
