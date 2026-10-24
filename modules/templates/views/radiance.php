@@ -14,6 +14,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
     <?php if (!empty($rpos_live)) : ?><meta name="rpos-live" content="<?php echo rpos_e(json_encode($rpos_live, JSON_UNESCAPED_SLASHES)); ?>"><?php endif; ?>
+    <?php if (!empty($rpos_person_card)) : ?><meta name="rpos-person-card" content="<?php echo rpos_e($rpos_person_card); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
     <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
@@ -43,6 +44,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-live.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-chat.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-person.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">

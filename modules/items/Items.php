@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/Item_timeline.php';
 require_once __DIR__ . '/Item_rules.php';
 require_once __DIR__ . '/Items_list.php';
 require_once __DIR__ . '/Item_store.php';
@@ -322,12 +323,17 @@ class Items extends Trongate
         $item = $this->found_item();
         $data = $this->stock_data($item, is_scalar($_GET['stock_location'] ?? null) ? (int) $_GET['stock_location'] : null);
         $data['rows'] = $this->db()->select(
-            'SELECT i.trans_date, i.trans_inventory, i.trans_comment, p.first_name, p.last_name
+            'SELECT i.trans_date, i.trans_inventory, i.trans_comment, i.trans_user, p.first_name, p.last_name
              FROM {inventory} i LEFT JOIN {people} p ON p.person_id = i.trans_user
              WHERE i.trans_items = :id AND i.trans_location = :loc
              ORDER BY i.trans_date DESC, i.trans_id DESC',
             ['id' => (int) $item['item_id'], 'loc' => $data['location_id']]
         );
+        // a timeline by day, the sale or receiving a move came from linked with its preview (#72), for who may open it
+        $data['days'] = Item_timeline::days($data['rows']);
+        $data['can'] = ['sale' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'sales'),
+            'receiving' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings') && !Guard::linked()];
+        $data['previews'] = Item_timeline::previews($this->db(), $data['days'], $data['can']);
         echo $this->render('count_details', $data);
     }
 

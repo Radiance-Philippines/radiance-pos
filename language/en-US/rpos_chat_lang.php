@@ -56,3 +56,9 @@ $lang["rpos_chat_share_note"] = "Message (optional)";
 $lang["rpos_chat_share_note_hint"] = "Add a message";
 $lang["rpos_chat_share_pick"] = "Choose who to send it to.";
 $lang["rpos_chat_shared"] = "Shared with %1.";
+
+// a co-worker's card on hover (owner, 2026-10-25: "if admin / have permission hover user can pop up name and sales today and send message", #73)
+$lang["rpos_chat_person_sales_today"] = "Sales today";
+$lang["rpos_chat_person_sales"] = "%1 transactions";
+$lang["rpos_chat_person_one_sale"] = "1 transaction";
+$lang["rpos_chat_person_message"] = "Send message";

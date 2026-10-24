@@ -21,6 +21,8 @@ require_once __DIR__ . '/lib/Chat_mentions.php';
  *   POST chat/read_thread/{thread}  read up to message_id (the conversation is on screen)
  *   GET  chat/share?ref=item:12     Share in chat (#62): the record's card, the person's branches and people, a note
  *   POST chat/share_send            post the card (and the note) to the chosen conversation, made the first time
+ *   GET  chat/person/{id}           a co-worker's card (#73), for people with Employees or Reports: their branches,
+ *                                  their sales today (Reports), Send message
  * The live event of a message (core/Events "chat") goes to the conversation's people with their own badge numbers;
  * reading sends "badge" to the reader, so their other tabs and devices drop the count too.
  */
@@ -167,6 +169,47 @@ class Chat extends Trongate
             'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_chat_shared', $this->store()->title($thread, $this->me))],
         ]);
         header('HX-Reswap: none');
+    }
+
+    /**
+     * GET chat/person/{id}: a co-worker's card, shown when their name is hovered (owner, 2026-10-25: "if admin / have
+     * permission hover user can pop up name and sales today and send message", #73). Only for people with Employees or
+     * Reports (else 403, and the page shows no card); sales today (as Home's "My sales today" counts them) only with
+     * Reports; Send message opens the direct conversation.
+     */
+    public function person(): void
+    {
+        $this->open();
+        $db = $this->db();
+        $people = \Radiance\Grants::has_module($db, $this->me, 'employees');
+        $reports = \Radiance\Grants::has_module($db, $this->me, 'reports');
+        if (!$people && !$reports) {
+            http_response_code(403);
+            exit;
+        }
+        $id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $row = $db->row('SELECT p.person_id, p.first_name, p.last_name FROM {people} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.person_id = :id AND e.deleted = 0', ['id' => $id]);
+        if ($row === null) {
+            http_response_code(404);
+            exit;
+        }
+        $sales = null;
+        if ($reports) {
+            require_once dirname(__DIR__) . '/home/lib/Home_remittance.php';
+            $today = date('Y-m-d');
+            $remittance = new Home_remittance($db);
+            $sales = [
+                'total' => array_sum(array_column($remittance->branches($id, $today, $today, (int) \Radiance\AppConfig::get('currency_decimals', '2')), 'sale_price')),
+                'count' => count(array_unique(array_column($remittance->sales($id, $today, $today), 'sale_id'))),
+            ];
+        }
+        header('Cache-Control: private, max-age=60');
+        echo $this->render('person', [
+            'person' => ['id' => $id, 'name' => trim($row['first_name'] . ' ' . $row['last_name'])],
+            'branches' => array_values($this->store()->locations($id)),
+            'sales' => $sales,
+            'me' => $this->me,
+        ]);
     }
 
     /** GET chat/mention?q=: what "#<q>" finds, as JSON for the box's list */
