@@ -1,6 +1,9 @@
 <?php
 namespace RposConfig;
 
+require_once dirname(__DIR__, 2) . '/reports/bir/Bir_shop.php';
+require_once dirname(__DIR__, 2) . '/reports/bir/Bir_period.php';
+
 use Radiance\Lang;
 
 /**
@@ -102,6 +105,30 @@ final class Rules
         $r->choice('default_tax_jurisdiction', $jurisdictions, 'config_default_tax_jurisdiction');
         foreach (['provider_name', 'provider_address', 'provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date', 'provider_ptu_no', 'business_tin', 'business_min', 'business_sn'] as $key) {
             $r->text($key);
+        }
+        // the BIR forms' own settings (#74, \Bir_shop): choices from their lists, codes in BIR's shapes (a branch code of
+        // 3 or 5 digits, an RDO code of up to 4 letters or digits, a 4-digit ZIP), a real date; the rest as typed
+        foreach (['bir_registered_name', 'bir_terminal_no', 'bir_ptu_date', 'bir_signatory_name', 'bir_signatory_title', 'bir_signatory_tin'] as $key) {
+            $r->text($key);
+        }
+        $r->choice('bir_vat_status', \Bir_shop::VAT_STATUSES, 'rpos_bir_setting_vat_status');
+        $r->choice('bir_taxpayer_class', \Bir_shop::CLASSES, 'rpos_bir_setting_taxpayer_class');
+        $r->choice('bir_income_tax_option', \Bir_shop::INCOME_TAX, 'rpos_bir_setting_income_tax');
+        $r->choice('bir_inventory_method', \Bir_shop::METHODS, 'rpos_bir_setting_inventory_method');
+        $r->flag('bir_twa');
+        foreach ([
+            'bir_branch_code' => ['/^\d{3}(\d{2})?$/', 'rpos_bir_branch_invalid'],
+            'bir_rdo_code' => ['/^[0-9A-Za-z]{1,4}$/', 'rpos_bir_rdo_invalid'],
+            'bir_zip_code' => ['/^\d{4}$/', 'rpos_bir_zip_invalid'],
+        ] as $key => [$pattern, $message]) {
+            $value = $r->text($key);
+            if ($value !== null && $value !== '' && !preg_match($pattern, $value)) {
+                $r->error($key, Lang::line($message));
+            }
+        }
+        $since = $r->text('bir_twa_since');
+        if ($since !== null && $since !== '' && \Bir_period::day($since) === null) {
+            $r->error('bir_twa_since', Lang::line('rpos_bir_bad_date'));
         }
 
         return $r->result();

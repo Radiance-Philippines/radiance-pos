@@ -10,6 +10,7 @@ require_once __DIR__ . '/Report_table.php';
 require_once __DIR__ . '/Report_export.php';
 require_once __DIR__ . '/Report_dashboard.php';
 require_once __DIR__ . '/Report_page.php';
+require_once __DIR__ . '/bir/Bir_page.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -28,6 +29,10 @@ use Radiance\Lang;
  *   GET  reports/rows?snapshot=&path=&sort=&order=&limit=&offset=   a page of a report's table (HTMX)
  *   GET  reports/export/<json|xml|csv|txt|sql|excel>?...             the table's Export menu
  *   GET  reports/printable?...                     the table to print (and the menu's PDF)
+ *   GET  reports/bir/<form>?...[&format=print|csv] the BIR forms (#74, modules/reports/bir): the sales summary, the
+ *                                                   sales books, the X and Z readings, the 2550Q / 2551Q worksheets,
+ *                                                   2307 for suppliers, the inventory list; each form's grant is the
+ *                                                   one of the records it reads (Bir_catalog)
  *
  * Grants as RadOSPOS: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
  * report's stock location list holds the person's own locations and a URL naming another one is refused. The
@@ -50,7 +55,73 @@ class Reports extends Trongate
         $grants = array_map(static fn (array $r): string => (string) $r['permission_id'],
             $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
         $line = static fn (string $key): string => ($text = Lang::line($key)) === $key ? '' : $text;
-        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line)]);
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line), 'bir' => Bir_catalog::listing($grants)]);
+    }
+
+    /** GET reports/bir/<form>: a BIR form's screen, its print view (&format=print) or its CSV file (&format=csv) */
+    public function bir(): void
+    {
+        $this->open();
+        $page = strtolower(explode('?', (string) (SEGMENTS[3] ?? ''))[0]);
+        $def = Bir_catalog::page($page);
+        if ($def === null) {
+            $this->refuse(404, Lang::line('rpos_reports_unknown'));
+        }
+        if (!Grants::has($this->db, $this->person_id, $def['perm'])) {
+            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $def['perm'] . ')');
+        }
+        $config = [];
+        foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {
+            $config[(string) $row['key']] = (string) $row['value'];
+        }
+        $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
+        $form = new Bir_page($page, $this->db, $config, [
+            'now' => date('Y-m-d H:i:s'),
+            'user' => (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]),
+            'software' => (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
+            'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
+            'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
+            'linked' => Guard::linked(),
+            'locations' => $def['locations'] !== null ? $this->person_locations($def['locations']) : [],
+        ]);
+        try {
+            $in = $form->inputs($_GET);
+            $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
+            if ($format === 'csv') {
+                [$file, $bytes] = $form->csv($in);
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="' . $file . '"');
+                header('Cache-Control: no-store');
+                echo $bytes;
+
+                return;
+            }
+            if ($format === 'print') {
+                echo $form->print_html($in);
+
+                return;
+            }
+            $this->page_html($form->html($in), $form->title($in));
+        } catch (Bir_refusal $e) {
+            $this->refuse($e->status, $e->getMessage());
+        }
+    }
+
+    /** The stock locations a BIR form offers this person: their own (Stock_location::get_allowed_locations($module)) */
+    private function person_locations(string $module): array
+    {
+        $out = [];
+        foreach ($this->db->select(
+            'SELECT DISTINCT s.location_id, s.location_name FROM {stock_locations} s
+             JOIN {permissions} p ON p.location_id = s.location_id
+             JOIN {grants} g ON g.permission_id = p.permission_id
+             WHERE g.person_id = :person AND p.permission_id LIKE :module AND s.deleted = 0 ORDER BY s.location_id',
+            ['person' => $this->person_id, 'module' => $module . '%']
+        ) as $row) {
+            $out[(int) $row['location_id']] = (string) $row['location_name'];
+        }
+
+        return $out;
     }
 
     public function summary_sales(): void { $this->report('summary_sales'); }
@@ -205,7 +276,7 @@ class Reports extends Trongate
     {
         $this->db = new Db();
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
-        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports'] as $file) {
+        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports', 'rpos_config', 'rpos_bir'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'reports')) {
