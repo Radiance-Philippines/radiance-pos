@@ -67,10 +67,16 @@ $action = rpos_url('items/save_inventory/' . (int) $item['item_id']);
         </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf<?= isset($errors['newquantity']) ? ' has-error' : '' ?>">
-            <div class="tw-col-4 rf-host">
-                <input type="text" name="newquantity" value="<?= rpos_e(is_string($posted['newquantity'] ?? null) ? $posted['newquantity'] : '') ?>" id="newquantity" class="tw-input tw-input-sm" inputmode="decimal" autocomplete="off" placeholder=" ">
-                <label for="newquantity" class="required tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?= rpos_t('items_add_minus') ?></label>
+            <?php // − and + beside it (owner, 2026-10-24: "update stock modal must have + and - buttons as well"; public/js/rpos.js) ?>
+            <div class="tw-col-4 rpos-stepper rpos-stepper-field">
+                <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" data-rpos-step-for="#newquantity" aria-label="<?= rpos_t('rpos_items_qty_less') ?>">&minus;</button>
+                <div class="rf-host">
+                    <input type="text" name="newquantity" value="<?= rpos_e(is_string($posted['newquantity'] ?? null) ? $posted['newquantity'] : '') ?>" id="newquantity" class="tw-input tw-input-sm" inputmode="decimal" autocomplete="off" placeholder=" " data-rpos-stepper="delta" data-rpos-new-total="#rpos-new-total">
+                    <label for="newquantity" class="required tw-form-label tw-col-3 rf-label" style="--rf-left: 0px;"><?= rpos_t('items_add_minus') ?></label>
+                </div>
+                <button type="button" class="rpos-stepper-btn" data-rpos-step="1" data-rpos-step-for="#newquantity" aria-label="<?= rpos_t('rpos_items_qty_more') ?>">+</button>
             </div>
+            <p class="rpos-new-total" id="rpos-new-total" data-label="<?= rpos_t('rpos_items_new_total') ?>" aria-live="polite"></p>
         </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">

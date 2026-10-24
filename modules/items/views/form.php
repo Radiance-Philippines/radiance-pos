@@ -144,9 +144,16 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?= $text('hsn_code', $L('items_hsn_code'), $v('hsn_code')) ?>
         <?php endif; ?>
 
+        <?php // the stock is shown, not changed here: Receiving, or Update Inventory (owner, 2026-10-24) ?>
         <?php foreach ($locations as $location_id => $location_name) : ?>
-        <?= $text('quantity_' . $location_id, $L('items_quantity_at_location', $location_name), $v('quantity_' . $location_id), ['required' => true, 'col' => 'tw-col-4', 'class' => 'required quantity tw-input', 'attrs' => ' inputmode="decimal" onclick="this.select();"']) ?>
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
+            <div class="tw-col-4 rf-host">
+                <input type="text" value="<?= $v('quantity_' . $location_id) ?>" id="quantity_<?= (int) $location_id ?>" class="tw-input tw-input-sm" disabled placeholder=" ">
+                <label for="quantity_<?= (int) $location_id ?>" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?= rpos_e($L('items_quantity_at_location', $location_name)) ?></label>
+            </div>
+        </div>
         <?php endforeach; ?>
+        <p class="rpos-items-stock-note"><?= rpos_e(\Radiance\Lang::line('rpos_items_stock_note', $L('items_count'))) ?></p>
 
         <?= $text('receiving_quantity', $L('items_receiving_quantity'), $v('receiving_quantity'), ['required' => true, 'col' => 'tw-col-4', 'class' => 'required tw-input tw-input-sm', 'attrs' => ' inputmode="decimal" onclick="this.select();"']) ?>
 
