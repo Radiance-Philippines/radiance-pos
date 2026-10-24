@@ -57,3 +57,38 @@
         }
     });
 })();
+
+// ---------------------------------------------------------------- − / + on a cart line's quantity (#53)
+// owner, 2026-10-24: "qty add + and - buttons????". + one more, − one fewer (never below 1: a line goes with its trash
+// button); a return line's negative quantity keeps its sign; decimals stay as many as typed. The line updates once,
+// 0.4 s after the last tap (its <tbody> posts on "change"); ↑ / ↓ in the field step the same way.
+(function () {
+    'use strict';
+    var timers = new WeakMap();
+    var step = function (input, by) {
+        var text = String(input.value || '').replace(/[,\s]/g, '');
+        var num = parseFloat(text);
+        if (isNaN(num)) { num = 0; }
+        var sign = num < 0 || /^-/.test(text) ? -1 : 1;
+        var places = (text.split('.')[1] || '').length;
+        var size = Math.max(1, Math.round((Math.abs(num) + by) * Math.pow(10, places)) / Math.pow(10, places));
+        input.value = (sign * size).toFixed(places);
+        clearTimeout(timers.get(input));
+        timers.set(input, setTimeout(function () {
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+        }, 400));
+    };
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[data-rpos-step]');
+        if (!btn) { return; }
+        var input = btn.parentNode.querySelector('[data-rpos-stepper]');
+        if (!input || input.disabled) { return; }
+        e.preventDefault();
+        step(input, parseInt(btn.getAttribute('data-rpos-step'), 10) || 0);
+    });
+    document.addEventListener('keydown', function (e) {
+        if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !e.target.matches || !e.target.matches('[data-rpos-stepper]')) { return; }
+        e.preventDefault();
+        step(e.target, e.key === 'ArrowUp' ? 1 : -1);
+    });
+})();

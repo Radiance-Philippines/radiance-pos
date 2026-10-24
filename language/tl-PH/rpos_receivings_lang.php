@@ -13,3 +13,5 @@ $lang["rpos_receivings_busy"] = "May ibang receiving o benta na sine-save. Subuk
 $lang["rpos_receivings_not_found"] = "Walang receiving na may ganyang numero.";
 $lang["rpos_receivings_supplier_unknown"] = "Piliin ang supplier sa listahan, o iwanang blangko.";
 $lang["rpos_receivings_employee_unknown"] = "Piliin ang tauhan sa listahan.";
+$lang["rpos_receivings_qty_less"] = "Bawasan ng isa";
+$lang["rpos_receivings_qty_more"] = "Dagdagan ng isa";

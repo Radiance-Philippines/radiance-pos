@@ -22,3 +22,5 @@ $lang["rpos_sales_employee_unknown"] = "Piliin ang tauhan sa listahan.";
 $lang["rpos_sales_receipt_qty"] = "Dami";
 $lang["rpos_sales_receipt_vatable"] = "Benta na may VAT";
 $lang["rpos_sales_mail_not_set_up"] = "Wala pang email na naka-set up ang shop na ito (Mga setting > Setup at settings > Email).";
+$lang["rpos_sales_qty_less"] = "Bawasan ng isa";
+$lang["rpos_sales_qty_more"] = "Dagdagan ng isa";

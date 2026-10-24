@@ -126,17 +126,16 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 <th style="width: 15%;"><?php echo rpos_t('sales_item_number'); ?></th>
                 <th style="width: 30%;"><?php echo rpos_t('sales_item_name'); ?></th>
                 <th style="width: 10%;"><?php echo rpos_t('sales_price'); ?></th>
-                <th style="width: 10%;"><?php echo rpos_t('sales_quantity'); ?></th>
+                <th style="width: 15%;"><?php echo rpos_t('sales_quantity'); ?></th>
                 <th style="width: 15%;"><?php echo rpos_t('sales_discount'); ?></th>
                 <th style="width: 10%;"><?php echo rpos_t('sales_total'); ?></th>
-                <th style="width: 5%;"><?php echo rpos_t('sales_update'); ?></th>
             </tr>
         </thead>
 
         <?php if ($cart_count === 0) : ?>
             <tbody id="cart_contents" class="mobile:tw-block">
                 <tr class="mobile:tw-block">
-                    <td colspan="8" class="mobile:tw-block mobile:tw-bg-transparent mobile:tw-px-0 mobile:tw-pb-0 mobile:tw-pt-2">
+                    <td colspan="7" class="mobile:tw-block mobile:tw-bg-transparent mobile:tw-px-0 mobile:tw-pb-0 mobile:tw-pt-2">
                         <div class="tw-alert tw-alert-info tw-pr-[35px]"><?php echo rpos_t('sales_no_items_in_cart'); ?></div>
                     </td>
                 </tr>
@@ -174,7 +173,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                         <td class="cart-price mobile:tw-col-start-1 mobile:tw-row-start-3">
                             <span class="<?php echo $cell_label; ?>"><?php echo rpos_t('sales_price'); ?></span>
                             <?php if ($can_change_price) : ?>
-                                <input type="text" name="price" value="<?php echo rpos_e($display->currency_no_money($item['price'])); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_price'); ?>">
+                                <input type="text" name="price" autocomplete="off" value="<?php echo rpos_e($display->currency_no_money($item['price'])); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_price'); ?>">
                             <?php else : ?>
                                 <?php echo rpos_e($item_shown['price']); ?>
                                 <input type="hidden" name="price" value="<?php echo rpos_e($display->currency_no_money($item['price'])); ?>">
@@ -187,14 +186,19 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                                 <?php echo rpos_e($item_shown['quantity']); ?>
                                 <input type="hidden" name="quantity" value="<?php echo rpos_e($item['quantity']->text()); ?>">
                             <?php else : ?>
-                                <input type="text" name="quantity" value="<?php echo rpos_e($item_shown['quantity']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_quantity'); ?>">
+                                <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; public/js/rpos.js), out of the Tab path ?>
+                                <div class="rpos-stepper">
+                                    <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" tabindex="-1" aria-label="<?php echo rpos_sales_t('rpos_sales_qty_less'); ?>">&minus;</button>
+                                    <input type="text" name="quantity" value="<?php echo rpos_e($item_shown['quantity']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_quantity'); ?>" autocomplete="off" data-rpos-stepper>
+                                    <button type="button" class="rpos-stepper-btn" data-rpos-step="1" tabindex="-1" aria-label="<?php echo rpos_sales_t('rpos_sales_qty_more'); ?>">+</button>
+                                </div>
                             <?php endif; ?>
                         </td>
 
                         <td class="cart-disc mobile:tw-col-span-2 mobile:tw-col-start-3 mobile:tw-row-start-3">
                             <span class="<?php echo $cell_label; ?>"><?php echo rpos_t('sales_discount'); ?></span>
                             <div class="rpos-discount tw-relative tw-table tw-border-separate mobile:tw-flex mobile:tw-w-full">
-                                <input type="text" name="discount" value="<?php echo rpos_e($discount_value); ?>" class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-r-none mobile:tw-float-none mobile:tw-w-auto mobile:tw-min-w-0 mobile:tw-flex-auto <?php echo $touch_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_discount'); ?>">
+                                <input type="text" name="discount" autocomplete="off" value="<?php echo rpos_e($discount_value); ?>" class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-r-none mobile:tw-float-none mobile:tw-w-auto mobile:tw-min-w-0 mobile:tw-flex-auto <?php echo $touch_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_discount'); ?>">
                                 <span class="tw-relative tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-align-middle mobile:tw-block mobile:tw-w-auto mobile:tw-flex-none">
                                     <button type="button" class="rpos-toggle<?php echo $fixed ? ' rpos-toggle-on' : ''; ?>" aria-pressed="<?php echo $fixed ? 'true' : 'false'; ?>"
                                             hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-sync="this:drop" hx-vals='<?php echo rpos_e(json_encode(['discount_type' => $fixed ? '0' : '1'])); ?>'
@@ -206,15 +210,12 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                         <td class="cart-total mobile:tw-col-span-3 mobile:tw-col-start-1 mobile:tw-row-start-4 mobile:tw-flex mobile:tw-min-h-touch mobile:tw-items-center mobile:tw-justify-between mobile:tw-gap-2 mobile:tw-border-0 mobile:tw-border-t mobile:tw-border-dashed mobile:tw-border-slate-200 mobile:!tw-pt-1.5 mobile:tw-text-[17px] mobile:tw-font-bold">
                             <span class="tw-hidden mobile:tw-block mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500"><?php echo rpos_t('sales_total'); ?></span>
                             <?php if ((int) $item['item_type'] === Cart::ITEM_AMOUNT_ENTRY) : ?>
-                                <input type="text" name="discounted_total" value="<?php echo rpos_e($display->currency_no_money($item['discounted_total'])); ?>" class="<?php echo $cart_input; ?> mobile:tw-max-w-[60%]" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();">
+                                <input type="text" name="discounted_total" autocomplete="off" value="<?php echo rpos_e($display->currency_no_money($item['discounted_total'])); ?>" class="<?php echo $cart_input; ?> mobile:tw-max-w-[60%]" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();">
                             <?php else : ?>
                                 <?php echo rpos_e($item_shown['discounted_total']); ?>
                             <?php endif; ?>
                         </td>
-                        <td class="cart-upd mobile:tw-col-start-4 mobile:tw-row-start-4 mobile:tw-self-center mobile:tw-justify-self-end">
-                            <button type="button" class="rpos-icon-btn rpos-refresh <?php echo $card_btn; ?> mobile:tw-bg-slate-100 mobile:tw-text-slate-700" hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-sync="this:drop"
-                                    title="<?php echo rpos_t('sales_update'); ?>" aria-label="<?php echo rpos_t('sales_update'); ?>"><span class="glyphicon glyphicon-refresh"></span></button>
-                        </td>
+                        <?php // no Update button (owner, 2026-10-24: "i don't think the update button per row is necessary"): a line updates as a field is left, on Enter, and on − / + ?>
                     </tr>
                     <tr class="cart-line-extra mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-x-2 mobile:tw-gap-y-1 mobile:tw-rounded-b-xl mobile:tw-border mobile:tw-border-t-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2.5 mobile:tw-text-xs mobile:tw-text-slate-500 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left mobile:[&>td:first-child]:tw-hidden mobile:[&>td:last-child]:tw-hidden">
                         <td> </td>
