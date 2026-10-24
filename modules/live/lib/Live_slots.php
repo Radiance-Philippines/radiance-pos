@@ -9,8 +9,12 @@
  */
 final class Live_slots
 {
-    /** streams open at once for the whole account unless LIVE_STREAMS says otherwise: a fifth of 200 */
-    public const DEFAULT = 40;
+    /**
+     * streams open at once for the whole account unless LIVE_STREAMS says otherwise. Kept low until measured: every
+     * shop is one website (posv3), and how many PHP workers one website gets is not published (the account has 200
+     * entry processes), so the streams can never crowd out a cashier's requests; past them, browsers poll every 15 s
+     */
+    public const DEFAULT = 12;
 
     /** @return resource|null the held slot (keep it until the stream ends), null when every slot is in use */
     public static function take(string $dir, int $slots)
