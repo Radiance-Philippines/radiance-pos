@@ -9,7 +9,7 @@ RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
 SRC=${1:-$RPOS_HOME/core/current}/deploy/site
 [ -f "$SRC/not-found.html" ] && [ -f "$SRC/htaccess" ] || { echo "site.sh: no $SRC" >&2; exit 1; }
 for index in "$HOME"/domains/*/public_html/*/index.php; do
-	grep -q "RPOS_TENANT" "$index" 2>/dev/null && dirname "$(dirname "$index")"
+	if grep -q "RPOS_TENANT" "$index" 2>/dev/null; then dirname "$(dirname "$index")"; fi
 done | sort -u | while read -r root; do
 	cp "$SRC/not-found.html" "$root/not-found.html.next" && mv -f "$root/not-found.html.next" "$root/not-found.html"
 	if [ ! -e "$root/.htaccess" ] || head -1 "$root/.htaccess" | grep -q "radiance-pos deploy/site.sh"; then
