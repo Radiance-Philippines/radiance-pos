@@ -588,49 +588,25 @@ final class Report_page
         return (string) ob_get_clean();
     }
 
+    /**
+     * A graphical report: its totals, then its dashboard (Report_dashboard: a few charts that each answer one question,
+     * owner 2026-10-25 "all graphical reports."), with a link to the same report as a table
+     */
     private function graphical_html(array $values, array $answer): string
     {
-        $chart = $this->def['chart'];
-        $data = $answer['chart'] ?? ['type' => $chart['type'], 'labels' => [], 'series' => []];
-        $config = [
-            'type' => (string) ($data['type'] ?? $chart['type']),
-            'labels' => $data['labels'] ?? [],
-            'series' => $data['series'] ?? [],
-            'x_title' => isset($chart['labels_x']) ? Lang::line($chart['labels_x']) : '',
-            'y_title' => isset($chart['labels_y']) ? Lang::line($chart['labels_y']) : '',
-            'currency' => (bool) $chart['currency'],
-            'symbol' => AppConfig::get('currency_symbol', '₱'),
-        ];
+        $name = substr($this->report, strlen('graphical_summary_'));
+        $table = 'summary_' . $name;
+        $table_url = '';
+        if (Report_catalog::get($table) !== null && $name !== 'payments') {
+            $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
+            $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
+        }
         $html = $this->head_html($values)
             . '<div class="rpos-report-filters-box" id="report_filters_box" data-rpos-table="report_filters_box">' . $this->filters_html($values) . '</div>'
-            . '<div class="ct-chart" id="chart1" data-rpos-report-chart>' . self::chart_skeleton($config['type']) . '</div>'
             . $this->summary_html($answer, 'chart_report_summary', false)
-            . '<script type="application/json" id="rpos-report-chart">' . json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE) . '</script>'
-            // the chart's box takes its height now (rpos-reports.js fitChart, the same sum), so the skeleton in it and
-            // the totals under it do not move when the deferred scripts draw the chart
-            . '<script>(function () { var b = document.getElementById(\'chart1\'), s = document.getElementById(\'chart_report_summary\'); if (!b || window.innerWidth < 768) { return; }'
-            . ' var u = 0; if (s) { var c = getComputedStyle(s); u = s.offsetHeight + parseFloat(c.marginTop || 0) + parseFloat(c.marginBottom || 0); }'
-            . ' b.style.height = Math.max(280, Math.floor(window.innerHeight - (b.getBoundingClientRect().top + window.scrollY) - u - 16)) + \'px\'; })();</script>';
+            . (new Report_dashboard($name, $answer, $this->format, $table_url))->html();
 
         return $this->wrap($html, $values, true);
-    }
-
-    /**
-     * What a chart report shows until Chartist has drawn it (and again while other filters load): grey bars on a
-     * baseline (line and bar charts), bars from the left (horizontal bars), a disc (pie); public/css/rpos-motion.css
-     */
-    private static function chart_skeleton(string $type): string
-    {
-        if ($type === 'pie') {
-            $shape = '<span class="rpos-skeleton-box"></span>';
-        } else {
-            $shape = '';
-            foreach ($type === 'hbar' ? [86, 64, 72, 48, 58, 34] : [38, 62, 46, 80, 56, 70, 44, 66] as $size) {
-                $shape .= '<span class="rpos-skeleton-box" style="' . ($type === 'hbar' ? 'width' : 'height') . ': ' . $size . '%"></span>';
-            }
-        }
-
-        return '<div class="rpos-skeleton-chart rpos-skeleton-chart-' . ($type === 'pie' || $type === 'hbar' ? $type : 'bar') . '" aria-hidden="true">' . $shape . '</div>';
     }
 
     private function failure_html(array $values, string $message, bool $graphical): string
@@ -653,17 +629,10 @@ final class Report_page
     }
 
     /** The page's stylesheets and scripts around its content (the dialogs' own scripts where the report edits) */
-    private function wrap(string $html, array $values, bool $chart = false): string
+    private function wrap(string $html, array $values, bool $graphical = false): string
     {
         $head = '<link rel="stylesheet" href="' . rpos_asset('css/rpos-reports.css') . '">';
         $tail = '';
-        if ($chart) {
-            // Chartist's and its tooltip's rules as RadOSPOS's dist/opensourcepos.min.css has them (labels 1.2rem)
-            $head .= '<link rel="stylesheet" href="' . rpos_asset('js/lib/chartist.min.css') . '">';
-            foreach (['chartist.min.js', 'chartist-plugin-axistitle.min.js', 'chartist-plugin-pointlabels.min.js', 'chartist-plugin-tooltip.min.js', 'chartist-plugin-barlabels.min.js'] as $file) {
-                $tail .= '<script src="' . rpos_asset('js/lib/' . $file) . '" defer></script>';
-            }
-        }
         if (($this->def['edit'] ?? null) === 'sales') {
             $head .= '<link rel="stylesheet" href="' . rpos_asset('css/rpos-sales.css') . '">';
             $tail .= '<script src="' . rpos_asset('js/rpos-sales-manage.js') . '" defer></script>';
