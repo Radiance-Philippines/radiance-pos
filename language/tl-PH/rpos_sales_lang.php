@@ -31,4 +31,6 @@ $lang["rpos_sales_email_document_subject"] = "%1 %2 mula sa %3 · %4";
 $lang["rpos_sales_email_receipt_hello"] = "Hi %1, salamat sa iyong pagbili! Narito ang iyong resibo.";
 $lang["rpos_sales_email_receipt_thanks"] = "Salamat sa iyong pagbili! Narito ang iyong resibo.";
 $lang["rpos_sales_email_document_hello"] = "Hi %1, narito ang iyong %2 mula sa %3.";
+// who served the customer, not "Employee" (owner, 2026-10-25: "lets not use the term employee here." -> "how about Representative ?", "Sales Representative???")
+$lang["rpos_sales_email_rep"] = "Kinatawan sa Benta";
 $lang["rpos_sales_email_sent_by"] = "Ipinadala ng %1 sa pamamagitan ng Radiance POS";
