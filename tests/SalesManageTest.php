@@ -436,4 +436,17 @@ final class SalesManageTest extends TestCase
         [, $width] = Code128::bars('POS 12');
         $this->assertSame($width * 2, getimagesizefromstring($png)[0]);
     }
+
+    public function test_the_email_footer_and_message(): void
+    {
+        // #79: the paper receipt's divider rows are not in the email; the shop's words are
+        $pgt = "========================\nTHIS RECEIPT SERVES AS A SALES INVOICE.\n--------------------------------------\nBULONG NGA BARATO KAG SIGURADO! SALAMAT KAAYO!\n========================";
+        $this->assertSame("THIS RECEIPT SERVES AS A SALES INVOICE.\nBULONG NGA BARATO KAG SIGURADO! SALAMAT KAAYO!", Sales_mail::footer_text($pgt));
+        $this->assertSame("Katuwang Sa'yong Kalusugan", Sales_mail::footer_text("Katuwang Sa'yong Kalusugan"));
+        $this->assertSame('', Sales_mail::footer_text('-'));
+        // OSPOS's own message (it speaks of an attachment) is replaced; the shop's own is kept
+        $this->assertTrue(Sales_mail::is_ospos_message('Dear {CU}, In attachment the receipt for sale {ISEQ}'));
+        $this->assertTrue(Sales_mail::is_ospos_message(''));
+        $this->assertFalse(Sales_mail::is_ospos_message('Salamat po, {CU}! Narito ang invoice.'));
+    }
 }

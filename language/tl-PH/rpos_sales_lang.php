@@ -24,3 +24,11 @@ $lang["rpos_sales_receipt_vatable"] = "Benta na may VAT";
 $lang["rpos_sales_mail_not_set_up"] = "Wala pang email na naka-set up ang shop na ito (Mga setting > Setup at settings > Email).";
 $lang["rpos_sales_qty_less"] = "Bawasan ng isa";
 $lang["rpos_sales_qty_more"] = "Dagdagan ng isa";
+
+// the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
+$lang["rpos_sales_email_receipt_subject"] = "Ang iyong resibo mula sa %1 · %2 · %3";
+$lang["rpos_sales_email_document_subject"] = "%1 %2 mula sa %3 · %4";
+$lang["rpos_sales_email_receipt_hello"] = "Hi %1, salamat sa iyong pagbili! Narito ang iyong resibo.";
+$lang["rpos_sales_email_receipt_thanks"] = "Salamat sa iyong pagbili! Narito ang iyong resibo.";
+$lang["rpos_sales_email_document_hello"] = "Hi %1, narito ang iyong %2 mula sa %3.";
+$lang["rpos_sales_email_sent_by"] = "Ipinadala ng %1 sa pamamagitan ng Radiance POS";
