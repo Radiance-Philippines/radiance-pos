@@ -25,7 +25,7 @@ class Templates extends Trongate
         $data['rpos_user'] = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]) ?? ['first_name' => '', 'last_name' => ''];
         // linked mode (C-076): a module Radiance Store manages leaves the menu and the home / office grid, and the banner
         // says selling continues here (RadOSPOS Secure_Controller + views/partial/header.php)
-        $data['rpos_menu'] = Guard::menu_without_locked(\Radiance\Grants::menu($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home'));
+        $data['rpos_menu'] = Guard::menu_without_locked(\Radiance\Grants::menu_with_home($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home'));
         if (isset($data['modules']) && is_array($data['modules'])) {
             $data['modules'] = Guard::menu_without_locked($data['modules']);
         }

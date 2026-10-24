@@ -27,6 +27,26 @@ final class Grants
         );
     }
 
+    /**
+     * menu(), with Home always first for a person who may open it (the "home" grant on any menu group). Home is the
+     * dashboard (owner, 2026-10-24: "pls do not remove the home icon ... home / dashboard"); OSPOS puts an admin's
+     * Home grant on the Office menu only, so on the main menu bar it was missing (alphaton, jvmpharmacy).
+     * @return array<int, array{module_id: string, name_lang_key: string, desc_lang_key: string, sort: int}>
+     */
+    public static function menu_with_home(object $db, int $person_id, string $menu_group): array
+    {
+        $menu = self::menu($db, $person_id, $menu_group);
+        if (in_array('home', array_column($menu, 'module_id'), true) || !self::has($db, $person_id, 'home')) {
+            return $menu;
+        }
+        $home = $db->row("SELECT module_id, name_lang_key, desc_lang_key, sort FROM {modules} WHERE module_id = 'home'");
+        if ($home !== null) {
+            array_unshift($menu, $home);
+        }
+
+        return $menu;
+    }
+
     /** Employee::has_grant: an exact permission */
     public static function has(object $db, int $person_id, string $permission_id): bool
     {
