@@ -28,7 +28,7 @@ final class Chat_store
     {
         return array_map('intval', array_column($this->db->select(
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
-            . ' JOIN {employees} e ON e.person_id = g.person_id'
+            . ' JOIN {employees} e ON e.person_id = g.person_id JOIN {people} pp ON pp.person_id = g.person_id'
             . " WHERE perm.module_id IN ('sales', 'items') AND perm.location_id = :loc AND e.deleted = 0 GROUP BY g.person_id ORDER BY g.person_id",
             ['loc' => $location_id]
         ), 'person_id'));

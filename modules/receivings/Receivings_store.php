@@ -184,8 +184,11 @@ final class Receivings_store
     public function people_at(int $location_id): array
     {
         $rows = $this->db->select(
+            // only people who are there: a shop's grants can name a person gone from people (an old OSPOS orphan),
+            // and a notice for them breaks the receiving's transaction (notice_persons -> people, #56)
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
+            . ' JOIN {people} pp ON pp.person_id = g.person_id'
             . " WHERE perm.module_id IN ('sales', 'items')" . ($location_id !== -1 ? ' AND sl.location_id = :loc' : '')
             . ' GROUP BY g.person_id ORDER BY g.person_id',
             $location_id !== -1 ? ['loc' => $location_id] : []

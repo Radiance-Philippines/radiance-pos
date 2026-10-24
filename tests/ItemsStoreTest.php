@@ -146,6 +146,22 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame($id . " | <b>BIOGESIC</b> | Current quantity [1.500] | Update quantity [-0.25] | New total quantity [1.25]\n\nComments: broken", $notice);
     }
 
+    /**
+     * LR Pharmacy, 2026-10-24 ("cannot update quantity", #56): the shop's grants name people gone from people (old OSPOS
+     * orphans, carried over as they are). The adjust's notice skips them instead of failing the whole save.
+     */
+    public function test_an_adjust_still_saves_when_a_grant_names_a_person_who_is_gone(): void
+    {
+        $id = $this->save(null, $this->parsed([], [1 => 1000, 2 => 0]));
+        $this->db->pdo()->exec('PRAGMA foreign_keys = OFF');
+        $this->db->insert('grants', ['permission_id' => 'items_stock', 'person_id' => 77, 'menu_group' => '--']);
+        $this->db->pdo()->exec('PRAGMA foreign_keys = ON');
+        $this->assertSame(['old' => 1000, 'change' => 5000, 'total' => 6000], $this->store->adjust($id, 1, '5', 'counted'));
+        $this->assertSame(6000, $this->store->quantities($id)[1]);
+        $notice = (int) $this->db->value("SELECT notice_id FROM {notices} WHERE message LIKE '%counted%'");
+        $this->assertSame([1, 2], array_map('intval', array_column($this->db->select('SELECT person_id FROM {notice_persons} WHERE notice_id = :id ORDER BY person_id', ['id' => $notice]), 'person_id')), 'the people who are there get it');
+    }
+
     public function test_an_adjust_at_a_location_without_a_quantity_row_creates_it(): void
     {
         $id = $this->save(null, $this->parsed([], [1 => 0, 2 => 0]));

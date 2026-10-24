@@ -240,6 +240,11 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame([1, 2], $this->data->people_at(1));
         $this->assertSame([1], $this->data->people_at(2));
         $this->assertSame([1, 2], $this->data->people_at(-1));
+        // a grant naming a person gone from people (an old OSPOS orphan, LR Pharmacy, #56) is left out
+        $this->db->pdo()->exec('PRAGMA foreign_keys = OFF');
+        $this->db->insert('grants', ['permission_id' => 'items_stock', 'person_id' => 77, 'menu_group' => '--']);
+        $this->db->pdo()->exec('PRAGMA foreign_keys = ON');
+        $this->assertSame([1, 2], $this->data->people_at(1));
         $this->assertSame([1 => 'Manager Test', 2 => 'Clerk Test'], $this->data->employees(1));
         $this->assertSame([5 => 'Former Test', 1 => 'Manager Test', 2 => 'Clerk Test'], $this->data->employees(5), 'a receiving by someone deleted since keeps its employee');
         $this->assertSame(['values' => 'Unilab', 'dates' => ''], $this->data->attribute_values(1, null, 'm/d/Y'));

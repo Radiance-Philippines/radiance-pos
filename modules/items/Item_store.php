@@ -293,9 +293,12 @@ final class Item_store
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+        // only people who are there: a shop's grants can name a person gone from people (an old OSPOS orphan), and a
+        // notice for them broke the whole save (notice_persons -> people; LR Pharmacy, 2026-10-24: "cannot update quantity", #56)
         $people = $this->db->select(
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
+            . ' JOIN {people} pp ON pp.person_id = g.person_id'
             . " WHERE perm.module_id IN ('sales', 'items')" . ($location_id !== -1 ? ' AND sl.location_id = :loc' : '')
             . ' GROUP BY g.person_id',
             $location_id !== -1 ? ['loc' => $location_id] : []
