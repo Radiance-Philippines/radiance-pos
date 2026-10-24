@@ -87,7 +87,8 @@ final class Receiving
         $this->boot();
         $data = [];
         $mode = $this->get_mode();
-        $quantity = Num::int($mode === 'receive' || $mode === 'requisition' ? 1 : -1);
+        // radiance-pos's "order" mode (an order to the supplier, modules/orders; never completed here) adds as receive
+        $quantity = Num::int($mode === 'receive' || $mode === 'requisition' || $mode === 'order' ? 1 : -1);
         $discount = Num::of($this->shop->get('default_receivings_discount'));
         $discount_type = (int) $this->shop->get('default_receivings_discount_type');
         if ($mode === 'return' && $this->is_valid_receipt($item)) {
@@ -103,6 +104,32 @@ final class Receiving
         }
 
         return $this->reload($data);
+    }
+
+    /**
+     * radiance-pos: one item, by its id only (never a kit or an item number), at the stock source with this quantity,
+     * pack and cost (null: the item's), as add() makes a line: an order's lines filling the screen (modules/orders).
+     * False when the item is not there or deleted.
+     */
+    public function add_item_id(int $item_id, Num $quantity, Num $pack, ?Num $cost = null): bool
+    {
+        $this->boot();
+        $discount = Num::of($this->shop->get('default_receivings_discount'));
+        $discount_type = (int) $this->shop->get('default_receivings_discount_type');
+        if ($item_id <= 0 || !$this->add_item((string) $item_id, $quantity, $this->location, $discount, $discount_type, $pack)) {
+            return false;
+        }
+        foreach ($this->cart as $key => $line) {
+            if ($line['item_id'] === $item_id && $line['item_location'] === $this->location) {
+                if ($cost !== null) {
+                    $this->cart[$key]['cost'] = $cost;
+                }
+                $line = $this->cart[$key];
+                $this->cart[$key]['total'] = $this->item_total($line['quantity'], $line['srp'], $line['discount'], $line['discount_type'], $line['receiving_quantity']);
+            }
+        }
+
+        return true;
     }
 
     /** Receivings::edit_item(): cost, srp, quantity and the pack as the line form posts them */

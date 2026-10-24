@@ -118,6 +118,18 @@ final class ConfigRulesTest extends TestCase
         $this->assertSame([], $captcha['values'], 'nothing is saved while a field is wrong');
     }
 
+    public function test_the_order_lead_time_and_cover_are_whole_days(): void
+    {
+        // Start from Low stock's two settings (modules/orders, #78), written only when posted
+        $r = Rules::general(['rpos_order_lead_days' => '10', 'rpos_order_cover_days' => '0'], 2);
+        $this->assertSame([], $r['errors']);
+        $this->assertSame(['10', '0'], [$r['values']['rpos_order_lead_days'], $r['values']['rpos_order_cover_days']]);
+        $this->assertArrayNotHasKey('rpos_order_lead_days', Rules::general([], 2)['values']);
+        foreach (['7.5', '366', '-1', 'abc', ''] as $bad) {
+            $this->assertArrayHasKey('rpos_order_lead_days', Rules::general(['rpos_order_lead_days' => $bad], 2)['errors'], $bad);
+        }
+    }
+
     /** @return array<string, array{array<string, string>, string}> */
     public static function bad_numbers(): array
     {

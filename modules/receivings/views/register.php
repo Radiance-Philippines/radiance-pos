@@ -9,6 +9,11 @@
  * Cost (Wholesale) and SRP (Retail) columns show with receivings_change_price; they can be typed with the items module
  * too, outside a requisition (C-017). There is no discount box (C-018). The line total is the engine's (C-020: RadOSPOS
  * showed SRP x whole packs x whole quantity).
+ *
+ * Order mode (an order to the supplier, modules/orders, #77): the same screen without SRP, serials, payment and
+ * receipt; each line and the total at cost (shown only with receivings_change_price, as the Cost column), with what
+ * is already on order; the supplier is needed; Save order keeps it as an order and changes no stock, cost or SRP.
+ * Orders and Start from low stock are on the mode bar. A screen filled from an order says which, with Let go.
  */
 $cart_input = 'tw-input tw-input-sm';
 
@@ -19,6 +24,13 @@ $quantity_inputmode = $mode === 'return' ? 'text' : 'decimal';
 $tabindex = 0;
 ?>
 <div id="rpos-register-messages">
+    <?php if ($order_link !== null) : ?>
+        <div class="tw-alert tw-alert-info rpos-recv-order-link" role="status">
+            <span><?php echo rpos_e(\Radiance\Lang::line($order_mode ? 'rpos_orders_filling_edit' : 'rpos_orders_filling_receive', $order_link['number'], $order_link['supplier'])); ?></span>
+            <a href="<?php echo rpos_e(rpos_url('orders/show/' . $order_link['id'])); ?>" class="rpos-recv-order-open"><?php echo rpos_t('rpos_orders_open_order'); ?></a>
+            <button type="button" class="tw-btn tw-btn-default tw-btn-xs" hx-post="<?php echo rpos_url('receivings/unlink_order'); ?>"><?php echo rpos_t('rpos_orders_let_go'); ?></button>
+        </div>
+    <?php endif; ?>
     <?php foreach ($messages as [$kind, $text]) : ?>
         <?php if ($text !== '') : ?>
             <div class="tw-alert tw-alert-dismissible tw-alert-<?php echo $kind; ?>" role="<?php echo $kind === 'danger' ? 'alert' : 'status'; ?>"><?php echo rpos_e($text); ?></div>
@@ -56,6 +68,11 @@ $tabindex = 0;
                         </li>
                     <?php endif; ?>
                 <?php endif; ?>
+                <?php // orders to suppliers (#77, #78): the list and the smart order, beside the mode ?>
+                <li class="tw-float-right rpos-recv-order-links">
+                    <a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-low-stock-order"><span class="glyphicon glyphicon-stats">&nbsp;</span><?php echo rpos_t('rpos_orders_start_low_stock'); ?></a>
+                    <a href="<?php echo rpos_e(rpos_url('orders')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-orders-list"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('rpos_orders_title'); ?></a>
+                </li>
             </ul>
         </div>
     </form>
@@ -100,7 +117,9 @@ $tabindex = 0;
                 <th style="width:23%;"><?php echo rpos_t('receivings_item_name'); ?></th>
                 <?php if ($show_prices) : ?>
                     <th style="width:10%;"><?php echo rpos_t('receivings_cost'); ?></th>
-                    <th style="width:10%;"><?php echo rpos_t('receivings_srp'); ?></th>
+                    <?php if (!$order_mode) : ?>
+                        <th style="width:10%;"><?php echo rpos_t('receivings_srp'); ?></th>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <th style="width:13%;"><?php echo rpos_t('receivings_quantity'); ?></th>
                 <th style="width:10%;"><?php echo rpos_t('receivings_ship_pack'); ?></th>
@@ -135,15 +154,20 @@ $tabindex = 0;
                         <td><?php echo rpos_e($item['number']); ?></td>
                         <td style="text-align:center;">
                             <?php echo rpos_e($item['name']); ?><br /> <?php echo rpos_e($item['in_stock']); ?>
+                            <?php if ($item['on_order'] !== '') : ?><br /><span class="rpos-recv-on-order"><?php echo rpos_e($item['on_order']); ?></span><?php endif; ?>
                         </td>
 
                         <?php if ($show_prices) : ?>
                             <?php if ($can_change_price) : ?>
                                 <td><input type="text" name="cost" autocomplete="off" value="<?php echo rpos_e($item['cost_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_cost'); ?>"></td>
-                                <td><input type="text" name="srp" autocomplete="off" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
+                                <?php if (!$order_mode) : ?>
+                                    <td><input type="text" name="srp" autocomplete="off" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
+                                <?php endif; ?>
                             <?php else : ?>
                                 <td><?php echo rpos_e($display->currency($item['cost'])); ?></td>
-                                <td><?php echo rpos_e($display->currency($item['srp'])); ?></td>
+                                <?php if (!$order_mode) : ?>
+                                    <td><?php echo rpos_e($display->currency($item['srp'])); ?></td>
+                                <?php endif; ?>
                             <?php endif; ?>
                         <?php endif; ?>
 
@@ -163,10 +187,11 @@ $tabindex = 0;
                             </select>
                         </td>
 
-                        <td style="text-decoration: underline; text-decoration-style: double; font-weight: bold;"><?php echo rpos_e($item['total']); ?></td>
+                        <td style="text-decoration: underline; text-decoration-style: double; font-weight: bold;"><?php echo $order_mode && !$show_prices ? '' : rpos_e($item['total']); ?></td>
 
                         <?php // no Update button (owner, 2026-10-24: "i don't think the update button per row is necessary"): a line updates as a field is left, on Enter, and on − / + ?>
                     </tr>
+                    <?php if (!$order_mode) : // an order asks for items: no description, serial or expiry until they are received ?>
                     <tr>
                         <?php if ($item['allow_alt_description']) : ?>
                             <td><label for="description_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('sales_description_abbrv') . ':'); ?></label></td>
@@ -200,6 +225,7 @@ $tabindex = 0;
                         </td>
                         <td colspan="4"></td>
                     </tr>
+                    <?php endif; ?>
                 </tbody>
             <?php endforeach; ?>
         <?php endif; ?>
@@ -244,7 +270,7 @@ $tabindex = 0;
             <form id="select_supplier_form" hx-post="<?php echo rpos_url('receivings/select_supplier'); ?>" autocomplete="off">
                 <?php // rf-caption / rf-caption-label: what RadOSPOS's radiance-float.js gives this group on load (a caption above it) ?>
                 <div class="form-group tw-form-group rf-caption" id="select_customer">
-                    <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label"><?php echo rpos_t('receivings_select_supplier'); ?></label>
+                    <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label"><?php echo rpos_t($order_mode ? 'rpos_orders_select_supplier' : 'receivings_select_supplier'); ?></label>
                     <div class="rpos-suggest-host">
                         <?php // RadOSPOS: the hint is the box's value (written back when the box is left, public/js/rpos-receivings.js) ?>
                         <input type="text" name="supplier" id="supplier" value="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" class="tw-input tw-input-sm"
@@ -271,8 +297,8 @@ $tabindex = 0;
 
         <table class="sales_table_100" id="sale_totals">
             <tr>
-                <?php if (!$requisition) : ?>
-                    <th style="width: 55%; font-size: 150%;"><?php echo rpos_t('sales_total'); ?></th>
+                <?php if (!$requisition && !($order_mode && !$show_prices)) : ?>
+                    <th style="width: 55%; font-size: 150%;"><?php echo rpos_t($order_mode ? 'rpos_orders_total' : 'sales_total'); ?></th>
                     <th style="width: 45%; font-size: 150%; text-align: right;"><span id="sale_total"><?php echo rpos_e($total); ?></span></th>
                 <?php else : ?>
                     <th style="width: 55%;"></th>
@@ -281,7 +307,23 @@ $tabindex = 0;
             </tr>
         </table>
 
-        <?php if ($cart_count > 0) : ?>
+        <?php if ($cart_count > 0 && $order_mode) : ?>
+            <div id="finish_sale">
+                <form id="finish_receiving_form" class="rpos-recv-order-form" hx-post="<?php echo rpos_url('receivings/save_order'); ?>" hx-disabled-elt="#finish_receiving_button" autocomplete="off">
+                    <input type="hidden" name="cart_version" value="<?php echo rpos_e($cart_version); ?>">
+                    <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
+                        <label id="comment_label" for="comment"><?php echo rpos_t('rpos_orders_note'); ?></label>
+                        <textarea name="comment" id="comment" class="tw-input tw-input-sm" rows="4" maxlength="<?php echo Order_rules::MAX_COMMENT; ?>"
+                                  hx-post="<?php echo rpos_url('receivings/set_comment'); ?>" hx-trigger="input changed delay:300ms" hx-swap="none"><?php echo rpos_e($comment); ?></textarea>
+                        <p class="rpos-recv-order-hint"><?php echo rpos_t('rpos_orders_save_hint'); ?></p>
+
+                        <button type="button" class="tw-btn tw-btn-sm tw-btn-danger tw-float-left tw-my-[.5em]" id="cancel_receiving_button"
+                                hx-post="<?php echo rpos_url('receivings/cancel_receiving'); ?>" hx-target="#rpos-register" hx-confirm="<?php echo rpos_t('rpos_orders_confirm_clear'); ?>"><span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_t('receivings_cancel_receiving'); ?></button>
+                        <button type="submit" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em]" id="finish_receiving_button"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t($order_link !== null ? 'rpos_orders_save_changes' : 'rpos_orders_save'); ?></button>
+                    </div>
+                </form>
+            </div>
+        <?php elseif ($cart_count > 0) : ?>
             <div id="finish_sale">
                 <form id="finish_receiving_form" hx-post="<?php echo rpos_url($requisition ? 'receivings/requisition_complete' : 'receivings/complete'); ?>" hx-disabled-elt="#finish_receiving_button" autocomplete="off">
                     <input type="hidden" name="cart_version" value="<?php echo rpos_e($cart_version); ?>">

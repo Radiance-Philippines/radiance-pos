@@ -17,10 +17,7 @@ use Radiance\Pos\Line;
 $p = $r['page'];
 $d = $r['display'];
 // the shop's brand colour from its logo (#79: "make the theme relative to the brand"), else Radiance's blue
-$brand = \Radiance\Brand::DEFAULT;
-if ($r['logo'] !== '' && defined('RPOS_TENANT_DIR')) {
-    $brand = \Radiance\Brand::color(RPOS_TENANT_DIR . '/uploads/' . $r['logo'], RPOS_TENANT_DIR . '/cache');
-}
+$brand = Sales_mail::brand((string) $r['logo']);
 $tint = \Radiance\Brand::tint($brand);
 $ink = '#0f172a';
 $muted = '#64748b';
@@ -35,13 +32,8 @@ $number = match ($kind) {
 };
 $number = $number !== '' ? $number : (string) $r['number'];
 $prices = $kind !== 'work_order' || !empty($r['print_price_info']);
-$logo = '';
-if ($r['logo'] !== '' && preg_match('#^https://#', rpos_url()) === 1) {
-    $logo = rpos_url('uploads/' . rawurlencode($r['logo']));
-} elseif ($r['logo'] !== '' && defined('RPOS_TENANT_DIR') && is_file(RPOS_TENANT_DIR . '/uploads/' . $r['logo']) && preg_match('/\.(png|jpe?g|gif|webp)$/i', $r['logo'], $m)) {
-    // a local shop (http): the picture in the mail, so the preview shows it
-    $logo = 'data:image/' . strtolower(str_replace('jpg', 'jpeg', $m[1])) . ';base64,' . base64_encode((string) file_get_contents(RPOS_TENANT_DIR . '/uploads/' . $r['logo']));
-}
+// a link to the shop's uploads, or on a local shop (http) the picture in the mail, so the preview shows it
+$logo = Sales_mail::logo_src((string) $r['logo']);
 $change = $r['amount_change'];
 $row = static fn (string $label, string $value, string $style = ''): string => '<tr><td style="' . $font . 'padding:4px 0;font-size:14px;color:#334155;' . $style . '">' . rpos_e($label) . '</td>'
     . '<td align="right" style="' . $font . 'padding:4px 0;font-size:14px;color:' . $ink . ';white-space:nowrap;' . $style . '">' . rpos_e($value) . '</td></tr>';

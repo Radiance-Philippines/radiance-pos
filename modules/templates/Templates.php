@@ -30,7 +30,8 @@ class Templates extends Trongate
             $data['modules'] = Guard::menu_without_locked($data['modules']);
         }
         $data['rpos_linked'] = Guard::linked();
-        $data['rpos_current'] = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE;
+        // the menu item marked open: the module of the address, or the one a page belongs to (the orders: Receivings)
+        $data['rpos_current'] = (string) ($data['menu_module'] ?? '') !== '' ? (string) $data['menu_module'] : (strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE);
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)

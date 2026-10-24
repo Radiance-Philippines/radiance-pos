@@ -35,6 +35,7 @@ $lang["rpos_home_low_stock"] = "Paubos na stock";
 $lang["rpos_home_low_stock_none"] = "Walang item na nasa reorder level o mas mababa pa.";
 $lang["rpos_home_more_items"] = "at %1 pa";
 $lang["rpos_home_see_report"] = "Tingnan ang report";
+$lang["rpos_home_start_order"] = "Gumawa ng order";
 $lang["rpos_home_expiring"] = "Malapit nang mag-expire";
 $lang["rpos_home_expiring_none"] = "Walang stock na mag-e-expire sa susunod na 60 araw.";
 $lang["rpos_home_expired"] = "Expired na";

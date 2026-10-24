@@ -4,10 +4,10 @@ define('DB_PREFIX', 'ospos_');
 require __DIR__ . '/../core/autoload.php';
 require __DIR__ . '/../modules/db/Db.php';
 
-/** migrations/0003 to 0005 (live updates, staff chat, its files and mentions, its people mentioned) on a test shop file, with the tests' ospos_ prefix */
+/** migrations/0003 to 0005 (live updates, staff chat, its files and mentions, its people mentioned) and 0007 (orders to suppliers) on a test shop file, with the tests' ospos_ prefix */
 function rpos_test_live_tables(object $db): void
 {
-    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql'] as $file) {
+    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0007_supplier_orders.sql'] as $file) {
         $db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file)));
     }
 }

@@ -37,3 +37,5 @@ $lang["rpos_config_live"] = "Live notices and chat";
 $lang["rpos_config_live_tooltip"] = "New notices and staff chat messages show at once, without reloading the page.";
 $lang["rpos_config_chat_retention"] = "Chat retention (months)";
 $lang["rpos_config_chat_retention_tooltip"] = "Chat messages and their pictures and files older than this are deleted every night (1 to 24 months).";
+$lang["rpos_config_order_lead_days"] = "Order lead time (days)";
+$lang["rpos_config_order_cover_days"] = "Order days of cover";
