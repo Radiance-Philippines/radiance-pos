@@ -69,6 +69,14 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <?php else : ?>
     <p class="rpos-home-figure"><?php echo rpos_e(Money::format($rpos_week)); ?></p>
     <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t('rpos_home_week_none') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
+    <?php /* a wave, not bars (owner, 2026-10-25: "instead of bar graph make this line / wave???", #75): one smooth line over the days' columns; each column keeps its point, its tip and its day */ ?>
+    <?php $rpos_wave = Home_dashboard::wave(array_map(static fn (array $d): int => (int) $d['amount'], $days)); ?>
+    <div class="rpos-home-wave">
+    <svg class="rpos-home-wave-svg" viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs><linearGradient id="rpos-home-wave-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+        <path class="rpos-home-wave-area" d="<?php echo rpos_e($rpos_wave['area']); ?>" fill="url(#rpos-home-wave-fill)"/>
+        <path class="rpos-home-wave-line" d="<?php echo rpos_e($rpos_wave['line']); ?>" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+    </svg>
     <ol class="rpos-home-columns">
         <?php foreach ($days as $rpos_i => $rpos_day) : ?>
         <?php
@@ -81,7 +89,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <li class="rpos-home-column<?php echo $rpos_i === $rpos_last ? ' is-today' : ''; ?>" tabindex="0" aria-label="<?php echo rpos_e($rpos_tip); ?>" style="--rpos-i: <?php echo (int) $rpos_i; ?>">
             <span class="rpos-home-column-plot" aria-hidden="true">
                 <span class="rpos-home-column-area" style="--rpos-h: <?php echo round(max(0, $rpos_day['amount']) / $rpos_top * 100, 2); ?>%">
-                    <span class="rpos-home-column-bar"></span>
+                    <span class="rpos-home-column-dot"></span>
                     <?php if ($rpos_label) : ?><span class="rpos-home-column-value"><?php echo rpos_e($rpos_compact($rpos_day['amount'])); ?></span><?php endif; ?>
                 </span>
             </span>
@@ -90,6 +98,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         </li>
         <?php endforeach; ?>
     </ol>
+    </div>
     <?php endif; ?>
     <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
 

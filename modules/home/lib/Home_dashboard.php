@@ -272,4 +272,64 @@ final class Home_dashboard
 
         return ['count' => (int) $this->db->value('SELECT COUNT(*) FROM (SELECT 1' . $from . $group . ') x', $params), 'rows' => $rows];
     }
+
+    /**
+     * The 7-day sales as a wave (owner, 2026-10-25: "instead of bar graph make this line / wave???", #75): a smooth
+     * line through one point per day, centred in its column, over a viewBox $w x $h (0 sales at the bottom, the
+     * week's top at the top). A monotone cubic (Fritsch-Carlson), so the curve never swings past a day's value: no dip
+     * below 0, no peak above the top. $area is the line closed down to the bottom, for the soft fill under it.
+     * @param list<int> $values centavos, one per day
+     * @return array{line: string, area: string, points: list<array{0: float, 1: float}>}
+     */
+    public static function wave(array $values, int $w = 700, int $h = 100): array
+    {
+        $n = count($values);
+        if ($n === 0) {
+            return ['line' => '', 'area' => '', 'points' => []];
+        }
+        $top = max(1, max(array_map(static fn (int $v): int => max(0, $v), $values)));
+        $pts = [];
+        foreach (array_values($values) as $i => $v) {
+            $pts[] = [round(($i + 0.5) / $n * $w, 2), round($h - max(0, $v) / $top * $h, 2)];
+        }
+        $f = static fn (float $x): string => rtrim(rtrim(number_format($x, 2, '.', ''), '0'), '.');
+        if ($n === 1) {
+            $line = 'M' . $f($pts[0][0]) . ' ' . $f($pts[0][1]);
+        } else {
+            // the slopes between points, then each point's tangent (0 at a turn), kept monotone
+            $m = [];
+            for ($k = 0; $k < $n - 1; $k++) {
+                $m[$k] = ($pts[$k + 1][1] - $pts[$k][1]) / ($pts[$k + 1][0] - $pts[$k][0]);
+            }
+            $t = [$m[0]];
+            for ($k = 1; $k < $n - 1; $k++) {
+                $t[$k] = $m[$k - 1] * $m[$k] <= 0 ? 0.0 : ($m[$k - 1] + $m[$k]) / 2;
+            }
+            $t[$n - 1] = $m[$n - 2];
+            for ($k = 0; $k < $n - 1; $k++) {
+                if ($m[$k] == 0.0) {
+                    $t[$k] = 0.0;
+                    $t[$k + 1] = 0.0;
+                    continue;
+                }
+                $a = $t[$k] / $m[$k];
+                $b = $t[$k + 1] / $m[$k];
+                if ($a * $a + $b * $b > 9) {
+                    $tau = 3 / sqrt($a * $a + $b * $b);
+                    $t[$k] = $tau * $a * $m[$k];
+                    $t[$k + 1] = $tau * $b * $m[$k];
+                }
+            }
+            $line = 'M' . $f($pts[0][0]) . ' ' . $f($pts[0][1]);
+            for ($k = 0; $k < $n - 1; $k++) {
+                $dx = ($pts[$k + 1][0] - $pts[$k][0]) / 3;
+                $line .= ' C' . $f($pts[$k][0] + $dx) . ' ' . $f($pts[$k][1] + $t[$k] * $dx)
+                    . ' ' . $f($pts[$k + 1][0] - $dx) . ' ' . $f($pts[$k + 1][1] - $t[$k + 1] * $dx)
+                    . ' ' . $f($pts[$k + 1][0]) . ' ' . $f($pts[$k + 1][1]);
+            }
+        }
+        $area = $line . ' L' . $f($pts[$n - 1][0]) . ' ' . $h . ' L' . $f($pts[0][0]) . ' ' . $h . ' Z';
+
+        return ['line' => $line, 'area' => $area, 'points' => $pts];
+    }
 }
