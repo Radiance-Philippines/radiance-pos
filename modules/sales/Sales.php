@@ -32,6 +32,7 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
  *   GET  sales/invoice/<id>            the invoice (or tax invoice) of a saved sale
+ *   GET  sales/email_preview/<id>/<receipt|invoice|quote|work_order>  the customer email as it would go, sent to no one
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
  *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the Update dialog, POST sales/save/<id>;
  *   POST sales/delete, sales/restore   sales_delete; POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
@@ -1238,47 +1239,83 @@ class Sales extends Trongate
      */
     private function send_mail(string $type): void
     {
-        $sale_id = $this->url_id() ?? 0;
-        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
-        if ($sale === null) {
+        $mail = $this->compose_mail($type);
+        if ($mail === null) {
             $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
             header('HX-Reswap: none');
 
             return;
         }
-        $fresh = $this->fresh_receipt($sale_id);
-        $page = $fresh !== null ? $fresh['page'] : $this->register->receipt($sale_id);
-        $data = $this->receipt_data($page, $sale, $fresh !== null ? $fresh['time'] : (string) $sale['sale_time'], $fresh !== null ? $this->person_id : (int) $sale['employee_id']);
-        $to = $data['customer_email'];
-        $mail = Sales_mail::from_settings();
+        [$to, $subject, $html] = $mail;
+        $sender = Sales_mail::from_settings();
         if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
             $this->toast('danger', Lang::line($type === 'receipt' ? 'sales_receipt_no_email' : 'sales_invoice_no_email'));
-        } elseif (!$mail->configured()) {
+        } elseif (!$sender->configured()) {
             $this->toast('danger', Lang::line('rpos_sales_mail_not_set_up'));
         } else {
-            // one email design for every kind (owner, 2026-10-25: "make it more beaiutiful", "so as the invoice", #79)
-            $kind = $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type;
-            $first = (string) ($this->store->rows('people', ['person_id' => (int) ($sale['customer_id'] ?? 0)])[0]['first_name'] ?? '');
-            $total = (string) ($data['page']['display']['total'] ?? '');
-            if ($type === 'receipt') {
-                $subject = Lang::line('rpos_sales_email_receipt_subject', (string) $data['company'], (string) $data['number'], $total);
-                $intro = $first !== '' ? Lang::line('rpos_sales_email_receipt_hello', $first) : Lang::line('rpos_sales_email_receipt_thanks');
-            } else {
-                $title = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_' . $type);
-                $number = (string) ($data[$type . '_number'] ?? '') ?: (string) $data['number'];
-                $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
-                // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
-                $message = (string) AppConfig::get('invoice_email_message');
-                $intro = Sales_mail::is_ospos_message($message)
-                    ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])
-                    : Sales_mail::invoice_text($message, $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
-            }
-            $html = (string) $this->view('email_message', ['r' => $data + ['kind' => $kind], 'kind' => $kind, 'intro' => trim($intro)], true);
-            $sent = $mail->send($to, $subject, $html);
+            $sent = $sender->send($to, $subject, $html);
             $key = $type === 'receipt' ? ($sent ? 'sales_receipt_sent' : 'sales_receipt_unsent') : ($sent ? 'sales_' . $type . '_sent' : 'sales_' . $type . '_unsent');
             $this->toast($sent ? 'success' : 'danger', Lang::line($key) . ' ' . $to);
         }
         header('HX-Reswap: none');
+    }
+
+    /**
+     * GET sales/email_preview/<id>/<receipt|invoice|quote|work_order>: the email exactly as it would go, in the
+     * browser, sent to no one (owner, 2026-10-25: so a shop sees its own email, its logo and its colours; #79)
+     */
+    public function email_preview(): void
+    {
+        $this->open(false);
+        $type = explode('?', (string) (SEGMENTS[4] ?? 'receipt'))[0];
+        $mail = $this->compose_mail(in_array($type, ['receipt', 'invoice', 'quote', 'work_order'], true) ? $type : 'receipt');
+        if ($mail === null) {
+            http_response_code(404);
+            exit;
+        }
+        [$to, $subject, $html] = $mail;
+        header('Cache-Control: no-store');
+        header('X-Robots-Tag: noindex');
+        $banner = '<div style="font:13px/1.5 system-ui,Arial,sans-serif;padding:10px 16px;background:#fef3c7;color:#78350f;border-bottom:1px solid #fcd34d">'
+            . '<b>' . rpos_e(Lang::line('rpos_sales_email_preview')) . '</b> · ' . rpos_e(Lang::line('rpos_sales_email_preview_to', $to !== '' ? $to : '—')) . '<br>'
+            . rpos_e(Lang::line('rpos_sales_email_preview_subject', $subject)) . '</div>';
+        echo preg_replace('/<body([^>]*)>/', '<body$1>' . $banner, $html, 1);
+    }
+
+    /**
+     * One email for every kind (owner, 2026-10-25: "make it more beaiutiful", "so as the invoice", #79):
+     * [to, subject, html] for the sale of the address, or null when there is no such sale
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    private function compose_mail(string $type): ?array
+    {
+        $sale_id = $this->url_id() ?? 0;
+        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale === null) {
+            return null;
+        }
+        $fresh = $this->fresh_receipt($sale_id);
+        $page = $fresh !== null ? $fresh['page'] : $this->register->receipt($sale_id);
+        $data = $this->receipt_data($page, $sale, $fresh !== null ? $fresh['time'] : (string) $sale['sale_time'], $fresh !== null ? $this->person_id : (int) $sale['employee_id']);
+        $kind = $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type;
+        $first = (string) ($this->store->rows('people', ['person_id' => (int) ($sale['customer_id'] ?? 0)])[0]['first_name'] ?? '');
+        $total = (string) ($data['page']['display']['total'] ?? '');
+        if ($type === 'receipt') {
+            $subject = Lang::line('rpos_sales_email_receipt_subject', (string) $data['company'], (string) $data['number'], $total);
+            $intro = $first !== '' ? Lang::line('rpos_sales_email_receipt_hello', $first) : Lang::line('rpos_sales_email_receipt_thanks');
+        } else {
+            $title = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_' . $type);
+            $number = (string) ($data[$type . '_number'] ?? '') ?: (string) $data['number'];
+            $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
+            // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
+            $message = (string) AppConfig::get('invoice_email_message');
+            $intro = Sales_mail::is_ospos_message($message)
+                ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])
+                : Sales_mail::invoice_text($message, $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
+        }
+        $html = (string) $this->view('email_message', ['r' => $data + ['kind' => $kind], 'kind' => $kind, 'intro' => trim($intro)], true);
+
+        return [(string) $data['customer_email'], $subject, $html];
     }
 
     /** Sale_lib::get_register_mode_options() */

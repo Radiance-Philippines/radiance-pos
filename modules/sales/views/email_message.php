@@ -16,7 +16,12 @@ use Radiance\Pos\Line;
 
 $p = $r['page'];
 $d = $r['display'];
-$brand = '#0369a1';
+// the shop's brand colour from its logo (#79: "make the theme relative to the brand"), else Radiance's blue
+$brand = \Radiance\Brand::DEFAULT;
+if ($r['logo'] !== '' && defined('RPOS_TENANT_DIR')) {
+    $brand = \Radiance\Brand::color(RPOS_TENANT_DIR . '/uploads/' . $r['logo'], RPOS_TENANT_DIR . '/cache');
+}
+$tint = \Radiance\Brand::tint($brand);
 $ink = '#0f172a';
 $muted = '#64748b';
 $line = '#e2e8f0';
@@ -139,7 +144,7 @@ $footer = Sales_mail::footer_text((string) $r['return_policy']);
     <tr>
         <td style="padding:24px 28px 26px;<?php echo $font; ?>">
             <?php if ($footer !== '') : ?>
-            <div style="padding:16px 18px;background:#f0f9ff;border-radius:12px;text-align:center;font-size:15px;line-height:1.5;font-weight:600;color:<?php echo $brand; ?>;"><?php echo nl2br(rpos_e($footer)); ?></div>
+            <div style="padding:16px 18px;background:<?php echo $tint; ?>;border-radius:12px;text-align:center;font-size:15px;line-height:1.5;font-weight:600;color:<?php echo $brand; ?>;"><?php echo nl2br(rpos_e($footer)); ?></div>
             <?php endif; ?>
             <div style="margin-top:18px;text-align:center;font-size:12px;line-height:1.6;color:<?php echo $muted; ?>;">
                 <strong style="color:#334155;"><?php echo rpos_e($r['company']); ?></strong><br>
