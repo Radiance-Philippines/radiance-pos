@@ -25,3 +25,11 @@ $lang["rpos_sales_receipt_vatable"] = "VATable sales";
 $lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Configuration > Setup & Conf > Email).";
 $lang["rpos_sales_qty_less"] = "One fewer";
 $lang["rpos_sales_qty_more"] = "One more";
+
+// the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
+$lang["rpos_sales_email_receipt_subject"] = "Your receipt from %1 · %2 · %3";
+$lang["rpos_sales_email_document_subject"] = "%1 %2 from %3 · %4";
+$lang["rpos_sales_email_receipt_hello"] = "Hi %1, thank you for your purchase! Here is your receipt.";
+$lang["rpos_sales_email_receipt_thanks"] = "Thank you for your purchase! Here is your receipt.";
+$lang["rpos_sales_email_document_hello"] = "Hi %1, here is your %2 from %3.";
+$lang["rpos_sales_email_sent_by"] = "Sent by %1 through Radiance POS";

@@ -1256,15 +1256,24 @@ class Sales extends Trongate
         } elseif (!$mail->configured()) {
             $this->toast('danger', Lang::line('rpos_sales_mail_not_set_up'));
         } else {
+            // one email design for every kind (owner, 2026-10-25: "make it more beaiutiful", "so as the invoice", #79)
+            $kind = $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type;
+            $first = (string) ($this->store->rows('people', ['person_id' => (int) ($sale['customer_id'] ?? 0)])[0]['first_name'] ?? '');
+            $total = (string) ($data['page']['display']['total'] ?? '');
             if ($type === 'receipt') {
-                $subject = Lang::line('sales_receipt');
-                $html = (string) $this->view('receipt_email', ['receipt' => $data], true);
+                $subject = Lang::line('rpos_sales_email_receipt_subject', (string) $data['company'], (string) $data['number'], $total);
+                $intro = $first !== '' ? Lang::line('rpos_sales_email_receipt_hello', $first) : Lang::line('rpos_sales_email_receipt_thanks');
             } else {
-                $number = (string) ($data[$type . '_number'] ?? '');
-                $subject = Lang::line('sales_' . $type) . ' ' . $number;
-                $text = Sales_mail::invoice_text(AppConfig::get('invoice_email_message'), $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
-                $html = '<p>' . nl2br(rpos_e($text)) . '</p>' . (string) $this->view('document_email', ['receipt' => $data + ['kind' => $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type]], true);
+                $title = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_' . $type);
+                $number = (string) ($data[$type . '_number'] ?? '') ?: (string) $data['number'];
+                $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
+                // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
+                $message = (string) AppConfig::get('invoice_email_message');
+                $intro = Sales_mail::is_ospos_message($message)
+                    ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])
+                    : Sales_mail::invoice_text($message, $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
             }
+            $html = (string) $this->view('email_message', ['r' => $data + ['kind' => $kind], 'kind' => $kind, 'intro' => trim($intro)], true);
             $sent = $mail->send($to, $subject, $html);
             $key = $type === 'receipt' ? ($sent ? 'sales_receipt_sent' : 'sales_receipt_unsent') : ($sent ? 'sales_' . $type . '_sent' : 'sales_' . $type . '_unsent');
             $this->toast($sent ? 'success' : 'danger', Lang::line($key) . ' ' . $to);

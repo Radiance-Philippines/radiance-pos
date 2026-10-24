@@ -16,6 +16,9 @@ require_once __DIR__ . '/../config/lib/Crypt.php';
  */
 final class Sales_mail
 {
+    /** OSPOS's own invoice email message, as every install has it (it speaks of a PDF attachment radiance-pos does not make) */
+    public const OSPOS_INVOICE_MESSAGE = 'Dear {CU}, In attachment the receipt for sale {ISEQ}';
+
     /** @var callable|null fn(array $message): bool */
     private $transport;
 
@@ -213,5 +216,19 @@ final class Sales_mail
 
             return !empty($m[2]) ? str_pad($value, (int) $m[2], '0', STR_PAD_LEFT) : $value;
         }, $text);
+    }
+
+    /** The shop's footer line for the email: without the rows of = - * _ typed to divide a paper receipt (#79) */
+    public static function footer_text(string $text): string
+    {
+        $lines = array_filter(array_map('trim', preg_split('/\R/u', $text) ?: []), static fn (string $l): bool => $l !== '' && preg_match('/^[=\-*_~.\s]+$/u', $l) !== 1);
+
+        return trim(implode("\n", $lines));
+    }
+
+    /** Whether the shop still has OSPOS's own invoice message (it speaks of an attachment radiance-pos does not send) */
+    public static function is_ospos_message(string $message): bool
+    {
+        return trim($message) === '' || trim($message) === self::OSPOS_INVOICE_MESSAGE;
     }
 }
