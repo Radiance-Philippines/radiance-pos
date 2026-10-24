@@ -15,7 +15,7 @@ OSPOS MySQL database.) Decisions: `DECISIONS.md`. Third-party code:
 | `modules/` | one Trongate module per area: `guard` (runs first: headers, CSRF, sign-in), `login`, `home`, `templates` (the Radiance layout), `db` (database access) |
 | `language/` | OSPOS's own wording (`en-US`, `tl-PH`) |
 | `public/` | `boot.php` (a shop's entry), `index.php` (Trongate), CSS, JS (htmx), images |
-| `deploy/` | `tenant.sh` (a shop's folder), `activate.sh` (switch releases, health check, roll back) |
+| `deploy/` | `tenant.sh` (a shop's folder), `activate.sh` (switch releases, health check, roll back), `admin-cron.sh` (what admin.radianceph.com asks and shows), `new-shop-seed.sql` (a new shop's first rows) |
 | `tests/` | PHPUnit (`php tools/phpunit.phar`) |
 | `dev/` | local run shaped like Hostinger |
 
@@ -24,6 +24,14 @@ A shop is a folder on the website (`stay.radianceph.com/<slug>/`) holding a 4-li
 shop and its settings folder, then loads `public/boot.php` from the current release. Its `.env`, sessions, cache
 and logs are in `~/radiance-pos/tenants/<slug>/`, never in `public_html`. The shop's data is
 `~/radiance-pos/tenants/<slug>/pos.sqlite` (DECISIONS.md: SQLite); its OSPOS data is copied in when it moves.
+
+A **new shop** is made from admin.radianceph.com (POS v3 → New shop). The admin writes a request to
+`~/radiance-pos/run/provision/requests/`, and `deploy/admin-cron.sh` (every minute) runs `tools/new-shop.php --queue`.
+That builds the shop the way OSPOS's "Add a new client" did: OSPOS's own install rows (`deploy/new-shop-seed.sql`,
+made by `tools/new-shop-seed.php`), every migration, the shop's details, its `.env` and its posv3 folder. By hand:
+`php tools/new-shop.php --spec request.json`. The same cron writes `run/shops.json` (`tools/shops.php`), and
+`tools/live-forward.php` writes `run/live-status.json`; these are the shops list and the live worker's state that
+the admin shows. The admin never opens a shop's database.
 
 ## Tables
 SQL names tables in braces: `SELECT ... FROM {sales} s JOIN {sales_items} i ...`. `Db::sql()` resolves them (no
