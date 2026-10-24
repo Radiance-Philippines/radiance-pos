@@ -11,13 +11,14 @@
  *   <id> | <b>NAME</b> | Updated SRP from ₱10.00 to ₱12.00
  *   <id> | <b>NAME</b> | Received quantity [5] on [Lipa]
  *   <id> | <b>NAME</b> | Updated SRP from ₱10.00 to ₱12.00 | Received quantity [5] on [Lipa]
+ *   <b>Acknowledged by:</b> <span class='badge'>Last, First</span>   (a receiving acknowledged: Notice_store::acknowledge)
  */
 final class Notice_entries
 {
     private const HEAD = '(\d+)\s*\|\s*<b>(.*?)<\/b>\s*\|\s*';
 
     /**
-     * @return array{entries: list<array{kind: string, item_id: int, name: string, before?: string, change?: string, after?: string, from?: string, to?: string, received?: string, location?: ?string}>, comment: ?string}|null
+     * @return array{entries: list<array{kind: string, item_id: int, name: string, before?: string, change?: string, after?: string, from?: string, to?: string, received?: string, location?: ?string}>, comment: ?string, acknowledged_by: ?string}|null
      */
     public static function parse(string $message): ?array
     {
@@ -30,9 +31,14 @@ final class Notice_entries
             $comment = $comment === '' ? null : $comment;
         }
         $entries = [];
+        $acknowledged_by = null;
         foreach (explode("\n", $message) as $line) {
             $line = trim($line);
             if ($line === '') {
+                continue;
+            }
+            if ($acknowledged_by === null && preg_match('/^<b>\s*Acknowledged by:?\s*<\/b>\s*<span class=[\'"]badge[\'"]>(.*?)<\/span>$/su', $line, $m) === 1) {
+                $acknowledged_by = self::text($m[1]);
                 continue;
             }
             $entry = self::entry($line);
@@ -49,7 +55,7 @@ final class Notice_entries
             return null;
         }
 
-        return ['entries' => $entries, 'comment' => $comment];
+        return ['entries' => $entries, 'comment' => $comment, 'acknowledged_by' => $acknowledged_by];
     }
 
     /** One line of a notice, or null when it is not one of the shapes above */

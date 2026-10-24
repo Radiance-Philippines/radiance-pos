@@ -55,4 +55,5 @@ $lang["rpos_home_notice_received"] = "received";
 $lang["rpos_home_notice_comment"] = "Comment";
 $lang["rpos_home_notice_show_all"] = "Show all %1 items";
 $lang["rpos_home_notice_stock"] = "stock %1";
+$lang["rpos_home_notice_acknowledged_by"] = "Acknowledged by %1";
 $lang["rpos_home_notice_item_gone"] = "No longer in Items";

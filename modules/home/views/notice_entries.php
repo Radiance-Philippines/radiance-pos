@@ -79,6 +79,9 @@ $rpos_row = static function (array $e) use ($notice_items, $notice_can, $rpos_de
         } ?>
     </details>
     <?php endif; ?>
+    <?php if (($rpos_parsed['acknowledged_by'] ?? null) !== null) : ?>
+    <p class="rpos-nc-ack"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><?= rpos_t('rpos_home_notice_acknowledged_by', $rpos_parsed['acknowledged_by']) ?></p>
+    <?php endif; ?>
     <?php if ($rpos_parsed['comment'] !== null) : ?>
     <p class="rpos-nc-comment"><small><?= rpos_t('rpos_home_notice_comment') ?></small><?= nl2br(rpos_e($rpos_parsed['comment'])) ?></p>
     <?php endif; ?>
