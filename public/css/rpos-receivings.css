@@ -83,3 +83,8 @@
     /* (no "#sale_return_policy { width: 100% }" here: RadOSPOS's bundle puts ospos_print.css before receipt.css, so the
        receipt's 80% wins on paper too) */
 }
+
+/* the supplier block as the Sales register's customer block (#71): the caption above the box, New Supplier full width under it */
+#ospos #select_supplier_form #supplier_label { display: block; margin: 0 0 8px; padding: 0; text-align: left; transform: none; position: static; }
+#ospos #select_supplier_form .rpos-supplier-actions { margin: 8px 0; }
+#ospos #select_supplier_form .rpos-supplier-actions > .tw-btn { display: block; width: 100%; margin: 0; }

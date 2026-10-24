@@ -126,7 +126,7 @@ final class NoticeEntriesTest extends TestCase
             return (string) ob_get_clean();
         };
         $html = $render([$notice + ['rpos_entries' => Notice_entries::parse($notice['message']), 'rpos_receiving' => null]]);
-        $this->assertStringContainsString('<span class="rpos-nc-actor" title="Made by Maria Santos">', $html);
+        $this->assertStringContainsString('<span class="rpos-nc-actor" data-rpos-person="14" title="Made by Maria Santos">', $html, 'their card on hover (#73)');
         $this->assertStringContainsString('aria-hidden="true">MS</span><span class="rpos-nc-actor-name">Maria Santos</span>', $html);
         $this->assertStringContainsString('October 12, 2026, 7:30 AM', $html);
         // no author on the notice (or the person is gone): no name, the date as before

@@ -59,3 +59,55 @@
     #ospos .rpos-nc-row .rpos-nc-icon { min-width: 34px; height: 34px; }
     #ospos .rpos-nc-name { white-space: normal; }
 }
+
+/* ---------------------------------------------------------------- The stock card's timeline (#72; items/count_details)
+   By day, newest first: a dot on a line (green in, red out), the amount with its sign, who made it (their card on
+   hover, #73), the time; a sale's or a receiving's remark as the chat's card, linked to its receipt. */
+#ospos .rpos-tl { margin-top: 8px; padding: 14px 16px 6px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
+#ospos .rpos-tl-title { margin: 0 0 10px; font-size: 15px; font-weight: 700; text-align: center; color: var(--r-ink); }
+#ospos .rpos-tl-none { margin: 8px 0 14px; font-size: 13px; text-align: center; color: var(--r-muted); }
+#ospos .rpos-tl-date { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); background: var(--ospos-bg); }
+#ospos .rpos-tl-moves { margin: 0 0 10px; padding: 0; list-style: none; }
+#ospos .rpos-tl-move { position: relative; display: grid; gap: 6px; margin: 0; padding: 8px 0 10px 24px; }
+#ospos .rpos-tl-move::before { position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; content: ""; background: var(--r-line); }
+#ospos .rpos-tl-move:first-child::before { top: 14px; }
+#ospos .rpos-tl-move:last-child::before { bottom: calc(100% - 14px); }
+#ospos .rpos-tl-dot { position: absolute; top: 9px; left: 1px; width: 12px; height: 12px; background: var(--r-faint); border: 2px solid var(--ospos-bg); border-radius: 999px; box-shadow: 0 0 0 1px var(--r-line); }
+#ospos .rpos-tl-move.is-in .rpos-tl-dot { background: var(--r-success); }
+#ospos .rpos-tl-move.is-out .rpos-tl-dot { background: var(--r-danger); }
+#ospos .rpos-tl-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+#ospos .rpos-tl-qty { min-width: 44px; padding: 2px 9px; font-size: 13px; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; border-radius: 999px; }
+#ospos .rpos-tl-qty.is-in { color: var(--r-success-ink); background: var(--r-success-wash); box-shadow: inset 0 0 0 1px var(--r-success-line); }
+#ospos .rpos-tl-qty.is-out { color: var(--r-danger-ink); background: var(--r-danger-wash); box-shadow: inset 0 0 0 1px var(--r-danger-line); }
+#ospos .rpos-tl-qty.is-same { color: var(--r-muted); background: var(--r-wash-2); }
+#ospos .rpos-tl-who { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--r-text); }
+#ospos .rpos-tl-time { margin-left: auto; font-size: 12px; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+#ospos .rpos-tl .rpos-chat-ref.rpos-tl-ref { max-width: 360px; margin: 0; }
+#ospos .rpos-tl-remark { margin: 0; font-size: 13px; color: var(--r-soft); }
+#ospos[data-mode=dark] .rpos-tl { border-color: rgba(255, 255, 255, .1); }
+#ospos[data-mode=dark] .rpos-tl-move::before { background: rgba(255, 255, 255, .1); }
+#ospos[data-mode=dark] .rpos-tl-qty.is-in { color: #6ee7b7; background: rgba(16, 185, 129, .14); box-shadow: inset 0 0 0 1px rgba(52, 211, 153, .3); }
+#ospos[data-mode=dark] .rpos-tl-qty.is-out { color: #fda4af; background: rgba(244, 63, 94, .14); box-shadow: inset 0 0 0 1px rgba(251, 113, 133, .3); }
+#ospos[data-mode=dark] .rpos-tl-who { color: #e7e5e4; }
+
+/* ---------------------------------------------------------------- A co-worker's card on hover (#73; chat/person)
+   For people with Employees or Reports (the page's <meta name="rpos-person-card">): their name shows it can be hovered. */
+#ospos.rpos-person-cards [data-rpos-person] { cursor: pointer; }
+#ospos.rpos-person-cards [data-rpos-person]:hover > :last-child { text-decoration: underline; text-decoration-color: var(--r-faint); text-underline-offset: 3px; }
+#ospos .rpos-person-pop { position: fixed; z-index: 1000; width: 260px; }
+#ospos .rpos-person-card { display: grid; gap: 12px; padding: 14px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-lg); animation: rpos-person-in .14s ease-out; }
+@keyframes rpos-person-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-person-card { animation: none; } }
+#ospos .rpos-person-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#ospos .rpos-person-head .rpos-chat-avatar { width: 40px; height: 40px; font-size: 14px; }
+#ospos .rpos-person-name { display: grid; min-width: 0; }
+#ospos .rpos-person-name strong { overflow: hidden; font-size: 15px; color: var(--r-ink); text-overflow: ellipsis; white-space: nowrap; }
+#ospos .rpos-person-name span { overflow: hidden; font-size: 12px; color: var(--r-muted); text-overflow: ellipsis; white-space: nowrap; }
+#ospos .rpos-person-sales { display: grid; padding: 8px 12px; background: var(--r-wash-2); border-radius: var(--r-radius-sm); }
+#ospos .rpos-person-sales small { font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--r-muted); }
+#ospos .rpos-person-sales b { font-size: 18px; color: var(--r-ink); font-variant-numeric: tabular-nums; }
+#ospos .rpos-person-sales span { font-size: 12px; color: var(--r-muted); }
+#ospos .rpos-person-card .rpos-person-message { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; margin: 0; }
+#ospos[data-mode=dark] .rpos-person-card { border-color: rgba(255, 255, 255, .12); }
+#ospos[data-mode=dark] .rpos-person-sales { background: rgba(255, 255, 255, .06); }
+#ospos[data-mode=dark] .rpos-person-name strong, #ospos[data-mode=dark] .rpos-person-sales b { color: #fafaf9; }

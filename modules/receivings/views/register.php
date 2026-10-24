@@ -244,7 +244,7 @@ $tabindex = 0;
             <form id="select_supplier_form" hx-post="<?php echo rpos_url('receivings/select_supplier'); ?>" autocomplete="off">
                 <?php // rf-caption / rf-caption-label: what RadOSPOS's radiance-float.js gives this group on load (a caption above it) ?>
                 <div class="form-group tw-form-group rf-caption" id="select_customer">
-                    <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_t('receivings_select_supplier'); ?></label>
+                    <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label"><?php echo rpos_t('receivings_select_supplier'); ?></label>
                     <div class="rpos-suggest-host">
                         <?php // RadOSPOS: the hint is the box's value (written back when the box is left, public/js/rpos-receivings.js) ?>
                         <input type="text" name="supplier" id="supplier" value="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" class="tw-input tw-input-sm"
@@ -254,14 +254,17 @@ $tabindex = 0;
                         <div id="supplier_suggestions" class="rpos-suggest" role="listbox" data-for="supplier"></div>
                     </div>
 
+                    <?php // as the Sales register's New Customer (owner, 2026-10-25: "placement of new supplier is off", #71): full width under the box ?>
+                    <div class="rpos-supplier-actions">
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_supplier_button"', Table_list::dialog_link(
                         rpos_url('suppliers/view'),
                         \Radiance\Lang::line('receivings_new_supplier'),
                         '<span class="glyphicon glyphicon-user">&nbsp;</span>' . rpos_t('receivings_new_supplier'),
                         ['submit' => \Radiance\Lang::line('common_submit')],
                         'button',
-                        'tw-btn tw-btn-info tw-btn-sm modal-dlg tw-my-[.5em]'
+                        'tw-btn tw-btn-info tw-btn-sm modal-dlg'
                     )); ?>
+                    </div>
                 </div>
             </form>
         <?php endif; ?>

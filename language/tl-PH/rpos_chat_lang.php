@@ -56,3 +56,9 @@ $lang["rpos_chat_share_note"] = "Mensahe (opsyonal)";
 $lang["rpos_chat_share_note_hint"] = "Magdagdag ng mensahe";
 $lang["rpos_chat_share_pick"] = "Pumili kung kanino ipapadala.";
 $lang["rpos_chat_shared"] = "Na-share sa %1.";
+
+// a co-worker's card on hover (owner, 2026-10-25: "if admin / have permission hover user can pop up name and sales today and send message", #73)
+$lang["rpos_chat_person_sales_today"] = "Benta ngayong araw";
+$lang["rpos_chat_person_sales"] = "%1 na transaksyon";
+$lang["rpos_chat_person_one_sale"] = "1 transaksyon";
+$lang["rpos_chat_person_message"] = "Magpadala ng mensahe";

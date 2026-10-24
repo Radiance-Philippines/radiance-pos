@@ -66,7 +66,7 @@ $rpos_badges = [
             <small class="tw-text-theme-muted rpos-nc-footer" style="flex-grow: 1;">
                 <?php $rpos_by = trim((string) ($rpos_notice['author_first'] ?? '') . ' ' . (string) ($rpos_notice['author_last'] ?? '')); ?>
                 <?php if ($rpos_by !== '') : /* who made it (#68): the chat's avatar for the same person */ ?>
-                <span class="rpos-nc-actor" title="<?= rpos_t('rpos_home_notice_by', $rpos_by) ?>"><span class="rpos-nc-avatar" style="--rpos-hue: <?= Chat_view::hue((int) $rpos_notice['author_id']) ?>" aria-hidden="true"><?= rpos_e(Chat_view::initials($rpos_by)) ?></span><span class="rpos-nc-actor-name"><?= rpos_e($rpos_by) ?></span></span>
+                <span class="rpos-nc-actor" data-rpos-person="<?= (int) $rpos_notice['author_id'] ?>" title="<?= rpos_t('rpos_home_notice_by', $rpos_by) ?>"><span class="rpos-nc-avatar" style="--rpos-hue: <?= Chat_view::hue((int) $rpos_notice['author_id']) ?>" aria-hidden="true"><?= rpos_e(Chat_view::initials($rpos_by)) ?></span><span class="rpos-nc-actor-name"><?= rpos_e($rpos_by) ?></span></span>
                 <?php endif; ?>
                 <span><?= rpos_e($rpos_when) ?></span>
             </small>

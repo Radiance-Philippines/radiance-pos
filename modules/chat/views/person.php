@@ -1,0 +1,37 @@
+<?php
+/*
+ * A co-worker's card (#73), shown when their name is hovered (tapped on a phone; public/js/rpos-person.js): the chat's
+ * avatar, their name and branches, their sales today (only for people with Reports), and Send message (their direct
+ * conversation in the chat dialog; not on your own card).
+ * $person {id, name}, $branches (names), $sales {total, count}|null, $me
+ */
+require_once __DIR__ . '/../lib/Chat_view.php';
+require_once dirname(__DIR__, 2) . '/table/Table_list.php';
+?>
+<div class="rpos-person-card" role="group" aria-label="<?php echo rpos_e($person['name']); ?>">
+    <div class="rpos-person-head">
+        <span class="rpos-chat-avatar" style="--rpos-hue: <?php echo Chat_view::hue($person['id']); ?>" aria-hidden="true"><?php echo rpos_e(Chat_view::initials($person['name'])); ?></span>
+        <span class="rpos-person-name">
+            <strong><?php echo rpos_e($person['name']); ?></strong>
+            <?php if ($branches !== []) : ?><span><?php echo rpos_e(implode(' · ', $branches)); ?></span><?php endif; ?>
+        </span>
+    </div>
+    <?php if ($sales !== null) : ?>
+    <div class="rpos-person-sales">
+        <small><?php echo rpos_t('rpos_chat_person_sales_today'); ?></small>
+        <b><?php echo rpos_e(\Radiance\Money::format((int) $sales['total'])); ?></b>
+        <span><?php echo rpos_e($sales['count'] === 1 ? \Radiance\Lang::line('rpos_chat_person_one_sale') : \Radiance\Lang::line('rpos_chat_person_sales', number_format($sales['count']))); ?></span>
+    </div>
+    <?php endif; ?>
+    <?php if ($person['id'] !== $me) : ?>
+    <?php echo str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
+        rpos_url('chat') . '?open=d' . (int) $person['id'],
+        \Radiance\Lang::line('rpos_chat_title'),
+        '<span class="glyphicon glyphicon-comment" aria-hidden="true"></span>' . rpos_t('rpos_chat_person_message'),
+        [],
+        'button',
+        'tw-btn tw-btn-primary tw-btn-sm rpos-person-message',
+        'cards'
+    )); ?>
+    <?php endif; ?>
+</div>

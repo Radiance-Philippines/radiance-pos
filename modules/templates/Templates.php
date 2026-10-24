@@ -35,6 +35,9 @@ class Templates extends Trongate
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
         $data['rpos_badges'] = \Radiance\Badges::counts($db, $person_id);
+        // a co-worker's card on hovering their name (chat/person, #73): for people with Employees or Reports
+        $data['rpos_person_card'] = $person_id > 0 && (\Radiance\Grants::has_module($db, $person_id, 'employees') || \Radiance\Grants::has_module($db, $person_id, 'reports'))
+            ? rpos_url('chat/person/') : '';
         $data['rpos_live'] = \Radiance\AppConfig::get('rpos_live', '1') !== '0' && $person_id > 0
             ? ['url' => rpos_url('live'), 'after' => \Radiance\Events::latest($db, $person_id), 'key' => (defined('RPOS_TENANT') ? RPOS_TENANT : 'local') . ':' . $person_id,
                 'me' => $person_id, 'notice_list' => rpos_url('home/notice_list'), 'notice_panel' => rpos_url('home/panel/notices'), 'labels' => self::live_labels()]
