@@ -33,3 +33,5 @@ $lang["rpos_config_backup_unavailable"] = "A backup can be downloaded only from 
 $lang["rpos_config_backup_failed"] = "The backup could not be made. Try again.";
 $lang["rpos_config_password_saved"] = "A password is saved. Leave this blank to keep it.";
 $lang["rpos_config_items_selected"] = "{0} items selected";
+$lang["rpos_config_live"] = "Live notices and chat";
+$lang["rpos_config_live_tooltip"] = "New notices and staff chat messages show at once, without reloading the page.";

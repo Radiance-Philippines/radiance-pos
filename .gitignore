@@ -19,3 +19,5 @@ tools/phpunit.phar
 # the report engine's build output; CI builds bin/rpos-report (static musl) into the deploy branch
 reports/target/
 /bin/
+# the live streams' slot locks (modules/live), made at run time
+dev/run/

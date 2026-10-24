@@ -1,0 +1,78 @@
+<?php
+require_once __DIR__ . '/lib/Live_stream.php';
+require_once __DIR__ . '/lib/Live_slots.php';
+
+/**
+ * The live stream (owner, 2026-10-23: "plan SSE for internal messaging", scope "Notice Board live + staff chat";
+ * #27, #29): GET live, server-sent events of the signed-in person's own updates (core/Events: a notice for them, an
+ * acknowledgement, a chat message), read by public/js/rpos-live.js. The guard has already required the sign-in.
+ *
+ * - The session is closed for writing first, so the stream never blocks the person's other requests.
+ * - It starts after the browser's Last-Event-ID (a reconnect) or ?after= (the page's own newest event), so nothing
+ *   is lost between the page, a stream and the next one.
+ * - It lives Live_stream::SECONDS, then the browser reconnects (retry 3 s); a heartbeat keeps the line open; the shop
+ *   file is read read-only about once a second (WAL: never in a cashier's way).
+ * - At most Live_slots streams are open for the whole account (LIVE_STREAMS in a shop's .env, else 40); without a
+ *   free slot the browser polls every 15 s instead. A shop with live updates off (Settings: rpos_live = 0) answers
+ *   204, which tells the browser to stop.
+ */
+class Live extends Trongate
+{
+    public function index(): void
+    {
+        $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        $after = max((int) ($_SERVER['HTTP_LAST_EVENT_ID'] ?? 0), (int) ($_GET['after'] ?? 0));
+        session_write_close();
+        if ($person_id <= 0 || !self::enabled()) {
+            http_response_code(204);
+            exit;
+        }
+        $path = (string) ($GLOBALS['databases']['default']['path'] ?? '');
+        if (($GLOBALS['databases']['default']['driver'] ?? 'sqlite') !== 'sqlite' || $path === '' || !is_file($path)) {
+            http_response_code(204);
+            exit;
+        }
+
+        $slots = max(1, (int) ($GLOBALS['rpos_env']['LIVE_STREAMS'] ?? Live_slots::DEFAULT));
+        $slot = defined('RPOS_TENANT_DIR') ? Live_slots::take(Live_slots::dir(RPOS_TENANT_DIR), $slots) : null;
+        $db = Db::connect('live', ['driver' => 'sqlite', 'path' => $path, 'readonly' => true]);
+
+        @ini_set('zlib.output_compression', '0');
+        @ini_set('implicit_flush', '1');
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/event-stream; charset=utf-8');
+        header('Cache-Control: no-cache, no-store, no-transform');
+        header('X-Accel-Buffering: no');
+        set_time_limit(Live_stream::SECONDS + 20);
+        ignore_user_abort(false);
+
+        Live_stream::run(
+            $after,
+            $slot === null,
+            static fn (int $from): array => Radiance\Events::after($db, $person_id, $from),
+            static function (string $text): bool {
+                echo $text;
+                flush();
+
+                return connection_status() === CONNECTION_NORMAL;
+            },
+            static fn (): float => microtime(true),
+            static function (int $us): void {
+                usleep($us);
+            }
+        );
+        if ($slot !== null) {
+            flock($slot, LOCK_UN);
+            fclose($slot);
+        }
+        exit;
+    }
+
+    /** The shop's live updates are on (Settings, app_config rpos_live; on unless set to 0) */
+    public static function enabled(): bool
+    {
+        return \Radiance\AppConfig::get('rpos_live', '1') !== '0';
+    }
+}

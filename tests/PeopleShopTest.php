@@ -20,6 +20,7 @@ if (!function_exists('rpos_people_test_shop')) {
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
         $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
         $db->pdo()->exec($sql);
+        rpos_test_live_tables($db);
         $person = static fn (int $id, string $first, string $last, string $email = ''): array => ['person_id' => $id, 'first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => $email, 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach ([[1, 'Bassan Jr.', 'Saba', 'admin@radianceph.com'], [2, 'Company', 'Admin', ''], [3, 'Rosemarie', 'Saba', ''], [4, 'Johanna', 'Maquirang', ''], [7, 'Rosemarie', 'Saba', ''], [8, 'Sc', 'Reference', 'sc@example.com'], [11, 'Trigeia', 'Pharma', ''], [12, 'Mercury', 'Drugs', '']] as [$id, $first, $last, $email]) {
             $db->insert('people', $person($id, $first, $last, $email));

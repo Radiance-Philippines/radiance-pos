@@ -201,7 +201,23 @@ class Home extends Trongate
     public function notice(): void
     {
         $this->open();
+        $this->notices_seen();
         echo $this->render('notice', $this->notice_page('', '', 0));
+    }
+
+    /**
+     * The board is on screen: the person's newest notice is seen (the Notice badge goes to 0), and their other tabs and
+     * devices hear of it (core/Badges, a live "badge" event, #31)
+     */
+    private function notices_seen(): void
+    {
+        $db = $this->db();
+        if (\Radiance\Badges::notices($db, $this->person_id) > 0) {
+            \Radiance\Badges::seen_notices($db, $this->person_id);
+            \Radiance\Events::emit_with_badges($db, [$this->person_id], 'badge', [], date('Y-m-d H:i:s'));
+            // this tab at once (the others through the stream)
+            header('HX-Trigger: ' . json_encode(['rpos-badges' => \Radiance\Badges::counts($db, $this->person_id)], JSON_HEX_TAG | JSON_HEX_AMP));
+        }
     }
 
     /** GET: one page of cards for the search (300 ms after typing stops), the category and "Show more" */
@@ -211,6 +227,10 @@ class Home extends Trongate
         $search = trim(is_string($_GET['search'] ?? null) ? mb_substr($_GET['search'], 0, 255) : '');
         $category = strtoupper(is_string($_GET['category'] ?? null) ? $_GET['category'] : '');
         $offset = is_string($_GET['offset'] ?? null) && ctype_digit($_GET['offset']) ? (int) $_GET['offset'] : 0;
+        if ($offset === 0) {
+            // the newest cards are on screen again (a search, a filter, a live notice)
+            $this->notices_seen();
+        }
         echo $this->render('notice_cards', $this->notice_page($search, $category, $offset));
     }
 

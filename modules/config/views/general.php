@@ -68,6 +68,7 @@ echo Form::open('save_general', 'general_config_form');
 
             <?php echo Form::checkbox_row('config_enforce_privacy', 'enforce_privacy', $v('enforce_privacy') === '1', 'config_enforce_privacy_tooltip'); ?>
             <?php echo Form::checkbox_row('config_receiving_calculate_average_price', 'receiving_calculate_average_price', $v('receiving_calculate_average_price') === '1'); ?>
+            <?php echo Form::checkbox_row('rpos_config_live', 'rpos_live', $v('rpos_live') !== '0', 'rpos_config_live_tooltip'); ?>
 
             <?php echo Form::text_row('config_lines_per_page', 'lines_per_page', $v('lines_per_page'), 'tw-col-2', true, ['type' => 'number', 'min' => '10', 'max' => '1000']); ?>
 

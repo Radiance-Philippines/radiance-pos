@@ -166,9 +166,12 @@ final class Receivings_store
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
-                foreach ($this->people_at($notice['stock_location']) as $person_id) {
+                $people = $this->people_at($notice['stock_location']);
+                foreach ($people as $person_id) {
                     $db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => $person_id]);
                 }
+                // live: the board and the Notice badge of these people update at once (core/Events, #31)
+                \Radiance\Events::emit_with_badges($db, $people, 'notice', ['notice_id' => $notice_id, 'title' => \Radiance\Events::plain($notice['title']), 'new' => true], $now);
             }
         });
     }

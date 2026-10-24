@@ -58,6 +58,8 @@ final class Rules
         $r->number('default_receivings_discount', 'config_default_receivings_discount', true, 0, 100, 'config_default_receivings_discount_required', 'config_default_receivings_discount_number');
         $r->flag('enforce_privacy');
         $r->flag('receiving_calculate_average_price');
+        // live notices and staff chat (radiance-pos, #27): on unless turned off here
+        $r->flag('rpos_live');
         $r->number('lines_per_page', 'config_lines_per_page', true, 10, 1000, 'config_lines_per_page_required', 'config_lines_per_page_number');
         $r->number('image_max_width', 'config_image_max_width_tooltip', true, 128, 3840);
         $r->number('image_max_height', 'config_image_max_height_tooltip', true, 128, 3840);

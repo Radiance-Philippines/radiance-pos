@@ -309,14 +309,26 @@
     document.addEventListener('rpos-dialog-close', function () { close(); });
 
     // ---------------------------------------------------------------- toasts, top centre (C-091)
-    var toast = function (message, type) {
+    // open: a dialog link's selector; the toast's text then opens that dialog (a live notice or chat message, rpos-live.js)
+    var toast = function (message, type, open) {
         var box = document.getElementById('rpos-toasts');
         if (!box || !message) { return; }
         var item = document.createElement('div');
-        item.className = 'alert alert-' + (type === 'danger' ? 'danger' : 'success') + ' rpos-toast';
+        item.className = 'alert alert-' + (type === 'danger' ? 'danger' : (type === 'info' ? 'info' : 'success')) + ' rpos-toast';
         item.setAttribute('role', type === 'danger' ? 'alert' : 'status');
-        var text = document.createElement('span');
+        var text = document.createElement(open ? 'button' : 'span');
         text.textContent = message;
+        if (open) {
+            text.type = 'button';
+            text.className = 'rpos-toast-open';
+            text.addEventListener('click', function () {
+                item.remove();
+                refresh();
+                if (typeof open === 'function') { open(); return; }
+                var link = document.querySelector(open);
+                if (link) { link.click(); }
+            });
+        }
         var x = document.createElement('button');
         x.type = 'button';
         x.className = 'close';
@@ -345,7 +357,7 @@
 
     document.addEventListener('rpos-toast', function (event) {
         var detail = event.detail || {};
-        toast(detail.message, detail.type);
+        toast(detail.message, detail.type, detail.open);
     });
 
     // a request that failed outright (server error, connection lost); a refusal that explains itself (HX-Trigger) is

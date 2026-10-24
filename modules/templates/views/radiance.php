@@ -13,6 +13,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
+    <?php if (!empty($rpos_live)) : ?><meta name="rpos-live" content="<?php echo rpos_e(json_encode($rpos_live, JSON_UNESCAPED_SLASHES)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
     <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
@@ -29,6 +30,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-chat.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-dark.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
@@ -38,6 +40,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-live.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-chat.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
@@ -77,15 +81,29 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                         'modal-dlg radiance-topbar-btn',
                         'tables'
                     );
+                    // the Notice and Chat counts (core/Badges): drawn now, kept current by the live stream (rpos-live.js)
+                    $rpos_badge = static fn (string $kind): string => '<span class="radiance-topbar-count" data-rpos-badge="' . $kind . '"' . (($rpos_badges[$kind] ?? 0) > 0 ? '' : ' hidden') . '>'
+                        . (($rpos_badges[$kind] ?? 0) > 99 ? '99+' : (int) ($rpos_badges[$kind] ?? 0)) . '</span>';
                     echo Table_list::dialog_link(
                         rpos_url('home/notice'),
                         \Radiance\Lang::line('radiance_notice_board_title', $rpos_now),
-                        '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>',
+                        '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>' . $rpos_badge('notice'),
                         [],
                         'a',
-                        'modal-dlg radiance-topbar-btn',
+                        'modal-dlg radiance-topbar-btn rpos-notice-link',
                         'board'
                     );
+                    // staff chat (#32): every signed-in employee, as the Notice board
+                    \Radiance\Lang::load('rpos_chat');
+                    echo str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
+                        rpos_url('chat'),
+                        \Radiance\Lang::line('rpos_chat_title'),
+                        '<span class="glyphicon glyphicon-comment" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('rpos_chat_title') . '</span>' . $rpos_badge('chat'),
+                        [],
+                        'a',
+                        'modal-dlg radiance-topbar-btn rpos-chat-link',
+                        'cards'
+                    ));
                     ?>
                     <form method="post" action="<?php echo rpos_url('login/logout'); ?>" class="tw-m-0">
                         <?php echo rpos_csrf_field(); ?>

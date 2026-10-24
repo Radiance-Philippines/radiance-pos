@@ -24,6 +24,7 @@ if (!function_exists('rpos_items_test_shop')) {
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
         $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
         $db->pdo()->exec($sql);
+        rpos_test_live_tables($db);
         $person = static fn (string $first): array => ['first_name' => $first, 'last_name' => 'Test', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach (['Manager', 'Cashier', 'Unilab', 'Mercury'] as $first) {
             $db->insert('people', $person($first));

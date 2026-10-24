@@ -33,3 +33,5 @@ $lang["rpos_config_backup_unavailable"] = "Makaka-download lang ng backup mula s
 $lang["rpos_config_backup_failed"] = "Hindi nagawa ang backup. Subukan ulit.";
 $lang["rpos_config_password_saved"] = "May naka-save nang password. Iwanang blangko para hindi ito mapalitan.";
 $lang["rpos_config_items_selected"] = "{0} ang napili";
+$lang["rpos_config_live"] = "Live na anunsyo at chat";
+$lang["rpos_config_live_tooltip"] = "Agad lumalabas ang bagong anunsyo at mensahe sa chat, kahit hindi i-reload ang page.";
