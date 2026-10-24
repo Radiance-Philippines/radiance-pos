@@ -289,7 +289,11 @@
     });
 
     document.addEventListener('cancel', function (event) {
-        if (event.target === dialog()) { event.preventDefault(); close(); }
+        if (event.target !== dialog()) { return; }
+        event.preventDefault();
+        // something inside may take Esc for itself first (the chat's picture viewer, its # list): rpos-dialog-esc
+        if (!event.target.dispatchEvent(new CustomEvent('rpos-dialog-esc', { cancelable: true }))) { return; }
+        close();
     }, true);
 
     document.addEventListener('keydown', function (event) {

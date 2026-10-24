@@ -24,6 +24,14 @@ class Guard extends Trongate
     /** Modules reachable without signing in */
     private const OPEN = ['login'];
 
+    /**
+     * OSPOS modules radiance-pos no longer has: off every menu, their addresses answer 404. The shops' modules,
+     * permissions and grants rows stay as they are (a copy back to OSPOS is unchanged).
+     * - messages (OSPOS's SMS texting): owner, 2026-10-24: "pls delete the mga mensahe ayun na nga yung chat eh",
+     *   "remove the texting module" (it never sent anything: RadOSPOS's Sms_lib has both gateways commented out)
+     */
+    public const RETIRED = ['messages'];
+
     /** The bridge: no CSRF, no sign-in, no session, no database before its signature is checked */
     private const BRIDGE = 'radiance_sync';
 
@@ -51,6 +59,10 @@ class Guard extends Trongate
 
         // the module and method as Core dispatches them: Trongate's segments keep the query string (login?next=… is "login")
         [$module, $method] = self::route();
+        if (in_array(strtolower($module), self::RETIRED, true)) {
+            http_response_code(404);
+            exit;
+        }
         $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
         if ($module === self::BRIDGE && !$post) {
             return;
@@ -136,12 +148,13 @@ class Guard extends Trongate
     }
 
     /**
-     * The menu (or the home / office grid) without the modules linked mode takes away
+     * The menu (or the home / office grid) without the retired modules (RETIRED) and the ones linked mode takes away
      * @param array<int, array<string, mixed>> $modules rows with module_id
      * @return array<int, array<string, mixed>>
      */
     public static function menu_without_locked(array $modules, ?array $env = null): array
     {
+        $modules = array_values(array_filter($modules, static fn ($m): bool => !in_array(strtolower((string) ($m['module_id'] ?? '')), self::RETIRED, true)));
         if (!self::linked($env)) {
             return $modules;
         }

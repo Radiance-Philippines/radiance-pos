@@ -35,3 +35,5 @@ $lang["rpos_config_password_saved"] = "May naka-save nang password. Iwanang blan
 $lang["rpos_config_items_selected"] = "{0} ang napili";
 $lang["rpos_config_live"] = "Live na anunsyo at chat";
 $lang["rpos_config_live_tooltip"] = "Agad lumalabas ang bagong anunsyo at mensahe sa chat, kahit hindi i-reload ang page.";
+$lang["rpos_config_chat_retention"] = "Tagal ng chat (buwan)";
+$lang["rpos_config_chat_retention_tooltip"] = "Binubura gabi-gabi ang mga mensahe sa chat, pati larawan at file, na mas luma pa rito (1 hanggang 24 na buwan).";

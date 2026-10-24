@@ -59,7 +59,6 @@ class Config extends Trongate
     public const SYSTEM_TABS = [
         'system_info' => ['config_system_conf', 'config_system_conf'],
         'email' => ['config_email', 'config_email_configuration'],
-        'message' => ['config_message', 'config_message_configuration'],
         'integrations' => ['config_integrations', 'config_integrations_configuration'],
         'license' => ['config_license', 'config_license_configuration'],
     ];
@@ -216,12 +215,6 @@ class Config extends Trongate
     {
         $this->allow_post();
         $this->save_values('email', Rules::email($_POST, Crypt::key()));
-    }
-
-    public function save_message(): void
-    {
-        $this->allow_post();
-        $this->save_values('message', Rules::message($_POST, Crypt::key(), AppConfig::get('msg_pwd') !== ''));
     }
 
     public function save_mailchimp(): void

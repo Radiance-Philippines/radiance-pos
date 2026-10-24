@@ -13,6 +13,8 @@ final class Chat_store
 {
     public const MAX_LENGTH = 1000;
     public const PAGE = 30;
+    /** the retention when the shop has not set one (#50) */
+    public const RETENTION_MONTHS = 6;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -129,10 +131,15 @@ final class Chat_store
             . ' WHERE m.person_id <> :me AND m.message_id > COALESCE(r.message_id, 0) AND m.created_at >= :since GROUP BY m.thread_id', ['me' => $me, 'since' => $since]) as $row) {
             $unread[(int) $row['thread_id']] = (int) $row['n'];
         }
-        $last = static fn (array $t): array => ['last_body' => (string) ($t['body'] ?? ''), 'last_at' => $t['last_message_at'] ?? null, 'last_mine' => (int) ($t['author'] ?? 0) === $me];
+        $last = static fn (array $t): array => ['last_body' => (string) ($t['body'] ?? '') !== '' ? (string) $t['body'] : ($t['last_file'] !== null ? self::files_label([['kind' => (string) $t['last_kind'], 'name' => (string) $t['last_file']]])
+                : ($t['last_mention'] !== null ? '🔗 ' . $t['last_mention'] : '')),
+            'last_at' => $t['last_message_at'] ?? null, 'last_mine' => (int) ($t['author'] ?? 0) === $me];
+        $file_cols = ', (SELECT f.name FROM {rpos_chat_files} f WHERE f.message_id = t.last_message_id ORDER BY f.file_id LIMIT 1) AS last_file'
+            . ', (SELECT f.kind FROM {rpos_chat_files} f WHERE f.message_id = t.last_message_id ORDER BY f.file_id LIMIT 1) AS last_kind'
+            . ', (SELECT x.label FROM {rpos_chat_mentions} x WHERE x.message_id = t.last_message_id ORDER BY x.mention_id LIMIT 1) AS last_mention';
         $out = [];
         $branches = [];
-        foreach ($this->db->select("SELECT t.*, m.body, m.person_id AS author FROM {rpos_chat_threads} t LEFT JOIN {rpos_chat_messages} m ON m.message_id = t.last_message_id WHERE t.kind = 'location'") as $t) {
+        foreach ($this->db->select('SELECT t.*, m.body, m.person_id AS author' . $file_cols . " FROM {rpos_chat_threads} t LEFT JOIN {rpos_chat_messages} m ON m.message_id = t.last_message_id WHERE t.kind = 'location'") as $t) {
             $branches[(int) $t['location_id']] = $t;
         }
         foreach ($this->locations($me) as $location_id => $name) {
@@ -140,7 +147,7 @@ final class Chat_store
             $out[] = ['key' => 'b' . $location_id, 'thread_id' => $t ? (int) $t['thread_id'] : 0, 'kind' => 'location', 'location_id' => $location_id, 'other_id' => 0,
                 'title' => $name, 'unread' => $t ? ($unread[(int) $t['thread_id']] ?? 0) : 0] + ($t ? $last($t) : ['last_body' => '', 'last_at' => null, 'last_mine' => false]);
         }
-        foreach ($this->db->select("SELECT t.*, m.body, m.person_id AS author, p.first_name, p.last_name, e.deleted FROM {rpos_chat_threads} t"
+        foreach ($this->db->select('SELECT t.*, m.body, m.person_id AS author, p.first_name, p.last_name, e.deleted' . $file_cols . ' FROM {rpos_chat_threads} t'
             . ' LEFT JOIN {rpos_chat_messages} m ON m.message_id = t.last_message_id'
             . ' JOIN {people} p ON p.person_id = CASE WHEN t.person_low = :me THEN t.person_high ELSE t.person_low END'
             . ' LEFT JOIN {employees} e ON e.person_id = p.person_id'
@@ -190,8 +197,58 @@ final class Chat_store
             $rows = array_reverse($rows);
         }
 
+        $ids = array_map(static fn (array $r): int => (int) $r['message_id'], $rows);
+        $files = $this->files_of($ids);
+        $mentions = $this->mentions_of($ids);
+
         return array_map(static fn (array $r): array => ['message_id' => (int) $r['message_id'], 'person_id' => (int) $r['person_id'],
-            'name' => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')), 'body' => (string) $r['body'], 'created_at' => (string) $r['created_at']], $rows);
+            'name' => trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')), 'body' => (string) $r['body'], 'created_at' => (string) $r['created_at'],
+            'files' => $files[(int) $r['message_id']] ?? [], 'mentions' => $mentions[(int) $r['message_id']] ?? []], $rows);
+    }
+
+    /**
+     * The records mentioned in these messages, in the order they were added
+     * @param list<int> $message_ids
+     * @return array<int, list<array{kind: string, ref_id: int, label: string, sub: string}>>
+     */
+    private function mentions_of(array $message_ids): array
+    {
+        if ($message_ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->select('SELECT message_id, kind, ref_id, label, sub FROM {rpos_chat_mentions} WHERE message_id IN ('
+            . implode(',', array_map('intval', $message_ids)) . ') ORDER BY mention_id') as $m) {
+            $out[(int) $m['message_id']][] = ['kind' => (string) $m['kind'], 'ref_id' => (int) $m['ref_id'], 'label' => (string) $m['label'], 'sub' => (string) $m['sub']];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The files of these messages, in the order they were sent
+     * @param list<int> $message_ids
+     * @return array<int, list<array{file_id: int, kind: string, name: string, mime: string, size: int, width: ?int, height: ?int, thumb: bool}>>
+     */
+    private function files_of(array $message_ids): array
+    {
+        if ($message_ids === []) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->select('SELECT file_id, message_id, kind, name, mime, size, width, height, thumb FROM {rpos_chat_files} WHERE message_id IN ('
+            . implode(',', array_map('intval', $message_ids)) . ') ORDER BY file_id') as $f) {
+            $out[(int) $f['message_id']][] = ['file_id' => (int) $f['file_id'], 'kind' => (string) $f['kind'], 'name' => (string) $f['name'], 'mime' => (string) $f['mime'],
+                'size' => (int) $f['size'], 'width' => $f['width'] !== null ? (int) $f['width'] : null, 'height' => $f['height'] !== null ? (int) $f['height'] : null, 'thumb' => $f['thumb'] !== null];
+        }
+
+        return $out;
+    }
+
+    /** One kept file with its conversation (chat/file/<id>), or null */
+    public function file(int $file_id): ?array
+    {
+        return $this->db->row('SELECT * FROM {rpos_chat_files} WHERE file_id = :id', ['id' => $file_id]);
     }
 
     /** The message right before $message_id (the day line and the name above the next ones), or null */
@@ -222,34 +279,105 @@ final class Chat_store
     /**
      * Send a message (one transaction): kept, the conversation's last message moved on, read by its writer, and the
      * live "chat" event to every person of the conversation (the writer too: their other tabs and devices)
+     * @param list<array{kind: string, name: string, path: string, thumb: ?string, mime: string, size: int, width: ?int, height: ?int}> $files
+     *   kept by Chat_files (the caller removes them again when this does not save)
+     * @param list<array{kind: string, ref_id: int, label: string, sub: string}> $mentions checked by Chat_mentions::resolve
      * @return array{message_id: int}|string the new message, or why not: 'empty', 'too_long', 'not_member'
      */
-    public function send(array $thread, int $me, string $body, string $now): array|string
+    public function send(array $thread, int $me, string $body, string $now, array $files = [], array $mentions = []): array|string
     {
         $body = self::clean($body);
-        if ($body === '') {
+        if ($body === '' && $files === [] && $mentions === []) {
             return 'empty';
         }
         if (mb_strlen($body) > self::MAX_LENGTH) {
             return 'too_long';
         }
 
-        return $this->db->transaction(function (object $db) use ($thread, $me, $body, $now): array|string {
+        return $this->db->transaction(function (object $db) use ($thread, $me, $body, $now, $files, $mentions): array|string {
             if (!$this->is_member($thread, $me)) {
                 return 'not_member';
             }
             $id = $db->insert('rpos_chat_messages', ['thread_id' => (int) $thread['thread_id'], 'person_id' => $me, 'body' => $body, 'created_at' => $now]);
+            foreach ($files as $f) {
+                $db->insert('rpos_chat_files', ['message_id' => $id, 'thread_id' => (int) $thread['thread_id'], 'kind' => $f['kind'], 'name' => $f['name'], 'path' => $f['path'],
+                    'thumb' => $f['thumb'], 'mime' => $f['mime'], 'size' => $f['size'], 'width' => $f['width'], 'height' => $f['height'], 'created_at' => $now]);
+            }
+            foreach ($mentions as $m) {
+                $db->insert('rpos_chat_mentions', ['message_id' => $id, 'kind' => $m['kind'], 'ref_id' => $m['ref_id'], 'label' => $m['label'], 'sub' => $m['sub']]);
+            }
             $db->update('rpos_chat_threads', ['last_message_id' => $id, 'last_message_at' => $now], 'thread_id = :id', ['id' => (int) $thread['thread_id']]);
             $this->read_up_to((int) $thread['thread_id'], $me, $id);
             $sender = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $me]) ?? ['first_name' => '', 'last_name' => ''];
             $name = trim($sender['first_name'] . ' ' . $sender['last_name']);
             $preview = mb_strlen($body) > 140 ? rtrim(mb_substr($body, 0, 139)) . '…' : $body;
+            if ($preview === '' && $files !== []) {
+                $preview = self::files_label($files);
+            } elseif ($preview === '' && $mentions !== []) {
+                $preview = '🔗 ' . implode(', ', array_column($mentions, 'label'));
+            }
             $branch = $thread['kind'] === 'location' ? $this->title($thread, $me) : '';
             Radiance\Events::emit_with_badges($db, $this->members($thread), 'chat', ['thread_id' => (int) $thread['thread_id'], 'message_id' => $id,
-                'from' => $me, 'name' => $name, 'body' => $preview, 'kind' => $thread['kind'], 'branch' => $branch], $now);
+                'from' => $me, 'name' => $name, 'body' => $preview, 'kind' => $thread['kind'], 'branch' => $branch, 'files' => count($files)], $now);
 
             return ['message_id' => $id];
         });
+    }
+
+    /** "📷 Photo", "📷 3 photos", "📎 price list.xlsx", "📎 2 files": a message's files in a list or a toast */
+    public static function files_label(array $files): string
+    {
+        $images = count(array_filter($files, static fn (array $f): bool => ($f['kind'] ?? '') === 'image'));
+        if ($images === count($files)) {
+            return '📷 ' . ($images === 1 ? Radiance\Lang::line('rpos_chat_photo') : Radiance\Lang::line('rpos_chat_photos', (string) $images));
+        }
+
+        return '📎 ' . (count($files) === 1 ? (string) $files[0]['name'] : Radiance\Lang::line('rpos_chat_files', (string) count($files)));
+    }
+
+    /**
+     * The retention (owner, 2026-10-24: "add retention on the messaging ... 6 months"; #50): messages written before
+     * $before go, with their files (from the folder after each batch is committed, so a failed delete keeps them);
+     * the conversations they leave point at their newest message left. 200 at a time, a short pause between (a
+     * cashier's sale never waits long). Returns the messages deleted.
+     */
+    public function expire(string $before, Chat_files $files, int $pause_ms = 20): int
+    {
+        $total = 0;
+        while (true) {
+            $ids = array_map('intval', array_column($this->db->select('SELECT message_id FROM {rpos_chat_messages} WHERE created_at < :before ORDER BY message_id LIMIT 200', ['before' => $before]), 'message_id'));
+            if ($ids === []) {
+                break;
+            }
+            $in = implode(',', $ids);
+            $doomed = $this->db->select('SELECT path, thumb FROM {rpos_chat_files} WHERE message_id IN (' . $in . ')');
+            $this->db->transaction(function (object $db) use ($in): void {
+                $db->exec('DELETE FROM {rpos_chat_files} WHERE message_id IN (' . $in . ')');
+                $db->exec('DELETE FROM {rpos_chat_mentions} WHERE message_id IN (' . $in . ')');
+                $db->exec('DELETE FROM {rpos_chat_messages} WHERE message_id IN (' . $in . ')');
+            });
+            $files->remove($doomed);
+            $total += count($ids);
+            if ($pause_ms > 0) {
+                usleep($pause_ms * 1000);
+            }
+        }
+        if ($total > 0) {
+            $this->db->exec('UPDATE {rpos_chat_threads} AS t SET'
+                . ' last_message_id = COALESCE((SELECT MAX(m.message_id) FROM {rpos_chat_messages} m WHERE m.thread_id = t.thread_id), 0),'
+                . ' last_message_at = (SELECT m.created_at FROM {rpos_chat_messages} m WHERE m.thread_id = t.thread_id ORDER BY m.message_id DESC LIMIT 1)'
+                . ' WHERE t.last_message_id > 0 AND t.last_message_id NOT IN (SELECT message_id FROM {rpos_chat_messages})');
+        }
+
+        return $total;
+    }
+
+    /** The shop's chat retention in months (Settings: rpos_chat_retention_months), 1..24, 6 when not set */
+    public static function retention_months(?string $value): int
+    {
+        $months = ctype_digit((string) $value) ? (int) $value : self::RETENTION_MONTHS;
+
+        return max(1, min(24, $months));
     }
 
     /** The person has read the conversation up to $message_id (never moves back); returns whether it moved */

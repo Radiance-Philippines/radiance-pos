@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . '/lib/Chat_store.php';
+require_once __DIR__ . '/lib/Chat_files.php';
+require_once __DIR__ . '/lib/Chat_mentions.php';
 
 /**
  * Staff chat (owner, 2026-10-23: scope "Notice Board live + staff chat"; #32), opened from the top bar's Chat button
@@ -13,7 +15,9 @@ require_once __DIR__ . '/lib/Chat_store.php';
  *                                  time), or a conversation by its id (a live message's toast)
  *   GET  chat/messages/{thread}     the messages after ?after= (a live message), then read up to the last
  *   GET  chat/earlier/{thread}      the page before ?before=
- *   POST chat/send/{thread}         send body; answers the new message (and the HTMX event that clears the box)
+ *   POST chat/send/{thread}         send body and files[] (Chat_files: known safe types only); answers the new messages
+ *   GET  chat/file/{id}             a picture or file of a conversation of the person's (?thumb=1: a picture's small copy)
+ *   GET  chat/mention?q=            what "#<q>" finds (JSON): items, sales, receivings the person may open (Chat_mentions)
  *   POST chat/read_thread/{thread}  read up to message_id (the conversation is on screen)
  * The live event of a message (core/Events "chat") goes to the conversation's people with their own badge numbers;
  * reading sends "badge" to the reader, so their other tabs and devices drop the count too.
@@ -22,6 +26,7 @@ class Chat extends Trongate
 {
     private ?Db $db = null;
     private int $me = 0;
+    private ?array $can = null;
 
     public function index(): void
     {
@@ -61,7 +66,7 @@ class Chat extends Trongate
         $after = max(0, (int) ($_GET['after'] ?? 0));
         $messages = $this->store()->messages((int) $thread['thread_id'], null, $after);
         $this->read($thread, $messages);
-        echo $this->render('messages', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'previous' => $this->store()->one_before((int) $thread['thread_id'], $after + 1)]);
+        echo $this->render('messages', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'can' => $this->can(), 'previous' => $this->store()->one_before((int) $thread['thread_id'], $after + 1)]);
     }
 
     public function earlier(): void
@@ -70,7 +75,7 @@ class Chat extends Trongate
         $thread = $this->member_thread();
         $before = max(1, (int) ($_GET['before'] ?? 0));
         $messages = $this->store()->messages((int) $thread['thread_id'], $before, null);
-        echo $this->render('earlier', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me,
+        echo $this->render('earlier', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'can' => $this->can(),
             'more' => $messages !== [] && $this->store()->has_before((int) $thread['thread_id'], $messages[0]['message_id'])]);
     }
 
@@ -78,8 +83,34 @@ class Chat extends Trongate
     {
         $this->open(true);
         $thread = $this->member_thread();
-        $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', date('Y-m-d H:i:s'));
+        $now = date('Y-m-d H:i:s');
+        $mentions = (new Chat_mentions($this->db()))->resolve(array_values(array_filter((array) ($_POST['mentions'] ?? []), 'is_string')), $this->can());
+        if (is_string($mentions)) {
+            $this->refuse($mentions);
+        }
+        // every file checked and kept first; one refused refuses the message (nothing of it is kept)
+        $uploads = self::uploads($_FILES['files'] ?? null);
+        if (count($uploads) > Chat_files::MAX_FILES) {
+            $this->refuse('rpos_chat_file_count', (string) Chat_files::MAX_FILES);
+        }
+        $files = $this->files();
+        $kept = [];
+        foreach ($uploads as $u) {
+            $one = $files->keep($u['tmp_name'], $u['name'], $u['size'], $u['error'], $now);
+            if (is_string($one)) {
+                $files->remove($kept);
+                $this->refuse($one, $one === 'rpos_chat_file_too_big' ? '10 MB' : Chat_files::display_name($u['name']));
+            }
+            $kept[] = $one;
+        }
+        try {
+            $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', $now, $kept, $mentions);
+        } catch (Throwable $e) {
+            $files->remove($kept);
+            throw $e;
+        }
         if (is_string($result)) {
+            $files->remove($kept);
             if ($result === 'empty') {
                 http_response_code(204);
                 exit;
@@ -89,7 +120,53 @@ class Chat extends Trongate
         $after = max(0, (int) ($_POST['after'] ?? 0));
         $messages = $this->store()->messages((int) $thread['thread_id'], null, $after);
         $this->trigger(['rpos-chat-sent' => ['thread_id' => (int) $thread['thread_id']]]);
-        echo $this->render('messages', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'previous' => $this->store()->one_before((int) $thread['thread_id'], $after + 1)]);
+        echo $this->render('messages', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'can' => $this->can(), 'previous' => $this->store()->one_before((int) $thread['thread_id'], $after + 1)]);
+    }
+
+    /** GET chat/mention?q=: what "#<q>" finds, as JSON for the box's list */
+    public function mention(): void
+    {
+        $this->open();
+        $q = is_string($_GET['q'] ?? null) ? mb_substr($_GET['q'], 0, 60) : '';
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['results' => (new Chat_mentions($this->db()))->search($q, $this->can())], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        exit;
+    }
+
+    /** chat/file/{id}: a kept picture or file, only to the people of its conversation */
+    public function file(): void
+    {
+        $this->open();
+        $id = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $file = ctype_digit($id) ? $this->store()->file((int) $id) : null;
+        $thread = $file !== null ? $this->store()->thread((int) $file['thread_id']) : null;
+        if ($file === null || $thread === null || !$this->store()->is_member($thread, $this->me)) {
+            http_response_code(404);
+            exit;
+        }
+        $thumb = !empty($_GET['thumb']) && $file['thumb'] !== null;
+        $path = $this->files()->absolute((string) ($thumb ? $file['thumb'] : $file['path']));
+        if ($path === null) {
+            http_response_code(404);
+            exit;
+        }
+        // shown in the page: pictures, PDF, TXT; everything else is a download. Nothing served runs as a page.
+        $inline = $file['kind'] === 'image' || in_array($file['mime'], ['application/pdf', 'text/plain'], true);
+        $name = (string) $file['name'];
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: ' . $file['mime'] . (str_starts_with((string) $file['mime'], 'text/') ? '; charset=utf-8' : ''));
+        header('Content-Length: ' . filesize($path));
+        header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $name) . '"; filename*=UTF-8\'\'' . rawurlencode($name));
+        header('Cache-Control: private, max-age=86400');
+        header('X-Content-Type-Options: nosniff');
+        if ($file['kind'] === 'image' || $file['mime'] === 'text/plain') {
+            header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox");
+        }
+        readfile($path);
+        exit;
     }
 
     public function read_thread(): void
@@ -120,6 +197,7 @@ class Chat extends Trongate
             'messages' => $messages,
             'more' => $messages !== [] && $store->has_before((int) $thread['thread_id'], $messages[0]['message_id']),
             'me' => $this->me,
+            'can' => $this->can(),
             'key' => $this->key($thread),
         ]);
     }
@@ -203,6 +281,38 @@ class Chat extends Trongate
         header('HX-Reswap: none');
         $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line($key, $arg)]]);
         exit;
+    }
+
+    /**
+     * $_FILES['files'] as a list (PHP gives each field as its own array)
+     * @return list<array{name: string, tmp_name: string, size: int, error: int}>
+     */
+    private static function uploads(mixed $field): array
+    {
+        if (!is_array($field) || !isset($field['name'])) {
+            return [];
+        }
+        $out = [];
+        foreach ((array) $field['name'] as $i => $name) {
+            if ((int) ($field['error'][$i] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $out[] = ['name' => (string) $name, 'tmp_name' => (string) ($field['tmp_name'][$i] ?? ''), 'size' => (int) ($field['size'][$i] ?? 0), 'error' => (int) ($field['error'][$i] ?? UPLOAD_ERR_NO_FILE)];
+        }
+
+        return $out;
+    }
+
+    /** @return array{item: bool, sale: bool, receiving: bool} the kinds the person may mention and open */
+    private function can(): array
+    {
+        return $this->can ??= (new Chat_mentions($this->db()))->can($this->me, Guard::linked());
+    }
+
+    /** The shop's chat_files folder (outside the website) */
+    private function files(): Chat_files
+    {
+        return new Chat_files((defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir() . '/rpos-chat') . '/chat_files');
     }
 
     private function store(): Chat_store

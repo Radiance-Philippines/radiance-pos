@@ -309,8 +309,6 @@ final class ConfigRulesTest extends TestCase
         $this->assertArrayNotHasKey('smtp_pass', $no_key['values'], 'without the shop key the password is not stored (OSPOS stored it empty)');
         $this->assertSame([Lang::line('rpos_config_no_encryption_key')], $no_key['warnings']);
 
-        $this->assertArrayHasKey('msg_pwd', Rules::message(['msg_uid' => 'u', 'msg_src' => 's', 'msg_pwd' => ''], self::CI3_KEY, false)['errors'], 'required while none is saved');
-        $this->assertSame([], Rules::message(['msg_uid' => 'u', 'msg_src' => 's', 'msg_pwd' => ''], self::CI3_KEY, true)['errors']);
     }
 
     public function test_mailchimp_values_are_encrypted_even_when_empty(): void

@@ -1,6 +1,6 @@
 <?php
 /* radiance-pos's own wording for modules/home (the top bar's Profile, My Remittance and Notice board), modules/notices
- * and modules/messages (OSPOS's own stays in radiance_lang.php, notices_lang.php, messages_lang.php, employees_lang.php
+ * (OSPOS's own stays in radiance_lang.php, notices_lang.php, employees_lang.php
  * and common_lang.php). The first two are RadOSPOS release's own lines, which radiance-pos's copies of
  * employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in tl-PH. */
 
@@ -21,7 +21,6 @@ $lang["rpos_home_notice_acknowledged"] = "Notice acknowledged successfully.";
 $lang["rpos_home_notice_acknowledge_failed"] = "Failed to acknowledge the notice.";
 $lang["rpos_home_notice_acknowledge_not_possible"] = "Acknowledgement not possible for this notice.";
 $lang["rpos_home_notice_not_yours"] = "This notice is not addressed to you.";
-$lang["rpos_home_sms_phone_number"] = "Enter the phone number in digits.";
 
 // the Home page's "Today" panels (owner, 2026-10-24)
 $lang["rpos_home_today"] = "Today";

@@ -67,12 +67,6 @@ abstract class Persons extends Trongate
             ],
             'phone_number' => ['title' => $L('common_phone_number')],
         ] + $after;
-        if ($this->messages_available()) {
-            $columns['messages'] = [
-                'title' => '',
-                'value' => static fn (array $r): string => (string) $r['phone_number'] === '' ? '' : Table_list::dialog_link(rpos_url('messages/view/' . (int) $r['person_id']), $L('messages_sms_send'), '<span class="glyphicon glyphicon-phone"></span>', ['submit' => $L('common_submit')]),
-            ];
-        }
         $columns['edit'] = [
             'title' => '',
             'card' => 'open',
@@ -80,12 +74,6 @@ abstract class Persons extends Trongate
         ];
 
         return $columns;
-    }
-
-    /** The SMS column: the person holds "messages" (tabular_helper) and this install has the Messages module */
-    protected function messages_available(): bool
-    {
-        return is_file(dirname(__DIR__) . '/messages/Messages.php') && \Radiance\Grants::has($this->db(), $this->person_id, 'messages');
     }
 
     /** The shared table definition around a module's query and columns */

@@ -133,38 +133,147 @@
         };
     })();
 
+    // ---------------------------------------------------------------- what goes with a message: files and mentions
+    // the tray above the box: the files picked (pasted, dropped) and the records mentioned, each with its × (#49, #52)
+    var tray = { files: [], mentions: [] };
+    var form = function () { return $('[data-rpos-chat-compose]'); };
+
+    var renderTray = function () {
+        var f = form();
+        var box = f && $('[data-rpos-chat-tray]', f);
+        if (!box) { return; }
+        box.textContent = '';
+        var chip = function (label, sub, thumb, kind, remove) {
+            var c = document.createElement('span');
+            c.className = 'rpos-chat-chip is-' + kind;
+            if (thumb) {
+                var img = document.createElement('img');
+                img.src = thumb;
+                img.alt = '';
+                c.appendChild(img);
+            } else {
+                var ic = document.createElement('span');
+                ic.className = 'rpos-chat-chip-icon';
+                ic.textContent = kind === 'item' ? '#' : (kind === 'sale' ? 'POS' : (kind === 'receiving' ? 'RECV' : (label.split('.').pop() || '').toUpperCase().slice(0, 4)));
+                c.appendChild(ic);
+            }
+            var t = document.createElement('span');
+            t.className = 'rpos-chat-chip-text';
+            var strong = document.createElement('strong');
+            strong.textContent = label;
+            t.appendChild(strong);
+            if (sub) { var small = document.createElement('small'); small.textContent = sub; t.appendChild(small); }
+            c.appendChild(t);
+            var x = document.createElement('button');
+            x.type = 'button';
+            x.className = 'rpos-chat-chip-x';
+            x.setAttribute('aria-label', (f.getAttribute('data-msg-remove') || 'Remove') + ' ' + label);
+            x.innerHTML = '&times;';
+            x.addEventListener('click', function () { remove(); renderTray(); });
+            c.appendChild(x);
+            box.appendChild(c);
+        };
+        tray.files.forEach(function (file, i) {
+            chip(file.name, sizeLabel(file.size), file.thumb, 'file', function () { if (file.thumb) { URL.revokeObjectURL(file.thumb); } tray.files.splice(i, 1); });
+        });
+        tray.mentions.forEach(function (m, i) {
+            chip(m.title, m.sub || '', null, m.kind, function () { tray.mentions.splice(i, 1); });
+        });
+        box.hidden = !tray.files.length && !tray.mentions.length;
+    };
+
+    var sizeLabel = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+
+    var addFiles = function (list) {
+        var f = form();
+        if (!f || !list || !list.length) { return; }
+        var allowed = (f.getAttribute('data-ext') || '').split(',');
+        var max = parseInt(f.getAttribute('data-max-bytes'), 10) || 10485760;
+        var most = parseInt(f.getAttribute('data-max-files'), 10) || 5;
+        Array.prototype.slice.call(list).forEach(function (file) {
+            var ext = (file.name.split('.').pop() || '').toLowerCase();
+            if (!file.name || file.name.indexOf('.') < 0 || allowed.indexOf(ext) < 0) {
+                // a pasted screenshot has no name of its own
+                if (file.type === 'image/png' && !file.name.match(/\.[a-z0-9]+$/i)) { ext = 'png'; } else { toast(f.getAttribute('data-msg-type'), 'danger'); return; }
+            }
+            if (file.size > max) { toast(f.getAttribute('data-msg-size'), 'danger'); return; }
+            if (tray.files.length >= most) { toast(f.getAttribute('data-msg-count'), 'danger'); return; }
+            var named = file;
+            if (!file.name || !file.name.match(/\.[a-z0-9]+$/i)) {
+                try { named = new File([file], 'screenshot-' + Date.now() + '.png', { type: file.type }); } catch (e) { named = file; }
+            }
+            tray.files.push({ file: named, name: named.name, size: named.size, thumb: /^image\/(jpeg|png|webp)$/.test(named.type) ? URL.createObjectURL(named) : null });
+        });
+        renderTray();
+    };
+
+    var clearTray = function () {
+        tray.files.forEach(function (file) { if (file.thumb) { URL.revokeObjectURL(file.thumb); } });
+        tray = { files: [], mentions: [] };
+        renderTray();
+    };
+
     // ---------------------------------------------------------------- sending, in order
     var queue = Promise.resolve();
-    var send = function (form) {
-        var box = $('[data-rpos-chat-body]', form);
+    var progress = function (f, share) {
+        var bar = f && $('[data-rpos-chat-progress]', f);
+        if (!bar) { return; }
+        bar.hidden = share === null;
+        if (share !== null) { bar.firstElementChild.style.width = Math.round(share * 100) + '%'; }
+    };
+    var send = function (f) {
+        var box = $('[data-rpos-chat-body]', f);
         var text = box ? box.value : '';
-        if (!text.trim()) { return; }
+        var picked = tray;
+        if (!text.trim() && !picked.files.length && !picked.mentions.length) { return; }
         box.value = '';
         grow(box);
-        var url = form.getAttribute('action');
+        tray = { files: [], mentions: [] };
+        renderTray();
+        var url = f.getAttribute('action');
+        var restore = function () {
+            if (box && !box.value) { box.value = text; grow(box); }
+            if (!tray.files.length && !tray.mentions.length) { tray = picked; renderTray(); }
+        };
         queue = queue.then(function () {
-            var el = pane();
-            var body = new URLSearchParams();
-            body.set('body', text);
-            body.set('after', el ? (el.getAttribute('data-last') || '0') : '0');
-            return fetch(url, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf(), 'HX-Request': 'true', 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' } })
-                .then(function (r) {
-                    if (r.status === 204) { return ''; }
-                    if (!r.ok) {
-                        var trig = r.headers.get('HX-Trigger');
+            return new Promise(function (resolve) {
+                var el = pane();
+                var data = new FormData();
+                data.append('body', text);
+                data.append('after', el ? (el.getAttribute('data-last') || '0') : '0');
+                picked.files.forEach(function (file) { data.append('files[]', file.file, file.name); });
+                picked.mentions.forEach(function (m) { data.append('mentions[]', m.key); });
+                var xhr = new XMLHttpRequest();
+                xhr.open('POST', url);
+                xhr.setRequestHeader('X-CSRF-Token', csrf());
+                xhr.setRequestHeader('HX-Request', 'true');
+                if (picked.files.length) {
+                    progress(f, 0);
+                    xhr.upload.addEventListener('progress', function (e) { if (e.lengthComputable) { progress(f, e.loaded / e.total); } });
+                }
+                xhr.addEventListener('load', function () {
+                    progress(f, null);
+                    if (xhr.status === 204) { resolve(); return; }
+                    if (xhr.status < 200 || xhr.status >= 300) {
                         var msg = '';
-                        try { msg = (JSON.parse(trig || '{}')['rpos-toast'] || {}).message || ''; } catch (e) { msg = ''; }
+                        try { msg = (JSON.parse(xhr.getResponseHeader('HX-Trigger') || '{}')['rpos-toast'] || {}).message || ''; } catch (e) { msg = ''; }
                         toast(msg || (dialog() && dialog().getAttribute('data-error-label')) || 'Error', 'danger');
-                        if (box && !box.value) { box.value = text; grow(box); }
-                        return '';
+                        restore();
+                        resolve();
+                        return;
                     }
-                    return r.text();
-                })
-                .then(function (html) { if (html && pane() && url.indexOf('/' + pane().getAttribute('data-thread')) > -1) { append(pane(), html, true); } })
-                .catch(function () {
-                    toast((dialog() && dialog().getAttribute('data-error-label')) || 'Error', 'danger');
-                    if (box && !box.value) { box.value = text; grow(box); }
+                    picked.files.forEach(function (file) { if (file.thumb) { URL.revokeObjectURL(file.thumb); } });
+                    if (pane() && url.indexOf('/' + pane().getAttribute('data-thread')) > -1) { append(pane(), xhr.responseText, true); }
+                    resolve();
                 });
+                xhr.addEventListener('error', function () {
+                    progress(f, null);
+                    toast((dialog() && dialog().getAttribute('data-error-label')) || 'Error', 'danger');
+                    restore();
+                    resolve();
+                });
+                xhr.send(data);
+            });
         });
     };
 
@@ -175,14 +284,17 @@
     };
 
     document.addEventListener('submit', function (e) {
-        var form = e.target.closest && e.target.closest('[data-rpos-chat-compose]');
-        if (!form) { return; }
+        var f = e.target.closest && e.target.closest('[data-rpos-chat-compose]');
+        if (!f) { return; }
         e.preventDefault();
-        send(form);
+        if (mention.open) { mention.pick(); return; }
+        send(f);
     });
     document.addEventListener('keydown', function (e) {
         var box = e.target.closest && e.target.closest('[data-rpos-chat-body]');
-        if (!box || e.key !== 'Enter' || e.shiftKey || e.isComposing) { return; }
+        if (!box) { return; }
+        if (mention.open && mention.key(e)) { return; }
+        if (e.key !== 'Enter' || e.shiftKey || e.isComposing) { return; }
         // a phone keyboard's Enter makes a new line; the send button sends
         if (window.matchMedia('(pointer: coarse)').matches) { return; }
         e.preventDefault();
@@ -190,8 +302,201 @@
         send(box.form);
     }, true);
     document.addEventListener('input', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-body]')) { grow(e.target); }
+        if (e.target.matches && e.target.matches('[data-rpos-chat-body]')) { grow(e.target); mention.watch(e.target); }
     });
+    document.addEventListener('change', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-chat-pick]')) {
+            addFiles(e.target.files);
+            e.target.value = '';
+        }
+    });
+    document.addEventListener('paste', function (e) {
+        if (!e.target.closest || !e.target.closest('[data-rpos-chat-body]')) { return; }
+        var files = e.clipboardData && e.clipboardData.files;
+        if (files && files.length) { e.preventDefault(); addFiles(files); }
+    });
+    document.addEventListener('dragover', function (e) {
+        var main = e.target.closest && e.target.closest('.rpos-chat-main');
+        if (!main || !form()) { return; }
+        e.preventDefault();
+        main.classList.add('is-drop');
+    });
+    document.addEventListener('dragleave', function (e) {
+        var main = e.target.closest && e.target.closest('.rpos-chat-main');
+        if (main && !main.contains(e.relatedTarget)) { main.classList.remove('is-drop'); }
+    });
+    document.addEventListener('drop', function (e) {
+        var main = e.target.closest && e.target.closest('.rpos-chat-main');
+        if (!main || !form()) { return; }
+        e.preventDefault();
+        main.classList.remove('is-drop');
+        addFiles(e.dataTransfer && e.dataTransfer.files);
+    });
+
+    // ---------------------------------------------------------------- mentions: # then a few letters (#52)
+    var mention = (function () {
+        var state = { open: false, start: -1, items: [], active: 0, timer: null, seq: 0, box: null };
+        var pop = function () { var f = form(); return f ? $('[data-rpos-chat-mention]', f) : null; };
+        var close = function () {
+            state.open = false;
+            state.items = [];
+            var p = pop();
+            if (p) { p.hidden = true; p.textContent = ''; }
+        };
+        var draw = function () {
+            var p = pop();
+            if (!p) { return; }
+            p.textContent = '';
+            if (!state.items.length) {
+                var none = document.createElement('p');
+                none.className = 'rpos-chat-mention-none';
+                none.textContent = p.getAttribute('data-none') || '';
+                p.appendChild(none);
+            }
+            var group = '';
+            state.items.forEach(function (it, i) {
+                if (it.group !== group) {
+                    group = it.group;
+                    var h = document.createElement('div');
+                    h.className = 'rpos-chat-mention-group';
+                    h.textContent = it.group;
+                    p.appendChild(h);
+                }
+                var b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'rpos-chat-mention-item is-' + it.kind + (i === state.active ? ' is-active' : '');
+                b.setAttribute('role', 'option');
+                b.setAttribute('aria-selected', i === state.active ? 'true' : 'false');
+                var t = document.createElement('strong');
+                t.textContent = it.title;
+                var sub = document.createElement('small');
+                sub.textContent = it.sub || '';
+                b.appendChild(t);
+                b.appendChild(sub);
+                b.addEventListener('mousedown', function (ev) { ev.preventDefault(); state.active = i; pick(); });
+                p.appendChild(b);
+            });
+            p.hidden = false;
+        };
+        var search = function (q) {
+            var f = form();
+            if (!f) { return; }
+            var seq = ++state.seq;
+            clearTimeout(state.timer);
+            // one request per typed burst (SEARCH_DEBOUNCE_MS, 300 ms)
+            state.timer = setTimeout(function () {
+                fetch(f.getAttribute('data-mention-url') + '?q=' + encodeURIComponent(q), { headers: { 'HX-Request': 'true' }, credentials: 'same-origin' })
+                    .then(function (r) { return r.ok ? r.json() : { results: [] }; })
+                    .then(function (json) {
+                        if (seq !== state.seq || !state.open) { return; }
+                        state.items = json.results || [];
+                        state.active = 0;
+                        draw();
+                    })
+                    .catch(function () {});
+            }, 300);
+        };
+        var watch = function (box) {
+            state.box = box;
+            var upto = box.value.slice(0, box.selectionStart);
+            var m = upto.match(/(^|\s)#([^\s#]{0,40})$/);
+            if (!m) { if (state.open) { close(); } return; }
+            state.open = true;
+            state.start = upto.length - m[2].length - 1;
+            if (!m[2].length) {
+                var p = pop();
+                if (p) { p.textContent = ''; var hint = document.createElement('p'); hint.className = 'rpos-chat-mention-none'; hint.textContent = p.getAttribute('data-hint') || ''; p.appendChild(hint); p.hidden = false; }
+                return;
+            }
+            search(m[2]);
+        };
+        var pick = function () {
+            var it = state.items[state.active];
+            var box = state.box;
+            if (!it || !box) { close(); return; }
+            // the typed #words go; the record rides in the tray
+            var end = box.selectionStart;
+            box.value = box.value.slice(0, state.start) + box.value.slice(end);
+            box.setSelectionRange(state.start, state.start);
+            if (!tray.mentions.some(function (m) { return m.key === it.key; })) {
+                if (tray.mentions.length >= 5) { toast(form().getAttribute('data-msg-mentions'), 'danger'); } else { tray.mentions.push(it); }
+            }
+            close();
+            renderTray();
+            grow(box);
+            box.focus();
+        };
+        var key = function (e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return true; }
+            if (!state.items.length) { return false; }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                state.active = (state.active + (e.key === 'ArrowDown' ? 1 : state.items.length - 1)) % state.items.length;
+                draw();
+                return true;
+            }
+            if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); pick(); return true; }
+            return false;
+        };
+        return { get open() { return state.open; }, watch: watch, pick: pick, key: key, close: close };
+    })();
+
+    document.addEventListener('click', function (e) {
+        var btn = e.target.closest && e.target.closest('[data-rpos-chat-hash]');
+        if (!btn) { return; }
+        var box = $('[data-rpos-chat-body]');
+        if (!box) { return; }
+        var at = box.selectionStart || box.value.length;
+        var lead = at > 0 && !/\s/.test(box.value.charAt(at - 1)) ? ' #' : '#';
+        box.value = box.value.slice(0, at) + lead + box.value.slice(at);
+        box.focus();
+        box.setSelectionRange(at + lead.length, at + lead.length);
+        mention.watch(box);
+    });
+
+    // ---------------------------------------------------------------- a picture, full size, over the chat
+    var viewer = null;
+    var closeViewer = function () { if (viewer) { viewer.remove(); viewer = null; } };
+    document.addEventListener('click', function (e) {
+        var pic = e.target.closest && e.target.closest('[data-rpos-chat-pic]');
+        if (!pic || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
+        e.preventDefault();
+        closeViewer();
+        var c = chat();
+        if (!c) { return; }
+        viewer = document.createElement('div');
+        viewer.className = 'rpos-chat-viewer';
+        viewer.setAttribute('role', 'dialog');
+        var img = document.createElement('img');
+        img.src = pic.getAttribute('href');
+        img.alt = (pic.querySelector('img') || {}).alt || '';
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'rpos-chat-viewer-x';
+        x.setAttribute('aria-label', c.getAttribute('data-close') || 'Close');
+        x.innerHTML = '&times;';
+        var open = document.createElement('a');
+        open.className = 'rpos-chat-viewer-open';
+        open.href = pic.getAttribute('href');
+        open.target = '_blank';
+        open.rel = 'noopener';
+        open.textContent = c.getAttribute('data-download') || 'Download';
+        viewer.appendChild(img);
+        viewer.appendChild(x);
+        viewer.appendChild(open);
+        viewer.addEventListener('click', function (ev) { if (ev.target === viewer || ev.target === x) { closeViewer(); } });
+        c.appendChild(viewer);
+        x.focus();
+    });
+    var dv = dialog();
+    if (dv) {
+        // Esc closes the picture (or the mention list) first, the chat after
+        dv.addEventListener('rpos-dialog-esc', function (e) {
+            if (viewer) { e.preventDefault(); closeViewer(); return; }
+            if (mention.open) { e.preventDefault(); mention.close(); }
+        });
+        dv.addEventListener('close', function () { closeViewer(); mention.close(); clearTray(); });
+    }
 
     // ---------------------------------------------------------------- the panes
     document.addEventListener('change', function (e) {
@@ -212,6 +517,8 @@
         if (!target) { return; }
         if (target.id === 'rpos-dialog-message') { shape(); }
         if (target.id === 'rpos-chat-thread') {
+            clearTray();
+            mention.close();
             var c = chat();
             if (c) { c.classList.add('is-thread'); }
             var el = pane();

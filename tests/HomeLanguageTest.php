@@ -48,7 +48,7 @@ final class HomeLanguageTest extends TestCase
     public function testEveryLineIsUsedAndEveryUsedLineExists(): void
     {
         $code = '';
-        foreach (['home', 'notices', 'messages'] as $module) {
+        foreach (['home', 'notices'] as $module) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../modules/' . $module, FilesystemIterator::SKIP_DOTS));
             foreach ($it as $file) {
                 $code .= file_get_contents((string) $file);
