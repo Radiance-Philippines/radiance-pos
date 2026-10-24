@@ -114,6 +114,18 @@
 #ospos .rpos-home-bar-track { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #ospos .rpos-home-bar-track > b { flex: none; font-size: 13px; font-weight: 700; color: var(--r-ink); font-variant-numeric: tabular-nums; }
 #ospos .rpos-home-bar { display: block; flex: 0 1 auto; height: 10px; min-width: 4px; max-width: calc(100% - 56px); background: var(--rpos-home-mark); border-radius: 0 4px 4px 0; transform-origin: left; animation: rpos-home-grow-x .5s cubic-bezier(.2, .7, .2, 1) both; animation-delay: calc(var(--rpos-i, 0) * 50ms); }
+/* the 7-day wave (#75): one smooth line and its soft area drawn over the columns' plots (24 px from the top: the
+   column's 4 px and the plot's 20 px; 39 px from the bottom: the 32 px day, the 6 px gap and the axis); each column
+   keeps its point, its value label and its tip */
+#ospos .rpos-home-wave { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 180px; margin: 8px 0 0; }
+#ospos .rpos-home-wave > .rpos-home-columns { margin: 0; }
+#ospos .rpos-home-wave .rpos-home-column-day { height: 32px; }
+#ospos .rpos-home-wave-svg { position: absolute; z-index: 1; top: 24px; left: 0; width: 100%; height: calc(100% - 63px); overflow: visible; color: var(--rpos-home-mark); pointer-events: none; animation: rpos-home-wave-in .8s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes rpos-home-wave-in { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+#ospos .rpos-home-column-dot { position: absolute; z-index: 2; left: 50%; bottom: var(--rpos-h); width: 10px; height: 10px; margin: 0 0 -5px -5px; background: var(--ospos-bg); border: 2.5px solid var(--rpos-home-mark); border-radius: 999px; transition: transform .15s, background-color .15s; animation: rpos-home-dot-in .4s ease-out both; animation-delay: calc(.25s + var(--rpos-i, 0) * 60ms); }
+@keyframes rpos-home-dot-in { from { opacity: 0; } }
+#ospos .rpos-home-column.is-today .rpos-home-column-dot, #ospos .rpos-home-column:hover .rpos-home-column-dot, #ospos .rpos-home-column:focus-visible .rpos-home-column-dot { background: var(--rpos-home-mark); transform: scale(1.3); }
+#ospos .rpos-home-wave .rpos-home-column-value { z-index: 2; bottom: calc(var(--rpos-h) + 8px); }
 #ospos .rpos-home-tip { position: absolute; z-index: 5; left: 50%; bottom: calc(100% + 6px); padding: 6px 10px; font-size: 12px; font-weight: 600; line-height: 1.35; color: #f8fafc; white-space: nowrap; background: #0f172a; border-radius: 8px; box-shadow: var(--r-shadow-md); opacity: 0; visibility: hidden; pointer-events: none; transform: translate(-50%, 4px); transition: opacity .15s ease-out, transform .15s ease-out, visibility .15s; }
 /* a tip stays inside the chart (a hidden one still widens the page): the first three days' open to the right, the
    last three's to the left, the middle one's centred */
@@ -134,7 +146,7 @@
 #ospos .rpos-home-panel-skeleton { display: grid; gap: 12px; padding-top: 6px; }
 #ospos .rpos-home-panel-skeleton .rpos-skeleton-bar:first-child { height: 26px; }
 @keyframes rpos-home-in { from { opacity: 0; transform: translateY(4px); } }
-@media (prefers-reduced-motion: reduce) { #ospos .rpos-home-panel, #ospos .rpos-home-column-bar, #ospos .rpos-home-column-value, #ospos .rpos-home-bar { animation: none; } #ospos .rpos-home-tip { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-home-panel, #ospos .rpos-home-column-bar, #ospos .rpos-home-column-value, #ospos .rpos-home-bar, #ospos .rpos-home-wave-svg, #ospos .rpos-home-column-dot { animation: none; } #ospos .rpos-home-tip { transition: none; } }
 /* a wide screen: no tiles (the menu bar has every module); a phone: the tiles first, then the panels in one column */
 @media screen and (min-width: 768px) { #ospos .rpos-home-tiles { display: none !important; } }
 @media screen and (max-width: 767px) {

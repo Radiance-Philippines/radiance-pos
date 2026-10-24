@@ -180,4 +180,19 @@ final class HomeDashboardTest extends TestCase
             }
         }
     }
+
+    public function testTheWeekAsAWaveStaysWithinItsDays(): void
+    {
+        // #75: one point per day, centred in its column; a monotone curve never dips below 0 nor rises past the top
+        $wave = Home_dashboard::wave([370000, 205900, 220000, 0, 230000, 370000, 0]);
+        $this->assertSame([[50.0, 0.0], [150.0, 44.35], [250.0, 40.54], [350.0, 100.0], [450.0, 37.84], [550.0, 0.0], [650.0, 100.0]], $wave['points']);
+        $this->assertStringStartsWith('M50 0 C', $wave['line']);
+        $this->assertStringEndsWith(' L650 100 L50 100 Z', $wave['area']);
+        preg_match_all('/-?\d+(?:\.\d+)?/', $wave['line'], $m);
+        $ys = array_values(array_filter($m[0], static fn ($v, $i) => $i % 2 === 1, ARRAY_FILTER_USE_BOTH));
+        $this->assertGreaterThanOrEqual(0, min(array_map('floatval', $ys)), 'never above the week\'s top');
+        $this->assertLessThanOrEqual(100, max(array_map('floatval', $ys)), 'never below 0 sales');
+        $this->assertSame('M350 0', Home_dashboard::wave([5])['line'], 'one day: one point, at the top');
+        $this->assertSame(['line' => '', 'area' => '', 'points' => []], Home_dashboard::wave([]));
+    }
 }
