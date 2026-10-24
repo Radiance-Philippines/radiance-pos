@@ -19,5 +19,7 @@
 
 <?php // the New Supplier / New Item forms' floating labels, as on the Suppliers page (rpos-float.js, RadOSPOS's radiance-float.js) ?>
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
+<?php // no scan is lost: the scans are queued and sent in order (#47); before the register's own script ?>
+<script src="<?php echo rpos_asset('js/rpos-scan.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-receivings.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-picker.js'); ?>" defer></script>
