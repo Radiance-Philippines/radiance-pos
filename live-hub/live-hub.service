@@ -1,0 +1,51 @@
+# radiance-pos live hub on the VPS (owner, 2026-10-24: "Move the hub to our VPS", "as long as the store platform doesn't
+# get disturbed so can we add a cap here"). Radiance Store (store-loco, PostgreSQL) owns this machine; the hub is
+# capped so it can never take what Store needs: half of one CPU core at most, 192 MB of memory at most (160 MB before it
+# is slowed), 64 tasks, the lowest CPU and disk priority, its own user with no shell, read-only everywhere but /tmp.
+# In the app: at most 1500 lines, 60 per address, 8 per person (live-hub/server.mjs). Port 8443 (Store keeps 443).
+# Installed by live-hub/deploy-vps.sh to /etc/systemd/system/live-hub.service.
+[Unit]
+Description=radiance-pos live hub (screens' live lines, capped below Radiance Store)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=livehub
+Group=livehub
+Environment=LIVE_SOURCE=push
+Environment=PORT=8443
+Environment=HOST=0.0.0.0
+Environment=ALLOWED_ORIGINS=https://posv3.radianceph.com
+Environment=LIVE_SECRET_FILE=/etc/live-hub/secret
+Environment=TLS_CERT=/etc/live-hub/tls/fullchain.pem
+Environment=TLS_KEY=/etc/live-hub/tls/privkey.pem
+Environment=LIVE_MAX_CLIENTS=1500
+Environment=LIVE_MAX_PER_IP=60
+Environment=NODE_OPTIONS=--max-old-space-size=128
+ExecStart=/opt/node-live/bin/node /opt/live-hub/server.mjs
+Restart=always
+RestartSec=3
+# the caps
+CPUQuota=50%
+MemoryHigh=160M
+MemoryMax=192M
+TasksMax=64
+Nice=19
+CPUSchedulingPolicy=batch
+IOSchedulingClass=idle
+LimitNOFILE=4096
+# the hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadOnlyPaths=/etc/live-hub /opt/live-hub /opt/node-live
+
+[Install]
+WantedBy=multi-user.target
