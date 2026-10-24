@@ -2,30 +2,49 @@
 namespace Radiance;
 
 /**
- * radianceph.com's news on the sign-in page (RadOSPOS helpers/radiance_news_helper.php, the same rules):
- * https://radianceph.com/news.json is asked again every 10 minutes with If-Modified-Since (an unchanged feed is a
- * 304 with no body), kept in the shop's folder, and when the site does not answer the old copy (or the OSPOS
- * retirement post) is shown, so signing in never waits more than the 2-second timeout.
+ * Radiance's news on the sign-in page and Home (RadOSPOS helpers/radiance_news_helper.php, the same rules).
+ * - The feed is the admin's (https://admin.radianceph.com/api/news.json: the posts written in the admin plus the
+ *   site's hand-written ones, radianceph#6), or radianceph.com's own news.json when the admin does not answer.
+ * - It is asked again every 10 minutes, with If-Modified-Since to the feed the copy came from (an unchanged feed is a
+ *   304 with no body), and kept in the shop's folder.
+ * - When no feed answers, the old copy (or the OSPOS retirement post) is shown, so signing in never waits more than
+ *   the 2-second timeout per feed.
  */
 final class News
 {
-    public const URL = 'https://radianceph.com/news.json';
+    public const URLS = ['https://admin.radianceph.com/api/news.json', 'https://radianceph.com/news.json'];
     public const TTL = 600;
 
-    /** @return array<int, array{title: string, summary: string, date: string, url: string}> */
-    public static function posts(string $cache_dir, int $limit = 3): array
+    /**
+     * @param (callable(string $url, int $since): (array{body: string, modified: int}|string|null))|null $fetch the
+     *   tests' own; a string 'unchanged' is a 304
+     * @return array<int, array{title: string, summary: string, date: string, url: string}>
+     */
+    public static function posts(string $cache_dir, int $limit = 3, ?callable $fetch = null): array
     {
+        $fetch ??= [self::class, 'fetch'];
         $file = rtrim($cache_dir, '/') . '/radiance-news.json';
         if (!is_file($file) || time() - (int) @filemtime($file) > self::TTL) {
             $since = is_file($file . '.modified') ? (int) @file_get_contents($file . '.modified') : 0;
-            $fresh = self::fetch(is_file($file) ? $since : 0);
-            if ($fresh !== null) {
-                if (!is_dir($cache_dir)) {
-                    @mkdir($cache_dir, 0750, true);
+            $source = is_file($file . '.source') ? trim((string) @file_get_contents($file . '.source')) : self::URLS[1];
+            $kept = false;
+            foreach (self::URLS as $url) {
+                $fresh = $fetch($url, is_file($file) && $url === $source ? $since : 0);
+                if ($fresh === 'unchanged') {
+                    break;
                 }
-                @file_put_contents($file, $fresh['body'], LOCK_EX);
-                @file_put_contents($file . '.modified', (string) $fresh['modified'], LOCK_EX);
-            } elseif (is_file($file)) {
+                if (is_array($fresh)) {
+                    if (!is_dir($cache_dir)) {
+                        @mkdir($cache_dir, 0750, true);
+                    }
+                    @file_put_contents($file, $fresh['body'], LOCK_EX);
+                    @file_put_contents($file . '.modified', (string) $fresh['modified'], LOCK_EX);
+                    @file_put_contents($file . '.source', $url, LOCK_EX);
+                    $kept = true;
+                    break;
+                }
+            }
+            if (!$kept && is_file($file)) {
                 @touch($file);
             }
         }
@@ -42,14 +61,14 @@ final class News
         return array_slice($posts, 0, $limit);
     }
 
-    /** @return array{body: string, modified: int}|null */
-    public static function fetch(int $since = 0): ?array
+    /** @return array{body: string, modified: int}|string|null the feed, 'unchanged' (304), or null (no answer) */
+    public static function fetch(string $url, int $since = 0): array|string|null
     {
         if (!function_exists('curl_init')) {
             return null;
         }
         $modified = 0;
-        $ch = curl_init(self::URL);
+        $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_CONNECTTIMEOUT => 2,
@@ -70,6 +89,9 @@ final class News
         }
         $body = curl_exec($ch);
         $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if ($code === 304 && $since > 0) {
+            return 'unchanged';
+        }
         if ($code !== 200 || !is_string($body) || self::parse($body) === []) {
             return null;
         }
