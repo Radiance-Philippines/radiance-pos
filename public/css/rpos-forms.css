@@ -14,13 +14,15 @@
 /* the login fields an editor may not change (an employee holding permissions the editor lacks) */
 #ospos #employee_login_info .rpos-locked-note { margin: 0 0 10px; font-size: 13px; font-style: italic; color: var(--r-muted); }
 
-/* − / + on a cart line's quantity (#53): the field between two round buttons, 44 px on a touch screen */
-#ospos .rpos-stepper { display: flex; align-items: center; gap: 4px; min-width: 0; }
+/* − / + on a cart line's quantity (#53): the field between two buttons, always exactly as tall as the field
+   (owner, 2026-10-25: "+ and - button not same height?", #67): the buttons stretch to the field's height and are
+   squares with the field's own corners; 44 px on a touch screen */
+#ospos .rpos-stepper { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
 #ospos .rpos-stepper > input { flex: 1 1 auto; min-width: 2.75em; text-align: center; }
-#ospos .rpos-stepper-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; font-size: 18px; font-weight: 700; line-height: 1; color: var(--r-brand-dark); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: 999px; cursor: pointer; transition: background-color .12s, transform .12s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+#ospos .rpos-stepper-btn { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 36px; height: auto; min-height: 30px; padding: 0; font-size: 18px; font-weight: 700; line-height: 1; color: var(--r-brand-dark); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: var(--r-radius-sm); cursor: pointer; transition: background-color .12s, transform .12s; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 #ospos .rpos-stepper-btn:hover { background: var(--r-brand-soft); }
-#ospos .rpos-stepper-btn:active { transform: scale(.92); }
-@media (pointer: coarse) { #ospos .rpos-stepper-btn { width: 44px; height: 44px; font-size: 22px; } }
+#ospos .rpos-stepper-btn:active { transform: scale(.94); }
+@media (pointer: coarse) { #ospos .rpos-stepper-btn { width: 44px; min-height: 44px; font-size: 22px; } }
 @media (prefers-reduced-motion: reduce) { #ospos .rpos-stepper-btn { transition: none; } #ospos .rpos-stepper-btn:active { transform: none; } }
 /* the register's line cards (under 992 px): the quantity gets its own row, so − and + are full size beside it */
 @media screen and (max-width: 991px) {
@@ -30,14 +32,14 @@
     #ospos #register .cart-line > td.cart-total { grid-column: 1 / -1; grid-row: 5; }
     #ospos #register .cart-qty .rpos-stepper { max-width: 260px; }
 }
-/* a touch screen wide enough for the table: a little smaller, so price and discount keep their room */
-@media screen and (min-width: 992px) and (pointer: coarse) { #ospos .rpos-stepper-btn { width: 38px; height: 38px; font-size: 20px; } }
+/* a touch screen wide enough for the table: a little narrower, so price and discount keep their room */
+@media screen and (min-width: 992px) and (pointer: coarse) { #ospos .rpos-stepper-btn { width: 38px; min-height: 38px; font-size: 20px; } }
 
-/* Update Inventory: − / + beside the amount, and the quantity it will be (#57) */
-#ospos .rpos-stepper-field { display: flex; align-items: center; gap: 8px; }
+/* Update Inventory: − / + beside the amount (as tall as its floating-label field), and the quantity it will be (#57) */
+#ospos .rpos-stepper-field { display: flex; align-items: stretch; gap: 8px; }
 #ospos .rpos-stepper-field > .rf-host { position: relative; flex: 1 1 auto; min-width: 0; }
-#ospos .rpos-stepper-field .rpos-stepper-btn { width: 40px; height: 40px; font-size: 20px; }
-#ospos .rpos-new-total { margin: 6px 0 0 48px; font-size: 13px; font-weight: 600; color: var(--r-soft); }
+#ospos .rpos-stepper-field .rpos-stepper-btn { width: 54px; font-size: 22px; }
+#ospos .rpos-new-total { margin: 6px 0 0 62px; font-size: 13px; font-weight: 600; color: var(--r-soft); }
 #ospos .rpos-new-total:empty { display: none; }
 #ospos .rpos-new-total.is-negative { color: var(--r-danger); }
 #ospos .rpos-items-stock-note { margin: -4px 0 14px; font-size: 12.5px; color: var(--r-muted); }
