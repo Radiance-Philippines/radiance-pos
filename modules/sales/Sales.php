@@ -7,6 +7,7 @@ require_once __DIR__ . '/Sales_list.php';
 require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
+require_once __DIR__ . '/Sales_receipt.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -1065,144 +1066,15 @@ class Sales extends Trongate
         return $data;
     }
 
-    /**
-     * A printout's data: the engine's page plus the shop, the customer, the cashier, the barcode, and what the BIR,
-     * tablet, invoice, quote and work order layouts print besides (Sales::_load_sale_data / complete())
-     */
+    /** A printout's data (Sales_receipt::data) */
     private function receipt_data(array $page, array $sale, string $time, int $employee_id): array
     {
-        $display = $this->register->display();
-        $shop = $this->register->shop;
-        $employee = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $employee_id]) ?? ['first_name' => '', 'last_name' => ''];
-        $customer = isset($page['customer_id']) ? $this->store->customer($page['customer_id']) : null;
-        $stamp = strtotime($time) ?: time();
-        $sale_id = (int) $sale['sale_id'];
-        $number = 'POS ' . $sale_id; // DECISIONS Q4: "POS 123" on every print, scannable for a return
-        $view = (string) ($page['view'] ?? 'sales/receipt');
-        $title = match (true) {
-            str_contains($view, 'quote') => Lang::line('sales_quote'),
-            str_contains($view, 'work_order') => Lang::line('sales_work_order'),
-            str_contains($view, 'tax_invoice') => Lang::line('sales_tax_invoice'),
-            str_contains($view, 'invoice') => Lang::line('sales_invoice'),
-            default => Lang::line('sales_receipt'),
-        };
-        $payments = [];
-        $giftcard = false;
-        $only_check = false;
-        foreach ($page['payments'] ?? [] as $i => $payment) {
-            $shown = (string) ($page['display']['payments'][$i] ?? '');
-            $type = (string) $payment['payment_type'];
-            $payments[] = [
-                'type' => explode(':', $type)[0],
-                'amount' => (string) substr($shown, (int) strrpos($shown, ' ') + 1), // negated, as the default receipt prints it
-                'paid' => $display->currency($payment['payment_amount']),          // as the BIR, tablet, quote and work order print it
-                'paid_negated' => $display->currency($payment['payment_amount']->neg(), $payment['payment_amount']->is_zero()),
-            ];
-            $giftcard = $giftcard || str_starts_with($type, Payment::GIFT_CARD);
-            $only_check = $only_check || $type === Lang::line('sales_check');
-        }
-        $taxes = [];
-        foreach ($page['taxes'] ?? [] as $tax) {
-            $taxes[] = [
-                'label' => $tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group'],
-                'amount' => $display->currency_tax($tax['sale_tax_amount']),
-                'vatable' => $display->currency(($page['prediscount_subtotal'] ?? Num::zero())->sub($tax['sale_tax_amount'])), // C-013, as RadOSPOS
-            ];
-        }
-        $hsn = [];
-        if (AppConfig::get('include_hsn') === '1' || AppConfig::get('invoice_type') === 'tax_invoice') {
-            foreach ($page['lines'] as $line) {
-                $hsn[(int) $line['item_id']] ??= (string) ($this->store->item((int) $line['item_id'])['hsn_code'] ?? '');
-            }
-        }
-        $lines = [];
-        foreach ($page['lines'] as $i => $line) {
-            $lines[] = $line + [
-                'shown' => $page['display']['lines'][$i],
-                'hsn_code' => $hsn[(int) $line['item_id']] ?? '',
-                'unit_after_discount' => $display->currency(Sales_print::unit_after_discount($line)),
-                'discount_shown' => (int) $line['discount_type'] === Line::FIXED ? $display->currency($line['discount']) : $display->decimals($line['discount']) . '%',
-            ];
-        }
-        $template = AppConfig::get('receipt_template', 'receipt_default');
-        $vat_exempt = !empty($page['vat_exempt']) || Sales_print::was_vat_exempt($this->store, $shop, $sale_id, $customer);
-        $customer_name = $customer === null ? null : (!empty($customer['company_name']) ? (string) $customer['company_name'] : $customer['first_name'] . ' ' . $customer['last_name']);
-        $company_info = implode("\n", [AppConfig::get('address'), AppConfig::get('phone')]);
-        if (AppConfig::get('account_number') !== '') {
-            $company_info .= "\n" . Lang::line('sales_account_number') . ': ' . AppConfig::get('account_number');
-        }
-        if (AppConfig::get('tax_id') !== '') {
-            $company_info .= "\n" . Lang::line('sales_tax_id') . ': ' . AppConfig::get('tax_id');
-        }
-        $customer_info = '';
-        if ($customer !== null) {
-            $location = (!empty($customer['zip']) || !empty($customer['city'])) ? $customer['zip'] . ' ' . $customer['city'] . "\n" . $customer['state'] : '';
-            $customer_info = implode("\n", [$customer_name, (string) $customer['address_1'], $location]);
-            if (!empty($customer['account_number'])) {
-                $customer_info .= "\n" . Lang::line('sales_account_number') . ': ' . $customer['account_number'];
-            }
-            if ((string) ($customer['tax_id'] ?? '') !== '') {
-                $customer_info .= "\n" . Lang::line('sales_tax_id') . ': ' . $customer['tax_id'];
-            }
-        }
-        $email = $customer === null ? '' : (string) ($customer['email'] ?? '');
-        $amount_change = ($page['amount_change'] ?? null) instanceof Num ? $page['amount_change'] : Num::zero();
+        return $this->receipts()->data($page, $sale, $time, $employee_id);
+    }
 
-        return [
-            'page' => $page,
-            'display' => $display,
-            'title' => $title,
-            'number' => $number,
-            'sale_id' => $sale_id,
-            'is_document' => $view !== 'sales/receipt',
-            'company' => AppConfig::get('company'),
-            'show_company' => AppConfig::enabled('receipt_show_company_name'),
-            'logo' => AppConfig::get('company_logo'),
-            'address' => AppConfig::get('address'),
-            'phone' => AppConfig::get('phone'),
-            'company_info' => $company_info,
-            'font_size' => (int) AppConfig::get('receipt_font_size', '12'),
-            'time' => date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), $stamp),
-            'date' => date(AppConfig::get('dateformat', 'm/d/Y'), $stamp),
-            'employee' => trim($employee['first_name'] . ' ' . mb_substr((string) $employee['last_name'], 0, 1)),
-            'customer' => $customer_name,
-            'customer_info' => $customer_info,
-            'customer_email' => $email,
-            'comments' => (string) ($sale['comment'] ?? ''),
-            'invoice_number' => $page['invoice_number'] ?? null,
-            'quote_number' => $page['quote_number'] ?? null,
-            'work_order_number' => $page['work_order_number'] ?? ($sale['work_order_number'] ?? null),
-            'lines' => $lines,
-            'taxes' => $taxes,
-            'payments' => $payments,
-            'only_check' => $only_check,
-            'amount_change' => $amount_change,
-            'giftcard_balance' => $giftcard && ($page['cur_giftcard_value'] ?? null) instanceof Num ? $display->currency($page['cur_giftcard_value']) : null,
-            'print_price_info' => ($page['print_price_info'] ?? true) !== false,
-            'return_policy' => AppConfig::get('return_policy'),
-            'payment_message' => AppConfig::get('payment_message'),
-            'invoice_default_comments' => AppConfig::get('invoice_default_comments'),
-            'quote_default_comments' => AppConfig::get('quote_default_comments'),
-            'include_hsn' => AppConfig::get('include_hsn') === '1',
-            'show_taxes' => AppConfig::enabled('receipt_show_taxes'),
-            'show_total_discount' => AppConfig::enabled('receipt_show_total_discount'),
-            'show_tax_ind' => AppConfig::enabled('receipt_show_tax_ind'),
-            'show_description' => AppConfig::enabled('receipt_show_description'),
-            'show_serialnumber' => AppConfig::enabled('receipt_show_serialnumber'),
-            'barcode' => Code128::svg($number, max(30, min(120, (int) AppConfig::get('barcode_height', '50')))),
-            'template' => $template,
-            'units' => Sales_print::units($page['lines']),
-            'vat_exempt' => $vat_exempt,
-            'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
-            'bir_settings' => $template === 'receipt_bir' ? array_map(static fn (string $key): string => AppConfig::get($key), [
-                'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',
-                'provider_name' => 'provider_name', 'provider_address' => 'provider_address', 'provider_tin' => 'provider_tin',
-                'provider_accreditation' => 'provider_accreditation', 'provider_issue_date' => 'provider_issue_date',
-                'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no',
-            ]) : [],
-            'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
-            'can_send' => $email !== '' && Sales_mail::from_settings()->configured(),
-        ];
+    private function receipts(): Sales_receipt
+    {
+        return new Sales_receipt($this->db, $this->store, $this->register, $this->person_id);
     }
 
     /** The page of the sale just completed (kept in the session until another sale), if it is this sale */
@@ -1282,40 +1154,12 @@ class Sales extends Trongate
         echo preg_replace('/<body([^>]*)>/', '<body$1>' . $banner, $html, 1);
     }
 
-    /**
-     * One email for every kind (owner, 2026-10-25: "make it more beaiutiful", "so as the invoice", #79):
-     * [to, subject, html] for the sale of the address, or null when there is no such sale
-     * @return array{0: string, 1: string, 2: string}|null
-     */
+    /** [to, subject, html] of the sale of the address (Sales_receipt::email), or null when there is no such sale */
     private function compose_mail(string $type): ?array
     {
         $sale_id = $this->url_id() ?? 0;
-        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
-        if ($sale === null) {
-            return null;
-        }
-        $fresh = $this->fresh_receipt($sale_id);
-        $page = $fresh !== null ? $fresh['page'] : $this->register->receipt($sale_id);
-        $data = $this->receipt_data($page, $sale, $fresh !== null ? $fresh['time'] : (string) $sale['sale_time'], $fresh !== null ? $this->person_id : (int) $sale['employee_id']);
-        $kind = $type === 'invoice' && AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : $type;
-        $first = (string) ($this->store->rows('people', ['person_id' => (int) ($sale['customer_id'] ?? 0)])[0]['first_name'] ?? '');
-        $total = (string) ($data['page']['display']['total'] ?? '');
-        if ($type === 'receipt') {
-            $subject = Lang::line('rpos_sales_email_receipt_subject', (string) $data['company'], (string) $data['number'], $total);
-            $intro = $first !== '' ? Lang::line('rpos_sales_email_receipt_hello', $first) : Lang::line('rpos_sales_email_receipt_thanks');
-        } else {
-            $title = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_' . $type);
-            $number = (string) ($data[$type . '_number'] ?? '') ?: (string) $data['number'];
-            $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
-            // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
-            $message = (string) AppConfig::get('invoice_email_message');
-            $intro = Sales_mail::is_ospos_message($message)
-                ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])
-                : Sales_mail::invoice_text($message, $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
-        }
-        $html = (string) $this->view('email_message', ['r' => $data + ['kind' => $kind], 'kind' => $kind, 'intro' => trim($intro)], true);
 
-        return [(string) $data['customer_email'], $subject, $html];
+        return $this->receipts()->email($sale_id, $type, $sale_id > 0 ? $this->fresh_receipt($sale_id) : null);
     }
 
     /** Sale_lib::get_register_mode_options() */
