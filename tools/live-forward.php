@@ -44,8 +44,9 @@ function rpos_forward_round(array $shops, array $cursors, array &$handles, int $
             $st = $db->prepare('SELECT event_id, person_id, type, payload FROM rpos_events WHERE event_id > ? ORDER BY event_id LIMIT ' . $limit);
             $st->execute([$moved[$slug]]);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $payload = json_decode((string) $r['payload'], true);
-                $batch[$slug][] = ['id' => (int) $r['event_id'], 'person' => (int) $r['person_id'], 'type' => (string) $r['type'], 'payload' => is_array($payload) ? $payload : new stdClass()];
+                // decoded as objects, so {} stays {} on the way (an empty array would become [])
+                $payload = json_decode((string) $r['payload']);
+                $batch[$slug][] = ['id' => (int) $r['event_id'], 'person' => (int) $r['person_id'], 'type' => (string) $r['type'], 'payload' => is_object($payload) ? $payload : new stdClass()];
                 $moved[$slug] = (int) $r['event_id'];
             }
         } catch (Throwable $e) {
