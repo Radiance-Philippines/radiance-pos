@@ -27,7 +27,7 @@ require_once __DIR__ . '/../modules/config/lib/NumberLocale.php';
 require_once __DIR__ . '/../modules/config/lib/Rules.php';
 
 if (!defined('BASE_URL')) {
-    define('BASE_URL', 'http://localhost/shop/');
+    define('BASE_URL', 'http://shop.test/demo/'); // the same as tests/ReportsPageTest.php: whichever loads first sets it
 }
 if (!defined('APPPATH')) {
     define('APPPATH', dirname(__DIR__) . '/');
