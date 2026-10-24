@@ -17,7 +17,7 @@ ssh "$HOST" 'set -e
 	systemctl daemon-reload
 	systemctl restart live-hub
 	for i in $(seq 1 20); do
-		curl -fsS --max-time 2 https://hub.radianceph.com:8443/health && echo && exit 0
+		curl -fsS --max-time 2 https://live.radianceph.com:8443/health && echo && exit 0
 		sleep 0.5
 	done
 	systemctl status live-hub --no-pager | tail -20; exit 1'
