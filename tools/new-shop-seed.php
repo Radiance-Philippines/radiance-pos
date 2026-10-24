@@ -11,15 +11,18 @@ declare(strict_types=1);
  *   2. php tools/import-ospos.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
  *   3. php tools/new-shop-seed.php <seed.sqlite> > deploy/new-shop-seed.sql
  *
- * Every table's rows in rowid order, then the AUTOINCREMENT counters. Left out: sessions (OSPOS's install carries
- * old sign-in sessions; radiance-pos keeps its sessions in files) and rpos_migrations (tools/new-shop.php records them).
+ * Every table's rows in rowid order, then the AUTOINCREMENT counters. Left out:
+ * - sessions (OSPOS's install carries old sign-in sessions; radiance-pos keeps its sessions in files);
+ * - rpos_migrations (tools/new-shop.php records them);
+ * - notices and notice_persons: the install's 2024 "Radiance POS: Update Version 3.4.3" notice (owner, 2026-10-25:
+ *   "leave it out on new shops.", #63), and their counters, so a new shop's first notice is number 1.
  */
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence'];
+const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence', 'notices', 'notice_persons'];
 
 function rpos_seed_value(mixed $v): string
 {

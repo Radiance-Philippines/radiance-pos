@@ -267,39 +267,6 @@ INSERT INTO "modules" ("name_lang_key", "desc_lang_key", "sort", "module_id") VA
 INSERT INTO "modules" ("name_lang_key", "desc_lang_key", "sort", "module_id") VALUES ('module_suppliers', 'module_suppliers_desc', 40, 'suppliers');
 INSERT INTO "modules" ("name_lang_key", "desc_lang_key", "sort", "module_id") VALUES ('module_taxes', 'module_taxes_desc', 105, 'taxes');
 
--- notice_persons: 2 row(s)
-INSERT INTO "notice_persons" ("id", "notice_id", "person_id") VALUES (1, 1, 1);
-INSERT INTO "notice_persons" ("id", "notice_id", "person_id") VALUES (2, 1, 2);
-
--- notices: 1 row(s)
-INSERT INTO "notices" ("notice_id", "category", "title", "message", "stock_location", "author_id", "acknowledgeable", "isAcknowledged", "acknowledgement_type", "acknowledged_by", "acknowledged_at", "created_at", "updated_at") VALUES (1, 'SYSTEM', '<b>Radiance POS:</b> Update Version 3.4.3', '<h3>&#128240; What''s New?</h3>
-<h4>&#128203; Notice Board </h4>
-<p>You can now notify employees about various updates, such as changes in item prices, inventory updates, or memos regarding new Standard Operating Procedures for branches. The choice is yours!</p>
-<strong>Automatic Notifications</strong>: A notice is automatically created whenever:
-1. A receiving is completed—All employees under the branch will be notified about item stock updates.</li>
-2. An item''s SRP (Suggested Retail Price) is updated, or inventory is changed via the Item Edit Form.</li>
-<br>
-<h4>&#128229;Receiving</h4>
-<p>Update the cost and unit price of each item while performing stock-in operations. This feature eliminates the overhead of switching between modules. Updating prices during stocking has never been easier!</p>
-<blockquote>
-    <strong>Note</strong>: To enable this feature, an employee must have the "Change Price" permission under the Receivings module.
-
-     <strong>Employee Acknowledgment</strong>: Once a stock-in is completed, an employee can acknowledge whether the stocks received from the supplier were correct or need correction.
-</blockquote>
-<h4>&#128228;Item Rating Report</h4>
-<p>A new inventory report has been added to identify slow and fast-moving items by comparing the sales of an item over the past 7 days versus the past 30 days, expressed as a percentage.</p>
-<h3>&#128206;Improvements</h3>
-1. <strong>UI Changes</strong>: Updated the login and home screens, including possible changes for mobile displays.
-2. <strong>UI/UX Changes in the Sales Register Screen</strong>: Changed the color of the price adjustment to red for better readability. The tender amount will no longer auto-populate to ensure that employees manually enter the amount received.
-3. <strong>Security Enhancements</strong>: Added security measures on the backend.
-4. <strong>Google reCAPTCHA</strong>: Implemented to prevent brute-force attacks.
-<br>
-<h3>&#128027;Bug Fixes</h3>
-<strong>Dashboard Report</strong>: Fixed an issue where the totals from the table and the summary did not match.
-<br>
-<h3>&#128187; Bug Reporting</h3>
-<p>If you encounter any issues or bugs, please feel free to contact us anytime. You can submit your screenshots of the issue as attachments to <a href="mailto:support@radianceph.com">support@radianceph.com</a> to address your concerns.</p>', -1, 1, 0, 0, 'NONE', NULL, NULL, '2024-10-31 19:23:28', '2024-10-31 20:23:46');
-
 -- people: 2 row(s)
 INSERT INTO "people" ("first_name", "last_name", "gender", "phone_number", "email", "address_1", "address_2", "city", "state", "zip", "country", "comments", "person_id") VALUES ('Bassan Jr.', 'Saba', 1, '+639533643823', 'admin@radianceph.com', '', '', '', '', '', '', '', 1);
 INSERT INTO "people" ("first_name", "last_name", "gender", "phone_number", "email", "address_1", "address_2", "city", "state", "zip", "country", "comments", "person_id") VALUES ('Company', 'Admin', NULL, '', '', '', '', '', '', '', '', '', 2);
@@ -366,8 +333,6 @@ INSERT INTO sqlite_sequence (name, seq) VALUES ('attribute_definitions', 4);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('attribute_values', 3);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('customers_packages', 5);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('dinner_tables', 2);
-INSERT INTO sqlite_sequence (name, seq) VALUES ('notice_persons', 3);
-INSERT INTO sqlite_sequence (name, seq) VALUES ('notices', 1);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('people', 2);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('stock_locations', 1);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('tax_categories', 1);
