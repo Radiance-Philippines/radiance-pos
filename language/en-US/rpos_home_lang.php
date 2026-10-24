@@ -35,6 +35,7 @@ $lang["rpos_home_low_stock"] = "Low stock";
 $lang["rpos_home_low_stock_none"] = "No item is at or below its reorder level.";
 $lang["rpos_home_more_items"] = "and %1 more";
 $lang["rpos_home_see_report"] = "See the report";
+$lang["rpos_home_start_order"] = "Start an order";
 $lang["rpos_home_expiring"] = "Expiring soon";
 $lang["rpos_home_expiring_none"] = "Nothing in stock expires in the next 60 days.";
 $lang["rpos_home_expired"] = "Expired";

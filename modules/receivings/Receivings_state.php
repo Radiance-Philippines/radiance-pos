@@ -49,6 +49,17 @@ final class Receivings_state
         return true;
     }
 
+    /** Whether a saved receiving has lines (the orders' page asks before filling the screen over it) */
+    public static function has_lines(?string $saved): bool
+    {
+        if ($saved === null || $saved === '') {
+            return false;
+        }
+        $state = @unserialize($saved, ['allowed_classes' => [Num::class]]);
+
+        return is_array($state) && ($state['v'] ?? null) === self::VERSION && is_array($state['cart'] ?? null) && $state['cart'] !== [];
+    }
+
     private static function valid(array $state): bool
     {
         if (!is_array($state['cart'] ?? null)) {

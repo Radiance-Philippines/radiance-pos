@@ -88,3 +88,17 @@
 #ospos #select_supplier_form #supplier_label { display: block; margin: 0 0 8px; padding: 0; text-align: left; transform: none; position: static; }
 #ospos #select_supplier_form .rpos-supplier-actions { margin: 8px 0; }
 #ospos #select_supplier_form .rpos-supplier-actions > .tw-btn { display: block; width: 100%; margin: 0; }
+
+/* ---------------------------------------------------------------- orders to suppliers (modules/orders, #77, #78) */
+/* Orders and Start from low stock on the mode bar; the order the screen fills, said above the lines; what is on order */
+#ospos .rpos-recv-order-links { display: flex; flex-wrap: wrap; gap: 6px; }
+#ospos .rpos-recv-order-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#ospos .rpos-recv-order-link > span { flex: 1 1 260px; }
+#ospos .rpos-recv-order-open { font-weight: 600; }
+#ospos .rpos-recv-on-order { font-size: 12px; font-weight: 600; color: var(--r-warning-dark, #b45309); }
+#ospos[data-mode=dark] .rpos-recv-on-order { color: var(--r-warning, #fbbf24); }
+#ospos .rpos-recv-order-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.45; text-align: left; color: var(--r-muted); }
+@media screen and (max-width: 767px) {
+    #ospos .rpos-recv-order-links { float: none !important; width: 100%; margin: 8px 0 0 !important; }
+    #ospos .rpos-recv-order-links > .tw-btn { flex: 1 1 calc(50% - 6px); min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+}

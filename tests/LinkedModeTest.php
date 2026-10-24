@@ -45,6 +45,19 @@ final class LinkedModeTest extends TestCase
         $this->assertSame('rpos_radiance_linked_receivings', Guard::linked_refusal(self::LINKED, 'Receivings', 'INDEX'));
     }
 
+    public function test_every_orders_action_is_refused_as_receivings_are(): void
+    {
+        // orders to suppliers (modules/orders, #77) are part of receiving: Radiance Store has them while linked
+        foreach (['index', 'search', 'show', 'email', 'email_preview', 'cancel', 'low_stock', 'low_stock_rows', 'create', 'anything'] as $method) {
+            $this->assertSame('rpos_radiance_linked_receivings', Guard::linked_refusal(self::LINKED, 'orders', $method), $method);
+            $this->assertNull(Guard::linked_refusal([], 'orders', $method), $method . ' while not linked');
+        }
+        foreach (['save_order', 'from_order', 'edit_order', 'unlink_order'] as $method) {
+            $this->assertSame('rpos_radiance_linked_receivings', Guard::linked_refusal(self::LINKED, 'receivings', $method), $method);
+        }
+        $this->assertSame(['orders', 'show'], Guard::clean_route(['pgt', 'Orders.', 'Show?x=1']));
+    }
+
     public function test_the_item_and_kit_writes_are_refused_and_nothing_else(): void
     {
         foreach (['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo', 'SAVE'] as $method) {

@@ -37,10 +37,12 @@ class Guard extends Trongate
 
     /**
      * RadOSPOS radiance_locked_actions(): module => '*' (every action) or its refused actions. remove_logo (the
-     * item picture) is part of items/save in radiance-pos; kept so the list reads as RadOSPOS's.
+     * item picture) is part of items/save in radiance-pos; kept so the list reads as RadOSPOS's. The orders to
+     * suppliers (modules/orders, #77) are part of receiving, so Radiance Store has them too while linked.
      */
     public const LINKED_LOCKS = [
         'receivings' => '*',
+        'orders' => '*',
         'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo'],
         'item_kits' => ['save', 'delete'],
     ];
@@ -164,7 +166,7 @@ class Guard extends Trongate
 
     /**
      * The refusal's language key when linked mode refuses $module/$method (RadOSPOS radiance_link_guard), else null:
-     * receivings for any receivings action, products for the item and item kit writes
+     * receivings for any receivings or orders action, products for the item and item kit writes
      */
     public static function linked_refusal(array $env, string $module, string $method): ?string
     {
@@ -178,7 +180,7 @@ class Guard extends Trongate
             return null;
         }
 
-        return $module === 'receivings' ? 'rpos_radiance_linked_receivings' : 'rpos_radiance_linked_products';
+        return in_array($module, ['receivings', 'orders'], true) ? 'rpos_radiance_linked_receivings' : 'rpos_radiance_linked_products';
     }
 
     /**
