@@ -49,7 +49,7 @@ foreach ($messages as $rpos_m) :
         </a>
         <?php endforeach; ?>
         <?php if ($rpos_m['body'] !== '') : ?>
-        <div class="rpos-chat-bubble"><?php echo Chat_view::body($rpos_m['body']); ?></div>
+        <div class="rpos-chat-bubble<?php echo isset(($rpos_m['people'] ?? [])[$me]) ? ' is-mentioned' : ''; ?>"><?php echo Chat_view::body($rpos_m['body'], $rpos_m['people'] ?? [], $me); ?></div>
         <?php endif; ?>
         <?php foreach ($rpos_m['mentions'] ?? [] as $rpos_x) : ?>
         <?php

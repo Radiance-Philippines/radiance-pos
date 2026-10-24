@@ -4,7 +4,8 @@ use Radiance\Lang;
 
 /**
  * The chat's small display rules (modules/chat/views): a message's time in the shop's time format without seconds,
- * the day line (Today, Yesterday, else the shop's date format), a person's initials and the hue of their circle.
+ * the day line (Today, Yesterday, else the shop's date format), a person's initials and the hue of their circle, and
+ * the message's text with the people it mentions marked (#69).
  */
 final class Chat_view
 {
@@ -70,9 +71,30 @@ final class Chat_view
         return ($id * 47) % 360;
     }
 
-    /** The message as HTML: escaped, line breaks kept */
-    public static function body(string $body): string
+    /**
+     * The message as HTML: escaped, line breaks kept; the people it mentions (#69, person id => name as sent) marked
+     * where the text says "@Name" (the person's own name stronger), each a [data-rpos-person] name (their card, #73)
+     * @param array<int, string> $people
+     */
+    public static function body(string $body, array $people = [], int $me = 0): string
     {
-        return nl2br(rpos_e($body), false);
+        $html = rpos_e($body);
+        if ($people !== []) {
+            $by_name = [];
+            foreach ($people as $id => $name) {
+                $by_name[mb_strtolower(rpos_e($name))] ??= (int) $id;
+            }
+            // the longest names first, so "@Ana Cruz" is not marked as "@Ana"
+            $names = array_keys($by_name);
+            usort($names, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
+            $pattern = '/(?<![\p{L}\p{N}@])@(' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), $names)) . ')(?![\p{L}\p{N}])/iu';
+            $html = (string) preg_replace_callback($pattern, static function (array $m) use ($by_name, $me): string {
+                $id = $by_name[mb_strtolower($m[1])] ?? 0;
+
+                return '<span class="rpos-chat-at' . ($id === $me ? ' is-me' : '') . '" data-rpos-person="' . $id . '">@' . $m[1] . '</span>';
+            }, $html);
+        }
+
+        return nl2br($html, false);
     }
 }

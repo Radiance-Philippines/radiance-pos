@@ -12,6 +12,8 @@ $rpos_item = static function (array $c) use ($open_key): string {
         ? '<span class="rpos-chat-avatar is-branch" aria-hidden="true"><span class="glyphicon glyphicon-home"></span></span>'
         : '<span class="rpos-chat-avatar" style="--rpos-hue: ' . Chat_view::hue($c['other_id']) . '" aria-hidden="true">' . rpos_e(Chat_view::initials($c['title'])) . '</span>';
     $preview = $c['last_body'] !== '' ? ($c['last_mine'] ? \Radiance\Lang::line('rpos_chat_you') . ': ' : '') . $c['last_body'] : '';
+    // someone mentioned the person in a message not read yet (#69)
+    $at = !empty($c['mentioned']) ? '<span class="rpos-chat-at-mark" title="' . rpos_t('rpos_chat_mentioned_mark') . '" aria-label="' . rpos_t('rpos_chat_mentioned_mark') . '">@</span>' : '';
     $unread = $c['unread'] > 0 ? '<span class="rpos-chat-unread" aria-label="' . rpos_e(\Radiance\Lang::line('rpos_chat_unread', (string) $c['unread'])) . '">' . ($c['unread'] > 99 ? '99+' : (int) $c['unread']) . '</span>' : '';
 
     return '<li><button type="button" class="rpos-chat-item' . ($c['key'] === $open_key ? ' is-open' : '') . ($c['unread'] > 0 ? ' has-unread' : '') . '"'
@@ -19,7 +21,7 @@ $rpos_item = static function (array $c) use ($open_key): string {
         . $avatar
         . '<span class="rpos-chat-item-text"><strong>' . rpos_e($c['title']) . '</strong>'
         . '<span class="rpos-chat-preview">' . rpos_e(mb_strimwidth(str_replace("\n", ' ', $preview), 0, 80, '…')) . '</span></span>'
-        . '<span class="rpos-chat-item-side"><time>' . rpos_e(Chat_view::when($c['last_at'])) . '</time>' . $unread . '</span>'
+        . '<span class="rpos-chat-item-side"><time>' . rpos_e(Chat_view::when($c['last_at'])) . '</time><span class="rpos-chat-item-marks">' . $at . $unread . '</span></span>'
         . '</button></li>';
 };
 ?>
