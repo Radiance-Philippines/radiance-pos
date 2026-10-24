@@ -1,5 +1,10 @@
-<!doctype html>
-<html lang="en" id="ospos"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Not found</title>
-<link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>"><link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>"></head>
-<body><main style="max-width:34rem;margin:4rem auto;padding:0 1rem"><h1 style="font-size:1.4rem">This page does not exist.</h1>
-<p><a href="<?php echo rpos_url(); ?>">Back to the home page</a></p></main></body></html>
+<?php
+/*
+ * A shop's Not found page: the site's own (deploy/site/not-found.html, #60), with the way back to this shop's home
+ * in place of the link to radianceph.com.
+ */
+$page = (string) @file_get_contents(dirname(__DIR__, 3) . '/deploy/site/not-found.html');
+$home = '<a class="nf-btn nf-primary" href="' . rpos_e(rpos_url()) . '"><span>Back to the shop\'s home<small lang="tl">Bumalik sa home ng tindahan</small></span></a>';
+$page = (string) preg_replace_callback('#<!--primary-->.*?<!--/primary-->#s', static fn (): string => $home, $page, 1);
+// the comment for maintainers stays in the file, not in the shop's page
+echo $page !== '' ? (string) preg_replace('#<!--\n.*?-->\n#s', '', $page, 1) : '<!doctype html><title>Not found</title><p>This page does not exist. <a href="' . rpos_e(rpos_url()) . '">Back to the home page</a></p>';

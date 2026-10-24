@@ -53,4 +53,8 @@ ls -1dt "$RELEASES"/*/ | tail -n +4 | while read -r old; do
 	target=$(readlink -f "$old")
 	[ "$target" = "$keep_current" ] || [ "$target" = "$keep_canary" ] || rm -rf "$old"
 done
+# the site roots' own pages (deploy/site.sh: the Not found page) follow the paying shops' line
+if [ "$channel" = current ]; then
+	bash "$RELEASES/$release/deploy/site.sh" "$RELEASES/$release" || echo "site.sh failed (the shops are fine)" >&2
+fi
 echo "deployed $release to $channel (${#folders[@]} shops)"
