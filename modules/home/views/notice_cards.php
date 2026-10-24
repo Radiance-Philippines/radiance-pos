@@ -5,7 +5,8 @@
  * Titles and messages print as safe HTML (Notice_html, RadOSPOS radiance_html_helper: C-112), line breaks kept.
  * A receiving notice not yet acknowledged has an Acknowledge button (notices/acknowledged: the receiving comes from
  * the notice's own title on the server). "Show more" replaces itself with the next page and its own button.
- * $notices, $notice_total, $notice_offset, $notice_shown
+ * Inventory, SRP and receiving notices are cards with the item as it is now (notice_entries.php, #61).
+ * $notices, $notice_total, $notice_offset, $notice_shown, $notice_items, $notice_can
  */
 $rpos_badges = [
     'EMPLOYEE' => 'badge-primary',
@@ -30,7 +31,12 @@ $rpos_badges = [
     <div id="<?= $rpos_id ?>" class="tw-card notice-item" data-title="<?= rpos_e(strtolower(strip_tags((string) $rpos_notice['title']))) ?>" data-category="<?= rpos_e(strtolower($rpos_category)) ?>">
         <div class="tw-card-header" style="display: flex; justify-content: space-between; align-items: center;">
             <h2 class="tw-card-title" style="flex-grow: 1;">
+                <?php if (($rpos_recv = $rpos_notice['rpos_receiving'] ?? null) !== null) : ?>
+                <?php /* OSPOS's link may point at an OSPOS that is gone: this shop's own receipt (#61) */ ?>
+                <b><?php if (!empty($notice_can['receivings'])) : ?><a href="<?= rpos_e(rpos_url('receivings/receipt/' . $rpos_recv['receiving_id'])) ?>" target="_blank" rel="noopener noreferrer" data-receiving-id="<?= (int) $rpos_recv['receiving_id'] ?>"><?= rpos_e($rpos_recv['text']) ?></a><?php else : ?><?= rpos_e($rpos_recv['text']) ?><?php endif; ?></b>
+                <?php else : ?>
                 <b><?= Notice_html::html((string) $rpos_notice['title']) ?></b>
+                <?php endif; ?>
             </h2>
             <?php if (!empty($rpos_notice['acknowledgeable']) && empty($rpos_notice['isAcknowledged'])) : ?>
                 <button type="button"
@@ -48,7 +54,11 @@ $rpos_badges = [
             <?php endif; ?>
         </div>
         <div class="tw-card-body">
+            <?php if (($rpos_parsed = $rpos_notice['rpos_entries'] ?? null) !== null) : ?>
+                <?php require __DIR__ . '/notice_entries.php'; ?>
+            <?php else : ?>
             <p><?= nl2br(Notice_html::html((string) $rpos_notice['message'])) ?></p>
+            <?php endif; ?>
         </div>
         <div class="tw-card-footer" style="display: flex; justify-content: space-between; align-items: center;">
             <small class="tw-text-theme-muted" style="flex-grow: 1;">
