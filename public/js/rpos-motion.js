@@ -273,7 +273,8 @@
         if (elt.id === 'add_item_form') {
             // a scan or a typed item: one already in the cart adds to its line, any other comes as a new line
             var input = elt.querySelector('#item');
-            var value = input ? input.value.trim() : '';
+            // a queued scan (rpos-scan.js) has already left the box
+            var value = elt.getAttribute('data-rpos-scan') || (input ? input.value.trim() : '');
             var match = null;
             each(register.querySelectorAll('.cart-line-group'), function (l) { if (!match && value !== '' && numberOf(l) === value) { match = l; } });
             stops.push(match ? pending(totalOf(match)) : placeLine(register));

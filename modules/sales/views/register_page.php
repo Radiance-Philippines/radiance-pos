@@ -21,5 +21,7 @@
 
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-people.js'); ?>" defer></script>
+<?php // no scan is lost: the scans are queued and sent in order (#47); before the register's own script ?>
+<script src="<?php echo rpos_asset('js/rpos-scan.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-sales.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-picker.js'); ?>" defer></script>

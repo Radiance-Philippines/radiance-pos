@@ -1,0 +1,90 @@
+/*
+ * No scan is lost (#47), at the register and at receivings. Before: a scan's Enter that came while the previous add
+ * was still on its way was ignored (HTMX does not send a second request from a form that is busy), and the redraw
+ * then wiped what had been typed, so a cashier scanning every few hundred milliseconds on a slow line lost items.
+ * Now each Enter takes its code at once (the box is empty again for the next scan), the codes go in a queue, and
+ * they are sent one after another, in order; whatever is being typed when the cart redraws stays in the box (with
+ * the cursor). An add that fails puts its code back, so nothing disappears silently.
+ * Loaded before rpos-sales.js / rpos-receivings.js: this takes the add form's submit first.
+ */
+(function () {
+    'use strict';
+    var queue = [];
+    var busy = false;
+    var guard = null;
+    var form = function () { return document.querySelector('#rpos-register #add_item_form'); };
+
+    var finish = function () {
+        clearTimeout(guard);
+        busy = false;
+        pump();
+    };
+
+    var pump = function () {
+        if (busy || !queue.length || !window.htmx) { return; }
+        var f = form();
+        if (!f) { queue = []; return; }
+        var code = queue.shift();
+        busy = true;
+        f.setAttribute('data-rpos-scan', code);
+        // a request that never comes back must not hold the queue
+        guard = setTimeout(finish, 30000);
+        htmx.ajax('POST', f.getAttribute('hx-post'), { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
+            .then(finish, function () { restore(code); finish(); });
+    };
+
+    var restore = function (code) {
+        var box = document.querySelector('#rpos-register #item');
+        if (box && !box.value) { box.value = code; }
+    };
+
+    document.addEventListener('submit', function (event) {
+        var f = event.target;
+        if (!f || f.id !== 'add_item_form' || !f.closest('#rpos-register') || !window.htmx) { return; }
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        var box = f.querySelector('#item');
+        var code = box ? box.value.trim() : '';
+        // the suggestions close as the item is sent (what rpos-sales.js / rpos-receivings.js did on submit)
+        f.querySelectorAll('.rpos-suggest').forEach(function (list) { list.innerHTML = ''; });
+        if (box) { box.setAttribute('aria-expanded', 'false'); }
+        if (code === '' || (box && code === box.getAttribute('data-rpos-hint'))) { return; }
+        box.value = '';
+        queue.push(code);
+        pump();
+    }, true);
+
+    // the queued code is the one sent, whatever the box holds by then (the next scan, half typed)
+    document.addEventListener('htmx:configRequest', function (event) {
+        var elt = event.detail.elt;
+        if (elt && elt.id === 'add_item_form' && elt.hasAttribute('data-rpos-scan')) {
+            event.detail.parameters.item = elt.getAttribute('data-rpos-scan');
+        }
+    });
+    document.addEventListener('htmx:afterRequest', function (event) {
+        var elt = event.detail.elt;
+        if (elt && elt.id === 'add_item_form' && elt.hasAttribute('data-rpos-scan') && !event.detail.successful) {
+            restore(elt.getAttribute('data-rpos-scan'));
+        }
+    });
+
+    // what is typed while the cart redraws stays in the box, with its cursor
+    var kept = null;
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        var box = document.querySelector('#rpos-register #item');
+        if (!box || event.detail.target !== document.getElementById('rpos-register')) { kept = null; return; }
+        kept = box.value ? { value: box.value, focused: document.activeElement === box, start: box.selectionStart, end: box.selectionEnd } : null;
+    });
+    document.addEventListener('htmx:afterSwap', function (event) {
+        if (!kept || event.detail.target !== document.getElementById('rpos-register')) { return; }
+        var box = document.querySelector('#rpos-register #item');
+        if (box && !box.value) {
+            box.value = kept.value;
+            if (kept.focused) {
+                box.focus();
+                try { box.setSelectionRange(kept.start, kept.end); } catch (e) {}
+            }
+        }
+        kept = null;
+    });
+})();
