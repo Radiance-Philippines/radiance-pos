@@ -5,9 +5,11 @@
  * Titles and messages print as safe HTML (Notice_html, RadOSPOS radiance_html_helper: C-112), line breaks kept.
  * A receiving notice not yet acknowledged has an Acknowledge button (notices/acknowledged: the receiving comes from
  * the notice's own title on the server). "Show more" replaces itself with the next page and its own button.
- * Inventory, SRP and receiving notices are cards with the item as it is now (notice_entries.php, #61).
+ * Inventory, SRP and receiving notices are cards with the item as it is now (notice_entries.php, #61); every card
+ * names who made it, the notice's author (#68).
  * $notices, $notice_total, $notice_offset, $notice_shown, $notice_items, $notice_can
  */
+require_once dirname(__DIR__, 2) . '/chat/lib/Chat_view.php';
 $rpos_badges = [
     'EMPLOYEE' => 'badge-primary',
     'MEMO' => 'badge-warning',
@@ -61,8 +63,12 @@ $rpos_badges = [
             <?php endif; ?>
         </div>
         <div class="tw-card-footer" style="display: flex; justify-content: space-between; align-items: center;">
-            <small class="tw-text-theme-muted" style="flex-grow: 1;">
-                <?= rpos_e($rpos_when) ?>
+            <small class="tw-text-theme-muted rpos-nc-footer" style="flex-grow: 1;">
+                <?php $rpos_by = trim((string) ($rpos_notice['author_first'] ?? '') . ' ' . (string) ($rpos_notice['author_last'] ?? '')); ?>
+                <?php if ($rpos_by !== '') : /* who made it (#68): the chat's avatar for the same person */ ?>
+                <span class="rpos-nc-actor" title="<?= rpos_t('rpos_home_notice_by', $rpos_by) ?>"><span class="rpos-nc-avatar" style="--rpos-hue: <?= Chat_view::hue((int) $rpos_notice['author_id']) ?>" aria-hidden="true"><?= rpos_e(Chat_view::initials($rpos_by)) ?></span><span class="rpos-nc-actor-name"><?= rpos_e($rpos_by) ?></span></span>
+                <?php endif; ?>
+                <span><?= rpos_e($rpos_when) ?></span>
             </small>
             <span class="tw-badge <?= $rpos_badges[$rpos_category] ?? 'badge-secondary' ?>">
                 <?= rpos_e($rpos_category_label !== $rpos_category_key ? $rpos_category_label : (string) $rpos_notice['category']) ?>

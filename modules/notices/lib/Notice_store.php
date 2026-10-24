@@ -36,8 +36,11 @@ final class Notice_store
         [$where, $params] = $this->board_filter($person_id, $search, $category);
 
         return $this->db->select(
-            'SELECT np.notice_id, n.title, n.message, n.category, n.created_at, n.acknowledgeable, n.isAcknowledged'
-            . ' FROM {notice_persons} np JOIN {notices} n ON np.notice_id = n.notice_id' . $where
+            // with who made it (the notice's author: for an inventory, SRP or receiving notice, the employee who made the
+            // change; owner, 2026-10-25: "can you pls include actor?", #68)
+            'SELECT np.notice_id, n.title, n.message, n.category, n.created_at, n.acknowledgeable, n.isAcknowledged,'
+            . ' n.author_id, a.first_name AS author_first, a.last_name AS author_last'
+            . ' FROM {notice_persons} np JOIN {notices} n ON np.notice_id = n.notice_id LEFT JOIN {people} a ON a.person_id = n.author_id' . $where
             . ' ORDER BY n.created_at DESC, n.notice_id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
             $params
         );
