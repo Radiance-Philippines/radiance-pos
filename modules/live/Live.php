@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/lib/Live_stream.php';
 require_once __DIR__ . '/lib/Live_slots.php';
+require_once __DIR__ . '/lib/Live_hub.php';
 
 /**
  * The live stream (owner, 2026-10-23: "plan SSE for internal messaging", scope "Notice Board live + staff chat";
@@ -15,6 +16,8 @@ require_once __DIR__ . '/lib/Live_slots.php';
  * - At most Live_slots streams are open for the whole account (LIVE_STREAMS in a shop's .env, else 12); without a
  *   free slot the browser polls every 15 s instead. A shop with live updates off (Settings: rpos_live = 0) answers
  *   204, which tells the browser to stop.
+ * - With the live hub on for the shop (Live_hub, live-hub/server.mjs), the screens hold their line on the hub instead
+ *   (no PHP worker at all) and come here only for a new ticket (live/ticket) or when the hub cannot be reached.
  */
 class Live extends Trongate
 {
@@ -67,6 +70,25 @@ class Live extends Trongate
             flock($slot, LOCK_UN);
             fclose($slot);
         }
+        exit;
+    }
+
+    /**
+     * GET live/ticket: a new ticket for the live hub (Live_hub), when the old one ran out: {"hub": <the line's address>},
+     * or 204 when the shop does not use the hub (the screen then uses GET live)
+     */
+    public function ticket(): void
+    {
+        $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        session_write_close();
+        $config = Live_hub::config();
+        if ($person_id <= 0 || !self::enabled() || !Live_hub::enabled() || $config === null || !defined('RPOS_TENANT')) {
+            http_response_code(204);
+            exit;
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id)], JSON_UNESCAPED_SLASHES);
         exit;
     }
 
