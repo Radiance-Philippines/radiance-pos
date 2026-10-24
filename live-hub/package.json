@@ -1,0 +1,13 @@
+{
+  "name": "radiance-pos-live-hub",
+  "version": "1.0.0",
+  "private": true,
+  "description": "radiance-pos live hub: every shop's live notices and chat lines in one Node.js event loop",
+  "type": "module",
+  "main": "server.mjs",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  }
+}

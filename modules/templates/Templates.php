@@ -38,8 +38,21 @@ class Templates extends Trongate
         $data['rpos_live'] = \Radiance\AppConfig::get('rpos_live', '1') !== '0' && $person_id > 0
             ? ['url' => rpos_url('live'), 'after' => \Radiance\Events::latest($db, $person_id), 'key' => (defined('RPOS_TENANT') ? RPOS_TENANT : 'local') . ':' . $person_id,
                 'me' => $person_id, 'notice_list' => rpos_url('home/notice_list'), 'notice_panel' => rpos_url('home/panel/notices'), 'labels' => self::live_labels()]
+                + self::live_hub($person_id)
             : null;
         $this->render('radiance', $data);
+    }
+
+    /** The live hub's line for this screen when the shop uses it (modules/live/lib/Live_hub), and where a new ticket comes from */
+    private static function live_hub(int $person_id): array
+    {
+        require_once dirname(__DIR__) . '/live/lib/Live_hub.php';
+        $config = Live_hub::enabled() ? Live_hub::config() : null;
+        if ($config === null || !defined('RPOS_TENANT')) {
+            return [];
+        }
+
+        return ['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id), 'ticket' => rpos_url('live/ticket')];
     }
 
     /** The live toasts' wording (rpos-chat.js) */

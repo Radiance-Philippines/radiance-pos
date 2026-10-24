@@ -9,7 +9,10 @@
  *   account's stream slots are full (the server says so); a 204 (live updates off, signed out) stops it for good.
  * - Each event is dispatched on document as "rpos:live" and "rpos:live:<type>" ({id, type, data}); the Notice badge,
  *   the board and the chat listen there. The badges' numbers come from the server with each event.
- * <meta name="rpos-live" content='{"url":…,"after":<the page's newest event id>,"key":"<shop>:<person>"}'>
+ * - With the live hub on for the shop (cfg.hub: live-hub/server.mjs, one Node.js process for every shop's lines), the
+ *   line is held there; a ticket that ran out is renewed from cfg.ticket; a hub that does not answer three times in a
+ *   row is left for posv3's own line (cfg.url).
+ * <meta name="rpos-live" content='{"url":…,"after":<the page's newest event id>,"key":"<shop>:<person>", "hub"?, "ticket"?}'>
  */
 (function () {
     'use strict';
@@ -47,17 +50,52 @@
         if (channel) { channel.postMessage(ev); }
     };
 
+    // the live hub (live-hub/server.mjs): one process for every shop's lines, no PHP worker; posv3's own line
+    // (cfg.url) when the shop does not use it or it cannot be reached
+    var hubMisses = 0;
+    var useHub = !!cfg.hub;
     var open = function () {
         if (source || stopped) { return; }
-        source = new EventSource(cfg.url + (cfg.url.indexOf('?') < 0 ? '?' : '&') + 'after=' + last);
+        var hub = useHub && cfg.hub;
+        var base = hub ? cfg.hub : cfg.url;
+        var opened = false;
+        source = new EventSource(base + (base.indexOf('?') < 0 ? '?' : '&') + 'after=' + last);
         TYPES.forEach(function (type) { source.addEventListener(type, onEvent); });
+        source.addEventListener('open', function () { opened = true; hubMisses = 0; });
         source.addEventListener('error', function () {
-            // CLOSED: the server said stop (204: off or signed out) or did not answer as a stream; it stays off
-            if (source && source.readyState === 2) {
-                source = null;
-                stopped = true;
-                stepDown();
+            if (!source) { return; }
+            // a line that was open and dropped counts from its next try; tries that never open add up
+            var missed = hub && !opened;
+            opened = false;
+            if (missed && ++hubMisses >= 3) {
+                // the hub does not answer: posv3's own line, and the hub again in 5 minutes
+                close();
+                useHub = false;
+                hubMisses = 0;
+                open();
+                setTimeout(function () {
+                    if (stopped || useHub || !cfg.hub) { return; }
+                    useHub = true;
+                    if (source) { close(); open(); }
+                }, 300000);
+                return;
             }
+            if (source.readyState !== 2) { return; }
+            source = null;
+            if (hub && cfg.ticket) {
+                // the hub said no (its ticket ran out, 401): a new ticket from posv3, else posv3's own line
+                fetch(cfg.ticket, { credentials: 'same-origin', headers: { 'HX-Request': 'true' } })
+                    .then(function (r) { return r.status === 200 ? r.json() : null; })
+                    .then(function (json) {
+                        if (json && json.hub) { cfg.hub = json.hub; } else { useHub = false; }
+                        open();
+                    })
+                    .catch(function () { useHub = false; open(); });
+                return;
+            }
+            // CLOSED: the server said stop (204: off or signed out) or did not answer as a stream; it stays off
+            stopped = true;
+            stepDown();
         });
     };
 
