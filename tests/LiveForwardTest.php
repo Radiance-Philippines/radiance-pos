@@ -51,7 +51,8 @@ final class LiveForwardTest extends TestCase
         $db->exec("INSERT INTO rpos_events (person_id, type, payload, created_at) VALUES (7, 'chat', '{\"thread_id\":3}', '2026-10-24 09:01:00'), (8, 'badge', 'not json', '2026-10-24 09:01:00')");
         [$batch, $cursors] = rpos_forward_round($shops, $cursors, $handles);
         $this->assertSame(['demo'], array_keys($batch));
-        $this->assertSame([['id' => 2, 'person' => 7, 'type' => 'chat', 'payload' => ['thread_id' => 3]]], [$batch['demo'][0]]);
+        $this->assertSame('{"id":2,"person":7,"type":"chat","payload":{"thread_id":3}}', json_encode($batch['demo'][0]));
+        $this->assertSame('{}', json_encode((object) json_decode('{}')), '{} stays {}');
         $this->assertEquals(new stdClass(), $batch['demo'][1]['payload'], 'a broken payload goes as {}');
         $this->assertSame(['demo' => 3, 'lr' => 1], $cursors);
         [$batch] = rpos_forward_round($shops, $cursors, $handles);
