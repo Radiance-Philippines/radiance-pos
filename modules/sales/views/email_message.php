@@ -77,7 +77,7 @@ $footer = Sales_mail::footer_text((string) $r['return_policy']);
                 <?php if ($r['customer'] !== null) : ?>
                 <td valign="top" style="padding:0 12px 0 0;<?php echo $font; ?>"><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:<?php echo $muted; ?>;"><?php echo rpos_t('customers_customer'); ?></div><div style="margin-top:3px;font-size:14px;line-height:1.45;color:<?php echo $ink; ?>;"><?php echo nl2br(rpos_e($kind === 'receipt' ? (string) $r['customer'] : (string) ($r['customer_info'] ?? $r['customer']))); ?></div></td>
                 <?php endif; ?>
-                <td valign="top" align="right" style="<?php echo $font; ?>"><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:<?php echo $muted; ?>;"><?php echo rpos_t('employees_employee'); ?></div><div style="margin-top:3px;font-size:14px;color:<?php echo $ink; ?>;"><?php echo rpos_e((string) $r['employee']); ?></div></td>
+                <td valign="top" align="right" style="<?php echo $font; ?>"><div style="font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:<?php echo $muted; ?>;"><?php echo rpos_t('rpos_sales_email_rep'); ?></div><div style="margin-top:3px;font-size:14px;color:<?php echo $ink; ?>;"><?php echo rpos_e((string) $r['employee']); ?></div></td>
             </tr></table>
         </td>
     </tr>
