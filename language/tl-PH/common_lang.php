@@ -68,7 +68,8 @@ $lang["common_print"] = "I-print";
 $lang["common_remove"] = "Alisin";
 $lang["common_required"] = "Kailangan";
 $lang["common_restore"] = "Ibalik";
-$lang["common_return_policy"] = "Patakaran sa return";
+// the shops write their thank-you line, tagline or return policy here (owner, 2026-10-25: "the clients are using the return policy for their branding")
+$lang["common_return_policy"] = "Mensahe sa ibaba ng resibo";
 $lang["common_search"] = "Hanapin";
 $lang["common_search_options"] = "Mga pagpipilian sa paghahanap";
 $lang["common_searched_for"] = "Hinanap ang";

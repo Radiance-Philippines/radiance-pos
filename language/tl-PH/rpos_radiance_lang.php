@@ -13,3 +13,14 @@ $lang["rpos_radiance_linked_notice"] = "Sa Radiance Store na pinamamahalaan ang 
 
 // the Notice Board dialog's title, without the date and time (owner, 2026-10-25: "remove date time on the notice board header.", #66)
 $lang["rpos_notice_board_title"] = "Mga anunsyo";
+
+// a shop's mode from the admin (owner, 2026-10-25: "allow maintenance / ban / pay balance modes"; core/ShopMode)
+$lang["rpos_mode_balance_title"] = "May hindi pa nababayarang balanse";
+$lang["rpos_mode_balance_amount"] = "Hindi pa nababayarang balanse: %1";
+$lang["rpos_mode_balance_due"] = "Hanggang %1.";
+$lang["rpos_mode_balance_settle"] = "Pakibayaran po para tuloy-tuloy ang paggamit ng POS.";
+$lang["rpos_mode_balance_overdue"] = "Lumipas na ang %1. Sarado ang pag-sign in hanggang mabayaran.";
+$lang["rpos_mode_balance_how"] = "Paano magbayad";
+$lang["rpos_mode_balance_qr"] = "QR para sa bayad";
+$lang["rpos_mode_signin_note"] = "Radiance lang ang makakapag-sign in ngayon.";
+$lang["rpos_mode_signin_stopped"] = "Sarado muna ang tindahang ito. Radiance lang ang makakapag-sign in.";

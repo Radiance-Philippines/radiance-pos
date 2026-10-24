@@ -15,6 +15,8 @@
  *   HX-Redirect instead of a page;
  * - the shop's settings (AppConfig) and the language (Lang: the signed-in employee's own, else the shop's, C-099) are
  *   loaded once for the request.
+ * - the shop's mode from admin.radianceph.com (core/ShopMode): maintenance and a ban close every page but for "super";
+ *   a balance shows its bar (modules/templates) and, past its due date, refuses new sign-ins (core/Auth).
  * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 only "super"
  * signs in): as in RadOSPOS it closes nothing else, so a signed-in employee keeps working and the bridge stays open.
  * End of life (C-073..C-075): radiance-pos is the staying shops' app, never read-only and without the banner (Q20).
@@ -100,6 +102,21 @@ class Guard extends Trongate
             self::refuse_linked($refusal);
         }
 
+        // the shop's mode from the admin (core/ShopMode; owner, 2026-10-25): maintenance and a ban close every page but
+        // for Radiance's "super" account, whose sign-in form stays behind ?radiance; a ban signs out who is signed in
+        $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
+        if ($stop !== null && !self::is_super($db)) {
+            if ($stop === 'ban' && !empty($_SESSION['rpos_person_id'])) {
+                $_SESSION = ['rpos_csrf' => $_SESSION['rpos_csrf']];
+                session_regenerate_id(true);
+            }
+            $signed_in = !empty($_SESSION['rpos_person_id']);
+            $through = $module === 'login' && (($post && $method === 'logout') || (!$signed_in && ($post || isset($_GET['radiance']))));
+            if (!$through) {
+                self::stop_page($stop);
+            }
+        }
+
         if (in_array($module, self::OPEN, true) || !empty($_SESSION['rpos_person_id'])) {
             return;
         }
@@ -110,6 +127,32 @@ class Guard extends Trongate
             exit;
         }
         redirect(BASE_URL . 'login');
+        exit;
+    }
+
+    /** Whether the person signed in is Radiance's own "super" account (core/Auth: the one sign-in every switch lets in) */
+    private static function is_super(object $db): bool
+    {
+        $id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+
+        return $id > 0 && (string) $db->value('SELECT username FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $id]) === 'super';
+    }
+
+    /** The maintenance or closed page (modules/templates/views/shop_stop.php); an HTMX request reloads into it */
+    private static function stop_page(string $stop): never
+    {
+        http_response_code($stop === 'ban' ? 403 : 503);
+        header('Cache-Control: no-store');
+        if ($stop === 'maintenance') {
+            header('Retry-After: 300');
+        }
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('HX-Refresh: true');
+            exit;
+        }
+        header('Content-Type: text/html; charset=utf-8');
+        $company = \Radiance\AppConfig::get('company');
+        require dirname(__DIR__) . '/templates/views/shop_stop.php';
         exit;
     }
 
