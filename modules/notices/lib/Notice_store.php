@@ -149,8 +149,10 @@ final class Notice_store
         }
 
         return array_map('intval', array_column($this->db->select(
+            // only people who are there (a grant can name a person gone from people, an old OSPOS orphan, #56)
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
+            . ' JOIN {people} pp ON pp.person_id = g.person_id'
             . " WHERE perm.module_id IN ('sales', 'items') AND sl.location_id = :loc GROUP BY g.person_id ORDER BY g.person_id",
             ['loc' => $stock_location]
         ), 'person_id'));
