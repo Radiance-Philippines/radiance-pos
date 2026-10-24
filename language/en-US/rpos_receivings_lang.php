@@ -13,3 +13,5 @@ $lang["rpos_receivings_busy"] = "Another receiving or sale is being saved. Try a
 $lang["rpos_receivings_not_found"] = "There is no receiving with that number.";
 $lang["rpos_receivings_supplier_unknown"] = "Choose the supplier from the list, or leave the box empty.";
 $lang["rpos_receivings_employee_unknown"] = "Choose the employee from the list.";
+$lang["rpos_receivings_qty_less"] = "One fewer";
+$lang["rpos_receivings_qty_more"] = "One more";

@@ -102,17 +102,16 @@ $tabindex = 0;
                     <th style="width:10%;"><?php echo rpos_t('receivings_cost'); ?></th>
                     <th style="width:10%;"><?php echo rpos_t('receivings_srp'); ?></th>
                 <?php endif; ?>
-                <th style="width:8%;"><?php echo rpos_t('receivings_quantity'); ?></th>
+                <th style="width:13%;"><?php echo rpos_t('receivings_quantity'); ?></th>
                 <th style="width:10%;"><?php echo rpos_t('receivings_ship_pack'); ?></th>
                 <th style="width:10%;"><?php echo rpos_t('receivings_total'); ?></th>
-                <th style="width:5%;"><?php echo rpos_t('receivings_update'); ?></th>
             </tr>
         </thead>
 
         <?php if ($cart_count === 0) : ?>
             <tbody id="cart_contents">
                 <tr>
-                    <td colspan="9">
+                    <td colspan="8">
                         <div class="tw-alert tw-alert-dismissible tw-alert-info"><?php echo rpos_t('sales_no_items_in_cart'); ?></div>
                     </td>
                 </tr>
@@ -140,15 +139,22 @@ $tabindex = 0;
 
                         <?php if ($show_prices) : ?>
                             <?php if ($can_change_price) : ?>
-                                <td><input type="text" name="cost" value="<?php echo rpos_e($item['cost_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_cost'); ?>"></td>
-                                <td><input type="text" name="srp" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
+                                <td><input type="text" name="cost" autocomplete="off" value="<?php echo rpos_e($item['cost_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_cost'); ?>"></td>
+                                <td><input type="text" name="srp" autocomplete="off" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
                             <?php else : ?>
                                 <td><?php echo rpos_e($display->currency($item['cost'])); ?></td>
                                 <td><?php echo rpos_e($display->currency($item['srp'])); ?></td>
                             <?php endif; ?>
                         <?php endif; ?>
 
-                        <td><input type="text" name="quantity" value="<?php echo rpos_e($item['quantity_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $quantity_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_quantity'); ?>"></td>
+                        <td>
+                            <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; public/js/rpos.js), out of the Tab path ?>
+                            <div class="rpos-stepper">
+                                <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" tabindex="-1" aria-label="<?php echo rpos_t('rpos_receivings_qty_less'); ?>">&minus;</button>
+                                <input type="text" name="quantity" value="<?php echo rpos_e($item['quantity_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $quantity_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_quantity'); ?>" autocomplete="off" data-rpos-stepper>
+                                <button type="button" class="rpos-stepper-btn" data-rpos-step="1" tabindex="-1" aria-label="<?php echo rpos_t('rpos_receivings_qty_more'); ?>">+</button>
+                            </div>
+                        </td>
                         <td>
                             <select name="receiving_quantity" class="tw-input tw-input-sm" aria-label="<?php echo rpos_t('receivings_ship_pack'); ?>">
                                 <?php foreach ($item['packs'] as $value => $label) : ?>
@@ -159,10 +165,7 @@ $tabindex = 0;
 
                         <td style="text-decoration: underline; text-decoration-style: double; font-weight: bold;"><?php echo rpos_e($item['total']); ?></td>
 
-                        <td>
-                            <button type="button" class="rpos-icon-btn rpos-refresh" hx-post="<?php echo $edit_url; ?>" hx-include="closest tbody" hx-sync="this:drop"
-                                    title="<?php echo rpos_t('receivings_update'); ?>" aria-label="<?php echo rpos_t('receivings_update'); ?>"><span class="glyphicon glyphicon-refresh"></span></button>
-                        </td>
+                        <?php // no Update button (owner, 2026-10-24: "i don't think the update button per row is necessary"): a line updates as a field is left, on Enter, and on − / + ?>
                     </tr>
                     <tr>
                         <?php if ($item['allow_alt_description']) : ?>
