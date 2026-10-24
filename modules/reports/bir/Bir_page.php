@@ -926,7 +926,23 @@ final class Bir_page
         $lines[] = ['60', 'Total Allowable Input Tax (Item 51B Less Item 59B)', null, $allowable, 'calc'];
         $lines[] = ['61', 'Net VAT Payable/(Excess Input Tax) (Item 37B Less Item 60B)', null, $allowable !== null ? $output - $allowable : null, 'calc'];
 
-        return ['lines' => $lines, 'row' => $r, 'purchases' => $purchases, 'output' => $output, 'net' => $allowable !== null ? $output - $allowable : null];
+        $net = $allowable !== null ? $output - $allowable : null;
+        $part_two = [
+            ['15', 'Net VAT Payable/(Excess Input Tax) (From Part IV, Item 61)', null, $net, 'calc'],
+            ['16', 'Creditable VAT Withheld (From Part V - Schedule 3, Column D)', null, null, 'type'],
+            ['17', 'Advance VAT Payments (From Part V - Schedule 4)', null, null, 'type'],
+            ['18', 'VAT paid in return previously filed, if this is an amended return', null, null, 'type'],
+            ['19', 'Other Credits/Payment (Specify)', null, null, 'type'],
+            ['20', 'Total Tax Credits/Payment (Sum of Items 16 to 19)', null, 0, 'calc'],
+            ['21', 'Tax Still Payable/(Excess Credits) (Item 15 Less Item 20)', null, $net, 'calc'],
+            ['22', 'Surcharge', null, null, 'type'],
+            ['23', 'Interest', null, null, 'type'],
+            ['24', 'Compromise', null, null, 'type'],
+            ['25', 'Total Penalties (Sum of Items 22 to 24)', null, null, 'type'],
+            ['26', 'TOTAL AMOUNT PAYABLE/(Excess Credits) (Sum of Items 21 and 25)', null, $net, 'calc'],
+        ];
+
+        return ['lines' => $lines, 'part_two' => $part_two, 'row' => $r, 'purchases' => $purchases, 'output' => $output, 'net' => $net];
     }
 
     private function vat_screen(array $in): string
@@ -949,7 +965,7 @@ final class Bir_page
             [Lang::line('rpos_bir_stat_payable'), $data['net'] !== null ? Bir_format::amount($data['net']) : Bir_format::NOT_RECORDED],
         ]);
 
-        return $html . $this->return_tables($this->part_one($q, true), $data['lines'], true);
+        return $html . $this->return_tables($this->part_one($q, true), $data['lines'], true, $data['part_two']);
     }
 
     /** What the 2550Q's purchases cannot say: no permission, linked mode, unclassified receivings */
@@ -984,8 +1000,8 @@ final class Bir_page
         });
     }
 
-    /** Part I, then the amounts, as two tables; $vat: the 2550Q's A / B columns */
-    private function return_tables(array $part_one, array $lines, bool $vat): string
+    /** Part I, then the amounts (2550Q: Part II's summary, then Part IV's A / B columns), as tables */
+    private function return_tables(array $part_one, array $lines, bool $vat, array $part_two = []): string
     {
         $source = static fn (string $s): string => '<span class="rpos-bir-source rpos-bir-source-' . rpos_e($s) . '">' . rpos_e(self::source_text($s)) . '</span>';
         $html = '<h3 class="rpos-bir-part">Part I – Background Information</h3><div class="rpos-bir-scroll"><table class="rpos-bir-table rpos-bir-return"><thead><tr><th scope="col">' . rpos_t('rpos_bir_item')
@@ -994,21 +1010,26 @@ final class Bir_page
             $html .= '<tr><th scope="row">' . rpos_e($item) . '</th><td>' . rpos_e($label) . '</td><td>' . rpos_e($value) . '</td><td>' . $source($s) . '</td></tr>';
         }
         $html .= '</tbody></table></div>';
-        $html .= '<h3 class="rpos-bir-part">' . ($vat ? 'Part IV – Details of VAT Computation' : 'Part II – Total Tax Payable') . '</h3><div class="rpos-bir-scroll"><table class="rpos-bir-table rpos-bir-return"><thead><tr><th scope="col">'
-            . rpos_t('rpos_bir_item') . '</th><th scope="col">' . rpos_t('rpos_bir_description') . '</th>'
-            . ($vat ? '<th scope="col" class="rpos-bir-num">A</th><th scope="col" class="rpos-bir-num">B</th>' : '<th scope="col" class="rpos-bir-num">' . rpos_t('rpos_bir_amount') . '</th>')
-            . '<th scope="col">' . rpos_t('rpos_bir_source') . '</th></tr></thead><tbody>';
-        foreach ($lines as $line) {
-            [$item, $label, $a, $b, $s] = $line;
-            $cells = $vat ? [$a, $b] : [$b];
-            $html .= '<tr><th scope="row">' . rpos_e($item) . '</th><td>' . rpos_e($label) . '</td>';
-            foreach ($cells as $value) {
-                $html .= '<td class="rpos-bir-num">' . ($value === null ? '' : rpos_e(Bir_format::amount($value))) . '</td>';
+        $table = static function (string $title, array $lines, bool $two) use ($source): string {
+            $html = '<h3 class="rpos-bir-part">' . rpos_e($title) . '</h3><div class="rpos-bir-scroll"><table class="rpos-bir-table rpos-bir-return"><thead><tr><th scope="col">'
+                . rpos_t('rpos_bir_item') . '</th><th scope="col">' . rpos_t('rpos_bir_description') . '</th>'
+                . ($two ? '<th scope="col" class="rpos-bir-num">A</th><th scope="col" class="rpos-bir-num">B</th>' : '<th scope="col" class="rpos-bir-num">' . rpos_t('rpos_bir_amount') . '</th>')
+                . '<th scope="col">' . rpos_t('rpos_bir_source') . '</th></tr></thead><tbody>';
+            foreach ($lines as [$item, $label, $a, $b, $s]) {
+                $html .= '<tr><th scope="row">' . rpos_e($item) . '</th><td>' . rpos_e($label) . '</td>';
+                foreach ($two ? [$a, $b] : [$b] as $value) {
+                    $html .= '<td class="rpos-bir-num">' . ($value === null ? '' : rpos_e(Bir_format::amount($value))) . '</td>';
+                }
+                $html .= '<td>' . $source($s) . '</td></tr>';
             }
-            $html .= '<td>' . $source($s) . '</td></tr>';
+
+            return $html . '</tbody></table></div>';
+        };
+        if ($part_two !== []) {
+            $html .= $table('Part II – Total Tax Payable', $part_two, false);
         }
 
-        return $html . '</tbody></table></div>';
+        return $html . $table($vat ? 'Part IV – Details of VAT Computation' : 'Part II – Total Tax Payable', $lines, $vat);
     }
 
     /** 2551Q: Schedule 1 (ATC PT010 per rate in force) and Part II, with the taxable amount the sales give */
@@ -1253,9 +1274,9 @@ final class Bir_page
             [Lang::line('rpos_bir_stat_items'), (string) count($rows)],
             [Lang::line('rpos_bir_stat_total_cost'), $totals['total']],
         ]);
-        $shown = array_slice($display, 0, 200);
-        if (count($display) > 200) {
-            $html .= '<p class="rpos-bir-more">' . rpos_t('rpos_bir_first_rows', '200', (string) count($display)) . '</p>';
+        $shown = array_slice($display, 0, 100);
+        if (count($display) > 100) {
+            $html .= '<p class="rpos-bir-more">' . rpos_t('rpos_bir_first_rows', '100', (string) count($display)) . '</p>';
         }
 
         return $html . '<div class="rpos-bir-scroll" tabindex="0" role="region" aria-label="' . rpos_e($this->title()) . '">' . $this->plain_table(Bir_catalog::INVENTORY_COLUMNS, $shown, $totals, ['cost', 'quantity', 'total']) . '</div>';
@@ -1364,7 +1385,9 @@ final class Bir_page
         $html = '<h1 class="rpos-bir-print-title">' . rpos_e($title) . '</h1><p class="rpos-bir-print-period">' . rpos_e($this->def['source'] . ' · ' . $this->quarter_name($q)) . '</p>'
             . '<p class="rpos-bir-legend">' . rpos_t('rpos_bir_note_worksheet') . '</p>';
         if ($vat) {
-            return $html . $this->return_tables($this->part_one($q, true), $this->vat_lines($q)['lines'], true);
+            $data = $this->vat_lines($q);
+
+            return $html . $this->return_tables($this->part_one($q, true), $data['lines'], true, $data['part_two']);
         }
         $data = $this->percentage_lines($q);
         $schedule = [];
@@ -1535,7 +1558,8 @@ final class Bir_page
                         $rows[] = ['Schedule 1 - ' . ($i + 1), $row['atc'] . ' ' . rtrim(rtrim(number_format($row['rate'] / 100, 2), '0'), '.') . '%', Bir_format::csv($row['taxable']), Bir_format::csv($row['due']), self::source_text('pos')];
                     }
                 }
-                foreach ($vat ? $this->vat_lines($q)['lines'] : $this->percentage_lines($q)['lines'] as [$item, $label, $a, $b, $source]) {
+                $data = $vat ? $this->vat_lines($q) : $this->percentage_lines($q);
+                foreach (array_merge($data['part_two'] ?? [], $data['lines']) as [$item, $label, $a, $b, $source]) {
                     $rows[] = [$item, $label, Bir_format::csv($a), Bir_format::csv($b), self::source_text($source)];
                 }
                 $name = 'bir-' . ($vat ? '2550q' : '2551q') . '-' . $q['key'];

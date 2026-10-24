@@ -12,6 +12,7 @@
 /* ------------------------------------------------------------------ 1. the screen */
 #ospos .rpos-bir { padding-bottom: 24px; }
 #ospos .rpos-bir-back { margin: 4px 0 8px; font-size: 13px; }
+#ospos .rpos-bir #page_subtitle { margin: 2px 0 10px; text-align: left; }
 #ospos .rpos-bir-back a { color: var(--r-muted); text-decoration: none; }
 #ospos .rpos-bir-back a:hover, #ospos .rpos-bir-back a:focus-visible { color: var(--r-brand); }
 #ospos .rpos-bir-filters .radiance-report-filter > input[type=date],
@@ -40,8 +41,9 @@
 #ospos .rpos-bir-table .rpos-bir-num { text-align: right; font-variant-numeric: tabular-nums; }
 #ospos .rpos-bir-table .rpos-bir-none, #ospos .rpos-bir-none { color: var(--r-faint); }
 #ospos .rpos-bir-colno { display: block; margin-top: 2px; font-weight: 600; color: var(--r-faint); }
-#ospos .rpos-bir-table td:last-child { white-space: normal; min-width: 120px; }
-#ospos .rpos-bir-summary td:last-child { min-width: 180px; }
+#ospos .rpos-bir-table td:last-child { white-space: normal; min-width: 220px; }
+#ospos .rpos-bir-certificates td:nth-last-child(2), #ospos .rpos-bir-certificates td:nth-last-child(3) { white-space: normal; min-width: 200px; }
+#ospos .rpos-bir-certificates td:last-child { min-width: 0; }
 
 /* ------------------------------------------------------------------ 2. the readings */
 #ospos .rpos-bir-tapes { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; margin: 8px 0 16px; }
@@ -61,6 +63,7 @@
 /* ------------------------------------------------------------------ 3. the worksheets */
 #ospos .rpos-bir-part { margin: 18px 0 4px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-bir-return td:nth-child(2) { white-space: normal; min-width: 260px; }
+#ospos .rpos-bir-return td:nth-child(3):not(.rpos-bir-num) { white-space: normal; min-width: 160px; }
 #ospos .rpos-bir-return th[scope=row] { width: 1%; }
 #ospos .rpos-bir-source { display: inline-block; padding: 1px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; border-radius: 999px; }
 #ospos .rpos-bir-source-pos { color: var(--r-success-ink); background: var(--r-success-wash); }
@@ -84,6 +87,13 @@
 #ospos .rpos-bir-paper .rpos-bir-table thead th { position: static; min-width: 0; font-size: 9px; }
 #ospos .rpos-bir-paper .rpos-bir-table tbody > tr > th { position: static; }
 #ospos .rpos-bir-paper .rpos-bir-tapes { justify-content: center; }
+#ospos .rpos-bir-paper { overflow-x: auto; }
+#ospos .rpos-bir-paper .rpos-bir-table td:last-child { min-width: 0; }
+/* E-1's 32 columns on A4 landscape: small type; a browser still too narrow shrinks the page to fit when printing */
+#ospos .rpos-bir-paper .rpos-bir-summary { font-size: 8px; }
+#ospos .rpos-bir-paper .rpos-bir-summary th, #ospos .rpos-bir-paper .rpos-bir-summary td { padding: 2px 3px; }
+#ospos .rpos-bir-paper .rpos-bir-summary thead th { font-size: 7.5px; }
+#ospos .rpos-bir-paper .rpos-bir-summary td:last-child { min-width: 60px; white-space: normal; }
 #ospos .rpos-bir-legend { margin: 8px 0 0; font-size: 10.5px; color: var(--r-muted); }
 #ospos .rpos-bir-sign { margin-top: 18px; font-size: 11px; }
 #ospos .rpos-bir-sign-line { min-height: 20px; margin-top: 18px; padding: 0 4px; text-align: center; border-bottom: 1px solid var(--r-ink); }
@@ -126,13 +136,24 @@
 @media print {
     #ospos, #ospos .rpos-bir-print { color: #000; background: #fff; }
     #ospos .print_hide { display: none !important; }
-    #ospos .rpos-bir-paper { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+    #ospos .rpos-bir-paper { max-width: none; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; box-shadow: none; background: #fff; }
     #ospos .rpos-bir-paper, #ospos .rpos-bir-paper * { color: #000 !important; background: transparent !important; border-color: #000 !important; box-shadow: none !important; }
     #ospos .rpos-bir-paper .rpos-bir-table thead { display: table-header-group; }
     #ospos .rpos-bir-paper .rpos-bir-table tr { break-inside: avoid; }
     #ospos .rpos-bir-2307-part { color: #fff !important; background: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     #ospos .rpos-bir-2307 + .rpos-bir-2307 { margin-top: 0; padding-top: 0; border-top: 0; break-before: page; }
-    #ospos .rpos-bir-paper .rpos-bir-tape { width: 72mm; padding: 0; border: 0; font-size: 10.5px; break-inside: avoid; }
+    /* one 2307 fits one A4 page */
+    #ospos .rpos-bir-2307 { font-size: 10px; }
+    #ospos .rpos-bir-2307 .rpos-bir-field { padding: 2px 0; }
+    #ospos .rpos-bir-2307-part { margin: 5px 0 3px; }
+    #ospos .rpos-bir-2307-table tr.rpos-bir-blank td { height: 12px; }
+    #ospos .rpos-bir-2307 .rpos-bir-sign-block .rpos-bir-sign-line { margin-top: 18px; }
+    #ospos .rpos-bir-2307 .rpos-bir-sign-row { margin-top: 6px; }
+    #ospos .rpos-bir-2307-conforme { margin-top: 8px; }
+    /* a reading is a tape 72 mm wide (thermal paper), and on A4 one page */
+    #ospos .rpos-bir-paper .rpos-bir-tape { width: 72mm; padding: 0; border: 0; font-size: 8.5px; line-height: 1.25; break-inside: avoid; }
+    #ospos .rpos-bir-paper .rpos-bir-tape-lines hr { margin: 3px 0; }
+    #ospos .rpos-bir-paper .rpos-bir-tape-title { margin: 6px 0 4px; }
     #ospos .rpos-bir-paper .rpos-bir-tape + .rpos-bir-tape { break-before: page; }
     #ospos .rpos-bir-paper .rpos-bir-none { color: #000 !important; }
 }

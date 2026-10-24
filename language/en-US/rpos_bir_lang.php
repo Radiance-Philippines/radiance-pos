@@ -164,7 +164,7 @@ $lang["rpos_bir_rdo_invalid"] = "The RDO code is up to 4 letters or digits.";
 $lang["rpos_bir_zip_invalid"] = "The ZIP code is 4 digits.";
 // the supplier form
 $lang["rpos_bir_supplier_heading"] = "BIR";
-$lang["rpos_bir_supplier_help"] = "For BIR Form 2307 and the 2550Q worksheet (Reports > BIR). The supplier's TIN is the Tax Id above.";
+$lang["rpos_bir_supplier_help"] = "For BIR Form 2307 and the 2550Q worksheet (Reports > BIR). The supplier's TIN is the Tax Id above; leave the registered name, address and ZIP empty when they are the ones above.";
 $lang["rpos_bir_supplier_payee_type"] = "Individual or corporation";
 $lang["rpos_bir_supplier_vat_status"] = "VAT registration";
 $lang["rpos_bir_supplier_atc"] = "Tax code withheld (ATC)";

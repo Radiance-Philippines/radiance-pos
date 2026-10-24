@@ -174,6 +174,7 @@ final class Bir_purchases
                 $out['unclassified']['no_supplier_count']++;
             } elseif ($status === 'V') {
                 $out['vat']['amount'] += $r['amount'];
+                $out['vat']['net'] += self::income_payment($r['amount'], 'V');
                 $out['vat']['suppliers'][$sid] = ($out['vat']['suppliers'][$sid] ?? 0) + $r['amount'];
             } elseif ($status === 'N') {
                 $out['non_vat']['amount'] += $r['amount'];
@@ -183,8 +184,7 @@ final class Bir_purchases
                 $out['unclassified']['suppliers'][$sid] = ($out['unclassified']['suppliers'][$sid] ?? 0) + $r['amount'];
             }
         }
-        // the quarter's VAT-registered purchases split once (12/112), as the worksheet shows them
-        $out['vat']['net'] = Money::round_div($out['vat']['amount'] * 10000, 10000 + self::VAT_RATE);
+        // each receiving split 100/112 + 12/112 on its own, as the 2307 splits it, so item 44A equals the 2307s' totals
         $out['vat']['input'] = $out['vat']['amount'] - $out['vat']['net'];
 
         return $out;

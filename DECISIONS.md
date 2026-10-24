@@ -25,6 +25,61 @@ added here with the owner's answer before it ships.
 | 2026-10-24 | **The notice board shows inventory, SRP and receiving notices as cards** (#61). Each line is one card: the item as it is now (name, number, price, stock, like the chat's card; it opens the item for people with Items), then before → change → after, the SRP's old and new price, what was received and where. A comment shows only when one was typed. A receiving with more than five lines shows the rest behind Show all. Read from the stored text when the board is shown, nothing changed (all 960 such notices on pgt read; anything else is shown as before). Old receiving titles linked to the retired OSPOS; the board links to this shop's own receipt instead. | owner: "can we display the inventory updates much beatifully", "add the product preview / link. just like in the chat" |
 | 2026-10-24 | **New shops are made from the admin** (admin.radianceph.com → POS v3 → New shop, #59). OSPOS's own install rows (master.sql + 3.4.3 + 3.5.1, as OSPOS's "Add a new client"), every migration, Tagalog, 10 rows a page, live updates on, its own encryption key; without the install's 2024 "Update Version 3.4.3" notice (owner, 2026-10-25: "leave it out on new shops.", #63). super keeps OSPOS's install password; the shop's admin gets the password typed in the admin (only its bcrypt hash leaves the admin). | owner: "i should be able to setup a new pos v3 instance easily via the admin/radianceph.com" |
 | 2026-10-24 | **Share in chat** (#62): a Share button on every item (a column in Items, also on the phone cards), on a sale's receipt and documents, and on a receiving's receipt. It opens a picker of the person's branches, their direct conversations and everyone else, with a search and an optional message, and posts the chat's own card (the same one as a # mention, the same rules: only what the person may open; the receiver opens it only with their own access). Internal chat only: nothing leaves the shop. | owner: "add share button to entities -> share in internal chat only." |
+| 2026-10-25 | **BIR forms in Reports** (#74): a BIR card on the Reports page with the BIR Sales Summary Report (RMO 24-2023 Annex E-1), the Senior Citizen and PWD sales books (E-2, E-3; NAAC and Solo Parent say what is not recorded), the X-Reading per cashier and the Z-Reading per day (D-1, D-2), the 2550Q and 2551Q worksheets, BIR Form 2307 for suppliers (the shop as payor) and the annual inventory list (RMC 8-2023 Annex A). Each has a screen, a print view (A4, BIR's layout and header lines) and a CSV in BIR's column order. A form needs the grant of what it reads: reports_sales (sales forms), reports_receivings (2307; the 2550Q's purchases), reports_inventory (inventory list). Worked out from the saved sales and receivings every time; nothing stored, no money figure or report changed, no change to the receipt, VAT, selling or day close. New data, additive: migrations/0006 (rpos_bir_suppliers) with its fields on the supplier form, and the bir_* settings in Configuration > Tax. How each figure is worked out: "BIR forms" below. | owner: "add BIR Forms" -> "POS books BIR asks for", "Tax return worksheets", "2307 for suppliers", "Everything that may help" |
+
+## BIR forms (#74): how the figures are worked out (INTERPRETATION, for the owner and the shop's accountant to confirm)
+BIR's own samples do not add up (the research spec, 1.3 / 1.4), so radiance-pos defines the arithmetic here; each point
+is one place in modules/reports/bir to change if the owner, an accountant or the BIR TWG says otherwise.
+- **What counts.** POS and invoice sales and returns, as the cash-up and the payments report count them. A canceled
+  (deleted) sale is a VOID of the day it was rung (its cancellation time is not kept). Suspended sales, quotes and work
+  orders are not sales. A sale belongs to the stock location of its first line. SI/OR numbers are the receipt's own
+  "POS 123": one series for the whole shop, not one per machine; a void keeps its number (no separate void or return
+  series exists).
+- **Each sale** (centavos, Bir_sales): its VAT block is the BIR receipt's (Sales_print::bir: VATable, VAT-exempt,
+  zero-rated, VAT from the sale's tax rows; tested sale by sale). Gross = the shelf value VAT included (quantity x
+  price before discounts, plus the VAT an SC/PWD exemption took off, plus VAT added on top where prices exclude it).
+  Every discount is reported net of the VAT inside it, and that VAT goes to the matching "Adjustment on VAT" column
+  (SC [17], PWD [18], others [19] = Z's "REG.Disc. TRANS"), so gross - discounts - VAT = VATable + exempt + zero-rated.
+- **E-1 columns**: [8] VAT Amount = VAT before adjustments (charged + inside discounts + removed by exemptions + on
+  voids); [14] Returns and [15] Voids net of their VAT, their VAT in [20] and [21]; 22 = 17+18+19+20+21, **23 = 8 - 22**
+  (BIR prints "8-19"), 24 = 6-16-8. [23] VAT Payable is then exactly the VAT the standing receipts charged less the
+  VAT returned. Sales on manual invoices, NAAC and Solo Parent discounts are not recorded ("—"); BIR defines neither
+  Sales Overrun/Overflow nor Total Income ("—"). Only days with sales, voids or returns have a row.
+- **Grand total, reset counter, Z-counter** (the readings and E-1): computed from the history in the shop's file, never
+  kept by a machine. Accumulated sales = the running total of Gross from the first sale in the file (so before the
+  shop's move to radiance-pos only if its OSPOS history was copied); the reset counter = how many times that total
+  passed 9,999,999,999.99 (0 for every shop); the Z-counter = the day's number among the days with sales. An edited or
+  deleted past sale changes them, which a real machine counter would not: printed on every reading.
+- **Z-Reading**: Net Amount = Gross - discounts - returns - voids - VAT adjustments = what the customers owed (it equals
+  Payments Received before cash rounding). **X-Reading**: one per cashier per day (the sales they rang). The drawer lines
+  come from the day's cash-ups (the cashier's own on an X); SHORT/OVER = the saved drawer count - what the cash-up's own
+  arithmetic expects (opening + in/out + cash payments - cash expenses; cards; checks); without a cash-up "—". Cash-ups
+  are shop-wide, so a reading for one stock location shows no drawer.
+- **SC / PWD books**: an SC/PWD sale is a sale to a customer marked SC or PWD today (the sale does not keep the code). A
+  sale with no tax rows was VAT-exempt ([6] = the VAT removed, [7] = [5] - [6], [9] = [7] - [8]); one with VAT charged
+  (the default, sc_pwd_vat_exempt off) shows the VAT inside its price, 0.00 exempt and a remark. Discount 5% / 20% by
+  the line's own percent. The ID number is not recorded (empty); the TIN is the customer's Tax Id.
+- **2550Q**: 31A = the quarter's VATable sales after discounts and returns; 31B = 12% of 31A as the form computes it
+  (the receipts' own VAT is shown beside it). Purchases come from receivings at COST (packs x pack size x cost, less
+  discounts): from a VAT-registered supplier (Suppliers' BIR fields) the cost is taken as VAT-inclusive, each receiving
+  split 100/112 into 44A and 12/112 into 44B; a non-VAT supplier's go to 48A; no supplier or no VAT registration set:
+  listed as not classified, left out. Item 53 is a suggestion (the exempt share of sales x all input tax). Lines the POS
+  cannot know are marked "Type it in eBIRForms" and count as 0 in the calculated lines.
+- **2551Q**: Taxable Amount = what the customers owed after every discount on the receipt (SC/PWD discounts come off)
+  less returns; the rate by the sale's date: 1% from July 1, 2020 to June 30, 2023, 3% otherwise (ATC PT010).
+- **2307**: per supplier per quarter from receivings on or after "Withholding since" (Configuration > Tax). The income
+  payment is the receiving's cost net of VAT for a VAT-registered supplier, the whole cost otherwise (RR 2-98 not read);
+  the tax per code = (the quarter's payments x the code's rate), rounded once. WI/WC850 (1/2%) only from October 10,
+  2025 (RR 24-2025); earlier receivings of such a supplier are at WI/WC158 (1%). "Regular supplier" = 6 or more
+  receivings this year up to the quarter's end or last year, or one of P10,000 or more: shown, not used to leave anyone
+  out. A TIN typed with a 3-digit branch code is padded to the 5 digits BIR uses now ("000" -> "00000").
+- **Inventory list**: the stock as of the day = today's stock less every ledger movement after it; unit price = the
+  item's cost price today (no cost per day is kept); TOTAL COST = UNIT PRICE x QUANTITY; every location code O (owned:
+  no consignment is recorded); the valuation method from Configuration > Tax, else "Weighted Average" when the shop
+  averages received costs (Settings > General); kits, services and "no stock" items left out; negative stock listed and
+  counted on the page.
+- **Wording**: BIR's labels (column titles, form items, the readings' lines) stay in English in both languages, as the
+  BIR receipt's legal wording (Q21); everything around them follows the language.
 
 ## Money behaviour (owner, 2026-10-21: "fix all that if necessary")
 The golden master (tests/golden, 390 recorded OSPOS sales) found OSPOS money bugs. Most are upstream bugs: the
