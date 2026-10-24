@@ -37,28 +37,24 @@ $rpos_row = static function (array $e) use ($notice_items, $notice_can, $rpos_de
         <strong class="rpos-nc-name"><?= rpos_e($name) ?></strong>
         <span class="rpos-nc-sub"><?= rpos_e($sub) ?></span>
         <span class="rpos-nc-change">
+            <?php /* every chip the same: a small label over the value (owner, 2026-10-25: "the badges or cards are not same height???") */ ?>
             <?php if ($e['kind'] === 'stock') : ?>
                 <?php [$d, $dir] = $rpos_delta($e['change']); ?>
-                <span class="rpos-nc-qty"><small><?= rpos_t('rpos_home_notice_before') ?></small><b><?= rpos_e($e['before']) ?></b></span>
-                <span class="rpos-nc-delta <?= $dir ?>"><?= rpos_e($d) ?></span>
+                <span class="rpos-nc-chip"><small><?= rpos_t('rpos_home_notice_before') ?></small><b><?= rpos_e($e['before']) ?></b></span>
+                <span class="rpos-nc-chip rpos-nc-delta <?= $dir ?>"><small><?= rpos_t('rpos_home_notice_change') ?></small><b><?= rpos_e($d) ?></b></span>
                 <span class="rpos-nc-arrow" aria-hidden="true">→</span>
-                <span class="rpos-nc-qty is-after"><small><?= rpos_t('rpos_home_notice_after') ?></small><b><?= rpos_e($e['after']) ?></b></span>
+                <span class="rpos-nc-chip is-after"><small><?= rpos_t('rpos_home_notice_after') ?></small><b><?= rpos_e($e['after']) ?></b></span>
             <?php endif; ?>
             <?php if (isset($e['from'], $e['to'])) : ?>
                 <?php $up = $rpos_price($e['to']) >= $rpos_price($e['from']); ?>
-                <span class="rpos-nc-srp <?= $up ? 'is-up' : 'is-down' ?>">
-                    <small>SRP</small>
-                    <span class="rpos-nc-was"><?= rpos_e($e['from']) ?></span>
-                    <span class="rpos-nc-arrow" aria-hidden="true">→</span>
-                    <b><?= rpos_e($e['to']) ?></b>
-                </span>
+                <span class="rpos-nc-chip rpos-nc-srp <?= $up ? 'is-up' : 'is-down' ?>"><small>SRP</small><b><span class="rpos-nc-was"><?= rpos_e($e['from']) ?></span> <span class="rpos-nc-arrow" aria-hidden="true">→</span> <?= rpos_e($e['to']) ?></b></span>
             <?php endif; ?>
             <?php if (isset($e['received'])) : ?>
                 <?php [$d, $dir] = $rpos_delta($e['received']); ?>
-                <span class="rpos-nc-got"><span class="rpos-nc-delta <?= $dir ?>"><?= rpos_e($d) ?></span> <?= rpos_t('rpos_home_notice_received') ?></span>
+                <span class="rpos-nc-chip rpos-nc-delta <?= $dir ?>"><small><?= rpos_t('rpos_home_notice_received_label') ?></small><b><?= rpos_e($d) ?></b></span>
             <?php endif; ?>
             <?php if (($e['location'] ?? null) !== null) : ?>
-                <span class="rpos-nc-loc"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><?= rpos_e($e['location']) ?></span>
+                <span class="rpos-nc-chip rpos-nc-loc"><small><?= rpos_t('rpos_home_notice_location') ?></small><b><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><?= rpos_e($e['location']) ?></b></span>
             <?php endif; ?>
         </span>
         </span>

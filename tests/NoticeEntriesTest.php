@@ -16,7 +16,7 @@ final class NoticeEntriesTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         Lang::use('en-US');
-        foreach (['common', 'rpos_home', 'rpos_chat', 'module'] as $file) {
+        foreach (['common', 'rpos_home', 'rpos_chat', 'module', 'radiance', 'notices'] as $file) {
             Lang::load($file);
         }
         if (!defined('BASE_URL')) {
@@ -84,10 +84,11 @@ final class NoticeEntriesTest extends TestCase
         $this->assertStringContainsString('<a class="rpos-nc-row is-stock" href="' . BASE_URL . 'items?search=Silka%20%3CSoap%3E%2045g"', $html);
         $this->assertStringContainsString('<strong class="rpos-nc-name">Silka &lt;Soap&gt; 45g</strong>', $html, 'the item as it is now, escaped');
         $this->assertStringContainsString('4800001 · ₱45.00 · stock 2', $html);
-        $this->assertStringContainsString('<b>3</b>', $html);
-        $this->assertStringContainsString('<span class="rpos-nc-delta is-down">−1</span>', $html);
-        $this->assertStringContainsString('<b>2</b>', $html);
-        $this->assertStringContainsString('Lipa</span>', $html);
+        // every chip the same: a label over the value
+        $this->assertStringContainsString('<span class="rpos-nc-chip"><small>Before</small><b>3</b></span>', $html);
+        $this->assertStringContainsString('<span class="rpos-nc-chip rpos-nc-delta is-down"><small>Change</small><b>−1</b></span>', $html);
+        $this->assertStringContainsString('<span class="rpos-nc-chip is-after"><small>After</small><b>2</b></span>', $html);
+        $this->assertMatchesRegularExpression('#<span class="rpos-nc-chip rpos-nc-loc"><small>Location</small><b><svg[^>]*>.*</svg>Lipa</b></span>#s', $html);
         $this->assertStringContainsString('<small>Comment</small>x</p>', $html, 'the comment as text, its tags out');
         $this->assertStringNotContainsString('<script>', $html);
         // no Items: the card does not open; an item gone from Items says so
@@ -105,5 +106,31 @@ final class NoticeEntriesTest extends TestCase
         $this->assertSame(8, substr_count($many, 'class="rpos-nc-row'));
         $this->assertStringContainsString('<summary>' . Lang::line('rpos_home_notice_show_all', '8') . '</summary>', $many);
         $this->assertSame(5, substr_count(explode('<details', $many)[0], 'class="rpos-nc-row'));
+    }
+
+    public function testEveryCardNamesWhoMadeIt(): void
+    {
+        require_once __DIR__ . '/../modules/notices/lib/Notice_html.php';
+        require_once __DIR__ . '/../modules/notices/lib/Notice_store.php';
+        $notice = ['notice_id' => 9, 'title' => 'ITEM BIOGESIC INVENTORY UPDATE', 'message' => "7 | <b>BIOGESIC</b> | Current quantity [1.000] | Update quantity [4] | New total quantity [5] on [stock]\n\nComments: ",
+            'category' => 'UPDATE', 'created_at' => '2026-10-12 07:30:00', 'acknowledgeable' => 0, 'isAcknowledged' => 0, 'author_id' => 14, 'author_first' => 'Maria', 'author_last' => 'Santos'];
+        $render = static function (array $notices): string {
+            $notice_total = count($notices);
+            $notice_offset = 0;
+            $notice_shown = count($notices);
+            $notice_items = [];
+            $notice_can = ['items' => false, 'receivings' => false];
+            ob_start();
+            require __DIR__ . '/../modules/home/views/notice_cards.php';
+
+            return (string) ob_get_clean();
+        };
+        $html = $render([$notice + ['rpos_entries' => Notice_entries::parse($notice['message']), 'rpos_receiving' => null]]);
+        $this->assertStringContainsString('<span class="rpos-nc-actor" title="Made by Maria Santos">', $html);
+        $this->assertStringContainsString('aria-hidden="true">MS</span><span class="rpos-nc-actor-name">Maria Santos</span>', $html);
+        $this->assertStringContainsString('October 12, 2026, 7:30 AM', $html);
+        // no author on the notice (or the person is gone): no name, the date as before
+        $html = $render([['author_id' => null, 'author_first' => null, 'author_last' => null] + $notice + ['rpos_entries' => null, 'rpos_receiving' => null]]);
+        $this->assertStringNotContainsString('rpos-nc-actor', $html);
     }
 }
