@@ -42,3 +42,17 @@ $lang["rpos_chat_mention_nothing"] = "You cannot mention records (no Items, Sale
 $lang["rpos_chat_mention_count"] = "Up to %1 mentions per message.";
 $lang["rpos_chat_mention_refused"] = "A mentioned record cannot be sent (it is gone, or you cannot open it).";
 $lang["rpos_chat_mention_stock"] = "stock %1";
+
+// Share in chat (owner, 2026-10-24: "add share button to entities -> share in internal chat only.", #62)
+$lang["rpos_chat_share"] = "Share in chat";
+$lang["rpos_chat_share_send"] = "Send";
+$lang["rpos_chat_share_lead"] = "Only the people in the conversation you choose will see it, and each can open it only if they have access to it.";
+$lang["rpos_chat_share_to"] = "Send to";
+$lang["rpos_chat_share_find"] = "Find a branch or a person";
+$lang["rpos_chat_share_people"] = "Everyone else";
+$lang["rpos_chat_share_none"] = "No results found.";
+$lang["rpos_chat_share_nobody"] = "There is no one else to send it to yet.";
+$lang["rpos_chat_share_note"] = "Message (optional)";
+$lang["rpos_chat_share_note_hint"] = "Add a message";
+$lang["rpos_chat_share_pick"] = "Choose who to send it to.";
+$lang["rpos_chat_shared"] = "Shared with %1.";

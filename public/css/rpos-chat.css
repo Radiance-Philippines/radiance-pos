@@ -153,3 +153,25 @@
     #ospos .rpos-chat-msg { max-width: 86%; }
 }
 @media (prefers-reduced-motion: reduce) { #ospos .rpos-chat-msg.is-new, #ospos .rpos-badge-pop { animation: none; } }
+
+/* ---------------------------------------------------------------- Share in chat (#62; modules/chat/views/share.php)
+   The record's card, then the conversations to send it to (a radio list with a search), then a message. */
+#ospos .glyphicon-share { --glyph: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z'/%3E%3Cpath d='m21.854 2.147-10.94 10.939'/%3E%3C/svg%3E"); }
+#ospos .rpos-share { display: grid; gap: 14px; }
+#ospos .rpos-share-lead { margin: 0; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-share .rpos-chat-ref.rpos-share-card { max-width: none; margin: 0; }
+#ospos .rpos-share-find, #ospos .rpos-share-note { margin: 0; }
+#ospos .rpos-share-choices { display: grid; gap: 2px; max-height: min(46vh, 380px); padding: 4px; overflow-y: auto; border: 1px solid var(--r-line); border-radius: 14px; }
+#ospos .rpos-share-choices > .rpos-chat-section { margin: 8px 8px 4px; }
+#ospos .rpos-share-choices > .rpos-chat-section:first-child { margin-top: 4px; }
+#ospos .rpos-share-choice { display: flex; align-items: center; gap: 10px; margin: 0; padding: 7px 10px; font-weight: 400; border-radius: 10px; cursor: pointer; }
+#ospos .rpos-share-choice[hidden], #ospos .rpos-share-choices > [hidden] { display: none; }
+#ospos .rpos-share-choice:hover { background: var(--r-wash-2); }
+#ospos .rpos-share-choice-text { display: grid; flex: 1 1 auto; min-width: 0; }
+#ospos .rpos-share-choice-text strong { overflow: hidden; font-size: 14px; color: var(--r-ink); text-overflow: ellipsis; white-space: nowrap; }
+#ospos .rpos-share-choice-text span { font-size: 12px; color: var(--r-muted); }
+/* the radio itself, round and in the brand colour (works on the cashier PCs' Chrome 99; :has() only tints the row) */
+#ospos .rpos-dialog .rpos-share-choice input[type=radio] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--r-brand); }
+@supports selector(:has(*)) { #ospos .rpos-share-choice:has(input:checked) { background: var(--r-brand-wash); box-shadow: inset 0 0 0 1px var(--r-brand-line); } }
+#ospos[data-mode=dark] .rpos-share-choice:hover { background: rgba(255, 255, 255, .05); }
+#ospos[data-mode=dark] .rpos-share-choices { border-color: rgba(255, 255, 255, .1); }

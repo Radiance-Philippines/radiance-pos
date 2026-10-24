@@ -498,6 +498,30 @@
         dv.addEventListener('close', function () { closeViewer(); mention.close(); clearTray(); });
     }
 
+    // ---------------------------------------------------------------- Share in chat (#62): find a branch or a person
+    document.addEventListener('input', function (e) {
+        if (!e.target.matches || !e.target.matches('[data-rpos-share-find]')) { return; }
+        var box = e.target.closest('[data-rpos-share]');
+        if (!box) { return; }
+        var words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+        var shown = 0;
+        box.querySelectorAll('.rpos-share-choice').forEach(function (c) {
+            var name = c.getAttribute('data-rpos-share-name') || '';
+            var hit = words.every(function (w) { return name.indexOf(w) !== -1; });
+            c.hidden = !hit;
+            if (hit) { shown++; }
+        });
+        // a section's heading goes with its last choice
+        box.querySelectorAll('.rpos-share-choices > h3').forEach(function (h) {
+            var n = h.nextElementSibling;
+            var any = false;
+            while (n && n.tagName !== 'H3' && !n.hasAttribute('data-rpos-share-none')) { if (!n.hidden) { any = true; } n = n.nextElementSibling; }
+            h.hidden = !any;
+        });
+        var none = box.querySelector('[data-rpos-share-none]');
+        if (none) { none.hidden = shown > 0; }
+    });
+
     // ---------------------------------------------------------------- the panes
     document.addEventListener('change', function (e) {
         if (!e.target.matches || !e.target.matches('[data-rpos-chat-new]') || !e.target.value) { return; }

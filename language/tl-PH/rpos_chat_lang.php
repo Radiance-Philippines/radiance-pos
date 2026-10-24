@@ -42,3 +42,17 @@ $lang["rpos_chat_mention_nothing"] = "Hindi ka makakabanggit ng record (walang a
 $lang["rpos_chat_mention_count"] = "Hanggang %1 banggit lang bawat mensahe.";
 $lang["rpos_chat_mention_refused"] = "Hindi maipadala ang nabanggit na record (wala na ito, o hindi mo ito mabubuksan).";
 $lang["rpos_chat_mention_stock"] = "stock %1";
+
+// Share in chat (owner, 2026-10-24: "add share button to entities -> share in internal chat only.", #62)
+$lang["rpos_chat_share"] = "I-share sa chat";
+$lang["rpos_chat_share_send"] = "Ipadala";
+$lang["rpos_chat_share_lead"] = "Ang mga tao lang sa napiling usapan ang makakakita nito, at mabubuksan lang nila ito kung may access sila.";
+$lang["rpos_chat_share_to"] = "Ipadala sa";
+$lang["rpos_chat_share_find"] = "Hanapin ang branch o tao";
+$lang["rpos_chat_share_people"] = "Iba pa";
+$lang["rpos_chat_share_none"] = "Walang nahanap.";
+$lang["rpos_chat_share_nobody"] = "Wala pang ibang mapapadalhan nito.";
+$lang["rpos_chat_share_note"] = "Mensahe (opsyonal)";
+$lang["rpos_chat_share_note_hint"] = "Magdagdag ng mensahe";
+$lang["rpos_chat_share_pick"] = "Pumili kung kanino ipapadala.";
+$lang["rpos_chat_shared"] = "Na-share sa %1.";
