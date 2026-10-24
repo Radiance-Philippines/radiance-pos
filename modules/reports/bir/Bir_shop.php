@@ -19,11 +19,6 @@ final class Bir_shop
     public const METHODS = ['' => 'rpos_bir_not_set', 'weighted_average' => 'rpos_bir_method_weighted_average', 'fifo' => 'rpos_bir_method_fifo', 'standard' => 'rpos_bir_method_standard', 'specific' => 'rpos_bir_method_specific'];
     public const INCOME_TAX = ['' => 'rpos_bir_not_set', 'graduated' => 'rpos_bir_income_graduated', 'eight_percent' => 'rpos_bir_income_eight_percent'];
 
-    /** Settings > Buwis keys the forms add, in the order the tab shows them */
-    public const KEYS = ['bir_registered_name', 'bir_vat_status', 'bir_branch_code', 'bir_rdo_code', 'bir_zip_code', 'bir_taxpayer_class',
-        'bir_income_tax_option', 'bir_terminal_no', 'bir_ptu_date', 'bir_twa', 'bir_twa_since', 'bir_signatory_name', 'bir_signatory_title',
-        'bir_signatory_tin', 'bir_inventory_method'];
-
     /** @param array<string, string> $config the shop's settings */
     public function __construct(private array $config, private string $software = '')
     {
