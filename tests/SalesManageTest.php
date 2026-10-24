@@ -449,4 +449,27 @@ final class SalesManageTest extends TestCase
         $this->assertTrue(Sales_mail::is_ospos_message(''));
         $this->assertFalse(Sales_mail::is_ospos_message('Salamat po, {CU}! Narito ang invoice.'));
     }
+
+    public function test_the_email_preview_sends_nothing(): void
+    {
+        // #79: Preview email beside Send, on the receipt and on the invoice / quote / work order, in a new tab
+        $root = dirname(__DIR__);
+        $receipt = (string) file_get_contents($root . '/modules/sales/views/receipt.php');
+        $document = (string) file_get_contents($root . '/modules/sales/views/document.php');
+        $this->assertStringContainsString("rpos_url('sales/email_preview/' . (int) \$r['sale_id'] . '/receipt')", $receipt);
+        $this->assertStringContainsString("rpos_url('sales/email_preview/' . (int) \$r['sale_id'] . '/' . \$send_type)", $document);
+        foreach ([$receipt, $document] as $view) {
+            $this->assertMatchesRegularExpression('#id="show_email_button".*?<\?php endif; \?>\s*<\?php /\*[^*]*\*/ \?>\s*<a href=[^\n]*target="_blank" rel="noopener"[^\n]*id="show_email_preview"#s', $view, 'right after Send');
+        }
+        // the same email as Send makes, and no mail program is touched
+        $sales = (string) file_get_contents($root . '/modules/sales/Sales.php');
+        preg_match('#public function email_preview\(\): void\s*\{(.*?)\n    \}#s', $sales, $m);
+        $this->assertNotEmpty($m);
+        $this->assertStringContainsString('$this->compose_mail(', $m[1]);
+        $this->assertStringNotContainsString('Sales_mail', $m[1]);
+        $this->assertStringNotContainsString('->send(', $m[1]);
+        $this->assertStringContainsString("header('Cache-Control: no-store')", $m[1]);
+        preg_match('#private function send_mail\(string \$type\): void\s*\{(.*?)\n    \}#s', $sales, $m);
+        $this->assertStringContainsString('$this->compose_mail($type)', $m[1]);
+    }
 }

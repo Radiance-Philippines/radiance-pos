@@ -24,6 +24,8 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
                 <span class="glyphicon glyphicon-envelope">&nbsp;</span><?php echo rpos_t('sales_send_receipt'); ?>
             </button>
         <?php endif; ?>
+        <?php /* the customer email as it would go, in a new tab, sent to no one (#79) */ ?>
+        <a href="<?php echo rpos_e(rpos_url('sales/email_preview/' . (int) $r['sale_id'] . '/receipt')); ?>" target="_blank" rel="noopener" class="<?php echo $receipt_btn; ?>" id="show_email_preview"><span class="glyphicon glyphicon-eye-open">&nbsp;</span><?php echo rpos_t('rpos_sales_email_preview_button'); ?></a>
         <a href="<?php echo rpos_url('sales'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-shopping-cart">&nbsp;</span><?php echo rpos_t('sales_register'); ?></a>
         <?php if ($r['can_takings']) : ?>
             <a href="<?php echo rpos_url('sales/manage'); ?>" class="<?php echo $receipt_btn; ?>" id="show_takings_button"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('sales_takings'); ?></a>

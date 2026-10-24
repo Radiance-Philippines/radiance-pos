@@ -25,6 +25,8 @@ $discard = !$is_invoice && $r['animate'];
                 <span class="glyphicon glyphicon-envelope">&nbsp;</span><?php echo rpos_t($send_label); ?>
             </button>
         <?php endif; ?>
+        <?php /* the customer email as it would go, in a new tab, sent to no one (#79) */ ?>
+        <a href="<?php echo rpos_e(rpos_url('sales/email_preview/' . (int) $r['sale_id'] . '/' . $send_type)); ?>" target="_blank" rel="noopener" class="<?php echo $btn; ?>" id="show_email_preview"><span class="glyphicon glyphicon-eye-open">&nbsp;</span><?php echo rpos_t('rpos_sales_email_preview_button'); ?></a>
         <a href="<?php echo rpos_url('sales'); ?>" class="<?php echo $btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-shopping-cart">&nbsp;</span><?php echo rpos_t('sales_register'); ?></a>
         <?php if ($is_invoice) : ?>
             <a href="<?php echo rpos_url('sales/manage'); ?>" class="<?php echo $btn; ?>" id="show_takings_button"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('sales_takings'); ?></a>

@@ -35,3 +35,7 @@ $lang["rpos_sales_email_document_hello"] = "Hi %1, here is your %2 from %3.";
 // who served the customer, not "Employee" (owner, 2026-10-25: "lets not use the term employee here." -> "how about Representative ?", "Sales Representative???")
 $lang["rpos_sales_email_rep"] = "Sales Representative";
 $lang["rpos_sales_email_sent_by"] = "Sent by %1 through Radiance POS";
+$lang["rpos_sales_email_preview_button"] = "Preview email";
+$lang["rpos_sales_email_preview"] = "Preview: this email was not sent";
+$lang["rpos_sales_email_preview_to"] = "It would go to %1";
+$lang["rpos_sales_email_preview_subject"] = "Subject: %1";
