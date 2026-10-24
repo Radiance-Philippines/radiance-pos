@@ -47,3 +47,12 @@ $lang["rpos_home_top_none"] = "Walang naibentang item sa huling 7 araw.";
 $lang["rpos_home_sold"] = "%1 naibenta";
 $lang["rpos_home_shop_today"] = "Benta ng tindahan ngayong araw";
 $lang["rpos_home_shop_no_sales"] = "Wala pang benta ang tindahan ngayong araw.";
+
+// the notice board's inventory, SRP and receiving cards (owner, 2026-10-24, #61)
+$lang["rpos_home_notice_before"] = "Dati";
+$lang["rpos_home_notice_after"] = "Ngayon";
+$lang["rpos_home_notice_received"] = "natanggap";
+$lang["rpos_home_notice_comment"] = "Komento";
+$lang["rpos_home_notice_show_all"] = "Ipakita lahat (%1 item)";
+$lang["rpos_home_notice_stock"] = "stock %1";
+$lang["rpos_home_notice_item_gone"] = "Wala na sa Mga item";

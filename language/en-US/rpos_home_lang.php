@@ -47,3 +47,12 @@ $lang["rpos_home_top_none"] = "No items sold in the last 7 days.";
 $lang["rpos_home_sold"] = "%1 sold";
 $lang["rpos_home_shop_today"] = "Shop sales today";
 $lang["rpos_home_shop_no_sales"] = "No sales yet today.";
+
+// the notice board's inventory, SRP and receiving cards (owner, 2026-10-24, #61)
+$lang["rpos_home_notice_before"] = "Before";
+$lang["rpos_home_notice_after"] = "After";
+$lang["rpos_home_notice_received"] = "received";
+$lang["rpos_home_notice_comment"] = "Comment";
+$lang["rpos_home_notice_show_all"] = "Show all %1 items";
+$lang["rpos_home_notice_stock"] = "stock %1";
+$lang["rpos_home_notice_item_gone"] = "No longer in Items";

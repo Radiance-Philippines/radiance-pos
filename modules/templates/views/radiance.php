@@ -31,6 +31,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-chat.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-notices.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-dark.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>

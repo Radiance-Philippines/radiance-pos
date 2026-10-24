@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/reports/Report_filters.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
 
 /**
  * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
@@ -241,11 +242,24 @@ class Home extends Trongate
             $category = '';
         }
         $offset = max(0, $offset);
-        $store = new Notice_store($this->db());
+        $db = $this->db();
+        $store = new Notice_store($db);
         $notices = $store->board($this->person_id, $search, $category, $offset);
         $total = $store->board_count($this->person_id, $search, $category);
+        // inventory, SRP and receiving notices as cards with the item as it is now (#61), read from the stored text
+        $ids = [];
+        foreach ($notices as $i => $notice) {
+            $notices[$i]['rpos_entries'] = Notice_entries::parse((string) $notice['message']);
+            $notices[$i]['rpos_receiving'] = Notice_entries::receiving_title((string) $notice['title']);
+            foreach ($notices[$i]['rpos_entries']['entries'] ?? [] as $entry) {
+                $ids[] = $entry['item_id'];
+            }
+        }
 
-        return ['notices' => $notices, 'notice_total' => $total, 'notice_offset' => $offset, 'notice_shown' => $offset + count($notices)];
+        return ['notices' => $notices, 'notice_total' => $total, 'notice_offset' => $offset, 'notice_shown' => $offset + count($notices),
+            'notice_items' => Notice_entries::items($db, $ids),
+            // a card opens the item, a title the receiving, only for the people with that module (as the chat's cards)
+            'notice_can' => ['items' => \Radiance\Grants::has_module($db, $this->person_id, 'items'), 'receivings' => \Radiance\Grants::has_module($db, $this->person_id, 'receivings') && !Guard::linked()]];
     }
 
     // ------------------------------------------------------------------ My Remittance
