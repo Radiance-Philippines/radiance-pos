@@ -100,10 +100,12 @@ final class NewShopTest extends TestCase
         $this->assertSame(['₱', 'en_PH', '0', 'Radiance POS'], [$config['currency_symbol'], $config['number_locale'], $config['gcaptcha_enable'], $config['application_name']]);
         $this->assertSame('Lipa', $db->query('SELECT location_name FROM stock_locations WHERE location_id = 1')->fetchColumn());
         $counts = [];
-        foreach (['modules', 'permissions', 'grants', 'people', 'employees', 'tax_rates', 'sessions'] as $t) {
+        foreach (['modules', 'permissions', 'grants', 'people', 'employees', 'tax_rates', 'sessions', 'notices', 'notice_persons'] as $t) {
             $counts[$t] = (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
-        $this->assertSame(['modules' => 19, 'permissions' => 39, 'grants' => 78, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0], $counts);
+        // no notices: OSPOS's install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
+        $this->assertSame(['modules' => 19, 'permissions' => 39, 'grants' => 78, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
+        $this->assertSame(0, (int) $db->query("SELECT COUNT(*) FROM sqlite_sequence WHERE name IN ('notices', 'notice_persons')")->fetchColumn(), 'the first notice is number 1');
         // the admin signs in with the password typed in the admin (Auth: hash_version 2 = password_verify)
         $admin = $db->query("SELECT username, password, hash_version, deleted FROM employees WHERE person_id = 2")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame(['owner1', 2, 0], [$admin['username'], (int) $admin['hash_version'], (int) $admin['deleted']]);
