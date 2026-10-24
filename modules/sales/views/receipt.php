@@ -17,6 +17,8 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
      data-autoreturn="<?php echo (int) \Radiance\AppConfig::get('print_delay_autoreturn', '0'); ?>" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%] phone:[&>button]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
+        <?php \Radiance\Lang::load('rpos_chat'); /* Share in chat (#62): the card goes into a conversation the person chooses */ ?>
+        <?php echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=sale:' . (int) $r['sale_id'], \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share">&nbsp;</span>' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', $receipt_btn); ?>
         <?php if ($r['can_send']) : ?>
             <button type="button" class="<?php echo $receipt_btn; ?>" id="show_email_button" hx-post="<?php echo rpos_e(rpos_url('sales/send_receipt/' . (int) $r['sale_id'])); ?>" hx-swap="none"<?php echo $r['auto_email'] ? ' hx-trigger="click, load"' : ''; ?>>
                 <span class="glyphicon glyphicon-envelope">&nbsp;</span><?php echo rpos_t('sales_send_receipt'); ?>

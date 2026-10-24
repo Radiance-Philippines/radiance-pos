@@ -19,6 +19,8 @@ require_once __DIR__ . '/lib/Chat_mentions.php';
  *   GET  chat/file/{id}             a picture or file of a conversation of the person's (?thumb=1: a picture's small copy)
  *   GET  chat/mention?q=            what "#<q>" finds (JSON): items, sales, receivings the person may open (Chat_mentions)
  *   POST chat/read_thread/{thread}  read up to message_id (the conversation is on screen)
+ *   GET  chat/share?ref=item:12     Share in chat (#62): the record's card, the person's branches and people, a note
+ *   POST chat/share_send            post the card (and the note) to the chosen conversation, made the first time
  * The live event of a message (core/Events "chat") goes to the conversation's people with their own badge numbers;
  * reading sends "badge" to the reader, so their other tabs and devices drop the count too.
  */
@@ -121,6 +123,50 @@ class Chat extends Trongate
         $messages = $this->store()->messages((int) $thread['thread_id'], null, $after);
         $this->trigger(['rpos-chat-sent' => ['thread_id' => (int) $thread['thread_id']]]);
         echo $this->render('messages', ['messages' => $messages, 'thread' => $thread, 'me' => $this->me, 'can' => $this->can(), 'previous' => $this->store()->one_before((int) $thread['thread_id'], $after + 1)]);
+    }
+
+    /**
+     * GET chat/share?ref=<kind>:<id>: Share in chat (owner, 2026-10-24: "add share button to entities -> share in
+     * internal chat only.", #62), from an item, a sale's receipt or a receiving's receipt. Only what the person may
+     * mention (Chat_mentions: their module, receivings not in linked mode, and the record is there).
+     */
+    public function share(): void
+    {
+        $this->open();
+        $ref = is_string($_GET['ref'] ?? null) ? $_GET['ref'] : '';
+        $mentions = (new Chat_mentions($this->db()))->resolve([$ref], $this->can());
+        if (is_string($mentions) || $mentions === []) {
+            $this->refuse('rpos_chat_mention_refused');
+        }
+        $store = $this->store();
+        echo $this->render('share', ['ref' => $ref, 'card' => $mentions[0], 'list' => $store->list($this->me), 'people' => $store->people($this->me)]);
+    }
+
+    /** POST chat/share_send: ref, to (b<location> | d<person>), body (the note, may be empty) */
+    public function share_send(): void
+    {
+        $this->open(true);
+        $mentions = (new Chat_mentions($this->db()))->resolve([is_string($_POST['ref'] ?? null) ? $_POST['ref'] : ''], $this->can());
+        if (is_string($mentions) || $mentions === []) {
+            $this->refuse('rpos_chat_mention_refused');
+        }
+        $to = is_string($_POST['to'] ?? null) ? $_POST['to'] : '';
+        if (preg_match('/^[bd]\d{1,10}$/', $to) !== 1) {
+            $this->refuse('rpos_chat_share_pick');
+        }
+        $thread = $this->thread_for_key($to);
+        if ($thread === null) {
+            $this->refuse('rpos_chat_not_member');
+        }
+        $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', date('Y-m-d H:i:s'), [], $mentions);
+        if (is_string($result)) {
+            $this->refuse($result === 'too_long' ? 'rpos_chat_too_long' : 'rpos_chat_not_member', $result === 'too_long' ? (string) Chat_store::MAX_LENGTH : '');
+        }
+        $this->trigger([
+            'rpos-dialog-close' => true,
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_chat_shared', $this->store()->title($thread, $this->me))],
+        ]);
+        header('HX-Reswap: none');
     }
 
     /** GET chat/mention?q=: what "#<q>" finds, as JSON for the box's list */

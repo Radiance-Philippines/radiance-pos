@@ -357,6 +357,7 @@ class Items extends Trongate
         $query = $this->table->query(Items_list::spec($filters, $this->shown_definitions(), Items_list::strftime_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y'))));
         $destination_tax = \Radiance\AppConfig::enabled('use_destination_based_tax');
         $multi_pack = \Radiance\AppConfig::get('multi_pack_enabled') === '1';
+        \Radiance\Lang::load('rpos_chat');
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $money = static fn (string $field): array => [
             'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r[$field])),
@@ -402,6 +403,11 @@ class Items extends Trongate
                 ],
                 'inventory' => $action('items/inventory', $L('items_count'), 'glyphicon-pushpin', $submit),
                 'stock' => $action('items/count_details', $L('items_details_count'), 'glyphicon-list-alt', [], 'fields+rows'),
+                // Share in chat (owner, 2026-10-24: "add share button to entities -> share in internal chat only.", #62)
+                'share' => [
+                    'title' => '',
+                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('chat/share') . '?ref=item:' . (int) $r['item_id'], $L('rpos_chat_share'), '<span class="glyphicon glyphicon-share"></span>', ['submit' => $L('rpos_chat_share_send')]),
+                ],
                 'edit' => ['card' => 'open'] + $action('items/view', $L('items_update'), 'glyphicon-edit', $submit),
             ],
             // a phone shows each item as a card: its name, then one line
