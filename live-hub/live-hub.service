@@ -3,7 +3,7 @@
 # capped so it can never take what Store needs: half of one CPU core at most, 192 MB of memory at most (160 MB before it
 # is slowed), 64 tasks, the lowest CPU and disk priority, its own user with no shell, read-only everywhere but /tmp.
 # In the app: at most 1500 lines, 60 per address, 8 per person (live-hub/server.mjs). Port 8443 (Store keeps 443).
-# Installed by live-hub/deploy-vps.sh to /etc/systemd/system/live-hub.service.
+# Installed (and updated) by live-hub/deploy-vps.sh to /etc/systemd/system/live-hub.service.
 [Unit]
 Description=radiance-pos live hub (screens' live lines, capped below Radiance Store)
 After=network-online.target

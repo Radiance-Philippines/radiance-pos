@@ -72,6 +72,18 @@ test('pushed events reach the person\'s screen, and a returning screen catches u
     assert.equal((await post({ demo: [{ id: 4, person: 7, type: 'chat', payload: {} }] }).then((x) => x.json())).taken, 0, 'an older id is not taken twice');
     const health = await (await fetch(`${base}/health`)).json();
     assert.equal(health.source, 'push');
+    // /status (admin.radianceph.com, through tools/live-forward.php): signed, counts only, no event content
+    assert.equal((await fetch(`${base}/status`)).status, 401, 'unsigned');
+    const st = await (await fetch(`${base}/status`, { headers: sign('status') })).json();
+    assert.equal(st.ok, true);
+    assert.equal(st.lines, 1);
+    assert.deepEqual([st.shops.demo.lines, st.shops.demo.people, st.shops.demo.lastEvent], [1, 1, 5]);
+    assert.equal(st.counts.pushes, 4);
+    assert.equal(st.counts.badPushes, 1);
+    assert.equal(st.caps.perPerson, 8);
+    assert.ok(st.memory.rss > 0 && st.machine.cpus > 0 && st.loop && 'p99' in st.loop);
+    assert.ok(!JSON.stringify(st).includes('thread_id') && !JSON.stringify(st).includes('not for 7'), 'no event content');
+    assert.equal((await fetch(`${base}/status`, { headers: sign('status', Math.floor(Date.now() / 1000) - 600) })).status, 401, 'too old');
     server.closeAllConnections();
     server.close();
 });

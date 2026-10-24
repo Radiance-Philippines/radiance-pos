@@ -12,6 +12,10 @@
 //   GET  /stream?t=<ticket>&after=<event id>   the live line; the ticket comes from posv3 (modules/live: live/ticket)
 //   POST /push                                 new events (push), X-Live-Time + X-Live-Signature: HMAC-SHA256
 //   GET  /health                               {ok, source, clients, shops, up}
+//   GET  /status                               the worker's state for admin.radianceph.com (tools/live-forward.php
+//                                              fetches it and writes run/live-status.json), signed like a push over
+//                                              the body "status": open lines per shop, pushes, memory, CPU, the event
+//                                              loop's delay, and the machine's load (Radiance Store shares it)
 //
 // A ticket is <base64url JSON {s: shop, p: person, e: expiry (unix s)}>.<base64url HMAC-SHA256 of the first part>,
 // signed with the secret posv3 shares (LIVE_SECRET, or "secret" in LIVE_CONFIG). A screen gets its own person's
@@ -26,7 +30,8 @@ import https from 'node:https';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { homedir } from 'node:os';
+import { cpus, freemem, homedir, loadavg, totalmem } from 'node:os';
+import { monitorEventLoopDelay } from 'node:perf_hooks';
 
 const env = process.env;
 const fileConfig = (() => {
@@ -65,6 +70,15 @@ const shops = new Map();
 let clientCount = 0;
 const perIp = new Map();
 const started = Date.now();
+// what /status tells: lines opened and refused (by why), pushes taken and refused
+const stats = { opened: 0, refusedFull: 0, refusedPerson: 0, refusedTicket: 0, pushes: 0, badPushes: 0, taken: 0, lastPushAt: 0 };
+// the event loop's own delay and the process's CPU, measured over the last minute
+// (the histogram counts the 20 ms sampling interval itself: only the time past it is the loop's delay)
+const LOOP_RES_MS = 20;
+const loopDelay = monitorEventLoopDelay({ resolution: LOOP_RES_MS });
+loopDelay.enable();
+const loopMs = (ns) => Math.max(0, Math.round((ns / 1e6 - LOOP_RES_MS) * 100) / 100);
+let minute = { at: Date.now(), cpu: process.cpuUsage(), loop: null, cpuPct: null };
 let DatabaseSync = null;
 if (SOURCE === 'sqlite') {
     ({ DatabaseSync } = await import('node:sqlite'));
@@ -155,6 +169,7 @@ export function accept(pushed, now = Date.now()) {
             if (!Number.isInteger(row.event_id) || row.event_id <= shop.maxId || !Number.isInteger(row.person_id)) { continue; }
             shop.events.push(row);
             shop.maxId = row.event_id;
+            shop.lastAt = now;
             send(shop, row, now);
             taken++;
         }
@@ -219,11 +234,13 @@ function stream(req, res, url) {
     const who = verifyTicket(url.searchParams.get('t'));
     if (!who) {
         // the screen asks posv3 for a new ticket (rpos-live.js)
+        stats.refusedTicket++;
         res.writeHead(401, { 'Cache-Control': 'no-store' }).end();
         return;
     }
     const ip = req.socket.remoteAddress || '';
     if (clientCount >= MAX_CLIENTS || (perIp.get(ip) || 0) >= MAX_PER_IP) {
+        stats.refusedFull++;
         res.writeHead(503, { 'Retry-After': '15' }).end();
         return;
     }
@@ -236,6 +253,7 @@ function stream(req, res, url) {
     let mine = 0;
     for (const c of shop.clients) { if (c.person === who.person) { mine++; } }
     if (mine >= MAX_PER_PERSON) {
+        stats.refusedPerson++;
         res.writeHead(429, { 'Retry-After': '15' }).end();
         return;
     }
@@ -257,6 +275,7 @@ function stream(req, res, url) {
     const client = { res, person: who.person, last, wrote: Date.now() };
     shop.clients.add(client);
     clientCount++;
+    stats.opened++;
     perIp.set(ip, (perIp.get(ip) || 0) + 1);
     // push: what the screen missed while it was away (still in the buffer)
     if (SOURCE === 'push') {
@@ -295,15 +314,84 @@ function push(req, res) {
         if (res.writableEnded) { return; }
         const body = Buffer.concat(chunks);
         if (!verifyPush(req.headers['x-live-time'], req.headers['x-live-signature'], body)) {
+            stats.badPushes++;
             res.writeHead(401).end();
             return;
         }
         let data;
         try { data = JSON.parse(body.toString('utf8')); } catch { res.writeHead(400).end(); return; }
         const taken = accept(data && data.shops);
+        stats.pushes++;
+        stats.taken += taken;
+        stats.lastPushAt = Date.now();
         res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, taken }));
     });
+}
+
+// every minute: the CPU the process used (percent of one core) and the event loop's delay, then a fresh window
+setInterval(() => {
+    const now = Date.now();
+    const used = process.cpuUsage(minute.cpu);
+    minute = {
+        at: now,
+        cpu: process.cpuUsage(),
+        cpuPct: Math.round(((used.user + used.system) / 1000 / Math.max(1, now - minute.at)) * 1000) / 10,
+        loop: { p50: loopMs(loopDelay.percentile(50)), p99: loopMs(loopDelay.percentile(99)), max: loopMs(loopDelay.max) },
+    };
+    loopDelay.reset();
+}, 60000).unref();
+
+/** The service's own memory and CPU caps as systemd set them (cgroup v2), when this machine shows them */
+function cgroup() {
+    try {
+        const path = readFileSync('/proc/self/cgroup', 'utf8').trim().split('\n').find((l) => l.startsWith('0::'));
+        if (!path) { return null; }
+        const dir = join('/sys/fs/cgroup', path.slice(3));
+        const read = (f) => { try { return readFileSync(join(dir, f), 'utf8').trim(); } catch { return null; } };
+        const num = (v) => (v === null || v === 'max' ? null : Number(v));
+        const cpuStat = Object.fromEntries((read('cpu.stat') || '').split('\n').filter(Boolean).map((l) => l.split(' ')).map(([k, v]) => [k, Number(v)]));
+        const [quota, period] = (read('cpu.max') || 'max 100000').split(' ');
+        return {
+            memory: num(read('memory.current')),
+            memoryHigh: num(read('memory.high')),
+            memoryMax: num(read('memory.max')),
+            cpuQuotaPct: quota === 'max' ? null : Math.round((Number(quota) / Number(period)) * 100),
+            throttledMs: Number.isFinite(cpuStat.throttled_usec) ? Math.round(cpuStat.throttled_usec / 1000) : null,
+            tasks: num(read('pids.current')),
+            tasksMax: num(read('pids.max')),
+        };
+    } catch {
+        return null;
+    }
+}
+
+/** /status: what admin.radianceph.com shows about the worker (no person, no event content) */
+export function status(now = Date.now()) {
+    const perShop = {};
+    for (const [slug, shop] of shops) {
+        const people = new Set();
+        for (const c of shop.clients) { people.add(c.person); }
+        perShop[slug] = { lines: shop.clients.size, people: people.size, buffered: shop.events ? shop.events.length : 0, lastEvent: shop.maxId || 0, lastAt: shop.lastAt ? new Date(shop.lastAt).toISOString() : null };
+    }
+    const mem = process.memoryUsage();
+    return {
+        ok: true,
+        source: SOURCE,
+        at: new Date(now).toISOString(),
+        started: new Date(started).toISOString(),
+        up: Math.round((now - started) / 1000),
+        node: process.version,
+        lines: clientCount,
+        caps: { lines: MAX_CLIENTS, perPerson: MAX_PER_PERSON, perAddress: MAX_PER_IP, keepEvents: KEEP_EVENTS, keepMinutes: KEEP_MS / 60000 },
+        shops: perShop,
+        counts: { ...stats, lastPushAt: stats.lastPushAt ? new Date(stats.lastPushAt).toISOString() : null },
+        memory: { rss: mem.rss, heapUsed: mem.heapUsed, heapTotal: mem.heapTotal },
+        cpuPct: minute.cpuPct,
+        loop: minute.loop || { p50: loopMs(loopDelay.percentile(50)), p99: loopMs(loopDelay.percentile(99)), max: loopMs(loopDelay.max) },
+        service: cgroup(),
+        machine: { load: loadavg().map((x) => Math.round(x * 100) / 100), cpus: cpus().length, memory: totalmem(), free: freemem() },
+    };
 }
 
 const handler = (req, res) => {
@@ -312,6 +400,15 @@ const handler = (req, res) => {
     if (url.pathname === '/health') {
         res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
         res.end(JSON.stringify({ ok: true, source: SOURCE, clients: clientCount, shops: shops.size, up: Math.round((Date.now() - started) / 1000) }));
+        return;
+    }
+    if (url.pathname === '/status' && req.method === 'GET') {
+        if (!verifyPush(req.headers['x-live-time'], req.headers['x-live-signature'], 'status')) {
+            res.writeHead(401).end();
+            return;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify(status()));
         return;
     }
     if (url.pathname === '/stream' && req.method === 'GET') { stream(req, res, url); return; }
