@@ -147,7 +147,7 @@ final class LinkedModeTest extends TestCase
     public function test_the_layout_hides_and_shows_as_radospos(): void
     {
         $templates = (string) file_get_contents(__DIR__ . '/../modules/templates/Templates.php');
-        $this->assertStringContainsString("Guard::menu_without_locked(\\Radiance\\Grants::menu(", $templates);
+        $this->assertStringContainsString("Guard::menu_without_locked(\\Radiance\\Grants::menu_with_home(", $templates);
         $this->assertStringContainsString("\$data['modules'] = Guard::menu_without_locked(\$data['modules'])", $templates, 'the home / office grid too');
         $view = (string) file_get_contents(__DIR__ . '/../modules/templates/views/radiance.php');
         $this->assertMatchesRegularExpression('/if \(!empty\(\$rpos_linked\)\).*tw-alert tw-alert-info tw-text-center radiance-linked-notice.*rpos_radiance_linked_notice/s', $view);
