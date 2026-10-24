@@ -183,7 +183,15 @@ final class Notice_store
             } else {
                 $notice_id = $db->insert('notices', $row + ['created_at' => $now]);
             }
+            $had = $this->recipients($notice_id);
             $this->sync($notice_id, $recipients);
+            // live (#31): the new recipients get it as a new notice (a toast, the badge), the others' boards refresh,
+            // and the ones taken off it see it go
+            $now_for = $this->recipients($notice_id);
+            $title = \Radiance\Events::plain($notice['title']);
+            \Radiance\Events::emit_with_badges($db, array_diff($now_for, $had), 'notice', ['notice_id' => $notice_id, 'title' => $title, 'new' => true], $now);
+            \Radiance\Events::emit_with_badges($db, array_intersect($now_for, $had), 'notice', ['notice_id' => $notice_id, 'title' => $title, 'new' => false], $now);
+            \Radiance\Events::emit_with_badges($db, array_diff($had, $now_for), 'notice', ['notice_id' => $notice_id, 'removed' => true], $now);
 
             return $notice_id;
         });
@@ -212,9 +220,15 @@ final class Notice_store
 
         return $this->db->transaction(function (object $db) use ($ids): int {
             $done = 0;
+            $now = date('Y-m-d H:i:s');
             foreach ($ids as $id) {
+                $had = $this->recipients($id);
                 $db->exec('DELETE FROM {notice_persons} WHERE notice_id = :id', ['id' => $id]);
-                $done += $db->exec('DELETE FROM {notices} WHERE notice_id = :id', ['id' => $id]);
+                $gone = $db->exec('DELETE FROM {notices} WHERE notice_id = :id', ['id' => $id]);
+                $done += $gone;
+                if ($gone > 0) {
+                    \Radiance\Events::emit_with_badges($db, $had, 'notice', ['notice_id' => $id, 'removed' => true], $now);
+                }
             }
 
             return $done;
@@ -256,6 +270,7 @@ final class Notice_store
                 'message' => $notice['message'] . "\n\n" . "<b>Acknowledged by:</b> <span class='badge'>" . $name . '</span>',
                 'updated_at' => $now,
             ], 'notice_id = :id', ['id' => $notice_id]);
+            \Radiance\Events::emit_with_badges($db, $this->recipients($notice_id), 'notice', ['notice_id' => $notice_id, 'acknowledged' => true, 'by' => trim($person['first_name'] . ' ' . $person['last_name'])], $now);
 
             return 'ok';
         });

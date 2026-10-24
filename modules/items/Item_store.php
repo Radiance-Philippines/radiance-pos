@@ -303,6 +303,8 @@ final class Item_store
         foreach ($people as $person) {
             $this->db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => (int) $person['person_id']]);
         }
+        // live: the board and the Notice badge of these people update at once (core/Events, #31)
+        \Radiance\Events::emit_with_badges($this->db, array_column($people, 'person_id'), 'notice', ['notice_id' => $notice_id, 'title' => \Radiance\Events::plain($notice['title']), 'new' => true], $now);
     }
 
     /**

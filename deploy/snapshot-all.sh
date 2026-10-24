@@ -6,6 +6,8 @@ PHP=${PHP:-/opt/alt/php85/usr/bin/php}
 for tenant in "$RPOS_HOME"/tenants/*/; do
 	[ -f "$tenant/pos.sqlite" ] || continue
 	echo "$(date -u '+%Y-%m-%d %H:%M:%S') $(basename "$tenant"): $("$PHP" "$RPOS_HOME/core/current/tools/snapshot.php" "$tenant" --keep 14 2>&1)"
+	# the live updates older than 7 days (tools/live-prune.php, #28), after the snapshot has them
+	echo "$(date -u '+%Y-%m-%d %H:%M:%S') $(basename "$tenant"): $("$PHP" "$RPOS_HOME/core/current/tools/live-prune.php" "$tenant/pos.sqlite" 2>&1)"
 done >> "$RPOS_HOME/snapshot.log"
 # then the report roll-ups (deploy/rollup-all.sh), from the same nightly cron: a snapshot first, so a roll-up build
 # never runs without a fresh copy of the file it writes to

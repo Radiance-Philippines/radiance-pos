@@ -33,7 +33,21 @@ class Templates extends Trongate
         $data['rpos_current'] = strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE;
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
+        // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
+        $data['rpos_badges'] = \Radiance\Badges::counts($db, $person_id);
+        $data['rpos_live'] = \Radiance\AppConfig::get('rpos_live', '1') !== '0' && $person_id > 0
+            ? ['url' => rpos_url('live'), 'after' => \Radiance\Events::latest($db, $person_id), 'key' => (defined('RPOS_TENANT') ? RPOS_TENANT : 'local') . ':' . $person_id,
+                'me' => $person_id, 'notice_list' => rpos_url('home/notice_list'), 'notice_panel' => rpos_url('home/panel/notices'), 'labels' => self::live_labels()]
+            : null;
         $this->render('radiance', $data);
+    }
+
+    /** The live toasts' wording (rpos-chat.js) */
+    private static function live_labels(): array
+    {
+        \Radiance\Lang::load('rpos_chat');
+
+        return ['notice' => \Radiance\Lang::line('rpos_live_new_notice')];
     }
 
     public function error_404(): void

@@ -77,9 +77,16 @@ class Db
                     throw new RuntimeException('radiance-pos: no database file for "' . $this->group . '"' . ($path !== '' ? ' at ' . $path : ''));
                 }
                 // opening a SQLite file costs ~0.06 ms on the host: no persistent connections
-                $pdo = new PDO('sqlite:' . $path, null, null, $options);
-                foreach (self::SQLITE_PRAGMAS as $pragma) {
-                    $pdo->exec('PRAGMA ' . $pragma);
+                if (!empty($config['readonly'])) {
+                    // a reader that never writes (the live stream, modules/events): it can never take the write lock
+                    $pdo = new PDO('sqlite:' . $path, null, null, $options + [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY]);
+                    $pdo->exec('PRAGMA busy_timeout = 5000');
+                    $pdo->exec('PRAGMA query_only = ON');
+                } else {
+                    $pdo = new PDO('sqlite:' . $path, null, null, $options);
+                    foreach (self::SQLITE_PRAGMAS as $pragma) {
+                        $pdo->exec('PRAGMA ' . $pragma);
+                    }
                 }
             }
             self::$connections[$this->group] = $pdo;
