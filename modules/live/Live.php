@@ -12,7 +12,7 @@ require_once __DIR__ . '/lib/Live_slots.php';
  *   is lost between the page, a stream and the next one.
  * - It lives Live_stream::SECONDS, then the browser reconnects (retry 3 s); a heartbeat keeps the line open; the shop
  *   file is read read-only about once a second (WAL: never in a cashier's way).
- * - At most Live_slots streams are open for the whole account (LIVE_STREAMS in a shop's .env, else 40); without a
+ * - At most Live_slots streams are open for the whole account (LIVE_STREAMS in a shop's .env, else 12); without a
  *   free slot the browser polls every 15 s instead. A shop with live updates off (Settings: rpos_live = 0) answers
  *   204, which tells the browser to stop.
  */
