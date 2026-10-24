@@ -1,7 +1,8 @@
 <?php
 /*
  * Settings > Buwis (RadOSPOS views/configs/tax_config.php): the default taxes, destination-based tax, the SC/PWD VAT
- * exemption (owner, 2026-10-21: off unless the shop ticks it) and the BIR POS accreditation fields. As on OSPOS,
+ * exemption (owner, 2026-10-21: off unless the shop ticks it), the BIR POS accreditation fields and, under them, what
+ * the BIR forms need (#74: registered name, VAT or non-VAT, branch code, RDO code ...; Bir_shop). As on OSPOS,
  * destination-based tax disables the default rates and "tax included", and enables the default code / category /
  * jurisdiction; a disabled field is not posted, so it keeps its value (OSPOS saved it empty).
  */
@@ -67,6 +68,27 @@ echo Form::open('save_tax', 'tax_config_form');
             <?php foreach (['provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date', 'provider_ptu_no', 'business_tin', 'business_min', 'business_sn'] as $rpos_key) : ?>
                 <?php echo Form::text_row('config_' . $rpos_key, $rpos_key, $v($rpos_key), 'tw-col-3'); ?>
             <?php endforeach; ?>
+
+            <?php // the BIR forms (#74, Reports > BIR): what they print that the receipt settings above do not hold ?>
+            <div class="rpos-config-bir" id="rpos-config-bir">
+                <h4 class="rpos-config-bir-title"><?php echo rpos_t('rpos_bir_settings_heading'); ?></h4>
+                <p class="rpos-config-bir-help"><?php echo rpos_t('rpos_bir_settings_help'); ?></p>
+                <?php echo Form::text_row('rpos_bir_setting_registered_name', 'bir_registered_name', $v('bir_registered_name'), 'tw-col-3', false, ['placeholder' => $v('company')]); ?>
+                <?php echo Form::select_row('rpos_bir_setting_vat_status', 'bir_vat_status', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::VAT_STATUSES), $v('bir_vat_status'), 'tw-col-3'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_branch_code', 'bir_branch_code', $v('bir_branch_code'), 'tw-col-2', false, ['inputmode' => 'numeric', 'maxlength' => '5', 'placeholder' => '00000']); ?>
+                <?php echo Form::text_row('rpos_bir_setting_rdo_code', 'bir_rdo_code', $v('bir_rdo_code'), 'tw-col-2', false, ['maxlength' => '4']); ?>
+                <?php echo Form::text_row('rpos_bir_setting_zip_code', 'bir_zip_code', $v('bir_zip_code'), 'tw-col-2', false, ['inputmode' => 'numeric', 'maxlength' => '4']); ?>
+                <?php echo Form::select_row('rpos_bir_setting_taxpayer_class', 'bir_taxpayer_class', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::CLASSES), $v('bir_taxpayer_class'), 'tw-col-3'); ?>
+                <?php echo Form::select_row('rpos_bir_setting_income_tax', 'bir_income_tax_option', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::INCOME_TAX), $v('bir_income_tax_option'), 'tw-col-3'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_terminal_no', 'bir_terminal_no', $v('bir_terminal_no'), 'tw-col-2'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_ptu_date', 'bir_ptu_date', $v('bir_ptu_date'), 'tw-col-2'); ?>
+                <?php echo Form::checkbox_row('rpos_bir_setting_twa', 'bir_twa', $v('bir_twa') === '1', 'rpos_bir_setting_twa_tooltip', 'tw-col-2'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_twa_since', 'bir_twa_since', $v('bir_twa_since'), 'tw-col-2', false, ['type' => 'date']); ?>
+                <?php echo Form::text_row('rpos_bir_setting_signatory_name', 'bir_signatory_name', $v('bir_signatory_name'), 'tw-col-3'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_signatory_title', 'bir_signatory_title', $v('bir_signatory_title'), 'tw-col-3'); ?>
+                <?php echo Form::text_row('rpos_bir_setting_signatory_tin', 'bir_signatory_tin', $v('bir_signatory_tin'), 'tw-col-3'); ?>
+                <?php echo Form::select_row('rpos_bir_setting_inventory_method', 'bir_inventory_method', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::METHODS), $v('bir_inventory_method'), 'tw-col-3'); ?>
+            </div>
 
             <?php echo Form::submit('submit_tax'); ?>
         </fieldset>

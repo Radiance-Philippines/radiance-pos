@@ -50,7 +50,7 @@ class Suppliers extends Persons
         }
         $company = $parsed['supplier']['company_name'];
         try {
-            $saved = $store->save($id, $parsed['person'], $parsed['supplier']);
+            $saved = $store->save($id, $parsed['person'], $parsed['supplier'], $parsed['bir']);
         } catch (Throwable $e) {
             error_log('radiance-pos suppliers/save: ' . $e->getMessage());
             $message = \Radiance\Lang::line('suppliers_error_adding_updating') . ' ' . $company;
@@ -137,10 +137,11 @@ class Suppliers extends Persons
 
     private function form(?array $supplier, ?array $posted, array $errors): string
     {
+        \Radiance\Lang::load('rpos_bir');
         $values = $supplier ?? [];
         $person = $values;
         if ($posted !== null) {
-            foreach (['company_name', 'agency_name', 'category', 'account_number', 'tax_id'] as $field) {
+            foreach (['company_name', 'agency_name', 'category', 'account_number', 'tax_id', 'bir_payee_type', 'bir_vat_status', 'bir_atc', 'bir_registered_name', 'bir_registered_address', 'bir_zip'] as $field) {
                 $values[$field] = People_rules::text($posted, $field);
             }
             $person = self::posted_person($posted);

@@ -28,6 +28,61 @@ added here with the owner's answer before it ships.
 | 2026-10-25 | **Orders to suppliers** (#77). Receivings gets an **Order** mode: the same screen (supplier, items, quantity in packs, cost shown with the cost grant), and **Save order** keeps it as "PO n" for the stock location. Saving changes **no stock, cost, SRP, inventory row or notice**. The orders list (Receivings → Supplier orders) has search and the statuses **open, sent, partly received, received, cancelled**. Each order has a page that prints. Only an open order can be changed (Change puts it back in Order mode). Open, sent and partly received orders can be received or cancelled; cancelling a partly received order cancels only the rest. **Receive** fills the normal Receive screen with what is still to come, all editable, and Finish receives exactly as any receiving. It also notes on the order what came, and the status follows. Deleting that receiving takes it off the order again. Linked mode refuses the orders as it refuses Receivings. **Radiance Store has no supplier orders** (store-loco, store-react and store / fila read: no PO table, statuses, numbering or email), so the flow, states and fields are radiance-pos's own. "PO n" follows "RECV n". | "can email suppliers for orders", "Order mode in Receivings (Recommended)" |
 | 2026-10-25 | **The order is emailed to the supplier's email** in the customer email's design and sender (Settings > Email, the logo's brand colour, #79), with **Preview email** as on the sales receipt. Each email is recorded on the order: when, to which address, by whom and how many times; an open order becomes sent. The email lists each item, its quantity, the cost of one, the line amounts and the total. Because it shows costs, Email and Preview are offered only with `receivings_change_price`, the same grant as the Receivings screen's Cost column (C-111). A supplier without an email, or a shop whose email is not set up, is said plainly on the order's page, with a link to add the email or open Settings. **For the owner:** should someone without the cost grant be able to email an order, without its prices? | "but make it not for email receipt. can email suppliers for orders." |
 | 2026-10-25 | **Start from low stock: the suggested quantity** (#78) is Radiance Store's "hybrid" ordering rule (store-react and store `app/Support/Inventory/InventoryOrderingService.php`), with two changes. First, the owner's two settings (Settings > General: **lead time, default 7 days**, Store's `ordering_lead_time_days`; **days of cover, default 14**, store-loco's `REVIEW_DAYS`) take the place of Store's safety-stock percent. Second, **what is already on order is taken off**: store-loco's comment says it does this, but its code does not. The rule: a day's sales = units sold at the location over the last **30, 60 or 90 days** (30 is Store's), counting completed sales less returns; needed = a day's sales × (lead time + cover); target = the larger of needed and the reorder level; order = target − in stock − on order, **never below 0**, rounded up to whole packs of the item's pack size, as Store rounds. Stock below 0 counts as 0, so an item that does not sell is not ordered just to fix a count. Every line says why in plain words ("sold 42 in 30 days, 29.4 needed for 7 + 14 days, 9 in stock, 0 on order → order 21"). The figures are kept with the order line, so the reason reads the same later, in either language. Lines are grouped by **the item's supplier, else the supplier it was last received from**, else "No supplier yet" with a supplier to choose. One supplier can also be chosen for everything. Create makes one order per supplier. Lead time and cover can be changed for one run on the screen. **For the owner:** an item exactly at its reorder level with no sales gets 0 (Store's rule): should ordering lift it above the level? Should packs round up as Store does, or should a part pack be allowed? | "Start from Low stock", "just like store. pls use historical data in-order to help our clients generate smart order no overstock no understock." |
+| 2026-10-25 | **BIR forms in Reports** (#74): a BIR card on the Reports page with the BIR Sales Summary Report (RMO 24-2023 Annex E-1), the Senior Citizen and PWD sales books (E-2, E-3; NAAC and Solo Parent say what is not recorded), the X-Reading per cashier and the Z-Reading per day (D-1, D-2), the 2550Q and 2551Q worksheets, BIR Form 2307 for suppliers (the shop as payor) and the annual inventory list (RMC 8-2023 Annex A). Each has a screen, a print view (A4, BIR's layout and header lines) and a CSV in BIR's column order. A form needs the grant of what it reads: reports_sales (sales forms), reports_receivings (2307; the 2550Q's purchases), reports_inventory (inventory list). Worked out from the saved sales and receivings every time; nothing stored, no money figure or report changed, no change to the receipt, VAT, selling or day close. New data, additive: migrations/0006 (rpos_bir_suppliers) with its fields on the supplier form, and the bir_* settings in Configuration > Tax. How each figure is worked out: "BIR forms" below. | owner: "add BIR Forms" -> "POS books BIR asks for", "Tax return worksheets", "2307 for suppliers", "Everything that may help" |
+
+## BIR forms (#74): how the figures are worked out (INTERPRETATION, for the owner and the shop's accountant to confirm)
+BIR's own samples do not add up (the research spec, 1.3 / 1.4), so radiance-pos defines the arithmetic here; each point
+is one place in modules/reports/bir to change if the owner, an accountant or the BIR TWG says otherwise.
+- **What counts.** POS and invoice sales and returns, as the cash-up and the payments report count them. A canceled
+  (deleted) sale is a VOID of the day it was rung (its cancellation time is not kept). Suspended sales, quotes and work
+  orders are not sales. A sale belongs to the stock location of its first line. SI/OR numbers are the receipt's own
+  "POS 123": one series for the whole shop, not one per machine; a void keeps its number (no separate void or return
+  series exists).
+- **Each sale** (centavos, Bir_sales): its VAT block is the BIR receipt's (Sales_print::bir: VATable, VAT-exempt,
+  zero-rated, VAT from the sale's tax rows; tested sale by sale). Gross = the shelf value VAT included (quantity x
+  price before discounts, plus the VAT an SC/PWD exemption took off, plus VAT added on top where prices exclude it).
+  Every discount is reported net of the VAT inside it, and that VAT goes to the matching "Adjustment on VAT" column
+  (SC [17], PWD [18], others [19] = Z's "REG.Disc. TRANS"), so gross - discounts - VAT = VATable + exempt + zero-rated.
+- **E-1 columns**: [8] VAT Amount = VAT before adjustments (charged + inside discounts + removed by exemptions + on
+  voids); [14] Returns and [15] Voids net of their VAT, their VAT in [20] and [21]; 22 = 17+18+19+20+21, **23 = 8 - 22**
+  (BIR prints "8-19"), 24 = 6-16-8. [23] VAT Payable is then exactly the VAT the standing receipts charged less the
+  VAT returned. Sales on manual invoices, NAAC and Solo Parent discounts are not recorded ("—"); BIR defines neither
+  Sales Overrun/Overflow nor Total Income ("—"). Only days with sales, voids or returns have a row.
+- **Grand total, reset counter, Z-counter** (the readings and E-1): computed from the history in the shop's file, never
+  kept by a machine. Accumulated sales = the running total of Gross from the first sale in the file (so before the
+  shop's move to radiance-pos only if its OSPOS history was copied); the reset counter = how many times that total
+  passed 9,999,999,999.99 (0 for every shop); the Z-counter = the day's number among the days with sales. An edited or
+  deleted past sale changes them, which a real machine counter would not: printed on every reading.
+- **Z-Reading**: Net Amount = Gross - discounts - returns - voids - VAT adjustments = what the customers owed (it equals
+  Payments Received before cash rounding). **X-Reading**: one per cashier per day (the sales they rang). The drawer lines
+  come from the day's cash-ups (the cashier's own on an X); SHORT/OVER = the saved drawer count - what the cash-up's own
+  arithmetic expects (opening + in/out + cash payments - cash expenses; cards; checks); without a cash-up "—". Cash-ups
+  are shop-wide, so a reading for one stock location shows no drawer.
+- **SC / PWD books**: an SC/PWD sale is a sale to a customer marked SC or PWD today (the sale does not keep the code). A
+  sale with no tax rows was VAT-exempt ([6] = the VAT removed, [7] = [5] - [6], [9] = [7] - [8]); one with VAT charged
+  (the default, sc_pwd_vat_exempt off) shows the VAT inside its price, 0.00 exempt and a remark. Discount 5% / 20% by
+  the line's own percent. The ID number is not recorded (empty); the TIN is the customer's Tax Id.
+- **2550Q**: 31A = the quarter's VATable sales after discounts and returns; 31B = 12% of 31A as the form computes it
+  (the receipts' own VAT is shown beside it). Purchases come from receivings at COST (packs x pack size x cost, less
+  discounts): from a VAT-registered supplier (Suppliers' BIR fields) the cost is taken as VAT-inclusive, each receiving
+  split 100/112 into 44A and 12/112 into 44B; a non-VAT supplier's go to 48A; no supplier or no VAT registration set:
+  listed as not classified, left out. Item 53 is a suggestion (the exempt share of sales x all input tax). Lines the POS
+  cannot know are marked "Type it in eBIRForms" and count as 0 in the calculated lines.
+- **2551Q**: Taxable Amount = what the customers owed after every discount on the receipt (SC/PWD discounts come off)
+  less returns; the rate by the sale's date: 1% from July 1, 2020 to June 30, 2023, 3% otherwise (ATC PT010).
+- **2307**: per supplier per quarter from receivings on or after "Withholding since" (Configuration > Tax). The income
+  payment is the receiving's cost net of VAT for a VAT-registered supplier, the whole cost otherwise (RR 2-98 not read);
+  the tax per code = (the quarter's payments x the code's rate), rounded once. WI/WC850 (1/2%) only from October 10,
+  2025 (RR 24-2025); earlier receivings of such a supplier are at WI/WC158 (1%). "Regular supplier" = 6 or more
+  receivings this year up to the quarter's end or last year, or one of P10,000 or more: shown, not used to leave anyone
+  out. A TIN typed with a 3-digit branch code is padded to the 5 digits BIR uses now ("000" -> "00000").
+- **Inventory list**: the stock as of the day = today's stock less every ledger movement after it; unit price = the
+  item's cost price today (no cost per day is kept); TOTAL COST = UNIT PRICE x QUANTITY; every location code O (owned:
+  no consignment is recorded); the valuation method from Configuration > Tax, else "Weighted Average" when the shop
+  averages received costs (Settings > General); kits, services and "no stock" items left out; negative stock listed and
+  counted on the page.
+- **Wording**: BIR's labels (column titles, form items, the readings' lines) stay in English in both languages, as the
+  BIR receipt's legal wording (Q21); everything around them follows the language.
 
 ## Money behaviour (owner, 2026-10-21: "fix all that if necessary")
 The golden master (tests/golden, 390 recorded OSPOS sales) found OSPOS money bugs. Most are upstream bugs: the
