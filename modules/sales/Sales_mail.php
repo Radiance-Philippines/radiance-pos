@@ -218,6 +218,35 @@ final class Sales_mail
         }, $text);
     }
 
+    /**
+     * The email's brand colour (#79: "make the theme relative to the brand"): the shop logo's (core/Brand), else
+     * Radiance's blue. The customer email and the order to a supplier (modules/orders) share it.
+     */
+    public static function brand(string $logo): string
+    {
+        if ($logo !== '' && defined('RPOS_TENANT_DIR')) {
+            return \Radiance\Brand::color(RPOS_TENANT_DIR . '/uploads/' . $logo, RPOS_TENANT_DIR . '/cache');
+        }
+
+        return \Radiance\Brand::DEFAULT;
+    }
+
+    /**
+     * The logo as the email shows it: a link to the shop's own uploads (mail programs do not show pictures written
+     * into the mail), or on a local shop (http) the picture in the mail, so the preview shows it; '' with no logo
+     */
+    public static function logo_src(string $logo): string
+    {
+        if ($logo !== '' && preg_match('#^https://#', rpos_url()) === 1) {
+            return rpos_url('uploads/' . rawurlencode($logo));
+        }
+        if ($logo !== '' && defined('RPOS_TENANT_DIR') && is_file(RPOS_TENANT_DIR . '/uploads/' . $logo) && preg_match('/\.(png|jpe?g|gif|webp)$/i', $logo, $m)) {
+            return 'data:image/' . strtolower(str_replace('jpg', 'jpeg', $m[1])) . ';base64,' . base64_encode((string) file_get_contents(RPOS_TENANT_DIR . '/uploads/' . $logo));
+        }
+
+        return '';
+    }
+
     /** The shop's footer line for the email: without the rows of = - * _ typed to divide a paper receipt (#79) */
     public static function footer_text(string $text): string
     {
