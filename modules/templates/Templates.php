@@ -63,7 +63,7 @@ class Templates extends Trongate
     {
         \Radiance\Lang::load('rpos_chat');
 
-        return ['notice' => \Radiance\Lang::line('rpos_live_new_notice')];
+        return ['notice' => \Radiance\Lang::line('rpos_live_new_notice'), 'mentioned' => \Radiance\Lang::line('rpos_chat_mentioned_you')];
     }
 
     public function error_404(): void

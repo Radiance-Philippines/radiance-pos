@@ -3,7 +3,8 @@
  * - "notice": the Notice badge takes the server's number; a new notice shows a toast that opens the board; an open
  *   board and the Home page's notices panel load again;
  * - "chat": the Chat badge; the open conversation gets the new messages (the server marks them read), the list its
- *   numbers; with the chat closed, a toast that opens that conversation;
+ *   numbers; with the chat closed, a toast that opens that conversation; a message that "@"s the person (#69) says
+ *   "<name> mentioned you", even with the chat open on another conversation;
  * - "badge": a read on another tab or device, the numbers only.
  * And the Chat dialog itself: one pane after the other on a phone, Enter sends (Shift+Enter: a new line), messages
  * sent one after another in order however fast they are typed, the view kept at the bottom while the person is there.
@@ -134,8 +135,9 @@
     })();
 
     // ---------------------------------------------------------------- what goes with a message: files and mentions
-    // the tray above the box: the files picked (pasted, dropped) and the records mentioned, each with its × (#49, #52)
-    var tray = { files: [], mentions: [] };
+    // the tray above the box: the files picked (pasted, dropped) and the records mentioned, each with its × (#49, #52);
+    // the people picked after "@" are in the text itself (#69), and go with the message while their "@Name" is there
+    var tray = { files: [], mentions: [], people: [] };
     var form = function () { return $('[data-rpos-chat-compose]'); };
 
     var renderTray = function () {
@@ -209,7 +211,7 @@
 
     var clearTray = function () {
         tray.files.forEach(function (file) { if (file.thumb) { URL.revokeObjectURL(file.thumb); } });
-        tray = { files: [], mentions: [] };
+        tray = { files: [], mentions: [], people: [] };
         renderTray();
     };
 
@@ -228,7 +230,7 @@
         if (!text.trim() && !picked.files.length && !picked.mentions.length) { return; }
         box.value = '';
         grow(box);
-        tray = { files: [], mentions: [] };
+        tray = { files: [], mentions: [], people: [] };
         renderTray();
         var url = f.getAttribute('action');
         var restore = function () {
@@ -243,6 +245,8 @@
                 data.append('after', el ? (el.getAttribute('data-last') || '0') : '0');
                 picked.files.forEach(function (file) { data.append('files[]', file.file, file.name); });
                 picked.mentions.forEach(function (m) { data.append('mentions[]', m.key); });
+                var lower = text.toLowerCase();
+                picked.people.forEach(function (p) { if (lower.indexOf('@' + p.name.toLowerCase()) > -1) { data.append('people[]', String(p.id)); } });
                 var xhr = new XMLHttpRequest();
                 xhr.open('POST', url);
                 xhr.setRequestHeader('X-CSRF-Token', csrf());
@@ -333,9 +337,30 @@
         addFiles(e.dataTransfer && e.dataTransfer.files);
     });
 
-    // ---------------------------------------------------------------- mentions: # then a few letters (#52)
+    // ---------------------------------------------------------------- mentions: # then a few letters (#52), @ then a name (#69)
     var mention = (function () {
-        var state = { open: false, start: -1, items: [], active: 0, timer: null, seq: 0, box: null };
+        var state = { open: false, start: -1, items: [], active: 0, timer: null, seq: 0, box: null, mode: '#' };
+        // the conversation's people (the box's data-people), found here as the name is typed: no request per letter
+        var people = function () {
+            var f = form();
+            if (!f) { return []; }
+            if (f._rposPeople === undefined) {
+                try { f._rposPeople = JSON.parse(f.getAttribute('data-people') || '[]') || []; } catch (e) { f._rposPeople = []; }
+            }
+            return f._rposPeople;
+        };
+        var findPeople = function (q) {
+            var f = form();
+            var needle = q.toLowerCase();
+            var hits = people().filter(function (p) {
+                var name = p.name.toLowerCase();
+                if (!needle || name.indexOf(needle) === 0) { return true; }
+                return needle.indexOf(' ') < 0 && name.split(/\s+/).some(function (w) { return w.indexOf(needle) === 0; });
+            });
+            return hits.slice(0, 8).map(function (p) {
+                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: '' };
+            });
+        };
         var pop = function () { var f = form(); return f ? $('[data-rpos-chat-mention]', f) : null; };
         var close = function () {
             state.open = false;
@@ -350,7 +375,7 @@
             if (!state.items.length) {
                 var none = document.createElement('p');
                 none.className = 'rpos-chat-mention-none';
-                none.textContent = p.getAttribute('data-none') || '';
+                none.textContent = (state.mode === '@' ? form().getAttribute('data-people-none') : p.getAttribute('data-none')) || '';
                 p.appendChild(none);
             }
             var group = '';
@@ -367,12 +392,23 @@
                 b.className = 'rpos-chat-mention-item is-' + it.kind + (i === state.active ? ' is-active' : '');
                 b.setAttribute('role', 'option');
                 b.setAttribute('aria-selected', i === state.active ? 'true' : 'false');
+                if (it.kind === 'person') {
+                    // the same circle as the chat's: initials, the person's steady hue (Chat_view::hue)
+                    var av = document.createElement('span');
+                    av.className = 'rpos-chat-avatar';
+                    av.setAttribute('aria-hidden', 'true');
+                    av.style.setProperty('--rpos-hue', String((it.id * 47) % 360));
+                    av.textContent = it.title.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+                    b.appendChild(av);
+                }
                 var t = document.createElement('strong');
                 t.textContent = it.title;
-                var sub = document.createElement('small');
-                sub.textContent = it.sub || '';
                 b.appendChild(t);
-                b.appendChild(sub);
+                if (it.kind !== 'person') {
+                    var sub = document.createElement('small');
+                    sub.textContent = it.sub || '';
+                    b.appendChild(sub);
+                }
                 b.addEventListener('mousedown', function (ev) { ev.preventDefault(); state.active = i; pick(); });
                 p.appendChild(b);
             });
@@ -399,6 +435,22 @@
         var watch = function (box) {
             state.box = box;
             var upto = box.value.slice(0, box.selectionStart);
+            // "@" then a name (a first name and a space and a last name too)
+            var at = people().length ? upto.match(/(^|\s)@([^\s@#]{0,30}(?: [^\s@#]{0,30})?)$/) : null;
+            if (at) {
+                var found = findPeople(at[2]);
+                if (!found.length && at[2].indexOf(' ') > -1) { if (state.open) { close(); } return; }
+                clearTimeout(state.timer);
+                state.seq++;
+                state.mode = '@';
+                state.open = true;
+                state.start = upto.length - at[2].length - 1;
+                state.items = found;
+                state.active = 0;
+                draw();
+                return;
+            }
+            state.mode = '#';
             var m = upto.match(/(^|\s)#([^\s#]{0,40})$/);
             if (!m) { if (state.open) { close(); } return; }
             state.open = true;
@@ -414,6 +466,18 @@
             var it = state.items[state.active];
             var box = state.box;
             if (!it || !box) { close(); return; }
+            if (it.kind === 'person') {
+                // the name goes into the text ("@Ana Cruz "), the person with the message
+                var upto = box.selectionStart;
+                var put = '@' + it.title + ' ';
+                box.value = box.value.slice(0, state.start) + put + box.value.slice(upto).replace(/^ /, '');
+                box.setSelectionRange(state.start + put.length, state.start + put.length);
+                if (!tray.people.some(function (p) { return p.id === it.id; })) { tray.people.push({ id: it.id, name: it.title }); }
+                close();
+                grow(box);
+                box.focus();
+                return;
+            }
             // the typed #words go; the record rides in the tray
             var end = box.selectionStart;
             box.value = box.value.slice(0, state.start) + box.value.slice(end);
@@ -442,12 +506,13 @@
     })();
 
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest && e.target.closest('[data-rpos-chat-hash]');
+        var btn = e.target.closest && e.target.closest('[data-rpos-chat-hash], [data-rpos-chat-at]');
         if (!btn) { return; }
         var box = $('[data-rpos-chat-body]');
         if (!box) { return; }
+        var sign = btn.hasAttribute('data-rpos-chat-at') ? '@' : '#';
         var at = box.selectionStart || box.value.length;
-        var lead = at > 0 && !/\s/.test(box.value.charAt(at - 1)) ? ' #' : '#';
+        var lead = (at > 0 && !/\s/.test(box.value.charAt(at - 1)) ? ' ' : '') + sign;
         box.value = box.value.slice(0, at) + lead + box.value.slice(at);
         box.focus();
         box.setSelectionRange(at + lead.length, at + lead.length);
@@ -575,14 +640,19 @@
         var data = e.detail.data || {};
         badges(data.badge);
         var el = pane();
+        // "@" the person in the message (#69): told even with the chat open on another conversation
+        var mentioned = !!labels.mentioned && (data.mentioned || []).map(function (id) { return parseInt(id, 10); }).indexOf(me) > -1;
+        var here = !!el && String(data.thread_id) === el.getAttribute('data-thread');
         if (chat()) {
-            if (el && String(data.thread_id) === el.getAttribute('data-thread')) { fetchNew(); }
+            if (here) { fetchNew(); }
             refreshList();
-            return;
+            if (!mentioned || here) { return; }
         }
         if (parseInt(data.from, 10) === me || document.hidden) { return; }
-        var who = (data.name || '') + (data.kind === 'location' && data.branch ? ' · ' + data.branch : '');
+        var where = data.kind === 'location' && data.branch ? ' · ' + data.branch : '';
+        var who = (mentioned ? labels.mentioned.replace('%1', data.name || '') : (data.name || '')) + where;
         toast(who + ': ' + (data.body || ''), 'info', function () {
+            if (chat()) { openThread('t' + data.thread_id); return; }
             pendingThread = data.thread_id;
             var link = $('.rpos-chat-link');
             if (link) { link.click(); }

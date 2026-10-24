@@ -15,7 +15,8 @@ require_once __DIR__ . '/lib/Chat_mentions.php';
  *                                  time), or a conversation by its id (a live message's toast)
  *   GET  chat/messages/{thread}     the messages after ?after= (a live message), then read up to the last
  *   GET  chat/earlier/{thread}      the page before ?before=
- *   POST chat/send/{thread}         send body and files[] (Chat_files: known safe types only); answers the new messages
+ *   POST chat/send/{thread}         send body, files[] (Chat_files: known safe types only), mentions[] (records) and people[]
+ *                                  (co-workers after "@", #69); answers the new messages
  *   GET  chat/file/{id}             a picture or file of a conversation of the person's (?thumb=1: a picture's small copy)
  *   GET  chat/mention?q=            what "#<q>" finds (JSON): items, sales, receivings the person may open (Chat_mentions)
  *   POST chat/read_thread/{thread}  read up to message_id (the conversation is on screen)
@@ -108,7 +109,9 @@ class Chat extends Trongate
             $kept[] = $one;
         }
         try {
-            $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', $now, $kept, $mentions);
+            // the people picked after "@" (#69): Chat_store keeps those of this conversation the text names
+            $people = array_values(array_filter(array_map(static fn ($v): int => is_string($v) && ctype_digit($v) ? (int) $v : 0, (array) ($_POST['people'] ?? []))));
+            $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', $now, $kept, $mentions, array_slice($people, 0, Chat_store::MAX_PEOPLE * 2));
         } catch (Throwable $e) {
             $files->remove($kept);
             throw $e;
@@ -288,6 +291,7 @@ class Chat extends Trongate
             'me' => $this->me,
             'can' => $this->can(),
             'key' => $this->key($thread),
+            'mentionable' => $store->mentionable($thread, $this->me),
         ]);
     }
 

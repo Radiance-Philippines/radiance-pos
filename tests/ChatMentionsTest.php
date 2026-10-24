@@ -6,12 +6,14 @@ use PHPUnit\Framework\TestCase;
  * - a mention is searched and sent only for a kind the writer may open, and only for a record that is there;
  * - its card keeps the label of when it was sent; a message may be only a mention;
  * - the retention removes old messages with their files and mentions, and moves the conversation's last message;
- * - the Messages module is off every menu.
+ * - the Messages module is off every menu;
+ * - people mentions (#69): only the conversation's people, only while the text names them, marked in the text.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
 require_once __DIR__ . '/../modules/chat/lib/Chat_files.php';
 require_once __DIR__ . '/../modules/chat/lib/Chat_store.php';
 require_once __DIR__ . '/../modules/chat/lib/Chat_mentions.php';
+require_once __DIR__ . '/../modules/chat/lib/Chat_view.php';
 if (!class_exists('Trongate')) {
     require_once __DIR__ . '/../engine/Trongate.php';
 }
@@ -121,6 +123,43 @@ final class ChatMentionsTest extends TestCase
         $this->assertSame(1, Chat_store::retention_months('0'));
         $this->assertNotEmpty($kept);
         array_map('rmdir', array_reverse([$dir, $dir . '/chat_files', $dir . '/chat_files/2026', $dir . '/chat_files/2026/01']));
+    }
+
+    public function testPeopleMentionsNameCoWorkersOfTheConversationOnly(): void
+    {
+        // #69: "@" finds the conversation's other people; a message keeps those its text names, and tells them
+        $chat = new Chat_store($this->db);
+        $thread = $chat->branch(1, 1, '2026-10-25 08:00:00');
+        $here = $chat->mentionable($thread, 1);
+        $this->assertSame([2 => 'Company Admin', 4 => 'Johanna Maquirang', 3 => 'Rosemarie Saba'], $here, 'the branch\'s people but the writer, by first name');
+        $this->assertSame([4 => 'Johanna Maquirang'], $chat->mentionable($chat->direct(1, 4, '2026-10-25 08:00:00'), 1), 'a direct conversation: the other one');
+        // named in the text, of this conversation; each once
+        $this->assertSame([4 => 'Johanna Maquirang'], Chat_store::mentioned('Hi @Johanna Maquirang, paki-check', [4, 3, 99, 4], $here));
+        $this->assertSame([4 => 'Johanna Maquirang'], Chat_store::mentioned('@johanna maquirang', [4], $here), 'any letter case');
+        $this->assertSame([], Chat_store::mentioned('ana@Johanna Maquirang', [4], $here), 'an email address is not a mention');
+        $this->assertSame([], Chat_store::mentioned('@Johanna Maquirangan', [4], $here), 'a longer word is not the name');
+        $this->assertSame([], Chat_store::mentioned('Hi Johanna', [4], $here), 'picked, then the "@Name" was deleted');
+        // sent: kept with the name of then, in the live event of the conversation's people
+        $sent = $chat->send($thread, 1, '<b>@Johanna Maquirang</b> at @Rosemarie Saba, bilang tayo', '2026-10-25 08:01:00', [], [], [4, 3, 2, 99]);
+        $this->assertIsArray($sent);
+        $this->assertSame([3 => 'Rosemarie Saba', 4 => 'Johanna Maquirang'], $chat->messages((int) $thread['thread_id'])[0]['people']);
+        $payload = json_decode((string) $this->db->value("SELECT payload FROM {rpos_events} WHERE person_id = 4 AND type = 'chat' ORDER BY event_id DESC LIMIT 1"), true);
+        $this->assertSame([4, 3], $payload['mentioned'], 'in the order picked');
+        // the list marks the conversation for the one named, until they read it
+        $branch = static fn (array $list): array => array_values(array_filter($list, static fn (array $c): bool => $c['key'] === 'b1'))[0];
+        $this->assertTrue($branch($chat->list(4))['mentioned']);
+        $this->assertFalse($branch($chat->list(2))['mentioned'], 'Company Admin was not named');
+        $chat->read_up_to((int) $thread['thread_id'], 4, $sent['message_id']);
+        $this->assertFalse($branch($chat->list(4))['mentioned']);
+        // the text: escaped, the names marked (the reader's own stronger), each a name with a card (#73)
+        $html = Chat_view::body('<b>@Johanna Maquirang</b> at @Rosemarie Saba', [3 => 'Rosemarie Saba', 4 => 'Johanna Maquirang'], 4);
+        $this->assertSame('&lt;b&gt;<span class="rpos-chat-at is-me" data-rpos-person="4">@Johanna Maquirang</span>&lt;/b&gt; at <span class="rpos-chat-at" data-rpos-person="3">@Rosemarie Saba</span>', $html);
+        $this->assertSame('@Ana', Chat_view::body('@Ana', []));
+        // an employee deleted is no one's to mention; the retention takes the mentions with their message
+        $this->db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = 3');
+        $this->assertArrayNotHasKey(3, $chat->mentionable($thread, 1));
+        $this->assertSame(1, $chat->expire('2026-12-01 00:00:00', new Chat_files(sys_get_temp_dir() . '/rpos-none'), 0));
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_chat_people}'));
     }
 
     public function testTheTextingModuleIsOffEveryMenu(): void

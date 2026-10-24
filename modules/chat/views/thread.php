@@ -3,7 +3,7 @@
  * One conversation: its head (on a phone, the way back to the list), the messages (the latest 30, the earlier ones on
  * request), and the box to write in (Enter sends, Shift+Enter starts a new line). rpos-chat.js adds live messages
  * at the end and keeps the view at the bottom while the person is there.
- * $thread, $title, $count, $messages, $more, $me, $key
+ * $thread, $title, $count, $messages, $more, $me, $key, $mentionable (who "@" finds here: id => name, #69)
  */
 require_once __DIR__ . '/../lib/Chat_view.php';
 require_once __DIR__ . '/../lib/Chat_files.php';
@@ -41,7 +41,9 @@ $previous = null;
       data-ext="<?php echo rpos_e(implode(',', array_keys(Chat_files::TYPES))); ?>" data-max-bytes="<?php echo Chat_files::MAX_BYTES; ?>" data-max-files="<?php echo Chat_files::MAX_FILES; ?>"
       data-msg-type="<?php echo rpos_t('rpos_chat_file_type'); ?>" data-msg-size="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_file_too_big', '10 MB')); ?>"
       data-msg-count="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_file_count', (string) Chat_files::MAX_FILES)); ?>" data-msg-remove="<?php echo rpos_t('rpos_chat_remove_file'); ?>"
-      data-mention-url="<?php echo rpos_e(rpos_url('chat/mention')); ?>" data-msg-mentions="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_mention_count', (string) Chat_mentions::MAX)); ?>">
+      data-mention-url="<?php echo rpos_e(rpos_url('chat/mention')); ?>" data-msg-mentions="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_mention_count', (string) Chat_mentions::MAX)); ?>"
+      data-people="<?php echo rpos_e(json_encode(array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($mentionable ?? []), array_values($mentionable ?? [])), JSON_UNESCAPED_UNICODE)); ?>"
+      data-people-group="<?php echo rpos_t('rpos_chat_people_group'); ?>" data-people-none="<?php echo rpos_t('rpos_chat_at_none'); ?>">
     <div class="rpos-chat-mention" data-rpos-chat-mention role="listbox" hidden data-none="<?php echo rpos_t('rpos_chat_mention_none'); ?>" data-hint="<?php echo rpos_t(array_filter($can) ? 'rpos_chat_mention_hint' : 'rpos_chat_mention_nothing'); ?>"></div>
     <div class="rpos-chat-progress" data-rpos-chat-progress hidden><span></span></div>
     <div class="rpos-chat-tray" data-rpos-chat-tray hidden></div>
@@ -52,6 +54,9 @@ $previous = null;
         <span class="tw-sr-only"><?php echo rpos_t('rpos_chat_attach'); ?></span>
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
     </label>
+    <?php if (($mentionable ?? []) !== []) : ?>
+    <button type="button" class="rpos-chat-hash rpos-chat-at-btn" data-rpos-chat-at title="<?php echo rpos_t('rpos_chat_at'); ?>" aria-label="<?php echo rpos_t('rpos_chat_at'); ?>">@</button>
+    <?php endif; ?>
     <?php if (array_filter($can)) : ?>
     <button type="button" class="rpos-chat-hash" data-rpos-chat-hash title="<?php echo rpos_t('rpos_chat_mention'); ?>" aria-label="<?php echo rpos_t('rpos_chat_mention'); ?>">#</button>
     <?php endif; ?>

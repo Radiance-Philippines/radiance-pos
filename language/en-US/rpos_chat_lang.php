@@ -62,3 +62,9 @@ $lang["rpos_chat_person_sales_today"] = "Sales today";
 $lang["rpos_chat_person_sales"] = "%1 transactions";
 $lang["rpos_chat_person_one_sale"] = "1 transaction";
 $lang["rpos_chat_person_message"] = "Send message";
+// people mentions (owner, 2026-10-25: "add people mentions", #69): "@" then a name, of the conversation's people
+$lang["rpos_chat_at"] = "Mention a person";
+$lang["rpos_chat_people_group"] = "People";
+$lang["rpos_chat_at_none"] = "No one by that name in this conversation.";
+$lang["rpos_chat_mentioned_you"] = "%1 mentioned you";
+$lang["rpos_chat_mentioned_mark"] = "You were mentioned";
