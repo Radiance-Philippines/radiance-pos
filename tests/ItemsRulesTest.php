@@ -50,7 +50,7 @@ final class ItemsRulesTest extends TestCase
         $this->assertSame(650, $r['item']['unit_price']);
         $this->assertSame(500, $r['item']['reorder_level']);
         $this->assertSame(1000, $r['item']['receiving_quantity']);
-        $this->assertSame([1 => 2750, 2 => 0], $r['quantities']);
+        $this->assertSame([1 => 0, 2 => 0], $r['quantities'], 'a new item starts at 0: its stock comes from Receiving or Update Inventory');
         $this->assertNull($r['item']['item_number'], 'no barcode is NULL (the "Empty Barcode" filter finds it)');
         $this->assertNull($r['item']['supplier_id']);
         $this->assertSame(1, $r['item']['tax_category_id']);
@@ -68,8 +68,6 @@ final class ItemsRulesTest extends TestCase
             'no wholesale price' => [['cost_price' => ''], 'cost_price', 'items_cost_price_required'],
             'wholesale not a number' => [['cost_price' => '4.75abc'], 'cost_price', 'items_cost_price_number'],
             'retail with three decimals (never rounded)' => [['unit_price' => '6.505'], 'unit_price', 'items_unit_price_number'],
-            'a quantity with four decimals' => [['quantity_2' => '1.0005'], 'quantity_2', 'items_quantity_number'],
-            'no quantity' => [['quantity_1' => ''], 'quantity_1', 'items_quantity_required'],
             'no receiving quantity' => [['receiving_quantity' => ''], 'receiving_quantity', 'items_quantity_required'],
             'reorder level not a number' => [['reorder_level' => 'x'], 'reorder_level', 'items_reorder_level_number'],
             'a supplier that does not exist' => [['supplier_id' => '99'], 'supplier_id', 'items_error_adding_updating'],
@@ -89,6 +87,16 @@ final class ItemsRulesTest extends TestCase
     {
         $this->assertSame(1000, Item_rules::parse_item($this->post(['receiving_quantity' => '0']), $this->context())['item']['receiving_quantity']);
         $this->assertSame(2500, Item_rules::parse_item($this->post(['receiving_quantity' => '2.5']), $this->context())['item']['receiving_quantity']);
+    }
+
+    /** owner, 2026-10-24: "pls remove quantity updates on edit items" / "quantity can only be updated on recieving or on the dedicated update stock modal" */
+    public function test_the_item_form_never_changes_the_stock(): void
+    {
+        $context = $this->context(['current_quantities' => [1 => 12000, 2 => 3500]]);
+        $r = Item_rules::parse_item($this->post(['quantity_1' => '999', 'quantity_2' => 'abc']), $context);
+        $this->assertSame([], $r['errors'], 'posted quantities are not even read');
+        $this->assertSame([1 => 12000, 2 => 3500], $r['quantities']);
+        $this->assertSame([], Item_rules::quantity_changes([1 => 12000, 2 => 3500], $r['quantities'], false), 'so an edit writes no inventory row');
     }
 
     public function test_a_temporary_item_has_no_stock(): void

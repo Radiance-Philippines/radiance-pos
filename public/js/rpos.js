@@ -69,9 +69,16 @@
         var text = String(input.value || '').replace(/[,\s]/g, '');
         var num = parseFloat(text);
         if (isNaN(num)) { num = 0; }
-        var sign = num < 0 || /^-/.test(text) ? -1 : 1;
         var places = (text.split('.')[1] || '').length;
-        var size = Math.max(1, Math.round((Math.abs(num) + by) * Math.pow(10, places)) / Math.pow(10, places));
+        var round = function (v) { return Math.round(v * Math.pow(10, places)) / Math.pow(10, places); };
+        if (input.getAttribute('data-rpos-stepper') === 'delta') {
+            // an amount to add or (below 0) to take away: plain steps, through 0 (Update Inventory)
+            input.value = round(num + by).toFixed(places);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            return;
+        }
+        var sign = num < 0 || /^-/.test(text) ? -1 : 1;
+        var size = Math.max(1, round(Math.abs(num) + by));
         input.value = (sign * size).toFixed(places);
         clearTimeout(timers.get(input));
         timers.set(input, setTimeout(function () {
@@ -81,7 +88,7 @@
     document.addEventListener('click', function (e) {
         var btn = e.target.closest && e.target.closest('[data-rpos-step]');
         if (!btn) { return; }
-        var input = btn.parentNode.querySelector('[data-rpos-stepper]');
+        var input = btn.hasAttribute('data-rpos-step-for') ? document.querySelector(btn.getAttribute('data-rpos-step-for')) : btn.parentNode.querySelector('[data-rpos-stepper]');
         if (!input || input.disabled) { return; }
         e.preventDefault();
         step(input, parseInt(btn.getAttribute('data-rpos-step'), 10) || 0);
@@ -90,5 +97,31 @@
         if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !e.target.matches || !e.target.matches('[data-rpos-stepper]')) { return; }
         e.preventDefault();
         step(e.target, e.key === 'ArrowUp' ? 1 : -1);
+    });
+
+    // Update Inventory: the quantity it will be, as the amount is typed or stepped (the location's quantity + it)
+    var newTotal = function (input) {
+        var out = document.querySelector(input.getAttribute('data-rpos-new-total'));
+        var form = input.form;
+        var select = form && form.querySelector('[data-rpos-quantities]');
+        if (!out || !select) { return; }
+        var map = {};
+        try { map = JSON.parse(select.getAttribute('data-rpos-quantities') || '{}'); } catch (err) { map = {}; }
+        var now = parseFloat(String(map[select.value] || '0').replace(/[,\s]/g, '')) || 0;
+        var text = String(input.value || '').replace(/[,\s]/g, '');
+        var add = parseFloat(text);
+        if (text === '' || isNaN(add)) { out.textContent = ''; return; }
+        var places = Math.max((text.split('.')[1] || '').length, (String(map[select.value] || '').split('.')[1] || '').length);
+        out.textContent = (out.getAttribute('data-label') || '%1').replace('%1', (now + add).toFixed(places));
+        out.classList.toggle('is-negative', now + add < 0);
+    };
+    document.addEventListener('input', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-new-total]')) { newTotal(e.target); }
+    });
+    document.addEventListener('change', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-quantities]')) {
+            var input = e.target.form && e.target.form.querySelector('[data-rpos-new-total]');
+            if (input) { setTimeout(function () { newTotal(input); }, 0); }
+        }
     });
 })();

@@ -173,15 +173,12 @@ final class Item_rules
             }
         }
 
+        // the stock is not the item form's (owner, 2026-10-24: "pls remove quantity updates on edit items", "quantity can
+        // only be updated on recieving or on the dedicated update stock modal"): what is posted is ignored, an item keeps
+        // its quantities and a new one starts at 0 everywhere (its first inventory row puts it on the lists)
         $quantities = [];
         foreach ($context['locations'] as $location_id => $location_name) {
-            $field = 'quantity_' . $location_id;
-            $quantity = self::amount($text($field), 3, true);
-            if ($quantity === null) {
-                $errors[$field] = trim($text($field)) === '' ? 'items_quantity_required' : 'items_quantity_number';
-                $quantity = $context['current_quantities'][$location_id] ?? 0;
-            }
-            $quantities[(int) $location_id] = $item_type === self::ITEM_TEMP ? 0 : $quantity;
+            $quantities[(int) $location_id] = $item_type === self::ITEM_TEMP ? 0 : (int) ($context['current_quantities'][$location_id] ?? 0);
         }
 
         return ['item' => $item, 'quantities' => $quantities, 'taxes' => $taxes, 'errors' => $errors];
