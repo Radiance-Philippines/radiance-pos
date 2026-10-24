@@ -17,6 +17,7 @@ require_once __DIR__ . '/../modules/reports/Report_format.php';
 require_once __DIR__ . '/../modules/reports/Report_snapshot.php';
 require_once __DIR__ . '/../modules/reports/Report_table.php';
 require_once __DIR__ . '/../modules/reports/Report_export.php';
+require_once __DIR__ . '/../modules/reports/Report_dashboard.php';
 require_once __DIR__ . '/../modules/reports/Report_page.php';
 
 /** The shop file as modules/db's Db reads it ({table} names, no prefix in a shop file) */
@@ -231,17 +232,23 @@ final class ReportsPageTest extends TestCase
 
     public function testChartPage(): void
     {
+        // a graphical report is a dashboard (owner, 2026-10-25: "all graphical reports.", "not just donut"): its totals
+        // first, then its charts drawn on the server, and the same report as a table a link away; no Chartist
         $html = $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
-        // the chart's box, holding its skeleton (bars on a baseline for a line chart) until Chartist draws it
-        $this->assertStringContainsString('<div class="ct-chart" id="chart1" data-rpos-report-chart><div class="rpos-skeleton-chart rpos-skeleton-chart-bar" aria-hidden="true">', $html);
         $this->assertStringContainsString('id="chart_report_summary"', $html);
-        preg_match('#<script type="application/json" id="rpos-report-chart">(.*?)</script>#', $html, $m);
-        $chart = json_decode($m[1], true);
-        $this->assertSame('line', $chart['type']);
-        $this->assertSame(['03/01/2025', '03/02/2025'], $chart['labels']);
-        $this->assertSame(['Revenue', 'Date', true, '₱'], [$chart['y_title'], $chart['x_title'], $chart['currency'], $chart['symbol']]);
-        $this->assertStringContainsString('js/lib/chartist.min.js', $html);
+        $this->assertLessThan(strpos($html, 'data-rpos-report-dashboard'), strpos($html, 'id="chart_report_summary"'), 'the totals above the charts');
+        foreach (['Sales and profit', 'Transactions', 'Average sale', 'Average by day of the week', 'Best days'] as $title) {
+            $this->assertStringContainsString('<h3>' . $title . '</h3>', $html);
+        }
+        $this->assertStringContainsString('class="rpos-rc-trend"', $html);
+        $this->assertStringContainsString('href="' . rpos_url('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0') . '"', $html);
+        $this->assertStringNotContainsString('chartist', $html);
+        $this->assertStringNotContainsString('id="rpos-report-chart"', $html);
         $this->assertStringNotContainsString('data-rpos-report-grid', $html);
+        // nothing in the range: says so, no empty charts
+        $none = $this->page('graphical_summary_categories')->html(['2020-01-01', '2020-01-02', 'complete', 'all', '0']);
+        $this->assertStringContainsString('<div class="rpos-rd-empty">', $none);
+        $this->assertStringNotContainsString('rpos-rd-card', $none);
     }
 
     public function testInventoryAndTheLocationsAPersonHolds(): void

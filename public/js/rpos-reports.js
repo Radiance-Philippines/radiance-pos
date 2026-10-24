@@ -9,7 +9,8 @@
  * - a detailed report's + / - opens a row's lines; the lines sort with a click on their head;
  * - Print and the Export menu's PDF open the whole table to print; a sale or receiving saved (or deleted) from the
  *   report reloads the report's rows from the engine;
- * - the charts: Chartist with RadOSPOS's options for its line, bar, horizontal bar and pie charts.
+ * - the graphical reports: dashboards drawn on the server (Report_dashboard, Report_charts); here only the tip of a
+ *   hovered or tapped mark.
  * modules/table (public/js/rpos-table.js) gives the dropdowns, the column chooser, the date range and the CSV-style
  * export links.
  */
@@ -269,120 +270,58 @@
         if (event.target && event.target.closest && event.target.closest('[data-rpos-report-table]')) { fit(); }
     });
 
-    // ---------------------------------------------------------------- charts (views/reports/graphs/*.php)
-    var chartBox = function () { return $('chart1'); };
-
-    // manage_tables.js: a chart with many points scrolls inside its own box; each label gets room to read flat
-    var chartWidth = function (count, per) {
-        var box = chartBox();
-        return Math.max(box ? box.clientWidth : 0, count * (per || 84)) + 'px';
+    // ---------------------------------------------------------------- the dashboards' tips (Report_charts)
+    // a mark's words ([data-rpos-tip]) beside the pointer on a mouse, under the finger on a tap; the mark and the
+    // legend line of the same words light up together (a donut part and its legend line)
+    var tip = null;
+    var hot = [];
+    var hideTip = function () {
+        if (tip) { tip.hidden = true; }
+        each(hot, function (el) { el.classList.remove('is-hot'); });
+        hot = [];
     };
-    var chartHeight = function (count, per) {
-        var box = chartBox();
-        return Math.max(box ? box.clientHeight : 0, count * (per || 34)) + 'px';
-    };
-    window.radiance_chart_width = chartWidth;
-    window.radiance_chart_height = chartHeight;
-
-    var fitChart = function () {
-        var box = chartBox();
-        if (!box) { return; }
-        box.style.height = (reportHeight(box, $('chart_report_summary'), 280) || 320) + 'px';
-    };
-
-    var drawChart = function () {
-        var box = chartBox();
-        var source = $('rpos-report-chart');
-        if (!box || !source || !window.Chartist) { return; }
-        var c = JSON.parse(source.textContent || '{}');
-        var money = function (value) { return c.currency ? c.symbol + value : value; };
-        // Chartist writes axis labels and the tooltip plugin its text as HTML (RadOSPOS's xss_clean ran before them):
-        // an item named "<img onerror=...>" must stay text. Pie slice labels are SVG text and stay as they are.
-        var esc = function (text) {
-            return String(text == null ? '' : text).replace(/[&<>"']/g, function (ch) {
-                return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-            });
-        };
-        c.series = (c.series || []).map(function (point) {
-            return point && typeof point === 'object' ? { meta: esc(point.meta), value: point.value } : point;
-        });
-        if (c.type !== 'pie') { c.labels = (c.labels || []).map(esc); }
-        var titles = function () {
-            return Chartist.plugins.ctAxisTitle({
-                axisX: { axisTitle: c.x_title, axisClass: 'ct-axis-title', offset: { x: 0, y: 58 }, textAnchor: 'middle' },
-                axisY: { axisTitle: c.y_title, axisClass: 'ct-axis-title', offset: { x: 0, y: 0 }, textAnchor: 'middle', flipTitle: false }
-            });
-        };
-        var chart;
-        if (c.type === 'line') {
-            chart = new Chartist.Line('#chart1', { labels: c.labels, series: [{ name: c.y_title, data: c.series }] }, {
-                width: chartWidth(c.labels.length),
-                height: '100%',
-                showPoint: true,
-                lineSmooth: false,
-                chartPadding: { top: 24, right: 24, bottom: 28 },
-                axisX: { offset: 36, position: 'end', labelOffset: { x: 0, y: 6 } },
-                axisY: { offset: 80, labelOffset: { x: -20, y: 0 }, labelInterpolationFnc: money },
-                plugins: [
-                    titles(),
-                    Chartist.plugins.ctPointLabels({ textAnchor: 'middle', labelInterpolationFnc: money }),
-                    Chartist.plugins.tooltip({ pointClass: 'ct-tooltip-point', transformTooltipTextFnc: money })
-                ]
-            }, [['screen and (min-width: 640px)', { height: '100%' }]]);
-            chart.on('draw', function (data) {
-                if (data.type === 'point') {
-                    data.element.replace(new Chartist.Svg('circle', { cx: [data.x], cy: [data.y], r: [5], 'ct:value': data.value.y, 'ct:meta': data.meta, 'class': 'ct-tooltip-point' }, 'ct-area'));
-                }
-            });
-        } else if (c.type === 'bar') {
-            new Chartist.Bar('#chart1', { labels: c.labels, series: [{ name: c.y_title, data: c.series }] }, {
-                width: chartWidth(c.labels.length),
-                height: '100%',
-                chartPadding: { top: 24, right: 24, bottom: 28 },
-                axisX: { offset: 36, position: 'end' },
-                axisY: { offset: 60, labelInterpolationFnc: money },
-                plugins: [titles(), Chartist.plugins.ctBarLabels(), Chartist.plugins.ctPointLabels({ textAnchor: 'middle' })]
-            }, [['screen and (min-width: 640px)', { height: '100%' }]]);
-        } else if (c.type === 'hbar') {
-            new Chartist.Bar('#chart1', { labels: c.labels, series: [{ name: c.y_title, data: c.series }] }, {
-                width: '100%',
-                height: chartHeight(c.labels.length),
-                chartPadding: { top: 24, right: 32, bottom: 28 },
-                horizontalBars: true,
-                axisX: { offset: 36, position: 'end', labelInterpolationFnc: money },
-                axisY: { offset: 120 },
-                plugins: [titles(), Chartist.plugins.ctBarLabels(), Chartist.plugins.ctPointLabels({ textAnchor: 'middle' })]
-            }, [['screen and (min-width: 640px)', { height: chartHeight(c.labels.length) }]]);
-        } else {
-            chart = new Chartist.Pie('#chart1', { labels: c.labels, series: c.series }, {
-                width: '100%',
-                height: '100%',
-                chartPadding: { top: 20, bottom: 100 },
-                labelPosition: 'outside',
-                labelDirection: 'explode',
-                plugins: [Chartist.plugins.tooltip({ transformTooltipTextFnc: money })]
-            }, [['screen and (min-width: 640px)', { height: '100%', chartPadding: { top: 20, bottom: 20 } }]]);
-            // RadOSPOS: a random colour per slice (Chartist has 15)
-            chart.on('draw', function (data) {
-                if (data.type === 'slice') {
-                    var r = Math.floor(Math.random() * 256), g = Math.floor(Math.random() * 256), b = Math.floor(Math.random() * 256);
-                    data.element.attr({ style: 'fill: #' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1) });
-                }
+    var showTip = function (el, x, y) {
+        var words = el.getAttribute('data-rpos-tip');
+        if (!words) { return; }
+        if (!tip) {
+            tip = document.createElement('div');
+            tip.className = 'rpos-rc-tip';
+            tip.setAttribute('role', 'status');
+            (document.getElementById('ospos') || document.body).appendChild(tip);
+        }
+        hideTip();
+        tip.textContent = words;
+        tip.hidden = false;
+        var board = el.closest('[data-rpos-report-dashboard]');
+        if (board) {
+            each(board.querySelectorAll('[data-rpos-tip]'), function (m) {
+                if (m.getAttribute('data-rpos-tip') === words) { m.classList.add('is-hot'); hot.push(m); }
             });
         }
+        var w = tip.offsetWidth;
+        var h = tip.offsetHeight;
+        var left = Math.min(Math.max(8, x + 14), window.innerWidth - w - 8);
+        var top = y - h - 14 < 8 ? y + 18 : y - h - 14;
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
     };
+    var tipTarget = function (e) { return e.target.closest ? e.target.closest('[data-rpos-report-dashboard] [data-rpos-tip]') : null; };
+    document.addEventListener('mousemove', function (e) {
+        var el = tipTarget(e);
+        if (el) { showTip(el, e.clientX, e.clientY); } else if (tip && !tip.hidden) { hideTip(); }
+    });
+    document.addEventListener('click', function (e) {
+        var el = tipTarget(e);
+        if (!el) { hideTip(); return; }
+        var r = el.getBoundingClientRect();
+        showTip(el, e.clientX || r.left + r.width / 2, e.clientY || r.top);
+    });
+    window.addEventListener('scroll', hideTip, { passive: true });
 
     var init = function () {
         fit();
-        if (chartBox()) {
-            fitChart();
-            try { drawChart(); } finally {
-                // its skeleton (Report_page::chart_skeleton) goes; it shows again while other filters load
-                chartBox().classList.add('is-drawn');
-            }
-        }
     };
-    window.addEventListener('resize', function () { fit(); fitChart(); });
+    window.addEventListener('resize', fit);
     if (PHONE.addEventListener) { PHONE.addEventListener('change', fit); }
     window.addEventListener('load', fit);
     if (document.readyState === 'loading') {

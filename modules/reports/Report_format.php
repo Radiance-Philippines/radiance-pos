@@ -24,6 +24,12 @@ final class Report_format
         return new self($config);
     }
 
+    /** The shop's currency symbol (the dashboards' axis amounts, Report_dashboard) */
+    public function symbol(): string
+    {
+        return (string) ($this->config['currency_symbol'] ?? '₱');
+    }
+
     private function grouping(): bool
     {
         $separator = (string) ($this->config['thousands_separator'] ?? '1');

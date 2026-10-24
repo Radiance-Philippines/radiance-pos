@@ -8,6 +8,7 @@ require_once __DIR__ . '/Report_format.php';
 require_once __DIR__ . '/Report_snapshot.php';
 require_once __DIR__ . '/Report_table.php';
 require_once __DIR__ . '/Report_export.php';
+require_once __DIR__ . '/Report_dashboard.php';
 require_once __DIR__ . '/Report_page.php';
 
 use Radiance\AppConfig;
