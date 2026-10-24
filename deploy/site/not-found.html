@@ -1,0 +1,102 @@
+<!doctype html>
+<!--
+  posv3.radianceph.com's own Not found page (owner: "pls use a different not found page", #60), in place of
+  Hostinger's. The site root serves it for every address that is not a shop (deploy/site/htaccess, ErrorDocument);
+  inside a shop, modules/templates/views/error_404.php shows the same page with a way back to the shop.
+  Self-contained: no file it needs can itself be missing.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Not found · Radiance POS</title>
+<style>
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:"Source Sans 3","Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;color:#0f172a;background:#f6f8fb;background-image:radial-gradient(60rem 30rem at 50% -10rem,#e8f1fb 0,rgba(232,241,251,0) 70%),radial-gradient(40rem 24rem at 100% 110%,#fff3e2 0,rgba(255,243,226,0) 70%);display:flex;flex-direction:column;min-height:100vh;-webkit-font-smoothing:antialiased}
+main{flex:1;display:flex;align-items:center;justify-content:center;padding:2rem 1rem}
+.nf-card{width:100%;max-width:34rem;background:#fff;border:1px solid #e2e8f0;border-radius:1.25rem;box-shadow:0 1px 2px rgba(15,23,42,.04),0 12px 32px -12px rgba(15,23,42,.12);padding:2.25rem 2rem 2rem;text-align:center}
+.nf-brand{display:inline-flex;align-items:center;gap:.6rem;text-decoration:none;color:#0f172a}
+.nf-brand svg{width:2rem;height:2rem;flex:none}
+.nf-brand span{display:flex;flex-direction:column;text-align:left;line-height:1.1}
+.nf-brand b{font-size:.95rem;font-weight:700;letter-spacing:-.01em}
+.nf-brand small{font-size:.75rem;color:#64748b}
+.nf-sun{display:block;width:5.5rem;height:5.5rem;margin:1.75rem auto .5rem;animation:nf-float 6s ease-in-out infinite}
+@keyframes nf-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media (prefers-reduced-motion:reduce){.nf-sun{animation:none}}
+.nf-code{margin:0;font-size:.8rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#0369a1}
+h1{margin:.4rem 0 0;font-size:1.6rem;line-height:1.2;letter-spacing:-.02em}
+.nf-tl{margin:.35rem 0 0;font-size:1.05rem;color:#475569;font-weight:600}
+.nf-text{margin:1.1rem 0 0;color:#334155;font-size:.98rem;line-height:1.55}
+.nf-text+.nf-text{margin-top:.5rem;color:#64748b}
+.nf-example{display:inline-block;margin-top:.15rem;padding:.1rem .45rem;border-radius:.4rem;background:#f1f5f9;color:#0f172a;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.85em;word-break:break-all}
+.nf-asked{margin:1rem 0 0;font-size:.8rem;color:#94a3b8;word-break:break-all}
+.nf-actions{display:flex;flex-wrap:wrap;gap:.6rem;justify-content:center;margin-top:1.6rem}
+.nf-btn{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;min-height:2.75rem;padding:.6rem 1.15rem;border-radius:.7rem;font-weight:600;font-size:.95rem;text-decoration:none;line-height:1.15;transition:background-color .15s,box-shadow .15s,transform .15s}
+.nf-btn:focus-visible{outline:3px solid #7dd3fc;outline-offset:2px}
+.nf-primary{background:#0369a1;color:#fff;box-shadow:0 6px 16px -8px rgba(3,105,161,.7)}
+.nf-primary:hover{background:#075985;transform:translateY(-1px)}
+.nf-secondary{background:#fff;color:#0f172a;border:1px solid #cbd5e1}
+.nf-secondary:hover{background:#f8fafc}
+.nf-btn small{display:block;font-weight:500;font-size:.75rem;opacity:.85}
+.nf-btn span{display:flex;flex-direction:column;align-items:flex-start;text-align:left}
+footer{padding:1.25rem 1rem 1.5rem;text-align:center;font-size:.8rem;color:#94a3b8}
+@media (max-width:30rem){.nf-card{padding:1.75rem 1.25rem 1.5rem;border-radius:1rem}h1{font-size:1.4rem}.nf-actions{flex-direction:column}.nf-btn{width:100%}}
+</style>
+</head>
+<body>
+<main>
+  <div class="nf-card">
+    <a class="nf-brand" href="https://radianceph.com/" aria-label="Radiance Innovation Centers in the Philippines">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="nf-beam" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F38A35"/><stop offset="1" stop-color="#F38A35" stop-opacity="0.35"/></linearGradient></defs><path fill="#0f172a" fill-rule="evenodd" d="M5 4.3A1.3 1.3 0 0 1 6.3 3h10.5a7.6 7.6 0 0 1 0 15.2h-6.6v9.5A1.3 1.3 0 0 1 8.9 29H6.3A1.3 1.3 0 0 1 5 27.7zm5.2 3.6v5.4h6.6a2.7 2.7 0 0 0 0-5.4z"/><path d="M12.6 18.2h3.9L29.5 29H18.2z" fill="url(#nf-beam)"/></svg>
+      <span><b>Radiance Innovation Centers</b><small>in the Philippines</small></span>
+    </a>
+
+    <svg class="nf-sun" viewBox="0 0 80 80" aria-hidden="true">
+      <defs>
+        <radialGradient id="nf-sh"><stop offset="0" stop-color="#FFAE63" stop-opacity="0.55"/><stop offset="1" stop-color="#FFAE63" stop-opacity="0"/></radialGradient>
+        <radialGradient id="nf-sc" cx="0.38" cy="0.34" r="0.75"><stop offset="0" stop-color="#FFFBEF"/><stop offset="0.45" stop-color="#FFD789"/><stop offset="1" stop-color="#F59A3E"/></radialGradient>
+        <linearGradient id="nf-sr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE2A8" stop-opacity="0"/><stop offset="0.5" stop-color="#FFD38A"/><stop offset="1" stop-color="#FFE2A8" stop-opacity="0"/></linearGradient>
+      </defs>
+      <circle cx="40" cy="40" r="39" fill="url(#nf-sh)"/>
+      <path d="M40 3 L42.6 37.4 L77 40 L42.6 42.6 L40 77 L37.4 42.6 L3 40 L37.4 37.4 Z" fill="url(#nf-sr)"/>
+      <path d="M40 14 L41.6 38.4 L66 40 L41.6 41.6 L40 66 L38.4 41.6 L14 40 L38.4 38.4 Z" fill="#FFE7B8" opacity="0.8" transform="rotate(45 40 40)"/>
+      <circle cx="40" cy="40" r="18" fill="url(#nf-sc)"/>
+      <ellipse cx="33.2" cy="38.2" rx="2.7" ry="3.6" fill="#0C1D38"/>
+      <ellipse cx="46.8" cy="38.2" rx="2.7" ry="3.6" fill="#0C1D38"/>
+      <circle cx="34.1" cy="36.8" r="0.95" fill="#fff"/>
+      <circle cx="47.7" cy="36.8" r="0.95" fill="#fff"/>
+      <ellipse cx="29.4" cy="44.2" rx="2.7" ry="1.7" fill="#FF7E8A" opacity="0.45"/>
+      <ellipse cx="50.6" cy="44.2" rx="2.7" ry="1.7" fill="#FF7E8A" opacity="0.45"/>
+      <path d="M35.6 45.2 Q40 48.8 44.4 45.2" fill="none" stroke="#0C1D38" stroke-width="1.8" stroke-linecap="round"/>
+    </svg>
+
+    <p class="nf-code">Not found · 404</p>
+    <h1>We can't find this page.</h1>
+    <p class="nf-tl" lang="tl">Hindi namin makita ang pahinang ito.</p>
+
+    <p class="nf-text">Please check the shop's address. It looks like<br><span class="nf-example">posv3.radianceph.com/your-shop/</span></p>
+    <p class="nf-text" lang="tl">Pakisuri ang address ng tindahan. Ganito ang itsura nito: <span class="nf-example">posv3.radianceph.com/inyong-tindahan/</span></p>
+    <p class="nf-asked" id="nf-asked" hidden></p>
+
+    <div class="nf-actions">
+      <!--primary--><a class="nf-btn nf-primary" href="https://radianceph.com/"><span>Go to radianceph.com<small lang="tl">Pumunta sa radianceph.com</small></span></a><!--/primary-->
+      <a class="nf-btn nf-secondary" href="mailto:support@radianceph.com"><span>Ask us for help<small lang="tl">Humingi ng tulong</small></span></a>
+    </div>
+  </div>
+</main>
+<footer>© Radiance Innovation Centers in the Philippines</footer>
+<script>
+(function () {
+  // the address that was asked for, as plain text
+  var p = document.getElementById('nf-asked');
+  var path = window.location.pathname;
+  if (p && path && path !== '/' && path.length < 200) {
+    p.textContent = 'You opened ' + window.location.host + path;
+    p.hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

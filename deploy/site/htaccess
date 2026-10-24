@@ -1,0 +1,10 @@
+# posv3.radianceph.com, the site root (radiance-pos deploy/site.sh installs this as public_html/.htaccess).
+# Every address that is not a shop gets our own Not found page instead of Hostinger's (#60). The shops' own folders
+# send every address that is not a file to the shop (deploy/tenant.htaccess), so this does not change them.
+ErrorDocument 404 /not-found.html
+<Files "not-found.html">
+    # never kept by the CDN: an address that is not a shop today may be a new shop in a minute (the admin's New shop)
+    <IfModule mod_headers.c>
+        Header always set Cache-Control "no-store"
+    </IfModule>
+</Files>
