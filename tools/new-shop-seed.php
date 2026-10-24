@@ -1,0 +1,78 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/*
+ * tools/new-shop-seed.php: writes deploy/new-shop-seed.sql, the rows a new shop starts with (tools/new-shop.php), from
+ * a shop file made of OSPOS's own install. Nothing in it is typed by hand. To make it again:
+ *
+ *   1. a new MySQL database with RadOSPOS's install in its order (RadOSPOS README "Add a new client"):
+ *      database/master.sql, database/3.4.3.sql, database/3.5.1.sql;
+ *   2. php tools/import-ospos.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
+ *   3. php tools/new-shop-seed.php <seed.sqlite> > deploy/new-shop-seed.sql
+ *
+ * Every table's rows in rowid order, then the AUTOINCREMENT counters. Left out: sessions (OSPOS's install carries
+ * old sign-in sessions; radiance-pos keeps its sessions in files) and rpos_migrations (tools/new-shop.php records them).
+ */
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence'];
+
+function rpos_seed_value(mixed $v): string
+{
+    if ($v === null) {
+        return 'NULL';
+    }
+    if (is_int($v)) {
+        return (string) $v;
+    }
+
+    return "'" . str_replace("'", "''", (string) $v) . "'";
+}
+
+/** @return string the seed SQL for the shop file's rows */
+function rpos_seed_sql(PDO $db, string $source): string
+{
+    $out = ["-- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), OSPOS's own install",
+        "-- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-ospos.php). Made by",
+        "-- tools/new-shop-seed.php from $source; do not edit by hand, make it again (see that tool).", ''];
+    $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $table) {
+        if (in_array($table, RPOS_SEED_SKIP, true)) {
+            continue;
+        }
+        $st = $db->query('SELECT * FROM "' . $table . '" ORDER BY rowid');
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        if ($rows === []) {
+            continue;
+        }
+        $cols = '"' . implode('", "', array_keys($rows[0])) . '"';
+        $out[] = "-- $table: " . count($rows) . ' row(s)';
+        foreach ($rows as $row) {
+            $out[] = 'INSERT INTO "' . $table . '" (' . $cols . ') VALUES (' . implode(', ', array_map('rpos_seed_value', array_values($row))) . ');';
+        }
+        $out[] = '';
+    }
+    $out[] = '-- the AUTOINCREMENT counters, as OSPOS\'s AUTO_INCREMENT left them';
+    $out[] = 'DELETE FROM sqlite_sequence;';
+    foreach ($db->query('SELECT name, seq FROM sqlite_sequence ORDER BY name')->fetchAll(PDO::FETCH_NUM) as [$name, $seq]) {
+        if (!in_array($name, RPOS_SEED_SKIP, true)) {
+            $out[] = 'INSERT INTO sqlite_sequence (name, seq) VALUES (' . rpos_seed_value((string) $name) . ', ' . (int) $seq . ');';
+        }
+    }
+
+    return implode("\n", $out) . "\n";
+}
+
+if (realpath((string) ($_SERVER['argv'][0] ?? '')) === __FILE__) {
+    $file = (string) ($_SERVER['argv'][1] ?? '');
+    if (!is_file($file)) {
+        fwrite(STDERR, "usage: php tools/new-shop-seed.php <seed.sqlite> > deploy/new-shop-seed.sql\n");
+        exit(2);
+    }
+    $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY]);
+    echo rpos_seed_sql($db, basename($file));
+}
