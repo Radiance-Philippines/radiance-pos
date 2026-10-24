@@ -86,3 +86,8 @@
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
 	#ospos .rpos-toasts [data-notify="dismiss"] { top: 4px; right: 4px; width: 44px; height: 44px; }
 }
+
+/* Settings > Buwis: the BIR forms' settings under the receipt's (#74), with a heading and a line on what they are for */
+#ospos .rpos-config-bir { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
+#ospos .rpos-config-bir-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-config-bir-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }

@@ -68,7 +68,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir'] as $file) {
             Lang::load($file);
         }
     }

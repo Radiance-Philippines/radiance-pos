@@ -1,7 +1,8 @@
 <?php
 /*
  * The supplier form (RadOSPOS views/suppliers/form.php): company (required), category, agency, the person fields,
- * account number, tax id. Posted with HTMX into the dialog; a problem comes back as this form again.
+ * account number, tax id, then radiance-pos's BIR fields (#74). Posted with HTMX into the dialog; a problem comes back
+ * as this form again.
  */
 $v = static fn (string $field): string => rpos_e(isset($values[$field]) ? (string) $values[$field] : '');
 $row = static fn (string $field): string => 'form-group tw-form-group form-group-sm tw-form-group-sm' . (isset($errors[$field]) ? ' has-error' : '');
@@ -57,6 +58,52 @@ $category = isset($values['category']) && (string) $values['category'] !== '' ? 
                 <input type="text" name="tax_id" value="<?= $v('tax_id') ?>" id="tax_id" class="tw-input tw-input-sm">
             </div>
         </div>
+    </fieldset>
+
+    <?php /* BIR Form 2307 and the 2550Q worksheet (#74): what BIR needs to know about the supplier, kept in rpos_bir_suppliers */ ?>
+    <fieldset id="supplier_bir_info" class="rpos-supplier-bir">
+        <legend class="rpos-supplier-bir-legend"><?= rpos_t('rpos_bir_supplier_heading') ?></legend>
+        <p class="rpos-supplier-bir-help"><?= rpos_t('rpos_bir_supplier_help') ?></p>
+        <?php foreach ([
+            'bir_payee_type' => ['rpos_bir_supplier_payee_type', Supplier_rules::PAYEE_TYPES],
+            'bir_vat_status' => ['rpos_bir_supplier_vat_status', Supplier_rules::VAT_STATUSES],
+        ] as $rpos_field => [$rpos_label, $rpos_options]) : ?>
+            <div class="<?= $row($rpos_field) ?>">
+                <label for="<?= $rpos_field ?>" class="tw-form-label tw-col-3"><?= rpos_t($rpos_label) ?></label>
+                <div class="tw-col-6">
+                    <select name="<?= $rpos_field ?>" id="<?= $rpos_field ?>" class="tw-input">
+                        <?php foreach ($rpos_options as $rpos_value => $rpos_text) : ?>
+                            <option value="<?= rpos_e((string) $rpos_value) ?>"<?= (string) $rpos_value === (string) ($values[$rpos_field] ?? '') ? ' selected="selected"' : '' ?>><?= rpos_t($rpos_text) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+            </div>
+        <?php endforeach; ?>
+
+        <div class="<?= $row('bir_atc') ?>">
+            <label for="bir_atc" class="tw-form-label tw-col-3"><?= rpos_t('rpos_bir_supplier_atc') ?></label>
+            <div class="tw-col-8">
+                <select name="bir_atc" id="bir_atc" class="tw-input">
+                    <option value=""><?= rpos_t('rpos_bir_supplier_atc_none') ?></option>
+                    <?php foreach (Bir_atc::CODES as $rpos_code => $rpos_atc) : ?>
+                        <option value="<?= rpos_e($rpos_code) ?>"<?= $rpos_code === (string) ($values['bir_atc'] ?? '') ? ' selected="selected"' : '' ?>><?= rpos_e($rpos_code . ' · ' . Bir_atc::rate_text($rpos_code) . ' · ' . \Radiance\Lang::line($rpos_atc['kind']) . ' · ' . \Radiance\Lang::line($rpos_atc['payee'] === 'I' ? 'rpos_bir_payee_individual' : 'rpos_bir_payee_corporation')) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+        </div>
+
+        <?php foreach ([
+            'bir_registered_name' => ['rpos_bir_supplier_registered_name', 'tw-col-8', 'rpos_bir_supplier_registered_name_help'],
+            'bir_registered_address' => ['rpos_bir_supplier_registered_address', 'tw-col-8', 'rpos_bir_supplier_registered_address_help'],
+            'bir_zip' => ['rpos_bir_supplier_zip', 'tw-col-4', null],
+        ] as $rpos_field => [$rpos_label, $rpos_col, $rpos_help]) : ?>
+            <div class="<?= $row($rpos_field) ?>">
+                <label for="<?= $rpos_field ?>" class="tw-form-label tw-col-3"><?= rpos_t($rpos_label) ?></label>
+                <div class="<?= $rpos_col ?>">
+                    <input type="text" name="<?= $rpos_field ?>" value="<?= $v($rpos_field) ?>" id="<?= $rpos_field ?>" class="tw-input tw-input-sm"<?= $rpos_field === 'bir_zip' ? ' inputmode="numeric" maxlength="4"' : '' ?><?= $rpos_help !== null ? ' placeholder="' . rpos_t($rpos_help) . '"' : '' ?>>
+                </div>
+            </div>
+        <?php endforeach; ?>
     </fieldset>
 </form>
 </div>

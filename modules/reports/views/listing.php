@@ -3,6 +3,8 @@
  * The Reports page (RadOSPOS views/reports/listing.php, the same classes so the Radiance CSS draws it the same way):
  * Graphical Reports, Summary Reports, Detailed Reports and, with reports_inventory, Inventory Reports, each a card of
  * links (Report_catalog::listing). Tablets: two cards per row; phones: two 48 px links per row inside each card.
+ * Under Detailed Reports, the BIR card (#74, owner 2026-10-25: "add BIR Forms"): the forms this person's report grants
+ * open (Bir_catalog::listing), each a link into reports/bir.
  */
 $col = 'tw-relative tw-min-h-px tw-px-[15px] md:tw-float-left md:tw-w-1/3 tablet:tw-w-1/2';
 $links = 'tw-listgroup phone:tw-grid phone:tw-grid-cols-2 phone:[&>a]:tw-m-0 phone:[&>a]:tw-flex phone:[&>a]:tw-min-h-[48px] phone:[&>a]:tw-items-center phone:[&>a]:!tw-rounded-none phone:[&>a]:tw-border-0 phone:[&>a]:tw-border-b phone:[&>a]:tw-px-3 phone:[&>a]:tw-py-2 phone:[&>a]:tw-text-sm phone:[&>a]:tw-leading-tight phone:[&>a:nth-child(odd)]:tw-border-r';
@@ -31,6 +33,15 @@ $card = static function (string $icon, string $title_key, array $items) use ($pa
         <?php echo $card('list-alt', 'reports_detailed_reports', $groups['detailed']); ?>
         <?php if ($groups['inventory'] !== null) : ?>
             <?php echo $card('book', 'reports_inventory_reports', $groups['inventory']); ?>
+        <?php endif; ?>
+        <?php if (!empty($bir)) : ?>
+            <div class="<?php echo $panel; ?>" id="rpos-reports-bir"><div class="<?php echo $head; ?>"><h3 class="tw-card-title"><span class="glyphicon glyphicon-file">&nbsp;</span><?php echo rpos_t('rpos_bir_reports'); ?></h3></div>
+                <div class="<?php echo $links; ?>">
+                    <?php foreach ($bir as [$path, $key]) : ?>
+                        <a class="tw-listgroup-item" href="<?php echo rpos_e(rpos_url('reports/' . $path)); ?>"><?php echo rpos_t($key); ?></a>
+                    <?php endforeach; ?>
+                </div>
+            </div>
         <?php endif; ?>
     </div>
 </div>
