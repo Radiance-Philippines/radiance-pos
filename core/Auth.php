@@ -7,7 +7,8 @@ namespace Radiance;
  * - the username must belong to an employee who is not deleted;
  * - hash_version 2 is password_verify (bcrypt); hash_version 1 is the old md5, and a correct md5 password is
  *   upgraded to password_hash on the spot (hash_version 2), as OSPOS does;
- * - while the subscription is off (app_config application_status != 1) only "super" may sign in.
+ * - while the subscription is off (app_config application_status != 1) only "super" may sign in; so too while the
+ *   admin has the shop on maintenance, closed, or on a balance past its due date (core/ShopMode).
  * Fixed here (security): reCAPTCHA, when the shop turns it on, is checked BEFORE the password is accepted;
  * OSPOS signed the person in first, so a failed reCAPTCHA still left a session.
  */
@@ -17,6 +18,8 @@ final class Auth
     public const BAD_LOGIN = 'login_invalid_username_and_password';
     public const UNPAID = 'unpaid';
     public const BAD_CAPTCHA = 'login_invalid_gcaptcha';
+    /** the shop is on maintenance or closed from the admin (core/ShopMode): only "super" */
+    public const STOPPED = 'stopped';
 
     /**
      * @param object $db modules/db Db
@@ -30,6 +33,14 @@ final class Auth
             return [self::BAD_LOGIN, 0];
         }
         if (AppConfig::get('application_status', '1') != '1' && $username !== 'super') {
+            return [self::UNPAID, 0];
+        }
+        // the admin's switches (core/ShopMode): maintenance and a ban let only "super" in; so does a balance past its due
+        $mode = ShopMode::current();
+        if ($username !== 'super' && ShopMode::stop($mode) !== null) {
+            return [self::STOPPED, 0];
+        }
+        if ($username !== 'super' && ShopMode::overdue($mode, date('Y-m-d'))) {
             return [self::UNPAID, 0];
         }
         if (AppConfig::enabled('gcaptcha_enable') && ($captcha === null || !$captcha($captcha_response))) {

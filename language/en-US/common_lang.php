@@ -68,7 +68,8 @@ $lang["common_print"] = "Print";
 $lang["common_remove"] = "Remove";
 $lang["common_required"] = "Required";
 $lang["common_restore"] = "Restore";
-$lang["common_return_policy"] = "Return Policy";
+// the shops write their thank-you line, tagline or return policy here (owner, 2026-10-25: "the clients are using the return policy for their branding")
+$lang["common_return_policy"] = "Receipt footer: thank-you message, tagline or return policy";
 $lang["common_search"] = "Search";
 $lang["common_search_options"] = "Search options";
 $lang["common_searched_for"] = "Searched for";

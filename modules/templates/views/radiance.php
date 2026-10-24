@@ -173,6 +173,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         })();
         </script>
 
+        <?php $rpos_mode = \Radiance\ShopMode::current(); require __DIR__ . '/balance_bar.php'; /* an unpaid balance (core/ShopMode) */ ?>
         <?php if (!empty($rpos_linked)) : ?>
             <div class="tw-alert tw-alert-info tw-text-center radiance-linked-notice">
                 <?php echo rpos_t('rpos_radiance_linked_notice'); ?>

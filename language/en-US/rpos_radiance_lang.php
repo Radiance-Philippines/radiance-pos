@@ -13,3 +13,14 @@ $lang["rpos_radiance_linked_notice"] = "Products and receivings are now managed 
 
 // the Notice Board dialog's title, without the date and time (owner, 2026-10-25: "remove date time on the notice board header.", #66)
 $lang["rpos_notice_board_title"] = "Notice Board";
+
+// a shop's mode from the admin (owner, 2026-10-25: "allow maintenance / ban / pay balance modes"; core/ShopMode)
+$lang["rpos_mode_balance_title"] = "Unpaid balance";
+$lang["rpos_mode_balance_amount"] = "Unpaid balance %1";
+$lang["rpos_mode_balance_due"] = "Due %1.";
+$lang["rpos_mode_balance_settle"] = "Please settle it to keep using the POS.";
+$lang["rpos_mode_balance_overdue"] = "It was due %1. New sign-ins are closed until it is settled.";
+$lang["rpos_mode_balance_how"] = "How to pay";
+$lang["rpos_mode_balance_qr"] = "Payment QR";
+$lang["rpos_mode_signin_note"] = "Only Radiance can sign in right now.";
+$lang["rpos_mode_signin_stopped"] = "This shop is closed for now. Only Radiance can sign in.";

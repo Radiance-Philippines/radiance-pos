@@ -160,3 +160,21 @@ Rules that follow:
 - **Report speed** (hss, throttled laptop): 2-year Summary sales OSPOS 62 s (fails at MariaDB's default heap) → rpos-report 3.3-5.0 s live, 84 ms rolled up; 2-year Detailed sales OSPOS 2,615 s / 1.6 GB → 10.9-12.1 s. Roll-ups: nightly `deploy/rollup-all.sh`; first build of hss's 3 years 87-119 s, a quiet night 0.05 s.
 - **Report screens** (modules/reports, 2026-10-23; report CSVs lost their BOM the same day, owner: match OSPOS): every RadOSPOS report, drawn from rpos-report; on pgt 35 of 47 pages identical cell for cell, the other 12 differ only in the order of rows with EQUAL sort keys (engine id order vs MariaDB's, which itself changes between runs), payment order inside one multi-payment cell, "Showing 0 to 0" on empty reports, and the date field showing the URL's real end date. Exports saved as tableExport.<type> and byte-identical with RadOSPOS's tableExport output (JSON, XML, TXT, SQL, MS-Excel, CSV), except: no empty edit column, an empty detailed report has no row (RadOSPOS writes a row of empty cells, its message dropped with the detail column); PDF = a print view the browser saves. For the owner: Sales Taxes and Expenses reports need their own listed grants (reports_sales_taxes, reports_expenses_categories; RadOSPOS opened them with reports_taxes / reports_categories); figure columns RadOSPOS sorted as TEXT ("₱3.00" after "₱177,365.11": payments, discounts, dashboard, rating %, quantities ≥ 1,000) sort by value; report edit links only with reports_sales; column choices remembered per employee. The engine's answer is cached per person for 2 h in tenants/<slug>/cache/reports so paging and sorting a 2-year report is quick (hss 2-year detailed sales 7.5 s first, ~1 s per click).
 - **Display rounds half to even** (core/Money::format, format_quantity), as OSPOS's ICU formatting does (8.5 with no quantity decimals shows "8"); arithmetic stays half up.
+
+## Shop modes from the admin (owner, 2026-10-25: "allow maintenance / ban / pay balance modes")
+admin.radianceph.com (POS v3) writes `run/modes/<slug>.json`; radiance-pos reads it on every request (core/ShopMode).
+The rulings, asked and answered on 2026-10-25:
+- **Maintenance: "Full stop, Radiance gets in".** Every page answers "We'll be right back" (503), those signed in too:
+  their next page shows it and their session is kept, so they go on where they were when it ends. Only the "super"
+  account signs in (the page's "Radiance sign-in" button opens the form at `login?radiance=1`).
+- **Ban: "Closed, data kept".** Every page says the account is closed (403), those signed in are signed out, only
+  "super" signs in. Nothing of the shop is touched (its file, uploads, backups); lifting the ban opens it as it was.
+- **Pay balance: "Banner, then lock on a due date", with "number 1 + mop and qr".** A bar on every page and on the
+  sign-in page: the amount, the due date, and How to pay (the ways the admin wrote and the payment QR). Everyone keeps
+  working until the due date; INTERPRETATION: the lock starts the day after the due date (the due date itself is still
+  a day to pay), in the shop's time zone. Then new sign-ins are refused as OSPOS's subscription switch does ("Please
+  pay your subscription to continue using POS!"), "super" still signs in, and people already signed in keep working
+  (the switch's own rule, C-051).
+- INTERPRETATION: the Radiance Store bridge (radiance_sync) is Radiance's own and stays open in every mode, as it does
+  under the subscription switch.
+- The old switch (app_config application_status) is unchanged and still works on its own.

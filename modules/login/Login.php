@@ -6,6 +6,7 @@
  *                       sign-in page with the message once and both fields empty, as OSPOS's page after a failed
  *                       sign-in (its form posts to login itself)
  *   POST login/logout   signs out (a POST with the CSRF token, never a link)
+ *   GET  login/pay_qr   the payment QR of an unpaid balance (core/ShopMode)
  */
 class Login extends Trongate
 {
@@ -36,8 +37,12 @@ class Login extends Trongate
             (string) ($_POST['g-recaptcha-response'] ?? '')
         );
         if ($result !== \Radiance\Auth::OK) {
-            $_SESSION[self::FLASH] = $result === \Radiance\Auth::UNPAID ? \Radiance\Lang::line('rpos_radiance_unpaid') : \Radiance\Lang::line($result);
-            redirect(BASE_URL . 'login');
+            $_SESSION[self::FLASH] = match ($result) {
+                \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
+                \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+                default => \Radiance\Lang::line($result),
+            };
+            redirect(BASE_URL . 'login' . (\Radiance\ShopMode::stop(\Radiance\ShopMode::current()) !== null ? '?radiance=1' : ''));
         }
         session_regenerate_id(true); // a new session id once signed in: an id seen before signing in is worthless
         $_SESSION['rpos_person_id'] = $person_id;
@@ -55,6 +60,26 @@ class Login extends Trongate
         }
         session_destroy();
         redirect(BASE_URL . 'login');
+    }
+
+    /**
+     * GET login/pay_qr: the payment QR of the shop's unpaid balance (core/ShopMode), from the file the admin keeps
+     * outside the website; open without signing in, as the sign-in page shows it too
+     */
+    public function pay_qr(): void
+    {
+        $mode = \Radiance\ShopMode::current();
+        $file = defined('RPOS_TENANT_DIR') && $mode['mode'] === 'balance' ? \Radiance\ShopMode::qr_path(\Radiance\ShopMode::home(RPOS_TENANT_DIR), $mode) : null;
+        if ($file === null) {
+            http_response_code(404);
+            exit;
+        }
+        $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+        header('Content-Type: ' . ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'webp' => 'image/webp'][$ext]);
+        header('Cache-Control: private, max-age=300');
+        header('Content-Length: ' . (string) filesize($file));
+        readfile($file);
+        exit;
     }
 
     /** reCAPTCHA v2 (Login::gcaptcha_check in RadOSPOS); private, so no URL reaches it */
