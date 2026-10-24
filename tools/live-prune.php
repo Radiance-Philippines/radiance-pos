@@ -3,48 +3,69 @@
 declare(strict_types=1);
 
 /*
- * tools/live-prune.php: the nightly clean-up of a shop's live updates (core/Events, #28): the events older than
- * Events::KEEP_DAYS days go, in batches (Db::in_batches' rule: a cashier's sale never waits long). Event ids are never
- * reused (AUTOINCREMENT), so a browser that comes back later simply finds nothing older.
- *   php tools/live-prune.php <pos.sqlite>          deploy/snapshot-all.sh runs it for every shop after its snapshot
- * Exit 0 done (or no events table yet), 1 an error.
+ * tools/live-prune.php: a shop's nightly clean-up of its live updates and chat (deploy/snapshot-all.sh runs it for every
+ * shop right after its snapshot):
+ * - the live events (core/Events, #28) older than Events::KEEP_DAYS days;
+ * - the chat (#50, owner 2026-10-24: "add retention on the messaging ... 6 months"): messages older than the shop's
+ *   retention (Settings > General, rpos_chat_retention_months: 1 to 24, 6 when not set), with their mentions and
+ *   their pictures and files (Chat_store::expire). Nothing else of the shop is touched.
+ * Both in batches with a pause between (a cashier's sale never waits long); event ids are never reused.
+ *   php tools/live-prune.php <pos.sqlite>
+ * Exit 0 done (or nothing to do on a file without the tables yet), 1 an error.
  */
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 
-$file = $argv[1] ?? '';
-if ($file === '' || !is_file($file)) {
-    fwrite(STDERR, "usage: php tools/live-prune.php <pos.sqlite>\n");
-    exit(1);
+$root = dirname(__DIR__);
+require_once $root . '/core/autoload.php';
+require_once $root . '/modules/db/Db.php';
+require_once $root . '/modules/chat/lib/Chat_files.php';
+require_once $root . '/modules/chat/lib/Chat_store.php';
+
+/** @return list<string> what was done, one line per part */
+function rpos_live_prune(Db $db, string $shop_dir, ?int $now = null): array
+{
+    $now ??= time();
+    $has = static fn (string $table): bool => (int) $db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = :t", ['t' => trim(Db::table($table), '`')]) === 1;
+    $lines = [];
+    if ($has('rpos_events')) {
+        $before = date('Y-m-d H:i:s', $now - Radiance\Events::KEEP_DAYS * 86400);
+        $gone = 0;
+        do {
+            $n = $db->exec('DELETE FROM {rpos_events} WHERE event_id IN (SELECT event_id FROM {rpos_events} WHERE created_at < :before ORDER BY event_id LIMIT 500)', ['before' => $before]);
+            $gone += $n;
+            if ($n > 0) {
+                usleep(20000);
+            }
+        } while ($n > 0);
+        $lines[] = "events pruned: $gone";
+    }
+    if ($has('rpos_chat_messages') && $has('rpos_chat_files')) {
+        $months = Chat_store::retention_months((string) ($db->value("SELECT value FROM {app_config} WHERE `key` = 'rpos_chat_retention_months'") ?? ''));
+        $before = date('Y-m-d H:i:s', (int) strtotime('-' . $months . ' months', $now));
+        $gone = (new Chat_store($db))->expire($before, new Chat_files($shop_dir . '/chat_files'));
+        $lines[] = "chat messages older than $months months: $gone deleted";
+    }
+
+    return $lines ?: ['no live tables yet'];
 }
-try {
-    $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-    foreach (['journal_mode = WAL', 'synchronous = FULL', 'busy_timeout = 5000', 'foreign_keys = ON', 'wal_autocheckpoint = 1000'] as $pragma) {
-        $db->exec("PRAGMA $pragma");
+
+if (realpath((string) ($_SERVER['argv'][0] ?? '')) === __FILE__) {
+    $file = $argv[1] ?? '';
+    if ($file === '' || !is_file($file)) {
+        fwrite(STDERR, "usage: php tools/live-prune.php <pos.sqlite>\n");
+        exit(1);
     }
-    if ((int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rpos_events'")->fetchColumn() === 0) {
-        echo "no events table\n";
+    try {
+        $db = Db::connect('prune', ['driver' => 'sqlite', 'path' => $file]);
+        $zone = (string) ($db->value("SELECT value FROM app_config WHERE `key` = 'timezone'") ?? '');
+        date_default_timezone_set($zone !== '' && in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Manila');
+        echo implode('; ', rpos_live_prune($db, dirname(realpath($file)))), "\n";
         exit(0);
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'live-prune: ' . $e->getMessage() . "\n");
+        exit(1);
     }
-    require_once dirname(__DIR__) . '/core/Events.php';
-    $before = date('Y-m-d H:i:s', time() - Radiance\Events::KEEP_DAYS * 86400);
-    $gone = 0;
-    $delete = $db->prepare('DELETE FROM rpos_events WHERE event_id IN (SELECT event_id FROM rpos_events WHERE created_at < ? ORDER BY event_id LIMIT 500)');
-    do {
-        $db->exec('BEGIN IMMEDIATE');
-        $delete->execute([$before]);
-        $n = $delete->rowCount();
-        $db->exec('COMMIT');
-        $gone += $n;
-        if ($n > 0) {
-            usleep(20000);
-        }
-    } while ($n > 0);
-    echo "events pruned: $gone\n";
-    exit(0);
-} catch (Throwable $e) {
-    fwrite(STDERR, 'live-prune: ' . $e->getMessage() . "\n");
-    exit(1);
 }

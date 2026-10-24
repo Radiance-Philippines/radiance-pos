@@ -1,6 +1,6 @@
 <?php
 /* radiance-pos's own wording for modules/home (the top bar's Profile, My Remittance and Notice board), modules/notices
- * and modules/messages (OSPOS's own stays in radiance_lang.php, notices_lang.php, messages_lang.php, employees_lang.php
+ * (OSPOS's own stays in radiance_lang.php, notices_lang.php, employees_lang.php
  * and common_lang.php). The first two are RadOSPOS release's own lines, which radiance-pos's copies of
  * employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in en-US. */
 
@@ -21,7 +21,6 @@ $lang["rpos_home_notice_acknowledged"] = "Nakumpirma na ang anunsyo.";
 $lang["rpos_home_notice_acknowledge_failed"] = "Hindi nakumpirma ang anunsyo.";
 $lang["rpos_home_notice_acknowledge_not_possible"] = "Hindi maaaring kumpirmahin ang anunsyong ito.";
 $lang["rpos_home_notice_not_yours"] = "Hindi para sa iyo ang anunsyong ito.";
-$lang["rpos_home_sms_phone_number"] = "Ilagay ang contact number nang numero lang.";
 
 // the Home page's "Today" panels (owner, 2026-10-24)
 $lang["rpos_home_today"] = "Ngayong araw";

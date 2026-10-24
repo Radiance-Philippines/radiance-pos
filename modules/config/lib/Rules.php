@@ -60,6 +60,7 @@ final class Rules
         $r->flag('receiving_calculate_average_price');
         // live notices and staff chat (radiance-pos, #27): on unless turned off here
         $r->flag('rpos_live');
+        $r->number('rpos_chat_retention_months', 'rpos_config_chat_retention', true, 1, 24);
         $r->number('lines_per_page', 'config_lines_per_page', true, 10, 1000, 'config_lines_per_page_required', 'config_lines_per_page_number');
         $r->number('image_max_width', 'config_image_max_width_tooltip', true, 128, 3840);
         $r->number('image_max_height', 'config_image_max_height_tooltip', true, 128, 3840);
@@ -234,22 +235,6 @@ final class Rules
         }
         $r->choice('smtp_crypto', Options::SMTP_CRYPTO, 'config_email_smtp_crypto');
         $r->secret('smtp_pass', $key, true);
-
-        return $r->result();
-    }
-
-    /** Settings > Setup at settings > Mensahe (save_message); $has_password: one is stored already */
-    public static function message(array $post, string $key, bool $has_password): array
-    {
-        $r = new Batch($post);
-        $r->text('msg_uid', 'config_msg_uid_required');
-        $r->text('msg_src', 'config_msg_src_required');
-        $r->text('msg_msg');
-        $password = $r->raw('msg_pwd');
-        if (!$has_password && ($password === null || $password === '')) {
-            $r->error('msg_pwd', Lang::line('config_msg_pwd_required'));
-        }
-        $r->secret('msg_pwd', $key, true);
 
         return $r->result();
     }

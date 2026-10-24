@@ -35,3 +35,5 @@ $lang["rpos_config_password_saved"] = "A password is saved. Leave this blank to 
 $lang["rpos_config_items_selected"] = "{0} items selected";
 $lang["rpos_config_live"] = "Live notices and chat";
 $lang["rpos_config_live_tooltip"] = "New notices and staff chat messages show at once, without reloading the page.";
+$lang["rpos_config_chat_retention"] = "Chat retention (months)";
+$lang["rpos_config_chat_retention_tooltip"] = "Chat messages and their pictures and files older than this are deleted every night (1 to 24 months).";

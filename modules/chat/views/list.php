@@ -44,3 +44,4 @@ $rpos_item = static function (array $c) use ($open_key): string {
 <?php else : ?>
 <ul class="rpos-chat-items"><?php foreach ($rpos_direct as $rpos_c) { echo $rpos_item($rpos_c); } ?></ul>
 <?php endif; ?>
+<p class="rpos-chat-keep"><?php echo rpos_e(\Radiance\Lang::line('rpos_chat_keep', (string) Chat_store::retention_months(\Radiance\AppConfig::get('rpos_chat_retention_months', '')))); ?></p>
