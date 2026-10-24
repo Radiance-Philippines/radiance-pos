@@ -135,7 +135,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <?php endforeach; ?>
     </ul>
     <?php endif; ?>
-    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/notice'), Lang::line('radiance_notice_board_title', $rpos_now), rpos_t('rpos_home_open_board') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
+    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/notice'), Lang::line('rpos_notice_board_title'), rpos_t('rpos_home_open_board') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
 
 <?php elseif ($panel === 'low_stock' || $panel === 'expiring') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t($panel === 'low_stock' ? 'rpos_home_low_stock' : 'rpos_home_expiring'); ?><?php if ($stock['count'] > 0) : ?> <span class="rpos-home-count rpos-home-count-warn"><?php echo (int) $stock['count']; ?></span><?php endif; ?></h2>

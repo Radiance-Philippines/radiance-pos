@@ -87,7 +87,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                         . (($rpos_badges[$kind] ?? 0) > 99 ? '99+' : (int) ($rpos_badges[$kind] ?? 0)) . '</span>';
                     echo Table_list::dialog_link(
                         rpos_url('home/notice'),
-                        \Radiance\Lang::line('radiance_notice_board_title', $rpos_now),
+                        \Radiance\Lang::line('rpos_notice_board_title'),
                         '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>' . $rpos_badge('notice'),
                         [],
                         'a',

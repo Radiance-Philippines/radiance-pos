@@ -10,3 +10,6 @@ $lang["rpos_radiance_linked_title"] = "Managed in Radiance Store";
 $lang["rpos_radiance_linked_selling"] = "Selling continues here as usual.";
 $lang["rpos_radiance_linked_back"] = "Back to Sales";
 $lang["rpos_radiance_linked_notice"] = "Products and receivings are now managed in Radiance Store. Selling continues here as usual.";
+
+// the Notice Board dialog's title, without the date and time (owner, 2026-10-25: "remove date time on the notice board header.", #66)
+$lang["rpos_notice_board_title"] = "Notice Board";

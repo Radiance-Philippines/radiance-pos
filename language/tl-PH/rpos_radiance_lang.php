@@ -10,3 +10,6 @@ $lang["rpos_radiance_linked_title"] = "Pinamamahalaan sa Radiance Store";
 $lang["rpos_radiance_linked_selling"] = "Tuloy ang pagbebenta rito gaya ng dati.";
 $lang["rpos_radiance_linked_back"] = "Bumalik sa Kahera";
 $lang["rpos_radiance_linked_notice"] = "Sa Radiance Store na pinamamahalaan ang mga produkto at receiving. Tuloy ang pagbebenta rito gaya ng dati.";
+
+// the Notice Board dialog's title, without the date and time (owner, 2026-10-25: "remove date time on the notice board header.", #66)
+$lang["rpos_notice_board_title"] = "Mga anunsyo";
