@@ -178,7 +178,8 @@
                 } else {
                     if (node.nodeType !== 1) {
                         htmlData += getText(node);
-                    } else if (!node.classList.contains('fht-cell') && !node.classList.contains('filterControl') && !inDetail) {
+                    } else if (!node.classList.contains('fht-cell') && !node.classList.contains('filterControl') && !node.classList.contains('rpos-export-skip') && !inDetail) {
+                        // rpos-export-skip: a mark on the screen only, not the record's value (the "VAT-exempt by law?" chip, #101)
                         htmlData += isTag(node, 'a') && node.classList.contains('rollover') ? pictureHtml(node) : node.innerHTML;
                     }
                     if (isTag(node, 'a')) {

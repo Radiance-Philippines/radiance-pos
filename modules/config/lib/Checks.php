@@ -213,10 +213,12 @@ final class Checks
      * The shop's own checks for the setup check of a running shop (#95), none of them about BIR's forms: the opening
      * cash is not counted before selling (owner, 2026-10-25: "we should make the opening cash before operating."), and
      * SC/PWD customers saved with a FIXED discount (the register then takes that amount off every item instead of
-     * 20 percent: BIR audit S7); they are listed, never changed here.
+     * 20 percent: BIR audit S7); they are listed, never changed here. Also the items that look VAT-exempt by law but
+     * are charged 12% VAT (#101: medicines on the FDA's list, NIRC Sec. 109(1)(AA); Vat_exempt_store, counted by the
+     * caller), with a link ('href', inside the shop) to Items' "Suggested VAT-exempt" filter.
      * @param list<array{person_id: int, name: string, discount: string, code: string}> $fixed Store::fixed_sc_pwd()
      */
-    public static function shop(array $config, array $fixed = []): array
+    public static function shop(array $config, array $fixed = [], int $vat_exempt = 0): array
     {
         $out = [];
         if (trim((string) ($config['rpos_cash_open_required'] ?? '')) !== '1') {
@@ -224,6 +226,10 @@ final class Checks
         }
         if ($fixed !== []) {
             $out[] = ['id' => 'sc_pwd_fixed', 'level' => 'warn', 'fields' => ['customers'], 'message' => Lang::line('rpos_setup_check_sc_pwd_fixed', (string) count($fixed))];
+        }
+        if ($vat_exempt > 0) {
+            $out[] = ['id' => 'vat_exempt_items', 'level' => 'warn', 'fields' => ['items'], 'message' => Lang::line('rpos_vat_exempt_check', number_format($vat_exempt)),
+                'href' => 'items?filters%5B%5D=vat_exempt'];
         }
 
         return $out;

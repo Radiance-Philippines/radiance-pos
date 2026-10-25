@@ -45,7 +45,7 @@ class Guard extends Trongate
     public const LINKED_LOCKS = [
         'receivings' => '*',
         'orders' => '*',
-        'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo'],
+        'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo', 'vat_exempt_save', 'vat_exempt_bulk_save'],
         'item_kits' => ['save', 'delete'],
     ];
 
