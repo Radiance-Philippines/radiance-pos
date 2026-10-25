@@ -1,4 +1,4 @@
--- radiance-pos migration 0018: Reports > Graphical > "Operations heatmap" (#112; owner, 2026-10-25: "mag add ng
+-- radiance-pos migration 0019: Reports > Graphical > "Operations heatmap" (#112; owner, 2026-10-25: "mag add ng
 -- operational heatmap. para sa suggested opening and closing time. i sama ang historical data."): when the shop sells by
 -- day of the week and hour, and the suggested opening and closing time (modules/reports/Report_operations_page.php).
 --

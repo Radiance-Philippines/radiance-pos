@@ -6,7 +6,7 @@ use Radiance\Lang;
 /*
  * The operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing
  * time. i sama ang historical data."): modules/reports/Report_operations.php (the reading, the grid, the suggestion),
- * Report_operations_page.php (the page, its print and CSV), its grant (Report_catalog, migrations/0018) and the Home
+ * Report_operations_page.php (the page, its print and CSV), its grant (Report_catalog, migrations/0019) and the Home
  * tile (Home_dashboard::panels).
  */
 require_once __DIR__ . '/PeopleShopTest.php';
@@ -443,7 +443,7 @@ final class ReportOperationsTest extends TestCase
         $this->assertNotContains('operations_heatmap', array_column($groups['summary'], 0));
         $this->assertNotContains('operations_heatmap', array_column(Report_catalog::listing(['reports', 'reports_operations', 'reports_sales'], $line, false)['graphical'], 0));
 
-        // migrations/0018: given to who holds Transactions and the whole shop's sales (super, the admin, the manager)
+        // migrations/0019: given to who holds Transactions and the whole shop's sales (super, the admin, the manager)
         $holders = fn (): array => array_map('intval', array_column($this->db->select("SELECT person_id FROM {grants} WHERE permission_id = 'reports_operations' ORDER BY person_id"), 'person_id'));
         rpos_test_operations_migration($this->db);
         $this->assertSame([1, 2, 3], $holders());

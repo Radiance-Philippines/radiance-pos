@@ -71,7 +71,7 @@ final class Report_catalog
 
     /**
      * The operations heatmap (#112, Report_operations_page): a graphical report of radiance-pos's own, not the engine's
-     * (it is not in names()), listed under Graphical Reports by its own grant (migrations/0018), of the shop's sales
+     * (it is not in names()), listed under Graphical Reports by its own grant (migrations/0019), of the shop's sales
      */
     public const OPERATIONS_REPORT = 'operations_heatmap';
     public const OPERATIONS_PERMISSION = 'reports_operations';
