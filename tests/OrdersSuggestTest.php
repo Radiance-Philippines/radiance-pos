@@ -173,4 +173,20 @@ final class OrdersSuggestTest extends TestCase
         }
         $this->assertSame([], Order_suggest::page($groups, 8, 25), 'past the last line: nothing');
     }
+
+    public function test_the_ticks_of_every_page_are_read_and_checked(): void
+    {
+        // #119: what Low stock posts in "ticked" (rpos-orders.js): every ticked line with its quantity, and the supplier for
+        // the lines without one
+        $this->assertSame(['lines' => [12 => '3', 7 => '1.5'], 'none' => 6001], Order_rules::ticked('{"lines":{"12":"3","7":"1.5"},"none":"6001"}'));
+        $this->assertSame(['lines' => [12 => '3'], 'none' => null], Order_rules::ticked('{"lines":{"12":3},"none":null}'));
+        $this->assertSame(['lines' => [], 'none' => null], Order_rules::ticked('{"lines":{}}'), 'everything cleared: nothing to order');
+        // not that field: the page's own pick[] / packs[] count
+        foreach (['', 'x', '[]', '{"lines":["12"]}', '{"lines":{"abc":"1"}}', '{"lines":{"0":"1"}}', '{"lines":{"12":[1]}}', '{"none":"5"}'] as $bad) {
+            $this->assertNull(Order_rules::ticked($bad), $bad);
+        }
+        $many = json_encode(['lines' => array_fill_keys(range(1, Order_rules::MAX_TICKED + 1), '1')]);
+        $this->assertNull(Order_rules::ticked((string) $many), 'at most MAX_TICKED lines');
+        $this->assertSame(['lines' => [5 => '2'], 'none' => null], Order_rules::ticked('{"lines":{"5":"2"},"none":"-3"}'), 'a supplier id is a whole number');
+    }
 }

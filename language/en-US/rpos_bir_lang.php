@@ -3,6 +3,8 @@
 
 // the Reports page's BIR card and the forms' titles
 $lang["rpos_bir_reports"] = "BIR";
+$lang["rpos_bir_records"] = "BIR records (not filed)";
+$lang["rpos_bir_records_help"] = "Kept for BIR to see when they ask (the PTU evaluation, an audit): never filed.";
 $lang["rpos_bir_sales_summary"] = "BIR Sales Summary Report";
 $lang["rpos_bir_sales_book"] = "Special sales books";
 $lang["rpos_bir_book_sc"] = "Senior Citizen sales book";

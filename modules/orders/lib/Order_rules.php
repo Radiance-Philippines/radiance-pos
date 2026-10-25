@@ -35,6 +35,9 @@ final class Order_rules
     /** The most packs one line may order (a typing slip, not an order: refused, so no total can overflow) */
     public const MAX_PACKS = 1000000;
 
+    /** The most Low stock lines one "Create the orders" takes (every page's ticks, #119) */
+    public const MAX_TICKED = 20000;
+
     /** The note to the supplier: as long as a receiving's comment may be in practice (OSPOS text column) */
     public const MAX_COMMENT = 1000;
 
@@ -203,5 +206,34 @@ final class Order_rules
         }
 
         return null;
+    }
+
+    /**
+     * The ticked lines of every Low stock page as the screen posts them (#119, one field "ticked": {"lines": {item id:
+     * quantity typed}, "none": the supplier chosen for the items without one}), or null when it is not that (no field,
+     * no script: the page's own pick[] / packs[] count). Item ids are whole numbers, quantities text (checked as typed
+     * ones are), "none" a supplier id or null; at most MAX_TICKED lines. What a line may be is checked by the caller.
+     * @return array{lines: array<int, string>, none: ?int}|null
+     */
+    public static function ticked(string $json): ?array
+    {
+        if ($json === '' || strlen($json) > 2000000) {
+            return null;
+        }
+        $data = json_decode($json, true);
+        if (!is_array($data) || !is_array($data['lines'] ?? null) || count($data['lines']) > self::MAX_TICKED) {
+            return null;
+        }
+        $lines = [];
+        foreach ($data['lines'] as $id => $packs) {
+            if (!ctype_digit((string) $id) || (int) $id <= 0 || !(is_string($packs) || is_int($packs))) {
+                return null;
+            }
+            $lines[(int) $id] = (string) $packs;
+        }
+        $none = $data['none'] ?? null;
+        $none = is_string($none) && ctype_digit($none) ? (int) $none : (is_int($none) && $none > 0 ? $none : null);
+
+        return ['lines' => $lines, 'none' => $none];
     }
 }

@@ -142,7 +142,8 @@ final class SystemInfoTest extends TestCase
         $this->assertGreaterThan(2000, strlen($licenses[0]['text']));
         $this->assertStringContainsString('MUST BE RETAINED', $licenses[0]['text']);
         $titles = array_column($licenses, 'title');
-        $this->assertContains('Beautiful Flat Icons', $titles);
+        $this->assertNotContains('Beautiful Flat Icons', $titles, 'removed with the old module icons (owner, 2026-10-26)');
+        $this->assertContains('Lucide 1.59.0 (the module icons and the glyphicons)', $titles);
         $this->assertContains('Trongate v2 2.2026.1019', $titles);
         $this->assertContains('htmx 2.0.4', $titles);
         $this->assertSame('Third-party code in radiance-pos (VENDOR.md)', end($titles));

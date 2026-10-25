@@ -50,13 +50,12 @@ $card = static function (string $icon, string $title_key, array $items) use ($pa
                     <?php foreach ($bir as [$path, $key]) : ?>
                         <a class="tw-listgroup-item" href="<?php echo rpos_e(rpos_url('reports/' . $path)); ?>"><?php echo rpos_t($key); ?></a>
                     <?php endforeach; ?>
-                    <?php if (!empty($activity_log)) : /* BIR's printed audit trail (#97): the Settings grant or "super" */ ?>
-                        <a class="tw-listgroup-item" href="<?php echo rpos_e(rpos_url('activity_log')); ?>" id="rpos-reports-activity"><?php echo rpos_t('rpos_activity_title'); ?></a>
-                    <?php endif; ?>
                 </div>
             </div>
-        <?php elseif (!empty($activity_log)) : ?>
-            <div class="<?php echo $panel; ?>"><div class="<?php echo $head; ?>"><h3 class="tw-card-title"><span class="glyphicon glyphicon-lock">&nbsp;</span><?php echo rpos_t('rpos_activity_title'); ?></h3></div>
+        <?php endif; ?>
+        <?php if (!empty($activity_log)) : /* the audit trail BIR may ask to see (#97), apart from the forms that are filed (owner, 2026-10-26: "yes seperate"); the Settings grant or "super" */ ?>
+            <div class="<?php echo $panel; ?>" id="rpos-reports-bir-records"><div class="<?php echo $head; ?>"><h3 class="tw-card-title"><span class="glyphicon glyphicon-lock">&nbsp;</span><?php echo rpos_t('rpos_bir_records'); ?></h3></div>
+                <p class="tw-help-block" style="margin: 0; padding: 10px 15px 2px;"><?php echo rpos_t('rpos_bir_records_help'); ?></p>
                 <div class="<?php echo $links; ?>"><a class="tw-listgroup-item" href="<?php echo rpos_e(rpos_url('activity_log')); ?>" id="rpos-reports-activity"><?php echo rpos_t('rpos_activity_title'); ?></a></div>
             </div>
         <?php endif; ?>

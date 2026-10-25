@@ -30,8 +30,7 @@
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css` (its dark mode turned from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than
-  slate"), `widgets.css`, `ospos.css`, `login.min.css`), the old module icons (`images/menubar/svg`, made 57% smaller with svgo 3.3.2 --multipass on 2026-10-24, the same picture to the eye; traced from
-  Elegant Themes' Beautiful Flat Icons, GPL-2.0; no page uses them since #115, Lucide below draws the module icons), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
+  slate"), `widgets.css`, `ospos.css`, `login.min.css`), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
   Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
 
@@ -60,7 +59,8 @@
   (Monotype's licence does not allow passing it on); the sheet uses the device's own Arial.
 
 ## Licence texts — public/license
-- The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, Lucide, and the ones above).
+- The texts shown on Settings > License (OSPOS MIT, Lucide, and the ones above). The old module icons (Elegant Themes'
+  Beautiful Flat Icons, GPL-2.0) and their licence were removed on 2026-10-26 (owner: "delete them"); Lucide draws them (#115).
 
 ## daterangepicker — public/css/lib/daterangepicker.css
 - bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as RadOSPOS loads it from
