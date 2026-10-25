@@ -261,7 +261,9 @@ final class Home_dashboard
             . ' JOIN {item_quantities} q ON q.item_id = r.item_id AND q.location_id = r.item_location'
             . ' JOIN {stock_locations} l ON l.location_id = r.item_location'
             . ' WHERE r.expiration IS NOT NULL AND r.expiration BETWEEN :from AND :to'
-            . ' AND i.deleted = 0 AND l.deleted = 0 AND q.quantity > 0';
+            // the window by receivings_items__expiration (migrations/0011); "+": the deleted flags only filter, never
+            // drive (by items__deleted SQLite read every receiving line of every item: 13 ms, now 3 ms)
+            . ' AND +i.deleted = 0 AND +l.deleted = 0 AND q.quantity > 0';
         $group = ' GROUP BY r.item_id, r.item_location, r.expiration';
         $rows = [];
         foreach ($this->db->select('SELECT r.item_id, i.name, r.expiration, q.quantity, l.location_name' . $from . $group

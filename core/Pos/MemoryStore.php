@@ -243,6 +243,21 @@ final class MemoryStore implements Store
         return count(array_filter($this->tables['sales'] ?? [], $match));
     }
 
+    public function customer_paid(int $customer_id): ?Num
+    {
+        $total = null;
+        foreach ($this->rows('sales', ['customer_id' => $customer_id, 'sale_status' => SaveRows::COMPLETED]) as $sale) {
+            if ($this->rows('sales_items', ['sale_id' => (int) $sale['sale_id']]) === []) {
+                continue;
+            }
+            foreach ($this->rows('sales_payments', ['sale_id' => (int) $sale['sale_id']]) as $p) {
+                $total = Num::bc_add($total ?? Num::zero(), Num::bc_sub(Schema::num('sales_payments', 'payment_amount', $p['payment_amount']), Schema::num('sales_payments', 'cash_refund', $p['cash_refund']), 2), 2);
+            }
+        }
+
+        return $total;
+    }
+
     // ---- writes ----
 
     public function insert(string $table, array $row): int

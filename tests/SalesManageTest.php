@@ -169,6 +169,37 @@ final class SalesManageTest extends TestCase
         $this->assertSame([$cash, $due], array_slice($by_amount, 1), 'equal amounts in id order');
     }
 
+    public function test_the_light_count_counts_the_rows_the_list_shows(): void
+    {
+        $this->ring(['1'], [['Cash', '150']], '101');
+        $this->ring(['2'], [['GCash', '400']]);
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $this->sale_rows([], [['Cash', 5000, 0, 0]]);                                   // no line: never listed
+        $this->sale_rows([[2, 2000, 30000, 0, 0]], [], [], '2026-10-22 13:00:00');      // no payment
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 11200, 0, 0], ['Gift Card:A1', 100, 0, 0]], [], '2026-10-22 14:00:00');
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 11200, 0, 0]], [], '2026-10-22 15:00:00', 2);   // deleted
+        $this->ring(['1'], [['Cash', '112']], '101', '2026-10-20 09:00:00');
+        $this->db->exec("UPDATE {sales} SET invoice_number = 'INV-7' WHERE sale_id = 2");
+        $requests = [[], ['start_date' => '2026-10-20'], ['start_date' => '2026-10-21', 'end_date' => '2026-10-21'], ['filters' => ['only_invoices']],
+            ['filters' => ['only_deleted']], ['search' => 'Customer'], ['search' => 'customer 101'], ['search' => 'nobody'], ['search' => 'POS 2'],
+            ['search' => 'pos 4'], ['filters' => ['only_cash']], ['filters' => ['only_due', 'only_invoices']], ['start_date' => '2026-10-20', 'search' => '101', 'filters' => ['only_invoices']]];
+        foreach ($requests as $get) {
+            $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22'];
+            $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+            $spec = Sales_list::spec($filters, 2);
+            $light = new Table_query($spec);
+            $full = new Table_query(['count_from' => null] + $spec);
+            $state = $light->state($get, 25);
+            [$sql, $params] = $light->count_sql($state);
+            [$full_sql, $full_params] = $full->count_sql($state);
+            [$rows_sql, $rows_params] = $light->rows_sql($state, true);
+            $label = json_encode($get);
+            $this->assertSame(isset($spec['count_from']), !array_intersect($filters['flags'] ? array_keys(array_filter($filters['flags'])) : [], array_keys(Sales_list::PAYMENT_FILTERS)), "$label: light only without a payment filter");
+            $this->assertSame((int) $this->db->value($full_sql, $full_params), (int) $this->db->value($sql, $params), "$label: the light count is the full one");
+            $this->assertSame(count($this->db->select($rows_sql, $rows_params)), (int) $this->db->value($sql, $params), "$label: the count is the rows listed");
+        }
+    }
+
     public function test_the_payments_summary(): void
     {
         $this->ring(['1'], [['Cash', '150']]);

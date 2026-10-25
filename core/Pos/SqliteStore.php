@@ -50,18 +50,20 @@ final class SqliteStore implements Store
 
     public function find_item(string $id_or_number, bool $include_deleted): ?array
     {
+        // the first item by id whose number is the text or (digits) whose id it is: as two lookups (the item_number
+        // index, the primary key) put together, so a barcode scan never reads the whole items table. "+deleted": the
+        // flag is a filter, never the index to go by (items__deleted holds nearly every item; without ANALYZE SQLite
+        // takes any equality as selective and walked it with a sort: 1.3 ms a scan at 11,500 items, 0.05 ms now)
         $by_id = ctype_digit($id_or_number) && $id_or_number[0] !== '0' ? (int) $id_or_number : null;
         $params = [];
-        $where = $this->same('item_number', $id_or_number, $params);
+        $deleted = $include_deleted ? '' : ' AND +deleted = 0';
+        $sql = 'SELECT * FROM {items} WHERE ' . $this->same('item_number', $id_or_number, $params) . $deleted;
         if ($by_id !== null) {
-            $where = '(' . $where . ' OR item_id = :by_id)';
+            $sql .= ' UNION SELECT * FROM {items} WHERE item_id = :by_id' . $deleted;
             $params['by_id'] = $by_id;
         }
-        if (!$include_deleted) {
-            $where .= ' AND deleted = 0';
-        }
 
-        return $this->db->row('SELECT * FROM {items} WHERE ' . $where . ' ORDER BY item_id LIMIT 1', $params);
+        return $this->db->row($sql . ' ORDER BY item_id LIMIT 1', $params);
     }
 
     public function item(int $item_id): ?array
@@ -71,7 +73,8 @@ final class SqliteStore implements Store
 
     public function receivable_item_id(string $id_or_number, bool $include_deleted): ?int
     {
-        $deleted = $include_deleted ? '' : ' AND deleted = 0';
+        // "+deleted": the item_number index finds the item, the flag only filters (find_item)
+        $deleted = $include_deleted ? '' : ' AND +deleted = 0';
         if (ctype_digit($id_or_number) && $id_or_number[0] !== '0') {
             if ((int) $this->db->value('SELECT COUNT(*) FROM {items} WHERE item_id = :id' . $deleted, ['id' => (int) $id_or_number]) === 1) {
                 return (int) $id_or_number;
@@ -257,6 +260,19 @@ final class SqliteStore implements Store
         };
 
         return (int) $this->db->value('SELECT COUNT(*) FROM {sales} WHERE ' . $sql, $params);
+    }
+
+    public function customer_paid(int $customer_id): ?Num
+    {
+        // the same rows as MemoryStore's loop, added up in SQL: whole centavos, so the sum is exact (the customer's
+        // sales by sales__customer_id, their payments by sales_payments__payment_sale)
+        $cents = $this->db->value(
+            'SELECT SUM(p.payment_amount - p.cash_refund) FROM {sales} s JOIN {sales_payments} p ON p.sale_id = s.sale_id
+             WHERE s.customer_id = :customer AND s.sale_status = :completed AND EXISTS (SELECT 1 FROM {sales_items} i WHERE i.sale_id = s.sale_id)',
+            ['customer' => $customer_id, 'completed' => SaveRows::COMPLETED]
+        );
+
+        return $cents === null ? null : Schema::num('sales_payments', 'payment_amount', (int) $cents);
     }
 
     // ---- writes ----
