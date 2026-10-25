@@ -23,6 +23,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/login.min.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-brand.css'); ?>">
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
@@ -54,13 +55,15 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
               <img class="radiance-login-shop-logo" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($logo))); ?>" alt="<?php echo rpos_e($company); ?>">
             <?php else : ?>
               <div class="radiance-login-brand">
-                <span class="radiance-brand radiance-brand-stack radiance-brand-icon-mark">
+                <?php // Radiance's lockup: the R mark is the name's first letter, "adiance ..." after its beam (owner, 2026-10-25,
+                      // radianceph.com's logo: "remove the R the brand icon will be the r so you will start in a") ?>
+                <span class="radiance-brand radiance-brand-lockup radiance-brand-icon-mark" role="img" aria-label="Radiance Innovation Centers in the Philippines">
                   <svg class="radiance-brand-r" viewBox="0 0 32 32" aria-hidden="true">
                     <defs><linearGradient id="radiance-beam-1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F38A35"/><stop offset="1" stop-color="#F38A35" stop-opacity="0.35"/></linearGradient></defs>
                     <path fill="currentColor" fill-rule="evenodd" d="M5 4.3A1.3 1.3 0 0 1 6.3 3h10.5a7.6 7.6 0 0 1 0 15.2h-6.6v9.5A1.3 1.3 0 0 1 8.9 29H6.3A1.3 1.3 0 0 1 5 27.7zm5.2 3.6v5.4h6.6a2.7 2.7 0 0 0 0-5.4z"/>
                     <path d="M12.6 18.2h3.9L29.5 29H18.2z" fill="url(#radiance-beam-1)"/>
                   </svg>
-                  <span class="radiance-brand-name"><span class="radiance-brand-title">Radiance Innovation Centers</span><span class="radiance-brand-sub">in the Philippines</span></span>
+                  <span class="radiance-brand-name" aria-hidden="true"><span class="radiance-brand-title">adiance Innovation Centers</span><span class="radiance-brand-sub">in the Philippines</span></span>
                 </span>
               </div>
             <?php endif; ?>
