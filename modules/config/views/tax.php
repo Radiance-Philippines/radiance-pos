@@ -2,9 +2,7 @@
 /*
  * Settings > Buwis (RadOSPOS views/configs/tax_config.php): the default taxes, destination-based tax, the SC/PWD VAT
  * exemption (owner, 2026-10-21: off unless the shop ticks it), the BIR POS accreditation fields and, under them, what
- * the BIR forms need (#74: registered name, VAT or non-VAT, branch code, RDO code ...; Bir_shop), and the shop's BIR
- * machines (#86, views/machines.php: a machine's own MIN, serial no. and PTU take the place of the shop's above on
- * what it prints; the shop's stay for a shop, or a device, without a machine). As on OSPOS,
+ * the BIR forms need (#74: registered name, VAT or non-VAT, branch code, RDO code ...; Bir_shop). As on OSPOS,
  * destination-based tax disables the default rates and "tax included", and enables the default code / category /
  * jurisdiction; a disabled field is not posted, so it keeps its value (OSPOS saved it empty).
  */
@@ -90,10 +88,8 @@ echo Form::open('save_tax', 'tax_config_form');
                 <?php echo Form::text_row('rpos_bir_setting_signatory_title', 'bir_signatory_title', $v('bir_signatory_title'), 'tw-col-3'); ?>
                 <?php echo Form::text_row('rpos_bir_setting_signatory_tin', 'bir_signatory_tin', $v('bir_signatory_tin'), 'tw-col-3'); ?>
                 <?php echo Form::select_row('rpos_bir_setting_inventory_method', 'bir_inventory_method', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::METHODS), $v('bir_inventory_method'), 'tw-col-3'); ?>
-
-                <?php // the shop's BIR machines (#86): each with its own MIN, PTU and counters, set on the device that is it ?>
-                <?php $oob = false; require __DIR__ . '/machines.php'; ?>
             </div>
+            <?php $oob = false; require __DIR__ . '/machines.php'; // the shop's BIR machines (#86), their own view ?>
 
             <?php echo Form::submit('submit_tax'); ?>
         </fieldset>

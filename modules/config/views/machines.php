@@ -15,7 +15,8 @@ use Radiance\Lang;
 $rpos_money = static fn (int $centavos): string => Bir_format::amount($centavos);
 $rpos_button = 'tw-btn tw-btn-sm rpos-machine-btn';
 ?>
-<section id="rpos-machines" class="rpos-machines" aria-labelledby="rpos-machines-title"<?php echo !empty($oob) ? ' hx-swap-oob="true"' : ''; ?>>
+<?php // inside the Tax form: none of its htmx settings (its Submit's hx-disabled-elt) reach these buttons ?>
+<section id="rpos-machines" class="rpos-machines" aria-labelledby="rpos-machines-title" hx-disabled-elt="unset"<?php echo !empty($oob) ? ' hx-swap-oob="true"' : ''; ?>>
     <h5 id="rpos-machines-title" class="rpos-machines-title"><?php echo rpos_t('rpos_bir_machines_heading'); ?></h5>
     <p class="rpos-config-bir-help"><?php echo rpos_t('rpos_bir_machines_help'); ?></p>
     <?php if (!$machines_ready) : ?>
@@ -47,20 +48,23 @@ $rpos_button = 'tw-btn tw-btn-sm rpos-machine-btn';
                                 <div><dt><?php echo rpos_t($rpos_label); ?></dt><dd<?php echo $rpos_value === '' ? ' class="rpos-machine-missing"' : ''; ?>><?php echo rpos_e($rpos_value === '' ? Lang::line('rpos_bir_not_set') : ($rpos_field === 'ptu_date' ? Bir_format::date($rpos_value) : $rpos_value)); ?></dd></div>
                             <?php endforeach; ?>
                         </dl>
+                        <?php // each counter on its own, never broken across lines ?>
                         <p class="rpos-machine-counters">
-                            <?php echo rpos_t('rpos_bir_machine_counters', $rpos_m['last_invoice'] > 0 ? Bir_machines::number((int) $rpos_m['last_invoice']) : '—', $rpos_money((int) $rpos_m['grand_total']), (string) $rpos_m['reset_count'], (string) $rpos_m['z_count']); ?>
+                            <?php foreach (explode(' · ', Lang::line('rpos_bir_machine_counters', $rpos_m['last_invoice'] > 0 ? Bir_machines::number((int) $rpos_m['last_invoice']) : '—', $rpos_money((int) $rpos_m['grand_total']), (string) $rpos_m['reset_count'], (string) $rpos_m['z_count'])) as $rpos_part) : ?>
+                                <span><?php echo rpos_e($rpos_part); ?></span>
+                            <?php endforeach; ?>
                         </p>
                         <div class="rpos-machine-actions">
                             <?php echo Table_list::dialog_link(rpos_url('config/machine/' . (int) $rpos_id), Lang::line('rpos_bir_machine_edit_title', (string) $rpos_m['name']),
                                 '<span class="glyphicon glyphicon-edit" aria-hidden="true"></span> ' . rpos_t('rpos_bir_machine_edit'), ['submit' => Lang::line('common_submit')], 'button', $rpos_button . ' modal-dlg'); ?>
                             <?php if ($rpos_here) : ?>
-                                <button type="button" class="<?php echo $rpos_button; ?>" hx-post="<?php echo rpos_e(rpos_url('config/stop_machine')); ?>" hx-params="none" hx-swap="none"
-                                        hx-confirm="<?php echo rpos_e(Lang::line('rpos_bir_machine_stop_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-remove-circle" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_stop'); ?></button>
+                                <button type="button" class="<?php echo $rpos_button; ?>" hx-post="<?php echo rpos_e(rpos_url('config/stop_machine')); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
+                                        hx-confirm="<?php echo rpos_e(Lang::line('rpos_bir_machine_stop_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-remove-sign" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_stop'); ?></button>
                             <?php elseif ($can_sign) : ?>
-                                <button type="button" class="<?php echo $rpos_button; ?> tw-btn-primary" hx-post="<?php echo rpos_e(rpos_url('config/use_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none"
-                                        hx-confirm="<?php echo rpos_e(Lang::line($rpos_m['device_token'] !== null ? 'rpos_bir_machine_use_confirm_moved' : 'rpos_bir_machine_use_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-ok-circle" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_use'); ?></button>
+                                <button type="button" class="<?php echo $rpos_button; ?> tw-btn-primary" hx-post="<?php echo rpos_e(rpos_url('config/use_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
+                                        hx-confirm="<?php echo rpos_e(Lang::line($rpos_m['device_token'] !== null ? 'rpos_bir_machine_use_confirm_moved' : 'rpos_bir_machine_use_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-ok-sign" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_use'); ?></button>
                             <?php endif; ?>
-                            <button type="button" class="<?php echo $rpos_button; ?> rpos-machine-remove" hx-post="<?php echo rpos_e(rpos_url('config/remove_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none"
+                            <button type="button" class="<?php echo $rpos_button; ?> rpos-machine-remove" hx-post="<?php echo rpos_e(rpos_url('config/remove_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
                                     hx-confirm="<?php echo rpos_e(Lang::line($rpos_m['issued'] ? 'rpos_bir_machine_remove_confirm_kept' : 'rpos_bir_machine_remove_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-trash" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_remove'); ?></button>
                         </div>
                     </li>

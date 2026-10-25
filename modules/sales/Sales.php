@@ -76,6 +76,9 @@ class Sales extends Trongate
             unset($_SESSION[self::FLASH]);
         }
         $this->save_state();
+        if ($this->machine !== null) {
+            Bir_device::renew($this->db);
+        }
         $_SESSION['rpos_allow_temp_items'] = 1; // Sales::index: the New Item form offers temporary items
         Lang::load('bootstrap_tables');
         Lang::load('datepicker');

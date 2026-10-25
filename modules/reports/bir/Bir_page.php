@@ -957,7 +957,9 @@ final class Bir_page
     private function machine_z_screen(array $in, array $machine): string
     {
         $notes = $this->machine_note($machine);
-        $notes[] = ['info', rpos_t('rpos_bir_note_z_machine')];
+        if ($in['z'] === null) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_z_machine')];
+        }
         if ($this->active_machines() > 1) {
             $notes[] = ['info', rpos_t('rpos_bir_note_cashup_machines')];
         }

@@ -4,8 +4,9 @@ require_once dirname(__DIR__, 2) . '/config/lib/Crypt.php';
 
 /**
  * Which BIR machine this device is (#86): Settings > Tax > Machines, "Use on this device", sets a cookie that names
- * the machine, for this shop only (its own name and path, as the session cookie: public/boot.php), HttpOnly, for ten
- * years. Its value is "<machine id>.<device token>.<signature>":
+ * the machine, for this shop only (its own name and path, as the session cookie: public/boot.php), HttpOnly, for 400
+ * days (the longest a browser keeps one: Chrome cuts any longer one to that), renewed each time the register opens on
+ * the device, so a register in use never loses it. Its value is "<machine id>.<device token>.<signature>":
  *   - the device token is the machine's own (rpos_machines.device_token, 128 random bits, made anew each time a device
  *     is set): one device per machine, and setting another device ends the first one's;
  *   - the signature is an HMAC-SHA256 of the shop, the machine and the token, with a key derived (HKDF, its own
@@ -16,7 +17,7 @@ require_once dirname(__DIR__, 2) . '/config/lib/Crypt.php';
  */
 final class Bir_device
 {
-    public const DAYS = 3650;
+    public const DAYS = 400;
     private const LABEL = 'radiance-pos BIR machine device';
 
     /** The cookie's name: the shop's own (rpos_machine_<slug>, as the session's rpos_<slug>) */
@@ -69,6 +70,15 @@ final class Bir_device
         $read = self::read($cookie, self::key(), self::shop());
 
         return $read === null ? null : (new Bir_machines($db))->by_token($read[0], $read[1]);
+    }
+
+    /** The register opened on this device: its machine's cookie is sent again with a new 400 days */
+    public static function renew(object $db): void
+    {
+        $value = $_COOKIE[self::cookie_name()] ?? null;
+        if (is_string($value) && !headers_sent() && self::machine($db) !== null) {
+            setcookie(self::cookie_name(), $value, self::options(time() + self::DAYS * 86400));
+        }
     }
 
     /** "Use on this device": false when the shop has no ENCRYPTION_KEY or the machine is gone */
