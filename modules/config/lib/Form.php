@@ -265,7 +265,10 @@ final class Form
             $field = $p['fields'][0] ?? '';
             $other = $field !== '' && !in_array($field, $here, true) && $elsewhere ? Sections::tab_of($field) : null;
             $link = '';
-            if (in_array($field, ['taxes', 'customers'], true)) {
+            if (isset($p['href'])) {
+                // a list in another module, already filtered (#101: Items' "Suggested VAT-exempt")
+                $link = ' <a href="' . rpos_e(rpos_url((string) $p['href'])) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
+            } elseif (in_array($field, ['taxes', 'customers'], true)) {
                 // the module where it is changed (Taxes' rates, a customer's discount)
                 $link = ' <a href="' . rpos_e(rpos_url($field)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
             } elseif ($field !== '' && in_array($field, $here, true)) {

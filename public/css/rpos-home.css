@@ -30,6 +30,25 @@
     overflow-y: auto;
 }
 
+/* the notice form's way to the chat under Category (a notice to picked people is a chat message now, #107), and the
+   board's line on how long Update notices are kept */
+#ospos .rpos-notice-form .rpos-notice-chat {
+    margin: 6px 2px 0;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--r-muted);
+}
+#ospos .rpos-notice-form .rpos-notice-chat a {
+    font-weight: 600;
+}
+#ospos .rpos-notice-keep {
+    clear: both;
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--r-muted);
+}
+
 /* "Show more" under the notice cards */
 .radiance-notice-more-wrap {
     margin: 4px 0 12px;

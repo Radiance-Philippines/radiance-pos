@@ -64,6 +64,7 @@ final class Employee_store
                 $person_id = null;
             }
             $new = $person_id === null;
+            $before = $new ? null : ['employee' => array_intersect_key((array) $this->employee($person_id), array_flip(['username', 'language_code', 'language', 'deleted'])), 'grants' => array_keys($this->grants($person_id))];
             $person_id = People_store::save($db, $person_id, $person);
             if ($new) {
                 $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
@@ -74,6 +75,11 @@ final class Employee_store
             foreach ($grants as $permission => $menu_group) {
                 $db->insert('grants', ['permission_id' => (string) $permission, 'person_id' => $person_id, 'menu_group' => $menu_group]);
             }
+            // the activity log (#97): who got or lost which permission, a username or password changed (never the password)
+            $added = array_values(array_diff(array_map('strval', array_keys($grants)), $before['grants'] ?? []));
+            $removed = array_values(array_diff($before['grants'] ?? [], array_map('strval', array_keys($grants))));
+            \Radiance\Activity::log($db, 'employee.saved', 'employees', $person_id, (string) ($employee['username'] ?? $before['employee']['username'] ?? '') . ($new ? ' (new)' : '') . ($added !== [] ? ' · +' . implode(', +', $added) : '') . ($removed !== [] ? ' · −' . implode(', −', $removed) : '') . (isset($employee['password']) ? ' · password changed' : ''),
+                $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])]);
 
             return $person_id;
         });
@@ -89,6 +95,7 @@ final class Employee_store
         return $this->db->transaction(function (object $db) use ($person_ids): int {
             $done = 0;
             foreach ($person_ids as $id) {
+                \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1]);
                 $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
                 $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
             }

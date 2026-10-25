@@ -65,7 +65,10 @@ class Reports extends Trongate
         $bir = Bir_catalog::listing($grants, $shop);
         // #96: say why, when their grants would open more of the shop's sales than they see
         $own_only = !$shop && ($groups !== Report_catalog::listing($grants, $line) || $bir !== Bir_catalog::listing($grants));
-        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => $groups, 'bir' => $bir, 'own_only' => $own_only]);
+        Lang::load('rpos_activity');
+        // the activity log (#97) beside the BIR forms: BIR's checklist asks for its printed copy; the Settings grant or "super"
+        $activity = Grants::has_module($this->db, $this->person_id, 'config') || (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]) === 'super';
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => $groups, 'bir' => $bir, 'own_only' => $own_only, 'activity_log' => $activity]);
     }
 
     /** @return list<string> the signed-in person's permission ids, in the order the Reports page lists them */
@@ -110,6 +113,7 @@ class Reports extends Trongate
             $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
             if ($format === 'csv') {
                 [$file, $bytes] = $form->csv($in);
+                \Radiance\Activity::log($this->db, 'report.exported', 'reports', $page, $file); // an extract, logged (#97; RMO 24-2023 IV(5)(c))
                 header('Content-Type: text/csv; charset=utf-8');
                 header('Content-Disposition: attachment; filename="' . $file . '"');
                 header('Cache-Control: no-store');

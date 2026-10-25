@@ -8,13 +8,18 @@ namespace Radiance\Pos;
  * change, without the points spent; the INT column rounds 66.666 to 67), sales_items (a zero-price line without its
  * discount, behaviour 24; amounts rounded to their columns, behaviour 11), item_quantities and inventory for a
  * completed sale of stock items (stock may go negative, behaviour 28; a returned deleted item is undeleted),
- * sales_taxes and sales_items_taxes; and radiance-pos's record of a special-discount buyer (discount_buyer()).
+ * sales_taxes and sales_items_taxes; and radiance-pos's record of a special-discount buyer (discount_buyer()) and, when
+ * its code did not cover every line, how each item was rung (coverage, #99).
  *
  * Every row goes through Store::insert/update in one transaction: a value beyond its column (99,999,999,999,999.99)
  * undoes the whole sale, as MySQL strict mode did (zero_large-0009).
  *
  * On a BIR machine (#86, $machine: the register's device has one) the same transaction gives a completed sale the
  * machine's next number and adds it to the machine's grand total; a cancel records its void (Voids) with who and when.
+ *
+ * A completed sale is never saved again (#97: "no edits after completion"): save() refuses a sale id that is not a
+ * suspended sale (-1), and a completed sale's only change left is its void, with a reason (delete_sale). Every save
+ * and every void writes its row of the activity log (core/Activity) in the same transaction.
  */
 final class SaveRows
 {
@@ -35,6 +40,12 @@ final class SaveRows
      * child_birth_date), or null; kept with the sale only when it is completed (discount_buyer())
      */
     public ?array $buyer = null;
+    /**
+     * How the sale's items were rung when its special discount does not cover every line (#99, Register: item_id =>
+     * code, covered, vat_exempt; [] every line covered, as every sale before): kept with the sale in its transaction,
+     * whatever its status, so a resumed sale, a return and the BIR books read the sale as it was rung
+     */
+    public array $coverage = [];
 
     public function __construct(private Shop $shop, private Store $store, private string $now)
     {
@@ -50,6 +61,11 @@ final class SaveRows
     public function save(int $sale_id, int $status, array $lines, int $customer_id, int $employee_id, string $comment, ?string $invoice_number, ?string $work_order_number, ?string $quote_number, int $sale_type, array $payments, array $taxes): int
     {
         if ($sale_id !== -1) {
+            // only a suspended sale (a quote, an open work order) is saved again: a completed or voided one never (#97)
+            $stored = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            if ($stored === null || (int) $stored['sale_status'] !== self::SUSPENDED) {
+                return -1;
+            }
             $this->clear_suspended_sale_detail($sale_id);
         }
         if (count($lines) === 0) {
@@ -76,6 +92,8 @@ final class SaveRows
                     $this->store->update('sales', ['sale_id' => $sale_id], $sale);
                 }
                 $this->discount_buyer($sale_id, $status, $customer_id);
+                // before the machine numbers it: Bir_sales reads the coverage for the figures it keeps (#99)
+                $this->store->save_sale_coverage($sale_id, $this->coverage);
 
                 $used = Num::zero();
                 foreach ($payments as $payment) {
@@ -178,6 +196,7 @@ final class SaveRows
                     }
                 }
                 $this->machine?->saved($sale_id, $status, $sale['sale_type'], $this->now);
+                \Radiance\Activity::log($this->store, self::action($status, (int) $sale['sale_type']), 'sales', $sale_id, self::summary($sale_id, $lines, $payments), null, ['status' => $status, 'type' => (int) $sale['sale_type'], 'customer_id' => $sale['customer_id'], 'lines' => count($lines), 'payments' => self::paid($payments)], $employee_id);
 
                 return $sale_id;
             });
@@ -223,13 +242,19 @@ final class SaveRows
     /**
      * Sale::delete(): a sale is never removed, it becomes canceled; a completed one gives its stock back
      * ("Deleting sale N" in the inventory). The void is recorded (Voids) with $voided_by, who canceled it: the
-     * register's cancel moves its stock as employee 0, as OSPOS did, but the void is the cashier's.
+     * register's cancel moves its stock as employee 0, as OSPOS did, but the void is the cashier's. $reason: why a
+     * completed sale is voided (#97: ['code' => ..., 'text' => ...], Voids::reason()), null for a cancel of something
+     * that was no invoice yet. A sale already canceled changes nothing.
+     * @param array{code: string, text: string}|null $reason
      */
-    public function delete_sale(int $sale_id, int $employee_id, bool $update_inventory = true, ?int $voided_by = null): bool
+    public function delete_sale(int $sale_id, int $employee_id, bool $update_inventory = true, ?int $voided_by = null, ?array $reason = null): bool
     {
-        $this->store->transaction(function () use ($sale_id, $employee_id, $update_inventory, $voided_by) {
-            Voids::record($this->store, $sale_id, $voided_by ?? $employee_id, $this->now);
+        $this->store->transaction(function () use ($sale_id, $employee_id, $update_inventory, $voided_by, $reason) {
             $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            if ($sale === null || (int) $sale['sale_status'] === self::CANCELED) {
+                return;
+            }
+            $void = Voids::record($this->store, $sale_id, $voided_by ?? $employee_id, $this->now, $reason);
             if ($update_inventory && $sale !== null && (int) $sale['sale_status'] === self::COMPLETED) {
                 foreach ($this->store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
                     $item = $this->store->item((int) $row['item_id']);
@@ -248,6 +273,7 @@ final class SaveRows
                 }
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => self::CANCELED]);
+            \Radiance\Activity::log($this->store, (int) $sale['sale_status'] === self::COMPLETED ? 'sale.voided' : 'sale.canceled', 'sales', $sale_id, self::void_summary($sale_id, $void, $reason), ['status' => (int) $sale['sale_status']], ['status' => self::CANCELED, 'void_id' => $void['void_id'] ?? null, 'void_number' => $void['number'] ?? null, 'reason' => $reason], $voided_by ?? $employee_id);
         });
 
         return true;
@@ -270,11 +296,68 @@ final class SaveRows
     public function update_sale_status(int $sale_id, int $status, int $by = 0): void
     {
         $this->store->transaction(function () use ($sale_id, $status, $by) {
+            $was = $this->store->rows('sales', ['sale_id' => $sale_id])[0]['sale_status'] ?? null;
             if ($status === self::CANCELED) {
-                Voids::record($this->store, $sale_id, $by, $this->now);
+                $void = Voids::record($this->store, $sale_id, $by, $this->now);
             }
             $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
+            \Radiance\Activity::log($this->store, $status === self::CANCELED ? 'sale.canceled' : 'sale.status', 'sales', $sale_id, 'POS ' . $sale_id, ['status' => $was !== null ? (int) $was : null], ['status' => $status, 'void_id' => $void['void_id'] ?? null], $by);
         });
+    }
+
+    /** The activity of a save (#97): a completed sale, invoice or return; a suspended sale, a quote, a work order */
+    private static function action(int $status, int $sale_type): string
+    {
+        if ($status === self::COMPLETED) {
+            return $sale_type === self::SALE_TYPE_RETURN ? 'sale.returned' : 'sale.completed';
+        }
+
+        return match ($sale_type) {
+            self::SALE_TYPE_QUOTE => 'sale.quote',
+            self::SALE_TYPE_WORK_ORDER => 'sale.work_order',
+            default => 'sale.suspended',
+        };
+    }
+
+    /**
+     * What was paid, by type, less the change: "Cash" => "112.00"
+     * @param array<string, Payment> $payments
+     * @return array<string, string>
+     */
+    private static function paid(array $payments): array
+    {
+        $out = [];
+        foreach ($payments as $payment) {
+            $type = explode(':', $payment->payment_type)[0];
+            $out[$type] = Num::of($out[$type] ?? '0')->add($payment->payment_amount)->sub($payment->cash_refund)->text(2);
+        }
+
+        return $out;
+    }
+
+    /** "POS 12 · 2 lines · Cash 112.00" */
+    private static function summary(int $sale_id, array $lines, array $payments): string
+    {
+        $paid = [];
+        foreach (self::paid($payments) as $type => $amount) {
+            $paid[] = $type . ' ' . $amount;
+        }
+
+        return implode(' · ', array_filter(['POS ' . $sale_id, count($lines) . (count($lines) === 1 ? ' line' : ' lines'), implode(', ', $paid)], static fn (string $s): bool => $s !== ''));
+    }
+
+    /** "POS 12 · VOID 000000003 · wrong_price: typed text" */
+    private static function void_summary(int $sale_id, ?array $void, ?array $reason): string
+    {
+        $parts = ['POS ' . $sale_id];
+        if (($void['number'] ?? null) !== null) {
+            $parts[] = 'VOID ' . str_pad((string) $void['number'], 9, '0', STR_PAD_LEFT);
+        }
+        if ($reason !== null) {
+            $parts[] = $reason['code'] . (($reason['text'] ?? '') !== '' ? ': ' . $reason['text'] : '');
+        }
+
+        return implode(' · ', $parts);
     }
 
     /** Sale::save_customer_rewards(): only with rewards on and a customer in a package */

@@ -91,16 +91,7 @@ final class Takings
     /** Customer::get_stats()->total: what a customer paid over their completed sales (0 with none) */
     public function customer_total(int $customer_id): Num
     {
-        $total = null;
-        foreach ($this->store->rows('sales', ['customer_id' => $customer_id, 'sale_status' => SaveRows::COMPLETED]) as $sale) {
-            if ($this->store->rows('sales_items', ['sale_id' => (int) $sale['sale_id']]) === []) {
-                continue;
-            }
-            foreach ($this->store->rows('sales_payments', ['sale_id' => (int) $sale['sale_id']]) as $p) {
-                $total = Num::bc_add($total ?? Num::zero(), Num::bc_sub(Schema::num('sales_payments', 'payment_amount', $p['payment_amount']), Schema::num('sales_payments', 'cash_refund', $p['cash_refund']), 2), 2);
-            }
-        }
-
-        return $total ?? Num::zero();
+        // one sum in the store (Store::customer_paid), not two reads per sale of the customer's
+        return $this->store->customer_paid($customer_id) ?? Num::zero();
     }
 }

@@ -16,7 +16,7 @@ $lang["rpos_sales_receipt_change"] = "SUKLI";
 $lang["rpos_sales_receipt_not_found"] = "Walang benta na may ganyang numero.";
 $lang["rpos_sales_needs_sqlite"] = "Gumagana ang kahera sa sariling SQLite file ng shop. Sa MySQL pa binabasa ang shop na ito.";
 $lang["rpos_sales_busy"] = "May ibang kahera na nagse-save ng benta. Subukan ulit maya-maya.";
-$lang["rpos_sales_deleted_filter"] = "Burado";
+$lang["rpos_sales_deleted_filter"] = "Na-void";
 $lang["rpos_sales_own_only"] = "Benta mo lang: %1";
 $lang["rpos_sales_own_only_help"] = "Ang sarili mong benta lang ang nakikita mo. Para makita ang benta ng lahat, kailangan ang permission na Makita ang benta ng buong tindahan (Mga tauhan > Mga permission > Mga report).";
 $lang["rpos_sales_customer_unknown"] = "Piliin ang customer sa listahan, o iwanang blangko.";
@@ -35,9 +35,6 @@ $lang["rpos_sales_buyer_child"] = "Pangalan ng anak (6 na taong gulang pababa)";
 $lang["rpos_sales_buyer_child_birth"] = "Petsa ng kapanganakan ng anak";
 $lang["rpos_sales_buyer_id_required"] = "Ilagay muna ang %1 ng mamimili: ibinibigay lang ang discount kapag nakita ang ID.";
 $lang["rpos_sales_buyer_heading"] = "Binigyan ng %1 discount";
-$lang["rpos_sales_buyer_id_empty"] = "Hindi maaaring iwanang blangko ang %1: itama na lang ito.";
-$lang["rpos_sales_buyer_name_empty"] = "Hindi maaaring iwanang blangko ang pangalan ng mamimili: itama na lang ito.";
-$lang["rpos_sales_buyer_too_long"] = "Mas mahaba sa kaya ng field ang isang detalye ng mamimili.";
 
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Ang iyong resibo mula sa %1 · %2 · %3";
@@ -58,3 +55,12 @@ $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax:
 $lang["rpos_sales_machine"] = "Makina: %1";
 $lang["rpos_sales_machine_none"] = "Hindi isa sa mga BIR machine ng shop ang device na ito: walang machine invoice number ang mga benta rito.";
 $lang["rpos_sales_machine_settings"] = "Itakda sa Mga setting > Buwis";
+
+// kung aling linya ang sakop ng special discount (#99, Mga Item > Mga Kategorya at ang form ng item)
+$lang["rpos_sales_special_on"] = "May %1 discount";
+$lang["rpos_sales_special_on_exempt"] = "May %1 discount, walang VAT";
+$lang["rpos_sales_special_off_category"] = "Walang %1 discount: minarkahang hindi sakop ang Kategorya nitong %2 (Mga Item > Mga Kategorya).";
+$lang["rpos_sales_special_off_item"] = "Walang %1 discount: minarkahang hindi sakop ang item na ito (sa form ng item).";
+$lang["rpos_sales_special_off_saved"] = "Walang %1 discount: hindi ito sakop noong naibenta.";
+$lang["rpos_sales_special_summary"] = "May %1 discount ang %2 sa %3 item; ang iba ay nasa sariling presyo at may VAT.";
+$lang["rpos_sales_receipt_special_note"] = "[%1] = may %1 discount; ang ibang item ay nasa sariling presyo, may VAT.";

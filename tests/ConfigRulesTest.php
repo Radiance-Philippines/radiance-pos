@@ -130,6 +130,35 @@ final class ConfigRulesTest extends TestCase
         }
     }
 
+    public function test_update_notices_are_kept_for_whole_months_1_to_24(): void
+    {
+        // Settings > General (#107): written only when posted, 6 shown when not set, with its plain-words line
+        $r = Rules::general(['rpos_notice_update_months' => '12'], 2);
+        $this->assertSame([], $r['errors']);
+        $this->assertSame('12', $r['values']['rpos_notice_update_months']);
+        $this->assertArrayNotHasKey('rpos_notice_update_months', Rules::general([], 2)['values']);
+        foreach (['0', '25', '1.5', '-1', 'abc', ''] as $bad) {
+            $this->assertArrayHasKey('rpos_notice_update_months', Rules::general(['rpos_notice_update_months' => $bad], 2)['errors'], $bad);
+        }
+        $this->assertSame(Lang::line('rpos_config_number_range', Lang::line('rpos_config_notice_update_months'), '1', '24'), Rules::general(['rpos_notice_update_months' => '1.5'], 2)['errors']['rpos_notice_update_months']);
+
+        \Radiance\AppConfig::set_all(['currency_symbol' => '₱']);
+        $html = $this->render('general', ['c' => ['image_allowed_types' => 'png'], 'office_group' => false]);
+        $this->assertSame(1, preg_match('#<input[^>]* name="rpos_notice_update_months"[^>]*>#', $html, $m));
+        foreach (['type="number"', 'min="1"', 'max="24"', 'step="1"', 'aria-describedby="rpos_notice_update_months_help"', 'value="6"'] as $attribute) {
+            $this->assertStringContainsString(' ' . $attribute, $m[0]);
+        }
+        $this->assertStringContainsString('<p class="rpos-help" id="rpos_notice_update_months_help">' . rpos_e(Lang::line('rpos_config_notice_update_months_help')) . '</p>', $html);
+        $this->assertStringContainsString('value="3">', $this->render('general', ['c' => ['image_allowed_types' => 'png', 'rpos_notice_update_months' => '3'], 'office_group' => false]));
+        // both languages say it
+        foreach (['en-US', 'tl-PH'] as $code) {
+            $lang = [];
+            include __DIR__ . '/../language/' . $code . '/rpos_config_lang.php';
+            $this->assertGreaterThan(40, mb_strlen($lang['rpos_config_notice_update_months_help'] ?? ''), $code);
+            $this->assertNotSame('', $lang['rpos_config_notice_update_months'] ?? '', $code);
+        }
+    }
+
     /** @return array<string, array{array<string, string>, string}> */
     public static function bad_numbers(): array
     {

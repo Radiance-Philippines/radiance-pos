@@ -11,6 +11,7 @@ $d = $r['display'];
 $change = $p['amount_change'] ?? null;
 ?>
 <div id="receipt_wrapper" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['logo'] !== '') : ?>
             <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>
@@ -50,7 +51,7 @@ $change = $p['amount_change'] ?? null;
         </tr>
         <?php foreach ($r['lines'] as $item) : ?>
             <tr>
-                <td><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
                 <td><?php echo rpos_e($item['shown']['quantity']); ?></td>
                 <td class="total-value"><?php echo $r['print_price_info'] ? rpos_e($item['shown'][$r['show_total_discount'] ? 'total' : 'discounted_total']) : ''; ?></td>
             </tr>
@@ -75,6 +76,7 @@ $change = $p['amount_change'] ?? null;
         <?php endforeach; ?>
 
         <?php if ($r['print_price_info']) : ?>
+            <?php $rpos_span = 2; require __DIR__ . '/receipt_special.php'; ?>
             <?php $has_discount = isset($p['discount']) && $p['discount']->gt(0); ?>
             <?php if ($r['show_total_discount'] && $has_discount) : ?>
                 <tr>

@@ -3,7 +3,8 @@
  * The Notice board (RadOSPOS views/home/notice.php, release 15024df): a search box and a category filter above the
  * person's own notices, 20 at a time, newest first. The search (300 ms after typing stops: one request per typed
  * burst, paste included), the filter and "Show more" ask home/notice_list for cards; a new search or filter replaces
- * an older one still on its way (hx-sync).
+ * an older one still on its way (hx-sync). Under the filters: how long Update notices are kept (Settings > General,
+ * removed nightly; the other categories stay, #107).
  */
 $rpos_list = rpos_url('home/notice_list');
 $rpos_categories = ['employee', 'memo', 'system', 'update', 'warning'];
@@ -26,6 +27,7 @@ $rpos_categories = ['employee', 'memo', 'system', 'update', 'warning'];
                     </select>
                 </div>
             </div>
+            <p class="rpos-notice-keep"><?= rpos_e(\Radiance\Lang::line('rpos_home_notice_update_keep', (string) Notice_store::update_retention_months(\Radiance\AppConfig::get(Notice_store::UPDATE_RETENTION_SETTING, '')))) ?></p>
             <hr>
             <div id="notice_list"><?php require __DIR__ . '/notice_cards.php'; ?></div>
         </div>

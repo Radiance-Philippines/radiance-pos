@@ -68,6 +68,13 @@ interface Store
      */
     public function count_sales(string $what, string $year = ''): int;
 
+    /**
+     * Customer::get_stats()->total: what a customer paid (each payment less its cash refund) over their completed sales
+     * that have item lines; null when there is no such payment. One sum, so a customer with thousands of sales never
+     * costs the register two queries per sale (the register shows it on every change while the customer is on).
+     */
+    public function customer_paid(int $customer_id): ?Num;
+
     /** Insert a row (PHP values; decimals as Num); returns the new auto-increment id (0 if the table has none) */
     public function insert(string $table, array $row): int;
 
@@ -96,4 +103,22 @@ interface Store
      * the ID on the customer, inside the sale's own transaction; a value the file refuses throws StoreError
      */
     public function save_discount_buyer(int $sale_id, int $customer_id, array $buyer, string $now): void;
+
+    // ---- radiance-pos's own: which goods the special discounts cover (migrations/0015, Coverage) ----
+
+    /**
+     * Whether $code's discount covers the item: its own mark (rpos_item_coverage), else its category's
+     * (rpos_category_coverage), else covered (the default: no mark). ['covered' => bool, 'source' => Coverage::FROM_*,
+     * 'category' => the item's category]
+     */
+    public function discount_coverage(int $item_id, string $code): array;
+
+    /**
+     * How a saved sale's items were rung (rpos_sale_coverage): item_id => ['code' => ..., 'covered' => bool,
+     * 'vat_exempt' => bool]; [] when the sale keeps none (every line was covered)
+     */
+    public function sale_coverage(int $sale_id): array;
+
+    /** Keeps a sale's $rows (sale_coverage()'s shape) in its own transaction, in place of what it kept before ([] none) */
+    public function save_sale_coverage(int $sale_id, array $rows): void;
 }

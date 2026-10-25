@@ -104,6 +104,7 @@
 .rpos-cashup-slip-address { font-size: .9em; }
 .rpos-cashup-slip-title { margin: 6px 0 0; font-size: 1.15em; font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
 .rpos-cashup-slip-deleted { margin-top: 2px; font-weight: 700; text-transform: uppercase; }
+.rpos-cashup-slip-shift { margin-top: 2px; font-weight: 700; }
 .rpos-cashup-slip-sub { margin: 10px 0 2px; padding-top: 6px; font-size: 1em; font-weight: 700; border-top: 1px dashed #000; }
 .rpos-cashup-slip-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .rpos-cashup-slip-table th, .rpos-cashup-slip-table td { padding: 1px 0; border: 0; background: transparent; color: #000; vertical-align: top; }
@@ -128,4 +129,67 @@
     .rpos-cashup-slip-80 .rpos-cashup-slip { width: auto; padding: 0; }
     .rpos-cashup-slip-a4 .rpos-cashup-slip { width: auto; padding: 0; }
     .rpos-cashup-slip-verdict { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* ---------------------------------------------------------------- Cash count by shift (#110, views/today.php) */
+#ospos .rpos-cashup-today { margin: 0 0 18px; padding: 18px 20px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); }
+#ospos .rpos-cashup-today-title { margin: 0 0 2px; font-size: 20px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-cashup-today-help { margin: 0 0 14px; font-size: 14px; color: var(--r-muted); }
+#ospos .rpos-cashup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+#ospos .rpos-cashup-big { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 320px; max-width: 520px; min-height: 60px; padding: 12px 22px;
+    font-size: 18px; font-weight: 700; line-height: 1.25; white-space: normal; text-align: left; color: #fff; border: 0; border-radius: var(--r-radius); box-shadow: var(--r-shadow-md); }
+#ospos .rpos-cashup-big-open { background: var(--r-success); }
+#ospos .rpos-cashup-big-open:hover, #ospos .rpos-cashup-big-open:focus-visible { background: var(--r-success-dark); color: #fff; }
+#ospos .rpos-cashup-big-close { background: var(--r-brand); }
+#ospos .rpos-cashup-big-close:hover, #ospos .rpos-cashup-big-close:focus-visible { background: var(--r-brand-dark); color: #fff; }
+#ospos .rpos-cashup-actions-none { margin: 0 0 16px; padding: 12px 14px; font-size: 15px; font-weight: 600; color: var(--r-success-ink); background: var(--r-success-wash); border: 1px solid var(--r-success-line); border-radius: var(--r-radius); }
+#ospos .rpos-cashup-stale { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 16px; padding: 12px 14px; color: var(--r-warning-ink); background: var(--r-warning-wash); border: 1px solid var(--r-warning-line); border-radius: var(--r-radius); }
+#ospos .rpos-cashup-stale p { flex: 1 1 280px; margin: 0; font-size: 14px; font-weight: 600; }
+#ospos .rpos-cashup-shifts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+#ospos .rpos-cashup-shift { padding: 12px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius); }
+#ospos .rpos-cashup-shift-open { background: var(--r-brand-wash); border-color: var(--r-brand-line); }
+#ospos .rpos-cashup-shift-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+#ospos .rpos-cashup-shift-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-cashup-shift-none { margin: 0; font-size: 14px; color: var(--r-muted); }
+#ospos .rpos-cashup-shift-lines { margin: 0; }
+#ospos .rpos-cashup-shift-lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--r-line); }
+#ospos .rpos-cashup-shift-lines > div:last-child { border-bottom: 0; }
+#ospos .rpos-cashup-shift-lines dt { font-size: 13px; font-weight: 400; color: var(--r-soft); }
+#ospos .rpos-cashup-shift-lines dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--r-ink); }
+#ospos .rpos-cashup-shift-lines dd small { display: block; font-size: 12px; color: var(--r-muted); }
+#ospos .rpos-cashup-shift-slip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 6px; font-size: 13px; font-weight: 600; }
+#ospos .rpos-cashup-chip-none { color: var(--r-muted); background: var(--ospos-bg); border-color: var(--r-line); }
+#ospos .rpos-cashup-chip-done { color: var(--r-soft); background: var(--ospos-bg); border-color: var(--r-field); }
+#ospos .rpos-cashup-history-bar { display: flex; align-items: center; gap: 8px; }
+#ospos .rpos-cashup-history-title { flex: 1 1 auto; margin: 0; font-size: 16px; font-weight: 700; color: var(--r-ink); }
+
+/* the opening and closing forms in the slide-over */
+#ospos .rpos-cashup-shift-form-title { display: inline-block; margin: 0 0 8px; padding: 2px 10px; font-size: 13px; font-weight: 800; letter-spacing: .03em; color: var(--r-brand-ink); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: 999px; }
+#ospos .rpos-cashup-shift-form-lead { margin: 0 0 4px; font-size: 14px; color: var(--r-soft); }
+#ospos .rpos-cashup-shift-form-who { margin: 0 0 14px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-cashup-shift-form-alert { margin: 0 0 12px; padding: 10px 12px; font-size: 14px; font-weight: 600; color: var(--r-warning-ink); background: var(--r-warning-wash); border: 1px solid var(--r-warning-line); border-radius: var(--r-radius-sm); }
+#ospos .rpos-cashup-amount-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-cashup-amount-field { display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--ospos-bg); border: 1px solid var(--r-field); border-radius: var(--r-radius); }
+#ospos .rpos-cashup-amount-field:focus-within { border-color: var(--r-brand); box-shadow: var(--r-ring); }
+#ospos .rpos-cashup-amount-field.has-error { border-color: var(--r-danger); }
+#ospos .rpos-cashup-amount-symbol { font-size: 22px; font-weight: 700; color: var(--r-muted); }
+#ospos .rpos-cashup-amount-field .rpos-cashup-amount-input { flex: 1 1 auto; min-width: 0; height: 52px; padding: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--r-ink); background: transparent; border: 0; box-shadow: none; outline: 0; }
+#ospos .rpos-cashup-amount-field .rpos-cashup-amount-input[readonly] { color: var(--r-brand-ink); }
+#ospos .rpos-cashup-amount-note { margin: 6px 0 0; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-cashup-shift-form .rpos-cashup-field-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink); }
+#ospos .rpos-cashup-shift-form .rpos-cashup-reconcile-shift { margin: 14px 0 0; padding: 12px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius); }
+#ospos .rpos-cashup-remark { margin: 14px 0 0; }
+#ospos .rpos-cashup-remark textarea { width: 100%; min-height: 72px; }
+#ospos .rpos-cashup-remark.has-error textarea { border-color: var(--r-danger); }
+@media screen and (max-width: 767px) {
+    #ospos .rpos-cashup-today { margin: 0 8px 14px; padding: 14px 12px; }
+    #ospos .rpos-cashup-today-title { font-size: 18px; }
+    #ospos .rpos-cashup-big { flex: 1 1 100%; max-width: none; font-size: 17px; }
+    /* the phones' title bar runs right to left (widgets.css): the heading takes its own line, Print the next */
+    #ospos .rpos-cashup-history-title { flex: 1 1 100%; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-cashup-shift-slip { min-height: 44px; }
+    #ospos .rpos-cashup-amount-field .rpos-cashup-amount-input { font-size: max(24px, 1em); }
+    #ospos .rpos-cashup-remark textarea { font-size: max(16px, 1em); }
 }

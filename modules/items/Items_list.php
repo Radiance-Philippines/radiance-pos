@@ -27,6 +27,12 @@ final class Items_list
         'temporary' => 'items_temp',
     ];
 
+    /**
+     * radiance-pos's own filter, after OSPOS's (#101): the items that look VAT-exempt by law (Vat_exempt_store), offered
+     * only where the shop gets those suggestions; its ids are worked out in PHP and passed to spec()
+     */
+    public const VAT_EXEMPT = 'vat_exempt';
+
     /** The list's sortable columns: request key (OSPOS's column field) => SQL */
     public const SORTABLE = [
         'items.item_id' => 'items.item_id',
@@ -47,7 +53,7 @@ final class Items_list
      * defaults), the location among the allowed ones (else the default), the known filter names only
      * @param array<string, mixed> $get
      * @param list<int> $allowed_locations
-     * @return array{start_date: string, end_date: string, location_id: int, flags: array<string, bool>}
+     * @return array{start_date: string, end_date: string, location_id: int, flags: array<string, bool>, vat_exempt: bool}
      */
     public static function filters(array $get, array $allowed_locations, int $default_location, string $today): array
     {
@@ -63,10 +69,12 @@ final class Items_list
             $location = $default_location;
         }
         $flags = array_fill_keys(array_keys(self::FILTERS), false);
+        $vat_exempt = false;
         foreach (is_array($get['filters'] ?? null) ? $get['filters'] : [] as $name) {
             if (is_string($name) && isset($flags[$name])) {
                 $flags[$name] = true;
             }
+            $vat_exempt = $vat_exempt || $name === self::VAT_EXEMPT;
         }
 
         return [
@@ -74,6 +82,7 @@ final class Items_list
             'end_date' => $date($get['end_date'] ?? null, $today),
             'location_id' => $location,
             'flags' => $flags,
+            'vat_exempt' => $vat_exempt,
         ];
     }
 
@@ -82,9 +91,10 @@ final class Items_list
      * @param array{start_date: string, end_date: string, location_id: int, flags: array<string, bool>} $filters
      * @param list<int> $definition_ids attribute definitions shown on items (Attribute::SHOW_IN_ITEMS, not groups)
      * @param string $date_format SQLite strftime() format of the shop's date format (for searching dates)
+     * @param list<int>|null $vat_exempt_ids the suggested VAT-exempt items (Vat_exempt_store::all), for that filter
      * @return array<string, mixed>
      */
-    public static function spec(array $filters, array $definition_ids, string $date_format = '%m/%d/%Y'): array
+    public static function spec(array $filters, array $definition_ids, string $date_format = '%m/%d/%Y', ?array $vat_exempt_ids = null): array
     {
         $flags = $filters['flags'];
         $end = (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d');
@@ -112,6 +122,10 @@ final class Items_list
             $where[] = "items.description = ''";
         }
         $where[] = $flags['temporary'] ? 'items.item_type = 3' : 'items.item_type IN (0, 1, 2)';
+        if (!empty($filters['vat_exempt']) && $vat_exempt_ids !== null) {
+            $ids = array_values(array_filter(array_map('intval', $vat_exempt_ids), static fn (int $id): bool => $id > 0));
+            $where[] = $ids === [] ? '0 = 1' : 'items.item_id IN (' . implode(', ', $ids) . ')';
+        }
 
         $search = self::SEARCH;
         $definition_ids = array_values(array_map('intval', $definition_ids));

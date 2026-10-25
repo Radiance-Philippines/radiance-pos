@@ -616,7 +616,8 @@ final class Bir_page
      * VAT-exempt arithmetic of E-2 ([5] the shelf value VAT included, [6] the VAT the prices lost, [7] = [5] - [6],
      * [9] = [7] - [8]); a sale that charged VAT (Settings > Tax: VAT-exempt off) shows the VAT inside its price, 0.00
      * exempt and a remark. The NAAC book (E-4, VAT kept: RR 13-2020) shows the shelf value, the discount and what the
-     * buyer owed ([5] - [8]).
+     * buyer owed ([5] - [8]). Only the lines the code covered are the special sale (#99, Bir_sales 'special'): a sale
+     * with other lines lists just the covered ones, remarked; one whose code covered none of its lines is not listed.
      * @return list<array<string, mixed>>
      */
     private function book_rows(array $in): array
@@ -628,37 +629,45 @@ final class Bir_page
             if ($s['code'] !== $code || $s['kind'] === Bir_sales::VOID || $s['kind'] === Bir_sales::VOIDED || !empty($s['canceled'])) {
                 continue;
             }
+            $x = $s['special'];
+            if ($x['lines'] === 0) {
+                continue; // the code covered none of its items: an ordinary sale (#99)
+            }
             $remarks = [];
             if ($s['kind'] === Bir_sales::RETURN) {
                 $remarks[] = Lang::line('rpos_bir_remark_return');
             }
+            if (!empty($s['partial'])) {
+                $remarks[] = Lang::line('rpos_bir_remark_partial', (string) $x['lines'], (string) ($s['lines'] - $x['lines']));
+            }
             if ($code === 'NAAC') {
-                $sales = $s['gross'];
-                $vat = $s['vat'] + $s['disc_vat'];
+                $sales = $x['gross'];
+                $vat = $x['vat'] + $x['disc_vat'];
                 $exempt = 0;
-                $net = $s['amount'];
+                $net = $x['amount'];
             } elseif ($s['exempt_sale']) {
-                $sales = $s['gross'];
-                $vat = $s['exempt_vat'];
-                $exempt = $s['base'];
-                $net = $s['base'] - $s['discount'];
+                $sales = $x['gross'];
+                $vat = $x['exempt_vat'];
+                $exempt = $x['base'];
+                $net = $x['base'] - $x['discount'];
             } else {
                 // VAT was charged (Settings > Tax: these sales VAT-exempt is off): the price holds its VAT
-                $sales = $s['gross'];
-                $vat = $s['vat'] + $s['disc_vat'];
+                $sales = $x['gross'];
+                $vat = $x['vat'] + $x['disc_vat'];
                 $exempt = 0;
-                $net = $s['base'] - $s['discount'];
+                $net = $x['base'] - $x['discount'];
                 $remarks[] = Lang::line('rpos_bir_remark_vat_charged');
             }
-            if ($s['odd_discount']) {
+            if ($x['odd_discount']) {
                 $remarks[] = Lang::line('rpos_bir_remark_odd_discount');
             }
             $rows[] = [
                 'day' => $s['day'], 'name' => $s['buyer'], 'id_no' => $s['buyer_id'], 'tin' => $s['buyer_tin'] !== '' ? $s['buyer_tin'] : null,
                 'child' => $s['child'] !== '' ? $s['child'] : null, 'child_birth' => $s['child_birth'] !== '' ? Bir_format::date($s['child_birth']) : null,
                 'child_age' => $s['child_birth'] !== '' ? (string) self::age($s['child_birth'], $s['day']) : null,
-                'number' => $s['number'], 'sales' => $sales, 'vat' => $vat, 'exempt' => $exempt, 'disc5' => $s['disc5'], 'disc20' => $s['disc20'],
-                'discount' => $s['discount'], 'net' => $net, 'remarks' => implode('; ', $remarks), 'exempt_sale' => $s['exempt_sale'] || $code === 'NAAC',
+                'number' => $s['number'], 'sales' => $sales, 'vat' => $vat, 'exempt' => $exempt, 'disc5' => $x['disc5'], 'disc20' => $x['disc20'],
+                'discount' => $x['discount'], 'net' => $net, 'remarks' => implode('; ', $remarks), 'exempt_sale' => $s['exempt_sale'] || $code === 'NAAC',
+                'partial' => !empty($s['partial']),
             ];
         }
 
@@ -727,6 +736,10 @@ final class Bir_page
         $charged = count(array_filter($rows, static fn (array $r): bool => !$r['exempt_sale']));
         if ($charged > 0) {
             $notes[] = ['warning', rpos_t('rpos_bir_note_vat_charged', (string) $charged)];
+        }
+        if (array_filter($rows, static fn (array $r): bool => $r['partial']) !== []) {
+            // #99: the items the code does not cover are not in the book
+            $notes[] = ['info', rpos_t('rpos_bir_note_partial')];
         }
 
         return $notes;
@@ -976,6 +989,7 @@ final class Bir_page
                 'beg' => $beg, 'end_si' => $end,
                 'payments' => $sales->payments($list),
                 'void' => array_sum(array_column($voids, 'amount')),
+                'voids' => array_values($voids),
                 'refund' => -array_sum(array_column($returns, 'amount')),
                 'cashups' => $drawer ? $sales->cashups($in['day'], (int) $employee) : [],
                 'machine' => $machine,
@@ -1109,8 +1123,11 @@ final class Bir_page
             }
             $in = ['page' => 'z_reading', 'machine' => $machine_id, 'z' => null, 'day' => $this->today(), 'location' => null];
             $figures = ['head' => $this->head_values($open['machine']), 'lines' => $this->z_lines($in, $this->machine_z_data($open))];
+            $id = $this->store()->store_z($open, $by, $this->now(), $figures);
+            \Radiance\Activity::log($this->db, 'z.closed', 'rpos_z_readings', $id, $open['machine']['name'] . ' · Z ' . $open['z'] . ' · ' . $open['from'] . ' – ' . $this->now(), null,
+                ['machine_id' => (int) $open['machine']['machine_id'], 'z_counter' => $open['z'], 'end_invoice' => $open['end_invoice'], 'end_void' => $open['end_void'], 'end_return' => $open['end_return'], 'end_total' => $open['end_total']], $by);
 
-            return $this->store()->store_z($open, $by, $this->now(), $figures);
+            return $id;
         });
     }
 
@@ -1233,7 +1250,33 @@ final class Bir_page
         ];
 
         return array_merge($lines, self::drawer_lines($in['location'] === null ? Bir_sales::drawer($d['cashups']) : null, $d['payments'], true),
-            ['-', ['PAYMENTS RECEIVED', null]], self::payment_lines($d['payments']));
+            ['-', ['PAYMENTS RECEIVED', null]], self::payment_lines($d['payments']), $this->void_lines($d['sales']));
+    }
+
+    /**
+     * Under a reading, after BIR's own lines (Annex D-1 / D-2 keep their order and words), each void it counts (#97):
+     * its void number (a machine's VOID No., else the sale's POS number), the invoice it voids, the amount, and why
+     * (the reason recorded with it; "—" for a void from before the reasons were kept). Nothing when there is none.
+     * @param list<array<string, mixed>> $list the reading's sales (Bir_sales / Bir_machines::events)
+     */
+    private function void_lines(array $list): array
+    {
+        $voids = array_values(array_filter($list, static fn (array $s): bool => $s['kind'] === Bir_sales::VOIDED || $s['kind'] === Bir_sales::VOID));
+        if ($voids === []) {
+            return [];
+        }
+        Lang::load('rpos_void');
+        $lines = ['-', ['VOID DETAILS', null]];
+        foreach ($voids as $s) {
+            $void = $s['kind'] === Bir_sales::VOIDED ? \Radiance\Pos\Voids::latest($this->db, (int) $s['id']) : null;
+            $label = isset($s['invoice']) ? 'VOID # ' . $s['number'] . ' / SI # ' . Bir_machines::number((int) $s['invoice']) : 'VOID · ' . $s['number'];
+            $lines[] = [$label, Bir_format::amount((int) $s['amount'])];
+            $lines[] = ['  Reason:', $void !== null && $void['reason_code'] !== null
+                ? Lang::line('rpos_void_reason_' . $void['reason_code']) . ($void['reason_text'] !== '' ? ': ' . $void['reason_text'] : '')
+                : Bir_format::NOT_RECORDED];
+        }
+
+        return $lines;
     }
 
     private function z_tape(array $in, array $d): string
@@ -1278,7 +1321,7 @@ final class Bir_page
             ['REFUND', Bir_format::amount($x['refund'])],
             ['WITHDRAWAL', $drawer !== null ? Bir_format::amount($drawer['withdrawal']) : $none],
             '-',
-        ], self::drawer_lines($drawer, $x['payments'], false));
+        ], self::drawer_lines($drawer, $x['payments'], false), $this->void_lines($x['voids'] ?? []));
 
         return '<article class="rpos-bir-tape" aria-label="X-READING REPORT">' . self::tape_head($this->head_values($x['machine'])) . '<h2 class="rpos-bir-tape-title">X-READING REPORT</h2>' . self::tape_lines($lines)
             . '<p class="rpos-bir-tape-foot">' . rpos_t($x['machine'] !== null ? 'rpos_bir_tape_machine_x' : 'rpos_bir_tape_computed') . '</p></article>';
@@ -1511,7 +1554,8 @@ final class Bir_page
             }
             // a recorded void (#86) takes back what its sale owed, on the day it was voided
             $rate = $s['day'] >= '2020-07-01' && $s['day'] <= '2023-06-30' ? 100 : 300;
-            $owed = $s['amount'] + (($s['code'] ?? '') === 'NAAC' ? $s['discount'] : 0);
+            // only the NAAC discount on the lines its code covered (#99): a discount on the others is an ordinary one
+            $owed = $s['amount'] + (($s['code'] ?? '') === 'NAAC' ? ($s['special']['discount'] ?? $s['discount']) : 0);
             $by_rate[$rate] = ($by_rate[$rate] ?? 0) + ($s['kind'] === Bir_sales::VOIDED ? -$owed : $owed);
         }
         if ($by_rate === []) {

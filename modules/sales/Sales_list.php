@@ -181,14 +181,24 @@ final class Sales_list
         if ($flags['only_invoices']) {
             $where[] = 'sales_list.invoice_number IS NOT NULL';
         }
+        $payment_filter = false;
         foreach (self::PAYMENT_FILTERS as $flag => $type) {
             if ($flags[$flag]) {
                 $where[] = "(sales_list.payment_type LIKE :$flag ESCAPE '!'" . ($flag === 'only_cash' ? ' OR sales_list.payment_type IS NULL' : '') . ')';
                 $params[$flag] = Table_query::like($type);
+                $payment_filter = true;
             }
         }
+        // The count needs only which sales are listed: the range's sales with a line (li's JOIN), one row each (tx, pay,
+        // cp and c add at most one row per sale), with the columns the receipt, invoice and search conditions name. Not
+        // with a payment filter: that one reads pay's payment_type.
+        $count_from = $payment_filter ? null
+            : "(SELECT s.sale_id, s.invoice_number, cp.first_name, cp.last_name, cp.first_name || ' ' || cp.last_name AS customer_name, c.company_name"
+            . ' FROM {sales} s LEFT JOIN {people} cp ON cp.person_id = s.customer_id LEFT JOIN {customers} c ON c.person_id = s.customer_id'
+            . " $range AND EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id)) sales_list";
 
         return [
+            'count_from' => $count_from,
             'select' => 'sales_list.*, ' . $due . ' AS amount_due_e4, CASE WHEN sales_list.paid IS NULL THEN NULL ELSE sales_list.paid * 100 - ' . $due . ' END AS change_due_e4',
             'from' => $from,
             'where' => $where,

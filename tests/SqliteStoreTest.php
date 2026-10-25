@@ -98,6 +98,69 @@ final class SqliteStoreTest extends TestCase
         SqliteGoldenReplay::remove($file);
     }
 
+    public function test_the_item_lookup_finds_what_the_memory_store_finds(): void
+    {
+        $file = SqliteGoldenReplay::fresh_file();
+        $db = SqliteGoldenReplay::connect($file, 'find');
+        $store = new SqliteStore($db);
+        SqliteGoldenReplay::seed_basic($db);
+        // item 1 and 2 from the seed (no number); numbers that are other items' ids, padded, in another case, deleted, shared
+        $items = [10 => ['2', 0], 11 => ['ABC-1 ', 0], 12 => ['abc-1', 0], 13 => ['0042', 0], 14 => ['77', 1], 15 => ['77', 0], 16 => ['4800016123456', 1],
+            17 => ['4800016123456', 0], 18 => [null, 1], 19 => ['10', 0], 20 => ['100%', 0], 21 => ['1_0', 0]];
+        foreach ($items as $id => [$number, $deleted]) {
+            $db->insert('items', ['name' => "Item $id", 'category' => 'Test', 'item_number' => $number, 'description' => '', 'cost_price' => 100, 'unit_price' => 200,
+                'item_id' => $id, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => 0, 'deleted' => $deleted, 'hsn_code' => '']);
+        }
+        $memory = new MemoryStore(SqliteGoldenReplay::dump($db));
+        foreach (['1', '2', '10', '11', '14', '18', '77', 'abc-1', 'ABC-1', 'abc-1   ', '0042', '42', '4800016123456', '100%', '100', '1_0', '1x0', '999', '', ' ', 'ABC'] as $text) {
+            foreach ([false, true] as $deleted) {
+                $this->assertSame($memory->find_item($text, $deleted)['item_id'] ?? null, $store->find_item($text, $deleted)['item_id'] ?? null, "find_item('$text', " . var_export($deleted, true) . ')');
+                $this->assertSame($memory->receivable_item_id($text, $deleted), $store->receivable_item_id($text, $deleted), "receivable_item_id('$text', " . var_export($deleted, true) . ')');
+            }
+        }
+        $this->assertSame($memory->find_item('2', false), $store->find_item('2', false), 'the whole row');
+        SqliteGoldenReplay::remove($file);
+    }
+
+    public function test_the_customer_total_is_one_sum_with_the_rows_of_the_loop(): void
+    {
+        $file = SqliteGoldenReplay::fresh_file();
+        $db = SqliteGoldenReplay::connect($file, 'paid');
+        $store = new SqliteStore($db);
+        SqliteGoldenReplay::seed_basic($db);
+        $db->insert('people', ['first_name' => 'Other', 'last_name' => '102', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '',
+            'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '', 'person_id' => 102]);
+        $db->insert('customers', ['person_id' => 102, 'taxable' => 1, 'tax_id' => '', 'discount' => 0, 'discount_type' => 0, 'deleted' => 0, 'date' => '2026-01-01 00:00:00', 'employee_id' => 1, 'consent' => 1]);
+        // sale => [customer, status, has a line, payments [amount, refund] in centavos]
+        $sales = [
+            1 => [101, 0, true, [[11200, 0], [5000, 3800]]],   // counted: 112.00 + (50.00 - 38.00)
+            2 => [101, 0, false, [[9900, 0]]],                 // no item line: not counted
+            3 => [101, 1, true, [[7000, 0]]],                  // suspended: not counted
+            4 => [101, 2, true, [[6000, 0]]],                  // canceled: not counted
+            5 => [102, 0, true, [[123456, 0]]],                // another customer
+            6 => [101, 0, true, []],                           // no payment
+            7 => [101, 0, true, [[-30000, 0], [1, 0]]],        // a return: negative
+        ];
+        foreach ($sales as $id => [$customer, $status, $line, $payments]) {
+            $db->insert('sales', ['sale_time' => '2026-10-0' . $id . ' 10:00:00', 'customer_id' => $customer, 'employee_id' => 1, 'sale_id' => $id, 'sale_status' => $status, 'sale_type' => 0]);
+            if ($line) {
+                $db->insert('sales_items', ['sale_id' => $id, 'item_id' => 1, 'line' => 1, 'quantity_purchased' => 1000, 'item_cost_price' => 6000, 'item_unit_price' => 11200, 'discount' => 0, 'item_location' => 1]);
+            }
+            foreach ($payments as [$amount, $refund]) {
+                $db->insert('sales_payments', ['sale_id' => $id, 'payment_type' => 'Cash', 'payment_amount' => $amount, 'cash_refund' => $refund, 'employee_id' => 1, 'payment_time' => '2026-10-01 10:00:00']);
+            }
+        }
+        $memory = new MemoryStore(SqliteGoldenReplay::dump($db));
+        foreach ([101 => '-175.99', 102 => '1234.56', 103 => null] as $customer => $expected) {
+            $sql = $store->customer_paid($customer);
+            $loop = $memory->customer_paid($customer);
+            $this->assertSame($expected, $sql?->text(2), "customer $customer");
+            $this->assertEquals($loop, $sql, "customer $customer: the SQL sum is the loop's Num");
+        }
+        $this->assertSame('0', (new \Radiance\Pos\Takings(new \Radiance\Pos\Shop($store->config()), $store))->customer_total(103)->text());
+        SqliteGoldenReplay::remove($file);
+    }
+
     public function test_the_sale_survives_the_session_as_text(): void
     {
         $file = SqliteGoldenReplay::fresh_file();

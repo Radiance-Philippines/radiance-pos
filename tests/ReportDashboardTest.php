@@ -86,7 +86,7 @@ final class ReportDashboardTest extends TestCase
         $day = static fn (string $date, int $sales, int $count): array => ['sale_date' => $date, 'sales' => $count, 'quantity' => 1, 'subtotal' => $sales, 'tax' => 0, 'total' => $sales, 'cost' => intdiv($sales, 2), 'profit' => $sales - intdiv($sales, 2)];
         $week = $this->board('sales', [$day('2026-10-19', 10000, 2), $day('2026-10-20', 30000, 3), $day('2026-10-25', 5000, 1)]);
         $this->assertStringContainsString('By day', $week);
-        $this->assertStringContainsString('<ol class="rpos-rc-hits" style="--n: 3">', $week, 'a point per day');
+        $this->assertStringContainsString('<ol class="rpos-rc-hits" style="grid-template-columns: 1fr repeat(1, 2fr) 1fr">', $week, 'a point per day: the edge points half a step, so nothing reaches past the plot');
         $this->assertStringContainsString('<ol class="rpos-rc-columns" style="--n: 7">', $week, 'the seven days of the week');
         $this->assertStringContainsString('Tue 10/20/2026', $week, 'the best day');
         $this->assertStringContainsString('<dd>₱75.00</dd>', $week, 'average sale: 45,000 over 6');

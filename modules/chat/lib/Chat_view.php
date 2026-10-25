@@ -2,10 +2,13 @@
 use Radiance\AppConfig;
 use Radiance\Lang;
 
+require_once __DIR__ . '/Chat_presence.php';
+
 /**
  * The chat's small display rules (modules/chat/views): a message's time in the shop's time format without seconds,
- * the day line (Today, Yesterday, else the shop's date format), a person's initials and the hue of their circle, and
- * the message's text with the people it mentions marked (#69).
+ * the day line (Today, Yesterday, else the shop's date format), a person's initials and the hue of their circle (with
+ * the green dot while they are online, and their "Active 5 min ago" words, #105), and the message's text with the
+ * people it mentions marked (#69).
  */
 final class Chat_view
 {
@@ -69,6 +72,35 @@ final class Chat_view
     public static function hue(int $id): int
     {
         return ($id * 47) % 360;
+    }
+
+    /**
+     * A person's circle (their initials in their hue) with the green dot while they are online (#105); marked
+     * [data-rpos-presence] so public/js/rpos-presence.js moves the dot as they come and go
+     * @param array{state: string, text: string}|null $presence Chat_presence::visible()[$id]
+     */
+    public static function avatar(int $id, string $name, ?array $presence = null, string $class = ''): string
+    {
+        $online = ($presence['state'] ?? '') === Chat_presence::ON;
+
+        return '<span class="rpos-chat-avatar' . ($online ? ' is-online' : '') . ($class !== '' ? ' ' . $class : '') . '" style="--rpos-hue: ' . self::hue($id) . '"'
+            . ' data-rpos-presence="' . $id . '" aria-hidden="true">' . rpos_e(self::initials($name)) . '</span>';
+    }
+
+    /**
+     * A person's online / active words ("Online", "Active 5 min ago", "Last seen yesterday"), empty and hidden when
+     * they were never seen, or $none in its place (a direct conversation's head: "Direct message"); kept current by
+     * public/js/rpos-presence.js ([data-rpos-presence-text])
+     * @param array{state: string, text: string}|null $presence
+     */
+    public static function presence_text(int $id, ?array $presence, string $class = '', string $tag = 'span', string $none = ''): string
+    {
+        $text = $presence['text'] ?? $none;
+        $online = ($presence['state'] ?? '') === Chat_presence::ON;
+        $classes = trim('rpos-chat-presence' . ($online ? ' is-online' : '') . ' ' . $class);
+
+        return '<' . $tag . ' class="' . $classes . '" data-rpos-presence-text="' . $id . '"' . ($none !== '' ? ' data-rpos-presence-none="' . rpos_e($none) . '"' : '')
+            . ($text === '' ? ' hidden' : '') . '>' . rpos_e($text) . '</' . $tag . '>';
     }
 
     /**

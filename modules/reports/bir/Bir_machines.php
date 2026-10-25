@@ -182,9 +182,14 @@ final class Bir_machines
 
         return (int) $this->db->transaction(function (object $db) use ($machine_id, $row, $now): int {
             if ($machine_id === null) {
-                return $db->insert('rpos_machines', $row + ['created_at' => $now, 'updated_at' => $now]);
+                $id = $db->insert('rpos_machines', $row + ['created_at' => $now, 'updated_at' => $now]);
+                \Radiance\Activity::log($db, 'machine.saved', 'rpos_machines', $id, $row['name'] . ' (new) · MIN ' . $row['min'], null, $row);
+
+                return $id;
             }
+            $before = $this->get($machine_id);
             $db->update('rpos_machines', $row + ['updated_at' => $now], 'machine_id = :id AND deleted = 0', ['id' => $machine_id]);
+            \Radiance\Activity::log($db, 'machine.saved', 'rpos_machines', $machine_id, $row['name'] . ' · MIN ' . $row['min'], ...\Radiance\Activity::changed($before, $row, array_keys($row)));
 
             return $machine_id;
         });
@@ -193,6 +198,7 @@ final class Bir_machines
     /** Remove a machine: it is only marked removed (its numbers, sales and readings stay) and no device uses it any more */
     public function remove(int $machine_id, int $by, string $now): void
     {
+        \Radiance\Activity::log($this->db, 'machine.removed', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''), null, null, $by);
         $this->db->exec('UPDATE {rpos_machines} SET deleted = 1, deleted_at = :now, deleted_by = :by, device_token = NULL, updated_at = :now WHERE machine_id = :id AND deleted = 0',
             ['now' => $now, 'by' => $by, 'id' => $machine_id]);
     }
@@ -207,6 +213,9 @@ final class Bir_machines
         $token = bin2hex(random_bytes(16));
         $done = $this->db->exec('UPDATE {rpos_machines} SET device_token = :t, device_set_at = :now, device_set_by = :by, updated_at = :now WHERE machine_id = :id AND deleted = 0',
             ['t' => $token, 'now' => $now, 'by' => $by, 'id' => $machine_id]);
+        if ($done === 1) {
+            \Radiance\Activity::log($this->db, 'machine.device_set', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''), null, null, $by);
+        }
 
         return $done === 1 ? $token : null;
     }
@@ -215,6 +224,7 @@ final class Bir_machines
     public function unpair(int $machine_id, string $now): void
     {
         $this->db->exec('UPDATE {rpos_machines} SET device_token = NULL, updated_at = :now WHERE machine_id = :id', ['now' => $now, 'id' => $machine_id]);
+        \Radiance\Activity::log($this->db, 'machine.device_cleared', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''));
     }
 
     /** The machine (not removed) whose device holds this token, or null */
@@ -296,7 +306,7 @@ final class Bir_machines
             ['m' => $machine_id, 'from' => $from, 'to' => $to]
         );
 
-        return self::merge($entries, $voids);
+        return $this->merge($entries, $voids);
     }
 
     /**
@@ -332,7 +342,7 @@ final class Bir_machines
             'z' => $machine['z_count'] + 1,
             'from' => $prev !== null ? (string) $prev['to_time'] : (string) ($first ?? $machine['created_at']),
             'to' => $now,
-            'events' => self::merge($entries, $voids),
+            'events' => $this->merge($entries, $voids),
             'beg_invoice' => $range($after['invoice'], $machine['last_invoice']), 'end_invoice' => $machine['last_invoice'],
             'beg_return' => $range($after['return'], $machine['last_return']), 'end_return' => $machine['last_return'],
             'beg_void' => $range($after['void'], $machine['last_void']), 'end_void' => $machine['last_void'],
@@ -342,17 +352,30 @@ final class Bir_machines
         ];
     }
 
-    /** Entries and voids as Bir_sales sales, oldest first */
-    private static function merge(array $entries, array $voids): array
+    /**
+     * Entries and voids as Bir_sales sales, oldest first, each with the ordinary part of its discounts (#99,
+     * rpos_machine_discounts: a special sale's discount on the lines its code did not cover; 0 without a row)
+     */
+    private function merge(array $entries, array $voids): array
     {
+        $ordinary = [];
+        $ids = array_values(array_unique(array_map(static fn (array $row): int => (int) $row['entry_id'], array_merge($entries, $voids))));
+        if ($ids !== [] && \Radiance\Pos\SqliteStore::coverage_ready($this->db)) {
+            foreach (array_chunk($ids, 500) as $chunk) {
+                foreach ($this->db->select('SELECT entry_id, odisc_ex, odisc_vat FROM {rpos_machine_discounts} WHERE entry_id IN (' . implode(', ', $chunk) . ')') as $row) {
+                    $ordinary[(int) $row['entry_id']] = ['odisc_ex' => (int) $row['odisc_ex'], 'odisc_vat' => (int) $row['odisc_vat']];
+                }
+            }
+        }
+        $none = ['odisc_ex' => 0, 'odisc_vat' => 0];
         $out = [];
         foreach ($entries as $e) {
             $out[] = self::figure($e, $e['kind'] === self::RETURN ? Bir_sales::RETURN : Bir_sales::SALE, (int) $e['number'], (string) $e['numbered_at'], (int) $e['employee_id'])
-                + ['canceled' => (int) $e['sale_status'] === SaveRows::CANCELED];
+                + ['canceled' => (int) $e['sale_status'] === SaveRows::CANCELED] + ($ordinary[(int) $e['entry_id']] ?? $none);
         }
         foreach ($voids as $v) {
             $out[] = self::figure($v, Bir_sales::VOIDED, (int) $v['void_number'], (string) $v['voided_at'], (int) $v['voided_by'])
-                + ['canceled' => true, 'invoice' => (int) $v['number']];
+                + ['canceled' => true, 'invoice' => (int) $v['number']] + ($ordinary[(int) $v['entry_id']] ?? $none);
         }
         usort($out, static fn (array $a, array $b): int => [$a['time'], $a['kind'] === Bir_sales::VOIDED, $a['seq']] <=> [$b['time'], $b['kind'] === Bir_sales::VOIDED, $b['seq']]);
 
@@ -529,7 +552,7 @@ final class Bir_counter implements MachineCounter
             [$total, $reset] = Bir_machines::add_to_total((int) $machine['grand_total'], (int) $machine['reset_count'], $added);
             $this->db->exec('UPDATE {rpos_machines} SET `' . $column . '` = :n, grand_total = :t, reset_count = :r, updated_at = :now WHERE machine_id = :id',
                 ['n' => $number, 't' => $total, 'r' => $reset, 'now' => $now, 'id' => $this->machine_id]);
-            $this->db->insert('rpos_machine_sales', [
+            $entry = $this->db->insert('rpos_machine_sales', [
                 'machine_id' => $this->machine_id, 'sale_id' => $sale_id, 'kind' => $kind, 'number' => $number,
                 'ref_sale_id' => $kind === Bir_machines::RETURN ? $return_of : null,
                 'employee_id' => $figure('employee_id'), 'numbered_at' => $now,
@@ -538,6 +561,10 @@ final class Bir_counter implements MachineCounter
                 'disc_ex' => $figure('disc_ex'), 'vatable' => $figure('vatable'), 'exempt' => $figure('exempt'), 'zero' => $figure('zero'),
                 'amount' => $figure('amount'), 'net' => $figure('net'), 'code' => (string) ($f['code'] ?? ''),
             ]);
+            // a special sale's discount on the lines its code did not cover (#99): kept beside it, an ordinary discount in E-1
+            if ($figure('odisc_ex') !== 0 || $figure('odisc_vat') !== 0) {
+                $this->db->insert('rpos_machine_discounts', ['entry_id' => $entry, 'odisc_ex' => $figure('odisc_ex'), 'odisc_vat' => $figure('odisc_vat')]);
+            }
         } catch (\PDOException $e) {
             // a number taken twice cannot happen inside BEGIN IMMEDIATE; if the file refuses it, the sale is not saved
             throw new StoreError('radiance-pos: machine ' . $this->machine_id . ' could not number sale ' . $sale_id . ': ' . $e->getMessage(), 0, $e);

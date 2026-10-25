@@ -3,7 +3,8 @@
  * Radiance's default receipt (RadOSPOS views/sales/receipt_default.php, AV336IV10 - R1, C-008/C-009): Cashier and
  * "POS 123" at the top (with the special-discount buyer's ID under the customer), each item on its own row then
  * price / qty / amount, the discount code on a percent discount,
- * "TOTAL: n Items" (lines, not units), each payment negative, always CHANGE, the barcode of "POS 123". The words
+ * "TOTAL: n Items" (lines, not units), each payment negative, always CHANGE, the barcode of "POS 123". A sale whose
+ * special discount did not cover every line marks the lines it did ("[SC]") and says what it was on (#99). The words
  * RadOSPOS had in English follow the language (DECISIONS Q21). Amounts are what the engine's page prints.
  */
 use Radiance\Pos\Line;
@@ -13,6 +14,7 @@ $d = $r['display'];
 $lines = $r['lines'];
 ?>
 <div id="receipt_wrapper" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['logo'] !== '') : ?>
             <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>
@@ -68,7 +70,7 @@ $lines = $r['lines'];
                 continue;
             } ?>
             <tr class="rpos-receipt-line">
-                <td colspan="4"><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td colspan="4"><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
             </tr>
             <tr>
                 <td></td>
@@ -91,7 +93,7 @@ $lines = $r['lines'];
                         <td colspan="3" class="discount"><?php echo rpos_e($d->currency($item['discount']) . ' ' . \Radiance\Lang::line('sales_discount')); ?></td>
                     <?php else : ?>
                         <td colspan="2"></td>
-                        <td class="discount" style="text-align:right;"><?php echo rpos_e(trim(($p['discount_code'] ?? '') . ' ' . \Radiance\Lang::line('sales_discount'))); ?></td>
+                        <td class="discount" style="text-align:right;"><?php echo rpos_e(trim(Sales_print::discount_code($r, $item, (string) ($p['discount_code'] ?? '')) . ' ' . \Radiance\Lang::line('sales_discount'))); ?></td>
                     <?php endif; ?>
                     <td class="total-value"><?php echo rpos_e($item['shown']['discounted_total']); ?></td>
                 </tr>
@@ -100,6 +102,10 @@ $lines = $r['lines'];
         <tr>
             <td colspan="4">&nbsp;</td>
         </tr>
+        <?php if ($r['print_price_info']) {
+            $rpos_span = 3;
+            require __DIR__ . '/receipt_special.php';
+        } ?>
         <?php if ($r['print_price_info'] && $r['show_total_discount'] && isset($p['discount']) && $p['discount']->gt(0)) : ?>
             <tr>
                 <td colspan="3" style="text-align:right;"><?php echo rpos_t('sales_sub_total'); ?></td>

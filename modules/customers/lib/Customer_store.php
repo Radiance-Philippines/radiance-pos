@@ -57,11 +57,17 @@ final class Customer_store
                 $person_id = null;
             }
             $new = $person_id === null;
+            $before = $new ? null : $this->customer($person_id);
             $person_id = People_store::save($db, $person_id, $person);
             if ($new) {
                 $db->insert('customers', ['person_id' => $person_id] + $customer + ['deleted' => 0]);
             } else {
                 $db->update('customers', $customer, 'person_id = :id', ['id' => $person_id]);
+            }
+            // the activity log (#97): an SC / PWD / NAAC / Solo Parent code or a discount given, changed or taken off
+            [$was, $is] = \Radiance\Activity::changed($before ?? ['discount_code' => '', 'discount' => 0, 'discount_type' => 0], $customer, ['discount_code', 'discount', 'discount_type']);
+            if ($was !== []) {
+                \Radiance\Activity::log($db, 'customer.discount', 'customers', $person_id, trim(($person['first_name'] ?? '') . ' ' . ($person['last_name'] ?? '')) . ' · ' . ((string) ($before['discount_code'] ?? '') !== '' ? (string) $before['discount_code'] : '—') . ' → ' . ((string) ($customer['discount_code'] ?? '') !== '' ? (string) $customer['discount_code'] : '—'), $was, $is);
             }
 
             return $person_id;

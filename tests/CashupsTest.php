@@ -34,6 +34,7 @@ final class CashupsTest extends TestCase
     protected function setUp(): void
     {
         [$this->db, $this->file] = rpos_catalogue_test_shop('cashups');
+        rpos_test_live_tables($this->db);
         $this->store = new Cashup_store($this->db);
         date_default_timezone_set('Asia/Manila');
     }
@@ -227,14 +228,13 @@ final class CashupsTest extends TestCase
         $this->assertSame(['closed_amount_cash' => ['rpos_cashups_count_required', []]], Cashup_rules::close_errors(false, null, 'any', $money), 'closing needs the cash counted');
         $this->assertSame(['description' => ['rpos_cashups_remark_short', ['₱39.50']]], Cashup_rules::close_errors(true, -3950, '  ', $money));
         $this->assertSame(['description' => ['rpos_cashups_remark_over', ['₱10.00']]], Cashup_rules::close_errors(true, 1000, '', $money));
-        $this->assertSame('The drawer is short by ₱39.50: write why in Description.', Office_rules::message(Cashup_rules::close_errors(true, -3950, '', $money)['description']));
+        $this->assertSame('The drawer is short by ₱39.50: write why.', Office_rules::message(Cashup_rules::close_errors(true, -3950, '', $money)['description']));
         $this->assertSame([], Cashup_rules::close_errors(true, -3950, 'Sukli sa GCash', $money), 'a remark says why');
         $this->assertSame([], Cashup_rules::close_errors(true, 0, '', $money), 'even: no remark needed');
     }
 
     public function test_closing_with_a_count_and_the_readings_still_read_it(): void
     {
-        rpos_test_live_tables($this->db);
         $this->day();
         $id = $this->store->open_for(1, 100000, '2026-10-22 08:00:00');
         $open = $this->store->cashup($id);

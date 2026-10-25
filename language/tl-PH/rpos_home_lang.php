@@ -64,3 +64,9 @@ $lang["rpos_home_notice_change"] = "Binago";
 $lang["rpos_home_notice_location"] = "Lokasyon";
 $lang["rpos_home_notice_received_label"] = "Natanggap";
 $lang["rpos_home_notice_item_gone"] = "Wala na sa Mga item";
+
+// Update notices are kept for the months set in Settings > General; a notice to picked people is a chat message now
+// (owner, 2026-10-25, #107)
+$lang["rpos_home_notice_update_keep"] = "Itinatago ang mga Update na anunsyo nang %1 buwan, saka binubura. Nananatili ang mga memo, babala at System na anunsyo.";
+$lang["rpos_home_notice_chat_hint"] = "Para sa iilang tao lang, padalhan sila ng mensahe sa Chat.";
+$lang["rpos_home_notice_use_chat"] = "Hindi na rito ginagawa ang anunsyo para sa mga piniling tauhan. Padalhan sila ng mensahe sa Chat.";

@@ -4,7 +4,7 @@
  * "Step n of m" with a bar on a phone), the step's own problems first (Checks; the setup check's first page lists all
  * of them, each with the step that fixes it), the step's Settings sections, then Back / Set it later / Next. A plain
  * form post per step (multipart for the logo), so it works with scripts off; 44 px targets on phones.
- * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $badge, $fixed, $errors, $locations,
+ * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $badge, $fixed, $coverage, $errors, $locations,
  * $finished.
  */
 use RposConfig\Form;
@@ -89,8 +89,12 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                             <li class="rpos-check rpos-check-<?php echo $rpos_p['level'] === 'refuse' ? 'refuse' : 'warn'; ?>" data-rpos-check="<?php echo rpos_e($rpos_p['id']); ?>">
                                 <span class="glyphicon glyphicon-<?php echo $rpos_p['level'] === 'refuse' ? 'exclamation-sign' : 'warning-sign'; ?>" aria-hidden="true"></span>
                                 <span><?php echo rpos_e($rpos_p['message']); ?></span>
-                                <?php if ($rpos_fix !== null) : ?>
+                                <?php if (isset($rpos_p['href'])) : ?>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url((string) $rpos_p['href'])); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
+                                <?php elseif ($rpos_fix !== null) : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_fix) . '#' . $rpos_field); ?>"><?php echo rpos_t('rpos_setup_fix_in', \Radiance\Lang::line(Setup_state::STEPS[$rpos_fix][0])); ?></a>
+                                <?php elseif ($rpos_field === 'item_categories') : ?>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a>
                                 <?php elseif (in_array($rpos_field, ['taxes', 'customers'], true)) : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url($rpos_field)); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
                                 <?php elseif ($rpos_tab !== null) : ?>
@@ -110,6 +114,19 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                             <li><span><?php echo rpos_e($rpos_person['name']); ?></span> <span class="rpos-muted"><?php echo rpos_e($rpos_person['code'] . ' · ₱' . $rpos_person['discount']); ?></span></li>
                         <?php endforeach; ?>
                     </ul>
+                </div>
+            <?php endif; ?>
+            <?php if (($coverage['categories'] ?? []) !== []) : ?>
+                <?php // the categories to review (#99): listed, never changed; the fix is in Items > Categories ?>
+                <div class="rpos-setup-list" id="rpos-setup-coverage">
+                    <h3 class="rpos-section-head"><?php echo rpos_t('rpos_setup_coverage_title'); ?></h3>
+                    <p class="rpos-section-intro"><?php echo rpos_t('rpos_setup_coverage_intro'); ?></p>
+                    <ul class="rpos-setup-people">
+                        <?php foreach ($coverage['categories'] as $rpos_category) : ?>
+                            <li><span><?php echo rpos_e($rpos_category['category']); ?></span> <span class="rpos-muted"><?php echo rpos_e(\Radiance\Lang::line('rpos_setup_coverage_line', number_format($rpos_category['items']), implode(', ', $rpos_category['codes']))); ?></span></li>
+                        <?php endforeach; ?>
+                    </ul>
+                    <p><a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a></p>
                 </div>
             <?php endif; ?>
             <div class="rpos-setup-nav">

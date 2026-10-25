@@ -122,16 +122,20 @@
 
     var refreshList = (function () {
         var timer = null;
-        return function () {
+        var again = function (wait) {
             clearTimeout(timer);
             timer = setTimeout(function () {
                 var c = chat();
                 var side = $('#rpos-chat-side');
                 if (!c || !side || !window.htmx) { return; }
+                // someone choosing a person in the box above the list: drawn again once they are done
+                var find = $('[data-rpos-chat-new]', side);
+                if (find && document.activeElement === find) { again(1500); return; }
                 var open = pane() ? pane().getAttribute('data-key') : '';
                 htmx.ajax('GET', c.getAttribute('data-list') + (open ? '?open=' + encodeURIComponent(open) : ''), { target: '#rpos-chat-side', swap: 'innerHTML' });
-            }, 250);
+            }, wait);
         };
+        return function () { again(250); };
     })();
 
     // ---------------------------------------------------------------- what goes with a message: files and mentions
@@ -358,7 +362,8 @@
                 return needle.indexOf(' ') < 0 && name.split(/\s+/).some(function (w) { return w.indexOf(needle) === 0; });
             });
             return hits.slice(0, 8).map(function (p) {
-                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: p.sub || '' };
+                // with their green dot and "Active 5 min ago" (#105; "@everyone" keeps its own line)
+                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: p.sub || p.seen || '', on: !!p.on, seen: !p.sub && !!p.seen };
             });
         };
         var pop = function () { var f = form(); return f ? $('[data-rpos-chat-mention]', f) : null; };
@@ -395,9 +400,10 @@
                 if (it.kind === 'person') {
                     // the same circle as the chat's: initials, the person's steady hue (Chat_view::hue)
                     var av = document.createElement('span');
-                    av.className = 'rpos-chat-avatar';
+                    av.className = 'rpos-chat-avatar' + (it.on ? ' is-online' : '');
                     av.setAttribute('aria-hidden', 'true');
                     av.style.setProperty('--rpos-hue', String((it.id * 47) % 360));
+                    if (it.id) { av.setAttribute('data-rpos-presence', String(it.id)); }
                     // "@everyone" (person 0) is the whole branch: an @ in the circle
                     av.textContent = it.id === 0 ? '@' : it.title.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
                     b.appendChild(av);
@@ -408,6 +414,10 @@
                 if (it.kind !== 'person' || it.sub) {
                     var sub = document.createElement('small');
                     sub.textContent = it.sub || '';
+                    if (it.seen) {
+                        sub.className = 'rpos-chat-presence' + (it.on ? ' is-online' : '');
+                        sub.setAttribute('data-rpos-presence-text', String(it.id));
+                    }
                     b.appendChild(sub);
                 }
                 b.addEventListener('mousedown', function (ev) { ev.preventDefault(); state.active = i; pick(); });
@@ -503,6 +513,16 @@
             if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); pick(); return true; }
             return false;
         };
+        // who is online now (rpos-presence.js, #105): the conversation's people take it, the next list shows it
+        document.addEventListener('rpos:presence', function (e) {
+            var map = e.detail || {};
+            people().forEach(function (p) {
+                if (!p.id) { return; }
+                var now = map[String(p.id)];
+                p.on = !!now && now[0] === 'on';
+                p.seen = now ? now[1] : '';
+            });
+        });
         return { get open() { return state.open; }, watch: watch, pick: pick, key: key, close: close };
     })();
 
@@ -559,9 +579,10 @@
         // Esc closes the picture (or the mention list) first, the chat after
         dv.addEventListener('rpos-dialog-esc', function (e) {
             if (viewer) { e.preventDefault(); closeViewer(); return; }
-            if (mention.open) { e.preventDefault(); mention.close(); }
+            if (mention.open) { e.preventDefault(); mention.close(); return; }
+            if (picker.isOpen || picker.tookEsc()) { e.preventDefault(); picker.close(); }
         });
-        dv.addEventListener('close', function () { closeViewer(); mention.close(); clearTray(); });
+        dv.addEventListener('close', function () { closeViewer(); mention.close(); clearTray(); picker.close(); });
     }
 
     // ---------------------------------------------------------------- Share in chat (#62): find a branch or a person
@@ -588,12 +609,117 @@
         if (none) { none.hidden = shown > 0; }
     });
 
-    // ---------------------------------------------------------------- the panes
-    document.addEventListener('change', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-rpos-chat-new]') || !e.target.value) { return; }
-        openThread('d' + e.target.value);
-        e.target.value = '';
+    // ---------------------------------------------------------------- a new direct message: choose a person (#105)
+    // the box above the list: focus, a click or ArrowDown shows everyone (their circle, the green dot while they are
+    // online, "Active 5 min ago"), typing finds by any part of the name, the arrows move, Enter or a click opens the
+    // conversation, Escape or a click elsewhere closes it
+    var picker = (function () {
+        var box = function () { return $('[data-rpos-chat-new]'); };
+        var list = function () { return $('#rpos-chat-people'); };
+        var shown = function () {
+            var l = list();
+            return l ? Array.prototype.slice.call(l.querySelectorAll('[data-rpos-chat-person]')).filter(function (o) { return !o.hidden; }) : [];
+        };
+        var active = function () { var l = list(); return l ? $('.rpos-chat-person.is-active', l) : null; };
+        var activate = function (o) {
+            var b = box();
+            shown().forEach(function (x) { x.classList.toggle('is-active', x === o); x.setAttribute('aria-selected', x === o ? 'true' : 'false'); });
+            if (b) { if (o) { b.setAttribute('aria-activedescendant', o.id); } else { b.removeAttribute('aria-activedescendant'); } }
+            if (o && o.scrollIntoView) { o.scrollIntoView({ block: 'nearest' }); }
+        };
+        var filter = function () {
+            var b = box();
+            var l = list();
+            if (!b || !l) { return; }
+            var words = b.value.toLowerCase().split(/\s+/).filter(Boolean);
+            var n = 0;
+            l.querySelectorAll('[data-rpos-chat-person]').forEach(function (o) {
+                var name = o.getAttribute('data-name') || '';
+                var hit = words.every(function (w) { return name.indexOf(w) !== -1; });
+                o.hidden = !hit;
+                if (hit) { n++; }
+            });
+            var none = $('[data-rpos-chat-people-none]', l);
+            if (none) { none.hidden = n > 0; }
+            activate(words.length ? shown()[0] || null : null);
+        };
+        var open = function () {
+            var b = box();
+            var l = list();
+            if (!b || !l) { return; }
+            if (l.hidden) { l.hidden = false; b.setAttribute('aria-expanded', 'true'); filter(); }
+        };
+        var close = function () {
+            var b = box();
+            var l = list();
+            if (!l || l.hidden) { return; }
+            l.hidden = true;
+            if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-activedescendant'); }
+        };
+        var pick = function (o) {
+            if (!o) { return; }
+            var b = box();
+            close();
+            if (b) { b.value = ''; b.blur(); }
+            openThread('d' + o.getAttribute('data-rpos-chat-person'));
+        };
+        // Esc closes the list first, the chat after (the dialog's rpos-dialog-esc asks tookEsc)
+        var escAt = 0;
+        var key = function (e) {
+            var l = list();
+            if (e.key === 'Escape') {
+                if (l && !l.hidden) { e.preventDefault(); close(); escAt = Date.now(); }
+                return;
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault();
+                open();
+                var all = shown();
+                if (!all.length) { return; }
+                var down = e.key === 'ArrowDown';
+                var i = all.indexOf(active());
+                activate(i < 0 ? all[down ? 0 : all.length - 1] : all[(i + (down ? 1 : all.length - 1)) % all.length]);
+                return;
+            }
+            if (e.key === 'Enter') {
+                // the dialog's own Enter (its default button) is not for this box
+                e.preventDefault();
+                e.stopPropagation();
+                var a = active() || (box() && box().value.trim() ? shown()[0] : null);
+                if (a) { pick(a); } else { open(); }
+            }
+        };
+        return { open: open, close: close, filter: filter, pick: pick, key: key,
+            get isOpen() { var l = list(); return !!l && !l.hidden; },
+            tookEsc: function () { return Date.now() - escAt < 400; } };
+    })();
+    document.addEventListener('focusin', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.open(); }
     });
+    document.addEventListener('input', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.open(); picker.filter(); }
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.key(e); }
+    }, true);
+    document.addEventListener('mousedown', function (e) {
+        // a pick keeps the focus in the box until the conversation opens
+        if (e.target.closest && e.target.closest('[data-rpos-chat-person]')) { e.preventDefault(); }
+    });
+    document.addEventListener('click', function (e) {
+        if (!e.target.closest) { return; }
+        var o = e.target.closest('[data-rpos-chat-person]');
+        if (o) { picker.pick(o); return; }
+        if (e.target.closest('[data-rpos-chat-new]')) { picker.open(); return; }
+        if (!e.target.closest('[data-rpos-chat-people]')) { picker.close(); }
+    });
+    document.addEventListener('focusout', function (e) {
+        if (!e.target.matches || !e.target.matches('[data-rpos-chat-new]')) { return; }
+        // Tab away (not a click on the list, which keeps the focus)
+        setTimeout(function () { var b = $('[data-rpos-chat-new]'); if (!b || document.activeElement !== b) { picker.close(); } }, 0);
+    });
+
+    // ---------------------------------------------------------------- the panes
     document.addEventListener('click', function (e) {
         var back = e.target.closest && e.target.closest('[data-rpos-chat-back]');
         if (back) {

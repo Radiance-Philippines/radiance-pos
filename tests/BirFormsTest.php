@@ -76,6 +76,9 @@ final class BirFormsTest extends TestCase
         $this->ids['plain'] = $this->ring('2026-07-01 10:00:00', [['12', '1']]);
         $this->ids['mixed'] = $this->ring('2026-07-01 11:00:00', [['12', '1', '10'], ['10', '1'], ['11', '1']]);
         $this->ids['sc'] = $this->ring('2026-07-01 12:00:00', [['12', '1']], '30', false, ['id_number' => 'OSCA-1001']);
+        // a sale from before #85 kept no buyer record: made here by taking the record away, which the shop file itself
+        // refuses since #97 (migrations/0014's lock), so the lock is lifted on this test file for that one change
+        $db->exec('DROP TRIGGER "ospos_rpos_discount_buyers__locked_delete"');
         $db->exec('DELETE FROM {rpos_discount_buyers} WHERE sale_id = :id', ['id' => $this->ids['sc']]);
         $this->setting('sc_pwd_vat_exempt', '1');
         $this->ids['pwd'] = $this->ring('2026-07-01 13:00:00', [['12', '1']], '31', false, ['id_number' => 'PWD-0042']);
@@ -526,7 +529,7 @@ final class BirFormsTest extends TestCase
         // #96: a second cashier rang the day's first sale
         $this->db->insert('people', ['person_id' => 5, 'first_name' => 'Other', 'last_name' => 'Cashier', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
         $this->db->insert('employees', ['username' => 'other', 'password' => 'x', 'person_id' => 5, 'deleted' => 0, 'hash_version' => 2]);
-        $this->db->exec('UPDATE {sales} SET employee_id = 5 WHERE sale_id = :id', ['id' => $this->ids['plain']]);
+        rpos_test_unlocked($this->db, fn () => $this->db->exec('UPDATE {sales} SET employee_id = 5 WHERE sale_id = :id', ['id' => $this->ids['plain']]));
         $tapes = function (array $context): string {
             $page = $this->page('x_reading', $context);
 

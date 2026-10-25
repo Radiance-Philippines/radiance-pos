@@ -15,9 +15,9 @@ require_once __DIR__ . '/../modules/sales/Sales_mail.php';
 
 /**
  * Daily Sales (modules/sales Sales_list, Sales_edit, Sales_print, Sales_mail) on a real shop file: the list's
- * figures as OSPOS's SQL works them out, its filters, search and payments summary; the Update dialog's rules and the
- * integrity fixes; Delete and Restore with the stock; the BIR receipt's VAT block from the sale's own tax rows; the
- * mail (a capture transport: no mail is ever sent).
+ * figures as OSPOS's SQL works them out, its filters, search and payments summary; a completed sale never changed (#97)
+ * and the Update dialog's rules and integrity fixes on a suspended sale; Void with a reason and the stock; the BIR
+ * receipt's VAT block from the sale's own tax rows; the mail (a capture transport: no mail is ever sent).
  */
 final class SalesManageTest extends TestCase
 {
@@ -169,6 +169,37 @@ final class SalesManageTest extends TestCase
         $this->assertSame([$cash, $due], array_slice($by_amount, 1), 'equal amounts in id order');
     }
 
+    public function test_the_light_count_counts_the_rows_the_list_shows(): void
+    {
+        $this->ring(['1'], [['Cash', '150']], '101');
+        $this->ring(['2'], [['GCash', '400']]);
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $this->sale_rows([], [['Cash', 5000, 0, 0]]);                                   // no line: never listed
+        $this->sale_rows([[2, 2000, 30000, 0, 0]], [], [], '2026-10-22 13:00:00');      // no payment
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 11200, 0, 0], ['Gift Card:A1', 100, 0, 0]], [], '2026-10-22 14:00:00');
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 11200, 0, 0]], [], '2026-10-22 15:00:00', 2);   // deleted
+        $this->ring(['1'], [['Cash', '112']], '101', '2026-10-20 09:00:00');
+        rpos_test_unlocked($this->db, fn () => $this->db->exec("UPDATE {sales} SET invoice_number = 'INV-7' WHERE sale_id = 2"));
+        $requests = [[], ['start_date' => '2026-10-20'], ['start_date' => '2026-10-21', 'end_date' => '2026-10-21'], ['filters' => ['only_invoices']],
+            ['filters' => ['only_deleted']], ['search' => 'Customer'], ['search' => 'customer 101'], ['search' => 'nobody'], ['search' => 'POS 2'],
+            ['search' => 'pos 4'], ['filters' => ['only_cash']], ['filters' => ['only_due', 'only_invoices']], ['start_date' => '2026-10-20', 'search' => '101', 'filters' => ['only_invoices']]];
+        foreach ($requests as $get) {
+            $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22'];
+            $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+            $spec = Sales_list::spec($filters, 2);
+            $light = new Table_query($spec);
+            $full = new Table_query(['count_from' => null] + $spec);
+            $state = $light->state($get, 25);
+            [$sql, $params] = $light->count_sql($state);
+            [$full_sql, $full_params] = $full->count_sql($state);
+            [$rows_sql, $rows_params] = $light->rows_sql($state, true);
+            $label = json_encode($get);
+            $this->assertSame(isset($spec['count_from']), !array_intersect($filters['flags'] ? array_keys(array_filter($filters['flags'])) : [], array_keys(Sales_list::PAYMENT_FILTERS)), "$label: light only without a payment filter");
+            $this->assertSame((int) $this->db->value($full_sql, $full_params), (int) $this->db->value($sql, $params), "$label: the light count is the full one");
+            $this->assertSame(count($this->db->select($rows_sql, $rows_params)), (int) $this->db->value($sql, $params), "$label: the count is the rows listed");
+        }
+    }
+
     public function test_the_payments_summary(): void
     {
         $this->ring(['1'], [['Cash', '150']]);
@@ -189,7 +220,7 @@ final class SalesManageTest extends TestCase
         $cash = $this->ring(['1'], [['Cash', '150']]);
         $gcash = $this->ring(['2'], [['GCash', '400']]);
         $due = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
-        $this->db->exec('UPDATE {sales} SET employee_id = 2 WHERE sale_id = :id', ['id' => $gcash]);
+        rpos_test_unlocked($this->db, fn () => $this->db->exec('UPDATE {sales} SET employee_id = 2 WHERE sale_id = :id', ['id' => $gcash]));
         $everyone = $this->rows();
         $this->assertSame([$cash, $gcash, $due], array_keys($everyone));
         // employee 1: their two sales, each row exactly as everyone's list has it, and the payments summary of theirs
@@ -215,7 +246,7 @@ final class SalesManageTest extends TestCase
     {
         $kept = $this->ring(['1'], [['Cash', '150']]);
         $gone = $this->ring(['2'], [['Cash', '300']]);
-        (new Sales_edit($this->db, $this->store, $this->shop()))->delete([$gone], 1, '2026-10-22 12:00:00');
+        $this->assertSame([], (new Sales_edit($this->db, $this->store, $this->shop()))->void($gone, 1, '2026-10-22 12:00:00', 'duplicate', '')['errors']);
         $this->assertSame([$kept], array_keys($this->rows()));
         $this->assertSame([$gone], array_keys($this->rows(['filters' => ['only_deleted']])));
         $this->assertSame([['Cash', 30000]], $this->summary(['filters' => ['only_deleted']])['rows']);
@@ -226,6 +257,20 @@ final class SalesManageTest extends TestCase
     private function edit(): Sales_edit
     {
         return new Sales_edit($this->db, $this->store, $this->shop());
+    }
+
+    /**
+     * A SUSPENDED sale (not an invoice yet: the only kind the Update dialog still changes, #97), written row by row, for
+     * $customer
+     */
+    private function suspended(array $lines, array $payments, ?int $customer = null): int
+    {
+        $id = $this->sale_rows($lines, $payments, [], '2026-10-22 10:00:00', 1);
+        if ($customer !== null) {
+            $this->db->exec('UPDATE {sales} SET customer_id = :c WHERE sale_id = :id', ['c' => $customer, 'id' => $id]);
+        }
+
+        return $id;
     }
 
     private function post(int $sale_id, array $changes = []): array
@@ -248,21 +293,62 @@ final class SalesManageTest extends TestCase
         return $this->edit()->plan($sale_id, $post, $options, static fn (string $t): ?Num => preg_match('/^-?[\d,]+(\.\d+)?$/', $t) ? Num::of(str_replace(',', '', $t)) : null, 'm/d/Y h:i:s A', $invoice_field);
     }
 
+    public function test_a_completed_sale_is_never_changed(): void
+    {
+        // #97 (owner, 2026-10-25: "Void with reason" = no edits after completion): every edit path refuses it
+        $id = $this->ring(['2'], [['GCash', '400']], '101');
+        $form = $this->edit()->form($id);
+        $this->assertTrue($form['locked']);
+        $this->assertSame([['rpos_void_locked']], $this->plan($id, $this->post($id, ['comment' => 'checked', 'date' => '10/21/2026 08:30:00 AM']))['errors']);
+        try {
+            $this->edit()->apply($id, ['sale' => ['sale_time' => '2026-10-21 08:30:00', 'customer_id' => null, 'employee_id' => 1, 'comment' => 'x', 'invoice_number' => 'INV9'], 'payments' => []], 1, '2026-10-22 12:00:00');
+            $this->fail('apply changed a completed sale');
+        } catch (Sales_locked) {
+        }
+        // and the shop file itself refuses a change of the sale, its lines, payments or taxes, whatever writes it
+        foreach ([
+            "UPDATE {sales} SET sale_time = '2026-10-21 08:30:00' WHERE sale_id = $id", "UPDATE {sales} SET customer_id = NULL WHERE sale_id = $id",
+            "UPDATE {sales} SET employee_id = 2 WHERE sale_id = $id", "UPDATE {sales} SET invoice_number = 'INV9' WHERE sale_id = $id",
+            "UPDATE {sales} SET comment = 'x' WHERE sale_id = $id", "UPDATE {sales} SET sale_status = 1 WHERE sale_id = $id",
+            "UPDATE {sales_payments} SET payment_type = 'Cash' WHERE sale_id = $id", "DELETE FROM {sales_payments} WHERE sale_id = $id",
+            "UPDATE {sales_items} SET item_unit_price = 1 WHERE sale_id = $id", "DELETE FROM {sales_items} WHERE sale_id = $id",
+            "UPDATE {sales_taxes} SET sale_tax_amount = 0 WHERE sale_id = $id", "DELETE FROM {sales} WHERE sale_id = $id",
+        ] as $sql) {
+            try {
+                $this->db->exec($sql);
+                $this->fail($sql . ' was allowed');
+            } catch (PDOException $e) {
+                $this->assertStringContainsString('radiance-pos: a completed sale is never', $e->getMessage(), $sql);
+            }
+        }
+        $sale = $this->store->rows('sales', ['sale_id' => $id])[0];
+        $this->assertSame(['2026-10-22 09:00:00', 101, '', 0], [$sale['sale_time'], (int) $sale['customer_id'], (string) $sale['comment'], (int) $sale['sale_status']]);
+        $this->assertSame(1000000, (int) $this->rows()[$id]['change_due_e4'], 'its figures as they were');
+        // a note is kept beside it (the activity log), never in it
+        $this->assertSame([['rpos_void_note_empty']], $this->edit()->note($id, '  ', 1));
+        $this->assertSame([['rpos_void_note_too_long', '500']], $this->edit()->note($id, str_repeat('x', 501), 1));
+        $this->assertSame([], $this->edit()->note($id, 'Customer came back for the receipt.', 1));
+        $this->assertSame(['Customer came back for the receipt.'], array_column($this->edit()->form($id)['notes'], 'summary'));
+        $this->assertSame('', (string) $this->store->rows('sales', ['sale_id' => $id])[0]['comment']);
+    }
+
     public function test_saving_a_comment_keeps_the_change_row(): void
     {
-        $id = $this->ring(['2'], [['GCash', '400']]);
+        // a suspended sale paid by GCash with its change row (Cash 0.00 refunding 100.00)
+        $id = $this->suspended([[2, 1000, 30000, 0, 0]], [['Cash', 0, 10000, 0], ['GCash', 40000, 0, 0]]);
+        $this->assertFalse($this->edit()->form($id)['locked']);
         $plan = $this->plan($id, $this->post($id, ['comment' => 'checked']));
         $this->assertSame([], $plan['errors']);
         $this->assertSame([], $plan['payments'], 'nothing to change in the payments');
         $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
-        $this->assertSame(2, count($this->store->rows('sales_payments', ['sale_id' => $id])), 'OSPOS deleted the Cash 0.00 / refund 100.00 row');
+        $this->assertSame([[0, 10000], [40000, 0]], array_map(static fn (array $p): array => [(int) $p['payment_amount'], (int) $p['cash_refund']], $this->edit()->payments($id)), 'OSPOS deleted the Cash 0.00 / refund 100.00 row');
         $this->assertSame('checked', $this->store->rows('sales', ['sale_id' => $id])[0]['comment']);
-        $this->assertSame(1000000, (int) $this->rows()[$id]['change_due_e4']);
+        $this->assertSame(['sale.edited'], array_column($this->db->select("SELECT action FROM {rpos_activity} WHERE what_table = 'sales' AND what_id = :id", ['id' => (string) $id]), 'action'), 'logged');
     }
 
     public function test_payment_types_change_only_on_this_sale_and_only_to_offered_types(): void
     {
-        $id = $this->ring(['1'], [['Cash', '150']]);
+        $id = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 15000, 3800, 0]]);
         $other = $this->ring(['2'], [['Cash', '300']]);
         $other_payment = (int) $this->store->rows('sales_payments', ['sale_id' => $other])[0]['payment_id'];
         $post = $this->post($id);
@@ -282,7 +368,7 @@ final class SalesManageTest extends TestCase
 
     public function test_a_type_the_form_no_longer_offers_is_kept(): void
     {
-        $id = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $id = $this->suspended([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
         $post = $this->post($id); // the form shows "Due" selected (it adds the payment's own type)
         $this->assertSame([], $this->plan($id, $post)['payments']);
         $post['payment_type_0'] = 'Cash';
@@ -291,7 +377,7 @@ final class SalesManageTest extends TestCase
 
     public function test_a_refund_given_another_way_becomes_that_payment(): void
     {
-        $id = $this->ring(['2'], [['GCash', '400']]);
+        $id = $this->suspended([[2, 1000, 30000, 0, 0]], [['Cash', 0, 10000, 0], ['GCash', 40000, 0, 0]]);
         $form = $this->edit()->form($id);
         $post = $this->post($id);
         $change_row = array_search('Cash', array_column($form['payments'], 'payment_type'), true);
@@ -309,7 +395,7 @@ final class SalesManageTest extends TestCase
 
     public function test_a_balance_due_takes_a_new_payment_with_its_change(): void
     {
-        $id = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 5000, 0, 0]]);
+        $id = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 5000, 0, 0]]);
         $this->assertTrue($this->edit()->form($id)['balance_due']->eq('62'));
         $plan = $this->plan($id, $this->post($id, ['payment_type_new' => 'GCash', 'payment_amount_new' => '1,000.00']));
         $this->assertSame([], $plan['errors']);
@@ -324,11 +410,11 @@ final class SalesManageTest extends TestCase
 
     public function test_the_dialogs_checks(): void
     {
-        $id = $this->ring(['1'], [['Cash', '150']]);
+        $id = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 15000, 3800, 0]]);
         $this->assertSame([['sales_date_required']], $this->plan($id, $this->post($id, ['date' => '13/45/2026 99:00:00 XM']))['errors']);
         $this->assertSame([['rpos_sales_customer_unknown']], $this->plan($id, $this->post($id, ['customer_id' => '999']))['errors']);
         $this->assertSame([['rpos_sales_employee_unknown']], $this->plan($id, $this->post($id, ['employee_id' => '']))['errors']);
-        $other = $this->ring(['1'], [['Cash', '150']]);
+        $other = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 15000, 3800, 0]]);
         $this->db->exec("UPDATE {sales} SET invoice_number = 'INV7' WHERE sale_id = :id", ['id' => $other]);
         $this->assertSame([['sales_invoice_number_duplicate', 'INV7']], $this->plan($id, $this->post($id, ['invoice_number' => 'INV7']), true)['errors']);
         // invoices off: the form has no invoice box, the stored number stays (OSPOS saved NULL)
@@ -336,9 +422,9 @@ final class SalesManageTest extends TestCase
         $this->assertSame('INV7', $plan['sale']['invoice_number']);
     }
 
-    public function test_a_new_date_moves_the_stock_rows_and_a_new_customer_takes_the_points(): void
+    public function test_a_new_date_and_a_new_customer_take_the_points(): void
     {
-        $id = $this->ring(['1'], [['Cash', '150']], '101');
+        $id = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 15000, 3800, 0]], 101);
         $this->db->insert('people', ['first_name' => 'Other', 'last_name' => 'Buyer', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '', 'person_id' => 102]);
         $this->db->insert('customers', ['person_id' => 102, 'taxable' => 1, 'tax_id' => '', 'discount' => 0, 'discount_type' => 0, 'deleted' => 0, 'date' => '2026-01-01 00:00:00', 'employee_id' => 1, 'consent' => 1, 'points' => 5]);
         $this->db->exec('UPDATE {customers} SET points = 30 WHERE person_id = 101');
@@ -347,50 +433,52 @@ final class SalesManageTest extends TestCase
         $this->assertSame([], $plan['errors']);
         $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
         $this->assertSame('2026-10-21 08:30:00', $this->store->rows('sales', ['sale_id' => $id])[0]['sale_time']);
-        $this->assertSame(['2026-10-21 08:30:00'], array_column($this->store->rows('inventory', ['trans_comment' => 'POS ' . $id]), 'trans_date'));
         $this->assertSame(20, (int) $this->store->customer(101)['points']);
         $this->assertSame(15, (int) $this->store->customer(102)['points']);
     }
 
-    // ------------------------------------------------------------------------------------------------ Delete / Restore
+    // ------------------------------------------------------------------------------------------------ Void (#97)
 
-    public function test_delete_gives_the_stock_back_once_and_restore_takes_only_a_deleted_sale(): void
+    public function test_a_void_needs_a_reason_gives_the_stock_back_once_and_is_final(): void
     {
         $id = $this->ring(['1', '1'], [['Cash', '300']]);
         $stock = fn (): int => (int) $this->db->value('SELECT quantity FROM {item_quantities} WHERE item_id = 1 AND location_id = 1');
         $this->assertSame(98000, $stock());
         $edit = $this->edit();
-        $this->assertSame(0, $edit->restore([$id]), 'a completed sale is not restored (OSPOS made it suspended, then its stock was taken twice)');
-        $this->assertSame(1, $edit->delete([$id], 1, '2026-10-22 12:00:00'));
+        foreach ([['', '', 'rpos_void_reason_required'], ['wrong', '', 'rpos_void_reason_required'], ['other', ' ', 'rpos_void_reason_text_required'], ['wrong_price', str_repeat('x', 256), 'rpos_void_reason_too_long']] as [$code, $text, $error]) {
+            $this->assertSame([[$error, '255']], $edit->void($id, 1, '2026-10-22 12:00:00', $code, $text)['errors'], $code);
+        }
+        $this->assertSame([98000, 0, 0], [$stock(), (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status'], (int) $this->db->value('SELECT COUNT(*) FROM {rpos_voids}')], 'nothing voided without a reason');
+        $done = $edit->void($id, 1, '2026-10-22 12:00:00', 'other', '  Rang the wrong   branch ');
+        $this->assertSame([], $done['errors']);
+        $this->assertSame(['other', 'Rang the wrong branch', null, 1], [$done['void']['reason_code'], $done['void']['reason_text'], $done['void']['number'], $done['void']['voided_by']]);
         $this->assertSame(100000, $stock());
         $this->assertSame(2, (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status']);
         $this->assertSame(['Deleting sale ' . $id], array_unique(array_column($this->db->select("SELECT trans_comment FROM {inventory} WHERE trans_comment LIKE 'Deleting%'"), 'trans_comment')));
-        $this->assertSame(0, $edit->delete([$id], 1, '2026-10-22 12:00:00'), 'a deleted sale is not deleted again');
+        $this->assertSame([['rpos_void_already']], $edit->void($id, 1, '2026-10-22 12:00:00', 'duplicate', '')['errors'], 'a voided sale is not voided again');
         $this->assertSame(100000, $stock());
-        $this->assertSame(1, $edit->restore([$id]));
-        $this->assertSame(1, (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status'], 'suspended, to be resumed');
-        $this->assertSame(100000, $stock(), 'a suspended sale holds no stock');
-        // resumed and completed at the register, it takes its stock again, once
+        // final: no restore, the engine never completes it again
+        $this->assertFalse(method_exists($edit, 'restore'));
         $register = new Register($this->store, 1, new DateTimeImmutable('2026-10-22 13:00:00'));
         $register->unsuspend($id);
-        $this->store->transaction(fn () => $register->complete());
-        $this->assertSame(98000, $stock());
+        $this->assertNull($this->store->transaction(fn () => $register->complete()));
+        $this->assertSame([100000, 2], [$stock(), (int) $this->store->rows('sales', ['sale_id' => $id])[0]['sale_status']]);
+        // a suspended sale is canceled at the register, not voided here
+        $suspended = $this->suspended([[1, 1000, 11200, 0, 0]], []);
+        $this->assertSame([['rpos_void_not_completed']], $edit->void($suspended, 1, '2026-10-22 12:00:00', 'duplicate', '')['errors']);
+        // logged once, with the reason
+        $this->assertSame([['sale.voided', 'POS ' . $id . ' · other: Rang the wrong branch']], array_map(static fn (array $r): array => [$r['action'], $r['summary']],
+            $this->db->select("SELECT action, summary FROM {rpos_activity} WHERE action = 'sale.voided'")));
     }
 
-    public function test_a_gift_card_stays_charged_through_delete_restore_and_complete(): void
+    public function test_a_gift_card_stays_charged_through_a_void(): void
     {
         $this->db->insert('giftcards', ['record_time' => '2026-10-01 00:00:00', 'giftcard_number' => 'GC1', 'value' => 50000, 'deleted' => 0, 'person_id' => null]);
         $id = $this->ring(['1'], [['Gift Card', 'GC1']]);
         $value = fn (): int => (int) $this->db->value("SELECT value FROM {giftcards} WHERE giftcard_number = 'GC1'");
         $this->assertSame(50000 - 11200, $value());
-        $edit = $this->edit();
-        $edit->delete([$id], 1, '2026-10-22 12:00:00');
-        $this->assertSame(50000 - 11200, $value(), 'as OSPOS: a deleted sale keeps its gift card payment');
-        $edit->restore([$id]);
-        $register = new Register($this->store, 1, new DateTimeImmutable('2026-10-22 13:00:00'));
-        $register->unsuspend($id);
-        $this->store->transaction(fn () => $register->complete());
-        $this->assertSame(50000 - 11200, $value(), 'completed again: charged once, not twice and not given back');
+        $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
+        $this->assertSame(50000 - 11200, $value(), 'as OSPOS: a voided (deleted) sale keeps its gift card payment');
     }
 
     // ------------------------------------------------------------------------------------------------ BIR

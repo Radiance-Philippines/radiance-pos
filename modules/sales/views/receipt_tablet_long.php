@@ -12,6 +12,7 @@ $p = $r['page'];
 $d = $r['display'];
 ?>
 <div id="receipt_wrapper" class="rpos-receipt-tablet" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['show_company']) : ?>
             <div id="company_name"><?php echo rpos_e($r['company']); ?></div>
@@ -54,7 +55,7 @@ $d = $r['display'];
                 continue;
             } ?>
             <tr class="rpos-receipt-line">
-                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
             </tr>
             <tr>
                 <td>&nbsp;</td>
@@ -82,6 +83,7 @@ $d = $r['display'];
             </tr>
         <?php endforeach; ?>
 
+        <?php $rpos_span = 3; require __DIR__ . '/receipt_special.php'; ?>
         <?php if ($r['show_taxes']) : ?>
             <?php foreach ($r['taxes'] as $tax) : ?>
                 <tr style="text-align:right;border-top:2px dashed #000000;">

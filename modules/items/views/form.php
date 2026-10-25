@@ -60,6 +60,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
     <li><label class="has-error"<?= $field !== '_' ? ' for="' . rpos_e((string) $field) . '"' : '' ?>><?= rpos_e(str_starts_with($message, 'items_') || str_starts_with($message, 'attributes_') || str_starts_with($message, 'rpos_') ? $L($message) : $message) ?></label></li>
     <?php endforeach; ?>
 </ul>
+<?= $vat_exempt_html ?? '' /* #101: "VAT-exempt by law?" (views/vat_exempt_notice.php) */ ?>
 
 <form action="<?= rpos_e($action) ?>" id="item_form" enctype="multipart/form-data" method="post" accept-charset="utf-8" novalidate
     hx-post="<?= rpos_e($action) ?>" hx-encoding="multipart/form-data" hx-target="#item_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
@@ -139,6 +140,8 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         </div>
             <?php endforeach; ?>
         <?php endif; ?>
+
+        <?= $coverage_html ?? '' /* which special discounts cover it (#99, views/coverage.php) */ ?>
 
         <?php if ($include_hsn) : ?>
         <?= $text('hsn_code', $L('items_hsn_code'), $v('hsn_code')) ?>

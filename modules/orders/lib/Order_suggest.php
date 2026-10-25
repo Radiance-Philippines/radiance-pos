@@ -128,9 +128,11 @@ final class Order_suggest
     public function sold(int $location_id, int $window, DateTimeImmutable $now): array
     {
         $out = [];
+        // the window's sales by sales__sale_time, then their lines; "+si.item_location": the location only filters
+        // (by sales_items__item_location SQLite read a third of every line ever sold: 27 ms, now 0.6 ms at 133,000 sales)
         foreach ($this->db->select(
             'SELECT si.item_id, SUM(si.quantity_purchased) AS sold FROM {sales_items} si JOIN {sales} s ON s.sale_id = si.sale_id'
-            . ' WHERE s.sale_status = 0 AND s.sale_time >= :since AND s.sale_time <= :now AND si.item_location = :location GROUP BY si.item_id',
+            . ' WHERE s.sale_status = 0 AND s.sale_time >= :since AND s.sale_time <= :now AND +si.item_location = :location GROUP BY si.item_id',
             ['since' => $now->modify('-' . $window . ' days')->format('Y-m-d H:i:s'), 'now' => $now->format('Y-m-d H:i:s'), 'location' => $location_id]
         ) as $row) {
             $out[(int) $row['item_id']] = max(0, (int) $row['sold']);

@@ -45,7 +45,7 @@ class Guard extends Trongate
     public const LINKED_LOCKS = [
         'receivings' => '*',
         'orders' => '*',
-        'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo'],
+        'items' => ['save', 'delete', 'bulk_update', 'save_inventory', 'import_csv_file', 'remove_logo', 'vat_exempt_save', 'vat_exempt_bulk_save'],
         'item_kits' => ['save', 'delete'],
     ];
 
@@ -97,6 +97,14 @@ class Guard extends Trongate
             \Radiance\Lang::load($file);
         }
         date_default_timezone_set(\Radiance\AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
+        // the activity log (#97): each row names this device's BIR machine (asked only when a row is written), and a
+        // change of the shop's mode from the admin is logged the first time a request sees it
+        \Radiance\Activity::$machine = static function (object $db): ?int {
+            require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
+
+            return (($m = Bir_device::machine($db)) !== null) ? (int) $m['machine_id'] : null;
+        };
+        \Radiance\Activity::mode_seen($db, \Radiance\ShopMode::current());
 
         // linked mode comes before sign-in, as RadOSPOS's pre_controller hook ran before Secure_Controller
         $refusal = self::linked_refusal($GLOBALS['rpos_env'] ?? [], $module, $method);

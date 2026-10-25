@@ -111,6 +111,11 @@ final class Item_store
             }
 
             $this->save_attributes($item_id, $attributes);
+            // the activity log (#97): a new item, or a change of its price or cost
+            [$was, $now_is] = \Radiance\Activity::changed($existing, $item, ['unit_price', 'cost_price']);
+            if ($new_item || $was !== []) {
+                \Radiance\Activity::log($db, $new_item ? 'item.created' : 'item.price', 'items', $item_id, (string) $item['name'] . ($was !== [] && !$new_item ? ' · ' . implode('; ', array_map(static fn (string $k): string => $k . ': ' . \Radiance\Money::format((int) $was[$k]) . ' → ' . \Radiance\Money::format((int) $now_is[$k]), array_keys($was))) : ''), $new_item ? null : $was, $new_item ? array_intersect_key($item, array_flip(['name', 'item_number', 'unit_price', 'cost_price'])) : $now_is, $this->person_id);
+            }
 
             return $item_id;
         });
@@ -144,6 +149,7 @@ final class Item_store
             ]);
             $this->set_quantity($item_id, $location_id, $adjust['total']);
             $this->notice(Item_rules::inventory_notice($item_id, (string) $item['name'], $old, $adjust['change'], $adjust['total'], null, $comment), $location_id, $now);
+            \Radiance\Activity::log($db, 'item.stock', 'items', $item_id, (string) $item['name'] . ' · ' . \Radiance\Money::format_quantity($old) . ' → ' . \Radiance\Money::format_quantity($adjust['total']) . ($comment !== '' ? ' · ' . $comment : ''), ['quantity' => $old, 'location_id' => $location_id], ['quantity' => $adjust['total'], 'change' => $adjust['change'], 'comment' => $comment], $this->person_id);
 
             return ['old' => $old, 'change' => $adjust['change'], 'total' => $adjust['total']];
         });
@@ -158,6 +164,8 @@ final class Item_store
     public function delete(array $item_ids, string $comment): int
     {
         $now = date('Y-m-d H:i:s');
+
+        \Radiance\Activity::log($this->db, 'item.deleted', 'items', count($item_ids) === 1 ? (string) $item_ids[0] : '', count($item_ids) . ' · ' . $comment, null, ['item_ids' => array_slice(array_values($item_ids), 0, 1000)], $this->person_id);
 
         return $this->db->in_batches($item_ids, function (object $db, int $item_id) use ($comment, $now): void {
             $db->exec('UPDATE {item_quantities} SET quantity = 0 WHERE item_id = :id', ['id' => $item_id]);
@@ -189,6 +197,8 @@ final class Item_store
      */
     public function bulk_update(array $item_ids, array $changes, ?array $taxes): int
     {
+        \Radiance\Activity::log($this->db, 'item.bulk', 'items', '', count($item_ids) . ' · ' . implode(', ', array_keys($changes)) . ($taxes !== null ? ($changes !== [] ? ', ' : '') . 'taxes' : ''), null, ['item_ids' => array_slice(array_values($item_ids), 0, 1000), 'changes' => $changes, 'taxes' => $taxes], $this->person_id);
+
         return $this->db->in_batches($item_ids, function (object $db, int $item_id) use ($changes, $taxes): void {
             if ($changes !== []) {
                 $db->update('items', $changes, 'item_id = :id', ['id' => $item_id]);
@@ -215,6 +225,7 @@ final class Item_store
     public function import(array $rows, string $comment): int
     {
         $now = date('Y-m-d H:i:s');
+        \Radiance\Activity::log($this->db, 'item.import', 'items', '', count($rows) . ' · ' . $comment, null, ['new' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] === null)), 'updated' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] !== null))], $this->person_id);
 
         return $this->db->in_batches($rows, function (object $db, array $row) use ($comment, $now): void {
             $item_id = $row['item_id'];
@@ -266,6 +277,15 @@ final class Item_store
                 $db->insert('attribute_links', ['attribute_id' => $attribute_id, 'item_id' => $item_id, 'definition_id' => $definition_id]);
             }
         });
+    }
+
+    /**
+     * A new retail price announced to everyone with a stock location, as saving the form does (C-025): the VAT-exempt
+     * button's lower price (#101, Vat_exempt_store). Inside the caller's transaction.
+     */
+    public function announce_price(int $item_id, string $name, int $old_price, int $new_price, string $now): void
+    {
+        $this->notice(Item_rules::srp_notice($item_id, $name, \Radiance\Money::format($old_price), \Radiance\Money::format($new_price)), -1, $now);
     }
 
     /** Item_quantity::save: insert or update one location's quantity */

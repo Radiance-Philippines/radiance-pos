@@ -69,3 +69,10 @@ $lang["rpos_chat_at_none"] = "Walang ganyang pangalan sa usapang ito.";
 $lang["rpos_chat_mentioned_you"] = "Binanggit ka ni %1";
 $lang["rpos_chat_mentioned_mark"] = "Binanggit ka";
 $lang["rpos_chat_everyone_sub"] = "Lahat sa branch na ito (%1)";
+// who is online (owner, 2026-10-25: "add online / active presence", #105): a POS page in front of them in the last 2 minutes
+$lang["rpos_chat_online"] = "Online";
+$lang["rpos_chat_active_min"] = "Aktibo %1 min na ang nakalipas";
+$lang["rpos_chat_active_hr"] = "Aktibo %1 oras na ang nakalipas";
+$lang["rpos_chat_seen_yesterday"] = "Huling nakita kahapon";
+$lang["rpos_chat_seen_date"] = "Huling nakita noong %1";
+$lang["rpos_chat_online_count"] = "%1 online";

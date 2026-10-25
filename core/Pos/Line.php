@@ -39,6 +39,11 @@ final class Line
     public ?Num $price_with_vat = null;
     /** SC/PWD VAT exemption: a line of a saved exempt sale, already without VAT */
     public bool $vat_loaded = false;
+    /**
+     * #99: whether the sale's special discount covered this line when it was saved (a line of a saved special sale
+     * brought back: a return by receipt, a resumed sale, a reprint); null: the item's mark decides (Coverage)
+     */
+    public ?bool $special_covered = null;
 
     public function __construct()
     {

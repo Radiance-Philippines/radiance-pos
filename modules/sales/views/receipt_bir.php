@@ -16,6 +16,7 @@ $s = $r['bir_settings'];
 $money = static fn ($n): string => rpos_e($d->currency($n));
 ?>
 <div id="receipt_wrapper" class="rpos-receipt-bir" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['logo'] !== '') : ?>
             <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>
@@ -63,7 +64,7 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
                 continue;
             } ?>
             <tr class="rpos-receipt-line">
-                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
             </tr>
             <tr>
                 <td></td>
@@ -143,6 +144,10 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
             <td class="total-value" style="font-weight: bold;text-align:right;border-top: 2px dashed black;" id="rpos-receipt-change"><?php echo rpos_e($p['display']['amount_change'] ?? ''); ?></td>
         </tr>
     </table>
+    <?php if (($r['special'] ?? null) !== null) : ?>
+        <?php // the lines marked [SC] are the ones the special discount and its VAT exemption were on (#99) ?>
+        <p id="rpos-receipt-special" class="rpos-receipt-special" style="font-size:90%;"><?php echo rpos_sales_t('rpos_sales_receipt_special_note', $r['special']['code']); ?></p>
+    <?php endif; ?>
     <table id="receipt_vats" style="width:70%;">
         <?php foreach ([
             ['VATable Sales', $b['vat_sales'], 'rpos-bir-vat-sales'],

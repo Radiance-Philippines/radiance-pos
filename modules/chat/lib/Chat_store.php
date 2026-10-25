@@ -157,8 +157,10 @@ final class Chat_store
     {
         $since = date('Y-m-d H:i:s', time() - Radiance\Badges::CHAT_DAYS * 86400);
         $unread = [];
-        foreach ($this->db->select('SELECT m.thread_id, COUNT(*) AS n FROM {rpos_chat_messages} m LEFT JOIN {rpos_chat_reads} r ON r.thread_id = m.thread_id AND r.person_id = :me'
-            . ' WHERE m.person_id <> :me AND m.message_id > COALESCE(r.message_id, 0) AND m.created_at >= :since GROUP BY m.thread_id', ['me' => $me, 'since' => $since]) as $row) {
+        // thread by thread from the read mark on (as Badges::chat: the same rows, never every message kept)
+        foreach ($this->db->select('SELECT m.thread_id, COUNT(*) AS n FROM {rpos_chat_threads} t LEFT JOIN {rpos_chat_reads} r ON r.thread_id = t.thread_id AND r.person_id = :me'
+            . ' CROSS JOIN {rpos_chat_messages} m ON m.thread_id = t.thread_id AND m.message_id > COALESCE(r.message_id, 0)'
+            . ' WHERE m.person_id <> :me AND m.created_at >= :since GROUP BY m.thread_id', ['me' => $me, 'since' => $since]) as $row) {
             $unread[(int) $row['thread_id']] = (int) $row['n'];
         }
         // the conversations where someone mentioned the person in a message they have not read (#69)

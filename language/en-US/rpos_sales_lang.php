@@ -17,7 +17,7 @@ $lang["rpos_sales_receipt_change"] = "CHANGE";
 $lang["rpos_sales_receipt_not_found"] = "There is no sale with that number.";
 $lang["rpos_sales_needs_sqlite"] = "The cashier works on the shop's own SQLite file. This shop is still read from MySQL.";
 $lang["rpos_sales_busy"] = "Another cashier is saving a sale. Try again in a moment.";
-$lang["rpos_sales_deleted_filter"] = "Deleted";
+$lang["rpos_sales_deleted_filter"] = "Voided";
 $lang["rpos_sales_own_only"] = "Only your sales: %1";
 $lang["rpos_sales_own_only_help"] = "You see only the sales you rang up yourself. Everyone's sales need the permission See the whole shop's sales (Employees > Permissions > Reports).";
 $lang["rpos_sales_customer_unknown"] = "Choose the customer from the list, or leave the box empty.";
@@ -36,9 +36,6 @@ $lang["rpos_sales_buyer_child"] = "Child's name (6 years old or under)";
 $lang["rpos_sales_buyer_child_birth"] = "Child's birth date";
 $lang["rpos_sales_buyer_id_required"] = "Type the buyer's %1 first: the discount is given only on seeing the ID.";
 $lang["rpos_sales_buyer_heading"] = "%1 discount given to";
-$lang["rpos_sales_buyer_id_empty"] = "The %1 cannot be left empty: correct it instead.";
-$lang["rpos_sales_buyer_name_empty"] = "The buyer's name cannot be left empty: correct it instead.";
-$lang["rpos_sales_buyer_too_long"] = "A detail of the buyer is longer than its field allows.";
 
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Your receipt from %1 · %2 · %3";
@@ -59,3 +56,13 @@ $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: 
 $lang["rpos_sales_machine"] = "Machine: %1";
 $lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
 $lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";
+
+// which lines the special discount covers (#99, Items > Categories and the item form): the register's mark per line,
+// and on a sale it did not cover every line of, the receipts' note ("[SC]" after each line it covered)
+$lang["rpos_sales_special_on"] = "%1 discount";
+$lang["rpos_sales_special_on_exempt"] = "%1 discount, VAT-exempt";
+$lang["rpos_sales_special_off_category"] = "No %1 discount: its category %2 is marked not covered (Items > Categories).";
+$lang["rpos_sales_special_off_item"] = "No %1 discount: this item is marked not covered (the item's form).";
+$lang["rpos_sales_special_off_saved"] = "No %1 discount: it was not covered when it was sold.";
+$lang["rpos_sales_special_summary"] = "The %1 discount is on %2 of %3 items; the others keep their price and VAT.";
+$lang["rpos_sales_receipt_special_note"] = "[%1] = with the %1 discount; the other items at their own price, with VAT.";
