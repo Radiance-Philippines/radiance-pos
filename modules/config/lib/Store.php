@@ -390,6 +390,31 @@ final class Store
         return Checks::bir_badge($config, self::vat_facts($db, $config), self::machines($db), date('Y-m-d'));
     }
 
+    /**
+     * Every setup check of a running shop, as its setup check shows them (#95) and the admin's Config page reads them
+     * (tools/shop-config.php, #98): the "BIR Compliant" badge's problems first (Checks::bir_badge, with the shop's
+     * machines, #86, #100), then the locale's, then the shop's own (the SC/PWD customers with a fixed discount, the goods
+     * the special discounts cover, #99, and, with $vat_exempt, the items that look VAT-exempt by law but are charged VAT,
+     * #101). One list, so the admin never sees, or refuses on, a problem the shop does not have.
+     * @param array<string, string>|null $config the settings, read when not given
+     * @return list<array<string, mixed>>
+     */
+    public static function problems(object $db, ?array $config = null, bool $vat_exempt = true): array
+    {
+        $config ??= self::config($db);
+        $badge = self::bir_badge($db, $config);
+        $exempt = 0;
+        if ($vat_exempt && class_exists('Vat_exempt_store') && \Vat_exempt_store::enabled($config)) {
+            try {
+                $exempt = count((new \Vat_exempt_store($db, $config))->all());
+            } catch (\Throwable $e) {
+                error_log('radiance-pos setup checks, VAT-exempt items: ' . $e->getMessage());
+            }
+        }
+
+        return array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, self::fixed_sc_pwd($db), self::coverage_review($db), $exempt));
+    }
+
     /** How long a person's pages reuse the footer's badge (seconds); a Settings save works it out again at once */
     public const BIR_BADGE_TTL = 120;
 

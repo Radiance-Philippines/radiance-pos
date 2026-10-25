@@ -175,11 +175,9 @@ function rpos_config_data(Db $db, array $stored): array
 /** Every problem of the settings as they are (Settings > Tax's, > Localization's and the setup check's) */
 function rpos_config_problems(Db $db, array $stored, array $data): array
 {
-    return array_merge(
-        RposConfig\Checks::tax($stored, $data['vat'], date('Y-m-d')),
-        RposConfig\Checks::locale($stored),
-        RposConfig\Checks::shop($stored, RposConfig\Store::fixed_sc_pwd($db))
-    );
+    // the shop's own setup check's list (Store::problems: its machines, the goods its discounts cover, the VAT-exempt
+    // items), so the admin never shows or refuses on a problem the shop does not have
+    return RposConfig\Store::problems($db, $stored);
 }
 
 /**
@@ -198,7 +196,7 @@ function rpos_config_apply_settings(Db $db, array $request, string $slug, string
         return ['errors' => $asked['errors'], 'done_at' => gmdate('c')] + $result;
     }
     $rules = RposConfig\Rules::sections($asked['sections'], $asked['post'], $data['lists'], $stored['number_locale'] ?? 'en_PH',
-        !in_array($stored['thousands_separator'] ?? '1', ['', '0'], true), $stored, $data['vat'], date('Y-m-d'));
+        !in_array($stored['thousands_separator'] ?? '1', ['', '0'], true), $stored, $data['vat'], date('Y-m-d'), RposConfig\Store::machines($db));
     $result['warnings'] = $rules['warnings'];
     if ($rules['errors'] !== []) {
         return ['errors' => $rules['errors'], 'done_at' => gmdate('c')] + $result;
@@ -355,6 +353,10 @@ function rpos_config_shop(string $root, string $home, string $slug, string $out,
     require_once $root . '/modules/db/Db.php';
     foreach (['Options', 'NumberLocale', 'Crypt', 'Rules', 'Store', 'Form', 'Fields'] as $lib) {
         require_once $root . '/modules/config/lib/' . $lib . '.php';
+    }
+    // the items that look VAT-exempt by law (#101), for the setup checks (Store::problems)
+    if (is_file($root . '/modules/items/Vat_exempt_store.php')) {
+        require_once $root . '/modules/items/Vat_exempt_store.php';
     }
 
     $settings_file = $out . '/' . $slug . '.request.json';

@@ -207,6 +207,28 @@ final class ShopConfigTest extends TestCase
 
     // ------------------------------------------------------------ the tool
 
+    public function test_the_admin_reads_the_same_checks_as_the_shop(): void
+    {
+        // the BIR receipt on: without a machine, MIN, serial no. and PTU are missing; with them on the shop's machine
+        // (#86) the shop's own setup check finds nothing missing, so neither does the admin (Store::problems; found on
+        // demo, 2026-10-25: the admin said MIN, serial and PTU missing while the machine had them)
+        $db = new PDO('sqlite:' . $this->home . '/tenants/lr/pos.sqlite');
+        $db->exec("DELETE FROM app_config WHERE key = 'receipt_template'");
+        $db->exec("INSERT INTO app_config (key, value) VALUES ('receipt_template', 'receipt_bir')");
+        $db = null;
+        $this->run_tool();
+        $this->assertContains('bir_receipt_missing', array_column($this->out('lr.json')['settings']['problems'], 'id'));
+        $db = new PDO('sqlite:' . $this->home . '/tenants/lr/pos.sqlite');
+        $db->exec("INSERT INTO rpos_machines (name, location_id, min, serial_no, ptu_no, ptu_date, created_at, updated_at) VALUES ('Counter 1', 1, '123456789012345', 'SN-0001', 'FP102026-043-0001234-00000', '2026-10-01', '2026-10-25 10:00:00', '2026-10-25 10:00:00')");
+        $db = null;
+        [$code, $out] = $this->run_tool();
+        $this->assertSame(0, $code, $out);
+        $this->assertNotContains('bir_receipt_missing', array_column($this->out('lr.json')['settings']['problems'], 'id'));
+        // the tool asks the same list the shop's setup check shows
+        $this->assertStringContainsString('RposConfig\\Store::problems($db, $stored)', (string) file_get_contents(dirname(__DIR__) . '/tools/shop-config.php'));
+        $this->assertStringContainsString('Store::problems($db, $config', (string) file_get_contents(dirname(__DIR__) . '/modules/setup/Setup.php'));
+    }
+
     public function test_the_export_the_admin_reads(): void
     {
         [$code, $out] = $this->run_tool();
