@@ -3,6 +3,7 @@ require_once __DIR__ . '/lib/Home_profile.php';
 require_once __DIR__ . '/lib/Home_remittance.php';
 require_once __DIR__ . '/lib/Home_dashboard.php';
 require_once dirname(__DIR__) . '/reports/Report_filters.php';
+require_once dirname(__DIR__) . '/reports/Report_operations_page.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
@@ -15,7 +16,7 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
  *                                   expiring soon, Radiance news), and on phones first a tile for every module the
  *                                   employee may open (the menu hides behind ☰ there)
  *   GET  home/panel/<name>          one "Today" panel, loaded by the page (today, my_week, shop_today, sales_week,
- *                                   notices, low_stock, expiring, top_items, news: Home_dashboard::panels)
+ *                                   notices, low_stock, expiring, top_items, operations, news: Home_dashboard::panels)
  *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
  *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
@@ -104,6 +105,19 @@ class Home extends Trongate
             $data['can_order'] = \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings') && !Guard::linked();
         } elseif ($name === 'expiring') {
             $data['stock'] = (new Home_dashboard($this->db()))->expiring($today);
+        } elseif ($name === 'operations') {
+            // the Operations heatmap's default (#112): the last 90 days, every location; the report is the link
+            \Radiance\Lang::load('rpos_reports');
+            $values = \Report_operations_page::defaults();
+            $page = new \Report_operations_page($this->db(), ['today' => $today, 'decimals' => (int) \Radiance\AppConfig::get('currency_decimals', '2')]);
+            try {
+                $data['ops'] = $page->figures($values);
+                $data['busiest'] = $data['ops']['grid'] !== null ? $page->busiest($data['ops']['grid']) : null;
+            } catch (\RuntimeException | \PDOException $e) {
+                error_log('radiance-pos home operations: ' . $e->getMessage());
+                $data['failed'] = true;
+            }
+            $data['report_url'] = rpos_url(\Report_operations_page::path($values));
         } elseif ($name === 'shop_today' || $name === 'sales_week' || $name === 'top_items') {
             // the report's own default inputs (Report_filters: completed sales, every location): today, or the last 7 days
             $params = ['start_date' => $name === 'shop_today' ? $today : Home_dashboard::first_day($today), 'end_date' => $today, 'sale_type' => 'complete', 'location_id' => 'all'];

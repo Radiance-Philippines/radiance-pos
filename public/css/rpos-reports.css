@@ -206,3 +206,129 @@
     #ospos .rpos-rd-card { break-inside: avoid; box-shadow: none; animation: none; }
     #ospos .rpos-rd-table { display: none; }
 }
+
+/* ------------------------------------------------------------------ 6. the operations heatmap (#112)
+   Report_charts::heatmap and Report_operations_page. Sequential colour (skills/dataviz): ONE hue, the validated blue
+   ramp, light to dark (validate_palette.js --ordinal: lightness monotone, every gap >= 0.06 L, the lightest step 2.11:1
+   on the card's #fff); in dark mode the ramp turns round, low dark and high bright (the darkest step 2.16:1 on the dark
+   card #1c1917). An hour without sales is its own light cell with a hairline, not the lightest blue, so empty reads as
+   empty. A figure inside a cell takes the ink its step needs (APCA): near-black on the light blues, white on the dark. */
+#ospos .rpos-report-page {
+    --heat-0: #f5f5f4; --heat-1: #86b6ef; --heat-2: #5598e7; --heat-3: #2a78d6; --heat-4: #1c5cab; --heat-5: #0d366b;
+    --heat-ink-1: #0c0a09; --heat-ink-2: #fff; --heat-ink-3: #fff; --heat-ink-4: #fff; --heat-ink-5: #fff; --heat-ring: #e7e5e4;
+}
+#ospos[data-mode=dark] .rpos-report-page {
+    --heat-0: #292524; --heat-1: #184f95; --heat-2: #256abf; --heat-3: #3987e5; --heat-4: #6da7ec; --heat-5: #9ec5f4;
+    --heat-ink-1: #fff; --heat-ink-2: #fff; --heat-ink-3: #fff; --heat-ink-4: #0c0a09; --heat-ink-5: #0c0a09; --heat-ring: #44403c;
+}
+#ospos .rpos-report-page .rpos-rc-h0 { --heat: var(--heat-0); --heat-ink: var(--r-faint); }
+#ospos .rpos-report-page .rpos-rc-h1 { --heat: var(--heat-1); --heat-ink: var(--heat-ink-1); }
+#ospos .rpos-report-page .rpos-rc-h2 { --heat: var(--heat-2); --heat-ink: var(--heat-ink-2); }
+#ospos .rpos-report-page .rpos-rc-h3 { --heat: var(--heat-3); --heat-ink: var(--heat-ink-3); }
+#ospos .rpos-report-page .rpos-rc-h4 { --heat: var(--heat-4); --heat-ink: var(--heat-ink-4); }
+#ospos .rpos-report-page .rpos-rc-h5 { --heat: var(--heat-5); --heat-ink: var(--heat-ink-5); }
+
+/* the inputs, then the measure's toggle and Print / CSV on the right (stacked on a phone) */
+#ospos .rpos-ops-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 12px 0; }
+#ospos .rpos-ops-toolbar .radiance-report-filters { margin: 0; }
+#ospos .rpos-ops-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+#ospos .rpos-ops-measure { display: inline-flex; gap: 2px; padding: 3px; background: var(--r-wash-2); border: 1px solid var(--r-line); border-radius: 999px; }
+#ospos .rpos-ops-measure-option { display: inline-flex; align-items: center; min-height: 30px; padding: 0 14px; font-size: 13px; font-weight: 600; color: var(--r-soft); text-decoration: none; white-space: nowrap; border-radius: 999px; transition: background-color .15s, color .15s; }
+#ospos .rpos-ops-measure-option:hover { color: var(--r-ink); text-decoration: none; }
+#ospos .rpos-ops-measure-option:focus-visible { outline: 2px solid var(--r-brand); outline-offset: 1px; }
+#ospos .rpos-ops-measure-option.is-on { color: var(--r-ink); background: var(--ospos-bg); box-shadow: var(--r-shadow-xs); }
+#ospos .rpos-ops-action { display: inline-flex; align-items: center; gap: 6px; }
+#ospos .rpos-ops-stats { margin-top: 4px; }
+
+/* the grid: the rows' names, 24 hours of the clock, the day's figure at the end; cells 2px apart, 4px rounded */
+#ospos .rpos-rc-heat { display: grid; gap: 12px; min-width: 0; }
+#ospos .rpos-rc-heat-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 12.5px; color: var(--r-muted); }
+#ospos .rpos-rc-heat-legend ol { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-rc-heat-legend li { display: inline-flex; align-items: center; gap: 6px; color: var(--r-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ospos .rpos-rc-heat-swatch { display: inline-block; width: 16px; height: 16px; background: var(--heat); border-radius: 4px; }
+#ospos .rpos-rc-heat-swatch.rpos-rc-h0, #ospos .rpos-rc-heat-cell.rpos-rc-h0 { box-shadow: inset 0 0 0 1px var(--heat-ring); }
+#ospos .rpos-rc-heat-scroll { position: relative; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; padding: 2px 2px 6px; }
+#ospos .rpos-rc-heat-grid { display: grid; grid-template-columns: 48px repeat(var(--cols), minmax(30px, 1fr)); gap: 2px; min-width: calc(48px + var(--cols) * 32px); }
+#ospos .rpos-rc-heat-grid.has-ends { grid-template-columns: 48px repeat(var(--cols), minmax(30px, 1fr)) 72px; min-width: calc(120px + var(--cols) * 32px); }
+#ospos .rpos-rc-heat-col, #ospos .rpos-rc-heat-end.is-head { align-self: end; padding-bottom: 4px; overflow: hidden; font-size: 10.5px; font-weight: 600; line-height: 1.2; text-align: center; color: var(--r-muted); white-space: nowrap; }
+#ospos .rpos-rc-heat-row { position: sticky; left: 0; z-index: 2; display: flex; align-items: center; padding-right: 8px; font-size: 12.5px; font-weight: 700; color: var(--r-text); background: var(--ospos-bg); box-shadow: 2px 0 0 var(--ospos-bg); }
+#ospos .rpos-rc-heat-corner { position: sticky; left: 0; z-index: 2; background: var(--ospos-bg); box-shadow: 2px 0 0 var(--ospos-bg); }
+#ospos .rpos-rc-heat-cell { display: flex; align-items: center; justify-content: center; min-width: 0; height: 34px; overflow: hidden; font-size: 11.5px; font-weight: 700; color: var(--heat-ink); white-space: nowrap; background: var(--heat); border-radius: 4px; cursor: default; font-variant-numeric: tabular-nums; animation: rpos-rc-heat-in .45s ease-out both; }
+#ospos .rpos-rc-heat-cell:hover, #ospos .rpos-rc-heat-cell.is-hot { position: relative; z-index: 1; box-shadow: 0 0 0 2px var(--ospos-bg), 0 0 0 4px var(--r-ink); }
+#ospos .rpos-rc-heat-end { display: flex; align-items: center; justify-content: flex-end; padding-left: 8px; font-size: 12.5px; font-weight: 700; color: var(--r-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#ospos .rpos-rc-heat-end.is-head { justify-content: flex-end; text-align: right; }
+@keyframes rpos-rc-heat-in { from { opacity: 0; } to { opacity: 1; } }
+/* the measure shown: both are on the page, the toggle picks (rpos-reports.js) */
+#ospos .rpos-ops[data-rpos-ops-measure=count] [data-rpos-ops-view=amount], #ospos .rpos-ops[data-rpos-ops-measure=amount] [data-rpos-ops-view=count] { display: none; }
+
+/* the suggestion: a tile per group of days, its hours large, the reasons under them */
+#ospos .rpos-ops-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-ops-groups > li { display: grid; align-content: start; gap: 6px; padding: 14px 16px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 16px); }
+#ospos .rpos-ops-when { display: grid; gap: 2px; margin-bottom: 2px; }
+#ospos .rpos-ops-days-name { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); }
+#ospos .rpos-ops-hours { font-size: 20px; font-weight: 800; line-height: 1.25; color: var(--r-ink); }
+#ospos .rpos-ops-groups p, #ospos .rpos-ops-nothing, #ospos .rpos-ops-note { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--r-soft); }
+#ospos .rpos-ops-other { margin: 0; padding: 0 0 0 18px; font-size: 13.5px; line-height: 1.6; color: var(--r-soft); }
+#ospos .rpos-ops-details > summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; font-weight: 600; color: var(--r-brand-dark); cursor: pointer; }
+#ospos .rpos-ops-how p { max-width: 95ch; margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--r-soft); }
+#ospos .rpos-ops-table-box { max-width: 100%; margin-top: 8px; overflow-x: auto; }
+#ospos .rpos-ops-table { width: 100%; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+#ospos .rpos-ops-table caption { caption-side: top; padding: 0 0 6px; font-size: 12px; text-align: left; color: var(--r-muted); }
+#ospos .rpos-ops-table th, #ospos .rpos-ops-table td { padding: 6px 10px; white-space: nowrap; }
+#ospos .rpos-ops-table td, #ospos .rpos-ops-table .is-number { text-align: right; }
+#ospos .rpos-ops-table tbody th, #ospos .rpos-ops-table tfoot th { font-weight: 600; }
+#ospos .rpos-ops-zero { color: var(--r-faint); }
+
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-ops-measure-option, #ospos .rpos-ops-action { min-height: 44px; }
+    #ospos .rpos-ops-toolbar select.tw-input { min-height: 44px; }
+    #ospos .rpos-ops-measure-option { padding: 0 16px; }
+    #ospos .rpos-ops-details > summary { min-height: 44px; }
+}
+@media screen and (max-width: 767px) {
+    #ospos .rpos-ops-toolbar { margin: 8px; }
+    #ospos .rpos-ops-toolbar .radiance-report-filters { width: 100%; }
+    /* the toggle across, Print and CSV side by side under it */
+    #ospos .rpos-ops-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; margin-left: 0; }
+    #ospos .rpos-ops-measure { grid-column: 1 / -1; }
+    #ospos .rpos-ops-action { justify-content: center; }
+    #ospos .rpos-ops-measure-option { flex: 1 1 0; justify-content: center; }
+    #ospos .rpos-rc-heat-grid { grid-template-columns: 44px repeat(var(--cols), minmax(36px, 1fr)); min-width: calc(44px + var(--cols) * 38px); }
+    #ospos .rpos-rc-heat-grid.has-ends { grid-template-columns: 44px repeat(var(--cols), minmax(36px, 1fr)) 64px; min-width: calc(108px + var(--cols) * 38px); }
+    #ospos .rpos-rc-heat-cell { height: 36px; }
+    #ospos .rpos-ops-groups { grid-template-columns: minmax(0, 1fr); }
+    #ospos .rpos-ops-hours { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #ospos .rpos-rc-heat-cell { animation: none; }
+}
+/* the paper (Report_operations_page::print_html): every figure written in its cell, the colours printed, light */
+#ospos .rpos-ops-print .rpos-report-page, #ospos[data-mode=dark] .rpos-ops-print .rpos-report-page {
+    --heat-0: #f5f5f4; --heat-1: #86b6ef; --heat-2: #5598e7; --heat-3: #2a78d6; --heat-4: #1c5cab; --heat-5: #0d366b;
+    --heat-ink-1: #0c0a09; --heat-ink-2: #fff; --heat-ink-3: #fff; --heat-ink-4: #fff; --heat-ink-5: #fff; --heat-ring: #d6d3d1;
+}
+#ospos .rpos-ops-print .rpos-rc-heat-cell, #ospos .rpos-ops-print .rpos-rc-heat-swatch { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none; }
+/* on paper the cells keep their colour and ink: Bootstrap's print reset (radiance-base.css: every background
+   transparent, every text black) would leave white figures on white; a dark-mode page prints the light ramp */
+@media print {
+    #ospos[data-mode=dark] .rpos-report-page {
+        --heat-0: #f5f5f4; --heat-1: #86b6ef; --heat-2: #5598e7; --heat-3: #2a78d6; --heat-4: #1c5cab; --heat-5: #0d366b;
+        --heat-ink-1: #0c0a09; --heat-ink-2: #fff; --heat-ink-3: #fff; --heat-ink-4: #fff; --heat-ink-5: #fff; --heat-ring: #d6d3d1;
+    }
+    #ospos .rpos-rc-heat-cell, #ospos .rpos-rc-heat-swatch { color: var(--heat-ink) !important; background: var(--heat) !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    #ospos .rpos-rc-heat-cell.rpos-rc-h0, #ospos .rpos-rc-heat-swatch.rpos-rc-h0 { box-shadow: inset 0 0 0 1px #d6d3d1 !important; }
+}
+#ospos .rpos-ops-print .rpos-rc-heat-scroll { overflow: visible; }
+#ospos .rpos-ops-print .rpos-rc-heat-grid, #ospos .rpos-ops-print .rpos-rc-heat-grid.has-ends { grid-template-columns: 34px repeat(var(--cols), minmax(0, 1fr)) 52px; min-width: 0; gap: 1px; }
+#ospos .rpos-ops-print .rpos-rc-heat-cell { height: 22px; font-size: 8px; border-radius: 2px; }
+#ospos .rpos-ops-print .rpos-rc-heat-col, #ospos .rpos-ops-print .rpos-rc-heat-end { font-size: 8px; }
+#ospos .rpos-ops-print .rpos-rc-heat-row { font-size: 9.5px; padding-right: 4px; }
+#ospos .rpos-ops-print .rpos-ops-paper-block { margin: 14px 0 0; break-inside: avoid; }
+#ospos .rpos-ops-print .rpos-ops-paper-block h3 { margin: 0 0 8px; font-size: 14px; font-weight: 700; }
+#ospos .rpos-ops-print .rpos-ops-groups { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#ospos .rpos-ops-print .rpos-ops-groups > li { padding: 8px 10px; background: none; }
+#ospos .rpos-ops-print .rpos-ops-hours { font-size: 15px; }
+#ospos .rpos-ops-print .rpos-ops-groups p, #ospos .rpos-ops-print .rpos-ops-note, #ospos .rpos-ops-print .rpos-ops-other { font-size: 10.5px; }
+#ospos .rpos-ops-print .rpos-ops-table { font-size: 10.5px; }
+#ospos .rpos-ops-print .radiance-report-stats { margin: 10px 0 4px; }
+#ospos .rpos-ops-print .radiance-stat-value { font-size: 16px; }

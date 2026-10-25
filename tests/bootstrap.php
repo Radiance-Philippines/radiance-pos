@@ -21,6 +21,17 @@ function rpos_test_shop_sales_migration(object $db): void
     $db->pdo()->exec($sql);
 }
 
+/**
+ * migrations/0018 (the Operations heatmap's grant, #112) on a test shop file with the tests' ospos_ prefix, after 0012:
+ * whoever holds Transactions and "See the whole shop's sales" is given it
+ */
+function rpos_test_operations_migration(object $db): void
+{
+    $tables = ['"permissions"', '"grants"', '"modules"', '"employees"'];
+    $sql = str_replace($tables, array_map(static fn (string $t): string => '"ospos_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0018_operations_report.sql'));
+    $db->pdo()->exec($sql);
+}
+
 function rpos_test_live_tables(object $db): void
 {
     foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql', '0015_discount_coverage.sql'] as $file) {

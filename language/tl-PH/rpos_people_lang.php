@@ -14,4 +14,6 @@ $lang["rpos_people_grant_not_held"] = "Hindi mo pwedeng ibigay ang permission na
 $lang["rpos_people_not_held_note"] = "Ang mga kupas na box ay mga permission na wala sa iyo: pwede mong tanggalin, pero hindi mo pwedeng ibigay.";
 $lang["rpos_people_grant_shop_sales"] = "Makita ang benta ng buong tindahan";
 $lang["rpos_people_grant_shop_sales_help"] = "Kung wala ito, ang sariling benta lang niya ang makikita niya: sa Home, sa Arawang benta, sa Mga report at sa X-Reading ng BIR. Ibigay ito sa mga tumitingin ng benta ng buong tindahan.";
+$lang["rpos_people_grant_operations"] = "Heatmap ng operasyon";
+$lang["rpos_people_grant_operations_help"] = "Mga report na naka-graph: kailan nagbebenta ang tindahan, ayon sa araw ng linggo at oras, kasama ang mungkahing oras ng pagbukas at pagsara (nasa Home din). Kailangan din ang Makita ang benta ng buong tindahan.";
 $lang["rpos_people_password_too_long"] = "Hanggang %s na character lang ang password.";

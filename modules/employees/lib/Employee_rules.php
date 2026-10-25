@@ -35,9 +35,12 @@ final class Employee_rules
     /**
      * Radiance's own permissions (OSPOS has no wording for them): permission => [its wording, the plain-words line
      * under it] in language/*\/rpos_people_lang.php. "See the whole shop's sales" (#96, core/Grants::SHOP_SALES) sits
-     * under Reports, after Transactions.
+     * under Reports, after Transactions; "Operations heatmap" (#112, migrations/0018) among the reports.
      */
-    public const OWN_PERMISSIONS = [\Radiance\Grants::SHOP_SALES => ['rpos_people_grant_shop_sales', 'rpos_people_grant_shop_sales_help']];
+    public const OWN_PERMISSIONS = [
+        \Radiance\Grants::SHOP_SALES => ['rpos_people_grant_shop_sales', 'rpos_people_grant_shop_sales_help'],
+        'reports_operations' => ['rpos_people_grant_operations', 'rpos_people_grant_operations_help'],
+    ];
 
     public const USERNAME_MIN = 5;
     public const PASSWORD_MIN = 8;

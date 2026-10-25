@@ -10,6 +10,7 @@ require_once __DIR__ . '/Report_table.php';
 require_once __DIR__ . '/Report_export.php';
 require_once __DIR__ . '/Report_dashboard.php';
 require_once __DIR__ . '/Report_page.php';
+require_once __DIR__ . '/Report_operations_page.php';
 require_once __DIR__ . '/bir/Bir_page.php';
 require_once __DIR__ . '/bir/Bir_device.php';
 
@@ -30,6 +31,10 @@ use Radiance\Lang;
  *   GET  reports/rows?snapshot=&path=&sort=&order=&limit=&offset=   a page of a report's table (HTMX)
  *   GET  reports/export/<json|xml|csv|txt|sql|excel>?...             the table's Export menu
  *   GET  reports/printable?...                     the table to print (and the menu's PDF)
+ *   GET  reports/operations_heatmap/<period>/<location>/<measure>[?format=print|csv]
+ *                                                   the operations heatmap (#112, Report_operations_page): when the shop
+ *                                                   sells by weekday and hour, and the suggested opening and closing time;
+ *                                                   its own grant (reports_operations) and the whole shop's sales
  *   GET  reports/bir/<form>?...[&format=print|csv] the BIR forms (#74, modules/reports/bir): the sales summary, the
  *                                                   sales books, the X and Z readings, the 2550Q / 2551Q worksheets,
  *                                                   2307 for suppliers, the inventory list; each form's grant is the
@@ -211,6 +216,60 @@ class Reports extends Trongate
         }
 
         return $out;
+    }
+
+    /**
+     * GET reports/operations_heatmap/<period>/<location>/<measure> (#112): the Reports module, its own grant
+     * (reports_operations, Employees > Permissions > Reports) and "See the whole shop's sales" (#96: it is the whole
+     * shop's trade); a bare link opens the default (the last 90 days, every location, transactions). &format=print the
+     * paper, &format=csv the file.
+     */
+    public function operations_heatmap(): void
+    {
+        $this->open();
+        if (!Grants::has($this->db, $this->person_id, Report_catalog::OPERATIONS_PERMISSION)) {
+            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . Report_catalog::OPERATIONS_PERMISSION . ')');
+        }
+        if ($this->own_sales_only() !== null) {
+            $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
+        }
+        $segments = [];
+        foreach (array_slice(SEGMENTS, 3) as $segment) {
+            $segments[] = explode('?', (string) $segment)[0];
+        }
+        if ($segments === []) {
+            redirect(BASE_URL . Report_operations_page::path(Report_operations_page::defaults()));
+            exit;
+        }
+        $page = new Report_operations_page($this->db, [
+            'locations' => $this->person_locations('sales'),
+            'decimals' => (int) AppConfig::get('currency_decimals', '2'),
+        ]);
+        try {
+            $values = $page->values($segments);
+            $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
+            if ($format === 'csv') {
+                [$file, $bytes] = $page->csv($values);
+                header('Content-Type: text/csv; charset=utf-8');
+                header('Content-Disposition: attachment; filename="' . $file . '"');
+                header('Cache-Control: no-store');
+                echo $bytes;
+
+                return;
+            }
+            if ($format === 'print') {
+                echo $page->print_html($values);
+
+                return;
+            }
+            $html = $page->html($values);
+        } catch (Report_refusal $e) {
+            $this->refuse($e->status, $e->getMessage());
+        } catch (\RuntimeException | \PDOException $e) {
+            error_log('radiance-pos reports operations_heatmap: ' . $e->getMessage());
+            $this->refuse(503, Lang::line('rpos_reports_failed') . ' ' . Lang::line('rpos_reports_ops_failed'));
+        }
+        $this->page_html($html, Lang::line('module_reports'));
     }
 
     public function summary_sales(): void { $this->report('summary_sales'); }

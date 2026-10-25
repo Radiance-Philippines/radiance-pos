@@ -10,7 +10,9 @@
  *   legend with every part's amount and share; none for a single part (Report_dashboard ranks instead when the rest
  *   outweighs the 5 largest);
  * - ranking: horizontal bars of one colour, largest first, the amount at the end of each, a loss in the danger colour;
- * - over time: sales as an area and profit as a line on ONE peso axis (never two scales); counts as columns of their own.
+ * - over time: sales as an area and profit as a line on ONE peso axis (never two scales); counts as columns of their own;
+ * - when (the operations heatmap, #112): day of the week x hour as a grid of cells in ONE hue, light to dark (sequential,
+ *   never the categorical slots), "none" its own light cell, the hottest cells' figures written in, a stepped legend.
  * Colours: the validated 8-slot categorical palette, light and dark (public/css/rpos-reports.css, .rpos-rc-s1 ... s8):
  * the donut's parts by rank; each measure keeps its own slot on every chart (sales 1, transactions 2, profit 3,
  * quantity 7). The light mode's lighter slots sit under 3:1 on white, so every mark has its words beside it (the legend,
@@ -190,6 +192,46 @@ final class Report_charts
             . '<path class="rpos-rc-line rpos-rc-s3" d="' . $line('b') . '"></path></svg>' . $dots
             . '<ol class="rpos-rc-hits" style="--n: ' . $n . '">' . $hits . '</ol></div></div>'
             . '<div class="rpos-rc-trend-labels" aria-hidden="true">' . $labels . '</div></div>';
+    }
+
+    /**
+     * A heatmap (#112): rows x columns of cells in one hue, light to dark by their step (0 none .. 5 the most: the
+     * validated blue ramp, light and dark, public/css/rpos-reports.css 6.), the figure written in the cells given one,
+     * every cell's words in its tip (hover or tap); a legend of the steps above it; a figure at the end of each row. On a
+     * phone the grid scrolls sideways inside its own box, the rows' names staying in view; the page never does. The
+     * grid is a picture to screen readers: its figures are the table beside it (the caller's).
+     * @param list<string> $rows the rows' names
+     * @param list<string> $columns the columns' heads
+     * @param list<list<array{step: int, tip: string, label?: string}>> $cells [row][column]
+     * @param list<array{0: int, 1: string}> $legend [step, its words], none first
+     * @param list<string> $ends the figure at the end of each row ([]: none)
+     */
+    public static function heatmap(array $rows, array $columns, array $cells, array $legend, string $legend_title, string $end_title = '', array $ends = []): string
+    {
+        $html = '<div class="rpos-rc-heat"><div class="rpos-rc-heat-legend"><span class="rpos-rc-heat-legend-title">' . rpos_e($legend_title) . '</span><ol>';
+        foreach ($legend as [$step, $text]) {
+            $html .= '<li><span class="rpos-rc-heat-swatch rpos-rc-h' . (int) $step . '" aria-hidden="true"></span>' . rpos_e($text) . '</li>';
+        }
+        $html .= '</ol></div><div class="rpos-rc-heat-scroll"><div class="rpos-rc-heat-grid' . ($ends !== [] ? ' has-ends' : '') . '" style="--cols: ' . count($columns) . '" aria-hidden="true">'
+            . '<span class="rpos-rc-heat-corner"></span>';
+        foreach ($columns as $column) {
+            $html .= '<span class="rpos-rc-heat-col">' . rpos_e($column) . '</span>';
+        }
+        if ($ends !== []) {
+            $html .= '<span class="rpos-rc-heat-end is-head">' . rpos_e($end_title) . '</span>';
+        }
+        foreach ($rows as $r => $name) {
+            $html .= '<span class="rpos-rc-heat-row">' . rpos_e($name) . '</span>';
+            foreach ($cells[$r] ?? [] as $cell) {
+                $html .= '<span class="rpos-rc-heat-cell rpos-rc-h' . (int) $cell['step'] . (isset($cell['label']) ? ' is-labelled' : '') . '" data-rpos-tip="' . rpos_e($cell['tip']) . '">'
+                    . (isset($cell['label']) ? rpos_e($cell['label']) : '') . '</span>';
+            }
+            if ($ends !== []) {
+                $html .= '<span class="rpos-rc-heat-end">' . rpos_e($ends[$r] ?? '') . '</span>';
+            }
+        }
+
+        return $html . '</div></div></div>';
     }
 
     /**
