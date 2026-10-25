@@ -65,6 +65,53 @@ final class Report_catalog
         return self::get($report)['perm'] ?? null;
     }
 
+    /** "My sales": the one sales report of a person who sees only their own sales (#96), limited to them */
+    public const OWN_SALES_REPORT = 'specific_employee';
+
+    /**
+     * What a report shows of the sales (#96; owner, 2026-10-25: "they should only be able to see their own sales at all
+     * times"): 'shop' the shop's sales, so only for the people who may see them all (core/Grants::shop_sales): every
+     * sales summary and chart (Transactions, categories, customers, suppliers, items, employees, taxes, sales taxes,
+     * discounts, payments), My Dashboard, the detailed Transactions and the specific customer / discount / supplier
+     * reports. The engine adds these up over every cashier, so they are not offered at all rather than shown for one
+     * person (a summary by customer or category of one cashier's sales is not the report the shop reads).
+     * 'own': the specific employee report, which a person who may not see the shop's opens for themselves only.
+     * 'none': not about sales: expenses, receivings, inventory (Item ratings counts units, the ordering's view).
+     */
+    public static function sales_scope(string $report): string
+    {
+        $def = self::get($report);
+        if ($def === null || $report === 'summary_expenses_categories' || $report === 'graphical_summary_expenses_categories'
+            || $report === 'detailed_receivings' || str_starts_with($report, 'inventory_')) {
+            return 'none';
+        }
+
+        return $report === self::OWN_SALES_REPORT ? 'own' : 'shop';
+    }
+
+    /**
+     * Whether a person with these grants opens a report: its own grant (Reports::__construct's reports_<submodule>), and
+     * for a person who may not see the whole shop's sales (#96) never a report of the shop's sales, while "My sales"
+     * (specific_employee, for themselves only) opens with Transactions' grant (reports_sales) as well as its own
+     * @param list<string> $grants the person's permission ids
+     */
+    public static function may_open(string $report, array $grants, bool $shop_sales): bool
+    {
+        $permission = self::permission($report);
+        if ($permission === null) {
+            return false;
+        }
+        if ($shop_sales) {
+            return in_array($permission, $grants, true);
+        }
+
+        return match (self::sales_scope($report)) {
+            'shop' => false,
+            'own' => in_array($permission, $grants, true) || in_array('reports_sales', $grants, true),
+            default => in_array($permission, $grants, true),
+        };
+    }
+
     /** @return array<string, array<string, mixed>> */
     private static function all(): array
     {
@@ -172,12 +219,30 @@ final class Report_catalog
      * (show_report: a grant without a line is left out); Detailed lists My Dashboard, Transactions, Receivings and the
      * four specific reports by their own grants; Inventory needs reports_inventory. "My Employee Remittance" has no
      * report behind it (C-039) and is left out (DECISIONS Q12).
+     * A person who may not see the whole shop's sales (#96, $shop_sales false) is listed only what may_open() lets them
+     * open: no report of the shop's sales, and in Detailed one "My sales" (their own specific employee report) in place of
+     * Transactions and Employees, with either grant.
      * @param list<string> $grants the person's permission ids, in the order the page lists them
      * @param callable(string): string $line the language line ('' when the key has none)
      * @return array{graphical: list<array{0: string, 1: string}>, summary: list<array{0: string, 1: string}>, detailed: list<array{0: string, 1: string}>, inventory: list<array{0: string, 1: string}>|null}
      */
-    public static function listing(array $grants, callable $line): array
+    public static function listing(array $grants, callable $line, bool $shop_sales = true): array
     {
+        if (!$shop_sales) {
+            $all = self::listing($grants, $line);
+            $open = static fn (array $links): array => array_values(array_filter($links, static fn (array $l): bool => self::may_open($l[0], $grants, false)));
+            $detailed = [];
+            foreach ($all['detailed'] as $link) {
+                if (self::sales_scope($link[0]) === 'none') {
+                    $detailed[] = $link;
+                }
+            }
+            if (self::may_open(self::OWN_SALES_REPORT, $grants, false) && ($text = $line('rpos_reports_my_sales')) !== '') {
+                array_unshift($detailed, [self::OWN_SALES_REPORT, $text]);
+            }
+
+            return ['graphical' => $open($all['graphical']), 'summary' => $open($all['summary']), 'detailed' => $detailed, 'inventory' => $all['inventory']];
+        }
         $out = ['graphical' => [], 'summary' => [], 'detailed' => [], 'inventory' => null];
         $label = static function (string $key) use ($line): string {
             $text = $line($key);

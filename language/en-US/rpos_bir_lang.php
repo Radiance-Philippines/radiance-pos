@@ -235,6 +235,7 @@ $lang["rpos_bir_remark_worked_out"] = "worked out, whole shop";
 $lang["rpos_bir_note_z_machine"] = "The Z-Reading since the machine's last one, from its own counters. Close the day to keep it as it prints: the Z-counter steps, and sales after it belong to the next Z.";
 $lang["rpos_bir_note_cashup_machines"] = "The shop has more than one machine and its cash-ups are not per machine, so the drawer lines show —.";
 $lang["rpos_bir_note_x_machine"] = "One X-Reading for each cashier who rang a sale on this machine this day; a void is under who voided it.";
+$lang["rpos_bir_note_x_own"] = "Only your own X-Reading: the other cashiers' readings need the permission See the whole shop's sales.";
 $lang["rpos_bir_note_z_printed"] = "This Z-Reading was first printed on %s: every print now says REPRINT.";
 $lang["rpos_bir_note_z_not_printed"] = "This Z-Reading has not been printed yet.";
 $lang["rpos_bir_z_since_last"] = "Since the last Z-Reading";

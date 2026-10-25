@@ -101,4 +101,59 @@ final class ReportsCatalogTest extends TestCase
         $this->assertSame([['inventory_low', 'Low Inventory'], ['inventory_rating', 'Item Ratings'], ['inventory_summary', 'Inventory Summary']], $with['inventory']);
         $this->assertSame([], $with['graphical'], 'inventory is not a graphical or summary report');
     }
+
+    public function testWhatShowsTheShopsSales(): void
+    {
+        // #96: every report adds up the shop's sales but expenses, receivings and inventory; the employee report is the
+        // one a person who sees only their own opens for themselves
+        $none = ['summary_expenses_categories', 'graphical_summary_expenses_categories', 'detailed_receivings', 'inventory_low', 'inventory_summary', 'inventory_rating'];
+        foreach (Report_catalog::names() as $report) {
+            $expected = in_array($report, $none, true) ? 'none' : ($report === 'specific_employee' ? 'own' : 'shop');
+            $this->assertSame($expected, Report_catalog::sales_scope($report), $report);
+        }
+        $this->assertSame('none', Report_catalog::sales_scope('no_such_report'));
+    }
+
+    public function testWhoSeesOnlyTheirOwnSalesOpensOnlyThem(): void
+    {
+        // the jvmpharmacy cashiers' grants (OSPOS: Reports > Transactions, Customers), and a manager's
+        $cashier = ['home', 'reports', 'reports_customers', 'reports_sales', 'sales', 'sales_stock'];
+        $all = ['reports', 'reports_categories', 'reports_customers', 'reports_dashboards', 'reports_discounts', 'reports_employees', 'reports_expenses_categories',
+            'reports_inventory', 'reports_items', 'reports_payments', 'reports_receivings', 'reports_sales', 'reports_sales_taxes', 'reports_suppliers', 'reports_taxes'];
+        foreach (Report_catalog::names() as $report) {
+            // who may see the shop's sales: exactly the report's own grant, as before
+            $this->assertSame(in_array(Report_catalog::permission($report), $all, true), Report_catalog::may_open($report, $all, true), $report);
+            $this->assertSame(in_array(Report_catalog::permission($report), $cashier, true), Report_catalog::may_open($report, $cashier, true), $report);
+            // without it: nothing of the shop's sales, whatever the grants
+            if (Report_catalog::sales_scope($report) === 'shop') {
+                $this->assertFalse(Report_catalog::may_open($report, $all, false), $report);
+            }
+        }
+        // their own sales (the employee report, for themselves) with Transactions' grant or its own; the rest as before
+        $this->assertTrue(Report_catalog::may_open('specific_employee', $cashier, false));
+        $this->assertTrue(Report_catalog::may_open('specific_employee', ['reports', 'reports_employees'], false));
+        $this->assertFalse(Report_catalog::may_open('specific_employee', ['reports', 'reports_customers'], false));
+        $this->assertTrue(Report_catalog::may_open('inventory_low', $all, false));
+        $this->assertTrue(Report_catalog::may_open('detailed_receivings', $all, false));
+        $this->assertTrue(Report_catalog::may_open('summary_expenses_categories', $all, false));
+        $this->assertFalse(Report_catalog::may_open('inventory_low', $cashier, false));
+        $this->assertFalse(Report_catalog::may_open('summary_remittances', $all, true));
+
+        $line = static fn (string $key): string => match ($key) {
+            'reports_customers' => 'Customers', 'reports_sales' => 'Transactions', 'reports_employees' => 'Employees', 'reports_receivings' => 'Receivings',
+            'reports_expenses_categories' => 'Expenses', 'reports_inventory_low' => 'Low Inventory', 'rpos_reports_my_sales' => 'My sales',
+            default => '',
+        };
+        // the cashier's Reports page: My sales only (no Transactions, no Customers' charts, summaries or specific report)
+        $this->assertSame(['graphical' => [], 'summary' => [], 'detailed' => [['specific_employee', 'My sales']], 'inventory' => null], Report_catalog::listing($cashier, $line, false));
+        // the same grants with the shop's sales: OSPOS's page, as before
+        $this->assertSame(Report_catalog::listing($cashier, $line), Report_catalog::listing($cashier, $line, true));
+        $this->assertSame([['detailed_sales', 'Transactions'], ['specific_customer', 'Customers']], Report_catalog::listing($cashier, $line, true)['detailed']);
+        // a manager limited to their own: My sales once, then receivings; expenses and inventory stay
+        $limited = Report_catalog::listing($all, $line, false);
+        $this->assertSame([['specific_employee', 'My sales'], ['detailed_receivings', 'Receivings']], $limited['detailed']);
+        $this->assertSame([['graphical_summary_expenses_categories', 'Expenses']], $limited['graphical']);
+        $this->assertSame([['summary_expenses_categories', 'Expenses']], $limited['summary']);
+        $this->assertSame([['inventory_low', 'Low Inventory']], $limited['inventory']);
+    }
 }

@@ -165,12 +165,17 @@ class Employees extends Persons
             $permissions[] = ['permission_id' => (string) $permission, 'module_id' => $module];
         }
 
-        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, $this->person_id === Employee_rules::SUPER_USER_ID, static function (string $permission_id) use ($modules_of): ?string {
+        $own = Employee_rules::OWN_PERMISSIONS;
+
+        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, $this->person_id === Employee_rules::SUPER_USER_ID, static function (string $permission_id) use ($modules_of, $own): ?string {
+            if (isset($own[$permission_id])) {
+                return \Radiance\Lang::line($own[$permission_id][0]);
+            }
             [$key, $fallback] = Employee_rules::label_key((string) ($modules_of[$permission_id] ?? ''), $permission_id);
             $line = \Radiance\Lang::line($key);
 
             return $line === $key ? $fallback : $line;
-        });
+        }, static fn (string $permission_id): ?string => isset($own[$permission_id]) ? \Radiance\Lang::line($own[$permission_id][1]) : null);
     }
 
     /**

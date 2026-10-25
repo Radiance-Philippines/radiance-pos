@@ -166,11 +166,57 @@ final class ReportsPageTest extends TestCase
         ini_set('error_log', $this->error_log);
     }
 
-    private function page(string $report, int $person = 1, array $engine = []): Report_page
+    private function page(string $report, int $person = 1, array $engine = [], ?int $own = null): Report_page
     {
         return new Report_page($report, new Reports_page_test_db(self::$pdo), $person, $engine + [
             'db' => self::$file, 'binary' => self::engine(), 'snapshots' => self::$dir . '/snapshots', 'now' => '2025-03-02 18:00:00',
-        ]);
+        ], $own);
+    }
+
+    public function testWhoSeesOnlyTheirOwnSalesHasOnlyTheirOwnReport(): void
+    {
+        // #96: Ana rang every sale; Carla (3) sees only her own sales
+        $mine = $this->page('specific_employee', 3, [], 3);
+        $this->assertSame(['3' => 'Carla Clerk'], $mine->options()['entity'], 'the employee list holds only her');
+        $this->assertSame('reports/specific_employee/2025-03-02/2025-03-02/3/complete/0', $mine->default_path());
+        $html = $mine->html(['2025-03-01', '2025-03-02', '3', 'complete', '0']);
+        $this->assertStringContainsString('Carla Clerk Report', $html);
+        $this->assertStringNotContainsString('₱224.00', $html, 'none of Ana\'s sales');
+        $this->assertStringNotContainsString('data-uniqueid="1"', $html);
+        // Ana's sales by address: refused, with the reason, not her figures
+        $ana = $mine->html(['2025-03-01', '2025-03-02', '1', 'complete', '0']);
+        $this->assertSame(403, http_response_code());
+        $this->assertStringContainsString('You see only the sales you rang up yourself.', $ana);
+        $this->assertStringNotContainsString('₱224.00', $ana);
+        $this->assertStringNotContainsString('data-uniqueid="1"', $ana);
+        foreach (['summary_sales' => ['2025-03-01', '2025-03-02', 'complete', 'all', '0'], 'detailed_sales' => ['2025-03-01', '2025-03-02', 'complete', 'all', '0'],
+            'graphical_summary_items' => ['2025-03-01', '2025-03-02', 'complete', 'all', '0'], 'specific_customer' => ['2025-03-01', '2025-03-02', '2', 'complete', 'all']] as $report => $segments) {
+            http_response_code(200);
+            $shop = $this->page($report, 3, [], 3)->html($segments);
+            $this->assertSame(403, http_response_code(), $report);
+            $this->assertStringContainsString('You see only the sales you rang up yourself.', $shop, $report);
+            $this->assertStringNotContainsString('radiance-stat-value">₱', $shop, $report);
+        }
+        http_response_code(200);
+        // the rows, export and print requests go through snapshot_for: refused the same way
+        try {
+            $mine->snapshot_for(['2025-03-01', '2025-03-02', '1', 'complete', '0']);
+            $this->fail('another employee\'s sales');
+        } catch (Report_refusal $e) {
+            $this->assertSame(403, $e->status);
+        }
+        // a snapshot of Ana's sales she made before the release is not read any more
+        $before = $this->page('specific_employee', 3)->snapshot_for(['2025-03-01', '2025-03-02', '1', 'complete', '0']);
+        $this->assertNotNull($this->page('specific_employee', 3)->load_snapshot($before['_token']));
+        $this->assertNull($mine->load_snapshot($before['_token']));
+        $own = $mine->snapshot_for(['2025-03-01', '2025-03-02', '3', 'complete', '0']);
+        $this->assertNotNull($mine->load_snapshot($own['_token']));
+        // who sees the shop's sales: any employee, as before
+        $all = $this->page('specific_employee', 1);
+        $this->assertSame([1, 3], array_keys($all->options()['entity']));
+        $this->assertStringContainsString('₱224.00', $all->html(['2025-03-01', '2025-03-02', '1', 'complete', '0']));
+        // not about sales: unchanged for her (Item ratings, low stock)
+        $this->assertStringContainsString('Low Inventory Report', $this->page('inventory_low', 3, [], 3)->html([]));
     }
 
     public function testABareLinkOpensTodayInRadOsposUrl(): void

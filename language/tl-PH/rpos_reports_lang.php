@@ -13,6 +13,9 @@ $lang["rpos_reports_bad_date"] = "Hindi tamang petsa ang mga petsa ng report.";
 $lang["rpos_reports_bad_input"] = "Hindi tama ang address ng report.";
 $lang["rpos_reports_location_refused"] = "Wala kang access sa lokasyong ito.";
 $lang["rpos_reports_unknown"] = "Walang ganitong report.";
+$lang["rpos_reports_own_sales_only"] = "Ang sarili mong benta lang ang nakikita mo. Benta ng buong tindahan ang nandito: kailangan ang permission na Makita ang benta ng buong tindahan.";
+$lang["rpos_reports_my_sales"] = "Benta ko";
+$lang["rpos_reports_own_sales_note"] = "Ang sarili mong benta lang ang nakikita mo. Kailangan ang permission na Makita ang benta ng buong tindahan para sa mga report ng benta ng buong tindahan.";
 $lang["rpos_reports_rating_subtitle"] = "Linggo mula %1 hanggang %2: mga rating";
 // the graphical reports' dashboards (owner, 2026-10-25: "pls upgrade the graphical dashboards", "not just donut", "all graphical reports."; modules/reports/Report_dashboard.php)
 $lang["rpos_reports_chart_none"] = "Walang nabenta sa saklaw na ito.";

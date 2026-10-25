@@ -521,6 +521,51 @@ final class BirFormsTest extends TestCase
         $this->assertSame(['BC12', 'Ascof', '', 'O', 'stock', 'FIFO', '89.60', '50.000', 'Each', '', '4480.00'], $ascof);
     }
 
+    public function test_without_the_shops_sales_only_ones_own_x_reading(): void
+    {
+        // #96: a second cashier rang the day's first sale
+        $this->db->insert('people', ['person_id' => 5, 'first_name' => 'Other', 'last_name' => 'Cashier', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $this->db->insert('employees', ['username' => 'other', 'password' => 'x', 'person_id' => 5, 'deleted' => 0, 'hash_version' => 2]);
+        $this->db->exec('UPDATE {sales} SET employee_id = 5 WHERE sale_id = :id', ['id' => $this->ids['plain']]);
+        $tapes = function (array $context): string {
+            $page = $this->page('x_reading', $context);
+
+            return (string) preg_replace('/\s+/', '', html_entity_decode(strip_tags($page->html($page->inputs(['day' => '2026-07-01'])))));
+        };
+        // who sees the shop's sales: every cashier's reading
+        $all = $tapes([]);
+        $this->assertStringContainsString('Cashier:TestCashier', $all);
+        $this->assertStringContainsString('Cashier:OtherCashier', $all);
+        $this->assertStringNotContainsString('Onlyyourown', $all);
+        // a cashier limited to their own: theirs only, and why
+        $mine = $tapes(['employee' => 5]);
+        $this->assertStringContainsString('Cashier:OtherCashier', $mine);
+        $this->assertStringNotContainsString('Cashier:TestCashier', $mine);
+        $this->assertStringContainsString('OnlyyourownX-Reading', $mine);
+        $this->assertSame(1, substr_count($mine, 'X-READINGREPORT'));
+        $this->assertStringNotContainsString('Cashier:OtherCashier', $tapes(['employee' => 1]));
+        // and the print view the same
+        $page = $this->page('x_reading', ['employee' => 5]);
+        $print = (string) preg_replace('/\s+/', '', html_entity_decode(strip_tags($page->print_html($page->inputs(['day' => '2026-07-01'])))));
+        $this->assertStringContainsString('Cashier:OtherCashier', $print);
+        $this->assertStringNotContainsString('Cashier:TestCashier', $print);
+        // nobody's sales that day: the empty state, never another cashier's
+        $none = $tapes(['employee' => 77]);
+        $this->assertStringNotContainsString('X-READINGREPORT', $none);
+        $this->assertStringContainsString(str_replace(' ', '', Lang::line('rpos_bir_no_sales_day')), $none);
+
+        // what the Reports page lists and opens: of the sales forms only the X-Reading
+        $grants = ['reports', 'reports_sales', 'reports_receivings', 'reports_inventory'];
+        $this->assertSame([['bir/x_reading', 'rpos_bir_x_reading'], ['bir/certificates', 'rpos_bir_certificates'], ['bir/inventory_list', 'rpos_bir_inventory_list']], Bir_catalog::listing($grants, false));
+        $this->assertSame(Bir_catalog::listing($grants), Bir_catalog::listing($grants, true));
+        foreach (array_keys(Bir_catalog::PAGES) as $form) {
+            $this->assertTrue(Bir_catalog::may_open($form, $grants, true), $form);
+            $this->assertSame(in_array($form, ['x_reading', 'certificates', 'inventory_list'], true), Bir_catalog::may_open($form, $grants, false), $form);
+        }
+        $this->assertFalse(Bir_catalog::may_open('x_reading', ['reports'], false), 'the X-Reading still needs Transactions');
+        $this->assertFalse(Bir_catalog::may_open('nothing', $grants, true));
+    }
+
     public function test_who_may_open_what(): void
     {
         // each form needs the grant of the records it reads

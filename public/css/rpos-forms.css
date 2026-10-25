@@ -10,6 +10,8 @@
 #ospos dialog.rpos-dialog #required_fields_message { margin-bottom: 7px; }
 #ospos #permission_list ul li { padding: 5px 5px 0 20px; list-style: none; }
 #ospos #employee_permission_info .rpos-not-held { font-size: 85%; font-style: italic; color: var(--r-muted); }
+/* the plain-words line under a Radiance permission (#96 "See the whole shop's sales"), under its name, the box's indent */
+#ospos #permission_list .rpos-grant-help { display: block; max-width: 60ch; margin: 2px 0 0 22px; font-size: 85%; line-height: 1.35; color: var(--r-muted); }
 
 /* the login fields an editor may not change (an employee holding permissions the editor lacks) */
 #ospos #employee_login_info .rpos-locked-note { margin: 0 0 10px; font-size: 13px; font-style: italic; color: var(--r-muted); }

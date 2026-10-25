@@ -1,7 +1,8 @@
 <?php
 /*
  * One "Today" panel of the Home page (Home::panel), with its title, put in place of its skeleton.
- * $panel: today ($branches, $sales), shop_today ($days: today only, $report_url, $failed?), sales_week ($days, $report_url, $failed?), notices ($notices, $total),
+ * $panel: today ($branches, $sales), shop_today ($days: today only, $report_url, $failed?), sales_week ($days, $report_url, $failed?),
+ * my_week (the person's own week, #96: $days, $report_url or null), notices ($notices, $total),
  * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), news ($news)
  * The two charts are plain HTML bars (one series each, so no legend: the title names it), each bar's figures in a tip
  * on hover or tap (focus) and in its accessible name; the report the link opens is the table view.
@@ -54,7 +55,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <?php endif; ?>
     <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
 
-<?php elseif ($panel === 'sales_week') : ?>
+<?php elseif ($panel === 'sales_week' || $panel === 'my_week') : ?>
     <?php
     $rpos_week = array_sum(array_column($days, 'amount'));
     $rpos_count = array_sum(array_column($days, 'sales'));
@@ -63,18 +64,19 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     $rpos_last = count($days) - 1;
     $rpos_peak = array_search(max(array_column($days, 'amount')), array_column($days, 'amount'), true);
     ?>
-    <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_sales_week'); ?></h2>
+    <?php $rpos_mine = $panel === 'my_week'; ?>
+    <h2 class="rpos-home-panel-title"><?php echo rpos_t($rpos_mine ? 'rpos_home_my_week' : 'rpos_home_sales_week'); ?></h2>
     <?php if (!empty($failed)) : ?>
     <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
     <?php else : ?>
     <p class="rpos-home-figure"><?php echo rpos_e(Money::format($rpos_week)); ?></p>
-    <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t('rpos_home_week_none') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
+    <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t($rpos_mine ? 'rpos_home_my_week_none' : 'rpos_home_week_none') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
     <?php /* a wave, not bars (owner, 2026-10-25: "instead of bar graph make this line / wave???", #75): one smooth line over the days' columns; each column keeps its point, its tip and its day */ ?>
     <?php $rpos_wave = Home_dashboard::wave(array_map(static fn (array $d): int => (int) $d['amount'], $days)); ?>
     <div class="rpos-home-wave">
     <svg class="rpos-home-wave-svg" viewBox="0 0 700 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        <defs><linearGradient id="rpos-home-wave-fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
-        <path class="rpos-home-wave-area" d="<?php echo rpos_e($rpos_wave['area']); ?>" fill="url(#rpos-home-wave-fill)"/>
+        <defs><linearGradient id="rpos-home-wave-fill-<?php echo rpos_e($panel); ?>" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".26"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>
+        <path class="rpos-home-wave-area" d="<?php echo rpos_e($rpos_wave['area']); ?>" fill="url(#rpos-home-wave-fill-<?php echo rpos_e($panel); ?>)"/>
         <path class="rpos-home-wave-line" d="<?php echo rpos_e($rpos_wave['line']); ?>" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
     </svg>
     <ol class="rpos-home-columns">
@@ -100,7 +102,9 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     </ol>
     </div>
     <?php endif; ?>
+    <?php if ($report_url !== null) : ?>
     <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <?php endif; ?>
 
 <?php elseif ($panel === 'top_items') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_top_items'); ?></h2>

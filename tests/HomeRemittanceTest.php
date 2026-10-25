@@ -116,4 +116,29 @@ final class HomeRemittanceTest extends TestCase
         $this->assertSame([], $this->remittance->sales(2, '2026-10-22', '2026-10-22'));
         $this->assertSame([['location_id' => 1, 'location_name' => 'stock', 'sale_price' => 9900]], $this->remittance->branches(3, '2026-10-22', '2026-10-22'));
     }
+
+    public function testTheOwnWeekIsEachDayOfMySalesToday(): void
+    {
+        require_once __DIR__ . '/../modules/home/lib/Home_dashboard.php';
+        // the cashier (4) over the 7 days to 2026-10-22 (#96): their own completed sales only, each day as Home's "My
+        // sales today" adds it up (the item lines less the discount, the sales with a payment)
+        $this->sale(20, '2026-10-16 09:00:00', 4, 0, [[2000, 1000, 0, 1]], [['Cash', 2000, 0]]);
+        $this->sale(21, '2026-10-18 09:00:00', 4, 0, [[1000, 5000, 2000, 1], [1000, 1250, 0, 2]], [['Cash', 6000, 750]]);
+        $this->sale(22, '2026-10-22 08:00:00', 4, 0, [[1500, 333, 1250, 1]], [['GCash', 437, 0]]);
+        $this->sale(23, '2026-10-22 09:00:00', 4, 0, [[1000, 100, 0, 1]], [['Cash', 100, 0]]);
+        // left out: before the week, a canceled sale, another employee's
+        $this->sale(24, '2026-10-15 23:59:59', 4, 0, [[1000, 9900, 0, 1]], [['Cash', 9900, 0]]);
+        $this->sale(25, '2026-10-20 10:00:00', 4, 2, [[1000, 9900, 0, 1]], [['Cash', 9900, 0]]);
+        $this->sale(26, '2026-10-20 10:00:00', 3, 0, [[1000, 9900, 0, 1]], [['Cash', 9900, 0]]);
+
+        $week = Home_dashboard::my_week($this->remittance, 4, '2026-10-22');
+        $this->assertSame(['2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22'], array_column($week, 'date'));
+        // 16th 20.00; 18th 40.00 + 12.50; 22nd 4.370625 + 1.00 = 5.37
+        $this->assertSame([2000, 0, 5250, 0, 0, 0, 537], array_column($week, 'amount'));
+        $this->assertSame([1, 0, 1, 0, 0, 0, 2], array_column($week, 'sales'));
+        // the last point is "My sales today"
+        $this->assertSame(array_sum(array_column($this->remittance->branches(4, '2026-10-22', '2026-10-22'), 'sale_price')), $week[6]['amount']);
+        // the other employee's week is theirs
+        $this->assertSame([0, 0, 0, 0, 9900, 0, 0], array_column(Home_dashboard::my_week($this->remittance, 3, '2026-10-22'), 'amount'));
+    }
 }

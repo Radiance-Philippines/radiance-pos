@@ -4,7 +4,8 @@
  * worksheets", "2307 for suppliers", "Everything that may help"; #74): each form, the grant that opens it and the
  * columns its CSV and print follow. A form needs the grant of the records it reads, so nobody sees in a BIR form what
  * their reports do not already show them: sales -> reports_sales, receivings -> reports_receivings, stock ->
- * reports_inventory. BIR's own labels stay in English in both languages (as the BIR receipt's legal wording,
+ * reports_inventory. The sales forms are the shop's sales, so they also need "See the whole shop's sales" (#96), but
+ * the X-Reading, which BIR makes per cashier: without it a person opens their own. BIR's own labels stay in English in both languages (as the BIR receipt's legal wording,
  * DECISIONS Q21); the wording around them follows the language (language/*\/rpos_bir_lang.php).
  * Plain PHP, unit-tested.
  */
@@ -183,16 +184,36 @@ final class Bir_catalog
     }
 
     /**
+     * Whether a person with these grants opens a form: its grant, and for a sales form (reports_sales) also "See the
+     * whole shop's sales" (#96, $shop_sales: core/Grants::shop_sales), except the X-Reading, which a person who may not
+     * see the shop's sales opens for their own sales only (Bir_page's context 'employee')
+     * @param list<string> $grants
+     */
+    public static function may_open(string $page, array $grants, bool $shop_sales): bool
+    {
+        $def = self::page($page);
+        if ($def === null || !in_array($def['perm'], $grants, true)) {
+            return false;
+        }
+
+        return $shop_sales || $def['perm'] !== 'reports_sales' || $page === 'x_reading';
+    }
+
+    /**
      * The Reports page's BIR card: [address, language key] of each form the person may open (the books: SC, PWD, NAAC,
-     * Solo Parent), in the order BIR's checklist lists them; empty when none
+     * Solo Parent), in the order BIR's checklist lists them; empty when none. Without the shop's sales (#96): of the
+     * sales forms only the X-Reading (their own).
      * @param list<string> $grants
      * @return list<array{0: string, 1: string}>
      */
-    public static function listing(array $grants): array
+    public static function listing(array $grants, bool $shop_sales = true): array
     {
         $has = static fn (string $page): bool => in_array(self::PAGES[$page]['perm'], $grants, true);
         $out = [];
-        if ($has('sales_summary')) {
+        if (!$shop_sales && $has('x_reading')) {
+            $out[] = ['bir/x_reading', 'rpos_bir_x_reading'];
+        }
+        if ($shop_sales && $has('sales_summary')) {
             $out[] = ['bir/sales_summary', 'rpos_bir_sales_summary'];
             $out[] = ['bir/sales_book?book=sc', 'rpos_bir_book_sc'];
             $out[] = ['bir/sales_book?book=pwd', 'rpos_bir_book_pwd'];

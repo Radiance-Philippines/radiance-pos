@@ -80,10 +80,10 @@ final class SalesManageTest extends TestCase
     }
 
     /** The list rows for a request, keyed by sale id */
-    private function rows(array $get = []): array
+    private function rows(array $get = [], ?int $employee = null): array
     {
         $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22', 'limit' => 100];
-        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null, $employee);
         $query = new Table_query(Sales_list::spec($filters, 2));
         $state = Table_query::clamp($query->state($get, 25), 1000);
         [$sql, $params] = $query->rows_sql($state);
@@ -95,10 +95,10 @@ final class SalesManageTest extends TestCase
         return $out;
     }
 
-    private function summary(array $get = []): array
+    private function summary(array $get = [], ?int $employee = null): array
     {
         $get += ['start_date' => '2026-10-22', 'end_date' => '2026-10-22'];
-        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null);
+        $filters = Sales_list::filters($get, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null, $employee);
         [$sql, $params] = Sales_list::summary_sql($filters);
 
         return Sales_list::summary($this->db->select($sql, $params));
@@ -178,6 +178,37 @@ final class SalesManageTest extends TestCase
         $this->assertSame([['Cash', 11200 - 10000], ['GCash', 40000], ['Gift Card', 11200]], $summary['rows'], 'gift cards as one, last');
         $this->assertSame(1200 + 40000 + 11200, $summary['total']);
         $this->assertSame([['Cash', 1200], ['GCash', 40000]], $this->summary(['filters' => ['only_cash']])['rows']);
+    }
+
+    public function test_who_sees_only_their_own_sales_lists_and_adds_up_only_theirs(): void
+    {
+        // #96: two cashiers' sales today; employee 2 rang the GCash one
+        $this->db->insert('people', ['person_id' => 2, 'first_name' => 'Second', 'last_name' => 'Cashier', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '',
+            'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $this->db->insert('employees', ['username' => 'second', 'password' => 'x', 'person_id' => 2, 'deleted' => 0, 'hash_version' => 2]);
+        $cash = $this->ring(['1'], [['Cash', '150']]);
+        $gcash = $this->ring(['2'], [['GCash', '400']]);
+        $due = $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $this->db->exec('UPDATE {sales} SET employee_id = 2 WHERE sale_id = :id', ['id' => $gcash]);
+        $everyone = $this->rows();
+        $this->assertSame([$cash, $gcash, $due], array_keys($everyone));
+        // employee 1: their two sales, each row exactly as everyone's list has it, and the payments summary of theirs
+        $mine = $this->rows([], 1);
+        $this->assertSame([$cash, $due], array_keys($mine));
+        foreach ($mine as $id => $row) {
+            $this->assertSame($everyone[$id], $row, 'the same figures');
+        }
+        // (the GCash sale's change is a Cash row refunding 100.00: it is employee 2's)
+        $this->assertSame([['Cash', 11200], ['Due', 11200]], $this->summary([], 1)['rows']);
+        $this->assertSame([['Cash', 11200 - 10000], ['Due', 11200], ['GCash', 40000]], $this->summary()['rows'], 'everyone\'s, as before');
+        // employee 2: theirs; the other's receipt number finds nothing, whatever is typed or filtered
+        $this->assertSame([$gcash], array_keys($this->rows([], 2)));
+        $this->assertSame([], array_keys($this->rows(['search' => 'POS ' . $cash], 2)));
+        $this->assertSame([], $this->summary(['search' => 'POS ' . $cash], 2)['rows']);
+        $this->assertSame([], array_keys($this->rows(['filters' => ['only_due']], 2)));
+        $this->assertSame([], array_keys($this->rows([], 77)), 'someone with no sales: nothing');
+        // the request cannot choose the employee: the list's filters never read one from it
+        $this->assertNull(Sales_list::filters(['employee' => '1', 'employee_id' => '1'], '2026-10-22', false, fn (int $id): bool => false, fn (string $n): ?int => null)['employee']);
     }
 
     public function test_the_deleted_filter_lists_deleted_sales(): void

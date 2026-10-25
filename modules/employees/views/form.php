@@ -115,6 +115,9 @@ $field_id = static fn (string $permission): string => 'grant_' . preg_replace('/
                             <li>
                                 <input type="checkbox" name="grants[]" value="<?= rpos_e($sub['permission_id']) ?>" id="<?= rpos_e($field_id($sub['permission_id'])) ?>"<?= $sub['granted'] && $module['granted'] ? ' checked="checked"' : '' ?><?= !$sub['can_grant'] ? ' disabled data-rpos-locked' : (!$module['granted'] ? ' disabled' : '') ?> aria-label="<?= rpos_e($sub['label']) ?>">
                                 <span class="medium"><?= rpos_e($sub['label']) ?></span>
+                                <?php if (($sub['help'] ?? null) !== null) : ?>
+                                <span class="rpos-grant-help"><?= rpos_e($sub['help']) ?></span>
+                                <?php endif; ?>
                             </li>
                         </ul>
                         <?php endforeach; ?>
