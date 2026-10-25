@@ -26,6 +26,30 @@ final class Item_store
         return array_map('intval', array_column($rows, 'quantity', 'location_id'));
     }
 
+    /** How many stock moves the item has at the location (the stock card's pages, #119) */
+    public function moves_count(int $item_id, int $location_id): int
+    {
+        // '+': the item's index finds the moves, the location only filters (by inventory__trans_location SQLite would
+        // count through a third of every move ever made)
+        return (int) $this->db->value('SELECT COUNT(*) FROM {inventory} i WHERE i.trans_items = :id AND +i.trans_location = :loc', ['id' => $item_id, 'loc' => $location_id]);
+    }
+
+    /**
+     * The stock card's moves of the item at the location, newest first (RadOSPOS's order; migrations/0011's index reads
+     * them in it): $limit of them from $offset (a page, #119), every one with $limit 0
+     * @return list<array{trans_date: string, trans_inventory: int, trans_comment: string, trans_user: int, first_name: ?string, last_name: ?string}>
+     */
+    public function moves(int $item_id, int $location_id, int $limit = 0, int $offset = 0): array
+    {
+        return $this->db->select(
+            'SELECT i.trans_date, i.trans_inventory, i.trans_comment, i.trans_user, p.first_name, p.last_name
+             FROM {inventory} i LEFT JOIN {people} p ON p.person_id = i.trans_user
+             WHERE i.trans_items = :id AND +i.trans_location = :loc
+             ORDER BY i.trans_date DESC, i.trans_id DESC' . ($limit > 0 ? ' LIMIT ' . $limit . ' OFFSET ' . max(0, $offset) : ''),
+            ['id' => $item_id, 'loc' => $location_id]
+        );
+    }
+
     /** Item::item_number_exists: any other item (deleted ones too) with this barcode, unless the shop allows duplicates */
     public function barcode_taken(string $item_number, ?int $item_id): bool
     {

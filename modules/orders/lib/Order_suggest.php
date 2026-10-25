@@ -121,6 +121,31 @@ final class Order_suggest
     }
 
     /**
+     * One page of the Low stock lines (#119): the lines in their order (group after group, each group's own order),
+     * $limit of them from $offset, each under its group (supplier_id, name); a group the page cuts keeps only the page's
+     * lines, and its total (cost_raw added up) is theirs
+     * @param list<array{supplier_id: int, name: string, lines: list<array{cost_raw: int}>}> $groups
+     * @return list<array{supplier_id: int, name: string, lines: list<array>, total: int}>
+     */
+    public static function page(array $groups, int $offset, int $limit): array
+    {
+        $page = [];
+        $n = 0;
+        foreach ($groups as $g => $group) {
+            foreach ($group['lines'] as $line) {
+                if ($n >= $offset && $n < $offset + $limit) {
+                    $page[$g] ??= ['supplier_id' => $group['supplier_id'], 'name' => $group['name'], 'lines' => [], 'total' => 0];
+                    $page[$g]['lines'][] = $line;
+                    $page[$g]['total'] += (int) $line['cost_raw'];
+                }
+                $n++;
+            }
+        }
+
+        return array_values($page);
+    }
+
+    /**
      * Units sold at the location in the last $window days (from now, as Store's now()->subDays(30)), x 1000: completed
      * sales (sale_status 0) less their returns (negative lines); never below 0
      * @return array<int, int>

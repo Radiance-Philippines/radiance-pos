@@ -6,6 +6,7 @@ require_once __DIR__ . '/SqliteStoreTest.php';
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/sales/Sales_list.php';
 require_once __DIR__ . '/../modules/items/Items_list.php';
+require_once __DIR__ . '/../modules/items/Item_store.php';
 require_once __DIR__ . '/../modules/home/lib/Home_dashboard.php';
 require_once __DIR__ . '/../modules/home/lib/Home_remittance.php';
 require_once __DIR__ . '/../modules/orders/lib/Order_suggest.php';
@@ -82,10 +83,13 @@ final class QueryPlanTest extends TestCase
         $state = $query->state([], 25);
         $this->assertStringContainsString('inventory__trans_items_trans_date (trans_items=? AND trans_date>? AND trans_date<?)', $this->plan_of($query->count_sql($state)[0]));
         $this->assertStringContainsString('inventory__trans_items_trans_date (trans_items=? AND trans_date>? AND trans_date<?)', $this->plan_of($query->rows_sql($state)[0]));
-        // modules/items Items::count_details
-        $card = $this->plan_of('SELECT i.trans_date, i.trans_inventory, i.trans_comment, i.trans_user, p.first_name, p.last_name FROM {inventory} i'
-            . ' LEFT JOIN {people} p ON p.person_id = i.trans_user WHERE i.trans_items = :id AND i.trans_location = :loc ORDER BY i.trans_date DESC, i.trans_id DESC');
+        // the stock card, a page at a time (Item_store::moves, moves_count: Items::count_details, #119)
+        $this->rec->take();
+        (new Item_store($this->rec, 1))->moves(2468, 1, 25, 50);
+        (new Item_store($this->rec, 1))->moves_count(2468, 1);
+        [$card, $count] = $this->plans();
         $this->assertStringContainsString('inventory__trans_items_trans_date', $card);
+        $this->assertStringContainsString('inventory__trans_items', $count);
         $this->assertStringNotContainsString('TEMP B-TREE', $card, 'newest first straight from the index');
     }
 

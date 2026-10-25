@@ -68,6 +68,12 @@
 #ospos .rpos-tl-none { margin: 8px 0 14px; font-size: 13px; text-align: center; color: var(--r-muted); }
 #ospos .rpos-tl-date { position: sticky; top: 0; z-index: 1; margin: 0; padding: 6px 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); background: var(--ospos-bg); }
 #ospos .rpos-tl-moves { margin: 0 0 10px; padding: 0; list-style: none; }
+/* its pages (#119): the lists' own bar; the page links a little tighter, so on a phone they stay on one line in the dialog */
+#ospos .rpos-tl-pager { margin: 4px 0 8px; }
+@media (max-width: 480px) {
+    #ospos .rpos-tl-pager ul.pagination { gap: 2px; }
+    #ospos .rpos-tl-pager .pagination > li > a { min-width: 30px; padding-left: 6px; padding-right: 6px; }
+}
 #ospos .rpos-tl-move { position: relative; display: grid; gap: 6px; margin: 0; padding: 8px 0 10px 24px; }
 #ospos .rpos-tl-move::before { position: absolute; top: 0; bottom: 0; left: 6px; width: 2px; content: ""; background: var(--r-line); }
 #ospos .rpos-tl-move:first-child::before { top: 14px; }

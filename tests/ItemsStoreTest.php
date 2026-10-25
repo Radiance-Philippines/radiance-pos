@@ -340,4 +340,26 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(['2025-01-01', '2025-12-31'], $r['datepicker_last_year']);
         $this->assertCount(14, $r);
     }
+
+    public function test_the_stock_cards_pages_are_its_moves_in_order(): void
+    {
+        // #119: 23 moves of one item at location 1 (some in the same second), 2 at location 2
+        $id = (int) $this->db->insert('items', ['name' => 'PAGED', 'category' => 'MED', 'description' => '', 'cost_price' => 100, 'unit_price' => 200, 'allow_alt_description' => 0, 'is_serialized' => 0]);
+        for ($i = 0; $i < 25; $i++) {
+            $this->db->insert('inventory', ['trans_items' => $id, 'trans_user' => 1, 'trans_date' => '2026-10-' . sprintf('%02d', 1 + intdiv($i, 3)) . ' 10:00:00',
+                'trans_comment' => 'move ' . $i, 'trans_location' => $i % 12 === 11 ? 2 : 1, 'trans_inventory' => 1000 * ($i + 1)]);
+        }
+        $all = $this->store->moves($id, 1);
+        $this->assertCount(23, $all);
+        $this->assertSame(23, $this->store->moves_count($id, 1));
+        $this->assertSame('move 24', $all[0]['trans_comment'], 'newest first');
+        foreach ([1, 4, 10, 25, 100] as $limit) {
+            $pages = [];
+            for ($offset = 0; $offset < 23; $offset += $limit) {
+                $pages = array_merge($pages, $this->store->moves($id, 1, $limit, $offset));
+            }
+            $this->assertSame($all, $pages, "pages of $limit: the same moves in the same order");
+        }
+        $this->assertSame([], $this->store->moves($id, 1, 10, 30));
+    }
 }

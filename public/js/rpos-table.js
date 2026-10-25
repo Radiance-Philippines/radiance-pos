@@ -24,7 +24,7 @@
 
     // ---------------------------------------------------------------- dropdowns
     var closeMenus = function (except) {
-        each(document.querySelectorAll('[data-rpos-table] .open, .rpos-daterange.open'), function (group) {
+        each(document.querySelectorAll('[data-rpos-table] .open, .rpos-daterange.open, .fixed-table-pagination .open'), function (group) {
             if (group !== except && !(except && group.contains(except))) {
                 group.classList.remove('open');
                 var toggle = group.querySelector('[data-toggle="dropdown"]');
@@ -37,7 +37,9 @@
         var target = event.target;
         if (!target || !target.closest) { return; }
         var toggle = target.closest('[data-toggle="dropdown"]');
-        if (toggle && tableOf(toggle)) {
+        // a list's menus, and the page-size menu of the bar other screens borrow (Table_list::pager: the stock card,
+        // Orders > Low stock, #119)
+        if (toggle && (tableOf(toggle) || toggle.closest('.fixed-table-pagination'))) {
             var group = toggle.parentElement;
             var open = !group.classList.contains('open');
             closeMenus(group);
