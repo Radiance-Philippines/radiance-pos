@@ -241,7 +241,8 @@ class Setup extends Trongate
         $config = Store::config($db);
         $vat = Store::vat_facts($db, $config);
         $fixed = Store::fixed_sc_pwd($db);
-        $problems = array_merge(Checks::tax($config, $vat, date('Y-m-d')), Checks::locale($config), Checks::shop($config, $fixed));
+        $coverage = Store::coverage_review($db);
+        $problems = array_merge(Checks::tax($config, $vat, date('Y-m-d')), Checks::locale($config), Checks::shop($config, $fixed, $coverage));
         $fields = Sections::fields(Setup_state::STEPS[$step][2]);
         // a refused step shows what was typed, so nothing has to be typed again (the problems stay the stored ones)
         if ($errors !== []) {
@@ -266,6 +267,7 @@ class Setup extends Trongate
             'problems' => $step === 'overview' ? $problems : Checks::about($problems, $fields),
             'all_problems' => $problems,
             'fixed' => $fixed,
+            'coverage' => $coverage,
             'errors' => $errors,
             'locations' => $step === 'location' ? Store::locations($db) : [],
             'example' => '',

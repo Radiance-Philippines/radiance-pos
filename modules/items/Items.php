@@ -4,6 +4,7 @@ require_once __DIR__ . '/Item_rules.php';
 require_once __DIR__ . '/Items_list.php';
 require_once __DIR__ . '/Item_store.php';
 require_once __DIR__ . '/Item_import.php';
+require_once __DIR__ . '/Item_coverage.php';
 
 /**
  * Items (RadOSPOS controllers/Items.php, models/Item.php, views/items/*): the list, the item form, deleting, the
@@ -22,6 +23,8 @@ require_once __DIR__ . '/Item_import.php';
  *   POST items/save_inventory/{id} add / subtract stock
  *   GET  items/count_details/{id}  the stock card ("Inventory Count Details")
  *   GET  items/pic/{file}, items/pic_thumb/{file}   an item's picture, and its list thumbnail
+ *   GET  items/categories          the categories and which special discounts cover them (#99, Item_coverage)
+ *   POST items/save_category       one category's mark for a code, or for every code (HTMX: its row again)
  */
 class Items extends Trongate
 {
@@ -93,13 +96,22 @@ class Items extends Trongate
 
             return;
         }
+        $cover = Item_coverage::parse($_POST);
         try {
-            $saved_id = $store->save($item_id, $parsed, $locations, $attributes, [
-                'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
-                'comment' => \Radiance\Lang::line('items_manually_editing_of_quantity'),
-                'picture' => $picture,
-                'remove_picture' => isset($_POST['remove_image']),
-            ]);
+            $saved_id = $this->db()->transaction(function () use ($store, $item_id, $parsed, $locations, $attributes, $picture, $cover): int {
+                $saved_id = $store->save($item_id, $parsed, $locations, $attributes, [
+                    'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
+                    'comment' => \Radiance\Lang::line('items_manually_editing_of_quantity'),
+                    'picture' => $picture,
+                    'remove_picture' => isset($_POST['remove_image']),
+                ]);
+                // which special discounts cover it (#99): its own marks, or its category's
+                if ($cover !== null && $this->coverage()->ready()) {
+                    $this->coverage()->save_items([$saved_id], $cover['marks'], date('Y-m-d H:i:s'));
+                }
+
+                return $saved_id;
+            });
         } catch (Throwable $e) {
             if ($picture !== null) {
                 @unlink($this->picture_dir() . '/' . $picture);
@@ -185,8 +197,12 @@ class Items extends Trongate
 
             return;
         }
+        $cover = Item_coverage::parse($_POST);
         try {
             $this->store()->bulk_update($ids, $parsed['changes'], $parsed['taxes']);
+            if ($cover !== null && $this->coverage()->ready()) {
+                $this->coverage()->save_items($ids, $cover['marks'], date('Y-m-d H:i:s'));
+            }
         } catch (Throwable $e) {
             error_log('radiance-pos items/bulk_update: ' . $e->getMessage());
             echo $this->bulk_form($ids, $_POST, ['_' => 'items_error_updating_multiple']);
@@ -335,6 +351,55 @@ class Items extends Trongate
             'receiving' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings') && !Guard::linked()];
         $data['previews'] = Item_timeline::previews($this->db(), $data['days'], $data['can']);
         echo $this->render('count_details', $data);
+    }
+
+    /**
+     * items/categories: every category of the items with the special discounts that cover it (#99), each code a
+     * toggle that saves at once, Cover all / Cover none per category, what the law covers for each code
+     */
+    public function categories(): void
+    {
+        $this->open();
+        $coverage = $this->coverage();
+        $rows = $coverage->ready() ? $coverage->categories() : [];
+        $this->templates->radiance([
+            'title' => \Radiance\Lang::line('rpos_items_cover_title'),
+            'view_module' => 'items',
+            'view_file' => 'categories',
+            'menu_module' => 'items',
+            'rows_html' => implode('', array_map(fn (array $row): string => $this->render('categories_row', ['row' => $row]), $rows)),
+            'count' => count($rows),
+            'ready' => $coverage->ready(),
+        ]);
+    }
+
+    /**
+     * POST items/save_category: category, and code + covered ('1' / '0'), or all ('1' cover every code, '0' none). Answers
+     * the category's row again, with a toast; an unknown category or code changes nothing.
+     */
+    public function save_category(): void
+    {
+        $this->open(true);
+        $coverage = $this->coverage();
+        $category = is_string($_POST['category'] ?? null) ? \Radiance\Pos\Coverage::category($_POST['category']) : null;
+        $row = $category !== null && $coverage->ready() ? $coverage->category($category) : null;
+        $code = is_string($_POST['code'] ?? null) ? $_POST['code'] : '';
+        $all = $_POST['all'] ?? null;
+        $marks = match (true) {
+            $all === '1' || $all === '0' => array_fill_keys(\Radiance\Pos\Coverage::CODES, $all === '1'),
+            \Radiance\Pos\Coverage::code($code) && in_array($_POST['covered'] ?? null, ['0', '1'], true) => [$code => $_POST['covered'] === '1'],
+            default => [],
+        };
+        if ($row === null || $marks === []) {
+            http_response_code(422);
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_items_cover_not_saved')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $coverage->save_category($row['category'], $marks, date('Y-m-d H:i:s'));
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_items_cover_saved', $row['category'] !== '' ? $row['category'] : \Radiance\Lang::line('rpos_items_cover_no_category'))]]);
+        echo $this->render('categories_row', ['row' => $coverage->category($row['category'])]);
     }
 
     public function pic(): void
@@ -597,7 +662,27 @@ class Items extends Trongate
             'picture_url' => ($found = $this->picture_file($picture)) !== null ? rpos_url('items/pic/' . rawurlencode($found)) : '',
             'picture_size' => $found !== null ? $this->picture_size($found) : null,
             'attributes_html' => $this->attributes_block($item_id, $attributes, -1, $errors),
+            'coverage_html' => $this->coverage_block($item, $posted),
         ]);
+    }
+
+    /**
+     * The item form's special-discount block (#99, views/coverage.php): its own marks or its category's, as stored, or
+     * as posted when the form comes back to be fixed; '' on a shop file without the coverage tables
+     */
+    private function coverage_block(?array $item, ?array $posted): string
+    {
+        $coverage = $this->coverage();
+        if (!$coverage->ready()) {
+            return '';
+        }
+        $category = is_string($posted['category'] ?? null) ? $posted['category'] : (string) ($item['category'] ?? '');
+        $own = $item !== null ? $coverage->item_marks((int) $item['item_id']) : null;
+        if ($posted !== null && ($chosen = Item_coverage::parse($posted)) !== null) {
+            $own = $chosen['marks'];
+        }
+
+        return $this->render('coverage', ['category' => \Radiance\Pos\Coverage::category($category), 'category_marks' => $coverage->category_marks($category), 'own' => $own]);
     }
 
     /** The bulk edit form: the ticked ids go along hidden; every field starts blank ("do nothing") */
@@ -622,6 +707,7 @@ class Items extends Trongate
             'categories' => array_column($this->db()->select("SELECT DISTINCT category FROM {items} WHERE deleted = 0 AND category != '' ORDER BY category"), 'category'),
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
+            'coverage_html' => $this->coverage()->ready() ? $this->render('coverage_bulk', ['chosen' => Item_coverage::parse($posted)]) : '',
         ]);
     }
 
@@ -1004,6 +1090,11 @@ class Items extends Trongate
     private function store(): Item_store
     {
         return new Item_store($this->db(), $this->person_id);
+    }
+
+    private function coverage(): Item_coverage
+    {
+        return new Item_coverage($this->db(), $this->person_id);
     }
 
     /** The item of the URL (items/inventory/{id}), or a 404 */

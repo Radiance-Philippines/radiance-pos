@@ -261,12 +261,13 @@ final class Cart
 
     /**
      * Sale_lib::apply_customer_discount(): lines without a discount take the customer's; their totals use the
-     * customer's discount type but the line keeps its own type (behaviour 22)
+     * customer's discount type but the line keeps its own type (behaviour 22). $applies: only the lines it accepts (a
+     * special-discount customer's discount goes only on the lines its code covers, #99); null: every line, as OSPOS.
      */
-    public function apply_customer_discount(Num $discount, int $discount_type): void
+    public function apply_customer_discount(Num $discount, int $discount_type, ?callable $applies = null): void
     {
         foreach ($this->lines as $line) {
-            if ($line->discount->is_zero()) {
+            if ($line->discount->is_zero() && ($applies === null || $applies($line))) {
                 $line->discount = $discount;
                 $line->total = self::item_total($this->shop, $line->quantity, $line->price, $discount, $discount_type);
                 $line->discounted_total = self::item_total($this->shop, $line->quantity, $line->price, $discount, $discount_type, true);

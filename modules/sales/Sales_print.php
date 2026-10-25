@@ -25,6 +25,8 @@ use Radiance\Pos\Tax;
  *   Total Amount      the sale's total; Total Discount its discount
  *   VAT Exemption     an SC/PWD VAT-exempt sale: the VAT its lines would have carried (price before discount x the
  *                     item's VAT rate, rounded to the centavo), else 0
+ * A sale whose special discount did not cover every line (#99, rpos_sale_coverage) is read line by line: only the lines
+ * it rang VAT-exempt are Non-VAT Sales with a VAT Exemption; the others by their own tax rows, as any sale's.
  */
 final class Sales_print
 {
@@ -34,6 +36,7 @@ final class Sales_print
      */
     public static function bir(Store $store, Shop $shop, int $sale_id, array $page, bool $vat_exempt): array
     {
+        $rung = $store->sale_coverage($sale_id);
         $vat_sales = Num::zero();
         $vat = Num::zero();
         foreach ($store->rows('sales_taxes', ['sale_id' => $sale_id]) as $row) {
@@ -55,7 +58,7 @@ final class Sales_print
             $quantity = Schema::num('sales_items', 'quantity_purchased', $row['quantity_purchased']);
             $price = Schema::num('sales_items', 'item_unit_price', $row['item_unit_price']);
             $amount = Cart::item_total($shop, $quantity, $price, Schema::num('sales_items', 'discount', $row['discount']), (int) $row['discount_type'], true);
-            if ($vat_exempt) {
+            if ($rung === [] ? $vat_exempt : !empty($rung[(int) $row['item_id']]['vat_exempt'])) {
                 $non_vat = $non_vat->add($amount);
                 $exemption = $exemption->add(self::vat_on_top($store, $shop, (int) $row['item_id'], Cart::item_total($shop, $quantity, $price, Num::zero(), Line::PERCENT), $customer));
                 continue;
@@ -115,15 +118,34 @@ final class Sales_print
     /**
      * A saved sale was VAT-exempt (Sale_lib::mark_loaded_vat_exempt): the shop exempts these sales, the buyer is SC,
      * PWD or Solo Parent (the code the sale keeps, #85; a sale from before that: the customer's code now), and the sale
-     * has no tax rows
+     * has no tax rows. A sale that kept how its lines were rung (#99): some line was rung VAT-exempt.
      */
     public static function was_vat_exempt(Store $store, Shop $shop, int $sale_id, ?array $customer): bool
     {
+        $rung = $store->sale_coverage($sale_id);
+        if ($rung !== []) {
+            return in_array(true, array_column($rung, 'vat_exempt'), true);
+        }
         $recorded = $store->discount_buyer($sale_id);
         $code = $recorded !== null ? (string) $recorded['code'] : ($customer === null ? '' : (string) ($customer['discount_code'] ?? ''));
 
         return $shop->on('sc_pwd_vat_exempt') && \Radiance\Pos\DiscountBuyer::vat_exempt($code)
             && $store->rows('sales_taxes', ['sale_id' => $sale_id]) === [];
+    }
+
+    /**
+     * A printed line's mark in a sale whose special discount did not cover every line (#99): " [SC]" after the name of
+     * each line the code covered, '' otherwise (and on every line of any other sale, which prints as before)
+     */
+    public static function mark(array $r, array $line): string
+    {
+        return ($r['special'] ?? null) !== null && !empty($line['special']['covered']) ? ' [' . $r['special']['code'] . ']' : '';
+    }
+
+    /** The code a line's discount row names ("SC Discount"): none on a line the sale's code did not cover (#99) */
+    public static function discount_code(array $r, array $line, string $code): string
+    {
+        return ($r['special'] ?? null) !== null && empty($line['special']['covered']) ? '' : $code;
     }
 
     /** "TOTAL: n Items" of the BIR and tablet receipts: the printed lines' quantities added up (12, or 1.5) */

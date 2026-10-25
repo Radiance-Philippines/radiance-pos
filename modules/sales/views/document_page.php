@@ -102,7 +102,7 @@ $change = $r['amount_change'];
                 <?php if ($hsn) : ?>
                     <td style="text-align:center;"><?php echo rpos_e($item['hsn_code']); ?></td>
                 <?php endif; ?>
-                <td class="item-name"><?php echo rpos_e($kind === 'invoice' ? Sales_print::invoice_name($item) : (string) $item['name']); ?></td>
+                <td class="item-name"><?php echo rpos_e(($kind === 'invoice' ? Sales_print::invoice_name($item) : (string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
                 <td style="text-align:center;"><?php echo rpos_e($item['shown']['quantity']); ?></td>
                 <td><?php echo $prices ? rpos_e($item['shown']['price']) : ''; ?></td>
                 <td style="text-align:center;"><?php echo rpos_e($item['discount_shown']); ?></td>
@@ -150,6 +150,16 @@ $change = $r['amount_change'];
                     <td class="total-value" id="taxes"><?php echo rpos_e($tax['amount']); ?></td>
                 </tr>
             <?php endforeach; ?>
+            <?php if (($r['special'] ?? null) !== null && $r['special']['vat_exempt']) : ?>
+                <?php // a sale whose special discount did not cover every line (#99): what its VAT exemption was on ?>
+                <?php foreach ([['VAT-Exempt Sales', $r['special']['exempt_sales'], 'rpos-special-exempt'], ['VAT Exemption', $r['special']['exemption'], 'rpos-special-exemption']] as [$rpos_label, $rpos_amount, $rpos_id]) : ?>
+                    <tr>
+                        <?php echo $blank($lead); ?>
+                        <td colspan="2" class="total-line"><?php echo $rpos_label; ?></td>
+                        <td class="total-value" id="<?php echo $rpos_id; ?>"><?php echo rpos_e($rpos_amount); ?></td>
+                    </tr>
+                <?php endforeach; ?>
+            <?php endif; ?>
             <tr>
                 <?php echo $blank($lead); ?>
                 <td colspan="2" class="total-line"><?php echo rpos_t('sales_total'); ?></td>
@@ -195,6 +205,9 @@ $change = $r['amount_change'];
             </tr>
         <?php endif; ?>
     </table>
+    <?php if (($r['special'] ?? null) !== null) : ?>
+        <p id="rpos-receipt-special" class="rpos-receipt-special"><?php echo rpos_sales_t('rpos_sales_receipt_special_note', $r['special']['code']); ?></p>
+    <?php endif; ?>
 
     <div id="terms">
         <div id="sale_return_policy">

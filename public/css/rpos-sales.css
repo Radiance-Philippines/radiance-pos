@@ -245,6 +245,7 @@ input#amount_tendered:disabled { display: none; }
 #ospos .rpos-register-machine-notice a { font-weight: 600; text-decoration: underline; }
 @media screen and (max-width: 767px) {
     #ospos .rpos-register-machine { margin: 0 8px 6px; }
+}
 /* ---------------------------------------------------------------- "Open the cash count first" (#94, views/cash_open.php) */
 #ospos .rpos-cash-open { display: flex; justify-content: center; padding: 24px 12px 40px; }
 #ospos .rpos-cash-open-card { box-sizing: border-box; width: 100%; max-width: 460px; padding: 26px 26px 20px; text-align: left; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-lg); }
@@ -276,3 +277,11 @@ input#amount_tendered:disabled { display: none; }
     #ospos .rpos-cash-open-card { padding: 20px 16px 16px; border-radius: var(--r-radius-lg); }
     #ospos .rpos-cash-open-title { font-size: 20px; }
 }
+
+/* #99: on a special-discount sale, each cart line says whether its code covers it, or why not; under the subtotal how
+   many lines it covers */
+#ospos .rpos-special { display: inline-flex; align-items: baseline; gap: 4px; margin-top: 3px; padding: 1px 7px; font-size: 12px; font-weight: 600; line-height: 1.4; border-radius: 999px; }
+#ospos .rpos-special .glyphicon { font-size: 9px; top: 0; }
+#ospos .rpos-special-on { color: var(--r-success-ink, #065f46); background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); }
+#ospos .rpos-special-off { color: var(--r-warning-ink, #92400e); background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); font-weight: 500; border-radius: var(--r-radius, 8px); }
+#ospos .rpos-special-summary { padding: 4px 6px; font-size: 12px; line-height: 1.4; color: var(--r-warning-ink, #92400e); background: var(--r-warning-wash, #fffbeb); border-radius: var(--r-radius-sm, 6px); text-align: left; }

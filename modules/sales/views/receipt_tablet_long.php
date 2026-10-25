@@ -54,7 +54,7 @@ $d = $r['display'];
                 continue;
             } ?>
             <tr class="rpos-receipt-line">
-                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td colspan="5"><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
             </tr>
             <tr>
                 <td>&nbsp;</td>
@@ -82,6 +82,7 @@ $d = $r['display'];
             </tr>
         <?php endforeach; ?>
 
+        <?php $rpos_span = 3; require __DIR__ . '/receipt_special.php'; ?>
         <?php if ($r['show_taxes']) : ?>
             <?php foreach ($r['taxes'] as $tax) : ?>
                 <tr style="text-align:right;border-top:2px dashed #000000;">

@@ -213,10 +213,13 @@ final class Checks
      * The shop's own checks for the setup check of a running shop (#95), none of them about BIR's forms: the opening
      * cash is not counted before selling (owner, 2026-10-25: "we should make the opening cash before operating."), and
      * SC/PWD customers saved with a FIXED discount (the register then takes that amount off every item instead of
-     * 20 percent: BIR audit S7); they are listed, never changed here.
+     * 20 percent: BIR audit S7); they are listed, never changed here. And which goods the special discounts cover (#99):
+     * categories whose name does not look like medicine still covered by every code, or a small child's goods still
+     * covered by PWD or NAAC, never reviewed (listed, never changed); Solo Parent still covering every item. Warnings only.
      * @param list<array{person_id: int, name: string, discount: string, code: string}> $fixed Store::fixed_sc_pwd()
+     * @param array{categories?: list<array{category: string, items: int, codes: list<string>}>, sp_everything?: bool} $coverage Store::coverage_review()
      */
-    public static function shop(array $config, array $fixed = []): array
+    public static function shop(array $config, array $fixed = [], array $coverage = []): array
     {
         $out = [];
         if (trim((string) ($config['rpos_cash_open_required'] ?? '')) !== '1') {
@@ -224,6 +227,12 @@ final class Checks
         }
         if ($fixed !== []) {
             $out[] = ['id' => 'sc_pwd_fixed', 'level' => 'warn', 'fields' => ['customers'], 'message' => Lang::line('rpos_setup_check_sc_pwd_fixed', (string) count($fixed))];
+        }
+        if (($coverage['categories'] ?? []) !== []) {
+            $out[] = ['id' => 'coverage_review', 'level' => 'warn', 'fields' => ['item_categories'], 'message' => Lang::line('rpos_setup_check_coverage_review', (string) count($coverage['categories']))];
+        }
+        if (!empty($coverage['sp_everything'])) {
+            $out[] = ['id' => 'coverage_sp_everything', 'level' => 'warn', 'fields' => ['item_categories'], 'message' => Lang::line('rpos_setup_check_coverage_sp_everything')];
         }
 
         return $out;

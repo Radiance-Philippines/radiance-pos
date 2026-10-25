@@ -41,7 +41,13 @@ use Radiance\Pos\Voids;
  * A special-discount sale (SC, PWD, NAAC, Solo Parent) is one with a buyer record (rpos_discount_buyers, #85: the
  * code, ID number, name and TIN the cashier confirmed, kept since migrations/0009); a sale from before that, without
  * one, is one whose customer has the code now (customers.discount_code: the sale itself did not keep it), with no ID
- * number. Here accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the
+ * number.
+ * Which lines the special discount was on (#99): a special sale whose code did not cover every line kept how each item
+ * was rung (rpos_sale_coverage): only the lines it covered are the special sale ('special': the books E-2 to E-5 list
+ * those, E-1's SC / PWD / NAAC / Solo Parent columns take their discount), the others are ordinary sales (their VAT
+ * stays VATable, a discount on them is an ordinary one: 'odisc_ex' / 'odisc_vat', E-1 [13] and [19]). A sale that kept
+ * none had every line covered (every sale before #99): 'special' is then the whole sale, and nothing moves.
+ * Here accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the
  * file (see days()): the readings of a shop without a BIR machine, and of the days before its first one. A machine
  * keeps its own counters (Bir_machines, #86), and its readings use them.
  * Needs modules/db Db (pdo() for reading large ranges row by row).
@@ -124,6 +130,10 @@ final class Bir_sales
             $taxes[(int) $row['sale_id']] = array_map('intval', $row);
         }
 
+        // how a special sale's items were rung (#99; a shop file without migration 0015 has none)
+        $rung = SqliteStore::coverage_ready($this->db);
+        $rung_columns = $rung ? 'cv.covered AS cv_covered, cv.vat_exempt AS cv_exempt, cv.code AS cv_code' : 'NULL AS cv_covered, NULL AS cv_exempt, NULL AS cv_code';
+        $rung_join = $rung ? 'LEFT JOIN {rpos_sale_coverage} cv ON cv.sale_id = i.sale_id AND cv.item_id = i.item_id' : '';
         $sales = [];
         $current = null;
         $finish = function (?array $sale) use (&$sales, $taxes, $location): void {
@@ -137,13 +147,16 @@ final class Bir_sales
                        ep.first_name AS e_first, ep.last_name AS e_last,
                        b.code AS b_code, b.id_number AS b_id, b.name AS b_name, b.tin AS b_tin, b.child_name AS b_child, b.child_birth_date AS b_child_birth,
                        i.item_id, i.line, i.quantity_purchased AS q, i.item_unit_price AS p, i.discount AS d, i.discount_type AS dt, i.item_location AS loc,
-                       t.n AS tax_n, t.taxed AS tax_taxed, t.inc AS tax_inc, t.exc AS tax_exc
+                       t.n AS tax_n, t.taxed AS tax_taxed, t.inc AS tax_inc, t.exc AS tax_exc, t.inc_amt AS tax_inc_amt, t.exc_amt AS tax_exc_amt,
+                       ' . $rung_columns . '
                 FROM {sales} s
                 JOIN {sales_items} i ON i.sale_id = s.sale_id
                 LEFT JOIN (SELECT x.sale_id, x.item_id, x.line, COUNT(*) AS n,
                                   SUM(CASE WHEN x.percent > 0 THEN 1 ELSE 0 END) AS taxed,
                                   SUM(CASE WHEN x.percent > 0 AND x.tax_type = 0 THEN x.percent ELSE 0 END) AS inc,
-                                  SUM(CASE WHEN x.percent > 0 AND x.tax_type != 0 THEN x.percent ELSE 0 END) AS exc
+                                  SUM(CASE WHEN x.percent > 0 AND x.tax_type != 0 THEN x.percent ELSE 0 END) AS exc,
+                                  SUM(CASE WHEN x.percent > 0 AND x.tax_type = 0 THEN x.item_tax_amount ELSE 0 END) AS inc_amt,
+                                  SUM(CASE WHEN x.percent > 0 AND x.tax_type != 0 THEN x.item_tax_amount ELSE 0 END) AS exc_amt
                            FROM {sales_items_taxes} x JOIN {sales} xs ON xs.sale_id = x.sale_id
                            WHERE ' . $where_x . '
                            GROUP BY x.sale_id, x.item_id, x.line) t ON t.sale_id = i.sale_id AND t.item_id = i.item_id AND t.line = i.line
@@ -151,6 +164,7 @@ final class Bir_sales
                 LEFT JOIN {people} cp ON cp.person_id = s.customer_id
                 LEFT JOIN {people} ep ON ep.person_id = s.employee_id
                 LEFT JOIN {rpos_discount_buyers} b ON b.sale_id = s.sale_id
+                ' . $rung_join . '
                 WHERE ' . $where . ($counted ? ' AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1, 4)
                   AND NOT (s.sale_status = 2 AND s.sale_type = 4)' : '') . '
                 ORDER BY s.sale_time, s.sale_id, i.line';
@@ -219,7 +233,8 @@ final class Bir_sales
     private function start(array $row): array
     {
         $recorded = $row['b_code'] !== null;
-        $code = DiscountBuyer::code($recorded ? (string) $row['b_code'] : ($row['discount_code'] ?? null));
+        // the buyer record's code, else the code the sale's lines were rung with (#99), else the customer's now
+        $code = DiscountBuyer::code($recorded ? (string) $row['b_code'] : ($row['cv_code'] ?? ($row['discount_code'] ?? null)));
         $status = (int) $row['sale_status'];
         $type = (int) $row['sale_type'];
         $customer = $row['customer_id'] !== null ? trim($row['c_first'] . ' ' . $row['c_last']) : '';
@@ -248,6 +263,11 @@ final class Bir_sales
             // working sums: scale 5 (quantity thousandths x price centavos) unless named _c (centavos)
             'base5' => 0, 'disc_c' => 0, 'none5' => 0, 'zero5' => 0, 'disc_vat5' => 0,
             'disc20_c' => 0, 'disc5_c' => 0, 'odd_discount' => false, 'lines' => 0,
+            // #99: the same sums over the lines the special discount covered (s_: every line of a sale that kept no
+            // coverage), the VAT the covered lines were charged (item tax rows, scale 4), and whether the sale kept any
+            'rung' => false, 'rung_exempt' => false,
+            's_base5' => 0, 's_disc_c' => 0, 's_disc_vat5' => 0, 's_disc20_c' => 0, 's_disc5_c' => 0, 's_odd' => false, 's_lines' => 0,
+            's_inc_amt' => 0, 's_exc_amt' => 0,
         ];
     }
 
@@ -259,19 +279,24 @@ final class Bir_sales
         $percent = (int) $row['dt'] === 0;
         $disc = $percent ? Money::round_div($g5 * $d, 10000000) : Money::round_div($q * $d, 1000);
         $net5 = $g5 - $disc * 1000;
+        // a line of a sale that kept how its items were rung (#99): covered or not; else covered, as before
+        $covered = $row['cv_covered'] === null || (int) $row['cv_covered'] === 1;
+        if ($row['cv_covered'] !== null) {
+            $sale['rung'] = true;
+            $sale['rung_exempt'] = $sale['rung_exempt'] || (int) $row['cv_exempt'] === 1;
+        }
         $sale['base5'] += $g5;
         $sale['disc_c'] += $disc;
         $sale['lines']++;
+        // the SC/PWD books' 5% (basic necessities) and 20% columns: by the line's own percent; a line not at the
+        // buyer's own percent (20%, Solo Parent 10%) is remarked in the books
+        $five = $disc !== 0 && $percent && $d === 500 && $sale['code'] !== 'SP';
+        $odd = $disc !== 0 && !$five && (!$percent || $d !== (DiscountBuyer::PERCENT[$sale['code']] ?? 2000));
         if ($disc !== 0) {
-            // the SC/PWD books' 5% (basic necessities) and 20% columns: by the line's own percent; a line not at the
-            // buyer's own percent (20%, Solo Parent 10%) is remarked in the books
-            if ($percent && $d === 500 && $sale['code'] !== 'SP') {
-                $sale['disc5_c'] += $disc;
-            } else {
-                $sale['disc20_c'] += $disc;
-                $sale['odd_discount'] = $sale['odd_discount'] || !$percent || $d !== (DiscountBuyer::PERCENT[$sale['code']] ?? 2000);
-            }
+            $sale[$five ? 'disc5_c' : 'disc20_c'] += $disc;
+            $sale['odd_discount'] = $sale['odd_discount'] || $odd;
         }
+        $disc_vat5 = 0;
         if ($row['tax_n'] === null || (int) $row['tax_n'] === 0) {
             $sale['none5'] += $net5;
         } elseif ((int) $row['tax_taxed'] === 0) {
@@ -279,7 +304,20 @@ final class Bir_sales
         } else {
             $rate = (int) $row['tax_inc']; // ten-thousandths of a percent (12% = 120000)
             if ($rate > 0 && $disc !== 0) {
-                $sale['disc_vat5'] += Money::round_div($disc * 1000 * $rate, 1000000 + $rate);
+                $disc_vat5 = Money::round_div($disc * 1000 * $rate, 1000000 + $rate);
+                $sale['disc_vat5'] += $disc_vat5;
+            }
+        }
+        if ($covered) {
+            $sale['s_base5'] += $g5;
+            $sale['s_disc_c'] += $disc;
+            $sale['s_disc_vat5'] += $disc_vat5;
+            $sale['s_lines']++;
+            $sale['s_inc_amt'] += (int) ($row['tax_inc_amt'] ?? 0);
+            $sale['s_exc_amt'] += (int) ($row['tax_exc_amt'] ?? 0);
+            if ($disc !== 0) {
+                $sale[$five ? 's_disc5_c' : 's_disc20_c'] += $disc;
+                $sale['s_odd'] = $sale['s_odd'] || $odd;
             }
         }
     }
@@ -291,7 +329,8 @@ final class Bir_sales
         $exc_vat = Money::round_div($tax['exc_amount'] ?? 0, 100);
         $base = Money::round_div($sale['base5'], 1000);
         $exempt_vat = 0;
-        $exempt_sale = DiscountBuyer::vat_exempt($sale['code']) && ($tax['n'] ?? 0) === 0;
+        // a sale that kept how its lines were rung (#99) was exempt when some line was rung so
+        $exempt_sale = $sale['rung'] ? $sale['rung_exempt'] : DiscountBuyer::vat_exempt($sale['code']) && ($tax['n'] ?? 0) === 0;
         if ($exempt_sale && $sale['kind'] !== self::RETURN) {
             $exempt_vat = $this->exemption($sale['id'], $sale['customer_id']);
         }
@@ -323,6 +362,25 @@ final class Bir_sales
         // net sales (net of VAT), the identity the books rest on; vatable + exempt + zero equals it but for a rounding
         // of fractional quantities (shown on the page when it is not 0)
         $out['net'] = $out['amount'] - $out['vat'];
+        // #99: the special sale, the lines its code covered (the whole sale when it kept no coverage), and the ordinary
+        // discount on the others (net of its VAT, and that VAT)
+        if ($sale['rung']) {
+            $s_base = Money::round_div($sale['s_base5'], 1000);
+            $s_exc_vat = Money::round_div($sale['s_exc_amt'], 100);
+            $s_disc_vat = Money::round_div($sale['s_disc_vat5'], 1000);
+            $special = ['lines' => $sale['s_lines'], 'base' => $s_base, 'discount' => $sale['s_disc_c'], 'disc20' => $sale['s_disc20_c'], 'disc5' => $sale['s_disc5_c'],
+                'odd_discount' => $sale['s_odd'], 'vat' => Money::round_div($sale['s_inc_amt'], 100) + $s_exc_vat, 'disc_vat' => $s_disc_vat, 'exempt_vat' => $exempt_vat,
+                'gross' => $s_base + $s_exc_vat + $exempt_vat, 'disc_ex' => $sale['s_disc_c'] - $s_disc_vat, 'amount' => $s_base - $sale['s_disc_c'] + $s_exc_vat];
+        } else {
+            $special = ['lines' => $sale['lines'], 'base' => $base, 'discount' => $sale['disc_c'], 'disc20' => $sale['disc20_c'], 'disc5' => $sale['disc5_c'],
+                'odd_discount' => $sale['odd_discount'], 'vat' => $out['vat'], 'disc_vat' => $disc_vat, 'exempt_vat' => $exempt_vat,
+                'gross' => $out['gross'], 'disc_ex' => $out['disc_ex'], 'amount' => $out['amount']];
+        }
+        $out['lines'] = $sale['lines'];
+        $out['special'] = $special;
+        $out['partial'] = $sale['rung'] && $special['lines'] < $sale['lines'];
+        $out['odisc_ex'] = $out['disc_ex'] - $special['disc_ex'];
+        $out['odisc_vat'] = $disc_vat - $special['disc_vat'];
 
         return $out;
     }
@@ -443,9 +501,14 @@ final class Bir_sales
                 'SP' => 'sp',
                 default => 'other',
             };
-            $r[$key . '_disc'] += $s['disc_ex'];
+            // a special sale's discount on the lines its code did not cover is an ordinary one (#99; 0 before)
+            $ordinary = (int) ($s['odisc_ex'] ?? 0);
+            $ordinary_vat = (int) ($s['odisc_vat'] ?? 0);
+            $r[$key . '_disc'] += $s['disc_ex'] - $ordinary;
+            $r['other_disc'] += $ordinary;
             // E-1's Adjustment on VAT has SC [17], PWD [18] and Others [19]: the NAAC and Solo Parent VAT goes to Others
-            $r[in_array($key, ['sc', 'pwd'], true) ? $key . '_vat' : 'other_vat'] += $s['disc_vat'] + $s['exempt_vat'];
+            $r[in_array($key, ['sc', 'pwd'], true) ? $key . '_vat' : 'other_vat'] += $s['disc_vat'] - $ordinary_vat + $s['exempt_vat'];
+            $r['other_vat'] += $ordinary_vat;
         }
         $r['beg_si'] = $si[0]['number'] ?? null;
         $r['end_si'] = $si[1]['number'] ?? null;
@@ -492,12 +555,17 @@ final class Bir_sales
         );
         $exemption = 0;
         $exempt_codes = "'" . implode("', '", DiscountBuyer::VAT_EXEMPT) . "'";
+        $old_rule = "COALESCE(b.code, UPPER(TRIM(c.discount_code))) IN ($exempt_codes) AND NOT EXISTS (SELECT 1 FROM {sales_taxes} st WHERE st.sale_id = s.sale_id)";
+        // a sale that kept how its lines were rung (#99): exempt when some line was rung so
+        $exempt = SqliteStore::coverage_ready($this->db)
+            ? "((NOT EXISTS (SELECT 1 FROM {rpos_sale_coverage} cv WHERE cv.sale_id = s.sale_id) AND $old_rule)
+                OR EXISTS (SELECT 1 FROM {rpos_sale_coverage} cv WHERE cv.sale_id = s.sale_id AND cv.vat_exempt = 1))"
+            : $old_rule;
         foreach ($this->db->select(
             "SELECT s.sale_id, s.customer_id FROM {sales} s
              LEFT JOIN {rpos_discount_buyers} b ON b.sale_id = s.sale_id
              LEFT JOIN {customers} c ON c.person_id = s.customer_id
-             WHERE $where AND COALESCE(b.code, UPPER(TRIM(c.discount_code))) IN ($exempt_codes)
-               AND NOT EXISTS (SELECT 1 FROM {sales_taxes} st WHERE st.sale_id = s.sale_id)
+             WHERE $where AND $exempt
                AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)",
             $params
         ) as $row) {

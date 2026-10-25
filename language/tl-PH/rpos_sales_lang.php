@@ -56,3 +56,12 @@ $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax:
 $lang["rpos_sales_machine"] = "Makina: %1";
 $lang["rpos_sales_machine_none"] = "Hindi isa sa mga BIR machine ng shop ang device na ito: walang machine invoice number ang mga benta rito.";
 $lang["rpos_sales_machine_settings"] = "Itakda sa Mga setting > Buwis";
+
+// kung aling linya ang sakop ng special discount (#99, Mga Item > Mga Kategorya at ang form ng item)
+$lang["rpos_sales_special_on"] = "May %1 discount";
+$lang["rpos_sales_special_on_exempt"] = "May %1 discount, walang VAT";
+$lang["rpos_sales_special_off_category"] = "Walang %1 discount: minarkahang hindi sakop ang Kategorya nitong %2 (Mga Item > Mga Kategorya).";
+$lang["rpos_sales_special_off_item"] = "Walang %1 discount: minarkahang hindi sakop ang item na ito (sa form ng item).";
+$lang["rpos_sales_special_off_saved"] = "Walang %1 discount: hindi ito sakop noong naibenta.";
+$lang["rpos_sales_special_summary"] = "May %1 discount ang %2 sa %3 item; ang iba ay nasa sariling presyo at may VAT.";
+$lang["rpos_sales_receipt_special_note"] = "[%1] = may %1 discount; ang ibang item ay nasa sariling presyo, may VAT.";
