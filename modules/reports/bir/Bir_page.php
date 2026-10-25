@@ -1780,7 +1780,9 @@ final class Bir_page
         $total = 0;
         foreach ($rows as $r) {
             $out[] = [
-                'code' => $r['code'], 'name' => $r['name'], 'address' => $address !== '' ? $address : $none, 'location_code' => 'O', 'remarks' => $r['location'],
+                'code' => $r['code'], 'name' => $r['name'], 'address' => $address !== '' ? $address : $none, 'location_code' => 'O',
+                // an archived branch's stock, marked so (#123: "mark archive")
+                'remarks' => !empty($r['archived']) ? Lang::line('rpos_bir_location_archived', $r['location']) : $r['location'],
                 'method' => $method !== '' ? $method : $none, 'cost' => $fmt($r['cost']),
                 'quantity' => $csv ? \Radiance\Money::to_decimal($r['quantity'], 3) : Bir_format::quantity($r['quantity']),
                 'unit' => $r['unit'] !== '' ? $r['unit'] : $none, 'weight' => $none, 'total' => $fmt($r['total']),
@@ -1799,6 +1801,11 @@ final class Bir_page
             $notes = $this->settings_note(['bir_inventory_method' => 'rpos_bir_setting_inventory_method']);
         }
         $notes[] = ['info', rpos_t('rpos_bir_note_inventory')];
+        // #123: the stock an archived branch still holds is on the list and in its totals
+        $archived = array_values(array_unique(array_map(static fn (array $r): string => (string) $r['location'], array_filter($rows, static fn (array $r): bool => !empty($r['archived'])))));
+        if ($archived !== []) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_archived_stock', implode(', ', $archived))];
+        }
         $negative = count(array_filter($rows, static fn (array $r): bool => $r['quantity'] < 0));
         if ($negative > 0) {
             $notes[] = ['warning', rpos_t('rpos_bir_note_negative_stock', (string) $negative)];
