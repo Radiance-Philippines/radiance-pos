@@ -5,10 +5,11 @@ require __DIR__ . '/../core/autoload.php';
 require __DIR__ . '/../modules/db/Db.php';
 
 /**
- * migrations/0003 to 0007, 0009, 0010, 0013, 0015 and 0017 (live updates, staff chat, its files and mentions, its people
- * mentioned, the suppliers' BIR details, orders to suppliers, the special-discount buyers, the BIR machines, the cash
- * counted by denomination, which goods the special discounts cover, who is online in the chat) on a test shop file, with
- * the tests' ospos_ prefix (also on the OSPOS table a migration's key refers to)
+ * migrations/0003 to 0007, 0009, 0010, 0013, 0014, 0015 and 0017 (live updates, staff chat, its files and mentions, its
+ * people mentioned, the suppliers' BIR details, orders to suppliers, the special-discount buyers, the BIR machines, the
+ * cash counted by denomination, the void reasons, the activity log and the locks of a completed sale, which goods the
+ * special discounts cover, who is online in the chat) on a test shop file, with the tests' ospos_ prefix (also on the
+ * OSPOS tables a migration refers to: a key, a trigger)
  */
 /**
  * migrations/0012 ("See the whole shop's sales", #96) on a test shop file with the tests' ospos_ prefix, once its
@@ -21,10 +22,32 @@ function rpos_test_shop_sales_migration(object $db): void
     $db->pdo()->exec($sql);
 }
 
+/**
+ * A test's fixture written into a completed sale as if it had been rung so (another cashier, an invoice number from
+ * OSPOS): the sale locks of migrations/0014 (#97) are lifted for $change only, then put back as they were
+ */
+function rpos_test_unlocked(object $db, callable $change): void
+{
+    $pdo = $db instanceof PDO ? $db : $db->pdo();
+    $locks = $pdo->query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE '%\\_\\_locked\\_%' ESCAPE '\\'")->fetchAll(PDO::FETCH_KEY_PAIR);
+    foreach (array_keys($locks) as $name) {
+        $pdo->exec('DROP TRIGGER "' . $name . '"');
+    }
+    try {
+        $change();
+    } finally {
+        foreach ($locks as $sql) {
+            $pdo->exec($sql);
+        }
+    }
+}
+
 function rpos_test_live_tables(object $db): void
 {
-    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql', '0015_discount_coverage.sql', '0017_presence.sql'] as $file) {
-        $sql = str_replace(['"rpos_', 'REFERENCES "sales"'], ['"ospos_rpos_', 'REFERENCES "ospos_sales"'], (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
+    $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
+    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql', '0014_void_reasons.sql', '0015_discount_coverage.sql', '0017_presence.sql'] as $file) {
+        $sql = str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
+        $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], $sql);
         $db->pdo()->exec($sql);
     }
 }

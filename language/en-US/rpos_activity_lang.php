@@ -1,0 +1,85 @@
+<?php
+/*
+ * The activity log, the shop's audit trail (owner, 2026-10-25: "every action logged"; #97): the screen, its print and
+ * CSV, and the name of every action (modules/activity_log/lib/Activity_list::ACTIONS). The same keys in the same order
+ * (sorted) in language/tl-PH/rpos_activity_lang.php.
+ */
+
+$lang["rpos_activity_action"] = "Action";
+$lang["rpos_activity_action_activity_exported"] = "Activity log exported (CSV)";
+$lang["rpos_activity_action_activity_printed"] = "Activity log printed";
+$lang["rpos_activity_action_auth_failed"] = "Sign-in refused";
+$lang["rpos_activity_action_auth_sign_in"] = "Signed in";
+$lang["rpos_activity_action_auth_sign_out"] = "Signed out";
+$lang["rpos_activity_action_cashup_changed"] = "Cash count changed";
+$lang["rpos_activity_action_cashup_closed"] = "Cash count closed";
+$lang["rpos_activity_action_cashup_deleted"] = "Cash count deleted";
+$lang["rpos_activity_action_cashup_opened"] = "Cash count opened";
+$lang["rpos_activity_action_customer_discount"] = "Customer's discount code changed";
+$lang["rpos_activity_action_employee_deleted"] = "Employee deleted";
+$lang["rpos_activity_action_employee_saved"] = "Employee or permissions saved";
+$lang["rpos_activity_action_item_bulk"] = "Items changed together (bulk edit)";
+$lang["rpos_activity_action_item_created"] = "Item added";
+$lang["rpos_activity_action_item_deleted"] = "Items deleted";
+$lang["rpos_activity_action_item_import"] = "Items imported (CSV)";
+$lang["rpos_activity_action_item_price"] = "Item price or cost changed";
+$lang["rpos_activity_action_item_stock"] = "Stock updated (Update Inventory)";
+$lang["rpos_activity_action_machine_device_cleared"] = "BIR machine: device stopped";
+$lang["rpos_activity_action_machine_device_set"] = "BIR machine: used on this device";
+$lang["rpos_activity_action_machine_removed"] = "BIR machine removed";
+$lang["rpos_activity_action_machine_saved"] = "BIR machine saved";
+$lang["rpos_activity_action_receiving_changed"] = "Receiving changed";
+$lang["rpos_activity_action_receiving_completed"] = "Receiving completed";
+$lang["rpos_activity_action_receiving_deleted"] = "Receiving deleted";
+$lang["rpos_activity_action_report_exported"] = "BIR form exported (CSV)";
+$lang["rpos_activity_action_sale_canceled"] = "Suspended sale, quote or work order canceled";
+$lang["rpos_activity_action_sale_completed"] = "Sale completed";
+$lang["rpos_activity_action_sale_edited"] = "Suspended sale changed";
+$lang["rpos_activity_action_sale_note"] = "Note added to a sale";
+$lang["rpos_activity_action_sale_quote"] = "Quote saved";
+$lang["rpos_activity_action_sale_refused"] = "Change of a completed sale refused";
+$lang["rpos_activity_action_sale_returned"] = "Return completed";
+$lang["rpos_activity_action_sale_status"] = "Sale status changed";
+$lang["rpos_activity_action_sale_suspended"] = "Sale suspended";
+$lang["rpos_activity_action_sale_void_printed"] = "VOID slip printed";
+$lang["rpos_activity_action_sale_voided"] = "Sale voided";
+$lang["rpos_activity_action_sale_work_order"] = "Work order saved";
+$lang["rpos_activity_action_settings_locations"] = "Stock locations changed";
+$lang["rpos_activity_action_settings_saved"] = "Settings saved";
+$lang["rpos_activity_action_setup_skipped"] = "Setup skipped";
+$lang["rpos_activity_action_setup_step"] = "Setup step saved";
+$lang["rpos_activity_action_shop_mode"] = "Shop mode from Radiance";
+$lang["rpos_activity_action_z_closed"] = "Z-Reading closed (day closed)";
+$lang["rpos_activity_at"] = "When";
+$lang["rpos_activity_back"] = "Back to the activity log";
+$lang["rpos_activity_device"] = "Device";
+$lang["rpos_activity_filter_group"] = "Every action";
+$lang["rpos_activity_filter_person"] = "Everyone";
+$lang["rpos_activity_group_activity"] = "The activity log itself";
+$lang["rpos_activity_group_auth"] = "Signing in and out";
+$lang["rpos_activity_group_cashup"] = "Cash counts";
+$lang["rpos_activity_group_customer"] = "Customers";
+$lang["rpos_activity_group_employee"] = "Employees and permissions";
+$lang["rpos_activity_group_item"] = "Items, prices and stock";
+$lang["rpos_activity_group_machine"] = "BIR machines";
+$lang["rpos_activity_group_receiving"] = "Receivings";
+$lang["rpos_activity_group_report"] = "BIR forms exported";
+$lang["rpos_activity_group_sale"] = "Sales, voids and returns";
+$lang["rpos_activity_group_settings"] = "Settings";
+$lang["rpos_activity_group_setup"] = "Setup";
+$lang["rpos_activity_group_shop"] = "Shop mode";
+$lang["rpos_activity_group_z"] = "Z-Readings (day close)";
+$lang["rpos_activity_ip"] = "IP address";
+$lang["rpos_activity_kept"] = "Nothing here can be changed or removed, and nothing is ever deleted: the log is kept for good (BIR asks for at least 10 years).";
+$lang["rpos_activity_lead"] = "Every action done in this shop, as it happened: who, when, what, on which record, from which address and device.";
+$lang["rpos_activity_more"] = "Only the newest %1 rows are here: choose fewer days to see the rest.";
+$lang["rpos_activity_nobody"] = "Nobody signed in";
+$lang["rpos_activity_none"] = "No actions match these dates and filters.";
+$lang["rpos_activity_not_ready"] = "This shop's file does not have the activity log yet: it is added with the next update.";
+$lang["rpos_activity_person"] = "Who";
+$lang["rpos_activity_print"] = "Print";
+$lang["rpos_activity_print_count"] = "%1 rows.";
+$lang["rpos_activity_record"] = "Record";
+$lang["rpos_activity_refused"] = "The activity log is for the shop's managers (the Settings permission).";
+$lang["rpos_activity_summary"] = "Details";
+$lang["rpos_activity_title"] = "Activity log";

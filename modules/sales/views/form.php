@@ -1,12 +1,12 @@
 <?php
 /*
- * The Update dialog of a saved sale (RadOSPOS views/sales/form.php, drawn as radiance-float.js leaves it: floating
- * labels inside the fields, captions above the payment rows): Sale # (the receipt), the date, the invoice number
- * (invoices on; "Send Invoice" when the customer has an email and the shop sends mail), a new payment while a
- * balance is due, each payment's type and refund type (amounts read-only; a gift card keeps its type), the customer
- * and the employee (type to search), the special-discount buyer the sale keeps (its ID number, name and TIN, to
- * correct a typo; #85), the comment. Submit saves; Delete / Restore sit in the dialog's footer
- * (public/js/rpos-sales-manage.js). A problem comes back as this form with the messages in #error_message_box.
+ * The Update dialog of a SUSPENDED sale (a quote, an open work order: not an invoice yet; RadOSPOS views/sales/form.php,
+ * drawn as radiance-float.js leaves it: floating labels inside the fields, captions above the payment rows): Sale #
+ * (the receipt), the date, the invoice number (invoices on; "Send Invoice" when the customer has an email and the shop
+ * sends mail), a new payment while a balance is due, each payment's type and refund type (amounts read-only; a gift
+ * card keeps its type), the customer and the employee (type to search), the comment. Submit saves. A completed or
+ * voided sale never opens here: it is read-only (views/sales/sale_locked.php, #97). A problem comes back as this form
+ * with the messages in #error_message_box.
  */
 use Radiance\Pos\Payment;
 use Radiance\Pos\Schema;
@@ -46,8 +46,7 @@ $balance = $form['balance_due'];
 
 <form action="<?php echo rpos_e($action); ?>" id="sales_edit_form" method="post" accept-charset="utf-8" novalidate autocomplete="off"
       hx-post="<?php echo rpos_e($action); ?>" hx-target="#sales_edit_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog"
-      data-rpos-dialog-form data-rpos-sales-edit
-      data-confirm-delete="<?php echo rpos_t('sales_confirm_delete'); ?>" data-confirm-restore="<?php echo rpos_t('sales_confirm_restore'); ?>">
+      data-rpos-dialog-form data-rpos-sales-edit>
     <?php echo rpos_csrf_field(); ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
     <fieldset id="sale_basic_info">
@@ -142,29 +141,6 @@ $balance = $form['balance_due'];
                 </div>
             </div>
         <?php endforeach; ?>
-
-        <?php if (!empty($form['buyer'])) : ?>
-            <?php
-            $buyer = $form['buyer'];
-            $buyer_fields = [['id_number', $buyer['id_label'], \Radiance\Pos\DiscountBuyer::ID_MAX, 'text'], ['name', \Radiance\Lang::line('rpos_sales_buyer_name'), \Radiance\Pos\DiscountBuyer::NAME_MAX, 'text'],
-                ['tin', 'TIN', \Radiance\Pos\DiscountBuyer::TIN_MAX, 'text']];
-            if ((string) $buyer['code'] === 'SP') {
-                $buyer_fields[] = ['child_name', \Radiance\Lang::line('rpos_sales_buyer_child'), \Radiance\Pos\DiscountBuyer::NAME_MAX, 'text'];
-                $buyer_fields[] = ['child_birth_date', \Radiance\Lang::line('rpos_sales_buyer_child_birth'), 10, 'date'];
-            }
-            ?>
-            <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption" id="rpos-sale-buyer">
-                <span class="tw-form-label tw-col-8 rf-caption-label"><?php echo rpos_e(\Radiance\Lang::line('rpos_sales_buyer_heading', (string) $buyer['code'])); ?></span>
-            </div>
-            <?php foreach ($buyer_fields as [$field, $label, $max, $type]) : ?>
-                <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
-                    <div class="tw-col-8 rf-host">
-                        <input type="<?php echo $type; ?>" name="buyer_<?php echo $field; ?>" id="buyer_<?php echo $field; ?>" value="<?php echo rpos_e($sent('buyer_' . $field, (string) $buyer[$field])); ?>" class="tw-input tw-input-sm" placeholder=" "<?php echo $type === 'text' ? ' maxlength="' . (int) $max . '"' : ''; ?> autocomplete="off" spellcheck="false"<?php echo $field === 'id_number' || $field === 'name' ? ' required' : ''; ?>>
-                        <label for="buyer_<?php echo $field; ?>" class="tw-form-label tw-col-3 rf-label<?php echo $field === 'id_number' || $field === 'name' ? ' required' : ''; ?>" style="--rf-left: 15px;"><?php echo rpos_e($label); ?></label>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
             <div class="tw-col-8 rf-host">

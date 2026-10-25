@@ -35,7 +35,7 @@ $template = in_array($r['template'], $templates, true) ? $r['template'] : 'recei
     <div class="phone:tw-px-3">
         <div class="radiance-printer">
             <div class="radiance-printer-head print_hide" aria-hidden="true"><span class="radiance-printer-led"></span><span class="radiance-printer-slit"></span></div>
-            <div class="radiance-printer-feed">
+            <div class="radiance-printer-feed<?php echo !empty($r['void']) ? ' rpos-voided' : ''; ?>">
                 <?php require __DIR__ . '/' . $template . '.php'; ?>
             </div>
         </div>

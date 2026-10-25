@@ -9,6 +9,7 @@ require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
 require_once __DIR__ . '/../reports/bir/Bir_device.php';
+require_once __DIR__ . '/../reports/bir/Bir_shop.php';
 // the opening cash before selling (#94): the cashier's own cash count, opened from the register
 require_once __DIR__ . '/../cashups/lib/Cashup_rules.php';
 require_once __DIR__ . '/../cashups/lib/Cashup_store.php';
@@ -41,8 +42,13 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/invoice/<id>            the invoice (or tax invoice) of a saved sale
  *   GET  sales/email_preview/<id>/<receipt|invoice|quote|work_order>  the customer email as it would go, sent to no one
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
- *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the Update dialog, POST sales/save/<id>;
- *   POST sales/delete, sales/restore   sales_delete; POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
+ *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the sale's dialog (a completed or voided sale
+ *                                      read-only, #97; a suspended one RadOSPOS's Update), POST sales/save/<id>
+ *                                      (Update of a suspended sale; Void of a completed one, with a reason, sales_delete)
+ *   POST sales/note/<id>               a note added to a sale (the activity log; the sale is not changed)
+ *   GET  sales/void_slip/<id>          the VOID document of a voided sale
+ *   POST sales/delete, sales/restore   refused, 409 (#97: no edits after completion; a void is final)
+ *   POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
  *   POST sales/open_cash               the opening cash (#94): opens the cashier's cash count, then the register
  *
  * With Settings > General > Cash count "Ask for the opening cash before selling" on (Cashup_settings, off by default),
@@ -139,7 +145,11 @@ class Sales extends Trongate
         $this->takings_rows($_GET);
     }
 
-    /** sales/edit/<id>: the Update dialog (RadOSPOS views/sales/form.php) */
+    /**
+     * sales/edit/<id>: the sale's dialog. A completed or voided sale is shown read-only (#97: never changed; its
+     * receipt, invoice, Share, notes and, with sales_delete, Void with a reason); a suspended sale is RadOSPOS's Update
+     * dialog (views/sales/form.php)
+     */
     public function edit(): void
     {
         $this->open_takings();
@@ -151,10 +161,15 @@ class Sales extends Trongate
 
             return;
         }
-        echo $this->edit_form($form, [], []);
+        echo $form['locked'] ? $this->locked_form($form, []) : $this->edit_form($form, [], []);
     }
 
-    /** POST sales/save/<id>: Submit, or the dialog's Delete / Restore (rpos_action) */
+    /**
+     * POST sales/save/<id>: Submit of a suspended sale's Update dialog, or Void (rpos_action void) of a completed one.
+     * Any change of a completed or voided sale is refused (409, said plainly, logged): its date, customer, cashier,
+     * invoice number, payments, comment, buyer, OSPOS's Delete (now Void, with a reason) and Restore (gone: a void is
+     * final, the sale is rung again).
+     */
     public function save(): void
     {
         $this->require_post();
@@ -169,8 +184,18 @@ class Sales extends Trongate
             return;
         }
         $action = $this->post('rpos_action');
+        if ($action === 'void') {
+            $this->void_sale($sale_id, $form);
+
+            return;
+        }
         if ($action === 'delete' || $action === 'restore') {
-            $this->void_sales([$sale_id], $action);
+            $this->refuse_change([$sale_id], $action === 'restore' ? 'rpos_void_no_restore' : 'rpos_void_use_void');
+
+            return;
+        }
+        if ($form['locked']) {
+            $this->refuse_change([$sale_id], 'rpos_void_locked');
 
             return;
         }
@@ -184,6 +209,11 @@ class Sales extends Trongate
         }
         try {
             $editor->apply($sale_id, $plan, $this->person_id, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+        } catch (Sales_locked) {
+            // completed by a cashier while this dialog was open: refused, never changed
+            $this->refuse_change([$sale_id], 'rpos_void_locked');
+
+            return;
         } catch (\Throwable $e) {
             error_log('radiance-pos sales/save: ' . $e->getMessage());
             echo $this->edit_form($form, $_POST, [['sales_unsuccessfully_updated']]);
@@ -198,20 +228,90 @@ class Sales extends Trongate
         header('HX-Reswap: none');
     }
 
-    /** POST sales/delete (the toolbar's ticked rows, ids[]) */
+    /**
+     * POST sales/delete (RadOSPOS's toolbar Delete of the ticked sales): refused, 409 (#97). A sale is voided one at a
+     * time, from its own dialog, with its own reason; the toolbar has no Delete any more.
+     */
     public function delete(): void
     {
         $this->require_post();
         $this->open_takings();
-        $this->void_sales($this->posted_ids(), 'delete', true);
+        $this->refuse_change($this->posted_ids(), 'rpos_void_use_void');
     }
 
-    /** POST sales/restore (the toolbar's ticked rows of the Deleted filter) */
+    /** POST sales/restore: refused, 409 (#97: a void is final; the sale is rung again) */
     public function restore(): void
     {
         $this->require_post();
         $this->open_takings();
-        $this->void_sales($this->posted_ids(), 'restore', true);
+        $this->refuse_change($this->posted_ids(), 'rpos_void_no_restore');
+    }
+
+    /**
+     * POST sales/note/<id>: a note added to the sale (#97), kept in the activity log with who and when; the sale is not
+     * changed. Answers the dialog's notes again (with what to fix, or the note added and the box emptied).
+     */
+    public function note(): void
+    {
+        $this->require_post();
+        $this->open_takings();
+        Lang::load('rpos_void');
+        $sale_id = $this->url_id();
+        $errors = $sale_id === null || !$this->may_open_sale($sale_id) ? [['rpos_sales_receipt_not_found']] : $this->editor()->note($sale_id, $_POST['note'] ?? '', $this->person_id);
+        if ($sale_id !== null && $errors === []) {
+            $this->toast('success', Lang::line('rpos_void_note_added', 'POS ' . $sale_id));
+        }
+        echo $this->view('sale_notes', [
+            'sale_id' => (int) $sale_id,
+            'notes' => $sale_id === null ? [] : \Radiance\Activity::notes($this->db, $sale_id),
+            'errors' => array_map(fn (array $e): string => Lang::line(...$e), $errors),
+            'typed' => $errors === [] ? '' : (is_string($_POST['note'] ?? null) ? $_POST['note'] : ''),
+            'date_format' => AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'),
+        ], true);
+    }
+
+    /**
+     * GET sales/void_slip/<id>: the VOID document of a voided sale (#97; RMO 24-2023 Annex F: a void document with its
+     * own serial that names the invoice it voids): the shop, VOID, its number (the machine's VOID number, else the void
+     * record's), the invoice it voids, the amount, the reason, who and when. Its first print is noted in the activity log;
+     * every later one says REPRINT with when (RR 7-2024 Sec. 6(B)(20)).
+     */
+    public function void_slip(): void
+    {
+        $this->open();
+        Lang::load('rpos_void');
+        $sale_id = $this->url_id() ?? 0;
+        $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+        if ($sale === null || (int) $sale['sale_status'] !== SaveRows::CANCELED || !$this->may_open_sale($sale_id)) {
+            $this->not_found();
+
+            return;
+        }
+        $printed = \Radiance\Activity::count($this->db, 'sale.void_printed', 'sales', $sale_id);
+        $void = \Radiance\Pos\Voids::latest($this->db, $sale_id);
+        $info = $this->register->takings($sale_id);
+        \Radiance\Activity::log($this->db, 'sale.void_printed', 'sales', $sale_id, 'POS ' . $sale_id . ($printed > 0 ? ' (REPRINT)' : ''));
+        $shop = new Bir_shop($this->store->config());
+        $this->templates->radiance([
+            'title' => 'VOID',
+            'view_module' => 'sales',
+            'view_file' => 'void_slip',
+            'slip' => [
+                'sale' => $sale,
+                'void' => $void,
+                'amount' => $info !== null ? $this->register->display()->currency($info['amount_due']) : '',
+                'reference' => (new Bir_machines($this->db))->reference($sale_id),
+                'reprint' => $printed > 0 ? $this->reprint_time() : null,
+                'name' => $shop->registered_name(),
+                'trade_name' => $shop->trade_name(),
+                'address' => $shop->address(),
+                'tin_label' => $shop->tin_label(),
+                'tin' => $shop->tin(),
+                'date_format' => AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'),
+                'font_size' => (int) AppConfig::get('receipt_font_size', '12'),
+            ],
+            'dialog_html' => $this->table->dialog(),
+        ]);
     }
 
     /** The customer box of the Update dialog (Customers::suggest) */
@@ -345,6 +445,8 @@ class Sales extends Trongate
             $print = false;
         }
         $data = $this->receipt_data($page, $sale, $time, $employee_id);
+        $data['void'] = $this->void_mark($sale);
+        $data['can_send'] = $data['can_send'] && $data['void'] === null; // a voided sale is not emailed (#97)
         $data['animate'] = $fresh !== null && empty($fresh['shown']);
         if ($data['machine'] !== null && !$data['animate']) {
             $data['machine']['reprint'] = $this->reprint_time();
@@ -378,6 +480,8 @@ class Sales extends Trongate
             return;
         }
         $data = $this->receipt_data($this->register->receipt($sale_id), $sale, (string) $sale['sale_time'], (int) $sale['employee_id']);
+        $data['void'] = $this->void_mark($sale);
+        $data['can_send'] = $data['can_send'] && $data['void'] === null; // a voided sale is not emailed (#97)
         if ($data['machine'] !== null) {
             $data['machine']['reprint'] = $this->reprint_time();
         }
@@ -795,8 +899,10 @@ class Sales extends Trongate
                 : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
         }
         $columns['receipt'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_receipt') . '" aria-label="' . rpos_t('sales_show_receipt') . '"><span class="glyphicon glyphicon-usd"></span></a>')];
-        $buttons = ['submit' => $L('common_submit')] + ($deleted ? ['restore' => $L('common_restore')] : ['delete' => $L('common_delete')]);
-        $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('sales_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons))];
+        // a completed or voided sale opens read-only (#97): Close, and Void (with a reason) for a sale not voided yet
+        Lang::load('rpos_void');
+        $buttons = $deleted ? [] : ['void' => $L('rpos_void_button')];
+        $columns['edit'] = ['title' => '', 'card' => 'open', 'value' => $dash(static fn (array $r): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $r['sale_id']), $L('rpos_void_view_title'), '<span class="glyphicon glyphicon-file"></span>', $buttons))];
 
         return $this->table->define([
             'id' => 'sales',
@@ -807,6 +913,8 @@ class Sales extends Trongate
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('sales_no_sales_to_display'),
+            // no bulk action: a sale is voided one at a time, from its dialog, with its own reason (#97)
+            'selectable' => false,
             // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's
             'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
             'columns' => $columns,
@@ -820,7 +928,7 @@ class Sales extends Trongate
         ]);
     }
 
-    /** The list's #toolbar: Delete (Restore with the Deleted filter), the date range, the "[Select]" filters */
+    /** The list's #toolbar: the date range, the "[Select]" filters (RadOSPOS's Delete / Restore are gone, #97) */
     private function takings_toolbar(array $get): string
     {
         $filters = $this->takings_filters($get);
@@ -842,36 +950,16 @@ class Sales extends Trongate
             'ranges' => $ranges,
             'date_format' => AppConfig::get('dateformat', 'm/d/Y'),
             'filter_labels' => array_map(static fn (string $key): string => Lang::line($key), Sales_list::FILTERS),
-            'bulk_html' => $this->takings_bulk_button($filters['flags']['only_deleted'], false),
         ], true);
     }
 
-    /**
-     * The toolbar's Delete button, or Restore while the Deleted filter is on (replaced with every list request). A
-     * child of the toolbar itself, as RadOSPOS's #delete, so the phone toolbar (widgets.css) gives it the whole row;
-     * the list's answer swaps it out of band by its data-rpos-sales-bulk (its id changes with the action).
-     */
-    private function takings_bulk_button(bool $deleted, bool $oob): string
-    {
-        $action = $deleted ? 'restore' : 'delete';
-
-        return '<button type="button" id="' . $action . '" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection data-rpos-sales-bulk'
-            . ($oob ? ' hx-swap-oob="outerHTML:[data-rpos-sales-bulk]"' : '')
-            . ' hx-post="' . rpos_e(rpos_url('sales/' . $action)) . '" hx-include="#sales-body input[name=\'ids[]\']:checked"'
-            . ' hx-confirm="' . rpos_t($deleted ? 'sales_confirm_restore' : 'sales_confirm_delete') . '" hx-target="#sales-body" hx-swap="outerHTML"'
-            . ' hx-sync="#sales-table:replace" hx-indicator="#sales-table">'
-            . '<span class="glyphicon glyphicon-' . ($deleted ? 'refresh' : 'trash') . '">&nbsp;</span>' . rpos_t($deleted ? 'common_restore' : 'common_delete')
-            . '</button>';
-    }
-
-    /** The rows for $get (the list's own request or a toolbar POST), the summary and the toolbar button out of band */
+    /** The rows for $get (the list's own request), the summary out of band */
     private function takings_rows(array $get): void
     {
         $list = $this->takings_list($get);
         $result = $list->fetch($this->db, $get);
         echo $this->takings_body($list->body($result, true));
         echo $this->takings_summary($get, true, $result['total'] > 0);
-        echo $this->takings_bulk_button($this->takings_filters($get)['flags']['only_deleted'], true);
     }
 
     /** The Total row has no tick box (RadOSPOS empties its first cell) */
@@ -944,42 +1032,111 @@ class Sales extends Trongate
     }
 
     /**
-     * Delete / Restore (sales_delete), for the toolbar (answers the rows) or the dialog (closes it, refreshes the
-     * list)
-     * @param list<int> $ids
+     * A completed or voided sale's dialog (#97, views/sales/sale_locked.php): read-only, its receipt, invoice and Share,
+     * its notes, and Void with a reason while it may be voided (sales_delete, completed, its Z not closed)
+     * @param list<array> $errors language keys with their arguments
      */
-    private function void_sales(array $ids, string $action, bool $rows = false): void
+    private function locked_form(array $form, array $errors): string
     {
+        Lang::load('rpos_void');
+        Lang::load('rpos_chat');
+        $sale = $form['sale'];
+        $completed = (int) $sale['sale_status'] === SaveRows::COMPLETED;
+        $info = $form['info'];
+
+        return (string) $this->view('sale_locked', [
+            'form' => $form,
+            'posted' => $_POST,
+            'errors' => array_map(fn (array $e): string => Lang::line(...$e), $errors),
+            'display' => $this->register->display(),
+            'document' => (new Bir_machines($this->db))->receipt((int) $sale['sale_id']),
+            'total' => $info !== null ? $this->register->display()->currency($info['amount_due']) : '',
+            'can_void' => $completed && $form['closed_z'] === null && Grants::has($this->db, $this->person_id, 'sales_delete'),
+            'may_void' => Grants::has($this->db, $this->person_id, 'sales_delete'),
+            'invoice_enable' => AppConfig::enabled('invoice_enable'),
+            'can_mail' => $completed && Sales_mail::from_settings()->configured() && AppConfig::enabled('invoice_enable'),
+            'date_format' => AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'),
+        ], true);
+    }
+
+    /**
+     * Void (the dialog's footer, rpos_action void, sales_delete): the reason checked, the sale voided (Sales_edit::void),
+     * then the same dialog again showing the void, with its slip to print; what to fix comes back in the dialog
+     */
+    private function void_sale(int $sale_id, array $form): void
+    {
+        Lang::load('rpos_void');
         if (!Grants::has($this->db, $this->person_id, 'sales_delete')) {
+            \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · void without sales_delete');
+            http_response_code(403);
             $this->toast('danger', Lang::line('sales_not_authorized'));
             header('HX-Reswap: none');
 
             return;
         }
-        // only the sales this person may see (#96): their own when they may not see the shop's
-        $ids = array_values(array_filter($ids, fn (int $id): bool => $this->may_open_sale($id)));
-        $editor = $this->editor();
         try {
-            $done = $this->write(fn () => $action === 'delete'
-                ? $editor->delete($ids, $this->person_id, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'))
-                : $editor->restore($ids));
-            $ok = is_int($done) && $done > 0;
+            $result = $this->editor()->void($sale_id, $this->person_id, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'), $_POST['void_reason'] ?? null, $_POST['void_text'] ?? null);
+        } catch (Sales_locked) {
+            $result = ['errors' => [['rpos_void_already']], 'void' => null];
         } catch (\Throwable $e) {
-            error_log('radiance-pos sales/' . $action . ': ' . $e->getMessage());
-            $ok = false;
-            $done = 0;
+            error_log('radiance-pos sales/void: ' . $e->getMessage());
+            $result = ['errors' => [['sales_unsuccessfully_deleted']], 'void' => null];
         }
-        $message = $ok
-            ? Lang::line($action === 'delete' ? 'sales_successfully_deleted' : 'sales_successfully_restored') . ' ' . $done . ' ' . Lang::line('sales_one_or_multiple')
-            : Lang::line($action === 'delete' ? 'sales_unsuccessfully_deleted' : 'sales_unsuccessfully_restored');
-        if ($rows) {
-            $this->toast($ok ? 'success' : 'danger', $message);
-            $this->takings_rows($_POST);
+        $form = $this->editor()->form($sale_id) ?? $form;
+        if ($result['errors'] !== []) {
+            // a suspended sale (not an invoice yet) is canceled at the register: its own dialog says so
+            echo $form['locked'] ? $this->locked_form($form, $result['errors']) : $this->edit_form($form, [], $result['errors']);
 
             return;
         }
-        $this->trigger(['rpos-toast' => ['type' => $ok ? 'success' : 'danger', 'message' => $message], 'rpos-table-refresh' => ['table' => 'sales'], 'rpos-dialog-close' => true]);
-        header('HX-Reswap: none');
+        $void = $result['void'];
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_void_done', 'POS ' . $sale_id, $void !== null && $void['number'] !== null ? 'VOID No. ' . Bir_machines::number((int) $void['number']) : 'VOID')],
+            'rpos-table-refresh' => ['table' => 'sales'],
+        ]);
+        echo $this->locked_form($form, []);
+    }
+
+    /**
+     * A change of a completed or voided sale, or OSPOS's Delete / Restore, refused (#97): 409 with the reason in plain
+     * words (a toast for the screen, the same text for a hand-made POST), and logged as refused
+     * @param list<int> $ids
+     */
+    private function refuse_change(array $ids, string $key): void
+    {
+        Lang::load('rpos_void');
+        $message = Lang::line($key);
+        \Radiance\Activity::log($this->db, 'sale.refused', 'sales', count($ids) === 1 ? (string) $ids[0] : '', ($ids !== [] ? 'POS ' . implode(', POS ', $ids) . ' · ' : '') . $key);
+        http_response_code(409);
+        if ($this->htmx()) {
+            $this->toast('danger', $message);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $message;
+    }
+
+    /**
+     * What a reprint of a voided sale prints (#97): "VOID", the void's number, when and why; null for a sale that is not
+     * voided. A sale canceled before the voids were recorded (#86) is VOID without a number.
+     */
+    private function void_mark(array $sale): ?array
+    {
+        if ((int) $sale['sale_status'] !== SaveRows::CANCELED) {
+            return null;
+        }
+        Lang::load('rpos_void');
+        $void = \Radiance\Pos\Voids::latest($this->db, (int) $sale['sale_id']);
+        $format = AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A');
+
+        return [
+            'number' => $void !== null && $void['number'] !== null ? 'VOID No. ' . Bir_machines::number((int) $void['number']) : null,
+            'at' => $void !== null ? date($format, strtotime((string) $void['voided_at']) ?: 0) : null,
+            'reason' => $void !== null && $void['reason_code'] !== null ? Lang::line('rpos_void_reason_' . $void['reason_code']) . ($void['reason_text'] !== '' ? ': ' . $void['reason_text'] : '') : null,
+            'slip' => rpos_url('sales/void_slip/' . (int) $sale['sale_id']),
+        ];
     }
 
     /** @return list<int> the ticked sale ids (ids[]) */

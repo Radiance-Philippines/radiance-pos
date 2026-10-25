@@ -1,9 +1,9 @@
 /*
  * Daily Sales (modules/sales/views/manage.php), what RadOSPOS's views/sales/manage.php and form.php did with jQuery:
  * - Print (printdoc): the list on paper;
- * - the Update dialog's footer gets RadOSPOS's red Delete button (data-btn-delete on the row's link), or Restore for a
- *   deleted sale; it asks first, then posts the form with rpos_action delete / restore (public/js/rpos-dialog.js
- *   sends any footer action that way);
+ * - a completed sale's dialog is read-only (#97); its footer gets a red Void button (data-btn-void on the row's link)
+ *   while the sale may be voided: it asks for a reason first, then asks once, then posts the form with rpos_action void
+ *   (public/js/rpos-dialog.js sends any footer action that way). RadOSPOS's Delete / Restore are gone;
  * - the dialog's Customer and Employee boxes: HTMX fetches the suggestions as you type (300 ms); a pick puts the name
  *   in the box and the id in the hidden field; an emptied box clears it; arrows + Enter pick, Esc closes the list.
  * The shared list (public/js/rpos-table.js) and dialog (public/js/rpos-dialog.js) do the rest.
@@ -20,37 +20,90 @@
         }
     });
 
-    // ---------------------------------------------------------------- the dialog's Delete / Restore
+    // ---------------------------------------------------------------- the dialog's Void (#97)
+    // a completed sale opens read-only; its footer gets a red Void (data-btn-void on the row's link) while the sale may
+    // be voided (the form's data-rpos-can-void="1": completed, its Z not closed, the sales_delete grant). The dialog
+    // drawn again after a void (or a refusal) says whether it still may be, and the button follows.
+    var syncVoid = function (link) {
+        var bar = $('rpos-dialog-buttons');
+        if (!bar) { return; }
+        var form = document.querySelector('#rpos-dialog-message [data-rpos-sale-locked]');
+        var can = !!form && form.getAttribute('data-rpos-can-void') === '1';
+        var button = bar.querySelector('[data-rpos-dialog-action="void"]');
+        if (!can) {
+            if (button) { button.remove(); }
+            return;
+        }
+        if (button || !link || !link.hasAttribute('data-btn-void')) { return; }
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'btn btn-danger';
+        b.id = 'void';
+        b.setAttribute('data-rpos-dialog-action', 'void');
+        b.textContent = link.getAttribute('data-btn-void');
+        bar.appendChild(b);
+    };
+    var opener = null;
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
         var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
         var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
-        var bar = $('rpos-dialog-buttons');
-        if (!link || !bar) { return; }
-        ['delete', 'restore'].forEach(function (name) {
-            if (!link.hasAttribute('data-btn-' + name) || bar.querySelector('[data-rpos-dialog-action="' + name + '"]')) { return; }
-            var b = document.createElement('button');
-            b.type = 'button';
-            b.className = name === 'delete' ? 'btn btn-danger' : 'btn btn-default';
-            b.id = name;
-            b.setAttribute('data-rpos-dialog-action', name);
-            b.textContent = link.getAttribute('data-btn-' + name);
-            bar.appendChild(b);
-        });
+        if (link) { opener = link; }
+        syncVoid(link);
+    });
+    // the dialog's form drawn again (after a void, or with what to fix): its own wrapper is swapped
+    document.addEventListener('htmx:load', function (event) {
+        var el = event.detail && event.detail.elt;
+        if (el && el.id === 'sales_edit_wrap' && el.closest && el.closest('#rpos-dialog-message')) {
+            syncVoid(opener);
+            // what changed is at the top: the VOID just recorded, or what to fix
+            var top = el.querySelector('.rpos-void-banner') || el.querySelector('#error_message_box:not([hidden])');
+            if (top) { el.scrollIntoView({ block: 'start' }); }
+        }
     });
 
-    // asked first (table_support.do_delete / do_restore confirmed); runs before the dialog's own click handler
+    // Void: a reason first (the fieldset is shown and the first reason focused), then asked once; runs before the
+    // dialog's own click handler (public/js/rpos-dialog.js posts the form with rpos_action void). The server checks it all again.
     document.addEventListener('click', function (event) {
-        var button = event.target.closest ? event.target.closest('#rpos-dialog-buttons [data-rpos-dialog-action="delete"], #rpos-dialog-buttons [data-rpos-dialog-action="restore"]') : null;
+        var button = event.target.closest ? event.target.closest('#rpos-dialog-buttons [data-rpos-dialog-action="void"]') : null;
         if (!button) { return; }
-        var form = document.querySelector('#rpos-dialog-message [data-rpos-sales-edit]');
-        var question = form ? form.getAttribute('data-confirm-' + button.getAttribute('data-rpos-dialog-action')) : '';
+        var form = document.querySelector('#rpos-dialog-message [data-rpos-sale-locked]');
+        if (!form) { return; }
+        var fieldset = form.querySelector('#rpos-sale-void');
+        var chosen = form.querySelector('input[name="void_reason"]:checked');
+        if (fieldset && !chosen) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            fieldset.classList.add('rpos-void-attention');
+            fieldset.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            var first = fieldset.querySelector('input[name="void_reason"]');
+            if (first) { first.focus({ preventScroll: true }); }
+            var box = $('error_message_box');
+            if (box) {
+                box.innerHTML = '';
+                var li = document.createElement('li');
+                var label = document.createElement('label');
+                label.className = 'has-error';
+                label.textContent = form.getAttribute('data-void-pick') || '';
+                li.appendChild(label);
+                box.appendChild(li);
+                box.hidden = false;
+            }
+            return;
+        }
+        var question = form.getAttribute('data-confirm-void');
         if (question && !window.confirm(question)) {
             event.preventDefault();
             event.stopImmediatePropagation();
         }
     }, true);
+    document.addEventListener('change', function (event) {
+        if (event.target && event.target.name === 'void_reason') {
+            var fieldset = event.target.closest('#rpos-sale-void');
+            if (fieldset) { fieldset.classList.remove('rpos-void-attention'); }
+        }
+    });
 
     // ---------------------------------------------------------------- customer / employee boxes
     var listOf = function (input) { return input ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null; };

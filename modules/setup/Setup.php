@@ -103,6 +103,7 @@ class Setup extends Trongate
 
             return;
         }
+        \Radiance\Activity::log($this->db(), 'setup.step', 'setup', $step, $mode . ' · ' . $step); // the activity log (#97)
         $next = Setup_state::next($mode, $step);
         if ($next !== null) {
             redirect(rpos_url('setup/step/' . $next));
@@ -133,6 +134,7 @@ class Setup extends Trongate
         $mode = $this->allow(true);
         if ($mode === 'wizard') {
             Store::save_config($this->db(), [Setup_state::DONE => 'skipped']);
+            \Radiance\Activity::log($this->db(), 'setup.skipped', 'setup', '', $mode); // the activity log (#97)
         }
         redirect(rpos_url());
     }

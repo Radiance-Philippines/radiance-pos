@@ -8,16 +8,30 @@ use Radiance\Pos\Schema;
 use Radiance\Pos\Shop;
 use Radiance\Pos\SqliteStore;
 use Radiance\Pos\Takings;
+use Radiance\Pos\Voids;
 
 /**
- * Changing a saved sale from Daily Sales (RadOSPOS Sales::edit / save / delete / restore, Sale::update,
- * delete_list, restore_list): no framework, unit-tested on a shop file.
+ * A saved sale from Daily Sales (RadOSPOS Sales::edit / save / delete / restore, Sale::update, delete_list,
+ * restore_list): no framework, unit-tested on a shop file.
  *
- * Edit (the Update dialog) changes the sale's date, customer, employee, comment and invoice number, the type of
- * each payment (the amounts are never edited: "In order to maintain tradition the only element that can change on
- * prior payments is the payment type"), a refund given another way than cash (the payment becomes that type,
- * amount less refund), and adds one payment when the sale still has a balance due. The stock moves of the sale
- * ("POS n") follow the new date. As OSPOS, with these fixed (DECISIONS.md, Fixed on purpose):
+ * A COMPLETED sale is never changed (#97; owner, 2026-10-25: "Void with reason" = no edits after completion; a mistake
+ * is voided with a reason and its own void number, then rung again; every action logged. BIR: RMC 5-2021 Annex B 10(c)
+ * "The transaction can be voided, but not modified once posted"; RMO 24-2023 IV(5)(b) "the sales data must not be
+ * capable of being manipulated"; NIRC Sec. 264-B). That is a sale, an invoice, a return and a completed work order, and
+ * a voided (canceled) sale too: plan() and apply() refuse them (locked()), and the shop file refuses any change of its
+ * rows (migration 0014's triggers). What is left on such a sale:
+ *   - void(): with a reason (Voids::REASONS; the text required for "other"), recorded with who and when, the machine's
+ *     VOID number on a BIR machine (#86), the stock back once ("Deleting sale n", as OSPOS's delete), final: there is
+ *     no restore (OSPOS's Restore turned a canceled sale suspended, to be completed again under the same number). On a
+ *     machine, a sale whose Z-Reading is closed is not voided (RMO 24-2023 IV(5)(f): no adjustment of a day after its
+ *     Z): it is returned (Return mode, its receipt).
+ *   - note(): a note added to the sale's record in the activity log, with who and when. It never changes the sale: not
+ *     its comment, not its receipt, not a figure (DECISIONS.md, #97).
+ * A SUSPENDED sale (a quote, an open work order) is not an invoice yet: its Update dialog edits it as before. Edit
+ * changes the sale's date, customer, employee, comment and invoice number, the type of each payment (the amounts are
+ * never edited: "In order to maintain tradition the only element that can change on prior payments is the payment
+ * type"), a refund given another way than cash (the payment becomes that type, amount less refund), and adds one
+ * payment when the sale still has a balance due. As OSPOS, with these fixed (DECISIONS.md, Fixed on purpose):
  *   - a payment is changed only if it belongs to this sale (OSPOS updated any posted payment_id);
  *   - an existing payment is never deleted: OSPOS deleted every payment whose amount was 0, which is the change
  *     row of a sale paid with GCash (Cash 0.00, refund 95.00), so saving a comment moved 95.00 in the day's totals;
@@ -31,21 +45,15 @@ use Radiance\Pos\Takings;
  *   - a sale whose customer changes takes its reward points with it (OSPOS left them on the old customer, and a
  *     later re-save took them from the new one);
  *   - everything (sale, payments, stock dates, points) is written in one transaction.
- * A special-discount sale's buyer (SC, PWD, NAAC, Solo Parent; #85) is shown and can be corrected (a typo in the ID
- * number, the name or the TIN), never removed: an emptied ID number or name is refused. The correction is stamped
- * (corrected_at, corrected_by) and the customer's remembered ID follows a corrected ID. A sale without a record (one
- * from before) gets none here: old sales are not rewritten.
- * Delete (sales_delete): the sale becomes canceled; a completed sale gives its stock back ("Deleting sale n"), as
- * OSPOS (SaveRows::delete_sale). Gift card and reward point payments stay as OSPOS leaves them (charged): a
- * restored sale then completed again gives them back and takes them anew, once.
- * Restore (sales_delete): a canceled sale becomes suspended, to be resumed at the register, as OSPOS. Fixed: only a
- * canceled sale (OSPOS turned any sale into a suspended one: a completed sale then completed again took its stock
- * twice).
+ * The special-discount buyer a completed sale was given to (#85) is shown, never changed: #85's correction of a typo is
+ * gone with the rest of the edits (a wrong buyer is a wrong sale: void it and ring it again).
  */
 final class Sales_edit
 {
     /** Sale::save's "no new payment" choice in the dialog */
     public const UNASSIGNED = '--';
+    /** the longest note added to a sale */
+    public const NOTE_MAX = 500;
 
     public function __construct(private object $db, private SqliteStore $store, private Shop $shop)
     {
@@ -62,7 +70,9 @@ final class Sales_edit
 
     /**
      * Sales::edit(): what the dialog shows. balance_due: OSPOS's round(amount_due - tendered + refund) (0 when
-     * negative and the shop does not round cash), shown with a new payment row when it is not 0.
+     * negative and the shop does not round cash), shown with a new payment row when it is not 0. locked: a completed
+     * or voided sale (read-only, #97), with its void (Voids::latest), the closed Z that holds it (closed_z) and its
+     * notes (Activity::notes).
      */
     public function form(int $sale_id): ?array
     {
@@ -96,6 +106,10 @@ final class Sales_edit
             'customer_email' => (string) ($customer['email'] ?? ''),
             'employee_name' => $name($employee),
             'buyer' => $buyer,
+            'locked' => self::locked($sale),
+            'void' => (int) $sale['sale_status'] === SaveRows::CANCELED ? Voids::latest($this->db, $sale_id) : null,
+            'closed_z' => (int) $sale['sale_status'] === SaveRows::COMPLETED ? $this->closed_z($sale_id) : null,
+            'notes' => \Radiance\Activity::notes($this->db, $sale_id),
         ];
     }
 
@@ -114,6 +128,9 @@ final class Sales_edit
         $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
         if ($sale === null) {
             return ['errors' => [['sales_unsuccessfully_updated']], 'sale' => [], 'payments' => []];
+        }
+        if (self::locked($sale)) {
+            return ['errors' => [['rpos_void_locked']], 'sale' => [], 'payments' => []];
         }
         $errors = [];
 
@@ -198,12 +215,8 @@ final class Sales_edit
             }
         }
 
-        [$buyer, $buyer_errors] = $this->buyer_plan($sale_id, $post);
-        $errors = array_merge($errors, $buyer_errors);
-
         return [
             'errors' => $errors,
-            'buyer' => $buyer,
             'sale' => [
                 'sale_time' => $date === false ? (string) $sale['sale_time'] : $date->format('Y-m-d H:i:s'),
                 'customer_id' => $customer_id === '' ? null : (int) $customer_id,
@@ -215,11 +228,14 @@ final class Sales_edit
         ];
     }
 
-    /** Writes a plan from plan() (no errors) in one transaction */
+    /** Writes a plan from plan() (no errors) in one transaction; a completed or voided sale is refused (Sales_locked) */
     public function apply(int $sale_id, array $plan, int $employee_id, string $now): void
     {
         $this->store->transaction(function () use ($sale_id, $plan, $employee_id, $now): void {
-            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0];
+            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            if ($sale === null || self::locked($sale)) {
+                throw new Sales_locked('radiance-pos: sale ' . $sale_id . ' is not a suspended sale: it is never changed (#97)');
+            }
             $old_customer = $sale['customer_id'] !== null ? (int) $sale['customer_id'] : null;
             $new_customer = $plan['sale']['customer_id'];
             if ($old_customer !== $new_customer) {
@@ -234,69 +250,10 @@ final class Sales_edit
                     $this->store->insert('sales_payments', $row + ['sale_id' => $sale_id, 'employee_id' => $employee_id, 'payment_time' => $now, 'reference_code' => '']);
                 }
             }
-            if (($plan['buyer'] ?? null) !== null) {
-                $this->correct_buyer($sale_id, $old_customer, $plan['buyer'], $employee_id, $now);
-            }
+            \Radiance\Activity::log($this->db, 'sale.edited', 'sales', $sale_id, 'POS ' . $sale_id . ' (suspended)',
+                ['sale_time' => $sale['sale_time'], 'customer_id' => $sale['customer_id'], 'employee_id' => $sale['employee_id'], 'comment' => $sale['comment'], 'invoice_number' => $sale['invoice_number']],
+                $plan['sale'] + ['payments' => count($plan['payments'])], $employee_id);
         });
-    }
-
-    /**
-     * The buyer fields of the dialog checked against the sale's record: [the corrected fields (null: nothing
-     * changed, or the sale has no record), errors]. The ID number and the name may not be emptied; a value longer than
-     * its field is refused (never cut); a child's birth date that is not a date keeps the stored one.
-     * @return array{0: array<string, string>|null, 1: list<array>}
-     */
-    private function buyer_plan(int $sale_id, array $post): array
-    {
-        $record = $this->store->discount_buyer($sale_id);
-        if ($record === null || !array_key_exists('buyer_id_number', $post)) {
-            return [null, []];
-        }
-        $label = DiscountBuyer::id_label((string) $record['code']);
-        $errors = [];
-        $new = [];
-        foreach (['id_number' => DiscountBuyer::ID_MAX, 'name' => DiscountBuyer::NAME_MAX, 'tin' => DiscountBuyer::TIN_MAX, 'child_name' => DiscountBuyer::NAME_MAX] as $field => $max) {
-            $text = DiscountBuyer::text($post['buyer_' . $field] ?? (string) $record[$field], $max);
-            if ($text === null) {
-                $errors[] = ['rpos_sales_buyer_too_long'];
-                $text = (string) $record[$field];
-            }
-            $new[$field] = $text;
-        }
-        $new['child_birth_date'] = DiscountBuyer::date($post['buyer_child_birth_date'] ?? (string) $record['child_birth_date']) ?? (string) $record['child_birth_date'];
-        if ((string) $record['code'] !== 'SP') {
-            $new['child_name'] = (string) $record['child_name'];
-            $new['child_birth_date'] = (string) $record['child_birth_date'];
-        }
-        if ($new['id_number'] === '') {
-            $errors[] = ['rpos_sales_buyer_id_empty', $label];
-        }
-        if ($new['name'] === '') {
-            $errors[] = ['rpos_sales_buyer_name_empty'];
-        }
-        $changed = false;
-        foreach ($new as $field => $value) {
-            $changed = $changed || $value !== (string) $record[$field];
-        }
-
-        return [$changed && $errors === [] ? $new : null, $errors];
-    }
-
-    /** The record corrected (stamped with who and when), and the customer's remembered ID if it was the one corrected */
-    private function correct_buyer(int $sale_id, ?int $customer_id, array $new, int $employee_id, string $now): void
-    {
-        $record = $this->store->discount_buyer($sale_id);
-        $this->db->exec(
-            'UPDATE {rpos_discount_buyers} SET id_number = :id_number, name = :name, tin = :tin, child_name = :child_name, child_birth_date = :child_birth_date,
-                corrected_at = :now, corrected_by = :employee WHERE sale_id = :sale',
-            $new + ['now' => $now, 'employee' => $employee_id, 'sale' => $sale_id]
-        );
-        if ($customer_id !== null && $record !== null && $new['id_number'] !== (string) $record['id_number']) {
-            $this->db->exec(
-                'UPDATE {rpos_discount_buyer_ids} SET id_number = :id_number, updated_at = :now WHERE person_id = :person AND code = :code AND id_number = :old',
-                ['id_number' => $new['id_number'], 'now' => $now, 'person' => $customer_id, 'code' => (string) $record['code'], 'old' => (string) $record['id_number']]
-            );
-        }
     }
 
     /** The points a sale earned and used go from its old customer to the new one (none: they are simply taken off) */
@@ -318,48 +275,95 @@ final class Sales_edit
         }
     }
 
-    /**
-     * Sale::delete_list(): each sale not yet canceled becomes canceled; a completed one gives its stock back.
-     * Returns how many were deleted.
-     * @param list<int> $ids
-     */
-    public function delete(array $ids, int $employee_id, string $now): int
+    /** A completed or voided sale is never changed; only a suspended sale (a quote, an open work order) is */
+    public static function locked(array $sale): bool
     {
-        return (int) $this->store->transaction(function () use ($ids, $employee_id, $now): int {
-            $done = 0;
-            $saver = new SaveRows($this->shop, $this->store, $now);
-            foreach (array_unique($ids) as $sale_id) {
-                $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-                if ($sale === null || (int) $sale['sale_status'] === SaveRows::CANCELED) {
-                    continue;
-                }
-                $saver->delete_sale($sale_id, $employee_id, true);
-                $done++;
-            }
-
-            return $done;
-        });
+        return (int) $sale['sale_status'] !== SaveRows::SUSPENDED;
     }
 
     /**
-     * Sale::restore_list(): a canceled sale becomes suspended (resumed and completed at the register, it takes its
-     * stock again). Returns how many were restored.
-     * @param list<int> $ids
+     * On a BIR machine: the closed Z-Reading that holds this sale's invoice (or return) number, [z_counter, closed_at,
+     * number, kind], or null (no machine number, or its Z is still open). After its Z a sale is returned, not voided
+     * (RMO 24-2023 IV(5)(f): "sales transactions or adjustments reflecting the same sales operation date after the
+     * 'Z-Reading' was generated must not be allowed").
      */
-    public function restore(array $ids): int
+    public function closed_z(int $sale_id): ?array
     {
-        return (int) $this->store->transaction(function () use ($ids): int {
-            $done = 0;
-            foreach (array_unique($ids) as $sale_id) {
-                $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
-                if ($sale === null || (int) $sale['sale_status'] !== SaveRows::CANCELED) {
-                    continue;
-                }
-                $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => SaveRows::SUSPENDED]);
-                $done++;
-            }
+        if (!Voids::ready($this->db)) {
+            return null;
+        }
+        $row = $this->db->row(
+            "SELECT z.z_counter, z.closed_at, e.number, e.kind FROM {rpos_machine_sales} e
+             JOIN {rpos_z_readings} z ON z.machine_id = e.machine_id
+                AND ((e.kind = 'sale' AND z.end_invoice >= e.number) OR (e.kind = 'return' AND z.end_return >= e.number))
+             WHERE e.sale_id = :id AND NOT EXISTS (SELECT 1 FROM {rpos_voids} v WHERE v.entry_id = e.entry_id)
+             ORDER BY e.entry_id DESC, z.z_counter ASC LIMIT 1",
+            ['id' => $sale_id]
+        );
 
-            return $done;
-        });
+        return $row === null ? null : ['z_counter' => (int) $row['z_counter'], 'closed_at' => (string) $row['closed_at'], 'number' => (int) $row['number'], 'kind' => (string) $row['kind']];
     }
+
+    /**
+     * Void a completed sale (sales_delete; the caller checks the grant): with its reason, recorded with who and when
+     * and, on a BIR machine, the machine's next VOID number; its stock back, once; final. Returns ['errors' => list
+     * of [language key, ...arguments], 'void' => the void recorded (Voids::latest) or null].
+     */
+    public function void(int $sale_id, int $by, string $now, mixed $code, mixed $text): array
+    {
+        [$code, $text, $error] = Voids::reason($code, $text);
+        $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+        if ($sale === null) {
+            return ['errors' => [['rpos_sales_receipt_not_found']], 'void' => null];
+        }
+        if ((int) $sale['sale_status'] === SaveRows::CANCELED) {
+            return ['errors' => [['rpos_void_already']], 'void' => null];
+        }
+        if ((int) $sale['sale_status'] !== SaveRows::COMPLETED) {
+            return ['errors' => [['rpos_void_not_completed']], 'void' => null];
+        }
+        if ($error !== null) {
+            return ['errors' => [[$error, (string) Voids::TEXT_MAX]], 'void' => null];
+        }
+        $closed = $this->closed_z($sale_id);
+        if ($closed !== null) {
+            return ['errors' => [['rpos_void_after_z', str_pad((string) $closed['number'], 9, '0', STR_PAD_LEFT), (string) $closed['z_counter'], 'POS ' . $sale_id]], 'void' => null];
+        }
+        $this->store->transaction(function () use ($sale_id, $by, $now, $code, $text): void {
+            // read again inside the write lock: a second click, or someone else first, voids nothing twice
+            $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
+            if ($sale === null || (int) $sale['sale_status'] !== SaveRows::COMPLETED) {
+                throw new Sales_locked('radiance-pos: sale ' . $sale_id . ' was voided meanwhile');
+            }
+            (new SaveRows($this->shop, $this->store, $now))->delete_sale($sale_id, $by, true, null, ['code' => $code, 'text' => $text]);
+        });
+
+        return ['errors' => [], 'void' => Voids::latest($this->db, $sale_id)];
+    }
+
+    /**
+     * A note added to a sale (any sale): kept in the activity log with who and when (sale.note), shown under the sale in
+     * its dialog. It changes nothing of the sale. Returns the errors ([language key, ...arguments]).
+     */
+    public function note(int $sale_id, mixed $text, int $by): array
+    {
+        $text = is_string($text) ? trim((string) preg_replace('/\s+/u', ' ', $text)) : '';
+        if ($this->store->rows('sales', ['sale_id' => $sale_id]) === []) {
+            return [['rpos_sales_receipt_not_found']];
+        }
+        if ($text === '') {
+            return [['rpos_void_note_empty']];
+        }
+        if (mb_strlen($text) > self::NOTE_MAX) {
+            return [['rpos_void_note_too_long', (string) self::NOTE_MAX]];
+        }
+        \Radiance\Activity::log($this->db, 'sale.note', 'sales', $sale_id, $text, null, null, $by);
+
+        return [];
+    }
+}
+
+/** A change of a completed or voided sale, refused (#97) */
+final class Sales_locked extends \RuntimeException
+{
 }
