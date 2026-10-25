@@ -349,6 +349,57 @@ final class Store
         ], $rows);
     }
 
+    /**
+     * The shop's BIR machines, not removed (#86, migration 0010; none before it): what the BIR setup checks read
+     * @return list<array{machine_id: int, name: string, min: string, serial_no: string, ptu_no: string}>
+     */
+    public static function machines(object $db): array
+    {
+        if (!method_exists($db, 'driver') || !\Radiance\Pos\Voids::ready($db)) {
+            return [];
+        }
+
+        return array_map(static fn (array $r): array => ['machine_id' => (int) $r['machine_id'], 'name' => (string) $r['name'], 'min' => (string) $r['min'], 'serial_no' => (string) $r['serial_no'], 'ptu_no' => (string) $r['ptu_no']],
+            $db->select('SELECT machine_id, name, min, serial_no, ptu_no FROM {rpos_machines} WHERE deleted = 0 ORDER BY name COLLATE NOCASE, machine_id'));
+    }
+
+    /**
+     * The shop's "BIR Compliant" badge as it stands (#100): Checks::bir_badge on its settings, its taxes and machines
+     * @param array<string, string>|null $config the settings, read when not given
+     */
+    public static function bir_badge(object $db, ?array $config = null): array
+    {
+        $config ??= self::config($db);
+
+        return Checks::bir_badge($config, self::vat_facts($db, $config), self::machines($db), date('Y-m-d'));
+    }
+
+    /** How long a person's pages reuse the footer's badge (seconds); a Settings save works it out again at once */
+    public const BIR_BADGE_TTL = 120;
+
+    /**
+     * The badge for the footer of every page (#100), kept in the person's session for BIR_BADGE_TTL seconds, so a page
+     * does not work it out each time: ['ok' => bool, 'count' => int]
+     */
+    public static function bir_badge_cached(object $db, array &$session, ?int $now = null): array
+    {
+        $now ??= time();
+        $kept = $session['rpos_bir_badge'] ?? null;
+        if (is_array($kept) && ($kept['at'] ?? 0) > $now - self::BIR_BADGE_TTL && isset($kept['ok'], $kept['count'])) {
+            return ['ok' => (bool) $kept['ok'], 'count' => (int) $kept['count']];
+        }
+        $badge = self::bir_badge($db);
+        $session['rpos_bir_badge'] = ['at' => $now, 'ok' => $badge['ok'], 'count' => $badge['count']];
+
+        return ['ok' => $badge['ok'], 'count' => $badge['count']];
+    }
+
+    /** A Settings save (or a machine's) changes what the badge reads: the next page works it out again */
+    public static function forget_bir_badge(array &$session): void
+    {
+        unset($session['rpos_bir_badge']);
+    }
+
     /** Tax_lib::get_tax_code_options: '' first, then the codes by name */
     public static function tax_code_options(object $db): array
     {

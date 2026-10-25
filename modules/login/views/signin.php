@@ -23,6 +23,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/login.min.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
@@ -105,6 +106,10 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
 
             <?php if (\Radiance\AppConfig::get('application_status', '1') == '0' && \Radiance\AppConfig::get('application_notice') !== '') : ?>
               <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-warning tw-mb-0" role="alert"><?php echo rpos_e(html_entity_decode(strip_tags(\Radiance\AppConfig::get('application_notice')))); ?></div>
+            <?php endif; ?>
+            <?php // the earned "BIR Compliant" badge only (#100): what a shop still has to fix is never shown on this public page ?>
+            <?php if (!empty($bir_compliant)) : \Radiance\Lang::load('rpos_setup'); require_once dirname(__DIR__, 2) . '/config/lib/Form.php'; ?>
+              <p class="rpos-signin-badge"><?php echo \RposConfig\Form::bir_badge(true, 0); ?></p>
             <?php endif; ?>
           </form>
         </section>

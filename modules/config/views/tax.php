@@ -22,7 +22,7 @@ echo Form::open('save_tax', 'tax_config_form');
     <div id="config_wrapper">
         <fieldset id="config_info" class="rpos-sectioned">
             <?php echo Form::head('tax'); ?>
-            <?php echo Form::checks('tax', $problems ?? []); ?>
+            <?php echo Form::checks('tax', $problems ?? [], false, null, true, !empty($badge)); ?>
 
             <?php foreach (Sections::TABS['tax'] as $rpos_section) : ?>
                 <?php echo Sections::render($rpos_section, $rpos_data); ?>

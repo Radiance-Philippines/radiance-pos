@@ -216,7 +216,7 @@ class Setup extends Trongate
             return $result['errors'];
         }
         $sections = Setup_state::STEPS[$step][2];
-        $result = Rules::sections($sections, $_POST, [], AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'), $stored, Store::vat_facts($db, $stored), date('Y-m-d'));
+        $result = Rules::sections($sections, $_POST, [], AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'), $stored, Store::vat_facts($db, $stored), date('Y-m-d'), Store::machines($db));
         $errors = $result['errors'];
         $values = $result['values'];
         if ($errors === [] && $step === 'business') {
@@ -241,7 +241,9 @@ class Setup extends Trongate
         $config = Store::config($db);
         $vat = Store::vat_facts($db, $config);
         $fixed = Store::fixed_sc_pwd($db);
-        $problems = array_merge(Checks::tax($config, $vat, date('Y-m-d')), Checks::locale($config), Checks::shop($config, $fixed));
+        // the "BIR Compliant" badge's problems (#100) first, then the shop's own
+        $badge = Checks::bir_badge($config, $vat, Store::machines($db), date('Y-m-d'));
+        $problems = array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, $fixed));
         $fields = Sections::fields(Setup_state::STEPS[$step][2]);
         // a refused step shows what was typed, so nothing has to be typed again (the problems stay the stored ones)
         if ($errors !== []) {
@@ -265,6 +267,7 @@ class Setup extends Trongate
             // the step's own problems; the setup check's first page lists them all
             'problems' => $step === 'overview' ? $problems : Checks::about($problems, $fields),
             'all_problems' => $problems,
+            'badge' => $badge,
             'fixed' => $fixed,
             'errors' => $errors,
             'locations' => $step === 'location' ? Store::locations($db) : [],

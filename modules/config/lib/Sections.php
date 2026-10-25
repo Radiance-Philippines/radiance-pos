@@ -18,7 +18,7 @@ final class Sections
         // Settings > Buwis (#89): the shop's BIR registration, in BIR's terms
         'bir_business' => ['bir_registered_name', 'business_tin', 'bir_branch_code', 'tax_id', 'bir_rdo_code', 'bir_zip_code', 'bir_vat_status', 'bir_taxpayer_class', 'bir_twa', 'bir_twa_since'],
         'bir_vat' => ['tax_included', 'sc_pwd_vat_exempt'],
-        'bir_machine' => ['business_min', 'business_sn', 'provider_ptu_no', 'bir_ptu_date', 'bir_terminal_no'],
+        'bir_machine' => ['business_min', 'business_sn', 'provider_ptu_no', 'bir_ptu_date', 'bir_terminal_no', 'machines'],
         'bir_provider' => ['provider_name', 'provider_address', 'provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date'],
         'bir_books' => ['bir_signatory_name', 'bir_signatory_title', 'bir_signatory_tin', 'bir_inventory_method', 'bir_income_tax_option'],
         'tax_advanced' => ['default_tax_1_name', 'default_tax_1_rate', 'default_tax_2_name', 'default_tax_2_rate', 'use_destination_based_tax', 'default_tax_code', 'default_tax_category', 'default_tax_jurisdiction'],
@@ -38,11 +38,14 @@ final class Sections
         'locale' => ['locale_language', 'locale_money', 'locale_time', 'locale_payments', 'locale_advanced'],
     ];
 
+    /** Where a check about something that is not one field points to: the BIR machines list (#86) */
+    public const ANCHORS = ['machines' => 'rpos-machines'];
+
     /** The tabs' names (Config::TABS), for a check that links to another tab */
     public const TAB_NAMES = ['info' => 'config_info', 'general' => 'config_general', 'tax' => 'config_tax', 'locale' => 'config_locale', 'receipt' => 'config_receipt'];
 
     /** Settings the checks name that live on tabs not made of sections: setting => tab */
-    public const ELSEWHERE = ['company' => 'info', 'address' => 'info', 'return_policy' => 'info', 'receipt_template' => 'receipt', 'receiving_calculate_average_price' => 'general'];
+    public const ELSEWHERE = ['company' => 'info', 'address' => 'info', 'return_policy' => 'info', 'receipt_template' => 'receipt', 'receiving_calculate_average_price' => 'general', 'rpos_cash_open_required' => 'general'];
 
     /** The tab a setting is on ('tax', 'locale', 'info' …), null when none shows it */
     public static function tab_of(string $field): ?string

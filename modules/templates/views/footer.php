@@ -65,6 +65,12 @@
                 </span>
             </span>
         </a>
-        <p class="radiance-footer-text"><strong>&copy; <?php echo date('Y'); ?> · Radiance POS · V<?php echo rpos_e(explode('.', RPOS_VERSION)[0]); ?></strong></p>
+        <p class="radiance-footer-text"><strong>&copy; <?php echo date('Y'); ?> · Radiance POS · V<?php echo rpos_e(explode('.', RPOS_VERSION)[0]); ?></strong><?php
+        // the "BIR Compliant" badge (#100, Templates::bir_badge): earned, or "N to fix" for who may fix it
+        if (!empty($rpos_bir_badge)) {
+            \Radiance\Lang::load('rpos_setup');
+            require_once dirname(__DIR__, 2) . '/config/lib/Form.php';
+            echo ' ' . \RposConfig\Form::bir_badge($rpos_bir_badge['ok'], $rpos_bir_badge['count'], $rpos_bir_badge['href']);
+        } ?></p>
     </div>
 </div>
