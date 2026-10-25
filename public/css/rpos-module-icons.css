@@ -5,9 +5,10 @@
    the menu bar and its phone grid, Home's tiles on a phone, the Office tiles.
    - The shape is a true squircle on every browser: the tile's colour is masked by a superellipse path, as the
      glyphicons are masked (-webkit-mask for Chrome 99). The soft shadow under it is the box's own, rounded to match.
-   - Colours are Tailwind's, in hex (Chrome 99: no color-mix, no oklch): light mode 400 to 600 in the Radiance mark's
-     135deg sweep; dark mode one step deeper, 500 to 700, so the tiles glow less on the stone dark. The greys (Settings,
-     the activity log) keep their light shades in dark mode, or they would sink into the stone.
+   - Colours are Tailwind's, in hex (Chrome 99: no color-mix, no oklch): light mode a 400 to 600 tile in the Radiance
+     mark's 135deg sweep with a white icon; dark mode a dark stone tile (stone-800, a stone-700 rim) with the icon in
+     the module's 400 shade (--mt-a; owner, 2026-10-26: "dark tiles with colord icons"), the greys a 300 so they stay
+     readable on the stone.
    - Tap targets do not change: the menu's links stay 64 px wide and 61 px tall, a phone's 44 px and more. */
 #ospos .rpos-module-tile {
     --mt-a: #a8a29e;
@@ -35,10 +36,23 @@
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C94 0 100 6 100 50S94 100 50 100 0 94 0 50 6 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
 }
 #ospos .rpos-module-tile > svg { position: relative; display: block; width: 60%; height: 60%; }
-#ospos[data-mode=dark] .rpos-module-tile { box-shadow: 0 3px 10px -4px rgba(0, 0, 0, .7); }
-#ospos[data-mode=dark] .rpos-module-tile::before { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22); }
+/* dark mode (owner, 2026-10-26: "dark tiles with colord icons"): the tile is a stone surface a step above the page
+   with a hairline rim (the same squircle, 1 px larger, under it), and the line icon takes the module's colour */
+#ospos .rpos-module-tile::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    display: none;
+    background: #292524;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C94 0 100 6 100 50S94 100 50 100 0 94 0 50 6 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C94 0 100 6 100 50S94 100 50 100 0 94 0 50 6 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+#ospos .rpos-module-tile > svg { z-index: 1; }
+#ospos[data-mode=dark] .rpos-module-tile { color: var(--mt-a); box-shadow: 0 2px 6px -3px rgba(0, 0, 0, .6); }
+#ospos[data-mode=dark] .rpos-module-tile::before { background: #44403c; box-shadow: none; }
+#ospos[data-mode=dark] .rpos-module-tile::after { display: block; }
 
-/* each module's colour: light (400 -> 600), then dark (500 -> 700) */
+/* each module's colour: light (the tile, 400 -> 600), then dark (the icon, 400; and its 300) */
 #ospos .rpos-module-tile-home { --mt-a: #38bdf8; --mt-b: #0284c7; --mt-glow: #0284c759; }                 /* sky */
 #ospos .rpos-module-tile-customers { --mt-a: #60a5fa; --mt-b: #2563eb; --mt-glow: #2563eb59; }            /* blue */
 #ospos .rpos-module-tile-items { --mt-a: #fb923c; --mt-b: #ea580c; --mt-glow: #ea580c59; }                /* orange */
@@ -62,28 +76,28 @@
 #ospos .rpos-module-tile-migrate { --mt-a: #94a3b8; --mt-b: #475569; --mt-glow: #47556959; }              /* slate */
 #ospos .rpos-module-tile-other { --mt-a: #a8a29e; --mt-b: #57534e; --mt-glow: #57534e59; }                /* stone */
 
-#ospos[data-mode=dark] .rpos-module-tile-home { --mt-a: #0ea5e9; --mt-b: #0369a1; }
-#ospos[data-mode=dark] .rpos-module-tile-customers { --mt-a: #3b82f6; --mt-b: #1d4ed8; }
-#ospos[data-mode=dark] .rpos-module-tile-items { --mt-a: #f97316; --mt-b: #c2410c; }
-#ospos[data-mode=dark] .rpos-module-tile-item_kits { --mt-a: #f59e0b; --mt-b: #b45309; }
-#ospos[data-mode=dark] .rpos-module-tile-suppliers { --mt-a: #14b8a6; --mt-b: #0f766e; }
-#ospos[data-mode=dark] .rpos-module-tile-reports { --mt-a: #8b5cf6; --mt-b: #6d28d9; }
-#ospos[data-mode=dark] .rpos-module-tile-receivings { --mt-a: #06b6d4; --mt-b: #0e7490; }
-#ospos[data-mode=dark] .rpos-module-tile-sales { --mt-a: #10b981; --mt-b: #047857; }
-#ospos[data-mode=dark] .rpos-module-tile-employees { --mt-a: #6366f1; --mt-b: #4338ca; }
-#ospos[data-mode=dark] .rpos-module-tile-giftcards { --mt-a: #ec4899; --mt-b: #be185d; }
-#ospos[data-mode=dark] .rpos-module-tile-notices { --mt-a: #f43f5e; --mt-b: #be123c; }
-#ospos[data-mode=dark] .rpos-module-tile-taxes { --mt-a: #eab308; --mt-b: #a16207; }
-#ospos[data-mode=dark] .rpos-module-tile-attributes { --mt-a: #d946ef; --mt-b: #a21caf; }
-#ospos[data-mode=dark] .rpos-module-tile-expenses { --mt-a: #ef4444; --mt-b: #b91c1c; }
-#ospos[data-mode=dark] .rpos-module-tile-expenses_categories { --mt-a: #84cc16; --mt-b: #4d7c0f; }
-#ospos[data-mode=dark] .rpos-module-tile-cashups { --mt-a: #22c55e; --mt-b: #15803d; }
-#ospos[data-mode=dark] .rpos-module-tile-config { --mt-a: #a8a29e; --mt-b: #57534e; }
-#ospos[data-mode=dark] .rpos-module-tile-office { --mt-a: #a855f7; --mt-b: #7e22ce; }
-#ospos[data-mode=dark] .rpos-module-tile-activity_log { --mt-a: #94a3b8; --mt-b: #475569; }
-#ospos[data-mode=dark] .rpos-module-tile-messages { --mt-a: #94a3b8; --mt-b: #475569; }
-#ospos[data-mode=dark] .rpos-module-tile-migrate { --mt-a: #94a3b8; --mt-b: #475569; }
-#ospos[data-mode=dark] .rpos-module-tile-other { --mt-a: #a8a29e; --mt-b: #57534e; }
+#ospos[data-mode=dark] .rpos-module-tile-home { --mt-a: #38bdf8; --mt-b: #7dd3fc; }
+#ospos[data-mode=dark] .rpos-module-tile-customers { --mt-a: #60a5fa; --mt-b: #93c5fd; }
+#ospos[data-mode=dark] .rpos-module-tile-items { --mt-a: #fb923c; --mt-b: #fdba74; }
+#ospos[data-mode=dark] .rpos-module-tile-item_kits { --mt-a: #fbbf24; --mt-b: #fcd34d; }
+#ospos[data-mode=dark] .rpos-module-tile-suppliers { --mt-a: #2dd4bf; --mt-b: #5eead4; }
+#ospos[data-mode=dark] .rpos-module-tile-reports { --mt-a: #a78bfa; --mt-b: #c4b5fd; }
+#ospos[data-mode=dark] .rpos-module-tile-receivings { --mt-a: #22d3ee; --mt-b: #67e8f9; }
+#ospos[data-mode=dark] .rpos-module-tile-sales { --mt-a: #34d399; --mt-b: #6ee7b7; }
+#ospos[data-mode=dark] .rpos-module-tile-employees { --mt-a: #818cf8; --mt-b: #a5b4fc; }
+#ospos[data-mode=dark] .rpos-module-tile-giftcards { --mt-a: #f472b6; --mt-b: #f9a8d4; }
+#ospos[data-mode=dark] .rpos-module-tile-notices { --mt-a: #fb7185; --mt-b: #fda4af; }
+#ospos[data-mode=dark] .rpos-module-tile-taxes { --mt-a: #facc15; --mt-b: #fde047; }
+#ospos[data-mode=dark] .rpos-module-tile-attributes { --mt-a: #e879f9; --mt-b: #f0abfc; }
+#ospos[data-mode=dark] .rpos-module-tile-expenses { --mt-a: #f87171; --mt-b: #fca5a5; }
+#ospos[data-mode=dark] .rpos-module-tile-expenses_categories { --mt-a: #a3e635; --mt-b: #bef264; }
+#ospos[data-mode=dark] .rpos-module-tile-cashups { --mt-a: #4ade80; --mt-b: #86efac; }
+#ospos[data-mode=dark] .rpos-module-tile-config { --mt-a: #d6d3d1; --mt-b: #e7e5e4; }
+#ospos[data-mode=dark] .rpos-module-tile-office { --mt-a: #c084fc; --mt-b: #d8b4fe; }
+#ospos[data-mode=dark] .rpos-module-tile-activity_log { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }
+#ospos[data-mode=dark] .rpos-module-tile-messages { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }
+#ospos[data-mode=dark] .rpos-module-tile-migrate { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }
+#ospos[data-mode=dark] .rpos-module-tile-other { --mt-a: #d6d3d1; --mt-b: #e7e5e4; }
 
 /* the menu bar: a 28 px tile over the module's name (the old icon was 26 px); the phone grid behind the menu
    button: 36 px. It lifts a pixel on hover, as the old icon did (tailwind.css .radiance-module-icon) */
