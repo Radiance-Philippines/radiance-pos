@@ -175,3 +175,5 @@ $lang["rpos_bir_supplier_registered_name_help"] = "Empty: the company name";
 $lang["rpos_bir_supplier_registered_address"] = "Registered address";
 $lang["rpos_bir_supplier_registered_address_help"] = "Empty: the address above";
 $lang["rpos_bir_supplier_zip"] = "Registered ZIP code";
+$lang["rpos_bir_note_drawer"] = "Opening Fund, Cash In Drawer and SHORT/OVER come from the day's cash count: at the start of the shift open one in Cashups with the Open Cash (the opening fund), and close it at the end with the cash counted.";
+$lang["rpos_bir_open_cashups"] = "Open Cashups";

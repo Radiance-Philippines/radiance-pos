@@ -317,6 +317,17 @@ final class Bir_page
         return [['warning', rpos_e(Lang::line('rpos_bir_note_settings', implode(', ', $missing))) . $link]];
     }
 
+    /**
+     * Where the readings' Opening Fund, Cash In Drawer and SHORT/OVER come from: the day's Cash count (owner,
+     * 2026-10-25: "example opening fund. where do we set those up???"), with the way there for those who may open it
+     */
+    private function drawer_note(): array
+    {
+        $link = !empty($this->context['cashups']) ? ' <a href="' . rpos_e(rpos_url('cashups')) . '">' . rpos_t('rpos_bir_open_cashups') . '</a>' : '';
+
+        return ['info', rpos_t('rpos_bir_note_drawer') . $link];
+    }
+
     /** Big figures above a table (the reports' summary chips) */
     private function stats(array $stats): string
     {
@@ -655,6 +666,7 @@ final class Bir_page
         $data = $this->z_data($in);
         $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
         $notes[] = ['info', rpos_t('rpos_bir_note_reading_computed')];
+        $notes[] = $this->drawer_note();
         if ($in['location'] !== null) {
             $notes[] = ['info', rpos_t('rpos_bir_note_cashup_shop')];
         }
@@ -668,6 +680,7 @@ final class Bir_page
         $data = $this->x_data($in);
         $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
         $notes[] = ['info', rpos_t('rpos_bir_note_x_cashier')];
+        $notes[] = $this->drawer_note();
         $html = $this->filters($in, $data !== [], false) . $this->notes($notes);
         if ($data === []) {
             return $html . $this->empty_state('rpos_bir_no_sales_day');

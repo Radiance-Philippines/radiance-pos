@@ -175,3 +175,5 @@ $lang["rpos_bir_supplier_registered_name_help"] = "Blangko: ang pangalan ng kump
 $lang["rpos_bir_supplier_registered_address"] = "Rehistradong address";
 $lang["rpos_bir_supplier_registered_address_help"] = "Blangko: ang address sa itaas";
 $lang["rpos_bir_supplier_zip"] = "ZIP code ng rehistradong address";
+$lang["rpos_bir_note_drawer"] = "Galing sa cash count ng araw ang Opening Fund, Cash In Drawer at SHORT/OVER: sa simula ng shift, magbukas ng isa sa Cash count at ilagay ang Panimulang cash (ang opening fund); sa dulo, isara ito kasama ang nabilang na cash.";
+$lang["rpos_bir_open_cashups"] = "Buksan ang Cash count";

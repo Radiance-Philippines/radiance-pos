@@ -81,6 +81,7 @@ class Reports extends Trongate
             'software' => (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
             'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
             'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
+            'cashups' => Grants::has_module($this->db, $this->person_id, 'cashups'),
             'linked' => Guard::linked(),
             'locations' => $def['locations'] !== null ? $this->person_locations($def['locations']) : [],
         ]);
