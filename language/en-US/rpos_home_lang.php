@@ -64,3 +64,9 @@ $lang["rpos_home_notice_change"] = "Change";
 $lang["rpos_home_notice_location"] = "Location";
 $lang["rpos_home_notice_received_label"] = "Received";
 $lang["rpos_home_notice_item_gone"] = "No longer in Items";
+
+// Update notices are kept for the months set in Settings > General; a notice to picked people is a chat message now
+// (owner, 2026-10-25, #107)
+$lang["rpos_home_notice_update_keep"] = "Update notices are kept for %1 months, then removed. Memos, warnings and system notices stay.";
+$lang["rpos_home_notice_chat_hint"] = "To tell only some people, send them a message in Chat.";
+$lang["rpos_home_notice_use_chat"] = "A notice to people picked by name is no longer made here. Send them a message in Chat.";

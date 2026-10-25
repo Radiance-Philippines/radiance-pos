@@ -5,6 +5,8 @@ require_once __DIR__ . '/Notice_store.php';
  * The notice form's rules (RadOSPOS views/notices/form.php's jQuery validate rules and Notices::save), checked on the
  * server, as plain PHP so they are unit-tested (tests/NoticesRulesTest.php):
  * - title, category and message are required; the category is one of EMPLOYEE, MEMO, SYSTEM, UPDATE, WARNING;
+ * - EMPLOYEE is no longer offered (#107: a notice to picked people is a chat message now): refused for a new notice and
+ *   for one saved in another category, kept for a notice already sent as EMPLOYEE (Notice_store::offered);
  * - EMPLOYEE: at least one employee (stock_location -2, "Target Employees"); SYSTEM: everyone (stock_location -1,
  *   the form shows "All" and does not let it change); MEMO, UPDATE, WARNING: a location is required, "All" (-1) or
  *   one of the person's own locations (the form's list).
@@ -21,10 +23,11 @@ final class Notice_rules
      * @param array<string, mixed> $post $_POST
      * @param array<int, string> $locations the author's locations (Notice_store::allowed_locations)
      * @param array<int, string> $employees the employees one may pick (Notice_store::employees)
+     * @param ?string $stored the saved notice's category (null: a new notice)
      * @return array{notice: array{category: string, title: string, message: string, stock_location: int}, picked: list<int>,
      *   errors: array<string, array{0: string, 1: list<string>}>}
      */
-    public static function parse(array $post, array $locations, array $employees): array
+    public static function parse(array $post, array $locations, array $employees, ?string $stored = null): array
     {
         $errors = [];
         $title = self::text($post, 'title');
@@ -38,11 +41,13 @@ final class Notice_rules
         }
         if (!in_array($category, Notice_store::CATEGORIES, true)) {
             $errors['category'] = ['notices_category_required', []];
+        } elseif (!in_array($category, Notice_store::offered($stored), true)) {
+            $errors['category'] = ['rpos_home_notice_use_chat', []];
         }
 
         $picked = [];
         $stock_location = Notice_store::ALL;
-        if ($category === 'EMPLOYEE') {
+        if ($category === 'EMPLOYEE' && !isset($errors['category'])) {
             $stock_location = Notice_store::TARGET_EMPLOYEES;
             $posted = $post['employee'] ?? [];
             foreach (is_array($posted) ? $posted : [] as $id) {
