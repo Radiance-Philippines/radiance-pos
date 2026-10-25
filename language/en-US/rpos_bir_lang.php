@@ -134,6 +134,8 @@ $lang["rpos_bir_note_2307_base"] = "The income payment is the receiving's cost, 
 $lang["rpos_bir_note_2307_missing"] = "%s suppliers still need their BIR fields (TIN, individual or corporation, tax code): open them in Suppliers.";
 $lang["rpos_bir_note_inventory"] = "Quantity is the stock on that day (today's stock less every movement after it). Unit price is the item's cost price today. Every location is code O (owned): radiance-pos records no consignment.";
 $lang["rpos_bir_note_negative_stock"] = "%s lines have a negative stock: check them before you submit the list.";
+$lang["rpos_bir_note_archived_stock"] = "The list includes the stock still recorded at %s (archived), so it covers every unit the shop holds.";
+$lang["rpos_bir_location_archived"] = "%s (archived)";
 // Configuration > Tax
 $lang["rpos_bir_setting_registered_name"] = "Registered name (BIR)";
 $lang["rpos_bir_setting_vat_status"] = "VAT registration";
