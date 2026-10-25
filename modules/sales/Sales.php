@@ -8,6 +8,11 @@ require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
+// the opening cash before selling (#94): the cashier's own cash count, opened from the register
+require_once __DIR__ . '/../cashups/lib/Cashup_rules.php';
+require_once __DIR__ . '/../cashups/lib/Cashup_store.php';
+require_once __DIR__ . '/../cashups/lib/Cashup_settings.php';
+require_once __DIR__ . '/../cashups/lib/Cashup_gate.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -37,6 +42,12 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
  *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the Update dialog, POST sales/save/<id>;
  *   POST sales/delete, sales/restore   sales_delete; POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
+ *   POST sales/open_cash               the opening cash (#94): opens the cashier's cash count, then the register
+ *
+ * With Settings > General > Cash count "Ask for the opening cash before selling" on (Cashup_settings, off by default),
+ * a cashier with no cash count open sees "Open the cash count first" in place of the sale (Cashup_gate: never with a
+ * sale already started, never in Return mode, never for "super"); a scan that comes meanwhile is kept and added once
+ * the count is open.
  *
  * The sale lives in $_SESSION between requests (RegisterState, as text). Prices come from the engine: a posted
  * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
@@ -51,10 +62,17 @@ class Sales extends Trongate
     /** whether the register last drawn offered Complete (the button RadOSPOS shows) */
     private const CAN_COMPLETE = 'rpos_sale_can_complete';
 
+    /** the opening cash's "Open" refused with scripts off: what to say on the card drawn next (#94) */
+    private const CASH_FLASH = 'rpos_cash_open_flash';
+
     private Db $db;
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
+    /** @var array{required: bool, super: bool, open: ?array}|null the opening cash's state this request (#94) */
+    private ?array $cash = null;
+    /** a scan refused by the card, added once the cash count is open */
+    private string $cash_item = '';
 
     // =========================================================================================================
     // Pages
@@ -411,7 +429,70 @@ class Sales extends Trongate
 
     public function add(): void
     {
-        $this->act(fn () => $this->register->add(trim($this->post('item'))));
+        $this->act(function (): array {
+            $item = trim($this->post('item'));
+            // the opening cash first (#94): a scan from a register drawn before is kept on the card, not lost
+            if ($this->cash_blocked()) {
+                $this->cash_item = mb_substr($item, 0, 255);
+
+                return $this->register->index();
+            }
+
+            return $this->register->add($item);
+        });
+    }
+
+    /**
+     * POST sales/open_cash (#94): "Open the cash count first". The opening cash typed on the card (the shop's number
+     * format, 0.00 or more) opens the cashier's own cash count now, exactly as the Cash count screen's New does
+     * (Cashup_store::open_for: never a second one), then the register; a scan the card kept is added. Anything to fix
+     * is said on the card. Nothing is opened when the shop does not ask for it or the cashier needs no count.
+     */
+    public function open_cash(): void
+    {
+        $this->require_post();
+        $this->open();
+        $item = mb_substr(trim($this->post('item')), 0, 255);
+        if (!$this->cash_blocked()) {
+            $page = $item !== '' ? $this->register->add($item) : $this->register->index();
+            $this->save_state();
+            $this->respond($page);
+
+            return;
+        }
+        $text = trim($this->post('open_amount_cash'));
+        $amount = Office_rules::amount($text, true);
+        $error = Office_rules::amount_error($amount, 'cashups_open_amount_cash', 'rpos_cashups_open_amount_required', 'cashups_amount_number');
+        if ($error === null && $amount < 0) {
+            $error = ['rpos_cashups_open_negative', []];
+        }
+        if ($error === null) {
+            try {
+                (new Cashup_store($this->db))->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+                $this->cash = null;
+            } catch (\Throwable $e) {
+                error_log('radiance-pos sales/open_cash: ' . $e->getMessage());
+                $error = ['cashups_error_adding_updating', []];
+            }
+        }
+        if ($error !== null) {
+            $card = ['error' => Office_rules::message($error), 'text' => $text, 'item' => $item];
+            if ($this->htmx()) {
+                echo $this->register_html($this->register->index(), $card);
+
+                return;
+            }
+            $_SESSION[self::CASH_FLASH] = $card;
+            redirect(BASE_URL . 'sales');
+
+            return;
+        }
+        $page = $item !== '' ? $this->register->add($item) : $this->register->index();
+        if (empty($page['error']) && empty($page['success'])) {
+            $page['success'] = Lang::line('rpos_cashups_opened', Cashup_settings::currency($amount));
+        }
+        $this->save_state();
+        $this->respond($page);
     }
 
     public function edit_item(): void
@@ -574,6 +655,10 @@ class Sales extends Trongate
             // sale saved it again, taking its stock twice)
             $sale_id = (int) $this->post('suspended_sale_id');
             $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+            // the opening cash first (#94): the suspended sale stays suspended until the cash count is open
+            if ($this->cash_blocked()) {
+                return $this->register->index();
+            }
 
             return $sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED ? $this->register->unsuspend($sale_id) : $this->register->index();
         });
@@ -991,13 +1076,88 @@ class Sales extends Trongate
         $_SESSION[self::SESSION] = RegisterState::save($this->register);
     }
 
-    /** The register partial (#rpos-register's content) for an engine page */
-    private function register_html(array $page): string
+    /**
+     * The register partial (#rpos-register's content) for an engine page; "Open the cash count first" in its place
+     * while Cashup_gate blocks (#94). $card: the card's error, the amount and the scan as posted.
+     */
+    private function register_html(array $page, array $card = []): string
     {
+        if ($this->cash_blocked()) {
+            $_SESSION[self::CAN_COMPLETE] = false;
+
+            return (string) $this->view('cash_open', $this->cash_card($card), true);
+        }
         $ui = $page['ui'] ?? [];
         $_SESSION[self::CAN_COMPLETE] = !empty($ui['complete_offered']);
+        $data = $this->register_data($page);
+        // a cash count left open from an earlier day: said, never blocking (a night shift goes past midnight)
+        $open = $this->cash_state()['open'];
+        if (Cashup_gate::stale($open, (new DateTimeImmutable('today'))->format('Y-m-d'))) {
+            $data['messages'][] = ['warning', Lang::line('rpos_cashups_open_stale', date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), strtotime((string) $open['open_date']) ?: 0))];
+        }
 
-        return (string) $this->view('register', $this->register_data($page), true);
+        return (string) $this->view('register', $data, true);
+    }
+
+    // =========================================================================================================
+    // The opening cash before selling (#94)
+    // =========================================================================================================
+
+    /**
+     * Whether the shop asks for the opening cash, whether this is "super", the cashier's open cash count; read once a
+     * request (open_cash() reads it again after opening), nothing at all while the shop does not ask for it
+     * @return array{required: bool, super: bool, open: ?array}
+     */
+    private function cash_state(): array
+    {
+        if ($this->cash === null) {
+            $required = Cashup_settings::required();
+            $this->cash = ['required' => $required, 'super' => false, 'open' => null];
+            if ($required) {
+                foreach (['cashups', 'rpos_cashups', 'rpos_office'] as $file) {
+                    Lang::load($file);
+                }
+                $this->cash['super'] = Cashup_gate::is_super($this->db, $this->person_id);
+                $this->cash['open'] = (new Cashup_store($this->db))->open_count($this->person_id);
+            }
+        }
+
+        return $this->cash;
+    }
+
+    /** Cashup_gate::blocks for this cashier and the sale as it is now */
+    private function cash_blocked(): bool
+    {
+        if (!Cashup_settings::required() || $this->register->cart->count() > 0 || $this->register->get_mode() === 'return') {
+            return false;
+        }
+        $cash = $this->cash_state();
+
+        return Cashup_gate::blocks($cash['required'], $cash['super'], $this->register->cart->count(), $this->register->get_mode(), $cash['open']);
+    }
+
+    /** What views/cash_open.php needs: the default amount, the cashier, the ways out (Return, the last receipt, Daily Sales) */
+    private function cash_card(array $card): array
+    {
+        if ($card === [] && isset($_SESSION[self::CASH_FLASH]) && is_array($_SESSION[self::CASH_FLASH])) {
+            $card = $_SESSION[self::CASH_FLASH];
+        }
+        unset($_SESSION[self::CASH_FLASH]);
+        $default = Cashup_settings::default_amount();
+        $person = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $this->person_id]);
+        $receipt = isset($_SESSION[self::RECEIPT]) && is_string($_SESSION[self::RECEIPT]) ? @unserialize($_SESSION[self::RECEIPT], ['allowed_classes' => [Num::class]]) : null;
+
+        return [
+            'amount_text' => array_key_exists('text', $card) ? (string) $card['text'] : ($default !== null ? Cashup_settings::amount_text($default) : ''),
+            'default_text' => $default !== null ? Cashup_settings::currency($default) : '',
+            'error' => (string) ($card['error'] ?? ''),
+            'item' => (string) ($card['item'] ?? $this->cash_item),
+            'cashier' => trim(($person['first_name'] ?? '') . ' ' . ($person['last_name'] ?? '')),
+            'currency_symbol' => AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+            'last_receipt' => is_array($receipt) && (int) ($receipt['page']['sale_id_num'] ?? 0) > 0 ? (int) $receipt['page']['sale_id_num'] : null,
+            'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
+        ];
     }
 
     private function partial(string $view, array $data): void

@@ -91,3 +91,16 @@
 #ospos .rpos-config-bir { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
 #ospos .rpos-config-bir-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-config-bir-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
+
+/* Settings > General > Cash count (#94), also the new-shop setup wizard's block (modules/cashups/views/settings_section.php) */
+#ospos .rpos-config-cash { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
+#ospos .rpos-config-cash-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-config-cash-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-config-cash-note { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-config-cash-error { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink); }
+#ospos .rpos-config-cash-amount { max-width: 220px; }
+#ospos .rpos-config-cash input[type=checkbox] { width: 20px; height: 20px; margin-top: 6px; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-config-cash input[type=checkbox] { width: 26px; height: 26px; }
+    #ospos .rpos-config-cash-amount input { min-height: 44px; font-size: max(16px, 1em); }
+}

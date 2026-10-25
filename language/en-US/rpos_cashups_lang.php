@@ -1,0 +1,66 @@
+<?php
+/* radiance-pos's own wording for the opening cash before selling and reconciling the drawer at close (#94):
+   modules/cashups (the close form, the list, the slip, the Settings / setup wizard block) and the register's
+   "Open the cash count first" (modules/sales). OSPOS's own stays in cashups_lang.php. Same keys, same order as tl-PH. */
+
+$lang["rpos_cashups_badge_even"] = "BALANCED";
+$lang["rpos_cashups_badge_over"] = "OVER";
+$lang["rpos_cashups_badge_short"] = "SHORT";
+$lang["rpos_cashups_cash_expenses"] = "Cash expenses";
+$lang["rpos_cashups_cash_refunds"] = "Cash refunds (returns)";
+$lang["rpos_cashups_cash_sales"] = "Cash sales";
+$lang["rpos_cashups_closed_even"] = "Cash count closed. The drawer is balanced.";
+$lang["rpos_cashups_closed_over"] = "Cash count closed. OVER by %1.";
+$lang["rpos_cashups_closed_short"] = "Cash count closed. SHORT by %1.";
+$lang["rpos_cashups_count_placeholder"] = "Count the drawer";
+$lang["rpos_cashups_count_required"] = "Count the cash in the drawer and type it in Closed Cash, or count it by denomination.";
+$lang["rpos_cashups_counted"] = "Cash counted";
+$lang["rpos_cashups_dates_first"] = "Fix the Open Date and Close Date to see what the drawer should hold.";
+$lang["rpos_cashups_denomination_invalid"] = "How many %1: type a whole number (0 or more).";
+$lang["rpos_cashups_denomination_total"] = "Total of the count";
+$lang["rpos_cashups_denominations"] = "Count by denomination (optional)";
+$lang["rpos_cashups_denominations_help"] = "Type how many of each bill and coin; the count adds itself up and becomes Closed Cash.";
+$lang["rpos_cashups_denominations_slip"] = "Count by denomination";
+$lang["rpos_cashups_expected"] = "Should be in the drawer";
+$lang["rpos_cashups_from_count"] = "From the count by denomination below.";
+$lang["rpos_cashups_not_counted"] = "Count the drawer: type the cash counted in Closed Cash, or count it by denomination.";
+$lang["rpos_cashups_open_amount_required"] = "Type the opening cash (0.00 if the drawer starts empty).";
+$lang["rpos_cashups_open_button"] = "Open and start selling";
+$lang["rpos_cashups_open_cashier"] = "Cashier: %1";
+$lang["rpos_cashups_open_default_note"] = "The shop's usual opening cash is %1. Change it if the drawer holds something else.";
+$lang["rpos_cashups_open_item_kept"] = "%1 is added to the sale once the cash count is open.";
+$lang["rpos_cashups_open_lead"] = "Count the cash in the drawer before your first sale. That is your opening cash; when your shift ends, the drawer is counted again in Cash count.";
+$lang["rpos_cashups_open_negative"] = "The opening cash cannot be less than 0.00.";
+$lang["rpos_cashups_open_no_default"] = "Type the cash in the drawer, 0.00 if it is empty.";
+$lang["rpos_cashups_open_reprint"] = "Print the last receipt again";
+$lang["rpos_cashups_open_stale"] = "Your cash count has been open since %1. Close it in Cash count when your shift ends.";
+$lang["rpos_cashups_open_title"] = "Open the cash count first";
+$lang["rpos_cashups_open_ways_out"] = "Without opening, you can still:";
+$lang["rpos_cashups_opened"] = "Cash count opened with %1. You can sell now.";
+$lang["rpos_cashups_other_none"] = "No other payments in this shift.";
+$lang["rpos_cashups_other_payments"] = "Other payments of the shift (not in the drawer)";
+$lang["rpos_cashups_reconcile_help"] = "Opening cash + cash sales - cash refunds + cash in/out - cash expenses = what should be in the drawer.";
+$lang["rpos_cashups_reconcile_title"] = "Check the drawer";
+$lang["rpos_cashups_remark_over"] = "The drawer is over by %1: write why in Description.";
+$lang["rpos_cashups_remark_short"] = "The drawer is short by %1: write why in Description.";
+$lang["rpos_cashups_setting_default"] = "Default opening cash";
+$lang["rpos_cashups_setting_default_help"] = "What the drawer usually starts with. The cashier sees it filled in and can change it; leave it empty to have it typed every time.";
+$lang["rpos_cashups_setting_default_number"] = "Default opening cash must be an amount, like 1,500.00.";
+$lang["rpos_cashups_setting_required"] = "Ask for the opening cash before selling";
+$lang["rpos_cashups_setting_required_help"] = "On: each cashier counts the drawer and opens a cash count before their first sale. A sale already started is finished first; returns and receipts stay open. Off: selling works as before.";
+$lang["rpos_cashups_settings_heading"] = "Cash count";
+$lang["rpos_cashups_settings_help"] = "The cash in the drawer, counted when a shift opens and when it closes, so a SHORT or OVER drawer shows (and the BIR X and Z Readings get their Opening Fund and SHORT/OVER).";
+$lang["rpos_cashups_short_over"] = "Short / Over";
+$lang["rpos_cashups_slip_back"] = "Back to Cash count";
+$lang["rpos_cashups_slip_checked_by"] = "Checked by";
+$lang["rpos_cashups_slip_counted_by"] = "Counted by";
+$lang["rpos_cashups_slip_paper_80"] = "80 mm";
+$lang["rpos_cashups_slip_paper_a4"] = "A4";
+$lang["rpos_cashups_slip_print"] = "Print slip";
+$lang["rpos_cashups_slip_printed"] = "Printed %1";
+$lang["rpos_cashups_slip_still_open"] = "Still open: the drawer is not counted yet.";
+$lang["rpos_cashups_slip_title"] = "Cash count slip";
+$lang["rpos_cashups_state_open"] = "Open";
+$lang["rpos_cashups_words_even"] = "The drawer holds exactly what it should.";
+$lang["rpos_cashups_words_over"] = "The drawer has %1 more than it should.";
+$lang["rpos_cashups_words_short"] = "The drawer has %1 less than it should.";

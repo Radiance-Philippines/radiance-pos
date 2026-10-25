@@ -8,7 +8,8 @@
  *   chosen supplier is read-only, the red X removes it.
  * - Dates: the calendar beside a date (and a click on a read-only date) opens the browser's date and time picker; the
  *   pick is written in the shop's own format (dateformat + timeformat, PHP date() letters).
- * - The cash-up Total: worked out on the server (cashups/ajax_cashup_total) as an amount is typed, as RadOSPOS did.
+ * - The cash-up Total: worked out on the server (cashups/ajax_cashup_total) as an amount is typed, as RadOSPOS did;
+ *   on the close form also "Check the drawer" (#94): what the drawer should hold, SHORT / OVER, the count by denomination.
  * The shared list (rpos-table.js) and dialog (rpos-dialog.js) do the rest. ES2015, no :has() (Chrome 99 cashier PCs).
  */
 (function () {
@@ -240,22 +241,33 @@
     });
 
     // ---------------------------------------------------------------- the cash-up Total
+    // On the close form (#94, rpos_reconcile) the answer also redraws "Check the drawer": the figures (what the drawer
+    // should hold, SHORT / OVER), each denomination's line and the count's sum; while a count by denomination is
+    // typed, Closed Cash is its sum (read-only), and becomes typeable again when the count is emptied. Every amount is
+    // worked out on the server, in the shop's number format; nothing here adds money up.
     var timer = null;
-    document.addEventListener('input', function (event) {
-        var input = event.target;
-        if (!input.matches || !input.matches('[data-rpos-office-cashup-amount]')) { return; }
-        var form = input.closest('form[data-rpos-office-cashup]');
-        if (!form) { return; }
+    var seq = 0;
+    var recalc = function (form) {
         clearTimeout(timer);
         timer = setTimeout(function () {
             var body = new URLSearchParams();
-            ['open_amount_cash', 'transfer_amount_cash', 'closed_amount_due', 'closed_amount_cash', 'closed_amount_card', 'closed_amount_check'].forEach(function (name) {
-                var field = form.querySelector('[name="' + name + '"]');
-                body.append(name, field ? field.value : '');
-            });
+            var reconcile = !!form.querySelector('[name="rpos_reconcile"]');
+            if (reconcile) {
+                Array.prototype.forEach.call(form.elements, function (field) {
+                    if (!field.name || field.disabled || field.name === 'csrf_token' || field.name === 'rpos_action') { return; }
+                    if ((field.type === 'checkbox' || field.type === 'radio') && !field.checked) { return; }
+                    body.append(field.name, field.value);
+                });
+            } else {
+                ['open_amount_cash', 'transfer_amount_cash', 'closed_amount_due', 'closed_amount_cash', 'closed_amount_card', 'closed_amount_check'].forEach(function (name) {
+                    var field = form.querySelector('[name="' + name + '"]');
+                    body.append(name, field ? field.value : '');
+                });
+            }
             // the Total is worked out on the server: a bar in its place until it comes (public/js/rpos-motion.js)
             var total = form.querySelector('[name="closed_amount_total"]');
             var stop = window.rposMotion && total ? window.rposMotion.pending(total, 'rpos-pending-field') : function () {};
+            var mine = ++seq;
             fetch(form.getAttribute('data-rpos-office-cashup'), {
                 method: 'POST',
                 credentials: 'same-origin',
@@ -265,8 +277,58 @@
                 return response.ok ? response.json() : null;
             }).then(function (data) {
                 stop();
-                if (data && total && typeof data.total === 'string') { total.value = data.total; }
+                // an answer overtaken by a newer one is dropped (typing fast)
+                if (!data || mine !== seq || !form.isConnected) { return; }
+                if (total && typeof data.total === 'string') { total.value = data.total; }
+                if (typeof data.figures === 'string') {
+                    var figures = form.querySelector('[data-rpos-cashup-figures]');
+                    if (figures) { figures.outerHTML = data.figures; }
+                }
+                if (data.lines) {
+                    Object.keys(data.lines).forEach(function (value) {
+                        var cell = form.querySelector('[data-rpos-cashup-line="' + value + '"]');
+                        if (cell) { cell.textContent = data.lines[value]; }
+                    });
+                }
+                var sum = form.querySelector('[data-rpos-cashup-count-total]');
+                if (sum && typeof data.count_total === 'string') { sum.textContent = data.count_total; }
+                var counted = form.querySelector('[data-rpos-cashup-counted]');
+                var note = form.querySelector('[data-rpos-cashup-locked-note]');
+                if (counted && typeof data.locked === 'boolean') {
+                    if (data.locked) {
+                        counted.value = data.counted || '';
+                        counted.setAttribute('readonly', 'readonly');
+                    } else {
+                        counted.removeAttribute('readonly');
+                    }
+                    if (note) { note.hidden = !data.locked; }
+                }
             }).catch(function () { stop(); /* the Total is worked out again on Submit */ });
         }, 150);
+    };
+    // a close sent back with something to fix (#94: the count, a remark for a drawer short or over): its first field
+    // comes into view, as the list of what to fix sits at the top, out of sight below the figures
+    document.addEventListener('htmx:afterSettle', function () {
+        // the form in the dialog now (an outerHTML swap leaves the event's target detached)
+        setTimeout(function () {
+            var wrap = document.getElementById('cashups_form_wrap');
+            var first = wrap ? wrap.querySelector('.rpos-cashup-field-error') : null;
+            if (!first) { return; }
+            var group = first.closest('.form-group') || first;
+            var field = group.querySelector('textarea, input:not([type=hidden]):not([readonly])');
+            group.scrollIntoView({ block: 'center' });
+            if (field) { field.focus({ preventScroll: true }); }
+        }, 0);
+    });
+    var watched = '[data-rpos-office-cashup-amount], [data-rpos-cashup-denomination], form[data-rpos-office-cashup] input[data-rpos-office-datetime]';
+    ['input', 'change'].forEach(function (type) {
+        document.addEventListener(type, function (event) {
+            var input = event.target;
+            if (!input.matches || !input.matches(watched)) { return; }
+            // a typed amount waits for typing (input); a date picked from the calendar comes as a change
+            if (type === 'change' && !input.matches('input[data-rpos-office-datetime]')) { return; }
+            var form = input.closest('form[data-rpos-office-cashup]');
+            if (form) { recalc(form); }
+        });
     });
 })();
