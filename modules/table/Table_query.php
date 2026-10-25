@@ -18,10 +18,15 @@ final class Table_query
     /** The longest search text taken (the widest searched column is varchar(255)) */
     public const SEARCH_MAX = 255;
 
+    /** The name a paged list's FROM reads its page's keys from (spec 'paged') */
+    public const PAGE = 'rpos_page';
+
     private string $select;
     private string $from;
     /** a lighter FROM for counting only (count_sql), or null: the list's own */
     private ?string $count_from;
+    /** @var array{key: string, page_from: string, from: string, sortable: list<string>}|null */
+    private ?array $paged;
     /** @var list<string> */
     private array $where;
     /** @var array<string, mixed> */
@@ -39,7 +44,8 @@ final class Table_query
      * @param array{
      *   select?: string, from: string, where?: list<string>, params?: array<string, mixed>, group_by?: string|null,
      *   sortable: array<string, string>, search?: list<string>, default_sort: array{0: string, 1: string},
-     *   tiebreak?: string, count_from?: string|null
+     *   tiebreak?: string, count_from?: string|null,
+     *   paged?: array{key: string, page_from: string, from: string, sortable: list<string>}|null
      * } $spec
      *   select: the SELECT list (default "*"); from: "FROM ..." without the word FROM, with {tables} and JOINs;
      *   where: conditions AND-ed (their :named values in params); sortable: request key => SQL expression;
@@ -48,6 +54,11 @@ final class Table_query
      *   count_from (optional): a FROM with the same rows as from (one per row of the list) that holds every column the
      *   where and search conditions name, without the figures only the page shows; count_sql reads it instead (Daily
      *   Sales: a year counted in 20 ms instead of adding up a year of lines, payments and taxes, 172 ms).
+     *   paged (optional): one page in two steps, when the sort is one of its sortable keys: the page's keys (key, a
+     *   column of both FROMs) from page_from (same rows as from, with every column the where, the search and those
+     *   sorts name), with the list's WHERE, ORDER BY, LIMIT and OFFSET; then the page's rows from paged from, which
+     *   reads the keys from Table_query::PAGE (a CTE) so it sums only those rows' figures. The same rows in the same
+     *   order as one step (the keys are the ones that page shows; the order is the same ORDER BY on the same values).
      */
     public function __construct(array $spec)
     {
@@ -57,6 +68,7 @@ final class Table_query
         $this->select = $spec['select'] ?? '*';
         $this->from = $spec['from'];
         $this->count_from = $spec['count_from'] ?? null;
+        $this->paged = $spec['paged'] ?? null;
         $this->where = array_values($spec['where'] ?? []);
         $this->params = $spec['params'] ?? [];
         $this->group_by = $spec['group_by'] ?? null;
@@ -181,6 +193,14 @@ final class Table_query
     public function rows_sql(array $state, bool $all = false): array
     {
         [$where, $params] = $this->where($state);
+        $key = isset($this->sortable[$state['sort'] ?? '']) ? $state['sort'] : $this->default_sort[0];
+        if (!$all && $this->paged !== null && $this->group_by === null && in_array($key, $this->paged['sortable'], true)) {
+            $limit = ' LIMIT ' . max(1, (int) $state['limit']) . ' OFFSET ' . max(0, (int) $state['offset']);
+            $page = 'SELECT ' . $this->paged['key'] . ' FROM ' . $this->paged['page_from'] . $where . ' ORDER BY ' . $this->order_by($state) . $limit;
+
+            return ['WITH ' . self::PAGE . ' (' . $this->paged['key'] . ') AS MATERIALIZED (' . $page . ') SELECT ' . $this->select
+                . ' FROM ' . $this->paged['from'] . $where . ' ORDER BY ' . $this->order_by($state), $params];
+        }
         $sql = 'SELECT ' . $this->select . ' FROM ' . $this->from . $where;
         if ($this->group_by !== null) {
             $sql .= ' GROUP BY ' . $this->group_by;
