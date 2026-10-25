@@ -126,7 +126,7 @@ INSERT INTO "app_config" ("key", "value") VALUES ('tax_included', '0');
 INSERT INTO "app_config" ("key", "value") VALUES ('theme', 'paper');
 INSERT INTO "app_config" ("key", "value") VALUES ('thousands_separator', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('timeformat', 'h:i:s A');
-INSERT INTO "app_config" ("key", "value") VALUES ('timezone', 'Asia/Hong_Kong');
+INSERT INTO "app_config" ("key", "value") VALUES ('timezone', 'Asia/Manila');
 INSERT INTO "app_config" ("key", "value") VALUES ('use_destination_based_tax', '1');
 INSERT INTO "app_config" ("key", "value") VALUES ('website', '');
 INSERT INTO "app_config" ("key", "value") VALUES ('work_order_enable', '0');
