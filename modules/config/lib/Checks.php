@@ -287,11 +287,14 @@ final class Checks
      * SC/PWD customers saved with a FIXED discount (the register then takes that amount off every item instead of
      * 20 percent: BIR audit S7); they are listed, never changed here. And which goods the special discounts cover (#99):
      * categories whose name does not look like medicine still covered by every code, or a small child's goods still
-     * covered by PWD or NAAC, never reviewed (listed, never changed); Solo Parent still covering every item. Warnings only.
+     * covered by PWD or NAAC, never reviewed (listed, never changed); Solo Parent still covering every item. Also the
+     * items that look VAT-exempt by law but are charged 12% VAT (#101: medicines on the FDA's list, NIRC Sec. 109(1)(AA);
+     * Vat_exempt_store, counted by the caller), with a link ('href', inside the shop) to Items' "Suggested VAT-exempt"
+     * filter. Warnings only.
      * @param list<array{person_id: int, name: string, discount: string, code: string}> $fixed Store::fixed_sc_pwd()
      * @param array{categories?: list<array{category: string, items: int, codes: list<string>}>, sp_everything?: bool} $coverage Store::coverage_review()
      */
-    public static function shop(array $config, array $fixed = [], array $coverage = []): array
+    public static function shop(array $config, array $fixed = [], array $coverage = [], int $vat_exempt = 0): array
     {
         $out = [];
         if (trim((string) ($config['rpos_cash_open_required'] ?? '')) !== '1') {
@@ -305,6 +308,10 @@ final class Checks
         }
         if (!empty($coverage['sp_everything'])) {
             $out[] = ['id' => 'coverage_sp_everything', 'level' => 'warn', 'fields' => ['item_categories'], 'message' => Lang::line('rpos_setup_check_coverage_sp_everything')];
+        }
+        if ($vat_exempt > 0) {
+            $out[] = ['id' => 'vat_exempt_items', 'level' => 'warn', 'fields' => ['items'], 'message' => Lang::line('rpos_vat_exempt_check', number_format($vat_exempt)),
+                'href' => 'items?filters%5B%5D=vat_exempt'];
         }
 
         return $out;

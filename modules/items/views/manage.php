@@ -25,6 +25,7 @@
     ) ?>
 </div>
 
+<link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-vat-exempt.css')) ?>">
 <div id="table_holder">
     <?= $table_html ?>
 </div>

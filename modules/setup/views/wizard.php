@@ -89,7 +89,9 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                             <li class="rpos-check rpos-check-<?php echo $rpos_p['level'] === 'refuse' ? 'refuse' : 'warn'; ?>" data-rpos-check="<?php echo rpos_e($rpos_p['id']); ?>">
                                 <span class="glyphicon glyphicon-<?php echo $rpos_p['level'] === 'refuse' ? 'exclamation-sign' : 'warning-sign'; ?>" aria-hidden="true"></span>
                                 <span><?php echo rpos_e($rpos_p['message']); ?></span>
-                                <?php if ($rpos_fix !== null) : ?>
+                                <?php if (isset($rpos_p['href'])) : ?>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url((string) $rpos_p['href'])); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
+                                <?php elseif ($rpos_fix !== null) : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_fix) . '#' . $rpos_field); ?>"><?php echo rpos_t('rpos_setup_fix_in', \Radiance\Lang::line(Setup_state::STEPS[$rpos_fix][0])); ?></a>
                                 <?php elseif ($rpos_field === 'item_categories') : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a>

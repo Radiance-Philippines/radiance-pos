@@ -279,6 +279,15 @@ final class Item_store
         });
     }
 
+    /**
+     * A new retail price announced to everyone with a stock location, as saving the form does (C-025): the VAT-exempt
+     * button's lower price (#101, Vat_exempt_store). Inside the caller's transaction.
+     */
+    public function announce_price(int $item_id, string $name, int $old_price, int $new_price, string $now): void
+    {
+        $this->notice(Item_rules::srp_notice($item_id, $name, \Radiance\Money::format($old_price), \Radiance\Money::format($new_price)), -1, $now);
+    }
+
     /** Item_quantity::save: insert or update one location's quantity */
     private function set_quantity(int $item_id, int $location_id, int $quantity): void
     {

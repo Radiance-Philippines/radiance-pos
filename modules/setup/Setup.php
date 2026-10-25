@@ -7,6 +7,7 @@ require_once dirname(__DIR__) . '/config/lib/Rules.php';
 require_once dirname(__DIR__) . '/config/lib/Store.php';
 require_once dirname(__DIR__) . '/config/lib/Logo.php';
 require_once dirname(__DIR__) . '/config/lib/Form.php';
+require_once dirname(__DIR__) . '/items/Vat_exempt_store.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -175,7 +176,7 @@ class Setup extends Trongate
             header('Allow: POST');
             exit;
         }
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'rpos_bir', 'rpos_setup', 'customers'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'rpos_bir', 'rpos_setup', 'customers', 'rpos_vat_exempt'] as $file) {
             Lang::load($file);
         }
 
@@ -243,10 +244,12 @@ class Setup extends Trongate
         $config = Store::config($db);
         $vat = Store::vat_facts($db, $config);
         $fixed = Store::fixed_sc_pwd($db);
-        // the "BIR Compliant" badge's problems (#100) first, then the shop's own (the goods the special discounts cover, #99)
+        // the "BIR Compliant" badge's problems (#100) first, then the shop's own (the goods the special discounts cover, #99;
+        // the items that look VAT-exempt by law but are charged VAT, #101: counted on the setup check's first page only)
         $badge = Checks::bir_badge($config, $vat, Store::machines($db), date('Y-m-d'));
         $coverage = Store::coverage_review($db);
-        $problems = array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, $fixed, $coverage));
+        $vat_exempt = $step === 'overview' ? self::vat_exempt_count($db, $config) : 0;
+        $problems = array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, $fixed, $coverage, $vat_exempt));
         $fields = Sections::fields(Setup_state::STEPS[$step][2]);
         // a refused step shows what was typed, so nothing has to be typed again (the problems stay the stored ones)
         if ($errors !== []) {
@@ -278,5 +281,20 @@ class Setup extends Trongate
             'example' => '',
             'finished' => isset($_GET['finished']),
         ]);
+    }
+
+    /** How many items look VAT-exempt by law and are charged VAT now (#101; 0 where the shop gets no suggestions) */
+    private static function vat_exempt_count(object $db, array $config): int
+    {
+        if (!\Vat_exempt_store::enabled($config)) {
+            return 0;
+        }
+        try {
+            return count((new \Vat_exempt_store($db, $config))->all());
+        } catch (\Throwable $e) {
+            error_log('radiance-pos setup vat_exempt_count: ' . $e->getMessage());
+
+            return 0;
+        }
     }
 }
