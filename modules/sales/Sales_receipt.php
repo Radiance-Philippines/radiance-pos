@@ -6,6 +6,7 @@ require_once __DIR__ . '/Sales_mail.php';
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
+use Radiance\Pos\DiscountBuyer;
 use Radiance\Pos\Line;
 use Radiance\Pos\Num;
 use Radiance\Pos\Payment;
@@ -25,8 +26,9 @@ final class Sales_receipt
     }
 
     /**
-     * A printout's data: the engine's page plus the shop, the customer, the cashier, the barcode, and what the BIR,
-     * tablet, invoice, quote and work order layouts print besides (Sales::_load_sale_data / complete())
+     * A printout's data: the engine's page plus the shop, the customer, the cashier, the barcode, the special-discount
+     * buyer the sale keeps (null: none), and what the BIR, tablet, invoice, quote and work order layouts print besides
+     * (Sales::_load_sale_data / complete())
      */
     public function data(array $page, array $sale, string $time, int $employee_id): array
     {
@@ -106,6 +108,11 @@ final class Sales_receipt
         }
         $email = $customer === null ? '' : (string) ($customer['email'] ?? '');
         $amount_change = ($page['amount_change'] ?? null) instanceof Num ? $page['amount_change'] : Num::zero();
+        // who the sale's special discount was given to (#85): the receipts print its ID, the BIR receipt fills its blanks
+        $buyer = $this->store->discount_buyer($sale_id);
+        if ($buyer !== null) {
+            $buyer['id_label'] = DiscountBuyer::id_label((string) $buyer['code']);
+        }
 
         return [
             'page' => $page,
@@ -152,6 +159,7 @@ final class Sales_receipt
             'template' => $template,
             'units' => Sales_print::units($page['lines']),
             'vat_exempt' => $vat_exempt,
+            'buyer' => $buyer,
             'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
             'bir_settings' => $template === 'receipt_bir' ? array_map(static fn (string $key): string => AppConfig::get($key), [
                 'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',

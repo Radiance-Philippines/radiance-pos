@@ -225,4 +225,4 @@ $lang["sales_work_order_number"] = "Numero ng job order";
 $lang["sales_work_order_number_duplicate"] = "Dapat walang kapareho ang numero ng job order.";
 $lang["sales_work_order_sent"] = "Naipadala ang job order sa";
 $lang["sales_work_order_unsent"] = "Hindi naipadala ang job order sa";
-$lang["sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD)";
+$lang["sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD/Solo Parent)";

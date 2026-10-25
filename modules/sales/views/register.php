@@ -292,6 +292,38 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 </tr>
             </table>
 
+            <?php if (!empty($customer['buyer'])) : ?>
+                <?php
+                // The special-discount buyer (#85): the ID BIR names for the code, the name and the TIN, prefilled from the
+                // customer (the ID from their last sale); each field is kept as typed (sales/set_buyer), and Complete sends
+                // them too. A sale or invoice is refused without the ID number (the field is marked then).
+                $buyer = $customer['buyer'];
+                $missing = is_array($page['error'] ?? null) && ($page['error']['key'] ?? '') === 'rpos_sales_buyer_id_required';
+                $buyer_input = static function (string $field, string $label, string $value, int $max, bool $required = false, bool $error = false, string $type = 'text') use ($touch_input): string {
+                    $id = 'rpos-buyer-' . str_replace('_', '-', $field);
+
+                    return '<div class="rpos-buyer-field' . ($error ? ' has-error' : '') . '">'
+                        . '<label for="' . $id . '"' . ($required ? ' class="required"' : '') . '>' . rpos_e($label) . '</label>'
+                        . '<input type="' . $type . '" name="buyer_' . $field . '" id="' . $id . '" value="' . rpos_e($value) . '"' . ($type === 'text' ? ' maxlength="' . $max . '"' : '')
+                        . ' class="tw-input tw-input-sm ' . $touch_input . '" autocomplete="off" spellcheck="false"' . ($required ? ' aria-required="true"' : '') . ($error ? ' aria-invalid="true"' : '')
+                        . ' hx-post="' . rpos_e(rpos_url('sales/set_buyer')) . '" hx-trigger="input changed delay:300ms, change" hx-swap="none" hx-sync="this:replace">'
+                        . '</div>';
+                };
+                ?>
+                <div id="rpos-buyer" class="rpos-buyer" data-rpos-buyer="<?php echo rpos_e($buyer['code']); ?>">
+                    <p class="rpos-buyer-hint" id="rpos-buyer-hint"><?php echo rpos_e(\Radiance\Lang::line('rpos_sales_buyer_hint', $buyer['code'])); ?></p>
+                    <?php echo $buyer_input('id_number', $buyer['id_label'], $buyer['id_number'], \Radiance\Pos\DiscountBuyer::ID_MAX, $buyer['required'], $missing); ?>
+                    <?php echo $buyer_input('name', \Radiance\Lang::line('rpos_sales_buyer_name'), $buyer['name'], \Radiance\Pos\DiscountBuyer::NAME_MAX); ?>
+                    <?php // BIR's own label (DECISIONS Q21) ?>
+                    <?php echo $buyer_input('tin', 'TIN', $buyer['tin'], \Radiance\Pos\DiscountBuyer::TIN_MAX); ?>
+                    <?php if ($buyer['code'] === 'SP') : ?>
+                        <?php // Annex E-5 lists the child the goods are for (6 years or under) ?>
+                        <?php echo $buyer_input('child_name', \Radiance\Lang::line('rpos_sales_buyer_child'), $buyer['child_name'], \Radiance\Pos\DiscountBuyer::NAME_MAX); ?>
+                        <?php echo $buyer_input('child_birth_date', \Radiance\Lang::line('rpos_sales_buyer_child_birth'), $buyer['child_birth_date'], 10, false, false, 'date'); ?>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
+
             <button type="button" class="tw-btn tw-btn-danger tw-btn-sm tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-w-full" id="remove_customer_button" hx-post="<?php echo rpos_url('sales/remove_customer'); ?>"
                     title="<?php echo rpos_e(\Radiance\Lang::line('common_remove') . ' ' . \Radiance\Lang::line('customers_customer')); ?>">
                 <span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_e(\Radiance\Lang::line('common_remove') . ' ' . \Radiance\Lang::line('customers_customer')); ?>
@@ -422,7 +454,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     ?>
                     <?php if ($pos_mode && (!$due_payment || $customer !== null)) : ?>
                         <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="finish_sale_button" tabindex="<?php echo ++$tabindex; ?>"
-                                hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t('sales_complete_sale'); ?></button>
+                                hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t('sales_complete_sale'); ?></button>
                     <?php endif; ?>
                 <?php else : ?>
                     <button type="submit" form="add_payment_form" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="add_payment_button" tabindex="<?php echo ++$tabindex; ?>"><span class="glyphicon glyphicon-credit-card">&nbsp;</span><?php echo rpos_t('sales_add_payment'); ?></button>
@@ -459,7 +491,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                         hx-post="<?php echo rpos_url('sales/suspend'); ?>"><span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspend_sale'); ?></button>
                 <?php if (!$pos_mode && $customer !== null) : ?>
                     <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1" id="finish_invoice_quote_button"
-                            hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_e($mode_label); ?></button>
+                            hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_e($mode_label); ?></button>
                 <?php endif; ?>
                 <button type="button" class="tw-btn tw-btn-sm tw-btn-danger tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1 phone:!tw-float-none" id="cancel_sale_button"
                         hx-post="<?php echo rpos_url('sales/cancel'); ?>" hx-confirm="<?php echo rpos_t('sales_confirm_cancel_sale'); ?>"><span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_t('sales_cancel_sale'); ?></button>

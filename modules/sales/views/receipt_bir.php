@@ -148,11 +148,18 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
     &nbsp;
     <div style="text-align:center;">THANK YOU FOR CHOOSING US, PLEASE COME AGAIN!</div>
 
+    <?php
+    // the buyer's blanks; a special-discount sale's own buyer fills its name, TIN and ID, named for its code (#85)
+    $buyer = $r['buyer'] ?? null;
+    $blanks = $buyer === null
+        ? [['Customer', ''], ['Address', ''], ['TIN', ''], ['SC ID No', ''], ['Signature', '']]
+        : [['Customer', (string) $buyer['name']], ['Address', ''], ['TIN', (string) $buyer['tin']], [rtrim((string) $buyer['id_label'], '.'), (string) $buyer['id_number']], ['Signature', '']];
+    ?>
     <table style="width:100%;" class="rpos-bir-blanks">
-        <?php foreach (['Customer', 'Address', 'TIN', 'SC ID No', 'Signature'] as $blank) : ?>
+        <?php foreach ($blanks as [$blank, $filled]) : ?>
             <tr>
                 <td style="width:10%;"><?php echo $blank; ?>: </td>
-                <td style="width:90%;border-bottom: 1px solid black;"></td>
+                <td style="width:90%;border-bottom: 1px solid black;"><?php echo rpos_e($filled); ?></td>
             </tr>
         <?php endforeach; ?>
     </table>

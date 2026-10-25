@@ -4,6 +4,7 @@ require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_store.php';
 require_once __DIR__ . '/Bir_period.php';
 
 use Radiance\Money;
+use Radiance\Pos\DiscountBuyer;
 use Radiance\Pos\Num;
 use Radiance\Pos\Shop;
 use Radiance\Pos\SqliteStore;
@@ -11,8 +12,9 @@ use Radiance\Pos\SqliteStore;
 /**
  * The sales side of the BIR forms (owner, 2026-10-25: "add BIR Forms", "POS books BIR asks for", "Tax return
  * worksheets"; #74), worked out from the saved sales: the BIR Sales Summary Report (RMO 24-2023 Annex E-1), the X and
- * Z readings (Annexes D-1, D-2), the Senior Citizen and PWD sales books (E-2, E-3) and the sales lines of the 2550Q
- * and 2551Q worksheets. Nothing is stored; every figure is read again from the sales, so an edited sale shows at once.
+ * Z readings (Annexes D-1, D-2), the Senior Citizen, PWD, National Athletes and Coaches and Solo Parent sales books
+ * (E-2 to E-5) and the sales lines of the 2550Q and 2551Q worksheets. Nothing is stored; every figure is read again
+ * from the sales, so an edited sale shows at once.
  *
  * What counts (as reports/Summary_payments and the cash-up): POS and invoice sales, and returns. A completed sale is a
  * SALE; a canceled (deleted) POS or invoice sale is a VOID of the day it was rung (its cancellation time is not kept);
@@ -24,15 +26,17 @@ use Radiance\Pos\SqliteStore;
  *   discount    the lines' discounts (each rounded as the register rounds it, Cart::item_discount)
  *   vat         the VAT the receipt charged: its tax rows at a rate above 0 (Sales_print::bir, DECISIONS Q5)
  *   vatable / exempt / zero    the receipt's VAT block: VATable sales net of VAT, lines with no tax (and every line
- *               of an SC/PWD VAT-exempt sale), lines taxed at 0%
- *   exempt_vat  an SC/PWD VAT-exempt sale (an SC or PWD customer, no tax rows): the VAT its prices lost, the receipt's
- *               "VAT Exemption" line (Sales_print::bir)
+ *               of an SC/PWD/Solo Parent VAT-exempt sale), lines taxed at 0%
+ *   exempt_vat  a VAT-exempt sale (an SC, PWD or Solo Parent buyer, no tax rows): the VAT its prices lost, the
+ *               receipt's "VAT Exemption" line (Sales_print::bir); an NAAC sale keeps its VAT (RR 13-2020)
  *   disc_vat    the VAT inside the discounts when prices include VAT (a discount of 11.20 on a 112.00 price holds 1.20)
  *   gross       the VAT-inclusive shelf value: base + exempt_vat + the VAT added on top of prices that exclude it
  *   disc_ex     the discount net of the VAT inside it (discount - disc_vat), so that
  *               gross - disc_ex - (vat + disc_vat + exempt_vat) = vatable + exempt + zero (net sales)
- * An SC/PWD sale is one whose customer is SC or PWD (customers.discount_code, as it is now: the sale itself does not
- * keep it). Accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the file
+ * A special-discount sale (SC, PWD, NAAC, Solo Parent) is one with a buyer record (rpos_discount_buyers, #85: the
+ * code, ID number, name and TIN the cashier confirmed, kept since migrations/0009); a sale from before that, without
+ * one, is one whose customer has the code now (customers.discount_code: the sale itself did not keep it), with no ID
+ * number. Accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the file
  * (see days()), never kept as machine counters.
  * Needs modules/db Db (pdo() for reading large ranges row by row).
  */
@@ -92,6 +96,7 @@ final class Bir_sales
         $sql = 'SELECT s.sale_id, s.sale_time, s.sale_status, s.sale_type, s.employee_id, s.customer_id, s.invoice_number,
                        c.discount_code, c.tax_id AS customer_tin, cp.first_name AS c_first, cp.last_name AS c_last,
                        ep.first_name AS e_first, ep.last_name AS e_last,
+                       b.code AS b_code, b.id_number AS b_id, b.name AS b_name, b.tin AS b_tin, b.child_name AS b_child, b.child_birth_date AS b_child_birth,
                        i.item_id, i.line, i.quantity_purchased AS q, i.item_unit_price AS p, i.discount AS d, i.discount_type AS dt, i.item_location AS loc,
                        t.n AS tax_n, t.taxed AS tax_taxed, t.inc AS tax_inc, t.exc AS tax_exc
                 FROM {sales} s
@@ -106,6 +111,7 @@ final class Bir_sales
                 LEFT JOIN {customers} c ON c.person_id = s.customer_id
                 LEFT JOIN {people} cp ON cp.person_id = s.customer_id
                 LEFT JOIN {people} ep ON ep.person_id = s.employee_id
+                LEFT JOIN {rpos_discount_buyers} b ON b.sale_id = s.sale_id
                 WHERE s.sale_time >= :from AND s.sale_time < :to AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1, 4)
                   AND NOT (s.sale_status = 2 AND s.sale_type = 4)
                 ORDER BY s.sale_time, s.sale_id, i.line';
@@ -122,12 +128,17 @@ final class Bir_sales
         return $sales;
     }
 
-    /** A sale's header as the first of its line rows gives it */
+    /**
+     * A sale's header as the first of its line rows gives it; the buyer from the sale's record, else (a sale from
+     * before the records) the customer as they are now, with no ID number
+     */
     private function start(array $row): array
     {
-        $code = strtoupper(trim((string) ($row['discount_code'] ?? '')));
+        $recorded = $row['b_code'] !== null;
+        $code = DiscountBuyer::code($recorded ? (string) $row['b_code'] : ($row['discount_code'] ?? null));
         $status = (int) $row['sale_status'];
         $type = (int) $row['sale_type'];
+        $customer = $row['customer_id'] !== null ? trim($row['c_first'] . ' ' . $row['c_last']) : '';
 
         return [
             'id' => (int) $row['sale_id'],
@@ -139,9 +150,15 @@ final class Bir_sales
             'employee_id' => (int) $row['employee_id'],
             'cashier' => trim($row['e_first'] . ' ' . $row['e_last']),
             'customer_id' => $row['customer_id'] !== null ? (int) $row['customer_id'] : null,
-            'customer' => $row['customer_id'] !== null ? trim($row['c_first'] . ' ' . $row['c_last']) : '',
+            'customer' => $customer,
             'customer_tin' => trim((string) ($row['customer_tin'] ?? '')),
-            'code' => in_array($code, ['SC', 'PWD'], true) ? $code : '',
+            'code' => $code,
+            'recorded' => $recorded,
+            'buyer' => $recorded ? (string) $row['b_name'] : $customer,
+            'buyer_id' => $recorded ? (string) $row['b_id'] : null,
+            'buyer_tin' => $recorded ? (string) $row['b_tin'] : trim((string) ($row['customer_tin'] ?? '')),
+            'child' => $recorded ? (string) $row['b_child'] : '',
+            'child_birth' => $recorded ? (string) $row['b_child_birth'] : '',
             'location' => (int) $row['loc'],
             // working sums: scale 5 (quantity thousandths x price centavos) unless named _c (centavos)
             'base5' => 0, 'disc_c' => 0, 'none5' => 0, 'zero5' => 0, 'disc_vat5' => 0,
@@ -161,12 +178,13 @@ final class Bir_sales
         $sale['disc_c'] += $disc;
         $sale['lines']++;
         if ($disc !== 0) {
-            // the SC/PWD books' 5% (basic necessities) and 20% columns: by the line's own percent
-            if ($percent && $d === 500) {
+            // the SC/PWD books' 5% (basic necessities) and 20% columns: by the line's own percent; a line not at the
+            // buyer's own percent (20%, Solo Parent 10%) is remarked in the books
+            if ($percent && $d === 500 && $sale['code'] !== 'SP') {
                 $sale['disc5_c'] += $disc;
             } else {
                 $sale['disc20_c'] += $disc;
-                $sale['odd_discount'] = $sale['odd_discount'] || !$percent || $d !== 2000;
+                $sale['odd_discount'] = $sale['odd_discount'] || !$percent || $d !== (DiscountBuyer::PERCENT[$sale['code']] ?? 2000);
             }
         }
         if ($row['tax_n'] === null || (int) $row['tax_n'] === 0) {
@@ -188,7 +206,8 @@ final class Bir_sales
         $exc_vat = Money::round_div($tax['exc_amount'] ?? 0, 100);
         $base = Money::round_div($sale['base5'], 1000);
         $exempt_vat = 0;
-        if ($sale['code'] !== '' && ($tax['n'] ?? 0) === 0 && $sale['kind'] !== self::RETURN) {
+        $exempt_sale = DiscountBuyer::vat_exempt($sale['code']) && ($tax['n'] ?? 0) === 0;
+        if ($exempt_sale && $sale['kind'] !== self::RETURN) {
             $exempt_vat = $this->exemption($sale['id'], $sale['customer_id']);
         }
         $disc_vat = Money::round_div($sale['disc_vat5'], 1000);
@@ -197,7 +216,8 @@ final class Bir_sales
             'number' => $sale['number'], 'invoice_number' => $sale['invoice_number'],
             'employee_id' => $sale['employee_id'], 'cashier' => $sale['cashier'],
             'customer_id' => $sale['customer_id'], 'customer' => $sale['customer'], 'customer_tin' => $sale['customer_tin'],
-            'code' => $sale['code'], 'location' => $sale['location'],
+            'code' => $sale['code'], 'recorded' => $sale['recorded'], 'buyer' => $sale['buyer'], 'buyer_id' => $sale['buyer_id'],
+            'buyer_tin' => $sale['buyer_tin'], 'child' => $sale['child'], 'child_birth' => $sale['child_birth'], 'location' => $sale['location'],
             'base' => $base,
             'discount' => $sale['disc_c'],
             'disc20' => $sale['disc20_c'],
@@ -207,7 +227,7 @@ final class Bir_sales
             'vatable' => Money::round_div($tax['inc_basis'] ?? 0, 100) - $inc_vat + Money::round_div($tax['exc_basis'] ?? 0, 100),
             'exempt' => Money::round_div($sale['none5'], 1000),
             'zero' => Money::round_div($sale['zero5'], 1000),
-            'exempt_sale' => $sale['code'] !== '' && ($tax['n'] ?? 0) === 0,
+            'exempt_sale' => $exempt_sale,
             'exempt_vat' => $exempt_vat,
             'disc_vat' => $disc_vat,
             'gross' => $base + $exc_vat + $exempt_vat,
@@ -239,8 +259,9 @@ final class Bir_sales
      * One row per day with transactions (sales, voids or returns), $from..$to, in Annex E-1's columns (centavos;
      * null = BIR asks for it, radiance-pos does not record it):
      *   beg_si / end_si, acc_end [4], acc_beg [5], manual (Sales Issued w/ Manual SI/OR: null), gross [6], vatable [7],
-     *   vat [8] (VAT before adjustments), exempt [9], zero [10], sc_disc [11], pwd_disc [12], naac_disc / sp_disc
-     *   (null), other_disc [13], returns [14], voids [15], deductions [16], sc_vat [17], pwd_vat [18], other_vat [19],
+     *   vat [8] (VAT before adjustments), exempt [9], zero [10], sc_disc [11], pwd_disc [12], naac_disc, sp_disc,
+     *   other_disc [13], returns [14], voids [15], deductions [16], sc_vat [17], pwd_vat [18], other_vat [19] (also the
+     *   VAT of the NAAC and Solo Parent discounts and exemptions: E-1 has no column of their own),
      *   return_vat [20], others_vat [21], vat_adjustment [22], vat_payable [23], net [24], overrun / income [25]/[26]
      *   (null: BIR does not define them), reset [27], z [28], beg_void / end_void, beg_return / end_return, residual
      * The grand total and the Z-counter start from the whole history before $from (accumulated()).
@@ -273,9 +294,9 @@ final class Bir_sales
     /** The E-1 columns of one day's sales (days()), without the history columns */
     public static function day_row(string $day, array $sales): array
     {
-        $r = ['day' => $day, 'gross' => 0, 'vatable' => 0, 'vat' => 0, 'exempt' => 0, 'zero' => 0, 'sc_disc' => 0, 'pwd_disc' => 0, 'other_disc' => 0,
-            'returns' => 0, 'voids' => 0, 'sc_vat' => 0, 'pwd_vat' => 0, 'other_vat' => 0, 'return_vat' => 0, 'others_vat' => 0,
-            'manual' => null, 'naac_disc' => null, 'sp_disc' => null, 'overrun' => null, 'income' => null,
+        $r = ['day' => $day, 'gross' => 0, 'vatable' => 0, 'vat' => 0, 'exempt' => 0, 'zero' => 0, 'sc_disc' => 0, 'pwd_disc' => 0, 'naac_disc' => 0, 'sp_disc' => 0,
+            'other_disc' => 0, 'returns' => 0, 'voids' => 0, 'sc_vat' => 0, 'pwd_vat' => 0, 'other_vat' => 0, 'return_vat' => 0, 'others_vat' => 0,
+            'manual' => null, 'overrun' => null, 'income' => null,
             'beg_si' => null, 'end_si' => null, 'beg_void' => null, 'end_void' => null, 'beg_return' => null, 'end_return' => null,
             'sales' => 0, 'void_count' => 0, 'return_count' => 0];
         $first = static function (?array $cur, array $sale, bool $last): array {
@@ -317,10 +338,13 @@ final class Bir_sales
             $key = match ($s['code']) {
                 'SC' => 'sc',
                 'PWD' => 'pwd',
+                'NAAC' => 'naac',
+                'SP' => 'sp',
                 default => 'other',
             };
             $r[$key . '_disc'] += $s['disc_ex'];
-            $r[$key . '_vat'] += $s['disc_vat'] + $s['exempt_vat'];
+            // E-1's Adjustment on VAT has SC [17], PWD [18] and Others [19]: the NAAC and Solo Parent VAT goes to Others
+            $r[in_array($key, ['sc', 'pwd'], true) ? $key . '_vat' : 'other_vat'] += $s['disc_vat'] + $s['exempt_vat'];
         }
         $r['beg_si'] = $si[0]['number'] ?? null;
         $r['end_si'] = $si[1]['number'] ?? null;
@@ -328,7 +352,7 @@ final class Bir_sales
         $r['end_void'] = $void[1]['number'] ?? null;
         $r['beg_return'] = $ret[0]['number'] ?? null;
         $r['end_return'] = $ret[1]['number'] ?? null;
-        $r['deductions'] = $r['sc_disc'] + $r['pwd_disc'] + $r['other_disc'] + $r['returns'] + $r['voids'];
+        $r['deductions'] = $r['sc_disc'] + $r['pwd_disc'] + $r['naac_disc'] + $r['sp_disc'] + $r['other_disc'] + $r['returns'] + $r['voids'];
         $r['vat_adjustment'] = $r['sc_vat'] + $r['pwd_vat'] + $r['other_vat'] + $r['return_vat'] + $r['others_vat'];
         $r['vat_payable'] = $r['vat'] - $r['vat_adjustment'];
         $r['net'] = $r['gross'] - $r['deductions'] - $r['vat'];
@@ -341,7 +365,8 @@ final class Bir_sales
     /**
      * The history before $from: [accumulated grand total sales (gross, centavos), Z-counter (days with transactions)].
      * Read in SQL with the same rounding as sales() (each sale's base rounded once, the VAT added on top per sale),
-     * plus the VAT exemption of the SC/PWD VAT-exempt sales among them.
+     * plus the VAT exemption of the VAT-exempt sales among them (SC, PWD, Solo Parent: the sale's record, else the
+     * customer's code now).
      * @return array{0: int, 1: int}
      */
     public function accumulated(string $from, ?int $location = null): array
@@ -365,9 +390,12 @@ final class Bir_sales
             $params
         );
         $exemption = 0;
+        $exempt_codes = "'" . implode("', '", DiscountBuyer::VAT_EXEMPT) . "'";
         foreach ($this->db->select(
-            "SELECT s.sale_id, s.customer_id FROM {sales} s JOIN {customers} c ON c.person_id = s.customer_id
-             WHERE $where AND UPPER(TRIM(c.discount_code)) IN ('SC', 'PWD')
+            "SELECT s.sale_id, s.customer_id FROM {sales} s
+             LEFT JOIN {rpos_discount_buyers} b ON b.sale_id = s.sale_id
+             LEFT JOIN {customers} c ON c.person_id = s.customer_id
+             WHERE $where AND COALESCE(b.code, UPPER(TRIM(c.discount_code))) IN ($exempt_codes)
                AND NOT EXISTS (SELECT 1 FROM {sales_taxes} st WHERE st.sale_id = s.sale_id)
                AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)",
             $params

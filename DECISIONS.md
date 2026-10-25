@@ -29,6 +29,7 @@ added here with the owner's answer before it ships.
 | 2026-10-25 | **The order is emailed to the supplier's email** in the customer email's design and sender (Settings > Email, the logo's brand colour, #79), with **Preview email** as on the sales receipt. Each email is recorded on the order: when, to which address, by whom and how many times; an open order becomes sent. The email lists each item, its quantity, the cost of one, the line amounts and the total. Because it shows costs, Email and Preview are offered only with `receivings_change_price`, the same grant as the Receivings screen's Cost column (C-111). A supplier without an email, or a shop whose email is not set up, is said plainly on the order's page, with a link to add the email or open Settings. **For the owner:** should someone without the cost grant be able to email an order, without its prices? | "but make it not for email receipt. can email suppliers for orders." |
 | 2026-10-25 | **Start from low stock: the suggested quantity** (#78) is Radiance Store's "hybrid" ordering rule (store-react and store `app/Support/Inventory/InventoryOrderingService.php`), with two changes. First, the owner's two settings (Settings > General: **lead time, default 7 days**, Store's `ordering_lead_time_days`; **days of cover, default 14**, store-loco's `REVIEW_DAYS`) take the place of Store's safety-stock percent. Second, **what is already on order is taken off**: store-loco's comment says it does this, but its code does not. The rule: a day's sales = units sold at the location over the last **30, 60 or 90 days** (30 is Store's), counting completed sales less returns; needed = a day's sales × (lead time + cover); target = the larger of needed and the reorder level; order = target − in stock − on order, **never below 0**, rounded up to whole packs of the item's pack size, as Store rounds. Stock below 0 counts as 0, so an item that does not sell is not ordered just to fix a count. Every line says why in plain words ("sold 42 in 30 days, 29.4 needed for 7 + 14 days, 9 in stock, 0 on order → order 21"). The figures are kept with the order line, so the reason reads the same later, in either language. Lines are grouped by **the item's supplier, else the supplier it was last received from**, else "No supplier yet" with a supplier to choose. One supplier can also be chosen for everything. Create makes one order per supplier. Lead time and cover can be changed for one run on the screen. **For the owner:** an item exactly at its reorder level with no sales gets 0 (Store's rule): should ordering lift it above the level? Should packs round up as Store does, or should a part pack be allowed? | "Start from Low stock", "just like store. pls use historical data in-order to help our clients generate smart order no overstock no understock." |
 | 2026-10-25 | **BIR forms in Reports** (#74): a BIR card on the Reports page with the BIR Sales Summary Report (RMO 24-2023 Annex E-1), the Senior Citizen and PWD sales books (E-2, E-3; NAAC and Solo Parent say what is not recorded), the X-Reading per cashier and the Z-Reading per day (D-1, D-2), the 2550Q and 2551Q worksheets, BIR Form 2307 for suppliers (the shop as payor) and the annual inventory list (RMC 8-2023 Annex A). Each has a screen, a print view (A4, BIR's layout and header lines) and a CSV in BIR's column order. A form needs the grant of what it reads: reports_sales (sales forms), reports_receivings (2307; the 2550Q's purchases), reports_inventory (inventory list). Worked out from the saved sales and receivings every time; nothing stored, no money figure or report changed, no change to the receipt, VAT, selling or day close. New data, additive: migrations/0006 (rpos_bir_suppliers) with its fields on the supplier form, and the bir_* settings in Configuration > Tax. How each figure is worked out: "BIR forms" below. | owner: "add BIR Forms" -> "POS books BIR asks for", "Tax return worksheets", "2307 for suppliers", "Everything that may help" |
+| 2026-10-25 | **The special-discount buyer is kept with the sale; NAAC and Solo Parent codes** (#85). The customer's discount code offers SC, PWD, **NAAC** (National Athletes and Coaches, 20%) and **SP** (Solo Parent, 10%); each puts its own percent in the read-only discount box, as SC/PWD's 20% always did (core/Pos/DiscountBuyer). At the register such a customer shows the buyer's **ID number** (named as BIR's invoice names it: SC ID No., PWD ID No., PNSTM ID No., Solo Parent ID No.), **name** and **TIN** under the customer, prefilled from the customer (the ID from their last completed sale with the same code; a Solo Parent also gets the child's name and birth date, Annex E-5). **A sale or invoice is refused without the ID number** ("the discount is given only on seeing the ID"; BIR disallows the discount without it). The completed sale keeps code, ID, name and TIN in its own transaction (migrations/0009: new tables only, the OSPOS tables untouched, nothing copied back to OSPOS). Quotes, work orders and suspended sales keep nothing until completed. **Returns are never refused for a missing ID** (a return gives a discount back): a return by receipt carries the sale's buyer, so the book's return line names the same person under the sale's code; any other return keeps one only when an ID is typed. Every receipt and the A4 invoice print "SC ID No.: 12345" under the customer; the BIR receipt fills its Customer, TIN and ID blanks. Daily Sales' Update dialog corrects a typo (stamped with who and when), never removes the record. The BIR books, E-1, the Z-Reading and the 2551Q read the record, else (a sale from before) the customer's code today, with no ID. Old sales are not rewritten. **For the owner:** (1) NAAC is **not VAT-exempt** (RR 13-2020: "Purchases by national athletes and coaches are not VAT-exempt"), so the VAT-exemption setting covers SC, PWD and Solo Parent, not NAAC; (2) RR 13-2020's own NAAC formula takes 20% off the VAT-exclusive price and adds the full price's VAT back (₱1,120 → ₱920), while the register takes a plain 20% off the shelf price (₱896, VAT inside): which should NAAC sales use? (3) Medal of Valor: RR 7-2024 asks for a MOV ID on the invoice, but RMO 24-2023 has no MOV book and its discount was not researched: add it? (4) should a Solo Parent sale also be refused without the child's name? | "do all that" to "Record each SC/PWD buyer's ID number, name and TIN per sale? Add NAAC and Solo Parent discount codes?" |
 
 ## BIR forms (#74): how the figures are worked out (INTERPRETATION, for the owner and the shop's accountant to confirm)
 BIR's own samples do not add up (the research spec, 1.3 / 1.4), so radiance-pos defines the arithmetic here; each point
@@ -40,14 +41,18 @@ is one place in modules/reports/bir to change if the owner, an accountant or the
   series exists).
 - **Each sale** (centavos, Bir_sales): its VAT block is the BIR receipt's (Sales_print::bir: VATable, VAT-exempt,
   zero-rated, VAT from the sale's tax rows; tested sale by sale). Gross = the shelf value VAT included (quantity x
-  price before discounts, plus the VAT an SC/PWD exemption took off, plus VAT added on top where prices exclude it).
-  Every discount is reported net of the VAT inside it, and that VAT goes to the matching "Adjustment on VAT" column
-  (SC [17], PWD [18], others [19] = Z's "REG.Disc. TRANS"), so gross - discounts - VAT = VATable + exempt + zero-rated.
+  price before discounts, plus the VAT an SC/PWD/Solo Parent exemption took off, plus VAT added on top where prices
+  exclude it). Every discount is reported net of the VAT inside it, and that VAT goes to the matching "Adjustment on VAT"
+  column (SC [17], PWD [18], others [19] = Z's "REG.Disc. TRANS"; NAAC and Solo Parent go to [19], E-1 has no column of
+  their own), so gross - discounts - VAT = VATable + exempt + zero-rated. Whose sale it was (SC, PWD, NAAC, Solo
+  Parent): the buyer record the sale keeps (#85), else, for a sale from before, the customer's code today.
 - **E-1 columns**: [8] VAT Amount = VAT before adjustments (charged + inside discounts + removed by exemptions + on
   voids); [14] Returns and [15] Voids net of their VAT, their VAT in [20] and [21]; 22 = 17+18+19+20+21, **23 = 8 - 22**
   (BIR prints "8-19"), 24 = 6-16-8. [23] VAT Payable is then exactly the VAT the standing receipts charged less the
-  VAT returned. Sales on manual invoices, NAAC and Solo Parent discounts are not recorded ("—"); BIR defines neither
-  Sales Overrun/Overflow nor Total Income ("—"). Only days with sales, voids or returns have a row.
+  VAT returned. NAAC and Solo Parent discounts have their own columns (net of the VAT inside them, as SC and PWD) and
+  count in [16] Total Deductions, and on the Z-Reading's DISCOUNT SUMMARY and Less Discount (#85). Sales on manual
+  invoices are not recorded ("—"); BIR defines neither Sales Overrun/Overflow nor Total Income ("—"). Only days with
+  sales, voids or returns have a row.
 - **Grand total, reset counter, Z-counter** (the readings and E-1): computed from the history in the shop's file, never
   kept by a machine. Accumulated sales = the running total of Gross from the first sale in the file (so before the
   shop's move to radiance-pos only if its OSPOS history was copied); the reset counter = how many times that total
@@ -58,17 +63,27 @@ is one place in modules/reports/bir to change if the owner, an accountant or the
   come from the day's cash-ups (the cashier's own on an X); SHORT/OVER = the saved drawer count - what the cash-up's own
   arithmetic expects (opening + in/out + cash payments - cash expenses; cards; checks); without a cash-up "—". Cash-ups
   are shop-wide, so a reading for one stock location shows no drawer.
-- **SC / PWD books**: an SC/PWD sale is a sale to a customer marked SC or PWD today (the sale does not keep the code). A
-  sale with no tax rows was VAT-exempt ([6] = the VAT removed, [7] = [5] - [6], [9] = [7] - [8]); one with VAT charged
-  (the default, sc_pwd_vat_exempt off) shows the VAT inside its price, 0.00 exempt and a remark. Discount 5% / 20% by
-  the line's own percent. The ID number is not recorded (empty); the TIN is the customer's Tax Id.
+- **Special sales books** (#85): a sale is in the book of the code its buyer record keeps (SC, PWD, NAAC, Solo Parent),
+  with the name, ID number and TIN the cashier confirmed; a sale from before the records is in the book of the
+  customer's code today, with no ID number ("—") and the customer's name and Tax Id. Voids are left out; a return is
+  listed with a remark (a return by receipt under the sale's own buyer). SC, PWD and Solo Parent books: a sale with no
+  tax rows was VAT-exempt ([6] = the VAT removed, [7] = [5] - [6], [9] = [7] - [8]); one with VAT charged (the exemption
+  setting off) shows the VAT inside its price, 0.00 exempt and a remark. Discount 5% / 20% by the line's own percent
+  (SC/PWD), one Discount column (NAAC, Solo Parent); a line not at the code's percent (20%, Solo Parent 10%) is
+  remarked. NAAC (Annex E-4, BIR's own numbering without [6] or [7]): the sale keeps its VAT, so [5] Gross
+  Sales/Receipts = the shelf value with its VAT, [8] Sales Discount = the discount as rung, [9] Net Sales = [5] - [8] =
+  what the buyer paid. Solo Parent (Annex E-5): BIR's template has no VAT columns, so VAT Amount and VAT Exempt Sales are
+  radiance-pos's own, unnumbered, as in E-2; the child's name and birth date are the sale's, Age of child in whole years
+  on the sale's day.
 - **2550Q**: 31A = the quarter's VATable sales after discounts and returns; 31B = 12% of 31A as the form computes it
   (the receipts' own VAT is shown beside it). Purchases come from receivings at COST (packs x pack size x cost, less
   discounts): from a VAT-registered supplier (Suppliers' BIR fields) the cost is taken as VAT-inclusive, each receiving
   split 100/112 into 44A and 12/112 into 44B; a non-VAT supplier's go to 48A; no supplier or no VAT registration set:
   listed as not classified, left out. Item 53 is a suggestion (the exempt share of sales x all input tax). Lines the POS
   cannot know are marked "Type it in eBIRForms" and count as 0 in the calculated lines.
-- **2551Q**: Taxable Amount = what the customers owed after every discount on the receipt (SC/PWD discounts come off)
+- **2551Q**: Taxable Amount = what the customers owed after every discount on the receipt (SC, PWD and Solo Parent
+  discounts come off; an NAAC sale's discount is added back: "shall be included for purposes of computing the three
+  percent (3%) Percentage Tax", RR 13-2020)
   less returns; the rate by the sale's date: 1% from July 1, 2020 to June 30, 2023, 3% otherwise (ATC PT010).
 - **2307**: per supplier per quarter from receivings on or after "Withholding since" (Configuration > Tax). The income
   payment is the receiving's cost net of VAT for a VAT-registered supplier, the whole cost otherwise (RR 2-98 not read);
@@ -99,7 +114,8 @@ the same; the fixtures are recorded from fb1918e:
 let them be just charge still the clients will be mad... make it a checkbox a user can enable"). The shop
 setting `sc_pwd_vat_exempt` (Settings > Buwis, off) makes an SC/PWD sale VAT-exempt the BIR way: each price
 loses the VAT inside it, then the 20% comes off (112.00 -> 100.00 -> 80.00). A return by receipt keeps the
-VAT-free price. SC/PWD is Radiance's own feature; upstream OSPOS has none.
+VAT-free price. SC/PWD is Radiance's own feature; upstream OSPOS has none. (#85) The same setting exempts Solo
+Parent sales (10%); NAAC sales (20%) always keep their VAT (RR 13-2020).
 
 ## Provisional answers to the register's open questions (CUSTOMIZATIONS.md)
 The owner said "proceed until finished" (2026-10-21) while these were still open. The build follows the

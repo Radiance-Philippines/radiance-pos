@@ -1,5 +1,6 @@
 <?php
 
+use Radiance\Pos\DiscountBuyer;
 use Radiance\Pos\Num;
 use Radiance\Pos\Payment;
 use Radiance\Pos\SaveRows;
@@ -30,6 +31,10 @@ use Radiance\Pos\Takings;
  *   - a sale whose customer changes takes its reward points with it (OSPOS left them on the old customer, and a
  *     later re-save took them from the new one);
  *   - everything (sale, payments, stock dates, points) is written in one transaction.
+ * A special-discount sale's buyer (SC, PWD, NAAC, Solo Parent; #85) is shown and can be corrected (a typo in the ID
+ * number, the name or the TIN), never removed: an emptied ID number or name is refused. The correction is stamped
+ * (corrected_at, corrected_by) and the customer's remembered ID follows a corrected ID. A sale without a record (one
+ * from before) gets none here: old sales are not rewritten.
  * Delete (sales_delete): the sale becomes canceled; a completed sale gives its stock back ("Deleting sale n"), as
  * OSPOS (SaveRows::delete_sale). Gift card and reward point payments stay as OSPOS leaves them (charged): a
  * restored sale then completed again gives them back and takes them anew, once.
@@ -77,6 +82,11 @@ final class Sales_edit
         $customer = $sale['customer_id'] !== null ? $this->db->row('SELECT p.first_name, p.last_name, p.email FROM {people} p JOIN {customers} c ON c.person_id = p.person_id WHERE p.person_id = :id', ['id' => (int) $sale['customer_id']]) : null;
         $employee = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => (int) $sale['employee_id']]);
 
+        $buyer = $this->store->discount_buyer($sale_id);
+        if ($buyer !== null) {
+            $buyer['id_label'] = DiscountBuyer::id_label((string) $buyer['code']);
+        }
+
         return [
             'sale' => $sale,
             'info' => $info,
@@ -85,6 +95,7 @@ final class Sales_edit
             'customer_name' => $name($customer),
             'customer_email' => (string) ($customer['email'] ?? ''),
             'employee_name' => $name($employee),
+            'buyer' => $buyer,
         ];
     }
 
@@ -187,8 +198,12 @@ final class Sales_edit
             }
         }
 
+        [$buyer, $buyer_errors] = $this->buyer_plan($sale_id, $post);
+        $errors = array_merge($errors, $buyer_errors);
+
         return [
             'errors' => $errors,
+            'buyer' => $buyer,
             'sale' => [
                 'sale_time' => $date === false ? (string) $sale['sale_time'] : $date->format('Y-m-d H:i:s'),
                 'customer_id' => $customer_id === '' ? null : (int) $customer_id,
@@ -219,7 +234,69 @@ final class Sales_edit
                     $this->store->insert('sales_payments', $row + ['sale_id' => $sale_id, 'employee_id' => $employee_id, 'payment_time' => $now, 'reference_code' => '']);
                 }
             }
+            if (($plan['buyer'] ?? null) !== null) {
+                $this->correct_buyer($sale_id, $old_customer, $plan['buyer'], $employee_id, $now);
+            }
         });
+    }
+
+    /**
+     * The buyer fields of the dialog checked against the sale's record: [the corrected fields (null: nothing
+     * changed, or the sale has no record), errors]. The ID number and the name may not be emptied; a value longer than
+     * its field is refused (never cut); a child's birth date that is not a date keeps the stored one.
+     * @return array{0: array<string, string>|null, 1: list<array>}
+     */
+    private function buyer_plan(int $sale_id, array $post): array
+    {
+        $record = $this->store->discount_buyer($sale_id);
+        if ($record === null || !array_key_exists('buyer_id_number', $post)) {
+            return [null, []];
+        }
+        $label = DiscountBuyer::id_label((string) $record['code']);
+        $errors = [];
+        $new = [];
+        foreach (['id_number' => DiscountBuyer::ID_MAX, 'name' => DiscountBuyer::NAME_MAX, 'tin' => DiscountBuyer::TIN_MAX, 'child_name' => DiscountBuyer::NAME_MAX] as $field => $max) {
+            $text = DiscountBuyer::text($post['buyer_' . $field] ?? (string) $record[$field], $max);
+            if ($text === null) {
+                $errors[] = ['rpos_sales_buyer_too_long'];
+                $text = (string) $record[$field];
+            }
+            $new[$field] = $text;
+        }
+        $new['child_birth_date'] = DiscountBuyer::date($post['buyer_child_birth_date'] ?? (string) $record['child_birth_date']) ?? (string) $record['child_birth_date'];
+        if ((string) $record['code'] !== 'SP') {
+            $new['child_name'] = (string) $record['child_name'];
+            $new['child_birth_date'] = (string) $record['child_birth_date'];
+        }
+        if ($new['id_number'] === '') {
+            $errors[] = ['rpos_sales_buyer_id_empty', $label];
+        }
+        if ($new['name'] === '') {
+            $errors[] = ['rpos_sales_buyer_name_empty'];
+        }
+        $changed = false;
+        foreach ($new as $field => $value) {
+            $changed = $changed || $value !== (string) $record[$field];
+        }
+
+        return [$changed && $errors === [] ? $new : null, $errors];
+    }
+
+    /** The record corrected (stamped with who and when), and the customer's remembered ID if it was the one corrected */
+    private function correct_buyer(int $sale_id, ?int $customer_id, array $new, int $employee_id, string $now): void
+    {
+        $record = $this->store->discount_buyer($sale_id);
+        $this->db->exec(
+            'UPDATE {rpos_discount_buyers} SET id_number = :id_number, name = :name, tin = :tin, child_name = :child_name, child_birth_date = :child_birth_date,
+                corrected_at = :now, corrected_by = :employee WHERE sale_id = :sale',
+            $new + ['now' => $now, 'employee' => $employee_id, 'sale' => $sale_id]
+        );
+        if ($customer_id !== null && $record !== null && $new['id_number'] !== (string) $record['id_number']) {
+            $this->db->exec(
+                'UPDATE {rpos_discount_buyer_ids} SET id_number = :id_number, updated_at = :now WHERE person_id = :person AND code = :code AND id_number = :old',
+                ['id_number' => $new['id_number'], 'now' => $now, 'person' => $customer_id, 'code' => (string) $record['code'], 'old' => (string) $record['id_number']]
+            );
+        }
     }
 
     /** The points a sale earned and used go from its old customer to the new one (none: they are simply taken off) */

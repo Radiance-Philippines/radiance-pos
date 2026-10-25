@@ -11,8 +11,10 @@ use RposConfig\Rules;
  * The BIR forms (#74; modules/reports/bir) on a real shop file: the catalogue test shop (VAT 12% inside the prices,
  * destination tax, tests/TaxesStoreTest.php) with sales rung through the money engine, so every tax row is the one a
  * cashier's sale writes. Day 1 holds one of each kind: a plain VAT sale, a sale with a 10% line discount plus a
- * VAT-exempt and a zero-rated item, an SC sale with VAT charged (the default), a PWD sale with Settings' SC/PWD
- * VAT exemption on, a sale canceled afterwards (a void) and a return; day 2 one more sale. Checked: each sale's VAT
+ * VAT-exempt and a zero-rated item, an SC sale with VAT charged (the default) from before the buyer records (#85: its
+ * record taken away, so the books fall back to the customer's code), a PWD sale with Settings' SC/PWD VAT exemption
+ * on and its buyer record, a sale canceled afterwards (a void) and a return; day 2 one more sale (the NAAC and Solo
+ * Parent books ring their own). Checked: each sale's VAT
  * block equals the BIR receipt's (Sales_print::bir), the E-1 day's columns worked out by hand, the history (grand
  * total, Z-counter), the Z-Reading's drawer from a cash-up, the SC/PWD books, the 2550Q / 2551Q lines, the 2307 per
  * supplier and month, the inventory list as of a day, the CSV files' column order, and who may open what.
@@ -73,9 +75,10 @@ final class BirFormsTest extends TestCase
         // day 1 (2026-07-01)
         $this->ids['plain'] = $this->ring('2026-07-01 10:00:00', [['12', '1']]);
         $this->ids['mixed'] = $this->ring('2026-07-01 11:00:00', [['12', '1', '10'], ['10', '1'], ['11', '1']]);
-        $this->ids['sc'] = $this->ring('2026-07-01 12:00:00', [['12', '1']], '30');
+        $this->ids['sc'] = $this->ring('2026-07-01 12:00:00', [['12', '1']], '30', false, ['id_number' => 'OSCA-1001']);
+        $db->exec('DELETE FROM {rpos_discount_buyers} WHERE sale_id = :id', ['id' => $this->ids['sc']]);
         $this->setting('sc_pwd_vat_exempt', '1');
-        $this->ids['pwd'] = $this->ring('2026-07-01 13:00:00', [['12', '1']], '31');
+        $this->ids['pwd'] = $this->ring('2026-07-01 13:00:00', [['12', '1']], '31', false, ['id_number' => 'PWD-0042']);
         $this->setting('sc_pwd_vat_exempt', '0');
         $this->ids['void'] = $this->ring('2026-07-01 14:00:00', [['1', '2']]);
         $db->exec('UPDATE {sales} SET sale_status = 2 WHERE sale_id = :id', ['id' => $this->ids['void']]);
@@ -110,10 +113,11 @@ final class BirFormsTest extends TestCase
 
     /**
      * Ring a sale through the money engine at $time: each [item, quantity, line discount %], for $customer, paid in
-     * exact cash; in return mode the items come back
+     * exact cash, with what the cashier typed in the buyer fields ($buyer: id_number, name, tin, child_name,
+     * child_birth_date); in return mode the items come back
      * @param list<array{0: string, 1: string, 2?: string}> $lines
      */
-    private function ring(string $time, array $lines, ?string $customer = null, bool $return = false): int
+    private function ring(string $time, array $lines, ?string $customer = null, bool $return = false, array $buyer = []): int
     {
         $store = new SqliteStore($this->db);
         $register = new Register($store, 1, new DateTimeImmutable($time));
@@ -134,6 +138,7 @@ final class BirFormsTest extends TestCase
         }
         $page = $register->index();
         $register->add_payment('Cash', $page['total']->text());
+        $register->set_buyer($buyer);
         $this->assertNotNull($store->transaction(fn () => $register->complete()), 'the sale at ' . $time . ' completes');
 
         return (int) $this->db->value('SELECT MAX(sale_id) FROM {sales}');
@@ -192,7 +197,8 @@ final class BirFormsTest extends TestCase
             'sc_vat' => 240, 'pwd_vat' => 1200, 'other_vat' => 120, 'return_vat' => 1200, 'others_vat' => 139, 'vat_adjustment' => 2899,
             'vat_payable' => 2040, 'net' => 41200, 'residual' => 0, 'acc_beg' => 0, 'acc_end' => 62300, 'reset' => 0, 'z' => 1,
             'beg_si' => 'POS ' . $this->ids['plain'], 'end_si' => 'POS ' . $this->ids['void'], 'beg_void' => 'POS ' . $this->ids['void'], 'beg_return' => 'POS ' . $this->ids['return'],
-            'manual' => null, 'naac_disc' => null, 'sp_disc' => null, 'overrun' => null, 'income' => null,
+            // #85: NAAC and Solo Parent discounts are recorded now (none on this day)
+            'manual' => null, 'naac_disc' => 0, 'sp_disc' => 0, 'overrun' => null, 'income' => null,
         ];
         $actual = array_intersect_key($day1, $expected);
         ksort($expected);
@@ -262,12 +268,92 @@ final class BirFormsTest extends TestCase
         [, $csv] = $page->csv($in);
         $rows = self::csv_rows($csv);
         $header = array_search('Date [1]', array_column($rows, 0), true);
-        // the PWD sale was VAT-exempt: Annex E-3's own arithmetic, [7] = [5] - [6], [9] = [7] - [8]
-        $this->assertSame(['07/01/2026', 'Pedro Reyes', '', '', 'POS ' . $this->ids['pwd'], '112.00', '12.00', '100.00', '0.00', '20.00', '80.00', ''], $rows[$header + 1]);
-        // the books NAAC and Solo Parent have no sales to list: a message, no CSV
-        $this->assertStringContainsString('does not record these sales yet', html_entity_decode($this->page('sales_book')->html(['page' => 'sales_book', 'book' => 'naac', 'from' => '2026-07-01', 'to' => '2026-07-31', 'location' => null])));
-        $this->expectException(Bir_refusal::class);
-        $page->csv(['page' => 'sales_book', 'book' => 'sp', 'from' => '2026-07-01', 'to' => '2026-07-31', 'location' => null]);
+        // the PWD sale was VAT-exempt: Annex E-3's own arithmetic, [7] = [5] - [6], [9] = [7] - [8]; its ID number is the
+        // one the cashier typed, kept with the sale (#85); the SC sale above, from before the records, has none
+        $this->assertSame(['07/01/2026', 'Pedro Reyes', 'PWD-0042', '', 'POS ' . $this->ids['pwd'], '112.00', '12.00', '100.00', '0.00', '20.00', '80.00', ''], $rows[$header + 1]);
+        // no NAAC or Solo Parent sale in July: the books say so, and their CSV has only the header and an empty total
+        $this->assertStringContainsString('No sales to these customers', html_entity_decode($this->page('sales_book')->html(['page' => 'sales_book', 'book' => 'naac', 'from' => '2026-07-01', 'to' => '2026-07-31', 'location' => null])));
+        [$file, $csv] = $page->csv(['page' => 'sales_book', 'book' => 'sp', 'from' => '2026-07-01', 'to' => '2026-07-31', 'location' => null]);
+        $this->assertSame('bir-sp-sales-book-2026-07-01-2026-07-31.csv', $file);
+        $this->assertStringContainsString('Solo Parent Sales Book/Report', $csv);
+    }
+
+    public function test_the_naac_and_solo_parent_books_and_e1_read_the_buyer_records(): void
+    {
+        // #85: an NAAC (20%, VAT kept: RR 13-2020) and a Solo Parent (10%, VAT-exempt) customer, and an SC sale whose
+        // customer is PWD by the time the books are read: each sale is in the book of the code it was rung with
+        $this->db->transaction(function (Db $db): void {
+            foreach ([[33, 'Lydia', 'De Vega', 'NAAC', 2000, ''], [34, 'Maria', 'Clara', 'SP', 1000, '444-555-666']] as [$id, $first, $last, $code, $discount, $tin]) {
+                $db->insert('people', ['person_id' => $id, 'first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+                $db->insert('customers', ['person_id' => $id, 'discount' => $discount, 'discount_type' => 0, 'discount_code' => $code, 'taxable' => 1, 'consent' => 1, 'date' => '2026-01-01 00:00:00', 'employee_id' => 1, 'tax_id' => $tin]);
+            }
+        });
+        $this->setting('sc_pwd_vat_exempt', '1');
+        $naac = $this->ring('2026-08-03 10:00:00', [['12', '1']], '33', false, ['id_number' => 'PNSTM-555']);
+        $sp = $this->ring('2026-08-03 11:00:00', [['12', '1']], '34', false, ['id_number' => 'SPIC-9', 'child_name' => 'Baby Clara', 'child_birth_date' => '2024-01-15']);
+        $sc = $this->ring('2026-08-03 12:00:00', [['12', '1']], '30', false, ['id_number' => 'OSCA-2002', 'name' => 'Lola M. Santos']);
+        $this->db->exec("UPDATE {customers} SET discount_code = 'PWD' WHERE person_id = 30");
+
+        $by = array_column($this->sales_engine()->sales('2026-08-03', '2026-08-03'), null, 'id');
+        // NAAC keeps its VAT with the exemption on: 20% off 112.00 = 89.60, 9.60 VAT inside, no VAT exemption
+        $this->assertSame(['NAAC', true, false, 11200, 2240, 240, 960, 0, 'PNSTM-555'], array_map(fn ($k) => $by[$naac][$k], ['code', 'recorded', 'exempt_sale', 'gross', 'discount', 'disc_vat', 'vat', 'exempt_vat', 'buyer_id']));
+        // Solo Parent: 112.00 -> 100.00 without VAT, less 10% = 90.00 VAT-exempt
+        $this->assertSame(['SP', true, 10000, 1200, 11200, 1000, 0, 9000], array_map(fn ($k) => $by[$sp][$k], ['code', 'exempt_sale', 'base', 'exempt_vat', 'gross', 'discount', 'vat', 'exempt']));
+        // the SC sale: the record's code, name and TIN (the customer's Tax Id, as prefilled), not the customer's code now
+        $this->assertSame(['SC', 'Lola M. Santos', 'OSCA-2002', '111-222-333'], array_map(fn ($k) => $by[$sc][$k], ['code', 'buyer', 'buyer_id', 'buyer_tin']));
+
+        // E-1: the NAAC and Solo Parent discounts in their own columns and in the deductions; their VAT under Others [19]
+        [$day] = $this->sales_engine()->days('2026-08-03', '2026-08-03');
+        $expected = ['gross' => 33600, 'sc_disc' => 2000, 'pwd_disc' => 0, 'naac_disc' => 2000, 'sp_disc' => 1000, 'other_disc' => 0, 'deductions' => 5000,
+            'vat' => 3600, 'sc_vat' => 1200, 'pwd_vat' => 0, 'other_vat' => 240 + 1200, 'vat_adjustment' => 2640, 'vat_payable' => 960, 'vatable' => 8000, 'exempt' => 17000, 'net' => 25000, 'residual' => 0];
+        $actual = array_intersect_key($day, $expected);
+        ksort($expected);
+        ksort($actual);
+        $this->assertSame($expected, $actual);
+        $page = $this->page('sales_summary');
+        [, $csv] = $page->csv($page->inputs(['from' => '2026-08-03', 'to' => '2026-08-03']));
+        $rows = self::csv_rows($csv);
+        $this->assertSame(['20.00', '20.00', '10.00', '0.00', '50.00'], [$rows[12][11], $rows[12][13], $rows[12][14], $rows[12][15], $rows[12][18]]);
+        $this->assertSame(['20.00', '10.00'], [$rows[13][13], $rows[13][14]], 'the totals line adds them up');
+        $z = (string) preg_replace('/\s+/', '', html_entity_decode(strip_tags($this->page('z_reading')->html($this->page('z_reading')->inputs(['day' => '2026-08-03'])))));
+        foreach (['NAACDisc.:20.00', 'SoloParentDisc.:10.00', 'LessDiscount:50.00', 'SCDisc.:20.00'] as $line) {
+            $this->assertStringContainsString($line, $z);
+        }
+
+        // Annex E-4: BIR's own columns, the PNSTM ID, what the buyer paid
+        $book = $this->page('sales_book');
+        [$file, $csv] = $book->csv($book->inputs(['book' => 'naac', 'from' => '2026-08-01', 'to' => '2026-08-31']));
+        $this->assertSame('bir-naac-sales-book-2026-08-01-2026-08-31.csv', $file);
+        $rows = self::csv_rows($csv);
+        $header = array_search('Date [1]', array_column($rows, 0), true);
+        $this->assertSame(['Date [1]', 'Name of National Athlete/Coach [2]', 'PNSTM ID No. [3]', 'SI / OR Number [4]', 'Gross Sales/Receipts [5]', 'Sales Discount [8]', 'Net Sales [9=7-8]', 'Remarks'], $rows[$header]);
+        $this->assertSame(['08/03/2026', 'Lydia De Vega', 'PNSTM-555', 'POS ' . $naac, '112.00', '22.40', '89.60', ''], $rows[$header + 1]);
+        // Annex E-5: the SPIC, the child and its age on the day, the VAT-exempt arithmetic as in E-2
+        [, $csv] = $book->csv($book->inputs(['book' => 'sp', 'from' => '2026-08-01', 'to' => '2026-08-31']));
+        $rows = self::csv_rows($csv);
+        $header = array_search('Date [1]', array_column($rows, 0), true);
+        $this->assertSame(['Date [1]', 'Name of Solo Parent [2]', 'SPIC No. [3]', 'Name of child', 'Birth Date of child', 'Age of child', 'SI / OR Number [4]', 'Gross Sales [5]',
+            'VAT Amount', 'VAT Exempt Sales', 'Discount [8]', 'Net Sales [9=7-8]', 'Remarks'], $rows[$header]);
+        $this->assertSame(['08/03/2026', 'Maria Clara', 'SPIC-9', 'Baby Clara', '01/15/2024', '2', 'POS ' . $sp, '112.00', '12.00', '100.00', '10.00', '90.00', ''], $rows[$header + 1]);
+        $this->assertSame(['Total', '', '', '', '', '', '', '112.00', '12.00', '100.00', '10.00', '90.00', ''], $rows[$header + 2]);
+        // the SC book has the SC sale by its record; the PWD book (the customer's code now) does not
+        [, $csv] = $book->csv($book->inputs(['book' => 'sc', 'from' => '2026-08-01', 'to' => '2026-08-31']));
+        $rows = self::csv_rows($csv);
+        $header = array_search('Date [1]', array_column($rows, 0), true);
+        $this->assertSame(['08/03/2026', 'Lola M. Santos', 'OSCA-2002', '111-222-333', 'POS ' . $sc, '112.00', '12.00', '100.00', '0.00', '20.00', '80.00', ''], $rows[$header + 1]);
+        $this->assertStringContainsString('No sales to these customers', html_entity_decode($book->html($book->inputs(['book' => 'pwd', 'from' => '2026-08-01', 'to' => '2026-08-31']))));
+        $screen = html_entity_decode($book->html($book->inputs(['book' => 'naac', 'from' => '2026-08-01', 'to' => '2026-08-31'])));
+        $this->assertStringContainsString('RR 13-2020', $screen);
+        $this->assertStringContainsString('PNSTM-555', $screen);
+        $this->assertStringContainsString('National Athletes and Coaches Sales Book/Report', $book->print_html($book->inputs(['book' => 'naac', 'from' => '2026-08-01', 'to' => '2026-08-31'])));
+        // the Reports page lists each book on its own
+        $this->assertContains('bir/sales_book?book=sp', array_column(Bir_catalog::listing(['reports', 'reports_sales']), 0));
+
+        // 2551Q: an NAAC discount stays in the gross sales the 3% is on (RR 13-2020), the SC and Solo Parent ones do not:
+        // 440.39 of July + 80.00 (SC) + 89.60 + 22.40 (NAAC) + 90.00 (Solo Parent)
+        $percentage = $this->page('percentage_tax');
+        [, $csv] = $percentage->csv($percentage->inputs(['quarter' => '2026-07']));
+        $this->assertStringContainsString('"Schedule 1 - 1","PT010 3%",722.39,21.67', $csv);
     }
 
     public function test_the_sales_summary_csv_follows_annex_e1(): void
@@ -287,7 +373,7 @@ final class BirFormsTest extends TestCase
             'Adjustment on VAT - Discount: Others [19]', 'Adjustment on VAT - VAT on Returns [20]', 'Adjustment on VAT - Others [21]', 'Adjustment on VAT - Total VAT Adjustment [22]',
             'VAT Payable [23]', 'Net Sales [24]', 'Sales Overrun /Overflow [25]', 'Total Income [26]', 'Reset Counter [27]', 'Z -Counter [28]', 'Remarks [29]'], $rows[11]);
         $this->assertSame(['07/01/2026', 'POS ' . $this->ids['plain'], 'POS ' . $this->ids['void'], '623.00', '0.00', '', '623.00', '170.00', '49.39', '192.00', '50.00',
-            '20.00', '20.00', '', '', '10.00', '100.00', '11.61', '161.61', '2.40', '12.00', '1.20', '12.00', '1.39', '28.99', '20.40', '412.00', '', '', '0', '1', 'voids: 1; returns: 1'], $rows[12]);
+            '20.00', '20.00', '0.00', '0.00', '10.00', '100.00', '11.61', '161.61', '2.40', '12.00', '1.20', '12.00', '1.39', '28.99', '20.40', '412.00', '', '', '0', '1', 'voids: 1; returns: 1'], $rows[12]);
         $this->assertSame(['Total', '', '', '', '', '', '630.99'], array_slice($rows[14], 0, 7));
         // the screen and the print carry the same figures
         $this->assertStringContainsString('412.00', $page->html($page->inputs(['from' => '2026-07-01', 'to' => '2026-07-02'])));

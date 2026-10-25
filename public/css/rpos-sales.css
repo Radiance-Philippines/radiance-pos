@@ -32,6 +32,14 @@
 
 input#amount_tendered:disabled { display: none; }
 
+/* the special-discount buyer under the customer (#85): the ID, name and TIN the sale keeps, in the brand's wash */
+#ospos .rpos-buyer { margin: .5em 0; padding: 8px 10px; text-align: left; background: var(--r-brand-wash, #f0f9ff); border: 1px solid var(--r-brand-line, #bae6fd); border-radius: var(--r-radius-lg, 10px); }
+#ospos .rpos-buyer-hint { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--r-muted, #475569); }
+#ospos .rpos-buyer-field { margin-bottom: 6px; }
+#ospos .rpos-buyer-field:last-child { margin-bottom: 0; }
+#ospos .rpos-buyer-field label { display: block; margin: 0 0 2px; font-size: 12px; font-weight: 700; }
+#ospos .rpos-buyer-field.has-error input { border-color: var(--r-danger, #dc2626); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+
 /* the payments list: RadOSPOS gives it id="register" too (a duplicate id), so it is drawn like the cart table */
 #ospos #payment_list { margin-top: 8px; border-collapse: separate; border-spacing: 0; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); }
 #ospos #payment_list th { height: 40px; padding: 10px 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-align: center; color: var(--r-muted); background: var(--r-wash); border-bottom: 1px solid var(--r-line); }

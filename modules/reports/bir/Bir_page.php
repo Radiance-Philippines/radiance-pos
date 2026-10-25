@@ -380,7 +380,7 @@ final class Bir_page
         }
         $total_line = [];
         foreach (array_keys(Bir_catalog::SUMMARY_COLUMNS) as $key) {
-            $total_line[$key] = $key === 'day' ? Lang::line('rpos_bir_total') : (isset($totals[$key]) ? $fmt($totals[$key]) : (in_array($key, ['manual', 'naac_disc', 'sp_disc', 'overrun', 'income'], true) ? $fmt(null) : ''));
+            $total_line[$key] = $key === 'day' ? Lang::line('rpos_bir_total') : (isset($totals[$key]) ? $fmt($totals[$key]) : (in_array($key, ['manual', 'overrun', 'income'], true) ? $fmt(null) : ''));
         }
 
         return [$out, $total_line, $rounding];
@@ -468,13 +468,18 @@ final class Bir_page
     // The sales books (Annexes E-2 to E-5)
     // =========================================================================================================
 
-    /** @return list<array<string, mixed>> the book's rows (amounts in centavos, null = not recorded) */
+    /**
+     * The book's rows (amounts in centavos, null = not recorded): each sale and return of the book's buyers (the code
+     * the sale keeps, else the customer's code now: Bir_sales), voids left out. SC, PWD and Solo Parent books show the
+     * VAT-exempt arithmetic of E-2 ([5] the shelf value VAT included, [6] the VAT the prices lost, [7] = [5] - [6],
+     * [9] = [7] - [8]); a sale that charged VAT (Settings > Tax: VAT-exempt off) shows the VAT inside its price, 0.00
+     * exempt and a remark. The NAAC book (E-4, VAT kept: RR 13-2020) shows the shelf value, the discount and what the
+     * buyer owed ([5] - [8]).
+     * @return list<array<string, mixed>>
+     */
     private function book_rows(array $in): array
     {
         $code = Bir_catalog::BOOKS[$in['book']]['code'];
-        if ($code === null) {
-            return [];
-        }
         $rows = [];
         foreach ((new Bir_sales($this->db, $this->config))->sales($in['from'], $in['to'], $in['location']) as $s) {
             if ($s['code'] !== $code || $s['kind'] === Bir_sales::VOID) {
@@ -484,92 +489,121 @@ final class Bir_page
             if ($s['kind'] === Bir_sales::RETURN) {
                 $remarks[] = Lang::line('rpos_bir_remark_return');
             }
-            if ($s['exempt_sale']) {
-                $sales = $s['gross'];
-                $vat = $s['exempt_vat'];
-                $exempt = $s['base'];
-            } else {
-                // VAT was charged (Settings > Buwis: SC/PWD sales VAT-exempt is off): the price holds its VAT
+            if ($code === 'NAAC') {
                 $sales = $s['gross'];
                 $vat = $s['vat'] + $s['disc_vat'];
                 $exempt = 0;
+                $net = $s['amount'];
+            } elseif ($s['exempt_sale']) {
+                $sales = $s['gross'];
+                $vat = $s['exempt_vat'];
+                $exempt = $s['base'];
+                $net = $s['base'] - $s['discount'];
+            } else {
+                // VAT was charged (Settings > Tax: these sales VAT-exempt is off): the price holds its VAT
+                $sales = $s['gross'];
+                $vat = $s['vat'] + $s['disc_vat'];
+                $exempt = 0;
+                $net = $s['base'] - $s['discount'];
                 $remarks[] = Lang::line('rpos_bir_remark_vat_charged');
             }
             if ($s['odd_discount']) {
                 $remarks[] = Lang::line('rpos_bir_remark_odd_discount');
             }
             $rows[] = [
-                'day' => $s['day'], 'name' => $s['customer'], 'id_no' => null, 'tin' => $s['customer_tin'] !== '' ? $s['customer_tin'] : null,
+                'day' => $s['day'], 'name' => $s['buyer'], 'id_no' => $s['buyer_id'], 'tin' => $s['buyer_tin'] !== '' ? $s['buyer_tin'] : null,
+                'child' => $s['child'] !== '' ? $s['child'] : null, 'child_birth' => $s['child_birth'] !== '' ? Bir_format::date($s['child_birth']) : null,
+                'child_age' => $s['child_birth'] !== '' ? (string) self::age($s['child_birth'], $s['day']) : null,
                 'number' => $s['number'], 'sales' => $sales, 'vat' => $vat, 'exempt' => $exempt, 'disc5' => $s['disc5'], 'disc20' => $s['disc20'],
-                'net' => $s['base'] - $s['discount'], 'remarks' => implode('; ', $remarks), 'exempt_sale' => $s['exempt_sale'],
+                'discount' => $s['discount'], 'net' => $net, 'remarks' => implode('; ', $remarks), 'exempt_sale' => $s['exempt_sale'] || $code === 'NAAC',
             ];
         }
 
         return $rows;
     }
 
+    /** A child's age in whole years on the day of the sale (Annex E-5's "Age of child") */
+    private static function age(string $birth, string $day): int
+    {
+        return (int) (new DateTimeImmutable($birth))->diff(new DateTimeImmutable($day))->y;
+    }
+
     /** The book's column titles: BIR's, with the book's words ("Name of Senior Citizen (SC) [2]") */
     private function book_titles(string $book, bool $numbers = true): array
     {
-        $words = Bir_catalog::BOOK_WORDS[$book];
         $titles = [];
-        foreach (Bir_catalog::BOOK_COLUMNS as $key => [$label, $n]) {
-            $text = isset($words[$key]) ? sprintf($label, $words[$key]) : $label;
-            $titles[$key] = $text . ($numbers && $n !== '' ? ' ' . Bir_catalog::number($n) : '');
+        foreach (Bir_catalog::book_columns($book) as $key => [$label, $n]) {
+            $titles[$key] = $label . ($numbers && $n !== '' ? ' ' . Bir_catalog::number($n) : '');
         }
 
         return $titles;
     }
 
-    private function book_display(array $rows, bool $csv): array
+    /** The book's rows as shown (screen) or written (CSV), in its own columns, and its totals line */
+    private function book_display(string $book, array $rows, bool $csv): array
     {
         $fmt = $csv ? [Bir_format::class, 'csv'] : [Bir_format::class, 'amount'];
         $none = $csv ? '' : Bir_format::NOT_RECORDED;
+        $keys = array_keys(Bir_catalog::book_columns($book));
+        $money = array_values(array_intersect($keys, Bir_catalog::BOOK_MONEY));
         $out = [];
-        $totals = ['sales' => 0, 'vat' => 0, 'exempt' => 0, 'disc5' => 0, 'disc20' => 0, 'net' => 0];
+        $totals = array_fill_keys($money, 0);
         foreach ($rows as $r) {
-            $out[] = [
-                'day' => Bir_format::date($r['day']), 'name' => $r['name'], 'id_no' => $r['id_no'] ?? $none, 'tin' => $r['tin'] ?? $none,
-                'number' => $r['number'], 'sales' => $fmt($r['sales']), 'vat' => $fmt($r['vat']), 'exempt' => $fmt($r['exempt']),
-                'disc5' => $fmt($r['disc5']), 'disc20' => $fmt($r['disc20']), 'net' => $fmt($r['net']), 'remarks' => $r['remarks'],
-            ];
-            foreach ($totals as $key => $value) {
-                $totals[$key] = $value + $r[$key];
+            $line = [];
+            foreach ($keys as $key) {
+                $line[$key] = match (true) {
+                    $key === 'day' => Bir_format::date($r['day']),
+                    in_array($key, $money, true) => $fmt($r[$key]),
+                    in_array($key, ['id_no', 'tin', 'child', 'child_birth', 'child_age'], true) => $r[$key] ?? $none,
+                    default => (string) $r[$key],
+                };
+            }
+            $out[] = $line;
+            foreach ($money as $key) {
+                $totals[$key] += $r[$key];
             }
         }
-        $total_line = ['day' => Lang::line('rpos_bir_total'), 'name' => '', 'id_no' => '', 'tin' => '', 'number' => ''];
-        foreach ($totals as $key => $value) {
-            $total_line[$key] = $fmt($value);
+        $total_line = [];
+        foreach ($keys as $key) {
+            $total_line[$key] = $key === 'day' ? Lang::line('rpos_bir_total') : (isset($totals[$key]) ? $fmt($totals[$key]) : '');
         }
-        $total_line['remarks'] = '';
 
         return [$out, $total_line];
     }
 
-    private function book_screen(array $in): string
+    /** The book's notes: where its buyers and IDs come from, and what its figures mean */
+    private function book_notes(string $book, array $rows): array
     {
-        $book = Bir_catalog::BOOKS[$in['book']];
-        if ($book['code'] === null) {
-            return $this->filters($in, false, false) . $this->notes([['warning', rpos_t('rpos_bir_book_not_recorded', $book['bir'])]]);
-        }
-        $rows = $this->book_rows($in);
         $notes = [['info', rpos_t('rpos_bir_note_book_ids')], ['info', rpos_t('rpos_bir_note_customer_code')]];
+        if ($book === 'naac') {
+            $notes[] = ['info', rpos_t('rpos_bir_note_naac_vat')];
+        }
+        if ($book === 'sp') {
+            $notes[] = ['info', rpos_t('rpos_bir_note_sp_columns')];
+        }
         $charged = count(array_filter($rows, static fn (array $r): bool => !$r['exempt_sale']));
         if ($charged > 0) {
             $notes[] = ['warning', rpos_t('rpos_bir_note_vat_charged', (string) $charged)];
         }
-        $html = $this->filters($in) . $this->notes($notes);
+
+        return $notes;
+    }
+
+    private function book_screen(array $in): string
+    {
+        $rows = $this->book_rows($in);
+        $html = $this->filters($in) . $this->notes($this->book_notes($in['book'], $rows));
         if ($rows === []) {
             return $html . $this->empty_state('rpos_bir_no_book_sales');
         }
-        [$display, $totals] = $this->book_display($rows, false);
+        [$display, $totals] = $this->book_display($in['book'], $rows, false);
         $html .= $this->stats([
             [Lang::line('rpos_bir_stat_transactions'), (string) count($rows)],
-            [Lang::line('rpos_bir_stat_discount'), Bir_format::amount(array_sum(array_column($rows, 'disc20')) + array_sum(array_column($rows, 'disc5')))],
+            [Lang::line('rpos_bir_stat_discount'), Bir_format::amount(array_sum(array_column($rows, 'discount')))],
             [Lang::line('rpos_bir_stat_net'), Bir_format::amount(array_sum(array_column($rows, 'net')))],
         ]);
 
-        return $html . '<div class="rpos-bir-scroll" tabindex="0" role="region" aria-label="' . rpos_e($this->title($in)) . '">' . $this->plain_table($this->book_titles($in['book']), $display, $totals, ['sales', 'vat', 'exempt', 'disc5', 'disc20', 'net']) . '</div>';
+        return $html . '<div class="rpos-bir-scroll" tabindex="0" role="region" aria-label="' . rpos_e($this->title($in)) . '">' . $this->plain_table($this->book_titles($in['book']), $display, $totals, Bir_catalog::BOOK_MONEY) . '</div>';
     }
 
     /** A table of titles, rows and a totals line; $numbers: the right-aligned columns */
@@ -758,6 +792,7 @@ final class Bir_page
         $r = $d['row'];
         $a = [Bir_format::class, 'amount'];
         $none = Bir_format::NOT_RECORDED;
+        $discounts = $r['sc_disc'] + $r['pwd_disc'] + $r['naac_disc'] + $r['sp_disc'] + $r['other_disc'];
         $lines = [
             ['Report Date:', Bir_format::date($this->now())], ['Report Time:', substr(Bir_format::date_time($this->now()), 11)],
             ['Start Date & Time:', Bir_format::date_time($d['start'])], ['End Date & Time:', Bir_format::date_time($d['end'])],
@@ -773,12 +808,12 @@ final class Bir_page
             ['BREAKDOWN OF SALES', null],
             ['VATABLE SALES :', $a($r['vatable'])], ['VAT AMOUNT:', $a($r['vat_payable'])], ['VAT EXEMPT SALES:', $a($r['exempt'])], ['ZERO RATED SALES:', $a($r['zero'])],
             '-',
-            ['Gross Amount:', $a($r['gross'])], ['Less Discount:', $a($r['sc_disc'] + $r['pwd_disc'] + $r['other_disc'])], ['Less Return:', $a($r['returns'])],
+            ['Gross Amount:', $a($r['gross'])], ['Less Discount:', $a($discounts)], ['Less Return:', $a($r['returns'])],
             ['Less Void:', $a($r['voids'])], ['Less VAT Adjustment:', $a($r['vat_adjustment'])],
-            ['Net Amount:', $a($r['gross'] - $r['sc_disc'] - $r['pwd_disc'] - $r['other_disc'] - $r['returns'] - $r['voids'] - $r['vat_adjustment'])],
+            ['Net Amount:', $a($r['gross'] - $discounts - $r['returns'] - $r['voids'] - $r['vat_adjustment'])],
             '-',
             ['DISCOUNT SUMMARY', null],
-            ['SC Disc. :', $a($r['sc_disc'])], ['PWD Disc. :', $a($r['pwd_disc'])], ['NAAC Disc. :', $none], ['Solo Parent Disc. :', $none], ['Other Disc. :', $a($r['other_disc'])],
+            ['SC Disc. :', $a($r['sc_disc'])], ['PWD Disc. :', $a($r['pwd_disc'])], ['NAAC Disc. :', $a($r['naac_disc'])], ['Solo Parent Disc. :', $a($r['sp_disc'])], ['Other Disc. :', $a($r['other_disc'])],
             '-',
             ['SALES ADJUSTMENT', null], ['VOID :', $a($r['voids'])], ['RETURN :', $a($r['returns'])],
             '-',
@@ -1037,14 +1072,16 @@ final class Bir_page
     {
         [$r, $list] = $this->quarter_sales($q);
         // the gross sales the 3% is on: what the customers owed after every discount on the receipts, less returns
-        // (SC/PWD discounts come off, RR 7-2010 Sec. 7(3), RR 5-2017; NAAC ones would not, RR 13-2020: none recorded)
+        // (SC, PWD and Solo Parent discounts come off, RR 7-2010 Sec. 7(3), RR 5-2017, RR 1-2023; an NAAC sale's
+        // discount does not: "shall be included for purposes of computing the three percent (3%) Percentage Tax",
+        // RR 13-2020)
         $by_rate = [];
         foreach ($list as $s) {
             if ($s['kind'] === Bir_sales::VOID) {
                 continue;
             }
             $rate = $s['day'] >= '2020-07-01' && $s['day'] <= '2023-06-30' ? 100 : 300;
-            $by_rate[$rate] = ($by_rate[$rate] ?? 0) + $s['amount'];
+            $by_rate[$rate] = ($by_rate[$rate] ?? 0) + $s['amount'] + ($s['code'] === 'NAAC' ? $s['discount'] : 0);
         }
         if ($by_rate === []) {
             $by_rate[$q['from'] >= '2020-07-01' && $q['from'] <= '2023-06-30' ? 100 : 300] = 0;
@@ -1353,12 +1390,9 @@ final class Bir_page
     private function book_print(array $in): string
     {
         $book = Bir_catalog::BOOKS[$in['book']];
-        if ($book['code'] === null) {
-            return $this->print_head($book['bir'], $this->subtitle($in)) . '<p>' . rpos_t('rpos_bir_book_not_recorded', $book['bir']) . '</p>';
-        }
-        [$display, $totals] = $this->book_display($this->book_rows($in), false);
+        [$display, $totals] = $this->book_display($in['book'], $this->book_rows($in), false);
 
-        return $this->print_head($book['bir'], $this->subtitle($in)) . $this->plain_table($this->book_titles($in['book']), $display, $totals, ['sales', 'vat', 'exempt', 'disc5', 'disc20', 'net']) . $this->legend();
+        return $this->print_head($book['bir'], $this->subtitle($in)) . $this->plain_table($this->book_titles($in['book']), $display, $totals, Bir_catalog::BOOK_MONEY) . $this->legend();
     }
 
     private function z_print(array $in): string
@@ -1538,10 +1572,7 @@ final class Bir_page
                 break;
             case 'sales_book':
                 $book = Bir_catalog::BOOKS[$in['book']];
-                if ($book['code'] === null) {
-                    throw new Bir_refusal(Lang::line('rpos_bir_book_not_recorded', $book['bir']), 404);
-                }
-                [$display, $totals] = $this->book_display($this->book_rows($in), true);
+                [$display, $totals] = $this->book_display($in['book'], $this->book_rows($in), true);
                 $rows = array_merge($head(), $generated(), [[$book['bir']], [$this->subtitle($in)], array_values($this->book_titles($in['book']))], array_map('array_values', $display), [array_values($totals)]);
                 $name = 'bir-' . $in['book'] . '-sales-book-' . $in['from'] . '-' . $in['to'];
                 break;
