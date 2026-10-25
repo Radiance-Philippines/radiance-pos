@@ -210,7 +210,7 @@ class Setup extends Trongate
                 } catch (ReservedName $e) {
                     foreach ($result['rows'] as $row) {
                         if ($row['name'] === $e->name) {
-                            $result['errors'][$row['field']] = Lang::line('rpos_config_stock_location_reserved');
+                            $result['errors'][$row['field']] = Lang::line($e->message_key());
                         }
                     }
                 }

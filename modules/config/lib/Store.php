@@ -91,6 +91,78 @@ final class Store
         return $rows;
     }
 
+    /**
+     * The archived stock locations (#123; owner, 2026-10-26: "branch archive only not deleted. contact radiance support to
+     * return."): stock_locations.deleted = 1, OSPOS's own soft delete, kept with their sales, stock history and grants
+     * @return array<int, string> location_id => name
+     */
+    public static function archived_locations(object $db): array
+    {
+        $rows = [];
+        foreach ($db->select('SELECT location_id, location_name FROM {stock_locations} WHERE deleted <> 0 ORDER BY location_id') as $row) {
+            $rows[(int) $row['location_id']] = (string) $row['location_name'];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Archive a stock location (#123): deleted = 1 and nothing else. It keeps its sales, stock history, reports and BIR
+     * records, and its permissions and grants (who held it keeps holding it, for the reports); no operation offers it
+     * any more (the register, receivings, item quantities, orders: every list of the person's own locations reads
+     * deleted = 0). The last location the shop sells from is never archived. Logged.
+     * @throws \DomainException when it is not an active location, or the last one
+     */
+    public static function archive_location(object $db, int $id): string
+    {
+        return $db->transaction(static function ($db) use ($id): string {
+            $active = self::locations($db);
+            if (!isset($active[$id])) {
+                throw new \DomainException('not_active');
+            }
+            if (count($active) < 2) {
+                throw new \DomainException('last');
+            }
+            $db->update('stock_locations', ['deleted' => 1], 'location_id = :id', ['id' => $id]);
+            \Radiance\Activity::log($db, 'settings.location_archived', 'stock_locations', $id, $active[$id], ['deleted' => 0], ['deleted' => 1]);
+
+            return $active[$id];
+        });
+    }
+
+    /**
+     * Restore an archived stock location (#123: Radiance support only, checked by the caller): deleted = 0. A location
+     * archived before #123 lost its permissions (OSPOS deleted them): they are made again under its name, granted to no
+     * one; and an item added since gets its 0 quantity there. Logged.
+     * @throws ReservedName when another location (or permission) holds its name now
+     * @throws \DomainException when it is not archived
+     */
+    public static function restore_location(object $db, int $id): string
+    {
+        return $db->transaction(static function ($db) use ($id): string {
+            $archived = self::archived_locations($db);
+            if (!isset($archived[$id])) {
+                throw new \DomainException('not_archived');
+            }
+            $name = $archived[$id];
+            foreach (self::LOCATION_MODULES as $module) {
+                $permission = self::permission_id($module, $name);
+                $holder = $db->row('SELECT location_id FROM {permissions} WHERE permission_id = :p', ['p' => $permission]);
+                if ($holder === null) {
+                    $db->insert('permissions', ['permission_id' => $permission, 'module_id' => $module, 'location_id' => $id]);
+                } elseif ((int) ($holder['location_id'] ?? 0) !== $id) {
+                    throw new ReservedName($name);
+                }
+            }
+            $db->update('stock_locations', ['deleted' => 0], 'location_id = :id', ['id' => $id]);
+            $db->exec('INSERT INTO {item_quantities} (item_id, location_id, quantity) SELECT i.item_id, :id, 0 FROM {items} i
+                WHERE i.deleted = 0 AND NOT EXISTS (SELECT 1 FROM {item_quantities} q WHERE q.item_id = i.item_id AND q.location_id = :id2)', ['id' => $id, 'id2' => $id]);
+            \Radiance\Activity::log($db, 'settings.location_restored', 'stock_locations', $id, $name, ['deleted' => 1], ['deleted' => 0]);
+
+            return $name;
+        });
+    }
+
     /** The permission id of a location for a module (Stock_location::_insert_new_permission) */
     public static function permission_id(string $module, string $location_name): string
     {
@@ -105,7 +177,8 @@ final class Store
      *   item not deleted;
      * - a renamed location: its permissions are re-created under the new name and every grant they had is given back
      *   to the same people with the same menu group;
-     * - a location no longer posted: marked deleted, its permissions removed (their grants go with them).
+     * - a location no longer posted: archived (#123), as archive_location(): marked deleted, its permissions and grants
+     *   kept (OSPOS removed them), logged as archived.
      * Fixed from OSPOS (data integrity): a new location keeps the id it was given (OSPOS looked it up again by name and
      * could delete it at once), a rename no longer hands the location to every employee, and a new one is granted only to
      * the people who hold the module (OSPOS granted it to all, which opened Items / Sales / Receivings to everyone).
@@ -131,13 +204,13 @@ final class Store
                 }
             }
             $deleted = array_diff_key($existing, $keep);
-            if ($renamed !== [] || $new !== [] || $deleted !== []) {
-                // the activity log (#97): a stock location added, renamed or removed (who holds it changes with it)
+            if ($renamed !== [] || $new !== []) {
+                // the activity log (#97): a stock location added or renamed (who holds it changes with it); an archived
+                // one has its own entry (settings.location_archived, below)
                 \Radiance\Activity::log($db, 'settings.locations', 'stock_locations', '', implode('; ', array_merge(
                     array_map(static fn (string $n): string => '+ ' . $n, $new),
-                    array_map(static fn (int $id): string => $existing[$id] . ' → ' . $renamed[$id], array_keys($renamed)),
-                    array_map(static fn (string $n): string => '− ' . $n, $deleted)
-                )), ['locations' => $existing], ['added' => $new, 'renamed' => $renamed, 'removed' => array_keys($deleted)]);
+                    array_map(static fn (int $id): string => $existing[$id] . ' → ' . $renamed[$id], array_keys($renamed))
+                )), ['locations' => $existing], ['added' => $new, 'renamed' => $renamed]);
             }
 
             // the grants a renamed location carries, to give back under its new permission ids
@@ -148,12 +221,14 @@ final class Store
                     ['id' => $id]
                 );
             }
-            foreach (array_merge(array_keys($renamed), array_keys($deleted)) as $id) {
+            foreach (array_keys($renamed) as $id) {
                 $db->exec('DELETE FROM {grants} WHERE permission_id IN (SELECT permission_id FROM {permissions} WHERE location_id = :id)', ['id' => $id]);
                 $db->exec('DELETE FROM {permissions} WHERE location_id = :id', ['id' => $id]);
             }
-            foreach (array_keys($deleted) as $id) {
+            // archived (#123): only marked; its permissions and grants stay, for the reports
+            foreach ($deleted as $id => $name) {
                 $db->update('stock_locations', ['deleted' => 1], 'location_id = :id', ['id' => $id]);
+                \Radiance\Activity::log($db, 'settings.location_archived', 'stock_locations', $id, $name, ['deleted' => 0], ['deleted' => 1]);
             }
 
             foreach ($renamed as $id => $name) {
@@ -186,12 +261,17 @@ final class Store
         });
     }
 
-    /** A location name whose permission id another permission already holds (e.g. "delete" -> sales_delete) */
+    /**
+     * A location name whose permission id another permission already holds (e.g. "delete" -> sales_delete), or an
+     * archived location's (#123: its permissions are kept; Radiance support restores it instead)
+     */
     private static function check_permission_ids(object $db, string $name): void
     {
         foreach (self::LOCATION_MODULES as $module) {
-            if ((int) $db->value('SELECT COUNT(*) FROM {permissions} WHERE permission_id = :p', ['p' => self::permission_id($module, $name)]) > 0) {
-                throw new ReservedName($name);
+            $holder = $db->row('SELECT p.location_id, l.deleted FROM {permissions} p LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.permission_id = :p',
+                ['p' => self::permission_id($module, $name)]);
+            if ($holder !== null) {
+                throw new ReservedName($name, $holder['location_id'] !== null && (int) ($holder['deleted'] ?? 0) !== 0);
             }
         }
     }
@@ -490,8 +570,15 @@ final class Store
 /** A stock location name whose permission id is taken by another permission */
 final class ReservedName extends \RuntimeException
 {
-    public function __construct(public readonly string $name)
+    /** @param bool $archived an archived location holds the name (#123) */
+    public function __construct(public readonly string $name, public readonly bool $archived = false)
     {
         parent::__construct('radiance-pos: the permission for location "' . $name . '" exists already');
+    }
+
+    /** The person's words for it (rpos_config) */
+    public function message_key(): string
+    {
+        return $this->archived ? 'rpos_config_stock_location_archived_name' : 'rpos_config_stock_location_reserved';
     }
 }
