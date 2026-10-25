@@ -4,17 +4,20 @@
  * avatar, their name and branches, their sales today (only for people with Reports; a co-worker's only for people who
  * see the whole shop's sales, #96), and Send message (their direct
  * conversation in the chat dialog; not on your own card).
- * $person {id, name}, $branches (names), $sales {total, count}|null, $me
+ * $person {id, name}, $branches (names), $sales {total, count}|null, $me, $presence (#105: their green dot and
+ * "Online" / "Active 5 min ago" / "Last seen …", as the chat lets the person see them; null: nothing)
  */
+$presence ??= null;
 require_once __DIR__ . '/../lib/Chat_view.php';
 require_once dirname(__DIR__, 2) . '/table/Table_list.php';
 ?>
 <div class="rpos-person-card" role="group" aria-label="<?php echo rpos_e($person['name']); ?>">
     <div class="rpos-person-head">
-        <span class="rpos-chat-avatar" style="--rpos-hue: <?php echo Chat_view::hue($person['id']); ?>" aria-hidden="true"><?php echo rpos_e(Chat_view::initials($person['name'])); ?></span>
+        <?php echo Chat_view::avatar((int) $person['id'], $person['name'], $presence); ?>
         <span class="rpos-person-name">
             <strong><?php echo rpos_e($person['name']); ?></strong>
             <?php if ($branches !== []) : ?><span><?php echo rpos_e(implode(' · ', $branches)); ?></span><?php endif; ?>
+            <?php echo Chat_view::presence_text((int) $person['id'], $presence, 'rpos-person-presence'); ?>
         </span>
     </div>
     <?php if ($sales !== null) : ?>
