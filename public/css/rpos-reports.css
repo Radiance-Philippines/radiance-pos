@@ -180,8 +180,70 @@
 #ospos .rpos-rc-trend-labels span { position: absolute; left: var(--x); transform: translateX(-50%); font-size: 12px; line-height: 1.15; text-align: center; color: var(--r-muted); white-space: nowrap; }
 #ospos .rpos-rc-trend-labels small { display: block; font-size: 11px; color: var(--r-faint); }
 
-/* the tip of a hovered (or tapped) mark: public/js/rpos-reports.js */
-.rpos-rc-tip { position: fixed; z-index: 60; max-width: 280px; padding: 7px 10px; font: 600 13px/1.35 var(--ospos-font-sans, system-ui, sans-serif); color: #fafaf9; background: #1c1917; border-radius: 8px; box-shadow: 0 8px 20px -6px rgba(0, 0, 0, .35); pointer-events: none; }
+/* the branches side by side (#114, Report_branches): a branch keeps its slot on every report (its place among the
+   shop's selling branches, never its rank); the lines name themselves at their right end (4 or fewer), spread apart
+   and tied to their line by a hairline; the parts of a whole one bar with a 2px surface gap between them */
+#ospos .rpos-rc-key-value { color: var(--r-muted); font-variant-numeric: tabular-nums; }
+#ospos .rpos-rc-lines .rpos-rc-keys { flex-wrap: wrap; gap: 6px 18px; }
+#ospos .rpos-rc-lines.is-named .rpos-rc-trend-plot { grid-template-columns: 64px minmax(0, 1fr) 112px; }
+#ospos .rpos-rc-lines.is-named .rpos-rc-trend-labels { margin-right: 112px; }
+#ospos .rpos-rc-ends { position: relative; min-width: 0; height: 100%; }
+#ospos .rpos-rc-ends svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: visible; }
+#ospos .rpos-rc-leader { stroke: var(--rc-axis); stroke-width: 1; vector-effect: non-scaling-stroke; }
+#ospos .rpos-rc-end-label { position: absolute; top: var(--y); left: 18px; right: 0; display: flex; align-items: center; gap: 5px; overflow: hidden; transform: translateY(-50%); font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--r-text); white-space: nowrap; }
+#ospos .rpos-rc-end-label .rpos-rc-swatch { flex: none; width: 10px; }
+#ospos .rpos-rc-stack { display: grid; gap: 10px; }
+#ospos .rpos-rc-stack-bar { display: flex; gap: 2px; height: 14px; overflow: hidden; border-radius: 4px; }
+#ospos .rpos-rc-stack-part { flex: var(--w) 1 0; min-width: 2px; background: var(--rc); cursor: default; transform-origin: left; animation: rpos-rc-grow .5s ease-out both; }
+#ospos .rpos-rc-stack-part:hover, #ospos .rpos-rc-stack-part.is-hot { filter: brightness(1.12); }
+#ospos .rpos-rc-stack-legend { display: flex; flex-wrap: wrap; gap: 2px 18px; }
+#ospos .rpos-rc-stack-legend li { grid-template-columns: 12px auto auto auto; }
+#ospos .rpos-rc-split-track { display: flex; gap: 2px; height: 9px; }
+#ospos .rpos-rc-split-part { flex: 0 1 var(--w); min-width: 2px; background: var(--rc); transform-origin: left; animation: rpos-rc-grow .5s ease-out both; cursor: default; }
+#ospos .rpos-rc-split-part:first-child { border-radius: 999px 0 0 999px; }
+#ospos .rpos-rc-split-part:last-child { border-radius: 0 999px 999px 0; }
+#ospos .rpos-rc-split-part:only-child { border-radius: 999px; }
+#ospos .rpos-rc-split-part:hover, #ospos .rpos-rc-split-part.is-hot { filter: brightness(1.12); }
+#ospos .rpos-rc-branches-box { min-width: 0; overflow-x: auto; }
+#ospos .rpos-rc-branches { width: 100%; margin: 0; border-collapse: collapse; font-size: 14px; }
+#ospos .rpos-rc-branches th, #ospos .rpos-rc-branches td { padding: 9px 10px; border-bottom: 1px solid var(--r-line); text-align: left; vertical-align: middle; white-space: nowrap; }
+#ospos .rpos-rc-branches thead th { padding-top: 0; font-size: 11.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--r-muted); }
+#ospos .rpos-rc-branches .is-num { text-align: right; font-variant-numeric: tabular-nums; }
+#ospos .rpos-rc-branches tbody th { font-weight: 600; color: var(--r-text); }
+#ospos .rpos-rc-branches tbody th .rpos-rc-swatch { margin-right: 8px; vertical-align: -1px; }
+#ospos .rpos-rc-branches tbody td { color: var(--r-ink); }
+#ospos .rpos-rc-branches tfoot th, #ospos .rpos-rc-branches tfoot td { font-weight: 800; color: var(--r-ink); border-top: 2px solid var(--r-line); border-bottom: 0; }
+#ospos .rpos-rc-footnote { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-rc-figures > summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; font-weight: 600; color: var(--r-brand-dark); cursor: pointer; }
+#ospos .rpos-rc-figures-scroll { max-width: 100%; margin-top: 8px; overflow-x: auto; }
+#ospos .rpos-rc-figures-table { width: 100%; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }
+#ospos .rpos-rc-figures-table th, #ospos .rpos-rc-figures-table td { padding: 6px 10px; white-space: nowrap; }
+#ospos .rpos-rc-figures-table .is-num { text-align: right; }
+#ospos .rpos-rc-figures-table tbody th, #ospos .rpos-rc-figures-table tfoot th { font-weight: 600; }
+#ospos .rpos-rc-figures-table tfoot th, #ospos .rpos-rc-figures-table tfoot td { font-weight: 800; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-rc-figures > summary { min-height: 44px; }
+}
+@media screen and (max-width: 767px) {
+    #ospos .rpos-rc-lines.is-named .rpos-rc-trend-plot { grid-template-columns: 48px minmax(0, 1fr) 84px; }
+    #ospos .rpos-rc-lines.is-named .rpos-rc-trend-labels { margin-right: 84px; }
+    #ospos .rpos-rc-end-label { left: 14px; font-size: 11px; }
+    #ospos .rpos-rc-stack-legend { display: grid; }
+    #ospos .rpos-rc-stack-legend li { grid-template-columns: 12px minmax(0, 1fr) auto 52px; }
+    /* a branch a block: its name, then each figure with its heading beside it */
+    #ospos .rpos-rc-branches, #ospos .rpos-rc-branches tbody, #ospos .rpos-rc-branches tfoot { display: block; }
+    #ospos .rpos-rc-branches thead { display: none; }
+    #ospos .rpos-rc-branches tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; padding: 11px 0; border-bottom: 1px solid var(--r-line); }
+    #ospos .rpos-rc-branches tfoot tr { border-bottom: 0; border-top: 2px solid var(--r-line); }
+    #ospos .rpos-rc-branches th, #ospos .rpos-rc-branches td, #ospos .rpos-rc-branches tfoot th, #ospos .rpos-rc-branches tfoot td { padding: 0; border: 0; }
+    #ospos .rpos-rc-branches th[scope=row] { grid-column: 1 / -1; }
+    #ospos .rpos-rc-branches td { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+    #ospos .rpos-rc-branches td::before { content: attr(data-label); overflow: hidden; font-size: 12px; font-weight: 500; color: var(--r-muted); text-overflow: ellipsis; }
+}
+
+/* the tip of a hovered (or tapped) mark: public/js/rpos-reports.js; a tip of several lines (every branch at a point)
+   keeps its lines */
+.rpos-rc-tip { position: fixed; z-index: 60; max-width: 280px; padding: 7px 10px; font: 600 13px/1.35 var(--ospos-font-sans, system-ui, sans-serif); color: #fafaf9; background: #1c1917; border-radius: 8px; box-shadow: 0 8px 20px -6px rgba(0, 0, 0, .35); pointer-events: none; white-space: pre-line; }
 #ospos[data-mode=dark] .rpos-rc-tip { color: #1c1917; background: #fafaf9; }
 
 @media screen and (max-width: 1023px) {
