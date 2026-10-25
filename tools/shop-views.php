@@ -16,7 +16,8 @@ declare(strict_types=1);
  *   (Home_dashboard::panels / bento: the shop's sales only for who may see them, #96), whether they see the whole
  *   shop's sales (shop_sales), and their permissions by module (location ones with the location's name).
  *   Usernames and names only: no password, no email, no money of a person.
- * - index.json (all shops): each shop's name, brand colour, logo or not, the sale used, its people count, when.
+ * - index.json (all shops): each shop's name, brand colour, logo or not, the sale used, its people count, its "BIR
+ *   Compliant" badge ("bir": ok, problems, ptu, checked_at; #100), when.
  *
  *   php tools/shop-views.php --all [--stale <seconds>]   every shop (one PHP process each), skipping one done within
  *                                                     <seconds> unless run/shop-views/refresh is there (the admin's
@@ -62,14 +63,14 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
     $env = rpos_views_env($dir . '/.env');
     define('RPOS_TENANT', $slug);
     define('RPOS_TENANT_DIR', $dir);
+    define('BASE_URL', rtrim((string) ($env['BASE_URL'] ?? 'https://posv3.radianceph.com/' . $slug), '/') . '/');
+    define('DB_PREFIX', '');
+    require_once $root . '/core/autoload.php';
     // the shop's logo is in its web folder's uploads, not the tenant's (Radiance\Uploads)
     $uploads = Radiance\Uploads::find(getenv('HOME') ?: dirname($home), $slug);
     if ($uploads !== null && !defined('RPOS_UPLOADS_DIR')) {
         define('RPOS_UPLOADS_DIR', $uploads);
     }
-    define('BASE_URL', rtrim((string) ($env['BASE_URL'] ?? 'https://posv3.radianceph.com/' . $slug), '/') . '/');
-    define('DB_PREFIX', '');
-    require_once $root . '/core/autoload.php';
     require_once $root . '/modules/db/Db.php';
     if (!class_exists('Trongate')) {
         require_once $root . '/engine/Trongate.php';
@@ -77,6 +78,7 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
     require_once $root . '/modules/guard/Guard.php';
     require_once $root . '/modules/sales/Sales_receipt.php';
     require_once $root . '/modules/home/lib/Home_dashboard.php';
+    require_once $root . '/modules/config/lib/Store.php';
 
     $db = Db::connect('views', ['driver' => 'sqlite', 'path' => $dir . '/pos.sqlite', 'readonly' => true]);
     Radiance\AppConfig::load($db);
@@ -155,9 +157,24 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
         'sale_id' => $sale_id > 0 ? $sale_id : null,
         'emails' => $kinds,
         'people' => count($people),
+        // the "BIR Compliant" badge (#100), for the admin's POS v3 list: earned or how many to fix, the PTU, when
+        'bir' => rpos_views_bir($db),
         'at' => $at,
         'error' => null,
     ];
+}
+
+/**
+ * The shop's "BIR Compliant" badge as the admin shows it (#100; the file contract): ok (every BIR setup check passes,
+ * RposConfig\Checks::bir_badge), problems (how many to fix), ptu (the PTU number(s), null when none), checked_at (when
+ * this was worked out, the shop's own time, Y-m-d H:i:s)
+ * @return array{ok: bool, problems: int, ptu: string|null, checked_at: string}
+ */
+function rpos_views_bir(object $db): array
+{
+    $badge = RposConfig\Store::bir_badge($db);
+
+    return ['ok' => $badge['ok'], 'problems' => $badge['count'], 'ptu' => $badge['ptu'], 'checked_at' => date('Y-m-d H:i:s')];
 }
 
 function rpos_views_main(array $argv): int

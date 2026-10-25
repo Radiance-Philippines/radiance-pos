@@ -245,3 +245,13 @@ $lang["rpos_setup_banner_title"] = "Pagsuri sa setup:";
 $lang["rpos_setup_banner_text"] = "tingnan ang kulang o mali sa setup ng BIR at resibo ng shop, at ayusin nang isa-isang hakbang. Hindi apektado ang benta.";
 $lang["rpos_setup_banner_open"] = "Buksan ang pagsuri";
 $lang["rpos_setup_open_from_settings"] = "Pagsuri sa setup, isa-isang hakbang";
+// the "BIR Compliant" badge (#100)
+$lang["rpos_setup_badge_ok"] = "BIR Compliant";
+$lang["rpos_setup_badge_ok_title"] = "Pasado ang bawat pagsuri sa BIR setup: TIN kasama ang branch code, VAT registration na tugma sa VAT na sinisingil, MIN, serial no. at PTU, at BIR receipt bilang invoice.";
+$lang["rpos_setup_badge_ok_text"] = "Pasado ang bawat pagsuri sa BIR setup: TIN, VAT registration, MIN, serial no., PTU at ang BIR receipt.";
+$lang["rpos_setup_badge_fix"] = "BIR setup · %s ang aayusin";
+$lang["rpos_setup_badge_fix_title"] = "Buksan ang kulang sa BIR setup ng shop";
+$lang["rpos_setup_badge_fix_text"] = "Makukuha ng shop ang BIR Compliant badge kapag naayos na ang bawat nasa ibaba.";
+$lang["rpos_setup_check_bir_receipt_off"] = "Hindi BIR receipt ang resibo ng shop, kaya walang BIR invoice na ini-print ang POS (rehistradong pangalan, VAT REG TIN, MIN, PTU). Piliin ang BIR sa Mga setting > Resibo kapag may PTU na ang POS na ito.";
+$lang["rpos_setup_check_permit_missing"] = "Hindi pa naka-set ang permit ng POS: %s. I-type mula sa PTU na ibinigay ng BIR para sa POS na ito, dito o sa bawat BIR machine.";
+$lang["rpos_setup_check_machine_incomplete"] = "Kulang ang BIR machine na %1\$s: %2\$s. I-type mula sa PTU nito (Mga BIR machine, sa ibaba).";

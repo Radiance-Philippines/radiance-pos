@@ -61,13 +61,18 @@ final class Checks
         return $tin === '' ? '' : $shop->tin_label() . ' ' . $tin;
     }
 
+    /** What the BIR receipt prints from the machine's permit: the shop's setting => the machine's column (#86) */
+    public const PERMIT = ['business_min' => 'min', 'business_sn' => 'serial_no', 'provider_ptu_no' => 'ptu_no'];
+
     /**
      * The Tax tab's problems (Settings > Buwis, the wizard's BIR and VAT steps)
      * @param array<string, string> $config
      * @param array<string, mixed>|null $vat Store::vat_facts()
+     * @param list<array<string, mixed>> $machines the shop's BIR machines, not removed (#86, Store::machines()): each
+     *        sale rung on one prints its MIN, serial no. and PTU in place of the shop's
      * @return list<array{id: string, level: string, fields: list<string>, message: string}>
      */
-    public static function tax(array $config, ?array $vat, string $today = ''): array
+    public static function tax(array $config, ?array $vat, string $today = '', array $machines = []): array
     {
         $get = static fn (string $key): string => trim((string) ($config[$key] ?? ''));
         // fields: the settings a problem is about ('taxes': the Taxes module, where the rates are)
@@ -81,7 +86,9 @@ final class Checks
         // ---- the TIN (business with BIR)
         $tin = $get('business_tin');
         if ($tin === '') {
-            $add('tin_missing', 'warn', ['business_tin'], Lang::line('rpos_setup_check_tin_missing'));
+            // while the BIR receipt is in use the invoice cannot be printed without it: refused (bir_receipt_missing
+            // names the rest of what it needs)
+            $add('tin_missing', $bir_receipt ? 'refuse' : 'warn', $bir_receipt ? ['business_tin', 'receipt_template'] : ['business_tin'], Lang::line('rpos_setup_check_tin_missing'));
         } elseif (!self::tin_ok($tin)) {
             $add('tin_format', 'refuse', ['business_tin'], Lang::line('rpos_setup_check_tin_format', $tin));
         } else {
@@ -155,12 +162,27 @@ final class Checks
             }
         }
 
-        // ---- the machine and its permit, while the BIR receipt (invoice) is the shop's receipt
+        // ---- the machine and its permit: the shop's own (Settings > Tax), or, for a shop with BIR machines (#86), each
+        // machine's; the BIR receipt cannot be the shop's receipt without them
+        foreach ($machines as $machine) {
+            $lacks = [];
+            foreach (self::PERMIT as $key => $column) {
+                if (trim((string) ($machine[$column] ?? '')) === '') {
+                    $lacks[] = Lang::line(self::BIR_RECEIPT_NEEDS[$key]);
+                }
+            }
+            if ($lacks !== []) {
+                $add('machine_incomplete_' . (int) ($machine['machine_id'] ?? 0), $bir_receipt ? 'refuse' : 'warn', $bir_receipt ? ['machines', 'receipt_template'] : ['machines'],
+                    Lang::line('rpos_setup_check_machine_incomplete', (string) ($machine['name'] ?? ''), implode(', ', $lacks)));
+            }
+        }
         if ($bir_receipt) {
             $missing = [];
-            foreach (self::BIR_RECEIPT_NEEDS as $key => $label) {
-                if ($get($key) === '') {
-                    $missing[$key] = Lang::line($label);
+            foreach (self::PERMIT as $key => $column) {
+                // with machines, their permits stand in for the shop's (each machine is checked above); a missing TIN
+                // is its own check (tin_missing)
+                if ($get($key) === '' && $machines === []) {
+                    $missing[$key] = Lang::line(self::BIR_RECEIPT_NEEDS[$key]);
                 }
             }
             if ($missing !== []) {
@@ -184,6 +206,56 @@ final class Checks
         }
 
         return $out;
+    }
+
+    /**
+     * The "BIR Compliant" badge (#100, owner 2026-10-25: "add a BIR Compliant badge", earned only when the shop's BIR
+     * setup checks all pass): every problem of Checks::tax, plus what a BIR-registered POS needs besides: the BIR
+     * receipt (invoice) as the shop's receipt, and the machine's permit (MIN, serial no., PTU) on the shop or on each of
+     * its BIR machines. ok: no problem at all; count: how many to fix; ptu: the PTU number(s), null when none.
+     * The public sign-in page shows only the earned badge, never the problems (Badge views).
+     * @param array<string, mixed> $vat Store::vat_facts() (the VAT charged must agree with the VAT registration)
+     * @param list<array<string, mixed>> $machines Store::machines()
+     * @return array{ok: bool, count: int, problems: list<array{id: string, level: string, fields: list<string>, message: string}>, ptu: string|null}
+     */
+    public static function bir_badge(array $config, array $vat, array $machines = [], string $today = ''): array
+    {
+        $get = static fn (string $key): string => trim((string) ($config[$key] ?? ''));
+        $problems = self::tax($config, $vat, $today, $machines);
+        $bir_receipt = $get('receipt_template') === self::BIR_RECEIPT;
+        if (!$bir_receipt) {
+            $problems[] = ['id' => 'bir_receipt_off', 'level' => 'warn', 'fields' => ['receipt_template'], 'message' => Lang::line('rpos_setup_check_bir_receipt_off')];
+            // while the BIR receipt is in use, Checks::tax names a missing permit itself (bir_receipt_missing)
+            if ($machines === []) {
+                $missing = [];
+                foreach (array_keys(self::PERMIT) as $key) {
+                    if ($get($key) === '') {
+                        $missing[$key] = Lang::line(self::BIR_RECEIPT_NEEDS[$key]);
+                    }
+                }
+                if ($missing !== []) {
+                    $problems[] = ['id' => 'permit_missing', 'level' => 'warn', 'fields' => array_keys($missing), 'message' => Lang::line('rpos_setup_check_permit_missing', implode(', ', $missing))];
+                }
+            }
+        }
+        $ptus = $get('provider_ptu_no') !== '' ? [$get('provider_ptu_no')] : array_values(array_filter(array_map(static fn (array $m): string => trim((string) ($m['ptu_no'] ?? '')), $machines), static fn (string $p): bool => $p !== ''));
+
+        return ['ok' => $problems === [], 'count' => count($problems), 'problems' => $problems, 'ptu' => $ptus === [] ? null : implode(', ', array_unique($ptus))];
+    }
+
+    /**
+     * What a page shows of the badge (#100): the earned badge to everyone; "N to fix" only to who may fix it (the
+     * "config" grant), never on a public page (the sign-in); otherwise nothing
+     * @param array{ok: bool, count: int} $badge
+     * @return array{ok: bool, count: int}|null
+     */
+    public static function badge_view(array $badge, bool $may_fix, bool $public = false): ?array
+    {
+        if (!empty($badge['ok'])) {
+            return ['ok' => true, 'count' => 0];
+        }
+
+        return !$public && $may_fix ? ['ok' => false, 'count' => (int) ($badge['count'] ?? 0)] : null;
     }
 
     /**

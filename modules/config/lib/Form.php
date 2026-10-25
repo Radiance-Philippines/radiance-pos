@@ -247,15 +247,19 @@ final class Form
      * each links to the field it is about.
      * @param list<array{id: string, level: string, fields: list<string>, message: string}> $problems
      */
-    public static function checks(string $tab, array $problems, bool $oob = false, ?array $here = null, bool $elsewhere = true): string
+    public static function checks(string $tab, array $problems, bool $oob = false, ?array $here = null, bool $elsewhere = true, bool $badge = false): string
     {
         // a field on this page is linked by its id; one on another Settings tab by that tab's address
         $here ??= Sections::fields(Sections::TABS[$tab] ?? []);
-        $html = '<div id="' . rpos_e($tab) . '_checks" class="rpos-checks"' . ($oob ? ' hx-swap-oob="true"' : '') . ($problems !== [] ? ' role="status"' : '') . '>';
+        // $badge: the problems are the "BIR Compliant" badge's (Checks::bir_badge, #100): none left shows the badge earned
+        $html = '<div id="' . rpos_e($tab) . '_checks" class="rpos-checks' . ($badge && $problems === [] ? ' rpos-checks-ok' : '') . '"' . ($oob ? ' hx-swap-oob="true"' : '')
+            . ($problems !== [] || $badge ? ' role="status"' : '') . '>';
         if ($problems === []) {
-            return $html . '</div>';
+            return $html . ($badge ? self::bir_badge(true, 0) . '<span class="rpos-checks-ok-text">' . rpos_t('rpos_setup_badge_ok_text') . '</span>' : '') . '</div>';
         }
-        $html .= '<p class="rpos-checks-title">' . rpos_t('rpos_setup_checks_title', (string) count($problems)) . '</p><ul>';
+        $html .= '<p class="rpos-checks-title">' . ($badge
+            ? self::bir_badge(false, count($problems)) . ' <span class="rpos-checks-badge-text">' . rpos_t('rpos_setup_badge_fix_text') . '</span>'
+            : rpos_t('rpos_setup_checks_title', (string) count($problems))) . '</p><ul>';
         foreach ($problems as $p) {
             $refuse = $p['level'] === 'refuse';
             $field = $p['fields'][0] ?? '';
@@ -265,7 +269,8 @@ final class Form
                 // the module where it is changed (Taxes' rates, a customer's discount)
                 $link = ' <a href="' . rpos_e(rpos_url($field)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
             } elseif ($field !== '' && in_array($field, $here, true)) {
-                $link = ' <a href="#' . rpos_e($field) . '" class="rpos-check-go" data-rpos-go="' . rpos_e($field) . '">' . rpos_t('rpos_setup_check_go') . '</a>';
+                $anchor = Sections::ANCHORS[$field] ?? $field;
+                $link = ' <a href="#' . rpos_e($anchor) . '" class="rpos-check-go" data-rpos-go="' . rpos_e($anchor) . '">' . rpos_t('rpos_setup_check_go') . '</a>';
             } elseif ($other !== null) {
                 $link = ' <a href="' . rpos_e(rpos_url('config/tab/' . $other)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line(Sections::TAB_NAMES[$other] ?? 'module_config')) . '</a>';
             }
@@ -296,6 +301,22 @@ final class Form
         }
 
         return $html . '</ul>';
+    }
+
+    /**
+     * The "BIR Compliant" badge (#100): "✓ BIR Compliant" when earned (Checks::bir_badge ok), else "! BIR setup · N to fix";
+     * $href: where the second one opens (the setup check, or Settings > Tax), null: not a link
+     */
+    public static function bir_badge(bool $ok, int $count, ?string $href = null): string
+    {
+        if ($ok) {
+            return '<span class="rpos-bir-badge rpos-bir-badge-ok" title="' . rpos_t('rpos_setup_badge_ok_title') . '"><span class="rpos-bir-badge-mark" aria-hidden="true">✓</span> ' . rpos_t('rpos_setup_badge_ok') . '</span>';
+        }
+        $inner = '<span class="rpos-bir-badge-mark" aria-hidden="true">!</span> ' . rpos_t('rpos_setup_badge_fix', (string) $count);
+
+        return $href !== null
+            ? '<a class="rpos-bir-badge rpos-bir-badge-fix" href="' . rpos_e($href) . '" title="' . rpos_t('rpos_setup_badge_fix_title') . '">' . $inner . '</a>'
+            : '<span class="rpos-bir-badge rpos-bir-badge-fix">' . $inner . '</span>';
     }
 
     public static function submit(string $name): string
