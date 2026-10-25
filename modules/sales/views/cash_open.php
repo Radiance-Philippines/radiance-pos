@@ -1,12 +1,14 @@
 <?php
 /*
- * "Open the cash count first" (#94; owner, 2026-10-25: "we should make the opening cash before operating."): drawn
- * in #rpos-register in place of the sale while Cashup_gate blocks (Settings > General > Cash count on, the cashier
- * has no cash count open, the sale is empty, not Return mode, not "super"). The opening cash (Panimulang cash) is
+ * "I-verify ang opening cash - Shift n" (#94, #110; owner, 2026-10-25: "we should make the opening cash before
+ * operating."): drawn in #rpos-register in place of the sale while Cashup_gate blocks (Settings > General > Cash
+ * count on, the shop has no shift open, the sale is empty, not Return mode, not "super"); Shift n is the day's next
+ * by order, the Cash count page's own wording. The opening cash (Panimulang cash) is
  * prefilled with the shop's default; Open posts it (sales/open_cash, the CSRF token in the form and in <body
  * hx-headers>) and the register comes back ready to sell. The ways out stay on the card: Return mode, the last
  * receipt again, Daily Sales. A scan refused meanwhile rides along (item) and is added once the count is open.
  * Phones and touch screens: 44 px targets and a 16 px field (public/css/rpos-sales.css .rpos-cash-open).
+ * @var int $shift the shift this opens (the day's next)
  * @var string $amount_text the amount in the field (the default, or what was typed)
  * @var string $default_text the shop's default with its currency, '' none
  * @var string $error what to fix, '' nothing
@@ -25,7 +27,7 @@ $rpos_described = 'rpos-cash-open-note' . ($error !== '' ? ' rpos-cash-open-erro
 <section class="rpos-cash-open" aria-labelledby="rpos-cash-open-title" data-rpos-cash-open>
     <div class="rpos-cash-open-card">
         <div class="rpos-cash-open-icon" aria-hidden="true"><span class="glyphicon glyphicon-piggy-bank"></span></div>
-        <h2 class="rpos-cash-open-title" id="rpos-cash-open-title"><?php echo rpos_t('rpos_cashups_open_title'); ?></h2>
+        <h2 class="rpos-cash-open-title" id="rpos-cash-open-title"><?php echo rpos_t('rpos_cashups_verify_opening', (string) $shift); ?></h2>
         <p class="rpos-cash-open-lead"><?php echo rpos_t('rpos_cashups_open_lead'); ?></p>
         <?php if ($cashier !== '') : ?>
             <p class="rpos-cash-open-who"><?php echo rpos_t('rpos_cashups_open_cashier', $cashier); ?></p>

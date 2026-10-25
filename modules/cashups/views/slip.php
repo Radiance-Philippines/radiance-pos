@@ -55,6 +55,8 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
             <?php if ($shop !== '') : ?><div class="rpos-cashup-slip-shop"><?php echo rpos_e($shop); ?></div><?php endif; ?>
             <?php if ($address !== '') : ?><div class="rpos-cashup-slip-address"><?php echo nl2br(rpos_e($address)); ?></div><?php endif; ?>
             <h1 class="rpos-cashup-slip-title" id="rpos-cashup-slip-title"><?php echo rpos_t('rpos_cashups_slip_title'); ?> #<?php echo $rpos_id; ?></h1>
+            <?php // which shift of its day (#110) ?>
+            <?php if (($shift ?? 0) > 0) : ?><div class="rpos-cashup-slip-shift"><?php echo rpos_t('rpos_cashups_shift', (string) $shift); ?></div><?php endif; ?>
             <?php if ((int) $cashup['deleted'] !== 0) : ?><div class="rpos-cashup-slip-deleted"><?php echo rpos_t('cashups_is_deleted'); ?></div><?php endif; ?>
         </header>
 

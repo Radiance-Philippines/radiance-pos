@@ -52,9 +52,9 @@ use Radiance\Pos\SqliteStore;
  *   POST sales/open_cash               the opening cash (#94): opens the cashier's cash count, then the register
  *
  * With Settings > General > Cash count "Ask for the opening cash before selling" on (Cashup_settings, off by default),
- * a cashier with no cash count open sees "Open the cash count first" in place of the sale (Cashup_gate: never with a
- * sale already started, never in Return mode, never for "super"); a scan that comes meanwhile is kept and added once
- * the count is open.
+ * while the shop has no shift open the register shows "I-verify ang opening cash - Shift n" in place of the sale
+ * (#94, #110: one shift open at a time, numbered by order in the day; Cashup_gate: never with a sale already started,
+ * never in Return mode, never for "super"); a scan that comes meanwhile is kept and added once the shift is open.
  *
  * A customer with a discount code (SC, PWD, NAAC, Solo Parent) shows the buyer's ID number, name and TIN in the
  * customer panel (POST sales/set_buyer as typed; Complete sends them too), kept with the completed sale (#85).
@@ -593,7 +593,9 @@ class Sales extends Trongate
         }
         if ($error === null) {
             try {
-                (new Cashup_store($this->db))->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+                $cashups = new Cashup_store($this->db);
+                $opened = $cashups->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+                $shift = $cashups->shift_number((array) $cashups->cashup($opened));
                 $this->cash = null;
             } catch (\Throwable $e) {
                 error_log('radiance-pos sales/open_cash: ' . $e->getMessage());
@@ -614,7 +616,7 @@ class Sales extends Trongate
         }
         $page = $item !== '' ? $this->register->add($item) : $this->register->index();
         if (empty($page['error']) && empty($page['success'])) {
-            $page['success'] = Lang::line('rpos_cashups_opened', Cashup_settings::currency($amount));
+            $page['success'] = Lang::line('rpos_cashups_opened', (string) ($shift ?? 1), Cashup_settings::currency($amount));
         }
         $this->save_state();
         $this->respond($page);
@@ -1306,10 +1308,10 @@ class Sales extends Trongate
         $ui = $page['ui'] ?? [];
         $_SESSION[self::CAN_COMPLETE] = !empty($ui['complete_offered']);
         $data = $this->register_data($page);
-        // a cash count left open from an earlier day: said, never blocking (a night shift goes past midnight)
+        // a shift left open from an earlier day: said, never blocking (a night shift goes past midnight)
         $open = $this->cash_state()['open'];
         if (Cashup_gate::stale($open, (new DateTimeImmutable('today'))->format('Y-m-d'))) {
-            $data['messages'][] = ['warning', Lang::line('rpos_cashups_open_stale', date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), strtotime((string) $open['open_date']) ?: 0))];
+            $data['messages'][] = ['warning', Lang::line('rpos_cashups_open_stale', (string) (new Cashup_store($this->db))->shift_number($open), date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'), strtotime((string) $open['open_date']) ?: 0))];
         }
 
         return (string) $this->view('register', $data, true);
@@ -1320,8 +1322,9 @@ class Sales extends Trongate
     // =========================================================================================================
 
     /**
-     * Whether the shop asks for the opening cash, whether this is "super", the cashier's open cash count; read once a
-     * request (open_cash() reads it again after opening), nothing at all while the shop does not ask for it
+     * Whether the shop asks for the opening cash, whether this is "super", the shop's open shift (#110: one at a time,
+     * whoever opened it); read once a request (open_cash() reads it again after opening), nothing at all while the
+     * shop does not ask for it
      * @return array{required: bool, super: bool, open: ?array}
      */
     private function cash_state(): array
@@ -1334,7 +1337,7 @@ class Sales extends Trongate
                     Lang::load($file);
                 }
                 $this->cash['super'] = Cashup_gate::is_super($this->db, $this->person_id);
-                $this->cash['open'] = (new Cashup_store($this->db))->open_count($this->person_id);
+                $this->cash['open'] = (new Cashup_store($this->db))->open_count();
             }
         }
 
@@ -1364,6 +1367,7 @@ class Sales extends Trongate
         $receipt = isset($_SESSION[self::RECEIPT]) && is_string($_SESSION[self::RECEIPT]) ? @unserialize($_SESSION[self::RECEIPT], ['allowed_classes' => [Num::class]]) : null;
 
         return [
+            'shift' => count((new Cashup_store($this->db))->day_shifts((new DateTimeImmutable('today'))->format('Y-m-d'))) + 1,
             'amount_text' => array_key_exists('text', $card) ? (string) $card['text'] : ($default !== null ? Cashup_settings::amount_text($default) : ''),
             'default_text' => $default !== null ? Cashup_settings::currency($default) : '',
             'error' => (string) ($card['error'] ?? ''),
