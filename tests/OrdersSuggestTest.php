@@ -137,4 +137,40 @@ final class OrdersSuggestTest extends TestCase
         $this->assertSame(10, Order_rules::typed_days('10', 7));
         $this->assertSame(7, Order_rules::typed_days(null, 7));
     }
+
+    public function test_a_page_of_the_lines_is_the_same_lines_in_the_same_order_under_their_groups(): void
+    {
+        // #119: three suppliers' groups of 3, 1 and 4 lines (cost_raw 1..8), then every page size and every page
+        $groups = [];
+        $n = 0;
+        foreach ([[5, 'UNILAB', 3], [6, 'MERCURY', 1], [0, '', 4]] as [$id, $name, $count]) {
+            $lines = [];
+            for ($i = 0; $i < $count; $i++) {
+                $n++;
+                $lines[] = ['item_id' => 100 + $n, 'cost_raw' => $n];
+            }
+            $groups[] = ['supplier_id' => $id, 'name' => $name, 'lines' => $lines, 'total' => 'ignored'];
+        }
+        $all = [];
+        foreach ($groups as $group) {
+            foreach ($group['lines'] as $line) {
+                $all[] = [$group['supplier_id'], $line['item_id']];
+            }
+        }
+        foreach ([1, 2, 3, 5, 8, 25] as $limit) {
+            $seen = [];
+            for ($offset = 0; $offset < count($all); $offset += $limit) {
+                $page = Order_suggest::page($groups, $offset, $limit);
+                $this->assertLessThanOrEqual($limit, array_sum(array_map(static fn (array $g): int => count($g['lines']), $page)));
+                foreach ($page as $group) {
+                    $this->assertSame(array_sum(array_column($group['lines'], 'cost_raw')), $group['total'], 'a page\'s group total is its lines\'');
+                    foreach ($group['lines'] as $line) {
+                        $seen[] = [$group['supplier_id'], $line['item_id']];
+                    }
+                }
+            }
+            $this->assertSame($all, $seen, "every line once, in order, under its own group (pages of $limit)");
+        }
+        $this->assertSame([], Order_suggest::page($groups, 8, 25), 'past the last line: nothing');
+    }
 }

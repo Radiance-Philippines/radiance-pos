@@ -379,6 +379,17 @@ final class Table_list
      */
     public function pagination(array $state, int $total): string
     {
+        return self::pager($state, $total, fn (int $offset, string $extra = ''): string => ' href="#"' . $this->hx(['offset' => (string) $offset] + ($extra !== '' ? ['limit' => $extra] : []), true));
+    }
+
+    /**
+     * pagination()'s bar for a screen that is not a Table_list (the stock card, Orders > Low stock: #119): the same
+     * markup, sizes and page links; $link(offset, limit or '') gives a link's attributes (its href and how it loads)
+     * @param array{limit: int, offset: int, page: int} $state Table_query::clamp()'s
+     * @param callable(int, string): string $link
+     */
+    public static function pager(array $state, int $total, callable $link): string
+    {
         $limit = max(1, (int) $state['limit']);
         $page = (int) $state['page'];
         $pages = max(1, (int) ceil($total / $limit));
@@ -387,7 +398,6 @@ final class Table_list
         $info = str_replace(['{0}', '{1}', '{2}'], [(string) $from, (string) $to, (string) $total], \Radiance\Lang::line('tables_page_from_to'));
         [$before, $after] = array_pad(explode('{0}', \Radiance\Lang::line('tables_rows_per_page'), 2), 2, '');
         $sizes = self::page_sizes($limit, $total);
-        $link = fn (int $offset, string $extra = ''): string => ' href="#"' . $this->hx(['offset' => (string) $offset] + ($extra !== '' ? ['limit' => $extra] : []), true);
         ob_start(); ?>
     <?php /* no display of its own under rows: jQuery's show() gives RadOSPOS's the one its CSS gives (widgets.css stacks
              it in a centred column on a phone) */ ?>

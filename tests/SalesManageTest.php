@@ -200,6 +200,53 @@ final class SalesManageTest extends TestCase
         }
     }
 
+    public function test_a_page_found_by_its_ids_first_is_the_page_of_the_whole_list(): void
+    {
+        $this->db->insert('people', ['person_id' => 2, 'first_name' => 'Second', 'last_name' => 'Cashier', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '',
+            'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $this->db->insert('employees', ['username' => 'second', 'password' => 'x', 'person_id' => 2, 'deleted' => 0, 'hash_version' => 2]);
+        $this->ring(['1'], [['Cash', '150']], '101');
+        $this->ring(['2'], [['GCash', '400']]);
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Due', 11200, 0, 0]]);
+        $this->sale_rows([], [['Cash', 5000, 0, 0]]);
+        $this->sale_rows([[2, 2000, 30000, 0, 0]], [], [], '2026-10-22 13:00:00');
+        $this->sale_rows([[1, 3000, 1099, 1250, 0], [2, 2000, 500, 75, 1]], [['Cash', 4050, 0, 0], ['Cash Adjustment', 4, 0, 1]], [[1, 1, 20412, 1], [2, 2, 10200, 1]], '2026-10-22 14:00:00');
+        $this->sale_rows([[1, 1000, 11200, 0, 0]], [['Cash', 11200, 0, 0]], [], '2026-10-22 15:00:00', 2);
+        $this->ring(['1'], [['Cash', '112']], '101', '2026-10-20 09:00:00');
+        $this->ring(['2'], [['Cash', '300']], null, '2026-10-21 09:00:00');
+        rpos_test_unlocked($this->db, function (): void {
+            $this->db->exec("UPDATE {sales} SET invoice_number = 'INV-7' WHERE sale_id = 2");
+            $this->db->exec('UPDATE {sales} SET employee_id = 2 WHERE sale_id = 3');
+        });
+        $requests = [[], ['start_date' => '2026-10-20'], ['filters' => ['only_invoices']], ['filters' => ['only_deleted']], ['search' => 'customer'],
+            ['search' => 'POS 2'], ['filters' => ['only_cash']], ['start_date' => '2026-10-20', 'search' => '101']];
+        $sorts = [[], ['sort' => 'sale_id', 'order' => 'desc'], ['sort' => 'sale_time', 'order' => 'desc'], ['sort' => 'customer_name', 'order' => 'asc'],
+            ['sort' => 'invoice_number', 'order' => 'desc'], ['sort' => 'amount_due', 'order' => 'desc']];
+        $paged = 0;
+        foreach ($requests as $get) {
+            foreach ($sorts as $sort) {
+                foreach ([[2, 0], [2, 2], [2, 4], [10, 0]] as [$limit, $offset]) {
+                    foreach ([null, 1, 2] as $employee) {
+                        $request = $get + $sort + ['start_date' => '2026-10-22', 'end_date' => '2026-10-22', 'limit' => $limit, 'offset' => $offset];
+                        $filters = Sales_list::filters($request, '2026-10-22', false, fn (int $id): bool => $this->store->rows('sales', ['sale_id' => $id]) !== [], fn (string $n): ?int => null, $employee);
+                        $spec = Sales_list::spec($filters, 2);
+                        $two = new Table_query($spec);
+                        $one = new Table_query(['paged' => null] + $spec);
+                        $state = Table_query::clamp($two->state($request, 25), 1000);
+                        [$sql, $params] = $two->rows_sql($state);
+                        [$one_sql, $one_params] = $one->rows_sql($state);
+                        $label = json_encode($request) . ($employee === null ? '' : " employee $employee's own sales");
+                        $paged += (int) str_starts_with($sql, 'WITH ' . Table_query::PAGE);
+                        $this->assertSame($this->db->select($one_sql, $one_params), $this->db->select($sql, $params), "$label: the same rows, same order, same figures");
+                        [$all_sql, $all_params] = $two->rows_sql($state, true);
+                        $this->assertStringNotContainsString(Table_query::PAGE, $all_sql, 'the export reads every row in one step');
+                    }
+                }
+            }
+        }
+        $this->assertGreaterThan(300, $paged, 'most of these pages were found in two steps');
+    }
+
     public function test_the_payments_summary(): void
     {
         $this->ring(['1'], [['Cash', '150']]);

@@ -10,7 +10,8 @@
  */
 use Radiance\Lang;
 
-$supplier_count = count(array_filter($groups, static fn (array $g): bool => $g['supplier_id'] > 0));
+// every supplier's, not only the page's (Orders::suggest_data); the lines a page at a time (#119): $pager under them
+$supplier_count ??= count(array_filter($groups, static fn (array $g): bool => $g['supplier_id'] > 0));
 ?>
 <?php if ($groups === []) : ?>
     <div class="rpos-suggest-empty">
@@ -76,6 +77,8 @@ $supplier_count = count(array_filter($groups, static fn (array $g): bool => $g['
             </div>
         </section>
     <?php endforeach; ?>
+
+    <div class="rpos-suggest-pager bootstrap-table bootstrap3"><?php echo $pager ?? ''; ?></div>
 
     <div class="rpos-suggest-bar">
         <span class="rpos-suggest-bar-text"><?php echo rpos_t('rpos_orders_create_hint'); ?></span>

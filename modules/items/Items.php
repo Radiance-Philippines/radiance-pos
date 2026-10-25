@@ -1,4 +1,6 @@
 <?php
+require_once dirname(__DIR__) . '/table/Table_query.php';
+require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once __DIR__ . '/Item_timeline.php';
 require_once __DIR__ . '/Item_rules.php';
 require_once __DIR__ . '/Items_list.php';
@@ -346,13 +348,20 @@ class Items extends Trongate
         $this->open();
         $item = $this->found_item();
         $data = $this->stock_data($item, is_scalar($_GET['stock_location'] ?? null) ? (int) $_GET['stock_location'] : null);
-        $data['rows'] = $this->db()->select(
-            'SELECT i.trans_date, i.trans_inventory, i.trans_comment, i.trans_user, p.first_name, p.last_name
-             FROM {inventory} i LEFT JOIN {people} p ON p.person_id = i.trans_user
-             WHERE i.trans_items = :id AND i.trans_location = :loc
-             ORDER BY i.trans_date DESC, i.trans_id DESC',
-            ['id' => (int) $item['item_id'], 'loc' => $data['location_id']]
-        );
+        // the moves a page at a time (owner, 2026-10-25: "sge", #119), newest first as before, the shop's lines per page or
+        // the size picked: a busy item's card no longer draws every move it ever had
+        $params = ['id' => (int) $item['item_id'], 'loc' => $data['location_id']];
+        $total = $this->store()->moves_count($params['id'], $params['loc']);
+        $state = Table_query::clamp([
+            'limit' => Table_query::limit($_GET['limit'] ?? null, (int) \Radiance\AppConfig::get('lines_per_page', '25')),
+            'offset' => max(0, (int) (is_scalar($_GET['offset'] ?? null) ? $_GET['offset'] : 0)),
+            'page' => 1,
+        ], $total);
+        $data['rows'] = $this->store()->moves($params['id'], $params['loc'], (int) $state['limit'], (int) $state['offset']);
+        $url = rpos_url('items/count_details/' . (int) $item['item_id']);
+        $data['pager'] = Table_list::pager($state, $total, static fn (int $offset, string $limit = ''): string => ' href="#" hx-get="'
+            . rpos_e($url . '?' . http_build_query(['stock_location' => $params['loc'], 'offset' => $offset, 'limit' => $limit !== '' ? $limit : (string) $state['limit']]))
+            . '" hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="#rpos-dialog"');
         // a timeline by day, the sale or receiving a move came from linked with its preview (#72), for who may open it
         $data['days'] = Item_timeline::days($data['rows']);
         $data['can'] = ['sale' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'sales'),

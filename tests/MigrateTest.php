@@ -65,6 +65,27 @@ final class MigrateTest extends TestCase
         }
     }
 
+    public function test_0020_keeps_the_bir_days_and_marks_a_changed_day(): void
+    {
+        $dir = dirname(__DIR__) . '/migrations';
+        $sql = (string) file_get_contents($dir . '/0020_bir_days.sql');
+        $statements = array_values(array_filter(array_map('trim', preg_split('/;\s*$/m', (string) preg_replace('/^--.*$/m', '', $sql)))));
+        foreach ($statements as $statement) {
+            $this->assertMatchesRegularExpression('/^(CREATE TABLE IF NOT EXISTS "rpos_bir_[a-z]+"|CREATE TRIGGER IF NOT EXISTS "rpos_bir_dirty__[a-z_]+" AFTER |INSERT INTO "rpos_bir_dirty"|END)/', $statement, 'additive: new tables and triggers only');
+        }
+        $db = $this->db();
+        rpos_migrate($db, $dir);
+        $this->assertSame(['rpos_bir_days', 'rpos_bir_dirty', 'rpos_bir_meta'], $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'rpos\_bir\_d%' ESCAPE '\\' OR name = 'rpos_bir_meta' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN));
+        // a shop's sale (here a suspended one, which the locks of 0014 leave editable) marks its day, and moving it marks both
+        $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (1, 'A', 'B', '', '', '', '', '', '', '', '', '')");
+        $db->exec("INSERT INTO employees (username, password, person_id) VALUES ('a', 'x', 1)");
+        $db->exec("INSERT INTO sales (sale_time, employee_id, sale_id, sale_status) VALUES ('2026-07-01 10:00:00', 1, 5, 1)");
+        $db->exec("UPDATE sales SET sale_time = '2026-07-03 10:00:00' WHERE sale_id = 5");
+        $this->assertSame(['2026-07-01' => 2, '2026-07-03' => 1], array_map('intval', $db->query('SELECT day, n FROM rpos_bir_dirty ORDER BY day')->fetchAll(PDO::FETCH_KEY_PAIR)));
+        $db->exec($sql);
+        $this->assertSame([], rpos_migrate($db, $dir), 'once only');
+    }
+
     public function test_0011_only_adds_indexes(): void
     {
         $dir = dirname(__DIR__) . '/migrations';

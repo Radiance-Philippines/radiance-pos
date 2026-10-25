@@ -29,6 +29,9 @@ if ($rpos_driver === 'mysql') {
         'default' => [
             'driver' => 'sqlite',
             'path' => !empty($rpos_env['DB_PATH']) ? $rpos_env['DB_PATH'] : (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/pos.sqlite' : ''),
+            // SQLITE_MMAP_MB: read the file through memory-mapped I/O, up to this many MB (#117; off when unset, a value
+            // that is not a whole number from 1 to 2047 is ignored: Db::mmap_bytes; DECISIONS.md: SQLite)
+            'mmap_mb' => $rpos_env['SQLITE_MMAP_MB'] ?? null,
         ],
     ];
 }
