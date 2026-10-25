@@ -35,7 +35,9 @@ final class Office_rules
     public static function granted(object $db, int $person_id, string $module_id): bool
     {
         return (int) $db->value(
-            'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id WHERE g.person_id = :person AND p.module_id = :module',
+            // an archived stock location's permission (#123: kept, for its reports) opens nothing
+            'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id LEFT JOIN {stock_locations} l ON l.location_id = p.location_id
+             WHERE g.person_id = :person AND p.module_id = :module AND (p.location_id IS NULL OR l.deleted = 0)',
             ['person' => $person_id, 'module' => $module_id]
         ) > 0;
     }

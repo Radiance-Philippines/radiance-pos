@@ -159,7 +159,7 @@ class Employees extends Persons
             \Radiance\Lang::load($file);
         }
         $store = $this->store();
-        $modules_of = $store->permissions();
+        $modules_of = $store->offered_permissions();
         $permissions = [];
         foreach ($modules_of as $permission => $module) {
             $permissions[] = ['permission_id' => (string) $permission, 'module_id' => $module];

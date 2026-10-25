@@ -3,9 +3,10 @@
  * The branches side by side on a graphical report (#114; owner, 2026-10-25, on lmt's Transactions with Lokasyon: Lahat:
  * "pede ba na ma compare ko ito sa ibang branch??? kapag naka pili ang lahat. accumalated + yung isa isa branch").
  *
- * With every location chosen ("all"), two or more of the person's own locations that sell, and every location that
- * sold in the period theirs (owner, 2026-10-26: someone holding only some branches gets "no comparison at all"), the
- * page keeps the accumulated report exactly as it was and adds each branch:
+ * With every location chosen ("all"), two or more branches, and every active location that sold in the period the
+ * person's own (owner, 2026-10-26: someone holding only some branches gets "no comparison at all"), the page keeps the
+ * accumulated report exactly as it was and adds each branch. An archived branch that sold in the period is one of them,
+ * named "(archived)" (#123, owner 2026-10-26: "branch archive only not deleted"):
  * - the reports of sales (Transactions, categories, items, suppliers, customers, employees, discounts): a branch's
  *   figures are the engine's own for that location, the very figures the report shows when that branch is chosen
  *   (Report_page runs the engine once per branch: the sales report for the figures every report shares, and the page's
@@ -24,7 +25,7 @@
  * location); totals()['mixed'] says how many more the branches count than the whole, and the page says so.
  *
  * Colours (skills/dataviz): a branch keeps its colour on every report and for everyone, by its place among the shop's
- * selling locations (not deleted, ever sold) in location id order, never by rank. slots() picks the validated slots for
+ * locations that have ever sold (archived ones too, #123) in location id order, never by rank. slots() picks the validated slots for
  * that many branches: lines cross, so every pair of up to 4 colours clears the colour-blind and normal-vision floors
  * on the light and the dark card (validate_palette.js --pairs all); 5 to 8 take the 8 slots in order (adjacent pairs),
  * a 9th and later the grey of Other, their names in the legend and the table.
@@ -103,37 +104,49 @@ final class Report_branches
     }
 
     /**
-     * Which branches to show, from the locations
-     * @param array<int|string, string> $held the person's own locations of the report's module (id => name; "all" skipped)
-     * @param list<array{location_id: int|string, deleted: int|string}> $sold every location id a sale line has (deleted: 1
-     *   also for an id no longer in stock_locations)
-     * @return array{branches: list<array{id: int, name: string, slot: int|string}>, others: list<int>}|null the branches in
-     *   the shop's order, and the locations that have sold but are not theirs (deleted, or not held): when one of them
-     *   sold in the period there is no comparison; null: fewer than 2 branches
+     * Which branches to show, from the locations that have ever sold (in location id order, so a branch keeps its
+     * colour: its place among them, archived ones counted, slots()):
+     * - an active location the person holds: a branch;
+     * - an archived one (#123; owner, 2026-10-26: "branch archive only not deleted"): a branch, named "(archived)", for
+     *   a person who sees the whole shop's sales; it never blocks the comparison (Report_page drops one that did not
+     *   sell in the period);
+     * - an active location the person does not hold: one of `others`; when one of them sold in the period there is no
+     *   comparison (owner, 2026-10-26: "no comparison at all").
+     * @param array<int|string, string> $held the person's own locations of the report's module (id => name)
+     * @param list<array{location_id: int|string, deleted: int|string, location_name?: string|null}> $sold every location id a
+     *   sale line has (deleted: 1 also for an id no longer in stock_locations)
+     * @return array{branches: list<array{id: int, name: string, slot: int|string, archived: bool}>, others: list<int>}|null the
+     *   branches in the shop's order, the active locations not theirs; null: fewer than 2 branches
      */
-    public static function plan(array $held, array $sold): ?array
+    public static function plan(array $held, array $sold, bool $shop_sales = true): ?array
     {
-        $selling = [];
-        $sold_ids = [];
+        $rows = [];
         foreach ($sold as $row) {
-            $sold_ids[] = (int) $row['location_id'];
-            if ((int) $row['deleted'] === 0) {
-                $selling[] = (int) $row['location_id'];
-            }
+            $rows[(int) $row['location_id']] = $row;
         }
-        sort($selling);
-        $slots = self::slots(count($selling));
+        ksort($rows);
+        $slots = self::slots(count($rows));
         $branches = [];
-        foreach ($selling as $i => $id) {
-            if (isset($held[$id])) {
-                $branches[] = ['id' => $id, 'name' => (string) $held[$id], 'slot' => $slots[$i] ?? 'other'];
+        $others = [];
+        $i = 0;
+        foreach ($rows as $id => $row) {
+            $slot = $slots[$i++] ?? 'other';
+            if ((int) $row['deleted'] === 0) {
+                if (isset($held[$id])) {
+                    $branches[] = ['id' => $id, 'name' => (string) $held[$id], 'slot' => $slot, 'archived' => false];
+                } else {
+                    $others[] = $id;
+                }
+            } elseif ($shop_sales) {
+                $name = trim((string) ($row['location_name'] ?? ''));
+                $branches[] = ['id' => $id, 'name' => \Radiance\Lang::line('rpos_reports_location_archived', $name !== '' ? $name : '#' . $id), 'slot' => $slot, 'archived' => true];
             }
         }
         if (count($branches) < 2) {
             return null;
         }
 
-        return ['branches' => $branches, 'others' => array_values(array_diff($sold_ids, array_column($branches, 'id')))];
+        return ['branches' => $branches, 'others' => $others];
     }
 
     /** Whether two summaries hold the same figures (the page's report adds up to the same whole as the sales report) */

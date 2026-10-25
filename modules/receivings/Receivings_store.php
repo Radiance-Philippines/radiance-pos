@@ -193,7 +193,8 @@ final class Receivings_store
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
             . ' JOIN {people} pp ON pp.person_id = g.person_id'
-            . " WHERE perm.module_id IN ('sales', 'items')" . ($location_id !== -1 ? ' AND sl.location_id = :loc' : '')
+            // an archived location's people (#123: their grants are kept, for its reports) are not its staff any more
+            . " WHERE perm.module_id IN ('sales', 'items') AND sl.deleted = 0" . ($location_id !== -1 ? ' AND sl.location_id = :loc' : '')
             . ' GROUP BY g.person_id ORDER BY g.person_id',
             $location_id !== -1 ? ['loc' => $location_id] : []
         );

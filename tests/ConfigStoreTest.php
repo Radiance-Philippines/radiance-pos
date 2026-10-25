@@ -170,22 +170,28 @@ final class ConfigStoreTest extends TestCase
         $this->assertSame(3, (int) $this->db->value('SELECT COUNT(*) FROM {item_quantities} WHERE location_id = 1'), 'stock stays where it is');
     }
 
-    public function test_removing_a_location_marks_it_deleted_and_drops_its_permissions(): void
+    public function test_removing_a_location_archives_it_and_keeps_its_permissions(): void
     {
         Store::save_locations($this->db, [['id' => 1, 'name' => 'stock'], ['id' => null, 'name' => 'Annex']]);
         $annex = (int) $this->db->value("SELECT location_id FROM {stock_locations} WHERE location_name = 'Annex'");
+        $grants = (int) $this->db->value("SELECT COUNT(*) FROM {grants} WHERE permission_id LIKE '%Annex'");
+        $this->assertGreaterThan(0, $grants);
         Store::save_locations($this->db, [['id' => 1, 'name' => 'stock']]);
+        // archived (#123; owner, 2026-10-26: "branch archive only not deleted"): OSPOS's soft delete, nothing removed
         $this->assertSame(1, (int) $this->db->value('SELECT deleted FROM {stock_locations} WHERE location_id = :id', ['id' => $annex]));
-        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {permissions} WHERE location_id = :id', ['id' => $annex]));
-        $this->assertSame(0, (int) $this->db->value("SELECT COUNT(*) FROM {grants} WHERE permission_id LIKE '%Annex'"));
+        $this->assertSame(3, (int) $this->db->value('SELECT COUNT(*) FROM {permissions} WHERE location_id = :id', ['id' => $annex]));
+        $this->assertSame($grants, (int) $this->db->value("SELECT COUNT(*) FROM {grants} WHERE permission_id LIKE '%Annex'"), 'who held it keeps holding it, for its reports');
         $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {item_quantities} WHERE location_id = :id', ['id' => $annex]), 'its quantities stay (history)');
 
-        // the same name again is a new location, kept (OSPOS looked the new one up by name, found the deleted one and
-        // deleted the new one at once)
-        Store::save_locations($this->db, [['id' => 1, 'name' => 'stock'], ['id' => null, 'name' => 'Annex']]);
-        $again = (int) $this->db->value("SELECT location_id FROM {stock_locations} WHERE location_name = 'Annex' AND deleted = 0");
-        $this->assertNotSame($annex, $again);
-        $this->assertSame(3, (int) $this->db->value('SELECT COUNT(*) FROM {permissions} WHERE location_id = :id', ['id' => $again]));
+        // the same name again: refused, the archived one is restored by Radiance support instead (OSPOS looked the new
+        // one up by name, found the deleted one and deleted the new one at once)
+        try {
+            Store::save_locations($this->db, [['id' => 1, 'name' => 'stock'], ['id' => null, 'name' => 'Annex']]);
+            $this->fail('a second Annex');
+        } catch (\RposConfig\ReservedName $e) {
+            $this->assertTrue($e->archived);
+        }
+        $this->assertSame(0, (int) $this->db->value("SELECT COUNT(*) FROM {stock_locations} WHERE location_name = 'Annex' AND deleted = 0"));
     }
 
     public function test_a_location_named_like_a_permission_saves_nothing(): void

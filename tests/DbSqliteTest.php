@@ -15,7 +15,8 @@ final class DbSqliteTest extends TestCase
         $pdo->exec('CREATE TABLE ospos_people (person_id INTEGER PRIMARY KEY, first_name TEXT NOT NULL)');
         $pdo->exec('CREATE TABLE ospos_grants (permission_id TEXT NOT NULL, person_id INTEGER NOT NULL REFERENCES ospos_people (person_id), menu_group TEXT, PRIMARY KEY (permission_id, person_id))');
         $pdo->exec('CREATE TABLE ospos_items (item_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_price INTEGER NOT NULL)');
-        $pdo->exec('CREATE TABLE ospos_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT NOT NULL)');
+        $pdo->exec('CREATE TABLE ospos_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT NOT NULL, location_id INTEGER)');
+        $pdo->exec('CREATE TABLE ospos_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
     }
 
     protected function tearDown(): void
@@ -150,5 +151,12 @@ final class DbSqliteTest extends TestCase
         $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'expenses'), 'the categories grant is not an Expenses grant (prefix "expenses_")');
         $this->assertTrue(\Radiance\Grants::has_module($this->db, 1, 'expenses_categories'));
         $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'customers'));
+        // an archived stock location's permission (#123: its grants are kept, for its reports) opens nothing
+        $this->db->insert('stock_locations', ['location_id' => 2, 'location_name' => 'Old', 'deleted' => 1]);
+        $this->db->insert('permissions', ['permission_id' => 'sales_Old', 'module_id' => 'sales', 'location_id' => 2]);
+        $this->db->insert('grants', ['permission_id' => 'sales_Old', 'person_id' => 1]);
+        $this->assertFalse(\Radiance\Grants::has_module($this->db, 1, 'sales'));
+        $this->db->update('stock_locations', ['deleted' => 0], 'location_id = 2');
+        $this->assertTrue(\Radiance\Grants::has_module($this->db, 1, 'sales'));
     }
 }

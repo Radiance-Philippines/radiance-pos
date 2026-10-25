@@ -202,3 +202,30 @@
     #ospos .rpos-config-cash input[type=checkbox] { width: 26px; height: 26px; }
     #ospos .rpos-config-cash-amount input { min-height: 44px; font-size: max(16px, 1em); }
 }
+
+/* Settings > Stock locations (#123): a saved location is archived, never deleted; the archived ones under the form,
+   each "Contact Radiance support to restore." (Restore for Radiance support only); the confirm a <dialog>, its words
+   first, the buttons under them (Chrome 37+, no :has()) */
+#ospos [data-rpos-row][data-rpos-saved] [data-rpos-remove] { display: none !important; }
+#ospos .rpos-stock-archive { margin-left: 6px; vertical-align: middle; }
+#ospos .rpos-stock-archived { clear: both; margin: 18px 0 6px; }
+#ospos .rpos-stock-archived:empty { display: none; }
+#ospos .rpos-stock-archived-title { margin: 0 0 2px; padding-top: 12px; font-size: 15px; font-weight: 700; color: var(--r-ink); border-top: 1px solid var(--r-line); }
+#ospos .rpos-stock-archived-intro { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-stock-archived-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-stock-archived-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 12px); }
+#ospos .rpos-stock-archived-name { font-size: 14px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-stock-archived-name .glyphicon { margin-right: 4px; color: var(--r-muted); }
+#ospos .rpos-stock-archived-note { flex: 1 1 220px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-confirm { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 20px 22px 18px; overflow: auto; color: var(--r-text); background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: 0 24px 48px -12px rgba(0, 0, 0, .35); }
+#ospos .rpos-confirm::backdrop { background: rgba(12, 10, 9, .45); }
+#ospos .rpos-confirm-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--r-ink); }
+#ospos .rpos-confirm-text { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+#ospos .rpos-confirm-points { margin: 0 0 16px; padding: 0 0 0 18px; font-size: 13.5px; line-height: 1.55; color: var(--r-soft, var(--r-text)); }
+#ospos .rpos-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#ospos .rpos-confirm-actions form { margin: 0; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-stock-archive, #ospos .rpos-stock-restore, #ospos .rpos-confirm-actions .tw-btn { min-height: 44px; }
+	#ospos .rpos-confirm-actions { flex-direction: column-reverse; align-items: stretch; }
+	#ospos .rpos-confirm-actions .tw-btn { width: 100%; }
+}

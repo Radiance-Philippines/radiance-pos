@@ -269,13 +269,107 @@ class Config extends Trongate
             } catch (ReservedName $e) {
                 foreach ($result['rows'] as $row) {
                     if ($row['name'] === $e->name) {
-                        $errors[$row['field']] = Lang::line('rpos_config_stock_location_reserved');
+                        $errors[$row['field']] = Lang::line($e->message_key());
                     }
                 }
             }
         }
-        $oob = $errors === [] ? $this->view_html('stock_rows', ['locations' => Store::locations($db), 'oob' => true]) : '';
+        $oob = $errors === [] ? $this->stock_html(true) : '';
         $this->saved('stock', $errors, [], $oob);
+    }
+
+    /**
+     * POST config/archive_location/<id> (#123; owner, 2026-10-26: "branch archive only not deleted. contact radiance
+     * support to return."): the location archived (Store::archive_location: its sales, stock history, reports, BIR
+     * records, permissions and grants kept; no operation offers it). Who may change the locations (person 1, register
+     * C-033) may; the last location is never archived. The confirm is the page's (stock_archived.php)
+     */
+    public function archive_location(): void
+    {
+        $this->allow_post();
+        if ($this->person_id() !== 1) {
+            $this->location_answer('danger', Lang::line('rpos_config_stock_archive_refused'), 403);
+
+            return;
+        }
+        try {
+            $name = Store::archive_location($this->db(), $this->segment_id());
+        } catch (\DomainException $e) {
+            $this->location_answer('danger', Lang::line($e->getMessage() === 'last' ? 'rpos_config_stock_archive_last' : 'rpos_config_stock_location_not_found'), $e->getMessage() === 'last' ? 409 : 404);
+
+            return;
+        }
+        $this->location_answer('success', Lang::line('rpos_config_stock_archived_done', $name));
+    }
+
+    /**
+     * POST config/restore_location/<id> (#123): an archived location back (Store::restore_location). Radiance support
+     * only: the operator account "super" (as the activity log's rule); anyone else is refused (403), whatever they post
+     */
+    public function restore_location(): void
+    {
+        $this->allow_post();
+        if (!$this->radiance_support()) {
+            $this->location_answer('danger', Lang::line('rpos_config_stock_restore_refused'), 403);
+
+            return;
+        }
+        try {
+            $name = Store::restore_location($this->db(), $this->segment_id());
+        } catch (ReservedName $e) {
+            $this->location_answer('danger', Lang::line('rpos_config_stock_restore_name', $e->name), 409);
+
+            return;
+        } catch (\DomainException $e) {
+            $this->location_answer('danger', Lang::line('rpos_config_stock_location_not_found'), 404);
+
+            return;
+        }
+        $this->location_answer('success', Lang::line('rpos_config_stock_restored_done', $name));
+    }
+
+    /** Radiance support: the operator account "super" (signed in, not deleted), as the activity log reads it */
+    private function radiance_support(): bool
+    {
+        return $this->person_id() > 0
+            && (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id()]) === 'super';
+    }
+
+    /** What Settings > Stock locations shows (stock.php, stock_rows.php, stock_archived.php) */
+    private function stock_data(): array
+    {
+        $db = $this->db();
+
+        return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->person_id() === 1, 'can_restore' => $this->radiance_support()];
+    }
+
+    /** The rows and the archived list again, out of band */
+    private function stock_html(bool $oob): string
+    {
+        return $this->view_html('stock_rows', $this->stock_data() + ['oob' => $oob]) . $this->view_html('stock_archived', $this->stock_data() + ['oob' => $oob]);
+    }
+
+    /** An archive's or a restore's answer: a toast and (HTMX) the rows and the archived list redrawn; else back to the tab */
+    private function location_answer(string $type, string $message, int $status = 200): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/stock'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]], JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            echo $this->stock_html(true);
+        }
     }
 
     public function save_rewards(): void
@@ -574,7 +668,7 @@ class Config extends Trongate
                 $data['fonts'] = $this->barcode_fonts();
                 break;
             case 'stock':
-                $data['locations'] = Store::locations($db);
+                $data += $this->stock_data();
                 break;
             case 'reward':
                 $data['rewards'] = Store::rewards($db);

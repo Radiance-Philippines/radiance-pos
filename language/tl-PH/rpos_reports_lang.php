@@ -12,6 +12,7 @@ $lang["rpos_reports_too_large"] = "Masyadong malaki ang report na ito para ipaki
 $lang["rpos_reports_bad_date"] = "Hindi tamang petsa ang mga petsa ng report.";
 $lang["rpos_reports_bad_input"] = "Hindi tama ang address ng report.";
 $lang["rpos_reports_location_refused"] = "Wala kang access sa lokasyong ito.";
+$lang["rpos_reports_location_archived"] = "%1 (naka-archive)";
 $lang["rpos_reports_unknown"] = "Walang ganitong report.";
 $lang["rpos_reports_own_sales_only"] = "Ang sarili mong benta lang ang nakikita mo. Benta ng buong tindahan ang nandito: kailangan ang permission na Makita ang benta ng buong tindahan.";
 $lang["rpos_reports_my_sales"] = "Benta ko";

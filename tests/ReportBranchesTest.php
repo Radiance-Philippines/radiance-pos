@@ -262,15 +262,21 @@ final class ReportBranchesTest extends TestCase
 
     public function test_which_branches_and_their_colours(): void
     {
-        $sold = [['location_id' => 1, 'deleted' => 0], ['location_id' => 2, 'deleted' => 0], ['location_id' => 3, 'deleted' => 1], ['location_id' => 5, 'deleted' => 0], ['location_id' => 9, 'deleted' => 1]];
+        $sold = [['location_id' => 1, 'deleted' => 0], ['location_id' => 2, 'deleted' => 0], ['location_id' => 3, 'deleted' => 1, 'location_name' => 'Old'], ['location_id' => 5, 'deleted' => 0], ['location_id' => 9, 'deleted' => 1, 'location_name' => null]];
         $plan = Report_branches::plan([1 => 'Main', 2 => 'Annex', 4 => 'Store room', 5 => 'Mall'], $sold);
-        $this->assertSame([['id' => 1, 'name' => 'Main', 'slot' => 1], ['id' => 2, 'name' => 'Annex', 'slot' => 2], ['id' => 5, 'name' => 'Mall', 'slot' => 3]], $plan['branches'], 'the store room never sold');
-        $this->assertSame([3, 9], $plan['others'], 'deleted, or no longer a location: when one sold in the period, no comparison');
-        // another person, two of the branches: the same colours (the place in the shop, not in their list)
+        // the store room never sold; Old is archived (#123) and shown, named so; 9 is no longer a location at all
+        $this->assertSame([['id' => 1, 'name' => 'Main', 'slot' => 1, 'archived' => false], ['id' => 2, 'name' => 'Annex', 'slot' => 2, 'archived' => false],
+            ['id' => 3, 'name' => 'Old (archived)', 'slot' => 3, 'archived' => true], ['id' => 5, 'name' => 'Mall', 'slot' => 4, 'archived' => false],
+            ['id' => 9, 'name' => '#9 (archived)', 'slot' => 5, 'archived' => true]], $plan['branches']);
+        $this->assertSame([], $plan['others'], 'every active location that sold is Ana\'s');
+        // another person, two of the branches: the same colours (the place in the shop, not in their list); Main is not
+        // theirs: when it sold in the period, no comparison
         $two = Report_branches::plan([2 => 'Annex', 5 => 'Mall'], $sold);
-        $this->assertSame([2, 3], array_column($two['branches'], 'slot'));
-        $this->assertSame([1, 3, 9], $two['others'], 'Main is not theirs');
-        $this->assertNull(Report_branches::plan([1 => 'Main', 4 => 'Store room'], $sold), 'one branch that sells: nothing changes');
+        $this->assertSame([2, 3, 4, 5], array_column($two['branches'], 'slot'));
+        $this->assertSame([1], $two['others']);
+        // without the whole shop's sales an archived branch is neither shown nor in the way
+        $this->assertNull(Report_branches::plan([1 => 'Main', 4 => 'Store room'], $sold, false), 'one branch that sells: nothing changes');
+        $this->assertSame([1, 2, 4], array_column(Report_branches::plan([1 => 'Main', 2 => 'Annex', 5 => 'Mall'], $sold, false)['branches'], 'slot'));
         // lines cross: every pair of up to 4 colours passes the validator's all-pairs check; 5 and more the 8 in order
         $this->assertSame([1, 2, 3], Report_branches::slots(3));
         $this->assertSame([1, 4, 5, 6], Report_branches::slots(4));
@@ -435,7 +441,12 @@ final class ReportBranchesTest extends TestCase
         $this->assertSame(['Cotton', '₱0.12', '₱0.13', '₱0.25'], $split[1]);
         // the owner, 2026-10-26: someone without every location that sold in the period gets no comparison at all
         $this->assertStringNotContainsString('Branches side by side', $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-03', 'complete', 'all', '0']), 'the Mall sold on the 3rd: not Ana\'s');
-        $this->assertStringNotContainsString('Branches side by side', $this->page('graphical_summary_sales')->html(['2025-02-01', '2025-03-02', 'complete', 'all', '0']), 'Old (deleted) sold in February');
+        // Old, archived (#123), sold in February: one of the branches then, named so (and not one before or after)
+        $feb = $this->page('graphical_summary_sales')->html(['2025-02-01', '2025-03-02', 'complete', 'all', '0']);
+        [$rows] = $this->assertTheBranchesAddUp($feb, [1, 5], 3, 2, 1);
+        $this->assertSame(['Main', 'Annex', 'Old (archived)'], array_column($rows, 0));
+        $this->assertSame('₱112.00', $rows[2][1]);
+        $this->assertStringNotContainsString('Old (archived)', $html, 'it did not sell in March');
         $this->assertStringNotContainsString('Tax by branch', $this->page('graphical_summary_taxes')->html(['2025-03-01', '2025-03-03', 'complete', 'all', '0']));
         $this->assertStringNotContainsString('Branches side by side', $this->page('graphical_summary_sales', 3)->html($period), 'Carla: one branch that sells');
         $this->assertStringNotContainsString('Other locations', $html);

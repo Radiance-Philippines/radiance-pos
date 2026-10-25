@@ -59,6 +59,8 @@ final class Activity_list
         'employee.deleted' => 'rpos_activity_action_employee_deleted',
         'settings.saved' => 'rpos_activity_action_settings_saved',
         'settings.locations' => 'rpos_activity_action_settings_locations',
+        'settings.location_archived' => 'rpos_activity_action_settings_location_archived',
+        'settings.location_restored' => 'rpos_activity_action_settings_location_restored',
         'machine.saved' => 'rpos_activity_action_machine_saved',
         'machine.removed' => 'rpos_activity_action_machine_removed',
         'machine.device_set' => 'rpos_activity_action_machine_device_set',

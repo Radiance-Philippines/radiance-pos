@@ -12,6 +12,7 @@ $lang["rpos_reports_too_large"] = "This report is too large to show at once. Cho
 $lang["rpos_reports_bad_date"] = "The report's dates are not valid dates.";
 $lang["rpos_reports_bad_input"] = "The report's address is not valid.";
 $lang["rpos_reports_location_refused"] = "You do not have access to this stock location.";
+$lang["rpos_reports_location_archived"] = "%1 (archived)";
 $lang["rpos_reports_unknown"] = "There is no such report.";
 $lang["rpos_reports_own_sales_only"] = "You see only the sales you rang up yourself. This one shows the whole shop's sales: it needs the permission See the whole shop's sales.";
 $lang["rpos_reports_my_sales"] = "My sales";

@@ -94,18 +94,32 @@ final class Report_page
         return $this->options = $options;
     }
 
-    /** Stock_location::get_allowed_locations($module): the person's locations of that module, not deleted */
+    /**
+     * Stock_location::get_allowed_locations($module): the person's locations of that module; an archived one too
+     * (#123: its reports stay, for whoever held it), named "(archived)"
+     */
     private function allowed_locations(string $module): array
     {
+        return self::person_locations($this->db, $this->person_id, $module);
+    }
+
+    /**
+     * A person's locations of a module for reading (the reports, the BIR forms): granted, the active ones and the
+     * archived ones (#123) named "%1 (archived)", by id
+     * @return array<int, string>
+     */
+    public static function person_locations(object $db, int $person_id, string $module): array
+    {
         $out = [];
-        foreach ($this->db->select(
-            'SELECT DISTINCT s.location_id, s.location_name FROM {stock_locations} s
+        foreach ($db->select(
+            'SELECT DISTINCT s.location_id, s.location_name, s.deleted FROM {stock_locations} s
              JOIN {permissions} p ON p.location_id = s.location_id
              JOIN {grants} g ON g.permission_id = p.permission_id
-             WHERE g.person_id = :person AND p.permission_id LIKE :module AND s.deleted = 0 ORDER BY s.location_id',
-            ['person' => $this->person_id, 'module' => $module . '%']
+             WHERE g.person_id = :person AND p.permission_id LIKE :module ORDER BY s.location_id',
+            ['person' => $person_id, 'module' => $module . '%']
         ) as $row) {
-            $out[(int) $row['location_id']] = (string) $row['location_name'];
+            $name = (string) $row['location_name'];
+            $out[(int) $row['location_id']] = (int) $row['deleted'] !== 0 ? Lang::line('rpos_reports_location_archived', $name) : $name;
         }
 
         return $out;
@@ -651,6 +665,7 @@ final class Report_page
             return null;
         }
         $ids = array_column($plan['branches'], 'id');
+        $has_rows = static fn (?array $answer): bool => is_array($answer) && array_filter($answer['rows'] ?? [], static fn ($r): bool => is_array($r) && empty($r['_separator'])) !== [];
         $split = in_array($name, Report_branches::SPLIT, true);
         try {
             $located = [];
@@ -696,8 +711,15 @@ final class Report_page
 
             return null;
         }
+        // an archived branch only where it sold in the period (#123)
+        $branches = array_values(array_filter($plan['branches'], static fn (array $b): bool => !$b['archived']
+            || $has_rows($sales[$b['id']] ?? null) || $has_rows($located[$b['id']] ?? null)));
+        if (count($branches) < 2) {
+            return null;
+        }
+        $kept = array_flip(array_column($branches, 'id'));
 
-        return new Report_branches($plan['branches'], $all, $sales, $own, $located);
+        return new Report_branches($branches, $all, array_intersect_key($sales, $kept), array_intersect_key($own, $kept), array_intersect_key($located, $kept));
     }
 
     /**
@@ -709,9 +731,7 @@ final class Report_page
         if ($this->own !== null) {
             return null;
         }
-        $held = $this->allowed_locations('sales');
-
-        return count($held) < 2 ? null : Report_branches::plan($held, $this->sold_locations());
+        return Report_branches::plan($this->allowed_locations('sales'), $this->sold_locations(), Grants::shop_sales($this->db, $this->person_id));
     }
 
     /**
@@ -723,7 +743,7 @@ final class Report_page
     {
         return $this->db->select('WITH RECURSIVE sold(id) AS (SELECT MIN(item_location) FROM {sales_items}
                 UNION ALL SELECT (SELECT MIN(si.item_location) FROM {sales_items} si WHERE si.item_location > sold.id) FROM sold WHERE sold.id IS NOT NULL)
-            SELECT sold.id AS location_id, COALESCE(l.deleted, 1) AS deleted FROM sold LEFT JOIN {stock_locations} l ON l.location_id = sold.id
+            SELECT sold.id AS location_id, COALESCE(l.deleted, 1) AS deleted, l.location_name FROM sold LEFT JOIN {stock_locations} l ON l.location_id = sold.id
             WHERE sold.id IS NOT NULL ORDER BY sold.id');
     }
 
