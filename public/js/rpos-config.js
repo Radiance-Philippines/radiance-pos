@@ -406,6 +406,18 @@
 		});
 	}
 
+	// a saved stock location is archived, never removed (#123): its button opens the page's confirm (a <dialog>)
+	document.addEventListener('click', function (e) {
+		var open = e.target.closest && e.target.closest('[data-rpos-archive-open]');
+		if (!open) {
+			return;
+		}
+		var dialog = document.getElementById(open.getAttribute('data-rpos-archive-open'));
+		if (dialog && typeof dialog.showModal === 'function') {
+			dialog.showModal();
+		}
+	});
+
 	document.addEventListener('click', function (e) {
 		var add = e.target.closest && e.target.closest('[data-rpos-add]');
 		var remove = e.target.closest && e.target.closest('[data-rpos-remove]');
@@ -426,6 +438,9 @@
 		rows.rposCount = (rows.rposCount || $$('[data-rpos-row]', rows).length) + 1;
 		var copy = row.cloneNode(true);
 		copy.classList.remove('has-error');
+		// a new row is not a saved location: its − (not an Archive)
+		copy.removeAttribute('data-rpos-saved');
+		$$('[data-rpos-archive-open]', copy).forEach(function (btn) { btn.remove(); });
 		var inputs = $$('input', copy);
 		inputs.forEach(function (input, i) {
 			var points = i === 1 && base === 'customer_reward';

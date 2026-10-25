@@ -205,21 +205,15 @@ class Reports extends Trongate
         redirect($url);
     }
 
-    /** The stock locations a BIR form offers this person: their own (Stock_location::get_allowed_locations($module)) */
+    /**
+     * The stock locations a BIR form (or the operations heatmap) offers this person: their own
+     * (Stock_location::get_allowed_locations($module)), an archived one too, named "(archived)" (#123: its records stay)
+     */
     private function person_locations(string $module): array
     {
-        $out = [];
-        foreach ($this->db->select(
-            'SELECT DISTINCT s.location_id, s.location_name FROM {stock_locations} s
-             JOIN {permissions} p ON p.location_id = s.location_id
-             JOIN {grants} g ON g.permission_id = p.permission_id
-             WHERE g.person_id = :person AND p.permission_id LIKE :module AND s.deleted = 0 ORDER BY s.location_id',
-            ['person' => $this->person_id, 'module' => $module . '%']
-        ) as $row) {
-            $out[(int) $row['location_id']] = (string) $row['location_name'];
-        }
+        Lang::load('rpos_reports');
 
-        return $out;
+        return Report_page::person_locations($this->db, $this->person_id, $module);
     }
 
     /**

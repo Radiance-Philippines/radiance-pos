@@ -1,5 +1,6 @@
 //! One module per family of OSPOS report models (application/models/reports/*.php).
 
+mod branches;
 mod chart;
 mod detail;
 mod inventory;

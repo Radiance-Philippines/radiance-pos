@@ -214,6 +214,8 @@
 #ospos .rpos-rc-branches tbody td { color: var(--r-ink); }
 #ospos .rpos-rc-branches tfoot th, #ospos .rpos-rc-branches tfoot td { font-weight: 800; color: var(--r-ink); border-top: 2px solid var(--r-line); border-bottom: 0; }
 #ospos .rpos-rc-footnote { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-rd-note { margin: 12px 0 0; font-size: 13.5px; line-height: 1.45; color: var(--r-muted); }
+@media screen and (max-width: 767px) { #ospos .rpos-rd-note { margin: 10px 8px 0; } }
 #ospos .rpos-rc-figures > summary { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; font-weight: 600; color: var(--r-brand-dark); cursor: pointer; }
 #ospos .rpos-rc-figures-scroll { max-width: 100%; margin-top: 8px; overflow-x: auto; }
 #ospos .rpos-rc-figures-table { width: 100%; margin: 0; font-size: 13px; font-variant-numeric: tabular-nums; }

@@ -52,6 +52,17 @@ final class Employee_store
     }
 
     /**
+     * The permissions the form offers: all but an archived stock location's (#123: nobody is given a branch that no one
+     * works in; who held it keeps it, as a permission the form does not list stays as it was, Employee_rules::parse_grants)
+     * @return array<string, string> permission => its module
+     */
+    public function offered_permissions(): array
+    {
+        return array_map('strval', array_column($this->db->select('SELECT p.permission_id, p.module_id FROM {permissions} p
+            LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.location_id IS NULL OR l.deleted = 0'), 'module_id', 'permission_id'));
+    }
+
+    /**
      * Employee::save_employee: $person_id null (or not an employee) adds one
      * @param array<string, mixed> $employee username, language, and password + hash_version when one was typed
      * @param array<string, string> $grants permission => menu group, replacing the employee's

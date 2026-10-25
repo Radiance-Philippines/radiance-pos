@@ -73,6 +73,7 @@ Params (as the Reports controller's URL segments):
 | `labels` | all | OSPOS's wording that ends up inside figures (type codes, payment groups, the gift card name); the bridge passes the shop's language, en-US otherwise |
 | `config` | all | test only: shop settings to use instead of app_config (`tax_included`, `currency_decimals`, ...) |
 | `exact` | all | `true`: each row also carries `_exact` (the value OSPOS's model gave, MySQL's DECIMAL text or PHP's float) and `_order` (its sort key), for the golden master |
+| `by_location` | `graphical_summary_taxes`, `graphical_summary_sales_taxes`, `graphical_summary_payments` | radiance-pos #114, `true` with every location: the answer also holds `by_location`, `{"<location id>": {"rows": [...], "summary": {...}}}`, the report worked out by its own code over each location's part of the sales (`src/reports/branches.rs`): a line's figures and taxes are its `item_location`'s; a sale's payments and sales taxes its location's, a sale with lines at two or more by each location's share of its sale prices, every part cut to the amount's decimals and what is left to the largest share. Read live; the answer's own figures are unchanged |
 
 Answer:
 
