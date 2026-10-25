@@ -13,6 +13,7 @@ $d = $r['display'];
 $rule = '<tr><td style="font-weight: bold;text-align:center;">-------------------------------</td></tr>';
 ?>
 <div id="receipt_wrapper" class="rpos-receipt-tablet" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <table style="margin-left: auto; margin-right: auto;">
             <?php if ($r['show_company']) : ?>

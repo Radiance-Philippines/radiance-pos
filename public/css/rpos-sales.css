@@ -245,6 +245,7 @@ input#amount_tendered:disabled { display: none; }
 #ospos .rpos-register-machine-notice a { font-weight: 600; text-decoration: underline; }
 @media screen and (max-width: 767px) {
     #ospos .rpos-register-machine { margin: 0 8px 6px; }
+}
 /* ---------------------------------------------------------------- "Open the cash count first" (#94, views/cash_open.php) */
 #ospos .rpos-cash-open { display: flex; justify-content: center; padding: 24px 12px 40px; }
 #ospos .rpos-cash-open-card { box-sizing: border-box; width: 100%; max-width: 460px; padding: 26px 26px 20px; text-align: left; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-lg); }
@@ -276,3 +277,58 @@ input#amount_tendered:disabled { display: none; }
     #ospos .rpos-cash-open-card { padding: 20px 16px 16px; border-radius: var(--r-radius-lg); }
     #ospos .rpos-cash-open-title { font-size: 20px; }
 }
+
+/* ---------------------------------------------------------------- a completed sale is never changed; Void (#97) */
+#ospos .rpos-sale-locked-note { margin: 0 0 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45; color: var(--r-soft); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius); }
+#ospos .rpos-sale-locked-note .glyphicon { margin-right: 4px; color: var(--r-muted); }
+#ospos .rpos-sale-view { margin: 0 0 12px; }
+#ospos .rpos-sale-view-row { display: grid; grid-template-columns: minmax(110px, 34%) 1fr; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--r-line-soft); }
+#ospos .rpos-sale-view-row dt { margin: 0; font-size: 13px; font-weight: 600; color: var(--r-muted); }
+#ospos .rpos-sale-view-row dd { margin: 0; font-size: 14px; color: var(--r-ink); overflow-wrap: anywhere; }
+#ospos .rpos-sale-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+#ospos .rpos-sale-actions .tw-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+#ospos .rpos-void-banner { margin: 0 0 12px; padding: 12px 14px; color: var(--r-danger-ink, #991b1b); background: var(--r-danger-wash, #fef2f2); border: 2px solid var(--r-danger, #dc2626); border-radius: var(--r-radius); }
+#ospos .rpos-void-banner p { margin: 0 0 4px; font-size: 13px; line-height: 1.45; }
+#ospos .rpos-void-banner .rpos-void-banner-title { margin: 0 0 6px; font-size: 18px; font-weight: 800; letter-spacing: .06em; }
+#ospos .rpos-void-banner-actions { margin: 8px 0 6px !important; }
+#ospos .rpos-void-banner-note { color: var(--r-soft); }
+#ospos .rpos-sale-after-z { margin: 0 0 12px; font-size: 13px; }
+#ospos .rpos-void-form { margin: 0 0 16px; padding: 12px 14px 8px; border: 1px solid var(--r-danger-line, #fecaca); border-radius: var(--r-radius); background: var(--ospos-bg); }
+#ospos .rpos-void-form legend { width: auto; margin: 0; padding: 0 6px; font-size: 15px; font-weight: 700; color: var(--r-danger-ink, #991b1b); border: 0; }
+#ospos .rpos-void-form.rpos-void-attention { box-shadow: 0 0 0 3px rgba(220, 38, 38, .25); }
+#ospos .rpos-void-help { margin: 4px 0 8px; font-size: 12px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-void-label { display: block; margin: 8px 0 4px; font-size: 13px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-void-reasons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 0 0 6px; }
+#ospos .rpos-void-reasons .rpos-void-label { grid-column: 1 / -1; margin-top: 4px; }
+#ospos .rpos-void-reason { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; font-size: 14px; font-weight: 400; cursor: pointer; }
+#ospos .rpos-void-reason input { width: 18px; height: 18px; margin: 0; accent-color: var(--r-danger, #dc2626); }
+#ospos .rpos-sale-notes { margin: 0 0 8px; padding: 12px 0 0; border-top: 1px solid var(--r-line); }
+#ospos .rpos-sale-notes-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-sale-notes-list { margin: 0 0 8px; padding: 0; list-style: none; }
+#ospos .rpos-sale-notes-list li { padding: 6px 0; border-bottom: 1px solid var(--r-line-soft); }
+#ospos .rpos-sale-note-meta { display: block; font-size: 12px; color: var(--r-muted); }
+#ospos .rpos-sale-note-text { display: block; font-size: 14px; color: var(--r-ink); overflow-wrap: anywhere; }
+#ospos .rpos-sale-note-error { margin: 4px 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink, #991b1b); }
+#ospos #rpos-sale-note-add { min-height: 36px; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-void-reasons { grid-template-columns: 1fr; }
+    #ospos .rpos-void-reason, #ospos .rpos-sale-actions .tw-btn, #ospos #rpos-sale-note-add { min-height: 44px; }
+    #ospos .rpos-sale-actions .tw-btn { flex: 1 1 calc(50% - 4px); justify-content: center; }
+}
+/* a voided sale's receipt and invoice printed again, and the VOID slip */
+#ospos .rpos-void-mark { margin: 0 auto 10px; max-width: 100%; padding: 6px 8px; text-align: center; font-size: 13px; font-weight: 700; color: #b91c1c; border: 3px double #b91c1c; }
+#ospos .rpos-void-mark-title { font-size: 26px; font-weight: 900; letter-spacing: .3em; }
+#ospos .rpos-document-page .rpos-void-mark { max-width: 800px; }
+#ospos .rpos-void-mark a { color: inherit; text-decoration: underline; }
+#ospos .rpos-voided #receipt_wrapper { position: relative; }
+#ospos .rpos-voided #receipt_wrapper::after { content: "VOID"; position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-28deg); font-size: 64px; font-weight: 900; letter-spacing: .2em; color: rgba(185, 28, 28, .18); pointer-events: none; }
+#ospos .rpos-void-slip #receipt_header { text-align: center; }
+#ospos .rpos-void-slip-title { margin: 12px 0 2px; padding: 4px 0; text-align: center; font-size: 28px; font-weight: 900; letter-spacing: .3em; border-top: 2px dashed #000; border-bottom: 2px dashed #000; }
+#ospos .rpos-void-slip-number { margin: 6px 0 2px; text-align: center; font-weight: 700; }
+#ospos .rpos-void-slip-reprint { text-align: center; font-weight: 700; }
+#ospos .rpos-void-slip-lines { margin: 10px 0; }
+#ospos .rpos-void-slip-lines > div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+#ospos .rpos-void-slip-lines dt { margin: 0; font-weight: 600; }
+#ospos .rpos-void-slip-lines dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+#ospos .rpos-void-slip-final { margin: 8px 0; text-align: center; font-size: 11px; }
+#ospos .rpos-void-slip-phrase { margin: 8px 0 0; text-align: center; }

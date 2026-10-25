@@ -182,9 +182,14 @@ final class Bir_machines
 
         return (int) $this->db->transaction(function (object $db) use ($machine_id, $row, $now): int {
             if ($machine_id === null) {
-                return $db->insert('rpos_machines', $row + ['created_at' => $now, 'updated_at' => $now]);
+                $id = $db->insert('rpos_machines', $row + ['created_at' => $now, 'updated_at' => $now]);
+                \Radiance\Activity::log($db, 'machine.saved', 'rpos_machines', $id, $row['name'] . ' (new) · MIN ' . $row['min'], null, $row);
+
+                return $id;
             }
+            $before = $this->get($machine_id);
             $db->update('rpos_machines', $row + ['updated_at' => $now], 'machine_id = :id AND deleted = 0', ['id' => $machine_id]);
+            \Radiance\Activity::log($db, 'machine.saved', 'rpos_machines', $machine_id, $row['name'] . ' · MIN ' . $row['min'], ...\Radiance\Activity::changed($before, $row, array_keys($row)));
 
             return $machine_id;
         });
@@ -193,6 +198,7 @@ final class Bir_machines
     /** Remove a machine: it is only marked removed (its numbers, sales and readings stay) and no device uses it any more */
     public function remove(int $machine_id, int $by, string $now): void
     {
+        \Radiance\Activity::log($this->db, 'machine.removed', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''), null, null, $by);
         $this->db->exec('UPDATE {rpos_machines} SET deleted = 1, deleted_at = :now, deleted_by = :by, device_token = NULL, updated_at = :now WHERE machine_id = :id AND deleted = 0',
             ['now' => $now, 'by' => $by, 'id' => $machine_id]);
     }
@@ -207,6 +213,9 @@ final class Bir_machines
         $token = bin2hex(random_bytes(16));
         $done = $this->db->exec('UPDATE {rpos_machines} SET device_token = :t, device_set_at = :now, device_set_by = :by, updated_at = :now WHERE machine_id = :id AND deleted = 0',
             ['t' => $token, 'now' => $now, 'by' => $by, 'id' => $machine_id]);
+        if ($done === 1) {
+            \Radiance\Activity::log($this->db, 'machine.device_set', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''), null, null, $by);
+        }
 
         return $done === 1 ? $token : null;
     }
@@ -215,6 +224,7 @@ final class Bir_machines
     public function unpair(int $machine_id, string $now): void
     {
         $this->db->exec('UPDATE {rpos_machines} SET device_token = NULL, updated_at = :now WHERE machine_id = :id', ['now' => $now, 'id' => $machine_id]);
+        \Radiance\Activity::log($this->db, 'machine.device_cleared', 'rpos_machines', $machine_id, (string) ($this->get($machine_id)['name'] ?? ''));
     }
 
     /** The machine (not removed) whose device holds this token, or null */

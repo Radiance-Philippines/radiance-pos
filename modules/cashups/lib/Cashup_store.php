@@ -153,8 +153,10 @@ final class Cashup_store
             if ($open !== null) {
                 return (int) $open['cashup_id'];
             }
+            $id = $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
+            \Radiance\Activity::log($db, 'cashup.opened', 'cash_up', $id, \Radiance\Money::format($amount) . ' (register)', null, ['open_amount_cash' => $amount], $person_id);
 
-            return $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
+            return $id;
         });
     }
 
@@ -278,13 +280,19 @@ final class Cashup_store
     public function save(?int $cashup_id, array $cashup): int
     {
         return $this->db->transaction(function (object $db) use ($cashup_id, $cashup): int {
-            if ($cashup_id !== null && $this->cashup($cashup_id) !== null) {
+            $before = $cashup_id !== null ? $this->cashup($cashup_id) : null;
+            if ($before !== null) {
                 $db->update('cash_up', $cashup, 'cashup_id = :id', ['id' => $cashup_id]);
+                // the activity log (#97): a count closed (its amounts no longer all 0.00), or changed
+                \Radiance\Activity::log($db, self::is_open($before) && !self::is_open($cashup + $before) ? 'cashup.closed' : 'cashup.changed', 'cash_up', $cashup_id,
+                    \Radiance\Money::format((int) ($cashup['closed_amount_cash'] ?? $before['closed_amount_cash'])), ...\Radiance\Activity::changed($before, $cashup, array_keys($cashup)));
 
                 return $cashup_id;
             }
+            $id = $db->insert('cash_up', $cashup);
+            \Radiance\Activity::log($db, 'cashup.opened', 'cash_up', $id, \Radiance\Money::format((int) ($cashup['open_amount_cash'] ?? 0)), null, $cashup);
 
-            return $db->insert('cash_up', $cashup);
+            return $id;
         });
     }
 
@@ -298,7 +306,10 @@ final class Cashup_store
         return $this->db->transaction(function (object $db) use ($cashup_ids): int {
             $done = 0;
             foreach ($cashup_ids as $id) {
-                $done += $db->exec('UPDATE {cash_up} SET deleted = 1 WHERE cashup_id = :id', ['id' => (int) $id]);
+                $done += $changed = $db->exec('UPDATE {cash_up} SET deleted = 1 WHERE cashup_id = :id', ['id' => (int) $id]);
+                if ($changed > 0) {
+                    \Radiance\Activity::log($db, 'cashup.deleted', 'cash_up', (int) $id, '#' . (int) $id, null, ['deleted' => 1]);
+                }
             }
 
             return $done;

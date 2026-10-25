@@ -21,11 +21,15 @@ class Office extends Trongate
             return;
         }
         $_SESSION['rpos_menu_group'] = 'office';
+        \Radiance\Lang::load('rpos_activity');
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_office'),
             'view_module' => 'office',
             'view_file' => 'office',
             'modules' => \Radiance\Grants::menu($db, $person_id, 'office'),
+            // the activity log (#97): radiance-pos's own page, no OSPOS module row; the Settings grant or "super"
+            'activity_log' => \Radiance\Grants::has_module($db, $person_id, 'config')
+                || (string) $db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $person_id]) === 'super',
         ]);
     }
 }

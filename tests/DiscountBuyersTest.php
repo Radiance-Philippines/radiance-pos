@@ -296,8 +296,10 @@ final class DiscountBuyersTest extends TestCase
         }
     }
 
-    public function test_the_update_dialog_corrects_the_buyer_but_never_removes_it(): void
+    public function test_the_buyer_of_a_completed_sale_is_shown_and_never_changed(): void
     {
+        // #97 ("Void with reason": no edits after completion) takes #85's typo correction away with every other edit:
+        // a wrong buyer is a wrong sale, voided with a reason and rung again
         $file = SqliteGoldenReplay::fresh_file();
         $db = SqliteGoldenReplay::connect($file, 'buyer_edit');
         try {
@@ -312,25 +314,26 @@ final class DiscountBuyersTest extends TestCase
             $store->transaction(fn () => $register->complete());
             $editor = new Sales_edit($db, $store, new Shop($store->config()));
             $form = $editor->form(1);
+            $this->assertTrue($form['locked']);
             $this->assertSame(['SC', 'SC ID No.', 'OSCA-1O01'], [$form['buyer']['code'], $form['buyer']['id_label'], $form['buyer']['id_number']]);
-            $post = ['date' => '10/25/2026 10:00:00 AM', 'customer_id' => '101', 'employee_id' => '1', 'comment' => '', 'number_of_payments' => '0'];
-            $plan = static fn (array $over) => $editor->plan(1, $over + $post, ['Cash' => 'Cash'], static fn (string $t) => null, 'm/d/Y h:i:s A', false);
-            // emptied: refused (the record is never removed)
-            $this->assertSame([['rpos_sales_buyer_id_empty', 'SC ID No.']], $plan(['buyer_id_number' => ' ', 'buyer_name' => 'Customer 101', 'buyer_tin' => ''])['errors']);
-            $this->assertSame([['rpos_sales_buyer_name_empty']], $plan(['buyer_id_number' => 'OSCA-1001', 'buyer_name' => '', 'buyer_tin' => ''])['errors']);
-            $this->assertSame([['rpos_sales_buyer_too_long']], $plan(['buyer_id_number' => str_repeat('1', 41), 'buyer_name' => 'x', 'buyer_tin' => ''])['errors']);
-            // a typo corrected: stamped with who and when, and the customer's remembered ID follows
-            $good = $plan(['buyer_id_number' => 'OSCA-1001', 'buyer_name' => 'Customer 101', 'buyer_tin' => '123-456-789']);
-            $this->assertSame([], $good['errors']);
-            $editor->apply(1, $good, 3, '2026-10-26 09:00:00');
+            $post = ['date' => '10/25/2026 10:00:00 AM', 'customer_id' => '101', 'employee_id' => '1', 'comment' => '', 'number_of_payments' => '0',
+                'buyer_id_number' => 'OSCA-1001', 'buyer_name' => 'Customer 101', 'buyer_tin' => '123-456-789'];
+            $this->assertSame([['rpos_void_locked']], $editor->plan(1, $post, ['Cash' => 'Cash'], static fn (string $t) => null, 'm/d/Y h:i:s A', false)['errors']);
+            // the shop file refuses it too, whatever writes it
+            foreach (["UPDATE {rpos_discount_buyers} SET id_number = 'OSCA-1001' WHERE sale_id = 1", 'DELETE FROM {rpos_discount_buyers} WHERE sale_id = 1'] as $sql) {
+                try {
+                    $db->exec($sql);
+                    $this->fail($sql . ' was allowed');
+                } catch (PDOException $e) {
+                    $this->assertStringContainsString('the buyer of a completed sale is never changed', $e->getMessage());
+                }
+            }
             $record = $store->discount_buyer(1);
-            $this->assertSame(['OSCA-1001', '123-456-789', '2026-10-26 09:00:00', 3], [$record['id_number'], $record['tin'], $record['corrected_at'], (int) $record['corrected_by']]);
-            $this->assertSame('OSCA-1001', $store->remembered_buyer_id(101)['id_number']);
-            // nothing changed, or a sale without a record (one from before): nothing written
-            $this->assertNull($plan(['buyer_id_number' => 'OSCA-1001', 'buyer_name' => 'Customer 101', 'buyer_tin' => '123-456-789'])['buyer']);
-            $this->assertSame([null, []], [$editor->plan(1, $post, [], static fn (string $t) => null, 'm/d/Y h:i:s A', false)['buyer'], []]);
-            $dialog = (string) file_get_contents(dirname(__DIR__) . '/modules/sales/views/form.php');
-            $this->assertStringContainsString("name=\"buyer_<?php echo \$field; ?>\"", $dialog);
+            $this->assertSame(['OSCA-1O01', null], [$record['id_number'], $record['corrected_at']]);
+            // the dialog shows it read-only: no buyer field to type in, on either dialog
+            foreach (['sale_locked', 'form'] as $view) {
+                $this->assertStringNotContainsString('name="buyer_', (string) file_get_contents(dirname(__DIR__) . '/modules/sales/views/' . $view . '.php'));
+            }
         } finally {
             SqliteGoldenReplay::remove($file);
         }

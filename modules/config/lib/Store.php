@@ -29,10 +29,14 @@ final class Store
         return $values;
     }
 
-    /** Appconfig::batch_save, all or nothing */
+    /**
+     * Appconfig::batch_save, all or nothing; the keys that changed are logged, old -> new (core/Activity::settings,
+     * #97: a password or key only as "changed")
+     */
     public static function save_config(object $db, array $values): void
     {
         $db->transaction(static function ($db) use ($values): void {
+            \Radiance\Activity::settings($db, array_intersect_key(self::config($db), $values), $values);
             foreach ($values as $key => $value) {
                 $key = (string) $key;
                 $value = $value === null ? '' : (string) $value;
@@ -127,6 +131,14 @@ final class Store
                 }
             }
             $deleted = array_diff_key($existing, $keep);
+            if ($renamed !== [] || $new !== [] || $deleted !== []) {
+                // the activity log (#97): a stock location added, renamed or removed (who holds it changes with it)
+                \Radiance\Activity::log($db, 'settings.locations', 'stock_locations', '', implode('; ', array_merge(
+                    array_map(static fn (string $n): string => '+ ' . $n, $new),
+                    array_map(static fn (int $id): string => $existing[$id] . ' → ' . $renamed[$id], array_keys($renamed)),
+                    array_map(static fn (string $n): string => '− ' . $n, $deleted)
+                )), ['locations' => $existing], ['added' => $new, 'renamed' => $renamed, 'removed' => array_keys($deleted)]);
+            }
 
             // the grants a renamed location carries, to give back under its new permission ids
             $carried = [];
@@ -207,6 +219,7 @@ final class Store
             if (!$enabled) {
                 return;
             }
+            $before = self::rewards($db);
             $keep = [];
             foreach ($rows as $row) {
                 $data = ['package_name' => $row['name'], 'points_percent' => (float) $row['points'], 'deleted' => 0];
@@ -222,6 +235,7 @@ final class Store
                     $db->update('customers_packages', ['deleted' => 1], 'package_id = :id', ['id' => $id]);
                 }
             }
+            \Radiance\Activity::log($db, 'settings.saved', 'customers_packages', '', implode('; ', array_map(static fn (array $r): string => $r['name'] . ' ' . $r['points'] . '%', $rows)), ['packages' => $before], ['packages' => $rows]); // the activity log (#97)
         });
     }
 
@@ -244,6 +258,7 @@ final class Store
             if (!$enabled) {
                 return;
             }
+            $before = self::tables($db);
             $keep = [];
             foreach ($rows as $row) {
                 if ($row['id'] !== null) {
@@ -258,6 +273,7 @@ final class Store
                     $db->update('dinner_tables', ['deleted' => 1], 'dinner_table_id = :id', ['id' => $id]);
                 }
             }
+            \Radiance\Activity::log($db, 'settings.saved', 'dinner_tables', '', implode('; ', array_column($rows, 'name')), ['tables' => $before], ['tables' => array_column($rows, 'name')]); // the activity log (#97)
         });
     }
 

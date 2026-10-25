@@ -13,8 +13,9 @@ use Radiance\Pos\Voids;
  * them. Checked: a shop without a machine sells, numbers and reads exactly as before; each completed sale on a machine
  * takes the next number and adds its gross to the grand total inside the sale's own transaction (two cashiers at once
  * never share one); suspended sales and quotes take none; an edit or a re-save keeps the number; a return has its own
- * series and names the invoice; every cancel records its void (a numbered one gets a void number), and the forms count
- * it on the day it was voided; closing a Z stores it as printed, later edits do not change it, the next Z starts after
+ * series and names the invoice; every cancel records its void (a numbered one gets a void number; a completed sale's
+ * with its reason, #97), and the forms count it on the day it was voided; a sale whose Z is closed is not voided (it is
+ * returned) and a completed sale is never saved again; closing a Z stores it as printed, later voids and settings do not change it, the next Z starts after
  * it; the machine's E-1 and X-Reading read its counters; the receipts print the machine's number, MIN and PTU; the
  * device cookie cannot be made, changed or moved; the machine form's rules and the grand total's reset.
  */
@@ -141,6 +142,14 @@ final class BirMachinesTest extends TestCase
         return $this->db->select('SELECT * FROM {rpos_machine_sales} ORDER BY entry_id');
     }
 
+    /** Daily Sales' Void of a completed sale, with a reason (#97): Sales_edit::void()'s answer */
+    private function void(int $sale_id, string $when, string $code = 'wrong_item', string $text = '', ?Db $db = null, ?SqliteStore $store = null): array
+    {
+        $store ??= $this->store;
+
+        return (new Sales_edit($db ?? $this->db, $store, new Shop($store->config())))->void($sale_id, 1, $when, $code, $text);
+    }
+
     private function page(string $page, array $context = []): Bir_page
     {
         return new Bir_page($page, $this->db, $this->config(), $context + ['now' => '2026-07-01 22:00:00', 'user' => 'super', 'software' => 'Radiance POS 3.0.0',
@@ -168,10 +177,10 @@ final class BirMachinesTest extends TestCase
         $html = $page->html($in);
         $this->assertStringNotContainsString('rpos-bir-machine', $html);
         $this->assertStringContainsString('ZCounterNo.:1', self::flat($html));
-        // a delete is recorded even so: no machine, no void number
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->delete([$id], 1, '2026-07-01 11:00:00');
+        // a void is recorded even so, with its reason: no machine, no void number
+        $this->assertSame([], $this->void($id, '2026-07-01 11:00:00', 'wrong_price', 'P112 not P120')['errors']);
         $void = $this->db->row('SELECT * FROM {rpos_voids}');
-        $this->assertSame([$id, 0, '2026-07-01 11:00:00', 1, null, null, null], [(int) $void['sale_id'], (int) $void['was_status'], $void['voided_at'], (int) $void['voided_by'], $void['machine_id'], $void['entry_id'], $void['number']]);
+        $this->assertSame([$id, 0, '2026-07-01 11:00:00', 1, null, null, null, 'wrong_price', 'P112 not P120'], [(int) $void['sale_id'], (int) $void['was_status'], $void['voided_at'], (int) $void['voided_by'], $void['machine_id'], $void['entry_id'], $void['number'], $void['reason_code'], $void['reason_text']]);
 
         // a shop file without migration 0010 (the minutes of a release before tools/migrate.php): it sells and voids as before
         [$old, $old_file] = rpos_catalogue_test_shop('machines_old');
@@ -187,7 +196,7 @@ final class BirMachinesTest extends TestCase
             $register->add_payment('Cash', $page['total']->text());
             $sale = $store->transaction(fn () => $register->complete());
             $this->assertNotNull($sale);
-            (new Sales_edit($old, $store, new Shop($store->config())))->delete([(int) $sale['sale_id_num']], 1, '2026-07-01 11:00:00');
+            $this->assertSame([], $this->void((int) $sale['sale_id_num'], '2026-07-01 11:00:00', 'duplicate', '', $old, $store)['errors']);
             $this->assertSame(2, (int) $old->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => (int) $sale['sale_id_num']]));
             $this->assertSame([], (new Bir_machines($old))->all(true));
             $this->assertCount(1, (new Bir_sales($old, $store->config()))->sales('2026-07-01', '2026-07-01'));
@@ -293,13 +302,23 @@ final class BirMachinesTest extends TestCase
         $this->assertSame([[$suspended, 1]], array_map(static fn (array $e): array => [(int) $e['sale_id'], (int) $e['number']], $this->entries()));
         $before = $this->machines()->get($m);
 
-        // the Update dialog (date, comment) changes nothing of the machine
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->apply($suspended, ['sale' => ['sale_time' => '2026-07-02 09:00:00', 'customer_id' => null, 'employee_id' => 1,
-            'comment' => 'edited', 'invoice_number' => null], 'payments' => []], 1, '2026-07-02 09:00:00');
-        // saved again by the engine (the sale back in the cart, completed): the same number, not added again
+        // a completed sale is never changed (#97): the Update dialog refuses it, so does the shop file
+        try {
+            (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->apply($suspended, ['sale' => ['sale_time' => '2026-07-02 09:00:00', 'customer_id' => null, 'employee_id' => 1,
+                'comment' => 'edited', 'invoice_number' => null], 'payments' => []], 1, '2026-07-02 09:00:00');
+            $this->fail('a completed sale was edited');
+        } catch (Sales_locked) {
+        }
+        try {
+            $this->db->exec("UPDATE {sales} SET comment = 'edited' WHERE sale_id = :id", ['id' => $suspended]);
+            $this->fail('the file let a completed sale change');
+        } catch (PDOException $e) {
+            $this->assertStringContainsString('a completed sale is never changed', $e->getMessage());
+        }
+        // nor saved again by the engine (the sale back in the cart, completed): refused, the number kept, not added again
         $register = $this->register('2026-07-02 10:00:00', $m);
         $register->unsuspend($suspended);
-        $this->assertNotNull($this->store->transaction(fn () => $register->complete()));
+        $this->assertNull($this->store->transaction(fn () => $register->complete()));
         $this->assertCount(1, $this->entries());
         $after = $this->machines()->get($m);
         $this->assertSame([$before['last_invoice'], $before['grand_total']], [$after['last_invoice'], $after['grand_total']]);
@@ -323,29 +342,38 @@ final class BirMachinesTest extends TestCase
         $this->assertSame('Return No. 000000002', $this->machines()->receipt($loose)['text']);
     }
 
-    public function test_every_cancel_records_its_void_and_a_restored_sale_is_issued_anew(): void
+    public function test_every_cancel_records_its_void_and_a_voided_sale_is_final(): void
     {
         $m = $this->add_machine();
         $sale = $this->ring('2026-07-01 10:00:00', [['12', '1']], $m);
-        $edit = new Sales_edit($this->db, $this->store, new Shop($this->store->config()));
-        $this->assertSame(1, $edit->delete([$sale], 1, '2026-07-01 15:00:00'));
+        $this->assertSame([['rpos_void_reason_required', '255']], $this->void($sale, '2026-07-01 15:00:00', '')['errors'], 'a void needs a reason');
+        $this->assertSame([['rpos_void_reason_text_required', '255']], $this->void($sale, '2026-07-01 15:00:00', 'other', '  ')['errors'], 'Other needs its text');
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_voids}'), 'nothing voided without a reason');
+        $done = $this->void($sale, '2026-07-01 15:00:00', 'customer_cancelled');
+        $this->assertSame([], $done['errors']);
         $void = $this->db->row('SELECT * FROM {rpos_voids}');
         $entry = $this->entries()[0];
-        $this->assertSame([$sale, 0, '2026-07-01 15:00:00', 1, $m, (int) $entry['entry_id'], 1], [(int) $void['sale_id'], (int) $void['was_status'], $void['voided_at'], (int) $void['voided_by'], (int) $void['machine_id'], (int) $void['entry_id'], (int) $void['number']]);
+        $this->assertSame([$sale, 0, '2026-07-01 15:00:00', 1, $m, (int) $entry['entry_id'], 1, 'customer_cancelled'], [(int) $void['sale_id'], (int) $void['was_status'], $void['voided_at'], (int) $void['voided_by'], (int) $void['machine_id'], (int) $void['entry_id'], (int) $void['number'], $void['reason_code']]);
+        $this->assertSame([1, 'customer_cancelled', 'Counter 1', 1], [$done['void']['number'], $done['void']['reason_code'], $done['void']['machine_name'], $done['void']['entry_number']], 'the VOID document: its number, why, the machine, the invoice it voids');
         $this->assertSame([1, 11200], [$this->machines()->get($m)['last_void'], $this->machines()->get($m)['grand_total']], 'a void takes nothing off the grand total');
-        $edit->delete([$sale], 1, '2026-07-01 16:00:00');
-        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_voids}'), 'a canceled sale is not voided twice');
+        $this->assertSame([['rpos_void_already']], $this->void($sale, '2026-07-01 16:00:00')['errors']);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_voids}'), 'a voided sale is not voided twice');
 
-        // restored and completed again (OSPOS's Restore): a new invoice, added to the grand total again
-        $edit->restore([$sale]);
+        // final (#97): no restore, the engine never completes it again, and the file refuses to change or remove the void
+        $this->assertFalse(method_exists(Sales_edit::class, 'restore'));
         $register = $this->register('2026-07-02 09:00:00', $m);
         $register->unsuspend($sale);
-        $page = $register->index();
-        $register->add_payment('Cash', $page['total']->text());
-        $this->assertNotNull($this->store->transaction(fn () => $register->complete()));
-        $this->assertSame([[$sale, 1], [$sale, 2]], array_map(static fn (array $e): array => [(int) $e['sale_id'], (int) $e['number']], $this->entries()));
-        $this->assertSame('Invoice No. 000000002', $this->machines()->receipt($sale)['text']);
-        $this->assertSame(22400, $this->machines()->get($m)['grand_total']);
+        $this->assertNull($this->store->transaction(fn () => $register->complete()));
+        $this->assertSame([[$sale, 1]], array_map(static fn (array $e): array => [(int) $e['sale_id'], (int) $e['number']], $this->entries()));
+        $this->assertSame(2, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $sale]));
+        foreach (["UPDATE {sales} SET sale_status = 1 WHERE sale_id = $sale", "UPDATE {rpos_voids} SET reason_code = 'duplicate'", 'DELETE FROM {rpos_voids}', 'DELETE FROM {rpos_machine_sales}', "DELETE FROM {sales_items} WHERE sale_id = $sale"] as $sql) {
+            try {
+                $this->db->exec($sql);
+                $this->fail($sql . ' was allowed');
+            } catch (PDOException $e) {
+                $this->assertStringContainsString('radiance-pos:', $e->getMessage(), $sql);
+            }
+        }
 
         // a suspended sale canceled at the register: recorded, by the cashier, with no machine and no void number
         $register = $this->register('2026-07-02 10:00:00', $m);
@@ -365,7 +393,7 @@ final class BirMachinesTest extends TestCase
         // no machine: the forms worked out from the sales history
         $sale = $this->ring('2026-07-01 10:00:00', [['12', '1']]);
         $kept = $this->ring('2026-07-01 11:00:00', [['12', '1']]);
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->delete([$sale], 1, '2026-07-02 09:00:00');
+        $this->assertSame([], $this->void($sale, '2026-07-02 09:00:00')['errors']);
         $engine = new Bir_sales($this->db, $this->config());
         [$day1, $day2] = $engine->days('2026-07-01', '2026-07-02');
         // day 1: both were sales when the day was rung
@@ -378,6 +406,8 @@ final class BirMachinesTest extends TestCase
         $this->assertSame(['Cash' => 11200], $engine->payments($engine->sales('2026-07-01', '2026-07-01')));
         $x = self::flat($this->page('x_reading', ['machines' => []])->html($this->page('x_reading', ['machines' => []])->inputs(['day' => '2026-07-02'])));
         $this->assertStringContainsString('VOID112.00', $x);
+        // after BIR's lines, the void with its sale and why (#97)
+        $this->assertStringContainsString('VOIDDETAILSVOID·POS' . $sale . '112.00Reason:Wrongitem', $x);
         // a canceled sale without a record (before #86) stays a void of the day it was rung, as before
         $old = $this->ring('2026-07-03 10:00:00', [['12', '1']]);
         $this->db->exec('UPDATE {sales} SET sale_status = 2 WHERE sale_id = :id', ['id' => $old]);
@@ -394,7 +424,7 @@ final class BirMachinesTest extends TestCase
         $m = $this->add_machine();
         $one = $this->ring('2026-07-01 10:00:00', [['12', '1']], $m);
         $two = $this->ring('2026-07-01 11:00:00', [['12', '1', '10'], ['10', '1'], ['11', '1']], $m);
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->delete([$one], 1, '2026-07-01 12:00:00');
+        $this->assertSame([], $this->void($one, '2026-07-01 12:00:00', 'wrong_customer')['errors']);
         $this->ring('2026-07-01 13:00:00', [], $m, null, true, 'POS ' . $two);
 
         $page = $this->page('z_reading');
@@ -417,6 +447,10 @@ final class BirMachinesTest extends TestCase
         $this->assertSame(1, $this->machines()->get($m)['z_count']);
         $figures = $this->db->value('SELECT figures FROM {rpos_z_readings} WHERE z_id = :id', ['id' => $z1]);
         $this->assertContains(['Z Counter No. :', '1'], $stored['figures']['lines']);
+        // after BIR's own lines, each void with its number, the invoice it voids, the amount and why (#97)
+        $this->assertContains(['VOID # 000000001 / SI # 000000001', '112.00'], $stored['figures']['lines']);
+        $this->assertContains(['  Reason:', 'Wrong customer'], $stored['figures']['lines']);
+        $this->assertSame(['VOID DETAILS', null], array_slice(array_values(array_filter($stored['figures']['lines'], 'is_array')), -3, 1)[0]);
         $this->assertSame('MIN-001', $stored['figures']['head']['min']);
         // a second click (or another manager first) closes nothing
         try {
@@ -426,10 +460,16 @@ final class BirMachinesTest extends TestCase
             $this->assertSame(409, $e->status);
         }
 
-        // later: the kept invoice edited and voided, the machine renamed, a new sale; the closed Z stays as it printed
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->apply($two, ['sale' => ['sale_time' => '2026-06-01 09:00:00', 'customer_id' => 30, 'employee_id' => 1,
-            'comment' => 'moved', 'invoice_number' => null], 'payments' => []], 1, '2026-07-02 08:00:00');
-        (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->delete([$two], 1, '2026-07-02 08:30:00');
+        // later: the kept invoice cannot be edited, nor voided after its Z (RMO 24-2023 IV(5)(f): it is returned instead,
+        // #97); the machine renamed, a new sale; the closed Z stays as it printed
+        try {
+            (new Sales_edit($this->db, $this->store, new Shop($this->store->config())))->apply($two, ['sale' => ['sale_time' => '2026-06-01 09:00:00', 'customer_id' => 30, 'employee_id' => 1,
+                'comment' => 'moved', 'invoice_number' => null], 'payments' => []], 1, '2026-07-02 08:00:00');
+            $this->fail('a completed sale was edited');
+        } catch (Sales_locked) {
+        }
+        $this->assertSame([['rpos_void_after_z', '000000002', '1', 'POS ' . $two]], $this->void($two, '2026-07-02 08:30:00')['errors']);
+        $this->assertSame(0, (int) $this->db->value('SELECT sale_status FROM {sales} WHERE sale_id = :id', ['id' => $two]), 'still a sale');
         $this->machines()->save($m, ['name' => 'Front', 'location_id' => 1, 'min' => 'MIN-001', 'serial_no' => 'SN-Counter 1', 'ptu_no' => 'PTU-MIN-001', 'ptu_date' => '2026-01-15'], '2026-07-02 08:40:00');
         $three = $this->ring('2026-07-02 09:00:00', [['12', '1']], $m);
         $this->assertSame($figures, $this->db->value('SELECT figures FROM {rpos_z_readings} WHERE z_id = :id', ['id' => $z1]));
@@ -437,15 +477,16 @@ final class BirMachinesTest extends TestCase
         $this->assertStringContainsString('SalesfortheDay:386.00', $reprint);
         $this->assertStringNotContainsString('NOTCLOSEDYET', $reprint);
 
-        // the next Z: after the first, from its close; the void of Z 1's invoice is in it
+        // the next Z: after the first, from its close; only the new sale is in it (no void came)
         $page = $this->page('z_reading', ['now' => '2026-07-02 22:00:00']);
         $next = $this->machines()->open($m, '2026-07-02 22:00:00');
-        $this->assertSame([2, 3, 3, 2, 2, '2026-07-01 22:00:00', 38600, 49800], [$next['z'], $next['beg_invoice'], $next['end_invoice'], $next['beg_void'], $next['end_void'], $next['from'], $next['beg_total'], $next['end_total']]);
-        $this->assertSame([$two, $three], array_column($next['events'], 'id'), 'the void (08:30), then the sale (09:00)');
+        $this->assertSame([2, 3, 3, null, 1, '2026-07-01 22:00:00', 38600, 49800], [$next['z'], $next['beg_invoice'], $next['end_invoice'], $next['beg_void'], $next['end_void'], $next['from'], $next['beg_total'], $next['end_total']]);
+        $this->assertSame([$three], array_column($next['events'], 'id'));
         $z2 = $page->close_z($m, 2, 1);
         $second = $this->machines()->z($z2);
         $this->assertSame([2, 3, 3, 38600, 49800], [(int) $second['z_counter'], (int) $second['beg_invoice'], (int) $second['end_invoice'], (int) $second['beg_total'], (int) $second['end_total']]);
-        $this->assertContains(['Less Void:', Bir_format::amount((int) $this->entries()[1]['net'])], $second['figures']['lines']);
+        $this->assertContains(['Less Void:', Bir_format::amount(0)], $second['figures']['lines']);
+        $this->assertNotContains(['VOID DETAILS', null], $second['figures']['lines']);
         $this->assertSame('Front', $second['figures']['head']['terminal']);
         // the list of closed Zs, the latest first
         $this->assertSame([2, 1], array_map(static fn (array $z): int => (int) $z['z_counter'], $this->machines()->zs($m)));

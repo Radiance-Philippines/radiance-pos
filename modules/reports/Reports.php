@@ -58,7 +58,10 @@ class Reports extends Trongate
         $grants = array_map(static fn (array $r): string => (string) $r['permission_id'],
             $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
         $line = static fn (string $key): string => ($text = Lang::line($key)) === $key ? '' : $text;
-        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line), 'bir' => Bir_catalog::listing($grants)]);
+        Lang::load('rpos_activity');
+        // the activity log (#97) beside the BIR forms: BIR's checklist asks for its printed copy; the Settings grant or "super"
+        $activity = Grants::has_module($this->db, $this->person_id, 'config') || (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]) === 'super';
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line), 'bir' => Bir_catalog::listing($grants), 'activity_log' => $activity]);
     }
 
     /** GET reports/bir/<form>: a BIR form's screen, its print view (&format=print) or its CSV file (&format=csv) */
@@ -83,6 +86,7 @@ class Reports extends Trongate
             $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
             if ($format === 'csv') {
                 [$file, $bytes] = $form->csv($in);
+                \Radiance\Activity::log($this->db, 'report.exported', 'reports', $page, $file); // an extract, logged (#97; RMO 24-2023 IV(5)(c))
                 header('Content-Type: text/csv; charset=utf-8');
                 header('Content-Disposition: attachment; filename="' . $file . '"');
                 header('Cache-Control: no-store');

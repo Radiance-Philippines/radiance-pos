@@ -29,13 +29,16 @@ class Login extends Trongate
             redirect(BASE_URL . 'login');
         }
         $username = (string) ($_POST['username'] ?? '');
+        $db = new Db();
         [$result, $person_id] = \Radiance\Auth::attempt(
-            new Db(),
+            $db,
             $username,
             (string) ($_POST['password'] ?? ''),
             fn (string $response): bool => $this->recaptcha($response),
             (string) ($_POST['g-recaptcha-response'] ?? '')
         );
+        // the activity log (#97): every sign-in, and every refused one with the username typed (never the password)
+        \Radiance\Activity::log($db, $result === \Radiance\Auth::OK ? 'auth.sign_in' : 'auth.failed', 'employees', $result === \Radiance\Auth::OK ? (string) $person_id : '', mb_substr(trim($username), 0, 64) . ($result === \Radiance\Auth::OK ? '' : ' · ' . (is_string($result) ? $result : 'refused')), null, null, $result === \Radiance\Auth::OK ? (int) $person_id : 0);
         if ($result !== \Radiance\Auth::OK) {
             $_SESSION[self::FLASH] = match ($result) {
                 \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
@@ -53,6 +56,9 @@ class Login extends Trongate
 
     public function logout(): void
     {
+        if (!empty($_SESSION['rpos_person_id'])) {
+            \Radiance\Activity::log(new Db(), 'auth.sign_out', 'employees', (string) (int) $_SESSION['rpos_person_id']);
+        }
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $p = session_get_cookie_params();

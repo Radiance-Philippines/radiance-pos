@@ -16,7 +16,7 @@ $lang["rpos_sales_receipt_change"] = "SUKLI";
 $lang["rpos_sales_receipt_not_found"] = "Walang benta na may ganyang numero.";
 $lang["rpos_sales_needs_sqlite"] = "Gumagana ang kahera sa sariling SQLite file ng shop. Sa MySQL pa binabasa ang shop na ito.";
 $lang["rpos_sales_busy"] = "May ibang kahera na nagse-save ng benta. Subukan ulit maya-maya.";
-$lang["rpos_sales_deleted_filter"] = "Burado";
+$lang["rpos_sales_deleted_filter"] = "Na-void";
 $lang["rpos_sales_customer_unknown"] = "Piliin ang customer sa listahan, o iwanang blangko.";
 $lang["rpos_sales_employee_unknown"] = "Piliin ang tauhan sa listahan.";
 $lang["rpos_sales_receipt_qty"] = "Dami";
@@ -33,9 +33,6 @@ $lang["rpos_sales_buyer_child"] = "Pangalan ng anak (6 na taong gulang pababa)";
 $lang["rpos_sales_buyer_child_birth"] = "Petsa ng kapanganakan ng anak";
 $lang["rpos_sales_buyer_id_required"] = "Ilagay muna ang %1 ng mamimili: ibinibigay lang ang discount kapag nakita ang ID.";
 $lang["rpos_sales_buyer_heading"] = "Binigyan ng %1 discount";
-$lang["rpos_sales_buyer_id_empty"] = "Hindi maaaring iwanang blangko ang %1: itama na lang ito.";
-$lang["rpos_sales_buyer_name_empty"] = "Hindi maaaring iwanang blangko ang pangalan ng mamimili: itama na lang ito.";
-$lang["rpos_sales_buyer_too_long"] = "Mas mahaba sa kaya ng field ang isang detalye ng mamimili.";
 
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Ang iyong resibo mula sa %1 · %2 · %3";

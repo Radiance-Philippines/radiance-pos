@@ -175,6 +175,8 @@ final class Receivings_store
                 // live: the board and the Notice badge of these people update at once (core/Events, #31)
                 \Radiance\Events::emit_with_badges($db, $people, 'notice', ['notice_id' => $notice_id, 'title' => \Radiance\Events::plain($notice['title']), 'new' => true], $now);
             }
+            // the activity log (#97): what came in, and the costs and SRPs it changed
+            \Radiance\Activity::log($db, 'receiving.completed', 'receivings', $receiving_id, 'RECV ' . $receiving_id . ' · ' . count($saved) . (count($saved) === 1 ? ' line' : ' lines'), null, ['lines' => array_map(static fn (array $l): array => array_map(static fn ($v) => $v instanceof \Radiance\Pos\Num ? $v->text() : $v, $l), $saved)]);
         });
     }
 
@@ -207,8 +209,10 @@ final class Receivings_store
     public function update(int $receiving_id, array $data): void
     {
         $this->db->transaction(function (object $db) use ($receiving_id, $data): void {
+            $before = $this->receiving($receiving_id);
             $db->exec('UPDATE {inventory} SET trans_date = :date WHERE trans_comment = :comment', ['date' => $data['receiving_time'], 'comment' => 'RECV ' . $receiving_id]);
             $db->update('receivings', $data, 'receiving_id = :id', ['id' => $receiving_id]);
+            \Radiance\Activity::log($db, 'receiving.changed', 'receivings', $receiving_id, 'RECV ' . $receiving_id, ...\Radiance\Activity::changed($before, $data, array_keys($data)));
         });
     }
 
@@ -250,6 +254,8 @@ final class Receivings_store
                         $db->exec('UPDATE {item_quantities} SET quantity = :q WHERE item_id = :item AND location_id = :loc', ['q' => Schema::store('item_quantities', 'quantity', $new), 'item' => (int) $item['item_id'], 'loc' => (int) $item['item_location']]);
                     }
                 }
+                // the activity log (#97) keeps what the deleted receiving was: its row and its lines
+                \Radiance\Activity::log($db, 'receiving.deleted', 'receivings', $receiving_id, 'RECV ' . $receiving_id, ['receiving' => $this->receiving($receiving_id), 'lines' => $db->select('SELECT * FROM {receivings_items} WHERE receiving_id = :id ORDER BY line', ['id' => $receiving_id])], null, $employee_id);
                 $db->exec('DELETE FROM {receivings_items} WHERE receiving_id = :id', ['id' => $receiving_id]);
                 $db->exec('DELETE FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving_id]);
                 (new Order_store($db))->forget_receiving($receiving_id, $now);

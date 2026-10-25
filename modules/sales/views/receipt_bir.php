@@ -16,6 +16,7 @@ $s = $r['bir_settings'];
 $money = static fn ($n): string => rpos_e($d->currency($n));
 ?>
 <div id="receipt_wrapper" class="rpos-receipt-bir" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['logo'] !== '') : ?>
             <div id="company_name"><img id="image" src="<?php echo rpos_e(rpos_url('uploads/' . rawurlencode($r['logo']))); ?>" alt="company_logo" /></div>

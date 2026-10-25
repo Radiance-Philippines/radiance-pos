@@ -1,0 +1,254 @@
+<?php
+/**
+ * The activity log's list, print view and CSV (#97): the filters of a request, the SQL (modules/table's Table_query
+ * spec, newest first), the name of every action and what kind it is, and the CSV. Plain PHP, unit-tested
+ * (tests/ActivityLogTest.php).
+ */
+final class Activity_list
+{
+    /** at most this many rows on paper and in a CSV (narrower dates for the rest) */
+    public const PRINT_MAX = 5000;
+    public const CSV_MAX = 100000;
+
+    /** The kinds of action the filter offers, with their names: an action "sale.voided" is of the kind "sale" */
+    public const GROUPS = [
+        'auth' => 'rpos_activity_group_auth',
+        'sale' => 'rpos_activity_group_sale',
+        'receiving' => 'rpos_activity_group_receiving',
+        'item' => 'rpos_activity_group_item',
+        'customer' => 'rpos_activity_group_customer',
+        'employee' => 'rpos_activity_group_employee',
+        'settings' => 'rpos_activity_group_settings',
+        'machine' => 'rpos_activity_group_machine',
+        'z' => 'rpos_activity_group_z',
+        'cashup' => 'rpos_activity_group_cashup',
+        'setup' => 'rpos_activity_group_setup',
+        'shop' => 'rpos_activity_group_shop',
+        'activity' => 'rpos_activity_group_activity',
+        'report' => 'rpos_activity_group_report',
+    ];
+
+    /** Every action core/Activity is called with, and its name on the screen */
+    public const ACTIONS = [
+        'auth.sign_in' => 'rpos_activity_action_auth_sign_in',
+        'auth.sign_out' => 'rpos_activity_action_auth_sign_out',
+        'auth.failed' => 'rpos_activity_action_auth_failed',
+        'sale.completed' => 'rpos_activity_action_sale_completed',
+        'sale.returned' => 'rpos_activity_action_sale_returned',
+        'sale.suspended' => 'rpos_activity_action_sale_suspended',
+        'sale.quote' => 'rpos_activity_action_sale_quote',
+        'sale.work_order' => 'rpos_activity_action_sale_work_order',
+        'sale.edited' => 'rpos_activity_action_sale_edited',
+        'sale.voided' => 'rpos_activity_action_sale_voided',
+        'sale.canceled' => 'rpos_activity_action_sale_canceled',
+        'sale.status' => 'rpos_activity_action_sale_status',
+        'sale.note' => 'rpos_activity_action_sale_note',
+        'sale.void_printed' => 'rpos_activity_action_sale_void_printed',
+        'sale.refused' => 'rpos_activity_action_sale_refused',
+        'receiving.completed' => 'rpos_activity_action_receiving_completed',
+        'receiving.changed' => 'rpos_activity_action_receiving_changed',
+        'receiving.deleted' => 'rpos_activity_action_receiving_deleted',
+        'item.created' => 'rpos_activity_action_item_created',
+        'item.price' => 'rpos_activity_action_item_price',
+        'item.stock' => 'rpos_activity_action_item_stock',
+        'item.bulk' => 'rpos_activity_action_item_bulk',
+        'item.import' => 'rpos_activity_action_item_import',
+        'item.deleted' => 'rpos_activity_action_item_deleted',
+        'customer.discount' => 'rpos_activity_action_customer_discount',
+        'employee.saved' => 'rpos_activity_action_employee_saved',
+        'employee.deleted' => 'rpos_activity_action_employee_deleted',
+        'settings.saved' => 'rpos_activity_action_settings_saved',
+        'settings.locations' => 'rpos_activity_action_settings_locations',
+        'machine.saved' => 'rpos_activity_action_machine_saved',
+        'machine.removed' => 'rpos_activity_action_machine_removed',
+        'machine.device_set' => 'rpos_activity_action_machine_device_set',
+        'machine.device_cleared' => 'rpos_activity_action_machine_device_cleared',
+        'z.closed' => 'rpos_activity_action_z_closed',
+        'cashup.opened' => 'rpos_activity_action_cashup_opened',
+        'cashup.closed' => 'rpos_activity_action_cashup_closed',
+        'cashup.changed' => 'rpos_activity_action_cashup_changed',
+        'cashup.deleted' => 'rpos_activity_action_cashup_deleted',
+        'setup.step' => 'rpos_activity_action_setup_step',
+        'setup.skipped' => 'rpos_activity_action_setup_skipped',
+        'shop.mode' => 'rpos_activity_action_shop_mode',
+        'activity.printed' => 'rpos_activity_action_activity_printed',
+        'activity.exported' => 'rpos_activity_action_activity_exported',
+        'report.exported' => 'rpos_activity_action_report_exported',
+    ];
+
+    /** An action's name (its language key); one this list does not know is shown as it is stored */
+    public static function label_key(string $action): string
+    {
+        return self::ACTIONS[$action] ?? $action;
+    }
+
+    public static function group_of(string $action): string
+    {
+        $group = explode('.', $action)[0];
+
+        return isset(self::GROUPS[$group]) ? $group : 'other';
+    }
+
+    /**
+     * A request's filters: the dates (YYYY-MM-DD, today by default), one person ($people: who may be chosen), one kind
+     * of action, the search box
+     * @param list<int> $people
+     * @return array{start_date: string, end_date: string, person: ?int, group: ?string, search: string}
+     */
+    public static function filters(array $get, string $today, array $people): array
+    {
+        $date = static function (mixed $value) use ($today): string {
+            if (is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                return $value;
+            }
+
+            return $today;
+        };
+        $start = $date($get['start_date'] ?? null);
+        $end = $date($get['end_date'] ?? null);
+        if ($end < $start) {
+            [$start, $end] = [$end, $start];
+        }
+        $person = is_string($get['person'] ?? null) && ctype_digit($get['person']) ? (int) $get['person'] : null;
+        $group = is_string($get['group'] ?? null) && isset(self::GROUPS[$get['group']]) ? $get['group'] : null;
+
+        return [
+            'start_date' => $start,
+            'end_date' => $end,
+            'person' => $person !== null && ($person === 0 || in_array($person, $people, true)) ? $person : null,
+            'group' => $group,
+            'search' => is_string($get['search'] ?? null) ? mb_substr($get['search'], 0, Table_query::SEARCH_MAX) : '',
+        ];
+    }
+
+    /** [where, params] of the filters (the dates are the shop's days, the whole end day included) */
+    private static function where(array $filters): array
+    {
+        $where = ['a.at >= :from', 'a.at < :to'];
+        $params = ['from' => $filters['start_date'] . ' 00:00:00', 'to' => (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d') . ' 00:00:00'];
+        if ($filters['person'] !== null) {
+            $where[] = 'a.person_id = :person';
+            $params['person'] = $filters['person'];
+        }
+        if ($filters['group'] !== null) {
+            $where[] = 'a.action LIKE :group';
+            $params['group'] = $filters['group'] . '.%';
+        }
+
+        return [$where, $params];
+    }
+
+    private const SELECT = 'a.activity_id, a.at, a.person_id, a.action, a.what_table, a.what_id, a.summary, a.before_json, a.after_json, a.ip, a.device, a.machine_id, p.first_name, p.last_name, e.username, m.name AS machine_name';
+    private const FROM = '{rpos_activity} a LEFT JOIN {people} p ON p.person_id = a.person_id LEFT JOIN {employees} e ON e.person_id = a.person_id LEFT JOIN {rpos_machines} m ON m.machine_id = a.machine_id';
+    /** the search box looks in the details, the record, the name, the username and the address */
+    private const SEARCH = ['a.summary', 'a.what_id', 'p.first_name', 'p.last_name', 'e.username', 'a.ip'];
+
+    /** modules/table's spec of the list: newest first */
+    public static function spec(array $filters): array
+    {
+        [$where, $params] = self::where($filters);
+
+        return [
+            'select' => self::SELECT,
+            'from' => self::FROM,
+            'where' => $where,
+            'params' => $params,
+            'sortable' => ['at' => 'a.activity_id', 'person' => 'p.last_name COLLATE NOCASE', 'action' => 'a.action'],
+            'search' => self::SEARCH,
+            'default_sort' => ['at', 'desc'],
+            'tiebreak' => 'a.activity_id',
+        ];
+    }
+
+    /** The filter's rows for print and CSV, newest first, at most $limit: [sql, params] */
+    public static function rows_sql(array $filters, int $limit): array
+    {
+        [$where, $params] = self::where($filters);
+        if ($filters['search'] !== '') {
+            $like = [];
+            foreach (self::SEARCH as $i => $column) {
+                $like[] = "$column LIKE :search_$i ESCAPE '!'";
+                $params["search_$i"] = Table_query::like($filters['search']);
+            }
+            $where[] = '(' . implode(' OR ', $like) . ')';
+        }
+
+        return ['SELECT ' . self::SELECT . ' FROM ' . self::FROM . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY a.activity_id DESC LIMIT ' . max(1, $limit), $params];
+    }
+
+    /** The record a row is about, linked where there is a page for it (a sale's receipt, a receiving's) */
+    public static function record_html(array $r): string
+    {
+        $table = (string) $r['what_table'];
+        $id = (string) $r['what_id'];
+        if ($id === '') {
+            return rpos_e($table);
+        }
+        if ($table === 'sales' && ctype_digit($id)) {
+            return '<a href="' . rpos_e(rpos_url('sales/receipt/' . $id)) . '" target="_blank" rel="noopener">POS ' . rpos_e($id) . '</a>';
+        }
+        if ($table === 'receivings' && ctype_digit($id)) {
+            return '<a href="' . rpos_e(rpos_url('receivings/receipt/' . $id)) . '" target="_blank" rel="noopener">RECV ' . rpos_e($id) . '</a>';
+        }
+
+        return rpos_e($table . ' ' . $id);
+    }
+
+    /** The browser in a few words ("Chrome on Android"), from its user agent; the tools say "cli" */
+    public static function device(string $agent): string
+    {
+        if ($agent === '' || $agent === 'cli') {
+            return $agent;
+        }
+        $browser = match (true) {
+            str_contains($agent, 'Edg/') => 'Edge',
+            str_contains($agent, 'OPR/') => 'Opera',
+            str_contains($agent, 'SamsungBrowser') => 'Samsung Internet',
+            str_contains($agent, 'Firefox/') => 'Firefox',
+            str_contains($agent, 'Chrome/') || str_contains($agent, 'CriOS') => 'Chrome',
+            str_contains($agent, 'Safari/') => 'Safari',
+            default => '',
+        };
+        $os = match (true) {
+            str_contains($agent, 'Android') => 'Android',
+            str_contains($agent, 'iPhone') || str_contains($agent, 'iPad') => 'iOS',
+            str_contains($agent, 'Windows') => 'Windows',
+            str_contains($agent, 'Mac OS X') => 'macOS',
+            str_contains($agent, 'Linux') => 'Linux',
+            default => '',
+        };
+
+        return $browser !== '' || $os !== '' ? trim($browser . ($browser !== '' && $os !== '' ? ' · ' : '') . $os) : mb_substr($agent, 0, 40);
+    }
+
+    /**
+     * A cell a spreadsheet would read as a formula (typed text, such as a username someone tried to sign in with, that
+     * starts with = + - @), kept as text with a ' in front; a number stays a number
+     */
+    public static function cell(string $value): string
+    {
+        return $value !== '' && strpbrk($value[0], "=+-@\t\r") !== false && !is_numeric($value) ? "'" . $value : $value;
+    }
+
+    /**
+     * The rows as a CSV file (RFC 4180, UTF-8): every column the log keeps, the action's name beside its code
+     * @param callable(string): string $label an action's name
+     */
+    public static function csv(array $rows, callable $label): string
+    {
+        $out = fopen('php://temp', 'r+');
+        fputcsv($out, ['activity_id', 'at', 'person_id', 'username', 'name', 'action', 'action_name', 'table', 'record', 'summary', 'before', 'after', 'ip', 'device', 'machine'], ',', '"', '');
+        foreach ($rows as $r) {
+            fputcsv($out, array_map([self::class, 'cell'], [
+                (string) $r['activity_id'], (string) $r['at'], (string) $r['person_id'], (string) ($r['username'] ?? ''), trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')),
+                (string) $r['action'], $label((string) $r['action']), (string) $r['what_table'], (string) $r['what_id'], (string) $r['summary'],
+                (string) ($r['before_json'] ?? ''), (string) ($r['after_json'] ?? ''), (string) $r['ip'], (string) $r['device'], (string) ($r['machine_name'] ?? ''),
+            ]), ',', '"', '');
+        }
+        rewind($out);
+        $csv = (string) stream_get_contents($out);
+        fclose($out);
+
+        return $csv;
+    }
+}
