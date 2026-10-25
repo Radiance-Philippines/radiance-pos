@@ -2,7 +2,8 @@
 /*
  * The page of a shop the admin has put on maintenance or closed (core/ShopMode; owner, 2026-10-25: maintenance "Full
  * stop, Radiance gets in", ban "Closed, data kept"), in the look of posv3's Not found page (deploy/site/not-found.html,
- * #60), in English and Tagalog as that page is. Radiance's "super" account signs in from its second button.
+ * #60), in English and Tagalog as that page is. Radiance support gets in from admin.radianceph.com (modules/sso, #124):
+ * nobody signs in here while it shows.
  * $stop: maintenance | ban, $company: the shop's name
  */
 $page = (string) @file_get_contents(dirname(__DIR__, 3) . '/deploy/site/not-found.html');
@@ -13,16 +14,14 @@ if ($stop === 'maintenance') {
         . '<h1>We\'ll be right back.</h1><p class="nf-tl" lang="tl">Babalik kami agad.</p>'
         . '<p class="nf-text">' . $name . ' is being updated by Radiance. Please try again in a few minutes; nothing of the shop is lost.</p>'
         . '<p class="nf-text" lang="tl">Inaayos ng Radiance ang ' . $name . '. Pakisubukan ulit pagkalipas ng ilang minuto; walang nawawala sa tindahan.</p>'
-        . '<div class="nf-actions"><a class="nf-btn nf-primary" href="' . rpos_e(rpos_url()) . '"><span>Try again<small lang="tl">Subukan ulit</small></span></a>'
-        . '<a class="nf-btn nf-secondary" href="' . rpos_e(rpos_url('login') . '?radiance=1') . '"><span>Radiance sign-in<small lang="tl">Para sa Radiance</small></span></a></div>';
+        . '<div class="nf-actions"><a class="nf-btn nf-primary" href="' . rpos_e(rpos_url()) . '"><span>Try again<small lang="tl">Subukan ulit</small></span></a></div>';
 } else {
     $title = 'Account closed';
     $body = '<p class="nf-code">Account closed</p>'
         . '<h1>This shop\'s account is closed.</h1><p class="nf-tl" lang="tl">Sarado na ang account ng tindahang ito.</p>'
         . '<p class="nf-text">' . $name . ' can no longer be used. Please contact Radiance Innovation Centers in the Philippines.</p>'
         . '<p class="nf-text" lang="tl">Hindi na magagamit ang ' . $name . '. Makipag-ugnayan po sa Radiance Innovation Centers in the Philippines.</p>'
-        . '<div class="nf-actions"><a class="nf-btn nf-primary" href="mailto:support@radianceph.com"><span>Contact Radiance<small lang="tl">Makipag-ugnayan</small></span></a>'
-        . '<a class="nf-btn nf-secondary" href="' . rpos_e(rpos_url('login') . '?radiance=1') . '"><span>Radiance sign-in<small lang="tl">Para sa Radiance</small></span></a></div>';
+        . '<div class="nf-actions"><a class="nf-btn nf-primary" href="mailto:support@radianceph.com"><span>Contact Radiance<small lang="tl">Makipag-ugnayan</small></span></a></div>';
 }
 if ($page === '') {
     echo '<!doctype html><meta charset="utf-8"><title>' . $title . '</title>' . $body;

@@ -252,9 +252,10 @@ abstract class Office_screen extends Trongate
      */
     protected function employees(?int $keep = null): array
     {
+        // not Radiance support (#124, core/Support), unless it is the record's own ($keep)
         $rows = $this->db()->select(
             'SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id
-             WHERE e.deleted = 0' . ($keep !== null ? ' OR e.person_id = :keep' : '') . ' ORDER BY p.last_name, e.person_id',
+             WHERE (e.deleted = 0' . \Radiance\Support::not_sql($this->db(), 'e.person_id') . ')' . ($keep !== null ? ' OR e.person_id = :keep' : '') . ' ORDER BY p.last_name, e.person_id',
             $keep !== null ? ['keep' => $keep] : []
         );
         $out = [];

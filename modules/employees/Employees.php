@@ -6,8 +6,10 @@ require_once __DIR__ . '/lib/Employee_store.php';
 /**
  * Employees (RadOSPOS controllers/Employees.php, models/Employee.php, views/employees/form.php): the list, the
  * employee form (Information / Login / Permissions), deleting. Everything needs the "employees" grant; every write
- * is a POST (CSRF checked by modules/guard) in one transaction. The super user's rules (C-031, C-032, C-103): only
- * person 1 opens or saves person 1; person 1 and the person signed in cannot be deleted.
+ * is a POST (CSRF checked by modules/guard) in one transaction. The super user's rules (C-031, C-032, C-103), super
+ * being Radiance support (core/Support, #124): only super opens or saves super; super and the person signed in cannot
+ * be deleted. Super is not in the list nor its look-up (its past sales and activity stay), its login cannot change
+ * (no username, no password: it signs in from admin.radianceph.com), and nobody else may take its name.
  *
  *   GET  employees                  the list (modules/table): ID, last / first name, email, phone
  *   GET  employees/search           its rows (HTMX);  GET employees/export: the rows as CSV
@@ -31,7 +33,7 @@ class Employees extends Persons
         }
         $this->open();
         $id = $this->segment_id();
-        if ($id === Employee_rules::SUPER_USER_ID && $this->person_id !== Employee_rules::SUPER_USER_ID) {
+        if ($id !== null && \Radiance\Support::is($this->db(), $id) && !\Radiance\Support::is($this->db(), $this->person_id)) {
             $this->refuse(\Radiance\Lang::line('rpos_people_no_view_super'));
         }
         $employee = $id !== null ? $this->store()->employee($id) : null;
@@ -44,7 +46,7 @@ class Employees extends Persons
     {
         $this->open(true);
         $id = $this->segment_id();
-        if ($id === Employee_rules::SUPER_USER_ID && $this->person_id !== Employee_rules::SUPER_USER_ID) {
+        if ($id !== null && \Radiance\Support::is($this->db(), $id) && !\Radiance\Support::is($this->db(), $this->person_id)) {
             $this->refuse(\Radiance\Lang::line('rpos_people_no_edit_super'));
         }
         $store = $this->store();
@@ -52,14 +54,15 @@ class Employees extends Persons
         $id = $existing !== null ? $id : null;
         $target = $id !== null ? $store->grants($id) : [];
         $editor = $store->grants($this->person_id);
-        $super = $this->person_id === Employee_rules::SUPER_USER_ID;
-        $locked = $id !== null && $id !== $this->person_id && Employee_rules::outranks($target, $editor, $super);
+        $super = \Radiance\Support::is($this->db(), $this->person_id);
+        $locked = $this->login_locked($id, $target, $editor, $super);
 
         $person = People_rules::parse($_POST, true);
         $login = Employee_rules::parse_login($_POST, [
             'existing' => $existing,
             'locked' => $locked,
-            'username_taken' => static fn (string $username): bool => $store->username_taken($username, $id),
+            // super's name is Radiance support's alone (#124): nobody else takes it, even where it was renamed away
+            'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || $store->username_taken($username, $id),
         ]);
         $grants = Employee_rules::parse_grants($_POST, $this->tree($target, $editor), $target, $store->permissions());
         $errors = $person['errors'] + $login['errors'] + $grants['errors'];
@@ -91,7 +94,7 @@ class Employees extends Persons
             return;
         }
         // Employee::delete_list: never yourself, never the super user
-        if (in_array($this->person_id, $ids, true) || in_array(Employee_rules::SUPER_USER_ID, $ids, true)) {
+        if (in_array($this->person_id, $ids, true) || in_array(\Radiance\Support::person_id($this->db()), $ids, true)) {
             $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
 
             return;
@@ -110,7 +113,8 @@ class Employees extends Persons
     {
         $this->open();
         $term = self::like(is_string($_GET['term'] ?? null) ? $_GET['term'] : '');
-        $base = "SELECT e.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE ";
+        // never Radiance support (#124)
+        $base = "SELECT e.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE 1 = 1" . \Radiance\Support::not_sql($this->db(), 'e.person_id') . ' AND ';
         $rows = [];
         foreach ($this->db()->select($base . "(p.first_name LIKE :t ESCAPE '!' OR p.last_name LIKE :t ESCAPE '!' OR (p.first_name || ' ' || p.last_name) LIKE :t ESCAPE '!') ORDER BY p.last_name, e.person_id", ['t' => $term]) as $r) {
             $rows[] = ['value' => (int) $r['person_id'], 'label' => $r['first_name'] . ' ' . $r['last_name']];
@@ -131,7 +135,8 @@ class Employees extends Persons
         $query = $this->table->query([
             'select' => 'people.person_id, people.last_name, people.first_name, people.email, people.phone_number',
             'from' => '{employees} employees JOIN {people} people ON employees.person_id = people.person_id',
-            'where' => ['employees.deleted = 0'],
+            // not Radiance support (#124, core/Support): it is Radiance's, not one of the shop's people
+            'where' => ['employees.deleted = 0' . \Radiance\Support::not_sql($this->db(), 'employees.person_id')],
             'sortable' => [
                 'people.person_id' => 'people.person_id',
                 'last_name' => 'people.last_name',
@@ -167,7 +172,7 @@ class Employees extends Persons
 
         $own = Employee_rules::OWN_PERMISSIONS;
 
-        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, $this->person_id === Employee_rules::SUPER_USER_ID, static function (string $permission_id) use ($modules_of, $own): ?string {
+        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, \Radiance\Support::is($this->db(), $this->person_id), static function (string $permission_id) use ($modules_of, $own): ?string {
             if (isset($own[$permission_id])) {
                 return \Radiance\Lang::line($own[$permission_id][0]);
             }
@@ -188,8 +193,8 @@ class Employees extends Persons
         $id = $employee !== null ? (int) $employee['person_id'] : null;
         $target = $id !== null ? $store->grants($id) : [];
         $editor = $store->grants($this->person_id);
-        $super = $this->person_id === Employee_rules::SUPER_USER_ID;
-        $locked = $id !== null && $id !== $this->person_id && Employee_rules::outranks($target, $editor, $super);
+        $super = \Radiance\Support::is($this->db(), $this->person_id);
+        $locked = $this->login_locked($id, $target, $editor, $super);
         $tree = $this->tree($target, $editor);
 
         $code = (string) ($employee['language_code'] ?? '');
@@ -235,9 +240,23 @@ class Employees extends Persons
             'username' => $username,
             'language' => $language,
             'locked' => $locked,
+            'support' => $id !== null && \Radiance\Support::is($this->db(), $id),
             'tree' => $tree,
             'not_held' => $not_held,
         ]);
+    }
+
+    /**
+     * Whether this editor may not change the employee's username or password: super's own record never (Radiance
+     * support signs in from the admin, #124), else an employee holding a permission the editor does not
+     */
+    private function login_locked(?int $id, array $target, array $editor, bool $super): bool
+    {
+        if ($id === null) {
+            return false;
+        }
+
+        return \Radiance\Support::is($this->db(), $id) || ($id !== $this->person_id && Employee_rules::outranks($target, $editor, $super));
     }
 
     private function store(): Employee_store

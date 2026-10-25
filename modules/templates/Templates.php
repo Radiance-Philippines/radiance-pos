@@ -45,6 +45,8 @@ class Templates extends Trongate
             $data['modules'] = Guard::menu_without_locked($data['modules']);
         }
         $data['rpos_linked'] = Guard::linked();
+        // Radiance support's session (#124, core/Support): its banner on every page, with the admin's email
+        $data['rpos_support'] = \Radiance\Support::signed_in($db) ? \Radiance\Support::email() : null;
         $data['rpos_bir_badge'] = self::bir_badge($db, $person_id);
         // the menu item marked open: the module of the address, or the one a page belongs to (the orders: Receivings)
         $data['rpos_current'] = (string) ($data['menu_module'] ?? '') !== '' ? (string) $data['menu_module'] : (strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE);
@@ -105,14 +107,14 @@ class Templates extends Trongate
 
     /**
      * Who is online in the chat (#105, public/js/rpos-presence.js): where the heartbeat goes, whether this person sends
-     * one (not Radiance's "super": never shown as online), how often, and how often the open chat looks again
+     * one (not Radiance support, core/Support: never shown as online), how often, and how often the open chat looks again
      * @return array{url: string, beat: bool, every: int, poll: int}
      */
     private static function presence(object $db, int $person_id): array
     {
         require_once dirname(__DIR__) . '/chat/lib/Chat_presence.php';
 
-        return ['url' => rpos_url('chat/presence'), 'beat' => strtolower((string) $db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $person_id])) !== 'super',
+        return ['url' => rpos_url('chat/presence'), 'beat' => !\Radiance\Support::is($db, $person_id),
             'every' => Chat_presence::BEAT_SECONDS, 'poll' => Chat_presence::POLL_SECONDS];
     }
 

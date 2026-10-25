@@ -25,10 +25,10 @@ final class Cashup_gate
         return $required && !$super && $lines === 0 && $mode !== 'return' && $open === null;
     }
 
-    /** Radiance's own "super" account (core/Auth, modules/guard: the one sign-in every switch lets in) */
+    /** Radiance support, the "super" account (core/Support: the one sign-in every switch lets in, from the admin) */
     public static function is_super(object $db, int $person_id): bool
     {
-        return $person_id > 0 && (string) $db->value('SELECT username FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $person_id]) === 'super';
+        return \Radiance\Support::is($db, $person_id);
     }
 
     /**

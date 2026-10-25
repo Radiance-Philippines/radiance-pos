@@ -115,8 +115,10 @@ final class LiveMessagingTest extends TestCase
         $chat = new Chat_store($this->db);
         $now = '2026-10-24 08:00:00';
         $this->assertSame([1 => 'stock'], $chat->locations(4));
-        $this->assertSame([1, 2, 3, 4], $chat->location_people(1));
+        // not Radiance support (#124): it holds every branch but is not one of the shop's people
+        $this->assertSame([2, 3, 4], $chat->location_people(1));
         $this->assertNull($chat->direct(4, 4, $now));
+        $this->assertNull($chat->direct(4, 1, $now), 'no conversation with Radiance support');
         $this->assertNull($chat->direct(4, 7, $now), 'a customer is not someone to chat with');
         $direct = $chat->direct(4, 3, $now);
         $this->assertSame([3, 4], [(int) $direct['person_low'], (int) $direct['person_high']]);
@@ -148,9 +150,9 @@ final class LiveMessagingTest extends TestCase
         $this->assertSame("Ubos na ang Biogesic\nPaki-order 👨‍👩‍👧", $row['body'], 'line ends made \n, the emoji joiners kept');
         // everyone of the branch hears of it, the writer too (their other tabs); the others' Chat badge counts it
         $chat_events = array_values(array_filter($this->events(), static fn (array $e): bool => $e['type'] === 'chat'));
-        $this->assertSame([1, 2, 3, 4], array_column($chat_events, 'person'));
-        $this->assertSame(['notice' => 0, 'chat' => 1], $chat_events[2]['data']['badge']);
-        $this->assertSame(['notice' => 0, 'chat' => 0], $chat_events[3]['data']['badge']);
+        $this->assertSame([2, 3, 4], array_column($chat_events, 'person'), 'not Radiance support (#124)');
+        $this->assertSame(['notice' => 0, 'chat' => 1], $chat_events[1]['data']['badge']);
+        $this->assertSame(['notice' => 0, 'chat' => 0], $chat_events[2]['data']['badge']);
         $this->assertSame(['Johanna Maquirang', 'stock', 'location'], [$chat_events[0]['data']['name'], $chat_events[0]['data']['branch'], $chat_events[0]['data']['kind']]);
         $this->assertSame(1, Radiance\Badges::chat($this->db, 3));
         $direct = $chat->direct(3, 4, $now);

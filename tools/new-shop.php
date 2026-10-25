@@ -15,7 +15,8 @@ declare(strict_types=1);
  *    (person 2) sign-in name and password. The password arrives as a bcrypt hash; the plain password never reaches this
  *    tool or a file.
  *    The owner's rulings for every shop apply too: Tagalog (C-099) and 10 rows a page.
- *    super (person 1, the Radiance team) keeps OSPOS's install password, as in every OSPOS install.
+ *    super (person 1, Radiance support) has no password (#124, core/Support::NO_PASSWORD, in the seed and migrations/
+ *    0021): it signs in from admin.radianceph.com with a pass (modules/sso), never on the sign-in page.
  * 3. tenants/<slug>/.env (0600): BASE_URL, ENV=live, DB_DRIVER=sqlite, a new ENCRYPTION_KEY, LIVE_HUB=on.
  * 4. The shop's folder on the website: deploy/tenant.sh new <site>/<slug>.
  * The file is built as pos.sqlite.partial and renamed only when the integrity and key checks pass. After a failure the
@@ -38,6 +39,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 require_once __DIR__ . '/migrate.php';
+require_once dirname(__DIR__) . '/core/Support.php';
 
 const RPOS_NEW_SHOP_RESERVED = ['css', 'js', 'images', 'fonts', 'uploads', 'admin', 'api', 'hub', 'live', 'www', 'jvm', 'default', 'index', 'cgi-bin', 'well-known', 'super'];
 
@@ -78,7 +80,7 @@ function rpos_new_shop_check(array $in, string $root, string $site): array
         $errors['email'] = 'That is not an e-mail address.';
     }
     // as the employee form (Employee_rules): at least 5 characters; never super's
-    if (preg_match('/^[A-Za-z0-9._@-]{5,32}$/', $spec['admin_username']) !== 1 || strtolower($spec['admin_username']) === 'super') {
+    if (preg_match('/^[A-Za-z0-9._@-]{5,32}$/', $spec['admin_username']) !== 1 || \Radiance\Support::is_name($spec['admin_username'])) {
         $errors['admin_username'] = 'The sign-in name is 5 to 32 letters, numbers or . _ @ -, and not "super".';
     }
     if (preg_match('#^\$2y\$(?:1[0-4])\$[./A-Za-z0-9]{53}$#', $spec['admin_password_hash']) !== 1) {

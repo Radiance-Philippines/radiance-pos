@@ -335,7 +335,8 @@ class Sales extends Trongate
                 ['e.username LIKE :t ESCAPE \'!\'', 'e.username', 'username'],
                 ['p.phone_number LIKE :t ESCAPE \'!\'', 'p.phone_number', 'phone_number'],
             ] as [$where, $order, $label]) {
-                foreach ($this->db->select("SELECT p.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE $where ORDER BY $order COLLATE NOCASE", ['t' => $like]) as $row) {
+                // never Radiance support (#124, core/Support)
+                foreach ($this->db->select("SELECT p.person_id, p.first_name, p.last_name, p.email, p.phone_number, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE ($where)" . \Radiance\Support::not_sql($this->db, 'e.person_id') . " ORDER BY $order COLLATE NOCASE", ['t' => $like]) as $row) {
                     $out[] = ['value' => (string) $row['person_id'], 'label' => $label === null ? $row['first_name'] . ' ' . $row['last_name'] : (string) $row[$label],
                         'name' => $row['first_name'] . ' ' . $row['last_name']];
                 }

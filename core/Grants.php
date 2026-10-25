@@ -16,17 +16,15 @@ final class Grants
      */
     public const SHOP_SALES = 'reports_sales_all';
 
-    /** The super user (OSPOS person 1: "super"): sees every sale, whatever their grants */
-    public const SUPER_USER_ID = 1;
-
     /**
-     * Whether a person sees the whole shop's sales (#96): the super user always, anyone else with SHOP_SALES. Everyone
+     * Whether a person sees the whole shop's sales (#96): the super user (Radiance support, core/Support) always, anyone
+     * else with SHOP_SALES. Everyone
      * else sees only the sales they rang up themselves (sales.employee_id): on Home, in Daily Sales, the reports, the BIR
      * forms and a co-worker's card.
      */
     public static function shop_sales(object $db, int $person_id): bool
     {
-        return $person_id === self::SUPER_USER_ID || self::has($db, $person_id, self::SHOP_SALES);
+        return Support::is($db, $person_id) || self::has($db, $person_id, self::SHOP_SALES);
     }
 
     /** Whether $viewer sees $person's sales figures (#96: a co-worker's card): their own always, another's with shop_sales */

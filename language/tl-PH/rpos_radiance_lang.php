@@ -24,3 +24,9 @@ $lang["rpos_mode_balance_how"] = "Paano magbayad";
 $lang["rpos_mode_balance_qr"] = "QR para sa bayad";
 $lang["rpos_mode_signin_note"] = "Radiance lang ang makakapag-sign in ngayon.";
 $lang["rpos_mode_signin_stopped"] = "Sarado muna ang tindahang ito. Radiance lang ang makakapag-sign in.";
+
+// Radiance support (#124; owner, 2026-10-26: "switch to sso ... super seperate account from their db"): "super" signs in
+// only from admin.radianceph.com (modules/sso), never with a password (core/Auth, core/Support)
+$lang["rpos_support_banner"] = "Naka-sign in bilang Radiance support";
+$lang["rpos_support_password_refused"] = "Sa Radiance support nagsa-sign in ang account na ito.";
+$lang["rpos_support_no_password"] = "Sa Radiance support nagsa-sign in ang account na ito, mula sa admin.radianceph.com. Wala itong password.";

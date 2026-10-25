@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
  * - the archived branch is listed under Archived with "Contact Radiance support to restore.", for the admin without a
  *   Restore button, for Radiance support ("super") with one;
  * - only "super" restores: the admin is refused (403) by a direct POST too, as HTMX and as a plain form.
+ * Radiance support signs in with a pass (#124, modules/sso): the shop trusts its own test key here (dev/router.php).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -19,6 +20,7 @@ final class LocationsArchiveHttpTest extends TestCase
     private static string $dir = '';
     private static int $port = 0;
     private static ?PDO $db = null;
+    private static string $secret = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -37,8 +39,11 @@ final class LocationsArchiveHttpTest extends TestCase
         $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
         $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
-        $db->prepare("UPDATE employees SET password = ?, hash_version = 2 WHERE person_id = 1")->execute([password_hash('super-password', PASSWORD_BCRYPT, ['cost' => 4])]);
         self::$db = $db;
+        // Radiance support's pass (#124): this shop's own test key, read only by the built-in server
+        $pair = sodium_crypto_sign_keypair();
+        self::$secret = base64_encode(sodium_crypto_sign_secretkey($pair));
+        file_put_contents(self::$dir . '/support-sso-dev.pub', base64_encode(sodium_crypto_sign_publickey($pair)) . "\n");
         self::$server = [proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
@@ -109,6 +114,19 @@ final class LocationsArchiveHttpTest extends TestCase
         return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $got, $body];
     }
 
+    /** Signed in as Radiance support, with a pass (#124): [cookie jar, the session's CSRF token] */
+    private static function support_sign_in(): array
+    {
+        $jar = sys_get_temp_dir() . '/rpos-archive-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        TestCase::assertSame(302, $status, 'Radiance support signed in');
+        [, , $page] = self::request($jar, 'GET', 'config/tab/stock');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+        TestCase::assertNotEmpty($m[1] ?? '', 'a session for Radiance support');
+
+        return [$jar, $m[1]];
+    }
+
     /** Signed in as $username: [cookie jar, the session's CSRF token] */
     private static function sign_in(string $username, string $password): array
     {
@@ -131,7 +149,7 @@ final class LocationsArchiveHttpTest extends TestCase
 
     public function test_only_person_1_archives_and_only_radiance_support_restores(): void
     {
-        [$super, $csrf_super] = self::sign_in('super', 'super-password');
+        [$super, $csrf_super] = self::support_sign_in();
         [$admin, $csrf_admin] = self::sign_in('manager', 'manager-password');
         // a second branch, by person 1 (C-033)
         [$status] = self::request($super, 'POST', 'config/save_locations', ['stock_location' => ['1' => 'stock'], 'stock_location_new' => ['Branch 2'], 'csrf_token' => $csrf_super], true);

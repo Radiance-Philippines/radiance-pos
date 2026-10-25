@@ -5,9 +5,11 @@ use Radiance\Auth;
 
 /*
  * The subscription kill switch (C-051, C-115, Q17), as RadOSPOS Login::login_check has it: while app_config
- * application_status is not 1 only the username "super" signs in; everyone else gets "Please pay your subscription to
- * continue using POS!" (in the employee's language here, Q17), and the switch is checked before the password and the
- * reCAPTCHA. It is a sign-in rule only: a signed-in employee keeps working and the Radiance Store bridge stays open.
+ * application_status is not 1 nobody signs in with a password (RadOSPOS let the username "super" in; since #124 Radiance
+ * support signs in only with its pass from the admin, modules/sso, which the switch never stops); everyone gets "Please
+ * pay your subscription to continue using POS!" (in the employee's language here, Q17), and the switch is checked before
+ * the password and the reCAPTCHA. It is a sign-in rule only: a signed-in employee keeps working and the Radiance Store
+ * bridge stays open.
  */
 require_once __DIR__ . '/../modules/radiance_sync/Sync_auth.php';
 
@@ -58,13 +60,14 @@ final class KillSwitchTest extends TestCase
         AppConfig::set_all(($status === null ? [] : ['application_status' => $status]) + $more + ['gcaptcha_enable' => '0']);
     }
 
-    public function test_unpaid_only_super_signs_in(): void
+    public function test_unpaid_nobody_signs_in_with_a_password(): void
     {
         self::subscription('0');
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'admin', 'secret'));
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'boss', 'secret'));
-        $this->assertSame([Auth::OK, 1], Auth::attempt($this->db(), 'super', 'secret'));
-        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($this->db(), 'super', 'wrong'), 'super still needs the password');
+        // #124: super has no password sign-in at all, paid or not
+        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($this->db(), 'super', 'secret'));
+        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($this->db(), 'super', 'wrong'));
     }
 
     public function test_the_switch_comes_before_the_password_and_the_recaptcha(): void
@@ -104,16 +107,16 @@ final class KillSwitchTest extends TestCase
         $this->assertSame([Auth::OK, 2], Auth::attempt($this->db(), 'admin', 'secret'));
     }
 
-    public function test_the_bypass_is_the_username_super_not_person_1(): void
+    public function test_no_password_bypasses_the_switch(): void
     {
-        // C-115: renaming person 1 removes the bypass; any account named "super" has it
+        // C-115 is gone with #124: no username gets past the switch with a password, person 1 or "super"
         self::subscription('0');
         $db = new KillSwitchEmployeesDb([
             ['person_id' => 1, 'username' => 'owner', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 0],
             ['person_id' => 9, 'username' => 'super', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 0],
         ]);
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'owner', 'secret'));
-        $this->assertSame([Auth::OK, 9], Auth::attempt($db, 'super', 'secret'));
+        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, 'super', 'secret'));
     }
 
     public function test_the_message_follows_the_language(): void

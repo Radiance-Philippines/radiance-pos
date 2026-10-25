@@ -9,6 +9,9 @@ dev/tenants/*/sessions/
 dev/tenants/*/cache/
 dev/tenants/*/logs/
 dev/tenants/*/uploads/
+# Radiance support's local dev key (tools/dev-support-pass.php) and the passes a shop has seen (#124)
+dev/tenants/*/support-sso-dev.*
+dev/tenants/*/support-nonces/
 storage/
 /vendor/
 /node_modules/

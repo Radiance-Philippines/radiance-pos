@@ -51,9 +51,13 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
         <div class="tab-pane fade in active" id="employee_login_info">
             <fieldset>
                 <?= $rpos_field('username', 'employees_username', 'user', 'text', $username, true, ' readonly autocomplete="username" autocapitalize="none"') ?>
+                <?php if (!empty($support)) : /* Radiance support (#124): no password to change, it signs in from the admin */ ?>
+                <p class="rpos-locked-note" data-rpos-support-login><?= rpos_t('rpos_support_no_password') ?></p>
+                <?php else : ?>
                 <?= $rpos_field('current_password', 'employees_current_password', 'lock', 'password', '', false, ' autocomplete="current-password"') ?>
                 <?= $rpos_field('password', 'employees_password', 'lock', 'password', '', false, ' autocomplete="new-password"') ?>
                 <?= $rpos_field('repeat_password', 'employees_repeat_password', 'lock', 'password', '', false, ' autocomplete="new-password"') ?>
+                <?php endif; ?>
             </fieldset>
         </div>
     </div>

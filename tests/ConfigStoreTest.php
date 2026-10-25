@@ -104,7 +104,7 @@ final class ConfigStoreTest extends TestCase
 
     public function test_a_save_by_someone_else_keeps_the_shop_switched_on(): void
     {
-        $result = Rules::general(['application_status' => '', 'application_notice' => '', 'lines_per_page' => '30'], 2);
+        $result = Rules::general(['application_status' => '', 'application_notice' => '', 'lines_per_page' => '30'], false);
         Store::save_config($this->db, $result['values']);
         $this->assertSame('1', $this->config('application_status'), 'C-052');
         $this->assertSame('30', $this->config('lines_per_page'));

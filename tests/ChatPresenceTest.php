@@ -177,7 +177,7 @@ final class ChatPresenceTest extends TestCase
         $this->assertSame('on', $seen[3]['state'], 'the person looking is online');
         // the chat's own rule decides: only who Chat_store::people lets the person see
         $this->assertSame([3], array_keys($presence->visible(3, $now, [5 => 'Somebody Else'])));
-        $this->assertSame([1, 2, 4], array_keys((new Chat_store($this->db))->people(3)), 'everyone but the person (by first name)');
+        $this->assertSame([2, 4], array_keys((new Chat_store($this->db))->people(3)), 'everyone but the person (by first name) and Radiance support (#124)');
 
         // super sees the staff, and is never in anyone's list, not even their own
         $super = $presence->visible(1, $now);
@@ -203,8 +203,8 @@ final class ChatPresenceTest extends TestCase
         $presence->touch(2, '2026-10-25 08:59:00');
         $presence->touch(4, '2026-10-25 08:40:00');
         $members = $store->location_people(1);
-        $this->assertSame([1, 2, 3, 4], $members);
-        // 4 people: the admin and the manager looking at it are online; the cashier was 20 min ago; super never counts
+        $this->assertSame([2, 3, 4], $members, 'not Radiance support (#124)');
+        // 3 people: the admin and the manager looking at it are online; the cashier was 20 min ago; super never counts
         $this->assertSame(2, Chat_presence::online_count($members, $presence->visible(3, $now)));
         $this->assertSame(1, Chat_presence::online_count($members, $presence->visible(1, $now)), 'super looking: only the admin');
         $this->assertSame(0, Chat_presence::online_count([], $presence->visible(3, $now)));

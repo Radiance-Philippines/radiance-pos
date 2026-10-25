@@ -17,6 +17,8 @@ namespace Radiance;
  *   here or anywhere prunes it: it is kept for good (at least 10 years, RMO 9-2021 V.6).
  * - A shop file without the table (the minutes of a release before tools/migrate.php) writes nothing and says so in
  *   the error log; the money engine's MemoryStore (the golden master) writes nothing.
+ * - In Radiance support's session (#124, core/Support) every row of its person ends its summary with
+ *   " · Radiance support (email)", the admin account's email, so the log says who it was, not only "super".
  * Unit-tested: tests/ActivityLogTest.php.
  */
 final class Activity
@@ -76,14 +78,22 @@ final class Activity
         }
         $json = static fn (?array $data): ?string => $data === null ? null
             : (string) json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_PRESERVE_ZERO_FRACTION);
+        $person = $person_id ?? (int) ($_SESSION['rpos_person_id'] ?? 0);
+        $summary = mb_substr(self::line($summary), 0, self::SUMMARY_MAX);
+        // Radiance support's session: its rows say who it was (core/Support)
+        $support = Support::email();
+        if ($support !== null && $person === (int) $_SESSION['rpos_person_id']) {
+            $tag = Support::label($support);
+            $summary = $summary === '' ? $tag : mb_substr($summary, 0, self::SUMMARY_MAX - mb_strlen($tag) - 3) . ' · ' . $tag;
+        }
 
         return $db->insert('rpos_activity', [
             'at' => date('Y-m-d H:i:s'),
-            'person_id' => $person_id ?? (int) ($_SESSION['rpos_person_id'] ?? 0),
+            'person_id' => $person,
             'action' => mb_substr($action, 0, 64),
             'what_table' => mb_substr($table, 0, 64),
             'what_id' => mb_substr((string) $id, 0, 255),
-            'summary' => mb_substr(self::line($summary), 0, self::SUMMARY_MAX),
+            'summary' => $summary,
             'before_json' => $json($before),
             'after_json' => $json($after),
             'ip' => PHP_SAPI === 'cli' ? '' : mb_substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64),

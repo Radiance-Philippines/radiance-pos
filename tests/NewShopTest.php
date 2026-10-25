@@ -117,9 +117,12 @@ final class NewShopTest extends TestCase
         $admin = $db->query("SELECT username, password, hash_version, deleted FROM employees WHERE person_id = 2")->fetch(PDO::FETCH_ASSOC);
         $this->assertSame(['owner1', 2, 0], [$admin['username'], (int) $admin['hash_version'], (int) $admin['deleted']]);
         $this->assertTrue(password_verify('a good password', $admin['password']));
-        // super keeps OSPOS's install password (3.4.3.sql)
-        $this->assertSame('super', $db->query('SELECT username FROM employees WHERE person_id = 1')->fetchColumn());
-        $this->assertStringContainsString((string) $db->query('SELECT password FROM employees WHERE person_id = 1')->fetchColumn(), (string) file_get_contents($this->repo . '/deploy/new-shop-seed.sql'));
+        // super (Radiance support, #124) has no usable password: it signs in from admin.radianceph.com, never here; the
+        // seed carries none either (not OSPOS's install hash)
+        $this->assertSame(['super', \Radiance\Support::NO_PASSWORD], $db->query('SELECT username, password FROM employees WHERE person_id = 1')->fetch(PDO::FETCH_NUM));
+        $seed = (string) file_get_contents($this->repo . '/deploy/new-shop-seed.sql');
+        $this->assertStringContainsString("VALUES ('super', '" . \Radiance\Support::NO_PASSWORD . "', 1,", $seed);
+        $this->assertStringNotContainsString('$2y$10$PsqNFfb9EpC2GfkdzHEk', $seed, 'the install\'s super hash is gone');
         // every migration, and the live tables
         $versions = $db->query('SELECT version FROM rpos_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
         $this->assertSame(array_keys(rpos_migration_files($this->repo . '/migrations')), array_map('intval', $versions));

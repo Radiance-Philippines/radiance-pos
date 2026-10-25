@@ -79,19 +79,19 @@ final class ConfigRulesTest extends TestCase
     public function test_only_person_1_writes_application_status_and_notice(): void
     {
         $post = ['application_status' => '', 'application_notice' => 'Pay <b>now</b>', 'lines_per_page' => '25'];
-        $admin = Rules::general($post, 2);
+        $admin = Rules::general($post, false);
         $this->assertArrayNotHasKey('application_status', $admin['values'], 'person 2 saving General must not switch the shop off');
         $this->assertArrayNotHasKey('application_notice', $admin['values']);
         $this->assertSame('25', $admin['values']['lines_per_page']);
 
         // even a forged post with status 0 from someone else is ignored
-        $forged = Rules::general(['application_status' => '', 'application_notice' => 'x'], 9);
+        $forged = Rules::general(['application_status' => '', 'application_notice' => 'x'], false);
         $this->assertSame([], array_intersect_key($forged['values'], ['application_status' => 1, 'application_notice' => 1]));
 
-        $super = Rules::general($post, 1);
+        $super = Rules::general($post, true);
         $this->assertSame('0', $super['values']['application_status']);
         $this->assertSame('Pay &lt;b&gt;now&lt;/b&gt;', $super['values']['application_notice'], 'stored as OSPOS does (htmlspecialchars), shown decoded');
-        $this->assertSame('1', Rules::general(['application_status' => 'application_status'], 1)['values']['application_status']);
+        $this->assertSame('1', Rules::general(['application_status' => 'application_status'], true)['values']['application_status']);
     }
 
     public function test_general_tab_values(): void
@@ -102,7 +102,7 @@ final class ConfigRulesTest extends TestCase
             'image_allowed_types' => ['png', 'jpg', 'exe'], 'image_max_width' => '640', 'image_max_height' => '480', 'image_max_size' => '128',
             'gcaptcha_enable' => '', 'gcaptcha_site_key' => '', 'show_office_group' => 'show_office_group', 'category_dropdown' => '',
             'suggestions_second_column' => '', 'giftcard_number' => 'random',
-        ], 1);
+        ], true);
         $this->assertSame([], $r['errors']);
         $this->assertSame('jpg|png', $r['values']['image_allowed_types'], 'in the offered order, only offered types');
         $this->assertSame('0', $r['values']['default_sales_discount_type']);
@@ -110,10 +110,10 @@ final class ConfigRulesTest extends TestCase
         $this->assertSame('', $r['values']['suggestions_second_column']);
         $this->assertTrue($r['office_group']);
         $this->assertFalse($r['category_dropdown']);
-        $this->assertNull(Rules::general([], 1)['office_group'], 'not posted: the office icon is left alone');
+        $this->assertNull(Rules::general([], true)['office_group'], 'not posted: the office icon is left alone');
 
         // reCAPTCHA on needs both keys
-        $captcha = Rules::general(['gcaptcha_enable' => 'gcaptcha_enable', 'gcaptcha_site_key' => '', 'gcaptcha_secret_key' => 's'], 1);
+        $captcha = Rules::general(['gcaptcha_enable' => 'gcaptcha_enable', 'gcaptcha_site_key' => '', 'gcaptcha_secret_key' => 's'], true);
         $this->assertArrayHasKey('gcaptcha_site_key', $captcha['errors']);
         $this->assertSame([], $captcha['values'], 'nothing is saved while a field is wrong');
     }
@@ -121,26 +121,26 @@ final class ConfigRulesTest extends TestCase
     public function test_the_order_lead_time_and_cover_are_whole_days(): void
     {
         // Start from Low stock's two settings (modules/orders, #78), written only when posted
-        $r = Rules::general(['rpos_order_lead_days' => '10', 'rpos_order_cover_days' => '0'], 2);
+        $r = Rules::general(['rpos_order_lead_days' => '10', 'rpos_order_cover_days' => '0'], false);
         $this->assertSame([], $r['errors']);
         $this->assertSame(['10', '0'], [$r['values']['rpos_order_lead_days'], $r['values']['rpos_order_cover_days']]);
-        $this->assertArrayNotHasKey('rpos_order_lead_days', Rules::general([], 2)['values']);
+        $this->assertArrayNotHasKey('rpos_order_lead_days', Rules::general([], false)['values']);
         foreach (['7.5', '366', '-1', 'abc', ''] as $bad) {
-            $this->assertArrayHasKey('rpos_order_lead_days', Rules::general(['rpos_order_lead_days' => $bad], 2)['errors'], $bad);
+            $this->assertArrayHasKey('rpos_order_lead_days', Rules::general(['rpos_order_lead_days' => $bad], false)['errors'], $bad);
         }
     }
 
     public function test_update_notices_are_kept_for_whole_months_1_to_24(): void
     {
         // Settings > General (#107): written only when posted, 6 shown when not set, with its plain-words line
-        $r = Rules::general(['rpos_notice_update_months' => '12'], 2);
+        $r = Rules::general(['rpos_notice_update_months' => '12'], false);
         $this->assertSame([], $r['errors']);
         $this->assertSame('12', $r['values']['rpos_notice_update_months']);
-        $this->assertArrayNotHasKey('rpos_notice_update_months', Rules::general([], 2)['values']);
+        $this->assertArrayNotHasKey('rpos_notice_update_months', Rules::general([], false)['values']);
         foreach (['0', '25', '1.5', '-1', 'abc', ''] as $bad) {
-            $this->assertArrayHasKey('rpos_notice_update_months', Rules::general(['rpos_notice_update_months' => $bad], 2)['errors'], $bad);
+            $this->assertArrayHasKey('rpos_notice_update_months', Rules::general(['rpos_notice_update_months' => $bad], false)['errors'], $bad);
         }
-        $this->assertSame(Lang::line('rpos_config_number_range', Lang::line('rpos_config_notice_update_months'), '1', '24'), Rules::general(['rpos_notice_update_months' => '1.5'], 2)['errors']['rpos_notice_update_months']);
+        $this->assertSame(Lang::line('rpos_config_number_range', Lang::line('rpos_config_notice_update_months'), '1', '24'), Rules::general(['rpos_notice_update_months' => '1.5'], false)['errors']['rpos_notice_update_months']);
 
         \Radiance\AppConfig::set_all(['currency_symbol' => '₱']);
         $html = $this->render('general', ['c' => ['image_allowed_types' => 'png'], 'office_group' => false]);
@@ -175,14 +175,14 @@ final class ConfigRulesTest extends TestCase
     #[DataProvider('bad_numbers')]
     public function test_numbers_are_checked_as_on_ospos(array $post, string $field): void
     {
-        $r = Rules::general($post, 2);
+        $r = Rules::general($post, false);
         $this->assertArrayHasKey($field, $r['errors']);
         $this->assertSame([], $r['values']);
     }
 
     public function test_a_choice_must_be_offered(): void
     {
-        $this->assertArrayHasKey('login_form', Rules::general(['login_form' => 'evil'], 1)['errors']);
+        $this->assertArrayHasKey('login_form', Rules::general(['login_form' => 'evil'], true)['errors']);
         $this->assertArrayHasKey('barcode_type', Rules::barcode(['barcode_type' => 'QR'], ['0' => 'none'])['errors']);
         $this->assertArrayHasKey('protocol', Rules::email(['protocol' => 'ftp'], '')['errors']);
         $this->assertSame('h:i:s A', Rules::locale(['timeformat' => 'H:i:s'])['values']['timeformat'], 'OSPOS: no 24-hour time (C-054)');
