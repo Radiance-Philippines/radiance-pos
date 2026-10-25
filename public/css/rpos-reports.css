@@ -172,9 +172,10 @@
 #ospos .rpos-rc-area { fill: var(--rc); fill-opacity: .14; stroke: none; }
 #ospos .rpos-rc-line { fill: none; stroke: var(--rc); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 #ospos .rpos-rc-dot { position: absolute; left: var(--x); top: var(--y); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: var(--rc); border: 2px solid var(--rc-gap); border-radius: 50%; pointer-events: none; }
-#ospos .rpos-rc-hits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0 calc(-50% / var(--n)); padding: 0; list-style: none; }
+#ospos .rpos-rc-hits { position: absolute; inset: 0; display: grid; margin: 0; padding: 0; list-style: none; }
 #ospos .rpos-rc-hits li { cursor: crosshair; }
-#ospos .rpos-rc-hits li:hover, #ospos .rpos-rc-hits li.is-hot { background: linear-gradient(to right, transparent calc(50% - 1px), var(--rc-axis) calc(50% - 1px), var(--rc-axis) calc(50% + 1px), transparent calc(50% + 1px)); }
+#ospos .rpos-rc-hits li { min-width: 0; }
+#ospos .rpos-rc-hits li:hover, #ospos .rpos-rc-hits li.is-hot { background: linear-gradient(to right, transparent calc(var(--at, 50%) - 1px), var(--rc-axis) calc(var(--at, 50%) - 1px), var(--rc-axis) calc(var(--at, 50%) + 1px), transparent calc(var(--at, 50%) + 1px)); }
 #ospos .rpos-rc-trend-labels { position: relative; height: 30px; margin-left: 64px; }
 #ospos .rpos-rc-trend-labels span { position: absolute; left: var(--x); transform: translateX(-50%); font-size: 12px; line-height: 1.15; text-align: center; color: var(--r-muted); white-space: nowrap; }
 #ospos .rpos-rc-trend-labels small { display: block; font-size: 11px; color: var(--r-faint); }
