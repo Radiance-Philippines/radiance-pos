@@ -239,7 +239,16 @@ is one place in modules/reports/bir to change if the owner, an accountant or the
   from the first sale in the file (so before the shop's move to radiance-pos only if its OSPOS history was copied);
   the reset counter = how many times that total passed 9,999,999,999.99 (0 for every shop); the Z-counter = the day's
   number among the days with sales or recorded voids. An edited or deleted past sale changes those, which a real
-  machine counter would not: printed on every worked-out reading.
+  machine counter would not: printed on every worked-out reading. **Kept per closed day** (owner, 2026-10-25: "sge";
+  #118, migrations/0020, Bir_days): each closed day's share of that history (per stock location: base, added VAT,
+  exemption, a day-with-transactions mark) is kept and added up instead of reading every sale on every reading (the
+  biggest shop: 345 → 4 ms; per location 681 → 5 ms). Kept for good, nothing pruned: a copy worked out from the sales,
+  a few rows a day. Today is never kept. A past day that changes (a sale, its lines, taxes, buyer or coverage, a void)
+  is marked by the file's own triggers in the same transaction and worked out again by the next reading; a change of
+  what the exemptions are worked out with (the settings, the tax tables, an item's tax, a customer's code) works every
+  day out again once (~0.85 s on the biggest shop, as the first reading after the release). The figures are the
+  full-history SQL's to the centavo (tests/BirDaysTest compares every day, per location too); a sale time that is not
+  Y-m-d H:i:s turns the kept days off for good and every reading reads the whole history, as before.
 - **Z-Reading**: Net Amount = Gross - discounts - returns - voids - VAT adjustments = what the customers owed (it equals
   Payments Received before cash rounding). **Close the day** (#86, per machine; the Z-Reading's grant reports_sales and
   the cash-up's "cashups": closing the BIR reading is the BIR side of the day close OSPOS gives to whoever counts the
