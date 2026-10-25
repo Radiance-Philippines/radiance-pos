@@ -131,8 +131,6 @@ $lang["rpos_bir_note_2307_missing"] = "%s suppliers still need their BIR fields 
 $lang["rpos_bir_note_inventory"] = "Quantity is the stock on that day (today's stock less every movement after it). Unit price is the item's cost price today. Every location is code O (owned): radiance-pos records no consignment.";
 $lang["rpos_bir_note_negative_stock"] = "%s lines have a negative stock: check them before you submit the list.";
 // Configuration > Tax
-$lang["rpos_bir_settings_heading"] = "BIR forms";
-$lang["rpos_bir_settings_help"] = "What Reports > BIR prints on the forms. Leave a field empty when you do not know it: the form then shows it as missing, nothing is made up.";
 $lang["rpos_bir_setting_registered_name"] = "Registered name (BIR)";
 $lang["rpos_bir_setting_vat_status"] = "VAT registration";
 $lang["rpos_bir_setting_branch_code"] = "Branch code (5 digits)";

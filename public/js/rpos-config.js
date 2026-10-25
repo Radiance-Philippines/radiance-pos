@@ -8,7 +8,9 @@
  *   protocol, rewards, tables, jsPrintSetup) and, just before a save, the fields OSPOS enabled before serialising;
  * - a checkbox's hidden "off" twin follows it (a disabled box posts nothing, so its value is kept);
  * - the repeating rows' + / − (stock locations, rewards, tables), the logo picker, the file-type picker, the barcode
- *   format tags, the number locale example and the Mailchimp key check.
+ *   format tags, the number locale example and the Mailchimp key check;
+ * - the BIR sections (#89): what applies follows the VAT registration, the TIN line as BIR documents print it, and a
+ *   field in a closed section (Advanced) is opened before it is shown.
  */
 (function () {
 	'use strict';
@@ -732,9 +734,91 @@
 		}
 	});
 
+	// ------------------------------------------------------------ the BIR sections (#89, views/sections)
+	// what applies follows the VAT registration chosen (VAT-registered / non-VAT / not set); a hidden block's fields are
+	// still posted, so they keep their values
+	function vatShows(form) {
+		var status = $('[data-rpos-vat-status]', form);
+		if (!status) {
+			return;
+		}
+		$$('[data-rpos-vat-shows]', form).forEach(function (block) {
+			block.hidden = block.getAttribute('data-rpos-vat-shows') !== status.value;
+		});
+	}
+	// the TIN line BIR documents print, as Bir_shop::tin_label() / tin() write it: "VAT REG TIN 123-456-789-00000"
+	function tinLine(form) {
+		var out = $('[data-rpos-tin-line]', form);
+		var tin = $('[data-rpos-tin]', form);
+		if (!out || !tin) {
+			return;
+		}
+		var preview = out.closest('[data-rpos-tin-preview]');
+		var status = $('[data-rpos-vat-status]', form);
+		var branchField = $('[data-rpos-tin-branch]', form);
+		var digits = tin.value.replace(/\D/g, '');
+		var text = tin.value.trim();
+		if (digits.length >= 9) {
+			var rest = (branchField ? branchField.value.replace(/\D/g, '') : '') || digits.slice(9);
+			text = digits.slice(0, 3) + '-' + digits.slice(3, 6) + '-' + digits.slice(6, 9) + (rest ? '-' + ('00000' + rest.slice(-5)).slice(-5) : '');
+		}
+		var label = !status || status.value === '' ? preview.getAttribute('data-rpos-none')
+			: (status.value === 'non_vat' ? preview.getAttribute('data-rpos-non-vat') : preview.getAttribute('data-rpos-vat'));
+		out.textContent = text === '' ? '—' : label + ' ' + text;
+	}
+	document.addEventListener('input', function (e) {
+		var el = e.target;
+		if (el.form && el.matches && el.matches('[data-rpos-tin], [data-rpos-tin-branch]')) {
+			tinLine(el.form);
+		}
+	});
+	document.addEventListener('change', function (e) {
+		var el = e.target;
+		if (el.form && el.matches && el.matches('[data-rpos-vat-status]')) {
+			vatShows(el.form);
+			tinLine(el.form);
+		}
+	});
+	// a field inside a closed section (Advanced) is opened before it is shown: "Go to the field", and a refused save
+	function reveal(el) {
+		for (var node = el && el.parentNode; node && node !== document; node = node.parentNode) {
+			if (node.tagName === 'DETAILS' && !node.open) {
+				node.open = true;
+			}
+		}
+	}
+	document.addEventListener('click', function (e) {
+		var go = e.target.closest && e.target.closest('[data-rpos-go]');
+		if (!go) {
+			return;
+		}
+		var target = document.getElementById(go.getAttribute('data-rpos-go'));
+		if (!target) {
+			return;
+		}
+		e.preventDefault();
+		reveal(target);
+		target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+		target.focus({ preventScroll: true });
+	});
+	document.body.addEventListener('htmx:oobAfterSwap', function (e) {
+		var el = e.target;
+		if (el && el.classList && el.classList.contains('error_message_box')) {
+			$$('label[data-field]', el).forEach(function (label) { reveal(document.getElementById(label.getAttribute('data-field'))); });
+		}
+	});
+	function sections(root) {
+		$$('form[data-rpos-config-form]', root).forEach(function (form) {
+			vatShows(form);
+			tinLine(form);
+		});
+	}
+	document.body.addEventListener('htmx:load', function (e) { sections(e.detail.elt); });
+
 	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', function () { init(document); });
+		document.addEventListener('DOMContentLoaded', function () { init(document); sections(document); });
 	} else {
 		init(document);
+		sections(document);
 	}
 })();

@@ -131,8 +131,6 @@ $lang["rpos_bir_note_2307_missing"] = "%s supplier ang kulang pa ang BIR na baha
 $lang["rpos_bir_note_inventory"] = "Ang dami ay ang stock sa araw na iyon (ang stock ngayon bawas ang bawat galaw pagkatapos nito). Ang unit price ay ang cost price ng item ngayon. Code O (pag-aari) ang bawat lokasyon: walang consignment na itinatala ang radiance-pos.";
 $lang["rpos_bir_note_negative_stock"] = "%s linya ang may negatibong stock: suriin ang mga ito bago isumite ang listahan.";
 // Configuration > Tax
-$lang["rpos_bir_settings_heading"] = "Mga BIR form";
-$lang["rpos_bir_settings_help"] = "Ang ini-print ng Mga report > BIR sa mga form. Iwanang blangko kung hindi mo alam: lalabas itong kulang sa form, walang inimbento.";
 $lang["rpos_bir_setting_registered_name"] = "Rehistradong pangalan (BIR)";
 $lang["rpos_bir_setting_vat_status"] = "VAT registration";
 $lang["rpos_bir_setting_branch_code"] = "Branch code (5 digit)";

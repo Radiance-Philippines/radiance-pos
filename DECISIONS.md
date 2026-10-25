@@ -32,6 +32,48 @@ added here with the owner's answer before it ships.
 | 2026-10-25 | **SC/PWD sales are VAT-exempt by default** (#83). Settings > Tax "SC/PWD Sales VAT-exempt" is switched on in every shop that never saved it (migrations/0008), and every new shop starts with it on; a shop that saved it keeps its choice, and anyone with Settings can still turn it off. Going forward only: a saved sale keeps the taxes it was rung with. It changes a price only where VAT is charged and the customer is marked SC or PWD (on 2026-10-25: jvmpharmacy, kxp, lmt, pgt): P112.00 VAT-inclusive -> P100.00 without the VAT -> less 20% = **P80.00** (was P89.60). BIR's rule for a VAT-registered seller (RA 9994, RA 10754). | "do all that" to "Make the exemption the default?" |
 | 2026-10-25 | **The BIR receipt is an invoice** (#84): "THIS SERVES AS YOUR INVOICE" and "INVOICE #POS 123" replace "THIS IS YOUR OFFICIAL RECEIPT" and "SALES #" (RR 7-2024, the EOPT Act: the invoice is the one document of a sale since April 27, 2024); the VAT block uses RR 7-2024's words: **VATable Sales**, **VAT-Exempt Sales**, Zero-Rated Sales, **VAT Amount (12%)**; "THIS RECEIPT SHALL BE VALID FOR FIVE (5) YEARS FROM THE DATE OF THE PERMIT TO USE" is gone (RR 6-2022); the TIN line says **NON-VAT Reg. TIN** for a shop set as non-VAT (Settings > Tax, BIR forms). No shop prints the BIR receipt on 2026-10-25 (21 use the default receipt, 2 a tablet one, 1 the short one): it is ready for the shop that picks it. | "do all that" to "Change the receipt wording now?" |
 | 2026-10-25 | **Less: Withholding Tax** (#84; RR 6-2026, in force since October 16, 2026: an invoice shows the creditable withholding tax as its own item). A buyer that withholds (a company paying with a 2307) is a new payment type, **Withholding Tax**, offered at the register only with a customer on a sale or an invoice, more than 0 and at most what is still due. The sale's total, VAT and every sales figure stay as they are: the withheld part is paid by the buyer's 2307 instead of cash, so it is not in the drawer and the cash-up leaves it out (the payments report lists it by name). Every receipt prints it as "Less: Withholding Tax" (BIR's words in both languages, not "Withholding Tax Payment"); the BIR receipt and the A4 invoice always have the line, 0.00 when the buyer withheld nothing, and the BIR receipt then shows the Total Amount Due. RMC 112-2026 gives a POS not yet under e-invoicing until March 31, 2027 to add the field (till then the seller stamps it); the lines follow RMC 77-2024's sample layout ("Less: Withholding Tax", "TOTAL AMOUNT DUE"). Kept per sale: the amount and the buyer (the sale's customer); the buyer's ATC and rate are not asked (amount / base gives the rate). | "do all that" to "BIR requires a Less: Withholding Tax line" |
+| 2026-10-25 | **Settings > Tax is the shop's BIR registration** (#89), in BIR's terms, in sections: Your business with BIR (registered name, the trade name from Information, TIN + branch code with the line BIR documents print, Tax Id, RDO, ZIP, VAT registration, taxpayer class, top withholding agent), VAT and SC/PWD (how tax is charged now, read from Taxes and the items; for a VAT-registered shop "prices include 12% VAT" and the SC/PWD exemption, for a non-VAT shop the plain rule that no VAT may be charged), the POS machine and its permit (MIN, serial, PTU no. and date, terminal), the POS provider, Books and returns (signatory, inventory method, income tax option), then OSPOS's generic tax engine under Advanced, unchanged in behaviour. Every field says what it is and where to find it, every list what each choice does, in both languages. At the top, what is wrong and what to change; some of it refuses a save ("BIR setup checks" below). No setting key was renamed, removed or changed by a migration: the page shows and checks the same settings. The inventory method says what the POS does: one cost per item, the latest receiving's, so the list's values are closest to FIFO. | "from generic pos. iupdate at gaweng specific pos. para sa pilipinas. para sa BIR.", "paraan ng pag kuwenta ng stock?? ano to? ped emo ba lagyan ng info icon at para saan ano ginagawa ng bawat isang option.", "make sure that clients will never have a penalty on BIR. please make sure the setup are correct." |
+| 2026-10-25 | **Settings > Wika at rehiyon is the Philippine shop's** (#90): the language (only the ones radiance-pos speaks: one list, core/Lang::SUPPORTED, for this tab, Profile and the employee form; a language is one line there plus its folder), peso and rounding (how amounts look, cash decimals and cash rounding with examples), date and time (Asia/Manila first, each format shown with today, AM/PM only), the payments the register offers (the stored keys kept; Cash / GCash offers no cards), then OSPOS's number locale (en_PH and its wiki link), currency symbol and code, tax and quantity decimals and country codes under Advanced. A list never shows another choice for a setting it lacks ("Not set" instead, refused until chosen), so a save changes nothing unseen. Warnings: a clock that is not UTC+8, a currency other than PHP. The third language the owner mentioned is not added: only English and Taglish have their files. | "wika at rehiyon is outdated. we only support 3 languages right now." |
+
+## BIR setup checks (#89): which refuse a save and which only warn
+Owner, 2026-10-25: "make sure that clients will never have a penalty on BIR. please make sure the setup are correct."
+modules/config/lib/Checks.php. A **refusal** is for a value that this save would itself print wrongly on a BIR document
+and that the person saving can fix on the same page; it refuses only a save that posts that field, so the shop's other
+tabs and steps keep saving. A **warning** is for what the page cannot fix (the items' taxes are in Taxes and Items),
+what the shop may not have at hand yet (the setup lets BIR be set later), or what is lawful in some cases. Every
+problem, refusal or warning, stays listed at the top of Settings > Tax (and of the setup check) until it is fixed.
+Nothing is changed for the shop: no setting, no rate, no customer.
+- Refused: **a TIN not in BIR's form** (9 digits, then a branch code of 3 or 5; "-" or spaces between): the BIR receipt
+  and every BIR form print it as typed (RR 7-2024 Sec. 6(B)(2): "VAT Reg TIN 123-456-789-00000"); the provider's and the
+  signatory's TIN too. An empty TIN is missing (a warning), never refused.
+- Refused: **the TIN's own branch code differs from Branch code**: the receipt would print one branch (the TIN as typed)
+  and the forms another (Bir_shop takes Branch code).
+- Refused: **the BIR receipt in use, or being chosen, without the TIN, MIN, serial no., PTU no. or VAT registration, or
+  with a TIN typed without its branch code**: every invoice would lack what RR 7-2024 Sec. 6(B) items 2 and 20 require
+  (MIN and serial at the top, PTU at the bottom), and receipt_bir.php says "VAT Reg. TIN" while the registration is not
+  set. Refused on Settings > Receipt (choosing it), on the Tax tab (emptying them while it is in use) and in the setup.
+  No shop uses the BIR receipt on 2026-10-25, so no shop is held up by it.
+- Refused: **non-VAT with Tax 1 / Tax 2 giving every new item a rate** (the items' own taxes): the same tab sets both, and
+  a non-VAT seller may not charge VAT (NIRC Sec. 113(D)). Refused when the rate is posted (the Tax tab); listed elsewhere.
+- Warned, in stronger words while the sales charge 12% VAT: **VAT registration not set** (if the shop is non-VAT, every
+  receipt showing VAT costs that VAT plus a 50% surcharge, Sec. 113(D)). Not refused: Form 2303 may not be at hand, and
+  the setup lets it be set later; refused only while the BIR receipt is in use (above).
+- Warned: **non-VAT while the items or the tax code charge VAT**, naming each rate to set to 0 (Taxes > Tax Rates, or
+  Items' Tax 1). Not refused: refusing the true registration would leave it unset, and the BIR receipt would then say
+  VAT REG TIN, which is worse; the fix is in Taxes, not on this page.
+- Warned: **VAT-registered without any 12% VAT, a rate other than 12%, every item charged VAT** (medicines the law exempts
+  from VAT, NIRC Sec. 109: for diabetes, high cholesterol, hypertension, cancer, mental illness, tuberculosis and kidney
+  disease, on the FDA's list), **SC/PWD sales still charging VAT** at a VAT-registered shop (RA 9994, RA 10754; the owner
+  kept the switch, #83).
+- Warned: TIN or branch code missing; Tax Id (the standard receipts) not the shop's TIN; OSPOS's placeholders
+  "Company Name" / "Company Address" as the shop's name or address; a receipt message that calls a slip that is not the
+  BIR receipt an invoice (RR 7-2024: only a registered invoice is one); the provider's accreditation past its valid-until
+  date (RMC 72-2025: the PTU stays valid, Radiance renews); top withholding agent without Withholding since (Form 2307
+  needs it); the inventory method not set while Calc avg. Price is ticked (the list then prints Weighted Average, but
+  the POS keeps each item's latest cost, CUSTOMIZATIONS C-016) or set to a method other than FIFO (the list's values are
+  latest costs, closest to FIFO).
+- Warned, Language and region: a time zone that is not UTC+8 (Asia/Hong_Kong, the shops' setting, is the same clock: no
+  warning), a currency other than PHP.
 
 ## BIR forms (#74): how the figures are worked out (INTERPRETATION, for the owner and the shop's accountant to confirm)
 BIR's own samples do not add up (the research spec, 1.3 / 1.4), so radiance-pos defines the arithmetic here; each point
