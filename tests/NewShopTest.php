@@ -121,6 +121,14 @@ final class NewShopTest extends TestCase
         $this->assertSame('wal', $db->query('PRAGMA journal_mode')->fetchColumn());
         // ids go on from OSPOS's counters
         $this->assertSame(2, (int) $db->query("SELECT seq FROM sqlite_sequence WHERE name = 'people'")->fetchColumn());
+        // a new shop is fresh (no sale, no receiving, its setup not over) and its setup switch is off: the setup (#91)
+        // shows only where Radiance turns rpos_setup_wizard on by hand (owner, 2026-10-25: the "test" shop only)
+        $this->assertSame([0, 0], [(int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn(), (int) $db->query('SELECT COUNT(*) FROM receivings')->fetchColumn()]);
+        $this->assertArrayNotHasKey('rpos_setup_wizard', $config);
+        $this->assertArrayNotHasKey('rpos_setup_done', $config);
+        require_once $this->repo . '/modules/setup/lib/Setup_state.php';
+        $this->assertFalse(Setup_state::enabled($config));
+        $this->assertSame('wizard', Setup_state::mode($config, true));
 
         [, $errors] = rpos_new_shop_check($this->request(), $this->root, $this->site);
         $this->assertSame('A shop with that address already exists.', $errors['slug'], 'never made twice');

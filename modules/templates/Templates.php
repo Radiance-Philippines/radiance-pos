@@ -26,6 +26,21 @@ class Templates extends Trongate
         // linked mode (C-076): a module Radiance Store manages leaves the menu and the home / office grid, and the banner
         // says selling continues here (RadOSPOS Secure_Controller + views/partial/header.php)
         $data['rpos_menu'] = Guard::menu_without_locked(\Radiance\Grants::menu_with_home($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home'));
+        // a new shop's setup comes first (modules/setup, #91): no module menu while it shows
+        if (!empty($data['rpos_bare'])) {
+            $data['rpos_menu'] = [];
+        }
+        // the setup check of a running shop (#95): offered at the top of every page to its admin until it is finished,
+        // only on a shop whose own switch is on (rpos_setup_wizard = '1'); nothing is read with the switch off
+        $data['rpos_check_banner'] = false;
+        if (\Radiance\AppConfig::get('rpos_setup_wizard') === '1' && empty($data['rpos_bare']) && (string) ($data['view_module'] ?? '') !== 'setup') {
+            require_once dirname(__DIR__) . '/setup/lib/Setup_state.php';
+            $data['rpos_check_banner'] = \Setup_state::offers_check(
+                ['rpos_setup_wizard' => '1', 'rpos_setup_done' => \Radiance\AppConfig::get('rpos_setup_done'), 'rpos_setup_checked_at' => \Radiance\AppConfig::get('rpos_setup_checked_at')],
+                $person_id > 0 && \Radiance\Grants::has($db, $person_id, 'config'),
+                static fn (): bool => \Setup_state::fresh($db)
+            );
+        }
         if (isset($data['modules']) && is_array($data['modules'])) {
             $data['modules'] = Guard::menu_without_locked($data['modules']);
         }
