@@ -5,7 +5,7 @@
  *    header, the card view, the pagination row. The Radiance look on top (public/css/tailwind.css) is unchanged.
  * 2. radiance-pos's own: the sticky header at the table's full width, the date range and "[Select]" menus, the row
  *    highlight, the wait for the phone cards (RadOSPOS's widgets.css draws them), the native <dialog> dressed as
- *    RadOSPOS's slide-over, the top-centre toasts.
+ *    RadOSPOS's slide-over (the top-centre toasts: rpos-toast.css).
  * Served by Trongate as table_module/css/rpos-table.css (to move into public/css when Step 4 rebuilds the CSS).
  */
 
@@ -219,10 +219,4 @@
 #ospos .fileinput-exists.input-group > .fileinput-new { display: none; }
 #ospos .btn-file > input[type=file] { position: absolute; top: 0; right: 0; width: 100%; height: 100%; margin: 0; font-size: 23px; cursor: pointer; opacity: 0; direction: ltr; }
 
-/* ------------------------------------------------------------------ toasts, top centre (C-091) */
-#ospos .rpos-toasts { position: fixed; inset: 12px 0 auto 0; width: min(560px, calc(100vw - 24px)); height: auto; margin: 0 auto; padding: 0; border: 0; overflow: visible; color: inherit; background: transparent; pointer-events: none; z-index: 1100; }
-#ospos .rpos-toasts:popover-open { display: flex; flex-direction: column; gap: 8px; }
-#ospos .rpos-toast { display: flex; align-items: flex-start; gap: 12px; margin: 0; pointer-events: auto; box-shadow: var(--r-shadow-lg); transition: opacity .3s, transform .3s; }
-#ospos .rpos-toast > span { flex: 1 1 auto; }
-#ospos .rpos-toast > .close { flex: none; float: none; margin: -4px -6px -4px 0; font-size: 22px; line-height: 1; opacity: .6; background: transparent; border: 0; cursor: pointer; color: inherit; }
-#ospos .rpos-toast.rpos-toast-out { opacity: 0; transform: translateY(-6px); }
+/* ------------------------------------------------------------------ toasts, top centre (C-091): Sinag says them, public/css/rpos-toast.css (#108) */

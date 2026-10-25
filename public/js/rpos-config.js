@@ -1,8 +1,8 @@
 /*
  * Settings (modules/config), the page's behaviour, ported from the inline scripts of RadOSPOS views/configs/*.php
  * (jQuery there, plain ES2015 here: the Windows 7 cashier PCs run Chrome 109):
- * - toasts: a save answers with HX-Trigger {"rpos-toast": {message, type}}, drawn as bootstrap-notify did (top centre,
- *   5 s, the Radiance toast look);
+ * - toasts: a save answers with HX-Trigger {"rpos-toast": {message, type}}, drawn by the one toast system (Sinag says
+ *   it at the top centre, public/js/rpos-toast.js, #108), as bootstrap-notify placed it; a refused request too;
  * - the (i) tooltips, on hover, focus and tap;
  * - each tab's enable / disable rules (reCAPTCHA keys, destination-based tax, invoices and work orders, the mail
  *   protocol, rewards, tables, jsPrintSetup) and, just before a save, the fields OSPOS enabled before serialising;
@@ -36,58 +36,15 @@
 		return (page().getAttribute('data-rpos-base') || '/').replace(/\/?$/, '/') + path;
 	}
 
-	// ------------------------------------------------------------ toasts (bootstrap-notify, placement top centre)
+	// ------------------------------------------------------------ toasts: the one system's (public/js/rpos-toast.js)
+	// It hears the server's "rpos-toast" itself (once; this file listened too and Settings showed two, #108), and says
+	// a refused request (the CSRF guard's "This form has expired", a lost connection) in this page's words
+	// (#config_page data-rpos-failed). Here only what the page's own scripts say (the Mailchimp key check).
 	function toast(message, type) {
-		var holder = $('#rpos_toasts');
-		if (!holder) {
-			holder = document.createElement('div');
-			holder.id = 'rpos_toasts';
-			holder.className = 'rpos-toasts';
-			document.body.appendChild(holder);
+		if (window.rposToast) {
+			window.rposToast(message, type);
 		}
-		var box = document.createElement('div');
-		box.setAttribute('data-notify', 'container');
-		box.setAttribute('role', type === 'danger' ? 'alert' : 'status');
-		box.className = 'alert alert-' + (type || 'success') + ' rpos-toast';
-		var close = document.createElement('button');
-		close.type = 'button';
-		close.className = 'close';
-		close.setAttribute('data-notify', 'dismiss');
-		close.setAttribute('aria-label', page().getAttribute('data-rpos-close') || 'Close');
-		close.innerHTML = '&times;';
-		var text = document.createElement('span');
-		text.setAttribute('data-notify', 'message');
-		text.textContent = message;
-		box.appendChild(close);
-		box.appendChild(text);
-		holder.appendChild(box);
-		var gone = false;
-		var dismiss = function () {
-			if (gone) {
-				return;
-			}
-			gone = true;
-			box.classList.add('rpos-toast-out');
-			setTimeout(function () { box.remove(); }, 250);
-		};
-		close.addEventListener('click', dismiss);
-		setTimeout(dismiss, 5000);
 	}
-	window.rposToast = toast;
-
-	document.body.addEventListener('rpos-toast', function (e) {
-		toast(e.detail.message, e.detail.type);
-	});
-
-	// a refused request (the CSRF guard's "This form has expired", a lost connection) is said, not swallowed
-	document.body.addEventListener('htmx:responseError', function (e) {
-		var xhr = e.detail.xhr;
-		var text = xhr && /^text\/plain/.test(xhr.getResponseHeader('Content-Type') || '') ? xhr.responseText : '';
-		toast(text || page().getAttribute('data-rpos-failed') || 'Error', 'danger');
-	});
-	document.body.addEventListener('htmx:sendError', function () {
-		toast(page().getAttribute('data-rpos-failed') || 'Error', 'danger');
-	});
 
 	// ------------------------------------------------------------ tooltips (Bootstrap's, drawn by radiance-base.css)
 	var tip = null;

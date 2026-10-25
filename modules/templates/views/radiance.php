@@ -31,6 +31,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-chat.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-notices.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
@@ -40,6 +41,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-export.js'); ?>" defer data-jspdf="<?php echo rpos_asset('js/lib/jspdf.min.js'); ?>" data-autotable="<?php echo rpos_asset('js/lib/jspdf.plugin.autotable.js'); ?>"></script>
+    <script src="<?php echo rpos_asset('js/rpos-toast.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>

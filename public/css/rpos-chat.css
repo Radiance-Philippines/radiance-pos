@@ -11,9 +11,7 @@
 /* Lucide message-circle, drawn like the other glyphicons (radiance-base.css) */
 #ospos .glyphicon-comment { --glyph: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E"); }
 
-/* a live toast's text opens what it is about (the board, the conversation) */
-#ospos .rpos-toast .rpos-toast-open { padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; background: none; border: 0; }
-#ospos .rpos-toast .rpos-toast-open:hover, #ospos .rpos-toast .rpos-toast-open:focus-visible { text-decoration: underline; }
+/* (a live toast's text opens what it is about, the board or the conversation: public/css/rpos-toast.css) */
 
 /* the dialog around it */
 #ospos #rpos-dialog.rpos-dialog-chat .modal-footer { display: none !important; }

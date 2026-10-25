@@ -39,18 +39,28 @@ final class Setup_state
     /**
      * The steps, in order: id => [title key, intro key, the Settings sections it shows (modules/config/views/sections),
      * which setup it is part of: 'both', 'wizard' (a new shop only), 'check' (a running shop only), whether the new
-     * shop's setup may leave it for later]
+     * shop's setup may leave it for later, Sinag's tip beside the step (#108: what the step is for and what to have at
+     * hand)]
      */
     public const STEPS = [
-        'overview' => ['rpos_setup_step_overview', 'rpos_setup_step_overview_intro', [], 'check', false],
-        'business' => ['rpos_setup_step_business', 'rpos_setup_step_business_intro', ['info_business'], 'both', false],
-        'bir' => ['rpos_setup_step_bir', 'rpos_setup_step_bir_intro', ['bir_business', 'bir_machine'], 'both', true],
-        'vat' => ['rpos_setup_step_vat', 'rpos_setup_step_vat_intro', ['bir_vat'], 'both', false],
-        'receipt' => ['rpos_setup_step_receipt', 'rpos_setup_step_receipt_intro', ['receipt_basics'], 'both', false],
-        'cash' => ['rpos_setup_step_cash', 'rpos_setup_step_cash_intro', ['cash_open'], 'both', false],
-        'location' => ['rpos_setup_step_location', 'rpos_setup_step_location_intro', [], 'wizard', false],
-        'language' => ['rpos_setup_step_language', 'rpos_setup_step_language_intro', ['locale_language'], 'both', false],
+        'overview' => ['rpos_setup_step_overview', 'rpos_setup_step_overview_intro', [], 'check', false, 'rpos_setup_tip_overview'],
+        'business' => ['rpos_setup_step_business', 'rpos_setup_step_business_intro', ['info_business'], 'both', false, 'rpos_setup_tip_business'],
+        'bir' => ['rpos_setup_step_bir', 'rpos_setup_step_bir_intro', ['bir_business', 'bir_machine'], 'both', true, 'rpos_setup_tip_bir'],
+        'vat' => ['rpos_setup_step_vat', 'rpos_setup_step_vat_intro', ['bir_vat'], 'both', false, 'rpos_setup_tip_vat'],
+        'receipt' => ['rpos_setup_step_receipt', 'rpos_setup_step_receipt_intro', ['receipt_basics'], 'both', false, 'rpos_setup_tip_receipt'],
+        'cash' => ['rpos_setup_step_cash', 'rpos_setup_step_cash_intro', ['cash_open'], 'both', false, 'rpos_setup_tip_cash'],
+        'location' => ['rpos_setup_step_location', 'rpos_setup_step_location_intro', [], 'wizard', false, 'rpos_setup_tip_location'],
+        'language' => ['rpos_setup_step_language', 'rpos_setup_step_language_intro', ['locale_language'], 'both', false, 'rpos_setup_tip_language'],
     ];
+
+    /**
+     * Sinag's face beside a step (#108): "oops" when the step's save was refused, worried while it has problems,
+     * happy when it passes (public/css/rpos-toast.css draws the faces)
+     */
+    public static function face(array $problems, array $errors): string
+    {
+        return $errors !== [] ? 'danger' : ($problems !== [] ? 'warning' : 'success');
+    }
 
     /** The switch is on (the "test" shop, set by Radiance) */
     public static function enabled(array $config): bool
