@@ -9,6 +9,17 @@ require __DIR__ . '/../modules/db/Db.php';
  * suppliers' BIR details, orders to suppliers, the special-discount buyers, the BIR machines) on a test shop file, with
  * the tests' ospos_ prefix (also on the OSPOS table a migration's key refers to)
  */
+/**
+ * migrations/0012 ("See the whole shop's sales", #96) on a test shop file with the tests' ospos_ prefix, once its
+ * employees and grants are in (as tools/migrate.php meets a shop that has them): the shop's managers are given it
+ */
+function rpos_test_shop_sales_migration(object $db): void
+{
+    $tables = ['"permissions"', '"grants"', '"modules"', '"employees"'];
+    $sql = str_replace($tables, array_map(static fn (string $t): string => '"ospos_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0012_sales_all.sql'));
+    $db->pdo()->exec($sql);
+}
+
 function rpos_test_live_tables(object $db): void
 {
     foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql'] as $file) {

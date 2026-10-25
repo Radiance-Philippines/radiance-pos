@@ -13,7 +13,8 @@ declare(strict_types=1);
  *   completed sale (not a return), a made-up customer in place of the sale's own (the shop's logo, colour, words, items and prices);
  * - access.json: every employee (not deleted): their menus (Grants::menu_with_home without the retired and linked-mode
  *   modules, as the top bar shows them), their Home panels and its bento on a laptop and a phone
- *   (Home_dashboard::panels / bento), and their permissions by module (location ones with the location's name).
+ *   (Home_dashboard::panels / bento: the shop's sales only for who may see them, #96), whether they see the whole
+ *   shop's sales (shop_sales), and their permissions by module (location ones with the location's name).
  *   Usernames and names only: no password, no email, no money of a person.
  * - index.json (all shops): each shop's name, brand colour, logo or not, the sale used, its people count, when.
  *
@@ -126,6 +127,8 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
             'menu' => $menu('home'),
             'office' => $menu('office'),
             'panels' => $panels,
+            // the whole shop's sales, or only their own (#96, Grants::shop_sales): the panels above already follow it
+            'shop_sales' => Radiance\Grants::shop_sales($db, $id),
             'laptop' => Home_dashboard::bento($panels, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER),
             'phone' => Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES),
             'grants' => $grants,

@@ -62,6 +62,9 @@ if (!function_exists('rpos_people_test_shop')) {
         foreach ([['home', 'both'], ['sales', 'home'], ['sales_stock', '--']] as [$permission, $group]) {
             $db->insert('grants', ['permission_id' => $permission, 'person_id' => 4, 'menu_group' => $group]);
         }
+        // "See the whole shop's sales" (#96) as the release gives it: super, the admin and the manager (Transactions and
+        // Employees), not the cashier
+        rpos_test_shop_sales_migration($db);
 
         return [$db, $file];
     }
@@ -114,7 +117,8 @@ final class PeopleShopTest extends TestCase
     {
         $this->assertSame(4, (int) $this->db->value('SELECT COUNT(*) FROM {employees}'));
         $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {customers}'));
-        $this->assertSame(17, (int) $this->db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = 1'));
+        // OSPOS's 17, and "See the whole shop's sales" (#96, migrations/0012)
+        $this->assertSame(18, (int) $this->db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = 1'));
         $this->assertSame([], $this->db->select('PRAGMA foreign_key_check'));
     }
 }

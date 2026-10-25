@@ -38,12 +38,13 @@ final class Bir_page
 
     /**
      * @param array<string, string> $config the shop's settings
-     * @param array{now?: string, user?: string, software?: string, receivings?: bool, settings?: bool, linked?: bool, locations?: array<int, string>, machines?: array<int, array>, device?: int|null, can_close?: bool} $context
+     * @param array{now?: string, user?: string, software?: string, receivings?: bool, settings?: bool, linked?: bool, locations?: array<int, string>, machines?: array<int, array>, device?: int|null, can_close?: bool, employee?: int|null} $context
      *   now: the shop's time ('Y-m-d H:i:s'); user: who is signed in (the forms' "UserID"); receivings: may read
      *   receivings (reports_receivings); settings: may open Settings; linked: the shop is linked to Radiance Store;
      *   locations: the stock locations this person may choose (id => name); machines: the shop's BIR machines, the
      *   removed ones too (Bir_machines::all(true), #86); device: this device's machine (Bir_device); can_close: may
-     *   close a machine's Z-Reading (the cash-up grant, "cashups")
+     *   close a machine's Z-Reading (the cash-up grant, "cashups", and the shop's sales, #96); employee: the only cashier
+     *   whose X-Reading is shown (#96: the signed-in person, when they may not see the whole shop's sales), null: all
      */
     public function __construct(private string $page, private object $db, private array $config, private array $context = [])
     {
@@ -956,8 +957,12 @@ final class Bir_page
             : $sales->sales($in['day'], $in['day'], $in['location']);
         $drawer = $machine !== null ? $this->active_machines() === 1 : $in['location'] === null;
         $by = [];
+        $only = $this->context['employee'] ?? null;
         foreach ($list as $s) {
-            $by[$s['employee_id']][] = $s;
+            // #96: a person who may not see the whole shop's sales has their own reading only
+            if ($only === null || (int) $s['employee_id'] === (int) $only) {
+                $by[$s['employee_id']][] = $s;
+            }
         }
         $out = [];
         foreach ($by as $employee => $list) {
@@ -1115,6 +1120,9 @@ final class Bir_page
         $machine = $this->machine($in);
         $notes = $machine !== null ? $this->machine_note($machine) : $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
         $notes[] = ['info', rpos_t($machine !== null ? 'rpos_bir_note_x_machine' : 'rpos_bir_note_x_cashier')];
+        if (($this->context['employee'] ?? null) !== null) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_x_own')];
+        }
         $notes[] = $this->drawer_note();
         $html = $this->filters($in, $data !== [], false) . $this->notes($notes);
         if ($data === []) {

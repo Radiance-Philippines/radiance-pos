@@ -225,7 +225,11 @@ input#amount_tendered:disabled { display: none; }
 /* ---------------------------------------------------------------- Daily Sales */
 #ospos .rpos-takings td.rpos-sales-link a { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; }
 #ospos .rpos-takings tr[data-uniqueid="-"] td { font-weight: 700; }
+/* the employee fixed to a person who sees only their own sales (#96): a quiet chip after the filters, the toolbar's height */
+#ospos .rpos-own-sales { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 36px; margin-left: 4px; padding: 0 10px; vertical-align: middle;
+    border: 1px solid var(--r-line); border-radius: 999px; font-size: 13px; color: var(--r-muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media screen and (max-width: 767px) {
+    #ospos #toolbar .rpos-own-sales { flex: 0 0 100%; justify-content: center; min-height: 44px; margin: 0; }
     #ospos .rpos-takings-bar { display: flex; gap: 8px; margin: 0 8px 8px; }
     #ospos .rpos-takings-bar > .tw-btn { flex: 1 1 0; float: none !important; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     /* the Total row draws no card: RadOSPOS's views/sales/manage.php empties the last row's first cell after each load
