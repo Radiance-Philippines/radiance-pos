@@ -5,6 +5,7 @@ require_once dirname(__DIR__, 2) . '/reports/bir/Bir_shop.php';
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_period.php';
 require_once __DIR__ . '/Checks.php';
 require_once __DIR__ . '/Sections.php';
+require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_settings.php';
 
 use Radiance\Lang;
 
@@ -100,6 +101,10 @@ final class Rules
         $category = $r->flag('category_dropdown');
         $office = Batch::flag_value($post, 'show_office_group');
         $result = $r->result();
+        // Cash count (#94): the opening cash before selling, checked as the new-shop setup wizard checks it
+        $cash = \Cashup_settings::parse($post, $number_locale, $grouping);
+        $result['values'] += $cash['values'];
+        $result['errors'] += $cash['errors'];
         $result['office_group'] = $office === null ? null : $office === '1';
         $result['category_dropdown'] = $category === null ? null : $category === '1';
 

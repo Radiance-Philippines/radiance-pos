@@ -66,6 +66,12 @@
         } else if ($('item') && !anyDialogOpen()) {
             $('item').focus();
         }
+        // "Open the cash count first" (#94): the opening cash is ready to type (or to confirm with Enter)
+        var opening = $('rpos-cash-open-amount');
+        if (opening && !anyDialogOpen()) {
+            opening.focus();
+            if (opening.select) { opening.select(); }
+        }
         if (completeAfterPayment) {
             completeAfterPayment = false;
             var finish = $('finish_sale_button');

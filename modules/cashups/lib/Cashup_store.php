@@ -20,6 +20,10 @@ require_once __DIR__ . '/Cashup_rules.php';
  * The sales' payments are summed as stored (centavos), so the figures equal RadOSPOS's for the same day. (core/Pos
  * Takings works one sale at a time and the Daily Sales summary takes every completed sale; the cash-up takes only
  * the POS, invoice and return sales, as reports/Summary_payments does, so it has its own sum.)
+ *
+ * The opening cash before selling and the close's reconcile (#94): open_count() / open_for() (the register's "Open the
+ * cash count first"), reconcile() (closing()'s arithmetic told line by line, SHORT / OVER, the other payments), and the
+ * count by denomination (count(), save_counted(): rpos_cash_counts, migrations/0009).
  */
 final class Cashup_store
 {
@@ -83,18 +87,152 @@ final class Cashup_store
     }
 
     /**
+     * What the drawer should hold, worked out with closing()'s own arithmetic and told line by line (#94: the close
+     * screen, the slip, the list's SHORT / OVER), from the cash count's open date to $to:
+     *   expected = Open Cash + cash sales - cash refunds + In/Out Cash - cash expenses   (= closing()'s Closed Cash)
+     * cash sales are the Cash payments of the POS sales and invoices, cash refunds the Cash given back on returns (so
+     * sales - refunds is closing()'s cash_sales); the other payments are every other type as recorded (cards, GCash,
+     * gift cards as one line, Withholding Tax, Due, ...), never in the drawer. $counted: the cash counted (Closed
+     * Cash), null while not counted; short_over = counted - expected (below 0 short, above 0 over), null then too.
+     * @param array{open_date: string, open_amount_cash: int|string, transfer_amount_cash: int|string} $cashup
+     * @return array{opening: int, transfer: int, cash_sales: int, cash_refunds: int, cash_expenses: int, expected: int, counted: ?int, short_over: ?int, other: array<string, int>}
+     */
+    public function reconcile(array $cashup, string $to, bool $date_and_time, ?int $counted): array
+    {
+        $closing = $this->closing($cashup, $to, $date_and_time);
+        $from = (string) $cashup['open_date'];
+        $returns = $this->payments($from, $to, $date_and_time, [4])[\Radiance\Pos\Payment::CASH] ?? 0;
+        $other = [];
+        foreach ($this->payments($from, $to, $date_and_time) as $type => $amount) {
+            if ($type === \Radiance\Pos\Payment::CASH) {
+                continue;
+            }
+            // a gift card payment is saved as "Gift Card:<number>": one line for all gift cards (Bir_sales::payments)
+            $type = str_starts_with($type, \Radiance\Pos\Payment::GIFT_CARD) ? \Radiance\Pos\Payment::GIFT_CARD : $type;
+            $other[$type] = ($other[$type] ?? 0) + $amount;
+        }
+
+        return [
+            'opening' => (int) $cashup['open_amount_cash'],
+            'transfer' => (int) $cashup['transfer_amount_cash'],
+            'cash_sales' => $closing['cash_sales'] - $returns,
+            'cash_refunds' => -$returns,
+            'cash_expenses' => $closing['cash_expenses'],
+            'expected' => $closing['closed_amount_cash'],
+            'counted' => $counted,
+            'short_over' => $counted === null ? null : $counted - $closing['closed_amount_cash'],
+            'other' => $other,
+        ];
+    }
+
+    /**
+     * The cash count $person_id has open (opened by them, not deleted, its closed amounts all 0: is_open()), the
+     * latest one; null when they have none. The register asks for the opening cash while this is null (#94).
+     */
+    public function open_count(int $person_id): ?array
+    {
+        return $this->db->row(
+            'SELECT * FROM {cash_up} WHERE deleted = 0 AND open_employee_id = :person AND closed_amount_cash = 0 AND closed_amount_due = 0
+             AND closed_amount_card = 0 AND closed_amount_check = 0 ORDER BY open_date DESC, cashup_id DESC LIMIT 1',
+            ['person' => $person_id]
+        );
+    }
+
+    /**
+     * The register's "Open the cash count first" (#94): a cash count opened now by $person_id with $amount as its Open
+     * Cash, the row the Cash count screen saves for a new one (opened and "closed" now by them, every other amount 0.00,
+     * Total = - Open Cash, no notes, no description). In one transaction that looks first: when they already have one
+     * open (a second tap, another tab) that one is kept and nothing is added.
+     * @param string $now 'Y-m-d H:i:s', the shop's time
+     * @return int the cash count's id
+     */
+    public function open_for(int $person_id, int $amount, string $now): int
+    {
+        return $this->db->transaction(function (object $db) use ($person_id, $amount, $now): int {
+            $open = $this->open_count($person_id);
+            if ($open !== null) {
+                return (int) $open['cashup_id'];
+            }
+
+            return $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
+        });
+    }
+
+    /** The row of a new cash count as the Cash count screen saves it (Cashup_rules::parse of its new form) */
+    public static function opening_row(int $person_id, int $amount, string $now): array
+    {
+        return [
+            'open_date' => $now, 'close_date' => $now, 'open_amount_cash' => $amount, 'transfer_amount_cash' => 0,
+            'closed_amount_cash' => 0, 'closed_amount_due' => 0, 'closed_amount_card' => 0, 'closed_amount_check' => 0,
+            'closed_amount_total' => Cashup_rules::total($amount, 0, 0, 0, 0, 0),
+            'open_employee_id' => $person_id, 'close_employee_id' => $person_id, 'note' => 0, 'description' => '', 'deleted' => 0,
+        ];
+    }
+
+    /**
+     * The count by denomination saved with a cash count (rpos_cash_counts, migrations/0009), or null
+     * @return array{denominations: array<int, int>, counted: int, employee_id: int, counted_at: string}|null
+     */
+    public function count(int $cashup_id): ?array
+    {
+        $row = $this->db->row('SELECT * FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $cashup_id]);
+        if ($row === null) {
+            return null;
+        }
+        $denominations = [];
+        foreach ((array) json_decode((string) $row['denominations'], true) as $value => $pieces) {
+            if (is_numeric($value) && is_int($pieces)) {
+                $denominations[(int) $value] = $pieces;
+            }
+        }
+
+        return ['denominations' => $denominations, 'counted' => (int) $row['counted'], 'employee_id' => (int) $row['employee_id'], 'counted_at' => (string) $row['counted_at']];
+    }
+
+    /**
+     * Cashup::save() with the count by denomination (#94), in one transaction: $denominations null leaves the stored
+     * count as it is, [] removes it (the count was cleared), else it is written (denomination in centavos => how many)
+     * @return int the cash count's id
+     */
+    public function save_counted(?int $cashup_id, array $cashup, ?array $denominations, int $employee_id, string $now): int
+    {
+        return $this->db->transaction(function (object $db) use ($cashup_id, $cashup, $denominations, $employee_id, $now): int {
+            $id = $this->save($cashup_id, $cashup);
+            if ($denominations !== null) {
+                $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $id]);
+                if ($denominations !== []) {
+                    $db->insert('rpos_cash_counts', [
+                        'cashup_id' => $id,
+                        'denominations' => (string) json_encode(array_map('intval', $denominations), JSON_FORCE_OBJECT),
+                        'counted' => Cashup_rules::denominations_total($denominations),
+                        'employee_id' => $employee_id,
+                        'counted_at' => $now,
+                    ]);
+                }
+            }
+
+            return $id;
+        });
+    }
+
+    /**
      * reports/Summary_payments' "Payments" rows: per payment type (grouped without regard to case, as MySQL did; the
      * type compared exactly afterwards, as Cashups::view's ==), SUM(payment_amount - cash_refund) of the completed
-     * POS, invoice and return sales in the range
+     * POS, invoice and return sales in the range ($sale_types: only those, e.g. [4] the returns)
+     * @param list<int>|null $sale_types
      * @return array<string, int> payment type => centavos
      */
-    public function payments(string $from, string $to, bool $date_and_time): array
+    public function payments(string $from, string $to, bool $date_and_time, ?array $sale_types = null): array
     {
         [$range, $params] = self::range('s.sale_time', $from, $to, $date_and_time);
+        $types = array_map('intval', $sale_types !== null ? array_values(array_intersect($sale_types, self::SALE_TYPES)) : self::SALE_TYPES);
+        if ($types === []) {
+            return [];
+        }
         $rows = $this->db->select(
             'SELECT p.payment_type, SUM(p.payment_amount - p.cash_refund) AS trans_amount
              FROM {sales} s LEFT JOIN {sales_payments} p ON p.sale_id = s.sale_id
-             WHERE s.sale_status = 0 AND s.sale_type IN (' . implode(', ', self::SALE_TYPES) . ') AND ' . $range . '
+             WHERE s.sale_status = 0 AND s.sale_type IN (' . implode(', ', $types) . ') AND ' . $range . '
              GROUP BY p.payment_type',
             $params
         );

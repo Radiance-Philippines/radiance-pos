@@ -6,12 +6,16 @@ use PHPUnit\Framework\TestCase;
  * (RadOSPOS Cashups::view: reports/Summary_payments' payments of the completed sales, returns and invoices, less the
  * expenses whose type contains "Cash"), in date mode and in date-and-time mode; the Total's arithmetic; the form's
  * checks; saving, deleting and the list. tools comparison: every day of two shops matched RadOSPOS's own SQL.
+ * Reconciling at close (#94): what the drawer should hold line by line (closing()'s own arithmetic), SHORT / OVER, the
+ * shift's other payments, the count by denomination, the checks of a close, the BIR readings reading the same cash-up,
+ * the figures, the slip and the list in words.
  */
 require_once __DIR__ . '/TaxesStoreTest.php';
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/cashups/lib/Cashup_rules.php';
 require_once __DIR__ . '/../modules/cashups/lib/Cashup_store.php';
 require_once __DIR__ . '/../modules/cashups/lib/Cashups_list.php';
+require_once __DIR__ . '/../modules/reports/bir/Bir_sales.php';
 
 final class CashupsTest extends TestCase
 {
@@ -22,7 +26,7 @@ final class CashupsTest extends TestCase
     public static function setUpBeforeClass(): void
     {
         \Radiance\Lang::use('en-US');
-        foreach (['common', 'sales', 'cashups', 'rpos_office'] as $file) {
+        foreach (['common', 'sales', 'cashups', 'rpos_office', 'rpos_cashups'] as $file) {
             \Radiance\Lang::load($file);
         }
     }
@@ -177,5 +181,147 @@ final class CashupsTest extends TestCase
         $this->assertSame([], $list([]));
         $this->assertSame([$id], $list([], ['is_deleted' => true]));
         $this->assertNotNull($other);
+    }
+
+    // =========================================================================================================
+    // Reconciling the drawer at close (#94)
+    // =========================================================================================================
+
+    public function test_what_the_drawer_should_hold_line_by_line(): void
+    {
+        $this->day();
+        $this->sale('2026-10-22 16:00:00', 0, 0, [['Withholding Tax', 2000, 0], ['Cash', 8000, 0]]);
+        $this->sale('2026-10-22 16:30:00', 0, 0, [['Gift Card:2', 1000, 0]]);
+        $open = ['open_amount_cash' => 100000, 'transfer_amount_cash' => 20000, 'open_date' => '2026-10-22 09:30:00'];
+        $closing = $this->store->closing($open, '2026-10-22 21:00:00', false);
+        $r = $this->store->reconcile($open, '2026-10-22 21:00:00', false, 160000);
+        // 1,000.00 + (379.50 + 100.00 + 80.00) - 50.00 + 200.00 - 70.00 = 1,639.50
+        $this->assertSame([100000, 20000, 55950, 5000, 7000, 163950], [$r['opening'], $r['transfer'], $r['cash_sales'], $r['cash_refunds'], $r['cash_expenses'], $r['expected']]);
+        $this->assertSame($closing['closed_amount_cash'], $r['expected'], 'closing()\'s own arithmetic (the BIR readings\' too)');
+        $this->assertSame($closing['cash_sales'], $r['cash_sales'] - $r['cash_refunds']);
+        $this->assertSame($r['opening'] + $r['cash_sales'] - $r['cash_refunds'] + $r['transfer'] - $r['cash_expenses'], $r['expected']);
+        $this->assertSame([160000, -3950], [$r['counted'], $r['short_over']], 'SHORT by 39.50');
+        $this->assertSame(1000, $this->store->reconcile($open, '2026-10-22 21:00:00', false, 164950)['short_over'], 'OVER by 10.00');
+        $this->assertNull($this->store->reconcile($open, '2026-10-22 21:00:00', false, null)['short_over'], 'not counted yet');
+        $other = $r['other'];
+        ksort($other);
+        // every other payment as recorded, the gift cards as one line; never Cash
+        $this->assertSame(['Cash Adjustment' => -25, 'Check' => 3000, 'Credit Card' => 7000, 'Debit Card' => 30000, 'Due' => 15000, 'GCash' => 20000, 'Gift Card' => 5000, 'Withholding Tax' => 2000], $other);
+        $this->assertSame(['Cash' => -5000], $this->store->payments('2026-10-22 09:30:00', '2026-10-22 21:00:00', false, [4]), 'the returns alone');
+        $this->assertSame([], $this->store->payments('2026-10-22 09:30:00', '2026-10-22 21:00:00', false, [2]), 'a work order is never in it');
+    }
+
+    public function test_the_count_by_denomination_and_the_close_checks(): void
+    {
+        $this->assertSame([100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 100, 25], Cashup_rules::DENOMINATIONS);
+        $this->assertSame(['1000', '20', '1', '0.25'], array_map([Cashup_rules::class, 'denomination_label'], [100000, 2000, 100, 25]));
+        $this->assertSame(['posted' => false, 'pieces' => [], 'errors' => []], Cashup_rules::denominations([]));
+        $count = Cashup_rules::denominations(['denomination' => ['100000' => '2', '50000' => '', '2000' => ' 3 ', '25' => '6', '100' => '0']]);
+        $this->assertSame(['posted' => true, 'pieces' => [100000 => 2, 2000 => 3, 25 => 6], 'errors' => []], $count);
+        $this->assertSame(206150, Cashup_rules::denominations_total($count['pieces']), '2 x 1000 + 3 x 20 + 6 x 0.25');
+        $bad = Cashup_rules::denominations(['denomination' => ['100000' => 'x', '500' => '-1', '100' => '1.5', '25' => '1000000', '7' => '9']]);
+        $this->assertSame(['denomination_100000', 'denomination_500', 'denomination_100', 'denomination_25'], array_keys($bad['errors']), 'only the shop\'s denominations are read');
+        $this->assertSame('How many ₱1000: type a whole number (0 or more).', str_replace('1000', '₱1000', Office_rules::message($bad['errors']['denomination_100000'])));
+
+        $money = static fn (int $c): string => '₱' . number_format($c / 100, 2);
+        $this->assertSame(['closed_amount_cash' => ['rpos_cashups_count_required', []]], Cashup_rules::close_errors(false, null, 'any', $money), 'closing needs the cash counted');
+        $this->assertSame(['description' => ['rpos_cashups_remark_short', ['₱39.50']]], Cashup_rules::close_errors(true, -3950, '  ', $money));
+        $this->assertSame(['description' => ['rpos_cashups_remark_over', ['₱10.00']]], Cashup_rules::close_errors(true, 1000, '', $money));
+        $this->assertSame('The drawer is short by ₱39.50: write why in Description.', Office_rules::message(Cashup_rules::close_errors(true, -3950, '', $money)['description']));
+        $this->assertSame([], Cashup_rules::close_errors(true, -3950, 'Sukli sa GCash', $money), 'a remark says why');
+        $this->assertSame([], Cashup_rules::close_errors(true, 0, '', $money), 'even: no remark needed');
+    }
+
+    public function test_closing_with_a_count_and_the_readings_still_read_it(): void
+    {
+        rpos_test_live_tables($this->db);
+        $this->day();
+        $id = $this->store->open_for(1, 100000, '2026-10-22 08:00:00');
+        $open = $this->store->cashup($id);
+        $r = $this->store->reconcile($open, '2026-10-22 21:00:00', false, null);
+        // counted: 13 x 100 + 1 x 50 + 5 x 20 = 1,450.00 against what should be there
+        $pieces = [10000 => 13, 5000 => 1, 2000 => 5];
+        $counted = Cashup_rules::denominations_total($pieces);
+        $closing = $this->store->closing($open, '2026-10-22 21:00:00', false);
+        $row = array_intersect_key($closing, $open) + ['closed_amount_cash' => $counted] + $open;
+        $row['closed_amount_cash'] = $counted;
+        $row['closed_amount_total'] = Cashup_rules::total(100000, 0, $counted, $closing['closed_amount_due'], $closing['closed_amount_card'], $closing['closed_amount_check']);
+        $row['description'] = 'Kulang, binilang ulit';
+        unset($row['cashup_id'], $row['open_first_name'], $row['open_last_name'], $row['close_first_name'], $row['close_last_name']);
+        $this->assertSame($id, $this->store->save_counted($id, $row, $pieces, 1, '2026-10-22 21:00:00'));
+        $this->assertFalse(Cashup_store::is_open($this->store->cashup($id)));
+        $this->assertSame(['denominations' => $pieces, 'counted' => 145000, 'employee_id' => 1, 'counted_at' => '2026-10-22 21:00:00'], $this->store->count($id));
+        $this->assertSame('{"10000":13,"5000":1,"2000":5}', (string) $this->db->value('SELECT denominations FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $id]));
+        // null leaves the count, [] removes it (counted as one amount instead)
+        $this->store->save_counted($id, $row, null, 1, '2026-10-22 21:05:00');
+        $this->assertNotNull($this->store->count($id));
+        $this->store->save_counted($id, $row, [], 1, '2026-10-22 21:05:00');
+        $this->assertNull($this->store->count($id));
+
+        // the BIR Z-Reading's drawer lines read the same cash-up: its SHORT/OVER is counted - expected
+        $short_over = $counted - $r['expected'];
+        $drawer = Bir_sales::drawer((new Bir_sales($this->db, ['date_or_time_format' => '', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2']))->cashups('2026-10-22'));
+        $this->assertNotNull($drawer);
+        $this->assertSame([100000, $counted, $short_over], [$drawer['opening'], $drawer['cash'], $drawer['short_over']]);
+        $this->assertSame($short_over, $this->store->reconcile($this->store->cashup($id), '2026-10-22 21:00:00', false, (int) $this->store->cashup($id)['closed_amount_cash'])['short_over']);
+    }
+
+    public function test_the_figures_the_slip_and_the_list_say_it_in_words(): void
+    {
+        \Radiance\Lang::load('rpos_cashups');
+        $figures = ['opening' => 100000, 'transfer' => -5000, 'cash_sales' => 55950, 'cash_refunds' => 5000, 'cash_expenses' => 7000, 'expected' => 138950, 'counted' => 135000, 'short_over' => -3950,
+            'other' => ['GCash' => 20000, 'Withholding Tax' => 2000]];
+        $money = static fn (int $c): string => '₱' . number_format($c / 100, 2);
+        $signed = static fn (int $c): string => ($c > 0 ? '+' : ($c < 0 ? '-' : '')) . $money(abs($c));
+        $text = static fn (string $html): string => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode((string) preg_replace('/<[^>]+>/', ' ', $html))));
+        $html = $this->view('reconcile_figures', ['figures' => $figures, 'money' => $money, 'signed' => $signed]);
+        foreach (['Open Cash ₱1,000.00', '+ Cash sales ₱559.50', '− Cash refunds (returns) ₱50.00', '± In/Out Cash -₱50.00', '− Cash expenses ₱70.00', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00',
+            'SHORT The drawer has ₱39.50 less than it should.', 'GCash ₱200.00', 'Withholding Tax ₱20.00'] as $line) {
+            $this->assertStringContainsString($line, $text($html), $line);
+        }
+        $this->assertStringContainsString('rpos-cashup-verdict rpos-cashup-short', $html);
+        $this->assertStringContainsString('OVER The drawer has ₱10.00 more than it should.', $text($this->view('reconcile_figures', ['figures' => ['counted' => 139950, 'short_over' => 1000] + $figures, 'money' => $money, 'signed' => $signed])));
+        $this->assertStringContainsString('BALANCED The drawer holds exactly what it should.', $text($this->view('reconcile_figures', ['figures' => ['counted' => 138950, 'short_over' => 0] + $figures, 'money' => $money, 'signed' => $signed])));
+        $pending = $this->view('reconcile_figures', ['figures' => ['counted' => null, 'short_over' => null, 'other' => []] + $figures, 'money' => $money, 'signed' => $signed]);
+        $this->assertStringContainsString('Cash counted —', $text($pending));
+        $this->assertStringContainsString('rpos-cashup-pending', $pending);
+        $this->assertStringContainsString('No other payments in this shift.', $text($pending));
+        $this->assertStringContainsString('Fix the Open Date and Close Date', $this->view('reconcile_figures', ['figures' => null, 'money' => $money, 'signed' => $signed]));
+
+        if (!defined('BASE_URL')) {
+            define('BASE_URL', 'http://shop.test/demo/');
+        }
+        if (!defined('APPPATH')) {
+            define('APPPATH', dirname(__DIR__) . '/');
+        }
+        $cashup = ['cashup_id' => 12, 'deleted' => 0, 'description' => 'Sukli <GCash>', 'open_first_name' => 'Ana', 'open_last_name' => 'Reyes', 'close_first_name' => 'Ben', 'close_last_name' => 'Cruz'];
+        $slip = $this->view('slip', ['cashup' => $cashup, 'open' => false, 'figures' => $figures, 'count' => ['denominations' => [100000 => 1, 2000 => 17], 'counted' => 134000, 'employee_id' => 2, 'counted_at' => ''],
+            'paper' => '80', 'shop' => 'Botika', 'address' => 'Pasig', 'opened' => '10/22/2026 08:00:00 AM', 'closed' => '10/22/2026 09:00:00 PM', 'printed' => '10/22/2026 09:01:00 PM',
+            'money' => $money, 'signed' => $signed, 'amount_text' => static fn (int $c): string => number_format($c / 100, 2), 'currency_symbol' => '₱']);
+        $this->assertStringContainsString('@page { size: 80mm auto; margin: 3mm; }', $slip);
+        foreach (['Botika', 'Cash count slip #12', 'Opened By Ana Reyes', 'Closed By Ben Cruz', 'Close Date 10/22/2026 09:00:00 PM', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00', 'SHORT ₱39.50',
+            '₱1000 × 1 1,000.00', '₱20 × 17 340.00', 'Total of the count ₱1,340.00', 'GCash ₱200.00', 'Sukli <GCash>', 'Counted by', 'Checked by', 'Printed 10/22/2026 09:01:00 PM'] as $line) {
+            $this->assertStringContainsString($line, $text($slip), $line);
+        }
+        $this->assertStringContainsString('href="http://shop.test/demo/cashups/slip/12?paper=a4"', $slip, 'the other paper');
+        $a4 = $this->view('slip', ['cashup' => $cashup, 'open' => true, 'figures' => ['counted' => null, 'short_over' => null] + $figures, 'count' => null, 'paper' => 'a4', 'shop' => '', 'address' => '',
+            'opened' => 'x', 'closed' => '', 'printed' => 'y', 'money' => $money, 'signed' => $signed, 'amount_text' => $money, 'currency_symbol' => '₱']);
+        $this->assertStringContainsString('@page { size: A4 portrait; margin: 15mm; }', $a4);
+        $this->assertStringContainsString('Still open: the drawer is not counted yet.', $text($a4));
+        $this->assertStringNotContainsString('Closed By', $text($a4));
+
+        // the list marks each count, and its slip is beside it
+        $controller = (string) file_get_contents(dirname(__DIR__) . '/modules/cashups/Cashups.php');
+        $this->assertStringContainsString("'short_over' => ['title' => \$L('rpos_cashups_short_over')", $controller);
+        $this->assertStringContainsString("rpos_url('cashups/slip/'", $controller);
+    }
+
+    private function view(string $view, array $data): string
+    {
+        extract($data, EXTR_SKIP);
+        ob_start();
+        require dirname(__DIR__) . '/modules/cashups/views/' . $view . '.php';
+
+        return (string) ob_get_clean();
     }
 }

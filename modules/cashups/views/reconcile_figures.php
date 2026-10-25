@@ -1,0 +1,63 @@
+<?php
+/*
+ * What the drawer should hold against what was counted (#94; owner, 2026-10-25: "we need a way to reconcile"), line
+ * by line with Cashup_store::reconcile (closing()'s own arithmetic, so it is the BIR readings' SHORT/OVER too):
+ * Open Cash + cash sales - cash refunds + In/Out Cash - cash expenses = should be in the drawer; the cash counted;
+ * SHORT / OVER in colour and in words; then the shift's other payments by type, as recorded (never in the drawer).
+ * Drawn in the close form (views/reconcile.php) and again by cashups/ajax_cashup_total as the form is typed.
+ * @var array|null $figures Cashup_store::reconcile(), null while the dates do not read
+ * @var callable(int): string $money the amount with the shop's currency
+ * @var callable(int): string $signed the same, with + or - before it
+ */
+?>
+<div class="rpos-cashup-figures" id="rpos-cashup-figures" data-rpos-cashup-figures>
+    <?php if ($figures === null) : ?>
+        <p class="rpos-cashup-pending-note"><?php echo rpos_t('rpos_cashups_dates_first'); ?></p>
+    <?php else : ?>
+        <table class="rpos-cashup-sum">
+            <tbody>
+                <tr><th scope="row"><?php echo rpos_t('cashups_open_amount_cash'); ?></th><td><?php echo rpos_e($money($figures['opening'])); ?></td></tr>
+                <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">+</span> <?php echo rpos_t('rpos_cashups_cash_sales'); ?></th><td><?php echo rpos_e($money($figures['cash_sales'])); ?></td></tr>
+                <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&minus;</span> <?php echo rpos_t('rpos_cashups_cash_refunds'); ?></th><td><?php echo rpos_e($money($figures['cash_refunds'])); ?></td></tr>
+                <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&plusmn;</span> <?php echo rpos_t('cashups_transfer_amount_cash'); ?></th><td><?php echo rpos_e($signed($figures['transfer'])); ?></td></tr>
+                <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&minus;</span> <?php echo rpos_t('rpos_cashups_cash_expenses'); ?></th><td><?php echo rpos_e($money($figures['cash_expenses'])); ?></td></tr>
+                <tr class="rpos-cashup-expected"><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">=</span> <?php echo rpos_t('rpos_cashups_expected'); ?></th><td><?php echo rpos_e($money($figures['expected'])); ?></td></tr>
+                <tr class="rpos-cashup-counted"><th scope="row"><?php echo rpos_t('rpos_cashups_counted'); ?></th><td><?php echo $figures['counted'] === null ? '&mdash;' : rpos_e($money($figures['counted'])); ?></td></tr>
+            </tbody>
+        </table>
+
+        <?php
+        $rpos_so = $figures['short_over'];
+        $rpos_state = $rpos_so === null ? 'pending' : ($rpos_so < 0 ? 'short' : ($rpos_so > 0 ? 'over' : 'even'));
+        ?>
+        <div class="rpos-cashup-verdict rpos-cashup-<?php echo $rpos_state; ?>" role="status" data-rpos-cashup-state="<?php echo $rpos_state; ?>">
+            <?php if ($rpos_state === 'pending') : ?>
+                <span class="rpos-cashup-words"><?php echo rpos_t('rpos_cashups_not_counted'); ?></span>
+            <?php else : ?>
+                <span class="rpos-cashup-badge"><?php echo match ($rpos_state) {
+                    'short' => rpos_t('rpos_cashups_badge_short'),
+                    'over' => rpos_t('rpos_cashups_badge_over'),
+                    default => rpos_t('rpos_cashups_badge_even'),
+                }; ?></span>
+                <span class="rpos-cashup-words"><?php echo match ($rpos_state) {
+                    'short' => rpos_t('rpos_cashups_words_short', $money(abs($rpos_so))),
+                    'over' => rpos_t('rpos_cashups_words_over', $money(abs($rpos_so))),
+                    default => rpos_t('rpos_cashups_words_even'),
+                }; ?></span>
+            <?php endif; ?>
+        </div>
+
+        <div class="rpos-cashup-other">
+            <h5 class="rpos-cashup-other-title"><?php echo rpos_t('rpos_cashups_other_payments'); ?></h5>
+            <?php if ($figures['other'] === []) : ?>
+                <p class="rpos-cashup-other-none"><?php echo rpos_t('rpos_cashups_other_none'); ?></p>
+            <?php else : ?>
+                <ul class="rpos-cashup-other-list">
+                    <?php foreach ($figures['other'] as $rpos_type => $rpos_amount) : ?>
+                        <li><span><?php echo rpos_e((string) $rpos_type); ?></span><span><?php echo rpos_e($money($rpos_amount)); ?></span></li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
+</div>
