@@ -3,7 +3,8 @@
  * One "Today" panel of the Home page (Home::panel), with its title, put in place of its skeleton.
  * $panel: today ($branches, $sales), shop_today ($days: today only, $report_url, $failed?), sales_week ($days, $report_url, $failed?),
  * my_week (the person's own week, #96: $days, $report_url or null), notices ($notices, $total),
- * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), news ($news)
+ * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), operations (#112: $ops: Report_operations_page::figures,
+ * $busiest, $report_url, $failed?), news ($news)
  * The two charts are plain HTML bars (one series each, so no legend: the title names it), each bar's figures in a tip
  * on hover or tap (focus) and in its accessible name; the report the link opens is the table view.
  */
@@ -174,6 +175,69 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <?php if ($panel === 'low_stock') : ?>
     <p class="rpos-home-more"><?php if (!empty($can_order) && $stock['count'] > 0) : ?><a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>"><?php echo rpos_t('rpos_home_start_order'); ?> &rarr;</a> · <?php endif; ?><a href="<?php echo rpos_e(rpos_url('reports/inventory_low')); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
     <?php endif; ?>
+
+<?php elseif ($panel === 'operations') : ?>
+    <?php /* #112: the Operations heatmap's last 90 days in small: the suggested hours, the busiest hour, the week's grid (a link to the report, whose tips and table have every figure) */ ?>
+    <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_operations'); ?> <span class="rpos-home-meta">· <?php echo rpos_t('rpos_home_operations_period'); ?></span></h2>
+    <?php if (!empty($failed)) : ?>
+    <p class="rpos-home-empty"><?php echo rpos_t('rpos_home_panel_failed'); ?></p>
+    <?php elseif ($ops['grid'] === null) : ?>
+    <?php echo $rpos_empty('rpos_home_operations_none'); ?>
+    <?php else : ?>
+    <?php
+    $rpos_grid = $ops['grid'];
+    $rpos_names = Report_operations::weekday_names();
+    // the hours of the clock that had a sale, so the cells are as wide as the tile allows
+    $rpos_active = [];
+    $rpos_max = 0.0;
+    foreach ($rpos_grid['cells'] as $rpos_w => $rpos_row) {
+        foreach ($rpos_row as $rpos_h => $rpos_cell) {
+            if ($rpos_cell['n'] > 0) {
+                $rpos_active[] = $rpos_h;
+                $rpos_max = max($rpos_max, Report_operations::average($rpos_cell, 'count', $rpos_grid['days'][$rpos_w]));
+            }
+        }
+    }
+    $rpos_first = min($rpos_active);
+    $rpos_last = max($rpos_active);
+    ?>
+    <div class="rpos-home-ops">
+        <div class="rpos-home-ops-suggest">
+            <p class="rpos-home-meta"><?php echo rpos_t('rpos_home_operations_suggest'); ?></p>
+            <?php if ($ops['suggestion']['groups'] === []) : ?>
+            <p class="rpos-home-sub"><?php echo rpos_t('rpos_home_operations_few'); ?></p>
+            <?php else : ?>
+            <ul class="rpos-home-ops-hours">
+                <?php foreach ($ops['suggestion']['groups'] as $rpos_group) : ?>
+                <li><span><?php echo rpos_e(Report_operations::days_text($rpos_group['days'])); ?></span><b><?php echo rpos_e(Report_operations::hours_text($rpos_group['open'], $rpos_group['close'])); ?></b></li>
+                <?php endforeach; ?>
+            </ul>
+            <?php endif; ?>
+            <?php if ($busiest !== null && $busiest[0] > 0) : ?>
+            <p class="rpos-home-sub"><?php echo rpos_e(Lang::line('rpos_home_operations_busiest', $rpos_names[$busiest[0]] . ' ' . Report_operations::hour_text($busiest[1]), Report_operations::figure($busiest[2]))); ?></p>
+            <?php endif; ?>
+        </div>
+        <div class="rpos-home-ops-chart">
+            <a class="rpos-home-ops-grid" href="<?php echo rpos_e($report_url); ?>" aria-label="<?php echo rpos_t('rpos_home_operations_grid'); ?>" style="--cols: <?php echo $rpos_last - $rpos_first + 1; ?>">
+                <?php foreach ($rpos_grid['cells'] as $rpos_w => $rpos_row) : ?>
+                <span class="rpos-home-ops-day" aria-hidden="true"><?php echo rpos_e($rpos_names[$rpos_w]); ?></span>
+                <?php for ($rpos_h = $rpos_first; $rpos_h <= $rpos_last; $rpos_h++) : ?>
+                <?php $rpos_avg = Report_operations::average($rpos_row[$rpos_h], 'count', $rpos_grid['days'][$rpos_w]); ?>
+                <span class="rpos-home-ops-cell rpos-home-h<?php echo Report_operations::step($rpos_avg, $rpos_max); ?>" aria-hidden="true" title="<?php echo rpos_e(Lang::line('rpos_home_operations_cell', $rpos_names[$rpos_w], Report_operations::hour_text($rpos_h), Report_operations::figure($rpos_avg))); ?>"></span>
+                <?php endfor; ?>
+                <?php endforeach; ?>
+                <span aria-hidden="true"></span>
+                <?php for ($rpos_h = $rpos_first; $rpos_h <= $rpos_last; $rpos_h++) : ?>
+                <span class="rpos-home-ops-hour" aria-hidden="true"><?php echo ($rpos_h - $rpos_first) % 3 === 0 ? rpos_e(Report_operations::hour_label($rpos_h)) : ''; ?></span>
+                <?php endfor; ?>
+            </a>
+            <p class="rpos-home-ops-legend" aria-hidden="true"><?php echo rpos_t('rpos_home_operations_fewer'); ?>
+                <?php for ($rpos_s = 0; $rpos_s <= Report_operations::STEPS; $rpos_s++) : ?><span class="rpos-home-ops-swatch rpos-home-h<?php echo $rpos_s; ?>"></span><?php endfor; ?>
+                <?php echo rpos_t('rpos_home_operations_more'); ?></p>
+        </div>
+    </div>
+    <?php endif; ?>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_operations_open'); ?> &rarr;</a></p>
 
 <?php else : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('radiance_news_heading'); ?></h2>

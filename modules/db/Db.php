@@ -27,6 +27,9 @@ class Db
         'wal_autocheckpoint = 1000',
     ];
 
+    /** SQLITE_MMAP_MB's largest value (SQLite's own build caps mmap_size at 2 GB) */
+    public const MMAP_MAX_MB = 2047;
+
     /** Bulk writes: rows per transaction, then a pause (ms) that lets a waiting cashier in */
     public const BATCH_ROWS = 200;
     public const BATCH_PAUSE_MS = 20;
@@ -87,6 +90,11 @@ class Db
                     foreach (self::SQLITE_PRAGMAS as $pragma) {
                         $pdo->exec('PRAGMA ' . $pragma);
                     }
+                    // the shop's own choice (#117, its .env SQLITE_MMAP_MB): off unless set to a sensible size
+                    $mmap = self::mmap_bytes($config['mmap_mb'] ?? null);
+                    if ($mmap > 0) {
+                        $pdo->exec('PRAGMA mmap_size = ' . $mmap);
+                    }
                 }
             }
             self::$connections[$this->group] = $pdo;
@@ -94,6 +102,25 @@ class Db
         }
 
         return self::$connections[$this->group];
+    }
+
+    /**
+     * SQLITE_MMAP_MB as bytes for PRAGMA mmap_size (#117): a whole number of MB from 1 to MMAP_MAX_MB; anything else
+     * (unset, empty, 0, negative, a fraction, text, too large) is 0: memory-mapped reads stay off, as they always were.
+     * SQLite reads only the main file through the map (the WAL is read as before) and, if the system refuses the map
+     * (a virtual-memory limit), reads the file the ordinary way: the setting can only change speed, never the data.
+     */
+    public static function mmap_bytes(mixed $mb): int
+    {
+        if (is_int($mb)) {
+            $mb = (string) $mb;
+        }
+        if (!is_string($mb) || !preg_match('/^[0-9]{1,4}$/', trim($mb))) {
+            return 0;
+        }
+        $mb = (int) trim($mb);
+
+        return $mb >= 1 && $mb <= self::MMAP_MAX_MB ? $mb * 1048576 : 0;
     }
 
     /** `sales` for "sales" (a SQLite shop file has no prefix; DB_PREFIX only for a shop still on OSPOS MySQL) */

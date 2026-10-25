@@ -14,4 +14,6 @@ $lang["rpos_people_grant_not_held"] = "You cannot give a permission you do not h
 $lang["rpos_people_not_held_note"] = "Greyed-out boxes are permissions you do not have yourself: you can take them away, not give them.";
 $lang["rpos_people_grant_shop_sales"] = "See the whole shop's sales";
 $lang["rpos_people_grant_shop_sales_help"] = "Without it, this person sees only the sales they rang up themselves: on Home, in Daily Sales, in Reports and on the BIR X-Reading. Give it to the people who check the whole shop's sales.";
+$lang["rpos_people_grant_operations"] = "Operations heatmap";
+$lang["rpos_people_grant_operations_help"] = "Reports > Graphical: when the shop sells, by day of the week and hour, with a suggested opening and closing time (also on Home). It needs See the whole shop's sales too.";
 $lang["rpos_people_password_too_long"] = "Password must be at most %s characters long.";

@@ -12,6 +12,7 @@ $p = $r['page'];
 $d = $r['display'];
 ?>
 <div id="receipt_wrapper" class="rpos-receipt-tablet" style="font-size:<?php echo (int) $r['font_size']; ?>px">
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale printed again says VOID, on the paper (#97) */ ?>
     <div id="receipt_header">
         <?php if ($r['show_company']) : ?>
             <div id="company_name"><?php echo rpos_e($r['company']); ?></div>

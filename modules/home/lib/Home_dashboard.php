@@ -28,12 +28,12 @@ final class Home_dashboard
      * tablet: the figures one cell, the week's chart two by two, the lists one wide and two tall
      */
     public const SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 2], 'my_week' => [2, 2], 'notices' => [1, 2],
-        'low_stock' => [1, 2], 'expiring' => [1, 2], 'top_items' => [1, 2], 'news' => [1, 2]];
+        'low_stock' => [1, 2], 'expiring' => [1, 2], 'top_items' => [1, 2], 'operations' => [2, 1], 'news' => [1, 2]];
     /** On a phone (two columns): the two figures side by side, everything else across */
     public const PHONE_SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 1], 'my_week' => [2, 1], 'notices' => [2, 1],
-        'low_stock' => [2, 1], 'expiring' => [2, 1], 'top_items' => [2, 1], 'news' => [2, 1]];
+        'low_stock' => [2, 1], 'expiring' => [2, 1], 'top_items' => [2, 1], 'operations' => [2, 1], 'news' => [2, 1]];
     /** The order the laptop's four columns are filled in: both figures in the first column, the chart beside them */
-    public const WIDE_ORDER = ['today', 'sales_week', 'my_week', 'notices', 'shop_today', 'low_stock', 'expiring', 'top_items', 'news'];
+    public const WIDE_ORDER = ['today', 'sales_week', 'my_week', 'notices', 'shop_today', 'low_stock', 'expiring', 'top_items', 'operations', 'news'];
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -51,6 +51,8 @@ final class Home_dashboard
      * - notices (their own notices) and news: everyone, as the top bar's Notice;
      * - low_stock, expiring: the Low Inventory report (reports_inventory);
      * - top_items (the week's best sellers, the shop's sales): the Items summary report (reports_items) and the shop's sales.
+     * - operations (when the shop sells and the suggested hours, the last 90 days: #112): the Operations heatmap report
+     *   (reports_operations) and the shop's sales.
      * @param object $db modules/db Db
      * @return list<string> in the page's order
      */
@@ -74,6 +76,9 @@ final class Home_dashboard
         }
         if ($shop && $can('reports_items')) {
             $panels[] = 'top_items';
+        }
+        if ($shop && $can('reports_operations')) {
+            $panels[] = 'operations';
         }
         $panels[] = 'news';
 
@@ -292,7 +297,9 @@ final class Home_dashboard
             . ' JOIN {item_quantities} q ON q.item_id = r.item_id AND q.location_id = r.item_location'
             . ' JOIN {stock_locations} l ON l.location_id = r.item_location'
             . ' WHERE r.expiration IS NOT NULL AND r.expiration BETWEEN :from AND :to'
-            . ' AND i.deleted = 0 AND l.deleted = 0 AND q.quantity > 0';
+            // the window by receivings_items__expiration (migrations/0011); "+": the deleted flags only filter, never
+            // drive (by items__deleted SQLite read every receiving line of every item: 13 ms, now 3 ms)
+            . ' AND +i.deleted = 0 AND +l.deleted = 0 AND q.quantity > 0';
         $group = ' GROUP BY r.item_id, r.item_location, r.expiration';
         $rows = [];
         foreach ($this->db->select('SELECT r.item_id, i.name, r.expiration, q.quantity, l.location_name' . $from . $group

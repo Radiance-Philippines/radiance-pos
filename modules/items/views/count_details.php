@@ -4,7 +4,8 @@
  * location and its quantity now, and every stock move there, newest first, as a timeline by day (#72): the time,
  * who made it (their card on hover, #73), in or out, and the remark; a sale's or a receiving's remark (POS n, RECV n)
  * links to its receipt with a preview, for the people who may open it.
- * $item, $locations, $location_id, $quantity_text, $days and $previews (Item_timeline), $can
+ * $item, $locations, $location_id, $quantity_text, $days and $previews (Item_timeline), $can; $pager: the moves a page
+ * at a time, under the timeline (#119: the lists' own bar, Table_list::pager)
  */
 ?>
 <div id="count_details_wrap" data-rpos-dialog-default="close">
@@ -117,5 +118,6 @@ $rpos_time = static function (string $at): string {
         </ol>
     </div>
     <?php endforeach; ?>
+    <div class="rpos-tl-pager bootstrap-table bootstrap3"><?= $pager ?? '' ?></div>
 </section>
 </div>

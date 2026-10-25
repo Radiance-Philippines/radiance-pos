@@ -64,3 +64,22 @@ $lang["rpos_home_notice_change"] = "Change";
 $lang["rpos_home_notice_location"] = "Location";
 $lang["rpos_home_notice_received_label"] = "Received";
 $lang["rpos_home_notice_item_gone"] = "No longer in Items";
+
+// Update notices are kept for the months set in Settings > General; a notice to picked people is a chat message now
+// (owner, 2026-10-25, #107)
+$lang["rpos_home_notice_update_keep"] = "Update notices are kept for %1 months, then removed. Memos, warnings and system notices stay.";
+$lang["rpos_home_notice_chat_hint"] = "To tell only some people, send them a message in Chat.";
+$lang["rpos_home_notice_use_chat"] = "A notice to people picked by name is no longer made here. Send them a message in Chat.";
+
+// the Home tile of the Operations heatmap (#112)
+$lang["rpos_home_operations"] = "When the shop sells";
+$lang["rpos_home_operations_period"] = "last 90 days";
+$lang["rpos_home_operations_suggest"] = "Suggested hours";
+$lang["rpos_home_operations_none"] = "No sales in the last 90 days.";
+$lang["rpos_home_operations_few"] = "Not enough history yet for suggested hours.";
+$lang["rpos_home_operations_busiest"] = "Busiest: %1, %2 transactions a day on average";
+$lang["rpos_home_operations_fewer"] = "Fewer";
+$lang["rpos_home_operations_more"] = "More";
+$lang["rpos_home_operations_grid"] = "Transactions by day of the week and hour, last 90 days: opens the Operations heatmap";
+$lang["rpos_home_operations_cell"] = "%1 %2: %3 transactions a day on average";
+$lang["rpos_home_operations_open"] = "See the heatmap";

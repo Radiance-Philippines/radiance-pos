@@ -2,6 +2,7 @@
 require_once dirname(__DIR__, 2) . '/sales/Sales_print.php';
 require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_store.php';
 require_once __DIR__ . '/Bir_period.php';
+require_once __DIR__ . '/Bir_days.php';
 
 use Radiance\Money;
 use Radiance\Pos\DiscountBuyer;
@@ -65,6 +66,8 @@ final class Bir_sales
 
     private ?SqliteStore $store = null;
     private Shop $shop;
+    /** The shop's today ('Y-m-d') for what is kept of the closed days (Bir_days); null: the clock's */
+    public ?string $today = null;
 
     /** @param array<string, string> $config the shop's settings */
     public function __construct(private object $db, private array $config)
@@ -528,12 +531,32 @@ final class Bir_sales
 
     /**
      * The history before $from: [accumulated grand total sales (gross, centavos), Z-counter (days with transactions)].
-     * Read in SQL with the same rounding as sales() (each sale's base rounded once, the VAT added on top per sale),
-     * plus the VAT exemption of the VAT-exempt sales among them (SC, PWD, Solo Parent: the sale's record, else the
-     * customer's code now).
+     * The closed days come from what is kept of them (migrations/0020, Bir_days: each day's share, worked out once by
+     * day_figures() and again only when the day changes), the rest from the sales; on a file without those tables (during
+     * a release), or with a sale time Bir_days cannot key by its day, the whole history is read (accumulated_scan()).
+     * The same figures either way, to the centavo (tests/BirDaysTest).
      * @return array{0: int, 1: int}
      */
     public function accumulated(string $from, ?int $location = null): array
+    {
+        if (Bir_days::ready($this->db) && Voids::ready($this->db)) {
+            $kept = (new Bir_days($this->db, $this, $this->today ?? date('Y-m-d')))->accumulated($from, $location);
+            if ($kept !== null) {
+                return $kept;
+            }
+        }
+
+        return $this->accumulated_scan($from, $location);
+    }
+
+    /**
+     * accumulated() read from the whole history: in SQL with the same rounding as sales() (each sale's base rounded once,
+     * the VAT added on top per sale), plus the VAT exemption of the VAT-exempt sales among them (SC, PWD, Solo Parent: the
+     * sale's record, else the customer's code now). What every reading did until #118; the figures day_figures() must
+     * add up to.
+     * @return array{0: int, 1: int}
+     */
+    public function accumulated_scan(string $from, ?int $location = null): array
     {
         $params = ['from' => $from . ' 00:00:00'];
         $where = 's.sale_time < :from AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1)';
@@ -586,6 +609,102 @@ final class Bir_sales
         );
 
         return [$base + $added + $exemption, $z];
+    }
+
+    /**
+     * accumulated_scan()'s figures per day and stock location (the sale's first line's, as there) for the sales whose
+     * sale_time is in [$lo, $hi) and the voids whose voided_at is: the same SQL, grouped by the day (the sale's, or the
+     * void's for a void day) instead of added up. Each sale's base and added VAT are rounded once, as there, so the days'
+     * sums add up to its figures exactly; z is 1 for a day with transactions at that location. Needs migrations/0010
+     * (rpos_voids). Bir_days keeps these for the closed days.
+     * @return array<string, array{day: string, location: int, base: int, added: int, exemption: int, z: int}> keyed "day|location"
+     */
+    public function day_figures(string $lo, string $hi): array
+    {
+        $params = ['lo' => $lo, 'hi' => $hi];
+        $at = '(SELECT i2.item_location FROM {sales_items} i2 WHERE i2.sale_id = s.sale_id ORDER BY i2.line LIMIT 1)';
+        $where = 's.sale_time >= :lo AND s.sale_time < :hi AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1)';
+        $round = static fn (string $x, int $by): string => "CASE WHEN $x >= 0 THEN ($x + " . intdiv($by, 2) . ") / $by ELSE -((" . intdiv($by, 2) . " - $x) / $by) END";
+        $out = [];
+        $add = static function (array $r, string $field, int $value) use (&$out): void {
+            $key = $r['d'] . '|' . (int) $r['loc'];
+            $out[$key] ??= ['day' => (string) $r['d'], 'location' => (int) $r['loc'], 'base' => 0, 'added' => 0, 'exemption' => 0, 'z' => 0];
+            $out[$key][$field] += $value;
+        };
+        // from the range's sales (sales__sale_time) to their lines and taxes: CROSS JOIN keeps that order and "+s.sale_id"
+        // groups without asking for the sales in id order; left to itself SQLite read every sale or line of the file to
+        // find one day's (30 ms a day, 4 ms now)
+        foreach ($this->db->select(
+            'SELECT d, loc, SUM(' . $round('g', 1000) . ') AS v FROM (SELECT substr(s.sale_time, 1, 10) AS d, ' . $at . ' AS loc, SUM(i.quantity_purchased * i.item_unit_price) AS g
+             FROM {sales} s CROSS JOIN {sales_items} i ON i.sale_id = s.sale_id WHERE ' . $where . ' GROUP BY +s.sale_id) GROUP BY d, loc',
+            $params
+        ) as $r) {
+            $add($r, 'base', (int) $r['v']);
+        }
+        foreach ($this->db->select(
+            'SELECT d, loc, SUM(' . $round('a', 100) . ') AS v FROM (SELECT substr(s.sale_time, 1, 10) AS d, ' . $at . ' AS loc, SUM(st.sale_tax_amount) AS a
+             FROM {sales} s CROSS JOIN {sales_taxes} st ON st.sale_id = s.sale_id
+             WHERE ' . $where . ' AND st.tax_rate > 0 AND st.tax_type != 0 AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id) GROUP BY +s.sale_id) GROUP BY d, loc',
+            $params
+        ) as $r) {
+            $add($r, 'added', (int) $r['v']);
+        }
+        $exempt_codes = "'" . implode("', '", DiscountBuyer::VAT_EXEMPT) . "'";
+        $old_rule = "COALESCE(b.code, UPPER(TRIM(c.discount_code))) IN ($exempt_codes) AND NOT EXISTS (SELECT 1 FROM {sales_taxes} st WHERE st.sale_id = s.sale_id)";
+        $exempt = SqliteStore::coverage_ready($this->db)
+            ? "((NOT EXISTS (SELECT 1 FROM {rpos_sale_coverage} cv WHERE cv.sale_id = s.sale_id) AND $old_rule)
+                OR EXISTS (SELECT 1 FROM {rpos_sale_coverage} cv WHERE cv.sale_id = s.sale_id AND cv.vat_exempt = 1))"
+            : $old_rule;
+        foreach ($this->db->select(
+            "SELECT s.sale_id, s.customer_id, substr(s.sale_time, 1, 10) AS d, $at AS loc FROM {sales} s
+             LEFT JOIN {rpos_discount_buyers} b ON b.sale_id = s.sale_id
+             LEFT JOIN {customers} c ON c.person_id = s.customer_id
+             WHERE $where AND $exempt
+               AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)",
+            $params
+        ) as $r) {
+            $add($r, 'exemption', $this->exemption((int) $r['sale_id'], (int) $r['customer_id']));
+        }
+        // a day with transactions at a location: a sale or return there that day, or the newest recorded void of a sale
+        // there, on the day it was voided (accumulated_scan()'s UNION: each day once)
+        foreach ($this->db->select(
+            'SELECT substr(s.sale_time, 1, 10) AS d, ' . $at . ' AS loc FROM {sales} s
+             WHERE s.sale_time >= :lo AND s.sale_time < :hi AND ((s.sale_status = 0 AND s.sale_type IN (0, 1, 4)) OR (s.sale_status = 2 AND s.sale_type IN (0, 1)))
+               AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)
+             UNION SELECT substr(v.voided_at, 1, 10), ' . $at . ' FROM {rpos_voids} v JOIN {sales} s ON s.sale_id = v.sale_id
+             WHERE v.voided_at >= :lo AND v.voided_at < :hi AND v.was_status = 0 AND s.sale_status = 2 AND s.sale_type IN (0, 1)
+               AND v.void_id = (SELECT MAX(w.void_id) FROM {rpos_voids} w WHERE w.sale_id = v.sale_id)
+               AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)',
+            $params
+        ) as $r) {
+            $add($r, 'z', 1);
+        }
+
+        return $out;
+    }
+
+    /**
+     * What the VAT exemptions are worked out from besides the sales themselves (Sales_print::bir and the exempt-sale rule
+     * above): the settings this works with (without the invoice / quote / work order counters, which move with every
+     * sale), the tax codes, categories, jurisdictions and rates, every item's tax category and taxes, every customer's
+     * code, tax code, city and province. Another value and every kept day is worked out again (Bir_days).
+     */
+    public function exemption_inputs(): string
+    {
+        $config = array_filter($this->config, static fn ($key): bool => !str_starts_with((string) $key, 'last_used_'), ARRAY_FILTER_USE_KEY);
+        ksort($config);
+        $parts = [json_encode($config)];
+        foreach (['tax_codes', 'tax_categories', 'tax_jurisdictions', 'tax_rates'] as $table) {
+            $parts[] = json_encode($this->db->select('SELECT * FROM {' . $table . '} ORDER BY rowid'));
+        }
+        $parts[] = (string) $this->db->value("SELECT group_concat(item_id || ':' || COALESCE(tax_category_id, ''), ',') FROM (SELECT item_id, tax_category_id FROM {items} ORDER BY item_id)");
+        $parts[] = (string) $this->db->value("SELECT group_concat(item_id || ':' || name || ':' || percent, ',') FROM (SELECT item_id, name, percent FROM {items_taxes} ORDER BY item_id, name, percent)");
+        $parts[] = (string) $this->db->value(
+            "SELECT group_concat(id, ',') FROM (SELECT c.person_id || ':' || COALESCE(c.discount_code, '') || ':' || COALESCE(c.sales_tax_code_id, '') || ':' || COALESCE(p.city, '') || ':' || COALESCE(p.state, '') AS id
+             FROM {customers} c LEFT JOIN {people} p ON p.person_id = c.person_id ORDER BY c.person_id)"
+        );
+
+        return md5(implode("\n", $parts));
     }
 
     // =========================================================================================================
@@ -646,7 +765,8 @@ final class Bir_sales
         $params = ['from' => $from, 'to' => $to] + ($employee_id !== null ? ['employee' => $employee_id] : []);
         $out = [];
         foreach ($this->db->select($sql, $params) as $c) {
-            $closed = Cashup_store::is_open($c) ? null : (string) ($c['close_date'] ?? '');
+            // a shift (#110) is counted once its closing cash is verified, and is worked out over its own times
+            $closed = $store->still_open($c) ? null : (string) ($c['close_date'] ?? '');
             $expected = $closed !== null && $closed !== '' ? $store->closing($c, $closed, $with_time) : null;
             $out[] = [
                 'id' => (int) $c['cashup_id'],

@@ -68,6 +68,13 @@ interface Store
      */
     public function count_sales(string $what, string $year = ''): int;
 
+    /**
+     * Customer::get_stats()->total: what a customer paid (each payment less its cash refund) over their completed sales
+     * that have item lines; null when there is no such payment. One sum, so a customer with thousands of sales never
+     * costs the register two queries per sale (the register shows it on every change while the customer is on).
+     */
+    public function customer_paid(int $customer_id): ?Num;
+
     /** Insert a row (PHP values; decimals as Num); returns the new auto-increment id (0 if the table has none) */
     public function insert(string $table, array $row): int;
 

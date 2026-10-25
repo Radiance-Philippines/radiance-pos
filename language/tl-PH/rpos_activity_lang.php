@@ -1,0 +1,85 @@
+<?php
+/*
+ * Ang talaan ng gawain, ang audit trail ng shop (owner, 2026-10-25: "every action logged"; #97): ang screen, ang print
+ * at CSV nito, at ang pangalan ng bawat ginawa. Pareho ang mga key at ang ayos sa
+ * language/en-US/rpos_activity_lang.php.
+ */
+
+$lang["rpos_activity_action"] = "Ginawa";
+$lang["rpos_activity_action_activity_exported"] = "Na-export ang talaan ng gawain (CSV)";
+$lang["rpos_activity_action_activity_printed"] = "Na-print ang talaan ng gawain";
+$lang["rpos_activity_action_auth_failed"] = "Tinanggihang pag-sign in";
+$lang["rpos_activity_action_auth_sign_in"] = "Nag-sign in";
+$lang["rpos_activity_action_auth_sign_out"] = "Nag-sign out";
+$lang["rpos_activity_action_cashup_changed"] = "Binago ang cash count";
+$lang["rpos_activity_action_cashup_closed"] = "Isinara ang cash count";
+$lang["rpos_activity_action_cashup_deleted"] = "Binura ang cash count";
+$lang["rpos_activity_action_cashup_opened"] = "Binuksan ang cash count";
+$lang["rpos_activity_action_customer_discount"] = "Binago ang discount code ng customer";
+$lang["rpos_activity_action_employee_deleted"] = "Binura ang tauhan";
+$lang["rpos_activity_action_employee_saved"] = "Na-save ang tauhan o ang mga permiso";
+$lang["rpos_activity_action_item_bulk"] = "Sabay-sabay na binago ang mga item (bulk edit)";
+$lang["rpos_activity_action_item_created"] = "Nagdagdag ng item";
+$lang["rpos_activity_action_item_deleted"] = "Binura ang mga item";
+$lang["rpos_activity_action_item_import"] = "In-import ang mga item (CSV)";
+$lang["rpos_activity_action_item_price"] = "Binago ang presyo o puhunan ng item";
+$lang["rpos_activity_action_item_stock"] = "Na-update ang stock (Imbentaryo)";
+$lang["rpos_activity_action_machine_device_cleared"] = "BIR machine: itinigil sa device";
+$lang["rpos_activity_action_machine_device_set"] = "BIR machine: ginamit sa device na ito";
+$lang["rpos_activity_action_machine_removed"] = "Inalis ang BIR machine";
+$lang["rpos_activity_action_machine_saved"] = "Na-save ang BIR machine";
+$lang["rpos_activity_action_receiving_changed"] = "Binago ang receiving";
+$lang["rpos_activity_action_receiving_completed"] = "Natapos ang receiving";
+$lang["rpos_activity_action_receiving_deleted"] = "Binura ang receiving";
+$lang["rpos_activity_action_report_exported"] = "Na-export ang BIR form (CSV)";
+$lang["rpos_activity_action_sale_canceled"] = "Kinansela ang naka-suspend na benta, quote o work order";
+$lang["rpos_activity_action_sale_completed"] = "Natapos ang benta";
+$lang["rpos_activity_action_sale_edited"] = "Binago ang naka-suspend na benta";
+$lang["rpos_activity_action_sale_note"] = "Nagdagdag ng tala sa benta";
+$lang["rpos_activity_action_sale_quote"] = "Na-save ang quote";
+$lang["rpos_activity_action_sale_refused"] = "Tinanggihang pagbago ng natapos na benta";
+$lang["rpos_activity_action_sale_returned"] = "Natapos ang return";
+$lang["rpos_activity_action_sale_status"] = "Binago ang status ng benta";
+$lang["rpos_activity_action_sale_suspended"] = "Sinuspinde ang benta";
+$lang["rpos_activity_action_sale_void_printed"] = "Na-print ang VOID slip";
+$lang["rpos_activity_action_sale_voided"] = "Na-void ang benta";
+$lang["rpos_activity_action_sale_work_order"] = "Na-save ang work order";
+$lang["rpos_activity_action_settings_locations"] = "Binago ang mga lokasyon";
+$lang["rpos_activity_action_settings_saved"] = "Na-save ang mga setting";
+$lang["rpos_activity_action_setup_skipped"] = "Nilaktawan ang setup";
+$lang["rpos_activity_action_setup_step"] = "Na-save ang hakbang ng setup";
+$lang["rpos_activity_action_shop_mode"] = "Mode ng shop mula sa Radiance";
+$lang["rpos_activity_action_z_closed"] = "Isinara ang Z-Reading (sarado ang araw)";
+$lang["rpos_activity_at"] = "Kailan";
+$lang["rpos_activity_back"] = "Bumalik sa talaan ng gawain";
+$lang["rpos_activity_device"] = "Gamit na device";
+$lang["rpos_activity_filter_group"] = "Lahat ng ginawa";
+$lang["rpos_activity_filter_person"] = "Lahat ng tao";
+$lang["rpos_activity_group_activity"] = "Ang talaan ng gawain mismo";
+$lang["rpos_activity_group_auth"] = "Pag-sign in at pag-sign out";
+$lang["rpos_activity_group_cashup"] = "Mga cash count";
+$lang["rpos_activity_group_customer"] = "Mga customer";
+$lang["rpos_activity_group_employee"] = "Mga tauhan at permiso";
+$lang["rpos_activity_group_item"] = "Mga item, presyo at stock";
+$lang["rpos_activity_group_machine"] = "Mga BIR machine";
+$lang["rpos_activity_group_receiving"] = "Mga receiving";
+$lang["rpos_activity_group_report"] = "Mga na-export na BIR form";
+$lang["rpos_activity_group_sale"] = "Benta, void at return";
+$lang["rpos_activity_group_settings"] = "Mga setting";
+$lang["rpos_activity_group_setup"] = "Setup ng shop";
+$lang["rpos_activity_group_shop"] = "Mode ng shop";
+$lang["rpos_activity_group_z"] = "Mga Z-Reading (pagsara ng araw)";
+$lang["rpos_activity_ip"] = "IP address ng kumonekta";
+$lang["rpos_activity_kept"] = "Walang mababago o maaalis dito, at walang binubura kailanman: itinatago ang talaan habambuhay (hinihingi ng BIR na hindi bababa sa 10 taon).";
+$lang["rpos_activity_lead"] = "Bawat ginawa sa shop na ito, ayon sa pagkakasunod: sino, kailan, ano, sa aling talaan, mula sa aling address at device.";
+$lang["rpos_activity_more"] = "Ang pinakabagong %1 lang ang narito: pumili ng mas kaunting araw para makita ang iba.";
+$lang["rpos_activity_nobody"] = "Walang naka-sign in";
+$lang["rpos_activity_none"] = "Walang ginawa na tugma sa mga petsa at filter na ito.";
+$lang["rpos_activity_not_ready"] = "Wala pang talaan ng gawain ang file ng shop na ito: idadagdag ito sa susunod na update.";
+$lang["rpos_activity_person"] = "Sino";
+$lang["rpos_activity_print"] = "I-print";
+$lang["rpos_activity_print_count"] = "%1 na linya.";
+$lang["rpos_activity_record"] = "Talaan";
+$lang["rpos_activity_refused"] = "Para sa mga manager ng shop ang talaan ng gawain (ang permiso sa Settings).";
+$lang["rpos_activity_summary"] = "Detalye";
+$lang["rpos_activity_title"] = "Talaan ng gawain";

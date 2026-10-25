@@ -40,6 +40,7 @@ $discard = !$is_invoice && $r['animate'];
         <?php endif; ?>
     </div>
 
+    <?php require __DIR__ . '/void_mark.php'; /* a voided sale says VOID (#97) */ ?>
     <?php require __DIR__ . '/document_page.php'; ?>
 </div>
 

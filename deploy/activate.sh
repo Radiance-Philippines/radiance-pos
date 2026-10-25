@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run ON the host after a release is unpacked into ~/radiance-pos/core/releases/<release>: point a release line at
 # it, migrate and check every shop on that line, and go back to the line's previous release if one does not answer.
-#   deploy/activate.sh <release> [current|canary]
+#   deploy/activate.sh <release> [current|canary] [--while-open]
 # Two lines, as RadOSPOS (C-067): core/canary (demo) gets a release first, core/current (every paying shop) after it
 # passed there. A shop's line is the core/<line> its folder's index.php requires (deploy/tenant.sh channel). Keeps
 # the 3 newest releases and the ones either line points at.
@@ -23,8 +23,27 @@ for index in "$HOME"/domains/*/public_html/*/index.php; do
 	folders+=("$index")
 done
 failed=0
-# their shop files get the release's migrations first (additive, one transaction each; tools/migrate.php)
 PHP=${PHP:-/opt/alt/php85/usr/bin/php}
+# the paying shops' line moves only while every shop on it is closed (#116; owner, 2026-10-25: "moving forward normal
+# release === kapag sarado lang ang tindahan."): tools/shop-open.php reads each shop file (a sale in the last 30
+# minutes, a cash count shift open, someone with the POS open, its usual hours) and nothing is migrated or switched
+# while one is open. --while-open only on the owner's word for that release (an urgent fix).
+if [ "$channel" = current ] && [ "${3:-}" != --while-open ]; then
+	open=()
+	for index in ${folders[@]+"${folders[@]}"}; do
+		tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
+		[ -f "$tenant/pos.sqlite" ] || continue
+		state=$("$PHP" "$RELEASES/$release/tools/shop-open.php" "$tenant/pos.sqlite" 2>&1) && continue
+		open+=("$(basename "$tenant"): $state")
+	done
+	if [ ${#open[@]} -gt 0 ]; then
+		printf '%s\n' "${open[@]}" >&2
+		echo "not now: ${#open[@]} of ${#folders[@]} shops are open; core/$channel stays on ${previous:-nothing}" >&2
+		exit 1
+	fi
+	echo "every shop on core/$channel is closed"
+fi
+# their shop files get the release's migrations first (additive, one transaction each; tools/migrate.php)
 for index in ${folders[@]+"${folders[@]}"}; do
 	tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
 	db=$tenant/pos.sqlite

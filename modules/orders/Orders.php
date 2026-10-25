@@ -199,7 +199,7 @@ class Orders extends Trongate
     {
         $this->open();
         $settings = $this->suggest_settings($_GET);
-        $this->page('low_stock', Lang::line('rpos_orders_low_stock_title'), $this->suggest_data($settings) + [
+        $this->page('low_stock', Lang::line('rpos_orders_low_stock_title'), $this->suggest_data($settings, $_GET) + [
             'locations' => $this->locations,
             'windows' => array_combine(array_map('strval', Order_rules::WINDOWS), array_map(static fn (int $d): string => Lang::line('rpos_orders_window_days', (string) $d), Order_rules::WINDOWS)),
             'supplier_choices' => ['' => Lang::line('rpos_orders_each_supplier')] + array_map('strval', (new Order_suggest($this->db))->live_suppliers()),
@@ -210,7 +210,7 @@ class Orders extends Trongate
     public function low_stock_rows(): void
     {
         $this->open();
-        echo $this->render('low_stock_rows', $this->suggest_data($this->suggest_settings($_GET)));
+        echo $this->render('low_stock_rows', $this->suggest_data($this->suggest_settings($_GET), $_GET));
     }
 
     /**
@@ -312,9 +312,10 @@ class Orders extends Trongate
     /**
      * The Low stock lines for the view, in groups: one per supplier (each item's own; those without one last, to give
      * a supplier), or one group for the supplier chosen, its own items ticked first, then the ones without a supplier
-     * (ticked), then other suppliers' (not ticked)
+     * (ticked), then other suppliers' (not ticked). A page at a time (owner, 2026-10-25: "sge", #119): the same lines
+     * in the same order, the page's ($page: offset, limit; the shop's lines per page) under their groups' headings.
      */
-    private function suggest_data(array $settings): array
+    private function suggest_data(array $settings, array $page = []): array
     {
         $rows = $this->suggest_rows($settings);
         $live = (new Order_suggest($this->db))->live_suppliers();
@@ -349,13 +350,30 @@ class Orders extends Trongate
         }
         foreach ($groups as &$group) {
             usort($group['lines'], static fn (array $a, array $b): int => $a['rank'] <=> $b['rank']);
+        }
+        unset($group);
+        // the page: the lines in that order, offset .. offset + limit, each under its group (a group the page cuts shows
+        // the page's part of it and its total)
+        $state = Table_query::clamp([
+            'limit' => Table_query::limit($page['limit'] ?? null, (int) AppConfig::get('lines_per_page', '25')),
+            'offset' => max(0, (int) (is_scalar($page['offset'] ?? null) ? $page['offset'] : 0)),
+            'page' => 1,
+        ], count($rows));
+        $suppliers_all = count(array_filter($groups, static fn (array $g): bool => $g['supplier_id'] > 0));
+        $paged = Order_suggest::page(array_values($groups), (int) $state['offset'], (int) $state['limit']);
+        foreach ($paged as &$group) {
             $group['total'] = $show_prices ? $display->currency(Num::scaled($group['total'], 2)) : '';
         }
         unset($group);
+        $pager = Table_list::pager($state, count($rows), static fn (int $offset, string $limit = ''): string => ' href="#" hx-get="' . rpos_e(rpos_url('orders/low_stock_rows')) . '"'
+            . ' hx-include="#rpos-suggest-settings" hx-target="#rpos-suggest-rows" hx-swap="innerHTML" hx-indicator="#rpos-suggest-rows"'
+            . ' hx-vals="' . rpos_e((string) json_encode(['offset' => (string) $offset, 'limit' => $limit !== '' ? $limit : (string) $state['limit']])) . '"');
 
         return [
             'settings' => $settings,
-            'groups' => array_values($groups),
+            'groups' => $paged,
+            'supplier_count' => $suppliers_all,
+            'pager' => $pager,
             'count' => count($rows),
             'show_prices' => $show_prices,
             'suppliers' => $live,

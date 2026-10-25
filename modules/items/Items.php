@@ -1,10 +1,13 @@
 <?php
+require_once dirname(__DIR__) . '/table/Table_query.php';
+require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once __DIR__ . '/Item_timeline.php';
 require_once __DIR__ . '/Item_rules.php';
 require_once __DIR__ . '/Items_list.php';
 require_once __DIR__ . '/Item_store.php';
 require_once __DIR__ . '/Item_import.php';
 require_once __DIR__ . '/Item_coverage.php';
+require_once __DIR__ . '/Vat_exempt_store.php';
 
 /**
  * Items (RadOSPOS controllers/Items.php, models/Item.php, views/items/*): the list, the item form, deleting, the
@@ -25,11 +28,18 @@ require_once __DIR__ . '/Item_coverage.php';
  *   GET  items/pic/{file}, items/pic_thumb/{file}   an item's picture, and its list thumbnail
  *   GET  items/categories          the categories and which special discounts cover them (#99, Item_coverage)
  *   POST items/save_category       one category's mark for a code, or for every code (HTMX: its row again)
+ *   VAT-exempt by law (#101, Vat_exempt_store): GET items/vat_exempt/{id} the question, GET items/vat_exempt_notice/{id}
+ *   the notice again, POST items/vat_exempt_save/{id} the change, POST items/vat_exempt_dismiss/{id} "Not this one",
+ *   POST items/vat_exempt_restore/{id} the suggestion back, GET items/vat_exempt_bulk + POST items/vat_exempt_bulk_save
+ *   the ticked items (or all suggestions)
  */
 class Items extends Trongate
 {
     private ?Db $db = null;
     private int $person_id = 0;
+    private ?Vat_exempt_store $vat = null;
+    /** @var array<string, string>|null */
+    private ?array $shop_settings = null;
 
     /** Session key of the stock location the list shows (Item_lib::get_item_location) */
     private const LOCATION_KEY = 'rpos_item_location';
@@ -338,13 +348,20 @@ class Items extends Trongate
         $this->open();
         $item = $this->found_item();
         $data = $this->stock_data($item, is_scalar($_GET['stock_location'] ?? null) ? (int) $_GET['stock_location'] : null);
-        $data['rows'] = $this->db()->select(
-            'SELECT i.trans_date, i.trans_inventory, i.trans_comment, i.trans_user, p.first_name, p.last_name
-             FROM {inventory} i LEFT JOIN {people} p ON p.person_id = i.trans_user
-             WHERE i.trans_items = :id AND i.trans_location = :loc
-             ORDER BY i.trans_date DESC, i.trans_id DESC',
-            ['id' => (int) $item['item_id'], 'loc' => $data['location_id']]
-        );
+        // the moves a page at a time (owner, 2026-10-25: "sge", #119), newest first as before, the shop's lines per page or
+        // the size picked: a busy item's card no longer draws every move it ever had
+        $params = ['id' => (int) $item['item_id'], 'loc' => $data['location_id']];
+        $total = $this->store()->moves_count($params['id'], $params['loc']);
+        $state = Table_query::clamp([
+            'limit' => Table_query::limit($_GET['limit'] ?? null, (int) \Radiance\AppConfig::get('lines_per_page', '25')),
+            'offset' => max(0, (int) (is_scalar($_GET['offset'] ?? null) ? $_GET['offset'] : 0)),
+            'page' => 1,
+        ], $total);
+        $data['rows'] = $this->store()->moves($params['id'], $params['loc'], (int) $state['limit'], (int) $state['offset']);
+        $url = rpos_url('items/count_details/' . (int) $item['item_id']);
+        $data['pager'] = Table_list::pager($state, $total, static fn (int $offset, string $limit = ''): string => ' href="#" hx-get="'
+            . rpos_e($url . '?' . http_build_query(['stock_location' => $params['loc'], 'offset' => $offset, 'limit' => $limit !== '' ? $limit : (string) $state['limit']]))
+            . '" hx-target="#rpos-dialog-message" hx-swap="innerHTML" hx-indicator="#rpos-dialog"');
         // a timeline by day, the sale or receiving a move came from linked with its preview (#72), for who may open it
         $data['days'] = Item_timeline::days($data['rows']);
         $data['can'] = ['sale' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'sales'),
@@ -414,6 +431,225 @@ class Items extends Trongate
         $this->send_picture(true);
     }
 
+    // ------------------------------------------------------------------ VAT-exempt by law (#101)
+
+    /** GET items/vat_exempt/{id}: the one question after "Make it VAT-exempt" (keep the price, or lower it) */
+    public function vat_exempt(): void
+    {
+        $this->open_vat_exempt();
+        echo $this->vat_exempt_section($this->found_item(), 'ask');
+    }
+
+    /** GET items/vat_exempt_notice/{id}: the notice again (the question's Cancel) */
+    public function vat_exempt_notice(): void
+    {
+        $this->open_vat_exempt();
+        echo $this->vat_exempt_section($this->found_item());
+    }
+
+    /**
+     * POST items/vat_exempt_save/{id}: the change with the price chosen (Vat_exempt_store::apply); the item form comes
+     * back read again, so its tax and price show what is stored now
+     */
+    public function vat_exempt_save(): void
+    {
+        $this->open_vat_exempt(true);
+        $item = $this->found_item();
+        $choice = is_string($_POST['vat_exempt_price'] ?? null) ? $_POST['vat_exempt_price'] : '';
+        if (!in_array($choice, [Vat_exempt_store::KEEP, Vat_exempt_store::LOWER], true)) {
+            header('HX-Retarget: #rpos_vat_exempt');
+            echo $this->vat_exempt_section($item, 'ask', 'rpos_vat_exempt_choose');
+
+            return;
+        }
+        try {
+            $result = $this->vat()->apply([(int) $item['item_id']], $choice);
+        } catch (Vat_exempt_refusal $e) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line($e->key, Vat_exempt_store::CATEGORY)]]);
+            header('HX-Reswap: none');
+
+            return;
+        } catch (Throwable $e) {
+            error_log('radiance-pos items/vat_exempt_save: ' . $e->getMessage());
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('items_error_adding_updating') . ' ' . $item['name']]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        if ($result['done'] === []) {
+            // no longer a suggestion (changed meanwhile): nothing was changed, the notice says what is true now
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_vat_exempt_not_suggestion')]]);
+            header('HX-Retarget: #rpos_vat_exempt');
+            echo $this->vat_exempt_section($this->store()->item((int) $item['item_id']) ?? $item) ?: '<section id="rpos_vat_exempt" hidden></section>';
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_vat_exempt_done', (string) $item['name'])],
+            'rpos-table-refresh' => ['table' => 'items', 'highlight' => (string) $item['item_id']],
+        ]);
+        echo $this->form($this->store()->item((int) $item['item_id']), null, []);
+    }
+
+    /** POST items/vat_exempt_dismiss/{id}: "Not this one" (kept; the chip stops) */
+    public function vat_exempt_dismiss(): void
+    {
+        $this->open_vat_exempt(true);
+        $item = $this->found_item();
+        $this->vat()->dismiss((int) $item['item_id']);
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_vat_exempt_dismissed_toast', (string) $item['name'])],
+            'rpos-table-refresh' => ['table' => 'items', 'highlight' => (string) $item['item_id']],
+        ]);
+        echo $this->vat_exempt_section($item);
+    }
+
+    /** POST items/vat_exempt_restore/{id}: the suggestion back after "Not this one" */
+    public function vat_exempt_restore(): void
+    {
+        $this->open_vat_exempt(true);
+        $item = $this->found_item();
+        $this->vat()->restore((int) $item['item_id']);
+        $this->trigger(['rpos-table-refresh' => ['table' => 'items', 'highlight' => (string) $item['item_id']]]);
+        echo $this->vat_exempt_section($item);
+    }
+
+    /** GET items/vat_exempt_bulk?ids[]=…: the ticked items that are suggestions, and the one question for them all */
+    public function vat_exempt_bulk(): void
+    {
+        $this->open_vat_exempt();
+        echo $this->vat_exempt_bulk_form($this->posted_ids($_GET), '', false, []);
+    }
+
+    /** POST items/vat_exempt_bulk_save: the change on the ticked suggestions (or every suggestion of the shop) */
+    public function vat_exempt_bulk_save(): void
+    {
+        $this->open_vat_exempt(true);
+        $ids = $this->posted_ids($_POST);
+        $all = ($_POST['vat_exempt_all'] ?? '') === '1';
+        $choice = is_string($_POST['vat_exempt_price'] ?? null) ? $_POST['vat_exempt_price'] : '';
+        if (!in_array($choice, [Vat_exempt_store::KEEP, Vat_exempt_store::LOWER], true)) {
+            echo $this->vat_exempt_bulk_form($ids, '', $all, ['rpos_vat_exempt_choose']);
+
+            return;
+        }
+        $targets = $all ? array_keys($this->vat()->all()) : $ids;
+        try {
+            $result = $targets === [] ? ['done' => [], 'skipped' => []] : $this->vat()->apply($targets, $choice);
+        } catch (Vat_exempt_refusal $e) {
+            echo $this->vat_exempt_bulk_form($ids, $choice, $all, [$e->key]);
+
+            return;
+        } catch (Throwable $e) {
+            error_log('radiance-pos items/vat_exempt_bulk_save: ' . $e->getMessage());
+            echo $this->vat_exempt_bulk_form($ids, $choice, $all, ['items_error_updating_multiple']);
+
+            return;
+        }
+        if ($result['done'] === []) {
+            echo $this->vat_exempt_bulk_form($ids, $choice, $all, ['rpos_vat_exempt_bulk_none']);
+
+            return;
+        }
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_vat_exempt_bulk_done', (string) count($result['done']))],
+            'rpos-table-refresh' => ['table' => 'items', 'highlight' => implode(':', array_column($result['done'], 'item_id'))],
+            'rpos-dialog-close' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /** open() for the VAT-exempt addresses, which exist only where the shop gets the suggestions (else 404) */
+    private function open_vat_exempt(bool $write = false): void
+    {
+        $this->open($write);
+        if (!Vat_exempt_store::enabled($this->shop_config())) {
+            http_response_code(404);
+            exit;
+        }
+    }
+
+    /**
+     * The item dialog's notice (views/vat_exempt_notice.php) for the stored $item: '' when the shop gets no suggestions
+     * or the item is none of suggested / dismissed / made exempt; $mode 'ask' draws the question
+     */
+    private function vat_exempt_section(array $item, string $mode = '', string $error = ''): string
+    {
+        $vat = $this->vat();
+        if (!Vat_exempt_store::enabled($this->shop_config())) {
+            return '';
+        }
+        $id = (int) $item['item_id'];
+        $state = $vat->states([$id])[$id] ?? null;
+        $match = $vat->suggestion($item);
+        if ($match !== null) {
+            $mode = $mode === 'ask' ? 'ask' : 'suggest';
+        } elseif (($match = $vat->dismissed_match($item)) !== null) {
+            $mode = 'dismissed';
+        } elseif ($state !== null && $state['state'] === Vat_exempt_store::EXEMPTED && !$vat->charged($item)) {
+            $mode = 'exempted';
+        } else {
+            return '';
+        }
+        $who = '';
+        if ($state !== null && (int) $state['person_id'] > 0) {
+            $person = $this->db()->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => (int) $state['person_id']]);
+            $who = $person !== null ? trim($person['first_name'] . ' ' . $person['last_name']) : '';
+        }
+
+        return $this->render('vat_exempt_notice', [
+            'mode' => $mode,
+            'item' => $item,
+            'match' => $match,
+            'prices' => $match !== null ? $vat->prices($item) : ['price' => (int) $item['unit_price'], 'inside' => 0, 'on_top' => 0, 'lower' => (int) $item['unit_price']],
+            'state' => $state,
+            'who' => $who !== '' ? $who : '-',
+            'destination' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
+            'category' => Vat_exempt_store::CATEGORY,
+            'can_change' => !Guard::linked(),
+            'error' => $error,
+            'list' => Vat_exempt::list(),
+        ]);
+    }
+
+    /** The bulk dialog (views/vat_exempt_bulk.php) for the ticked $ids */
+    private function vat_exempt_bulk_form(array $ids, string $choice, bool $all, array $errors): string
+    {
+        $vat = $this->vat();
+        $items = $ids === [] ? [] : $this->db()->select('SELECT item_id, name, description, tax_category_id, unit_price FROM {items} WHERE deleted = 0 AND item_id IN (' . implode(',', array_map('intval', $ids)) . ') ORDER BY name, item_id');
+        $suggested = $vat->suggestions($items);
+        $rows = [];
+        foreach ($items as $item) {
+            if (isset($suggested[(int) $item['item_id']])) {
+                $rows[] = ['item' => $item, 'match' => $suggested[(int) $item['item_id']], 'prices' => $vat->prices($item)];
+            }
+        }
+
+        return $this->render('vat_exempt_bulk', [
+            'rows' => $rows,
+            'ids' => $ids,
+            'skipped' => count($ids) - count($rows),
+            'all_count' => count($vat->all()),
+            'choice' => $choice,
+            'all' => $all,
+            'errors' => $errors,
+            'destination' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
+            'category' => Vat_exempt_store::CATEGORY,
+        ]);
+    }
+
+    /** The VAT-exempt suggestions of this shop (one per request) */
+    private function vat(): Vat_exempt_store
+    {
+        return $this->vat ??= new Vat_exempt_store($this->db(), $this->shop_config(), $this->person_id);
+    }
+
+    /** Every setting of the shop, as the money engine reads them */
+    private function shop_config(): array
+    {
+        return $this->shop_settings ??= (new \Radiance\Pos\SqliteStore($this->db()))->config();
+    }
+
     // ------------------------------------------------------------------ the list
 
     /** The list for a request's filters (Items::search) */
@@ -425,7 +661,10 @@ class Items extends Trongate
         if (isset($get['stock_location']) && $filters['location_id'] !== $default) {
             $_SESSION[self::LOCATION_KEY] = $filters['location_id']; // Item_lib::set_item_location
         }
-        $query = $this->table->query(Items_list::spec($filters, $this->shown_definitions(), Items_list::strftime_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y'))));
+        // "Suggested VAT-exempt" (#101): the shop's suggestions, worked out in PHP from the FDA's list
+        $vat_exempt = Vat_exempt_store::enabled($this->shop_config());
+        $vat_ids = $vat_exempt && $filters['vat_exempt'] ? array_keys($this->vat()->all()) : null;
+        $query = $this->table->query(Items_list::spec($filters, $this->shown_definitions(), Items_list::strftime_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y')), $vat_ids));
         $destination_tax = \Radiance\AppConfig::enabled('use_destination_based_tax');
         $multi_pack = \Radiance\AppConfig::get('multi_pack_enabled') === '1';
         \Radiance\Lang::load('rpos_chat');
@@ -448,13 +687,31 @@ class Items extends Trongate
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '10'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('items_no_items_to_display'),
-            'prepare' => $destination_tax ? null : fn (array $rows): array => $this->with_tax_percents($rows),
+            'prepare' => function (array $rows) use ($destination_tax, $vat_exempt): array {
+                $rows = $destination_tax ? $rows : $this->with_tax_percents($rows);
+                if ($vat_exempt) {
+                    // the chip "VAT-exempt by law?" on this page's suggestions (#101)
+                    try {
+                        $suggested = $this->vat()->suggestions($rows);
+                    } catch (Throwable $e) {
+                        error_log('radiance-pos items vat_exempt: ' . $e->getMessage()); // never the list's fault
+                        $suggested = [];
+                    }
+                    foreach ($rows as &$row) {
+                        $row['vat_suggest'] = isset($suggested[(int) $row['item_id']]);
+                    }
+                    unset($row);
+                }
+
+                return $rows;
+            },
             'columns' => [
                 'items.item_id' => ['title' => $L('common_id'), 'field' => 'item_id'],
                 'item_number' => ['title' => $L('items_item_number')],
                 'name' => [
                     'title' => $L('items_name'),
-                    'value' => static fn (array $r): string => rpos_e($multi_pack ? $r['name'] . Item_rules::NAME_SEPARATOR . $r['pack_name'] : (string) $r['name']),
+                    'value' => static fn (array $r): string => rpos_e($multi_pack ? $r['name'] . Item_rules::NAME_SEPARATOR . $r['pack_name'] : (string) $r['name'])
+                        . (!empty($r['vat_suggest']) ? ' <span class="rpos-vatx-chip rpos-export-skip" title="' . rpos_t('rpos_vat_exempt_chip_title') . '">' . rpos_t('rpos_vat_exempt_chip') . '</span>' : ''),
                 ],
                 'category' => ['title' => $L('items_category')],
                 'cost_price' => ['title' => $L('items_cost_price')] + $money('cost_price'),
@@ -501,6 +758,7 @@ class Items extends Trongate
 
         return $this->render('toolbar', [
             'filters' => $filters,
+            'vat_exempt' => Vat_exempt_store::enabled($this->shop_config()),
             'locations' => $locations,
             'ranges' => Items_list::date_ranges($today, (int) \Radiance\AppConfig::get('financial_year', '1')),
             'date_format' => \Radiance\AppConfig::get('dateformat', 'm/d/Y'),
@@ -663,6 +921,7 @@ class Items extends Trongate
             'picture_size' => $found !== null ? $this->picture_size($found) : null,
             'attributes_html' => $this->attributes_block($item_id, $attributes, -1, $errors),
             'coverage_html' => $this->coverage_block($item, $posted),
+            'vat_exempt_html' => $item !== null ? $this->vat_exempt_section($item) : '',
         ]);
     }
 
@@ -1059,7 +1318,7 @@ class Items extends Trongate
      */
     private function open(bool $write = false): void
     {
-        foreach (['items', 'bootstrap_tables', 'datepicker', 'reports', 'taxes', 'attributes', 'error', 'rpos_items', 'rpos_table'] as $file) {
+        foreach (['items', 'bootstrap_tables', 'datepicker', 'reports', 'taxes', 'attributes', 'error', 'rpos_items', 'rpos_table', 'rpos_vat_exempt'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);

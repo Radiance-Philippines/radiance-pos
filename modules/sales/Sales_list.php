@@ -155,7 +155,8 @@ final class Sales_list
         $due = "($price_e4 + COALESCE(sales_list.sales_tax_e4, 0) + COALESCE(sales_list.adjustment, 0) * sales_list.line_count * 100)";
         $amount = "(p.payment_amount - p.cash_refund)";
         $payment_text = "p.payment_type || ' ' || (CASE WHEN $amount < 0 THEN '-' ELSE '' END) || (abs($amount) / 100) || '.' || printf('%02d', abs($amount) % 100)";
-        $from = '(SELECT s.sale_id, s.sale_time, s.invoice_number, s.quote_number, s.sale_status, s.customer_id, s.employee_id,'
+        // the list's rows for the sales of a range: each sale's lines, added taxes and payments summed (li, tx, pay)
+        $rows_from = static fn (string $range): string => '(SELECT s.sale_id, s.sale_time, s.invoice_number, s.quote_number, s.sale_status, s.customer_id, s.employee_id,'
             . " cp.first_name, cp.last_name, cp.first_name || ' ' || cp.last_name AS customer_name, c.company_name,"
             . ' li.line_count, li.items_purchased, li.price_e5, tx.sales_tax_e4, pay.paid, pay.adjustment, pay.payment_type'
             . ' FROM {sales} s'
@@ -171,6 +172,7 @@ final class Sales_list
             . ' LEFT JOIN {people} cp ON cp.person_id = s.customer_id'
             . ' LEFT JOIN {customers} c ON c.person_id = s.customer_id'
             . " $range) sales_list";
+        $from = $rows_from($range);
         $where = [];
         $search = self::SEARCH;
         if ($filters['receipt'] !== null) {
@@ -181,14 +183,36 @@ final class Sales_list
         if ($flags['only_invoices']) {
             $where[] = 'sales_list.invoice_number IS NOT NULL';
         }
+        $payment_filter = false;
         foreach (self::PAYMENT_FILTERS as $flag => $type) {
             if ($flags[$flag]) {
                 $where[] = "(sales_list.payment_type LIKE :$flag ESCAPE '!'" . ($flag === 'only_cash' ? ' OR sales_list.payment_type IS NULL' : '') . ')';
                 $params[$flag] = Table_query::like($type);
+                $payment_filter = true;
             }
         }
+        // The count needs only which sales are listed: the range's sales with a line (li's JOIN), one row each (tx, pay,
+        // cp and c add at most one row per sale), with the columns the receipt, invoice and search conditions name. Not
+        // with a payment filter: that one reads pay's payment_type.
+        $count_from = $payment_filter ? null
+            : "(SELECT s.sale_id, s.sale_time, s.invoice_number, cp.first_name, cp.last_name, cp.first_name || ' ' || cp.last_name AS customer_name, c.company_name"
+            . ' FROM {sales} s LEFT JOIN {people} cp ON cp.person_id = s.customer_id LEFT JOIN {customers} c ON c.person_id = s.customer_id'
+            . " $range AND EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id)) sales_list";
+        // A page (#120): the same light rows give the page's sale ids, in the list's order, when the order is one of
+        // their columns (a sort by an amount or the payments needs every sale's figures first); then the figures are
+        // summed for those sales only (Table_query's 'paged'): a year's page in ~20 ms instead of summing a year's
+        // lines, taxes and payments (0.3 s; 1.2 s for two years). Same rows in the same order: the page's ids are the
+        // ones the full list would show there, and the rows of the second step are exactly those sales' rows.
+        $paged = $count_from === null ? null : [
+            'key' => 'sale_id',
+            'page_from' => $count_from,
+            'from' => $rows_from($range . ' AND s.sale_id IN (SELECT sale_id FROM ' . Table_query::PAGE . ')'),
+            'sortable' => ['sale_id', 'sale_time', 'customer_name', 'invoice_number'],
+        ];
 
         return [
+            'count_from' => $count_from,
+            'paged' => $paged,
             'select' => 'sales_list.*, ' . $due . ' AS amount_due_e4, CASE WHEN sales_list.paid IS NULL THEN NULL ELSE sales_list.paid * 100 - ' . $due . ' END AS change_due_e4',
             'from' => $from,
             'where' => $where,

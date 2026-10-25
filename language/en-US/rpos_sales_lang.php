@@ -17,7 +17,7 @@ $lang["rpos_sales_receipt_change"] = "CHANGE";
 $lang["rpos_sales_receipt_not_found"] = "There is no sale with that number.";
 $lang["rpos_sales_needs_sqlite"] = "The cashier works on the shop's own SQLite file. This shop is still read from MySQL.";
 $lang["rpos_sales_busy"] = "Another cashier is saving a sale. Try again in a moment.";
-$lang["rpos_sales_deleted_filter"] = "Deleted";
+$lang["rpos_sales_deleted_filter"] = "Voided";
 $lang["rpos_sales_own_only"] = "Only your sales: %1";
 $lang["rpos_sales_own_only_help"] = "You see only the sales you rang up yourself. Everyone's sales need the permission See the whole shop's sales (Employees > Permissions > Reports).";
 $lang["rpos_sales_customer_unknown"] = "Choose the customer from the list, or leave the box empty.";
@@ -36,9 +36,6 @@ $lang["rpos_sales_buyer_child"] = "Child's name (6 years old or under)";
 $lang["rpos_sales_buyer_child_birth"] = "Child's birth date";
 $lang["rpos_sales_buyer_id_required"] = "Type the buyer's %1 first: the discount is given only on seeing the ID.";
 $lang["rpos_sales_buyer_heading"] = "%1 discount given to";
-$lang["rpos_sales_buyer_id_empty"] = "The %1 cannot be left empty: correct it instead.";
-$lang["rpos_sales_buyer_name_empty"] = "The buyer's name cannot be left empty: correct it instead.";
-$lang["rpos_sales_buyer_too_long"] = "A detail of the buyer is longer than its field allows.";
 
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Your receipt from %1 · %2 · %3";

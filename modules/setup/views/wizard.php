@@ -4,6 +4,9 @@
  * "Step n of m" with a bar on a phone), the step's own problems first (Checks; the setup check's first page lists all
  * of them, each with the step that fixes it), the step's Settings sections, then Back / Set it later / Next. A plain
  * form post per step (multipart for the logo), so it works with scripts off; 44 px targets on phones.
+ * Sinag sits by each step (#108; owner, 2026-10-25: "mascot should help the setup guide"): a short tip in its bubble
+ * (what the step is for, what to have at hand), its face worried while the step has problems, "oops" when a save was
+ * refused, happy when it passes; the one inline SVG of modules/templates/views/sinag.php.
  * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $badge, $fixed, $coverage, $errors, $locations,
  * $finished.
  */
@@ -33,7 +36,7 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-setup.css')); ?>">
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-config.js'); ?>" defer></script>
-<div id="config_page" class="rpos-config rpos-setup" data-rpos-base="<?php echo rpos_e(rpos_url()); ?>" data-rpos-close="<?php echo rpos_t('common_close'); ?>" data-rpos-failed="<?php echo rpos_t('config_saved_unsuccessfully'); ?>">
+<div id="config_page" class="rpos-config rpos-setup" data-rpos-base="<?php echo rpos_e(rpos_url()); ?>" data-rpos-failed="<?php echo rpos_t('config_saved_unsuccessfully'); ?>">
     <header class="rpos-setup-head">
         <div>
             <p class="rpos-setup-kicker"><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_kicker_wizard' : 'rpos_setup_kicker_check'); ?></p>
@@ -67,6 +70,21 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         <h2 class="rpos-setup-step-title" id="rpos_setup_step_title"><?php echo rpos_t($rpos_def[0]); ?></h2>
         <p class="rpos-setup-step-intro"><?php echo rpos_t($rpos_def[1]); ?></p>
 
+        <?php $rpos_face = Setup_state::face($problems, $errors); ?>
+        <aside class="rpos-guide rpos-guide-<?php echo $rpos_face; ?>" aria-label="<?php echo rpos_t('rpos_setup_guide_label'); ?>" data-rpos-guide="<?php echo rpos_e($step); ?>">
+            <div class="rpos-guide-sinag" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-guide-sinag', 'face' => $rpos_face, 'size' => 84]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+            <div class="rpos-guide-bubble">
+                <p class="rpos-guide-tip"><?php echo rpos_t($rpos_def[5]); ?></p>
+                <?php if ($errors !== []) : ?>
+                    <p class="rpos-guide-status"><?php echo rpos_t('rpos_setup_guide_errors'); ?></p>
+                <?php elseif ($problems !== []) : ?>
+                    <p class="rpos-guide-status"><?php echo rpos_t($step === 'overview' ? 'rpos_setup_guide_problems_all' : 'rpos_setup_guide_problems', (string) count($problems)); ?></p>
+                <?php elseif ($step !== 'overview') : ?>
+                    <p class="rpos-guide-status"><?php echo rpos_t('rpos_setup_guide_ok'); ?></p>
+                <?php endif; ?>
+            </div>
+        </aside>
+
         <?php if (!empty($finished)) : ?>
             <p class="rpos-note rpos-note-ok" role="status"><?php echo rpos_t('rpos_setup_check_recorded', $v(Setup_state::CHECKED)); ?></p>
         <?php endif; ?>
@@ -89,7 +107,9 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                             <li class="rpos-check rpos-check-<?php echo $rpos_p['level'] === 'refuse' ? 'refuse' : 'warn'; ?>" data-rpos-check="<?php echo rpos_e($rpos_p['id']); ?>">
                                 <span class="glyphicon glyphicon-<?php echo $rpos_p['level'] === 'refuse' ? 'exclamation-sign' : 'warning-sign'; ?>" aria-hidden="true"></span>
                                 <span><?php echo rpos_e($rpos_p['message']); ?></span>
-                                <?php if ($rpos_fix !== null) : ?>
+                                <?php if (isset($rpos_p['href'])) : ?>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url((string) $rpos_p['href'])); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
+                                <?php elseif ($rpos_fix !== null) : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_fix) . '#' . $rpos_field); ?>"><?php echo rpos_t('rpos_setup_fix_in', \Radiance\Lang::line(Setup_state::STEPS[$rpos_fix][0])); ?></a>
                                 <?php elseif ($rpos_field === 'item_categories') : ?>
                                     <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a>
@@ -167,4 +187,3 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         <?php endif; ?>
     </section>
 </div>
-<div id="rpos_toasts" class="rpos-toasts" aria-live="polite"></div>
