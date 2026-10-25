@@ -39,3 +39,6 @@ $lang["rpos_config_chat_retention"] = "Chat retention (months)";
 $lang["rpos_config_chat_retention_tooltip"] = "Chat messages and their pictures and files older than this are deleted every night (1 to 24 months).";
 $lang["rpos_config_order_lead_days"] = "Order lead time (days)";
 $lang["rpos_config_order_cover_days"] = "Order days of cover";
+$lang["rpos_config_company_invalid"] = "Type the shop's name in letters.";
+$lang["rpos_config_address_invalid"] = "Type the full address, e.g. 123 Rizal St., Brgy. San Roque, Antipolo City.";
+$lang["rpos_config_phone_invalid"] = "Type a Philippine number, e.g. 0917 123 4567 or (02) 8123 4567; more than one with \" / \".";

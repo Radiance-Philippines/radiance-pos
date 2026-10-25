@@ -39,3 +39,6 @@ $lang["rpos_config_chat_retention"] = "Tagal ng chat (buwan)";
 $lang["rpos_config_chat_retention_tooltip"] = "Binubura gabi-gabi ang mga mensahe sa chat, pati larawan at file, na mas luma pa rito (1 hanggang 24 na buwan).";
 $lang["rpos_config_order_lead_days"] = "Lead time ng order (araw)";
 $lang["rpos_config_order_cover_days"] = "Araw na sakop ng order";
+$lang["rpos_config_company_invalid"] = "Ilagay ang pangalan ng shop sa mga titik.";
+$lang["rpos_config_address_invalid"] = "Ilagay ang buong address, hal. 123 Rizal St., Brgy. San Roque, Antipolo City.";
+$lang["rpos_config_phone_invalid"] = "Ilagay ang numero sa Pilipinas, hal. 0917 123 4567 o (02) 8123 4567; higit sa isa, may \" / \".";
