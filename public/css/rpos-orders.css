@@ -106,6 +106,8 @@
     margin: 0 -2px; padding: 12px 14px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius, 12px); box-shadow: var(--r-shadow-md);
 }
 #ospos .rpos-suggest-bar-text { font-size: 13px; color: var(--r-muted); }
+/* the ticks of every page (#119): how many, and Clear */
+#ospos .rpos-suggest-ticks { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 12px; margin: 2px 0 10px; font-size: 13px; font-weight: 600; color: var(--r-ink); }
 
 /* ---------------------------------------------------------------- phones: cards */
 @media screen and (max-width: 767px) {
