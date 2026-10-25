@@ -353,3 +353,37 @@ The rulings, asked and answered on 2026-10-25:
 - INTERPRETATION: the Radiance Store bridge (radiance_sync) is Radiance's own and stays open in every mode, as it does
   under the subscription switch.
 - The old switch (app_config application_status) is unchanged and still works on its own.
+
+## Backups and Settings from the admin (owner, 2026-10-25: "allow backup here. allow edit config here.", #98)
+admin.radianceph.com (POS v3, each shop's row) shows and manages them through files in `run/` on the host, as it does
+the modes; it never opens a shop's file. The rulings, asked and answered on 2026-10-25:
+- **Backup: "Daily automatic + list".** No on-demand button. `tools/snapshot.php` (nightly) writes each shop's list
+  (`run/backups/<slug>.json`: every backup's time, size and check, kept or rolling, the window, how the night went) and
+  `tools/backups.php` lists between nights (core/Backups). Manage = the admin may KEEP a backup beyond the rolling
+  window (`run/backups/keep/<slug>.json`); the window itself is as it was (the newest 14 of the backups not kept), and
+  the admin can never delete a backup (owner: never delete database files). INTERPRETATION: a backup no longer kept
+  goes back into the window, so one older than the newest 14 leaves at the next night's backup; the admin says so
+  before it is un-kept.
+- **Edit config: "Both".** (1) The shop's Settings as inside the POS: `tools/shop-config.php` exports Settings'
+  sections drawn by their own views and read back (modules/config/lib/Fields.php: the same keys, labels, explanations
+  and choices), and applies the admin's change through the same rules and BIR setup checks (Rules::sections, Checks):
+  all of it or nothing, refused in Settings' own words, refused too when the shop changed the value after the admin's
+  page was made. (2) The server file (.env), Radiance only, with the shop's address typed again (core/ServerFile).
+  Every change is logged old -> new with who asked: into the shop's activity log when it has one (rpos_activity, #97)
+  and into `run/shop-config/<slug>.log` always; a secret's value never.
+- **The server file's allow-list** (everything else is shown, never changed from the admin; a secret, and any key not
+  named, is shown only as set / not set):
+  | Key | Takes | Why the admin may change it |
+  |---|---|---|
+  | `ENV` | `live` only | The owner's rule: ENV=dev signs anyone in (Trongate), `local` shows dev sign-ins; the admin can only put a shop back to live |
+  | `BASE_URL` | `https://<site>.radianceph.com/<slug>/` on a website that has the shop's folder | Moving a shop between posv3 and stay is Radiance's job; any other value breaks every link, so it is refused |
+  | `LIVE_HUB` | `on` / `off` | The per-shop switch of the VPS live hub (demo first, then every shop); off falls back to the shop's own stream |
+  | `RADIANCE_LINKED` | `true` / `false` | Linked mode (C-076) while Radiance Store manages a shop's items, flipped as each shop moves to Store |
+  | `RADIANCE_SYNC_ENABLED` | `true` / `false` | The Store bridge (C-077) for importing a shop; closed without its secret, which stays server-only |
+  | `RADIANCE_SYNC_ALLOW_IPS` | IP addresses, or none | Who may call the bridge; each address checked |
+
+  Not changeable: `DB_DRIVER`, `DB_PATH`, `DB_PREFIX`, `MYSQL_*` (a wrong value stops the shop), `LIVE_STREAMS` (the
+  whole account's limit of live screens, not one shop's), `RPOS_MAIL_CAPTURE` (it would turn the shop's emails into
+  files, unsent), `ENCRYPTION_KEY` (changing it loses every saved secret), `RADIANCE_SYNC_SECRET`, `DEV_SIGNIN`. Before
+  a write the file is copied to `tenants/<slug>/env-backups/`; it is written whole, read back, and put back as it was
+  if it does not read as asked.
