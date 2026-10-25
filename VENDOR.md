@@ -30,10 +30,19 @@
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css` (its dark mode turned from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than
-  slate"), `widgets.css`, `ospos.css`, `login.min.css`), the module icons (`images/menubar/svg`, made 57% smaller with svgo 3.3.2 --multipass on 2026-10-24, the same picture to the eye; traced from
-  Elegant Themes' Beautiful Flat Icons, GPL-2.0), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
+  slate"), `widgets.css`, `ospos.css`, `login.min.css`), the old module icons (`images/menubar/svg`, made 57% smaller with svgo 3.3.2 --multipass on 2026-10-24, the same picture to the eye; traced from
+  Elegant Themes' Beautiful Flat Icons, GPL-2.0; no page uses them since #115, Lucide below draws the module icons), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
   Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
+
+## Lucide — core/ModuleIcons.php
+- Lucide **1.59.0** (ISC, © Lucide Icons and Contributors; the icons taken from Feather are MIT, © Cole Bemis), the line
+  icons react-icons ships as "lu": the SVG elements of the 22 module icons (house, users, tag, layers, truck,
+  chart-column, package-open, shopping-basket, id-card, gift, message-square-text, megaphone, percent, tags, wallet,
+  folders, banknote, settings, building-2, database, history, layout-grid) copied from lucide-react 1.59.0's
+  `dist/esm/icons`, checked equal element by element; drawn inline in each module's squircle tile
+  (public/css/rpos-module-icons.css; #115, owner 2026-10-25: "palitan na ang mga icon. squircle. react icons."). The
+  glyphicons in radiance-base.css are Lucide icons too. No CDN, no React. Licence text: `public/license/lucide.license`.
 
 ## NameCase — modules/people/lib/People_namecase.php
 - tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),
@@ -51,7 +60,7 @@
   (Monotype's licence does not allow passing it on); the sheet uses the device's own Arial.
 
 ## Licence texts — public/license
-- The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, and the ones above).
+- The texts shown on Settings > License (OSPOS MIT, Beautiful Flat Icons, Lucide, and the ones above).
 
 ## daterangepicker — public/css/lib/daterangepicker.css
 - bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as RadOSPOS loads it from

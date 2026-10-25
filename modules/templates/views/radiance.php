@@ -29,6 +29,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-table.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-forms.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-home.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-module-icons.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
@@ -144,7 +145,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                             <?php $rpos_is_current = $module['module_id'] === $rpos_current; ?>
                             <li>
                                 <a href="<?php echo rpos_url($module['module_id']); ?>" title="<?php echo rpos_t('module_' . $module['module_id']); ?>"<?php echo $rpos_is_current ? ' aria-current="page"' : ''; ?> class="tw-nav-link<?php echo $rpos_is_current ? ' tw-nav-link-active' : ''; ?> radiance-module">
-                                    <img class="radiance-module-icon" src="<?php echo rpos_module_icon($module['module_id']); ?>" alt="" width="32" height="32" decoding="async" data-rpos-skeleton /><br/>
+                                    <?php echo rpos_module_icon($module['module_id'], '', 'radiance-module-icon'); /* the module's squircle tile (#115) */ ?><br/>
                                     <span class="radiance-module-label"><?php echo rpos_t('module_' . $module['module_id']); ?></span>
                                 </a>
                             </li>
