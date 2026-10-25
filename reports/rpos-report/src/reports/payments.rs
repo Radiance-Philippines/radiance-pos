@@ -1,6 +1,7 @@
 //! Summary_payments (models/reports/Summary_payments.php): completed sales per type, then the payments per payment
 //! type (gift cards merged into one row), with the common summary.
 
+use super::branches;
 use super::summary::{self, Where};
 use super::Ctx;
 use crate::collate;
@@ -36,7 +37,18 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         // page fails (graphical payments report with a location)
         return Err("OSPOS cannot run the payments report for one location: its query names sales_items.item_location without joining sales_items (Unknown column)".into());
     }
-    let b = summary::base_kinds(ctx, Kinds { lines: true, payments: true, coarse: true, ..Kinds::default() }, false, &Where::Common)?;
+    let kinds = Kinds { lines: true, payments: true, coarse: true, ..Kinds::default() };
+    let b = summary::base_kinds(ctx, kinds, false, &Where::Common)?;
+    let mut rep = payments_of(ctx, &b)?;
+    // radiance-pos #114: the same per location, a sale's payments at its lines' locations (reports/branches.rs)
+    if !forced && branches::wanted(ctx)? {
+        rep.extra.insert("by_location".into(), branches::per_location(ctx, kinds, &Where::Common, payments_of)?);
+    }
+    Ok(rep)
+}
+
+/// Summary_payments from the facts of its sales
+fn payments_of(ctx: &Ctx, b: &summary::Base) -> Result<Report, String> {
     let d = ctx.cfg.currency_decimals;
     let sale_type = ctx.sale_type();
 
@@ -215,7 +227,7 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
         rep.raw_rows.push(raw);
         rep.rows.push(row.to_json());
     }
-    let f = summary::common_summary(ctx, &b, &Where::Common)?;
+    let f = summary::common_summary(ctx, b, &Where::Common)?;
     summary::put_summary(ctx, &mut rep, &f);
     Ok(rep)
 }

@@ -1,5 +1,6 @@
 //! Summary_taxes and Summary_sales_taxes (models/reports/Summary_taxes.php, Summary_sales_taxes.php).
 
+use super::branches;
 use super::summary::{self, Where};
 use super::Ctx;
 use crate::collate;
@@ -36,7 +37,18 @@ fn add(a: &mut Option<Dec>, v: Option<Dec>) {
 /// discount, else q x p - d (OSPOS's own CASEs differ there). Both are linear in the row, so the sums per exact
 /// percent (the facts) give the same figures.
 pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_kinds(ctx, Kinds { lines: true, taxes: true, coarse: true, ..Kinds::default() }, false, &Where::Completed)?;
+    let kinds = Kinds { lines: true, taxes: true, coarse: true, ..Kinds::default() };
+    let b = summary::base_kinds(ctx, kinds, false, &Where::Completed)?;
+    let mut rep = taxes_of(ctx, &b)?;
+    // radiance-pos #114: the same per location of the lines (reports/branches.rs)
+    if branches::wanted(ctx)? {
+        rep.extra.insert("by_location".into(), branches::per_location(ctx, kinds, &Where::Completed, taxes_of)?);
+    }
+    Ok(rep)
+}
+
+/// Summary_taxes from the facts of its sales
+fn taxes_of(ctx: &Ctx, b: &summary::Base) -> Result<Report, String> {
     let d = ctx.cfg.currency_decimals;
     let hundred = Dec::new(100, 0);
     let mut groups: Vec<TaxGroup> = Vec::new();
@@ -112,7 +124,7 @@ pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
         rep.raw_rows.push(raw);
         rep.rows.push(row.to_json());
     }
-    let f = summary::common_summary(ctx, &b, &Where::Completed)?;
+    let f = summary::common_summary(ctx, b, &Where::Completed)?;
     summary::put_summary(ctx, &mut rep, &f);
     Ok(rep)
 }
@@ -128,7 +140,18 @@ struct SalesTaxGroup {
 
 /// Per reporting authority, jurisdiction and tax category: the sum of the sales' tax amounts (sales_taxes)
 pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
-    let b = summary::base_kinds(ctx, Kinds { lines: true, sales_taxes: true, coarse: true, ..Kinds::default() }, false, &Where::Completed)?;
+    let kinds = Kinds { lines: true, sales_taxes: true, coarse: true, ..Kinds::default() };
+    let b = summary::base_kinds(ctx, kinds, false, &Where::Completed)?;
+    let mut rep = sales_taxes_of(ctx, &b)?;
+    // radiance-pos #114: the same per location, a sale's taxes at its lines' locations (reports/branches.rs)
+    if branches::wanted(ctx)? {
+        rep.extra.insert("by_location".into(), branches::per_location(ctx, kinds, &Where::Completed, sales_taxes_of)?);
+    }
+    Ok(rep)
+}
+
+/// Summary_sales_taxes from the facts of its sales
+fn sales_taxes_of(ctx: &Ctx, b: &summary::Base) -> Result<Report, String> {
     // the tax categories and jurisdictions the sales taxes join to (INNER JOINs)
     let mut categories: HashMap<i64, Option<String>> = HashMap::default();
     ctx.each("SELECT tax_category_id, tax_category FROM tax_categories", |r| {
@@ -205,7 +228,7 @@ pub fn summary_sales_taxes(ctx: &Ctx) -> Result<Report, String> {
         rep.raw_rows.push(raw);
         rep.rows.push(row.to_json());
     }
-    let f = summary::common_summary(ctx, &b, &Where::Completed)?;
+    let f = summary::common_summary(ctx, b, &Where::Completed)?;
     summary::put_summary(ctx, &mut rep, &f);
     Ok(rep)
 }

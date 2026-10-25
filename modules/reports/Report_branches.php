@@ -3,22 +3,25 @@
  * The branches side by side on a graphical report (#114; owner, 2026-10-25, on lmt's Transactions with Lokasyon: Lahat:
  * "pede ba na ma compare ko ito sa ibang branch??? kapag naka pili ang lahat. accumalated + yung isa isa branch").
  *
- * With every location chosen ("all") and two or more of the person's own locations that sell, the page keeps the
- * accumulated report exactly as it was and adds each branch. A branch's figures are the engine's own for that location,
- * the very figures the report shows when that branch is chosen (Report_page runs the engine once per branch; with the
- * roll-ups a run is a few milliseconds): the sales report for the figures every report shares (sales, transactions,
- * profit), and the page's own report where it splits its rows by branch (categories, items, ...: what sells where).
+ * With every location chosen ("all"), two or more of the person's own locations that sell, and every location that
+ * sold in the period theirs (owner, 2026-10-26: someone holding only some branches gets "no comparison at all"), the
+ * page keeps the accumulated report exactly as it was and adds each branch:
+ * - the reports of sales (Transactions, categories, items, suppliers, customers, employees, discounts): a branch's
+ *   figures are the engine's own for that location, the very figures the report shows when that branch is chosen
+ *   (Report_page runs the engine once per branch: the sales report for the figures every report shares, and the page's
+ *   own report where it splits its rows);
+ * - taxes, sales taxes and payment types (owner, 2026-10-26: "yes"), which OSPOS has for every location only: the
+ *   engine's `by_location` answer (reports/rpos-report/src/reports/branches.rs): a line's tax is the branch's that sold
+ *   it; a sale's payments and sales taxes go to its branch, a sale with lines at two or more by each branch's share of
+ *   the sale, the centavo left over to its largest branch;
+ * - expenses: none (OSPOS keeps no location with an expense).
  *
- * Adding up, to the centavo (DECISIONS.md, "Branches side by side"): every figure of the branches plus "Other locations"
- * is the accumulated figure.
- * - Other locations: a location the person does not hold, or one deleted since it sold, is in the accumulated figure (as
- *   OSPOS adds every location) but never shown by name: their figures are added up into one, "Other locations".
- * - Rounding: the engine rounds a sum of sale prices once per figure (OSPOS's ROUND(SUM(...))), so where a quantity has
- *   decimals the locations' rounded figures can be a centavo off their rounded whole. That centavo goes to the largest
- *   branch (reconcile()). Whole quantities never round: on lmt every figure adds up as it is (none moved).
- * - Transactions: a sale is counted at every branch it has a line at (COUNT(DISTINCT sale_id) per location, as the
- *   report for one branch counts it), so a sale with items from two branches counts at both; totals()['mixed'] says how
- *   many more the branches count than the whole, and the page says why.
+ * Adding up, to the centavo (DECISIONS.md, "Graphical reports: the branches side by side"): every figure of the
+ * branches is the accumulated figure. The engine rounds once per figure (OSPOS's ROUND(SUM(...))), so where the parts
+ * carry more decimals than they are shown with (a quantity with decimals; taxes kept to 4 decimals), each branch's
+ * rounded figure can be a centavo off its share of the whole: that centavo goes to the largest branch (reconcile()).
+ * A sale with lines at two branches counts at both, as the report of each branch counts it (COUNT(DISTINCT sale_id) per
+ * location); totals()['mixed'] says how many more the branches count than the whole, and the page says so.
  *
  * Colours (skills/dataviz): a branch keeps its colour on every report and for everyone, by its place among the shop's
  * selling locations (not deleted, ever sold) in location id order, never by rank. slots() picks the validated slots for
@@ -28,49 +31,50 @@
  */
 final class Report_branches
 {
-    /** The graphical reports whose figures the engine has per location (taxes ignore the location in OSPOS, payments run for every location only, expenses have none) */
-    public const REPORTS = ['sales', 'categories', 'items', 'suppliers', 'customers', 'employees', 'discounts', 'payments'];
+    /** The graphical reports with the branches side by side */
+    public const REPORTS = ['sales', 'categories', 'items', 'suppliers', 'customers', 'employees', 'discounts', 'payments', 'taxes', 'sales_taxes'];
 
-    /** The reports whose own rows are split by branch (Report_dashboard's "by branch" card) */
+    /** The reports whose own rows are split by branch from the engine's run per location */
     public const SPLIT = ['categories', 'items', 'suppliers', 'customers', 'employees', 'discounts'];
+
+    /** The reports the engine splits by location in one run (by_location) */
+    public const BY_LOCATION = ['taxes', 'sales_taxes', 'payments'];
+
+    /** The reports whose branches are the sales report's (sales, transactions, profit): all but the taxes */
+    public const SALES = ['sales', 'categories', 'items', 'suppliers', 'customers', 'employees', 'discounts', 'payments'];
 
     /** The figures every branch has, from the sales report's summary */
     public const MONEY = ['subtotal', 'cost', 'profit'];
-
-    /** Other locations have sold (a location not the person's, or deleted): their figures are in the accumulated ones */
-    public readonly bool $hidden;
-
-    /**
-     * @param list<array{id: int, name: string, slot: int|string}> $branches the person's selling branches, in the shop's order
-     * @param array<string, mixed> $all the accumulated sales answer (graphical_summary_sales, every location)
-     * @param array<int, array<string, mixed>> $sales branch id => its sales answer
-     * @param array<int, array<string, mixed>> $report branch id => its answer of the page's own report (SPLIT; else [])
-     * @param list<array<string, mixed>> $other_sales the sales answer of each other location that has sold
-     * @param list<array<string, mixed>> $other_report their answers of the page's own report (SPLIT; else [])
-     */
-    public function __construct(public readonly array $branches, private array $all, private array $sales, private array $report = [],
-        private array $other_sales = [], private array $other_report = [])
-    {
-        $this->hidden = $other_sales !== [];
-        $this->all = self::whole_counts($this->all);
-        $this->sales = array_map([self::class, 'whole_counts'], $this->sales);
-        $this->report = array_map([self::class, 'whole_counts'], $this->report);
-        $this->other_sales = array_map([self::class, 'whole_counts'], $this->other_sales);
-        $this->other_report = array_map([self::class, 'whole_counts'], $this->other_report);
-    }
 
     /** The counts the engine writes at the quantity decimals, as OSPOS prints them (the sales of a day, a tax's sales) */
     public const COUNTS = ['sales', 'report_count'];
 
     /**
+     * @param list<array{id: int, name: string, slot: int|string}> $branches the person's selling branches, in the shop's order
+     * @param array<string, mixed> $all the accumulated sales answer (graphical_summary_sales, every location; [] for the taxes)
+     * @param array<int, array<string, mixed>> $sales branch id => its sales answer
+     * @param array<int, array<string, mixed>> $report branch id => its answer of the page's own report (SPLIT; else [])
+     * @param array<int, array<string, mixed>> $located branch id => its part of the page's report, from the engine's
+     *   by_location (BY_LOCATION; else [])
+     */
+    public function __construct(public readonly array $branches, private array $all, private array $sales, private array $report = [], private array $located = [])
+    {
+        $this->all = self::whole_counts($this->all);
+        $this->sales = array_map([self::class, 'whole_counts'], $this->sales);
+        $this->report = array_map([self::class, 'whole_counts'], $this->report);
+        $this->located = array_map([self::class, 'whole_counts'], $this->located);
+    }
+
+    /**
      * An answer with its counts as whole numbers: the engine gives a count at its column's scale, the shop's quantity
-     * decimals (2 sales at 3 decimals: 2000)
+     * decimals (2 sales at 3 decimals: 2000). A part of by_location has the answer's columns
      * @param array<string, mixed> $answer
+     * @param list<array<string, mixed>>|null $columns the columns when the answer has none of its own
      * @return array<string, mixed>
      */
-    public static function whole_counts(array $answer): array
+    public static function whole_counts(array $answer, ?array $columns = null): array
     {
-        foreach ($answer['columns'] ?? [] as $column) {
+        foreach ($answer['columns'] ?? $columns ?? [] as $column) {
             $scale = (int) ($column['scale'] ?? 0);
             if (!in_array($column['key'] ?? '', self::COUNTS, true) || $scale <= 0) {
                 continue;
@@ -104,7 +108,8 @@ final class Report_branches
      * @param list<array{location_id: int|string, deleted: int|string}> $sold every location id a sale line has (deleted: 1
      *   also for an id no longer in stock_locations)
      * @return array{branches: list<array{id: int, name: string, slot: int|string}>, others: list<int>}|null the branches in
-     *   the shop's order and the other locations that sold; null: fewer than 2 branches
+     *   the shop's order, and the locations that have sold but are not theirs (deleted, or not held): when one of them
+     *   sold in the period there is no comparison; null: fewer than 2 branches
      */
     public static function plan(array $held, array $sold): ?array
     {
@@ -144,14 +149,14 @@ final class Report_branches
     }
 
     /**
-     * The branches' parts of one accumulated figure, so that they and Other add up to it: what is left (the engine's
-     * rounding of each location's sum) goes to the largest branch (by size; the first in the shop's order on a tie)
+     * The branches' parts of one accumulated figure, so that they add up to it: what is left (the engine's rounding of
+     * each location's sum) goes to the largest branch (by size; the first in the shop's order on a tie)
      * @param array<int, int> $parts branch id => its figure
      * @return array<int, int> the parts
      */
-    public static function reconcile(int $all, array $parts, int $other = 0): array
+    public static function reconcile(int $all, array $parts): array
     {
-        $left = $all - $other - array_sum($parts);
+        $left = $all - array_sum($parts);
         if ($left === 0 || $parts === []) {
             return $parts;
         }
@@ -207,59 +212,92 @@ final class Report_branches
         return self::rows($this->sales[$id] ?? []);
     }
 
-    /** A branch's rows of the page's own report */
+    /** A branch's rows of the page's own report (its run for the branch, or its part of by_location) */
     public function report_rows(int $id): array
     {
-        return self::rows($this->report[$id] ?? []);
+        return self::rows($this->report[$id] ?? $this->located[$id] ?? []);
     }
 
-    /** The other locations' sales rows, all of them (a day each, a day once per location) */
-    public function other_sales_rows(): array
+    /** Whether the branches have the sales report's figures (all but the taxes) */
+    public function has_sales(): bool
     {
-        return array_merge([], ...array_map(static fn (array $a): array => self::rows($a), $this->other_sales));
-    }
-
-    /** The other locations' rows of the page's own report, all of them */
-    public function other_report_rows(): array
-    {
-        return array_merge([], ...array_map(static fn (array $a): array => self::rows($a), $this->other_report));
+        return $this->all !== [];
     }
 
     /**
-     * Each branch's figures and the accumulated ones: sales (subtotal), cost, profit, transactions; Other locations when
-     * they have any in the range; how many more sales the branches and Other count than the whole (a sale with lines at
-     * two of them counts at both)
-     * @return array{branches: list<array<string, mixed>>, other: ?array<string, mixed>, all: array<string, mixed>, mixed: int}
+     * Each branch's figures and the accumulated ones: sales (subtotal), cost, profit, transactions; how many more sales
+     * the branches count than the whole (a sale with lines at two of them counts at both)
+     * @return array{branches: list<array<string, mixed>>, all: array<string, mixed>, mixed: int}
      */
     public function totals(): array
     {
         $summary = is_array($this->all['summary'] ?? null) ? $this->all['summary'] : [];
         $figures = [];
-        $other = ['id' => null, 'slot' => 'other'];
         foreach (self::MONEY as $key) {
             $parts = [];
             foreach ($this->branches as $b) {
                 $parts[$b['id']] = (int) ($this->sales[$b['id']]['summary'][$key] ?? 0);
             }
-            $other[$key] = array_sum(array_map(static fn (array $a): int => (int) ($a['summary'][$key] ?? 0), $this->other_sales));
-            $figures[$key] = self::reconcile((int) ($summary[$key] ?? 0), $parts, $other[$key]);
+            $figures[$key] = self::reconcile((int) ($summary[$key] ?? 0), $parts);
         }
         $counts = [];
         foreach ($this->branches as $b) {
             $counts[$b['id']] = self::count($this->sales_rows($b['id']));
         }
-        $other['count'] = self::count($this->other_sales_rows());
         $all_count = self::count($this->all_rows());
         $out = [];
         foreach ($this->branches as $b) {
             $out[] = ['id' => $b['id'], 'name' => $b['name'], 'slot' => $b['slot'], 'subtotal' => $figures['subtotal'][$b['id']],
                 'cost' => $figures['cost'][$b['id']], 'profit' => $figures['profit'][$b['id']], 'count' => $counts[$b['id']]];
         }
-        $any = $other['subtotal'] !== 0 || $other['cost'] !== 0 || $other['profit'] !== 0 || $other['count'] !== 0;
 
-        return ['branches' => $out, 'other' => $any ? $other : null,
+        return ['branches' => $out,
             'all' => ['subtotal' => (int) ($summary['subtotal'] ?? 0), 'cost' => (int) ($summary['cost'] ?? 0), 'profit' => (int) ($summary['profit'] ?? 0), 'count' => $all_count],
-            'mixed' => max(0, array_sum($counts) + $other['count'] - $all_count)];
+            'mixed' => max(0, array_sum($counts) - $all_count)];
+    }
+
+    /**
+     * Rows of the page's report keyed as the caller keys them, each branch's figures beside the accumulated row's,
+     * reconciled so the branches add up to it, field by field
+     * @param list<array<string, mixed>> $rows the accumulated rows
+     * @param callable(array<string, mixed>): string $key
+     * @param list<string> $fields
+     * @return array<string, array{row: array<string, mixed>, parts: array<string, array<int, int>>}> by key, in the rows' order
+     */
+    public function split(array $rows, callable $key, array $fields): array
+    {
+        $by = [];
+        foreach ($this->branches as $b) {
+            foreach ($this->report_rows($b['id']) as $r) {
+                $k = $key($r);
+                foreach ($fields as $f) {
+                    $by[$b['id']][$k][$f] = ($by[$b['id']][$k][$f] ?? 0) + (int) ($r[$f] ?? 0);
+                }
+            }
+        }
+        $out = [];
+        foreach ($rows as $r) {
+            $k = $key($r);
+            if (isset($out[$k])) {
+                // several rows of one key (two items of one name) are one
+                foreach ($fields as $f) {
+                    $out[$k]['row'][$f] = (int) ($out[$k]['row'][$f] ?? 0) + (int) ($r[$f] ?? 0);
+                }
+                continue;
+            }
+            $out[$k] = ['row' => $r];
+        }
+        foreach ($out as $k => $entry) {
+            foreach ($fields as $f) {
+                $parts = [];
+                foreach ($this->branches as $b) {
+                    $parts[$b['id']] = $by[$b['id']][$k][$f] ?? 0;
+                }
+                $out[$k]['parts'][$f] = self::reconcile((int) ($entry['row'][$f] ?? 0), $parts);
+            }
+        }
+
+        return $out;
     }
 
     /** @param list<array<string, mixed>> $rows a day each: the sales they count */

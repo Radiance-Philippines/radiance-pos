@@ -617,9 +617,12 @@ final class Report_page
             $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
             $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
         }
+        // #114: the expenses have no branch (OSPOS keeps no location with an expense): said once, where a comparison would be
+        $no_branch = $name === 'expenses_categories' && $this->branch_plan() !== null
+            ? '<p class="rpos-rd-note">' . rpos_t('rpos_reports_chart_expenses_no_branch') . '</p>' : '';
         $html = $this->head_html($values)
             . '<div class="rpos-report-filters-box" id="report_filters_box" data-rpos-table="report_filters_box">' . $this->filters_html($values) . '</div>'
-            . $this->summary_html($answer, 'chart_report_summary', false)
+            . $this->summary_html($answer, 'chart_report_summary', false) . $no_branch
             . (new Report_dashboard($name, $answer, $this->format, $table_url, $this->branches($name, $values, $answer)))->html();
 
         return $this->wrap($html, $values, true);
@@ -628,50 +631,64 @@ final class Report_page
     /**
      * #114 (owner, 2026-10-25: "pede ba na ma compare ko ito sa ibang branch??? kapag naka pili ang lahat. accumalated +
      * yung isa isa branch"): with every location chosen, each of the person's own selling branches beside the
-     * accumulated report (Report_branches): the engine once more per branch, for that location, as the report shows it
-     * when the branch is chosen. Only for a report the engine answers per location, for a person who sees the whole
-     * shop's sales (#96: anyone else never opens these reports), with two or more of their own locations that have
-     * ever sold; and only when the page's figures are the same whole as the sales report's (what the branches add up to).
+     * accumulated report (Report_branches). For a person who sees the whole shop's sales (#96: anyone else never opens
+     * these reports), with two or more of their own locations that have ever sold, and only when every location that
+     * sold in the period is theirs (owner, 2026-10-26, of someone holding only some: "no comparison at all"; a deleted
+     * location that sold in the period is no one's):
+     * - the reports of sales: the engine once more per branch, for that location, as the report shows it when the branch
+     *   is chosen; only when the page's figures are the same whole as the sales report's (what the branches add up to);
+     * - taxes, sales taxes and payment types: the engine's own split by location (by_location, one run), as the
+     *   engine's reports/branches.rs gives it; an engine without it leaves the page as it was.
      * A branch that cannot be read leaves the page as it was (logged).
      */
     private function branches(string $name, array $values, array $answer): ?Report_branches
     {
-        if (!in_array($name, Report_branches::REPORTS, true) || ($values['location'] ?? '') !== 'all' || $this->own !== null
-            || Report_filters::location_module($this->kind) !== 'sales') {
+        if (!in_array($name, Report_branches::REPORTS, true) || ($values['location'] ?? '') !== 'all' || Report_filters::location_module($this->kind) !== 'sales') {
             return null;
         }
-        $held = $this->options()['location'] ?? [];
-        unset($held['all']);
-        if (count($held) < 2) {
-            return null;
-        }
-        $plan = Report_branches::plan($held, $this->sold_locations());
+        $plan = $this->branch_plan();
         if ($plan === null) {
             return null;
         }
+        $ids = array_column($plan['branches'], 'id');
         $split = in_array($name, Report_branches::SPLIT, true);
         try {
-            $all = $name === 'sales' ? $answer : $this->run_as('graphical_summary_sales', $values);
-            if (!Report_branches::same_whole(is_array($answer['summary'] ?? null) ? $answer['summary'] : [], is_array($all['summary'] ?? null) ? $all['summary'] : [])) {
-                return null;
-            }
-            $sales = [];
-            $own = [];
-            foreach ($plan['branches'] as $b) {
-                $at = ['location' => (string) $b['id']] + $values;
-                $sales[$b['id']] = $this->run_as('graphical_summary_sales', $at);
-                if ($split) {
-                    $own[$b['id']] = $this->run_as($this->report, $at);
+            $located = [];
+            if (in_array($name, Report_branches::BY_LOCATION, true)) {
+                $by = $this->run_as($this->report, $values, ['by_location' => true]);
+                if (!is_array($by['by_location'] ?? null) || !Report_branches::same_whole(is_array($answer['summary'] ?? null) ? $answer['summary'] : [], is_array($by['summary'] ?? null) ? $by['summary'] : [])) {
+                    return null;
+                }
+                foreach ($by['by_location'] as $id => $part) {
+                    if (!in_array((int) $id, $ids, true)) {
+                        if (($part['rows'] ?? []) !== []) {
+                            return null;
+                        }
+                        continue;
+                    }
+                    $located[(int) $id] = ['columns' => $by['columns'] ?? [], 'rows' => $part['rows'] ?? [], 'summary' => $part['summary'] ?? null];
                 }
             }
-            // the other locations that have sold (not the person's, deleted): one figure, never by name
-            $other_sales = [];
-            $other_own = [];
-            foreach ($plan['others'] as $id) {
-                $at = ['location' => (string) $id] + $values;
-                $other_sales[] = $this->run_as('graphical_summary_sales', $at);
-                if ($split) {
-                    $other_own[] = $this->run_as($this->report, $at);
+            $all = [];
+            $sales = [];
+            $own = [];
+            if (in_array($name, Report_branches::SALES, true)) {
+                $all = $name === 'sales' ? $answer : $this->run_as('graphical_summary_sales', $values);
+                if (!Report_branches::same_whole(is_array($answer['summary'] ?? null) ? $answer['summary'] : [], is_array($all['summary'] ?? null) ? $all['summary'] : [])) {
+                    return null;
+                }
+                foreach ($plan['others'] as $id) {
+                    $other = $this->run_as('graphical_summary_sales', ['location' => (string) $id] + $values);
+                    if (($other['rows'] ?? []) !== []) {
+                        return null;
+                    }
+                }
+                foreach ($plan['branches'] as $b) {
+                    $at = ['location' => (string) $b['id']] + $values;
+                    $sales[$b['id']] = $this->run_as('graphical_summary_sales', $at);
+                    if ($split) {
+                        $own[$b['id']] = $this->run_as($this->report, $at);
+                    }
                 }
             }
         } catch (\RuntimeException $e) {
@@ -680,7 +697,21 @@ final class Report_page
             return null;
         }
 
-        return new Report_branches($plan['branches'], $all, $sales, $own, $other_sales, $other_own);
+        return new Report_branches($plan['branches'], $all, $sales, $own, $located);
+    }
+
+    /**
+     * The person's selling branches (Report_branches::plan): their own sales locations that have ever sold, two or more,
+     * and the shop's other locations that have; null: no comparison (fewer, or not the whole shop's sales, #96)
+     */
+    private function branch_plan(): ?array
+    {
+        if ($this->own !== null) {
+            return null;
+        }
+        $held = $this->allowed_locations('sales');
+
+        return count($held) < 2 ? null : Report_branches::plan($held, $this->sold_locations());
     }
 
     /**
@@ -696,11 +727,11 @@ final class Report_page
             WHERE sold.id IS NOT NULL ORDER BY sold.id');
     }
 
-    /** The engine's answer of another report (or this one) for these values, as run() asks it */
-    private function run_as(string $report, array $values): array
+    /** The engine's answer of another report (or this one) for these values, as run() asks it, with $more params */
+    private function run_as(string $report, array $values, array $more = []): array
     {
         $kind = (string) (Report_catalog::get($report)['kind'] ?? $this->kind);
-        $params = Report_filters::engine_params($report, $kind, $values, $this->now()->format('Y-m-d H:i:s'));
+        $params = $more + Report_filters::engine_params($report, $kind, $values, $this->now()->format('Y-m-d H:i:s'));
 
         return \Radiance\Reports::run($report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
     }
