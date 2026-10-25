@@ -40,10 +40,11 @@ function rpos_csrf_field(): string
     return '<input type="hidden" name="csrf_token" value="' . rpos_e(rpos_csrf_token()) . '">';
 }
 
-/** The module's icon: the traced SVG when there is one */
-function rpos_module_icon(string $module_id): string
+/**
+ * The module's icon (#115): its squircle tile with the Lucide icon, drawn inline (core/ModuleIcons). $label names
+ * the picture when nothing else in its link does; $class adds the place's own classes.
+ */
+function rpos_module_icon(string $module_id, string $label = '', string $class = ''): string
 {
-    $id = preg_replace('/[^a-z0-9_]/', '', strtolower($module_id));
-
-    return rpos_asset('images/menubar/svg/' . $id . '.svg');
+    return \Radiance\ModuleIcons::tile($module_id, $label, $class);
 }
