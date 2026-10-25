@@ -11,7 +11,7 @@ require __DIR__ . '/../modules/db/Db.php';
  */
 function rpos_test_live_tables(object $db): void
 {
-    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_cash_counts.sql'] as $file) {
+    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0013_cash_counts.sql'] as $file) {
         $db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file)));
     }
 }
