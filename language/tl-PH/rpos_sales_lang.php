@@ -38,3 +38,4 @@ $lang["rpos_sales_email_preview_button"] = "Silipin ang email";
 $lang["rpos_sales_email_preview"] = "Silip lang: hindi naipadala ang email na ito";
 $lang["rpos_sales_email_preview_to"] = "Ipapadala ito sa %1";
 $lang["rpos_sales_email_preview_subject"] = "Paksa: %1";
+$lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax: higit sa 0 at hanggang %1 lang.";

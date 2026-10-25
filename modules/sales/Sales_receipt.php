@@ -48,11 +48,18 @@ final class Sales_receipt
         $payments = [];
         $giftcard = false;
         $only_check = false;
+        $withholding = Num::zero();
         foreach ($page['payments'] ?? [] as $i => $payment) {
             $shown = (string) ($page['display']['payments'][$i] ?? '');
             $type = (string) $payment['payment_type'];
+            // RR 6-2026: the tax the buyer withholds is its own line, in BIR's words (English in both languages, #84)
+            $withheld = $type === Payment::WITHHOLDING;
+            if ($withheld) {
+                $withholding = $withholding->add($payment['payment_amount']);
+            }
             $payments[] = [
-                'type' => explode(':', $type)[0],
+                'withholding' => $withheld,
+                'type' => $withheld ? 'Less: Withholding Tax' : explode(':', $type)[0],
                 'amount' => (string) substr($shown, (int) strrpos($shown, ' ') + 1), // negated, as the default receipt prints it
                 'paid' => $display->currency($payment['payment_amount']),          // as the BIR, tablet, quote and work order print it
                 'paid_negated' => $display->currency($payment['payment_amount']->neg(), $payment['payment_amount']->is_zero()),
@@ -60,6 +67,8 @@ final class Sales_receipt
             $giftcard = $giftcard || str_starts_with($type, Payment::GIFT_CARD);
             $only_check = $only_check || $type === Lang::line('sales_check');
         }
+        // first under the total, as BIR's sample invoice has it (RMC 77-2024), the other payments in their order
+        usort($payments, static fn (array $a, array $b): int => (int) $b['withholding'] <=> (int) $a['withholding']);
         $taxes = [];
         foreach ($page['taxes'] ?? [] as $tax) {
             $taxes[] = [
@@ -134,6 +143,7 @@ final class Sales_receipt
             'lines' => $lines,
             'taxes' => $taxes,
             'payments' => $payments,
+            'withholding' => $withholding,
             'only_check' => $only_check,
             'amount_change' => $amount_change,
             'giftcard_balance' => $giftcard && ($page['cur_giftcard_value'] ?? null) instanceof Num ? $display->currency($page['cur_giftcard_value']) : null,
@@ -157,7 +167,7 @@ final class Sales_receipt
                 'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',
                 'provider_name' => 'provider_name', 'provider_address' => 'provider_address', 'provider_tin' => 'provider_tin',
                 'provider_accreditation' => 'provider_accreditation', 'provider_issue_date' => 'provider_issue_date',
-                'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no',
+                'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no', 'bir_vat_status' => 'bir_vat_status',
             ]) : [],
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
             'can_send' => $email !== '' && Sales_mail::from_settings()->configured(),

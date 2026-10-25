@@ -113,7 +113,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
 
         <?php foreach ($r['payments'] as $payment) : ?>
             <tr class="rpos-receipt-payment">
-                <td style="font-weight: bold;text-align:left;"><?php echo rpos_sales_t('rpos_sales_receipt_payment', $payment['type']); ?>: &nbsp; <?php echo rpos_e($payment['paid']); ?></td>
+                <td style="font-weight: bold;text-align:left;"><?php echo ($payment['withholding'] ? rpos_e($payment['type']) : rpos_sales_t('rpos_sales_receipt_payment', $payment['type'])); ?>: &nbsp; <?php echo rpos_e($payment['paid']); ?></td>
             </tr>
         <?php endforeach; ?>
 

@@ -124,7 +124,7 @@ $lines = $r['lines'];
             </tr>
             <?php foreach ($r['payments'] as $payment) : ?>
                 <tr class="rpos-receipt-payment">
-                    <td><?php echo rpos_sales_t('rpos_sales_receipt_payment', $payment['type']); ?></td>
+                    <td><?php echo ($payment['withholding'] ? rpos_e($payment['type']) : rpos_sales_t('rpos_sales_receipt_payment', $payment['type'])); ?></td>
                     <td colspan="2"></td>
                     <td class="total-value"><?php echo rpos_e($payment['amount']); ?></td>
                 </tr>

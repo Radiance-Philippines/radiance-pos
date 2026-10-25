@@ -4,6 +4,8 @@
  * tax_invoice.php, quote.php, work_order.php), shared by the page and the email. $r: Sales::receipt_data() + kind.
  * An invoice line shows its typed description when the item allows one (RadOSPOS also added the item's attribute
  * values, which the register does not carry here). A work order prints prices only when "Include prices" was ticked.
+ * An invoice always has the "Less: Withholding Tax" line under its total (RR 6-2026, 0.00 when the buyer withheld
+ * nothing; #84); the Withholding Tax payment is that line, not one of the payments under it.
  */
 use Radiance\Pos\Line;
 
@@ -142,9 +144,19 @@ $change = $r['amount_change'];
                 <td colspan="2" class="total-line"><?php echo rpos_t('sales_total'); ?></td>
                 <td class="total-value" id="total"><?php echo rpos_e($p['display']['total'] ?? ''); ?></td>
             </tr>
+            <?php if ($is_invoice) : ?>
+                <tr>
+                    <?php echo $blank($lead); ?>
+                    <td colspan="2" class="total-line">Less: Withholding Tax</td>
+                    <td class="total-value" id="withholding"><?php echo rpos_e($d->currency($r['withholding'])); ?></td>
+                </tr>
+            <?php endif; ?>
         <?php endif; ?>
 
         <?php foreach ($r['payments'] as $payment) : ?>
+            <?php if ($is_invoice && $payment['withholding']) {
+                continue;
+            } ?>
             <tr>
                 <?php echo $blank($kind === 'work_order' ? 3 : $columns - 3); ?>
                 <td colspan="2" class="total-line"><?php echo rpos_e($payment['type']); ?></td>
