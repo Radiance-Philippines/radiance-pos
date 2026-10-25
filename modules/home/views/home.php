@@ -21,6 +21,7 @@ $rpos_titles = [
     'low_stock' => rpos_t('rpos_home_low_stock'),
     'expiring' => rpos_t('rpos_home_expiring'),
     'top_items' => rpos_t('rpos_home_top_items'),
+    'operations' => rpos_t('rpos_home_operations'),
     'news' => rpos_t('radiance_news_heading'),
 ];
 ?>
@@ -54,6 +55,11 @@ $rpos_titles = [
             <span class="rpos-home-columns-skeleton">
                 <?php foreach ([46, 72, 38, 88, 60, 52, 30] as $rpos_h) : ?><span class="rpos-skeleton-box" style="height: <?php echo $rpos_h; ?>%"></span><?php endforeach; ?>
             </span>
+        </div>
+        <?php elseif ($rpos_panel === 'operations') : ?>
+        <div class="rpos-home-panel-skeleton rpos-home-ops-skeleton" aria-hidden="true">
+            <span class="rpos-skeleton-bar" style="width: 38%"></span>
+            <span class="rpos-skeleton-box"></span>
         </div>
         <?php elseif ($rpos_panel === 'top_items') : ?>
         <div class="rpos-home-panel-skeleton" aria-hidden="true">

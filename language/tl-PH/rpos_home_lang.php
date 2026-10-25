@@ -70,3 +70,16 @@ $lang["rpos_home_notice_item_gone"] = "Wala na sa Mga item";
 $lang["rpos_home_notice_update_keep"] = "Itinatago ang mga Update na anunsyo nang %1 buwan, saka binubura. Nananatili ang mga memo, babala at System na anunsyo.";
 $lang["rpos_home_notice_chat_hint"] = "Para sa iilang tao lang, padalhan sila ng mensahe sa Chat.";
 $lang["rpos_home_notice_use_chat"] = "Hindi na rito ginagawa ang anunsyo para sa mga piniling tauhan. Padalhan sila ng mensahe sa Chat.";
+
+// the Home tile of the Operations heatmap (#112)
+$lang["rpos_home_operations"] = "Kailan nagbebenta ang tindahan";
+$lang["rpos_home_operations_period"] = "huling 90 araw";
+$lang["rpos_home_operations_suggest"] = "Mungkahing oras";
+$lang["rpos_home_operations_none"] = "Walang benta sa huling 90 araw.";
+$lang["rpos_home_operations_few"] = "Kulang pa ang kasaysayan para sa mungkahing oras.";
+$lang["rpos_home_operations_busiest"] = "Pinakaabala: %1, %2 transaksyon kada araw sa karaniwan";
+$lang["rpos_home_operations_fewer"] = "Kaunti";
+$lang["rpos_home_operations_more"] = "Marami";
+$lang["rpos_home_operations_grid"] = "Mga transaksyon ayon sa araw ng linggo at oras, huling 90 araw: binubuksan ang Heatmap ng operasyon";
+$lang["rpos_home_operations_cell"] = "%1 %2: %3 transaksyon kada araw sa karaniwan";
+$lang["rpos_home_operations_open"] = "Tingnan ang heatmap";

@@ -117,14 +117,23 @@ final class MigrateTest extends TestCase
         $this->assertSame([1, 2, 3], $holders($db));
         $this->assertSame([['reports_sales_all', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_NUM));
         $this->assertSame(['--'], array_values(array_unique($db->query("SELECT menu_group FROM grants WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_COLUMN))));
+        // #112 (migrations/0019): the Operations heatmap to who holds Transactions and the whole shop's sales (not the
+        // cashier with OSPOS's reports, person 4)
+        $operations = static fn (PDO $db): array => array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_operations' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame([1, 2, 3], $operations($db));
+        $this->assertSame([['reports_operations', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_operations'")->fetchAll(PDO::FETCH_NUM));
+        $this->assertSame(['--'], array_values(array_unique($db->query("SELECT menu_group FROM grants WHERE permission_id = 'reports_operations'")->fetchAll(PDO::FETCH_COLUMN))));
         // every grant there was is still there, unchanged
-        $after = $db->query("SELECT permission_id, person_id, menu_group FROM grants WHERE permission_id <> 'reports_sales_all' ORDER BY person_id, permission_id")->fetchAll(PDO::FETCH_ASSOC);
+        $after = $db->query("SELECT permission_id, person_id, menu_group FROM grants WHERE permission_id NOT IN ('reports_sales_all', 'reports_operations') ORDER BY person_id, permission_id")->fetchAll(PDO::FETCH_ASSOC);
         $this->assertSame($before, $after);
 
-        // once only: the file again adds nothing (a person given it by hand, or a second run)
+        // once only: the files again add nothing (a person given it by hand, or a second run)
         $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0012_sales_all.sql'));
+        $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0019_operations_report.sql'));
         $this->assertSame([1, 2, 3], $holders($db));
+        $this->assertSame([1, 2, 3], $operations($db));
         $this->assertSame(1, (int) $db->query("SELECT COUNT(*) FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchColumn());
+        $this->assertSame(1, (int) $db->query("SELECT COUNT(*) FROM permissions WHERE permission_id = 'reports_operations'")->fetchColumn());
         $this->assertSame([], $db->query('PRAGMA foreign_key_check')->fetchAll());
     }
 

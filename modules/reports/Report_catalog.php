@@ -62,8 +62,19 @@ final class Report_catalog
      */
     public static function permission(string $report): ?string
     {
+        if ($report === self::OPERATIONS_REPORT) {
+            return self::OPERATIONS_PERMISSION;
+        }
+
         return self::get($report)['perm'] ?? null;
     }
+
+    /**
+     * The operations heatmap (#112, Report_operations_page): a graphical report of radiance-pos's own, not the engine's
+     * (it is not in names()), listed under Graphical Reports by its own grant (migrations/0019), of the shop's sales
+     */
+    public const OPERATIONS_REPORT = 'operations_heatmap';
+    public const OPERATIONS_PERMISSION = 'reports_operations';
 
     /** "My sales": the one sales report of a person who sees only their own sales (#96), limited to them */
     public const OWN_SALES_REPORT = 'specific_employee';
@@ -72,7 +83,7 @@ final class Report_catalog
      * What a report shows of the sales (#96; owner, 2026-10-25: "they should only be able to see their own sales at all
      * times"): 'shop' the shop's sales, so only for the people who may see them all (core/Grants::shop_sales): every
      * sales summary and chart (Transactions, categories, customers, suppliers, items, employees, taxes, sales taxes,
-     * discounts, payments), My Dashboard, the detailed Transactions and the specific customer / discount / supplier
+     * discounts, payments), My Dashboard, the operations heatmap (#112), the detailed Transactions and the specific customer / discount / supplier
      * reports. The engine adds these up over every cashier, so they are not offered at all rather than shown for one
      * person (a summary by customer or category of one cashier's sales is not the report the shop reads).
      * 'own': the specific employee report, which a person who may not see the shop's opens for themselves only.
@@ -80,6 +91,9 @@ final class Report_catalog
      */
     public static function sales_scope(string $report): string
     {
+        if ($report === self::OPERATIONS_REPORT) {
+            return 'shop';
+        }
         $def = self::get($report);
         if ($def === null || $report === 'summary_expenses_categories' || $report === 'graphical_summary_expenses_categories'
             || $report === 'detailed_receivings' || str_starts_with($report, 'inventory_')) {
@@ -256,6 +270,11 @@ final class Report_catalog
             $name = (string) preg_replace('/reports_(.*)/', '$1', $grant);
             $text = $label($grant);
             if ($text === '') {
+                continue;
+            }
+            // the operations heatmap (#112): a graphical report only, in its grant's place
+            if ($grant === self::OPERATIONS_PERMISSION) {
+                $out['graphical'][] = [self::OPERATIONS_REPORT, $text];
                 continue;
             }
             if (isset(self::all()['graphical_summary_' . $name])) {

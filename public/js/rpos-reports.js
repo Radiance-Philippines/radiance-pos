@@ -10,7 +10,8 @@
  * - Print and the Export menu's PDF open the whole table to print; a sale or receiving saved (or deleted) from the
  *   report reloads the report's rows from the engine;
  * - the graphical reports: dashboards drawn on the server (Report_dashboard, Report_charts); here only the tip of a
- *   hovered or tapped mark.
+ *   hovered or tapped mark; on the operations heatmap (#112) the Transactions / Sales amount toggle, and a grid wider
+ *   than a phone opening at the first hour with sales.
  * modules/table (public/js/rpos-table.js) gives the dropdowns, the column chooser, the date range and the CSV-style
  * export links.
  */
@@ -318,8 +319,50 @@
     });
     window.addEventListener('scroll', hideTip, { passive: true });
 
+    // ---------------------------------------------------------------- the operations heatmap (#112)
+    // a grid wider than its box (a tablet, a phone) opens at the first hour the shop is busy (a cell past the lightest
+    // step: a stray 1 AM sale does not count; else the first with any sale), the rows' names kept in view (CSS sticky)
+    var heatStart = function () {
+        each(document.querySelectorAll('.rpos-rc-heat-scroll'), function (box) {
+            if (box.scrollWidth <= box.clientWidth + 1 || box.scrollLeft > 0 || !box.offsetParent) { return; }
+            var first = null;
+            var busy = box.querySelectorAll('.rpos-rc-heat-cell.rpos-rc-h2, .rpos-rc-heat-cell.rpos-rc-h3, .rpos-rc-heat-cell.rpos-rc-h4, .rpos-rc-heat-cell.rpos-rc-h5');
+            each(busy.length ? busy : box.querySelectorAll('.rpos-rc-heat-cell:not(.rpos-rc-h0)'), function (c) {
+                if (first === null || c.offsetLeft < first.offsetLeft) { first = c; }
+            });
+            var name = box.querySelector('.rpos-rc-heat-row');
+            // one hour before it in view too (the quieter start of the day)
+            if (first) { box.scrollLeft = Math.max(0, first.offsetLeft - (name ? name.offsetWidth : 0) - first.offsetWidth - 6); }
+        });
+    };
+    // Transactions / Sales amount: both heatmaps are on the page, a click shows the other at once; the address, the
+    // inputs (so a new period keeps it) and the Print / CSV links follow. Without a heatmap (an empty period) the link
+    // opens the page as it is.
+    document.addEventListener('click', function (e) {
+        var option = e.target.closest ? e.target.closest('[data-rpos-ops-measure-option]') : null;
+        var board = document.querySelector('[data-rpos-ops-measure]');
+        if (!option || !board) { return; }
+        e.preventDefault();
+        var measure = option.getAttribute('data-rpos-ops-measure-option');
+        board.setAttribute('data-rpos-ops-measure', measure);
+        each(document.querySelectorAll('[data-rpos-ops-measure-option]'), function (o) {
+            o.classList.toggle('is-on', o === option);
+            o.setAttribute('aria-pressed', o === option ? 'true' : 'false');
+        });
+        each(document.querySelectorAll('[data-rpos-ops-link-' + measure + ']'), function (a) { a.href = a.getAttribute('data-rpos-ops-link-' + measure); });
+        var form = filtersForm();
+        if (form) {
+            var values = JSON.parse(form.getAttribute('data-values') || '{}');
+            values.measure = measure;
+            form.setAttribute('data-values', JSON.stringify(values));
+        }
+        if (window.history && window.history.replaceState) { window.history.replaceState(null, '', option.href); }
+        heatStart();
+    });
+
     var init = function () {
         fit();
+        heatStart();
     };
     window.addEventListener('resize', fit);
     if (PHONE.addEventListener) { PHONE.addEventListener('change', fit); }
