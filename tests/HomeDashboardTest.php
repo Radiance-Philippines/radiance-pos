@@ -81,10 +81,35 @@ final class HomeDashboardTest extends TestCase
         $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'], Home_dashboard::panels($this->db, 1));
         // the manager: sales and the Transactions summary, not the stock or items reports
         $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'news'], Home_dashboard::panels($this->db, 3));
-        // the cashier: sales only, so no shop-wide figures
-        $this->assertSame(['today', 'notices', 'news'], Home_dashboard::panels($this->db, 4));
+        // the cashier: sales only, so no shop-wide figures; their own week (#96)
+        $this->assertSame(['today', 'my_week', 'notices', 'news'], Home_dashboard::panels($this->db, 4));
         // no grants at all: only what everyone has
         $this->assertSame(['notices', 'news'], Home_dashboard::panels($this->db, 99));
+    }
+
+    public function testOnlyWhoSeesTheShopsSalesHasTheShopsPanels(): void
+    {
+        // #96 (owner, 2026-10-25, of jvmpharmacy's cashiers: "WHY DO THEY HAVE THE PERMISSION TO SEE THIS???"): a cashier
+        // holding the Transactions, Items and Low Inventory reports from OSPOS, without "See the whole shop's sales"
+        foreach (['reports_inventory', 'reports_items'] as $permission) {
+            $this->db->insert('permissions', ['permission_id' => $permission, 'module_id' => 'reports', 'location_id' => null]);
+        }
+        foreach (['reports', 'reports_sales', 'reports_items', 'reports_inventory'] as $permission) {
+            $this->db->insert('grants', ['permission_id' => $permission, 'person_id' => 4, 'menu_group' => $permission === 'reports' ? 'home' : '--']);
+        }
+        $this->assertFalse(\Radiance\Grants::shop_sales($this->db, 4));
+        // their own sales today and week, the stock lists; not the shop's day, week or best sellers
+        $this->assertSame(['today', 'my_week', 'notices', 'low_stock', 'expiring', 'news'], Home_dashboard::panels($this->db, 4));
+        // given the permission (Employees > Permissions): the shop's panels, as every manager kept them
+        $this->db->insert('grants', ['permission_id' => \Radiance\Grants::SHOP_SALES, 'person_id' => 4, 'menu_group' => '--']);
+        $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'], Home_dashboard::panels($this->db, 4));
+        // the manager without it: their own sales only
+        $this->db->exec('DELETE FROM {grants} WHERE person_id = 3 AND permission_id = :p', ['p' => \Radiance\Grants::SHOP_SALES]);
+        $this->assertSame(['today', 'my_week', 'notices', 'news'], Home_dashboard::panels($this->db, 3));
+        // super always sees the shop's, even without the grant's row
+        $this->db->exec('DELETE FROM {grants} WHERE person_id = 1 AND permission_id = :p', ['p' => \Radiance\Grants::SHOP_SALES]);
+        $this->assertTrue(\Radiance\Grants::shop_sales($this->db, 1));
+        $this->assertSame(['today', 'shop_today', 'sales_week', 'notices', 'news'], Home_dashboard::panels($this->db, 1));
     }
 
     public function testTheWeeksSalesAreTheTransactionsSummaryRowsDayByDay(): void
@@ -125,7 +150,7 @@ final class HomeDashboardTest extends TestCase
      */
     private static function drawn(array $tiles, int $columns): array
     {
-        $mark = ['today' => 'T', 'shop_today' => 'S', 'sales_week' => 'W', 'notices' => 'N', 'low_stock' => 'L', 'expiring' => 'E', 'top_items' => 'B', 'news' => 'R'];
+        $mark = ['today' => 'T', 'shop_today' => 'S', 'sales_week' => 'W', 'my_week' => 'M', 'notices' => 'N', 'low_stock' => 'L', 'expiring' => 'E', 'top_items' => 'B', 'news' => 'R'];
         $rows = 0;
         foreach ($tiles as $t) {
             $rows = max($rows, $t['row'] + $t['h'] - 1);
@@ -152,6 +177,9 @@ final class HomeDashboardTest extends TestCase
         $this->assertSame(['TWWN', 'SWWN', 'RRRR'], $wide(['today', 'shop_today', 'sales_week', 'notices', 'news']));
         // the cashier: their own sales, the notices, the news
         $this->assertSame(['TNRR', 'TNRR'], $wide(['today', 'notices', 'news']));
+        // a cashier who sees only their own sales (#96): their day, their week beside it (M), the notices, the news
+        $this->assertSame(['TMMN', 'RMMN', 'RMMN'], $wide(['today', 'my_week', 'notices', 'news']));
+        $this->assertSame(['TMMN', 'LMMN', 'LERR', 'LERR'], $wide(['today', 'my_week', 'notices', 'low_stock', 'expiring', 'news']));
         // nobody's grants: the notices, then the news across the rest (its posts side by side)
         $this->assertSame(['NRRR', 'NRRR'], $wide(['notices', 'news']));
         // stock only (the Low Inventory report, nothing of sales)
@@ -164,16 +192,22 @@ final class HomeDashboardTest extends TestCase
         $this->assertSame(['TS', 'WW', 'NN', 'LL', 'EE', 'BB', 'RR'], $phone($all));
         // one figure alone takes the row
         $this->assertSame(['TT', 'NN', 'RR'], $phone(['today', 'notices', 'news']));
-        // every layout of every mix of grants has no gap
-        $optional = [['today'], ['shop_today', 'sales_week'], ['low_stock', 'expiring'], ['top_items']];
-        for ($mask = 0; $mask < 16; $mask++) {
+        $this->assertSame(['TT', 'MM', 'MM', 'NR', 'NR'], $tablet(['today', 'my_week', 'notices', 'news']));
+        $this->assertSame(['TT', 'MM', 'NN', 'RR'], $phone(['today', 'my_week', 'notices', 'news']));
+        // every layout of every mix of grants has no gap (the own week, #96, only ever in place of the shop's)
+        $optional = [['today'], ['shop_today', 'sales_week'], ['low_stock', 'expiring'], ['top_items'], ['my_week']];
+        $order = ['today', 'shop_today', 'sales_week', 'my_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'];
+        for ($mask = 0; $mask < 32; $mask++) {
+            if (($mask & 2) && ($mask & 16)) {
+                continue;
+            }
             $panels = [];
             foreach ($optional as $bit => $names) {
                 if ($mask & (1 << $bit)) {
                     array_push($panels, ...$names);
                 }
             }
-            $panels = array_values(array_intersect($all, array_merge($panels, ['notices', 'news'])));
+            $panels = array_values(array_intersect($order, array_merge($panels, ['notices', 'news'])));
             foreach ([[4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER], [2, Home_dashboard::SHAPES, []], [2, Home_dashboard::PHONE_SHAPES, []]] as [$columns, $shapes, $order]) {
                 $drawn = self::drawn(Home_dashboard::bento($panels, $columns, $shapes, $order), $columns);
                 $this->assertStringNotContainsString('.', implode('', $drawn), implode(',', $panels) . ' in ' . $columns . ' columns: ' . implode('/', $drawn));

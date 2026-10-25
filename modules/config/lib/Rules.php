@@ -5,6 +5,7 @@ require_once dirname(__DIR__, 2) . '/reports/bir/Bir_shop.php';
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_period.php';
 require_once __DIR__ . '/Checks.php';
 require_once __DIR__ . '/Sections.php';
+require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_settings.php';
 
 use Radiance\Lang;
 
@@ -100,6 +101,10 @@ final class Rules
         $category = $r->flag('category_dropdown');
         $office = Batch::flag_value($post, 'show_office_group');
         $result = $r->result();
+        // Cash count (#94): the opening cash before selling, checked as the new-shop setup wizard checks it
+        $cash = \Cashup_settings::parse($post, $number_locale, $grouping);
+        $result['values'] += $cash['values'];
+        $result['errors'] += $cash['errors'];
         $result['office_group'] = $office === null ? null : $office === '1';
         $result['category_dropdown'] = $category === null ? null : $category === '1';
 
@@ -111,9 +116,9 @@ final class Rules
      * setup checks (Checks::tax) on $stored with this save's values over it; $vat: what the shop's taxes charge
      * (Store::vat_facts), null when not known; $today: YYYY-MM-DD
      */
-    public static function tax(array $post, array $tax_codes, array $tax_categories, array $jurisdictions, string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = ''): array
+    public static function tax(array $post, array $tax_codes, array $tax_categories, array $jurisdictions, string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = '', array $machines = []): array
     {
-        return self::sections(Sections::TABS['tax'], $post, ['tax_codes' => $tax_codes, 'tax_categories' => $tax_categories, 'jurisdictions' => $jurisdictions], $number_locale, $grouping, $stored, $vat, $today);
+        return self::sections(Sections::TABS['tax'], $post, ['tax_codes' => $tax_codes, 'tax_categories' => $tax_categories, 'jurisdictions' => $jurisdictions], $number_locale, $grouping, $stored, $vat, $today, $machines);
     }
 
     /** Settings > Wika at rehiyon (save_locale), in sections (#90, Sections::TABS['locale']) */
@@ -129,7 +134,7 @@ final class Rules
      * save, as an error on that field (Checks::refusals); warnings refuse nothing (the tab lists them). Also returns
      * 'problems': every problem of the settings as they would be after this save.
      */
-    public static function sections(array $ids, array $post, array $lists = [], string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = ''): array
+    public static function sections(array $ids, array $post, array $lists = [], string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = '', array $machines = []): array
     {
         $r = new Batch($post, $number_locale, $grouping);
         foreach ($ids as $id) {
@@ -140,7 +145,7 @@ final class Rules
         $problems = [];
         $families = array_unique(array_map([Sections::class, 'family'], $ids));
         if (in_array('tax', $families, true)) {
-            $problems = array_merge($problems, Checks::tax($config, $vat, $today));
+            $problems = array_merge($problems, Checks::tax($config, $vat, $today, $machines));
         }
         if (in_array('locale', $families, true)) {
             $problems = array_merge($problems, Checks::locale($config));
@@ -341,7 +346,7 @@ final class Rules
      * Settings > Resibo (save_receipt). $stored: the shop's settings, for the BIR setup check that the BIR receipt
      * (invoice) is chosen only with the TIN, VAT registration, MIN, serial no. and PTU no. it prints (Checks, #89)
      */
-    public static function receipt(array $post, array $stored = []): array
+    public static function receipt(array $post, array $stored = [], array $machines = []): array
     {
         $r = new Batch($post);
         self::receipt_template($r);
@@ -357,7 +362,7 @@ final class Rules
         }
         $written = $r->pending();
         if (($written['receipt_template'] ?? '') === Checks::BIR_RECEIPT) {
-            foreach (Checks::refusals(Checks::tax($written + $stored, null), ['receipt_template']) as $field => $message) {
+            foreach (Checks::refusals(Checks::tax($written + $stored, null, '', $machines), ['receipt_template']) as $field => $message) {
                 $r->error($field, $message);
             }
         }

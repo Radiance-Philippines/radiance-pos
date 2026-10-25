@@ -1,7 +1,8 @@
 <?php
 /*
  * A co-worker's card (#73), shown when their name is hovered (tapped on a phone; public/js/rpos-person.js): the chat's
- * avatar, their name and branches, their sales today (only for people with Reports), and Send message (their direct
+ * avatar, their name and branches, their sales today (only for people with Reports; a co-worker's only for people who
+ * see the whole shop's sales, #96), and Send message (their direct
  * conversation in the chat dialog; not on your own card).
  * $person {id, name}, $branches (names), $sales {total, count}|null, $me
  */

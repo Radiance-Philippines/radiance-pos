@@ -225,7 +225,11 @@ input#amount_tendered:disabled { display: none; }
 /* ---------------------------------------------------------------- Daily Sales */
 #ospos .rpos-takings td.rpos-sales-link a { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; }
 #ospos .rpos-takings tr[data-uniqueid="-"] td { font-weight: 700; }
+/* the employee fixed to a person who sees only their own sales (#96): a quiet chip after the filters, the toolbar's height */
+#ospos .rpos-own-sales { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; min-height: 36px; margin-left: 4px; padding: 0 10px; vertical-align: middle;
+    border: 1px solid var(--r-line); border-radius: 999px; font-size: 13px; color: var(--r-muted); white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 @media screen and (max-width: 767px) {
+    #ospos #toolbar .rpos-own-sales { flex: 0 0 100%; justify-content: center; min-height: 44px; margin: 0; }
     #ospos .rpos-takings-bar { display: flex; gap: 8px; margin: 0 8px 8px; }
     #ospos .rpos-takings-bar > .tw-btn { flex: 1 1 0; float: none !important; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     /* the Total row draws no card: RadOSPOS's views/sales/manage.php empties the last row's first cell after each load
@@ -245,4 +249,36 @@ input#amount_tendered:disabled { display: none; }
 #ospos .rpos-register-machine-notice a { font-weight: 600; text-decoration: underline; }
 @media screen and (max-width: 767px) {
     #ospos .rpos-register-machine { margin: 0 8px 6px; }
+}
+
+/* ---------------------------------------------------------------- "Open the cash count first" (#94, views/cash_open.php) */
+#ospos .rpos-cash-open { display: flex; justify-content: center; padding: 24px 12px 40px; }
+#ospos .rpos-cash-open-card { box-sizing: border-box; width: 100%; max-width: 460px; padding: 26px 26px 20px; text-align: left; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-lg); }
+#ospos .rpos-cash-open-icon { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin: 0 0 12px; font-size: 20px; color: var(--r-success-dark); background: var(--r-success-wash); border: 1px solid var(--r-success-line); border-radius: var(--r-radius); }
+#ospos .rpos-cash-open-title { margin: 0 0 6px; font-size: 22px; line-height: 1.25; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-cash-open-lead { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--r-soft); }
+#ospos .rpos-cash-open-who { margin: 0 0 16px; font-size: 13px; font-weight: 600; color: var(--r-muted); }
+#ospos .rpos-cash-open-form { margin: 0; }
+#ospos .rpos-cash-open-label { display: block; margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-cash-open-field { display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--ospos-bg); border: 1px solid var(--r-field); border-radius: var(--r-radius); }
+#ospos .rpos-cash-open-field:focus-within { border-color: var(--r-brand); box-shadow: var(--r-ring); }
+#ospos .rpos-cash-open-field.has-error { border-color: var(--r-danger); }
+#ospos .rpos-cash-open-symbol { font-size: 22px; font-weight: 700; color: var(--r-muted); }
+#ospos .rpos-cash-open-field .rpos-cash-open-input { flex: 1 1 auto; min-width: 0; height: 52px; padding: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--r-ink); background: transparent; border: 0; box-shadow: none; outline: 0; }
+#ospos .rpos-cash-open-note { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-cash-open-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink); }
+#ospos .rpos-cash-open-kept { margin: 8px 0 0; padding: 8px 10px; font-size: 13px; color: var(--r-brand-ink); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: var(--r-radius-sm); }
+#ospos .rpos-cash-open-submit { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 48px; margin: 16px 0 0; font-size: 16px; }
+#ospos .rpos-cash-open-more { margin: 18px 0 0; padding: 14px 0 0; border-top: 1px solid var(--r-line); }
+#ospos .rpos-cash-open-more-title { margin: 0 0 8px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-cash-open-links { display: flex; flex-wrap: wrap; gap: 8px; }
+#ospos .rpos-cash-open-link { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-cash-open-link { flex: 1 1 calc(50% - 4px); justify-content: center; min-height: 44px; }
+    #ospos .rpos-cash-open-field .rpos-cash-open-input { font-size: max(24px, 1em); }
+}
+@media screen and (max-width: 767px) {
+    #ospos .rpos-cash-open { padding: 8px 8px 24px; }
+    #ospos .rpos-cash-open-card { padding: 20px 16px 16px; border-radius: var(--r-radius-lg); }
+    #ospos .rpos-cash-open-title { font-size: 20px; }
 }

@@ -11,7 +11,8 @@
  * - the charts (owner, 2026-10-24: "if possible add some charts"), from the report engine so each figure is the
  *   report's own: the shop's sales for the last CHART_DAYS days (Transactions summary) and the best sellers over them
  *   (Items summary); this class only shapes the reports' answers.
- * Today's own sales come from Home_remittance (My Remittance's figures), the notices from Notice_store, the news from
+ * The person's own sales (today, and the last 7 days for who sees only their own: #96) come from Home_remittance (My
+ * Remittance's figures), the notices from Notice_store, the news from
  * core/News. Read only. Unit-tested: tests/HomeDashboardTest.php.
  */
 final class Home_dashboard
@@ -26,13 +27,13 @@ final class Home_dashboard
      * The bento (owner, 2026-10-24: "Pls bentofy"): every tile's size in grid cells [columns, rows] on a laptop or
      * tablet: the figures one cell, the week's chart two by two, the lists one wide and two tall
      */
-    public const SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 2], 'notices' => [1, 2],
+    public const SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 2], 'my_week' => [2, 2], 'notices' => [1, 2],
         'low_stock' => [1, 2], 'expiring' => [1, 2], 'top_items' => [1, 2], 'news' => [1, 2]];
     /** On a phone (two columns): the two figures side by side, everything else across */
-    public const PHONE_SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 1], 'notices' => [2, 1],
+    public const PHONE_SHAPES = ['today' => [1, 1], 'shop_today' => [1, 1], 'sales_week' => [2, 1], 'my_week' => [2, 1], 'notices' => [2, 1],
         'low_stock' => [2, 1], 'expiring' => [2, 1], 'top_items' => [2, 1], 'news' => [2, 1]];
     /** The order the laptop's four columns are filled in: both figures in the first column, the chart beside them */
-    public const WIDE_ORDER = ['today', 'sales_week', 'notices', 'shop_today', 'low_stock', 'expiring', 'top_items', 'news'];
+    public const WIDE_ORDER = ['today', 'sales_week', 'my_week', 'notices', 'shop_today', 'low_stock', 'expiring', 'top_items', 'news'];
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -43,28 +44,35 @@ final class Home_dashboard
      * The panels a person sees (owner, 2026-10-24: "make sure that this dashboard is permission aware"), each with the
      * grant the screen it summarises needs; Home::panel checks it again when a panel is fetched (404 otherwise):
      * - today (their own sales today): the Sales module;
-     * - shop_today, sales_week (the shop's sales today and over 7 days): the Transactions summary report (reports_sales);
+     * - shop_today, sales_week (the shop's sales today and over 7 days): the Transactions summary report (reports_sales)
+     *   and "See the whole shop's sales" (core/Grants::shop_sales, #96);
+     * - my_week (their own sales over 7 days): the Sales module, for the people who see only their own sales (#96; owner,
+     *   2026-10-25: "they should only be able to see their own sales at all times"), in place of the shop's week;
      * - notices (their own notices) and news: everyone, as the top bar's Notice;
      * - low_stock, expiring: the Low Inventory report (reports_inventory);
-     * - top_items (the week's best sellers): the Items summary report (reports_items).
+     * - top_items (the week's best sellers, the shop's sales): the Items summary report (reports_items) and the shop's sales.
      * @param object $db modules/db Db
      * @return list<string> in the page's order
      */
     public static function panels(object $db, int $person_id): array
     {
         $can = static fn (string $permission): bool => \Radiance\Grants::has($db, $person_id, $permission);
+        $shop = \Radiance\Grants::shop_sales($db, $person_id);
+        $own = \Radiance\Grants::has_module($db, $person_id, 'sales');
         $panels = [];
-        if (\Radiance\Grants::has_module($db, $person_id, 'sales')) {
+        if ($own) {
             $panels[] = 'today';
         }
-        if ($can('reports_sales')) {
+        if ($shop && $can('reports_sales')) {
             array_push($panels, 'shop_today', 'sales_week');
+        } elseif (!$shop && $own) {
+            $panels[] = 'my_week';
         }
         $panels[] = 'notices';
         if ($can('reports_inventory')) {
             array_push($panels, 'low_stock', 'expiring');
         }
-        if ($can('reports_items')) {
+        if ($shop && $can('reports_items')) {
             $panels[] = 'top_items';
         }
         $panels[] = 'news';
@@ -213,6 +221,29 @@ final class Home_dashboard
         for ($i = 0; $i < $days; $i++) {
             $date = $first->modify('+' . $i . ' days')->format('Y-m-d');
             $out[] = ['date' => $date] + ($by_day[$date] ?? ['amount' => 0, 'sales' => 0]);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The person's own sales day by day over first_day..today (#96, the "my_week" panel), each day exactly as Home's "My
+     * sales today" counts it (Home_remittance, My Remittance's figures: the item lines less their discount, and the
+     * sales with a payment), so the last point is that panel's figure; a day without sales is 0
+     * @param object $remittance Home_remittance
+     * @return list<array{date: string, amount: int, sales: int}> amount in centavos, oldest first
+     */
+    public static function my_week(object $remittance, int $person_id, string $today, int $currency_decimals = 2, int $days = self::CHART_DAYS): array
+    {
+        $first = DateTimeImmutable::createFromFormat('!Y-m-d', self::first_day($today, $days));
+        $out = [];
+        for ($i = 0; $i < $days; $i++) {
+            $date = $first->modify('+' . $i . ' days')->format('Y-m-d');
+            $out[] = [
+                'date' => $date,
+                'amount' => array_sum(array_column($remittance->branches($person_id, $date, $date, $currency_decimals), 'sale_price')),
+                'sales' => count(array_unique(array_column($remittance->sales($person_id, $date, $date), 'sale_id'))),
+            ];
         }
 
         return $out;

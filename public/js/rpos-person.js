@@ -1,6 +1,6 @@
 /*
  * A co-worker's card when their name is hovered (owner, 2026-10-25: "if admin / have permission hover user can pop up
- * name and sales today and send message", #73). A name is marked [data-rpos-person="<id>"] (the stock card's timeline,
+ * name and sales today and send message", #73; a co-worker's sales today only for who sees the shop's sales, #96). A name is marked [data-rpos-person="<id>"] (the stock card's timeline,
  * the notice cards' maker); the card comes from chat/person/<id> (modules/chat/views/person.php), kept a minute.
  * - Only when the page says the person may see cards (<meta name="rpos-person-card">, Employees or Reports); a 403
  *   or 404 shows nothing, and that name is not asked again.

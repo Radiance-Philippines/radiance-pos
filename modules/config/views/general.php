@@ -148,6 +148,10 @@ echo Form::open('save_general', 'general_config_form');
                 </div>
             </div>
 
+            <?php // the opening cash before selling (#94): the same block as the new-shop setup wizard's (Cashup_settings) ?>
+            <?php require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_settings.php'; ?>
+            <?php echo Cashup_settings::render(['required' => $v(Cashup_settings::REQUIRED), 'default' => $v(Cashup_settings::DEFAULT)]); ?>
+
             <?php echo Form::submit('submit_general'); ?>
         </fieldset>
     </div>

@@ -26,10 +26,87 @@ final class Cashup_rules
         'closed_amount_check' => 'cashups_closed_amount_check',
     ];
 
+    /**
+     * The count by denomination of the close screen (#94): the peso bills and coins and the 25-centavo coin, in
+     * centavos, largest first (P1000, 500, 200, 100, 50, 20, 10, 5, 1, 0.25)
+     */
+    public const DENOMINATIONS = [100000, 50000, 20000, 10000, 5000, 2000, 1000, 500, 100, 25];
+
+    /** How many of one denomination may be typed (six digits) */
+    public const PIECES_MAX = 999999;
+
     /** Cashups::_calculate_total(), in centavos */
     public static function total(int $open, int $transfer, int $closed_cash, int $due, int $card, int $check): int
     {
         return $closed_cash - $open - $transfer + $due + $card + $check;
+    }
+
+    /**
+     * The count by denomination as posted (denomination[100000] = '2', ...): each a whole number from 0, blank or 0
+     * is none. 'posted': the form had the count at all (the close screen); 'pieces': denomination => how many, only
+     * those above 0.
+     * @param array<string, mixed> $post
+     * @return array{posted: bool, pieces: array<int, int>, errors: array<string, array{0: string, 1: list<string>}>}
+     */
+    public static function denominations(array $post): array
+    {
+        $given = $post['denomination'] ?? null;
+        if (!is_array($given)) {
+            return ['posted' => false, 'pieces' => [], 'errors' => []];
+        }
+        $pieces = [];
+        $errors = [];
+        foreach (self::DENOMINATIONS as $value) {
+            $text = $given[$value] ?? $given[(string) $value] ?? '';
+            $text = is_string($text) ? trim($text) : '';
+            if ($text === '') {
+                continue;
+            }
+            if (!ctype_digit($text) || (int) $text > self::PIECES_MAX) {
+                $errors['denomination_' . $value] = ['rpos_cashups_denomination_invalid', [self::denomination_label($value)]];
+                continue;
+            }
+            if ((int) $text > 0) {
+                $pieces[$value] = (int) $text;
+            }
+        }
+
+        return ['posted' => true, 'pieces' => $pieces, 'errors' => $errors];
+    }
+
+    /** What a count by denomination adds up to, in centavos */
+    public static function denominations_total(array $pieces): int
+    {
+        $total = 0;
+        foreach ($pieces as $value => $count) {
+            $total += (int) $value * (int) $count;
+        }
+
+        return $total;
+    }
+
+    /** A denomination as the count shows it: "1000", "0.25" (the currency symbol is put before it by the view) */
+    public static function denomination_label(int $value): string
+    {
+        return $value % 100 === 0 ? (string) intdiv($value, 100) : sprintf('%d.%02d', intdiv($value, 100), $value % 100);
+    }
+
+    /**
+     * Closing a cash count (#94): the drawer's cash must be counted (Closed Cash typed, or counted by denomination),
+     * and a drawer SHORT or OVER (counted - expected not 0.00) needs a remark in Description, saying why.
+     * $short_over null: not worked out (nothing to check but the count).
+     * @return array<string, array{0: string, 1: list<string>}>
+     */
+    public static function close_errors(bool $counted, ?int $short_over, string $description, callable $money): array
+    {
+        if (!$counted) {
+            return ['closed_amount_cash' => ['rpos_cashups_count_required', []]];
+        }
+        if ($short_over !== null && $short_over !== 0 && trim($description) === '') {
+            return ['description' => [$short_over < 0 ? 'rpos_cashups_remark_short' : 'rpos_cashups_remark_over', [$money(abs($short_over))]]];
+        }
+
+        return [];
     }
 
     /**

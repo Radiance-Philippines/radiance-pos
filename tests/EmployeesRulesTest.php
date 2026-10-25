@@ -87,6 +87,35 @@ final class EmployeesRulesTest extends TestCase
         $this->assertSame(['items_main branch', 'Main Branch'], Employee_rules::label_key('items', 'items_main branch'));
     }
 
+    public function testSeeTheWholeShopsSalesSitsAfterTransactionsWithItsHelpLine(): void
+    {
+        // #96: Radiance's own permission, under Reports right after Transactions (MySQL's key order), its wording and the
+        // plain-words line under it from rpos_people_lang (en-US and tl-PH)
+        $permissions = array_merge(self::PERMISSIONS, [['permission_id' => \Radiance\Grants::SHOP_SALES, 'module_id' => 'reports']]);
+        $help = static fn (string $p): ?string => isset(Employee_rules::OWN_PERMISSIONS[$p]) ? 'HELP ' . $p : null;
+        $tree = Employee_rules::tree(self::MODULES, $permissions, [], [], true, static fn (string $p): ?string => strtoupper($p), $help);
+        $reports = array_column($tree, null, 'module_id')['reports']['subs'];
+        $this->assertSame(['reports_employees', 'reports_expenses_categories', 'reports_sales', 'reports_sales_all', 'reports_sales_taxes'], array_column($reports, 'permission_id'));
+        $this->assertSame([null, null, null, 'HELP reports_sales_all', null], array_column($reports, 'help'));
+        $this->assertNull(self::tree([], [], true)[2]['subs'][0]['help'], 'no help line without one');
+        foreach (['en-US', 'tl-PH'] as $code) {
+            $lang = [];
+            include __DIR__ . '/../language/' . $code . '/rpos_people_lang.php';
+            foreach (Employee_rules::OWN_PERMISSIONS[\Radiance\Grants::SHOP_SALES] as $key) {
+                $this->assertNotSame('', $lang[$key] ?? '', $code . ' ' . $key);
+            }
+        }
+        // a manager who holds it may give it; one who does not may not
+        $editor = ['home' => 'both', 'reports' => 'home', 'reports_sales' => '--', \Radiance\Grants::SHOP_SALES => '--'];
+        $mine = Employee_rules::tree(self::MODULES, $permissions, [], $editor, false, static fn (string $p): ?string => $p);
+        $post = ['grants' => ['home', 'reports', 'reports_sales', \Radiance\Grants::SHOP_SALES], 'menu_group' => ['home' => 'both', 'reports' => 'home']];
+        $modules_of = array_column($permissions, 'module_id', 'permission_id');
+        $this->assertSame(['home' => 'both', 'reports' => 'home', 'reports_sales' => '--', 'reports_sales_all' => '--'], Employee_rules::parse_grants($post, $mine, [], $modules_of)['grants']);
+        unset($editor[\Radiance\Grants::SHOP_SALES]);
+        $theirs = Employee_rules::tree(self::MODULES, $permissions, [], $editor, false, static fn (string $p): ?string => $p);
+        $this->assertSame(['rpos_people_grant_not_held', []], Employee_rules::parse_grants($post, $theirs, [], $modules_of)['errors']['grants']);
+    }
+
     public function testPostedGrants(): void
     {
         $target = ['home' => 'both', 'sales' => 'home', 'sales_stock' => '--', 'sales_hidden' => '--', 'config' => 'office'];

@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/Chat_mentions.php';
  *   GET  chat/share?ref=item:12     Share in chat (#62): the record's card, the person's branches and people, a note
  *   POST chat/share_send            post the card (and the note) to the chosen conversation, made the first time
  *   GET  chat/person/{id}           a co-worker's card (#73), for people with Employees or Reports: their branches,
- *                                  their sales today (Reports), Send message
+ *                                  their sales today (Reports; a co-worker's only with the shop's sales, #96), Send message
  * The live event of a message (core/Events "chat") goes to the conversation's people with their own badge numbers;
  * reading sends "badge" to the reader, so their other tabs and devices drop the count too.
  */
@@ -179,7 +179,8 @@ class Chat extends Trongate
      * GET chat/person/{id}: a co-worker's card, shown when their name is hovered (owner, 2026-10-25: "if admin / have
      * permission hover user can pop up name and sales today and send message", #73). Only for people with Employees or
      * Reports (else 403, and the page shows no card); sales today (as Home's "My sales today" counts them) only with
-     * Reports; Send message opens the direct conversation.
+     * Reports, and on a co-worker's card only with "See the whole shop's sales" (#96: else one's own card only); Send
+     * message opens the direct conversation.
      */
     public function person(): void
     {
@@ -198,7 +199,8 @@ class Chat extends Trongate
             exit;
         }
         $sales = null;
-        if ($reports) {
+        // #96: someone else's sales only for who may see the whole shop's sales; one's own card always has them
+        if ($reports && \Radiance\Grants::sees_sales_of($db, $this->me, $id)) {
             require_once dirname(__DIR__) . '/home/lib/Home_remittance.php';
             $today = date('Y-m-d');
             $remittance = new Home_remittance($db);

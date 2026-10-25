@@ -32,6 +32,13 @@ final class Employee_rules
 
     public const MENU_GROUPS = ['home' => 'module_home', 'office' => 'module_office', 'both' => 'module_both'];
 
+    /**
+     * Radiance's own permissions (OSPOS has no wording for them): permission => [its wording, the plain-words line
+     * under it] in language/*\/rpos_people_lang.php. "See the whole shop's sales" (#96, core/Grants::SHOP_SALES) sits
+     * under Reports, after Transactions.
+     */
+    public const OWN_PERMISSIONS = [\Radiance\Grants::SHOP_SALES => ['rpos_people_grant_shop_sales', 'rpos_people_grant_shop_sales_help']];
+
     public const USERNAME_MIN = 5;
     public const PASSWORD_MIN = 8;
     public const PASSWORD_MAX_BYTES = 72;
@@ -106,9 +113,10 @@ final class Employee_rules
      * @param array<string, string> $target permission => menu group the employee holds
      * @param array<string, string> $editor permission => menu group the editor holds
      * @param callable(string): ?string $label a sub-permission's wording (null: not listed)
-     * @return list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, granted: bool, can_grant: bool}>}>
+     * @param (callable(string): ?string)|null $help the plain-words line under a sub-permission (null: none)
+     * @return list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, help: ?string, granted: bool, can_grant: bool}>}>
      */
-    public static function tree(array $modules, array $permissions, array $target, array $editor, bool $super, callable $label): array
+    public static function tree(array $modules, array $permissions, array $target, array $editor, bool $super, callable $label, ?callable $help = null): array
     {
         $known = array_flip(array_map(static fn (array $m): string => (string) $m['module_id'], $modules));
         $subs = [];
@@ -130,7 +138,8 @@ final class Employee_rules
                 if ($text === null) {
                     continue; // no wording: not listed (its grant is kept as it is)
                 }
-                $sub_rows[] = ['permission_id' => $id, 'label' => $text, 'granted' => isset($target[$id]), 'can_grant' => $super || isset($editor[$id]) || isset($target[$id])];
+                $sub_rows[] = ['permission_id' => $id, 'label' => $text, 'help' => $help !== null ? $help($id) : null, 'granted' => isset($target[$id]),
+                    'can_grant' => $super || isset($editor[$id]) || isset($target[$id])];
             }
             $rows[] = [
                 'module_id' => $module,

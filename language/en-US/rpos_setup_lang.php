@@ -245,3 +245,13 @@ $lang["rpos_setup_banner_title"] = "Setup check:";
 $lang["rpos_setup_banner_text"] = "see what is missing or wrong in the shop's BIR and receipt setup, and fix it step by step. Selling is not affected.";
 $lang["rpos_setup_banner_open"] = "Open the check";
 $lang["rpos_setup_open_from_settings"] = "Setup check, step by step";
+// the "BIR Compliant" badge (#100)
+$lang["rpos_setup_badge_ok"] = "BIR Compliant";
+$lang["rpos_setup_badge_ok_title"] = "Every BIR setup check passes: TIN with its branch code, VAT registration that agrees with the VAT charged, MIN, serial no. and PTU, and the BIR receipt as the invoice.";
+$lang["rpos_setup_badge_ok_text"] = "Every BIR setup check passes: TIN, VAT registration, MIN, serial no., PTU and the BIR receipt.";
+$lang["rpos_setup_badge_fix"] = "BIR setup · %s to fix";
+$lang["rpos_setup_badge_fix_title"] = "Open what is missing in the shop's BIR setup";
+$lang["rpos_setup_badge_fix_text"] = "The shop earns the BIR Compliant badge once every check below is fixed.";
+$lang["rpos_setup_check_bir_receipt_off"] = "The shop's receipt is not the BIR receipt, so the POS prints no BIR invoice (registered name, VAT REG TIN, MIN, PTU). Choose BIR in Configuration > Receipt once this POS has its PTU.";
+$lang["rpos_setup_check_permit_missing"] = "The POS's permit is not set: %s. Type them from the PTU BIR issued for this POS, here or on each BIR machine.";
+$lang["rpos_setup_check_machine_incomplete"] = "The BIR machine %1\$s lacks: %2\$s. Type them from its PTU (BIR machines, below).";

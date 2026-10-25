@@ -83,6 +83,51 @@ final class MigrateTest extends TestCase
         $this->assertSame([], rpos_migrate($this->db(), $dir));
     }
 
+    public function test_the_shops_sales_go_to_its_managers_only(): void
+    {
+        // #96 (migrations/0012): "See the whole shop's sales" to who holds Transactions (reports_sales) AND manages the
+        // shop (a Settings or Employees permission); added, never anything taken away
+        $db = $this->db();
+        foreach (['home' => 1, 'reports' => 50, 'sales' => 70, 'employees' => 80, 'config' => 900] as $module => $sort) {
+            $db->prepare('INSERT INTO modules (name_lang_key, desc_lang_key, sort, module_id) VALUES (?, ?, ?, ?)')->execute(['module_' . $module, 'module_' . $module . '_desc', $sort, $module]);
+            $db->prepare('INSERT INTO permissions (permission_id, module_id) VALUES (?, ?)')->execute([$module, $module]);
+        }
+        foreach (['reports_sales', 'reports_items', 'sales_delete'] as $permission) {
+            $db->prepare('INSERT INTO permissions (permission_id, module_id) VALUES (?, ?)')->execute([$permission, $permission === 'sales_delete' ? 'sales' : 'reports']);
+        }
+        $people = [
+            1 => ['home', 'config', 'employees', 'reports', 'reports_sales', 'sales'],   // super
+            2 => ['home', 'config', 'reports_sales'],                                    // Settings + Transactions
+            3 => ['home', 'employees', 'reports', 'reports_sales', 'sales'],             // Employees + Transactions
+            4 => ['home', 'reports', 'reports_sales', 'reports_items', 'sales', 'sales_delete'], // a cashier with OSPOS's reports
+            5 => ['home', 'config', 'employees', 'reports', 'reports_items'],            // manages, no Transactions
+            6 => ['home', 'sales'],                                                      // a cashier
+        ];
+        foreach ($people as $id => $grants) {
+            $db->prepare("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (?, ?, 'X', '', '', '', '', '', '', '', '', '')")->execute([$id, 'P' . $id]);
+            $db->prepare("INSERT INTO employees (username, password, person_id, hash_version, language, language_code) VALUES (?, 'x', ?, 2, '', '')")->execute(['user' . $id, $id]);
+            foreach ($grants as $permission) {
+                $db->prepare('INSERT INTO grants (permission_id, person_id, menu_group) VALUES (?, ?, ?)')->execute([$permission, $id, isset(array_flip(['home', 'config', 'employees', 'reports', 'sales'])[$permission]) ? 'home' : '--']);
+            }
+        }
+        $before = $db->query('SELECT permission_id, person_id, menu_group FROM grants ORDER BY person_id, permission_id')->fetchAll(PDO::FETCH_ASSOC);
+
+        rpos_migrate($db, dirname(__DIR__) . '/migrations');
+        $holders = static fn (PDO $db): array => array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_sales_all' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame([1, 2, 3], $holders($db));
+        $this->assertSame([['reports_sales_all', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_NUM));
+        $this->assertSame(['--'], array_values(array_unique($db->query("SELECT menu_group FROM grants WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_COLUMN))));
+        // every grant there was is still there, unchanged
+        $after = $db->query("SELECT permission_id, person_id, menu_group FROM grants WHERE permission_id <> 'reports_sales_all' ORDER BY person_id, permission_id")->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame($before, $after);
+
+        // once only: the file again adds nothing (a person given it by hand, or a second run)
+        $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0012_sales_all.sql'));
+        $this->assertSame([1, 2, 3], $holders($db));
+        $this->assertSame(1, (int) $db->query("SELECT COUNT(*) FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchColumn());
+        $this->assertSame([], $db->query('PRAGMA foreign_key_check')->fetchAll());
+    }
+
     public function test_refuses_a_file_that_is_not_a_shop(): void
     {
         $other = sys_get_temp_dir() . '/rpos-migrate-other-' . bin2hex(random_bytes(4)) . '.sqlite';

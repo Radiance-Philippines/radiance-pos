@@ -104,7 +104,11 @@ final class NewShopTest extends TestCase
             $counts[$t] = (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
         // no notices: OSPOS's install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
-        $this->assertSame(['modules' => 19, 'permissions' => 39, 'grants' => 78, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
+        // OSPOS's 39 permissions and 78 grants, and "See the whole shop's sales" (#96, migrations/0012) for super and the admin
+        $this->assertSame(['modules' => 19, 'permissions' => 40, 'grants' => 80, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
+        $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_sales_all' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
+            'a new shop\'s admin sees the whole shop\'s sales');
+        $this->assertSame('reports', $db->query("SELECT module_id FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchColumn());
         $this->assertSame(0, (int) $db->query("SELECT COUNT(*) FROM sqlite_sequence WHERE name IN ('notices', 'notice_persons')")->fetchColumn(), 'the first notice is number 1');
         // the admin signs in with the password typed in the admin (Auth: hash_version 2 = password_verify)
         $admin = $db->query("SELECT username, password, hash_version, deleted FROM employees WHERE person_id = 2")->fetch(PDO::FETCH_ASSOC);

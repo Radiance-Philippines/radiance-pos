@@ -22,16 +22,7 @@ final class Logo
 
     public static function dir(): string
     {
-        if (defined('RPOS_UPLOADS_DIR')) {
-            return rtrim((string) RPOS_UPLOADS_DIR, '/');
-        }
-        $script = (string) ($_SERVER['SCRIPT_FILENAME'] ?? '');
-        $public = defined('APPPATH') ? realpath(APPPATH . 'public') : false;
-        if (basename($script) === 'index.php' && is_dir(dirname($script) . '/uploads') && realpath(dirname($script)) !== $public) {
-            return dirname($script) . '/uploads';
-        }
-
-        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir()) . '/uploads';
+        return \Radiance\Uploads::dir();
     }
 
     /**

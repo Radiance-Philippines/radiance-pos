@@ -184,7 +184,7 @@ class Config extends Trongate
         $db = $this->db();
         $stored = Store::config($db);
         $result = Rules::tax($_POST, Store::tax_code_options($db), Store::tax_category_options($db), Store::tax_jurisdiction_options($db), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'),
-            $stored, Store::vat_facts($db, $stored), date('Y-m-d'));
+            $stored, Store::vat_facts($db, $stored), date('Y-m-d'), Store::machines($db));
         $this->save_checked('tax', $result);
     }
 
@@ -218,7 +218,7 @@ class Config extends Trongate
     {
         $this->allow_post();
         // the BIR receipt (invoice) only with what it prints (Checks, #89)
-        $this->save_values('receipt', Rules::receipt($_POST, Store::config($this->db())));
+        $this->save_values('receipt', Rules::receipt($_POST, Store::config($this->db()), Store::machines($this->db())));
     }
 
     public function save_invoice(): void
@@ -487,7 +487,10 @@ class Config extends Trongate
         header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + ($close ? ['rpos-dialog-close' => true] : []), JSON_HEX_TAG | JSON_HEX_AMP));
         header('HX-Reswap: none');
         header('Content-Type: text/html; charset=utf-8');
-        echo $this->view_html('machines', $this->machines_data() + ['oob' => true]);
+        // a machine's MIN, serial no. or PTU counts for the "BIR Compliant" badge (#100): the list at the top follows
+        Store::forget_bir_badge($_SESSION);
+        echo $this->view_html('machines', $this->machines_data() + ['oob' => true]),
+            Form::checks('tax', Store::bir_badge($this->db())['problems'], true, null, true, true);
     }
 
     /** The id in config/<method>/{id} (Trongate keeps the query string on the last segment) */
@@ -559,7 +562,9 @@ class Config extends Trongate
                 $data['tax_jurisdictions'] = Store::tax_jurisdiction_options($db);
                 $data += $this->machines_data();
                 $data['vat'] = Store::vat_facts($db, $config);
-                $data['problems'] = Checks::tax($config, $data['vat'], date('Y-m-d'));
+                // the "BIR Compliant" badge's problems (#100): every BIR setup check, the BIR receipt and the permit
+                $data['problems'] = Checks::bir_badge($config, $data['vat'], Store::machines($db), date('Y-m-d'))['problems'];
+                $data['badge'] = true;
                 break;
             case 'locale':
                 $data['example'] = NumberLocale::example($config['number_locale'] ?? 'en_PH', $config['currency_symbol'] ?? '', (int) ($config['currency_decimals'] ?? 2), !in_array($config['thousands_separator'] ?? '1', ['', '0'], true));
@@ -646,12 +651,12 @@ class Config extends Trongate
             Store::save_config($db, $result['values']);
         }
         $config = Store::config($db);
-        $problems = $tab === 'tax' ? Checks::tax($config, Store::vat_facts($db, $config), date('Y-m-d')) : Checks::locale($config);
+        $problems = $tab === 'tax' ? Store::bir_badge($db, $config)['problems'] : Checks::locale($config);
         $warnings = $result['warnings'];
         if ($problems !== []) {
             $warnings[] = Lang::line('rpos_setup_saved_with_checks', (string) count($problems));
         }
-        $this->saved($tab, $result['errors'], $warnings, Form::checks($tab, $problems, true));
+        $this->saved($tab, $result['errors'], $warnings, Form::checks($tab, $problems, true, null, true, $tab === 'tax'));
     }
 
     /** Save a tab's app_config values (one transaction) and answer */
@@ -670,6 +675,8 @@ class Config extends Trongate
      */
     private function saved(string $tab, array $errors, array $warnings = [], string $oob = '', bool $success = true): void
     {
+        // the footer's "BIR Compliant" badge is worked out again on the next page (#100)
+        Store::forget_bir_badge($_SESSION);
         $success = $success && $errors === [];
         $message = Lang::line('config_saved_' . ($success ? '' : 'un') . 'successfully');
         $type = $success ? 'success' : 'danger';

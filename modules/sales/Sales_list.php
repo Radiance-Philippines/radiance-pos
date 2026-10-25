@@ -19,7 +19,8 @@
  * payments, as OSPOS's LIKE does), Due, Check, Credit Card, Invoices (a ticked filter applies even with invoices
  * off: Sales::search merges the ticked names over its own invoice_enable check). radiance-pos adds
  * "Deleted": the deleted sales instead of the completed ones, so a deleted sale can be restored (OSPOS had a
- * restore action but no way to reach it).
+ * restore action but no way to reach it). A person who may not see the whole shop's sales (#96, core/Grants::shop_sales)
+ * has every row, total and payment of the summary from their own sales only (filters' employee: sales.employee_id).
  * The default order is the sale id (OSPOS sent no ORDER BY; MariaDB's GROUP BY gave the id order).
  */
 final class Sales_list
@@ -62,9 +63,11 @@ final class Sales_list
      * @param array<string, mixed> $get
      * @param callable(int): bool $sale_exists
      * @param callable(string): ?int $sale_by_invoice
-     * @return array{start_date: string, end_date: string, flags: array<string, bool>, search: string, receipt: ?int}
+     * @param int|null $employee the only employee whose sales are listed (#96: a person who may not see the whole shop's
+     *   sales sees the ones they rang up themselves, sales.employee_id); null: everyone's. Never read from the request.
+     * @return array{start_date: string, end_date: string, flags: array<string, bool>, search: string, receipt: ?int, employee: ?int}
      */
-    public static function filters(array $get, string $today, bool $invoice_enable, callable $sale_exists, callable $sale_by_invoice): array
+    public static function filters(array $get, string $today, bool $invoice_enable, callable $sale_exists, callable $sale_by_invoice, ?int $employee = null): array
     {
         $date = static function (mixed $value) use ($today): string {
             if (is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
@@ -88,6 +91,7 @@ final class Sales_list
             'flags' => $flags,
             'search' => $search,
             'receipt' => self::receipt($search, $invoice_enable, $sale_exists, $sale_by_invoice),
+            'employee' => $employee,
         ];
     }
 
@@ -140,6 +144,11 @@ final class Sales_list
             'start_date' => $filters['start_date'],
             'end_date' => (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d'),
         ];
+        // one employee's sales only (#96): in the range itself, so every figure of a row (lines, taxes, payments) is theirs
+        if (($filters['employee'] ?? null) !== null) {
+            $range .= ' AND s.employee_id = :employee';
+            $params['employee'] = (int) $filters['employee'];
+        }
         // ROUND(SUM(...), currency decimals): from 1e-5 to the currency's last decimal, then to ten-thousandths
         $decimals = max(0, min(2, $decimals));
         $price_e4 = self::round_div('sales_list.price_e5', 10 ** (5 - $decimals)) . ' * ' . (10 ** (4 - $decimals));
@@ -215,6 +224,10 @@ final class Sales_list
             'end_date' => (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d'),
         ];
         $where = ['sales.sale_status = :status', 'sales.sale_time >= :start_date', 'sales.sale_time < :end_date'];
+        if (($filters['employee'] ?? null) !== null) {
+            $where[] = 'sales.employee_id = :employee';
+            $params['employee'] = (int) $filters['employee'];
+        }
         if ($filters['receipt'] !== null) {
             $where[] = 'sales.sale_id = :receipt';
             $params['receipt'] = $filters['receipt'];
