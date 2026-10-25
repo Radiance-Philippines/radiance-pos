@@ -3,13 +3,18 @@
 declare(strict_types=1);
 
 /*
- * tools/live-prune.php: a shop's nightly clean-up of its live updates and chat (deploy/snapshot-all.sh runs it for every
- * shop right after its snapshot):
+ * tools/live-prune.php: a shop's nightly clean-up of its live updates, chat and Update notices (deploy/snapshot-all.sh
+ * runs it for every shop right after its snapshot, so the night's backup still has what it removes):
  * - the live events (core/Events, #28) older than Events::KEEP_DAYS days;
  * - the chat (#50, owner 2026-10-24: "add retention on the messaging ... 6 months"): messages older than the shop's
  *   retention (Settings > General, rpos_chat_retention_months: 1 to 24, 6 when not set), with their mentions and
- *   their pictures and files (Chat_store::expire). Nothing else of the shop is touched.
- * Both in batches with a pause between (a cashier's sale never waits long); event ids are never reused.
+ *   their pictures and files (Chat_store::expire);
+ * - the Update notices (#107, owner 2026-10-25: "can we add retention policy in the announcement as well. target Update
+ *   category only. system and memos are permament - so as the warning."): UPDATE notices made before the shop's
+ *   retention (Settings > General, rpos_notice_update_months: 1 to 24, 6 when not set), with their recipients
+ *   (Notice_store::expire_updates). SYSTEM, MEMO, WARNING and EMPLOYEE notices are never touched.
+ * Nothing else of the shop is touched. All in batches with a pause between (a cashier's sale never waits long); event
+ * and notice ids are never reused.
  *   php tools/live-prune.php <pos.sqlite>
  * Exit 0 done (or nothing to do on a file without the tables yet), 1 an error.
  */
@@ -23,6 +28,7 @@ require_once $root . '/core/autoload.php';
 require_once $root . '/modules/db/Db.php';
 require_once $root . '/modules/chat/lib/Chat_files.php';
 require_once $root . '/modules/chat/lib/Chat_store.php';
+require_once $root . '/modules/notices/lib/Notice_store.php';
 
 /** @return list<string> what was done, one line per part */
 function rpos_live_prune(Db $db, string $shop_dir, ?int $now = null): array
@@ -47,6 +53,12 @@ function rpos_live_prune(Db $db, string $shop_dir, ?int $now = null): array
         $before = date('Y-m-d H:i:s', (int) strtotime('-' . $months . ' months', $now));
         $gone = (new Chat_store($db))->expire($before, new Chat_files($shop_dir . '/chat_files'));
         $lines[] = "chat messages older than $months months: $gone deleted";
+    }
+    if ($has('notices') && $has('notice_persons')) {
+        $months = Notice_store::update_retention_months((string) ($db->value('SELECT value FROM {app_config} WHERE `key` = :k', ['k' => Notice_store::UPDATE_RETENTION_SETTING]) ?? ''));
+        $before = date('Y-m-d H:i:s', (int) strtotime('-' . $months . ' months', $now));
+        $gone = (new Notice_store($db))->expire_updates($before);
+        $lines[] = "update notices older than $months months: $gone deleted";
     }
 
     return $lines ?: ['no live tables yet'];

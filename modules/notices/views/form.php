@@ -1,18 +1,19 @@
 <?php
 /*
  * The notice form (RadOSPOS views/notices/form.php): Author (who saves it, read only), Title, Category, Employee/s
- * (EMPLOYEE only: a multiple picker, as bootstrap-select's there), Location
+ * (EMPLOYEE only: a multiple picker, as bootstrap-select's there; drawn only for a notice already sent as EMPLOYEE,
+ * which is no longer offered for a new one, #107: a line under Category points to the chat instead), Location
  * (MEMO, UPDATE, WARNING: "All" or one of the author's locations; SYSTEM: "All", fixed), Message. The same markup and
  * classes; rpos-float.js floats the labels; rpos-home.js shows the rows the category needs, as the form's script did.
  * Posted with HTMX into the dialog; a problem comes back as this form again, a success closes it and refreshes the list.
- * $notice_id (null: new), $author, $values (category, title, message, stock_location), $picked (person ids),
- * $employees id => name, $locations id => name, $errors field => [key, args]
+ * $notice_id (null: new), $categories (Notice_store::offered), $author, $values (category, title, message,
+ * stock_location), $picked (person ids), $employees id => name, $locations id => name, $errors field => [key, args]
  */
 $rpos_action = rpos_url('notices/save' . ($notice_id !== null ? '/' . $notice_id : ''));
 $rpos_row = static fn (string $field): string => 'form-group tw-form-group form-group-sm tw-form-group-sm' . (isset($errors[$field]) ? ' has-error' : '');
 $rpos_category = $values['category'];
 $rpos_categories = ['' => \Radiance\Lang::line('common_none_selected_text')];
-foreach (Notice_store::CATEGORIES as $rpos_code) {
+foreach ($categories as $rpos_code) {
     $rpos_categories[$rpos_code] = \Radiance\Lang::line('radiance_notice_category_' . strtolower($rpos_code));
 }
 $rpos_locations = ['' => \Radiance\Lang::line('common_none_selected_text'), (string) Notice_store::ALL => \Radiance\Lang::line('rpos_home_notice_all')];
@@ -22,13 +23,14 @@ foreach ($locations as $rpos_id => $rpos_name) {
 $rpos_location = $rpos_category === 'SYSTEM' ? (string) Notice_store::ALL : ($rpos_category === 'EMPLOYEE' || $rpos_category === '' ? '' : $values['stock_location']);
 // the employee picker: the shared "[Select]" multi-select (modules/table); RadOSPOS's bootstrap-select showed its
 // own "Nothing selected" (its live search and Select All were lost when the page rebuilt the picker)
-// drawn as RadOSPOS's form drew it: the picker fills the input group (input-group-btn form-control, not fit-width)
-$rpos_picker = Table_list::multiselect('employee', 'employee', $employees, $picked, \Radiance\Lang::line('rpos_home_nothing_selected'));
-$rpos_picker = str_replace(
+// drawn as RadOSPOS's form drew it: the picker fills the input group (input-group-btn form-control, not fit-width);
+// only for a notice already sent as EMPLOYEE (#107)
+$rpos_with_picker = in_array('EMPLOYEE', $categories, true);
+$rpos_picker = $rpos_with_picker ? str_replace(
     ['bootstrap-select show-tick show-menu-arrow bs3 fit-width rpos-multiselect', 'btn dropdown-toggle btn-default btn-sm'],
     ['bootstrap-select show-tick input-group-btn form-control bs3 rpos-multiselect', 'btn dropdown-toggle btn-default'],
-    $rpos_picker
-);
+    Table_list::multiselect('employee', 'employee', $employees, $picked, \Radiance\Lang::line('rpos_home_nothing_selected'))
+) : '';
 ?>
 <div id="notice_form_wrap" class="rpos-notice-form" data-rpos-dialog-default="submit" data-rpos-notice-form>
 <div id="required_fields_message"><?= rpos_t('common_fields_required_message') ?></div>
@@ -67,15 +69,26 @@ $rpos_picker = str_replace(
             <div class="tw-col-8">
                 <div class="input-group tw-input-group">
                     <span class="tw-input-group-addon tw-input-group-addon-sm"><span class="glyphicon glyphicon-tag"></span></span>
-                    <select name="category" class="tw-input" id="category">
+                    <select name="category" class="tw-input" id="category" aria-describedby="category_chat">
                         <?php foreach ($rpos_categories as $rpos_value => $rpos_text) : ?>
                         <option value="<?= rpos_e((string) $rpos_value) ?>"<?= (string) $rpos_value === $rpos_category ? ' selected="selected"' : '' ?>><?= rpos_e($rpos_text) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
+                <?php /* a notice to picked people is a chat message now (#107): the chat, in this dialog */ ?>
+                <p class="rpos-notice-chat" id="category_chat"><?= str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
+                    rpos_url('chat'),
+                    \Radiance\Lang::line('rpos_chat_title'),
+                    '<span class="glyphicon glyphicon-comment" aria-hidden="true"></span> ' . rpos_t('rpos_home_notice_chat_hint'),
+                    [],
+                    'a',
+                    'modal-dlg',
+                    'cards'
+                )) ?></p>
             </div>
         </div>
 
+        <?php if ($rpos_with_picker) : ?>
         <div class="<?= $rpos_row('employee') ?><?= $rpos_category !== 'EMPLOYEE' ? ' hidden' : '' ?>" id="employee_input_group">
             <label for="employee" class="tw-form-label tw-col-3"><?= rpos_t('notices_employee') ?></label>
             <div class="tw-col-8">
@@ -85,6 +98,7 @@ $rpos_picker = str_replace(
                 </div>
             </div>
         </div>
+        <?php endif; ?>
 
         <div class="<?= $rpos_row('stock_location') ?><?= $rpos_category === '' || $rpos_category === 'EMPLOYEE' ? ' hidden' : '' ?>" id="location_input_group">
             <label for="stock_location" class="required tw-form-label tw-col-3"><?= rpos_t('notices_location') ?></label>

@@ -76,6 +76,11 @@ final class Rules
         // live notices and staff chat (radiance-pos, #27): on unless turned off here
         $r->flag('rpos_live');
         $r->number('rpos_chat_retention_months', 'rpos_config_chat_retention', true, 1, 24);
+        // how long Update notices are kept (#107), whole months as the nightly clean-up reads them
+        $months = $r->number('rpos_notice_update_months', 'rpos_config_notice_update_months', true, 1, 24);
+        if ($months !== null && $months !== '' && !ctype_digit($months)) {
+            $r->error('rpos_notice_update_months', Lang::line('rpos_config_number_range', Lang::line('rpos_config_notice_update_months'), '1', '24'));
+        }
         // orders to suppliers (#78): the lead time and the days of cover Start from Low stock orders for, whole days
         foreach (['rpos_order_lead_days' => 'rpos_config_order_lead_days', 'rpos_order_cover_days' => 'rpos_config_order_cover_days'] as $key => $label) {
             $days = $r->number($key, $label, true, 0, 365);

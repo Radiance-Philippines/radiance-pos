@@ -20,6 +20,11 @@ require_once __DIR__ . '/lib/Notice_rules.php';
  *   POST notices/delete               delete the ticked notices (ids[]), for good
  *   POST notices/acknowledged/{id}    acknowledge a receiving notice (the Notice board's Acknowledge button)
  *
+ * Changed by the owner (2026-10-25, #107): EMPLOYEE (a notice to picked people) is no longer offered for a new notice,
+ * the chat does it; one already sent as EMPLOYEE keeps its category and picker when edited, and the list and the board
+ * still show it. UPDATE notices are kept for Settings > General's months (rpos_notice_update_months, 6 when not set),
+ * then removed nightly by tools/live-prune.php (Notice_store::expire_updates); every other category is kept.
+ *
  * Fixed on purpose (security / data integrity):
  * - the form's rules are checked on the server (RadOSPOS: in the browser only): an unknown category, a person who is
  *   not an employee, a location the author does not hold, an over-long title or message are refused;
@@ -82,7 +87,8 @@ class Notices extends Trongate
         $store = $this->store();
         $id = $this->segment_id();
         $existing = $id !== null ? $store->notice($id) : null;
-        $parsed = Notice_rules::parse($_POST, $store->allowed_locations($this->person_id), $store->employees());
+        // EMPLOYEE only for a notice already sent as one (#107)
+        $parsed = Notice_rules::parse($_POST, $store->allowed_locations($this->person_id), $store->employees(), $existing !== null ? (string) $existing['category'] : null);
         if ($parsed['errors'] !== []) {
             echo $this->form($existing, $_POST, $parsed['errors']);
 
@@ -270,6 +276,8 @@ class Notices extends Trongate
 
         return $this->render('form', [
             'notice_id' => $notice !== null ? (int) $notice['notice_id'] : null,
+            // the categories offered: EMPLOYEE only for a notice already sent as one (#107)
+            'categories' => Notice_store::offered($notice !== null ? (string) $notice['category'] : null),
             'author' => trim($author['first_name'] . ' ' . $author['last_name']),
             'values' => $values,
             'picked' => $picked,
@@ -284,7 +292,8 @@ class Notices extends Trongate
     /** Every request: the wording, the "notices" grant (Secure_Controller('notices')), POST for a write */
     private function open(bool $write = false): void
     {
-        foreach (['notices', 'bootstrap_tables', 'datepicker', 'error', 'rpos_table', 'rpos_home'] as $file) {
+        // rpos_chat: the form's way to the chat (#107)
+        foreach (['notices', 'bootstrap_tables', 'datepicker', 'error', 'rpos_table', 'rpos_home', 'rpos_chat'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);

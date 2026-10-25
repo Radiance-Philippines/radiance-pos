@@ -37,5 +37,7 @@ $lang["rpos_config_live"] = "Live notices and chat";
 $lang["rpos_config_live_tooltip"] = "New notices and staff chat messages show at once, without reloading the page.";
 $lang["rpos_config_chat_retention"] = "Chat retention (months)";
 $lang["rpos_config_chat_retention_tooltip"] = "Chat messages and their pictures and files older than this are deleted every night (1 to 24 months).";
+$lang["rpos_config_notice_update_months"] = "Keep Update notices (months)";
+$lang["rpos_config_notice_update_months_help"] = "Update notices (stock changes, SRP changes, receivings) older than this are removed every night, with who they were for. Memos, warnings and system notices are never removed. 1 to 24 months.";
 $lang["rpos_config_order_lead_days"] = "Order lead time (days)";
 $lang["rpos_config_order_cover_days"] = "Order days of cover";

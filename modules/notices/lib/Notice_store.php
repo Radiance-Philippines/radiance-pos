@@ -12,12 +12,28 @@ final class Notice_store
     /** The categories (constants.php NOTICE_CATEGORIES), in the form's order */
     public const CATEGORIES = ['EMPLOYEE', 'MEMO', 'SYSTEM', 'UPDATE', 'WARNING'];
 
+    /**
+     * No longer offered for a new notice (owner, 2026-10-25: "remove the user announcement we alkready have internal
+     * chat.", #107): a notice to picked people is a chat message now. One already sent stays, readable and editable.
+     */
+    public const RETIRED = ['EMPLOYEE'];
+
     /** stock_location of a notice to every employee / to the employees picked by name */
     public const ALL = -1;
     public const TARGET_EMPLOYEES = -2;
 
     /** The notice board's page (Home::NOTICE_PAGE) */
     public const PAGE = 20;
+
+    /**
+     * The retention of UPDATE notices (the inventory, SRP and receiving notices; #107) when the shop has not set one,
+     * as the chat's (#50). SYSTEM, MEMO, WARNING and EMPLOYEE notices are kept for good.
+     */
+    public const UPDATE_RETENTION_MONTHS = 6;
+    public const UPDATE_RETENTION_SETTING = 'rpos_notice_update_months';
+
+    /** The notices the nightly retention removes in one transaction (a cashier's sale never waits long) */
+    public const EXPIRE_CHUNK = 200;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -278,6 +294,71 @@ final class Notice_store
             \Radiance\Events::emit_with_badges($db, $this->recipients($notice_id), 'notice', ['notice_id' => $notice_id, 'acknowledged' => true, 'by' => trim($person['first_name'] . ' ' . $person['last_name'])], $now);
 
             return 'ok';
+        });
+    }
+
+    // ------------------------------------------------------------------ the categories a notice may be given
+
+    /**
+     * The form's categories, in its order: every one but the retired (EMPLOYEE), except for a notice already sent as
+     * one, which keeps it (with its picker) as long as it is edited. $stored: the saved notice's category, null for a
+     * new notice.
+     * @return list<string>
+     */
+    public static function offered(?string $stored): array
+    {
+        $stored = $stored !== null ? strtoupper($stored) : null;
+
+        return array_values(array_filter(self::CATEGORIES, static fn (string $code): bool => !in_array($code, self::RETIRED, true) || $code === $stored));
+    }
+
+    // ------------------------------------------------------------------ the retention of UPDATE notices (#107)
+
+    /** The shop's Update-notice retention in months (Settings > General: rpos_notice_update_months), 1..24, 6 when not set */
+    public static function update_retention_months(?string $value): int
+    {
+        $months = ctype_digit((string) $value) ? (int) $value : self::UPDATE_RETENTION_MONTHS;
+
+        return max(1, min(24, $months));
+    }
+
+    /**
+     * The nightly retention (owner, 2026-10-25: "can we add retention policy in the announcement as well. target
+     * Update category only. system and memos are permament - so as the warning."; #107): UPDATE notices made before
+     * $before go, with their recipients (notice_persons: who it was for, which is also its place on each board). An
+     * acknowledgement is the notice's own columns, so it goes with it; the "Acknowledged by" line it wrote on the
+     * receiving stays (that is the receiving's). Every other category is never touched, nor a notice without a real
+     * date. $chunk at a time, each in its own short transaction, a pause between. Returns the notices deleted.
+     */
+    public function expire_updates(string $before, int $chunk = self::EXPIRE_CHUNK, int $pause_ms = 20): int
+    {
+        $total = 0;
+        while (($gone = $this->expire_chunk($before, $chunk)) > 0) {
+            $total += $gone;
+            if ($pause_ms > 0) {
+                usleep($pause_ms * 1000);
+            }
+        }
+
+        return $total;
+    }
+
+    /** One chunk of expire_updates: the oldest $limit UPDATE notices made before $before, in one transaction; how many */
+    public function expire_chunk(string $before, int $limit = self::EXPIRE_CHUNK): int
+    {
+        return $this->db->transaction(function (object $db) use ($before, $limit): int {
+            // chosen inside the write lock, so a notice edited into another category in the meantime is never taken
+            $ids = array_map('intval', array_column($db->select(
+                "SELECT notice_id FROM {notices} WHERE category = 'UPDATE' AND created_at >= '1970-01-01' AND created_at < :before ORDER BY notice_id LIMIT " . max(1, $limit),
+                ['before' => $before]
+            ), 'notice_id'));
+            if ($ids === []) {
+                return 0;
+            }
+            $in = implode(',', $ids);
+            $db->exec('DELETE FROM {notice_persons} WHERE notice_id IN (' . $in . ')');
+
+            return $db->exec("DELETE FROM {notices} WHERE category = 'UPDATE' AND notice_id IN (" . $in . ')');
         });
     }
 
