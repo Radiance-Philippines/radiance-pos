@@ -99,6 +99,10 @@ final class SeedBirDemoTest extends TestCase
             $made = rpos_seed_bir($db, ['days' => 14, 'end' => '2026-10-24', 'now' => '2026-10-25 08:00:00']);
             $this->assertSame([14, 14, 28, 2, 2, 4, '2026-10-11', '2026-10-24'], [$made['days'], $made['z_readings'], $made['cash_counts'], $made['returns'], $made['voids'], $made['receivings'], $made['first'], $made['end']]);
             $this->assertGreaterThan(80, $made['sales']);
+            // the cash counts as the Cash count page makes them (#110): two shifts a day, each opened and its closing verified
+            $this->assertSame([28, 28], [(int) $db->value('SELECT COUNT(*) FROM {rpos_cash_shifts}'), (int) $db->value("SELECT COUNT(*) FROM {rpos_cash_shifts} WHERE closed_at <> ''")]);
+            // the voids as Daily Sales voids them (#97): each with its reason, before the day's Z
+            $this->assertSame(['customer_cancelled', 'wrong_item'], array_column($db->select('SELECT reason_code FROM {rpos_voids} ORDER BY reason_code'), 'reason_code'));
             // once: a second run is refused unless --again
             try {
                 rpos_seed_ready($db, false);

@@ -32,11 +32,11 @@ declare(strict_types=1);
  *   tenth (one receiving per supplier, the money engine's Receiving, with their notices); Shift 1 and Shift 2 each open
  *   a cash count (Cashup_store::open_for), ring their sales on the machine (core/Pos Register + SaveRows + Bir_counter:
  *   the numbers, the grand total, the special buyers' IDs; a sale is completed only once paid in full, as the register
- *   offers Complete), and close the count (Cashup_store::closing + save_counted, counted by denomination; one day
+ *   offers Complete), and verify the closing cash (Cashup_store::close_shift, counted by denomination; one day
  *   short, one over, each with its remark); then the day's Z-Reading is closed (Bir_page::close_z). Ordinary sales in
  *   cash (with change), GCash and card, two with a line discount; SC, PWD (VAT-exempt), NAAC (VAT stays), Solo Parent;
- *   a company paying with 1% Withholding Tax; invoices (check and card); two returns by receipt; two voids (one the
- *   same day, one the next morning: Sales_edit::delete).
+ *   a company paying with 1% Withholding Tax; invoices (check and card); two returns by receipt; two voids (one twenty
+ *   minutes after the sale, one by the next shift; both before the day's Z: Sales_edit::void with a reason).
  * - app_config rpos_bir_sample: "started <time>" before anything else, "<time> <days> days to <end>" when done.
  */
 
@@ -504,7 +504,8 @@ function rpos_seed_plan(int $d, int $days, int $shift, Rpos_seed_dice $dice): ar
         7 => [0 => [['return', 'd5_first', 'Cash', null]]],
         8 => [0 => [['void_today', [['mask', 2]], 'Cash', null]]],
         9 => [1 => [['sale', [['insulin', 1], ['metformin', 30]], 'Cash', 'sc', 'd9_sc']]],
-        10 => [0 => [['void', 'd9_last', null, null]]],
+        // the day's last sale so far voided by the second shift, before the day's Z (#97: a void after its Z is refused)
+        10 => [1 => [['void', 'd10_last', null, null]]],
     ];
     $special[$last - 3][1][] = ['invoice', [['alcohol', 6], ['mask', 6]], 'Credit Card', 'company'];
     $special[$last - 3][0][] = ['return', 'd9_sc', 'Cash', null];
@@ -525,9 +526,9 @@ function rpos_seed_event(object $db, SqliteStore $store, array $setup, array $ev
 {
     $kind = $event[0];
     if ($kind === 'void') {
-        // a sale of an earlier day canceled this morning (Daily Sales > Delete): a void of today
+        // a sale rung earlier today voided by the next shift (Daily Sales > the sale > Void, with its reason)
         if (isset($named[$event[1]])) {
-            (new Sales_edit($db, $store, new Shop($store->config())))->delete([$named[$event[1]]], $cashier, $time);
+            rpos_seed_void($db, $store, $named[$event[1]], $cashier, $time, 'customer_cancelled', 'SAMPLE: the customer returned before leaving');
             $made['voids']++;
         }
 
@@ -546,7 +547,7 @@ function rpos_seed_event(object $db, SqliteStore $store, array $setup, array $ev
     $made['sales']++;
     if ($kind === 'void_today') {
         // rung by mistake, canceled twenty minutes later the same day
-        (new Sales_edit($db, $store, new Shop($store->config())))->delete([$id], $cashier, (new DateTimeImmutable($time))->modify('+20 minutes')->format('Y-m-d H:i:s'));
+        rpos_seed_void($db, $store, $id, $cashier, (new DateTimeImmutable($time))->modify('+20 minutes')->format('Y-m-d H:i:s'), 'wrong_item', 'SAMPLE: rung by mistake');
         $made['voids']++;
     }
     if (isset($event[4])) {
@@ -654,15 +655,25 @@ function rpos_seed_receive(object $db, SqliteStore $store, array $setup, string 
     return $done;
 }
 
+/** A completed sale voided as Daily Sales voids it (#97: Sales_edit::void, with its reason); a refusal stops the seed */
+function rpos_seed_void(object $db, SqliteStore $store, int $sale_id, int $by, string $time, string $code, string $text): void
+{
+    $result = (new Sales_edit($db, $store, new Shop($store->config())))->void($sale_id, $by, $time, $code, $text);
+    if ($result['errors'] !== []) {
+        throw new RuntimeException('void of POS ' . $sale_id . ' refused: ' . implode(', ', array_map(static fn (array $e): string => (string) $e[0], $result['errors'])));
+    }
+}
+
 /**
- * A shift's cash count closed as the Cash count screen closes it: its figures worked out (Cashup_store::reconcile, the
- * close's own arithmetic), the drawer counted by denomination ($variance off what is expected: short or over, said in
- * the remark), saved with Cashup_store::save_counted
+ * A shift's closing cash verified as the Cash count page does it (#110, Cashup_store::close_shift): what the drawer
+ * should hold worked out (closing()), the drawer counted by denomination ($variance off it: short or over, said in
+ * the remark the page asks for then)
  */
 function rpos_seed_close_count(object $db, Cashup_store $counts, int $cashup_id, string $time, int $cashier, int $variance, string $label): void
 {
     $row = $counts->cashup($cashup_id);
-    $figures = $counts->closing($row, $time, \Radiance\AppConfig::enabled('date_or_time_format'));
+    $date_and_time = \Radiance\AppConfig::enabled('date_or_time_format');
+    $figures = $counts->closing($row, $time, $date_and_time);
     $counted = max(0, $figures['closed_amount_cash'] + $variance);
     $pieces = [];
     $left = $counted;
@@ -675,14 +686,11 @@ function rpos_seed_close_count(object $db, Cashup_store $counts, int $cashup_id,
     if ($left !== 0) {
         $pieces = []; // centavos no coin makes up: counted as one amount
     }
-    $remark = $variance === 0 ? '' : ' (' . ($variance < 0 ? 'short' : 'over') . ' ' . Bir_format::amount(abs($variance)) . ': SAMPLE)';
-    $closed = [
-        'open_date' => (string) $row['open_date'], 'close_date' => $time, 'open_amount_cash' => (int) $row['open_amount_cash'], 'transfer_amount_cash' => (int) $row['transfer_amount_cash'],
-        'closed_amount_cash' => $counted, 'closed_amount_due' => $figures['closed_amount_due'], 'closed_amount_card' => $figures['closed_amount_card'], 'closed_amount_check' => $figures['closed_amount_check'],
-        'closed_amount_total' => Cashup_rules::total((int) $row['open_amount_cash'], (int) $row['transfer_amount_cash'], $counted, $figures['closed_amount_due'], $figures['closed_amount_card'], $figures['closed_amount_check']),
-        'open_employee_id' => (int) $row['open_employee_id'], 'close_employee_id' => $cashier, 'note' => 0, 'description' => $label . $remark, 'deleted' => 0,
-    ];
-    $counts->save_counted($cashup_id, $closed, $pieces !== [] ? $pieces : null, $cashier, $time);
+    $remark = $variance === 0 ? '' : 'SAMPLE ' . $label . ': ' . ($variance < 0 ? 'short' : 'over') . ' ' . Bir_format::amount(abs($variance)) . ', counted again with the supervisor';
+    $result = $counts->close_shift($cashup_id, $cashier, $counted, $pieces, $remark, $time, $date_and_time);
+    if (!$result['ok']) {
+        throw new RuntimeException('closing of cash count ' . $cashup_id . ' refused: ' . $result['error']);
+    }
 }
 
 /** --name value / --flag */
