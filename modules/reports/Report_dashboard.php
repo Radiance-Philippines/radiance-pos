@@ -120,7 +120,7 @@ final class Report_dashboard
             $tip = $l['long'] . ' · ' . Lang::line('rpos_reports_chart_sales') . ' ' . $this->money($b['sales']) . ' · ' . Lang::line('reports_profit') . ' ' . $this->money($b['profit'])
                 . ' · ' . $this->transactions($b['count']);
             $trend[] = ['label' => $l['label'], 'sub' => $l['sub'] ?? null, 'a' => $b['sales'], 'b' => $b['profit'], 'tip' => $tip];
-            $counts[] = ['label' => $l['label'], 'sub' => $l['sub'] ?? null, 'value' => $b['count'], 'text' => (string) $b['count'], 'tip' => $l['long'] . ' · ' . $this->transactions($b['count'])];
+            $counts[] = ['label' => $l['label'], 'sub' => $l['sub'] ?? null, 'value' => $b['count'], 'text' => number_format($b['count']), 'tip' => $l['long'] . ' · ' . $this->transactions($b['count'])];
             $avg = $b['count'] > 0 ? intdiv($b['sales'], $b['count']) : 0;
             $averages[] = ['label' => $l['label'], 'sub' => $l['sub'] ?? null, 'value' => $avg, 'text' => $this->money($avg), 'tip' => $l['long'] . ' · ' . $this->money($avg)];
         }
@@ -267,7 +267,7 @@ final class Report_dashboard
                 'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['total_amount'], 'text' => $this->money((int) $r['total_amount']),
                     'note' => (int) $r['total_tax_amount'] !== 0 ? Lang::line('reports_tax') . ' ' . $this->money((int) $r['total_tax_amount']) : ''], array_slice($rows, 0, self::TOP)), 1)],
             ['title' => Lang::line('rpos_reports_chart_expense_count'), 'note' => '',
-                'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['count'], 'text' => (string) (int) $r['count'],
+                'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['count'], 'text' => number_format((int) $r['count']),
                     'note' => Lang::line('rpos_reports_chart_average_of', $this->money((int) $r['count'] > 0 ? intdiv((int) $r['total_amount'], (int) $r['count']) : 0))], array_slice($by_count, 0, self::TOP)), 2)],
         ];
     }
@@ -421,7 +421,7 @@ final class Report_dashboard
         $heads = [Lang::line('rpos_reports_chart_branch'), Lang::line('rpos_reports_chart_sales'), Lang::line('rpos_reports_chart_share_col'), Lang::line('rpos_reports_chart_transactions'),
             Lang::line('rpos_reports_chart_average'), Lang::line('reports_profit'), Lang::line('rpos_reports_chart_margin_label')];
         $row = function (array $b, string $name, string $swatch, string $share) use ($heads): string {
-            $cells = [$this->money($b['subtotal']), $share, (string) $b['count'], $b['count'] > 0 ? $this->money(intdiv($b['subtotal'], $b['count'])) : '–',
+            $cells = [$this->money($b['subtotal']), $share, number_format($b['count']), $b['count'] > 0 ? $this->money(intdiv($b['subtotal'], $b['count'])) : '–',
                 $this->money($b['profit']), $this->margin($b['profit'], $b['subtotal'])];
             $html = '<tr><th scope="row">' . $swatch . '<span>' . rpos_e($name) . '</span></th>';
             foreach ($cells as $i => $cell) {
@@ -743,6 +743,6 @@ final class Report_dashboard
 
     private function transactions(int $n): string
     {
-        return $n === 1 ? Lang::line('rpos_reports_chart_one_transaction') : Lang::line('rpos_reports_chart_n_transactions', (string) $n);
+        return $n === 1 ? Lang::line('rpos_reports_chart_one_transaction') : Lang::line('rpos_reports_chart_n_transactions', number_format($n));
     }
 }
