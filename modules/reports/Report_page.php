@@ -620,9 +620,89 @@ final class Report_page
         $html = $this->head_html($values)
             . '<div class="rpos-report-filters-box" id="report_filters_box" data-rpos-table="report_filters_box">' . $this->filters_html($values) . '</div>'
             . $this->summary_html($answer, 'chart_report_summary', false)
-            . (new Report_dashboard($name, $answer, $this->format, $table_url))->html();
+            . (new Report_dashboard($name, $answer, $this->format, $table_url, $this->branches($name, $values, $answer)))->html();
 
         return $this->wrap($html, $values, true);
+    }
+
+    /**
+     * #114 (owner, 2026-10-25: "pede ba na ma compare ko ito sa ibang branch??? kapag naka pili ang lahat. accumalated +
+     * yung isa isa branch"): with every location chosen, each of the person's own selling branches beside the
+     * accumulated report (Report_branches): the engine once more per branch, for that location, as the report shows it
+     * when the branch is chosen. Only for a report the engine answers per location, for a person who sees the whole
+     * shop's sales (#96: anyone else never opens these reports), with two or more of their own locations that have
+     * ever sold; and only when the page's figures are the same whole as the sales report's (what the branches add up to).
+     * A branch that cannot be read leaves the page as it was (logged).
+     */
+    private function branches(string $name, array $values, array $answer): ?Report_branches
+    {
+        if (!in_array($name, Report_branches::REPORTS, true) || ($values['location'] ?? '') !== 'all' || $this->own !== null
+            || Report_filters::location_module($this->kind) !== 'sales') {
+            return null;
+        }
+        $held = $this->options()['location'] ?? [];
+        unset($held['all']);
+        if (count($held) < 2) {
+            return null;
+        }
+        $plan = Report_branches::plan($held, $this->sold_locations());
+        if ($plan === null) {
+            return null;
+        }
+        $split = in_array($name, Report_branches::SPLIT, true);
+        try {
+            $all = $name === 'sales' ? $answer : $this->run_as('graphical_summary_sales', $values);
+            if (!Report_branches::same_whole(is_array($answer['summary'] ?? null) ? $answer['summary'] : [], is_array($all['summary'] ?? null) ? $all['summary'] : [])) {
+                return null;
+            }
+            $sales = [];
+            $own = [];
+            foreach ($plan['branches'] as $b) {
+                $at = ['location' => (string) $b['id']] + $values;
+                $sales[$b['id']] = $this->run_as('graphical_summary_sales', $at);
+                if ($split) {
+                    $own[$b['id']] = $this->run_as($this->report, $at);
+                }
+            }
+            // the other locations that have sold (not the person's, deleted): one figure, never by name
+            $other_sales = [];
+            $other_own = [];
+            foreach ($plan['others'] as $id) {
+                $at = ['location' => (string) $id] + $values;
+                $other_sales[] = $this->run_as('graphical_summary_sales', $at);
+                if ($split) {
+                    $other_own[] = $this->run_as($this->report, $at);
+                }
+            }
+        } catch (\RuntimeException $e) {
+            error_log('radiance-pos reports ' . $this->report . ' by branch: ' . $e->getMessage());
+
+            return null;
+        }
+
+        return new Report_branches($plan['branches'], $all, $sales, $own, $other_sales, $other_own);
+    }
+
+    /**
+     * Every location id a sale line has, with whether it is deleted (an id no longer among the stock locations counts as
+     * deleted): one index seek per location (sales_items__item_location), not a read of every line
+     * @return list<array{location_id: int|string, deleted: int|string}>
+     */
+    private function sold_locations(): array
+    {
+        return $this->db->select('WITH RECURSIVE sold(id) AS (SELECT MIN(item_location) FROM {sales_items}
+                UNION ALL SELECT (SELECT MIN(si.item_location) FROM {sales_items} si WHERE si.item_location > sold.id) FROM sold WHERE sold.id IS NOT NULL)
+            SELECT sold.id AS location_id, COALESCE(l.deleted, 1) AS deleted FROM sold LEFT JOIN {stock_locations} l ON l.location_id = sold.id
+            WHERE sold.id IS NOT NULL ORDER BY sold.id');
+    }
+
+    /** The engine's answer of another report (or this one) for these values, as run() asks it */
+    private function run_as(string $report, array $values): array
+    {
+        $kind = (string) (Report_catalog::get($report)['kind'] ?? $this->kind);
+        $params = Report_filters::engine_params($report, $kind, $values, $this->now()->format('Y-m-d H:i:s'));
+
+        return \Radiance\Reports::run($report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
     }
 
     private function failure_html(array $values, string $message, bool $graphical): string
