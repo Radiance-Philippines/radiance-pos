@@ -89,6 +89,7 @@ echo Form::open('save_tax', 'tax_config_form');
                 <?php echo Form::text_row('rpos_bir_setting_signatory_tin', 'bir_signatory_tin', $v('bir_signatory_tin'), 'tw-col-3'); ?>
                 <?php echo Form::select_row('rpos_bir_setting_inventory_method', 'bir_inventory_method', array_map(static fn (string $k): string => \Radiance\Lang::line($k), Bir_shop::METHODS), $v('bir_inventory_method'), 'tw-col-3'); ?>
             </div>
+            <?php $oob = false; require __DIR__ . '/machines.php'; // the shop's BIR machines (#86), their own view ?>
 
             <?php echo Form::submit('submit_tax'); ?>
         </fieldset>

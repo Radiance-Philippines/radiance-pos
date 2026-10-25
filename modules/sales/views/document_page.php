@@ -53,6 +53,13 @@ $change = $r['amount_change'];
                 <td class="meta-head"><?php echo rpos_t($number_label); ?></td>
                 <td id="rpos-document-number"><?php echo rpos_e($number); ?></td>
             </tr>
+            <?php // the BIR machine's own number (#86) ?>
+            <?php if (($r['machine'] ?? null) !== null) : ?>
+                <tr>
+                    <td class="meta-head"><?php echo rpos_e($r['machine']['label']); ?></td>
+                    <td id="machine_invoice"><?php echo rpos_e($r['machine']['value']); ?></td>
+                </tr>
+            <?php endif; ?>
             <tr>
                 <td class="meta-head"><?php echo rpos_t('common_date'); ?></td>
                 <td><?php echo rpos_e($r['date']); ?></td>

@@ -4,6 +4,7 @@
  * page ($page) and redrawn by HTMX after every action into #rpos-register (views/register_page.php).
  * Desktop: cart 70% / sale 29%; tablet (mobile:, < 992px) cart lines as cards beside the sale; phone (< 768px)
  * everything stacked with the fixed total bar. touch: = coarse pointer or phone (44px targets, 16px inputs).
+ * Above it, the BIR machine this device is (#86), or, in a shop with machines, a notice for whoever may set one.
  */
 use Radiance\Pos\Cart;
 use Radiance\Pos\Line;
@@ -40,6 +41,15 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
         <?php endif; ?>
     <?php endforeach; ?>
 </div>
+
+<?php // the BIR machine this device is (#86): its sales take its invoice numbers ?>
+<?php if ($machine !== null) : ?>
+    <p id="rpos-register-machine" class="rpos-register-machine"><span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_sales_machine', (string) $machine['name']); ?></p>
+<?php elseif ($machine_notice) : ?>
+    <div id="rpos-register-machine-notice" class="<?php echo $alert; ?> tw-alert-info rpos-register-machine-notice" role="note">
+        <?php echo rpos_t('rpos_sales_machine_none'); ?> <a href="<?php echo rpos_e(rpos_url('config/tab/tax') . '#rpos-machines'); ?>"><?php echo rpos_t('rpos_sales_machine_settings'); ?></a>
+    </div>
+<?php endif; ?>
 
 <div id="register_wrapper" class="tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
 

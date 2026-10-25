@@ -38,6 +38,12 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
             <td id="sale_id" style="font-weight: bold;"><?php echo rpos_t('sales_id'); ?>:</td>
             <td><?php echo rpos_e($r['number']); ?></td>
         </tr>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <tr style="text-align:left;">
+                <td style="font-weight: bold;"><?php echo rpos_e($r['machine']['label']); ?></td>
+                <td id="machine_invoice"><?php echo rpos_e($r['machine']['value']); ?></td>
+            </tr>
+        <?php endif; ?>
         <tr style="text-align:left;">
             <td id="employee" style="font-weight: bold;"><?php echo rpos_t('employees_employee'); ?>:</td>
             <td><?php echo rpos_e($r['employee']); ?></td>

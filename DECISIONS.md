@@ -32,15 +32,38 @@ added here with the owner's answer before it ships.
 | 2026-10-25 | **SC/PWD sales are VAT-exempt by default** (#83). Settings > Tax "SC/PWD Sales VAT-exempt" is switched on in every shop that never saved it (migrations/0008), and every new shop starts with it on; a shop that saved it keeps its choice, and anyone with Settings can still turn it off. Going forward only: a saved sale keeps the taxes it was rung with. It changes a price only where VAT is charged and the customer is marked SC or PWD (on 2026-10-25: jvmpharmacy, kxp, lmt, pgt): P112.00 VAT-inclusive -> P100.00 without the VAT -> less 20% = **P80.00** (was P89.60). BIR's rule for a VAT-registered seller (RA 9994, RA 10754). | "do all that" to "Make the exemption the default?" |
 | 2026-10-25 | **The BIR receipt is an invoice** (#84): "THIS SERVES AS YOUR INVOICE" and "INVOICE #POS 123" replace "THIS IS YOUR OFFICIAL RECEIPT" and "SALES #" (RR 7-2024, the EOPT Act: the invoice is the one document of a sale since April 27, 2024); the VAT block uses RR 7-2024's words: **VATable Sales**, **VAT-Exempt Sales**, Zero-Rated Sales, **VAT Amount (12%)**; "THIS RECEIPT SHALL BE VALID FOR FIVE (5) YEARS FROM THE DATE OF THE PERMIT TO USE" is gone (RR 6-2022); the TIN line says **NON-VAT Reg. TIN** for a shop set as non-VAT (Settings > Tax, BIR forms). No shop prints the BIR receipt on 2026-10-25 (21 use the default receipt, 2 a tablet one, 1 the short one): it is ready for the shop that picks it. | "do all that" to "Change the receipt wording now?" |
 | 2026-10-25 | **Less: Withholding Tax** (#84; RR 6-2026, in force since October 16, 2026: an invoice shows the creditable withholding tax as its own item). A buyer that withholds (a company paying with a 2307) is a new payment type, **Withholding Tax**, offered at the register only with a customer on a sale or an invoice, more than 0 and at most what is still due. The sale's total, VAT and every sales figure stay as they are: the withheld part is paid by the buyer's 2307 instead of cash, so it is not in the drawer and the cash-up leaves it out (the payments report lists it by name). Every receipt prints it as "Less: Withholding Tax" (BIR's words in both languages, not "Withholding Tax Payment"); the BIR receipt and the A4 invoice always have the line, 0.00 when the buyer withheld nothing, and the BIR receipt then shows the Total Amount Due. RMC 112-2026 gives a POS not yet under e-invoicing until March 31, 2027 to add the field (till then the seller stamps it); the lines follow RMC 77-2024's sample layout ("Less: Withholding Tax", "TOTAL AMOUNT DUE"). Kept per sale: the amount and the buyer (the sale's customer); the buyer's ATC and rate are not asked (amount / base gives the rate). | "do all that" to "BIR requires a Less: Withholding Tax line" |
+| 2026-10-25 | **BIR machines** (#86). Settings > Tax lists the shop's machines under the BIR forms settings, one per terminal BIR registered: name, stock location, MIN, serial no., PTU no. and its date. **Use on this device** makes that browser the machine (a signed cookie, one device per machine). Each completed sale, invoice or completed work order rung there takes the machine's **next invoice number** (000000123, printed on every receipt and the A4 invoice) and adds its gross to the machine's **grand total**, in the same save; an edit or a re-save keeps the number. Returns and voids have **their own number series** and name the invoice. **Every cancel or delete is recorded** (when, who), and the BIR forms count it on the day it was voided. On the Z-Reading, **Close the day** (per machine, with the Cash count grant) keeps the reading as it prints; it reprints with REPRINT, and sales after it belong to the next Z. A machine's E-1 and X-Reading read its own counters. The BIR receipt prints the machine's MIN, SN and PTU in place of the shop's. **A shop without a machine works exactly as before.** Which BIR accreditation category a hosted POS falls under is for BIR or a CPA to say: radiance-pos claims none. How it is worked out: "BIR forms" below. | owner: "do all that" (to "Build per-machine invoice numbers, persistent counters and a Z that closes the day?") |
 
 ## BIR forms (#74): how the figures are worked out (INTERPRETATION, for the owner and the shop's accountant to confirm)
 BIR's own samples do not add up (the research spec, 1.3 / 1.4), so radiance-pos defines the arithmetic here; each point
 is one place in modules/reports/bir to change if the owner, an accountant or the BIR TWG says otherwise.
-- **What counts.** POS and invoice sales and returns, as the cash-up and the payments report count them. A canceled
-  (deleted) sale is a VOID of the day it was rung (its cancellation time is not kept). Suspended sales, quotes and work
-  orders are not sales. A sale belongs to the stock location of its first line. SI/OR numbers are the receipt's own
-  "POS 123": one series for the whole shop, not one per machine; a void keeps its number (no separate void or return
-  series exists).
+- **What counts.** POS and invoice sales and returns, as the cash-up and the payments report count them. Suspended
+  sales, quotes and work orders are not sales. A sale belongs to the stock location of its first line.
+- **SI/OR numbers** (updated by #86). On a BIR machine (Settings > Tax > Machines, "Use on this device"): each completed
+  sale, invoice or completed work order takes the machine's next invoice number (RMO 24-2023 Annex F: a running
+  number of at least six digits padded with zero; printed with nine, 000000123, as "Invoice No." on every receipt and
+  the A4 invoice), in the same transaction as the sale (BEGIN IMMEDIATE, and the file refuses a number twice: two
+  cashiers never share one). An edit (the Update dialog) or a re-save keeps the number. A sale canceled, restored and
+  completed again (OSPOS's Restore) is issued anew: a new number, added to the grand total again. A shop without a
+  machine, a device that is none, and every sale before the shop's first machine: the receipt's own "POS 123", one
+  series for the whole shop, as before; the number of a voided one stays its own.
+- **Returns** (#86, from RMO 24-2023 Annex F: "Void, cancel, refund and return documents must be with Serial No. ...
+  different from the SN series of SI/OR" and "reflect the reference number of the SI/OR being adjusted"). A return
+  rung on a machine takes the machine's next RETURN number, its own series, and names the invoice it returns when it
+  was rung from a receipt ("POS 123" in return mode: "Return No. 000000004 · Invoice No. 000000120"; rung item by item
+  it names none). It adds nothing to the grand total and takes nothing from it: the grand total is the gross sales
+  (Z: "Present Accumulated Sales = Previous + Sales for the Day", Sales for the Day = Gross), and a return is a
+  deduction ("Less Return", E-1 [14]) of the Z and the day it was rung in.
+- **Voids** (#86). Every cancel or delete of a sale is recorded (rpos_voids): when, who (the person who canceled it;
+  the register's cancel still moves its stock as employee 0, as OSPOS), its status before, and, for a sale with a
+  machine invoice number, the machine and the machine's next VOID number (its own series, naming the invoice). A void
+  takes nothing off the grand total. The forms count a recorded void of a completed sale on the day it was voided
+  (INTERPRETATION): the sale stays a sale of the day it was rung (it was issued), and on the void's day its net goes
+  into Voids [15], its VAT into Other VAT adjustments [21], and its VATable / exempt / zero-rated sales come off that
+  day's, so the sale and its void add up to nothing; its payments are in neither day; the X-Reading shows the void
+  under who voided it; the SC/PWD books leave it out. A canceled sale without that record (canceled before #86, or a
+  suspended sale or quote discarded) is a VOID of the day it was rung, as before. A restored sale's void no longer
+  counts in the worked-out forms; a machine's void number and its closed Z stay as they were.
 - **Each sale** (centavos, Bir_sales): its VAT block is the BIR receipt's (Sales_print::bir: VATable, VAT-exempt,
   zero-rated, VAT from the sale's tax rows; tested sale by sale). Gross = the shelf value VAT included (quantity x
   price before discounts, plus the VAT an SC/PWD exemption took off, plus VAT added on top where prices exclude it).
@@ -51,16 +74,46 @@ is one place in modules/reports/bir to change if the owner, an accountant or the
   (BIR prints "8-19"), 24 = 6-16-8. [23] VAT Payable is then exactly the VAT the standing receipts charged less the
   VAT returned. Sales on manual invoices, NAAC and Solo Parent discounts are not recorded ("—"); BIR defines neither
   Sales Overrun/Overflow nor Total Income ("—"). Only days with sales, voids or returns have a row.
-- **Grand total, reset counter, Z-counter** (the readings and E-1): computed from the history in the shop's file, never
-  kept by a machine. Accumulated sales = the running total of Gross from the first sale in the file (so before the
-  shop's move to radiance-pos only if its OSPOS history was copied); the reset counter = how many times that total
-  passed 9,999,999,999.99 (0 for every shop); the Z-counter = the day's number among the days with sales. An edited or
-  deleted past sale changes them, which a real machine counter would not: printed on every reading.
+- **Grand total, reset counter, Z-counter** (the readings and E-1; updated by #86). On a machine they are the
+  machine's own, kept in the shop's file and only ever moved forward inside a sale's or a Z's transaction: the grand
+  total grows by each invoice's gross when it is numbered (the gross Bir_sales works out, from the saved rows, in the
+  same transaction), and the figures each invoice was issued with are kept with its number, so a sale edited later or
+  a customer's SC/PWD code changed later does not change the machine's readings. Past 9,999,999,999.99 (12 digits, 2
+  of them decimals) the grand total starts again from 0 and the reset counter steps. A new machine starts at 0. The
+  Z-counter steps with each Z closed, never with a reprint. Without a machine (and for the days before the shop's first
+  machine invoice) they are worked out from the history, as before: accumulated sales = the running total of Gross
+  from the first sale in the file (so before the shop's move to radiance-pos only if its OSPOS history was copied);
+  the reset counter = how many times that total passed 9,999,999,999.99 (0 for every shop); the Z-counter = the day's
+  number among the days with sales or recorded voids. An edited or deleted past sale changes those, which a real
+  machine counter would not: printed on every worked-out reading.
 - **Z-Reading**: Net Amount = Gross - discounts - returns - voids - VAT adjustments = what the customers owed (it equals
-  Payments Received before cash rounding). **X-Reading**: one per cashier per day (the sales they rang). The drawer lines
-  come from the day's cash-ups (the cashier's own on an X); SHORT/OVER = the saved drawer count - what the cash-up's own
-  arithmetic expects (opening + in/out + cash payments - cash expenses; cards; checks); without a cash-up "—". Cash-ups
-  are shop-wide, so a reading for one stock location shows no drawer.
+  Payments Received before cash rounding). **Close the day** (#86, per machine; the Z-Reading's grant reports_sales and
+  the cash-up's "cashups": closing the BIR reading is the BIR side of the day close OSPOS gives to whoever counts the
+  drawer): the reading since the machine's last Z, from its counters (Z-counter = the machine's + 1; from the previous
+  Z's close, or the machine's first sale, to now; beginning / ending invoice, return and void numbers and grand totals
+  from the stored counters), stored exactly as it prints (rpos_z_readings, the lines as JSON) in one BEGIN IMMEDIATE
+  transaction. A closed Z prints from that stored copy forever: its first print is its own, every later one says
+  REPRINT with when (Annex F). Its range is by numbers, not times, so sales and voids after the close belong to the
+  next Z, and later edits change nothing in it. A machine's closed Zs are listed on its Z page to see and reprint. A
+  shop without a machine keeps the Z-Reading per day, worked out, as before. INTERPRETATION, for the owner: Annex F
+  says no sale of the same business date may follow its Z (24-hour shops excepted); radiance-pos lets the register sell
+  on and puts those sales in the next Z. **X-Reading**: one per cashier per day (the sales they rang), per machine
+  when the shop has machines (that machine's numbers that day). The drawer lines come from the day's cash-ups (the
+  cashier's own on an X); SHORT/OVER = the saved drawer count - what the cash-up's own arithmetic expects (opening +
+  in/out + cash payments - cash expenses; cards; checks); without a cash-up "—". Cash-ups are shop-wide, so a reading
+  for one stock location, or for one of several machines, shows no drawer (a shop with one machine shows its drawer).
+  The readings list every payment type on its own line by its name (a new one, such as "Withholding Tax", too).
+- **E-1 per machine** (#86; BIR's E-1 is per MIN): with a machine chosen, each day's row comes from the machine's
+  documents numbered or voided that day, each with the figures it was issued with, the grand total and reset counter
+  after the day's last invoice, and the Z-counter of the Z the day's last document belongs to. Days before the shop's
+  first machine invoice are worked out for the whole shop (remark "worked out, whole shop"). "Whole shop" is still
+  offered, worked out from every sale as before (it holds sales rung on a device that is no machine).
+- **This device** (#86): "Use on this device" sets a cookie for this shop only (its own name and path), HttpOnly, for
+  400 days (the most a browser keeps one) and renewed each time the register opens, signed with HMAC-SHA256 under a key
+  derived from the shop's ENCRYPTION_KEY (its .env; the System tab's passwords use the same secret) and carrying the
+  machine's own device token, so it cannot be made, changed into another machine's, or kept by a device after another
+  was set. A shop whose .env has no ENCRYPTION_KEY cannot set a device (Settings says so). The register shows the
+  machine's name; on a device that is none, in a shop with machines, whoever holds the config grant sees a notice.
 - **SC / PWD books**: an SC/PWD sale is a sale to a customer marked SC or PWD today (the sale does not keep the code). A
   sale with no tax rows was VAT-exempt ([6] = the VAT removed, [7] = [5] - [6], [9] = [7] - [8]); one with VAT charged
   (the default, sc_pwd_vat_exempt off) shows the VAT inside its price, 0.00 exempt and a remark. Discount 5% / 20% by

@@ -7,6 +7,7 @@ require_once __DIR__ . '/Bir_catalog.php';
 require_once __DIR__ . '/Bir_sales.php';
 require_once __DIR__ . '/Bir_purchases.php';
 require_once __DIR__ . '/Bir_inventory.php';
+require_once __DIR__ . '/Bir_machines.php';
 
 use Radiance\Lang;
 
@@ -33,13 +34,16 @@ final class Bir_page
 
     private array $def;
     private Bir_shop $shop;
+    private ?Bir_machines $machine_store = null;
 
     /**
      * @param array<string, string> $config the shop's settings
-     * @param array{now?: string, user?: string, software?: string, receivings?: bool, settings?: bool, linked?: bool, locations?: array<int, string>} $context
+     * @param array{now?: string, user?: string, software?: string, receivings?: bool, settings?: bool, linked?: bool, locations?: array<int, string>, machines?: array<int, array>, device?: int|null, can_close?: bool} $context
      *   now: the shop's time ('Y-m-d H:i:s'); user: who is signed in (the forms' "UserID"); receivings: may read
      *   receivings (reports_receivings); settings: may open Settings; linked: the shop is linked to Radiance Store;
-     *   locations: the stock locations this person may choose (id => name)
+     *   locations: the stock locations this person may choose (id => name); machines: the shop's BIR machines, the
+     *   removed ones too (Bir_machines::all(true), #86); device: this device's machine (Bir_device); can_close: may
+     *   close a machine's Z-Reading (the cash-up grant, "cashups")
      */
     public function __construct(private string $page, private object $db, private array $config, private array $context = [])
     {
@@ -148,6 +152,32 @@ final class Bir_page
                 throw new Bir_refusal(Lang::line('rpos_bir_location_refused'), 403);
             }
         }
+        // a shop with BIR machines (#86): the readings and the E-1 are a machine's ("shop": the whole shop, worked out)
+        $in['machine'] = null;
+        $in['z'] = null;
+        if ($this->uses_machines()) {
+            $machine = $text('machine');
+            if ($machine === '') {
+                $in['machine'] = $this->page === 'sales_summary' ? null : $this->default_machine();
+            } elseif ($machine !== 'shop') {
+                if (!ctype_digit($machine) || !isset($this->machines()[(int) $machine])) {
+                    throw new Bir_refusal(Lang::line('rpos_bir_bad_input'));
+                }
+                $in['machine'] = (int) $machine;
+            }
+            if ($in['machine'] !== null) {
+                $in['location'] = null;
+                $z = $text('z');
+                if ($this->page === 'z_reading' && $z !== '') {
+                    $stored = ctype_digit($z) ? $this->store()->z((int) $z) : null;
+                    if ($stored === null || (int) $stored['machine_id'] !== $in['machine']) {
+                        throw new Bir_refusal(Lang::line('rpos_bir_bad_input'), 404);
+                    }
+                    $in['z'] = (int) $z;
+                    $in['z_counter'] = (int) $stored['z_counter'];
+                }
+            }
+        }
 
         return $in;
     }
@@ -167,6 +197,18 @@ final class Bir_page
         if (array_key_exists('location', $in) && $in['location'] !== null) {
             $q['location'] = (string) $in['location'];
         }
+        if ($this->uses_machines()) {
+            $q['machine'] = ($in['machine'] ?? null) !== null ? (string) $in['machine'] : 'shop';
+            if (($in['machine'] ?? null) !== null) {
+                unset($q['day']);
+                if ($this->page === 'x_reading') {
+                    $q['day'] = $in['day'];
+                }
+                if (($in['z'] ?? null) !== null) {
+                    $q['z'] = (string) $in['z'];
+                }
+            }
+        }
 
         return rpos_url('reports/bir/' . $this->page . '?' . http_build_query($extra + $q));
     }
@@ -184,7 +226,10 @@ final class Bir_page
     private function subtitle(array $in): string
     {
         $parts = [$this->def['source']];
-        if (isset($in['from'])) {
+        $machine = $this->machine($in);
+        if ($machine !== null && $this->page === 'z_reading') {
+            $parts[] = ($in['z'] ?? null) !== null ? 'Z Counter No. ' . ($in['z_counter'] ?? '') : Lang::line('rpos_bir_z_since_last');
+        } elseif (isset($in['from'])) {
             $parts[] = Lang::line('rpos_bir_from_to', Bir_format::date($in['from']), Bir_format::date($in['to']));
         } elseif (isset($in['day'])) {
             $parts[] = Bir_format::date($in['day']);
@@ -193,7 +238,9 @@ final class Bir_page
         } elseif (isset($in['as_of'])) {
             $parts[] = Lang::line('rpos_bir_as_of', Bir_format::date($in['as_of']));
         }
-        if (array_key_exists('location', $in)) {
+        if ($machine !== null) {
+            $parts[] = Lang::line('rpos_bir_machine_named', (string) $machine['name']);
+        } elseif (array_key_exists('location', $in)) {
             $parts[] = $in['location'] === null ? Lang::line('rpos_bir_all_locations') : ($this->locations()[$in['location']] ?? '');
         }
 
@@ -237,6 +284,14 @@ final class Bir_page
     {
         $field = static fn (string $label, string $control): string => '<div class="radiance-report-filter">' . $label . $control . '</div>';
         $html = '<form class="radiance-report-filters rpos-bir-filters print_hide" method="get" action="' . rpos_e(rpos_url('reports/bir/' . $this->page)) . '">';
+        $machine = $this->machine($in);
+        if ($this->uses_machines()) {
+            $options = ['shop' => Lang::line('rpos_bir_machine_whole_shop')];
+            foreach ($this->machines() as $id => $m) {
+                $options[(string) $id] = $m['deleted'] === 1 ? Lang::line('rpos_bir_machine_removed_option', (string) $m['name']) : (string) $m['name'];
+            }
+            $html .= $field('<label for="rpos-bir-machine">' . rpos_t('rpos_bir_machine') . '</label>', $this->select('machine', 'rpos-bir-machine', $options, $machine !== null ? (string) $machine['machine_id'] : 'shop'));
+        }
         if ($this->page === 'sales_book') {
             $html .= $field('<label for="rpos-bir-book">' . rpos_t('rpos_bir_book') . '</label>', $this->select('book', 'rpos-bir-book', array_map(static fn (array $b): string => Lang::line($b['title']), Bir_catalog::BOOKS), $in['book']));
         }
@@ -244,7 +299,8 @@ final class Bir_page
             $html .= $field('<label for="rpos-bir-from">' . rpos_t('rpos_bir_from') . '</label>', '<input type="date" id="rpos-bir-from" name="from" value="' . rpos_e($in['from']) . '" class="tw-input tw-input-sm" required>');
             $html .= $field('<label for="rpos-bir-to">' . rpos_t('rpos_bir_to') . '</label>', '<input type="date" id="rpos-bir-to" name="to" value="' . rpos_e($in['to']) . '" class="tw-input tw-input-sm" required>');
         }
-        if (isset($in['day'])) {
+        // a machine's Z is not of a day but since its last Z
+        if (isset($in['day']) && !($machine !== null && $this->page === 'z_reading')) {
             $html .= $field('<label for="rpos-bir-day">' . rpos_t('rpos_bir_day') . '</label>', '<input type="date" id="rpos-bir-day" name="day" value="' . rpos_e($in['day']) . '" class="tw-input tw-input-sm" required>');
         }
         if (isset($in['as_of'])) {
@@ -258,7 +314,7 @@ final class Bir_page
             $options[$in['quarter']['key']] ??= $this->quarter_name($in['quarter']);
             $html .= $field('<label for="rpos-bir-quarter">' . rpos_t('rpos_bir_quarter') . '</label>', $this->select('quarter', 'rpos-bir-quarter', $options, $in['quarter']['key']));
         }
-        if (array_key_exists('location', $in) && count($this->locations()) > 1) {
+        if (array_key_exists('location', $in) && count($this->locations()) > 1 && $machine === null) {
             $html .= $field('<label for="rpos-bir-location">' . rpos_t('rpos_bir_location') . '</label>',
                 $this->select('location', 'rpos-bir-location', ['all' => Lang::line('rpos_bir_all_locations')] + $this->locations(), $in['location'] === null ? 'all' : (string) $in['location']));
         }
@@ -364,7 +420,66 @@ final class Bir_page
 
     private function summary_rows(array $in): array
     {
-        return (new Bir_sales($this->db, $this->config))->days($in['from'], $in['to'], $in['location']);
+        $sales = new Bir_sales($this->db, $this->config);
+        $machine = $this->machine($in);
+        if ($machine === null) {
+            return $sales->days($in['from'], $in['to'], $in['location']);
+        }
+        // a machine's E-1 (BIR's is per MIN) from its own counters; the days before the shop's first machine invoice
+        // are worked out for the whole shop, as before (#86)
+        $first = $this->store()->first_day();
+        $rows = [];
+        $from = $in['from'];
+        if ($first === null || $from < $first) {
+            $until = $first === null || $in['to'] < $first ? $in['to'] : (new DateTimeImmutable($first))->modify('-1 day')->format('Y-m-d');
+            foreach ($sales->days($from, $until) as $row) {
+                $rows[] = ['worked_out' => true] + $row;
+            }
+            if ($first === null || $in['to'] < $first) {
+                return $rows;
+            }
+            $from = $first;
+        }
+
+        return array_merge($rows, $this->machine_days($machine, $from, $in['to']));
+    }
+
+    /**
+     * A machine's E-1 rows: one per day with its documents (numbered or voided that day), each document's figures as
+     * it was issued, the grand total and reset counter from the machine's own (after each invoice), the Z-counter of
+     * the Z the day's last document belongs to
+     */
+    private function machine_days(array $machine, string $from, string $to): array
+    {
+        $id = (int) $machine['machine_id'];
+        $by_day = [];
+        foreach ($this->store()->events($id, $from . ' 00:00:00', Bir_period::next_day($to) . ' 00:00:00') as $event) {
+            $by_day[$event['day']][] = $event;
+        }
+        ksort($by_day);
+        [$total, $reset] = $this->store()->totals_before($id, $from . ' 00:00:00');
+        $rows = [];
+        foreach ($by_day as $day => $list) {
+            $row = Bir_sales::day_row($day, $list);
+            $invoices = array_values(array_filter($list, static fn (array $e): bool => $e['kind'] === Bir_sales::SALE));
+            usort($invoices, static fn (array $a, array $b): int => $a['seq'] <=> $b['seq']);
+            if ($invoices !== []) {
+                $first = $invoices[0];
+                $before = $first['total_after'] - $first['added'];
+                $row['acc_beg'] = $before < 0 ? $before + Bir_sales::GRAND_TOTAL_LIMIT : $before;
+                $last = end($invoices);
+                $total = $last['total_after'];
+                $reset = $last['reset_after'];
+            } else {
+                $row['acc_beg'] = $total;
+            }
+            $row['acc_end'] = $total;
+            $row['reset'] = $reset;
+            $row['z'] = $this->store()->zs_before($id, (string) end($list)['time']) + 1;
+            $rows[] = $row;
+        }
+
+        return $rows;
     }
 
     /** @return array{0: list<array<string, string>>, 1: array<string, string>, 2: bool} display rows, totals, any rounding */
@@ -411,6 +526,9 @@ final class Bir_page
         if ($r['residual'] !== 0) {
             $parts[] = Lang::line('rpos_bir_remark_rounding', Bir_format::amount($r['residual']));
         }
+        if (!empty($r['worked_out'])) {
+            $parts[] = Lang::line('rpos_bir_remark_worked_out');
+        }
 
         return implode('; ', $parts);
     }
@@ -419,10 +537,20 @@ final class Bir_page
     {
         $rows = $this->summary_rows($in);
         [$display, $totals, $rounding] = $this->summary_display($rows, false);
-        $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn', 'bir_vat_status' => 'rpos_bir_setting_vat_status']);
-        $notes[] = ['info', rpos_t('rpos_bir_note_computed')];
+        $machine = $this->machine($in);
+        if ($machine !== null) {
+            $notes = array_merge($this->machine_note($machine), $this->settings_note(['bir_vat_status' => 'rpos_bir_setting_vat_status']));
+            $notes[] = ['info', rpos_t('rpos_bir_note_machine_counters')];
+            $first = $this->store()->first_day();
+            if ($first === null || $in['from'] < $first) {
+                $notes[] = ['info', rpos_t($first === null ? 'rpos_bir_note_no_machine_sales' : 'rpos_bir_note_before_machines', Bir_format::date($first))];
+            }
+        } else {
+            $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn', 'bir_vat_status' => 'rpos_bir_setting_vat_status']);
+            $notes[] = ['info', rpos_t('rpos_bir_note_computed')];
+        }
         $notes[] = ['info', rpos_t('rpos_bir_note_not_recorded_summary')];
-        $notes[] = ['info', rpos_t('rpos_bir_note_numbers')];
+        $notes[] = ['info', rpos_t($machine !== null ? 'rpos_bir_note_machine_numbers' : 'rpos_bir_note_numbers')];
         if ($rounding) {
             $notes[] = ['info', rpos_t('rpos_bir_note_rounding')];
         }
@@ -490,7 +618,8 @@ final class Bir_page
         }
         $rows = [];
         foreach ((new Bir_sales($this->db, $this->config))->sales($in['from'], $in['to'], $in['location']) as $s) {
-            if ($s['code'] !== $code || $s['kind'] === Bir_sales::VOID) {
+            // the standing sales only: a voided one is left out, its day's and its void's (#86) alike
+            if ($s['code'] !== $code || $s['kind'] === Bir_sales::VOID || $s['kind'] === Bir_sales::VOIDED || !empty($s['canceled'])) {
                 continue;
             }
             $remarks = [];
@@ -618,7 +747,132 @@ final class Bir_page
     // X-Reading and Z-Reading (Annexes D-1, D-2)
     // =========================================================================================================
 
-    /** The Z-Reading's figures for the day, or null without transactions */
+    // ---- the BIR machine a reading is for (#86)
+
+    /** The shop's machines, the removed ones too (their readings stay): Bir_machines::all(true), from the context */
+    private function machines(): array
+    {
+        return $this->context['machines'] ?? [];
+    }
+
+    /** How many machines the shop has (not removed) */
+    private function active_machines(): int
+    {
+        return count(array_filter($this->machines(), static fn (array $m): bool => $m['deleted'] === 0));
+    }
+
+    /** The machine of the inputs, or null: the whole shop, worked out from the sales history */
+    private function machine(array $in): ?array
+    {
+        return isset($in['machine']) ? ($this->machines()[$in['machine']] ?? null) : null;
+    }
+
+    private function store(): Bir_machines
+    {
+        return $this->machine_store ??= new Bir_machines($this->db);
+    }
+
+    /** A reading or the E-1 asks for a machine: the shop has machines and the form is one of a machine's */
+    private function uses_machines(): bool
+    {
+        return in_array($this->page, ['sales_summary', 'x_reading', 'z_reading'], true) && $this->machines() !== [];
+    }
+
+    /** The readings open on this device's machine, else the shop's first machine */
+    private function default_machine(): ?int
+    {
+        $device = $this->context['device'] ?? null;
+        if ($device !== null && isset($this->machines()[$device])) {
+            return (int) $device;
+        }
+        foreach ($this->machines() as $id => $m) {
+            if ($m['deleted'] === 0) {
+                return (int) $id;
+            }
+        }
+
+        return array_key_first($this->machines());
+    }
+
+    /** The header a reading prints (Annex D-1 / D-2): business, operator, address, TIN, then the machine's MIN and S/N */
+    private function head_values(?array $machine): array
+    {
+        $s = $this->shop;
+
+        return [
+            'name' => $s->get('company'),
+            'operated' => $s->trade_name() !== '' || $s->get('bir_registered_name') !== '' ? $s->registered_name() : '',
+            'address' => $s->address(),
+            'tin_label' => $s->tin_label(),
+            'tin' => $s->tin(),
+            'min' => $machine !== null ? (string) $machine['min'] : $s->get('business_min'),
+            'sn' => $machine !== null ? (string) $machine['serial_no'] : $s->get('business_sn'),
+            'terminal' => $machine !== null ? (string) $machine['name'] : '',
+        ];
+    }
+
+    /** A reading's top lines from head_values() (a closed Z: as it was when it was closed) */
+    private static function tape_head(array $h): string
+    {
+        $h += ['name' => '', 'operated' => '', 'address' => '', 'tin_label' => 'TIN', 'tin' => '', 'min' => '', 'sn' => '', 'terminal' => ''];
+        $none = static fn (string $v): string => rpos_e($v !== '' ? $v : Bir_format::NOT_RECORDED);
+        $html = '<div class="rpos-bir-tape-head"><strong>' . rpos_e((string) $h['name']) . '</strong>';
+        if ((string) $h['operated'] !== '') {
+            $html .= '<div>Operated by: ' . rpos_e((string) $h['operated']) . '</div>';
+        }
+        $html .= '<div>' . rpos_e((string) $h['address']) . '</div>'
+            . '<div>' . rpos_e((string) $h['tin_label']) . ': ' . $none((string) $h['tin']) . '</div>'
+            . '<div>MIN: ' . $none((string) $h['min']) . '</div>'
+            . '<div>S/N: ' . $none((string) $h['sn']) . '</div>';
+        if ((string) $h['terminal'] !== '') {
+            $html .= '<div>POS Terminal No.: ' . rpos_e((string) $h['terminal']) . '</div>';
+        }
+
+        return $html . '</div>';
+    }
+
+    /** What Settings still lacks for a machine's reading (its MIN, its serial number), with the way there */
+    private function machine_note(array $machine): array
+    {
+        $missing = [];
+        foreach (['min' => 'rpos_bir_machine_min', 'serial_no' => 'rpos_bir_machine_serial_no'] as $field => $label) {
+            if ((string) $machine[$field] === '') {
+                $missing[] = Lang::line($label);
+            }
+        }
+        $notes = $this->settings_note(['business_tin' => 'config_business_tin']);
+        if ($missing !== []) {
+            $link = !empty($this->context['settings']) ? ' <a href="' . rpos_e(rpos_url('config/tab/tax') . '#rpos-machines') . '">' . rpos_t('rpos_bir_open_settings') . '</a>' : '';
+            $notes[] = ['warning', rpos_e(Lang::line('rpos_bir_note_machine_settings', (string) $machine['name'], implode(', ', $missing))) . $link];
+        }
+        if ($machine['deleted'] === 1) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_machine_removed', (string) $machine['name'])];
+        }
+
+        return $notes;
+    }
+
+    /** [first, last] number of these documents (by 'seq', the machine's own number, else the sale id), null without */
+    private static function first_last(array $list): array
+    {
+        $first = null;
+        $last = null;
+        foreach ($list as $s) {
+            $n = $s['seq'] ?? $s['id'];
+            if ($first === null || $n < ($first['seq'] ?? $first['id'])) {
+                $first = $s;
+            }
+            if ($last === null || $n > ($last['seq'] ?? $last['id'])) {
+                $last = $s;
+            }
+        }
+
+        return [$first['number'] ?? null, $last['number'] ?? null];
+    }
+
+    // ---- the Z-Reading
+
+    /** The Z-Reading's figures for the day, worked out from the sales history, or null without transactions */
     private function z_data(array $in): ?array
     {
         $sales = new Bir_sales($this->db, $this->config);
@@ -630,31 +884,62 @@ final class Bir_page
         $cashups = $in['location'] === null ? $sales->cashups($in['day']) : [];
 
         return ['row' => $row, 'sales' => $list, 'payments' => $sales->payments($list), 'cashups' => $cashups,
-            'start' => $list[0]['time'], 'end' => end($list)['time']];
+            'start' => $list[0]['time'], 'end' => end($list)['time'], 'machine' => null];
     }
 
-    /** One X-Reading per cashier of the day (in the order they first sold) */
+    /**
+     * A machine's Z-Reading since its last one (Bir_machines::open): each document's figures as it was issued, the
+     * numbers and grand totals from the machine's own counters, the payments of its sales; the drawer from the cash-ups
+     * only when the shop has one machine (a cash-up is the shop's, not a machine's)
+     */
+    private function machine_z_data(array $open): array
+    {
+        $sales = new Bir_sales($this->db, $this->config);
+        $list = $open['events'];
+        $row = Bir_sales::day_row(substr($open['to'], 0, 10), $list);
+        $number = static fn (?int $n): ?string => $n === null ? null : Bir_machines::number($n);
+        foreach (['si' => 'invoice', 'void' => 'void', 'return' => 'return'] as $key => $counter) {
+            $row['beg_' . $key] = $number($open['beg_' . $counter]);
+            $row['end_' . $key] = $open['beg_' . $counter] !== null ? $number($open['end_' . $counter]) : null;
+        }
+        $row['acc_beg'] = $open['beg_total'];
+        $row['acc_end'] = $open['end_total'];
+        $row['reset'] = $open['end_reset'];
+        $row['z'] = $open['z'];
+
+        return ['row' => $row, 'sales' => $list, 'payments' => $sales->payments($list),
+            'cashups' => $this->active_machines() === 1 ? $sales->cashups_between($open['from'], $open['to']) : [],
+            'start' => $open['from'], 'end' => $open['to'], 'machine' => $open['machine'], 'open' => $open];
+    }
+
+    /** One X-Reading per cashier of the day (in the order they first sold), of the machine when one is chosen */
     private function x_data(array $in): array
     {
         $sales = new Bir_sales($this->db, $this->config);
+        $machine = $this->machine($in);
+        $list = $machine !== null
+            ? $this->store()->events((int) $machine['machine_id'], $in['day'] . ' 00:00:00', Bir_period::next_day($in['day']) . ' 00:00:00')
+            : $sales->sales($in['day'], $in['day'], $in['location']);
+        $drawer = $machine !== null ? $this->active_machines() === 1 : $in['location'] === null;
         $by = [];
-        foreach ($sales->sales($in['day'], $in['day'], $in['location']) as $s) {
+        foreach ($list as $s) {
             $by[$s['employee_id']][] = $s;
         }
         $out = [];
         foreach ($by as $employee => $list) {
-            $voids = array_filter($list, static fn (array $s): bool => $s['kind'] === Bir_sales::VOID);
+            $voids = array_filter($list, static fn (array $s): bool => $s['kind'] === Bir_sales::VOID || $s['kind'] === Bir_sales::VOIDED);
             $returns = array_filter($list, static fn (array $s): bool => $s['kind'] === Bir_sales::RETURN);
-            $issued = array_filter($list, static fn (array $s): bool => $s['kind'] !== Bir_sales::RETURN);
-            $ids = array_column($issued, 'id');
+            $issued = array_filter($list, static fn (array $s): bool => $s['kind'] === Bir_sales::SALE || $s['kind'] === Bir_sales::VOID);
+            [$beg, $end] = self::first_last($issued);
             $out[] = [
                 'cashier' => $list[0]['cashier'],
                 'start' => $list[0]['time'], 'end' => end($list)['time'],
-                'beg' => $ids !== [] ? 'POS ' . min($ids) : null, 'end_si' => $ids !== [] ? 'POS ' . max($ids) : null,
+                'beg' => $beg, 'end_si' => $end,
                 'payments' => $sales->payments($list),
                 'void' => array_sum(array_column($voids, 'amount')),
                 'refund' => -array_sum(array_column($returns, 'amount')),
-                'cashups' => $in['location'] === null ? $sales->cashups($in['day'], (int) $employee) : [],
+                'cashups' => $drawer ? $sales->cashups($in['day'], (int) $employee) : [],
+                'machine' => $machine,
             ];
         }
 
@@ -663,6 +948,10 @@ final class Bir_page
 
     private function z_screen(array $in): string
     {
+        $machine = $this->machine($in);
+        if ($machine !== null) {
+            return $this->machine_z_screen($in, $machine);
+        }
         $data = $this->z_data($in);
         $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
         $notes[] = ['info', rpos_t('rpos_bir_note_reading_computed')];
@@ -675,11 +964,123 @@ final class Bir_page
         return $html . ($data === null ? $this->empty_state('rpos_bir_no_sales_day') : '<div class="rpos-bir-tapes">' . $this->z_tape($in, $data) . '</div>');
     }
 
+    /**
+     * A machine's Z page: the reading open since its last Z with "Close the day", or a closed one as it was printed,
+     * and the machine's closed Z-Readings to reprint
+     */
+    private function machine_z_screen(array $in, array $machine): string
+    {
+        $notes = $this->machine_note($machine);
+        if ($in['z'] === null) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_z_machine')];
+        }
+        if ($this->active_machines() > 1) {
+            $notes[] = ['info', rpos_t('rpos_bir_note_cashup_machines')];
+        }
+        if ($in['z'] !== null) {
+            $z = $this->store()->z($in['z']);
+            $notes[] = ['info', rpos_t($z['printed_at'] !== null ? 'rpos_bir_note_z_printed' : 'rpos_bir_note_z_not_printed', Bir_format::date_time($z['printed_at']))];
+            $back = '<p class="rpos-bir-more print_hide"><a href="' . rpos_e($this->url(['z' => null] + $in)) . '">' . rpos_t('rpos_bir_z_back_to_open') . '</a></p>';
+
+            return $this->filters($in, true, false) . $this->notes($notes) . $back . '<div class="rpos-bir-tapes">' . $this->stored_z_tape($z, false) . '</div>' . $this->closed_list($in, $machine);
+        }
+        $open = $this->store()->open((int) $machine['machine_id'], $this->now());
+
+        return $this->filters($in, true, false) . $this->notes($notes)
+            . '<div class="rpos-bir-tapes">' . $this->z_tape($in, $this->machine_z_data($open)) . $this->close_form($open) . '</div>' . $this->closed_list($in, $machine);
+    }
+
+    /** "Close the day" (POST reports/close_z, with the CSRF token and the Z-counter it closes, so a second click closes nothing) */
+    private function close_form(array $open): string
+    {
+        $machine = $open['machine'];
+        if ($machine['deleted'] === 1) {
+            return '';
+        }
+        $html = '<section class="rpos-bir-close print_hide" aria-labelledby="rpos-bir-close-title"><h2 id="rpos-bir-close-title" class="rpos-bir-close-title">' . rpos_t('rpos_bir_z_close_title', (string) $open['z']) . '</h2>'
+            . '<p>' . rpos_t('rpos_bir_z_close_help', Bir_format::date_time($open['from']), (string) ($open['z'] + 1)) . '</p>';
+        if (empty($this->context['can_close'])) {
+            return $html . '<p class="rpos-bir-close-refused">' . rpos_t('rpos_bir_z_close_grant') . '</p></section>';
+        }
+        $action = rpos_url('reports/close_z');
+        $empty = $open['events'] === [] ? ' ' . Lang::line('rpos_bir_z_close_empty') : '';
+
+        return $html . '<form method="post" action="' . rpos_e($action) . '" hx-post="' . rpos_e($action) . '" hx-swap="none" hx-disabled-elt="find button"'
+            . ' hx-confirm="' . rpos_e(Lang::line('rpos_bir_z_close_confirm', (string) $open['z'], (string) $machine['name']) . $empty) . '">'
+            . rpos_csrf_field()
+            . '<input type="hidden" name="machine" value="' . (int) $machine['machine_id'] . '">'
+            . '<input type="hidden" name="z" value="' . (int) $open['z'] . '">'
+            . '<button type="submit" class="tw-btn tw-btn-primary tw-btn-sm" data-rpos-bir-close><span class="glyphicon glyphicon-lock" aria-hidden="true"></span> ' . rpos_t('rpos_bir_z_close') . '</button>'
+            . '</form></section>';
+    }
+
+    /** The machine's closed Z-Readings, the latest first, each to see and to print again */
+    private function closed_list(array $in, array $machine): string
+    {
+        $zs = $this->store()->zs((int) $machine['machine_id']);
+        $html = '<h2 class="rpos-bir-part">' . rpos_t('rpos_bir_z_closed_list') . '</h2>';
+        if ($zs === []) {
+            return $html . $this->empty_state('rpos_bir_z_none_closed');
+        }
+        $titles = ['z' => 'Z Counter No.', 'from' => 'Start Date & Time', 'to' => 'End Date & Time', 'si' => 'Beg. SI # - End. SI #', 'sales' => 'Sales', 'by' => Lang::line('rpos_bir_z_closed_by'), 'open' => ''];
+        $rows = [];
+        foreach ($zs as $z) {
+            $see = $this->url(['z' => (int) $z['z_id']] + $in);
+            $print = $this->url(['z' => (int) $z['z_id']] + $in, ['format' => 'print']);
+            $rows[] = [
+                'z' => (string) $z['z_counter'], 'from' => Bir_format::date_time((string) $z['from_time']), 'to' => Bir_format::date_time((string) $z['to_time']),
+                'si' => $z['beg_invoice'] !== null ? Bir_machines::number((int) $z['beg_invoice']) . ' - ' . Bir_machines::number((int) $z['end_invoice']) : Bir_format::NOT_RECORDED,
+                'sales' => Bir_format::amount((int) $z['sales']), 'by' => (string) $z['closed_by'],
+                'open' => ['<a href="' . rpos_e($see) . '">' . rpos_t('rpos_bir_z_see') . '</a> · <a href="' . rpos_e($print) . '" target="_blank" rel="noopener">' . rpos_t('rpos_bir_print') . '</a>'],
+            ];
+        }
+        $body = '';
+        foreach ($rows as $row) {
+            $body .= '<tr' . ((int) $row['z'] === (int) ($in['z_counter'] ?? 0) ? ' aria-current="true"' : '') . '>';
+            foreach ($titles as $key => $title) {
+                $cell = $row[$key];
+                $body .= is_array($cell) ? '<td class="print_hide">' . $cell[0] . '</td>' : self::cell($cell, in_array($key, ['z', 'sales'], true), $key === 'z' ? 'th' : 'td');
+            }
+            $body .= '</tr>';
+        }
+        $head = '';
+        foreach ($titles as $key => $title) {
+            $head .= '<th scope="col"' . (in_array($key, ['z', 'sales'], true) ? ' class="rpos-bir-num"' : '') . '>' . rpos_e($title) . '</th>';
+        }
+
+        return $html . '<div class="rpos-bir-scroll" tabindex="0" role="region" aria-label="' . rpos_t('rpos_bir_z_closed_list') . '"><table class="rpos-bir-table rpos-bir-zs"><thead><tr>' . $head . '</tr></thead><tbody>' . $body . '</tbody></table></div>';
+    }
+
+    /**
+     * "Close the day" on a machine (POST reports/close_z): in one transaction (BEGIN IMMEDIATE, so no sale comes in
+     * between) the reading since the machine's last Z is worked out from its counters, stored as it prints, and the
+     * machine's Z-counter steps. Sales after it belong to the next Z. $expected: the Z-counter the page offered to close
+     * (a second click, or another manager first, closes nothing: refused, 409).
+     * @return int the closed Z's id
+     */
+    public function close_z(int $machine_id, int $expected, int $by): int
+    {
+        return (int) $this->db->transaction(function () use ($machine_id, $expected, $by): int {
+            $open = $this->store()->open($machine_id, $this->now());
+            if ($open === null || $open['machine']['deleted'] === 1) {
+                throw new Bir_refusal(Lang::line('rpos_bir_z_no_machine'), 404);
+            }
+            if ($open['z'] !== $expected) {
+                throw new Bir_refusal(Lang::line('rpos_bir_z_already_closed', (string) $expected), 409);
+            }
+            $in = ['page' => 'z_reading', 'machine' => $machine_id, 'z' => null, 'day' => $this->today(), 'location' => null];
+            $figures = ['head' => $this->head_values($open['machine']), 'lines' => $this->z_lines($in, $this->machine_z_data($open))];
+
+            return $this->store()->store_z($open, $by, $this->now(), $figures);
+        });
+    }
+
     private function x_screen(array $in): string
     {
         $data = $this->x_data($in);
-        $notes = $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
-        $notes[] = ['info', rpos_t('rpos_bir_note_x_cashier')];
+        $machine = $this->machine($in);
+        $notes = $machine !== null ? $this->machine_note($machine) : $this->settings_note(['business_tin' => 'config_business_tin', 'business_min' => 'config_business_min', 'business_sn' => 'config_business_sn']);
+        $notes[] = ['info', rpos_t($machine !== null ? 'rpos_bir_note_x_machine' : 'rpos_bir_note_x_cashier')];
         $notes[] = $this->drawer_note();
         $html = $this->filters($in, $data !== [], false) . $this->notes($notes);
         if ($data === []) {
@@ -691,22 +1092,6 @@ final class Bir_page
         }
 
         return $html . '<div class="rpos-bir-tapes">' . $tapes . '</div>';
-    }
-
-    /** A reading's top lines (Annex D-1 / D-2): business name, operator, address, TIN, MIN, S/N */
-    private function tape_head(): string
-    {
-        $s = $this->shop;
-        $html = '<div class="rpos-bir-tape-head"><strong>' . rpos_e($s->get('company')) . '</strong>';
-        if ($s->trade_name() !== '' || $s->get('bir_registered_name') !== '') {
-            $html .= '<div>Operated by: ' . rpos_e($s->registered_name()) . '</div>';
-        }
-        $html .= '<div>' . rpos_e($s->address()) . '</div>'
-            . '<div>' . rpos_e($s->tin_label()) . ': ' . rpos_e($s->tin() !== '' ? $s->tin() : Bir_format::NOT_RECORDED) . '</div>'
-            . '<div>MIN: ' . rpos_e($s->get('business_min') !== '' ? $s->get('business_min') : Bir_format::NOT_RECORDED) . '</div>'
-            . '<div>S/N: ' . rpos_e($s->get('business_sn') !== '' ? $s->get('business_sn') : Bir_format::NOT_RECORDED) . '</div>';
-
-        return $html . '</div>';
     }
 
     /** label / value lines of a reading; a heading is [label, null] */
@@ -768,7 +1153,8 @@ final class Bir_page
         return $lines;
     }
 
-    private function z_tape(array $in, array $d): string
+    /** The Z-Reading's lines, in Annex D-2's order (a machine's: as they are stored when it is closed) */
+    private function z_lines(array $in, array $d): array
     {
         $r = $d['row'];
         $a = [Bir_format::class, 'amount'];
@@ -802,11 +1188,31 @@ final class Bir_page
             ['VAT on Return:', $a($r['return_vat'])], ['Other VAT Adjustments', $a($r['others_vat'])],
             '-',
         ];
-        $lines = array_merge($lines, self::drawer_lines($in['location'] === null ? Bir_sales::drawer($d['cashups']) : null, $d['payments'], true),
-            ['-', ['PAYMENTS RECEIVED', null]], self::payment_lines($d['payments']));
 
-        return '<article class="rpos-bir-tape" aria-label="Z-READING REPORT">' . $this->tape_head() . '<h2 class="rpos-bir-tape-title">Z-READING REPORT</h2>' . self::tape_lines($lines)
-            . '<p class="rpos-bir-tape-foot">' . rpos_t('rpos_bir_tape_computed') . '</p></article>';
+        return array_merge($lines, self::drawer_lines($in['location'] === null ? Bir_sales::drawer($d['cashups']) : null, $d['payments'], true),
+            ['-', ['PAYMENTS RECEIVED', null]], self::payment_lines($d['payments']));
+    }
+
+    private function z_tape(array $in, array $d): string
+    {
+        $open = isset($d['open']);
+
+        return '<article class="rpos-bir-tape" aria-label="Z-READING REPORT">' . self::tape_head($this->head_values($d['machine'])) . '<h2 class="rpos-bir-tape-title">Z-READING REPORT</h2>'
+            . ($open ? '<p class="rpos-bir-tape-mark">' . rpos_t('rpos_bir_z_open_mark') . '</p>' : '')
+            . self::tape_lines($this->z_lines($in, $d))
+            . '<p class="rpos-bir-tape-foot">' . rpos_t($open ? 'rpos_bir_tape_machine' : 'rpos_bir_tape_computed') . '</p></article>';
+    }
+
+    /** A closed Z as it was printed when it was closed; $reprint: this print is a reprint (Annex F: "REPRINT" on it) */
+    private function stored_z_tape(array $z, bool $reprint): string
+    {
+        $f = $z['figures'];
+        $lines = array_map(static fn ($line): array|string => is_array($line) ? [(string) $line[0], $line[1] === null ? null : (string) $line[1]] : '-', $f['lines'] ?? []);
+
+        return '<article class="rpos-bir-tape" aria-label="Z-READING REPORT">' . self::tape_head($f['head'] ?? []) . '<h2 class="rpos-bir-tape-title">Z-READING REPORT</h2>'
+            . ($reprint ? '<p class="rpos-bir-tape-mark">REPRINT ' . rpos_e(Bir_format::date_time($this->now())) . '</p>' : '')
+            . self::tape_lines($lines)
+            . '<p class="rpos-bir-tape-foot">' . rpos_t('rpos_bir_tape_closed', Bir_format::date_time((string) $z['closed_at']), trim($z['first_name'] . ' ' . $z['last_name'])) . '</p></article>';
     }
 
     private function x_tape(array $in, array $x): string
@@ -831,8 +1237,8 @@ final class Bir_page
             '-',
         ], self::drawer_lines($drawer, $x['payments'], false));
 
-        return '<article class="rpos-bir-tape" aria-label="X-READING REPORT">' . $this->tape_head() . '<h2 class="rpos-bir-tape-title">X-READING REPORT</h2>' . self::tape_lines($lines)
-            . '<p class="rpos-bir-tape-foot">' . rpos_t('rpos_bir_tape_computed') . '</p></article>';
+        return '<article class="rpos-bir-tape" aria-label="X-READING REPORT">' . self::tape_head($this->head_values($x['machine'])) . '<h2 class="rpos-bir-tape-title">X-READING REPORT</h2>' . self::tape_lines($lines)
+            . '<p class="rpos-bir-tape-foot">' . rpos_t($x['machine'] !== null ? 'rpos_bir_tape_machine_x' : 'rpos_bir_tape_computed') . '</p></article>';
     }
 
     // =========================================================================================================
@@ -1058,8 +1464,9 @@ final class Bir_page
             if ($s['kind'] === Bir_sales::VOID) {
                 continue;
             }
+            // a recorded void (#86) takes back what its sale owed, on the day it was voided
             $rate = $s['day'] >= '2020-07-01' && $s['day'] <= '2023-06-30' ? 100 : 300;
-            $by_rate[$rate] = ($by_rate[$rate] ?? 0) + $s['amount'];
+            $by_rate[$rate] = ($by_rate[$rate] ?? 0) + ($s['kind'] === Bir_sales::VOIDED ? -$s['amount'] : $s['amount']);
         }
         if ($by_rate === []) {
             $by_rate[$q['from'] >= '2020-07-01' && $q['from'] <= '2023-06-30' ? 100 : 300] = 0;
@@ -1331,10 +1738,19 @@ final class Bir_page
             . '<main class="rpos-bir-paper">' . $body . '</main></body></html>';
     }
 
-    /** Annex E-1's nine header lines (also on E-2 to E-5), then the title */
-    private function print_head(string $title, string $period): string
+    /** The header's machine lines: [Serial No., MIN, POS Terminal No.], a machine's own or the shop's settings */
+    private function machine_lines(?array $machine): array
     {
         $s = $this->shop;
+
+        return $machine !== null ? [(string) $machine['serial_no'], (string) $machine['min'], (string) $machine['name']] : [$s->get('business_sn'), $s->get('business_min'), $s->get('bir_terminal_no')];
+    }
+
+    /** Annex E-1's nine header lines (also on E-2 to E-5), then the title; $machine: the E-1 of one machine (#86) */
+    private function print_head(string $title, string $period, ?array $machine = null): string
+    {
+        $s = $this->shop;
+        [$serial, $min, $terminal] = $this->machine_lines($machine);
         $value = static fn (string $v): string => $v !== '' ? rpos_e($v) : '<span class="rpos-bir-none">' . Bir_format::NOT_RECORDED . '</span>';
         $html = '<header class="rpos-bir-print-head">'
             . '<div class="rpos-bir-print-name">' . $value($s->registered_name()) . '</div>'
@@ -1342,9 +1758,9 @@ final class Bir_page
             . '<div>' . $value($s->address()) . '</div>'
             . '<div>' . rpos_e($s->tin_label()) . ': ' . $value($s->tin()) . '</div>'
             . '<div>' . $value($s->software()) . '</div>'
-            . '<div>Serial No.: ' . $value($s->get('business_sn')) . '</div>'
-            . '<div>Machine Identification Number: ' . $value($s->get('business_min')) . '</div>'
-            . '<div>POS Terminal No.: ' . $value($s->get('bir_terminal_no')) . '</div>'
+            . '<div>Serial No.: ' . $value($serial) . '</div>'
+            . '<div>Machine Identification Number: ' . $value($min) . '</div>'
+            . '<div>POS Terminal No.: ' . $value($terminal) . '</div>'
             . '<div>Date and Time Generated: ' . rpos_e(Bir_format::date_time($this->now())) . '</div>'
             . '<div>User ID: ' . $value((string) ($this->context['user'] ?? '')) . '</div>'
             . '</header>';
@@ -1361,7 +1777,7 @@ final class Bir_page
     {
         [$display, $totals] = $this->summary_display($this->summary_rows($in), false);
 
-        return $this->print_head('BIR SALES SUMMARY  REPORT', $this->subtitle($in)) . $this->summary_table($display, $totals)
+        return $this->print_head('BIR SALES SUMMARY  REPORT', $this->subtitle($in), $this->machine($in)) . $this->summary_table($display, $totals)
             . '<p class="rpos-bir-legend">22 = 17+18+19+20+21 · 23 = 8-22 · 24 = 6-16-8</p>' . $this->legend();
     }
 
@@ -1378,6 +1794,17 @@ final class Bir_page
 
     private function z_print(array $in): string
     {
+        $machine = $this->machine($in);
+        if ($machine !== null) {
+            if ($in['z'] !== null) {
+                // the first print of a closed Z is its own; every later one says REPRINT, with when (Annex F)
+                $reprint = $this->store()->printed($in['z'], $this->now());
+
+                return '<div class="rpos-bir-tapes">' . $this->stored_z_tape((array) $this->store()->z($in['z']), $reprint) . '</div>';
+            }
+
+            return '<div class="rpos-bir-tapes">' . $this->z_tape($in, $this->machine_z_data((array) $this->store()->open((int) $machine['machine_id'], $this->now()))) . '</div>';
+        }
         $data = $this->z_data($in);
 
         return '<div class="rpos-bir-tapes">' . ($data !== null ? $this->z_tape($in, $data) : $this->empty_state('rpos_bir_no_sales_day')) . '</div>';
@@ -1538,8 +1965,9 @@ final class Bir_page
     public function csv(array $in): array
     {
         $s = $this->shop;
+        [$serial, $min, $terminal] = $this->machine_lines($this->machine($in));
         $head = static fn (): array => [[$s->registered_name()], [$s->address()], [$s->tin_label() . ': ' . $s->tin()], [$s->software()],
-            ['Serial No.: ' . $s->get('business_sn')], ['Machine Identification Number: ' . $s->get('business_min')], ['POS Terminal No.: ' . $s->get('bir_terminal_no')]];
+            ['Serial No.: ' . $serial], ['Machine Identification Number: ' . $min], ['POS Terminal No.: ' . $terminal]];
         $generated = fn (): array => [['Date and Time Generated: ' . Bir_format::date_time($this->now())], ['User ID: ' . (string) ($this->context['user'] ?? '')]];
         switch ($this->page) {
             case 'sales_summary':

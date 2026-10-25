@@ -8,6 +8,7 @@ require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
+require_once __DIR__ . '/../reports/bir/Bir_device.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -42,6 +43,10 @@ use Radiance\Pos\SqliteStore;
  * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
  * only then. A completed sale, a suspend, a cancel and their document numbers are written in one transaction
  * (BEGIN IMMEDIATE), so two cashiers never take the same number.
+ *
+ * A device set as one of the shop's BIR machines (#86, Settings > Tax > Machines: Bir_device) gives each completed sale
+ * that machine's next invoice number in the same transaction (Bir_counter); the register shows the machine's name. On
+ * a device that is not one, in a shop that has machines, the people who may set it (the config grant) see a notice.
  */
 class Sales extends Trongate
 {
@@ -55,6 +60,8 @@ class Sales extends Trongate
     private SqliteStore $store;
     private Register $register;
     private int $person_id = 0;
+    /** this device's BIR machine (Bir_device), null: none */
+    private ?array $machine = null;
 
     // =========================================================================================================
     // Pages
@@ -69,6 +76,9 @@ class Sales extends Trongate
             unset($_SESSION[self::FLASH]);
         }
         $this->save_state();
+        if ($this->machine !== null) {
+            Bir_device::renew($this->db);
+        }
         $_SESSION['rpos_allow_temp_items'] = 1; // Sales::index: the New Item form offers temporary items
         Lang::load('bootstrap_tables');
         Lang::load('datepicker');
@@ -313,6 +323,9 @@ class Sales extends Trongate
         }
         $data = $this->receipt_data($page, $sale, $time, $employee_id);
         $data['animate'] = $fresh !== null && empty($fresh['shown']);
+        if ($data['machine'] !== null && !$data['animate']) {
+            $data['machine']['reprint'] = $this->reprint_time();
+        }
         $data['print_after_sale'] = $print && $data['animate'];
         // RadOSPOS: "Email Receipt" ticked at the register sends it as the receipt opens
         $data['auto_email'] = $data['animate'] && !empty($fresh['email_receipt']) && $data['can_send'];
@@ -342,6 +355,9 @@ class Sales extends Trongate
             return;
         }
         $data = $this->receipt_data($this->register->receipt($sale_id), $sale, (string) $sale['sale_time'], (int) $sale['employee_id']);
+        if ($data['machine'] !== null) {
+            $data['machine']['reprint'] = $this->reprint_time();
+        }
         $kind = AppConfig::get('invoice_type') === 'tax_invoice' ? 'tax_invoice' : 'invoice';
         $data['title'] = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_invoice');
         $data['animate'] = false;
@@ -384,7 +400,7 @@ class Sales extends Trongate
         $sale_id = (int) ($this->register->suspended_id ?? 0);
         $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
         if ($sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED) {
-            $this->write(fn () => (new SaveRows($this->register->shop, $this->store, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s')))->update_sale_status($sale_id, SaveRows::CANCELED));
+            $this->write(fn () => (new SaveRows($this->register->shop, $this->store, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s')))->update_sale_status($sale_id, SaveRows::CANCELED, $this->person_id));
         }
         $this->register->suspended_id = null;
         $this->save_state();
@@ -937,6 +953,8 @@ class Sales extends Trongate
         if ($this->register->employee === -1) {
             $this->register->employee = $this->person_id;
         }
+        $this->machine = Bir_device::machine($this->db);
+        $this->register->machine = $this->machine !== null ? new Bir_counter($this->db, (int) $this->machine['machine_id']) : null;
     }
 
     /** A register action: the engine's page drawn again (the register partial for HTMX, else back to the page) */
@@ -1030,6 +1048,9 @@ class Sales extends Trongate
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
             'can_mail' => Sales_mail::from_settings()->configured(),
             'email_receipt' => $this->email_receipt(),
+            'machine' => $this->machine,
+            // a shop with machines, on a device that is none: said to whoever may set it (Settings, the config grant)
+            'machine_notice' => $this->machine === null && (new Bir_machines($this->db))->count() > 0 && Grants::has($this->db, $this->person_id, 'config'),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {
@@ -1070,6 +1091,12 @@ class Sales extends Trongate
     private function receipt_data(array $page, array $sale, string $time, int $employee_id): array
     {
         return $this->receipts()->data($page, $sale, $time, $employee_id);
+    }
+
+    /** When a machine's invoice is printed again (#86): "REPRINT" and this, in the shop's date and time format */
+    private function reprint_time(): string
+    {
+        return date(AppConfig::get('dateformat', 'm/d/Y') . ' ' . AppConfig::get('timeformat', 'h:i:s A'));
     }
 
     private function receipts(): Sales_receipt

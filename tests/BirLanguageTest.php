@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 /*
  * language/*\/rpos_bir_lang.php, the BIR forms' wording (#74): the same keys in the same order in en-US and tl-PH, the
  * same placeholders, no quote the English lacks, every line used by the code (modules/reports/bir, the Reports page,
- * the supplier form, Configuration > Tax) and every used line there, and none of the words RadOSPOS's Taglish checker
+ * the supplier form, Configuration > Tax and its BIR machines) and every used line there, and none of the words RadOSPOS's Taglish checker
  * (scripts/i18n-check.php there, docs/i18n/pos-glossary.md) bans.
  */
 final class BirLanguageTest extends TestCase
@@ -16,7 +16,9 @@ final class BirLanguageTest extends TestCase
     ];
 
     /** The code that uses the wording */
-    private const CODE = ['modules/reports/bir', 'modules/reports/Reports.php', 'modules/reports/views/listing.php', 'modules/suppliers', 'modules/config/views/tax.php', 'modules/config/lib/Rules.php'];
+    private const CODE = ['modules/reports/bir', 'modules/reports/Reports.php', 'modules/reports/views/listing.php', 'modules/suppliers', 'modules/config/views/tax.php', 'modules/config/lib/Rules.php',
+        // the BIR machines (#86): their list and form in Configuration > Tax, and what the Settings controller answers
+        'modules/config/views/machines.php', 'modules/config/views/machine_form.php', 'modules/config/Config.php'];
 
     /** @return list<array{0: string, 1: string}> key, value in file order */
     private static function pairs(string $code): array

@@ -24,6 +24,8 @@ final class RegisterState
         foreach (self::FIELDS as $field) {
             $state[$field] = $register->$field;
         }
+        // added later (#86): a sale saved before it has none, so it is read on its own and never makes a sale invalid
+        $state['return_of'] = $register->return_of;
 
         return serialize($state);
     }
@@ -47,6 +49,7 @@ final class RegisterState
         foreach (self::FIELDS as $field) {
             $register->$field = $state[$field];
         }
+        $register->return_of = is_int($state['return_of'] ?? null) ? $state['return_of'] : null;
 
         return true;
     }

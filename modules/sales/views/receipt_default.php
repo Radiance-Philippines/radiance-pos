@@ -35,6 +35,9 @@ $lines = $r['lines'];
         <?php if (!empty($r['invoice_number'])) : ?>
             <div id="invoice_number"><?php echo rpos_e(\Radiance\Lang::line('sales_invoice_number') . ': ' . $r['invoice_number']); ?></div>
         <?php endif; ?>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
+        <?php endif; ?>
         <?php if ($r['is_document'] && !empty($r['quote_number'])) : ?>
             <div id="quote_number"><?php echo rpos_e(\Radiance\Lang::line('sales_quote_number') . ': ' . $r['quote_number']); ?></div>
         <?php endif; ?>

@@ -39,3 +39,8 @@ $lang["rpos_sales_email_preview"] = "Silip lang: hindi naipadala ang email na it
 $lang["rpos_sales_email_preview_to"] = "Ipapadala ito sa %1";
 $lang["rpos_sales_email_preview_subject"] = "Paksa: %1";
 $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax: higit sa 0 at hanggang %1 lang.";
+
+// the BIR machine this device is (#86, Configuration > Tax > Machines)
+$lang["rpos_sales_machine"] = "Makina: %1";
+$lang["rpos_sales_machine_none"] = "Hindi isa sa mga BIR machine ng shop ang device na ito: walang machine invoice number ang mga benta rito.";
+$lang["rpos_sales_machine_settings"] = "Itakda sa Mga setting > Buwis";
