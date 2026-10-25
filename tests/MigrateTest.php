@@ -43,6 +43,28 @@ final class MigrateTest extends TestCase
         $this->assertSame([], rpos_migrate($this->db(), $dir), 'a second run applies nothing');
     }
 
+    public function test_sc_pwd_vat_exemption_is_on_unless_the_shop_saved_it(): void
+    {
+        $dir = dirname(__DIR__) . '/migrations';
+        rpos_migrate($this->db(), $dir);
+        $this->assertSame(['1'], $this->db()->query("SELECT value FROM app_config WHERE key = 'sc_pwd_vat_exempt'")->fetchAll(PDO::FETCH_COLUMN));
+
+        $saved = sys_get_temp_dir() . '/rpos-migrate-saved-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $db = new PDO('sqlite:' . $saved, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        try {
+            $db->exec((string) file_get_contents($dir . '/0001_ospos_schema.sql'));
+            $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+            $db->exec("INSERT INTO app_config (key, value) VALUES ('sc_pwd_vat_exempt', '0')");
+            rpos_migrate($db, $dir);
+            $this->assertSame(['0'], $db->query("SELECT value FROM app_config WHERE key = 'sc_pwd_vat_exempt'")->fetchAll(PDO::FETCH_COLUMN), 'a shop that turned it off keeps it off');
+        } finally {
+            $db = null;
+            foreach (['', '-wal', '-shm'] as $suffix) {
+                @unlink($saved . $suffix);
+            }
+        }
+    }
+
     public function test_refuses_a_file_that_is_not_a_shop(): void
     {
         $other = sys_get_temp_dir() . '/rpos-migrate-other-' . bin2hex(random_bytes(4)) . '.sqlite';

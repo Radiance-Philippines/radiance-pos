@@ -75,6 +75,7 @@ $lang["sales_error_editing_item"] = "Error editing item";
 $lang["sales_find_or_scan_item"] = "Find or Scan Item";
 $lang["sales_find_or_scan_item_or_receipt"] = "Find or Scan Item or Receipt";
 $lang["sales_gcash"] = "GCash"; // V3.5.1
+$lang["sales_withholding"] = "Withholding Tax"; // radiance-pos #84: a payment type, English in every language as the others
 $lang["sales_giftcard"] = "Gift Card";
 $lang["sales_giftcard_balance"] = "Gift Card Balance";
 $lang["sales_giftcard_filter"] = "";

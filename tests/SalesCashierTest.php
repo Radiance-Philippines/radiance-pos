@@ -83,7 +83,8 @@ final class SalesCashierTest extends TestCase
     {
         $en = self::lines('en-US');
         $used = [];
-        foreach (glob(dirname(__DIR__) . '/modules/sales/{*.php,views/*.php}', GLOB_BRACE) as $file) {
+        // the register engine's own messages too (core/Pos/Register.php: the Withholding Tax limit, #84)
+        foreach (array_merge(glob(dirname(__DIR__) . '/modules/sales/{*.php,views/*.php}', GLOB_BRACE), [dirname(__DIR__) . '/core/Pos/Register.php']) as $file) {
             preg_match_all("/'(rpos_sales_[a-z_]+)'/", (string) file_get_contents($file), $m);
             $used = array_merge($used, $m[1]);
         }

@@ -319,6 +319,14 @@ final class Register
                     $this->payments->add($payment_type, $due->cmp($points) <= 0 ? $due : $points, 0, $due->cmp($points) <= 0 && !$due->is_zero());
                 }
             }
+        } elseif ($payment_type === Payment::WITHHOLDING) {
+            // a buyer withholds part of what it owes, never more (it would come back as change) and never nothing
+            $due = $this->amount_due();
+            if (!$parsed->gt(0) || $parsed->gt($due)) {
+                $data['error'] = ['key' => 'rpos_sales_withholding_over', 'args' => [$this->display->currency($due->sign() > 0 ? $due : Num::zero())]];
+            } else {
+                $this->payments->add($payment_type, $parsed);
+            }
         } elseif ($payment_type === Payment::CASH) {
             $rounded_total = $this->get_total();
             $sales_total = $this->get_total(false);

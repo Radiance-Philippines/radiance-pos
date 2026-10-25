@@ -109,7 +109,7 @@ $d = $r['display'];
 
         <?php foreach ($r['payments'] as $payment) : ?>
             <tr class="rpos-receipt-payment">
-                <td colspan="3" style="text-align:left;"><?php echo rpos_sales_t('rpos_sales_receipt_payment', $payment['type']); ?></td>
+                <td colspan="3" style="text-align:left;"><?php echo ($payment['withholding'] ? rpos_e($payment['type']) : rpos_sales_t('rpos_sales_receipt_payment', $payment['type'])); ?></td>
                 <td class="total-value"><?php echo rpos_e($payment['paid']); ?></td>
             </tr>
         <?php endforeach; ?>

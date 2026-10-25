@@ -1183,8 +1183,8 @@ class Sales extends Trongate
 
     /**
      * Sale::get_payment_options(): the locale's order (RadOSPOS "cashgcash": Cash, GCash; Due and Check are not
-     * offered, DECISIONS Q1), Gift Card always, Reward Points with a customer when rewards are on, the deposits for a
-     * work order. The labels are the stored payment types (English in every language).
+     * offered, DECISIONS Q1), Gift Card always, Withholding Tax with a customer on a sale or invoice (#84), Reward Points
+     * with a customer when rewards are on, the deposits for a work order. The labels are the stored payment types (English in every language).
      */
     private function payment_options(): array
     {
@@ -1200,6 +1200,10 @@ class Sales extends Trongate
             $order[] = 'sales_upi';
         }
         $order[] = 'sales_giftcard';
+        // a buyer that withholds tax gives the shop a 2307 in its name, so it is a customer of a sale or invoice (#84)
+        if ($this->register->customer_id !== -1 && in_array($this->register->get_mode(), ['sale', 'sale_invoice'], true)) {
+            $order[] = 'sales_withholding';
+        }
         if ($this->register->customer_id !== -1 && AppConfig::enabled('customer_reward_enable')) {
             $order[] = 'sales_rewards';
         }

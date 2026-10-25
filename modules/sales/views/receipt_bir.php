@@ -1,11 +1,13 @@
 <?php
 /*
- * The BIR receipt (RadOSPOS views/sales/receipt_bir.php, C-011): VAT Reg. TIN, MIN and SN under the address
- * (Settings > Buwis), each item on its own row then price / qty / amount, "TOTAL: n Items" (n = the quantities),
- * each payment as "<type> Payment", CHANGE, then the VAT block worked out from the sale's own tax rows
- * (Sales_print::bir, DECISIONS Q5), "SALES #POS 123", the official-receipt lines, the customer blanks, the POS
- * provider's accreditation (Settings > Buwis) and the barcode. The words the default receipt shares follow the
- * language; the BIR wording stays English (DECISIONS Q21).
+ * The BIR receipt (RadOSPOS views/sales/receipt_bir.php, C-011): VAT Reg. TIN (NON-VAT Reg. TIN for a shop set as
+ * non-VAT in Settings > Buwis), MIN and SN under the address, each item on its own row then price / qty / amount,
+ * "TOTAL: n Items" (n = the quantities), "Less: Withholding Tax" (RR 6-2026; the buyer's Withholding Tax payment, 0.00
+ * without one) and the amount due after it, each other payment as "<type> Payment", CHANGE, then the VAT block worked
+ * out from the sale's own tax rows (Sales_print::bir, DECISIONS Q5) in RR 7-2024's words, "INVOICE #POS 123", the
+ * customer blanks, the POS provider's accreditation (Settings > Buwis) and the barcode. Owner, 2026-10-25 ("do all
+ * that"; #84): an invoice, not an "official receipt", since the EOPT Act (RR 7-2024), and no five-year line since
+ * RR 6-2022. The words the default receipt shares follow the language; the BIR wording stays English (DECISIONS Q21).
  */
 $p = $r['page'];
 $d = $r['display'];
@@ -22,7 +24,7 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
             <div id="company_name"><?php echo rpos_e($r['company']); ?></div>
         <?php endif; ?>
         <div id="company_address"><?php echo nl2br(rpos_e($r['address'])); ?></div>
-        <div id="vat_reg_tin">VAT Reg. TIN: <?php echo nl2br(rpos_e($s['business_tin'])); ?></div>
+        <div id="vat_reg_tin"><?php echo ($s['bir_vat_status'] ?? '') === 'non_vat' ? 'NON-VAT Reg. TIN' : 'VAT Reg. TIN'; ?>: <?php echo nl2br(rpos_e($s['business_tin'])); ?></div>
         <div id="min">MIN: <?php echo nl2br(rpos_e($s['business_min'])); ?></div>
         <div id="sn">SN: <?php echo nl2br(rpos_e($s['business_sn'])); ?></div>
         &nbsp;
@@ -102,8 +104,21 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
             <td style="font-weight: bold;text-align:left;border-top: 2px dashed black;"><?php echo rpos_sales_t('rpos_sales_receipt_items', $r['units']); ?></td>
             <td colspan="2" style="font-weight: bold;text-align:right;border-top: 2px dashed black;" id="rpos-receipt-total"><?php echo rpos_e($p['display']['total'] ?? ''); ?></td>
         </tr>
+        <tr>
+            <td colspan="3" style="text-align:left;">Less: Withholding Tax</td>
+            <td class="total-value" id="rpos-bir-withholding"><?php echo $money($r['withholding']); ?></td>
+        </tr>
+        <?php if ($r['withholding']->gt(0) && ($p['total'] ?? null) instanceof \Radiance\Pos\Num) : ?>
+            <tr>
+                <td colspan="3" style="font-weight: bold;text-align:left;">Total Amount Due</td>
+                <td class="total-value" style="font-weight: bold;" id="rpos-bir-amount-due"><?php echo $money($p['total']->sub($r['withholding'])); ?></td>
+            </tr>
+        <?php endif; ?>
 
         <?php foreach ($r['payments'] as $payment) : ?>
+            <?php if ($payment['withholding']) {
+                continue;
+            } ?>
             <tr class="rpos-receipt-payment">
                 <td colspan="3" style="text-align:left;"><?php echo rpos_sales_t('rpos_sales_receipt_payment', $payment['type']); ?></td>
                 <td class="total-value"><?php echo rpos_e($payment['paid']); ?></td>
@@ -123,11 +138,11 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
     </table>
     <table id="receipt_vats" style="width:70%;">
         <?php foreach ([
-            ['VAT Sales', $b['vat_sales'], 'rpos-bir-vat-sales'],
-            ['Non-VAT Sales', $b['non_vat'], 'rpos-bir-non-vat'],
+            ['VATable Sales', $b['vat_sales'], 'rpos-bir-vat-sales'],
+            ['VAT-Exempt Sales', $b['non_vat'], 'rpos-bir-non-vat'],
             ['Zero-Rated Sales', $b['zero_rated'], 'rpos-bir-zero-rated'],
             ['Total Sales', $b['total_sales'], 'rpos-bir-total-sales'],
-            ['Total VAT (12%)', $b['vat'], 'rpos-bir-vat'],
+            ['VAT Amount (12%)', $b['vat'], 'rpos-bir-vat'],
             ['Total Amount', $b['total'], 'rpos-bir-total'],
             ['Total Discount', $b['discount'], 'rpos-bir-discount'],
             ['VAT Exemption', $b['vat_exemption'], 'rpos-bir-vat-exemption'],
@@ -140,9 +155,9 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
         <?php endforeach; ?>
     </table>
     &nbsp;
-    <div style="font-weight:bold;text-align:center;">SALES #<?php echo rpos_e($r['number']); ?> - <?php echo rpos_e($r['time']); ?></div>
+    <div style="font-weight:bold;text-align:center;">INVOICE #<?php echo rpos_e($r['number']); ?> - <?php echo rpos_e($r['time']); ?></div>
     &nbsp;
-    <div style="text-align:center;">THIS IS YOUR OFFICIAL RECEIPT</div>
+    <div style="text-align:center;" id="rpos-bir-invoice-line">THIS SERVES AS YOUR INVOICE</div>
     &nbsp;
     <div style="text-align:center;">for concerns and inquiries reach us at <?php echo rpos_e($r['phone']); ?></div>
     &nbsp;
@@ -164,8 +179,6 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
     <div style="text-align:center;">BIR Accreditation <?php echo nl2br(rpos_e($s['provider_accreditation'])); ?></div>
     <div style="text-align:center;">Issued: <?php echo nl2br(rpos_e($s['provider_issue_date'])); ?> - Until: <?php echo nl2br(rpos_e($s['provider_expire_date'])); ?></div>
     <div style="text-align:center;">PTU No. <?php echo nl2br(rpos_e($s['provider_ptu_no'])); ?></div>
-    &nbsp;
-    <div style="text-align:center;">THIS RECEIPT SHALL BE VALID FOR FIVE (5) YEARS FROM THE DATE OF THE PERMIT TO USE</div>
     &nbsp;
 
     <div id="barcode"><?php echo $r['barcode']; ?><br></div>

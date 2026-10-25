@@ -39,3 +39,4 @@ $lang["rpos_sales_email_preview_button"] = "Preview email";
 $lang["rpos_sales_email_preview"] = "Preview: this email was not sent";
 $lang["rpos_sales_email_preview_to"] = "It would go to %1";
 $lang["rpos_sales_email_preview_subject"] = "Subject: %1";
+$lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: more than 0 and at most %1.";

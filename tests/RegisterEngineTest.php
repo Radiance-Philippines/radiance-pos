@@ -119,6 +119,31 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(10000, $this->store->rows('sales_items')[0]['item_unit_price']);
     }
 
+    public function test_a_buyer_withholds_part_of_the_amount_due_and_never_more(): void
+    {
+        // #84: a 1% creditable withholding tax on 300.00 (RR 6-2026 "Less: Withholding Tax"), the rest in cash
+        $register = $this->register();
+        $register->select_customer('102');
+        $register->add('2');
+        $page = $register->add_payment('Withholding Tax', '300.01');
+        $this->assertSame('rpos_sales_withholding_over', $page['error']['key']);
+        $this->assertSame([], $page['payments']);
+        $page = $register->add_payment('Withholding Tax', '0');
+        $this->assertSame('rpos_sales_withholding_over', $page['error']['key']);
+        $page = $register->add_payment('Withholding Tax', '3');
+        $this->assertArrayNotHasKey('error', $page);
+        $this->assertFalse($page['ui']['complete_offered']);          // 297.00 still to pay
+        $page = $register->add_payment('Withholding Tax', '297.01');
+        $this->assertSame('rpos_sales_withholding_over', $page['error']['key']);   // more than what is left
+        $page = $register->add_payment('Cash', '297');
+        $this->assertTrue($page['ui']['complete_offered']);
+        $this->assertSame('₱0.00', $page['display']['amount_change']);
+        $register->complete();
+        $rows = array_column($this->store->rows('sales_payments'), 'payment_amount', 'payment_type');
+        $this->assertSame(['Withholding Tax' => 300, 'Cash' => 29700], $rows);   // centavos; the sale's total is still 300.00
+        $this->assertSame(321400, $this->store->rows('sales_taxes')[0]['sale_tax_amount']);           // the VAT inside 300.00, unchanged
+    }
+
     public function test_points_are_earned_on_what_was_paid_less_change(): void
     {
         // fix 5: 400 tendered for 300.00 earns 10% of 300.00, not of 400
