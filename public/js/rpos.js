@@ -18,7 +18,7 @@
         };
         return format.replace(/[djmnYyHGhgisAa]/g, function (c) { return map[c]; });
     };
-    // an image with a skeleton (the module icons): the grey placeholder goes once it has loaded, or failed to
+    // an image with a skeleton (an item picture; the module icons are drawn inline since #115): the grey placeholder goes once it has loaded, or failed to
     var settle = function (img) { img.classList.add('is-loaded'); };
     var settleAll = function (root) {
         Array.prototype.forEach.call((root || document).querySelectorAll('img[data-rpos-skeleton]:not(.is-loaded)'), function (img) {

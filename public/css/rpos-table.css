@@ -156,7 +156,8 @@
 #ospos .rpos-skeleton-bar { height: 10px; }
 @keyframes rpos-shimmer { from { background-position: 100% 50%; } to { background-position: 0 50%; } }
 @media (prefers-reduced-motion: reduce) { #ospos .rpos-skeleton-bar, #ospos .rpos-skeleton-box { animation: none; } }
-/* a module icon still loading (Home, Office, the menu): a grey circle with the same sweep until it arrives (rpos.js) */
+/* an image still loading: a grey shape with the same sweep until it arrives (rpos.js); item pictures ask for a rounded
+   square (data-rpos-skeleton=box, rpos-motion.css). The module icons needed the circle; since #115 they are drawn inline */
 #ospos img[data-rpos-skeleton]:not(.is-loaded) { border-radius: 50% !important; corner-shape: round !important; color: transparent; background: linear-gradient(90deg, var(--r-line) 25%, var(--r-line-soft) 37%, var(--r-line) 63%); background-size: 400% 100%; animation: rpos-shimmer 1.4s ease infinite; }
 @media (prefers-reduced-motion: reduce) { #ospos img[data-rpos-skeleton]:not(.is-loaded) { animation: none; } }
 /* a list or a report: over its rows, the header kept as a darker bar */
