@@ -337,6 +337,39 @@ final class SqliteStore implements Store
         }
     }
 
+    // ---- the special-discount buyers (migrations/0009) ----
+
+    public function discount_buyer(int $sale_id): ?array
+    {
+        return $this->db->row('SELECT * FROM {rpos_discount_buyers} WHERE sale_id = :id', ['id' => $sale_id]);
+    }
+
+    public function remembered_buyer_id(int $person_id): ?array
+    {
+        return $this->db->row('SELECT code, id_number FROM {rpos_discount_buyer_ids} WHERE person_id = :id', ['id' => $person_id]);
+    }
+
+    public function save_discount_buyer(int $sale_id, int $customer_id, array $buyer, string $now): void
+    {
+        $row = ['sale_id' => $sale_id, 'code' => (string) $buyer['code'], 'id_number' => (string) $buyer['id_number'], 'name' => (string) $buyer['name'],
+            'tin' => (string) ($buyer['tin'] ?? ''), 'child_name' => (string) ($buyer['child_name'] ?? ''), 'child_birth_date' => (string) ($buyer['child_birth_date'] ?? ''), 'recorded_at' => $now];
+        // a sale completed again (deleted, restored, completed) keeps one record: the one it was completed with last
+        $this->guard(fn () => $this->db->exec(
+            'INSERT INTO {rpos_discount_buyers} (sale_id, code, id_number, name, tin, child_name, child_birth_date, recorded_at)
+             VALUES (:sale_id, :code, :id_number, :name, :tin, :child_name, :child_birth_date, :recorded_at)
+             ON CONFLICT (sale_id) DO UPDATE SET code = excluded.code, id_number = excluded.id_number, name = excluded.name, tin = excluded.tin,
+                child_name = excluded.child_name, child_birth_date = excluded.child_birth_date, recorded_at = excluded.recorded_at, corrected_at = NULL, corrected_by = NULL',
+            $row
+        ));
+        if ($this->customer($customer_id) !== null) {
+            $this->guard(fn () => $this->db->exec(
+                'INSERT INTO {rpos_discount_buyer_ids} (person_id, code, id_number, updated_at) VALUES (:person, :code, :id_number, :now)
+                 ON CONFLICT (person_id) DO UPDATE SET code = excluded.code, id_number = excluded.id_number, updated_at = excluded.updated_at',
+                ['person' => $customer_id, 'code' => $row['code'], 'id_number' => $row['id_number'], 'now' => $now]
+            ));
+        }
+    }
+
     // ---- helpers ----
 
     /** The kits whose id (as text) or number is this text, in table order */

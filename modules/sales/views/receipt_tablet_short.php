@@ -34,6 +34,13 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
                 <td style="font-weight: bold;text-align:center;"><?php echo rpos_e($r['customer']); ?></td>
             </tr>
         <?php endif; ?>
+        <?php if (!empty($r['buyer'])) : ?>
+            <?php // the special-discount buyer's ID, BIR's wording (#85) ?>
+            <tr style="text-align:left;">
+                <td id="rpos-receipt-buyer-id" style="font-weight: bold;"><?php echo rpos_e($r['buyer']['id_label']); ?>:</td>
+                <td><?php echo rpos_e($r['buyer']['id_number']); ?></td>
+            </tr>
+        <?php endif; ?>
         <tr style="text-align:left;">
             <td id="sale_id" style="font-weight: bold;"><?php echo rpos_t('sales_id'); ?>:</td>
             <td><?php echo rpos_e($r['number']); ?></td>

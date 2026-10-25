@@ -193,7 +193,10 @@ final class SqliteGoldenReplay
                         case 'invoice_number': return $register->set_invoice_number($post['sales_invoice_number'] ?? null);
                         case 'price_work_orders': return $register->set_price_work_orders($post['price_work_orders'] ?? null);
                         case 'payment_type': return $register->set_payment_type($post['selected_payment_type'] ?? null);
-                        case 'complete': return $register->complete();
+                        case 'complete':
+                            GoldenReplay::type_buyer_id($register);
+
+                            return $register->complete();
                         case 'suspend': return $register->suspend();
                         case 'unsuspend': return $register->unsuspend((int) $post['suspended_sale_id']);
                         case 'cancel': return $register->cancel();
@@ -260,6 +263,8 @@ final class SqliteGoldenReplay
             $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', fn ($m) => in_array($m[1], $tables, true) ? '"' . $prefix . $m[1] . '"' : $m[0], $sql);
         }
         $db->pdo()->exec($sql);
+        // radiance-pos's own tables the register writes (the special-discount buyers, migrations/0009)
+        rpos_test_live_tables($db);
 
         return $db;
     }

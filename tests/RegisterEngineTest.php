@@ -114,6 +114,7 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame('80', $page['total']->text());           // 112.00 -> 100.00 without VAT -> 80.00
         $this->assertSame([], $page['taxes']);
         $register->add_payment('Cash', '80');
+        $register->set_buyer(['id_number' => 'OSCA-1']);
         $register->complete();
         $this->assertSame([], $this->store->rows('sales_taxes'));
         $this->assertSame(10000, $this->store->rows('sales_items')[0]['item_unit_price']);

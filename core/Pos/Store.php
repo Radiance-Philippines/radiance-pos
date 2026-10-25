@@ -79,4 +79,21 @@ interface Store
 
     /** Run $work as one transaction: everything it wrote is undone if it throws; returns what it returns */
     public function transaction(callable $work): mixed;
+
+    // ---- radiance-pos's own: the special-discount buyers (migrations/0009, DiscountBuyer) ----
+
+    /**
+     * Who a sale's special discount was given to (rpos_discount_buyers): code, id_number, name, tin, child_name,
+     * child_birth_date, recorded_at, corrected_at, corrected_by; null when the sale has no such record
+     */
+    public function discount_buyer(int $sale_id): ?array;
+
+    /** The customer's last ID number ['code' => 'SC', 'id_number' => ...] (rpos_discount_buyer_ids), or null */
+    public function remembered_buyer_id(int $person_id): ?array;
+
+    /**
+     * Keeps a completed sale's buyer ($buyer: code, id_number, name, tin, child_name, child_birth_date) and remembers
+     * the ID on the customer, inside the sale's own transaction; a value the file refuses throws StoreError
+     */
+    public function save_discount_buyer(int $sale_id, int $customer_id, array $buyer, string $now): void;
 }

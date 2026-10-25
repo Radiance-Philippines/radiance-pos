@@ -56,10 +56,14 @@
         return !!(slide && slide.open);
     };
 
-    // RadOSPOS register.php: $('#item').focus() on every load, whatever the screen (a touch screen too)
+    // RadOSPOS register.php: $('#item').focus() on every load, whatever the screen (a touch screen too); a sale refused
+    // for the special-discount buyer's missing ID number puts the cashier in that field instead (#85)
     var drawn = function () {
         checkPaymentType();
-        if ($('item') && !anyDialogOpen()) {
+        var missing = document.querySelector('#rpos-buyer input[aria-invalid="true"]');
+        if (missing && !anyDialogOpen()) {
+            missing.focus();
+        } else if ($('item') && !anyDialogOpen()) {
             $('item').focus();
         }
         if (completeAfterPayment) {

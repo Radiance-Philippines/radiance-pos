@@ -61,6 +61,18 @@ final class GoldenReplay
         return $ids;
     }
 
+    /**
+     * RadOSPOS asked for no ID: an SC / PWD customer's sale now completes only with the buyer's ID number typed (#85),
+     * so the replay types one as a cashier must. It changes no amount, page figure or OSPOS row compared here.
+     */
+    public static function type_buyer_id(Register $register): void
+    {
+        $buyer = $register->buyer();
+        if ($buyer !== null && $buyer['required'] && $buyer['id_number'] === '') {
+            $register->set_buyer(['id_number' => 'GOLDEN-' . $register->customer_id]);
+        }
+    }
+
     /** Plays a scenario; returns the differences found (empty = it matches the fixture) */
     public static function run(string $id): array
     {
@@ -248,6 +260,7 @@ final class GoldenReplay
                     $page = $this->register->set_payment_type($post['selected_payment_type'] ?? null);
                     break;
                 case 'complete':
+                    self::type_buyer_id($this->register);
                     $page = $this->register->complete();
                     break;
                 case 'suspend':

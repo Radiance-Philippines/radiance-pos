@@ -3,8 +3,9 @@
  * views/people/manage.php and the forms:
  * - the Email button: on only while a ticked row has an email, then opens one mailto: with every ticked address;
  * - the dialog's tabs (Information / Stats / MailChimp, Information / Login / Permissions), Bootstrap's data-toggle="tab";
- * - the customer form: choosing SC or PWD puts 20.00 in the (read-only) discount, blank puts 0.00, and an SC/PWD
- *   discount is a percentage (DECISIONS.md Q10); the tax code field fills its hidden id from the list;
+ * - the customer form: choosing a discount code puts its discount in the (read-only) discount box (SC, PWD, NAAC
+ *   20.00, Solo Parent 10.00), blank puts 0.00, and a code's discount is a percentage (DECISIONS.md Q10); the tax code
+ *   field fills its hidden id from the list;
  * - the permissions list: a module's menu group and its sub-permissions follow the module's box (unticked: disabled
  *   and cleared).
  * Everything is delegated from document, so forms HTMX swaps into the dialog need nothing more.
@@ -82,12 +83,13 @@
         var form = select.form;
         if (!form) { return; }
         var discount = form.querySelector('#discount');
-        var code = select.value;
-        if (discount) { discount.value = code === 'SC' || code === 'PWD' ? discount.getAttribute('data-rpos-sc-pwd') || '20.00' : discount.getAttribute('data-rpos-none') || '0.00'; }
+        var option = select.options[select.selectedIndex];
+        // the code's own discount, as the server keeps it (SC, PWD, NAAC 20.00, Solo Parent 10.00, none 0.00)
+        if (discount) { discount.value = (option && option.getAttribute('data-rpos-discount')) || '0.00'; }
         var fixed = form.querySelector('input[name="discount_type"][value="1"]');
         var percent = form.querySelector('input[name="discount_type"][value="0"]');
         if (fixed && percent) {
-            var locked = code === 'SC' || code === 'PWD';
+            var locked = select.value !== '';
             if (locked) { percent.checked = true; }
             fixed.disabled = locked;
         }

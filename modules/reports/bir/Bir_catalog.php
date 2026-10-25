@@ -25,12 +25,12 @@ final class Bir_catalog
         'inventory_list' => ['perm' => 'reports_inventory', 'title' => 'rpos_bir_inventory_list', 'source' => 'RMC No. 8-2023 Annex A', 'locations' => 'items'],
     ];
 
-    /** The sales books (Annexes E-2 to E-5): book => [title key, BIR's title, the customers' discount code or null] */
+    /** The sales books (Annexes E-2 to E-5): book => [title key, BIR's title, the buyer's discount code (DiscountBuyer)] */
     public const BOOKS = [
         'sc' => ['title' => 'rpos_bir_book_sc', 'bir' => 'Senior Citizen Sales Book/Report', 'code' => 'SC'],
         'pwd' => ['title' => 'rpos_bir_book_pwd', 'bir' => 'Persons with Disability Sales Book/Report', 'code' => 'PWD'],
-        'naac' => ['title' => 'rpos_bir_book_naac', 'bir' => 'National Athletes and Coaches Sales Book/Report', 'code' => null],
-        'sp' => ['title' => 'rpos_bir_book_sp', 'bir' => 'Solo Parent Sales Book/Report', 'code' => null],
+        'naac' => ['title' => 'rpos_bir_book_naac', 'bir' => 'National Athletes and Coaches Sales Book/Report', 'code' => 'NAAC'],
+        'sp' => ['title' => 'rpos_bir_book_sp', 'bir' => 'Solo Parent Sales Book/Report', 'code' => 'SP'],
     ];
 
     /**
@@ -77,8 +77,8 @@ final class Bir_catalog
         'other_disc', 'returns', 'voids', 'deductions', 'sc_vat', 'pwd_vat', 'other_vat', 'return_vat', 'others_vat', 'vat_adjustment', 'vat_payable', 'net', 'overrun', 'income'];
 
     /** The E-1 amounts added up in the totals line (not the running balances) */
-    public const SUMMARY_TOTALS = ['gross', 'vatable', 'vat', 'exempt', 'zero', 'sc_disc', 'pwd_disc', 'other_disc', 'returns', 'voids', 'deductions', 'sc_vat',
-        'pwd_vat', 'other_vat', 'return_vat', 'others_vat', 'vat_adjustment', 'vat_payable', 'net'];
+    public const SUMMARY_TOTALS = ['gross', 'vatable', 'vat', 'exempt', 'zero', 'sc_disc', 'pwd_disc', 'naac_disc', 'sp_disc', 'other_disc', 'returns', 'voids',
+        'deductions', 'sc_vat', 'pwd_vat', 'other_vat', 'return_vat', 'others_vat', 'vat_adjustment', 'vat_payable', 'net'];
 
     /**
      * Annexes E-2 (SC) and E-3 (PWD) in their order; 'Remarks' is radiance-pos's own last column (what a row's figures
@@ -105,6 +105,60 @@ final class Bir_catalog
         'pwd' => ['name' => 'Person with Disability (PWD)', 'id_no' => 'PWD', 'tin' => 'PWD'],
     ];
 
+    /**
+     * Annex E-4 (National Athletes and Coaches) in its order: BIR's own numbering, which has no [6] or [7]. An NAAC sale
+     * keeps its VAT (RR 13-2020), so the book has no VAT columns: Gross Sales/Receipts is the shelf value, VAT included.
+     */
+    public const NAAC_COLUMNS = [
+        'day' => ['Date', '1'],
+        'name' => ['Name of National Athlete/Coach', '2'],
+        'id_no' => ['PNSTM ID No.', '3'],
+        'number' => ['SI / OR Number', '4'],
+        'sales' => ['Gross Sales/Receipts', '5'],
+        'discount' => ['Sales Discount', '8'],
+        'net' => ['Net Sales', '9=7-8'],
+        'remarks' => ['Remarks', ''],
+    ];
+
+    /**
+     * Annex E-5 (Solo Parent) in its order, with the child the goods are for. BIR's template has no VAT columns though
+     * the sale is VAT-exempt (RR 1-2023): VAT Amount and VAT Exempt Sales are radiance-pos's own, as in E-2, unnumbered.
+     */
+    public const SP_COLUMNS = [
+        'day' => ['Date', '1'],
+        'name' => ['Name of Solo Parent', '2'],
+        'id_no' => ['SPIC No.', '3'],
+        'child' => ['Name of child', ''],
+        'child_birth' => ['Birth Date of child', ''],
+        'child_age' => ['Age of child', ''],
+        'number' => ['SI / OR Number', '4'],
+        'sales' => ['Gross Sales', '5'],
+        'vat' => ['VAT Amount', ''],
+        'exempt' => ['VAT Exempt Sales', ''],
+        'discount' => ['Discount', '8'],
+        'net' => ['Net Sales', '9=7-8'],
+        'remarks' => ['Remarks', ''],
+    ];
+
+    /** The books' amount columns (right-aligned, added up in the totals line) */
+    public const BOOK_MONEY = ['sales', 'vat', 'exempt', 'disc5', 'disc20', 'discount', 'net'];
+
+    /** A book's columns: key => [BIR's label with the book's words, its column number ('' none)] */
+    public static function book_columns(string $book): array
+    {
+        $columns = match ($book) {
+            'naac' => self::NAAC_COLUMNS,
+            'sp' => self::SP_COLUMNS,
+            default => self::BOOK_COLUMNS,
+        };
+        $words = self::BOOK_WORDS[$book] ?? [];
+        foreach ($columns as $key => [$label, $n]) {
+            $columns[$key] = [isset($words[$key]) ? sprintf($label, $words[$key]) : $label, $n];
+        }
+
+        return $columns;
+    }
+
     /** RMC 8-2023 Annex A "For Retail / Manufacturing Industry", in its order */
     public const INVENTORY_COLUMNS = [
         'code' => 'PRODUCT / INVENTORY CODE',
@@ -129,8 +183,8 @@ final class Bir_catalog
     }
 
     /**
-     * The Reports page's BIR card: [address, language key] of each form the person may open (books: SC, PWD, then the
-     * NAAC and Solo Parent books together), in the order BIR's checklist lists them; empty when none
+     * The Reports page's BIR card: [address, language key] of each form the person may open (the books: SC, PWD, NAAC,
+     * Solo Parent), in the order BIR's checklist lists them; empty when none
      * @param list<string> $grants
      * @return list<array{0: string, 1: string}>
      */
@@ -142,7 +196,8 @@ final class Bir_catalog
             $out[] = ['bir/sales_summary', 'rpos_bir_sales_summary'];
             $out[] = ['bir/sales_book?book=sc', 'rpos_bir_book_sc'];
             $out[] = ['bir/sales_book?book=pwd', 'rpos_bir_book_pwd'];
-            $out[] = ['bir/sales_book?book=naac', 'rpos_bir_books_other'];
+            $out[] = ['bir/sales_book?book=naac', 'rpos_bir_book_naac'];
+            $out[] = ['bir/sales_book?book=sp', 'rpos_bir_book_sp'];
             $out[] = ['bir/x_reading', 'rpos_bir_x_reading'];
             $out[] = ['bir/z_reading', 'rpos_bir_z_reading'];
             $out[] = ['bir/vat_return', 'rpos_bir_vat_return'];

@@ -24,6 +24,7 @@ require_once __DIR__ . '/../modules/reports/bir/Bir_device.php';
 require_once __DIR__ . '/../modules/sales/Sales_edit.php';
 require_once __DIR__ . '/../modules/sales/Sales_receipt.php';
 require_once __DIR__ . '/../modules/sales/lang.php';
+require_once __DIR__ . '/golden/GoldenReplay.php';
 
 if (!defined('BASE_URL')) {
     define('BASE_URL', 'http://shop.test/demo/'); // the same as tests/ReportsPageTest.php: whichever loads first sets it
@@ -119,6 +120,8 @@ final class BirMachinesTest extends TestCase
         }
         $page = $register->index();
         $register->add_payment('Cash', $page['total']->text());
+        // an SC customer's sale is completed only with the ID the cashier saw (#85)
+        GoldenReplay::type_buyer_id($register);
         $done = $this->store->transaction(fn () => $register->complete());
 
         return $done === null ? -1 : (int) $done['sale_id_num'];
@@ -172,6 +175,8 @@ final class BirMachinesTest extends TestCase
 
         // a shop file without migration 0010 (the minutes of a release before tools/migrate.php): it sells and voids as before
         [$old, $old_file] = rpos_catalogue_test_shop('machines_old');
+        // every migration before 0010 (0009's buyers included): since #93 the shops are migrated before the code moves
+        $old->pdo()->exec(str_replace(['"rpos_', 'REFERENCES "sales"'], ['"ospos_rpos_', 'REFERENCES "ospos_sales"'], (string) file_get_contents(__DIR__ . '/../migrations/0009_discount_buyers.sql')));
         $log = ini_set('error_log', $old_file . '.log'); // the void says it was not recorded there
         try {
             $this->assertFalse(Voids::ready($old));

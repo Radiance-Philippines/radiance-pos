@@ -39,6 +39,9 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the Update dialog, POST sales/save/<id>;
  *   POST sales/delete, sales/restore   sales_delete; POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
  *
+ * A customer with a discount code (SC, PWD, NAAC, Solo Parent) shows the buyer's ID number, name and TIN in the
+ * customer panel (POST sales/set_buyer as typed; Complete sends them too), kept with the completed sale (#85).
+ *
  * The sale lives in $_SESSION between requests (RegisterState, as text). Prices come from the engine: a posted
  * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
  * only then. A completed sale, a suspend, a cancel and their document numbers are written in one transaction
@@ -515,6 +518,12 @@ class Sales extends Trongate
         $this->quiet(fn () => $this->register->set_comment(mb_substr($this->post('comment'), 0, 65535)));
     }
 
+    /** The customer panel's buyer fields (an SC, PWD, NAAC or Solo Parent customer), as typed */
+    public function set_buyer(): void
+    {
+        $this->quiet(fn () => $this->register->set_buyer($this->posted_buyer()));
+    }
+
     public function set_invoice_number(): void
     {
         $this->quiet(fn () => $this->register->set_invoice_number(mb_substr($this->post('sales_invoice_number'), 0, 32)));
@@ -550,6 +559,8 @@ class Sales extends Trongate
 
             return;
         }
+        // the buyer fields as they are on screen (Complete sends them: a field typed just before the click counts)
+        $this->register->set_buyer($this->posted_buyer());
         $page = $this->write(fn () => $this->register->complete());
         if ($page === null) {
             $page = $this->register->index();
@@ -1080,6 +1091,8 @@ class Sales extends Trongate
                     'discount' => (int) $row['discount_type'] === Line::FIXED ? $display->currency($discount) : $discount->text(2) . '%',
                     'rewards' => AppConfig::enabled('customer_reward_enable') ? ($page['customer_rewards'] ?? null) : null,
                     'total' => $display->currency($page['customer_total'] ?? Num::zero()),
+                    // the special-discount buyer's ID, name and TIN (Register::buyer)
+                    'buyer' => $page['buyer'] ?? null,
                 ];
             }
         }
@@ -1368,6 +1381,19 @@ class Sales extends Trongate
         }
 
         return AppConfig::enabled('invoice_enable') && $this->store->rows('sales', ['invoice_number' => $term]) !== [];
+    }
+
+    /** The buyer fields posted (buyer_id_number, buyer_name, buyer_tin, buyer_child_name, buyer_child_birth_date) */
+    private function posted_buyer(): array
+    {
+        $typed = [];
+        foreach (['id_number', 'name', 'tin', 'child_name', 'child_birth_date'] as $field) {
+            if (array_key_exists('buyer_' . $field, $_POST)) {
+                $typed[$field] = $this->post('buyer_' . $field);
+            }
+        }
+
+        return $typed;
     }
 
     private function post(string $field): string

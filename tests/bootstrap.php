@@ -5,12 +5,14 @@ require __DIR__ . '/../core/autoload.php';
 require __DIR__ . '/../modules/db/Db.php';
 
 /**
- * migrations/0003 to 0007 and 0010 (live updates, staff chat, its files and mentions, its people mentioned, the
- * suppliers' BIR details, orders to suppliers, the BIR machines) on a test shop file, with the tests' ospos_ prefix
+ * migrations/0003 to 0007, 0009 and 0010 (live updates, staff chat, its files and mentions, its people mentioned, the
+ * suppliers' BIR details, orders to suppliers, the special-discount buyers, the BIR machines) on a test shop file, with
+ * the tests' ospos_ prefix (also on the OSPOS table a migration's key refers to)
  */
 function rpos_test_live_tables(object $db): void
 {
-    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0010_machines.sql'] as $file) {
-        $db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file)));
+    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql'] as $file) {
+        $sql = str_replace(['"rpos_', 'REFERENCES "sales"'], ['"ospos_rpos_', 'REFERENCES "ospos_sales"'], (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
+        $db->pdo()->exec($sql);
     }
 }

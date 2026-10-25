@@ -33,6 +33,10 @@ $change = $r['amount_change'];
             <?php if ($r['customer'] !== null) : ?>
                 <div id="customer"><?php echo nl2br(rpos_e($r['customer_info'])); ?></div>
             <?php endif; ?>
+            <?php if (!empty($r['buyer'])) : ?>
+                <?php // the special-discount buyer's ID, BIR's wording (#85) ?>
+                <div id="rpos-receipt-buyer-id"><?php echo rpos_e($r['buyer']['id_label'] . ': ' . $r['buyer']['id_number']); ?></div>
+            <?php endif; ?>
         </div>
 
         <div id="logo">
