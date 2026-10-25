@@ -89,7 +89,11 @@ final class Chat_view
             usort($names, static fn (string $a, string $b): int => mb_strlen($b) <=> mb_strlen($a));
             $pattern = '/(?<![\p{L}\p{N}@])@(' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), $names)) . ')(?![\p{L}\p{N}])/iu';
             $html = (string) preg_replace_callback($pattern, static function (array $m) use ($by_name, $me): string {
-                $id = $by_name[mb_strtolower($m[1])] ?? 0;
+                $id = $by_name[mb_strtolower($m[1])] ?? -1;
+                if ($id === Chat_store::EVERYONE) {
+                    // "@everyone" names the reader too; it has no person card
+                    return '<span class="rpos-chat-at is-me is-everyone">@' . $m[1] . '</span>';
+                }
 
                 return '<span class="rpos-chat-at' . ($id === $me ? ' is-me' : '') . '" data-rpos-person="' . $id . '">@' . $m[1] . '</span>';
             }, $html);

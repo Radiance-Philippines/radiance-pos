@@ -68,3 +68,4 @@ $lang["rpos_chat_people_group"] = "People";
 $lang["rpos_chat_at_none"] = "No one by that name in this conversation.";
 $lang["rpos_chat_mentioned_you"] = "%1 mentioned you";
 $lang["rpos_chat_mentioned_mark"] = "You were mentioned";
+$lang["rpos_chat_everyone_sub"] = "Everyone in this branch (%1)";

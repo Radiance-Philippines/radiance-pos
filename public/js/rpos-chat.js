@@ -354,11 +354,11 @@
             var needle = q.toLowerCase();
             var hits = people().filter(function (p) {
                 var name = p.name.toLowerCase();
-                if (!needle || name.indexOf(needle) === 0) { return true; }
+                if (!needle || name.indexOf(needle) === 0 || (p.alias && p.alias.indexOf(needle) === 0)) { return true; }
                 return needle.indexOf(' ') < 0 && name.split(/\s+/).some(function (w) { return w.indexOf(needle) === 0; });
             });
             return hits.slice(0, 8).map(function (p) {
-                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: '' };
+                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: p.sub || '' };
             });
         };
         var pop = function () { var f = form(); return f ? $('[data-rpos-chat-mention]', f) : null; };
@@ -398,13 +398,14 @@
                     av.className = 'rpos-chat-avatar';
                     av.setAttribute('aria-hidden', 'true');
                     av.style.setProperty('--rpos-hue', String((it.id * 47) % 360));
-                    av.textContent = it.title.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
+                    // "@everyone" (person 0) is the whole branch: an @ in the circle
+                    av.textContent = it.id === 0 ? '@' : it.title.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('');
                     b.appendChild(av);
                 }
                 var t = document.createElement('strong');
                 t.textContent = it.title;
                 b.appendChild(t);
-                if (it.kind !== 'person') {
+                if (it.kind !== 'person' || it.sub) {
                     var sub = document.createElement('small');
                     sub.textContent = it.sub || '';
                     b.appendChild(sub);

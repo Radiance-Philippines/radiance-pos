@@ -162,6 +162,42 @@ final class ChatMentionsTest extends TestCase
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_chat_people}'));
     }
 
+    public function testEveryoneInABranchChannelMentionsAllItsPeople(): void
+    {
+        // owner, 2026-10-25: "wheres the mention to everyone???": "@everyone" picked in a branch's channel names all
+        $chat = new Chat_store($this->db);
+        $thread = $chat->branch(1, 1, '2026-10-25 08:00:00');
+        $here = $chat->mentionable($thread, 1);
+        $all = [Chat_store::EVERYONE => 'everyone'] + $here;
+        $this->assertSame($all, Chat_store::mentioned('@everyone bilang tayo mamaya', [0], $here, true));
+        $this->assertSame($all, Chat_store::mentioned('Paalala @Everyone!', [0, 4], $here, true), 'any letter case, each person once');
+        $this->assertSame([], Chat_store::mentioned('@everyone', [0], $here, false), 'not in a direct conversation');
+        $this->assertSame([], Chat_store::mentioned('everyone, bilang tayo', [0], $here, true), 'picked, then the "@everyone" was deleted');
+        $this->assertSame([], Chat_store::mentioned('@everyones', [0], $here, true));
+        $sent = $chat->send($thread, 1, '@everyone bilang tayo', '2026-10-25 08:05:00', [], [], [0]);
+        $this->assertIsArray($sent);
+        $kept = $chat->messages((int) $thread['thread_id'])[0]['people'];
+        $sorted = $all;
+        ksort($kept);
+        ksort($sorted);
+        $this->assertSame($sorted, $kept);
+        $payload = json_decode((string) $this->db->value("SELECT payload FROM {rpos_events} WHERE person_id = 3 AND type = 'chat' ORDER BY event_id DESC LIMIT 1"), true);
+        $this->assertSame([2, 4, 3], $payload['mentioned'], 'every person of the branch, no person 0');
+        $branch = static fn (array $list): array => array_values(array_filter($list, static fn (array $c): bool => $c['key'] === 'b1'))[0];
+        foreach ([2, 3, 4] as $person) {
+            $this->assertTrue($branch($chat->list($person))['mentioned'], "person $person");
+        }
+        // a direct conversation does not name anyone with it
+        $direct = $chat->direct(1, 4, '2026-10-25 08:00:00');
+        $chat->send($direct, 1, '@everyone hello', '2026-10-25 08:06:00', [], [], [0]);
+        $this->assertSame([], $chat->messages((int) $direct['thread_id'])[0]['people']);
+        // marked for everyone who reads it, without a person card
+        $this->assertSame('<span class="rpos-chat-at is-me is-everyone">@everyone</span> bilang tayo', Chat_view::body('@everyone bilang tayo', $all, 3));
+        // the picker offers it first in a branch's channel only, found as "@lahat" too
+        $view = (string) file_get_contents(dirname(__DIR__) . '/modules/chat/views/thread.php');
+        $this->assertStringContainsString("\$thread['kind'] === 'location' && !empty(\$mentionable) ? [['id' => Chat_store::EVERYONE, 'name' => Chat_store::EVERYONE_NAME, 'alias' => 'lahat'", $view);
+    }
+
     public function testTheTextingModuleIsOffEveryMenu(): void
     {
         $this->assertContains('messages', array_column(Radiance\Grants::menu($this->db, 1, 'home'), 'module_id'), 'the grant is still there (OSPOS data unchanged)');
