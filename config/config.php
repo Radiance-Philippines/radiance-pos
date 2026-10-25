@@ -26,7 +26,8 @@ $rpos_is_mysql = strtolower((string) ($rpos_env['DB_DRIVER'] ?? (empty($rpos_env
 // a SQLite file never has one, whatever an old .env says (staging kept DB_PREFIX=ospos_ from its MySQL days
 // and every query asked for ospos_app_config)
 define('DB_PREFIX', $rpos_is_mysql ? ($rpos_env['DB_PREFIX'] ?? 'ospos_') : '');
-// Runs before every request (modules/guard): security headers, CSRF, sign-in
-define('INTERCEPTORS', ['guard' => 'check']);
+// Runs before every request (modules/guard): security headers, CSRF, sign-in; then (modules/setup) a new shop's
+// setup for its admin, only where the shop's own switch rpos_setup_wizard is on (#91)
+define('INTERCEPTORS', ['guard' => 'check', 'setup' => 'check']);
 // Radiance POS V3 (owner, 2026-10-24: "this radiance pos version is V3"); the footer and the tab title show "V3"
 define('RPOS_VERSION', '3.0.0');

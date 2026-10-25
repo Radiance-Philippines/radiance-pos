@@ -1,6 +1,8 @@
 <?php
 namespace RposConfig;
 
+require_once __DIR__ . '/Sections.php';
+
 use Radiance\Lang;
 
 /**
@@ -76,6 +78,20 @@ final class Form
     }
 
     /**
+     * $options with the stored value first when the list lacks it (a missing setting: "Not set"), so the page never
+     * shows another choice as chosen and a save never changes it unseen; saving that value is refused until a listed
+     * choice is made (Rules: a choice must be offered)
+     */
+    public static function keep(array $options, string $stored): array
+    {
+        if (array_key_exists($stored, $options)) {
+            return $options;
+        }
+
+        return [$stored => $stored === '' ? Lang::line('rpos_setup_not_set') : $stored] + $options;
+    }
+
+    /**
      * form_checkbox() plus a hidden '' of the same name before it, so an unticked box still posts (its "off" value);
      * the page's script disables both together when the box is disabled, and then neither is posted
      */
@@ -83,7 +99,8 @@ final class Form
     {
         $id = (string) ($attrs['id'] ?? $name);
 
-        return '<input type="hidden" name="' . rpos_e($name) . '" value="" data-rpos-off-for="' . rpos_e($id) . '">'
+        // a box drawn disabled takes its twin with it, so neither is posted and the stored value stays
+        return '<input type="hidden" name="' . rpos_e($name) . '" value="" data-rpos-off-for="' . rpos_e($id) . '"' . (!empty($attrs['disabled']) ? ' disabled' : '') . '>'
             . '<input' . self::attrs(['type' => 'checkbox', 'name' => $name, 'id' => $id, 'value' => $value ?? $name, 'checked' => $checked] + $attrs) . '>';
     }
 
@@ -103,13 +120,18 @@ final class Form
         return '<label class="tw-form-label rpos-tip">' . $span . '</label>';
     }
 
-    /** A text row: label + one column with the input (and an input-group addon icon when $icon is set) */
-    public static function text_row(string $label_key, string $name, string $value, string $col = 'tw-col-2', bool $required = false, array $attrs = [], ?string $icon = null, ?string $suffix = null): string
+    /**
+     * A text row: label + one column with the input (and an input-group addon icon when $icon is set). $help: the
+     * language key of the plain-words line under the field (what it is, where to find it; #89), tied to it by
+     * aria-describedby; $after: more HTML under it (a live preview, the choices explained)
+     */
+    public static function text_row(string $label_key, string $name, string $value, string $col = 'tw-col-2', bool $required = false, array $attrs = [], ?string $icon = null, ?string $suffix = null, ?string $help = null, string $after = ''): string
     {
         if ($required) {
             $attrs['class'] = ($attrs['class'] ?? 'tw-input tw-input-sm') . ' required';
         }
-        $field = self::input($name, $value, $attrs);
+        $id = (string) ($attrs['id'] ?? $name);
+        $field = self::input($name, $value, self::described($attrs, $id, $help));
         if ($icon !== null || $suffix !== null) {
             $field = '<div class="input-group tw-input-group">'
                 . ($icon !== null ? '<span class="tw-input-group-addon tw-input-group-addon-sm"><span class="glyphicon glyphicon-' . $icon . '"></span></span>' : '')
@@ -118,32 +140,142 @@ final class Form
                 . '</div>';
         }
 
-        return self::row(self::label($label_key, (string) ($attrs['id'] ?? $name), $required), self::col($col, $field));
+        return self::row(self::label($label_key, $id, $required), self::col($col, $field . self::help($help, $id) . $after));
     }
 
-    public static function textarea_row(string $label_key, string $name, string $value, string $col = 'tw-col-6', bool $required = false, array $attrs = []): string
+    public static function textarea_row(string $label_key, string $name, string $value, string $col = 'tw-col-6', bool $required = false, array $attrs = [], ?string $help = null, string $after = ''): string
     {
         if ($required) {
             $attrs['class'] = ($attrs['class'] ?? 'tw-input tw-input-sm') . ' required';
         }
 
-        return self::row(self::label($label_key, $name, $required), self::col($col, self::textarea($name, $value, $attrs)));
+        return self::row(self::label($label_key, $name, $required), self::col($col, self::textarea($name, $value, self::described($attrs, $name, $help)) . self::help($help, $name) . $after));
     }
 
-    public static function select_row(string $label_key, string $name, array $options, string $selected, string $col = 'tw-col-2', array $attrs = []): string
+    public static function select_row(string $label_key, string $name, array $options, string $selected, string $col = 'tw-col-2', array $attrs = [], ?string $help = null, string $after = ''): string
     {
-        return self::row(self::label($label_key, $name), self::col($col, self::select($name, $options, $selected, $attrs)));
+        $id = (string) ($attrs['id'] ?? $name);
+
+        return self::row(self::label($label_key, $id), self::col($col, self::select($name, $options, $selected, self::described($attrs, $id, $help)) . self::help($help, $id) . $after));
     }
 
     /** A checkbox row (a caption row in the floating-label layout), with an optional tooltip after the box */
-    public static function checkbox_row(string $label_key, string $name, bool $checked, ?string $tip_key = null, string $col = 'tw-col-1', string $tip_icon = 'info-sign', ?string $tip_href = null, ?string $value = null): string
+    public static function checkbox_row(string $label_key, string $name, bool $checked, ?string $tip_key = null, string $col = 'tw-col-1', string $tip_icon = 'info-sign', ?string $tip_href = null, ?string $value = null, ?string $help = null, array $attrs = [], string $after = ''): string
     {
-        $html = self::checkbox($name, $checked, [], $value);
+        $id = (string) ($attrs['id'] ?? $name);
+        $html = self::checkbox($name, $checked, self::described($attrs, $id, $help), $value);
         if ($tip_key !== null) {
             $html .= "\n&nbsp;\n" . self::tip($tip_key, $tip_icon, $tip_href); // RadOSPOS: a space, &nbsp, a space, then the (i)
         }
 
-        return self::row(self::label($label_key, $name), self::col($col, $html));
+        return self::row(self::label($label_key, $id), self::col($col, $html . self::help($help, $id) . $after));
+    }
+
+    /**
+     * The plain-words line under a field (#89: "every field explains itself"): <p id="<field>_help">, which the field
+     * names in aria-describedby. '' without a key.
+     */
+    public static function help(?string $key, string $for, string ...$args): string
+    {
+        if ($key === null) {
+            return '';
+        }
+
+        return '<p class="rpos-help" id="' . rpos_e($for) . '_help">' . rpos_e(Lang::line($key, ...$args)) . '</p>';
+    }
+
+    /** $attrs with aria-describedby naming the field's help line (kept with any it already names) */
+    private static function described(array $attrs, string $id, ?string $help): array
+    {
+        if ($help !== null) {
+            $attrs['aria-describedby'] = trim(($attrs['aria-describedby'] ?? '') . ' ' . $id . '_help');
+        }
+
+        return $attrs;
+    }
+
+    /**
+     * What each choice of a list does (owner, 2026-10-25: "lagyan ng info icon at para saan ano ginagawa ng bawat isang
+     * option"): an (i) "What each choice does" that opens, by tap or click, every choice with its meaning.
+     * $choices: label (already in the shop's language) => meaning key; $note: a line after them (what the POS does)
+     */
+    public static function choices(string $for, array $choices, ?string $note = null): string
+    {
+        $html = '<details class="rpos-choices" id="' . rpos_e($for) . '_choices"><summary><span class="glyphicon glyphicon-info-sign" aria-hidden="true"></span> '
+            . rpos_t('rpos_setup_choices_summary') . '</summary><dl>';
+        foreach ($choices as $label => $key) {
+            $html .= '<dt>' . rpos_e((string) $label) . '</dt><dd>' . rpos_t($key) . '</dd>';
+        }
+        $html .= '</dl>';
+        if ($note !== null) {
+            $html .= '<p class="rpos-choices-note">' . rpos_t($note) . '</p>';
+        }
+
+        return $html . '</details>';
+    }
+
+    /**
+     * A value shown, not edited (the trade name from Information, how VAT is set up): a caption, the value, its line
+     * and where to change it
+     */
+    public static function shown_row(string $label_key, string $id, string $value_html, ?string $help = null, string $col = 'tw-col-6'): string
+    {
+        return '<div class="' . self::ROW . ' rpos-shown" id="' . rpos_e($id) . '_row">'
+            . '<span class="tw-form-label tw-col-2 rpos-shown-label" id="' . rpos_e($id) . '_label">' . rpos_t($label_key) . '</span>'
+            . self::col($col, '<div class="rpos-shown-value" id="' . rpos_e($id) . '" role="group" aria-labelledby="' . rpos_e($id) . '_label"' . ($help !== null ? ' aria-describedby="' . rpos_e($id) . '_help"' : '') . '>' . $value_html . '</div>' . self::help($help, $id))
+            . '</div>';
+    }
+
+    /**
+     * One section of a tab (#89: the tab in sections, each reusable on another tab and in the setup wizard): its title,
+     * a line on what it is, then its rows. $open = false: a collapsed <details> (Advanced).
+     */
+    public static function section(string $id, string $title_key, ?string $intro_key, string $body, bool $open = true): string
+    {
+        $title = '<span class="rpos-section-title" id="section_' . rpos_e($id) . '_title">' . rpos_t($title_key) . '</span>';
+        $intro = $intro_key !== null ? '<p class="rpos-section-intro">' . rpos_t($intro_key) . '</p>' : '';
+        if (!$open) {
+            return '<details class="rpos-section rpos-section-advanced" id="section_' . rpos_e($id) . '"><summary>' . $title . '</summary>' . $intro . $body . '</details>';
+        }
+
+        return '<section class="rpos-section" id="section_' . rpos_e($id) . '" aria-labelledby="section_' . rpos_e($id) . '_title"><h3 class="rpos-section-head">' . $title . '</h3>' . $intro . $body . '</section>';
+    }
+
+    /**
+     * The checks of a tab (Checks): what is wrong with the stored settings and what to change, at the top of the tab
+     * and redrawn by a save ($oob). A refusal (a save that posts its field is refused) reads in red, a warning in amber;
+     * each links to the field it is about.
+     * @param list<array{id: string, level: string, fields: list<string>, message: string}> $problems
+     */
+    public static function checks(string $tab, array $problems, bool $oob = false, ?array $here = null, bool $elsewhere = true): string
+    {
+        // a field on this page is linked by its id; one on another Settings tab by that tab's address
+        $here ??= Sections::fields(Sections::TABS[$tab] ?? []);
+        $html = '<div id="' . rpos_e($tab) . '_checks" class="rpos-checks"' . ($oob ? ' hx-swap-oob="true"' : '') . ($problems !== [] ? ' role="status"' : '') . '>';
+        if ($problems === []) {
+            return $html . '</div>';
+        }
+        $html .= '<p class="rpos-checks-title">' . rpos_t('rpos_setup_checks_title', (string) count($problems)) . '</p><ul>';
+        foreach ($problems as $p) {
+            $refuse = $p['level'] === 'refuse';
+            $field = $p['fields'][0] ?? '';
+            $other = $field !== '' && !in_array($field, $here, true) && $elsewhere ? Sections::tab_of($field) : null;
+            $link = '';
+            if (in_array($field, ['taxes', 'customers'], true)) {
+                // the module where it is changed (Taxes' rates, a customer's discount)
+                $link = ' <a href="' . rpos_e(rpos_url($field)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
+            } elseif ($field !== '' && in_array($field, $here, true)) {
+                $link = ' <a href="#' . rpos_e($field) . '" class="rpos-check-go" data-rpos-go="' . rpos_e($field) . '">' . rpos_t('rpos_setup_check_go') . '</a>';
+            } elseif ($other !== null) {
+                $link = ' <a href="' . rpos_e(rpos_url('config/tab/' . $other)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line(Sections::TAB_NAMES[$other] ?? 'module_config')) . '</a>';
+            }
+            $html .= '<li class="rpos-check rpos-check-' . ($refuse ? 'refuse' : 'warn') . '" data-rpos-check="' . rpos_e($p['id']) . '">'
+                . '<span class="glyphicon glyphicon-' . ($refuse ? 'exclamation-sign' : 'warning-sign') . '" aria-hidden="true"></span> '
+                . '<span>' . rpos_e($p['message']) . '</span>' . $link
+                . '</li>';
+        }
+
+        return $html . '</ul></div>';
     }
 
     /** The required-fields note and the (server-filled) error list at the top of every tab */

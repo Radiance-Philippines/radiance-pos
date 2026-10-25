@@ -12,10 +12,13 @@ require_once __DIR__ . '/lib/Licenses.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_format.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
+require_once __DIR__ . '/lib/Checks.php';
+require_once __DIR__ . '/lib/Sections.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
+use RposConfig\Checks;
 use RposConfig\Crypt;
 use RposConfig\Form;
 use RposConfig\Licenses;
@@ -74,7 +77,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup'] as $file) {
             Lang::load($file);
         }
     }
@@ -171,18 +174,24 @@ class Config extends Trongate
         $this->saved('general', $result['errors'], $result['warnings']);
     }
 
+    /**
+     * Settings > Buwis (#89): saved with the BIR setup checks (Checks::tax: a refusal whose field is posted refuses the
+     * save); the list of what is still wrong at the top of the tab is redrawn from the settings as saved
+     */
     public function save_tax(): void
     {
         $this->allow_post();
         $db = $this->db();
-        $result = Rules::tax($_POST, Store::tax_code_options($db), Store::tax_category_options($db), Store::tax_jurisdiction_options($db), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'));
-        $this->save_values('tax', $result);
+        $stored = Store::config($db);
+        $result = Rules::tax($_POST, Store::tax_code_options($db), Store::tax_category_options($db), Store::tax_jurisdiction_options($db), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'),
+            $stored, Store::vat_facts($db, $stored), date('Y-m-d'));
+        $this->save_checked('tax', $result);
     }
 
     public function save_locale(): void
     {
         $this->allow_post();
-        $this->save_values('locale', Rules::locale($_POST));
+        $this->save_checked('locale', Rules::locale($_POST, Store::config($this->db())));
     }
 
     /** Config::ajax_check_number_locale (the example beside Localization, and the currency a locale brings) */
@@ -208,7 +217,8 @@ class Config extends Trongate
     public function save_receipt(): void
     {
         $this->allow_post();
-        $this->save_values('receipt', Rules::receipt($_POST));
+        // the BIR receipt (invoice) only with what it prints (Checks, #89)
+        $this->save_values('receipt', Rules::receipt($_POST, Store::config($this->db())));
     }
 
     public function save_invoice(): void
@@ -548,9 +558,12 @@ class Config extends Trongate
                 $data['tax_categories'] = Store::tax_category_options($db);
                 $data['tax_jurisdictions'] = Store::tax_jurisdiction_options($db);
                 $data += $this->machines_data();
+                $data['vat'] = Store::vat_facts($db, $config);
+                $data['problems'] = Checks::tax($config, $data['vat'], date('Y-m-d'));
                 break;
             case 'locale':
                 $data['example'] = NumberLocale::example($config['number_locale'] ?? 'en_PH', $config['currency_symbol'] ?? '', (int) ($config['currency_decimals'] ?? 2), !in_array($config['thousands_separator'] ?? '1', ['', '0'], true));
+                $data['problems'] = Checks::locale($config);
                 break;
             case 'barcode':
                 $data['fonts'] = $this->barcode_fonts();
@@ -620,6 +633,25 @@ class Config extends Trongate
         }
 
         return $fonts;
+    }
+
+    /**
+     * Save a sectioned tab (Rules::sections: tax, locale) and answer with its checks redrawn from the settings as they
+     * now are; a save that leaves problems says so in its toast (the list is at the top of the tab)
+     */
+    private function save_checked(string $tab, array $result): void
+    {
+        $db = $this->db();
+        if ($result['errors'] === [] && $result['values'] !== []) {
+            Store::save_config($db, $result['values']);
+        }
+        $config = Store::config($db);
+        $problems = $tab === 'tax' ? Checks::tax($config, Store::vat_facts($db, $config), date('Y-m-d')) : Checks::locale($config);
+        $warnings = $result['warnings'];
+        if ($problems !== []) {
+            $warnings[] = Lang::line('rpos_setup_saved_with_checks', (string) count($problems));
+        }
+        $this->saved($tab, $result['errors'], $warnings, Form::checks($tab, $problems, true));
     }
 
     /** Save a tab's app_config values (one transaction) and answer */

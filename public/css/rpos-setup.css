@@ -1,0 +1,61 @@
+/*
+ * The shop's setup and setup check (modules/setup, #91 / #95): a header with Later / Skip setup, the progress (every
+ * step named on a wide screen; "Step n of m" and a bar on a phone), one card per step with Settings' own sections
+ * (rpos-config.css), Back / Set it later / Next at the bottom. Design tokens only (var(--r-*)), so dark mode follows;
+ * 44 px targets on phones.
+ */
+#ospos .rpos-setup { max-width: 1040px; margin: 8px auto 32px; padding: 0 15px; }
+#ospos .rpos-setup-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; margin: 8px 0 16px; }
+#ospos .rpos-setup-kicker { margin: 0 0 2px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-brand); }
+#ospos .rpos-setup-title { margin: 0; font-size: 24px; line-height: 1.25; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-setup-leave { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#ospos .rpos-setup-leave form { margin: 0; }
+
+/* the progress */
+#ospos .rpos-setup-progress { margin: 0 0 16px; }
+#ospos .rpos-setup-count { display: none; margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--r-soft); }
+#ospos .rpos-setup-bar { display: none; height: 6px; overflow: hidden; background: var(--r-wash-2); border-radius: 999px; }
+#ospos .rpos-setup-bar > span { display: block; height: 100%; background: var(--r-brand); border-radius: inherit; }
+#ospos .rpos-setup-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: none; }
+#ospos .rpos-setup-steps a { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 12px 4px 4px; font-size: 14px; font-weight: 600; color: var(--r-soft); text-decoration: none; border: 1px solid var(--r-line); border-radius: 999px; background: var(--r-page); }
+#ospos .rpos-setup-steps a:hover { border-color: var(--r-brand-line); color: var(--r-ink); }
+#ospos .rpos-setup-steps a:focus-visible { outline: none; box-shadow: var(--r-ring); }
+#ospos .rpos-setup-dot { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; font-size: 13px; font-weight: 700; border-radius: 999px; background: var(--r-wash-2); color: var(--r-soft); }
+#ospos .rpos-setup-steps .is-before .rpos-setup-dot { background: var(--r-success-wash); color: var(--r-success-dark); }
+#ospos .rpos-setup-steps .is-current a { color: var(--r-ink); border-color: var(--r-brand); background: var(--r-brand-wash); }
+#ospos .rpos-setup-steps .is-current .rpos-setup-dot { background: var(--r-brand); color: #fff; }
+#ospos[data-mode=dark] .rpos-setup-steps .is-current .rpos-setup-dot { color: #1c1917; }
+
+/* the step */
+#ospos .rpos-setup-card { padding: 20px 22px 18px; background: var(--r-page); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
+#ospos .rpos-setup-step-title { margin: 0 0 4px; font-size: 20px; line-height: 1.3; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-setup-step-intro { margin: 0 0 16px; font-size: 14px; line-height: 1.5; color: var(--r-muted); }
+#ospos .rpos-setup .rpos-sectioned { margin: 0; padding: 0; border: 0; min-width: 0; }
+#ospos .rpos-setup .rpos-section:first-child { border-top: 0; padding-top: 0; }
+#ospos .rpos-setup .rpos-section-head { font-size: 16px; }
+/* a step of one section: the step's own title and line say it (no second heading) */
+#ospos .rpos-setup .rpos-sectioned > .rpos-section:only-child > .rpos-section-head,
+#ospos .rpos-setup .rpos-sectioned > .rpos-section:only-child > .rpos-section-intro { display: none; }
+#ospos .rpos-setup-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--r-line); }
+#ospos .rpos-setup-forward { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+#ospos .rpos-setup-nav .tw-btn { min-height: 40px; padding-left: 18px; padding-right: 18px; }
+#ospos .rpos-setup-later-note { max-width: 750px; text-align: right; }
+#ospos .rpos-setup-list { max-width: 750px; margin: 0 0 12px; }
+#ospos .rpos-setup-people { margin: 0; padding: 10px 12px 10px 30px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); }
+#ospos .rpos-setup-people li { margin: 2px 0; font-size: 14px; }
+
+/* phones and touch: "Step n of m" and the bar instead of every name, full-width buttons of 44 px */
+@media screen and (max-width: 767px) {
+	#ospos .rpos-setup { padding: 0 10px; }
+	#ospos .rpos-setup-title { font-size: 20px; }
+	#ospos .rpos-setup-count, #ospos .rpos-setup-bar { display: block; }
+	#ospos .rpos-setup-steps { display: none; }
+	#ospos .rpos-setup-card { padding: 16px 14px 14px; }
+	#ospos .rpos-setup-nav { flex-direction: column-reverse; align-items: stretch; }
+	#ospos .rpos-setup-forward { flex-direction: column-reverse; margin-left: 0; }
+	#ospos .rpos-setup-nav .tw-btn { width: 100%; justify-content: center; }
+	#ospos .rpos-setup-later-note { text-align: left; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-setup-nav .tw-btn, #ospos .rpos-setup-leave .tw-btn, #ospos .rpos-setup-steps a { min-height: 44px; }
+}

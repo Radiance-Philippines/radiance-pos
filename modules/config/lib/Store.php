@@ -1,6 +1,8 @@
 <?php
 namespace RposConfig;
 
+require_once __DIR__ . '/Checks.php';
+
 /**
  * The Settings writes, each in one transaction (modules/db Db::transaction: the write lock first):
  * - app_config rows (Appconfig::batch_save: update the key, or insert it), values always text, never NULL;
@@ -257,6 +259,94 @@ final class Store
                 }
             }
         });
+    }
+
+    /**
+     * What the shop's taxes charge at the register (#89): Settings > Buwis's summary and its BIR checks (Checks). Read
+     * the way core/Pos/Tax charges a sale, nothing changed:
+     * - items' own taxes (use_destination_based_tax off): each item's items_taxes, inside the price when tax_included is
+     *   on, added on top otherwise; a new item gets Tax 1 / Tax 2 (default_tax_N_rate);
+     * - destination tax: every sale uses the default tax code; the item's tax category (else the default one) picks its
+     *   rates, each inside the price (jurisdiction tax type 0, or no jurisdiction) or added on top (type 1); a new item
+     *   gets the default category.
+     * Each rate: name, rate ("12"), included, items (active items it applies to), code / category (destination tax),
+     * new (a rate a new item would get). Rates of 0 charge nothing and are left out.
+     * @param array<string, string> $config
+     * @return array{system: string, items: int, untaxed: int, included: bool, code: string, category: string, rates: list<array<string, mixed>>, new_items: list<array<string, mixed>>}
+     */
+    public static function vat_facts(object $db, array $config): array
+    {
+        $on = static fn (string $key): bool => in_array((string) ($config[$key] ?? ''), ['1', $key], true);
+        $items = (int) $db->value('SELECT COUNT(*) FROM {items} WHERE deleted = 0');
+        $facts = ['system' => $on('use_destination_based_tax') ? 'destination' : 'items', 'items' => $items, 'untaxed' => $items, 'included' => $on('tax_included'),
+            'code' => '', 'category' => '', 'rates' => [], 'new_items' => []];
+        if ($facts['system'] === 'items') {
+            $rows = $db->select('SELECT t.name, t.percent, COUNT(DISTINCT t.item_id) AS n FROM {items_taxes} t JOIN {items} i ON i.item_id = t.item_id
+                WHERE i.deleted = 0 AND t.percent <> 0 GROUP BY t.name, t.percent ORDER BY n DESC, t.name');
+            foreach ($rows as $row) {
+                $facts['rates'][] = ['name' => (string) $row['name'], 'rate' => Checks::rate(\Radiance\Pos\Schema::num('items_taxes', 'percent', $row['percent'])->text()),
+                    'included' => $facts['included'], 'items' => (int) $row['n'], 'code' => '', 'category' => '', 'new' => false];
+            }
+            $facts['untaxed'] = $items - (int) $db->value('SELECT COUNT(DISTINCT t.item_id) FROM {items_taxes} t JOIN {items} i ON i.item_id = t.item_id WHERE i.deleted = 0 AND t.percent <> 0');
+            foreach (['1', '2'] as $n) {
+                $rate = trim((string) ($config['default_tax_' . $n . '_rate'] ?? ''));
+                if (is_numeric($rate) && (float) $rate != 0.0) {
+                    $facts['new_items'][] = ['name' => (string) ($config['default_tax_' . $n . '_name'] ?? ''), 'rate' => Checks::rate($rate), 'included' => $facts['included'],
+                        'items' => 0, 'code' => '', 'category' => '', 'new' => true, 'tax' => $n];
+                }
+            }
+
+            return $facts;
+        }
+        $code = (int) ($config['default_tax_code'] ?? 0);
+        $default = (int) ($config['default_tax_category'] ?? 0);
+        $facts['code'] = (string) ($db->value('SELECT tax_code FROM {tax_codes} WHERE tax_code_id = :id', ['id' => $code]) ?? '');
+        $facts['category'] = (string) ($db->value('SELECT tax_category FROM {tax_categories} WHERE tax_category_id = :id', ['id' => $default]) ?? '');
+        $per_category = [];
+        foreach ($db->select('SELECT COALESCE(tax_category_id, :def) AS cat, COUNT(*) AS n FROM {items} WHERE deleted = 0 GROUP BY COALESCE(tax_category_id, :def2)', ['def' => $default, 'def2' => $default]) as $row) {
+            $per_category[(int) $row['cat']] = (int) $row['n'];
+        }
+        $rows = $db->select('SELECT r.rate_tax_category_id AS cat, r.tax_rate, j.jurisdiction_id AS j_id, j.tax_type, j.tax_group, c.tax_category
+            FROM {tax_rates} r LEFT JOIN {tax_jurisdictions} j ON j.jurisdiction_id = r.rate_jurisdiction_id LEFT JOIN {tax_categories} c ON c.tax_category_id = r.rate_tax_category_id
+            WHERE r.rate_tax_code_id = :code ORDER BY r.rate_tax_category_id, r.rowid', ['code' => $code]);
+        $taxed = [];
+        foreach ($rows as $row) {
+            $rate = \Radiance\Pos\Schema::num('tax_rates', 'tax_rate', $row['tax_rate']);
+            if ($rate->is_zero()) {
+                continue;
+            }
+            $cat = (int) $row['cat'];
+            $entry = ['name' => (string) ($row['tax_group'] ?? '') !== '' ? (string) $row['tax_group'] : (string) ($row['tax_category'] ?? ''), 'rate' => Checks::rate($rate->text()),
+                'included' => $row['j_id'] === null || (int) $row['tax_type'] === 0, 'items' => $per_category[$cat] ?? 0, 'code' => $facts['code'],
+                'category' => (string) ($row['tax_category'] ?? ''), 'new' => false];
+            $facts['rates'][] = $entry;
+            $taxed[$cat] = true;
+            if ($cat === $default) {
+                $facts['new_items'][] = ['items' => 0, 'new' => true] + $entry;
+            }
+        }
+        $facts['untaxed'] = $items - array_sum(array_intersect_key($per_category, $taxed));
+
+        return $facts;
+    }
+
+    /**
+     * SC/PWD customers saved with a FIXED discount instead of a percent (the setup check, #95; BIR audit S7): the
+     * register applies the stored type, so such a customer gets that amount off every item instead of 20 percent.
+     * Read only: nothing here changes them.
+     * @return list<array{person_id: int, name: string, discount: string, code: string}>
+     */
+    public static function fixed_sc_pwd(object $db): array
+    {
+        $rows = $db->select("SELECT c.person_id, p.first_name, p.last_name, c.discount, c.discount_code FROM {customers} c JOIN {people} p ON p.person_id = c.person_id
+            WHERE c.deleted = 0 AND c.discount_type = 1 AND UPPER(COALESCE(c.discount_code, '')) IN ('SC', 'PWD') ORDER BY p.last_name, p.first_name, c.person_id");
+
+        return array_map(static fn (array $r): array => [
+            'person_id' => (int) $r['person_id'],
+            'name' => trim($r['first_name'] . ' ' . $r['last_name']),
+            'discount' => \Radiance\Pos\Schema::num('customers', 'discount', $r['discount'])->text(2),
+            'code' => strtoupper((string) $r['discount_code']),
+        ], $rows);
     }
 
     /** Tax_lib::get_tax_code_options: '' first, then the codes by name */

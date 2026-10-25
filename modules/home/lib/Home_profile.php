@@ -14,8 +14,8 @@
  */
 final class Home_profile
 {
-    /** get_languages() (locale_helper.php): the value saved is "<code>:<CodeIgniter folder>" */
-    public const LANGUAGES = ['en-US:english' => 'English (United States)', 'tl-PH:talong' => 'Tagalog (Philippines)'];
+    /** get_languages() (locale_helper.php): the value saved is "<code>:<CodeIgniter folder>"; the one list (core/Lang, #90) */
+    public const LANGUAGES = \Radiance\Lang::SUPPORTED;
 
     public const PASSWORD_MIN_BYTES = 8;
     public const PASSWORD_MAX_BYTES = 72;
@@ -31,7 +31,7 @@ final class Home_profile
         foreach (self::LANGUAGES as $value => $name) {
             $code = strtok($value, ':');
             if ($has_folder($code)) {
-                $shown[$value] = $code === 'tl-PH' ? 'Taglish' : ($code === 'en-US' ? 'English' : $name);
+                $shown[$value] = $name;
             }
         }
 
