@@ -61,6 +61,11 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
     $env = rpos_views_env($dir . '/.env');
     define('RPOS_TENANT', $slug);
     define('RPOS_TENANT_DIR', $dir);
+    // the shop's logo is in its web folder's uploads, not the tenant's (Radiance\Uploads)
+    $uploads = Radiance\Uploads::find(getenv('HOME') ?: dirname($home), $slug);
+    if ($uploads !== null && !defined('RPOS_UPLOADS_DIR')) {
+        define('RPOS_UPLOADS_DIR', $uploads);
+    }
     define('BASE_URL', rtrim((string) ($env['BASE_URL'] ?? 'https://posv3.radianceph.com/' . $slug), '/') . '/');
     define('DB_PREFIX', '');
     require_once $root . '/core/autoload.php';
@@ -136,13 +141,13 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
     $at = gmdate('c');
     rpos_views_put($out . '/' . $slug . '/access.json', (string) json_encode(['slug' => $slug, 'at' => $at, 'linked' => Guard::linked($env), 'people' => $people], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     $logo = Radiance\AppConfig::get('company_logo');
-    $has_logo = $logo !== '' && is_file($dir . '/uploads/' . $logo);
+    $has_logo = $logo !== '' && is_file(Radiance\Uploads::dir() . '/' . $logo);
 
     return [
         'slug' => $slug,
         'company' => Radiance\AppConfig::get('company'),
         'language' => Radiance\Lang::code(),
-        'brand' => $has_logo ? Radiance\Brand::color($dir . '/uploads/' . $logo, $dir . '/cache') : Radiance\Brand::DEFAULT,
+        'brand' => $has_logo ? Radiance\Brand::color(Radiance\Uploads::dir() . '/' . $logo, $dir . '/cache') : Radiance\Brand::DEFAULT,
         'logo' => $has_logo,
         'sale_id' => $sale_id > 0 ? $sale_id : null,
         'emails' => $kinds,

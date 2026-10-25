@@ -225,7 +225,7 @@ final class Sales_mail
     public static function brand(string $logo): string
     {
         if ($logo !== '' && defined('RPOS_TENANT_DIR')) {
-            return \Radiance\Brand::color(RPOS_TENANT_DIR . '/uploads/' . $logo, RPOS_TENANT_DIR . '/cache');
+            return \Radiance\Brand::color(\Radiance\Uploads::dir() . '/' . $logo, RPOS_TENANT_DIR . '/cache');
         }
 
         return \Radiance\Brand::DEFAULT;
@@ -240,8 +240,9 @@ final class Sales_mail
         if ($logo !== '' && preg_match('#^https://#', rpos_url()) === 1) {
             return rpos_url('uploads/' . rawurlencode($logo));
         }
-        if ($logo !== '' && defined('RPOS_TENANT_DIR') && is_file(RPOS_TENANT_DIR . '/uploads/' . $logo) && preg_match('/\.(png|jpe?g|gif|webp)$/i', $logo, $m)) {
-            return 'data:image/' . strtolower(str_replace('jpg', 'jpeg', $m[1])) . ';base64,' . base64_encode((string) file_get_contents(RPOS_TENANT_DIR . '/uploads/' . $logo));
+        $file = \Radiance\Uploads::dir() . '/' . $logo;
+        if ($logo !== '' && is_file($file) && preg_match('/\.(png|jpe?g|gif|webp)$/i', $logo, $m)) {
+            return 'data:image/' . strtolower(str_replace('jpg', 'jpeg', $m[1])) . ';base64,' . base64_encode((string) file_get_contents($file));
         }
 
         return '';
