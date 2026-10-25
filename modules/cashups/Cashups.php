@@ -21,11 +21,22 @@ require_once __DIR__ . '/lib/Cashups_list.php';
  *   POST cashups/ajax_cashup_total   the Total of the amounts typed so far, {"total": "1,250.00"}, as you type; on
  *                                    the close form also "Check the drawer" again (figures, the count's lines)
  *   GET  cashups/slip/{id}[?paper=a4] the cash count's slip to print, 80 mm (thermal) or A4
+ *   GET  cashups/today               today's shifts and the button that is due (#110, HTMX after each save)
+ *   GET  cashups/opening             the next shift's opening form;  POST cashups/open_shift  verify it
+ *   GET  cashups/closing/{id}        an open shift's closing form;   POST cashups/close_shift/{id}  verify it;
+ *   POST cashups/closing_figures/{id}  its "Check the drawer" again as the count is typed (JSON)
+ *
+ * The page (#110; owner, 2026-10-25: "gawing madali at straight forward ang pag gamit ng cash count"): on top the four
+ * buttons, "I-verify ang opening cash - Shift 1", "I-verify ang closing cash - Shift 1", the same for Shift 2, each
+ * shown only when it is due (a shift's closing after its opening, Shift 2's opening after Shift 1 is closed, each gone
+ * once its record exists), each opening a small form; under them today's shifts in a few words; then the list, as the
+ * history (no New Cashup: a shift is opened with its button, or from the register). SHORT / OVER is never typed: it is
+ * the count against what the drawer should hold. Shifts are by order in the day (Cashup_store::day_shifts).
  *
  * Reconciling at close (#94; owner, 2026-10-25: "we need a way to reconcile"): the close form shows, under Closed Cash
  * (the cash counted), what the drawer should hold (Cashup_store::reconcile: closing()'s own arithmetic, the BIR
  * readings' SHORT/OVER), SHORT / OVER in colour and words, the shift's other payments, and an optional count by
- * denomination whose sum becomes Closed Cash (kept in rpos_cash_counts, migrations/0009). Closing needs the cash
+ * denomination whose sum becomes Closed Cash (kept in rpos_cash_counts, migrations/0013). Closing needs the cash
  * counted (Closed Cash starts empty, not at the expected figure as OSPOS's did), and a drawer short or over needs a
  * remark in Description. The list marks each count Open, SHORT, OVER or even, with its slip.
  */
@@ -80,13 +91,13 @@ class Cashups extends Office_screen
         }
         // closing an open count, or changing the count of a closed one: counted, and a remark when short or over (a
         // count only being marked deleted is not checked: deleting never needs a count)
-        $closing = $existing !== null && Cashup_store::is_open($existing);
+        $closing = $existing !== null && $store->still_open($existing);
         $recount = $existing !== null && !$closing && (int) $existing['closed_amount_cash'] !== $row['closed_amount_cash'];
         $short_over = null;
         if ($errors === [] && ($closing || $recount) && (int) $row['deleted'] === 0) {
             $counted = $count['pieces'] !== [] || trim(Office_rules::text($_POST, 'closed_amount_cash')) !== '';
             if ($counted) {
-                $short_over = $store->reconcile($row, (string) $row['close_date'], \Radiance\AppConfig::enabled('date_or_time_format'), $row['closed_amount_cash'])['short_over'];
+                $short_over = $store->reconcile($row + ['cashup_id' => (int) $existing['cashup_id']], (string) $row['close_date'], \Radiance\AppConfig::enabled('date_or_time_format'), $row['closed_amount_cash'])['short_over'];
             }
             $errors = Cashup_rules::close_errors($counted, $short_over, (string) $row['description'], fn (int $centavos): string => $this->currency($centavos));
         }
@@ -171,7 +182,7 @@ class Cashups extends Office_screen
 
             return;
         }
-        $open = Cashup_store::is_open($cashup);
+        $open = $this->store()->still_open($cashup);
         $format = $this->datetime_format();
         $figures = $this->store()->reconcile($cashup, $open ? date('Y-m-d H:i:s') : (string) $cashup['close_date'], \Radiance\AppConfig::enabled('date_or_time_format'), $open ? null : (int) $cashup['closed_amount_cash']);
         $count = $this->store()->count((int) $cashup['cashup_id']);
@@ -182,6 +193,7 @@ class Cashups extends Office_screen
             'open' => $open,
             'figures' => $figures,
             'count' => $count,
+            'shift' => $this->store()->shift_number($cashup),
             'paper' => $paper,
             'shop' => \Radiance\AppConfig::get('company'),
             'address' => \Radiance\AppConfig::get('address'),
@@ -195,13 +207,287 @@ class Cashups extends Office_screen
         ]);
     }
 
+    // ------------------------------------------------------------------ the shifts (#110)
+
+    /** GET cashups/today: today's shifts with the one button that is due (HTMX, after an opening or a closing) */
+    public function today(): void
+    {
+        $this->open();
+        echo $this->today_html();
+    }
+
+    /** GET cashups/opening: the next shift's opening form, into the dialog */
+    public function opening(): void
+    {
+        $this->open();
+        echo $this->opening_form(null, []);
+    }
+
+    /**
+     * POST cashups/open_shift: verify the next shift's opening cash (the shop's number format, 0.00 or more), the cash
+     * count the Cash count screen and the register's card open (Cashup_store::open_for); refused while a shift is open
+     */
+    public function open_shift(): void
+    {
+        $this->open(true);
+        $store = $this->store();
+        $text = trim(Office_rules::text($_POST, 'open_amount_cash'));
+        $amount = Office_rules::amount($text, true);
+        $error = Office_rules::amount_error($amount, 'cashups_open_amount_cash', 'rpos_cashups_open_amount_required', 'cashups_amount_number');
+        if ($error === null && $amount < 0) {
+            $error = ['rpos_cashups_open_negative', []];
+        }
+        $open = $store->open_count();
+        if ($error === null && $open !== null) {
+            $error = ['rpos_cashups_already_open', [(string) $store->shift_number($open)]];
+        }
+        if ($error === null) {
+            try {
+                $id = $store->open_for($this->person_id, $amount, date('Y-m-d H:i:s'));
+            } catch (Throwable $e) {
+                error_log('radiance-pos cashups/open_shift: ' . $e->getMessage());
+                $error = ['cashups_error_adding_updating', []];
+            }
+        }
+        if ($error !== null) {
+            echo $this->opening_form($text, ['open_amount_cash' => $error]);
+
+            return;
+        }
+        $shift = $store->shift_number((array) $store->cashup($id));
+        $this->shift_done(\Radiance\Lang::line('rpos_cashups_opened_shift', (string) $shift, $this->currency($amount)), $id);
+    }
+
+    /** GET cashups/closing/{id}: an open shift's closing form, into the dialog */
+    public function closing(): void
+    {
+        $this->open();
+        $id = $this->segment_id();
+        echo $this->closing_form($id !== null ? $this->store()->cashup($id) : null, null, []);
+    }
+
+    /** POST cashups/closing_figures/{id}: "Check the drawer" again as the count is typed (JSON, as ajax_cashup_total) */
+    public function closing_figures(): void
+    {
+        $this->open(true);
+        $id = $this->segment_id();
+        $cashup = $id !== null ? $this->store()->cashup($id) : null;
+        if ($cashup === null) {
+            $this->json([]);
+
+            return;
+        }
+        $parts = $this->closing_parts($cashup, $_POST);
+        $this->json([
+            'figures' => $parts['figures_html'],
+            'lines' => $parts['lines'],
+            'count_total' => $parts['count_total'],
+            'locked' => $parts['locked'],
+            'counted' => $parts['locked'] ? $parts['count_total'] : null,
+            'state' => $parts['state'],
+        ]);
+    }
+
+    /**
+     * POST cashups/close_shift/{id}: verify a shift's closing cash: the cash counted (the total, or by bill and coin),
+     * SHORT / OVER worked out against what the drawer should hold, a remark only when it is short or over
+     */
+    public function close_shift(): void
+    {
+        $this->open(true);
+        $store = $this->store();
+        $id = $this->segment_id();
+        $cashup = $id !== null ? $store->cashup($id) : null;
+        if ($cashup === null || (int) $cashup['deleted'] !== 0 || !$store->still_open($cashup)) {
+            echo $this->closing_form($cashup, $_POST, ['_' => [$cashup === null ? 'cashups_no_cashups_to_display' : 'rpos_cashups_already_closed', []]]);
+
+            return;
+        }
+        $parts = $this->closing_parts($cashup, $_POST);
+        $remark = Office_rules::text($_POST, 'remark');
+        $errors = $parts['errors'];
+        if ($errors === []) {
+            $check = Cashup_rules::close_errors($parts['counted'] !== null, $parts['figures']['short_over'] ?? null, $remark, fn (int $centavos): string => $this->currency($centavos));
+            foreach ($check as $field => $error) {
+                $errors[$field === 'description' ? 'remark' : $field] = $error;
+            }
+        }
+        if (Office_rules::too_long(trim($remark))) {
+            $errors['remark'] = Office_rules::too_long_error('rpos_cashups_remark');
+        }
+        if ($errors !== []) {
+            echo $this->closing_form($cashup, $_POST, $errors);
+
+            return;
+        }
+        try {
+            $result = $store->close_shift((int) $cashup['cashup_id'], $this->person_id, (int) $parts['counted'], $parts['pieces'], $remark, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'));
+        } catch (Throwable $e) {
+            error_log('radiance-pos cashups/close_shift: ' . $e->getMessage());
+            $result = ['ok' => false, 'error' => 'cashups_error_adding_updating', 'shift' => 0];
+        }
+        if (!$result['ok']) {
+            echo $this->closing_form($cashup, $_POST, ['_' => [(string) $result['error'], []]]);
+
+            return;
+        }
+        $short_over = (int) ($parts['figures']['short_over'] ?? 0);
+        $shift = (string) $result['shift'];
+        $message = $short_over === 0 ? \Radiance\Lang::line('rpos_cashups_shift_closed_even', $shift)
+            : \Radiance\Lang::line($short_over < 0 ? 'rpos_cashups_shift_closed_short' : 'rpos_cashups_shift_closed_over', $shift, $this->currency(abs($short_over)));
+        $this->shift_done($message, (int) $cashup['cashup_id']);
+    }
+
+    /** An opening or a closing saved: the toast, the dialog closed, today's shifts and the history drawn again */
+    private function shift_done(string $message, int $id): void
+    {
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => $message],
+            'rpos-table-refresh' => ['table' => $this->module_id(), 'highlight' => (string) $id],
+            'rpos-dialog-close' => true,
+            'rpos-cashup-today' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /**
+     * Today's shifts (#110): the shift still open from an earlier day (with its closing), then the four buttons in
+     * order, each shown only when it is due (Opening of Shift n while nothing is open and Shift n has no record yet;
+     * Closing of Shift n while it is open), then each shift of the day in a few words
+     */
+    private function today_html(): string
+    {
+        $store = $this->store();
+        $today = date('Y-m-d');
+        $format = $this->datetime_format();
+        $with_time = \Radiance\AppConfig::enabled('date_or_time_format');
+        $open = $store->open_count();
+        $shifts = [];
+        foreach ($store->day_shifts($today) as $row) {
+            $row['expected'] = null;
+            $row['short_over'] = null;
+            if ($row['open']) {
+                $row['expected'] = $store->closing($row, date('Y-m-d H:i:s'), $with_time)['closed_amount_cash'];
+            } else {
+                $row['short_over'] = (int) $row['closed_amount_cash'] - $store->closing($row, (string) $row['close_date'], $with_time)['closed_amount_cash'];
+            }
+            $shifts[(int) $row['shift']] = $row;
+        }
+        $stale = $open !== null && substr((string) $open['open_date'], 0, 10) < $today ? $open + ['shift' => $store->shift_number($open)] : null;
+
+        return $this->render('today', [
+            'shifts' => $shifts,
+            'next' => $open === null ? count($shifts) + 1 : null,
+            'stale' => $stale,
+            'today' => Office_rules::show_datetime($today . ' 00:00:00', \Radiance\AppConfig::get('dateformat', 'm/d/Y')),
+            'stale_day' => $stale !== null ? Office_rules::show_datetime((string) $stale['open_date'], \Radiance\AppConfig::get('dateformat', 'm/d/Y')) : '',
+            'time' => static fn (string $stored): string => Office_rules::show_datetime($stored, \Radiance\AppConfig::get('timeformat', 'h:i:s A')),
+            'money' => fn (int $centavos): string => $this->currency($centavos),
+            'format' => $format,
+        ]);
+    }
+
+    /** The opening form: the amount (the default, or what was typed), who and when */
+    private function opening_form(?string $typed, array $errors): string
+    {
+        $store = $this->store();
+        $default = Cashup_settings::default_amount();
+        $open = $store->open_count();
+        $person = $this->db()->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $this->person_id]);
+
+        return $this->render('opening', [
+            'shift' => count($store->day_shifts(date('Y-m-d'))) + 1,
+            'blocked' => $open !== null ? $store->shift_number($open) : null,
+            'amount_text' => $typed ?? ($default !== null ? $this->amount_text($default) : ''),
+            'default_text' => $default !== null ? $this->currency($default) : '',
+            'who' => trim(($person['first_name'] ?? '') . ' ' . ($person['last_name'] ?? '')),
+            'when' => date($this->datetime_format()),
+            'errors' => $errors,
+            'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+        ]);
+    }
+
+    /** The closing form: the cash counted (the total, or by bill and coin), the figures, the remark when needed */
+    private function closing_form(?array $cashup, ?array $posted, array $errors): string
+    {
+        $store = $this->store();
+        $parts = $cashup !== null ? $this->closing_parts($cashup, $posted ?? []) : null;
+
+        return $this->render('closing', [
+            'cashup' => $cashup,
+            'shift' => $cashup !== null ? $store->shift_number($cashup) : 0,
+            'still_open' => $cashup !== null && (int) $cashup['deleted'] === 0 && $store->still_open($cashup),
+            'parts' => $parts,
+            'total_text' => $parts === null ? '' : ($parts['locked'] ? $parts['count_total'] : Office_rules::text($posted ?? [], 'closed_amount_cash')),
+            'remark' => Office_rules::text($posted ?? [], 'remark'),
+            'opened' => $cashup !== null ? Office_rules::show_datetime((string) $cashup['open_date'], $this->datetime_format()) : '',
+            'opened_by' => $cashup !== null ? trim(($cashup['open_first_name'] ?? '') . ' ' . ($cashup['open_last_name'] ?? '')) : '',
+            'opening' => $cashup !== null ? $this->currency((int) $cashup['open_amount_cash']) : '',
+            'errors' => $errors,
+            'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+        ]);
+    }
+
+    /**
+     * The closing as typed: the count by denomination (its sum is the cash counted) or the total, what is wrong with
+     * them, and "Check the drawer" for the shift until now
+     * @return array{counted: ?int, pieces: array<int, int>, errors: array, figures: array, figures_html: string, typed: array<int, string>, lines: array<int, string>, count_total: string, locked: bool, state: string}
+     */
+    private function closing_parts(array $cashup, array $post): array
+    {
+        $count = Cashup_rules::denominations($post);
+        $errors = $count['errors'];
+        $counted = null;
+        if ($count['pieces'] !== []) {
+            $counted = Cashup_rules::denominations_total($count['pieces']);
+        } elseif (trim(Office_rules::text($post, 'closed_amount_cash')) !== '') {
+            $amount = Office_rules::amount(Office_rules::text($post, 'closed_amount_cash'), false);
+            if (($error = Office_rules::amount_error($amount, 'rpos_cashups_counted', 'rpos_cashups_count_required', 'cashups_amount_number')) !== null) {
+                $errors['closed_amount_cash'] = $error;
+            } elseif ($amount < 0) {
+                $errors['closed_amount_cash'] = ['rpos_cashups_counted_negative', []];
+            } else {
+                $counted = $amount;
+            }
+        }
+        $figures = $this->store()->reconcile($cashup, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'), $counted);
+        $given = is_array($post['denomination'] ?? null) ? $post['denomination'] : [];
+        $typed = [];
+        $lines = [];
+        foreach (Cashup_rules::DENOMINATIONS as $value) {
+            $text = $given[$value] ?? $given[(string) $value] ?? '';
+            $typed[$value] = is_string($text) ? trim($text) : '';
+            $lines[$value] = isset($count['pieces'][$value]) ? $this->amount_text($value * $count['pieces'][$value]) : '';
+        }
+        $so = $figures['short_over'];
+
+        return [
+            'counted' => $counted,
+            'pieces' => $count['pieces'],
+            'errors' => $errors,
+            'figures' => $figures,
+            'figures_html' => $this->render('reconcile_figures', [
+                'figures' => $figures,
+                'money' => fn (int $centavos): string => $this->currency($centavos),
+                'signed' => fn (int $centavos): string => $this->signed($centavos),
+            ]),
+            'typed' => $typed,
+            'lines' => $lines,
+            'count_total' => $count['pieces'] !== [] ? $this->amount_text((int) $counted) : '',
+            'locked' => $count['pieces'] !== [],
+            'state' => $so === null ? 'pending' : ($so < 0 ? 'short' : ($so > 0 ? 'over' : 'even')),
+        ];
+    }
+
     // ------------------------------------------------------------------ the list
 
     protected function page(Table_list $list, array $result): array
     {
         $filters = self::filters($_GET, array_keys(Cashups_list::FILTERS));
 
-        return ['table_html' => $list->render($this->render('toolbar', [
+        return ['today_html' => $this->today_html(), 'table_html' => $list->render($this->render('toolbar', [
             'filters' => $filters,
             'ranges' => $this->date_ranges(),
             'date_format' => \Radiance\AppConfig::get('dateformat', 'm/d/Y'),
@@ -270,7 +556,7 @@ class Cashups extends Office_screen
                 $store = $this->store();
                 $with_time = \Radiance\AppConfig::enabled('date_or_time_format');
                 foreach ($rows as &$r) {
-                    $r['_short_over'] = Cashup_store::is_open($r) ? null
+                    $r['_short_over'] = $store->still_open($r) ? null
                         : (int) $r['closed_amount_cash'] - $store->closing($r, (string) $r['close_date'], $with_time)['closed_amount_cash'];
                 }
                 unset($r);
@@ -298,7 +584,7 @@ class Cashups extends Office_screen
             'open_amount_cash' => 0, 'transfer_amount_cash' => 0, 'closed_amount_cash' => 0, 'closed_amount_due' => 0, 'closed_amount_card' => 0,
             'closed_amount_check' => 0, 'closed_amount_total' => 0, 'note' => 0, 'description' => '', 'deleted' => 0,
         ];
-        $closing = $cashup !== null && Cashup_store::is_open($cashup);
+        $closing = $cashup !== null && $this->store()->still_open($cashup);
         if ($closing) {
             // closing: the close date is now and the closed amounts are the day's figures
             $row = $this->store()->closing($cashup, $now, \Radiance\AppConfig::enabled('date_or_time_format')) + $row;
@@ -346,7 +632,7 @@ class Cashups extends Office_screen
         $reconcile = null;
         $locked = false;
         if ($cashup !== null) {
-            $parts = $this->reconcile_parts($values + ['denomination' => $denominations]);
+            $parts = $this->reconcile_parts($values + ['denomination' => $denominations, 'cashup_id' => (int) $cashup['cashup_id']]);
             $locked = $parts['locked'];
             if ($locked) {
                 $values['closed_amount_cash'] = $parts['count_total'];
@@ -411,7 +697,7 @@ class Cashups extends Office_screen
         $figures = null;
         if ($open_date !== null && $close_date !== null) {
             $figures = $this->store()->reconcile(
-                ['open_date' => $open_date, 'open_amount_cash' => $amount('open_amount_cash') ?? 0, 'transfer_amount_cash' => $amount('transfer_amount_cash') ?? 0],
+                ['open_date' => $open_date, 'open_amount_cash' => $amount('open_amount_cash') ?? 0, 'transfer_amount_cash' => $amount('transfer_amount_cash') ?? 0, 'cashup_id' => (int) ($form['cashup_id'] ?? 0)],
                 $close_date,
                 \Radiance\AppConfig::enabled('date_or_time_format'),
                 $counted

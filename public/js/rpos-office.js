@@ -311,10 +311,10 @@
     document.addEventListener('htmx:afterSettle', function () {
         // the form in the dialog now (an outerHTML swap leaves the event's target detached)
         setTimeout(function () {
-            var wrap = document.getElementById('cashups_form_wrap');
+            var wrap = document.getElementById('cashups_form_wrap') || document.getElementById('cashups_closing_wrap') || document.getElementById('cashups_opening_wrap');
             var first = wrap ? wrap.querySelector('.rpos-cashup-field-error') : null;
             if (!first) { return; }
-            var group = first.closest('.form-group') || first;
+            var group = first.closest('.form-group, .rpos-cashup-remark') || first.previousElementSibling || first;
             var field = group.querySelector('textarea, input:not([type=hidden]):not([readonly])');
             group.scrollIntoView({ block: 'center' });
             if (field) { field.focus({ preventScroll: true }); }
@@ -330,5 +330,67 @@
             var form = input.closest('form[data-rpos-office-cashup]');
             if (form) { recalc(form); }
         });
+    });
+
+    // ---------------------------------------------------------------- a shift's closing (#110)
+    // As the total or the count by bill and coin is typed: the figures (what the drawer should hold, SHORT / OVER) come
+    // back from the server (cashups/closing_figures), the count's lines and sum with them; while a count by bill and
+    // coin is typed the total is its sum (read-only); the remark shows only while the drawer is short or over.
+    var closeTimer = null;
+    var closeSeq = 0;
+    var reclose = function (form) {
+        clearTimeout(closeTimer);
+        closeTimer = setTimeout(function () {
+            var body = new URLSearchParams();
+            Array.prototype.forEach.call(form.elements, function (field) {
+                if (!field.name || field.disabled || field.name === 'csrf_token' || field.name === 'rpos_action' || field.name === 'remark') { return; }
+                body.append(field.name, field.value);
+            });
+            var mine = ++closeSeq;
+            fetch(form.getAttribute('data-rpos-cashup-close'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-CSRF-Token': csrf(), 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body.toString()
+            }).then(function (response) {
+                return response.ok ? response.json() : null;
+            }).then(function (data) {
+                if (!data || mine !== closeSeq || !form.isConnected) { return; }
+                if (typeof data.figures === 'string') {
+                    var figures = form.querySelector('[data-rpos-cashup-figures]');
+                    if (figures) { figures.outerHTML = data.figures; }
+                }
+                if (data.lines) {
+                    Object.keys(data.lines).forEach(function (value) {
+                        var cell = form.querySelector('[data-rpos-cashup-line="' + value + '"]');
+                        if (cell) { cell.textContent = data.lines[value]; }
+                    });
+                }
+                var sum = form.querySelector('[data-rpos-cashup-count-total]');
+                if (sum && typeof data.count_total === 'string') { sum.textContent = data.count_total; }
+                var total = form.querySelector('[data-rpos-cashup-total]');
+                var note = form.querySelector('[data-rpos-cashup-locked-note]');
+                if (total && typeof data.locked === 'boolean') {
+                    if (data.locked) {
+                        total.value = data.counted || '';
+                        total.setAttribute('readonly', 'readonly');
+                    } else if (total.hasAttribute('readonly')) {
+                        total.removeAttribute('readonly');
+                        total.value = '';
+                    }
+                    if (note) { note.hidden = !data.locked; }
+                }
+                var remark = form.querySelector('[data-rpos-cashup-remark]');
+                if (remark && typeof data.state === 'string') {
+                    remark.hidden = !(data.state === 'short' || data.state === 'over') && !remark.classList.contains('has-error');
+                }
+            }).catch(function () { /* worked out again when the closing is verified */ });
+        }, 150);
+    };
+    document.addEventListener('input', function (event) {
+        var input = event.target;
+        if (!input.matches || !input.matches('[data-rpos-cashup-total], [data-rpos-cashup-denomination]')) { return; }
+        var form = input.closest('form[data-rpos-cashup-close]');
+        if (form) { reclose(form); }
     });
 })();

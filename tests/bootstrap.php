@@ -22,7 +22,7 @@ function rpos_test_shop_sales_migration(object $db): void
 
 function rpos_test_live_tables(object $db): void
 {
-    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql'] as $file) {
+    foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql', '0014_cash_shifts.sql'] as $file) {
         $sql = str_replace(['"rpos_', 'REFERENCES "sales"'], ['"ospos_rpos_', 'REFERENCES "ospos_sales"'], (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
         $db->pdo()->exec($sql);
     }

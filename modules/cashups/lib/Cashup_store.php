@@ -21,14 +21,25 @@ require_once __DIR__ . '/Cashup_rules.php';
  * Takings works one sale at a time and the Daily Sales summary takes every completed sale; the cash-up takes only
  * the POS, invoice and return sales, as reports/Summary_payments does, so it has its own sum.)
  *
- * The opening cash before selling and the close's reconcile (#94): open_count() / open_for() (the register's "Open the
- * cash count first"), reconcile() (closing()'s arithmetic told line by line, SHORT / OVER, the other payments), and the
- * count by denomination (count(), save_counted(): rpos_cash_counts, migrations/0009).
+ * The opening cash before selling and the close's reconcile (#94): open_count() / open_for() (the register's card and
+ * Cash count's "I-verify ang opening cash"), reconcile() (closing()'s arithmetic told line by line, SHORT / OVER, the
+ * other payments), and the count by denomination (count(), save_counted(): rpos_cash_counts, migrations/0013).
+ *
+ * Shifts (#110; owner, 2026-10-25: "isang button para sa pag verify ng opening cash - shift 1 ... closing cash - shift
+ * 1. ganun den para sa shift 2."): the shop's drawer has one shift open at a time. A cash count opened as a shift
+ * (open_for) has a row in rpos_cash_shifts (migrations/0014); its number is its place among the day's cash counts
+ * (day_shifts: the first opened is Shift 1, the next Shift 2; no clock rules), and close_shift() verifies its closing
+ * cash. A shift's drawer is worked out between its own opening and closing moments, whatever the shop's date setting,
+ * so Shift 2 never counts Shift 1's sales (closing() / reconcile(), and so the BIR readings too); a cash count without
+ * a shift row (OSPOS's own, from before) keeps OSPOS's arithmetic exactly.
  */
 final class Cashup_store
 {
     /** reports/Summary_payments with sale_type 'complete': POS, invoice and return sales, completed */
     private const SALE_TYPES = [0, 1, 4];
+
+    /** @var array<int, ?array> the shift rows read so far, by cash count */
+    private array $shifts = [];
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -63,6 +74,7 @@ final class Cashup_store
      */
     public function closing(array $cashup, string $now, bool $date_and_time): array
     {
+        $date_and_time = $this->moments($cashup, $date_and_time);
         $open = (int) $cashup['open_amount_cash'];
         $transfer = (int) $cashup['transfer_amount_cash'];
         $from = (string) $cashup['open_date'];
@@ -100,6 +112,7 @@ final class Cashup_store
     public function reconcile(array $cashup, string $to, bool $date_and_time, ?int $counted): array
     {
         $closing = $this->closing($cashup, $to, $date_and_time);
+        $date_and_time = $this->moments($cashup, $date_and_time);
         $from = (string) $cashup['open_date'];
         $returns = $this->payments($from, $to, $date_and_time, [4])[\Radiance\Pos\Payment::CASH] ?? 0;
         $other = [];
@@ -126,36 +139,172 @@ final class Cashup_store
     }
 
     /**
-     * The cash count $person_id has open (opened by them, not deleted, its closed amounts all 0: is_open()), the
-     * latest one; null when they have none. The register asks for the opening cash while this is null (#94).
+     * The cash count open now (not deleted, not closed: still_open()), the latest; the shop's when $person_id is null
+     * (the shift in progress, #110: one at a time), else only one $person_id opened. The register asks for the opening
+     * cash while the shop has none open (#94, #110).
      */
-    public function open_count(int $person_id): ?array
+    public function open_count(?int $person_id = null): ?array
     {
-        return $this->db->row(
-            'SELECT * FROM {cash_up} WHERE deleted = 0 AND open_employee_id = :person AND closed_amount_cash = 0 AND closed_amount_due = 0
-             AND closed_amount_card = 0 AND closed_amount_check = 0 ORDER BY open_date DESC, cashup_id DESC LIMIT 1',
-            ['person' => $person_id]
+        $rows = $this->db->select(
+            'SELECT c.*, o.first_name AS open_first_name, o.last_name AS open_last_name FROM {cash_up} c LEFT JOIN {people} o ON o.person_id = c.open_employee_id
+             WHERE c.deleted = 0' . ($person_id !== null ? ' AND c.open_employee_id = :person' : '') . ' AND c.closed_amount_cash = 0 AND c.closed_amount_due = 0
+             AND c.closed_amount_card = 0 AND c.closed_amount_check = 0 ORDER BY c.open_date DESC, c.cashup_id DESC LIMIT 50',
+            $person_id !== null ? ['person' => $person_id] : []
         );
+        foreach ($rows as $row) {
+            if ($this->still_open($row)) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     /**
-     * The register's "Open the cash count first" (#94): a cash count opened now by $person_id with $amount as its Open
-     * Cash, the row the Cash count screen saves for a new one (opened and "closed" now by them, every other amount 0.00,
-     * Total = - Open Cash, no notes, no description). In one transaction that looks first: when they already have one
-     * open (a second tap, another tab) that one is kept and nothing is added.
+     * The shift's opening (#94 the register's card, #110 Cash count's "I-verify ang opening cash"): a cash count opened
+     * now by $person_id with $amount as its Open Cash, the row the Cash count screen saves for a new one (opened and
+     * "closed" now by them, every other amount 0.00, Total = - Open Cash, no notes, no description), and its shift row.
+     * In one transaction that looks first: while the shop has a cash count open (a second tap, another tab, another
+     * cashier) that one is kept and nothing is added.
      * @param string $now 'Y-m-d H:i:s', the shop's time
      * @return int the cash count's id
      */
     public function open_for(int $person_id, int $amount, string $now): int
     {
         return $this->db->transaction(function (object $db) use ($person_id, $amount, $now): int {
-            $open = $this->open_count($person_id);
+            $open = $this->open_count();
             if ($open !== null) {
                 return (int) $open['cashup_id'];
             }
+            $id = $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
+            $db->insert('rpos_cash_shifts', ['cashup_id' => $id, 'opened_at' => $now, 'closed_at' => '', 'closed_by' => 0]);
+            unset($this->shifts[$id]);
 
-            return $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
+            return $id;
         });
+    }
+
+    /**
+     * Verify a shift's closing cash (#110): the cash counted (the total, or its count by denomination, kept in
+     * rpos_cash_counts), the close now by $person_id, Dues / Cards / Checks as recorded (closing(), the shift's own
+     * window), Total worked out, the remark (when given) as Description with Notes ticked, the shift closed. In one
+     * transaction, only while the count is still open.
+     * @param array<int, int> $pieces denomination in centavos => how many ([] when the total was typed)
+     * @return array{ok: bool, error: ?string, shift: int}
+     */
+    public function close_shift(int $cashup_id, int $person_id, int $counted, array $pieces, string $remark, string $now, bool $date_and_time): array
+    {
+        return $this->db->transaction(function (object $db) use ($cashup_id, $person_id, $counted, $pieces, $remark, $now, $date_and_time): array {
+            $cashup = $this->cashup($cashup_id);
+            if ($cashup === null || (int) $cashup['deleted'] !== 0) {
+                return ['ok' => false, 'error' => 'cashups_no_cashups_to_display', 'shift' => 0];
+            }
+            $shift = $this->shift_number($cashup);
+            if (!$this->still_open($cashup)) {
+                return ['ok' => false, 'error' => 'rpos_cashups_already_closed', 'shift' => $shift];
+            }
+            $closing = $this->closing($cashup, $now, $date_and_time);
+            $open = (int) $cashup['open_amount_cash'];
+            $transfer = (int) $cashup['transfer_amount_cash'];
+            $remark = trim($remark);
+            $row = [
+                'close_date' => $now,
+                'close_employee_id' => $person_id,
+                'closed_amount_cash' => $counted,
+                'closed_amount_due' => $closing['closed_amount_due'],
+                'closed_amount_card' => $closing['closed_amount_card'],
+                'closed_amount_check' => $closing['closed_amount_check'],
+                'closed_amount_total' => Cashup_rules::total($open, $transfer, $counted, $closing['closed_amount_due'], $closing['closed_amount_card'], $closing['closed_amount_check']),
+                'description' => $remark !== '' ? $remark : (string) $cashup['description'],
+                'note' => $remark !== '' ? 1 : (int) $cashup['note'],
+            ];
+            $db->update('cash_up', $row, 'cashup_id = :id', ['id' => $cashup_id]);
+            if ($this->shift($cashup_id) !== null) {
+                $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by WHERE cashup_id = :id', ['at' => $now, 'by' => $person_id, 'id' => $cashup_id]);
+                unset($this->shifts[$cashup_id]);
+            }
+            $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $cashup_id]);
+            if ($pieces !== []) {
+                $db->insert('rpos_cash_counts', [
+                    'cashup_id' => $cashup_id,
+                    'denominations' => (string) json_encode(array_map('intval', $pieces), JSON_FORCE_OBJECT),
+                    'counted' => Cashup_rules::denominations_total($pieces),
+                    'employee_id' => $person_id,
+                    'counted_at' => $now,
+                ]);
+            }
+
+            return ['ok' => true, 'error' => null, 'shift' => $shift];
+        });
+    }
+
+    /**
+     * The day's cash counts (not deleted), in the order they were opened, each with its shift number (the first is
+     * Shift 1, #110), whether it is still open, and who opened and closed it
+     * @param string $day 'Y-m-d'
+     * @return list<array<string, mixed>>
+     */
+    public function day_shifts(string $day): array
+    {
+        $rows = $this->db->select(
+            'SELECT c.*, o.first_name AS open_first_name, o.last_name AS open_last_name, x.first_name AS close_first_name, x.last_name AS close_last_name
+             FROM {cash_up} c
+             LEFT JOIN {people} o ON o.person_id = c.open_employee_id
+             LEFT JOIN {people} x ON x.person_id = c.close_employee_id
+             WHERE c.deleted = 0 AND c.open_date >= :from AND c.open_date < :to ORDER BY c.open_date, c.cashup_id',
+            ['from' => $day . ' 00:00:00', 'to' => (new DateTimeImmutable($day))->modify('+1 day')->format('Y-m-d') . ' 00:00:00']
+        );
+        foreach ($rows as $i => &$row) {
+            $row['shift'] = $i + 1;
+            $row['open'] = $this->still_open($row);
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /** A cash count's shift number: its place among its day's cash counts (not deleted), by when they were opened */
+    public function shift_number(array $cashup): int
+    {
+        foreach ($this->day_shifts(substr((string) $cashup['open_date'], 0, 10)) as $row) {
+            if ((int) $row['cashup_id'] === (int) $cashup['cashup_id']) {
+                return (int) $row['shift'];
+            }
+        }
+
+        return 0;
+    }
+
+    /**
+     * Whether a saved cash count is still open: OSPOS's rule (its four closed amounts all 0), and for a shift its
+     * closing cash not verified yet (so a drawer closed at 0.00 is closed)
+     */
+    public function still_open(array $cashup): bool
+    {
+        $shift = isset($cashup['cashup_id']) ? $this->shift((int) $cashup['cashup_id']) : null;
+
+        return self::is_open($cashup) && ($shift === null || (string) $shift['closed_at'] === '');
+    }
+
+    /** The shift row of a cash count (rpos_cash_shifts, migrations/0014), null for a cash count from before */
+    public function shift(int $cashup_id): ?array
+    {
+        if (!array_key_exists($cashup_id, $this->shifts)) {
+            try {
+                $this->shifts[$cashup_id] = $this->db->row('SELECT * FROM {rpos_cash_shifts} WHERE cashup_id = :id', ['id' => $cashup_id]);
+            } catch (\PDOException $e) {
+                // a shop file the release's migrations have not reached yet: it has no shifts
+                $this->shifts[$cashup_id] = null;
+            }
+        }
+
+        return $this->shifts[$cashup_id];
+    }
+
+    /** closing()'s range: a shift's own moments (#110), else the shop's setting (whole days unless date and time) */
+    private function moments(array $cashup, bool $date_and_time): bool
+    {
+        return $date_and_time || (isset($cashup['cashup_id']) && (int) $cashup['cashup_id'] > 0 && $this->shift((int) $cashup['cashup_id']) !== null);
     }
 
     /** The row of a new cash count as the Cash count screen saves it (Cashup_rules::parse of its new form) */
@@ -170,7 +319,7 @@ final class Cashup_store
     }
 
     /**
-     * The count by denomination saved with a cash count (rpos_cash_counts, migrations/0009), or null
+     * The count by denomination saved with a cash count (rpos_cash_counts, migrations/0013), or null
      * @return array{denominations: array<int, int>, counted: int, employee_id: int, counted_at: string}|null
      */
     public function count(int $cashup_id): ?array
@@ -198,6 +347,12 @@ final class Cashup_store
     {
         return $this->db->transaction(function (object $db) use ($cashup_id, $cashup, $denominations, $employee_id, $now): int {
             $id = $this->save($cashup_id, $cashup);
+            // a shift closed through the full form is closed as a shift too (#110)
+            $shift = $this->shift($id);
+            if ($shift !== null && (string) $shift['closed_at'] === '' && !self::is_open($cashup)) {
+                $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by WHERE cashup_id = :id', ['at' => $now, 'by' => $employee_id, 'id' => $id]);
+                unset($this->shifts[$id]);
+            }
             if ($denominations !== null) {
                 $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $id]);
                 if ($denominations !== []) {

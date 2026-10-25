@@ -578,7 +578,8 @@ final class Bir_sales
         $params = ['from' => $from, 'to' => $to] + ($employee_id !== null ? ['employee' => $employee_id] : []);
         $out = [];
         foreach ($this->db->select($sql, $params) as $c) {
-            $closed = Cashup_store::is_open($c) ? null : (string) ($c['close_date'] ?? '');
+            // a shift (#110) is counted once its closing cash is verified, and is worked out over its own times
+            $closed = $store->still_open($c) ? null : (string) ($c['close_date'] ?? '');
             $expected = $closed !== null && $closed !== '' ? $store->closing($c, $closed, $with_time) : null;
             $out[] = [
                 'id' => (int) $c['cashup_id'],
