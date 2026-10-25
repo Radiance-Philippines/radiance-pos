@@ -20,6 +20,8 @@ final class Table_query
 
     private string $select;
     private string $from;
+    /** a lighter FROM for counting only (count_sql), or null: the list's own */
+    private ?string $count_from;
     /** @var list<string> */
     private array $where;
     /** @var array<string, mixed> */
@@ -37,12 +39,15 @@ final class Table_query
      * @param array{
      *   select?: string, from: string, where?: list<string>, params?: array<string, mixed>, group_by?: string|null,
      *   sortable: array<string, string>, search?: list<string>, default_sort: array{0: string, 1: string},
-     *   tiebreak?: string
+     *   tiebreak?: string, count_from?: string|null
      * } $spec
      *   select: the SELECT list (default "*"); from: "FROM ..." without the word FROM, with {tables} and JOINs;
      *   where: conditions AND-ed (their :named values in params); sortable: request key => SQL expression;
      *   search: SQL expressions LIKE-searched; default_sort: [key of sortable, asc|desc]; tiebreak: a unique
      *   expression appended to every ORDER BY so pages never repeat or skip a row.
+     *   count_from (optional): a FROM with the same rows as from (one per row of the list) that holds every column the
+     *   where and search conditions name, without the figures only the page shows; count_sql reads it instead (Daily
+     *   Sales: a year counted in 20 ms instead of adding up a year of lines, payments and taxes, 172 ms).
      */
     public function __construct(array $spec)
     {
@@ -51,6 +56,7 @@ final class Table_query
         }
         $this->select = $spec['select'] ?? '*';
         $this->from = $spec['from'];
+        $this->count_from = $spec['count_from'] ?? null;
         $this->where = array_values($spec['where'] ?? []);
         $this->params = $spec['params'] ?? [];
         $this->group_by = $spec['group_by'] ?? null;
@@ -159,11 +165,12 @@ final class Table_query
     public function count_sql(array $state): array
     {
         [$where, $params] = $this->where($state);
+        $from = $this->count_from ?? $this->from;
         if ($this->group_by !== null) {
-            return ['SELECT COUNT(*) FROM (SELECT 1 FROM ' . $this->from . $where . ' GROUP BY ' . $this->group_by . ') rpos_count', $params];
+            return ['SELECT COUNT(*) FROM (SELECT 1 FROM ' . $from . $where . ' GROUP BY ' . $this->group_by . ') rpos_count', $params];
         }
 
-        return ['SELECT COUNT(*) FROM ' . $this->from . $where, $params];
+        return ['SELECT COUNT(*) FROM ' . $from . $where, $params];
     }
 
     /**

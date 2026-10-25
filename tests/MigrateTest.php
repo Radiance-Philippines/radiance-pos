@@ -65,6 +65,24 @@ final class MigrateTest extends TestCase
         }
     }
 
+    public function test_0011_only_adds_indexes(): void
+    {
+        $dir = dirname(__DIR__) . '/migrations';
+        $sql = (string) file_get_contents($dir . '/0011_indexes.sql');
+        $statements = array_values(array_filter(array_map('trim', explode(';', (string) preg_replace('/^--.*$/m', '', $sql)))));
+        $this->assertCount(5, $statements);
+        foreach ($statements as $statement) {
+            $this->assertMatchesRegularExpression('/^CREATE INDEX IF NOT EXISTS "[a-z_]+" ON "[a-z_]+" \(/', $statement, 'additive: new indexes only');
+        }
+        rpos_migrate($this->db(), $dir);
+        $indexes = $this->db()->query("SELECT name, tbl_name FROM sqlite_master WHERE type = 'index' AND name IN ('inventory__trans_items_trans_date', 'sales__employee_id_sale_time', 'notice_persons__person_id_notice_id', 'receivings_items__expiration', 'sales__suspended') ORDER BY name")->fetchAll(PDO::FETCH_KEY_PAIR);
+        $this->assertSame(['inventory__trans_items_trans_date' => 'inventory', 'notice_persons__person_id_notice_id' => 'notice_persons', 'receivings_items__expiration' => 'receivings_items',
+            'sales__employee_id_sale_time' => 'sales', 'sales__suspended' => 'sales'], $indexes);
+        // an index already there (built by hand ahead of a release) is left as it is
+        $this->db()->exec($sql);
+        $this->assertSame([], rpos_migrate($this->db(), $dir));
+    }
+
     public function test_the_shops_sales_go_to_its_managers_only(): void
     {
         // #96 (migrations/0012): "See the whole shop's sales" to who holds Transactions (reports_sales) AND manages the
