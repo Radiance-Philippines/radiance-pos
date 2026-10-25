@@ -26,22 +26,30 @@ final class Tax
     /**
      * Tax_lib::get_taxes(): ['taxes' => groups keyed like OSPOS ("X12-VAT"), sorted by print sequence,
      * 'item_taxes' => per line rows (sales_items_taxes), 'flags' => line => "T" / " " (the receipt's taxed mark)].
-     * Nothing is taxed for a customer marked not taxable or an SC/PWD VAT-exempt sale.
+     * Nothing is taxed for a customer marked not taxable or an SC/PWD VAT-exempt sale; in an exempt sale whose special
+     * discount covers only some lines (#99, Coverage), $exempt_lines are those lines (cart keys): they go untaxed, the
+     * others keep their VAT. null: every line is exempt (every exempt sale before #99).
      *
      * @param array<int, Line> $cart
      * @param array|null $customer Store::customer() row, null for a walk-in
      * @param int|null $sale_id a saved sale: base-system lines take the taxes stored with it
+     * @param list<int>|null $exempt_lines
      */
-    public function cart_taxes(array $cart, ?array $customer, string $mode, bool $vat_exempt, ?int $sale_id = null): array
+    public function cart_taxes(array $cart, ?array $customer, string $mode, bool $vat_exempt, ?int $sale_id = null, ?array $exempt_lines = null): array
     {
         $taxes = [];
         $item_taxes = [];
         $flags = [];
         $taxable = $customer === null || (int) ($customer['taxable'] ?? 0) !== 0;
-        if (!$taxable || $vat_exempt) {
+        if (!$taxable || ($vat_exempt && $exempt_lines === null)) {
             return ['taxes' => [], 'item_taxes' => [], 'flags' => []];
         }
+        $exempt = $vat_exempt ? array_flip($exempt_lines) : [];
         foreach ($cart as $key => $line) {
+            if (isset($exempt[$key])) {
+                $flags[$key] = ' ';
+                continue;
+            }
             if (!$this->shop->destination_tax) {
                 $taxed = $this->base_line($line, $sale_id, $taxes, $item_taxes);
             } else {

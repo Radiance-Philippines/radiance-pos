@@ -241,9 +241,10 @@ class Setup extends Trongate
         $config = Store::config($db);
         $vat = Store::vat_facts($db, $config);
         $fixed = Store::fixed_sc_pwd($db);
-        // the "BIR Compliant" badge's problems (#100) first, then the shop's own
+        // the "BIR Compliant" badge's problems (#100) first, then the shop's own (the goods the special discounts cover, #99)
         $badge = Checks::bir_badge($config, $vat, Store::machines($db), date('Y-m-d'));
-        $problems = array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, $fixed));
+        $coverage = Store::coverage_review($db);
+        $problems = array_merge($badge['problems'], Checks::locale($config), Checks::shop($config, $fixed, $coverage));
         $fields = Sections::fields(Setup_state::STEPS[$step][2]);
         // a refused step shows what was typed, so nothing has to be typed again (the problems stay the stored ones)
         if ($errors !== []) {
@@ -269,6 +270,7 @@ class Setup extends Trongate
             'all_problems' => $problems,
             'badge' => $badge,
             'fixed' => $fixed,
+            'coverage' => $coverage,
             'errors' => $errors,
             'locations' => $step === 'location' ? Store::locations($db) : [],
             'example' => '',

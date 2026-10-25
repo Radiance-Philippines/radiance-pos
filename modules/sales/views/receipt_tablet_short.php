@@ -71,7 +71,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
                 continue;
             } ?>
             <tr style="font-weight: bold;" class="rpos-receipt-line">
-                <td><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
             </tr>
             <tr>
                 <td class="total-value">
@@ -99,6 +99,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
             </tr>
         <?php endforeach; ?>
 
+        <?php $rpos_stack = true; require __DIR__ . '/receipt_special.php'; ?>
         <?php if ($r['show_taxes']) : ?>
             <?php foreach ($r['taxes'] as $tax) : ?>
                 <?php echo $rule; ?>

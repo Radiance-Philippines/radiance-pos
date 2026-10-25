@@ -50,7 +50,7 @@ $change = $p['amount_change'] ?? null;
         </tr>
         <?php foreach ($r['lines'] as $item) : ?>
             <tr>
-                <td><?php echo rpos_e(ucfirst((string) $item['name'])); ?></td>
+                <td><?php echo rpos_e(ucfirst((string) $item['name']) . Sales_print::mark($r, $item)); ?></td>
                 <td><?php echo rpos_e($item['shown']['quantity']); ?></td>
                 <td class="total-value"><?php echo $r['print_price_info'] ? rpos_e($item['shown'][$r['show_total_discount'] ? 'total' : 'discounted_total']) : ''; ?></td>
             </tr>
@@ -75,6 +75,7 @@ $change = $p['amount_change'] ?? null;
         <?php endforeach; ?>
 
         <?php if ($r['print_price_info']) : ?>
+            <?php $rpos_span = 2; require __DIR__ . '/receipt_special.php'; ?>
             <?php $has_discount = isset($p['discount']) && $p['discount']->gt(0); ?>
             <?php if ($r['show_total_discount'] && $has_discount) : ?>
                 <tr>

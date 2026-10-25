@@ -59,3 +59,13 @@ $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: 
 $lang["rpos_sales_machine"] = "Machine: %1";
 $lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
 $lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";
+
+// which lines the special discount covers (#99, Items > Categories and the item form): the register's mark per line,
+// and on a sale it did not cover every line of, the receipts' note ("[SC]" after each line it covered)
+$lang["rpos_sales_special_on"] = "%1 discount";
+$lang["rpos_sales_special_on_exempt"] = "%1 discount, VAT-exempt";
+$lang["rpos_sales_special_off_category"] = "No %1 discount: its category %2 is marked not covered (Items > Categories).";
+$lang["rpos_sales_special_off_item"] = "No %1 discount: this item is marked not covered (the item's form).";
+$lang["rpos_sales_special_off_saved"] = "No %1 discount: it was not covered when it was sold.";
+$lang["rpos_sales_special_summary"] = "The %1 discount is on %2 of %3 items; the others keep their price and VAT.";
+$lang["rpos_sales_receipt_special_note"] = "[%1] = with the %1 discount; the other items at their own price, with VAT.";

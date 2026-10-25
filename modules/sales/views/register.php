@@ -178,6 +178,19 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                             <?php if ((int) $item['stock_type'] === Cart::HAS_STOCK) : ?>
                                 <?php echo rpos_sales_t('rpos_sales_stock_in',$display->quantity($item['in_stock']), $stock_names[(int) $item['item_location']] ?? ''); ?>
                             <?php endif; ?>
+                            <?php if (isset($item['special'])) : ?>
+                                <?php
+                                // the special discount on this line or why not (#99): the item's mark, its category's, or as the sale was rung
+                                $rpos_s = $item['special'];
+                                $rpos_why = $rpos_s['covered'] ? rpos_sales_line($rpos_s['vat_exempt'] ? 'rpos_sales_special_on_exempt' : 'rpos_sales_special_on', $rpos_s['code'])
+                                    : match ($rpos_s['source']) {
+                                        \Radiance\Pos\Coverage::FROM_ITEM => rpos_sales_line('rpos_sales_special_off_item', $rpos_s['code']),
+                                        \Radiance\Pos\Coverage::FROM_CATEGORY => rpos_sales_line('rpos_sales_special_off_category', $rpos_s['code'], $rpos_s['category'] !== '' ? $rpos_s['category'] : '—'),
+                                        default => rpos_sales_line('rpos_sales_special_off_saved', $rpos_s['code']),
+                                    };
+                                ?>
+                                <span class="rpos-special rpos-special-<?php echo $rpos_s['covered'] ? 'on' : 'off'; ?>" data-rpos-special="<?php echo $rpos_s['covered'] ? 'on' : 'off'; ?>"><span class="glyphicon glyphicon-<?php echo $rpos_s['covered'] ? 'ok' : 'minus'; ?>" aria-hidden="true"></span> <?php echo rpos_e($rpos_why); ?></span>
+                            <?php endif; ?>
                         </td>
 
                         <td class="cart-price mobile:tw-col-start-1 mobile:tw-row-start-3">
@@ -388,6 +401,10 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
             <?php if (!empty($page['vat_exempt'])) : ?>
                 <tr><th colspan="2" style="width: 100%;" id="rpos-vat-exempt"><?php echo rpos_t('rpos_sales_vat_exempt'); ?></th></tr>
+            <?php endif; ?>
+            <?php if (isset($page['special']) && $page['special']['covered'] < $page['special']['lines']) : ?>
+                <?php // some lines are not covered by the special discount (#99): said once, under the subtotal ?>
+                <tr><td colspan="2" id="rpos-special-summary" class="rpos-special-summary"><?php echo rpos_sales_t('rpos_sales_special_summary', $page['special']['code'], (string) $page['special']['covered'], (string) $page['special']['lines']); ?></td></tr>
             <?php endif; ?>
             <?php foreach ($page['taxes'] as $tax) : ?>
                 <tr>

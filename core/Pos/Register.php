@@ -18,6 +18,12 @@ namespace Radiance\Pos;
  * customer panel asks for the ID number BIR names for the code, the name and the TIN (buyer()), and a sale or invoice
  * is completed only with the ID number typed, as the discount is given only on seeing the ID; the sale then keeps
  * them (SaveRows::discount_buyer). A return is never refused for it: it gives a discount back.
+ *
+ * The special discount, and the VAT exemption, go only on the lines the code covers (#99, Coverage: the item's mark,
+ * else its category's, else covered): a line it does not cover is sold as to anyone else (the shop's default discount,
+ * its VAT kept). With no mark every line is covered, as every sale was before. A sale with a line its code did not
+ * cover keeps how each item was rung (SaveRows::coverage), and a line of such a sale brought back (a return by receipt,
+ * a resumed sale, a reprint) keeps it too.
  */
 final class Register
 {
@@ -58,6 +64,9 @@ final class Register
     private Tax $tax;
     private Totals $totals;
     private Display $display;
+    /** #99, for this request: "item_id|code" => Store::discount_coverage(), and the sale's special code */
+    private array $coverage_cache = [];
+    private ?array $code_memo = null;
 
     public function __construct(private Store $store, private int $person_id, private \DateTimeImmutable $now)
     {
@@ -73,6 +82,8 @@ final class Register
         $this->tax = new Tax($this->shop, $this->store);
         $this->totals = new Totals($this->shop);
         $this->display = new Display($this->shop);
+        $this->coverage_cache = [];
+        $this->code_memo = null;
         if (isset($this->payments)) {
             $this->payments->use_shop($this->shop);
         }
@@ -107,9 +118,12 @@ final class Register
         if ($customer !== null) {
             if ((int) $customer_id !== $this->customer_id) {
                 $this->forget_buyer();
+                $this->forget_rung();
             }
             $this->customer_id = (int) $customer_id;
-            $this->cart->apply_customer_discount(Schema::num('customers', 'discount', $customer['discount']), (int) $customer['discount_type']);
+            // a special-discount customer's discount goes only on the lines its code covers (#99)
+            $this->cart->apply_customer_discount(Schema::num('customers', 'discount', $customer['discount']), (int) $customer['discount_type'],
+                $this->special_code() === '' ? null : fn (Line $line): bool => $this->covered($line));
         }
 
         return $this->reload();
@@ -168,8 +182,10 @@ final class Register
     {
         $this->boot();
         $data = [];
-        $discount = Num::of($this->shop->get('default_sales_discount'));
-        $discount_type = (int) $this->shop->get('default_sales_discount_type');
+        $default_discount = Num::of($this->shop->get('default_sales_discount'));
+        $default_type = (int) $this->shop->get('default_sales_discount_type');
+        $discount = $default_discount;
+        $discount_type = $default_type;
         if ($this->customer_id !== -1) {
             $customer = $this->store->customer($this->customer_id);
             if ($customer !== null) {
@@ -177,6 +193,9 @@ final class Register
                 $discount_type = (int) $customer['discount_type'];
             }
         }
+        // #99: an item the customer's special code does not cover is sold as to anyone else (the shop's default discount)
+        $code = $this->special_code();
+        $plain = fn (string $key): bool => $code !== '' && !$this->item_covered($key, $code);
         $mode = $this->get_mode();
         $quantity = Num::int($mode === 'return' ? -1 : 1);
         $location = $this->location;
@@ -189,16 +208,26 @@ final class Register
             $kit = $this->store->kit($kit_id) ?? ['kit_item_id' => null, 'price_option' => null, 'print_option' => null, 'kit_discount' => Num::zero(), 'kit_discount_type' => null];
             $price_option = $kit['price_option'] === null ? null : (int) $kit['price_option'];
             $print_option = $kit['print_option'] === null ? null : (int) $kit['print_option'];
-            if ($discount_type === (int) $kit['kit_discount_type']) {
-                if ($kit['kit_discount']->gt($discount)) {
+            $with_kit = static function (Num $discount, int $discount_type) use ($kit): array {
+                if ($discount_type === (int) $kit['kit_discount_type']) {
+                    if ($kit['kit_discount']->gt($discount)) {
+                        $discount = $kit['kit_discount'];
+                    }
+                } else {
                     $discount = $kit['kit_discount'];
+                    $discount_type = (int) $kit['kit_discount_type'];
                 }
-            } else {
-                $discount = $kit['kit_discount'];
-                $discount_type = (int) $kit['kit_discount_type'];
-            }
+
+                return [$discount, $discount_type];
+            };
+            [$discount, $discount_type] = $with_kit($discount, $discount_type);
+            // the parts the special code does not cover share the default discount's own track (#99)
+            [$plain_discount, $plain_type] = $code !== '' ? $with_kit($default_discount, $default_type) : [$discount, $discount_type];
             if (!empty($kit['kit_item_id'])) {
-                if (!$this->cart->add_item((string) $kit['kit_item_id'], $quantity, $location, $discount, $discount_type, Cart::PRICE_MODE_KIT, $price_option, $print_option)) {
+                $added = $plain((string) $kit['kit_item_id'])
+                    ? $this->cart->add_item((string) $kit['kit_item_id'], $quantity, $location, $plain_discount, $plain_type, Cart::PRICE_MODE_KIT, $price_option, $print_option)
+                    : $this->cart->add_item((string) $kit['kit_item_id'], $quantity, $location, $discount, $discount_type, Cart::PRICE_MODE_KIT, $price_option, $print_option);
+                if (!$added) {
                     $data['error'] = ['key' => 'sales_unable_to_add_item'];
                 } else {
                     $data['warning'] = $this->out_of_stock($kit_id, $location);
@@ -208,8 +237,11 @@ final class Register
             $stock_warning = null;
             $result = true;
             $component_discount = $discount;
+            $plain_component = $plain_discount;
             foreach ($this->store->kit_items($kit_id) as $component) {
-                $result = $this->cart->add_item((string) $component['item_id'], $component['quantity'], $location, $component_discount, $discount_type, Cart::PRICE_MODE_KIT, $price_option, $print_option) && $result;
+                $result = ($plain((string) $component['item_id'])
+                    ? $this->cart->add_item((string) $component['item_id'], $component['quantity'], $location, $plain_component, $plain_type, Cart::PRICE_MODE_KIT, $price_option, $print_option)
+                    : $this->cart->add_item((string) $component['item_id'], $component['quantity'], $location, $component_discount, $discount_type, Cart::PRICE_MODE_KIT, $price_option, $print_option)) && $result;
                 if ($stock_warning === null || $stock_warning === '') {
                     $stock_warning = $this->out_of_stock((string) $component['item_id'], $location);
                 }
@@ -220,6 +252,10 @@ final class Register
                 $data['warning'] = $stock_warning;
             }
         } else {
+            if ($plain($item)) {
+                $discount = $default_discount;
+                $discount_type = $default_type;
+            }
             if (!$this->cart->add_item($item, $quantity, $location, $discount, $discount_type)) {
                 $data['error'] = ['key' => 'sales_unable_to_add_item'];
             } else {
@@ -282,8 +318,17 @@ final class Register
         $this->quote_number = null;
         $this->customer_id = -1;
         $this->forget_buyer();
+        $this->forget_rung();
 
         return $this->reload();
+    }
+
+    /** Another customer: the lines brought back from a saved sale no longer keep that sale's coverage (#99) */
+    private function forget_rung(): void
+    {
+        foreach ($this->cart->lines as $line) {
+            $line->special_covered = null;
+        }
     }
 
     /**
@@ -517,6 +562,7 @@ final class Register
         $this->machine?->returning($this->get_mode() === 'return' ? $this->return_of : null);
         // kept only when the sale is completed (a quote or work order keeps none); a return without an ID keeps none
         $saver->buyer = $buyer !== null && $buyer['id_number'] !== '' ? $buyer : null;
+        $saver->coverage = $this->coverage_record();
         $numbering = new Numbering($this->store, $this->now);
         $item_taxes = [$taxes['taxes'], $taxes['item_taxes']];
 
@@ -606,6 +652,7 @@ final class Register
         $this->boot();
         $this->sync_vat_exemption();
         $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
+        $saver->coverage = $this->coverage_record();
         $id = $saver->save($this->sale_id, SaveRows::SUSPENDED, $this->cart->lines, $this->get_customer(), $this->person_id, $this->comment, $this->invoice_number, $this->work_order_number, $this->quote_number, $this->sale_type ?? SaveRows::SALE_TYPE_POS, $this->payments->list, [[], []]);
         $data = $id === -1 ? ['error' => ['key' => 'sales_unsuccessfully_suspended_sale']] : ['success' => ['key' => 'sales_successfully_suspended_sale']];
         $this->clear_all();
@@ -729,8 +776,108 @@ final class Register
     private function cart_taxes(?int $sale_id = null): array
     {
         $customer = $this->customer_id === -1 ? null : ($this->store->customer($this->customer_id) ?? ['taxable' => 0]);
+        $exempt = $this->is_vat_exempt_sale();
 
-        return $this->tax->cart_taxes($this->cart->lines, $customer, $this->get_mode(), $this->is_vat_exempt_sale(), $sale_id);
+        // an exempt sale's lines its code does not cover keep their VAT (#99)
+        return $this->tax->cart_taxes($this->cart->lines, $customer, $this->get_mode(), $exempt, $sale_id, $exempt ? $this->exempt_lines() : null);
+    }
+
+    // ---- which lines the special discount covers (#99, Coverage) ----
+
+    /**
+     * The sale's special-discount code (SC, PWD, NAAC, SP; '' none): a saved sale's own when it came back with one (a
+     * return by receipt, a resumed sale), else the customer's, as buyer() names it
+     */
+    private function special_code(): string
+    {
+        if ($this->customer_id === -1) {
+            return '';
+        }
+        if ($this->code_memo === null || $this->code_memo[0] !== $this->customer_id || $this->code_memo[1] !== $this->buyer_code) {
+            $customer = $this->store->customer($this->customer_id);
+            $code = $customer === null ? '' : DiscountBuyer::code($this->buyer_code ?? ($customer['discount_code'] ?? null));
+            $this->code_memo = [$this->customer_id, $this->buyer_code, $code];
+        }
+
+        return $this->code_memo[2];
+    }
+
+    /** Store::discount_coverage() for this request */
+    private function coverage(int $item_id, string $code): array
+    {
+        return $this->coverage_cache[$item_id . '|' . $code] ??= $this->store->discount_coverage($item_id, $code);
+    }
+
+    /** Whether the sale's special discount covers $line (always, in a sale without a code) */
+    private function covered(Line $line): bool
+    {
+        $code = $this->special_code();
+        if ($code === '') {
+            return true;
+        }
+
+        return $line->special_covered ?? $this->coverage($line->item_id, $code)['covered'];
+    }
+
+    /** Whether $code covers the item a cashier rings ($key: its id or number; unknown: true, nothing is added) */
+    private function item_covered(string $key, string $code): bool
+    {
+        $item = $this->store->find_item($key, false);
+
+        return $item === null || $this->coverage((int) $item['item_id'], $code)['covered'];
+    }
+
+    /** In a VAT-exempt sale: the lines (cart keys) its code covers, which lose their VAT; null when it covers them all */
+    private function exempt_lines(): ?array
+    {
+        $keys = [];
+        $all = true;
+        foreach ($this->cart->lines as $key => $line) {
+            if ($this->covered($line)) {
+                $keys[] = $key;
+            } else {
+                $all = false;
+            }
+        }
+
+        return $all ? null : $keys;
+    }
+
+    /**
+     * What a saved sale keeps of how its items were rung (SaveRows::coverage, rpos_sale_coverage): item_id => code,
+     * covered, vat_exempt; nothing when every line is covered (as every sale before #99) or the sale has no code
+     */
+    private function coverage_record(): array
+    {
+        $code = $this->special_code();
+        if ($code === '') {
+            return [];
+        }
+        $exempt = $this->is_vat_exempt_sale();
+        $rows = [];
+        $all = true;
+        foreach ($this->cart->lines as $line) {
+            $covered = $this->covered($line);
+            $all = $all && $covered;
+            $rows[$line->item_id] = ['code' => $code, 'covered' => $covered, 'vat_exempt' => $exempt && $covered];
+        }
+
+        return $all ? [] : $rows;
+    }
+
+    /**
+     * What the page says of a line in a special-discount sale: the code, whether it covers the line, whether the line
+     * lost its VAT, and why (Coverage::FROM_*: the item's own mark, its category's, the default, or as the saved sale
+     * was rung), with the item's category
+     */
+    private function line_special(Line $line, string $code, bool $exempt): array
+    {
+        if ($line->special_covered !== null) {
+            return ['code' => $code, 'covered' => $line->special_covered, 'vat_exempt' => $exempt && $line->special_covered, 'source' => Coverage::FROM_SALE, 'category' => ''];
+        }
+        $coverage = $this->coverage($line->item_id, $code);
+
+        return ['code' => $code, 'covered' => $coverage['covered'], 'vat_exempt' => $exempt && $coverage['covered'], 'source' => $coverage['source'], 'category' => $coverage['category']];
     }
 
     /**
@@ -749,7 +896,8 @@ final class Register
 
     /**
      * Sale_lib::sync_vat_exemption(): while the sale is exempt each line is priced without the VAT inside it, in
-     * centavos (112.00 -> 100.00), so the 20% comes off the VAT-free price; otherwise the prices come back
+     * centavos (112.00 -> 100.00), so the 20% comes off the VAT-free price; otherwise the prices come back. Only the
+     * lines the sale's code covers lose their VAT (#99); the others keep their price.
      */
     private function sync_vat_exemption(): bool
     {
@@ -757,14 +905,15 @@ final class Register
         $customer = $this->customer_id === -1 ? null : $this->store->customer($this->customer_id);
         foreach ($this->cart->lines as $line) {
             $changed = false;
-            if ($exempt && !$line->vat_marked()) {
+            $line_exempt = $exempt && $this->covered($line);
+            if ($line_exempt && !$line->vat_marked()) {
                 $vat = $this->tax->included_tax_per_unit($line, $customer, $this->get_mode());
                 if ($vat->gt(0) && $vat->lt($line->price)) {
                     $line->price_with_vat = $line->price;
                     $line->price = $this->totals->round_to_currency(Num::bc_sub($line->price, $vat, $this->shop->scale));
                     $changed = true;
                 }
-            } elseif (!$exempt && $line->vat_marked()) {
+            } elseif (!$line_exempt && $line->vat_marked()) {
                 if ($line->price_with_vat !== null) {
                     $line->price = $line->price_with_vat;
                 }
@@ -928,9 +1077,33 @@ final class Register
         return $text === null || $text === '' ? null : $text;
     }
 
-    /** Sale_lib::mark_loaded_vat_exempt(): lines of a saved exempt sale (no taxes stored) are already VAT-free */
+    /**
+     * Sale_lib::mark_loaded_vat_exempt(): lines of a saved exempt sale (no taxes stored) are already VAT-free. A sale
+     * that kept how its items were rung (#99: a line its code did not cover) brings each line back as it was: covered
+     * or not, VAT-free or not; a special sale that kept nothing had every line covered, so its lines stay covered
+     * whatever the marks say now.
+     */
     private function mark_loaded_vat_exempt(int $sale_id): void
     {
+        $rung = $this->store->sale_coverage($sale_id);
+        if ($rung !== []) {
+            $exempt = $this->is_vat_exempt_sale();
+            foreach ($this->cart->lines as $line) {
+                $item = $rung[$line->item_id] ?? null;
+                $line->special_covered = $item === null || $item['covered'];
+                if ($exempt && $item !== null && $item['vat_exempt']) {
+                    $line->vat_loaded = true;
+                }
+            }
+
+            return;
+        }
+        $customer = $this->customer_id === -1 ? null : $this->store->customer($this->customer_id);
+        if (DiscountBuyer::code($this->store->discount_buyer($sale_id)['code'] ?? ($customer['discount_code'] ?? null)) !== '') {
+            foreach ($this->cart->lines as $line) {
+                $line->special_covered = true;
+            }
+        }
         if (!$this->is_vat_exempt_sale() || $this->store->rows('sales_taxes', ['sale_id' => $sale_id]) !== []) {
             return;
         }
@@ -1153,6 +1326,10 @@ final class Register
         }
         $page['lines'] = [];
         $display_lines = [];
+        // a special-discount sale (#99): which lines the code covers (the register's and the receipts' marks)
+        $code = $this->special_code();
+        $exempt = $code !== '' && $this->is_vat_exempt_sale();
+        $special = $code === '' ? null : ['code' => $code, 'lines' => 0, 'covered' => 0, 'vat_exempt' => 0];
         foreach ($lines as $key => $line) {
             $row = [
                 'line' => $line->line, 'item_id' => $line->item_id, 'quantity' => $line->quantity, 'price' => $line->price,
@@ -1170,6 +1347,12 @@ final class Register
                 $row['taxed_flag'] = $flag;
             }
             $row['discount_amount'] = Cart::item_discount($this->shop, $line->quantity, $line->price, $line->discount, $line->discount_type);
+            if ($special !== null) {
+                $row['special'] = $this->line_special($line, $code, $exempt);
+                $special['lines']++;
+                $special['covered'] += $row['special']['covered'] ? 1 : 0;
+                $special['vat_exempt'] += $row['special']['vat_exempt'] ? 1 : 0;
+            }
             $page['lines'][] = $row;
             $display_lines[] = [
                 'price' => $this->display->currency($line->price),
@@ -1177,6 +1360,9 @@ final class Register
                 'total' => $this->display->currency($line->total),
                 'discounted_total' => $this->display->currency($line->discounted_total),
             ];
+        }
+        if ($special !== null) {
+            $page['special'] = $special;
         }
         $page['taxes'] = [];
         foreach ($data['taxes'] ?? [] as $key => $tax) {

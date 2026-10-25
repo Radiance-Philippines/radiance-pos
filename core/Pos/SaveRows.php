@@ -8,7 +8,8 @@ namespace Radiance\Pos;
  * change, without the points spent; the INT column rounds 66.666 to 67), sales_items (a zero-price line without its
  * discount, behaviour 24; amounts rounded to their columns, behaviour 11), item_quantities and inventory for a
  * completed sale of stock items (stock may go negative, behaviour 28; a returned deleted item is undeleted),
- * sales_taxes and sales_items_taxes; and radiance-pos's record of a special-discount buyer (discount_buyer()).
+ * sales_taxes and sales_items_taxes; and radiance-pos's record of a special-discount buyer (discount_buyer()) and, when
+ * its code did not cover every line, how each item was rung (coverage, #99).
  *
  * Every row goes through Store::insert/update in one transaction: a value beyond its column (99,999,999,999,999.99)
  * undoes the whole sale, as MySQL strict mode did (zero_large-0009).
@@ -35,6 +36,12 @@ final class SaveRows
      * child_birth_date), or null; kept with the sale only when it is completed (discount_buyer())
      */
     public ?array $buyer = null;
+    /**
+     * How the sale's items were rung when its special discount does not cover every line (#99, Register: item_id =>
+     * code, covered, vat_exempt; [] every line covered, as every sale before): kept with the sale in its transaction,
+     * whatever its status, so a resumed sale, a return and the BIR books read the sale as it was rung
+     */
+    public array $coverage = [];
 
     public function __construct(private Shop $shop, private Store $store, private string $now)
     {
@@ -76,6 +83,8 @@ final class SaveRows
                     $this->store->update('sales', ['sale_id' => $sale_id], $sale);
                 }
                 $this->discount_buyer($sale_id, $status, $customer_id);
+                // before the machine numbers it: Bir_sales reads the coverage for the figures it keeps (#99)
+                $this->store->save_sale_coverage($sale_id, $this->coverage);
 
                 $used = Num::zero();
                 foreach ($payments as $payment) {
