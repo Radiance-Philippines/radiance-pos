@@ -1,7 +1,7 @@
 <?php
 /*
  * The customer form (RadOSPOS views/customers/form.php): the Information tab (consent, the person fields, discount
- * type, the SC/PWD discount code with its read-only discount, company, account #, tax id, the rewards package and
+ * type, the discount code (SC, PWD, NAAC, Solo Parent) with its read-only discount, company, account #, tax id, the rewards package and
  * points when rewards are on, taxable, the tax code with destination-based tax, the date and the employee who added
  * the customer), the Stats tab when the customer has completed sales, the MailChimp tab when the shop's list knows them.
  * Posted with HTMX into the dialog; a problem comes back as this form again.
@@ -9,7 +9,7 @@
 $f = static fn (string $field): string => rpos_e((string) ($fields[$field] ?? ''));
 $row = static fn (string $field): string => 'form-group tw-form-group form-group-sm tw-form-group-sm' . (isset($errors[$field]) ? ' has-error' : '');
 $action = rpos_url('customers/save' . ($person_id !== null ? '/' . $person_id : ''));
-$sc_pwd = in_array($fields['discount_code'], ['SC', 'PWD'], true);
+$coded = isset(\Radiance\Pos\DiscountBuyer::PERCENT[$fields['discount_code']]);
 $money = static function (string $name, string $label, string $value) use ($currency_symbol, $currency_after): string {
     $addon = '<span class="tw-input-group-addon tw-input-group-addon-sm"><b>' . rpos_e($currency_symbol) . '</b></span>';
 
@@ -66,10 +66,10 @@ $readonly = static fn (string $name, string $label, string $value, string $col =
                     <label for="discount_type" class="tw-form-label tw-col-3"><?= rpos_t('customers_discount_type') ?></label>
                     <div class="tw-col-8">
                         <label class="tw-radio-inline">
-                            <input type="radio" name="discount_type" value="0" id="discount_type"<?= $fields['discount_type'] !== '1' || $sc_pwd ? ' checked="checked"' : '' ?>> <?= rpos_t('customers_discount_percent') ?>
+                            <input type="radio" name="discount_type" value="0" id="discount_type"<?= $fields['discount_type'] !== '1' || $coded ? ' checked="checked"' : '' ?>> <?= rpos_t('customers_discount_percent') ?>
                         </label>
                         <label class="tw-radio-inline">
-                            <input type="radio" name="discount_type" value="1" id="discount_type_fixed"<?= $fields['discount_type'] === '1' && !$sc_pwd ? ' checked="checked"' : '' ?><?= $sc_pwd ? ' disabled' : '' ?>> <?= rpos_t('customers_discount_fixed') ?>
+                            <input type="radio" name="discount_type" value="1" id="discount_type_fixed"<?= $fields['discount_type'] === '1' && !$coded ? ' checked="checked"' : '' ?><?= $coded ? ' disabled' : '' ?>> <?= rpos_t('customers_discount_fixed') ?>
                         </label>
                     </div>
                 </div>
@@ -81,7 +81,8 @@ $readonly = static fn (string $name, string $label, string $value, string $col =
                         <div class="input-group tw-input-group tw-input-group-sm">
                             <select name="discount_code" id="discount_code" class="tw-input">
                                 <?php foreach (Customer_rules::DISCOUNT_CODES as $code => $text) : ?>
-                                <option value="<?= rpos_e($code) ?>"<?= $code === $fields['discount_code'] ? ' selected="selected"' : '' ?>><?= rpos_e($text) ?></option>
+                                <?php // what the code puts in the discount box (public/js/rpos-people.js) ?>
+                                <option value="<?= rpos_e($code) ?>" data-rpos-discount="<?= rpos_e(\Radiance\Money::to_decimal(Customer_rules::implied($code), 2)) ?>"<?= $code === $fields['discount_code'] ? ' selected="selected"' : '' ?>><?= rpos_e($text) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
@@ -92,7 +93,7 @@ $readonly = static fn (string $name, string $label, string $value, string $col =
                     <label for="discount" class="tw-form-label tw-col-3"><?= rpos_t('customers_discount') ?></label>
                     <div class="tw-col-3">
                         <div class="input-group tw-input-group tw-input-group-sm">
-                            <input type="text" name="discount" value="<?= $f('discount') ?>" id="discount" class="tw-input tw-input-sm" onclick="this.select();" readonly="true" data-rpos-sc-pwd="20.00" data-rpos-none="0.00">
+                            <input type="text" name="discount" value="<?= $f('discount') ?>" id="discount" class="tw-input tw-input-sm" onclick="this.select();" readonly="true">
                         </div>
                     </div>
                 </div>

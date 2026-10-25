@@ -42,7 +42,11 @@ $previous = null;
       data-msg-type="<?php echo rpos_t('rpos_chat_file_type'); ?>" data-msg-size="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_file_too_big', '10 MB')); ?>"
       data-msg-count="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_file_count', (string) Chat_files::MAX_FILES)); ?>" data-msg-remove="<?php echo rpos_t('rpos_chat_remove_file'); ?>"
       data-mention-url="<?php echo rpos_e(rpos_url('chat/mention')); ?>" data-msg-mentions="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_mention_count', (string) Chat_mentions::MAX)); ?>"
-      data-people="<?php echo rpos_e(json_encode(array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($mentionable ?? []), array_values($mentionable ?? [])), JSON_UNESCAPED_UNICODE)); ?>"
+      data-people="<?php echo rpos_e(json_encode(array_merge(
+          // a branch's channel: "@everyone" first (also found as "@lahat"), then each person
+          $thread['kind'] === 'location' && !empty($mentionable) ? [['id' => Chat_store::EVERYONE, 'name' => Chat_store::EVERYONE_NAME, 'alias' => 'lahat', 'sub' => \Radiance\Lang::line('rpos_chat_everyone_sub', (string) count($mentionable))]] : [],
+          array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($mentionable ?? []), array_values($mentionable ?? []))
+      ), JSON_UNESCAPED_UNICODE)); ?>"
       data-people-group="<?php echo rpos_t('rpos_chat_people_group'); ?>" data-people-none="<?php echo rpos_t('rpos_chat_at_none'); ?>">
     <div class="rpos-chat-mention" data-rpos-chat-mention role="listbox" hidden data-none="<?php echo rpos_t('rpos_chat_mention_none'); ?>" data-hint="<?php echo rpos_t(array_filter($can) ? 'rpos_chat_mention_hint' : 'rpos_chat_mention_nothing'); ?>"></div>
     <div class="rpos-chat-progress" data-rpos-chat-progress hidden><span></span></div>

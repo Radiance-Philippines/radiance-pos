@@ -5,7 +5,7 @@
  * order, in language/tl-PH/rpos_sales_lang.php.
  */
 
-$lang["rpos_sales_vat_exempt"] = "VAT-exempt sale (SC/PWD)";
+$lang["rpos_sales_vat_exempt"] = "VAT-exempt sale (SC/PWD/Solo Parent)";
 $lang["rpos_sales_stock_in"] = "[%1 in %2]";
 $lang["rpos_sales_receipt_cashier"] = "Cashier";
 $lang["rpos_sales_receipt_item"] = "Item";
@@ -26,6 +26,18 @@ $lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Config
 $lang["rpos_sales_qty_less"] = "One fewer";
 $lang["rpos_sales_qty_more"] = "One more";
 
+// the special-discount buyer: SC, PWD, NAAC, Solo Parent (owner, 2026-10-25: "do all that", #85); the ID's own name
+// ("SC ID No.", "PNSTM ID No.") and "TIN" are BIR's wording, in English in both languages (core/Pos/DiscountBuyer)
+$lang["rpos_sales_buyer_hint"] = "The %1 discount is given only on seeing the ID: type its number before completing the sale.";
+$lang["rpos_sales_buyer_name"] = "Name";
+$lang["rpos_sales_buyer_child"] = "Child's name (6 years old or under)";
+$lang["rpos_sales_buyer_child_birth"] = "Child's birth date";
+$lang["rpos_sales_buyer_id_required"] = "Type the buyer's %1 first: the discount is given only on seeing the ID.";
+$lang["rpos_sales_buyer_heading"] = "%1 discount given to";
+$lang["rpos_sales_buyer_id_empty"] = "The %1 cannot be left empty: correct it instead.";
+$lang["rpos_sales_buyer_name_empty"] = "The buyer's name cannot be left empty: correct it instead.";
+$lang["rpos_sales_buyer_too_long"] = "A detail of the buyer is longer than its field allows.";
+
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Your receipt from %1 · %2 · %3";
 $lang["rpos_sales_email_document_subject"] = "%1 %2 from %3 · %4";
@@ -40,3 +52,8 @@ $lang["rpos_sales_email_preview"] = "Preview: this email was not sent";
 $lang["rpos_sales_email_preview_to"] = "It would go to %1";
 $lang["rpos_sales_email_preview_subject"] = "Subject: %1";
 $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: more than 0 and at most %1.";
+
+// the BIR machine this device is (#86, Configuration > Tax > Machines)
+$lang["rpos_sales_machine"] = "Machine: %1";
+$lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
+$lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";

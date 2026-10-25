@@ -7,6 +7,17 @@ namespace Radiance;
  */
 final class Lang
 {
+    /**
+     * The languages radiance-pos speaks (owner, 2026-10-25: "we only support 3 languages right now", #90), the one list
+     * Settings > Wika at rehiyon, Profile and the employee form offer: "<code>:<CodeIgniter folder name>" => the name
+     * shown, in that language's own words. A language is added with ONE line here plus its folder language/<code>/
+     * (the same files as en-US); a choice whose folder is missing falls back to English (use()).
+     */
+    public const SUPPORTED = [
+        'en-US:english' => 'English',
+        'tl-PH:talong' => 'Taglish',
+    ];
+
     /** @var array<string, string> */
     private static array $lines = [];
     /** @var array<string, bool> */

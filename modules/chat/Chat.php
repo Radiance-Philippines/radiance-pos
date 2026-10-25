@@ -109,8 +109,9 @@ class Chat extends Trongate
             $kept[] = $one;
         }
         try {
-            // the people picked after "@" (#69): Chat_store keeps those of this conversation the text names
-            $people = array_values(array_filter(array_map(static fn ($v): int => is_string($v) && ctype_digit($v) ? (int) $v : 0, (array) ($_POST['people'] ?? []))));
+            // the people picked after "@" (#69): Chat_store keeps those of this conversation the text names; 0 is
+            // "@everyone" (Chat_store::EVERYONE), anything else that is not a number is dropped
+            $people = array_values(array_filter(array_map(static fn ($v): int => is_string($v) && ctype_digit($v) ? (int) $v : -1, (array) ($_POST['people'] ?? [])), static fn (int $id): bool => $id >= 0));
             $result = $this->store()->send($thread, $this->me, is_string($_POST['body'] ?? null) ? $_POST['body'] : '', $now, $kept, $mentions, array_slice($people, 0, Chat_store::MAX_PEOPLE * 2));
         } catch (Throwable $e) {
             $files->remove($kept);

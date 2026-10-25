@@ -1,7 +1,8 @@
 <?php
 /*
  * Radiance's default receipt (RadOSPOS views/sales/receipt_default.php, AV336IV10 - R1, C-008/C-009): Cashier and
- * "POS 123" at the top, each item on its own row then price / qty / amount, the SC/PWD code on a percent discount,
+ * "POS 123" at the top (with the special-discount buyer's ID under the customer), each item on its own row then
+ * price / qty / amount, the discount code on a percent discount,
  * "TOTAL: n Items" (lines, not units), each payment negative, always CHANGE, the barcode of "POS 123". The words
  * RadOSPOS had in English follow the language (DECISIONS Q21). Amounts are what the engine's page prints.
  */
@@ -28,12 +29,21 @@ $lines = $r['lines'];
     <div id="receipt_general_info">
         <?php if ($r['customer'] !== null) : ?>
             <div id="customer"><?php echo rpos_e(\Radiance\Lang::line('customers_customer') . ': ' . $r['customer']); ?></div>
+        <?php endif; ?>
+        <?php if (!empty($r['buyer'])) : ?>
+            <?php // the special-discount buyer's ID, BIR's wording (#85) ?>
+            <div id="rpos-receipt-buyer-id"><?php echo rpos_e($r['buyer']['id_label'] . ': ' . $r['buyer']['id_number']); ?></div>
+        <?php endif; ?>
+        <?php if ($r['customer'] !== null) : ?>
             <div>&nbsp;</div>
         <?php endif; ?>
         <div id="employee"><?php echo rpos_t('rpos_sales_receipt_cashier'); ?>: <?php echo rpos_e($r['employee']); ?></div>
         <div id="sale_id"><?php echo rpos_e($r['number']); ?></div>
         <?php if (!empty($r['invoice_number'])) : ?>
             <div id="invoice_number"><?php echo rpos_e(\Radiance\Lang::line('sales_invoice_number') . ': ' . $r['invoice_number']); ?></div>
+        <?php endif; ?>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
         <?php endif; ?>
         <?php if ($r['is_document'] && !empty($r['quote_number'])) : ?>
             <div id="quote_number"><?php echo rpos_e(\Radiance\Lang::line('sales_quote_number') . ': ' . $r['quote_number']); ?></div>

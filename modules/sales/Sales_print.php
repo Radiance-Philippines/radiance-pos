@@ -17,7 +17,8 @@ use Radiance\Pos\Tax;
  *   VAT Sales         each VAT tax group (rate above 0) of the sale: its basis less its VAT when the VAT is inside
  *                     the price, its basis when the VAT is added on top
  *   Non-VAT Sales     the lines with no tax at all (a customer not taxable, an item with no tax), and every line of
- *                     an SC/PWD VAT-exempt sale (Settings > Buwis sc_pwd_vat_exempt): its price after discount
+ *                     an SC/PWD/Solo Parent VAT-exempt sale (Settings > Buwis sc_pwd_vat_exempt): its price after
+ *                     discount
  *   Zero-Rated Sales  the lines taxed at 0%
  *   Total Sales       VAT Sales + Non-VAT Sales + Zero-Rated Sales
  *   Total VAT         the VAT of those groups (the label keeps "(12%)", the legal wording)
@@ -112,13 +113,16 @@ final class Sales_print
     }
 
     /**
-     * A saved sale was SC/PWD VAT-exempt (Sale_lib::mark_loaded_vat_exempt): the shop exempts SC/PWD sales, the
-     * customer is SC or PWD, and the sale has no tax rows
+     * A saved sale was VAT-exempt (Sale_lib::mark_loaded_vat_exempt): the shop exempts these sales, the buyer is SC,
+     * PWD or Solo Parent (the code the sale keeps, #85; a sale from before that: the customer's code now), and the sale
+     * has no tax rows
      */
     public static function was_vat_exempt(Store $store, Shop $shop, int $sale_id, ?array $customer): bool
     {
-        return $shop->on('sc_pwd_vat_exempt') && $customer !== null
-            && in_array(strtoupper(trim((string) ($customer['discount_code'] ?? ''))), ['SC', 'PWD'], true)
+        $recorded = $store->discount_buyer($sale_id);
+        $code = $recorded !== null ? (string) $recorded['code'] : ($customer === null ? '' : (string) ($customer['discount_code'] ?? ''));
+
+        return $shop->on('sc_pwd_vat_exempt') && \Radiance\Pos\DiscountBuyer::vat_exempt($code)
             && $store->rows('sales_taxes', ['sale_id' => $sale_id]) === [];
     }
 

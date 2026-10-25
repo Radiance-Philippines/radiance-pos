@@ -4,7 +4,7 @@
  * dati sa resibo). Pareho ang mga key at ang ayos sa language/en-US/rpos_sales_lang.php.
  */
 
-$lang["rpos_sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD)";
+$lang["rpos_sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD/Solo Parent)";
 $lang["rpos_sales_stock_in"] = "[%1 sa %2]";
 $lang["rpos_sales_receipt_cashier"] = "Kahera";
 $lang["rpos_sales_receipt_item"] = "Item";
@@ -25,6 +25,18 @@ $lang["rpos_sales_mail_not_set_up"] = "Wala pang email na naka-set up ang shop n
 $lang["rpos_sales_qty_less"] = "Bawasan ng isa";
 $lang["rpos_sales_qty_more"] = "Dagdagan ng isa";
 
+// the special-discount buyer: SC, PWD, NAAC, Solo Parent (owner, 2026-10-25: "do all that", #85); the ID's own name
+// ("SC ID No.", "PNSTM ID No.") and "TIN" are BIR's wording, in English in both languages (core/Pos/DiscountBuyer)
+$lang["rpos_sales_buyer_hint"] = "Ibinibigay lang ang %1 discount kapag nakita ang ID: ilagay ang numero nito bago tapusin ang benta.";
+$lang["rpos_sales_buyer_name"] = "Pangalan";
+$lang["rpos_sales_buyer_child"] = "Pangalan ng anak (6 na taong gulang pababa)";
+$lang["rpos_sales_buyer_child_birth"] = "Petsa ng kapanganakan ng anak";
+$lang["rpos_sales_buyer_id_required"] = "Ilagay muna ang %1 ng mamimili: ibinibigay lang ang discount kapag nakita ang ID.";
+$lang["rpos_sales_buyer_heading"] = "Binigyan ng %1 discount";
+$lang["rpos_sales_buyer_id_empty"] = "Hindi maaaring iwanang blangko ang %1: itama na lang ito.";
+$lang["rpos_sales_buyer_name_empty"] = "Hindi maaaring iwanang blangko ang pangalan ng mamimili: itama na lang ito.";
+$lang["rpos_sales_buyer_too_long"] = "Mas mahaba sa kaya ng field ang isang detalye ng mamimili.";
+
 // the customer email (owner, 2026-10-25: "make it more beaiutiful", #79)
 $lang["rpos_sales_email_receipt_subject"] = "Ang iyong resibo mula sa %1 · %2 · %3";
 $lang["rpos_sales_email_document_subject"] = "%1 %2 mula sa %3 · %4";
@@ -39,3 +51,8 @@ $lang["rpos_sales_email_preview"] = "Silip lang: hindi naipadala ang email na it
 $lang["rpos_sales_email_preview_to"] = "Ipapadala ito sa %1";
 $lang["rpos_sales_email_preview_subject"] = "Paksa: %1";
 $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax: higit sa 0 at hanggang %1 lang.";
+
+// the BIR machine this device is (#86, Configuration > Tax > Machines)
+$lang["rpos_sales_machine"] = "Makina: %1";
+$lang["rpos_sales_machine_none"] = "Hindi isa sa mga BIR machine ng shop ang device na ito: walang machine invoice number ang mga benta rito.";
+$lang["rpos_sales_machine_settings"] = "Itakda sa Mga setting > Buwis";

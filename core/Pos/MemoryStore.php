@@ -292,6 +292,34 @@ final class MemoryStore implements Store
         }
     }
 
+    // ---- the special-discount buyers (migrations/0009): kept with the tables, so a rolled back sale loses them too ----
+
+    public function discount_buyer(int $sale_id): ?array
+    {
+        return $this->tables['rpos_discount_buyers'][$sale_id] ?? null;
+    }
+
+    public function remembered_buyer_id(int $person_id): ?array
+    {
+        return $this->tables['rpos_discount_buyer_ids'][$person_id] ?? null;
+    }
+
+    public function save_discount_buyer(int $sale_id, int $customer_id, array $buyer, string $now): void
+    {
+        $code = (string) $buyer['code'];
+        $id_number = (string) $buyer['id_number'];
+        // the file's CHECKs: one of the four codes, an ID number
+        if (DiscountBuyer::code($code) !== $code || $code === '' || $id_number === '') {
+            throw new StoreError('radiance-pos: a special-discount buyer needs a code and an ID number');
+        }
+        $this->tables['rpos_discount_buyers'][$sale_id] = ['sale_id' => $sale_id, 'code' => $code, 'id_number' => $id_number, 'name' => (string) $buyer['name'],
+            'tin' => (string) ($buyer['tin'] ?? ''), 'child_name' => (string) ($buyer['child_name'] ?? ''), 'child_birth_date' => (string) ($buyer['child_birth_date'] ?? ''),
+            'recorded_at' => $now, 'corrected_at' => null, 'corrected_by' => null];
+        if ($this->customer($customer_id) !== null) {
+            $this->tables['rpos_discount_buyer_ids'][$customer_id] = ['code' => $code, 'id_number' => $id_number];
+        }
+    }
+
     /** Every row of every table, as stored */
     public function dump(): array
     {

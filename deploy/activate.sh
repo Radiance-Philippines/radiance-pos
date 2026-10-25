@@ -14,8 +14,6 @@ case $channel in current|canary) ;; *) echo "line must be current or canary" >&2
 link=$RPOS_HOME/core/$channel
 [ -f "$RELEASES/$release/public/boot.php" ] || { echo "no release $release" >&2; exit 1; }
 previous=$(readlink "$link" 2>/dev/null || true)
-ln -sfn "releases/$release" "$link.next" && mv -Tf "$link.next" "$link"
-echo "core/$channel -> releases/$release (was ${previous:-nothing})"
 
 # the shop folders on this line: their index.php requires core/<channel>/public/boot.php
 folders=()
@@ -25,7 +23,7 @@ for index in "$HOME"/domains/*/public_html/*/index.php; do
 	folders+=("$index")
 done
 failed=0
-# their shop files get the release's migrations (additive, one transaction each; tools/migrate.php)
+# their shop files get the release's migrations first (additive, one transaction each; tools/migrate.php)
 PHP=${PHP:-/opt/alt/php85/usr/bin/php}
 for index in ${folders[@]+"${folders[@]}"}; do
 	tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
@@ -34,6 +32,15 @@ for index in ${folders[@]+"${folders[@]}"}; do
 	out=$("$PHP" "$RELEASES/$release/tools/migrate.php" "$db" 2>&1) || failed=1
 	echo "migrate $(basename "$tenant"): $out"
 done
+# the shops' files are migrated BEFORE the line moves (owner, 2026-10-25: a client saw stock and sales go wrong around
+# the releases, "NON NEGO"): every migration is additive, so the code still running reads its migrated file as before,
+# and the new code never meets a file without its tables. A migration that fails leaves the line where it was.
+if [ "$failed" = 1 ]; then
+	echo "a migration failed: core/$channel stays on ${previous:-nothing}" >&2
+	exit 1
+fi
+ln -sfn "releases/$release" "$link.next" && mv -Tf "$link.next" "$link"
+echo "core/$channel -> releases/$release (was ${previous:-nothing})"
 for index in ${folders[@]+"${folders[@]}"}; do
 	folder=$(basename "$(dirname "$index")"); domain=$(echo "$index" | sed -E 's|.*/domains/([^/]+)/public_html/.*|\1|')
 	# follow redirects with a cookie jar: Hostinger's CDN (hcdn) sometimes answers a cookie-less request with a 307

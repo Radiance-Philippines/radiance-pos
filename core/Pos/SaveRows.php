@@ -8,10 +8,13 @@ namespace Radiance\Pos;
  * change, without the points spent; the INT column rounds 66.666 to 67), sales_items (a zero-price line without its
  * discount, behaviour 24; amounts rounded to their columns, behaviour 11), item_quantities and inventory for a
  * completed sale of stock items (stock may go negative, behaviour 28; a returned deleted item is undeleted),
- * sales_taxes and sales_items_taxes.
+ * sales_taxes and sales_items_taxes; and radiance-pos's record of a special-discount buyer (discount_buyer()).
  *
  * Every row goes through Store::insert/update in one transaction: a value beyond its column (99,999,999,999,999.99)
  * undoes the whole sale, as MySQL strict mode did (zero_large-0009).
+ *
+ * On a BIR machine (#86, $machine: the register's device has one) the same transaction gives a completed sale the
+ * machine's next number and adds it to the machine's grand total; a cancel records its void (Voids) with who and when.
  */
 final class SaveRows
 {
@@ -24,6 +27,14 @@ final class SaveRows
     public const SALE_TYPE_WORK_ORDER = 2;
     public const SALE_TYPE_QUOTE = 3;
     public const SALE_TYPE_RETURN = 4;
+
+    /** The device's BIR machine (MachineCounter), or null: no machine, no number (every shop until it adds one) */
+    public ?MachineCounter $machine = null;
+    /**
+     * The special-discount buyer of the sale being saved (Register::buyer(): code, id_number, name, tin, child_name,
+     * child_birth_date), or null; kept with the sale only when it is completed (discount_buyer())
+     */
+    public ?array $buyer = null;
 
     public function __construct(private Shop $shop, private Store $store, private string $now)
     {
@@ -64,6 +75,7 @@ final class SaveRows
                 } else {
                     $this->store->update('sales', ['sale_id' => $sale_id], $sale);
                 }
+                $this->discount_buyer($sale_id, $status, $customer_id);
 
                 $used = Num::zero();
                 foreach ($payments as $payment) {
@@ -165,6 +177,7 @@ final class SaveRows
                         ]);
                     }
                 }
+                $this->machine?->saved($sale_id, $status, $sale['sale_type'], $this->now);
 
                 return $sale_id;
             });
@@ -209,11 +222,13 @@ final class SaveRows
 
     /**
      * Sale::delete(): a sale is never removed, it becomes canceled; a completed one gives its stock back
-     * ("Deleting sale N" in the inventory)
+     * ("Deleting sale N" in the inventory). The void is recorded (Voids) with $voided_by, who canceled it: the
+     * register's cancel moves its stock as employee 0, as OSPOS did, but the void is the cashier's.
      */
-    public function delete_sale(int $sale_id, int $employee_id, bool $update_inventory = true): bool
+    public function delete_sale(int $sale_id, int $employee_id, bool $update_inventory = true, ?int $voided_by = null): bool
     {
-        $this->store->transaction(function () use ($sale_id, $employee_id, $update_inventory) {
+        $this->store->transaction(function () use ($sale_id, $employee_id, $update_inventory, $voided_by) {
+            Voids::record($this->store, $sale_id, $voided_by ?? $employee_id, $this->now);
             $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
             if ($update_inventory && $sale !== null && (int) $sale['sale_status'] === self::COMPLETED) {
                 foreach ($this->store->rows('sales_items', ['sale_id' => $sale_id]) as $row) {
@@ -238,9 +253,28 @@ final class SaveRows
         return true;
     }
 
-    public function update_sale_status(int $sale_id, int $status): void
+    /**
+     * Who a completed sale's special discount was given to (SC, PWD, NAAC, Solo Parent: the ID the cashier saw, the
+     * name, the TIN), kept with the sale in its own transaction, and the ID remembered on the customer for the next
+     * sale (migrations/0009, #85). A suspended sale, a quote or a work order keeps none until it is completed.
+     */
+    private function discount_buyer(int $sale_id, int $status, int $customer_id): void
     {
-        $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
+        if ($this->buyer === null || $status !== self::COMPLETED) {
+            return;
+        }
+        $this->store->save_discount_buyer($sale_id, $customer_id, $this->buyer, $this->now);
+    }
+
+    /** A work order or quote canceled is a void too (Voids), by $by */
+    public function update_sale_status(int $sale_id, int $status, int $by = 0): void
+    {
+        $this->store->transaction(function () use ($sale_id, $status, $by) {
+            if ($status === self::CANCELED) {
+                Voids::record($this->store, $sale_id, $by, $this->now);
+            }
+            $this->store->update('sales', ['sale_id' => $sale_id], ['sale_status' => $status]);
+        });
     }
 
     /** Sale::save_customer_rewards(): only with rewards on and a customer in a package */

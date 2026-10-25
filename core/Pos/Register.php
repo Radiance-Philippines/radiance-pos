@@ -13,6 +13,11 @@ namespace Radiance\Pos;
  * (behaviour 19); reward points likewise up to the customer's points; a Cash payment adds the cash rounding
  * difference as a "Cash Adjustment" payment (behaviour 15); the change is refunded from the Cash payment, or a
  * Cash row of 0.00 is added for it (fb1918e fix 2).
+ *
+ * A customer with a discount code (SC, PWD, NAAC, Solo Parent: DiscountBuyer) is a special-discount buyer (#85): the
+ * customer panel asks for the ID number BIR names for the code, the name and the TIN (buyer()), and a sale or invoice
+ * is completed only with the ID number typed, as the discount is given only on seeing the ID; the sale then keeps
+ * them (SaveRows::discount_buyer). A return is never refused for it: it gives a discount back.
  */
 final class Register
 {
@@ -34,6 +39,21 @@ final class Register
     public ?int $suspended_id = null;
     public int $location = 1;
     public int $employee = -1;
+    /** In return mode, the receipt ("POS 123") the lines came from: a machine's return document names it (#86) */
+    public ?int $return_of = null;
+    /** The device's BIR machine (#86), set by the page for each request, never kept with the sale: null = none */
+    public ?MachineCounter $machine = null;
+    /**
+     * The special-discount buyer as the cashier typed it in the customer panel (null: not typed, buyer() shows the
+     * customer's own), and the code of a saved sale's record brought back with it (a return by receipt, a restored
+     * sale resumed): that sale's buyer stays the one it was given to
+     */
+    public ?string $buyer_code = null;
+    public ?string $buyer_id = null;
+    public ?string $buyer_name = null;
+    public ?string $buyer_tin = null;
+    public ?string $buyer_child = null;
+    public ?string $buyer_child_birth = null;
 
     private Tax $tax;
     private Totals $totals;
@@ -85,6 +105,9 @@ final class Register
         $this->boot();
         $customer = $this->store->customer($customer_id);
         if ($customer !== null) {
+            if ((int) $customer_id !== $this->customer_id) {
+                $this->forget_buyer();
+            }
             $this->customer_id = (int) $customer_id;
             $this->cart->apply_customer_discount(Schema::num('customers', 'discount', $customer['discount']), (int) $customer['discount_type']);
         }
@@ -96,6 +119,9 @@ final class Register
     {
         $this->boot();
         $this->mode = $mode;
+        if ($mode !== 'return') {
+            $this->return_of = null;
+        }
         $this->sale_type = match ($mode) {
             'sale' => SaveRows::SALE_TYPE_POS,
             'sale_quote' => SaveRows::SALE_TYPE_QUOTE,
@@ -255,8 +281,90 @@ final class Register
         $this->invoice_number = null;
         $this->quote_number = null;
         $this->customer_id = -1;
+        $this->forget_buyer();
 
         return $this->reload();
+    }
+
+    /**
+     * What the cashier typed in the customer panel's buyer fields (id_number, name, tin, child_name, child_birth_date;
+     * a field not sent stays as it was). Nothing is shown again (the fields are the page's own). A value longer than
+     * its field, or a birth date that is not a date, is not taken (the field's own limits stop a cashier).
+     */
+    public function set_buyer(array $typed): ?array
+    {
+        foreach (['id_number' => ['buyer_id', DiscountBuyer::ID_MAX], 'name' => ['buyer_name', DiscountBuyer::NAME_MAX], 'tin' => ['buyer_tin', DiscountBuyer::TIN_MAX],
+            'child_name' => ['buyer_child', DiscountBuyer::NAME_MAX]] as $key => [$field, $max]) {
+            if (array_key_exists($key, $typed) && ($text = DiscountBuyer::text($typed[$key], $max)) !== null) {
+                $this->$field = $text;
+            }
+        }
+        if (array_key_exists('child_birth_date', $typed) && ($date = DiscountBuyer::date($typed['child_birth_date'])) !== null) {
+            $this->buyer_child_birth = $date;
+        }
+
+        return null;
+    }
+
+    /**
+     * The special-discount buyer of the sale on the register (null: no customer, or one without a discount code):
+     * code, id_label (BIR's name for the ID), id_number, name, tin, child_name, child_birth_date (Solo Parent only),
+     * required (completing it needs the ID number: a sale or an invoice, not a return, quote or work order). What the
+     * cashier did not type is the customer's own: the ID number remembered from the customer's last sale with the same
+     * code, the customer's name and Tax Id.
+     */
+    public function buyer(): ?array
+    {
+        if ($this->customer_id === -1) {
+            return null;
+        }
+        $customer = $this->store->customer($this->customer_id);
+        $code = DiscountBuyer::code($this->buyer_code ?? ($customer['discount_code'] ?? null));
+        if ($customer === null || $code === '') {
+            return null;
+        }
+        $remembered = $this->store->remembered_buyer_id($this->customer_id);
+        $name = trim($customer['first_name'] . ' ' . $customer['last_name']);
+        $typed_name = $this->buyer_name ?? '';
+
+        return [
+            'code' => $code,
+            'id_label' => DiscountBuyer::id_label($code),
+            'id_number' => $this->buyer_id ?? ($remembered !== null && $remembered['code'] === $code ? (string) $remembered['id_number'] : ''),
+            // a name emptied by mistake is the customer's (the books need one)
+            'name' => $typed_name !== '' ? $typed_name : $name,
+            'tin' => $this->buyer_tin ?? trim((string) ($customer['tax_id'] ?? '')),
+            'child_name' => $code === 'SP' ? ($this->buyer_child ?? '') : '',
+            'child_birth_date' => $code === 'SP' ? ($this->buyer_child_birth ?? '') : '',
+            'required' => !in_array($this->get_mode(), ['return', 'sale_quote', 'sale_work_order'], true),
+        ];
+    }
+
+    /** The buyer fields typed for another customer (or another sale) are not this one's */
+    private function forget_buyer(): void
+    {
+        $this->buyer_code = null;
+        $this->buyer_id = null;
+        $this->buyer_name = null;
+        $this->buyer_tin = null;
+        $this->buyer_child = null;
+        $this->buyer_child_birth = null;
+    }
+
+    /** A saved sale's buyer record brought back with the sale (its code stays the sale's) */
+    private function load_buyer(int $sale_id): void
+    {
+        $this->forget_buyer();
+        $record = $this->store->discount_buyer($sale_id);
+        if ($record === null) {
+            return;
+        }
+        $this->buyer_code = (string) $record['code'];
+        $this->buyer_id = (string) $record['id_number'];
+        $this->buyer_name = (string) $record['name'];
+        $this->buyer_tin = (string) $record['tin'];
+        $this->buyer_child = (string) $record['child_name'];
+        $this->buyer_child_birth = (string) $record['child_birth_date'];
     }
 
     /** Sales::add_payment(): $amount is what was typed ("Gift Card": the card number) */
@@ -359,6 +467,12 @@ final class Register
     {
         $this->boot();
         $vat_exempt = $this->sync_vat_exemption();
+        $buyer = $this->buyer();
+        if ($buyer !== null && $buyer['required'] && $buyer['id_number'] === '') {
+            // the discount is given only on seeing the ID (BIR disallows it without the ID number: RR 7-2010, RR 5-2017,
+            // RR 13-2020, RR 1-2023)
+            return $this->reload(['error' => ['key' => 'rpos_sales_buyer_id_required', 'args' => [$buyer['id_label']]]]);
+        }
         $sale_id = $this->sale_id;
         $data = ['vat_exempt' => $vat_exempt];
         $customer_id = $this->get_customer();
@@ -399,6 +513,10 @@ final class Register
         $data['payments'] = $payments;
         $data['print_price_info'] = true;
         $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
+        $saver->machine = $this->machine;
+        $this->machine?->returning($this->get_mode() === 'return' ? $this->return_of : null);
+        // kept only when the sale is completed (a quote or work order keeps none); a return without an ID keeps none
+        $saver->buyer = $buyer !== null && $buyer['id_number'] !== '' ? $buyer : null;
         $numbering = new Numbering($this->store, $this->now);
         $item_taxes = [$taxes['taxes'], $taxes['item_taxes']];
 
@@ -521,9 +639,9 @@ final class Register
         if ($this->sale_id !== -1) {
             $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
             if ($this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER) {
-                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED);
+                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED, $this->person_id);
             } else {
-                $saver->delete_sale($this->sale_id, 0, true);
+                $saver->delete_sale($this->sale_id, 0, true, $this->person_id);
                 $this->sale_id = -1;
             }
         }
@@ -615,7 +733,10 @@ final class Register
         return $this->tax->cart_taxes($this->cart->lines, $customer, $this->get_mode(), $this->is_vat_exempt_sale(), $sale_id);
     }
 
-    /** Sale_lib::is_vat_exempt_sale(): the shop's SC/PWD setting and an SC or PWD customer */
+    /**
+     * Sale_lib::is_vat_exempt_sale(): the shop's SC/PWD setting and an SC, PWD or Solo Parent customer (NAAC keeps
+     * its VAT: DiscountBuyer::VAT_EXEMPT)
+     */
     private function is_vat_exempt_sale(): bool
     {
         if (!$this->shop->on('sc_pwd_vat_exempt') || $this->customer_id === -1) {
@@ -623,7 +744,7 @@ final class Register
         }
         $customer = $this->store->customer($this->customer_id);
 
-        return in_array(strtoupper(trim((string) ($customer['discount_code'] ?? ''))), ['SC', 'PWD'], true);
+        return DiscountBuyer::vat_exempt($customer['discount_code'] ?? null);
     }
 
     /**
@@ -673,9 +794,11 @@ final class Register
         $this->giftcard_remainder = null;
         $this->payments->clear();
         $this->customer_id = -1;
+        $this->return_of = null;
         $this->payments->cash_rounding = null;
         $this->payments->cash_mode = null;
         $this->selected_payment_type = null;
+        $this->forget_buyer();
     }
 
     /** Sale_lib::out_of_stock(): a warning when the cart takes more than the stock, or goes below reorder level */
@@ -786,6 +909,7 @@ final class Register
         $sale_id = (int) explode(' ', $receipt)[1];
         $this->cart->lines = [];
         $this->customer_id = -1;
+        $this->return_of = $sale_id;
         foreach ($this->sale_items_ordered($sale_id) as $entry) {
             $row = $entry['row'];
             $discount = Schema::num('sales_items', 'discount', $row['discount']);
@@ -794,6 +918,8 @@ final class Register
         $sale = $this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null;
         $this->customer_id = $sale !== null && $sale['customer_id'] !== null && $this->store->customer($sale['customer_id']) !== null ? (int) $sale['customer_id'] : -1;
         $this->mark_loaded_vat_exempt($sale_id);
+        // the return names the buyer the sale was given to (the books list it under the sale's code)
+        $this->load_buyer($sale_id);
     }
 
     /** A saved description / serial number as add_item() takes it ('' counts as none) */
@@ -847,6 +973,7 @@ final class Register
         $this->sale_type = (int) $sale['sale_type'];
         $this->comment = (string) ($sale['comment'] ?? '');
         $this->sale_id = $sale_id;
+        $this->load_buyer($sale_id);
     }
 
     // =====================================================================================================
@@ -888,6 +1015,7 @@ final class Register
         $data['pos_mode'] = $data['mode'] === 'sale' || $data['mode'] === 'return';
         $data['quote_number'] = $this->quote_number;
         $data['work_order_number'] = $this->work_order_number;
+        $data['buyer'] = $this->buyer();
 
         $page = $this->page('sales/register', $data, $this->cart->lines);
         // the page's own forms: Complete offered, the amount tendered field
@@ -1018,7 +1146,7 @@ final class Register
     private function page(string $view, array $data, array $lines): array
     {
         $page = ['view' => $view];
-        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'success', 'pos_mode', 'customer_rewards', 'vat_exempt'] as $key) {
+        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'success', 'pos_mode', 'customer_rewards', 'vat_exempt', 'buyer'] as $key) {
             if (array_key_exists($key, $data)) {
                 $page[$key] = $data[$key];
             }

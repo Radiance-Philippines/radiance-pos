@@ -27,8 +27,8 @@ final class Employee_rules
 {
     public const SUPER_USER_ID = 1;
 
-    /** get_languages(), then "System Language" */
-    public const LANGUAGES = ['en-US:english' => 'English (United States)', 'tl-PH:talong' => 'Tagalog (Philippines)'];
+    /** get_languages() (the one list, core/Lang, #90), then "System Language" */
+    public const LANGUAGES = \Radiance\Lang::SUPPORTED;
 
     public const MENU_GROUPS = ['home' => 'module_home', 'office' => 'module_office', 'both' => 'module_both'];
 

@@ -3,6 +3,8 @@ namespace RposConfig;
 
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_shop.php';
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_period.php';
+require_once __DIR__ . '/Checks.php';
+require_once __DIR__ . '/Sections.php';
 
 use Radiance\Lang;
 
@@ -23,21 +25,30 @@ use Radiance\Lang;
  */
 final class Rules
 {
-    /** Settings > Impormasyon (save_info; the logo is handled by Logo / the controller) */
+    /**
+     * Settings > Impormasyon (save_info; the logo is handled by Logo / the controller): the shop's name, address and
+     * contacts (section info_business, also the setup wizard's first step, #91) and the message at the bottom of the
+     * receipt
+     */
     public static function info(array $post): array
     {
         $r = new Batch($post);
-        foreach (['company' => 'config_company_required', 'address' => 'config_address_required', 'phone' => 'config_phone_required', 'return_policy' => 'config_return_policy_required'] as $key => $message) {
-            $r->text($key, $message);
-        }
-        $r->text('website');
-        $r->text('fax');
-        $email = $r->text('email');
-        if ($email !== null && $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $r->error('email', Lang::line('common_email_invalid_format'));
-        }
+        self::section('info_business', $r);
+        self::return_policy($r);
 
         return $r->result();
+    }
+
+    /** The message at the bottom of every receipt (OSPOS's return policy): required when posted */
+    private static function return_policy(Batch $r): void
+    {
+        $r->text('return_policy', 'config_return_policy_required');
+    }
+
+    /** The receipt the shop prints (Settings > Resibo; the setup wizard's receipt step) */
+    private static function receipt_template(Batch $r): void
+    {
+        $r->choice('receipt_template', Options::RECEIPT_TEMPLATES, 'config_receipt_template');
     }
 
     /**
@@ -95,104 +106,211 @@ final class Rules
         return $result;
     }
 
-    /** Settings > Buwis (save_tax), with the SC/PWD VAT exemption and the BIR accreditation fields */
-    public static function tax(array $post, array $tax_codes, array $tax_categories, array $jurisdictions, string $number_locale = 'en_PH', bool $grouping = true): array
+    /**
+     * Settings > Buwis (save_tax): the shop's BIR registration in sections (#89, Sections::TABS['tax']), with the BIR
+     * setup checks (Checks::tax) on $stored with this save's values over it; $vat: what the shop's taxes charge
+     * (Store::vat_facts), null when not known; $today: YYYY-MM-DD
+     */
+    public static function tax(array $post, array $tax_codes, array $tax_categories, array $jurisdictions, string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = ''): array
     {
-        $r = new Batch($post, $number_locale, $grouping);
-        $r->text('tax_id');
-        $r->flag('tax_included');
-        $r->flag('sc_pwd_vat_exempt');
-        foreach (['1', '2'] as $n) {
-            $r->text('default_tax_' . $n . '_name');
-            $r->tax_rate('default_tax_' . $n . '_rate', 'config_default_tax_rate_' . $n);
-        }
-        $r->flag('use_destination_based_tax');
-        $r->choice('default_tax_code', $tax_codes, 'config_default_tax_code');
-        $r->choice('default_tax_category', $tax_categories, 'config_default_tax_category');
-        $r->choice('default_tax_jurisdiction', $jurisdictions, 'config_default_tax_jurisdiction');
-        foreach (['provider_name', 'provider_address', 'provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date', 'provider_ptu_no', 'business_tin', 'business_min', 'business_sn'] as $key) {
-            $r->text($key);
-        }
-        // the BIR forms' own settings (#74, \Bir_shop): choices from their lists, codes in BIR's shapes (a branch code of
-        // 3 or 5 digits, an RDO code of up to 4 letters or digits, a 4-digit ZIP), a real date; the rest as typed
-        foreach (['bir_registered_name', 'bir_terminal_no', 'bir_ptu_date', 'bir_signatory_name', 'bir_signatory_title', 'bir_signatory_tin'] as $key) {
-            $r->text($key);
-        }
-        $r->choice('bir_vat_status', \Bir_shop::VAT_STATUSES, 'rpos_bir_setting_vat_status');
-        $r->choice('bir_taxpayer_class', \Bir_shop::CLASSES, 'rpos_bir_setting_taxpayer_class');
-        $r->choice('bir_income_tax_option', \Bir_shop::INCOME_TAX, 'rpos_bir_setting_income_tax');
-        $r->choice('bir_inventory_method', \Bir_shop::METHODS, 'rpos_bir_setting_inventory_method');
-        $r->flag('bir_twa');
-        foreach ([
-            'bir_branch_code' => ['/^\d{3}(\d{2})?$/', 'rpos_bir_branch_invalid'],
-            'bir_rdo_code' => ['/^[0-9A-Za-z]{1,4}$/', 'rpos_bir_rdo_invalid'],
-            'bir_zip_code' => ['/^\d{4}$/', 'rpos_bir_zip_invalid'],
-        ] as $key => [$pattern, $message]) {
-            $value = $r->text($key);
-            if ($value !== null && $value !== '' && !preg_match($pattern, $value)) {
-                $r->error($key, Lang::line($message));
-            }
-        }
-        $since = $r->text('bir_twa_since');
-        if ($since !== null && $since !== '' && \Bir_period::day($since) === null) {
-            $r->error('bir_twa_since', Lang::line('rpos_bir_bad_date'));
-        }
-
-        return $r->result();
+        return self::sections(Sections::TABS['tax'], $post, ['tax_codes' => $tax_codes, 'tax_categories' => $tax_categories, 'jurisdictions' => $jurisdictions], $number_locale, $grouping, $stored, $vat, $today);
     }
 
-    /** Settings > Wika at rehiyon (save_locale) */
-    public static function locale(array $post): array
+    /** Settings > Wika at rehiyon (save_locale), in sections (#90, Sections::TABS['locale']) */
+    public static function locale(array $post, array $stored = []): array
     {
-        $r = new Batch($post);
-        $r->text('currency_symbol');
-        $r->text('currency_code');
-        $language = $r->raw('language');
-        if ($language !== null) {
-            if (!isset(Options::LANGUAGES[$language])) {
-                $r->error('language', Lang::line('rpos_config_invalid_choice', Lang::line('config_language')));
-            } else {
-                [$code, $name] = explode(':', $language, 2);
-                $r->set('language_code', $code);
-                $r->set('language', $name);
-            }
-        }
-        // the list's zones, or any zone PHP knows (a shop may have saved one the list lacks)
-        $zone = $r->raw('timezone');
-        if ($zone !== null && !isset(Options::timezones()[$zone]) && in_array($zone, timezone_identifiers_list(), true)) {
-            $r->set('timezone', $zone);
-        } else {
-            $r->choice('timezone', Options::timezones(), 'config_timezone');
-        }
-        $r->choice('dateformat', Options::DATEFORMATS, 'config_datetimeformat');
-        // OSPOS: anything but a listed format saves as 'h:i:s A' (register C-054)
-        $time = $r->raw('timeformat');
-        if ($time !== null) {
-            $r->set('timeformat', isset(Options::TIMEFORMATS[$time]) ? $time : 'h:i:s A');
-        }
-        $r->flag('thousands_separator');
-        $locale = $r->raw('number_locale');
-        if ($locale !== null) {
-            if (trim($locale) === '') {
-                $r->error('number_locale', Lang::line('config_number_locale_required'));
-            } elseif (!NumberLocale::valid($locale)) {
-                $r->error('number_locale', Lang::line('config_number_locale_invalid'));
-            } else {
-                $r->set('number_locale', $locale);
-            }
-        }
-        $r->choice('currency_decimals', ['0' => 0, '1' => 1, '2' => 2], 'config_currency_decimals');
-        $r->choice('tax_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3, '4' => 4], 'config_tax_decimals');
-        $r->choice('quantity_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3], 'config_quantity_decimals');
-        $r->text('country_codes');
-        $r->choice('payment_options_order', Options::payment_orders(), 'config_payment_options_order');
-        // a raw checkbox: OSPOS saves the posted value, '' when unticked (C-056: never NULL)
-        $r->raw_flag('date_or_time_format');
-        $r->choice('cash_decimals', ['-1' => -1, '0' => 0, '1' => 1, '2' => 2], 'config_cash_decimals');
-        $r->choice('cash_rounding_code', Options::ROUNDING, 'config_cash_rounding');
-        $r->choice('financial_year', Options::financial_years(), 'config_financial_year');
+        return self::sections(Sections::TABS['locale'], $post, [], 'en_PH', true, $stored);
+    }
 
-        return $r->result();
+    /**
+     * Save the sections $ids from $post: a tab, or a step of the setup wizard (#91), with the same rules either way.
+     * Each section's own rules (section()), then the checks of the sections' families (Checks::tax / Checks::locale)
+     * on the stored settings with this save's values over them: a refusal whose field this save posts refuses the
+     * save, as an error on that field (Checks::refusals); warnings refuse nothing (the tab lists them). Also returns
+     * 'problems': every problem of the settings as they would be after this save.
+     */
+    public static function sections(array $ids, array $post, array $lists = [], string $number_locale = 'en_PH', bool $grouping = true, array $stored = [], ?array $vat = null, string $today = ''): array
+    {
+        $r = new Batch($post, $number_locale, $grouping);
+        foreach ($ids as $id) {
+            self::section($id, $r, $lists);
+        }
+        $written = $r->pending();
+        $config = $written + $stored;
+        $problems = [];
+        $families = array_unique(array_map([Sections::class, 'family'], $ids));
+        if (in_array('tax', $families, true)) {
+            $problems = array_merge($problems, Checks::tax($config, $vat, $today));
+        }
+        if (in_array('locale', $families, true)) {
+            $problems = array_merge($problems, Checks::locale($config));
+        }
+        if (in_array('shop', $families, true)) {
+            $problems = array_merge($problems, Checks::shop($config));
+        }
+        foreach (Checks::refusals($problems, array_keys($written)) as $field => $message) {
+            $r->error($field, $message);
+        }
+        $result = $r->result();
+        $result['problems'] = $problems;
+
+        return $result;
+    }
+
+    /** One section's saving rules (Sections::ALL); $lists: the tax codes / categories / jurisdictions offered */
+    public static function section(string $id, Batch $r, array $lists = []): void
+    {
+        switch ($id) {
+            case 'info_business':
+                foreach (['company' => 'config_company_required', 'address' => 'config_address_required', 'phone' => 'config_phone_required'] as $key => $message) {
+                    $r->text($key, $message);
+                }
+                $r->text('website');
+                $r->text('fax');
+                $email = $r->text('email');
+                if ($email !== null && $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+                    $r->error('email', Lang::line('common_email_invalid_format'));
+                }
+                break;
+            case 'receipt_basics':
+                // the receipt and its bottom message (the setup wizard, #91); the BIR receipt only with what it prints
+                // is a check (Checks::tax), as on Settings > Resibo
+                self::receipt_template($r);
+                self::return_policy($r);
+                break;
+            case 'bir_business':
+                // the BIR forms' own settings (#74, \Bir_shop): choices from their lists, codes in BIR's shapes (a branch
+                // code of 3 or 5 digits, an RDO code of up to 4 letters or digits, a 4-digit ZIP), a real date; the TIN
+                // in BIR's shape is a check (Checks::tax); the rest as typed
+                $r->text('bir_registered_name');
+                $r->choice('bir_vat_status', \Bir_shop::VAT_STATUSES, 'rpos_bir_setting_vat_status');
+                $r->text('business_tin');
+                $r->text('tax_id');
+                foreach ([
+                    'bir_branch_code' => ['/^\d{3}(\d{2})?$/', 'rpos_bir_branch_invalid'],
+                    'bir_rdo_code' => ['/^[0-9A-Za-z]{1,4}$/', 'rpos_bir_rdo_invalid'],
+                    'bir_zip_code' => ['/^\d{4}$/', 'rpos_bir_zip_invalid'],
+                ] as $key => [$pattern, $message]) {
+                    $value = $r->text($key);
+                    if ($value !== null && $value !== '' && !preg_match($pattern, $value)) {
+                        $r->error($key, Lang::line($message));
+                    }
+                }
+                $r->choice('bir_taxpayer_class', \Bir_shop::CLASSES, 'rpos_bir_setting_taxpayer_class');
+                $r->flag('bir_twa');
+                $since = $r->text('bir_twa_since');
+                if ($since !== null && $since !== '' && \Bir_period::day($since) === null) {
+                    $r->error('bir_twa_since', Lang::line('rpos_bir_bad_date'));
+                }
+                break;
+            case 'bir_vat':
+                // the SC/PWD VAT exemption (#83, on by default since migrations/0008) and "prices include VAT"
+                $r->flag('tax_included');
+                $r->flag('sc_pwd_vat_exempt');
+                break;
+            case 'bir_machine':
+                foreach (['business_min', 'business_sn', 'provider_ptu_no', 'bir_ptu_date', 'bir_terminal_no'] as $key) {
+                    $r->text($key);
+                }
+                break;
+            case 'bir_provider':
+                foreach (['provider_name', 'provider_address', 'provider_tin', 'provider_accreditation', 'provider_issue_date', 'provider_expire_date'] as $key) {
+                    $r->text($key);
+                }
+                break;
+            case 'bir_books':
+                foreach (['bir_signatory_name', 'bir_signatory_title', 'bir_signatory_tin'] as $key) {
+                    $r->text($key);
+                }
+                $r->choice('bir_inventory_method', \Bir_shop::METHODS, 'rpos_bir_setting_inventory_method');
+                $r->choice('bir_income_tax_option', \Bir_shop::INCOME_TAX, 'rpos_bir_setting_income_tax');
+                break;
+            case 'tax_advanced':
+                // OSPOS's own tax engine, as it was (destination-based tax disables the rates, enabling code / category /
+                // jurisdiction: a disabled field is not posted and keeps its value)
+                foreach (['1', '2'] as $n) {
+                    $r->text('default_tax_' . $n . '_name');
+                    $r->tax_rate('default_tax_' . $n . '_rate', 'config_default_tax_rate_' . $n);
+                }
+                $r->flag('use_destination_based_tax');
+                $r->choice('default_tax_code', $lists['tax_codes'] ?? [], 'config_default_tax_code');
+                $r->choice('default_tax_category', $lists['tax_categories'] ?? [], 'config_default_tax_category');
+                $r->choice('default_tax_jurisdiction', $lists['jurisdictions'] ?? [], 'config_default_tax_jurisdiction');
+                break;
+            case 'cash_open':
+                // the opening-cash feature's settings (#94 owns them): on / off, and the usual amount in centavos
+                $r->flag('rpos_cash_open_required');
+                $amount = $r->raw('rpos_cash_open_default');
+                if ($amount !== null) {
+                    $plain = str_replace([',', '₱', ' '], '', trim($amount));
+                    if ($plain === '') {
+                        $r->set('rpos_cash_open_default', '');
+                    } elseif (preg_match('/^(\d{1,9})(?:\.(\d{1,2}))?$/', $plain, $m) !== 1) {
+                        $r->error('rpos_cash_open_default', Lang::line('rpos_setup_cash_open_default_invalid'));
+                    } else {
+                        $r->set('rpos_cash_open_default', (string) ((int) $m[1] * 100 + (int) str_pad($m[2] ?? '', 2, '0')));
+                    }
+                }
+                break;
+            case 'locale_language':
+                $language = $r->raw('language');
+                if ($language !== null) {
+                    if (!isset(Options::LANGUAGES[$language])) {
+                        $r->error('language', Lang::line('rpos_config_invalid_choice', Lang::line('config_language')));
+                    } else {
+                        [$code, $name] = explode(':', $language, 2);
+                        $r->set('language_code', $code);
+                        $r->set('language', $name);
+                    }
+                }
+                break;
+            case 'locale_money':
+                $r->choice('currency_decimals', ['0' => 0, '1' => 1, '2' => 2], 'config_currency_decimals');
+                $r->choice('cash_decimals', ['-1' => -1, '0' => 0, '1' => 1, '2' => 2], 'config_cash_decimals');
+                $r->choice('cash_rounding_code', Options::ROUNDING, 'config_cash_rounding');
+                break;
+            case 'locale_time':
+                // the list's zones, or any zone PHP knows (a shop may have saved one the list lacks)
+                $zone = $r->raw('timezone');
+                if ($zone !== null && !isset(Options::timezones()[$zone]) && in_array($zone, timezone_identifiers_list(), true)) {
+                    $r->set('timezone', $zone);
+                } else {
+                    $r->choice('timezone', Options::timezones(), 'config_timezone');
+                }
+                $r->choice('dateformat', Options::DATEFORMATS, 'config_datetimeformat');
+                // OSPOS: anything but a listed format saves as 'h:i:s A' (register C-054)
+                $time = $r->raw('timeformat');
+                if ($time !== null) {
+                    $r->set('timeformat', isset(Options::TIMEFORMATS[$time]) ? $time : 'h:i:s A');
+                }
+                // a raw checkbox: OSPOS saves the posted value, '' when unticked (C-056: never NULL)
+                $r->raw_flag('date_or_time_format');
+                $r->choice('financial_year', Options::financial_years(), 'config_financial_year');
+                break;
+            case 'locale_payments':
+                $r->choice('payment_options_order', Options::payment_orders(), 'config_payment_options_order');
+                break;
+            case 'locale_advanced':
+                $locale = $r->raw('number_locale');
+                if ($locale !== null) {
+                    if (trim($locale) === '') {
+                        $r->error('number_locale', Lang::line('config_number_locale_required'));
+                    } elseif (!NumberLocale::valid($locale)) {
+                        $r->error('number_locale', Lang::line('config_number_locale_invalid'));
+                    } else {
+                        $r->set('number_locale', $locale);
+                    }
+                }
+                $r->flag('thousands_separator');
+                $r->text('currency_symbol');
+                $r->text('currency_code');
+                $r->choice('tax_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3, '4' => 4], 'config_tax_decimals');
+                $r->choice('quantity_decimals', ['0' => 0, '1' => 1, '2' => 2, '3' => 3], 'config_quantity_decimals');
+                $r->text('country_codes');
+                break;
+            default:
+                throw new \InvalidArgumentException('radiance-pos: no Settings section ' . $id);
+        }
     }
 
     /** Settings > Barcode (save_barcode) */
@@ -219,11 +337,14 @@ final class Rules
         return $r->result();
     }
 
-    /** Settings > Resibo (save_receipt) */
-    public static function receipt(array $post): array
+    /**
+     * Settings > Resibo (save_receipt). $stored: the shop's settings, for the BIR setup check that the BIR receipt
+     * (invoice) is chosen only with the TIN, VAT registration, MIN, serial no. and PTU no. it prints (Checks, #89)
+     */
+    public static function receipt(array $post, array $stored = []): array
     {
         $r = new Batch($post);
-        $r->choice('receipt_template', Options::RECEIPT_TEMPLATES, 'config_receipt_template');
+        self::receipt_template($r);
         $r->number('receipt_font_size', 'config_receipt_font_size', true, 0, 20, 'config_receipt_font_size_required', 'config_receipt_font_size_number');
         $r->number('print_delay_autoreturn', 'config_print_delay_autoreturn', true, 0, 30, 'config_print_delay_autoreturn_required', 'config_print_delay_autoreturn_number');
         $r->choice('email_receipt_check_behaviour', array_flip(Options::CHECK_BEHAVIOURS), 'config_email_receipt_check_behaviour');
@@ -233,6 +354,12 @@ final class Rules
         }
         foreach (['top', 'left', 'bottom', 'right'] as $side) {
             $r->number('print_' . $side . '_margin', 'config_print_' . $side . '_margin', true, 0, 20, 'config_print_' . $side . '_margin_required', 'config_print_' . $side . '_margin_number');
+        }
+        $written = $r->pending();
+        if (($written['receipt_template'] ?? '') === Checks::BIR_RECEIPT) {
+            foreach (Checks::refusals(Checks::tax($written + $stored, null), ['receipt_template']) as $field => $message) {
+                $r->error($field, $message);
+            }
         }
 
         return $r->result();
@@ -408,6 +535,12 @@ final class Batch
     public function set(string $key, string $value): void
     {
         $this->values[$key] = $value;
+    }
+
+    /** What this save would write so far, errors or not (the BIR setup checks read it, Rules::sections) */
+    public function pending(): array
+    {
+        return $this->values;
     }
 
     public function error(string $field, string $message): void

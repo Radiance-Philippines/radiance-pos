@@ -7,10 +7,11 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  *
  * As RadOSPOS: registration consent is required; first and last name are required and name-cased; the email and the
  * account number may not belong to another customer; a blank account number or company is stored as NULL; the
- * SC/PWD discount code (C-028: "(PWD) - Person with Disabilities", "(SC) - Senior Citizen") puts 20.00 in the
- * read-only discount box and blank puts 0.00, so no other discount can be typed; the discount type defaults to
- * percent; taxable is a checkbox; the rewards package and the tax code are offered only when the shop uses them.
- * DECISIONS.md Q10: an SC/PWD discount is a 20% PERCENT discount, never a fixed ₱20 (the Fixed radio is off for them).
+ * discount code (C-028: "(PWD) - Person with Disabilities", "(SC) - Senior Citizen"; #85 adds "(NAAC) - National
+ * Athletes and Coaches" and "(SP) - Solo Parent") puts its discount in the read-only discount box (20.00, Solo Parent
+ * 10.00: Radiance\Pos\DiscountBuyer) and blank puts 0.00, so no other discount can be typed; the discount type
+ * defaults to percent; taxable is a checkbox; the rewards package and the tax code are offered only when the shop uses
+ * them. DECISIONS.md Q10: a code's discount is a PERCENT discount, never a fixed ₱20 (the Fixed radio is off for them).
  *
  * Fixed on purpose (security / data integrity):
  * - the server checks what the browser checked (required fields, duplicates) and refuses a discount the form cannot
@@ -26,11 +27,9 @@ final class Customer_rules
     public const PERCENT = 0;
     public const FIXED = 1;
 
-    /** The discount codes (value => option text, as the form lists them) */
-    public const DISCOUNT_CODES = ['' => '', 'PWD' => '(PWD) - Person with Disabilities', 'SC' => '(SC) - Senior Citizen'];
-
-    /** What choosing SC or PWD puts in the discount box (20.00) */
-    public const SC_PWD_DISCOUNT = 2000;
+    /** The discount codes (value => option text, as the form lists them; what each gives: DiscountBuyer::PERCENT) */
+    public const DISCOUNT_CODES = ['' => '', 'PWD' => '(PWD) - Person with Disabilities', 'SC' => '(SC) - Senior Citizen',
+        'NAAC' => '(NAAC) - National Athletes and Coaches', 'SP' => '(SP) - Solo Parent'];
 
     /** customers.tax_id is varchar(32) */
     public const TAX_ID_MAX = 32;
@@ -69,17 +68,17 @@ final class Customer_rules
             $errors['discount_code'] = ['rpos_people_choose', ['customers_discount_code']];
             $code = (string) ($existing['discount_code'] ?? '');
         }
-        $sc_pwd = $code === 'SC' || $code === 'PWD';
+        $coded = isset(\Radiance\Pos\DiscountBuyer::PERCENT[$code]);
         $discount_text = trim($text('discount'));
         $discount = self::amount($discount_text === '' ? '0' : $discount_text);
-        $implied = $sc_pwd ? self::SC_PWD_DISCOUNT : 0;
+        $implied = self::implied($code);
         if ($discount === null) {
             $errors['discount'] = ['rpos_people_number', ['customers_discount']];
         } elseif ($discount !== $implied && ($existing === null || $discount !== (int) $existing['discount'])) {
             $errors['discount'] = ['rpos_people_discount_follows_code', []];
         }
         $type = $text('discount_type') === '1' ? self::FIXED : self::PERCENT;
-        if ($sc_pwd) {
+        if ($coded) {
             $type = self::PERCENT; // DECISIONS.md Q10
         }
 
@@ -147,6 +146,12 @@ final class Customer_rules
         uksort($errors, static fn (string $a, string $b): int => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
 
         return ['person' => $person, 'customer' => $customer, 'mailchimp' => $mailchimp, 'errors' => $errors];
+    }
+
+    /** What a discount code puts in the discount box, in hundredths of a percent (SC, PWD, NAAC 20.00, SP 10.00, none 0) */
+    public static function implied(string $code): int
+    {
+        return \Radiance\Pos\DiscountBuyer::PERCENT[$code] ?? 0;
     }
 
     /** A discount as centavos: up to 2 decimals, thousands commas allowed, inside decimal(15,2); null when it is not one */

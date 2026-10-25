@@ -10,11 +10,8 @@ use Radiance\Lang;
  */
 final class Options
 {
-    /** get_languages(): "code:CodeIgniter language" => name */
-    public const LANGUAGES = [
-        'en-US:english' => 'English (United States)',
-        'tl-PH:talong' => 'Tagalog (Philippines)',
-    ];
+    /** get_languages(): "code:CodeIgniter language" => name; the one list of the languages radiance-pos speaks (core/Lang, #90) */
+    public const LANGUAGES = Lang::SUPPORTED;
 
     /** get_dateformats() */
     public const DATEFORMATS = [

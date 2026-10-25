@@ -17,6 +17,12 @@ final class Chat_store
     public const RETENTION_MONTHS = 6;
     /** the most people one message may mention (#69) */
     public const MAX_PEOPLE = 10;
+    /**
+     * "@everyone" in a branch's channel (owner, 2026-10-25: "wheres the mention to everyone???"): the picker's person 0,
+     * every one of the branch's people is mentioned (no MAX_PEOPLE), kept as one row per person plus this one
+     */
+    public const EVERYONE = 0;
+    public const EVERYONE_NAME = 'everyone';
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -274,15 +280,21 @@ final class Chat_store
 
     /**
      * The people of a message's text that it mentions (#69): of $ids (asked for by the writer's box), those who are
-     * mentionable here and whose "@Name" is in the text; each once, at most MAX_PEOPLE
+     * mentionable here and whose "@Name" is in the text; each once, at most MAX_PEOPLE. In a branch's channel
+     * ($everyone) "@everyone" picked and in the text names all of them: [EVERYONE => 'everyone'] + every person.
      * @param list<int> $ids
      * @param array<int, string> $mentionable Chat_store::mentionable()
      * @return array<int, string> person id => name
      */
-    public static function mentioned(string $body, array $ids, array $mentionable): array
+    public static function mentioned(string $body, array $ids, array $mentionable, bool $everyone = false): array
     {
+        $ids = array_unique(array_map('intval', $ids));
+        if ($everyone && $mentionable !== [] && in_array(self::EVERYONE, $ids, true)
+            && preg_match('/(?<![\p{L}\p{N}@])@' . self::EVERYONE_NAME . '(?![\p{L}\p{N}])/iu', $body) === 1) {
+            return [self::EVERYONE => self::EVERYONE_NAME] + $mentionable;
+        }
         $out = [];
-        foreach (array_unique(array_map('intval', $ids)) as $id) {
+        foreach ($ids as $id) {
             $name = $mentionable[$id] ?? null;
             if ($name !== null && count($out) < self::MAX_PEOPLE && preg_match('/(?<![\p{L}\p{N}@])@' . preg_quote($name, '/') . '(?![\p{L}\p{N}])/iu', $body) === 1) {
                 $out[$id] = $name;
@@ -375,7 +387,7 @@ final class Chat_store
             foreach ($mentions as $m) {
                 $db->insert('rpos_chat_mentions', ['message_id' => $id, 'kind' => $m['kind'], 'ref_id' => $m['ref_id'], 'label' => $m['label'], 'sub' => $m['sub']]);
             }
-            $named = $people !== [] ? self::mentioned($body, $people, $this->mentionable($thread, $me)) : [];
+            $named = $people !== [] ? self::mentioned($body, $people, $this->mentionable($thread, $me), $thread['kind'] === 'location') : [];
             foreach ($named as $person_id => $label) {
                 $db->insert('rpos_chat_people', ['message_id' => $id, 'person_id' => $person_id, 'label' => $label]);
             }
@@ -391,7 +403,7 @@ final class Chat_store
             }
             $branch = $thread['kind'] === 'location' ? $this->title($thread, $me) : '';
             Radiance\Events::emit_with_badges($db, $this->members($thread), 'chat', ['thread_id' => (int) $thread['thread_id'], 'message_id' => $id,
-                'from' => $me, 'name' => $name, 'body' => $preview, 'kind' => $thread['kind'], 'branch' => $branch, 'files' => count($files), 'mentioned' => array_keys($named)], $now);
+                'from' => $me, 'name' => $name, 'body' => $preview, 'kind' => $thread['kind'], 'branch' => $branch, 'files' => count($files), 'mentioned' => array_values(array_filter(array_keys($named)))], $now);
 
             return ['message_id' => $id];
         });

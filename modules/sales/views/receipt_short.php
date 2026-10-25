@@ -28,9 +28,16 @@ $change = $p['amount_change'] ?? null;
         <?php if ($r['customer'] !== null) : ?>
             <div id="customer"><?php echo rpos_e(\Radiance\Lang::line('customers_customer') . ': ' . $r['customer']); ?></div>
         <?php endif; ?>
+        <?php if (!empty($r['buyer'])) : ?>
+            <?php // the special-discount buyer's ID, BIR's wording (#85) ?>
+            <div id="rpos-receipt-buyer-id"><?php echo rpos_e($r['buyer']['id_label'] . ': ' . $r['buyer']['id_number']); ?></div>
+        <?php endif; ?>
         <div id="sale_id"><?php echo rpos_e(\Radiance\Lang::line('sales_id') . ': ' . $r['number']); ?></div>
         <?php if (!empty($r['invoice_number'])) : ?>
             <div id="invoice_number"><?php echo rpos_e(\Radiance\Lang::line('sales_invoice_number') . ': ' . $r['invoice_number']); ?></div>
+        <?php endif; ?>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
         <?php endif; ?>
         <div id="employee"><?php echo rpos_e(\Radiance\Lang::line('employees_employee') . ': ' . $r['employee']); ?></div>
     </div>
