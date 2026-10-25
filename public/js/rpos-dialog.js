@@ -6,7 +6,8 @@
  *   (submit, new; none = Close), as bootstrap3-dialog drew them;
  * - Submit / New post the form in the dialog (New saves and keeps the dialog open for the next item); Enter in a
  *   field presses the default button (New in a "New ..." dialog, else Submit), as OSPOS's hotkey;
- * - the server answers "rpos-dialog-close" (HX-Trigger) to close it, "rpos-toast" to show a message at the top centre;
+ * - the server answers "rpos-dialog-close" (HX-Trigger) to close it, "rpos-toast" to show a message at the top centre
+ *   (Sinag says it: public/js/rpos-toast.js, the one toast system, #108);
  * - Esc, the x, or a click beside the panel close it; focus goes back to what opened it;
  * - nothing is focused when it opens (bootstrap3-dialog focuses the dialog itself, never a field): the focus waits on
  *   the title, so a phone keeps its keyboard down and a cashier's next key goes nowhere unexpected;
@@ -17,9 +18,9 @@
  *   (public/boot.php sends a dialog's address opened as a page there) opens that dialog over itself (owner,
  *   2026-10-24: "when a url for example notice i refresh it the modal doesn't open", "modal doesn't feel modal");
  * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity.
- * The dialog and the toasts are moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the
- * page's .wrapper, so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the
- * form inside, as on OSPOS.
+ * The dialog is moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the page's .wrapper,
+ * so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the form inside, as on
+ * OSPOS (the toasts move themselves, rpos-toast.js).
  */
 (function () {
     'use strict';
@@ -30,10 +31,8 @@
     var closing = null;
 
     var lift = function () {
-        ['rpos-dialog', 'rpos-toasts'].forEach(function (id) {
-            var el = document.getElementById(id);
-            if (el && el.parentNode !== document.body) { document.body.appendChild(el); }
-        });
+        var el = document.getElementById('rpos-dialog');
+        if (el && el.parentNode !== document.body) { document.body.appendChild(el); }
     };
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', lift); } else { lift(); }
 
@@ -75,6 +74,8 @@
             d.showModal();
             document.body.classList.add('modal-open');
             requestAnimationFrame(function () { requestAnimationFrame(function () { d.classList.add('in'); }); });
+            // a toast already showing stays above the dialog, beside its panel (rpos-toast.js)
+            if (window.rposToast && window.rposToast.raise) { window.rposToast.raise(); }
         }
         // as OSPOS: no field is focused; the title (tabindex -1, autofocus) holds the focus
         var title = document.getElementById('rpos-dialog-title');
@@ -313,66 +314,9 @@
     document.addEventListener('rpos-dialog-close', function () { close(); });
 
     // ---------------------------------------------------------------- toasts, top centre (C-091)
-    // open: a dialog link's selector; the toast's text then opens that dialog (a live notice or chat message, rpos-live.js)
-    var toast = function (message, type, open) {
-        var box = document.getElementById('rpos-toasts');
-        if (!box || !message) { return; }
-        var item = document.createElement('div');
-        item.className = 'alert alert-' + (type === 'danger' ? 'danger' : (type === 'info' ? 'info' : 'success')) + ' rpos-toast';
-        item.setAttribute('role', type === 'danger' ? 'alert' : 'status');
-        var text = document.createElement(open ? 'button' : 'span');
-        text.textContent = message;
-        if (open) {
-            text.type = 'button';
-            text.className = 'rpos-toast-open';
-            text.addEventListener('click', function () {
-                item.remove();
-                refresh();
-                if (typeof open === 'function') { open(); return; }
-                var link = document.querySelector(open);
-                if (link) { link.click(); }
-            });
-        }
-        var x = document.createElement('button');
-        x.type = 'button';
-        x.className = 'close';
-        x.setAttribute('aria-label', dialog() ? (dialog().getAttribute('data-close-label') || 'Close') : 'Close');
-        x.innerHTML = '&times;';
-        x.addEventListener('click', function () { item.remove(); refresh(); });
-        item.appendChild(text);
-        item.appendChild(x);
-        box.appendChild(item);
-        refresh();
-        setTimeout(function () {
-            item.classList.add('rpos-toast-out');
-            setTimeout(function () { item.remove(); refresh(); }, 300);
-        }, type === 'danger' ? 7000 : 4000);
-    };
-
-    // the popover sits in the top layer: shown again after a dialog opens so it stays above it
-    var refresh = function () {
-        var box = document.getElementById('rpos-toasts');
-        if (!box || !box.showPopover) { return; }
-        try {
-            if (box.matches(':popover-open')) { box.hidePopover(); }
-            if (box.children.length) { box.showPopover(); }
-        } catch (e) {}
-    };
-
-    document.addEventListener('rpos-toast', function (event) {
-        var detail = event.detail || {};
-        toast(detail.message, detail.type, detail.open);
-    });
-
-    // a request that failed outright (server error, connection lost); a refusal that explains itself (HX-Trigger) is
-    // already a toast
+    // one system, Sinag's (public/js/rpos-toast.js): the server's "rpos-toast", a request that failed outright (server
+    // error, connection lost) and every script's toast are drawn there, once
     var unexpected = function () { return (dialog() && dialog().getAttribute('data-error-label')) || 'Unexpected error'; };
-    document.addEventListener('htmx:responseError', function (event) {
-        var xhr = event.detail && event.detail.xhr;
-        if (xhr && xhr.getResponseHeader('HX-Trigger')) { return; }
-        toast((xhr && xhr.status ? xhr.status + ' ' : '') + unexpected(), 'danger');
-    });
-    document.addEventListener('htmx:sendError', function () { toast(unexpected(), 'danger'); });
 
     // ---------------------------------------------------------------- form helpers
 
