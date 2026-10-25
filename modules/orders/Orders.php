@@ -231,6 +231,16 @@ class Orders extends Trongate
         $fallback = (int) ($_POST['none_supplier'] ?? 0);
         $picked = is_array($_POST['pick'] ?? null) ? $_POST['pick'] : [];
         $packs = is_array($_POST['packs'] ?? null) ? $_POST['packs'] : [];
+        // the ticked lines of every page (#119; public/js/rpos-orders.js keeps them for the tab): one field, so a long
+        // list never meets PHP's max_input_vars; each line is checked below as a page's own ticks are
+        $all = Order_rules::ticked(is_string($_POST['ticked'] ?? null) ? $_POST['ticked'] : '');
+        if ($all !== null) {
+            [$picked, $packs] = [array_map('strval', array_keys($all['lines'])), $all['lines']];
+            if ($all['none'] !== null) {
+                $fallback = $all['none'];
+            }
+        }
+        $picked = array_values(array_unique($picked));
         $by_supplier = [];
         $skipped = [];
         $no_supplier = false;
@@ -365,6 +375,15 @@ class Orders extends Trongate
             $group['total'] = $show_prices ? $display->currency(Num::scaled($group['total'], 2)) : '';
         }
         unset($group);
+        // every line's tick and quantity as suggested, for the ticks kept across pages (#119, rpos-orders.js), and the
+        // settings they belong to (another setting, another list)
+        $all = [];
+        foreach ($groups as $group) {
+            foreach ($group['lines'] as $line) {
+                $all[] = [(int) $line['item_id'], $line['ticked'] ? 1 : 0, (string) $line['packs']];
+            }
+        }
+        $ticks_key = implode('-', [$settings['location'], $settings['window'], $settings['lead'], $settings['cover'], $settings['supplier']]);
         $pager = Table_list::pager($state, count($rows), static fn (int $offset, string $limit = ''): string => ' href="#" hx-get="' . rpos_e(rpos_url('orders/low_stock_rows')) . '"'
             . ' hx-include="#rpos-suggest-settings" hx-target="#rpos-suggest-rows" hx-swap="innerHTML" hx-indicator="#rpos-suggest-rows"'
             . ' hx-vals="' . rpos_e((string) json_encode(['offset' => (string) $offset, 'limit' => $limit !== '' ? $limit : (string) $state['limit']])) . '"');
@@ -374,6 +393,9 @@ class Orders extends Trongate
             'groups' => $paged,
             'supplier_count' => $suppliers_all,
             'pager' => $pager,
+            'pages' => (int) ceil(count($rows) / max(1, (int) $state['limit'])),
+            'all_lines' => $all,
+            'ticks_key' => $ticks_key,
             'count' => count($rows),
             'show_prices' => $show_prices,
             'suppliers' => $live,

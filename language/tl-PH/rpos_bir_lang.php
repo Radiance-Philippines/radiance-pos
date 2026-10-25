@@ -3,6 +3,8 @@
 
 // the Reports page's BIR card and the forms' titles
 $lang["rpos_bir_reports"] = "BIR";
+$lang["rpos_bir_records"] = "Mga record para sa BIR (hindi ini-file)";
+$lang["rpos_bir_records_help"] = "Itinatago para makita ng BIR kapag hiningi (sa PTU evaluation o audit). Hindi ito ini-file.";
 $lang["rpos_bir_sales_summary"] = "BIR Sales Summary Report";
 $lang["rpos_bir_sales_book"] = "Mga special sales book";
 $lang["rpos_bir_book_sc"] = "Sales book ng Senior Citizen";
