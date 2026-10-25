@@ -2,6 +2,7 @@
 require_once __DIR__ . '/Code128.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
+require_once dirname(__DIR__) . '/reports/bir/Bir_machines.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -106,6 +107,18 @@ final class Sales_receipt
         }
         $email = $customer === null ? '' : (string) ($customer['email'] ?? '');
         $amount_change = ($page['amount_change'] ?? null) instanceof Num ? $page['amount_change'] : Num::zero();
+        // the BIR machine the sale was numbered on (#86): its invoice (or return) number, and its MIN, serial no. and PTU
+        // in place of the shop's on the BIR receipt; null: no machine, every receipt as before
+        $machine = (new Bir_machines($this->db))->receipt($sale_id);
+        $bir_settings = $template === 'receipt_bir' ? array_map(static fn (string $key): string => AppConfig::get($key), [
+            'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',
+            'provider_name' => 'provider_name', 'provider_address' => 'provider_address', 'provider_tin' => 'provider_tin',
+            'provider_accreditation' => 'provider_accreditation', 'provider_issue_date' => 'provider_issue_date',
+            'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no',
+        ]) : [];
+        if ($bir_settings !== [] && $machine !== null) {
+            $bir_settings = ['business_min' => $machine['min'], 'business_sn' => $machine['serial_no'], 'provider_ptu_no' => $machine['ptu_no']] + $bir_settings;
+        }
 
         return [
             'page' => $page,
@@ -153,12 +166,9 @@ final class Sales_receipt
             'units' => Sales_print::units($page['lines']),
             'vat_exempt' => $vat_exempt,
             'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
-            'bir_settings' => $template === 'receipt_bir' ? array_map(static fn (string $key): string => AppConfig::get($key), [
-                'business_tin' => 'business_tin', 'business_min' => 'business_min', 'business_sn' => 'business_sn',
-                'provider_name' => 'provider_name', 'provider_address' => 'provider_address', 'provider_tin' => 'provider_tin',
-                'provider_accreditation' => 'provider_accreditation', 'provider_issue_date' => 'provider_issue_date',
-                'provider_expire_date' => 'provider_expire_date', 'provider_ptu_no' => 'provider_ptu_no',
-            ]) : [],
+            'bir_settings' => $bir_settings,
+            // a reprint of a machine's invoice says so, with when (RR 7-2024 Sec. 6(B)(20)): Sales::receipt sets it
+            'machine' => $machine !== null ? $machine + ['reprint' => null] : null,
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
             'can_send' => $email !== '' && Sales_mail::from_settings()->configured(),
         ];

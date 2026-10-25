@@ -32,6 +32,9 @@ $change = $p['amount_change'] ?? null;
         <?php if (!empty($r['invoice_number'])) : ?>
             <div id="invoice_number"><?php echo rpos_e(\Radiance\Lang::line('sales_invoice_number') . ': ' . $r['invoice_number']); ?></div>
         <?php endif; ?>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
+        <?php endif; ?>
         <div id="employee"><?php echo rpos_e(\Radiance\Lang::line('employees_employee') . ': ' . $r['employee']); ?></div>
     </div>
 

@@ -34,6 +34,10 @@ final class Register
     public ?int $suspended_id = null;
     public int $location = 1;
     public int $employee = -1;
+    /** In return mode, the receipt ("POS 123") the lines came from: a machine's return document names it (#86) */
+    public ?int $return_of = null;
+    /** The device's BIR machine (#86), set by the page for each request, never kept with the sale: null = none */
+    public ?MachineCounter $machine = null;
 
     private Tax $tax;
     private Totals $totals;
@@ -96,6 +100,9 @@ final class Register
     {
         $this->boot();
         $this->mode = $mode;
+        if ($mode !== 'return') {
+            $this->return_of = null;
+        }
         $this->sale_type = match ($mode) {
             'sale' => SaveRows::SALE_TYPE_POS,
             'sale_quote' => SaveRows::SALE_TYPE_QUOTE,
@@ -391,6 +398,8 @@ final class Register
         $data['payments'] = $payments;
         $data['print_price_info'] = true;
         $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
+        $saver->machine = $this->machine;
+        $this->machine?->returning($this->get_mode() === 'return' ? $this->return_of : null);
         $numbering = new Numbering($this->store, $this->now);
         $item_taxes = [$taxes['taxes'], $taxes['item_taxes']];
 
@@ -513,9 +522,9 @@ final class Register
         if ($this->sale_id !== -1) {
             $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
             if ($this->sale_type === SaveRows::SALE_TYPE_WORK_ORDER) {
-                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED);
+                $saver->update_sale_status($this->sale_id, SaveRows::CANCELED, $this->person_id);
             } else {
-                $saver->delete_sale($this->sale_id, 0, true);
+                $saver->delete_sale($this->sale_id, 0, true, $this->person_id);
                 $this->sale_id = -1;
             }
         }
@@ -665,6 +674,7 @@ final class Register
         $this->giftcard_remainder = null;
         $this->payments->clear();
         $this->customer_id = -1;
+        $this->return_of = null;
         $this->payments->cash_rounding = null;
         $this->payments->cash_mode = null;
         $this->selected_payment_type = null;
@@ -778,6 +788,7 @@ final class Register
         $sale_id = (int) explode(' ', $receipt)[1];
         $this->cart->lines = [];
         $this->customer_id = -1;
+        $this->return_of = $sale_id;
         foreach ($this->sale_items_ordered($sale_id) as $entry) {
             $row = $entry['row'];
             $discount = Schema::num('sales_items', 'discount', $row['discount']);

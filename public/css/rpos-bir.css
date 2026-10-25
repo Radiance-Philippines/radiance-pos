@@ -178,3 +178,21 @@
     #ospos .rpos-bir-filters .rpos-bir-show, #ospos .rpos-bir-actions .btn, #ospos .rpos-bir-print-bar .btn, #ospos .rpos-bir-print-bar .tw-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
     #ospos .rpos-bir-back a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ------------------------------------------------------------------ 6. a BIR machine's readings (#86) */
+#ospos .rpos-bir-tape-mark { margin: 0 0 6px; font-weight: 700; text-align: center; letter-spacing: .04em; color: var(--r-warning-ink, var(--r-ink)); }
+#ospos .rpos-bir-close { width: 360px; max-width: 100%; padding: 14px 16px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
+#ospos .rpos-bir-close-title { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-bir-close p { margin: 0 0 10px; font-size: 13px; color: var(--r-text); }
+#ospos .rpos-bir-close .rpos-bir-close-refused { margin: 0; color: var(--r-muted); }
+#ospos .rpos-bir-close .tw-btn .glyphicon { margin-right: 4px; }
+#ospos .rpos-bir-zs tbody > tr[aria-current="true"] > * { background: var(--r-brand-wash); }
+#ospos .rpos-bir-zs td a { font-weight: 600; }
+@media print {
+    #ospos .rpos-bir-tape-mark { color: #000; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-bir-close { width: 100%; }
+    #ospos .rpos-bir-close .tw-btn { width: 100%; min-height: 44px; justify-content: center; display: inline-flex; align-items: center; }
+    #ospos .rpos-bir-zs td a { display: inline-flex; align-items: center; min-height: 44px; }
+}

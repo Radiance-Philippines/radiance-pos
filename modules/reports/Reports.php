@@ -11,6 +11,7 @@ require_once __DIR__ . '/Report_export.php';
 require_once __DIR__ . '/Report_dashboard.php';
 require_once __DIR__ . '/Report_page.php';
 require_once __DIR__ . '/bir/Bir_page.php';
+require_once __DIR__ . '/bir/Bir_device.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -32,7 +33,9 @@ use Radiance\Lang;
  *   GET  reports/bir/<form>?...[&format=print|csv] the BIR forms (#74, modules/reports/bir): the sales summary, the
  *                                                   sales books, the X and Z readings, the 2550Q / 2551Q worksheets,
  *                                                   2307 for suppliers, the inventory list; each form's grant is the
- *                                                   one of the records it reads (Bir_catalog)
+ *                                                   one of the records it reads (Bir_catalog); with BIR machines
+ *                                                   (#86) the readings and the E-1 are a machine's (&machine=)
+ *   POST reports/close_z                            "Close the day" on a machine's Z-Reading (reports_sales + cashups)
  *
  * Grants as RadOSPOS: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
  * report's stock location list holds the person's own locations and a URL naming another one is refused. The
@@ -74,16 +77,7 @@ class Reports extends Trongate
         foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {
             $config[(string) $row['key']] = (string) $row['value'];
         }
-        $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
-        $form = new Bir_page($page, $this->db, $config, [
-            'now' => date('Y-m-d H:i:s'),
-            'user' => (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]),
-            'software' => (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
-            'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
-            'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
-            'linked' => Guard::linked(),
-            'locations' => $def['locations'] !== null ? $this->person_locations($def['locations']) : [],
-        ]);
+        $form = $this->bir_page($page, $config, $def);
         try {
             $in = $form->inputs($_GET);
             $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
@@ -105,6 +99,66 @@ class Reports extends Trongate
         } catch (Bir_refusal $e) {
             $this->refuse($e->status, $e->getMessage());
         }
+    }
+
+    /** A BIR form for this person: the shop, who they are, what they may see, the shop's BIR machines and this device's */
+    private function bir_page(string $page, array $config, array $def): Bir_page
+    {
+        $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
+        $device = Bir_device::machine($this->db);
+
+        return new Bir_page($page, $this->db, $config, [
+            'now' => date('Y-m-d H:i:s'),
+            'user' => (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]),
+            'software' => (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
+            'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
+            'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
+            'linked' => Guard::linked(),
+            'locations' => $def['locations'] !== null ? $this->person_locations($def['locations']) : [],
+            'machines' => (new Bir_machines($this->db))->all(true),
+            'device' => $device !== null ? (int) $device['machine_id'] : null,
+            'can_close' => Grants::has($this->db, $this->person_id, 'cashups'),
+        ]);
+    }
+
+    /**
+     * POST reports/close_z (machine, z): "Close the day" on a BIR machine's Z-Reading (#86). It needs the Z-Reading's
+     * own grant (reports_sales) and the cash-up's ("cashups"): closing the day's reading is the BIR side of the shop's
+     * day close, which OSPOS gives to whoever may count the drawer. Then back to the closed Z (HTMX: HX-Redirect).
+     */
+    public function close_z(): void
+    {
+        $this->open();
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
+        $def = (array) Bir_catalog::page('z_reading');
+        foreach (['reports_sales', 'cashups'] as $grant) {
+            if (!Grants::has($this->db, $this->person_id, $grant)) {
+                $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $grant . ')');
+            }
+        }
+        $config = [];
+        foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {
+            $config[(string) $row['key']] = (string) $row['value'];
+        }
+        $machine = is_string($_POST['machine'] ?? null) && ctype_digit($_POST['machine']) ? (int) $_POST['machine'] : 0;
+        $z = is_string($_POST['z'] ?? null) && ctype_digit($_POST['z']) ? (int) $_POST['z'] : 0;
+        try {
+            $id = $this->bir_page('z_reading', $config, $def)->close_z($machine, $z, $this->person_id);
+        } catch (Bir_refusal $e) {
+            $this->refuse($e->status, $e->getMessage());
+        }
+        $url = rpos_url('reports/bir/z_reading?' . http_build_query(['machine' => $machine, 'z' => $id]));
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('HX-Redirect: ' . $url);
+            http_response_code(204);
+
+            return;
+        }
+        redirect($url);
     }
 
     /** The stock locations a BIR form offers this person: their own (Stock_location::get_allowed_locations($module)) */

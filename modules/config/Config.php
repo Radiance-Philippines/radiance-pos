@@ -9,6 +9,9 @@ require_once __DIR__ . '/lib/Mailchimp.php';
 require_once __DIR__ . '/lib/Form.php';
 require_once __DIR__ . '/lib/SystemInfo.php';
 require_once __DIR__ . '/lib/Licenses.php';
+require_once dirname(__DIR__) . '/table/Table_list.php';
+require_once dirname(__DIR__) . '/reports/bir/Bir_format.php';
+require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -36,6 +39,9 @@ use RposConfig\SystemInfo;
  *   POST config/check_number_locale, config/check_mailchimp_api_key   JSON, as OSPOS's ajax_* calls
  *   GET  config/backup_db          a consistent copy of the shop's database file (VACUUM INTO), downloaded
  *   GET  config/system_quick_check System Info's PRAGMA quick_check line (HTMX, once the tab shows)
+ *   GET  config/machine/<id>       a BIR machine's form (0: a new one), in the slide-over (#86, Settings > Tax)
+ *   POST config/save_machine/<id>, config/remove_machine/<id>   save it, remove it (kept with its numbers)
+ *   POST config/use_machine/<id>, config/stop_machine            this device is the machine / is no machine any more
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction().
  */
@@ -362,6 +368,126 @@ class Config extends Trongate
         return !empty($_SERVER['HTTP_HX_REQUEST']);
     }
 
+    // ---------------------------------------------------------------- the BIR machines (#86, Settings > Tax)
+
+    /** config/machine/<id>: the machine's form (0: a new machine) */
+    public function machine(): void
+    {
+        $this->allow();
+        $id = $this->segment_id();
+        $store = new Bir_machines($this->db());
+        $machine = $id > 0 ? $store->get($id) : null;
+        if (!Bir_machines::ready($this->db()) || ($id > 0 && ($machine === null || $machine['deleted'] === 1))) {
+            http_response_code(404);
+            echo rpos_t('rpos_bir_machine_not_found');
+
+            return;
+        }
+        $values = $machine !== null ? array_map(static fn ($v): string => (string) $v, $machine) : ['location_id' => (string) (array_key_first(Store::locations($this->db())) ?? '')];
+        echo $this->view_html('machine_form', ['machine' => $machine, 'values' => $values, 'errors' => [], 'locations' => Store::locations($this->db())]);
+    }
+
+    /** POST config/save_machine/<id>: the form again with what to fix, or a toast and the list (the dialog closes) */
+    public function save_machine(): void
+    {
+        $this->allow_post();
+        $db = $this->db();
+        $id = $this->segment_id();
+        $store = new Bir_machines($db);
+        $machine = $id > 0 ? $store->get($id) : null;
+        if (!Bir_machines::ready($db) || ($id > 0 && ($machine === null || $machine['deleted'] === 1))) {
+            $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
+
+            return;
+        }
+        $locations = Store::locations($db);
+        $parsed = Bir_machines::parse($_POST, $locations, $machine, fn (string $field, string $value): bool => $store->taken($field, $value, $machine !== null ? $id : null));
+        if ($parsed['errors'] !== []) {
+            echo $this->view_html('machine_form', ['machine' => $machine, 'values' => array_map('strval', $parsed['values']), 'errors' => $parsed['errors'], 'locations' => $locations]);
+
+            return;
+        }
+        $store->save($machine !== null ? $id : null, $parsed['values'], date('Y-m-d H:i:s'));
+        $this->machine_toast('success', Lang::line('rpos_bir_machine_saved', $parsed['values']['name']), true);
+    }
+
+    /** POST config/remove_machine/<id>: marked removed; its numbers, sales and readings stay */
+    public function remove_machine(): void
+    {
+        $this->allow_post();
+        $machine = (new Bir_machines($this->db()))->get($this->segment_id());
+        if ($machine === null || $machine['deleted'] === 1) {
+            $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
+
+            return;
+        }
+        (new Bir_machines($this->db()))->remove((int) $machine['machine_id'], $this->person_id(), date('Y-m-d H:i:s'));
+        $this->machine_toast('success', Lang::line('rpos_bir_machine_removed_done', (string) $machine['name']));
+    }
+
+    /** POST config/use_machine/<id>: this device is the machine (Bir_device: a signed cookie; the device before it is no longer) */
+    public function use_machine(): void
+    {
+        $this->allow_post();
+        $machine = (new Bir_machines($this->db()))->get($this->segment_id());
+        if ($machine === null || $machine['deleted'] === 1) {
+            $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
+
+            return;
+        }
+        if (Bir_device::key() === '') {
+            $this->machine_toast('danger', Lang::line('rpos_bir_machine_no_key'));
+
+            return;
+        }
+        $done = Bir_device::set($this->db(), (int) $machine['machine_id'], $this->person_id(), date('Y-m-d H:i:s'));
+        $this->machine_toast($done ? 'success' : 'danger', Lang::line($done ? 'rpos_bir_machine_device_set' : 'rpos_bir_machine_not_found', (string) $machine['name']));
+    }
+
+    /** POST config/stop_machine: this device is no BIR machine any more */
+    public function stop_machine(): void
+    {
+        $this->allow_post();
+        Bir_device::clear($this->db(), date('Y-m-d H:i:s'));
+        $this->machine_toast('success', Lang::line('rpos_bir_machine_device_cleared'));
+    }
+
+    /** What the machines list needs (views/machines.php) */
+    private function machines_data(): array
+    {
+        $db = $this->db();
+        $device = Bir_device::machine($db);
+
+        return [
+            'machines' => (new Bir_machines($db))->all(),
+            'device_machine' => $device !== null ? (int) $device['machine_id'] : null,
+            'can_sign' => Bir_device::key() !== '',
+            'machines_ready' => Bir_machines::ready($db),
+        ];
+    }
+
+    /** A machine action's answer: a toast and the machines list redrawn (out of band); $close: the dialog closes too */
+    private function machine_toast(string $type, string $message, bool $close = false): void
+    {
+        if (!$this->htmx()) {
+            redirect(rpos_url('config/tab/tax'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + ($close ? ['rpos-dialog-close' => true] : []), JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        echo $this->view_html('machines', $this->machines_data() + ['oob' => true]);
+    }
+
+    /** The id in config/<method>/{id} (Trongate keeps the query string on the last segment) */
+    private function segment_id(): int
+    {
+        $segment = explode('?', (string) segment(3))[0];
+
+        return ctype_digit($segment) ? (int) $segment : 0;
+    }
+
     /** Settings is for an employee with the "config" grant; anyone else sees OSPOS's no-access page (403) */
     private function allow(): void
     {
@@ -421,6 +547,7 @@ class Config extends Trongate
                 $data['tax_codes'] = Store::tax_code_options($db);
                 $data['tax_categories'] = Store::tax_category_options($db);
                 $data['tax_jurisdictions'] = Store::tax_jurisdiction_options($db);
+                $data += $this->machines_data();
                 break;
             case 'locale':
                 $data['example'] = NumberLocale::example($config['number_locale'] ?? 'en_PH', $config['currency_symbol'] ?? '', (int) ($config['currency_decimals'] ?? 2), !in_array($config['thousands_separator'] ?? '1', ['', '0'], true));

@@ -91,3 +91,33 @@
 #ospos .rpos-config-bir { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
 #ospos .rpos-config-bir-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-config-bir-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
+
+/* Settings > Tax, BIR forms: the shop's BIR machines (#86), a card each; the one this device is, marked */
+#ospos .rpos-machines { clear: both; margin: 16px 0 8px; padding-top: 12px; border-top: 1px dashed var(--r-line); }
+#ospos .rpos-machines-title { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-machines-note { margin: 0 0 10px; padding: 8px 12px; font-size: 13px; }
+#ospos .rpos-machines-empty { margin: 0 0 10px; padding: 14px; font-size: 13px; color: var(--r-muted); text-align: center; border: 1px dashed var(--r-field); border-radius: var(--r-radius-lg); }
+#ospos .rpos-machines-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+#ospos .rpos-machine { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
+#ospos .rpos-machine.is-device { border-color: var(--r-brand-line); box-shadow: 0 0 0 1px var(--r-brand-line), var(--r-shadow-xs); }
+#ospos .rpos-machine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#ospos .rpos-machine-icon { color: var(--r-muted); }
+#ospos .rpos-machine-name { font-size: 15px; color: var(--r-ink); }
+#ospos .rpos-machine-badge { padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--r-soft); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: 999px; }
+#ospos .rpos-machine-badge.is-device { color: var(--r-brand-ink); background: var(--r-brand-wash); border-color: var(--r-brand-line); }
+#ospos .rpos-machine-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; font-size: 13px; }
+#ospos .rpos-machine-facts dt { font-size: 11px; font-weight: 600; color: var(--r-muted); }
+#ospos .rpos-machine-facts dd { margin: 0; color: var(--r-text); overflow-wrap: anywhere; }
+#ospos .rpos-machine-facts dd.rpos-machine-missing { color: var(--r-faint); font-style: italic; }
+#ospos .rpos-machine-counters { margin: 0; font-size: 12px; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+#ospos .rpos-machine-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+#ospos .rpos-machine-actions .glyphicon { margin-right: 2px; }
+#ospos .rpos-machine-remove { color: var(--r-danger); }
+#ospos .rpos-machines-add { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#ospos .rpos-machines-device-none { font-size: 12px; color: var(--r-muted); }
+.rpos-machine-form .rpos-machine-help { margin: 4px 0 0; font-size: 12px; color: var(--r-muted); }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-machines-list { grid-template-columns: 1fr; }
+	#ospos .rpos-machine-actions .tw-btn, #ospos .rpos-machines-add .tw-btn { min-height: 44px; display: inline-flex; align-items: center; }
+	#ospos .rpos-machine-actions .tw-btn { flex: 1 1 auto; justify-content: center; }
+}

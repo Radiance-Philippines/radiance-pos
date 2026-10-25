@@ -37,6 +37,13 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
         <?php if (!empty($r['invoice_number'])) : ?>
             <div id="invoice_number"><?php echo rpos_e(\Radiance\Lang::line('sales_invoice_number') . ': ' . $r['invoice_number']); ?></div>
         <?php endif; ?>
+        <?php // the BIR machine's own number (#86; its MIN, SN and PTU above and below are the machine's), and REPRINT on a reprint ?>
+        <?php if (($r['machine'] ?? null) !== null) : ?>
+            <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
+            <?php if ($r['machine']['reprint'] !== null) : ?>
+                <div id="machine_reprint">REPRINT <?php echo rpos_e($r['machine']['reprint']); ?></div>
+            <?php endif; ?>
+        <?php endif; ?>
     </div>
 
     <table id="receipt_items">

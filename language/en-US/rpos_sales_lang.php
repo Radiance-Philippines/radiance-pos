@@ -39,3 +39,8 @@ $lang["rpos_sales_email_preview_button"] = "Preview email";
 $lang["rpos_sales_email_preview"] = "Preview: this email was not sent";
 $lang["rpos_sales_email_preview_to"] = "It would go to %1";
 $lang["rpos_sales_email_preview_subject"] = "Subject: %1";
+
+// the BIR machine this device is (#86, Configuration > Tax > Machines)
+$lang["rpos_sales_machine"] = "Machine: %1";
+$lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
+$lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";

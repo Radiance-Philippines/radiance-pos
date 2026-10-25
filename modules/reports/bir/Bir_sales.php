@@ -7,6 +7,7 @@ use Radiance\Money;
 use Radiance\Pos\Num;
 use Radiance\Pos\Shop;
 use Radiance\Pos\SqliteStore;
+use Radiance\Pos\Voids;
 
 /**
  * The sales side of the BIR forms (owner, 2026-10-25: "add BIR Forms", "POS books BIR asks for", "Tax return
@@ -15,9 +16,13 @@ use Radiance\Pos\SqliteStore;
  * and 2551Q worksheets. Nothing is stored; every figure is read again from the sales, so an edited sale shows at once.
  *
  * What counts (as reports/Summary_payments and the cash-up): POS and invoice sales, and returns. A completed sale is a
- * SALE; a canceled (deleted) POS or invoice sale is a VOID of the day it was rung (its cancellation time is not kept);
- * a completed return is a RETURN (its amounts are negative as saved). Suspended sales, quotes, work orders and
- * canceled returns are left out. A sale belongs to the stock location of its first line.
+ * SALE; a completed return is a RETURN (its amounts are negative as saved). A canceled (deleted) POS or invoice sale
+ * whose void is recorded (rpos_voids, #86: every cancel since then) was a completed sale: a SALE on the day it was
+ * rung, and a VOIDED on the day it was voided, which takes back what the sale added (its net in Voids, its VAT in
+ * Other VAT adjustments, its VATable / exempt / zero-rated sales off that day's). A canceled sale without that record
+ * (canceled before it existed, or canceled while suspended) is a VOID of the day it was rung, as before. Suspended
+ * sales, quotes, work orders and canceled returns are left out. A sale belongs to the stock location of its first
+ * line.
  *
  * Each sale, in centavos (INTERPRETATION, DECISIONS.md; BIR's own samples do not add up, spec 1.3/1.4):
  *   base        the lines' quantity x price, before discounts, rounded once for the sale
@@ -32,8 +37,9 @@ use Radiance\Pos\SqliteStore;
  *   disc_ex     the discount net of the VAT inside it (discount - disc_vat), so that
  *               gross - disc_ex - (vat + disc_vat + exempt_vat) = vatable + exempt + zero (net sales)
  * An SC/PWD sale is one whose customer is SC or PWD (customers.discount_code, as it is now: the sale itself does not
- * keep it). Accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the file
- * (see days()), never kept as machine counters.
+ * keep it). Here accumulated sales, the reset counter and the Z-counter are worked out from the whole history in the
+ * file (see days()): the readings of a shop without a BIR machine, and of the days before its first one. A machine
+ * keeps its own counters (Bir_machines, #86), and its readings use them.
  * Needs modules/db Db (pdo() for reading large ranges row by row).
  */
 final class Bir_sales
@@ -41,6 +47,8 @@ final class Bir_sales
     public const SALE = 'sale';
     public const VOID = 'void';
     public const RETURN = 'return';
+    /** a recorded void, on the day it was voided (the class comment) */
+    public const VOIDED = 'voided';
 
     /** 9,999,999,999.99: the 12 digits (2 of them decimals) the accumulated grand total holds (RMO 24-2023 Sec. IV) */
     public const GRAND_TOTAL_LIMIT = 1000000000000;
@@ -65,6 +73,37 @@ final class Bir_sales
     public function sales(string $from, string $to, ?int $location = null): array
     {
         $range = ['from' => $from . ' 00:00:00', 'to' => Bir_period::next_day($to) . ' 00:00:00'];
+        $sales = $this->read('s.sale_time >= :from AND s.sale_time < :to', 'xs.sale_time >= :from AND xs.sale_time < :to', $range, $location, true);
+
+        return $this->with_voids($sales, $range, $location);
+    }
+
+    /**
+     * The figures of these sales as they are saved now (any status, any type: what a machine keeps of an invoice when
+     * it numbers it, #86), by sale id; a sale without lines is not there
+     * @param list<int> $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function by_ids(array $ids): array
+    {
+        $out = [];
+        foreach (array_chunk(array_values(array_unique(array_map('intval', $ids))), 500) as $chunk) {
+            $in = implode(', ', $chunk);
+            foreach ($this->read('s.sale_id IN (' . $in . ')', 'xs.sale_id IN (' . $in . ')', [], null, false) as $sale) {
+                $out[$sale['id']] = $sale;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The sales $where picks (on sales s; $where_x is the same on sales xs), oldest first, worked out as the class
+     * comment says; $counted: only what the BIR forms count (POS and invoice sales and their voids, completed returns)
+     * @return list<array<string, mixed>>
+     */
+    private function read(string $where, string $where_x, array $params, ?int $location, bool $counted): array
+    {
         $taxes = [];
         foreach ($this->db->select(
             'SELECT st.sale_id,
@@ -74,9 +113,9 @@ final class Bir_sales
                     SUM(CASE WHEN st.tax_rate > 0 AND st.tax_type != 0 THEN st.sale_tax_amount ELSE 0 END) AS exc_amount,
                     COUNT(*) AS n
              FROM {sales_taxes} st JOIN {sales} s ON s.sale_id = st.sale_id
-             WHERE s.sale_time >= :from AND s.sale_time < :to
+             WHERE ' . $where . '
              GROUP BY st.sale_id',
-            $range
+            $params
         ) as $row) {
             $taxes[(int) $row['sale_id']] = array_map('intval', $row);
         }
@@ -101,15 +140,15 @@ final class Bir_sales
                                   SUM(CASE WHEN x.percent > 0 AND x.tax_type = 0 THEN x.percent ELSE 0 END) AS inc,
                                   SUM(CASE WHEN x.percent > 0 AND x.tax_type != 0 THEN x.percent ELSE 0 END) AS exc
                            FROM {sales_items_taxes} x JOIN {sales} xs ON xs.sale_id = x.sale_id
-                           WHERE xs.sale_time >= :from AND xs.sale_time < :to
+                           WHERE ' . $where_x . '
                            GROUP BY x.sale_id, x.item_id, x.line) t ON t.sale_id = i.sale_id AND t.item_id = i.item_id AND t.line = i.line
                 LEFT JOIN {customers} c ON c.person_id = s.customer_id
                 LEFT JOIN {people} cp ON cp.person_id = s.customer_id
                 LEFT JOIN {people} ep ON ep.person_id = s.employee_id
-                WHERE s.sale_time >= :from AND s.sale_time < :to AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1, 4)
-                  AND NOT (s.sale_status = 2 AND s.sale_type = 4)
+                WHERE ' . $where . ($counted ? ' AND s.sale_status IN (0, 2) AND s.sale_type IN (0, 1, 4)
+                  AND NOT (s.sale_status = 2 AND s.sale_type = 4)' : '') . '
                 ORDER BY s.sale_time, s.sale_id, i.line';
-        foreach ($this->stream($sql, $range) as $row) {
+        foreach ($this->stream($sql, $params) as $row) {
             $id = (int) $row['sale_id'];
             if ($current === null || $current['id'] !== $id) {
                 $finish($current);
@@ -118,6 +157,51 @@ final class Bir_sales
             $this->add_line($current, $row);
         }
         $finish($current);
+
+        return $sales;
+    }
+
+    /**
+     * The recorded voids (#86) of a range's sales: a canceled sale with one is a SALE of the day it was rung, and each
+     * void recorded in the range is a VOIDED of its own day (the class comment), under who voided it; oldest first
+     */
+    private function with_voids(array $sales, array $range, ?int $location): array
+    {
+        if (!Voids::ready($this->db)) {
+            return $sales;
+        }
+        // the latest void of a sale that was completed, while the sale is still canceled (a restored sale is not void)
+        $latest = 'v.was_status = 0 AND v.void_id = (SELECT MAX(w.void_id) FROM {rpos_voids} w WHERE w.sale_id = v.sale_id)
+                   AND EXISTS (SELECT 1 FROM {sales} vs WHERE vs.sale_id = v.sale_id AND vs.sale_status = 2 AND vs.sale_type IN (0, 1))';
+        $canceled = [];
+        foreach ($sales as $i => $sale) {
+            if ($sale['kind'] === self::VOID) {
+                $canceled[$sale['id']] = $i;
+            }
+        }
+        foreach (array_chunk(array_keys($canceled), 500) as $chunk) {
+            foreach ($this->db->select('SELECT v.sale_id FROM {rpos_voids} v WHERE v.sale_id IN (' . implode(', ', $chunk) . ') AND ' . $latest) as $row) {
+                $sales[$canceled[(int) $row['sale_id']]]['kind'] = self::SALE;
+            }
+        }
+        $voids = $this->db->select(
+            'SELECT v.sale_id, v.voided_at, v.voided_by, p.first_name, p.last_name FROM {rpos_voids} v LEFT JOIN {people} p ON p.person_id = v.voided_by
+             WHERE v.voided_at >= :from AND v.voided_at < :to AND ' . $latest . ' ORDER BY v.voided_at, v.void_id',
+            $range
+        );
+        if ($voids === []) {
+            return $sales;
+        }
+        $figures = $this->by_ids(array_map(static fn (array $v): int => (int) $v['sale_id'], $voids));
+        foreach ($voids as $v) {
+            $sale = $figures[(int) $v['sale_id']] ?? null;
+            if ($sale === null || ($location !== null && $sale['location'] !== $location)) {
+                continue;
+            }
+            $sales[] = ['kind' => self::VOIDED, 'time' => (string) $v['voided_at'], 'day' => substr((string) $v['voided_at'], 0, 10),
+                'employee_id' => (int) $v['voided_by'], 'cashier' => trim($v['first_name'] . ' ' . $v['last_name'])] + $sale;
+        }
+        usort($sales, static fn (array $a, array $b): int => [$a['time'], $a['id'], $a['kind'] === self::VOIDED] <=> [$b['time'], $b['id'], $b['kind'] === self::VOIDED]);
 
         return $sales;
     }
@@ -134,6 +218,7 @@ final class Bir_sales
             'time' => (string) $row['sale_time'],
             'day' => substr((string) $row['sale_time'], 0, 10),
             'kind' => $status === 2 ? self::VOID : ($type === 4 ? self::RETURN : self::SALE),
+            'canceled' => $status === 2,
             'number' => 'POS ' . (int) $row['sale_id'],
             'invoice_number' => $row['invoice_number'] !== null ? (string) $row['invoice_number'] : '',
             'employee_id' => (int) $row['employee_id'],
@@ -193,7 +278,7 @@ final class Bir_sales
         }
         $disc_vat = Money::round_div($sale['disc_vat5'], 1000);
         $out = [
-            'id' => $sale['id'], 'time' => $sale['time'], 'day' => $sale['day'], 'kind' => $sale['kind'],
+            'id' => $sale['id'], 'time' => $sale['time'], 'day' => $sale['day'], 'kind' => $sale['kind'], 'canceled' => $sale['canceled'],
             'number' => $sale['number'], 'invoice_number' => $sale['invoice_number'],
             'employee_id' => $sale['employee_id'], 'cashier' => $sale['cashier'],
             'customer_id' => $sale['customer_id'], 'customer' => $sale['customer'], 'customer_tin' => $sale['customer_tin'],
@@ -270,7 +355,10 @@ final class Bir_sales
         return $rows;
     }
 
-    /** The E-1 columns of one day's sales (days()), without the history columns */
+    /**
+     * The E-1 columns of one day's sales (days()), without the history columns. The first and last numbers are by
+     * 'seq' when the sales carry one (a machine's own numbers, Bir_machines), else by sale id.
+     */
     public static function day_row(string $day, array $sales): array
     {
         $r = ['day' => $day, 'gross' => 0, 'vatable' => 0, 'vat' => 0, 'exempt' => 0, 'zero' => 0, 'sc_disc' => 0, 'pwd_disc' => 0, 'other_disc' => 0,
@@ -282,14 +370,27 @@ final class Bir_sales
             if ($cur === null) {
                 return $sale;
             }
+            $a = $sale['seq'] ?? $sale['id'];
+            $b = $cur['seq'] ?? $cur['id'];
 
-            return ($last ? $sale['id'] > $cur['id'] : $sale['id'] < $cur['id']) ? $sale : $cur;
+            return ($last ? $a > $b : $a < $b) ? $sale : $cur;
         };
         $si = [null, null];
         $void = [null, null];
         $ret = [null, null];
         foreach ($sales as $s) {
             $all_vat = $s['vat'] + $s['disc_vat'] + $s['exempt_vat'];
+            if ($s['kind'] === self::VOIDED) {
+                // what the voided sale added on the day it was rung, taken back: its net and the VAT it charged
+                $r['voids'] += $s['net'];
+                $r['others_vat'] += $s['vat'];
+                $r['vatable'] -= $s['vatable'];
+                $r['exempt'] -= $s['exempt'];
+                $r['zero'] -= $s['zero'];
+                $r['void_count']++;
+                $void = [$first($void[0], $s, false), $first($void[1], $s, true)];
+                continue;
+            }
             if ($s['kind'] === self::RETURN) {
                 $r['returns'] += -$s['net'];
                 $r['return_vat'] += -$s['vat'];
@@ -374,10 +475,17 @@ final class Bir_sales
         ) as $row) {
             $exemption += $this->exemption((int) $row['sale_id'], (int) $row['customer_id']);
         }
-        $z_where = 's.sale_time < :from AND ((s.sale_status = 0 AND s.sale_type IN (0, 1, 4)) OR (s.sale_status = 2 AND s.sale_type IN (0, 1)))'
-            . ($location !== null ? ' AND (SELECT i2.item_location FROM {sales_items} i2 WHERE i2.sale_id = s.sale_id ORDER BY i2.line LIMIT 1) = :location' : '');
+        $at = $location !== null ? ' AND (SELECT i2.item_location FROM {sales_items} i2 WHERE i2.sale_id = s.sale_id ORDER BY i2.line LIMIT 1) = :location' : '';
+        $z_where = 's.sale_time < :from AND ((s.sale_status = 0 AND s.sale_type IN (0, 1, 4)) OR (s.sale_status = 2 AND s.sale_type IN (0, 1)))' . $at;
+        // a day with nothing but a recorded void is a day with transactions too (#86)
+        $void_days = Voids::ready($this->db)
+            ? ' UNION SELECT substr(v.voided_at, 1, 10) FROM {rpos_voids} v JOIN {sales} s ON s.sale_id = v.sale_id
+                WHERE v.voided_at < :from AND v.was_status = 0 AND s.sale_status = 2 AND s.sale_type IN (0, 1)
+                  AND v.void_id = (SELECT MAX(w.void_id) FROM {rpos_voids} w WHERE w.sale_id = v.sale_id)
+                  AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)' . $at
+            : '';
         $z = (int) $this->db->value(
-            'SELECT COUNT(DISTINCT substr(s.sale_time, 1, 10)) FROM {sales} s WHERE ' . $z_where . ' AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)',
+            'SELECT COUNT(*) FROM (SELECT substr(s.sale_time, 1, 10) FROM {sales} s WHERE ' . $z_where . ' AND EXISTS (SELECT 1 FROM {sales_items} e WHERE e.sale_id = s.sale_id)' . $void_days . ')',
             $params
         );
 
@@ -390,7 +498,8 @@ final class Bir_sales
 
     /**
      * What was paid on these sales and returns, by payment type (payment less change, as the cash-up and the payments
-     * report count it; "Cash Adjustment" is the cash rounding), in centavos; voids are left out
+     * report count it; "Cash Adjustment" is the cash rounding), in centavos; voids and canceled sales are left out.
+     * Every type is its own line under its own name (a new one, such as "Withholding Tax", too).
      * @param list<array> $sales sales()
      * @return array<string, int> payment type => centavos, in the order first paid
      */
@@ -398,7 +507,7 @@ final class Bir_sales
     {
         $ids = [];
         foreach ($sales as $s) {
-            if ($s['kind'] !== self::VOID) {
+            if ($s['kind'] !== self::VOID && $s['kind'] !== self::VOIDED && empty($s['canceled'])) {
                 $ids[] = (int) $s['id'];
             }
         }
@@ -429,10 +538,16 @@ final class Bir_sales
      */
     public function cashups(string $day, ?int $employee_id = null): array
     {
+        return $this->cashups_between($day . ' 00:00:00', Bir_period::next_day($day) . ' 00:00:00', $employee_id);
+    }
+
+    /** cashups() for the ones opened from $from up to (not including) $to, times 'Y-m-d H:i:s' (a machine's Z, #86) */
+    public function cashups_between(string $from, string $to, ?int $employee_id = null): array
+    {
         $store = new Cashup_store($this->db);
         $with_time = trim((string) ($this->config['date_or_time_format'] ?? '')) !== '';
         $sql = 'SELECT * FROM {cash_up} WHERE deleted = 0 AND open_date >= :from AND open_date < :to' . ($employee_id !== null ? ' AND open_employee_id = :employee' : '') . ' ORDER BY open_date, cashup_id';
-        $params = ['from' => $day . ' 00:00:00', 'to' => Bir_period::next_day($day) . ' 00:00:00'] + ($employee_id !== null ? ['employee' => $employee_id] : []);
+        $params = ['from' => $from, 'to' => $to] + ($employee_id !== null ? ['employee' => $employee_id] : []);
         $out = [];
         foreach ($this->db->select($sql, $params) as $c) {
             $closed = Cashup_store::is_open($c) ? null : (string) ($c['close_date'] ?? '');
