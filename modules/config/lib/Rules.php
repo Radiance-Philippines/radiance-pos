@@ -167,8 +167,20 @@ final class Rules
     {
         switch ($id) {
             case 'info_business':
-                foreach (['company' => 'config_company_required', 'address' => 'config_address_required', 'phone' => 'config_phone_required'] as $key => $message) {
-                    $r->text($key, $message);
+                // the name and the address are required, the contact number is not (owner, 2026-10-25: "make the contact
+                // number not required."); each is checked as typed ("inputs are not strict???"): a name of 2 letters or
+                // more, an address of two words with letters ("Bago City"), a Philippine number (Radiance\PhPhone)
+                $company = $r->text('company', 'config_company_required');
+                if ($company !== null && $company !== '' && preg_match('/\p{L}.*\p{L}|\p{L}{2}/u', $company) !== 1) {
+                    $r->error('company', Lang::line('rpos_config_company_invalid'));
+                }
+                $address = $r->text('address', 'config_address_required');
+                if ($address !== null && $address !== '' && preg_match('/\p{L}{2}\S*[\s,]+\S*\p{L}/u', $address) !== 1) {
+                    $r->error('address', Lang::line('rpos_config_address_invalid'));
+                }
+                $phone = $r->text('phone');
+                if ($phone !== null && $phone !== '' && !\Radiance\PhPhone::valid($phone)) {
+                    $r->error('phone', Lang::line('rpos_config_phone_invalid'));
                 }
                 $r->text('website');
                 $r->text('fax');

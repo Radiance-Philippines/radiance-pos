@@ -96,7 +96,7 @@ final class ConfigStoreTest extends TestCase
 
     public function test_saving_information_without_a_logo_keeps_the_logo(): void
     {
-        $values = Rules::info(['company' => 'PGT', 'address' => 'Bago', 'phone' => '1', 'return_policy' => 'none', 'email' => '', 'website' => '', 'fax' => ''])['values'];
+        $values = Rules::info(['company' => 'PGT', 'address' => 'Bago City', 'phone' => '0966 763 8737', 'return_policy' => 'none', 'email' => '', 'website' => '', 'fax' => ''])['values'];
         Store::save_config($this->db, $values);
         $this->assertSame('company_logo.png', $this->config('company_logo'), 'C-058: RadOSPOS cleared it here');
         $this->assertSame('PGT', $this->config('company'));

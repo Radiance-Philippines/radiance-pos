@@ -159,7 +159,7 @@ final class SetupStateTest extends TestCase
     {
         $save = static fn (string $step, array $post, array $stored = []): array => Rules::sections(Setup_state::STEPS[$step][2], $post, [], 'en_PH', true, $stored, null, '2026-10-25');
         // Your shop: Information's required fields
-        $this->assertSame(['company', 'address'], array_keys($save('business', ['company' => '', 'address' => ' ', 'phone' => '0917', 'email' => ''])['errors']));
+        $this->assertSame(['company', 'address'], array_keys($save('business', ['company' => '', 'address' => ' ', 'phone' => '0917 123 4567', 'email' => ''])['errors']));
         // BIR: the TIN in BIR's form, as on Settings > Buwis
         $this->assertArrayHasKey('business_tin', $save('bir', ['business_tin' => '123'])['errors']);
         $ok = $save('bir', ['business_tin' => '123-456-789-00000', 'bir_branch_code' => '00000', 'bir_vat_status' => 'non_vat', 'business_min' => 'M1']);

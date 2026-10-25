@@ -207,7 +207,7 @@ final class ConfigRulesTest extends TestCase
 
     public function test_saving_information_without_a_new_logo_does_not_touch_the_logo(): void
     {
-        $r = Rules::info(['company' => 'PGT', 'address' => 'Bago City', 'phone' => '0966', 'email' => '', 'return_policy' => 'No returns', 'website' => '', 'fax' => '']);
+        $r = Rules::info(['company' => 'PGT', 'address' => 'Bago City', 'phone' => '0966 763 8737', 'email' => '', 'return_policy' => 'No returns', 'website' => '', 'fax' => '']);
         $this->assertSame([], $r['errors']);
         $this->assertArrayNotHasKey('company_logo', $r['values']);
         $this->assertSame([null, null], Logo::store(['name' => '', 'error' => UPLOAD_ERR_NO_FILE], sys_get_temp_dir()), 'no file chosen: nothing to store, no error');
@@ -216,8 +216,20 @@ final class ConfigRulesTest extends TestCase
     public function test_information_requires_its_fields(): void
     {
         $r = Rules::info(['company' => ' ', 'address' => '', 'phone' => '1', 'return_policy' => 'x', 'email' => 'not-an-email']);
-        $this->assertSame(['company', 'address', 'email'], array_keys($r['errors']));
+        $this->assertSame(['company', 'address', 'phone', 'email'], array_keys($r['errors']));
         $this->assertSame(Lang::line('common_email_invalid_format'), $r['errors']['email']);
+    }
+
+    public function test_information_is_strict_but_the_contact_number_is_not_required(): void
+    {
+        // owner, 2026-10-25: "make the contact number not required.", "inputs are not strict???" (the setup took "ewrwerew")
+        $r = Rules::info(['company' => 'Botika', 'address' => '123 Rizal St., Antipolo City', 'phone' => '', 'return_policy' => 'x', 'email' => '']);
+        $this->assertSame([], $r['errors'], 'no contact number is fine');
+        $r = Rules::info(['company' => 'Botika', 'address' => 'erwrewr', 'phone' => 'ewrwerew', 'return_policy' => 'x', 'email' => '']);
+        $this->assertSame(['address', 'phone'], array_keys($r['errors']));
+        $this->assertSame(Lang::line('rpos_config_address_invalid'), $r['errors']['address']);
+        $this->assertSame(Lang::line('rpos_config_phone_invalid'), $r['errors']['phone']);
+        $this->assertSame(['company'], array_keys(Rules::info(['company' => '12', 'address' => 'Bago City', 'phone' => '', 'return_policy' => 'x', 'email' => ''])['errors']));
     }
 
     public function test_a_logo_is_a_small_gif_jpeg_or_png_and_never_overwrites(): void
@@ -259,11 +271,11 @@ final class ConfigRulesTest extends TestCase
     {
         $start = "\nTHIS RECEIPT SERVES AS A SALES INVOICE.\r\n\"Salamat\" & <b>balik</b> po! ₱ ñ 😀 ";
         $policy = $start . str_repeat('x', 500 - mb_strlen($start));
-        $r = Rules::info(['company' => "O'Brien & \"Sons\"", 'address' => 'a', 'phone' => 'p', 'return_policy' => $policy]);
+        $r = Rules::info(['company' => "O'Brien & \"Sons\"", 'address' => 'Bago City', 'phone' => '', 'return_policy' => $policy]);
         $this->assertSame($policy, $r['values']['return_policy'], 'stored exactly as typed: no trimming, all 500 characters');
 
         // one character more than OSPOS's varchar(500) holds is refused, never cut
-        $long = Rules::info(['company' => 'c', 'address' => 'a', 'phone' => 'p', 'return_policy' => $policy . 'x']);
+        $long = Rules::info(['company' => 'Co', 'address' => 'Bago City', 'phone' => '', 'return_policy' => $policy . 'x']);
         $this->assertSame([], $long['values']);
         $this->assertArrayHasKey('return_policy', $long['errors']);
         $this->assertSame("O'Brien & \"Sons\"", $r['values']['company']);
