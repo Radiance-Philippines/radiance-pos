@@ -35,6 +35,40 @@ final class DbSqliteTest extends TestCase
         $this->assertSame(1000, (int) $pdo->query('PRAGMA wal_autocheckpoint')->fetchColumn());
     }
 
+    public function test_the_shops_mmap_setting_is_read_when_its_connection_opens_and_ignored_when_not_sensible(): void
+    {
+        foreach ([[null, 0], ['', 0], ['0', 0], ['-5', 0], ['1.5', 0], ['64MB', 0], ['abc', 0], ['2048', 0], ['99999', 0], [true, 0], [1.0, 0],
+            ['1', 1048576], ['64', 67108864], [' 256 ', 268435456], [256, 268435456], ['2047', 2047 * 1048576]] as [$value, $bytes]) {
+            $this->assertSame($bytes, Db::mmap_bytes($value), var_export($value, true));
+        }
+        $this->assertSame(0, (int) $this->db->pdo()->query('PRAGMA mmap_size')->fetchColumn(), 'off unless the shop sets it');
+        $options = $this->db->pdo()->query('PRAGMA compile_options')->fetchAll(PDO::FETCH_COLUMN);
+        if (in_array('MAX_MMAP_SIZE=0', $options, true)) {
+            $this->markTestSkipped('this SQLite was built without memory-mapped I/O');
+        }
+        foreach (['64' => 67108864, '-5' => 0, 'x' => 0] as $setting => $expected) {
+            $db = Db::connect('mmap' . $expected, ['driver' => 'sqlite', 'path' => $this->file, 'mmap_mb' => (string) $setting]);
+            $this->assertSame($expected, (int) $db->pdo()->query('PRAGMA mmap_size')->fetchColumn(), "SQLITE_MMAP_MB=$setting");
+            $this->assertSame(2, (int) $db->pdo()->query('PRAGMA synchronous')->fetchColumn(), 'the owner\'s settings stay as they are');
+        }
+        // the live stream's reader never maps (it stays open for a long time)
+        $live = Db::connect('mmap_live', ['driver' => 'sqlite', 'path' => $this->file, 'readonly' => true, 'mmap_mb' => '64']);
+        $this->assertSame(0, (int) $live->pdo()->query('PRAGMA mmap_size')->fetchColumn());
+        // config/database.php hands the .env value over as it is
+        $saved = $GLOBALS['rpos_env'] ?? null;
+        try {
+            $databases = (static function (): array {
+                $GLOBALS['rpos_env'] = ['SQLITE_MMAP_MB' => '128'];
+                require dirname(__DIR__) . '/config/database.php';
+
+                return $databases;
+            })();
+        } finally {
+            $GLOBALS['rpos_env'] = $saved;
+        }
+        $this->assertSame('128', $databases['default']['mmap_mb']);
+    }
+
     public function test_a_missing_shop_file_is_an_error_not_a_new_empty_database(): void
     {
         $this->expectException(RuntimeException::class);
