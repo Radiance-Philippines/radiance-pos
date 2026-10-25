@@ -16,6 +16,5 @@ mkdir -p "$RPOS_HOME/run/provision/requests" "$RPOS_HOME/run/provision/status" "
 chmod 700 "$RPOS_HOME/run/provision" "$RPOS_HOME/run/provision/requests" "$RPOS_HOME/run/shop-config" "$RPOS_HOME/run/backups" "$RPOS_HOME/run/backups/keep"
 "$PHP" "$RPOS_HOME/core/current/tools/new-shop.php" --queue >> "$RPOS_HOME/run/provision/provision.log" 2>&1
 "$PHP" "$RPOS_HOME/core/current/tools/shops.php" 2>> "$RPOS_HOME/run/provision/provision.log"
-"$PHP" "$RPOS_HOME/core/current/tools/shop-config.php" --all --stale 3600 2>> "$RPOS_HOME/run/provision/provision.log"
 "$PHP" "$RPOS_HOME/core/current/tools/shop-views.php" --all --stale 3600 2>> "$RPOS_HOME/run/provision/provision.log"
-"$PHP" "$RPOS_HOME/core/current/tools/backups.php" --all --stale 3600 2>> "$RPOS_HOME/run/provision/provision.log"
+# 3 and 5 run from deploy/admin-tools-cron.sh, its own cron on the demo line (owner, 2026-10-25: "b")

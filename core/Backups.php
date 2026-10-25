@@ -9,8 +9,13 @@ namespace Radiance;
  * pos-YYYYMMDD-HHMMSS.sqlite, integrity checked, the newest --keep 14 kept: the rolling window) and then writes this
  * list into run/backups/ on the host; tools/backups.php writes it again between nights (the admin's cron), never
  * making or removing a file. The admin only reads the list, and may ask to KEEP a backup beyond the rolling window
- * (run/backups/keep/<slug>.json, which tools/snapshot.php honours before it lets the window drop the oldest). Nothing
- * here deletes a file (owner: never delete database files): rolled_off() only says which files the window drops.
+ * (run/backups/keep/<slug>.json, which tools/snapshot.php honours before it lets the window drop the oldest). A kept
+ * backup also gets a second name in backups/kept/ (hold(): a hard link, no second copy on the disk), so a nightly run
+ * that does not know the keep list (the paying shops' line runs an older tools/snapshot.php; owner, 2026-10-25: the
+ * admin's tools run from the demo line, "b") never takes its last copy. Nothing here deletes a backup (owner: never
+ * delete database files): rolled_off() only says which files the window drops, and hold() takes off only a second
+ * name, or, for a backup the admin stopped keeping, the held copy once a night has passed since (as the admin says:
+ * "Leaves tonight").
  *
  * The files (each written whole, 0600, in run/backups 0700):
  * - run/backups/<slug>.json: {"slug", "at", "retention": {"keep": 14, "schedule": "18:00 UTC"}, "last_run": {"at",
@@ -51,6 +56,75 @@ final class Backups
         rsort($names, SORT_STRING);
 
         return $names;
+    }
+
+    /** The folder in backups/ that holds the kept backups' second names (hold()) */
+    public const HELD = 'kept';
+
+    /**
+     * The backups held in backups/kept/ (hold()), newest first
+     * @return list<string>
+     */
+    public static function held(string $tenant_dir): array
+    {
+        $names = [];
+        foreach (glob($tenant_dir . '/backups/' . self::HELD . '/pos-*.sqlite') ?: [] as $path) {
+            $name = basename($path);
+            if (preg_match(self::NAME, $name) === 1 && is_file($path)) {
+                $names[] = $name;
+            }
+        }
+        rsort($names, SORT_STRING);
+
+        return $names;
+    }
+
+    /**
+     * Each kept backup given its second name in backups/kept/ (a hard link; a copy where the disk cannot link), and the
+     * second name taken off a backup no longer kept: at once while the backup itself is still in backups/ (the same
+     * file, nothing lost), else (the held name is its last copy) only once a nightly backup was made after the admin
+     * stopped keeping it.
+     * @return array{held: list<string>, released: list<string>}
+     */
+    public static function hold(string $home, string $slug): array
+    {
+        $out = ['held' => [], 'released' => []];
+        if (preg_match(self::SLUG, $slug) !== 1) {
+            return $out;
+        }
+        $dir = $home . '/tenants/' . $slug . '/backups';
+        $kept = self::kept($home, $slug);
+        if ($kept !== [] && !is_dir($dir . '/' . self::HELD) && !@mkdir($dir . '/' . self::HELD, 0700) && !is_dir($dir . '/' . self::HELD)) {
+            throw new \RuntimeException('could not make backups/' . self::HELD);
+        }
+        foreach (array_keys($kept) as $file) {
+            $held = $dir . '/' . self::HELD . '/' . $file;
+            if (is_file($held) || !is_file($dir . '/' . $file)) {
+                continue;
+            }
+            if (!@link($dir . '/' . $file, $held) && !self::copy($dir . '/' . $file, $held)) {
+                throw new \RuntimeException('could not hold ' . $file);
+            }
+            $out['held'][] = $file;
+        }
+        $keep_file = $home . '/run/backups/keep/' . $slug . '.json';
+        $unkept_at = is_file($keep_file) ? (int) filemtime($keep_file) : 0;
+        $tops = self::files($home . '/tenants/' . $slug);
+        $newest = $tops !== [] ? (int) @filemtime($dir . '/' . $tops[0]) : 0;
+        foreach (self::held($home . '/tenants/' . $slug) as $file) {
+            if (isset($kept[$file])) {
+                continue;
+            }
+            $held = $dir . '/' . self::HELD . '/' . $file;
+            $same = is_file($dir . '/' . $file) && @fileinode($dir . '/' . $file) === @fileinode($held);
+            // a separate copy (the disk could not link) is the same backup too when its size matches
+            $same = $same || (is_file($dir . '/' . $file) && @filesize($dir . '/' . $file) === @filesize($held));
+            if (($same || ($newest > $unkept_at && $unkept_at > 0)) && @unlink($held)) {
+                $out['released'][] = $file;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -128,14 +202,18 @@ final class Backups
                 $known[$b['file']] = $b;
             }
         }
-        $files = self::files($dir);
-        $rolling = array_values(array_filter($files, static fn (string $f): bool => !isset($kept[$f])));
+        $tops = self::files($dir);
+        $held = self::held($dir);
+        // a held backup whose name in backups/ the window already took is listed from backups/kept/
+        $files = array_values(array_unique(array_merge($tops, $held)));
+        rsort($files, SORT_STRING);
+        $rolling = array_values(array_filter($tops, static fn (string $f): bool => !isset($kept[$f])));
         $window = array_slice($rolling, 0, max(1, $keep));
         // the oldest copy in a full window is the one the next night's backup pushes out
         $next = count($window) >= max(1, $keep) ? end($window) : null;
         $backups = [];
         foreach ($files as $file) {
-            $path = $dir . '/backups/' . $file;
+            $path = in_array($file, $tops, true) ? $dir . '/backups/' . $file : $dir . '/backups/' . self::HELD . '/' . $file;
             $bytes = (int) @filesize($path);
             $at = gmdate('c', (int) @filemtime($path));
             $check = $fresh[$file] ?? null;
@@ -153,6 +231,7 @@ final class Backups
                 'kept_at' => $kept[$file]['at'] ?? null,
                 'rolling' => in_array($file, $window, true),
                 'next_to_go' => $file === $next,
+                'held' => in_array($file, $held, true),
             ];
         }
 
@@ -231,6 +310,19 @@ final class Backups
             'last_run_ok' => is_array($listing['last_run'] ?? null) ? (bool) ($listing['last_run']['ok'] ?? false) : null,
             'at' => $listing['at'],
         ];
+    }
+
+    /** A whole copy of a backup, for this account only (where the disk cannot make a second name) */
+    private static function copy(string $from, string $to): bool
+    {
+        $tmp = $to . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (!@copy($from, $tmp) || !@chmod($tmp, 0600) || !@rename($tmp, $to)) {
+            @unlink($tmp);
+
+            return false;
+        }
+
+        return true;
     }
 
     /** Write a file whole (a reader never sees half of it), for this account only */

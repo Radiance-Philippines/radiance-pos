@@ -6,8 +6,9 @@ declare(strict_types=1);
  * tools/backups.php: every shop's list of nightly backups for admin.radianceph.com (POS v3 > the shop > Backups; owner,
  * 2026-10-25: Backup = "Daily automatic + list", #98), written again between nights: run/backups/<slug>.json and
  * index.json (core/Backups). tools/snapshot.php writes the same list after each nightly backup; this tool only lists,
- * so a shop's list is there before its first night and shows a backup the admin keeps within a minute. It never makes,
- * moves or removes a backup.
+ * so a shop's list is there before its first night and shows a backup the admin keeps within a minute. It never makes
+ * or removes a backup: it gives a kept one its second name in backups/kept/ (core/Backups::hold), so the nightly run
+ * of the paying shops' line, which does not read the keep list, never takes its last copy.
  *
  *   php tools/backups.php --all [--stale <seconds>]   every shop whose list is older than <seconds>, or whose backups or
  *                                                    keep list (run/backups/keep/<slug>.json) changed since
@@ -25,6 +26,7 @@ use Radiance\Backups;
 /** Write one shop's list again; its index line */
 function rpos_backups_shop(string $home, string $slug): array
 {
+    Backups::hold($home, $slug);
     $previous = Backups::read($home, $slug);
     $keep = (int) ($previous['retention']['keep'] ?? Backups::KEEP);
     $listing = Backups::listing($home, $slug, $keep > 0 ? $keep : Backups::KEEP, $previous);

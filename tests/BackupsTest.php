@@ -163,4 +163,38 @@ final class BackupsTest extends TestCase
         $this->assertSame([false, true], array_column(Backups::read($this->home, 'lr')['backups'], 'kept'));
         $this->assertSame($sizes, array_map(fn (string $f): int => filesize($this->home . '/tenants/lr/backups/' . $f), $this->files()), 'every backup as it was');
     }
+
+    public function test_a_kept_backup_outlives_a_night_that_does_not_read_the_keep_list(): void
+    {
+        // the paying shops' line runs an older snapshot.php (owner, 2026-10-25: the admin's tools run from the demo
+        // line, "b"): it keeps the newest 14 and removes the rest, keep list or not; the kept one's second name stays
+        $dir = $this->home . '/tenants/lr/backups';
+        $this->old('pos-20261001-180000.sqlite');
+        $this->old('pos-20261024-180000.sqlite');
+        $this->keep(['pos-20261001-180000.sqlite']);
+        $this->assertSame(['held' => ['pos-20261001-180000.sqlite'], 'released' => []], Backups::hold($this->home, 'lr'));
+        $this->assertSame(fileinode($dir . '/pos-20261001-180000.sqlite'), fileinode($dir . '/kept/pos-20261001-180000.sqlite'), 'a second name, not a second copy');
+        $this->assertSame(['held' => [], 'released' => []], Backups::hold($this->home, 'lr'), 'once');
+        unlink($dir . '/pos-20261001-180000.sqlite'); // the older window drops it
+        $list = Backups::listing($this->home, 'lr', 14);
+        $this->assertSame(['pos-20261024-180000.sqlite', 'pos-20261001-180000.sqlite'], array_column($list['backups'], 'file'));
+        $this->assertSame([true, true, false, 'ok'], [$list['backups'][1]['kept'], $list['backups'][1]['held'], $list['backups'][1]['rolling'], $list['backups'][1]['check']['result']]);
+        $this->assertSame([false, true], [$list['backups'][0]['held'], $list['backups'][0]['rolling']]);
+
+        // stopped keeping it: it leaves only after a nightly backup made since ("Leaves tonight")
+        $this->keep([]);
+        touch($this->home . '/run/backups/keep/lr.json', strtotime('2026-10-25T03:00:00Z'));
+        $this->assertSame([], Backups::hold($this->home, 'lr')['released'], 'no night since');
+        $this->assertFileExists($dir . '/kept/pos-20261001-180000.sqlite');
+        $this->old('pos-20261025-180000.sqlite');
+        $this->assertSame(['pos-20261001-180000.sqlite'], Backups::hold($this->home, 'lr')['released']);
+        $this->assertFileDoesNotExist($dir . '/kept/pos-20261001-180000.sqlite');
+
+        // stopped keeping one still in backups/: its second name goes at once, the backup itself stays
+        $this->keep(['pos-20261024-180000.sqlite']);
+        Backups::hold($this->home, 'lr');
+        $this->keep([]);
+        $this->assertSame(['pos-20261024-180000.sqlite'], Backups::hold($this->home, 'lr')['released']);
+        $this->assertFileExists($dir . '/pos-20261024-180000.sqlite');
+    }
 }
