@@ -165,7 +165,7 @@ function rpos_config_activity(Db $db): ?callable
 
     return static function (Db $db, array $change) use ($map): void {
         $row = [$map['time'] => date('Y-m-d H:i:s'), $map['action'] => 'config.' . $change['kind']];
-        $words = $change['label'] . ': ' . ($change['old'] ?? '-') . ' -> ' . ($change['new'] ?? '-') . ' (admin.radianceph.com, ' . $change['by'] . ')';
+        $words = $change['label'] . ': ' . ($change['old_shown'] ?? $change['old'] ?? '-') . ' -> ' . ($change['new_shown'] ?? $change['new'] ?? '-') . ' (admin.radianceph.com, ' . $change['by'] . ')';
         if ($map['detail'] !== null) {
             $row[$map['detail']] = rpos_config_json($change);
         }
@@ -249,6 +249,15 @@ function rpos_config_apply_settings(Db $db, array $request, string $slug, string
     }
     if ($changes === []) {
         return ['state' => 'nothing', 'warnings' => array_merge($result['warnings'], [Radiance\Lang::line('rpos_admin_nothing')]), 'done_at' => gmdate('c')] + $result;
+    }
+    // each change as the Settings page shows it too ("No" -> "Yes", the amount in pesos), for people to read: the page
+    // drawn from the settings as they will be
+    $shown = RposConfig\Fields::by_key(RposConfig\Fields::tabs(rpos_config_data($db, $rules['values'] + $stored)));
+    foreach ($changes as $i => $c) {
+        $key = $c['key'] === 'language_code' ? 'language' : $c['key'];
+        if (isset($fields[$key], $shown[$key]) && preg_match(RPOS_CONFIG_SECRET, $key) !== 1) {
+            $changes[$i] += ['old_shown' => RposConfig\Fields::shown_value($fields[$key]), 'new_shown' => RposConfig\Fields::shown_value($shown[$key])];
+        }
     }
     $now = gmdate('c');
     $lines = array_map(static fn (array $c): array => ['at' => $now, 'kind' => 'settings', 'by' => $request['by'], 'request' => $request['id']] + $c, $changes);

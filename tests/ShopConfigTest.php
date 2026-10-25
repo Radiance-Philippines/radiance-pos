@@ -275,6 +275,10 @@ final class ShopConfigTest extends TestCase
         $this->assertCount(4, $log);
         $this->assertSame(['settings', 'owner@radianceph.com', $id, 'business_tin', 'Business TIN', null, '123-456-789-00000'],
             [$log[1]['kind'], $log[1]['by'], $log[1]['request'], $log[1]['key'], $log[1]['label'], $log[1]['old'], $log[1]['new']]);
+        // and as the page shows them, for people to read
+        $this->assertSame(['No', 'Yes'], [$log[2]['old_shown'], $log[2]['new_shown']]);
+        $this->assertSame(['(empty)', '1500.50'], [$log[3]['old_shown'], $log[3]['new_shown']]);
+        $this->assertSame('VAT-registered', $result['changes'][0]['new_shown']);
         // the export is made again at once: the new values, the problems gone, the change in its history
         $export = $this->out('lr.json');
         $by = Fields::by_key($export['settings']['tabs']);
