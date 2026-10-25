@@ -69,3 +69,10 @@ $lang["rpos_chat_at_none"] = "No one by that name in this conversation.";
 $lang["rpos_chat_mentioned_you"] = "%1 mentioned you";
 $lang["rpos_chat_mentioned_mark"] = "You were mentioned";
 $lang["rpos_chat_everyone_sub"] = "Everyone in this branch (%1)";
+// who is online (owner, 2026-10-25: "add online / active presence", #105): a POS page in front of them in the last 2 minutes
+$lang["rpos_chat_online"] = "Online";
+$lang["rpos_chat_active_min"] = "Active %1 min ago";
+$lang["rpos_chat_active_hr"] = "Active %1 hr ago";
+$lang["rpos_chat_seen_yesterday"] = "Last seen yesterday";
+$lang["rpos_chat_seen_date"] = "Last seen %1";
+$lang["rpos_chat_online_count"] = "%1 online";

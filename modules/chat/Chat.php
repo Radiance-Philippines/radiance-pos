@@ -2,6 +2,7 @@
 require_once __DIR__ . '/lib/Chat_store.php';
 require_once __DIR__ . '/lib/Chat_files.php';
 require_once __DIR__ . '/lib/Chat_mentions.php';
+require_once __DIR__ . '/lib/Chat_presence.php';
 
 /**
  * Staff chat (owner, 2026-10-23: scope "Notice Board live + staff chat"; #32), opened from the top bar's Chat button
@@ -24,14 +25,18 @@ require_once __DIR__ . '/lib/Chat_mentions.php';
  *   POST chat/share_send            post the card (and the note) to the chosen conversation, made the first time
  *   GET  chat/person/{id}           a co-worker's card (#73), for people with Employees or Reports: their branches,
  *                                  their sales today (Reports; a co-worker's only with the shop's sales, #96), Send message
+ *   POST chat/presence              the browser's heartbeat while a POS page is in front of the person (#105,
+ *                                  Chat_presence); want=1 (the chat is open): who they may see online, as JSON
  * The live event of a message (core/Events "chat") goes to the conversation's people with their own badge numbers;
- * reading sends "badge" to the reader, so their other tabs and devices drop the count too.
+ * reading sends "badge" to the reader, so their other tabs and devices drop the count too. Every list, header, "@" list
+ * and card shows who is online (#105: the green dot, "Active 5 min ago"), as Chat_presence::visible lets the person see.
  */
 class Chat extends Trongate
 {
     private ?Db $db = null;
     private int $me = 0;
     private ?array $can = null;
+    private ?array $presence = null;
 
     public function index(): void
     {
@@ -39,9 +44,11 @@ class Chat extends Trongate
         $store = $this->store();
         $open = is_string($_GET['open'] ?? null) ? $_GET['open'] : '';
         $thread = $open !== '' ? $this->thread_for_key($open) : null;
+        $people = $store->people($this->me);
         echo $this->render('chat', [
             'list' => $store->list($this->me),
-            'people' => $store->people($this->me),
+            'people' => $people,
+            'presence' => $this->presence_of($people),
             'thread_html' => $thread !== null ? $this->thread_html($thread) : '',
             'open_key' => $thread !== null ? $this->key($thread) : '',
         ]);
@@ -51,7 +58,8 @@ class Chat extends Trongate
     {
         $this->open();
         $store = $this->store();
-        echo $this->render('list', ['list' => $store->list($this->me), 'people' => $store->people($this->me), 'open_key' => is_string($_GET['open'] ?? null) ? $_GET['open'] : '']);
+        $people = $store->people($this->me);
+        echo $this->render('list', ['list' => $store->list($this->me), 'people' => $people, 'presence' => $this->presence_of($people), 'open_key' => is_string($_GET['open'] ?? null) ? $_GET['open'] : '']);
     }
 
     public function open_thread(): void
@@ -215,7 +223,53 @@ class Chat extends Trongate
             'branches' => array_values($this->store()->locations($id)),
             'sales' => $sales,
             'me' => $this->me,
+            // online, active, last seen (#105): as the chat lets this person see them
+            'presence' => $this->presence_of()[$id] ?? null,
         ]);
+    }
+
+    /**
+     * POST chat/presence: the heartbeat of a POS page in front of the person (public/js/rpos-presence.js, #105). Their
+     * row moves on at most once a minute (Chat_presence::touch); with want=1 (the chat is open) the answer is who they
+     * may see online, {"people": {"<id>": ["on" | "away" | "seen", "<words>"]}}, so the dots and words follow without a
+     * reload. It never waits for anyone: the session is let go at once and left as it was (a heartbeat does not keep a
+     * sign-in alive, nor holds up the person's other requests), and a shop file busy saving a sale skips this beat
+     * (200 ms at most; the next one writes). Shops with live updates off: 204, nothing written.
+     */
+    public function presence(): void
+    {
+        $this->me = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_abort();
+        }
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
+        if ($this->me <= 0) {
+            http_response_code(401);
+            exit;
+        }
+        header('Cache-Control: no-store');
+        if (!Chat_presence::enabled()) {
+            http_response_code(204);
+            exit;
+        }
+        $db = $this->db();
+        if ($db->driver() === 'sqlite') {
+            $db->pdo()->exec('PRAGMA busy_timeout = 200');
+        }
+        $now = date('Y-m-d H:i:s');
+        (new Chat_presence($db))->touch($this->me, $now);
+        if (empty($_POST['want'])) {
+            http_response_code(204);
+            exit;
+        }
+        \Radiance\Lang::load('rpos_chat');
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['people' => (object) Chat_presence::wire($this->presence_of(null, $now))], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+        exit;
     }
 
     /** GET chat/mention?q=: what "#<q>" finds, as JSON for the box's list */
@@ -284,11 +338,14 @@ class Chat extends Trongate
         $store = $this->store();
         $messages = $store->messages((int) $thread['thread_id']);
         $this->read($thread, $messages);
+        $members = $store->members($thread);
 
         return $this->render('thread', [
             'thread' => $thread,
             'title' => $store->title($thread, $this->me),
-            'count' => $thread['kind'] === 'location' ? count($store->members($thread)) : 2,
+            'count' => $thread['kind'] === 'location' ? count($members) : 2,
+            'members' => $members,
+            'presence' => $this->presence_of(),
             'messages' => $messages,
             'more' => $messages !== [] && $store->has_before((int) $thread['thread_id'], $messages[0]['message_id']),
             'me' => $this->me,
@@ -414,6 +471,16 @@ class Chat extends Trongate
     private function store(): Chat_store
     {
         return new Chat_store($this->db());
+    }
+
+    /**
+     * Who the person may see online (#105, Chat_presence::visible), once per request
+     * @param array<int, string>|null $people Chat_store::people($this->me), when already read
+     * @return array<int, array{state: string, text: string}>
+     */
+    private function presence_of(?array $people = null, ?string $now = null): array
+    {
+        return $this->presence ??= (new Chat_presence($this->db()))->visible($this->me, $now ?? date('Y-m-d H:i:s'), $people);
     }
 
     private function db(): Db

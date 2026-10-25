@@ -44,6 +44,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-live.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-chat.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-presence.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-person.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>

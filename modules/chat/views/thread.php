@@ -3,8 +3,13 @@
  * One conversation: its head (on a phone, the way back to the list), the messages (the latest 30, the earlier ones on
  * request), and the box to write in (Enter sends, Shift+Enter starts a new line). rpos-chat.js adds live messages
  * at the end and keeps the view at the bottom while the person is there.
- * $thread, $title, $count, $messages, $more, $me, $key, $mentionable (who "@" finds here: id => name, #69)
+ * $thread, $title, $count, $messages, $more, $me, $key, $mentionable (who "@" finds here: id => name, #69),
+ * $members (the conversation's people), $presence (Chat_presence::visible, #105): the other person's green dot and
+ * "Active 5 min ago" in a direct conversation's head (else "Direct message"), "6 people · 3 online" in a branch's, the
+ * dot and words in the "@" list; public/js/rpos-presence.js keeps them current
  */
+$presence ??= [];
+$members ??= [];
 require_once __DIR__ . '/../lib/Chat_view.php';
 require_once __DIR__ . '/../lib/Chat_files.php';
 require_once __DIR__ . '/../lib/Chat_mentions.php';
@@ -20,11 +25,20 @@ $previous = null;
     <span class="rpos-chat-avatar is-branch" aria-hidden="true"><span class="glyphicon glyphicon-home"></span></span>
     <?php else : ?>
     <?php $rpos_other = (int) $thread['person_low'] === $me ? (int) $thread['person_high'] : (int) $thread['person_low']; ?>
-    <span class="rpos-chat-avatar" style="--rpos-hue: <?php echo Chat_view::hue($rpos_other); ?>" aria-hidden="true"><?php echo rpos_e(Chat_view::initials($title)); ?></span>
+    <?php echo Chat_view::avatar($rpos_other, $title, $presence[$rpos_other] ?? null); ?>
     <?php endif; ?>
     <div class="rpos-chat-head-text">
         <strong><?php echo rpos_e($title); ?></strong>
-        <span><?php echo $thread['kind'] === 'location' ? rpos_e(\Radiance\Lang::line('rpos_chat_people_count', (string) $count)) : rpos_t('rpos_chat_direct_label'); ?></span>
+        <?php if ($thread['kind'] === 'location') : ?>
+        <?php
+        // "6 people · 3 online": the branch's people who are online now (the person themself too)
+        $rpos_total = \Radiance\Lang::line('rpos_chat_people_count', (string) $count);
+        $rpos_online = Chat_presence::online_count($members, $presence);
+        ?>
+        <span data-rpos-presence-count data-members="<?php echo rpos_e(implode(',', array_map('intval', $members))); ?>" data-total="<?php echo rpos_e($rpos_total); ?>" data-online="<?php echo rpos_e(\Radiance\Lang::line('rpos_chat_online_count')); ?>"><?php echo rpos_e($rpos_total . ($rpos_online > 0 ? ' · ' . \Radiance\Lang::line('rpos_chat_online_count', (string) $rpos_online) : '')); ?></span>
+        <?php else : ?>
+        <?php echo Chat_view::presence_text($rpos_other, $presence[$rpos_other] ?? null, '', 'span', \Radiance\Lang::line('rpos_chat_direct_label')); ?>
+        <?php endif; ?>
     </div>
 </div>
 <div class="rpos-chat-messages" id="rpos-chat-messages" data-thread="<?php echo $rpos_id; ?>" data-key="<?php echo rpos_e($key); ?>" data-last="<?php echo (int) $rpos_last; ?>"
@@ -45,7 +59,8 @@ $previous = null;
       data-people="<?php echo rpos_e(json_encode(array_merge(
           // a branch's channel: "@everyone" first (also found as "@lahat"), then each person
           $thread['kind'] === 'location' && !empty($mentionable) ? [['id' => Chat_store::EVERYONE, 'name' => Chat_store::EVERYONE_NAME, 'alias' => 'lahat', 'sub' => \Radiance\Lang::line('rpos_chat_everyone_sub', (string) count($mentionable))]] : [],
-          array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name], array_keys($mentionable ?? []), array_values($mentionable ?? []))
+          // each with their online / active words (#105): "on" for the green dot, "seen" under the name
+          array_map(static fn (int $id, string $name): array => ['id' => $id, 'name' => $name] + (isset($presence[$id]) ? ['on' => $presence[$id]['state'] === Chat_presence::ON, 'seen' => $presence[$id]['text']] : []), array_keys($mentionable ?? []), array_values($mentionable ?? []))
       ), JSON_UNESCAPED_UNICODE)); ?>"
       data-people-group="<?php echo rpos_t('rpos_chat_people_group'); ?>" data-people-none="<?php echo rpos_t('rpos_chat_at_none'); ?>">
     <div class="rpos-chat-mention" data-rpos-chat-mention role="listbox" hidden data-none="<?php echo rpos_t('rpos_chat_mention_none'); ?>" data-hint="<?php echo rpos_t(array_filter($can) ? 'rpos_chat_mention_hint' : 'rpos_chat_mention_nothing'); ?>"></div>

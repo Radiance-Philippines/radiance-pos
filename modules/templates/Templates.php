@@ -56,7 +56,8 @@ class Templates extends Trongate
             ? rpos_url('chat/person/') : '';
         $data['rpos_live'] = \Radiance\AppConfig::get('rpos_live', '1') !== '0' && $person_id > 0
             ? ['url' => rpos_url('live'), 'after' => \Radiance\Events::latest($db, $person_id), 'key' => (defined('RPOS_TENANT') ? RPOS_TENANT : 'local') . ':' . $person_id,
-                'me' => $person_id, 'notice_list' => rpos_url('home/notice_list'), 'notice_panel' => rpos_url('home/panel/notices'), 'labels' => self::live_labels()]
+                'me' => $person_id, 'notice_list' => rpos_url('home/notice_list'), 'notice_panel' => rpos_url('home/panel/notices'), 'labels' => self::live_labels(),
+                'presence' => self::presence($db, $person_id)]
                 + self::live_hub($person_id)
             : null;
         $this->render('radiance', $data);
@@ -72,6 +73,19 @@ class Templates extends Trongate
         }
 
         return ['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id), 'ticket' => rpos_url('live/ticket')];
+    }
+
+    /**
+     * Who is online in the chat (#105, public/js/rpos-presence.js): where the heartbeat goes, whether this person sends
+     * one (not Radiance's "super": never shown as online), how often, and how often the open chat looks again
+     * @return array{url: string, beat: bool, every: int, poll: int}
+     */
+    private static function presence(object $db, int $person_id): array
+    {
+        require_once dirname(__DIR__) . '/chat/lib/Chat_presence.php';
+
+        return ['url' => rpos_url('chat/presence'), 'beat' => strtolower((string) $db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $person_id])) !== 'super',
+            'every' => Chat_presence::BEAT_SECONDS, 'poll' => Chat_presence::POLL_SECONDS];
     }
 
     /** The live toasts' wording (rpos-chat.js) */
