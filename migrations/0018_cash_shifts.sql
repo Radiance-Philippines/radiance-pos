@@ -1,4 +1,4 @@
--- radiance-pos migration 0014: the cash count's shifts (owner, 2026-10-25: "gawing madali at straight forward ang pag
+-- radiance-pos migration 0018: the cash count's shifts (owner, 2026-10-25: "gawing madali at straight forward ang pag
 -- gamit ng cash count ... isang button para sa pag verify ng opening cash - shift 1 ... closing cash - shift 1. ganun
 -- den para sa shift 2."; #110). Additive: one new table, IF NOT EXISTS; OSPOS never reads it, and cash_up keeps its own
 -- columns (what the BIR X / Z readings read). One row per cash count opened as a shift (Cash count > "I-verify ang

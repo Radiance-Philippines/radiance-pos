@@ -27,7 +27,7 @@ require_once __DIR__ . '/Cashup_rules.php';
  *
  * Shifts (#110; owner, 2026-10-25: "isang button para sa pag verify ng opening cash - shift 1 ... closing cash - shift
  * 1. ganun den para sa shift 2."): the shop's drawer has one shift open at a time. A cash count opened as a shift
- * (open_for) has a row in rpos_cash_shifts (migrations/0014); its number is its place among the day's cash counts
+ * (open_for) has a row in rpos_cash_shifts (migrations/0018); its number is its place among the day's cash counts
  * (day_shifts: the first opened is Shift 1, the next Shift 2; no clock rules), and close_shift() verifies its closing
  * cash. A shift's drawer is worked out between its own opening and closing moments, whatever the shop's date setting,
  * so Shift 2 never counts Shift 1's sales (closing() / reconcile(), and so the BIR readings too); a cash count without
@@ -286,7 +286,7 @@ final class Cashup_store
         return self::is_open($cashup) && ($shift === null || (string) $shift['closed_at'] === '');
     }
 
-    /** The shift row of a cash count (rpos_cash_shifts, migrations/0014), null for a cash count from before */
+    /** The shift row of a cash count (rpos_cash_shifts, migrations/0018), null for a cash count from before */
     public function shift(int $cashup_id): ?array
     {
         if (!array_key_exists($cashup_id, $this->shifts)) {
