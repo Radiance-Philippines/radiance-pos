@@ -524,6 +524,41 @@ final class BirFormsTest extends TestCase
         $this->assertSame(['BC12', 'Ascof', '', 'O', 'stock', 'FIFO', '89.60', '50.000', 'Each', '', '4480.00'], $ascof);
     }
 
+    public function test_the_inventory_list_marks_an_archived_branchs_stock_and_counts_it(): void
+    {
+        // #123 (owner, 2026-10-26: "mark archive"): a branch archived with 5 Ascof and 2 Insulin still on its shelves
+        $this->db->insert('stock_locations', ['location_id' => 2, 'location_name' => 'Old branch', 'deleted' => 1]);
+        $this->db->insert('item_quantities', ['item_id' => 12, 'location_id' => 2, 'quantity' => 5000]);
+        $this->db->insert('item_quantities', ['item_id' => 10, 'location_id' => 2, 'quantity' => 2000]);
+        $rows = array_values(array_filter((new Bir_inventory($this->db))->rows('2025-12-31'), static fn (array $r): bool => $r['location_id'] === 2));
+        $this->assertSame([[12, 5000, 44800, true], [10, 2000, 16000, true]], array_map(static fn (array $r): array => [$r['item_id'], $r['quantity'], $r['total'], $r['archived']], $rows));
+        $active = array_values(array_filter((new Bir_inventory($this->db))->rows('2025-12-31'), static fn (array $r): bool => $r['location_id'] === 1));
+        $this->assertFalse($active[0]['archived']);
+
+        $this->setting('bir_inventory_method', 'fifo');
+        $page = $this->page('inventory_list');
+        [, $csv] = $page->csv($page->inputs(['as_of' => '2025-12-31']));
+        $lines = self::csv_rows($csv);
+        $old = array_values(array_filter($lines, static fn (array $r): bool => ($r[4] ?? '') === 'Old branch (archived)'));
+        $this->assertSame([['BC12', 'Ascof', '', 'O', 'Old branch (archived)', 'FIFO', '89.60', '5.000', 'Each', '', '448.00'],
+            ['BC10', 'Insulin', '', 'O', 'Old branch (archived)', 'FIFO', '80.00', '2.000', 'Each', '', '160.00']], $old, 'listed, marked, the location still code O (owned)');
+        // the total is every unit the shop holds: the active branch's and the archived one's
+        $total = array_values(array_filter($lines, static fn (array $r): bool => ($r[0] ?? '') === 'Total'))[0];
+        $sum = 0;
+        $body = array_slice($lines, 4, (int) array_search($total, $lines, true) - 4);
+        foreach ($body as $r) {
+            $sum += (int) round((float) $r[10] * 100);
+        }
+        $this->assertSame(['O'], array_values(array_unique(array_column($body, 3))), 'only item rows between the head and the total');
+        $this->assertSame('Total', $total[0]);
+        $this->assertSame(number_format($sum / 100, 2, '.', ''), $total[10]);
+        $this->assertContains('160.00', array_column($old, 10));
+        // the screen says so, the print marks it too
+        $html = $page->html($page->inputs(['as_of' => '2025-12-31']));
+        $this->assertStringContainsString('The list includes the stock still recorded at Old branch (archived)', $html);
+        $this->assertStringContainsString('Old branch (archived)', $page->print_html($page->inputs(['as_of' => '2025-12-31'])));
+    }
+
     public function test_without_the_shops_sales_only_ones_own_x_reading(): void
     {
         // #96: a second cashier rang the day's first sale
