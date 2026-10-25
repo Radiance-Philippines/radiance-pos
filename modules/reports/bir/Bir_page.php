@@ -624,7 +624,9 @@ final class Bir_page
     {
         $code = Bir_catalog::BOOKS[$in['book']]['code'];
         $rows = [];
-        foreach ((new Bir_sales($this->db, $this->config))->sales($in['from'], $in['to'], $in['location']) as $s) {
+        $sales = array_values(array_filter((new Bir_sales($this->db, $this->config))->sales($in['from'], $in['to'], $in['location']), static fn (array $s): bool => $s['code'] === $code));
+        $documents = $this->book_documents(array_map(static fn (array $s): int => (int) $s['id'], $sales));
+        foreach ($sales as $s) {
             // the standing sales only: a voided one is left out, its day's and its void's (#86) alike
             if ($s['code'] !== $code || $s['kind'] === Bir_sales::VOID || $s['kind'] === Bir_sales::VOIDED || !empty($s['canceled'])) {
                 continue;
@@ -665,13 +667,37 @@ final class Bir_page
                 'day' => $s['day'], 'name' => $s['buyer'], 'id_no' => $s['buyer_id'], 'tin' => $s['buyer_tin'] !== '' ? $s['buyer_tin'] : null,
                 'child' => $s['child'] !== '' ? $s['child'] : null, 'child_birth' => $s['child_birth'] !== '' ? Bir_format::date($s['child_birth']) : null,
                 'child_age' => $s['child_birth'] !== '' ? (string) self::age($s['child_birth'], $s['day']) : null,
-                'number' => $s['number'], 'sales' => $sales, 'vat' => $vat, 'exempt' => $exempt, 'disc5' => $x['disc5'], 'disc20' => $x['disc20'],
+                'number' => $documents[(int) $s['id']] ?? ($s['invoice_number'] !== '' ? $s['invoice_number'] : $s['number']),
+                'sales' => $sales, 'vat' => $vat, 'exempt' => $exempt, 'disc5' => $x['disc5'], 'disc20' => $x['disc20'],
                 'discount' => $x['discount'], 'net' => $net, 'remarks' => implode('; ', $remarks), 'exempt_sale' => $s['exempt_sale'] || $code === 'NAAC',
                 'partial' => !empty($s['partial']),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * The SI / OR number of each sale of a book [4] (owner, 2026-10-25: no BIR penalty): the invoice number its machine
+     * issued (#86), a return's own return number ("RETURN 000000004"); a sale from before the machines keeps its
+     * invoice number from OSPOS, else "POS n" (book_rows)
+     * @param list<int> $sale_ids
+     * @return array<int, string>
+     */
+    private function book_documents(array $sale_ids): array
+    {
+        if ($sale_ids === [] || !Bir_machines::ready($this->db)) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk($sale_ids, 500) as $chunk) {
+            foreach ($this->db->select("SELECT e.sale_id, e.kind, e.number FROM {rpos_machine_sales} e
+                WHERE e.sale_id IN (" . implode(', ', array_map('intval', $chunk)) . ") AND e.kind IN ('sale', 'return') ORDER BY e.entry_id") as $e) {
+                $out[(int) $e['sale_id']] = ($e['kind'] === 'return' ? 'RETURN ' : '') . Bir_machines::number((int) $e['number']);
+            }
+        }
+
+        return $out;
     }
 
     /** A child's age in whole years on the day of the sale (Annex E-5's "Age of child") */

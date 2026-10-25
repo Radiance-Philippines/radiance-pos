@@ -179,6 +179,9 @@ final class SeedBirDemoTest extends TestCase
                 $books = new Bir_page('sales_book', $db, $config, $context);
                 [, $csv] = $books->csv($books->inputs(['book' => $book, 'from' => '2026-10-11', 'to' => '2026-10-24']));
                 $this->assertGreaterThanOrEqual($count - 1, substr_count($csv, 'SAMPLE'), $book . ' book');
+                // its SI / OR number [4] is the invoice number the machine issued (#86), never "POS n"
+                $this->assertDoesNotMatchRegularExpression('/POS \d/', $csv, $book . ' book numbers');
+                $this->assertMatchesRegularExpression('/,"?\d{9}"?,/', $csv, $book . ' book numbers');
             }
             $vat = new Bir_page('vat_return', $db, $config, $context);
             [, $csv] = $vat->csv($vat->inputs(['quarter' => '2026-10']));
