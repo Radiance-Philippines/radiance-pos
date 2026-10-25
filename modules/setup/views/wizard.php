@@ -4,7 +4,7 @@
  * "Step n of m" with a bar on a phone), the step's own problems first (Checks; the setup check's first page lists all
  * of them, each with the step that fixes it), the step's Settings sections, then Back / Set it later / Next. A plain
  * form post per step (multipart for the logo), so it works with scripts off; 44 px targets on phones.
- * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $fixed, $errors, $locations,
+ * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $badge, $fixed, $errors, $locations,
  * $finished.
  */
 use RposConfig\Form;
@@ -72,6 +72,8 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         <?php endif; ?>
 
         <?php if ($step === 'overview') : ?>
+            <?php // the "BIR Compliant" badge (#100): earned, or how many of its checks are left ?>
+            <p class="rpos-setup-badge"><?php echo Form::bir_badge($badge['ok'], $badge['count']); ?> <span><?php echo rpos_t($badge['ok'] ? 'rpos_setup_badge_ok_text' : 'rpos_setup_badge_fix_text'); ?></span></p>
             <?php if ($all_problems === []) : ?>
                 <p class="rpos-note rpos-note-ok"><?php echo rpos_t('rpos_setup_overview_none'); ?></p>
             <?php else : ?>

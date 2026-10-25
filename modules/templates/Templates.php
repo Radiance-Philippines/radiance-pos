@@ -45,6 +45,7 @@ class Templates extends Trongate
             $data['modules'] = Guard::menu_without_locked($data['modules']);
         }
         $data['rpos_linked'] = Guard::linked();
+        $data['rpos_bir_badge'] = self::bir_badge($db, $person_id);
         // the menu item marked open: the module of the address, or the one a page belongs to (the orders: Receivings)
         $data['rpos_current'] = (string) ($data['menu_module'] ?? '') !== '' ? (string) $data['menu_module'] : (strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE);
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
@@ -60,6 +61,33 @@ class Templates extends Trongate
                 + self::live_hub($person_id)
             : null;
         $this->render('radiance', $data);
+    }
+
+    /**
+     * The footer's "BIR Compliant" badge (#100): earned, for everyone; "! BIR setup · N to fix" only for who may fix it
+     * (the "config" grant), opening the setup check where the shop has it, else Settings > Tax; nothing for others.
+     * Kept in the session for a while (Store::bir_badge_cached); never breaks a page.
+     * @return array{ok: bool, count: int, href: string|null}|null
+     */
+    private static function bir_badge(object $db, int $person_id): ?array
+    {
+        if ($person_id <= 0) {
+            return null;
+        }
+        try {
+            require_once dirname(__DIR__) . '/config/lib/Store.php';
+            $badge = \RposConfig\Store::bir_badge_cached($db, $_SESSION);
+            $shown = \RposConfig\Checks::badge_view($badge, !$badge['ok'] && \Radiance\Grants::has($db, $person_id, 'config'));
+            if ($shown === null) {
+                return null;
+            }
+
+            return $shown + ['href' => $shown['ok'] ? null : rpos_url(\Radiance\AppConfig::get('rpos_setup_wizard') === '1' ? 'setup' : 'config/tab/tax')];
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: the BIR badge could not be worked out: ' . $e->getMessage());
+
+            return null;
+        }
     }
 
     /** The live hub's line for this screen when the shop uses it (modules/live/lib/Live_hub), and where a new ticket comes from */
