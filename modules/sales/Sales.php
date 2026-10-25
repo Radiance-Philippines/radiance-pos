@@ -144,7 +144,7 @@ class Sales extends Trongate
     {
         $this->open_takings();
         $sale_id = $this->url_id();
-        $form = $sale_id === null ? null : $this->editor()->form($sale_id);
+        $form = $sale_id === null || !$this->may_open_sale($sale_id) ? null : $this->editor()->form($sale_id);
         if ($form === null) {
             http_response_code(404);
             echo rpos_t('rpos_sales_receipt_not_found');
@@ -161,7 +161,7 @@ class Sales extends Trongate
         $this->open_takings();
         $sale_id = $this->url_id();
         $editor = $this->editor();
-        $form = $sale_id === null ? null : $editor->form($sale_id);
+        $form = $sale_id === null || !$this->may_open_sale($sale_id) ? null : $editor->form($sale_id);
         if ($form === null) {
             $this->toast('danger', Lang::line('sales_unsuccessfully_updated'));
             header('HX-Reswap: none');
@@ -702,7 +702,8 @@ class Sales extends Trongate
 
     /**
      * Daily Sales and the Update dialog need reports_sales (RadOSPOS checked it on the list only; its edit and save
-     * answered anyone with the sales module: fixed)
+     * answered anyone with the sales module: fixed). Without "See the whole shop's sales" (#96) the list, its totals,
+     * its payments summary, its export, the Update dialog and Delete / Restore are the person's own sales only.
      */
     private function open_takings(): void
     {
@@ -723,7 +724,7 @@ class Sales extends Trongate
         }
     }
 
-    /** The request's filters (Sales::search) */
+    /** The request's filters (Sales::search); the person's own sales only when they may not see the shop's (#96) */
     private function takings_filters(array $get): array
     {
         return Sales_list::filters(
@@ -735,8 +736,26 @@ class Sales extends Trongate
                 $row = $this->store->rows('sales', ['invoice_number' => $number])[0] ?? null;
 
                 return $row === null ? null : (int) $row['sale_id'];
-            }
+            },
+            $this->own_sales_only()
         );
+    }
+
+    /**
+     * The person whose sales alone Daily Sales shows (#96; owner, 2026-10-25: "they should only be able to see their own
+     * sales at all times"): the signed-in one, unless they may see the whole shop's sales (core/Grants::shop_sales)
+     */
+    private function own_sales_only(): ?int
+    {
+        return Grants::shop_sales($this->db, $this->person_id) ? null : $this->person_id;
+    }
+
+    /** A sale this person may open in Daily Sales' Update dialog: any, or with own_sales_only() one they rang up */
+    private function may_open_sale(int $sale_id): bool
+    {
+        $own = $this->own_sales_only();
+
+        return $own === null || (int) ($this->db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0) === $own;
     }
 
     /** The list (tabular_helper get_sales_manage_table_headers / get_sale_data_row) */
@@ -809,7 +828,14 @@ class Sales extends Trongate
             $ranges[Lang::line($key)] = $range;
         }
 
+        $own = null;
+        if ($filters['employee'] !== null) {
+            $person = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $filters['employee']]) ?? [];
+            $own = trim((string) ($person['first_name'] ?? '') . ' ' . (string) ($person['last_name'] ?? ''));
+        }
+
         return (string) $this->view('manage_toolbar', [
+            'own_name' => $own,
             'filters' => $filters,
             'ranges' => $ranges,
             'date_format' => AppConfig::get('dateformat', 'm/d/Y'),
@@ -928,6 +954,8 @@ class Sales extends Trongate
 
             return;
         }
+        // only the sales this person may see (#96): their own when they may not see the shop's
+        $ids = array_values(array_filter($ids, fn (int $id): bool => $this->may_open_sale($id)));
         $editor = $this->editor();
         try {
             $done = $this->write(fn () => $action === 'delete'

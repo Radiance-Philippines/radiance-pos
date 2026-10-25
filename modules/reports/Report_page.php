@@ -32,8 +32,11 @@ final class Report_page
      * @param object $db modules/db Db
      * @param array{db?: string, binary?: string, timeout?: int, snapshots?: string, now?: string} $engine tests: the
      *   engine's database and binary, the snapshot folder, the time
+     * @param int|null $own #96: the person (the signed-in one) whose sales alone this report may show, when they may not
+     *   see the whole shop's sales (core/Grants::shop_sales): the employee report is theirs, its list holds only them, an
+     *   address naming anyone else is refused (403), and a report of the shop's sales is refused; null: no limit
      */
-    public function __construct(private string $report, private object $db, private int $person_id, private array $engine = [])
+    public function __construct(private string $report, private object $db, private int $person_id, private array $engine = [], private ?int $own = null)
     {
         $def = Report_catalog::get($report);
         if ($def === null) {
@@ -121,10 +124,11 @@ final class Report_page
         }
         $sql = match ($entity) {
             'customer' => 'SELECT p.person_id, p.first_name, p.last_name, c.company_name FROM {customers} c JOIN {people} p ON p.person_id = c.person_id WHERE c.deleted = 0 ORDER BY p.last_name, p.person_id',
-            'employee' => 'SELECT p.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0 ORDER BY p.last_name, p.person_id',
+            'employee' => 'SELECT p.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0'
+                . ($this->own !== null ? ' AND e.person_id = :own' : '') . ' ORDER BY p.last_name, p.person_id',
             default => 'SELECT p.person_id, p.first_name, p.last_name, s.company_name FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.category = 0 AND s.deleted = 0 ORDER BY s.company_name, p.person_id',
         };
-        foreach ($this->db->select($sql) as $row) {
+        foreach ($this->db->select($sql, $entity === 'employee' && $this->own !== null ? ['own' => $this->own] : []) as $row) {
             $out[(string) $row['person_id']] = self::entity_name($entity, $row);
         }
 
@@ -165,6 +169,13 @@ final class Report_page
         $checked = Report_filters::values($this->kind, $segments, $this->defaults(), $this->options(), $this->date_and_time());
         if ($checked['error'] !== null) {
             throw new Report_refusal(Lang::line($checked['error']), $checked['error'] === 'rpos_reports_location_refused' ? 403 : 400);
+        }
+        // #96: only their own sales (Reports refuses the shop's reports before this; here again, whoever builds the page)
+        if ($this->own !== null) {
+            $scope = Report_catalog::sales_scope($this->report);
+            if ($scope === 'shop' || ($scope === 'own' && $checked['values']['entity'] !== (string) $this->own)) {
+                throw new Report_refusal(Lang::line('rpos_reports_own_sales_only'), 403);
+            }
         }
 
         return $checked['values'];
@@ -385,6 +396,11 @@ final class Report_page
     {
         $snapshot = $this->snapshots()->load($token, $this->person_id);
         if ($snapshot === null || ($snapshot['_meta']['report'] ?? '') !== $this->report) {
+            return null;
+        }
+        // #96: a snapshot made before the person was limited to their own sales (of someone else's) is not used
+        if ($this->own !== null && (Report_catalog::sales_scope($this->report) === 'shop'
+            || (Report_catalog::sales_scope($this->report) === 'own' && (string) ($snapshot['_meta']['values']['entity'] ?? '') !== (string) $this->own))) {
             return null;
         }
         $snapshot['_token'] = (string) $token;

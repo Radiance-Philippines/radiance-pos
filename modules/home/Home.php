@@ -14,7 +14,8 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
  *   GET  home                       the home page: "Today" (owner, 2026-10-24: My sales today, notices, low stock,
  *                                   expiring soon, Radiance news), and on phones first a tile for every module the
  *                                   employee may open (the menu hides behind ☰ there)
- *   GET  home/panel/<name>          one "Today" panel, loaded by the page (today, notices, low_stock, expiring, news)
+ *   GET  home/panel/<name>          one "Today" panel, loaded by the page (today, my_week, shop_today, sales_week,
+ *                                   notices, low_stock, expiring, top_items, news: Home_dashboard::panels)
  *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
  *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
@@ -82,6 +83,17 @@ class Home extends Trongate
             $remittance = new Home_remittance($this->db());
             $data['branches'] = $remittance->branches($this->person_id, $today, $today, (int) \Radiance\AppConfig::get('currency_decimals', '2'));
             $data['sales'] = count(array_unique(array_column($remittance->sales($this->person_id, $today, $today), 'sale_id')));
+        } elseif ($name === 'my_week') {
+            // their own week (#96), each day as "My sales today" counts it; the link opens their own sales report
+            // (Reports > My sales) when they may open it
+            $data['days'] = Home_dashboard::my_week(new Home_remittance($this->db()), $this->person_id, $today, (int) \Radiance\AppConfig::get('currency_decimals', '2'));
+            $data['report_url'] = null;
+            $db = $this->db();
+            if (\Radiance\Grants::has_module($db, $this->person_id, 'reports')
+                && (\Radiance\Grants::has($db, $this->person_id, 'reports_sales') || \Radiance\Grants::has($db, $this->person_id, 'reports_employees'))) {
+                $data['report_url'] = rpos_url(\Report_filters::path('specific_employee', 'specific',
+                    ['start' => Home_dashboard::first_day($today), 'end' => $today, 'entity' => (string) $this->person_id, 'type' => 'complete', 'discount_type' => '0']));
+            }
         } elseif ($name === 'notices') {
             $store = new Notice_store($this->db());
             $data['notices'] = $store->board($this->person_id, '', '', 0, 3);

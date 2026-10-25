@@ -8,6 +8,34 @@ namespace Radiance;
 final class Grants
 {
     /**
+     * "See the whole shop's sales" (#96; owner, 2026-10-25: "they should only be able to see their own sales at all
+     * times"): a Radiance permission of the Reports module (migrations/0012), next to Reports > Transactions in
+     * Employees > Permissions. Its module is Reports, not Sales: everyone it was given to already holds a Reports grant,
+     * so it opens no module for anyone (has_module), and its name starts with "reports_", so OSPOS's own name-prefix
+     * module check (has_module_grant: LIKE 'sales%') never takes it for a Sales grant either.
+     */
+    public const SHOP_SALES = 'reports_sales_all';
+
+    /** The super user (OSPOS person 1: "super"): sees every sale, whatever their grants */
+    public const SUPER_USER_ID = 1;
+
+    /**
+     * Whether a person sees the whole shop's sales (#96): the super user always, anyone else with SHOP_SALES. Everyone
+     * else sees only the sales they rang up themselves (sales.employee_id): on Home, in Daily Sales, the reports, the BIR
+     * forms and a co-worker's card.
+     */
+    public static function shop_sales(object $db, int $person_id): bool
+    {
+        return $person_id === self::SUPER_USER_ID || self::has($db, $person_id, self::SHOP_SALES);
+    }
+
+    /** Whether $viewer sees $person's sales figures (#96: a co-worker's card): their own always, another's with shop_sales */
+    public static function sees_sales_of(object $db, int $viewer, int $person): bool
+    {
+        return $viewer === $person || self::shop_sales($db, $viewer);
+    }
+
+    /**
      * The modules on a menu (Module::get_allowed_home_modules / _office_modules): granted to the person on that
      * menu group or on both, sort != 0, in sort order.
      * @return array<int, array{module_id: string, name_lang_key: string, desc_lang_key: string, sort: int}>

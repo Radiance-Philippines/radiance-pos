@@ -13,6 +13,9 @@ $lang["rpos_reports_bad_date"] = "The report's dates are not valid dates.";
 $lang["rpos_reports_bad_input"] = "The report's address is not valid.";
 $lang["rpos_reports_location_refused"] = "You do not have access to this stock location.";
 $lang["rpos_reports_unknown"] = "There is no such report.";
+$lang["rpos_reports_own_sales_only"] = "You see only the sales you rang up yourself. This one shows the whole shop's sales: it needs the permission See the whole shop's sales.";
+$lang["rpos_reports_my_sales"] = "My sales";
+$lang["rpos_reports_own_sales_note"] = "You see only the sales you rang up yourself. The reports of the whole shop's sales need the permission See the whole shop's sales.";
 $lang["rpos_reports_rating_subtitle"] = "Week from %1 to %2 Ratings";
 // the graphical reports' dashboards (owner, 2026-10-25: "pls upgrade the graphical dashboards", "not just donut", "all graphical reports."; modules/reports/Report_dashboard.php)
 $lang["rpos_reports_chart_none"] = "Nothing was sold in this range.";

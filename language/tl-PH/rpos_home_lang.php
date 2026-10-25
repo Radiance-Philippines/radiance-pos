@@ -48,6 +48,9 @@ $lang["rpos_home_top_none"] = "Walang naibentang item sa huling 7 araw.";
 $lang["rpos_home_sold"] = "%1 naibenta";
 $lang["rpos_home_shop_today"] = "Benta ng tindahan ngayong araw";
 $lang["rpos_home_shop_no_sales"] = "Wala pang benta ang tindahan ngayong araw.";
+// the own week of a person who sees only their own sales (#96)
+$lang["rpos_home_my_week"] = "Benta ko, huling 7 araw";
+$lang["rpos_home_my_week_none"] = "Wala kang benta sa huling 7 araw.";
 
 // the notice board's inventory, SRP and receiving cards (owner, 2026-10-24, #61)
 $lang["rpos_home_notice_before"] = "Dati";

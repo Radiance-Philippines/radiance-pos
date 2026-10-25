@@ -3,7 +3,8 @@
  * Home (owner, 2026-10-24: "the menu and home page is redundant ... Remittance?? announcement? Radiance news???" ->
  * "ok i want that", then "add some charts. and maximize width." and "make sure that this dashboard is permission
  * aware."): "Today", across the whole width: the person's own sales today, the shop's sales of the last 7 days and the
- * best sellers (charts), their notices, low stock and what expires soon, and Radiance's news; each panel only with
+ * best sellers (charts), their notices, low stock and what expires soon, and Radiance's news; a person who sees only
+ * their own sales (#96) has their own last 7 days in place of the shop's, and no best sellers; each panel only with
  * the grant of the screen it summarises (Home::panels). Each panel loads by itself (Home::panel) behind a skeleton, so
  * the page shows at once. The module tiles (RadOSPOS views/home/home.php: icon + name, the description as tooltip)
  * stay for phones only, where the menu hides behind ☰; on a wider screen the menu bar already has them.
@@ -15,6 +16,7 @@ $rpos_titles = [
     'today' => rpos_t('rpos_home_my_sales'),
     'shop_today' => rpos_t('rpos_home_shop_today'),
     'sales_week' => rpos_t('rpos_home_sales_week'),
+    'my_week' => rpos_t('rpos_home_my_week'),
     'notices' => rpos_t('rpos_home_notices'),
     'low_stock' => rpos_t('rpos_home_low_stock'),
     'expiring' => rpos_t('rpos_home_expiring'),
@@ -46,7 +48,7 @@ $rpos_titles = [
     ?>
     <section class="rpos-home-panel rpos-home-panel-<?php echo $rpos_panel; ?>" style="<?php echo trim($rpos_place); ?>" hx-get="<?php echo rpos_e(rpos_url('home/panel/' . $rpos_panel)); ?>" hx-trigger="load" hx-swap="innerHTML" aria-busy="true">
         <h2 class="rpos-home-panel-title"><?php echo $rpos_titles[$rpos_panel]; ?></h2>
-        <?php if ($rpos_panel === 'sales_week') : ?>
+        <?php if ($rpos_panel === 'sales_week' || $rpos_panel === 'my_week') : ?>
         <div class="rpos-home-panel-skeleton" aria-hidden="true">
             <span class="rpos-skeleton-bar" style="width: 34%"></span>
             <span class="rpos-home-columns-skeleton">

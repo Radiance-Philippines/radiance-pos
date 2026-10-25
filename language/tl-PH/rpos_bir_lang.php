@@ -235,6 +235,7 @@ $lang["rpos_bir_remark_worked_out"] = "kinuwenta, buong shop";
 $lang["rpos_bir_note_z_machine"] = "Ang Z-Reading mula sa huling Z ng machine, ayon sa sarili nitong mga counter. Isara ang araw para itago ito gaya ng pagka-print: tataas ang Z-counter, at sa susunod na Z na ang mga benta pagkatapos nito.";
 $lang["rpos_bir_note_cashup_machines"] = "Higit sa isa ang machine ng shop at hindi bawat machine ang cash-up, kaya — ang mga linya ng drawer.";
 $lang["rpos_bir_note_x_machine"] = "Isang X-Reading para sa bawat kahera na nagbenta sa machine na ito sa araw na ito; ang void ay nasa nag-void nito.";
+$lang["rpos_bir_note_x_own"] = "Ang sarili mong X-Reading lang: kailangan ang permission na Makita ang benta ng buong tindahan para sa X-Reading ng ibang kahera.";
 $lang["rpos_bir_note_z_printed"] = "Unang na-print ang Z-Reading na ito noong %s: REPRINT na ang nakalagay sa bawat print ngayon.";
 $lang["rpos_bir_note_z_not_printed"] = "Hindi pa na-print ang Z-Reading na ito.";
 $lang["rpos_bir_z_since_last"] = "Mula sa huling Z-Reading";

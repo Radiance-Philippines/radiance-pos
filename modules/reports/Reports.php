@@ -38,7 +38,10 @@ use Radiance\Lang;
  *   POST reports/close_z                            "Close the day" on a machine's Z-Reading (reports_sales + cashups)
  *
  * Grants as RadOSPOS: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
- * report's stock location list holds the person's own locations and a URL naming another one is refused. The
+ * report's stock location list holds the person's own locations and a URL naming another one is refused. A person
+ * without "See the whole shop's sales" (#96, core/Grants::shop_sales) sees only their own sales: the reports of the
+ * shop's sales and the BIR forms of them are neither listed nor opened (403, saying why), "My sales" (the employee
+ * report, Report_catalog::may_open) and the X-Reading are theirs only, and closing a Z-Reading needs the shop's. The
  * engine runs with 2 threads and its roll-ups (core/Reports.php's defaults). Every failure is a page that says what
  * happened, never a blank one: the engine missing or exec() disabled (Reports::run throws), a report too large for
  * the host's memory, a wrong URL.
@@ -55,10 +58,30 @@ class Reports extends Trongate
     public function index(): void
     {
         $this->open();
-        $grants = array_map(static fn (array $r): string => (string) $r['permission_id'],
-            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
+        $grants = $this->grants();
+        $shop = Grants::shop_sales($this->db, $this->person_id);
         $line = static fn (string $key): string => ($text = Lang::line($key)) === $key ? '' : $text;
-        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => Report_catalog::listing($grants, $line), 'bir' => Bir_catalog::listing($grants)]);
+        $groups = Report_catalog::listing($grants, $line, $shop);
+        $bir = Bir_catalog::listing($grants, $shop);
+        // #96: say why, when their grants would open more of the shop's sales than they see
+        $own_only = !$shop && ($groups !== Report_catalog::listing($grants, $line) || $bir !== Bir_catalog::listing($grants));
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => $groups, 'bir' => $bir, 'own_only' => $own_only]);
+    }
+
+    /** @return list<string> the signed-in person's permission ids, in the order the Reports page lists them */
+    private function grants(): array
+    {
+        return array_map(static fn (array $r): string => (string) $r['permission_id'],
+            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
+    }
+
+    /**
+     * #96: the person whose sales alone a report or BIR form may show: the signed-in one when they may not see the whole
+     * shop's sales (core/Grants::shop_sales), else null
+     */
+    private function own_sales_only(): ?int
+    {
+        return Grants::shop_sales($this->db, $this->person_id) ? null : $this->person_id;
     }
 
     /** GET reports/bir/<form>: a BIR form's screen, its print view (&format=print) or its CSV file (&format=csv) */
@@ -72,6 +95,10 @@ class Reports extends Trongate
         }
         if (!Grants::has($this->db, $this->person_id, $def['perm'])) {
             $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $def['perm'] . ')');
+        }
+        // #96: a form of the shop's sales needs "See the whole shop's sales"; without it only the X-Reading, their own
+        if (!Bir_catalog::may_open($page, $this->grants(), $this->own_sales_only() === null)) {
+            $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
         }
         $config = [];
         foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {
@@ -118,7 +145,10 @@ class Reports extends Trongate
             'locations' => $def['locations'] !== null ? $this->person_locations($def['locations']) : [],
             'machines' => (new Bir_machines($this->db))->all(true),
             'device' => $device !== null ? (int) $device['machine_id'] : null,
-            'can_close' => Grants::has($this->db, $this->person_id, 'cashups'),
+            // closing the day is the shop's Z-Reading: with the cash-up grant and the shop's sales (#96)
+            'can_close' => Grants::has($this->db, $this->person_id, 'cashups') && $this->own_sales_only() === null,
+            // #96: the X-Reading of this cashier only, for a person who may not see the whole shop's sales
+            'employee' => $this->own_sales_only(),
         ]);
     }
 
@@ -140,6 +170,10 @@ class Reports extends Trongate
             if (!Grants::has($this->db, $this->person_id, $grant)) {
                 $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $grant . ')');
             }
+        }
+        // the Z-Reading is the shop's day (#96): closing it needs "See the whole shop's sales" too
+        if ($this->own_sales_only() !== null) {
+            $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
         }
         $config = [];
         foreach ($this->db->select('SELECT `key`, `value` FROM {app_config}') as $row) {
@@ -305,11 +339,16 @@ class Reports extends Trongate
         if ($permission === null) {
             $this->refuse(404, Lang::line('rpos_reports_unknown'));
         }
-        if (!Grants::has($this->db, $this->person_id, $permission)) {
+        $own = $this->own_sales_only();
+        if (!Report_catalog::may_open($report, $this->grants(), $own === null)) {
+            // #96: a report of the shop's sales, for a person who sees only their own
+            if ($own !== null && Report_catalog::sales_scope($report) === 'shop' && Grants::has($this->db, $this->person_id, $permission)) {
+                $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
+            }
             $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $permission . ')');
         }
 
-        return new Report_page($report, $this->db, $this->person_id);
+        return new Report_page($report, $this->db, $this->person_id, [], $own);
     }
 
     /**
@@ -349,13 +388,14 @@ class Reports extends Trongate
         $this->templates->radiance(['title' => $title, 'view_module' => 'reports', 'view_file' => 'shell', 'html' => $html]);
     }
 
-    private function refuse(int $code, string $message): never
+    /** $back: the way back to the Reports page (#96: a person who sees only their own sales has theirs there) */
+    private function refuse(int $code, string $message, bool $back = false): never
     {
         http_response_code($code);
         if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
             $this->htmx_refusal($message);
         }
-        $this->page('refused', ['title' => Lang::line('module_reports'), 'message' => $message]);
+        $this->page('refused', ['title' => Lang::line('module_reports'), 'message' => $message, 'back' => $back]);
         exit;
     }
 

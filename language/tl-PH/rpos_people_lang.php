@@ -12,4 +12,6 @@ $lang["rpos_people_no_edit_super"] = "Wala kang pahintulot na baguhin ang tauhan
 $lang["rpos_people_login_locked"] = "May mga permission ang tauhang ito na wala sa iyo, kaya ang super user lang ang pwedeng magpalit ng username o password niya.";
 $lang["rpos_people_grant_not_held"] = "Hindi mo pwedeng ibigay ang permission na wala sa iyo.";
 $lang["rpos_people_not_held_note"] = "Ang mga kupas na box ay mga permission na wala sa iyo: pwede mong tanggalin, pero hindi mo pwedeng ibigay.";
+$lang["rpos_people_grant_shop_sales"] = "Makita ang benta ng buong tindahan";
+$lang["rpos_people_grant_shop_sales_help"] = "Kung wala ito, ang sariling benta lang niya ang makikita niya: sa Home, sa Arawang benta, sa Mga report at sa X-Reading ng BIR. Ibigay ito sa mga tumitingin ng benta ng buong tindahan.";
 $lang["rpos_people_password_too_long"] = "Hanggang %s na character lang ang password.";
