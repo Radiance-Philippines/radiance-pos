@@ -175,7 +175,10 @@ final class Report_charts
         $hits = '';
         $labels = '';
         foreach ($points as $i => $p) {
-            $hits .= '<li data-rpos-tip="' . rpos_e($p['tip']) . '"></li>';
+            // the first and last point sit on the plot's edges: their cells are half a step, so no cell reaches past
+            // the plot (owner, 2026-10-25, a page that scrolled sideways: "ma yextra space sa kanan??")
+            $at = $n > 1 && $i === 0 ? ' style="--at: 0%"' : ($n > 1 && $i === $n - 1 ? ' style="--at: 100%"' : '');
+            $hits .= '<li data-rpos-tip="' . rpos_e($p['tip']) . '"' . $at . '></li>';
             $show = $i % $every === 0 || $i === $n - 1;
             $labels .= '<span style="--x: ' . self::num($x($i) / $w * 100) . '%">' . ($show ? rpos_e($p['label']) . (isset($p['sub']) ? '<small>' . rpos_e($p['sub']) . '</small>' : '') : '') . '</span>';
         }
@@ -188,7 +191,7 @@ final class Report_charts
             . '<path class="rpos-rc-area rpos-rc-s1" d="' . $area . '"></path>'
             . '<path class="rpos-rc-line rpos-rc-s1" d="' . $line('a') . '"></path>'
             . '<path class="rpos-rc-line rpos-rc-s3" d="' . $line('b') . '"></path></svg>' . $dots
-            . '<ol class="rpos-rc-hits" style="--n: ' . $n . '">' . $hits . '</ol></div></div>'
+            . '<ol class="rpos-rc-hits" style="grid-template-columns: ' . ($n === 1 ? '1fr' : '1fr' . ($n > 2 ? ' repeat(' . ($n - 2) . ', 2fr)' : '') . ' 1fr') . '">' . $hits . '</ol></div></div>'
             . '<div class="rpos-rc-trend-labels" aria-hidden="true">' . $labels . '</div></div>';
     }
 
