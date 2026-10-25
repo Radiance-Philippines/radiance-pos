@@ -624,7 +624,10 @@ final class Report_page
         // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant"; RadOSPOS report_has_date_filter)
         $paper_only = in_array('dates', Report_filters::visible($this->kind), true) ? ' radiance-print-only' : '';
 
-        return '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+        // the way back to the Reports page above every report's title, as the BIR forms have it (owner, 2026-10-25:
+        // "pls add back to report to all reports."; #88); not on paper
+        return '<p class="rpos-report-back print_hide phone:tw-px-[15px]"><a href="' . rpos_e(rpos_url('reports')) . '"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> ' . rpos_t('module_reports') . '</a></p>'
+            . '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
             . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight' . $paper_only . '">' . rpos_e($this->subtitle($values)) . '</div>';
     }
 

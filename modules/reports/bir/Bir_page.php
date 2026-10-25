@@ -271,7 +271,9 @@ final class Bir_page
             $actions .= '<a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in, ['format' => 'csv'])) . '" data-rpos-bir-csv><span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span> ' . rpos_t('rpos_bir_csv') . '</a>';
         }
 
-        return $html . ($actions !== '' ? '<div class="rpos-bir-actions print_hide">' . $actions . '</div>' : '');
+        // one row: the inputs on the left, Print and CSV on the right (owner, 2026-10-25: "move the print button at the
+        // right."); stacked on phones
+        return '<div class="rpos-bir-toolbar">' . $html . ($actions !== '' ? '<div class="rpos-bir-actions print_hide">' . $actions . '</div>' : '') . '</div>';
     }
 
     private function select(string $name, string $id, array $options, string $selected): string
@@ -1310,9 +1312,9 @@ final class Bir_page
             . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-bir.css') . '">'
             . '<style>@page { size: A4 ' . ($landscape ? 'landscape' : 'portrait') . '; margin: 10mm; }</style>'
             . '</head><body class="rpos-bir-print' . ($landscape ? ' rpos-bir-print-wide' : '') . '" data-rpos-bir-print="' . rpos_e($this->page) . '">'
-            . '<div class="rpos-bir-print-bar print_hide"><button type="button" class="tw-btn tw-btn-primary tw-btn-sm" onclick="window.print()">'
-            . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button>'
-            . '<a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_t('rpos_bir_back') . '</a></div>'
+            . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_t('rpos_bir_back') . '</a>'
+            . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="window.print()">'
+            . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button></div>'
             . '<main class="rpos-bir-paper">' . $body . '</main></body></html>';
     }
 

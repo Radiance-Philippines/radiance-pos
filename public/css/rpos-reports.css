@@ -7,8 +7,17 @@
  *    stay under it (d0a62a3), its head sticky at the top of the box; on phones the page scrolls and a copy of the head
  *    stays under the menu (9e81b5e); reports keep their tables on phones (C-092), scrolling sideways in their box;
  * 3. a row's lines (bootstrap-table's detail view) and the + / - button;
- * 4. the chart box, the failure message, the print view.
+ * 4. the chart box, the failure message, the print view;
+ * 0. above them all, the way back to the Reports page (as the BIR forms', public/css/rpos-bir.css; #88).
  */
+
+/* ------------------------------------------------------------------ 0. back to Reports */
+#ospos .rpos-report-back { margin: 4px 0 8px; font-size: 13px; }
+#ospos .rpos-report-back a { color: var(--r-muted); text-decoration: none; }
+#ospos .rpos-report-back a:hover, #ospos .rpos-report-back a:focus-visible { color: var(--r-brand); }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-report-back a { display: inline-flex; align-items: center; min-height: 44px; }
+}
 
 /* ------------------------------------------------------------------ 1. the inputs */
 #ospos .radiance-report-filter > .rpos-daterange { display: flex; align-items: center; }

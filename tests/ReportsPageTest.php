@@ -150,7 +150,7 @@ final class ReportsPageTest extends TestCase
         }
         \Radiance\AppConfig::set_all(self::config());
         \Radiance\Lang::use('en-US');
-        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports'] as $file) {
+        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports', 'module'] as $file) {
             \Radiance\Lang::load($file);
         }
         $_GET = [];
@@ -186,6 +186,8 @@ final class ReportsPageTest extends TestCase
     {
         $html = $this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">Transactions Summary Report</div>', $html);
+        // #88: the way back to the Reports page, right above the title, not on paper
+        $this->assertMatchesRegularExpression('#<p class="rpos-report-back print_hide[^"]*"><a href="[^"]*/reports"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> Reports</a></p><div id="page_title"#', $html);
         $this->assertStringContainsString('>03/01/2025 - 03/02/2025</div>', $html);
         // the inputs: the date range, the sale types, the person's two locations, All first then reversed
         $this->assertStringContainsString('<label for="daterangepicker">Date Range</label>', $html);
@@ -236,6 +238,7 @@ final class ReportsPageTest extends TestCase
         // first, then its charts drawn on the server, and the same report as a table a link away; no Chartist
         $html = $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('id="chart_report_summary"', $html);
+        $this->assertStringContainsString('class="rpos-report-back print_hide', $html);
         $this->assertLessThan(strpos($html, 'data-rpos-report-dashboard'), strpos($html, 'id="chart_report_summary"'), 'the totals above the charts');
         foreach (['Sales and profit', 'Transactions', 'Average sale', 'Average by day of the week', 'Best days'] as $title) {
             $this->assertStringContainsString('<h3>' . $title . '</h3>', $html);
@@ -271,6 +274,7 @@ final class ReportsPageTest extends TestCase
         $missing = $this->page('summary_sales', 1, ['binary' => self::$dir . '/no-engine'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('This report could not be made. The report engine is not installed (bin/rpos-report).', $missing);
         $this->assertStringContainsString('Transactions Summary Report', $missing);
+        $this->assertStringContainsString('class="rpos-report-back print_hide', $missing, 'a failed report has the way back too');
         touch(self::$dir . '/not-a-folder');
         $cache = $this->page('summary_sales', 1, ['snapshots' => self::$dir . '/not-a-folder/reports'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('This report could not be made. radiance-pos reports: cannot make the report cache folder', $cache);

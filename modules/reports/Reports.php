@@ -276,7 +276,7 @@ class Reports extends Trongate
     {
         $this->db = new Db();
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
-        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports', 'rpos_config', 'rpos_bir'] as $file) {
+        foreach (['reports', 'sales', 'receivings', 'common', 'bootstrap_tables', 'datepicker', 'rpos_table', 'radiance', 'error', 'rpos_reports', 'rpos_config', 'rpos_bir', 'module'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'reports')) {
