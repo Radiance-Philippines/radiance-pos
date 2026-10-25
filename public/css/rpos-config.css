@@ -121,6 +121,8 @@
 	#ospos .rpos-machines-list { grid-template-columns: 1fr; }
 	#ospos .rpos-machine-actions .tw-btn, #ospos .rpos-machines-add .tw-btn { min-height: 44px; display: inline-flex; align-items: center; }
 	#ospos .rpos-machine-actions .tw-btn { flex: 1 1 auto; justify-content: center; }
+}
+
 /* ---------------------------------------------------------------- sections (#89, #90: Buwis and Wika at rehiyon)
    a tab in sections (Form::section, views/sections): a title, a line on what it is, the rows; Advanced is a closed
    <details>. Every field has its plain-words line under it (.rpos-help) and, where choices exist, "What each choice
@@ -196,6 +198,8 @@
 	#ospos .rpos-config .rpos-shown-link { display: inline-flex; align-items: center; }
 	#ospos .rpos-config .rpos-check-go { display: flex; align-items: center; width: max-content; max-width: 100%; }
 	#ospos .rpos-config .rpos-section { padding-top: 14px; }
+}
+
 /* Settings > General > Cash count (#94), also the new-shop setup wizard's block (modules/cashups/views/settings_section.php) */
 #ospos .rpos-config-cash { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
 #ospos .rpos-config-cash-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }

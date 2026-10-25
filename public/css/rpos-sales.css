@@ -245,6 +245,8 @@ input#amount_tendered:disabled { display: none; }
 #ospos .rpos-register-machine-notice a { font-weight: 600; text-decoration: underline; }
 @media screen and (max-width: 767px) {
     #ospos .rpos-register-machine { margin: 0 8px 6px; }
+}
+
 /* ---------------------------------------------------------------- "Open the cash count first" (#94, views/cash_open.php) */
 #ospos .rpos-cash-open { display: flex; justify-content: center; padding: 24px 12px 40px; }
 #ospos .rpos-cash-open-card { box-sizing: border-box; width: 100%; max-width: 460px; padding: 26px 26px 20px; text-align: left; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-lg); }
