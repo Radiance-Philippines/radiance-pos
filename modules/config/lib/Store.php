@@ -400,6 +400,18 @@ final class Store
         unset($session['rpos_bir_badge']);
     }
 
+    /**
+     * Which goods the special discounts cover, for the setup check (#99, modules/items Item_coverage::review): the
+     * categories a manager should look at, and whether Solo Parent still covers every item. Read only.
+     * @return array{categories: list<array{category: string, items: int, codes: list<string>}>, sp_everything: bool}
+     */
+    public static function coverage_review(object $db): array
+    {
+        require_once dirname(__DIR__, 2) . '/items/Item_coverage.php';
+
+        return \Item_coverage::review($db);
+    }
+
     /** Tax_lib::get_tax_code_options: '' first, then the codes by name */
     public static function tax_code_options(object $db): array
     {

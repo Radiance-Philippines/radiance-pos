@@ -25,6 +25,7 @@ Plain PHP (`namespace Radiance\Pos`): no framework, no database, no session. Pro
 | `Line`, `Cart` | `Sale_lib` (cart) | lines, add (kits with price / print options, merging a scan), edit (typed fields, amount entry), customer discount, discounts, subtotals, receipt order |
 | `Payment`, `Payments` | `Sale_lib` (payments) | payments by type, cash adjustment, the `cash_rounding` / `cash_mode` flags |
 | `Totals` | `Sale_lib::get_totals / get_total / get_amount_due` | subtotal, taxes, total half up to the currency, cash total, amount due / change, cover threshold |
+| `Coverage` | Radiance's own (#99) | which goods each special-discount code covers: an item's own mark, else its category's, else covered; the register gives the code's discount and VAT exemption only on covered lines, a sale with an uncovered line keeps how each item was rung |
 | `Register` | `Sales` controller | the cashier's actions; gift cards, reward points, complete (receipt, invoice, quote, work order), suspend / resume, cancel, delete, reprint; returns the page as a view model |
 | `SaveRows` | `Sale::save` and friends | the rows a sale writes: sales, sales_items, sales_items_taxes, sales_taxes, sales_payments, inventory, item_quantities, giftcards, customers.points, sales_reward_points (all or nothing) |
 | `Numbering` | `Token_lib`, `models/tokens` | invoice / quote / work order numbers: `{CO} {ISEQ} {QSEQ} {WSEQ} {YCO} {QCO} {SCO} {CU}`, widths, `%` date codes |

@@ -282,3 +282,11 @@ input#amount_tendered:disabled { display: none; }
     #ospos .rpos-cash-open-card { padding: 20px 16px 16px; border-radius: var(--r-radius-lg); }
     #ospos .rpos-cash-open-title { font-size: 20px; }
 }
+
+/* #99: on a special-discount sale, each cart line says whether its code covers it, or why not; under the subtotal how
+   many lines it covers */
+#ospos .rpos-special { display: inline-flex; align-items: baseline; gap: 4px; margin-top: 3px; padding: 1px 7px; font-size: 12px; font-weight: 600; line-height: 1.4; border-radius: 999px; }
+#ospos .rpos-special .glyphicon { font-size: 9px; top: 0; }
+#ospos .rpos-special-on { color: var(--r-success-ink, #065f46); background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); }
+#ospos .rpos-special-off { color: var(--r-warning-ink, #92400e); background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); font-weight: 500; border-radius: var(--r-radius, 8px); }
+#ospos .rpos-special-summary { padding: 4px 6px; font-size: 12px; line-height: 1.4; color: var(--r-warning-ink, #92400e); background: var(--r-warning-wash, #fffbeb); border-radius: var(--r-radius-sm, 6px); text-align: left; }

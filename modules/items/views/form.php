@@ -140,6 +140,8 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
             <?php endforeach; ?>
         <?php endif; ?>
 
+        <?= $coverage_html ?? '' /* which special discounts cover it (#99, views/coverage.php) */ ?>
+
         <?php if ($include_hsn) : ?>
         <?= $text('hsn_code', $L('items_hsn_code'), $v('hsn_code')) ?>
         <?php endif; ?>

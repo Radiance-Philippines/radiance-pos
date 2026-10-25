@@ -96,4 +96,22 @@ interface Store
      * the ID on the customer, inside the sale's own transaction; a value the file refuses throws StoreError
      */
     public function save_discount_buyer(int $sale_id, int $customer_id, array $buyer, string $now): void;
+
+    // ---- radiance-pos's own: which goods the special discounts cover (migrations/0015, Coverage) ----
+
+    /**
+     * Whether $code's discount covers the item: its own mark (rpos_item_coverage), else its category's
+     * (rpos_category_coverage), else covered (the default: no mark). ['covered' => bool, 'source' => Coverage::FROM_*,
+     * 'category' => the item's category]
+     */
+    public function discount_coverage(int $item_id, string $code): array;
+
+    /**
+     * How a saved sale's items were rung (rpos_sale_coverage): item_id => ['code' => ..., 'covered' => bool,
+     * 'vat_exempt' => bool]; [] when the sale keeps none (every line was covered)
+     */
+    public function sale_coverage(int $sale_id): array;
+
+    /** Keeps a sale's $rows (sale_coverage()'s shape) in its own transaction, in place of what it kept before ([] none) */
+    public function save_sale_coverage(int $sale_id, array $rows): void;
 }

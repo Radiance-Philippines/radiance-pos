@@ -320,6 +320,57 @@ final class MemoryStore implements Store
         }
     }
 
+    // ---- which goods the special discounts cover (migrations/0015): kept with the tables, like the buyers ----
+
+    /** A category's mark for $code (the tests' Items > Categories); null takes it away (covered again) */
+    public function mark_category(string $category, string $code, ?bool $covered): void
+    {
+        $key = mb_strtolower(Coverage::category($category));
+        if ($covered === null) {
+            unset($this->tables['rpos_category_coverage'][$key][$code]);
+        } else {
+            $this->tables['rpos_category_coverage'][$key][$code] = $covered;
+        }
+    }
+
+    /** An item's own mark for $code (the tests' item form); null: the item follows its category again */
+    public function mark_item(int $item_id, string $code, ?bool $covered): void
+    {
+        if ($covered === null) {
+            unset($this->tables['rpos_item_coverage'][$item_id][$code]);
+        } else {
+            $this->tables['rpos_item_coverage'][$item_id][$code] = $covered;
+        }
+    }
+
+    public function discount_coverage(int $item_id, string $code): array
+    {
+        $item = $this->item($item_id);
+        $category = Coverage::category($item['category'] ?? '');
+        $resolved = Coverage::resolve(
+            $this->tables['rpos_item_coverage'][$item_id][$code] ?? null,
+            $this->tables['rpos_category_coverage'][mb_strtolower($category)][$code] ?? null
+        );
+
+        return $resolved + ['category' => $category];
+    }
+
+    public function sale_coverage(int $sale_id): array
+    {
+        return $this->tables['rpos_sale_coverage'][$sale_id] ?? [];
+    }
+
+    public function save_sale_coverage(int $sale_id, array $rows): void
+    {
+        unset($this->tables['rpos_sale_coverage'][$sale_id]);
+        foreach ($rows as $item_id => $row) {
+            if (!Coverage::code((string) $row['code'])) {
+                throw new StoreError('radiance-pos: a sale\'s coverage needs one of the special-discount codes');
+            }
+            $this->tables['rpos_sale_coverage'][$sale_id][(int) $item_id] = ['code' => (string) $row['code'], 'covered' => (bool) $row['covered'], 'vat_exempt' => (bool) $row['vat_exempt']];
+        }
+    }
+
     /** Every row of every table, as stored */
     public function dump(): array
     {

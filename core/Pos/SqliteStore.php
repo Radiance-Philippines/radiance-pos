@@ -370,6 +370,73 @@ final class SqliteStore implements Store
         }
     }
 
+    // ---- which goods the special discounts cover (migrations/0015) ----
+
+    /** @var array<int, bool> per connection: the shop file has migration 0015's tables */
+    private static array $coverage_ready = [];
+
+    /**
+     * Whether this shop file has the coverage tables (migration 0015). A file without them (the minutes of a release
+     * before tools/migrate.php runs) has no marks: every item covered, every sale as before.
+     */
+    public static function coverage_ready(object $db): bool
+    {
+        $key = spl_object_id($db->pdo());
+        if (!isset(self::$coverage_ready[$key])) {
+            self::$coverage_ready[$key] = $db->driver() === 'sqlite'
+                && $db->value("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :n", ['n' => trim(\Db::table('rpos_sale_coverage'), '`')]) !== null;
+        }
+
+        return self::$coverage_ready[$key];
+    }
+
+    public function discount_coverage(int $item_id, string $code): array
+    {
+        $category = Coverage::category((string) ($this->db->value('SELECT category FROM {items} WHERE item_id = :id', ['id' => $item_id]) ?? ''));
+        if (!self::coverage_ready($this->db)) {
+            return Coverage::resolve(null, null) + ['category' => $category];
+        }
+        $own = $this->db->value('SELECT covered FROM {rpos_item_coverage} WHERE item_id = :id AND code = :code', ['id' => $item_id, 'code' => $code]);
+        $by_category = $own !== null ? null
+            : $this->db->value('SELECT covered FROM {rpos_category_coverage} WHERE category = :category AND code = :code', ['category' => $category, 'code' => $code]);
+
+        return Coverage::resolve($own === null ? null : (int) $own === 1, $by_category === null ? null : (int) $by_category === 1) + ['category' => $category];
+    }
+
+    public function sale_coverage(int $sale_id): array
+    {
+        if (!self::coverage_ready($this->db)) {
+            return [];
+        }
+        $out = [];
+        foreach ($this->db->select('SELECT item_id, code, covered, vat_exempt FROM {rpos_sale_coverage} WHERE sale_id = :id ORDER BY item_id', ['id' => $sale_id]) as $row) {
+            $out[(int) $row['item_id']] = ['code' => (string) $row['code'], 'covered' => (int) $row['covered'] === 1, 'vat_exempt' => (int) $row['vat_exempt'] === 1];
+        }
+
+        return $out;
+    }
+
+    public function save_sale_coverage(int $sale_id, array $rows): void
+    {
+        if (!self::coverage_ready($this->db)) {
+            if ($rows !== []) {
+                // no marks without the tables, so every line is covered and there is nothing to keep: never reached
+                error_log('radiance-pos: sale ' . $sale_id . ' keeps no coverage: this shop file has no rpos_sale_coverage yet (tools/migrate.php)');
+            }
+
+            return;
+        }
+        $this->guard(function () use ($sale_id, $rows): void {
+            $this->db->exec('DELETE FROM {rpos_sale_coverage} WHERE sale_id = :id', ['id' => $sale_id]);
+            foreach ($rows as $item_id => $row) {
+                $this->db->exec(
+                    'INSERT INTO {rpos_sale_coverage} (sale_id, item_id, code, covered, vat_exempt) VALUES (:sale, :item, :code, :covered, :exempt)',
+                    ['sale' => $sale_id, 'item' => (int) $item_id, 'code' => (string) $row['code'], 'covered' => $row['covered'] ? 1 : 0, 'exempt' => $row['vat_exempt'] ? 1 : 0]
+                );
+            }
+        });
+    }
+
     // ---- helpers ----
 
     /** The kits whose id (as text) or number is this text, in table order */

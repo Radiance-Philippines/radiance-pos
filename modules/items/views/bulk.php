@@ -69,6 +69,7 @@ $choice = static function (string $name, string $label, array $options, string $
             </div>
         </div>
         <?php endforeach; ?>
+        <?= $coverage_html ?? '' /* which special discounts cover them (#99, views/coverage_bulk.php) */ ?>
         <?= $text_field('reorder_level', $L('items_reorder_level'), $values['reorder_level'], 'tw-col-4', '', '15px', ' inputmode="decimal"') ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
             <div class="tw-col-8 rf-host">

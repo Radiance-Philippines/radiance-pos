@@ -5,6 +5,7 @@
  */
 ?>
 <div id="title_bar" class="tw-btn-toolbar print_hide touch:tw-h-auto">
+    <a href="<?= rpos_e(rpos_url('items/categories')) ?>" id="rpos-items-categories" class="tw-btn tw-btn-sm tw-btn-default tw-float-right" title="<?= rpos_t('rpos_items_cover_title') ?>"><span class="glyphicon glyphicon-tags">&nbsp;</span><?= rpos_t('rpos_items_categories') ?></a>
     <?= Table_list::dialog_link(
         rpos_url('items/csv_import'),
         \Radiance\Lang::line('items_import_items_csv'),

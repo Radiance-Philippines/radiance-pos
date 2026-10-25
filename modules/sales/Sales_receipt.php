@@ -96,6 +96,11 @@ final class Sales_receipt
             ];
         }
         $template = AppConfig::get('receipt_template', 'receipt_default');
+        // a sale whose special discount did not cover every line (#99) is printed as it was rung: its own lines' VAT
+        $rung = $this->store->sale_coverage($sale_id);
+        if ($rung !== []) {
+            $page['vat_exempt'] = in_array(true, array_column($rung, 'vat_exempt'), true);
+        }
         $vat_exempt = !empty($page['vat_exempt']) || Sales_print::was_vat_exempt($this->store, $shop, $sale_id, $customer);
         $customer_name = $customer === null ? null : (!empty($customer['company_name']) ? (string) $customer['company_name'] : $customer['first_name'] . ' ' . $customer['last_name']);
         $company_info = implode("\n", [AppConfig::get('address'), AppConfig::get('phone')]);
@@ -134,6 +139,15 @@ final class Sales_receipt
         $buyer = $this->store->discount_buyer($sale_id);
         if ($buyer !== null) {
             $buyer['id_label'] = DiscountBuyer::id_label((string) $buyer['code']);
+        }
+        // #99: such a sale marks the lines its code covered ("[SC]", Sales_print::mark) and says what the discount and
+        // the VAT exemption were on (RR 7-2024 Sec. 6(B)(18): the 20% and the 12% VAT exemption broken down); null for
+        // every other sale, which prints exactly as before
+        $special = null;
+        if ($rung !== [] && isset($page['special']['code'])) {
+            $parts = Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt);
+            $special = ['code' => (string) $page['special']['code'], 'vat_exempt' => !empty($page['vat_exempt']),
+                'exempt_sales' => $display->currency($parts['non_vat']), 'exemption' => $display->currency($parts['vat_exemption'])];
         }
 
         return [
@@ -183,6 +197,7 @@ final class Sales_receipt
             'units' => Sales_print::units($page['lines']),
             'vat_exempt' => $vat_exempt,
             'buyer' => $buyer,
+            'special' => $special,
             'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
             'bir_settings' => $bir_settings,
             // a reprint of a machine's invoice says so, with when (RR 7-2024 Sec. 6(B)(20)): Sales::receipt sets it
