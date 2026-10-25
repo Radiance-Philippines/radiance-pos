@@ -478,7 +478,7 @@ function rpos_seed_day(object $db, int $d, int $days, string $day, array $setup,
  *   SC: days 1, 9, last; PWD: 2, last-2; NAAC: 5; Solo Parent: 6; a line discount (10%, 5%: E-1's Discount: Others):
  *   2, last-2; Withholding Tax: 3, last-1; invoices: 4 (check),
  *   last-3 (card); returns by receipt: 7 (day 5's first sale), last-3 (day 9's SC sale); voids: 8 (the same day),
- *   10 (day 9's last sale, the next morning)
+ *   10 (the day's last sale so far, by the second shift; both before the day's Z)
  */
 function rpos_seed_plan(int $d, int $days, int $shift, Rpos_seed_dice $dice): array
 {
