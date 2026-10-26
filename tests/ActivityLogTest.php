@@ -321,7 +321,7 @@ final class ActivityLogTest extends TestCase
     public function test_the_screen_is_for_managers_and_has_no_way_to_change_a_row(): void
     {
         $controller = (string) file_get_contents(dirname(__DIR__) . '/modules/activity_log/Activity_log.php');
-        $this->assertStringContainsString("Grants::has_module(\$this->db, \$this->person_id, 'config') || \$this->username() === 'super'", $controller);
+        $this->assertStringContainsString("Grants::has_module(\$this->db, \$this->person_id, 'config') || \\Radiance\\Support::is(\$this->db, \$this->person_id)", $controller);
         preg_match_all('/public function ([a-z_]+)\(/', $controller, $m);
         $this->assertSame(['index', 'search', 'print', 'csv'], $m[1], 'read-only: no address saves, changes or removes anything');
         $this->assertStringContainsString("'activity.printed'", $controller);

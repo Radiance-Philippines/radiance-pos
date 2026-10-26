@@ -72,7 +72,7 @@ class Reports extends Trongate
         $own_only = !$shop && ($groups !== Report_catalog::listing($grants, $line) || $bir !== Bir_catalog::listing($grants));
         Lang::load('rpos_activity');
         // the activity log (#97) beside the BIR forms: BIR's checklist asks for its printed copy; the Settings grant or "super"
-        $activity = Grants::has_module($this->db, $this->person_id, 'config') || (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]) === 'super';
+        $activity = Grants::has_module($this->db, $this->person_id, 'config') || \Radiance\Support::is($this->db, $this->person_id);
         $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => $groups, 'bir' => $bir, 'own_only' => $own_only, 'activity_log' => $activity]);
     }
 

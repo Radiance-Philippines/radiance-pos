@@ -94,7 +94,7 @@ class Activity_log extends Trongate
         foreach (['rpos_activity', 'bootstrap_tables', 'datepicker', 'rpos_table', 'common', 'reports'] as $file) {
             Lang::load($file);
         }
-        if (Grants::has_module($this->db, $this->person_id, 'config') || $this->username() === 'super') {
+        if (Grants::has_module($this->db, $this->person_id, 'config') || \Radiance\Support::is($this->db, $this->person_id)) {
             return;
         }
         http_response_code(403);

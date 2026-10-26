@@ -76,12 +76,13 @@ final class NoticesStoreTest extends TestCase
 
     public function testWhoANoticeGoesTo(): void
     {
-        // a location: whoever holds a sales or items permission on it (C-036); deleted employees have no grants
-        $this->assertSame([1, 2, 3, 4], $this->store->recipients_for('MEMO', 1, []));
+        // a location: whoever holds a sales or items permission on it (C-036); deleted employees have no grants; never
+        // Radiance support ("super", person 1: #124, not one of the shop's people)
+        $this->assertSame([2, 3, 4], $this->store->recipients_for('MEMO', 1, []));
         $this->assertSame([2], $this->store->recipients_for('WARNING', 2, []));
         // "All" and SYSTEM: every employee not deleted (Employee::get_all), by last name
-        $this->assertSame([2, 4, 1, 3], $this->store->recipients_for('UPDATE', -1, []));
-        $this->assertSame([2, 4, 1, 3], $this->store->recipients_for('SYSTEM', 1, []));
+        $this->assertSame([2, 4, 3], $this->store->recipients_for('UPDATE', -1, []));
+        $this->assertSame([2, 4, 3], $this->store->recipients_for('SYSTEM', 1, []));
         $this->assertSame([3, 4], $this->store->recipients_for('EMPLOYEE', -2, [3, 4, 3]));
         $this->assertSame([], $this->store->recipients_for('MEMO', 9, []));
         $this->assertSame([1 => 'stock'], $this->store->allowed_locations(3));

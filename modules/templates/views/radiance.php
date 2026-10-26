@@ -154,6 +154,20 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 </div>
             </div>
         </div>
+        <?php if (!empty($rpos_support)) : /* Radiance support's session (#124, core/Support): on every page, in the sticky header */ ?>
+        <style>
+        .rpos-support-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;padding:6px 16px;font-size:14px;line-height:1.35;color:#fff;background:#4338ca;border-bottom:1px solid #3730a3;text-align:center}
+        .rpos-support-bar svg{flex:none;width:18px;height:18px}
+        .rpos-support-bar .rpos-support-who{opacity:.9;overflow-wrap:anywhere}
+        #ospos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
+        @media print{.rpos-support-bar{display:none}}
+        </style>
+        <div class="rpos-support-bar" role="status" data-rpos-support>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
+            <strong><?php echo rpos_t('rpos_support_banner'); ?></strong>
+            <span class="rpos-support-who"><?php echo rpos_e($rpos_support); ?></span>
+        </div>
+        <?php endif; ?>
         </div>
         <script>
         // Sticky header: on a phone only the menu bar stays (the header sticks at minus the top bar's height). The list

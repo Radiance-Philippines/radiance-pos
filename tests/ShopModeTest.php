@@ -8,8 +8,9 @@ use Radiance\ShopMode;
  * A shop's mode from the admin (core/ShopMode; owner, 2026-10-25: maintenance "Full stop, Radiance gets in", ban
  * "Closed, data kept", pay balance "Banner, then lock on a due date" with "number 1 + mop and qr"):
  * - the file the admin writes, and what a broken or missing one means (normal);
- * - maintenance and a ban stop every page and every sign-in but "super";
- * - a balance stops new sign-ins only after its due date, "super" still signs in;
+ * - maintenance and a ban stop every page and every sign-in but Radiance support's ("super", with its pass from the
+ *   admin since #124: never with a password, tests/SupportSsoHttpTest.php has the pass in a closed shop);
+ * - a balance stops new sign-ins only after its due date;
  * - the bar says the amount, the due date and how to pay.
  */
 require_once __DIR__ . '/KillSwitchTest.php';
@@ -75,13 +76,13 @@ final class ShopModeTest extends TestCase
         foreach (['maintenance', 'ban'] as $mode) {
             ShopMode::given(['mode' => $mode]);
             $this->assertSame([Auth::STOPPED, 0], Auth::attempt($db, 'johanna', 'pw'), $mode);
-            $this->assertSame([Auth::OK, 1], Auth::attempt($db, 'super', 'pw'), $mode . ': Radiance gets in');
+            $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, 'super', 'pw'), $mode . ': Radiance gets in with its pass, never a password');
         }
         ShopMode::given(['mode' => 'balance', 'balance' => ['due' => date('Y-m-d', strtotime('+3 days'))]]);
         $this->assertSame([Auth::OK, 4], Auth::attempt($db, 'johanna', 'pw'), 'before the due date: working as usual');
         ShopMode::given(['mode' => 'balance', 'balance' => ['due' => date('Y-m-d', strtotime('-1 day'))]]);
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'johanna', 'pw'), 'past it: OSPOS\'s subscription switch');
-        $this->assertSame([Auth::OK, 1], Auth::attempt($db, 'super', 'pw'));
+        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, 'super', 'pw'));
         ShopMode::given(['mode' => 'normal']);
         $this->assertSame([Auth::OK, 4], Auth::attempt($db, 'johanna', 'pw'));
     }

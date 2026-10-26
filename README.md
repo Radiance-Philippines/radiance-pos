@@ -38,11 +38,19 @@ SQL names tables in braces: `SELECT ... FROM {sales} s JOIN {sales_items} i ...`
 prefix in a shop's SQLite file). Never write `ospos_` in the code. Money is whole centavos (INTEGER), quantities
 thousandths; writes a cashier waits on use `BEGIN IMMEDIATE`; bulk writes commit in small batches with a short pause.
 
+## Radiance support ("super")
+Super has no password in any shop (#124). It signs in from admin.radianceph.com (POS v3 > a shop's tile > Sign in as
+Radiance support, the owner's account only): the admin signs a 60-second, one-use pass with its Ed25519 private key
+(its `shared/.env`, `POS_SUPPORT_SSO_KEY`) and the shop's `sso/support` checks it with the public key in
+`config/support_sso.php` (empty: no pass is accepted). `core/Support` is the one definition of who super is.
+
 ## Run it locally
 1. A copy of a shop's database in the local MariaDB (never a live one).
 2. `cp dev/tenants/demo/.env.example dev/tenants/demo/.env` and fill in the database.
 3. `dev/serve.sh`, then open http://127.0.0.1:8096/demo/
 4. Tests: `php tools/phpunit.phar` (download `https://phar.phpunit.de/phpunit-11.phar` to `tools/`).
+5. Radiance support, locally: `php tools/dev-support-pass.php demo` prints a sign-in address (a dev key only PHP's
+   built-in server trusts).
 
 ## Deploy
 A push to `main` runs CI (PHP 8.5 lint, PHPUnit) and builds the `deploy` branch. On the host:

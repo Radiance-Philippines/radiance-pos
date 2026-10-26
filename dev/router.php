@@ -36,6 +36,11 @@ if ($uploads !== false && strpos($rest, '/uploads/') === 0) {
 }
 define('RPOS_TENANT', $slug);
 define('RPOS_TENANT_DIR', __DIR__ . '/tenants/' . $slug);
+// Radiance support's pass, locally (#124): the dev key of tools/dev-support-pass.php (never in git), trusted only by
+// this built-in server (core/SupportPass::public_key); the host's shops trust config/support_sso.php alone
+if (is_file(RPOS_TENANT_DIR . '/support-sso-dev.pub')) {
+    define('RPOS_DEV_SUPPORT_PUBLIC_KEY', trim((string) file_get_contents(RPOS_TENANT_DIR . '/support-sso-dev.pub')));
+}
 $_SERVER['SCRIPT_NAME'] = '/' . $slug . '/index.php';
 require dirname(__DIR__) . '/public/boot.php';
 return true;

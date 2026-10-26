@@ -10,12 +10,13 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  * one; a typed one is stored bcrypt (password_hash, hash_version 2); the language is the employee's own ("System
  * Language" = blank: follow the shop, C-099); the permissions are the modules ticked (each with its menu group: home,
  * office or both) and their sub-permissions (menu group "--"), at least one in all and at least one sub-permission for
- * each ticked module that has some; a sub-permission goes with its module. Only person 1 opens or saves person 1 (C-031).
+ * each ticked module that has some; a sub-permission goes with its module. Only super opens or saves super (C-031;
+ * super is Radiance support, core/Support: its login never changes, it signs in from the admin, #124).
  *
  * Fixed on purpose (security / data integrity):
- * - an employee can never give a permission they do not hold themselves (person 1, the super user, holds them all):
+ * - an employee can never give a permission they do not hold themselves (super, Radiance support, holds them all):
  *   such a box is shown greyed out and a posted one is refused; taking a permission away stays possible;
- * - nobody but person 1 may change the username or password of an employee who holds a permission they do not hold
+ * - nobody but super may change the username or password of an employee who holds a permission they do not hold
  *   (a password reset would let them sign in with those permissions);
  * - permissions the form does not list (no wording) keep what the employee had (OSPOS dropped them on every save),
  *   and a stock location whose name has a space or a dot keeps its grant (PHP renamed OSPOS's grant_<permission> field,
@@ -25,8 +26,6 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  */
 final class Employee_rules
 {
-    public const SUPER_USER_ID = 1;
-
     /** get_languages() (the one list, core/Lang, #90), then "System Language" */
     public const LANGUAGES = \Radiance\Lang::SUPPORTED;
 
@@ -224,7 +223,7 @@ final class Employee_rules
         return ['grants' => $grants, 'errors' => $errors];
     }
 
-    /** The editor may not change the login of an employee who holds a permission the editor does not (person 1 may) */
+    /** The editor may not change the login of an employee who holds a permission the editor does not (super may) */
     public static function outranks(array $target, array $editor, bool $editor_is_super): bool
     {
         if ($editor_is_super) {

@@ -16,11 +16,15 @@ declare(strict_types=1);
  * - rpos_migrations (tools/new-shop.php records them);
  * - notices and notice_persons: the install's 2024 "Radiance POS: Update Version 3.4.3" notice (owner, 2026-10-25:
  *   "leave it out on new shops.", #63), and their counters, so a new shop's first notice is number 1.
+ * Changed: super's password is core/Support::NO_PASSWORD, not the install's hash (#124: Radiance support signs in from
+ * admin.radianceph.com, never with a password; owner, 2026-10-26: "super seperate account from their db").
  */
 
 if (PHP_SAPI !== 'cli') {
     exit(1);
 }
+
+require_once dirname(__DIR__) . '/core/Support.php';
 
 const RPOS_SEED_SKIP = ['sessions', 'rpos_migrations', 'sqlite_sequence', 'notices', 'notice_persons'];
 
@@ -55,6 +59,9 @@ function rpos_seed_sql(PDO $db, string $source): string
         $cols = '"' . implode('", "', array_keys($rows[0])) . '"';
         $out[] = "-- $table: " . count($rows) . ' row(s)';
         foreach ($rows as $row) {
+            if ($table === 'employees' && \Radiance\Support::is_name((string) $row['username'])) {
+                $row['password'] = \Radiance\Support::NO_PASSWORD;
+            }
             $out[] = 'INSERT INTO "' . $table . '" (' . $cols . ') VALUES (' . implode(', ', array_map('rpos_seed_value', array_values($row))) . ');';
         }
         $out[] = '';

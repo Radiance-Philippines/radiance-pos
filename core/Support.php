@@ -1,0 +1,158 @@
+<?php
+namespace Radiance;
+
+/**
+ * Radiance support: the operator account Radiance keeps in every shop, the employee named "super" (#124; owner,
+ * 2026-10-26: "switch to sso. i don't know how but allow me only me as the system user / super seperate account from
+ * their db").
+ *
+ * - Who it is, the one definition every rule reads (is(), person_id()): the employee whose username is "super" (any
+ *   case: the column is NOCASE, so only one can exist) and who is not deleted. It is person 1 in every shop so far
+ *   (register C-031..C-034 said person 1, C-051 / C-115 said the username; both now read this).
+ * - It never signs in with a password (core/Auth refuses the name; its stored password is NO_PASSWORD, migrations/0021,
+ *   deploy/new-shop-seed.sql). It signs in only through a pass that admin.radianceph.com signs for one shop
+ *   (core/SupportPass, modules/sso), and that session carries SESSION = the admin's email.
+ * - That session lasts at most IDLE seconds without a request and ABSOLUTE seconds in all (check_session(), run by
+ *   modules/guard on every request); a "super" session without the flag (one signed in with a password before this
+ *   release) is ended.
+ * - It is left out of the shop's people: the Employees list and its look-up, and the pickers (chat, mentions, presence,
+ *   the co-worker card, notices, the receiving's, sale's and expense's employee); its past sales and activity stay.
+ * Unit-tested: tests/SupportSsoTest.php.
+ */
+final class Support
+{
+    public const USERNAME = 'super';
+    /** super's stored password: not a hash, so no password ever matches it (password_verify is false, md5 never equal) */
+    public const NO_PASSWORD = '!sso-only';
+    /** the session's flag: the admin account's email the pass named */
+    public const SESSION = 'rpos_support';
+    public const SESSION_NAME = 'rpos_support_name';
+    public const SESSION_AT = 'rpos_support_at';
+    public const SESSION_SEEN = 'rpos_support_seen';
+    /** at most 2 hours without a request, 8 hours in all */
+    public const IDLE = 7200;
+    public const ABSOLUTE = 28800;
+
+    /** @var \WeakMap<\PDO, int>|null per connection: super's person id (0: none); gone with the connection */
+    private static ?\WeakMap $ids = null;
+
+    /** Whether a typed sign-in name is super's (trimmed, any case) */
+    public static function is_name(string $username): bool
+    {
+        return strtolower(trim($username)) === self::USERNAME;
+    }
+
+    /** super's person id in this shop file, 0 when it has none (renamed or deleted) */
+    public static function person_id(object $db): int
+    {
+        self::$ids ??= new \WeakMap();
+        $pdo = $db->pdo();
+
+        return self::$ids[$pdo] ??= (int) ($db->value('SELECT person_id FROM {employees} WHERE username = :u AND deleted = 0 ORDER BY person_id LIMIT 1', ['u' => self::USERNAME]) ?? 0);
+    }
+
+    /** Whether $person_id is super */
+    public static function is(object $db, int $person_id): bool
+    {
+        return $person_id > 0 && $person_id === self::person_id($db);
+    }
+
+    /** Forget the cached ids (a test that renames or adds employees) */
+    public static function forget(): void
+    {
+        self::$ids = null;
+    }
+
+    /**
+     * SQL that leaves super out of a list of employees: " AND <column> <> <id>" (nothing when the shop has no super)
+     * @param string $column the employees' person id column of the query, e.g. "e.person_id"
+     */
+    public static function not_sql(object $db, string $column): string
+    {
+        $id = self::person_id($db);
+
+        return $id > 0 ? ' AND ' . $column . ' <> ' . $id : '';
+    }
+
+    /** The signed-in session is Radiance support's (super, signed in with a pass): the admin's email, else null */
+    public static function email(?array $session = null): ?string
+    {
+        $session ??= $_SESSION ?? [];
+        $email = $session[self::SESSION] ?? null;
+
+        return is_string($email) && $email !== '' && (int) ($session['rpos_person_id'] ?? 0) > 0 ? $email : null;
+    }
+
+    /** Whether this request is Radiance support's session (the flag, and its person is super) */
+    public static function signed_in(object $db, ?array $session = null): bool
+    {
+        $session ??= $_SESSION ?? [];
+
+        return self::email($session) !== null && self::is($db, (int) $session['rpos_person_id']);
+    }
+
+    /** How an activity row made in a support session names who did it: "Radiance support (<email>)" */
+    public static function label(string $email): string
+    {
+        return 'Radiance support (' . $email . ')';
+    }
+
+    /**
+     * The new session of a pass that was accepted: a fresh id (an id seen before is worthless), super as the person,
+     * the flag and its clock; nothing of the session before is kept
+     * @param array{email: string, name: string} $claims
+     */
+    public static function start(int $person_id, array $claims, int $now): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_regenerate_id(true);
+        }
+        $_SESSION = [
+            'rpos_csrf' => bin2hex(random_bytes(32)),
+            'rpos_person_id' => $person_id,
+            'rpos_menu_group' => 'home',
+            self::SESSION => $claims['email'],
+            self::SESSION_NAME => $claims['name'],
+            self::SESSION_AT => $now,
+            self::SESSION_SEEN => $now,
+        ];
+    }
+
+    /**
+     * modules/guard, every request: 'none' (not super, no flag), 'ok' (a support session within its time; $touch moves
+     * its idle clock on), or the reason it must end: 'password' (super without the flag: a password sign-in from before
+     * #124), 'idle', 'expired', 'not_super' (the flag, but the person is not super any more)
+     * @param array<string, mixed> $session
+     */
+    public static function check_session(object $db, array &$session, int $now, bool $touch): string
+    {
+        $person_id = (int) ($session['rpos_person_id'] ?? 0);
+        $flag = isset($session[self::SESSION]);
+        if ($person_id <= 0) {
+            return 'none';
+        }
+        $super = self::is($db, $person_id);
+        if (!$super && !$flag) {
+            return 'none';
+        }
+        if (!$super) {
+            return 'not_super';
+        }
+        if (self::email($session) === null) {
+            return 'password';
+        }
+        $at = (int) ($session[self::SESSION_AT] ?? 0);
+        $seen = (int) ($session[self::SESSION_SEEN] ?? 0);
+        if ($at <= 0 || $now - $at > self::ABSOLUTE) {
+            return 'expired';
+        }
+        if ($now - $seen > self::IDLE) {
+            return 'idle';
+        }
+        if ($touch) {
+            $session[self::SESSION_SEEN] = $now;
+        }
+
+        return 'ok';
+    }
+}

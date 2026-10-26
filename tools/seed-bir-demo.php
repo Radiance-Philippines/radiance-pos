@@ -182,7 +182,7 @@ function rpos_seed_bir(object $db, array $opt = []): array
         $categories = rpos_seed_taxes($db);
         rpos_seed_settings($db, $first, $categories);
         \Radiance\AppConfig::load($db);
-        $owner = (int) ($db->value("SELECT person_id FROM {employees} WHERE deleted = 0 AND username <> 'super' ORDER BY person_id LIMIT 1")
+        $owner = (int) ($db->value('SELECT person_id FROM {employees} WHERE deleted = 0' . \Radiance\Support::not_sql($db, 'person_id') . ' ORDER BY person_id LIMIT 1')
             ?? $db->value('SELECT person_id FROM {employees} WHERE deleted = 0 ORDER BY person_id LIMIT 1') ?? 1);
         $cashiers = [rpos_seed_cashier($db, 'sample.cashier1', 'Maria', 'Santos (SAMPLE)', $now), rpos_seed_cashier($db, 'sample.cashier2', 'Jose', 'Cruz (SAMPLE)', $now)];
         $customers = rpos_seed_customers($db, $owner, $now);

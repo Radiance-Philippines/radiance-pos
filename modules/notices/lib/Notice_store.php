@@ -135,13 +135,14 @@ final class Notice_store
     }
 
     /**
-     * The form's employee list (employees/suggest there): every employee not deleted, by last name, as id => name
+     * The form's employee list (employees/suggest there): every employee not deleted, by last name, as id => name; not
+     * Radiance support (#124, core/Support)
      * @return array<int, string>
      */
     public function employees(): array
     {
         $names = [];
-        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0 ORDER BY p.last_name, p.first_name, e.person_id') as $row) {
+        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0' . \Radiance\Support::not_sql($this->db, 'e.person_id') . ' ORDER BY p.last_name, p.first_name, e.person_id') as $row) {
             $names[(int) $row['person_id']] = trim($row['first_name'] . ' ' . $row['last_name']);
         }
 
@@ -151,7 +152,8 @@ final class Notice_store
     /**
      * Who a saved notice goes to (Notices::save): EMPLOYEE the people picked; SYSTEM or "All" (-1) every employee not
      * deleted (Employee::get_all); a location the people holding a sales or items permission on it
-     * (Employee::get_employees_with_access_to_location, C-036)
+     * (Employee::get_employees_with_access_to_location, C-036); never Radiance support (#124), who is not one of the
+     * shop's people
      * @param list<int> $picked
      * @return list<int>
      */
@@ -172,7 +174,7 @@ final class Notice_store
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
             . ' JOIN {people} pp ON pp.person_id = g.person_id'
-            . " WHERE perm.module_id IN ('sales', 'items') AND sl.location_id = :loc GROUP BY g.person_id ORDER BY g.person_id",
+            . " WHERE perm.module_id IN ('sales', 'items') AND sl.location_id = :loc" . \Radiance\Support::not_sql($this->db, 'g.person_id') . ' GROUP BY g.person_id ORDER BY g.person_id',
             ['loc' => $stock_location]
         ), 'person_id'));
     }

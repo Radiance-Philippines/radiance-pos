@@ -65,7 +65,7 @@ final class Chat_presence
             }
 
             return $this->db->exec('INSERT INTO {rpos_presence} (person_id, last_seen) SELECT e.person_id, :now FROM {employees} e'
-                . " WHERE e.person_id = :id AND e.deleted = 0 AND e.username <> 'super'"
+                . ' WHERE e.person_id = :id AND e.deleted = 0' . \Radiance\Support::not_sql($this->db, 'e.person_id')
                 . ' ON CONFLICT (person_id) DO UPDATE SET last_seen = excluded.last_seen WHERE last_seen <= :cutoff OR last_seen > :now',
                 ['id' => $person_id, 'now' => $now, 'cutoff' => $cutoff]) > 0;
         } catch (Throwable $e) {
@@ -96,7 +96,7 @@ final class Chat_presence
             $people ??= (new Chat_store($this->db))->people($me);
             foreach ($this->db->select('SELECT r.person_id, r.last_seen, e.username FROM {rpos_presence} r JOIN {employees} e ON e.person_id = r.person_id WHERE e.deleted = 0') as $row) {
                 $id = (int) $row['person_id'];
-                if ($id === $me || strtolower((string) $row['username']) === 'super' || !array_key_exists($id, $people)) {
+                if ($id === $me || \Radiance\Support::is($this->db, $id) || !array_key_exists($id, $people)) {
                     continue;
                 }
                 $state = self::state((string) $row['last_seen'], $now);
@@ -104,7 +104,7 @@ final class Chat_presence
                     $out[$id] = $state;
                 }
             }
-            if (strtolower((string) $mine) !== 'super') {
+            if (!\Radiance\Support::is($this->db, $me)) {
                 $out[$me] = ['state' => self::ON, 'text' => Lang::line('rpos_chat_online')];
             }
         } catch (Throwable $e) {
