@@ -36,6 +36,12 @@ final class Report_branches_test_db
     {
     }
 
+    /** as modules/db Db: the connection (core/Support keeps super's id per connection) */
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
     private function run(string $sql, array $params): PDOStatement
     {
         $statement = $this->pdo->prepare((string) preg_replace('/\{([a-z0-9_]+)\}/', '"$1"', $sql));
