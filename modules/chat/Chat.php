@@ -202,7 +202,8 @@ class Chat extends Trongate
         }
         $id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
         $row = $db->row('SELECT p.person_id, p.first_name, p.last_name FROM {people} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.person_id = :id AND e.deleted = 0', ['id' => $id]);
-        if ($row === null) {
+        // Radiance support has no card (#124, core/Support): it is not one of the shop's people
+        if ($row === null || \Radiance\Support::is($db, $id)) {
             http_response_code(404);
             exit;
         }

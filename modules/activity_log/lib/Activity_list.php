@@ -24,6 +24,7 @@ final class Activity_list
         'cashup' => 'rpos_activity_group_cashup',
         'setup' => 'rpos_activity_group_setup',
         'shop' => 'rpos_activity_group_shop',
+        'support' => 'rpos_activity_group_support',
         'activity' => 'rpos_activity_group_activity',
         'report' => 'rpos_activity_group_report',
     ];
@@ -73,6 +74,10 @@ final class Activity_list
         'setup.step' => 'rpos_activity_action_setup_step',
         'setup.skipped' => 'rpos_activity_action_setup_skipped',
         'shop.mode' => 'rpos_activity_action_shop_mode',
+        // Radiance support's pass from the admin (#124, modules/sso; its session's end in modules/guard)
+        'support.signed_in' => 'rpos_activity_action_support_signed_in',
+        'support.signed_out' => 'rpos_activity_action_support_signed_out',
+        'support.refused' => 'rpos_activity_action_support_refused',
         'activity.printed' => 'rpos_activity_action_activity_printed',
         'activity.exported' => 'rpos_activity_action_activity_exported',
         'report.exported' => 'rpos_activity_action_report_exported',

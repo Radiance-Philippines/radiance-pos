@@ -43,7 +43,9 @@ $field_id = static fn (string $permission): string => 'grant_' . preg_replace('/
 
         <div class="tab-pane" id="employee_login_info">
             <fieldset>
-                <?php if ($locked) : ?>
+                <?php if (!empty($support)) : /* Radiance support's own record (#124): no username or password to change */ ?>
+                <p class="rpos-locked-note" data-rpos-support-login><?= rpos_t('rpos_support_no_password') ?></p>
+                <?php elseif ($locked) : ?>
                 <p class="rpos-locked-note"><?= rpos_t('rpos_people_login_locked') ?></p>
                 <?php endif; ?>
                 <div class="<?= $row('username') ?>">

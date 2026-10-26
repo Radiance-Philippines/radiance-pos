@@ -18,7 +18,8 @@ use Radiance\Lang;
  *   (destination-based tax, jsPrintSetup's margins, a disabled invoice type) keeps its value; OSPOS saved it empty.
  * - a checkbox posts a hidden '' first and its own value when ticked (a disabled checkbox posts neither), so an
  *   unticked box saves its "off" value: '0' where OSPOS saved a boolean, '' where it saved the raw post (never NULL);
- * - Application status and its notice are written only for person 1 (C-052: everyone else kept switching the shop off);
+ * - Application status and its notice are written only for person 1, the super user (Radiance support, core/Support;
+ *   C-052: everyone else kept switching the shop off);
  * - every choice must be one the tab offers; text is stored exactly as typed (escaped only when shown), up to the 500
  *   characters OSPOS's column holds: a longer value is refused with a message (OSPOS cut it silently).
  *
@@ -56,10 +57,10 @@ final class Rules
      * Settings > Pangkalahatan (save_general). Also returns 'office_group' (Show office icon: modules.sort of
      * "office") and 'category_dropdown' (the ospos_category attribute), each null when not posted.
      */
-    public static function general(array $post, int $person_id, string $number_locale = 'en_PH', bool $grouping = true): array
+    public static function general(array $post, bool $super, string $number_locale = 'en_PH', bool $grouping = true): array
     {
         $r = new Batch($post, $number_locale, $grouping);
-        if ($person_id === 1) {
+        if ($super) {
             $r->flag('application_status');
             $notice = $r->raw('application_notice');
             if ($notice !== null) {

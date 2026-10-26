@@ -24,3 +24,9 @@ $lang["rpos_mode_balance_how"] = "How to pay";
 $lang["rpos_mode_balance_qr"] = "Payment QR";
 $lang["rpos_mode_signin_note"] = "Only Radiance can sign in right now.";
 $lang["rpos_mode_signin_stopped"] = "This shop is closed for now. Only Radiance can sign in.";
+
+// Radiance support (#124; owner, 2026-10-26: "switch to sso ... super seperate account from their db"): "super" signs in
+// only from admin.radianceph.com (modules/sso), never with a password (core/Auth, core/Support)
+$lang["rpos_support_banner"] = "Signed in as Radiance support";
+$lang["rpos_support_password_refused"] = "This account signs in through Radiance support.";
+$lang["rpos_support_no_password"] = "This account signs in through Radiance support, from admin.radianceph.com. It has no password.";

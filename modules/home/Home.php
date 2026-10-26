@@ -184,6 +184,13 @@ class Home extends Trongate
     public function save_password(): void
     {
         $this->open(true);
+        // Radiance support has no password (#124, core/Support): none is ever set here
+        if (\Radiance\Support::is($this->db(), $this->person_id)) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_support_no_password')]]);
+            echo $this->profile_form(['_' => ['rpos_support_no_password', []]]);
+
+            return;
+        }
         $account = $this->db()->row('SELECT password FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id]);
         $problem = Home_profile::password_problem($_POST, static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
         if ($problem !== null) {
@@ -220,6 +227,7 @@ class Home extends Trongate
             'languages' => Home_profile::languages(self::has_language(...)),
             'current' => \Radiance\Lang::code(),
             'username' => $username,
+            'support' => \Radiance\Support::is($this->db(), $this->person_id),
             'errors' => $errors,
         ]);
     }

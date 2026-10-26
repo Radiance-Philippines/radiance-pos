@@ -159,7 +159,7 @@ class Config extends Trongate
     public function save_general(): void
     {
         $this->allow_post();
-        $result = Rules::general($_POST, $this->person_id(), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'));
+        $result = Rules::general($_POST, $this->radiance_support(), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'));
         if ($result['errors'] === []) {
             $this->db()->transaction(function (Db $db) use ($result): void {
                 if ($result['office_group'] !== null) {
@@ -254,8 +254,9 @@ class Config extends Trongate
     public function save_locations(): void
     {
         $this->allow_post();
-        // RadOSPOS AV337IV11 (register C-033): only person 1 adds, renames or removes stock locations
-        if ($this->person_id() !== 1) {
+        // RadOSPOS AV337IV11 (register C-033): only person 1 adds, renames or removes stock locations; person 1 is the
+        // super user, Radiance support (core/Support, #124)
+        if (!$this->radiance_support()) {
             $this->saved('stock', [], [], '', false);
 
             return;
@@ -282,12 +283,12 @@ class Config extends Trongate
      * POST config/archive_location/<id> (#123; owner, 2026-10-26: "branch archive only not deleted. contact radiance
      * support to return."): the location archived (Store::archive_location: its sales, stock history, reports, BIR
      * records, permissions and grants kept; no operation offers it). Who may change the locations (person 1, register
-     * C-033) may; the last location is never archived. The confirm is the page's (stock_archived.php)
+     * C-033: Radiance support) may; the last location is never archived. The confirm is the page's (stock_archived.php)
      */
     public function archive_location(): void
     {
         $this->allow_post();
-        if ($this->person_id() !== 1) {
+        if (!$this->radiance_support()) {
             $this->location_answer('danger', Lang::line('rpos_config_stock_archive_refused'), 403);
 
             return;
@@ -328,11 +329,10 @@ class Config extends Trongate
         $this->location_answer('success', Lang::line('rpos_config_stock_restored_done', $name));
     }
 
-    /** Radiance support: the operator account "super" (signed in, not deleted), as the activity log reads it */
+    /** Radiance support: the operator account "super" (core/Support, the one definition), as the activity log reads it */
     private function radiance_support(): bool
     {
-        return $this->person_id() > 0
-            && (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id()]) === 'super';
+        return \Radiance\Support::is($this->db(), $this->person_id());
     }
 
     /** What Settings > Stock locations shows (stock.php, stock_rows.php, stock_archived.php) */
@@ -340,7 +340,7 @@ class Config extends Trongate
     {
         $db = $this->db();
 
-        return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->person_id() === 1, 'can_restore' => $this->radiance_support()];
+        return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->radiance_support(), 'can_restore' => $this->radiance_support()];
     }
 
     /** The rows and the archived list again, out of band */
@@ -639,7 +639,7 @@ class Config extends Trongate
     {
         $db = $this->db();
         $config = Store::config($db);
-        $data = ['tab' => $tab, 'sub' => null, 'c' => $config, 'person_id' => $this->person_id()];
+        $data = ['tab' => $tab, 'sub' => null, 'c' => $config, 'person_id' => $this->person_id(), 'super' => $this->radiance_support()];
         if (isset(self::SYSTEM_TABS[$tab])) {
             $data['tab'] = 'system';
             $data['sub'] = $tab;

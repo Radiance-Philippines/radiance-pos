@@ -32,9 +32,10 @@ final class Setup_state
 
     /**
      * Modules the setup never stands in front of: itself and the screens it sends to (Settings, Taxes: a non-VAT shop
-     * removes the install's 12% VAT there), signing in and out, the Radiance Store bridge, the live stream
+     * removes the install's 12% VAT there), signing in and out, Radiance support's pass (modules/sso), the Radiance
+     * Store bridge, the live stream
      */
-    public const PASS = ['setup', 'config', 'taxes', 'login', 'radiance_sync', 'live'];
+    public const PASS = ['setup', 'config', 'taxes', 'login', 'sso', 'radiance_sync', 'live'];
 
     /**
      * The steps, in order: id => [title key, intro key, the Settings sections it shows (modules/config/views/sections),

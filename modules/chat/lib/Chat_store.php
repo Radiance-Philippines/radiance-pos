@@ -31,13 +31,16 @@ final class Chat_store
 
     // ------------------------------------------------------------------ who
 
-    /** @return list<int> the employees (not deleted) of a branch channel */
+    /**
+     * @return list<int> the employees (not deleted) of a branch channel; never Radiance support (#124, core/Support:
+     * it holds every branch but is not one of the shop's people, so it is not mentioned nor sent the channel's news)
+     */
     public function location_people(int $location_id): array
     {
         return array_map('intval', array_column($this->db->select(
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {employees} e ON e.person_id = g.person_id JOIN {people} pp ON pp.person_id = g.person_id'
-            . " WHERE perm.module_id IN ('sales', 'items') AND perm.location_id = :loc AND e.deleted = 0 GROUP BY g.person_id ORDER BY g.person_id",
+            . " WHERE perm.module_id IN ('sales', 'items') AND perm.location_id = :loc AND e.deleted = 0" . Radiance\Support::not_sql($this->db, 'e.person_id') . ' GROUP BY g.person_id ORDER BY g.person_id',
             ['loc' => $location_id]
         ), 'person_id'));
     }
@@ -53,12 +56,12 @@ final class Chat_store
         return $out;
     }
 
-    /** @return array<int, string> every other employee (not deleted), id => name, by first name */
+    /** @return array<int, string> every other employee (not deleted, not Radiance support: #124), id => name, by first name */
     public function people(int $person_id): array
     {
         $out = [];
         foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id'
-            . ' WHERE e.deleted = 0 AND e.person_id <> :me ORDER BY p.first_name, p.last_name, e.person_id', ['me' => $person_id]) as $row) {
+            . ' WHERE e.deleted = 0 AND e.person_id <> :me' . Radiance\Support::not_sql($this->db, 'e.person_id') . ' ORDER BY p.first_name, p.last_name, e.person_id', ['me' => $person_id]) as $row) {
             $out[(int) $row['person_id']] = trim($row['first_name'] . ' ' . $row['last_name']);
         }
 
@@ -76,7 +79,8 @@ final class Chat_store
     }
 
     /**
-     * Who the person may mention in a conversation (#69): its other people (not deleted), id => name, by first name
+     * Who the person may mention in a conversation (#69): its other people (not deleted, not Radiance support: #124),
+     * id => name, by first name
      * @return array<int, string>
      */
     public function mentionable(array $thread, int $me): array
@@ -87,7 +91,7 @@ final class Chat_store
         }
         $out = [];
         foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id'
-            . ' WHERE e.deleted = 0 AND e.person_id IN (' . implode(',', array_map('intval', $members)) . ') ORDER BY p.first_name, p.last_name, e.person_id') as $row) {
+            . ' WHERE e.deleted = 0 AND e.person_id IN (' . implode(',', array_map('intval', $members)) . ')' . Radiance\Support::not_sql($this->db, 'e.person_id') . ' ORDER BY p.first_name, p.last_name, e.person_id') as $row) {
             $name = trim($row['first_name'] . ' ' . $row['last_name']);
             if ($name !== '') {
                 $out[(int) $row['person_id']] = $name;

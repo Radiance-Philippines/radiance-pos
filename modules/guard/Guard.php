@@ -15,16 +15,20 @@
  *   HX-Redirect instead of a page;
  * - the shop's settings (AppConfig) and the language (Lang: the signed-in employee's own, else the shop's, C-099) are
  *   loaded once for the request.
- * - the shop's mode from admin.radianceph.com (core/ShopMode): maintenance and a ban close every page but for "super";
- *   a balance shows its bar (modules/templates) and, past its due date, refuses new sign-ins (core/Auth).
- * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 only "super"
- * signs in): as in RadOSPOS it closes nothing else, so a signed-in employee keeps working and the bridge stays open.
+ * - Radiance support (#124, core/Support): its session, started only by a pass from the admin (modules/sso, open
+ *   without signing in), ends after 2 hours without a request or 8 hours in all (the chat's heartbeat and the live
+ *   stream do not count as requests); a "super" session without the pass's flag is ended;
+ * - the shop's mode from admin.radianceph.com (core/ShopMode): maintenance and a ban close every page but for Radiance
+ *   support; a balance shows its bar (modules/templates) and, past its due date, refuses new sign-ins (core/Auth).
+ * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 nobody signs in
+ * with a password; Radiance support still gets in with its pass): as in RadOSPOS it closes nothing else, so a signed-in
+ * employee keeps working and the bridge stays open.
  * End of life (C-073..C-075): radiance-pos is the staying shops' app, never read-only and without the banner (Q20).
  */
 class Guard extends Trongate
 {
-    /** Modules reachable without signing in */
-    private const OPEN = ['login'];
+    /** Modules reachable without signing in: the sign-in page, and Radiance support's pass (modules/sso, #124) */
+    private const OPEN = ['login', 'sso'];
 
     /**
      * OSPOS modules radiance-pos no longer has: off every menu, their addresses answer 404. The shops' modules,
@@ -106,6 +110,17 @@ class Guard extends Trongate
         };
         \Radiance\Activity::mode_seen($db, \Radiance\ShopMode::current());
 
+        // Radiance support's session (#124, core/Support): 2 hours idle, 8 in all; a "super" session without the pass's
+        // flag (a password sign-in from before) is ended. The heartbeat and the live streams do not move its clock on.
+        $touch = $module !== 'live' && !($module === 'chat' && $method === 'presence');
+        $support = \Radiance\Support::check_session($db, $_SESSION, time(), $touch);
+        if ($support !== 'none' && $support !== 'ok') {
+            $was = (int) $_SESSION['rpos_person_id'];
+            \Radiance\Activity::log($db, 'support.signed_out', 'employees', (string) $was, $support, null, null, $was);
+            $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32))];
+            session_regenerate_id(true);
+        }
+
         // linked mode comes before sign-in, as RadOSPOS's pre_controller hook ran before Secure_Controller
         $refusal = self::linked_refusal($GLOBALS['rpos_env'] ?? [], $module, $method);
         if ($refusal !== null) {
@@ -113,15 +128,16 @@ class Guard extends Trongate
         }
 
         // the shop's mode from the admin (core/ShopMode; owner, 2026-10-25): maintenance and a ban close every page but
-        // for Radiance's "super" account, whose sign-in form stays behind ?radiance; a ban signs out who is signed in
+        // for Radiance support, who gets in with its pass from the admin (modules/sso, #124); a ban signs out who is
+        // signed in
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
-        if ($stop !== null && !self::is_super($db)) {
+        if ($stop !== null && !\Radiance\Support::signed_in($db)) {
             if ($stop === 'ban' && !empty($_SESSION['rpos_person_id'])) {
                 $_SESSION = ['rpos_csrf' => $_SESSION['rpos_csrf']];
                 session_regenerate_id(true);
             }
             $signed_in = !empty($_SESSION['rpos_person_id']);
-            $through = $module === 'login' && (($post && $method === 'logout') || (!$signed_in && ($post || isset($_GET['radiance']))));
+            $through = $module === 'sso' || ($module === 'login' && $post && ($method === 'logout' || !$signed_in));
             if (!$through) {
                 self::stop_page($stop);
             }
@@ -138,14 +154,6 @@ class Guard extends Trongate
         }
         redirect(BASE_URL . 'login');
         exit;
-    }
-
-    /** Whether the person signed in is Radiance's own "super" account (core/Auth: the one sign-in every switch lets in) */
-    private static function is_super(object $db): bool
-    {
-        $id = (int) ($_SESSION['rpos_person_id'] ?? 0);
-
-        return $id > 0 && (string) $db->value('SELECT username FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $id]) === 'super';
     }
 
     /** The maintenance or closed page (modules/templates/views/shop_stop.php); an HTMX request reloads into it */

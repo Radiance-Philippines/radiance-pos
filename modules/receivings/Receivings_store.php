@@ -88,7 +88,8 @@ final class Receivings_store
     public function employees(int $keep): array
     {
         $out = [];
-        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0 ORDER BY p.last_name COLLATE NOCASE, e.person_id') as $row) {
+        // not Radiance support (#124, core/Support), unless it is the receiving's own ($keep, below)
+        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.deleted = 0' . \Radiance\Support::not_sql($this->db, 'e.person_id') . ' ORDER BY p.last_name COLLATE NOCASE, e.person_id') as $row) {
             $out[(int) $row['person_id']] = $row['first_name'] . ' ' . $row['last_name'];
         }
         if (!isset($out[$keep]) && $this->db->value('SELECT 1 FROM {employees} WHERE person_id = :id', ['id' => $keep]) !== null) {

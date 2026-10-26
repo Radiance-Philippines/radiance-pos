@@ -41,7 +41,7 @@ echo Form::open('save_general', 'general_config_form');
         <fieldset id="config_info">
             <?php echo Form::head('general'); ?>
 
-            <?php if ($person_id === 1) : ?>
+            <?php if (!empty($super)) : /* person 1 = the super user, Radiance support (core/Support, C-034) */ ?>
                 <div class="<?php echo Form::ROW; ?>">
                     <?php echo Form::label('config_application_status', 'application_status'); ?>
                     <div class="tw-col-1">

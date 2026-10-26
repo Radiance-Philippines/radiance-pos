@@ -4,7 +4,8 @@
  *   GET  login          the sign-in page (RadOSPOS views/login.php: radianceph.com's news beside one portrait card)
  *   POST login/submit   username + password (+ reCAPTCHA when the shop turned it on); refused, it goes back to the
  *                       sign-in page with the message once and both fields empty, as OSPOS's page after a failed
- *                       sign-in (its form posts to login itself)
+ *                       sign-in (its form posts to login itself). "super" is always refused (#124): Radiance support
+ *                       signs in from admin.radianceph.com (modules/sso)
  *   POST login/logout   signs out (a POST with the CSRF token, never a link)
  *   GET  login/pay_qr   the payment QR of an unpaid balance (core/ShopMode)
  */
@@ -43,9 +44,10 @@ class Login extends Trongate
             $_SESSION[self::FLASH] = match ($result) {
                 \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
                 \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+                \Radiance\Auth::SUPPORT_ONLY => \Radiance\Lang::line('rpos_support_password_refused'),
                 default => \Radiance\Lang::line($result),
             };
-            redirect(BASE_URL . 'login' . (\Radiance\ShopMode::stop(\Radiance\ShopMode::current()) !== null ? '?radiance=1' : ''));
+            redirect(BASE_URL . 'login');
         }
         session_regenerate_id(true); // a new session id once signed in: an id seen before signing in is worthless
         $_SESSION['rpos_person_id'] = $person_id;

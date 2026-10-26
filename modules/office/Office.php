@@ -28,8 +28,7 @@ class Office extends Trongate
             'view_file' => 'office',
             'modules' => \Radiance\Grants::menu($db, $person_id, 'office'),
             // the activity log (#97): radiance-pos's own page, no OSPOS module row; the Settings grant or "super"
-            'activity_log' => \Radiance\Grants::has_module($db, $person_id, 'config')
-                || (string) $db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $person_id]) === 'super',
+            'activity_log' => \Radiance\Grants::has_module($db, $person_id, 'config') || \Radiance\Support::is($db, $person_id),
         ]);
     }
 }
