@@ -53,28 +53,29 @@ final class AuthTest extends TestCase
         $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($this->db(), 'cashier', 'wrong'));
     }
 
-    public function test_super_never_signs_in_with_a_password(): void
+    public function test_super_never_signs_in_with_a_password_and_is_answered_as_a_name_not_here(): void
     {
-        // #124: Radiance support signs in from admin.radianceph.com; even its old, right password is refused, and
-        // before anything is read
+        // #124: Radiance support signs in only from admin.radianceph.com; at the sign-in page "super" gets exactly what a
+        // name that is not in the shop gets, the same words, even with its old right password (owner, 2026-10-27: "do
+        // not mention those things just say user not found / normal login")
         $db = $this->db();
-        foreach (['super', 'SUPER', ' Super ', "super	"] as $name) {
-            $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, $name, 'secret'), $name);
-            $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, $name, 'wrong'), $name);
-            $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, $name, ''), $name);
+        foreach (['super', 'SUPER', ' Super ', "super\t"] as $name) {
+            foreach (['secret', 'wrong', ''] as $password) {
+                $this->assertSame(Auth::attempt($db, 'nobody-here', $password), Auth::attempt($db, $name, $password), $name . ' / ' . $password);
+            }
+            $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, $name, 'secret'), $name);
         }
-        $this->assertSame(0, $db->reads, 'refused before the employees are read');
-        // the account a looser collation matched is refused too (the row's own name is super's)
+        // the account a looser collation matched is answered the same way (the row's own name is super's)
         $loose = new FakeEmployeesDb([['person_id' => 1, 'username' => 'super', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 0]]);
-        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt(new class ($loose) {
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt(new class ($loose) {
             public function __construct(private FakeEmployeesDb $db) {}
             public function row(string $sql, array $params = []): ?array { return $this->db->rows[0]; }
         }, 'ſuper', 'secret'));
-        // the plain message of the sign-in page, in both languages
-        foreach (['en-US' => 'This account signs in through Radiance support.', 'tl-PH' => 'Sa Radiance support nagsa-sign in ang account na ito.'] as $code => $line) {
+        // nothing on the sign-in page names it: the special message is gone in both languages
+        foreach (['en-US', 'tl-PH'] as $code) {
             $lang = [];
             include __DIR__ . '/../language/' . $code . '/rpos_radiance_lang.php';
-            $this->assertSame($line, $lang['rpos_support_password_refused']);
+            $this->assertArrayNotHasKey('rpos_support_password_refused', $lang, $code);
         }
     }
 
@@ -102,7 +103,7 @@ final class AuthTest extends TestCase
         // Radiance support still gets in, with its pass (modules/sso)
         AppConfig::set_all(['application_status' => '0']);
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'old', 'legacy'));
-        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($this->db(), 'super', 'secret'));
+        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'super', 'secret'), 'answered as anyone');
     }
 
     public function test_recaptcha_is_checked_before_the_password(): void

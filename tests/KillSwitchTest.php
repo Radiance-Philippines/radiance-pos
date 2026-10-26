@@ -65,9 +65,9 @@ final class KillSwitchTest extends TestCase
         self::subscription('0');
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'admin', 'secret'));
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'boss', 'secret'));
-        // #124: super has no password sign-in at all, paid or not
-        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($this->db(), 'super', 'secret'));
-        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($this->db(), 'super', 'wrong'));
+        // #124: super is answered as anyone (no password sign-in at all; Radiance gets in with its pass)
+        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'super', 'secret'));
+        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($this->db(), 'super', 'wrong'));
     }
 
     public function test_the_switch_comes_before_the_password_and_the_recaptcha(): void
@@ -116,7 +116,7 @@ final class KillSwitchTest extends TestCase
             ['person_id' => 9, 'username' => 'super', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 0],
         ]);
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'owner', 'secret'));
-        $this->assertSame([Auth::SUPPORT_ONLY, 0], Auth::attempt($db, 'super', 'secret'));
+        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'super', 'secret'), 'answered as anyone');
     }
 
     public function test_the_message_follows_the_language(): void
