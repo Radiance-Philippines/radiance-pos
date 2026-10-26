@@ -123,10 +123,12 @@ final class ReportBranchesTest extends TestCase
         // Main, Annex and the Mall sell; Old sold and was deleted; the store room never sold
         $pdo->exec("INSERT INTO stock_locations (location_id, location_name, deleted) VALUES (1, 'Main', 0), (2, 'Annex', 0), (3, 'Old', 1), (4, 'Store room', 0), (5, 'Mall', 0)");
         $pdo->exec("INSERT INTO modules (name_lang_key, desc_lang_key, sort, module_id) VALUES ('module_reports', 'module_reports_desc', 50, 'reports'), ('module_sales', 'module_sales_desc', 70, 'sales')");
-        $pdo->exec("INSERT INTO permissions (permission_id, module_id, location_id) VALUES ('reports', 'reports', NULL), ('reports_sales', 'reports', NULL), ('sales', 'sales', NULL),
+        $pdo->exec("INSERT INTO permissions (permission_id, module_id, location_id) VALUES ('reports', 'reports', NULL), ('reports_sales', 'reports', NULL), ('reports_sales_all', 'reports', NULL), ('sales', 'sales', NULL),
             ('sales_Main', 'sales', 1), ('sales_Annex', 'sales', 2), ('sales_Store room', 'sales', 4), ('sales_Mall', 'sales', 5)");
-        // Ana: Main, the Annex and the store room, not the Mall; Carla: Main and the store room (one branch that sells)
-        $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('reports', 1, 'home'), ('reports_sales', 1, '--'), ('sales', 1, 'home'),
+        // Ana: sees the whole shop's sales (#96: "See the whole shop's sales"; she was person 1, which counted as super
+        // before #124 made super the account named "super" alone), Main, the Annex and the store room, not the Mall;
+        // Carla: Main and the store room (one branch that sells), her own sales only
+        $pdo->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('reports', 1, 'home'), ('reports_sales', 1, '--'), ('reports_sales_all', 1, '--'), ('sales', 1, 'home'),
             ('sales_Main', 1, '--'), ('sales_Annex', 1, '--'), ('sales_Store room', 1, '--'),
             ('reports', 3, 'home'), ('reports_sales', 3, '--'), ('sales', 3, 'home'), ('sales_Main', 3, '--'), ('sales_Store room', 3, '--')");
         $pdo->exec("INSERT INTO items (item_id, name, category, description, cost_price, unit_price, allow_alt_description, is_serialized)
@@ -452,6 +454,10 @@ final class ReportBranchesTest extends TestCase
         [$rows] = $this->assertTheBranchesAddUp($feb, [1, 5], 3, 2, 1);
         $this->assertSame(['Main', 'Annex', 'Old (archived)'], array_column($rows, 0));
         $this->assertSame('₱112.00', $rows[2][1]);
+        // and Main keeps its own: Old's sale is never handed to the largest branch as if it were rounding (#124: the
+        // archived branches follow the report's scope, the whole shop's here, not a second reading of who is super)
+        $this->assertSame(['₱224.12', '₱112.13', '₱112.00'], array_column($rows, 1));
+        $this->assertSame(['2', '2', '1'], array_column($rows, 3));
         $this->assertStringNotContainsString('Old (archived)', $html, 'it did not sell in March');
         $this->assertStringNotContainsString('Tax by branch', $this->page('graphical_summary_taxes')->html(['2025-03-01', '2025-03-03', 'complete', 'all', '0']));
         $this->assertStringNotContainsString('Branches side by side', $this->page('graphical_summary_sales', 3)->html($period), 'Carla: one branch that sells');
