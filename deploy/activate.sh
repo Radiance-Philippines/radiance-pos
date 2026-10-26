@@ -65,8 +65,13 @@ for index in ${folders[@]+"${folders[@]}"}; do
 	# follow redirects with a cookie jar: Hostinger's CDN (hcdn) sometimes answers a cookie-less request with a 307
 	# back to the same page (2026-10-23 both releases rolled back on it while every shop was up)
 	jar=$(mktemp); code=$(curl -s -o /dev/null -w '%{http_code}' -L --max-redirs 5 -c "$jar" -b "$jar" --max-time 20 "https://$domain/$folder/login" || echo 000); rm -f "$jar"
-	echo "$code https://$domain/$folder/login"
-	[ "$code" = 200 ] || failed=1
+	# a shop the admin closed (ban) answers 403 and one in maintenance 503, on purpose (modules/guard, core/ShopMode):
+	# that is its right answer, not a shop down (2026-10-26 the paying shops' release rolled back on the 4 banned shops)
+	tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")
+	stop=$("$PHP" -r 'require $argv[1]; echo Radiance\ShopMode::stop(Radiance\ShopMode::read($argv[2], $argv[3])) ?? "";' "$RELEASES/$release/core/ShopMode.php" "$RPOS_HOME" "$(basename "$tenant")" 2>/dev/null || true)
+	case $stop in ban) want=403 ;; maintenance) want=503 ;; *) want=200 ;; esac
+	echo "$code https://$domain/$folder/login${stop:+ ($stop: $want expected)}"
+	[ "$code" = "$want" ] || failed=1
 done
 if [ "$failed" = 1 ] && [ -n "$previous" ]; then
 	ln -sfn "$previous" "$link.next" && mv -Tf "$link.next" "$link"
