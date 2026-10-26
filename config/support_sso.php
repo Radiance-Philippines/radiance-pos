@@ -6,4 +6,4 @@
  * Only the public half is ever here. The private half lives only in the admin's shared/.env (POS_SUPPORT_SSO_KEY);
  * neither is ever in a shop's database or .env. A new key pair: set both, this one by a release.
  */
-return '';
+return 'gnBrmRpkPuOlWd7LflYNppFTfvN0hJAwMURemrdDaNo=';
