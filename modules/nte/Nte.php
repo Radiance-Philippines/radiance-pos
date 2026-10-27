@@ -111,7 +111,7 @@ class Nte extends Trongate
         $signer = \Radiance\Support::signed_in($this->db) ? '' : (string) ($this->db->value("SELECT TRIM(first_name || ' ' || last_name) FROM {people} WHERE person_id = :id", ['id' => $me]) ?? '');
 
         return ['range' => $range, 'from' => self::day($_GET['from'] ?? null) ?? '', 'to' => self::day($_GET['to'] ?? null) ?? '',
-            'lang' => Lang::code() === 'en-US' ? 'en' : 'tl', 'notice_date' => date('Y-m-d'), 'position' => '', 'signer' => $signer, 'signer_position' => '',
+            'lang' => Lang::code() === 'en-US' ? 'en' : 'tl', 'notice_date' => date('Y-m-d'), 'to_name' => $person['name'], 'position' => '', 'signer' => $signer, 'signer_position' => '',
             'subject' => Lang::line('rpos_nte_subject_default'), 'ground' => '', 'extra' => '', 'days' => Nte_document::MIN_DAYS,
             'hearing_at' => '', 'hearing_place' => '', 'suspend' => false, 'suspend_start' => date('Y-m-d'), 'suspend_days' => 15, 'facts' => [], 'as' => 'print'];
     }
@@ -125,7 +125,7 @@ class Nte extends Trongate
             'range' => $range, 'from' => self::day($_POST['from'] ?? null) ?? '', 'to' => self::day($_POST['to'] ?? null) ?? '',
             'lang' => in_array($_POST['lang'] ?? '', Nte_document::LANGS, true) ? (string) $_POST['lang'] : 'tl',
             'notice_date' => self::day($_POST['notice_date'] ?? null) ?? date('Y-m-d'),
-            'position' => $text('position', 100), 'signer' => $text('signer', 100), 'signer_position' => $text('signer_position', 100),
+            'to_name' => $text('to_name', 100), 'position' => $text('position', 100), 'signer' => $text('signer', 100), 'signer_position' => $text('signer_position', 100),
             'subject' => $text('subject', 200), 'ground' => $text('ground', 1000), 'extra' => $text('extra', 4000),
             'days' => (int) ($_POST['days'] ?? 0),
             'hearing_at' => is_string($_POST['hearing_at'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $_POST['hearing_at']) === 1 ? (string) $_POST['hearing_at'] : '',
@@ -194,7 +194,8 @@ class Nte extends Trongate
             'title' => $t('title'),
             'heads' => [
                 [$t('date'), $this->day_words($lang, $in['notice_date'])],
-                [$t('to'), $person['name'] . ($in['position'] !== '' ? ', ' . $in['position'] : '')],
+                // the person who used the account (a shared one, e.g. INVENTORY, is no one's name), the account's by default
+                [$t('to'), ($in['to_name'] !== '' ? $in['to_name'] : $person['name']) . ($in['position'] !== '' ? ', ' . $in['position'] : '')],
                 [$t('from'), $in['signer'] . ($in['signer_position'] !== '' ? ', ' . $in['signer_position'] : '')],
                 [$t('re'), $in['subject']],
             ],
