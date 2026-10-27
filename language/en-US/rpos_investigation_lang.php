@@ -20,6 +20,7 @@ $lang["rpos_investigation_open"] = "Open";
 $lang["rpos_investigation_scorecard"] = "Each person against the shop";
 $lang["rpos_investigation_scorecard_help"] = "Marked: at least twice the shop's median (cash: half or less), on 20 sales and 3 events of their own or more; below cost, stock cuts and short shifts on 3 or more; split receivings on any day.";
 $lang["rpos_investigation_median"] = "Shop median";
+$lang["rpos_investigation_idle"] = "no records in this range";
 $lang["rpos_investigation_col_person"] = "Person";
 $lang["rpos_investigation_col_sales"] = "Sales";
 $lang["rpos_investigation_col_amount"] = "Amount";

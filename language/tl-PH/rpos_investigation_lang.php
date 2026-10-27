@@ -20,6 +20,7 @@ $lang["rpos_investigation_open"] = "Buksan";
 $lang["rpos_investigation_scorecard"] = "Bawat tao kumpara sa shop";
 $lang["rpos_investigation_scorecard_help"] = "May marka: dalawang beses o higit pa sa karaniwan ng shop (cash: kalahati o mas mababa), sa 20 benta at 3 pangyayari niya o higit; ang lugi sa cost, binawas na stock at kulang na shift sa 3 o higit; ang hati-hating receiving sa kahit isang araw.";
 $lang["rpos_investigation_median"] = "Karaniwan ng shop";
+$lang["rpos_investigation_idle"] = "walang record sa saklaw na ito";
 $lang["rpos_investigation_col_person"] = "Tao";
 $lang["rpos_investigation_col_sales"] = "Benta";
 $lang["rpos_investigation_col_amount"] = "Halaga";

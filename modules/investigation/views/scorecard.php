@@ -41,7 +41,7 @@ $rpos_show = static function (mixed $value, string $as): string {
         <tbody>
         <?php foreach ($result['rows'] as $rpos_row) : ?>
             <tr data-rpos-rca-person="<?php echo (int) $rpos_row['person_id']; ?>">
-                <th scope="row"><?php echo rpos_e($rpos_row['who']); ?></th>
+                <th scope="row"><?php echo rpos_e($rpos_row['who']); ?><?php if (!empty($rpos_row['idle'])) : ?> <small class="rpos-rca-idle"><?php echo rpos_t('rpos_investigation_idle'); ?></small><?php endif; ?></th>
                 <?php foreach ($rpos_cols as $rpos_c) : $rpos_marked = isset($rpos_mark_of[$rpos_c[1]]) && in_array($rpos_mark_of[$rpos_c[1]], $rpos_row['marks'], true); ?>
                 <td class="is-num<?php echo $rpos_marked ? ' is-marked' : ''; ?>" data-label="<?php echo rpos_t('rpos_investigation_col_' . $rpos_c[0]); ?>"><?php echo $rpos_show($rpos_row[$rpos_c[1]], $rpos_c[2]); ?></td>
                 <?php endforeach; ?>

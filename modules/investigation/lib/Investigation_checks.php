@@ -588,6 +588,20 @@ final class Investigation_checks
                 }
             }
         }
+        // every active person of the shop is on the card (owner, 2026-10-28: "why can't i see the inventory admin from
+        // jvm": on a short range a person with no records was nowhere); never super, nor someone else's records filter
+        if ($this->person === null) {
+            $support = \Radiance\Support::person_id($this->db);
+            foreach ($this->db->select('SELECT person_id FROM {employees} WHERE deleted = 0') as $e) {
+                $id = (int) $e['person_id'];
+                if (!isset($people[$id]) && $id !== $support) {
+                    $rows[] = ['person_id' => $id, 'who' => $this->name($id), 'sales' => 0, 'amount' => 0, 'discounted' => 0, 'scpwd' => 0, 'voids' => 0, 'voids_rate' => 0.0,
+                        'returns' => 0, 'returns_rate' => 0.0, 'discounted_rate' => 0.0, 'scpwd_rate' => 0.0, 'cash_rate' => null, 'below' => 0, 'temp_rate' => 0.0,
+                        'stock_value' => 0, 'split_days' => 0, 'short' => $short[$id] ?? 0, 'idle' => true];
+                    $people[$id] = true;
+                }
+            }
+        }
         $medians = [];
         $counted = array_values(array_filter($rows, static fn (array $r): bool => $r['sales'] >= self::MIN_SALES));
         foreach (['voids_rate', 'returns_rate', 'discounted_rate', 'scpwd_rate', 'cash_rate', 'temp_rate'] as $key) {

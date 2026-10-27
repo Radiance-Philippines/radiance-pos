@@ -347,6 +347,10 @@ final class InvestigationHttpTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('#is-marked" data-label="Voids /100"#', $lea[1] ?? '');
         $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Split receiving days">\d+</td>#', $lea[1] ?? '');
         $this->assertLessThan(strpos($card, 'data-rpos-rca-person="4"'), strpos($card, 'data-rpos-rca-person="3"') ?: PHP_INT_MAX, 'the most marks first');
+        // a range with nothing of a person's still lists them (owner: "why can't i see the inventory admin from jvm")
+        $short = self::section($jar, 'scorecard', 'range=custom&from=2026-09-01&to=2026-09-30');
+        $this->assertMatchesRegularExpression('#data-rpos-rca-person="4">\s*<th scope="row">Lea Reyes <small class="rpos-rca-idle">no records in this range</small>#', $short);
+        $this->assertStringNotContainsString('data-rpos-rca-person="1"', $short, 'never super');
     }
 
     public function test_the_story_tells_what_the_records_show_in_order(): void
