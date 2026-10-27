@@ -400,7 +400,8 @@ class Chat extends Trongate
     /** The messages are on screen: read up to the last one, and the reader's other tabs and devices hear of it */
     private function read(array $thread, array $messages): void
     {
-        if ($messages === []) {
+        // Radiance support viewing the shop as this person (#130) reads nothing for them
+        if ($messages === [] || \Radiance\Support::viewing() > 0) {
             return;
         }
         $last = end($messages)['message_id'];

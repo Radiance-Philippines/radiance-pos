@@ -99,7 +99,8 @@ class Guard extends Trongate
         $db = new Db();
         \Radiance\AppConfig::load($db);
         \Radiance\Lang::use(self::language_code($db, (int) ($_SESSION['rpos_person_id'] ?? 0)));
-        foreach (['common', 'module', 'login', 'radiance', 'rpos_radiance'] as $file) {
+        // error: the refusals a controller says before its page is drawn ("Wala kang permission na buksan ang module na …")
+        foreach (['common', 'module', 'login', 'radiance', 'error', 'rpos_radiance'] as $file) {
             \Radiance\Lang::load($file);
         }
         date_default_timezone_set(\Radiance\AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
@@ -117,10 +118,28 @@ class Guard extends Trongate
         $touch = $module !== 'live' && !($module === 'chat' && $method === 'presence');
         $support = \Radiance\Support::check_session($db, $_SESSION, time(), $touch);
         if ($support !== 'none' && $support !== 'ok') {
-            $was = (int) $_SESSION['rpos_person_id'];
+            // Radiance support's own person, also while it was viewing as an employee (#130)
+            $was = (int) ($_SESSION[\Radiance\Support::VIEW_SELF] ?? $_SESSION['rpos_person_id']);
             \Radiance\Activity::log($db, 'support.signed_out', 'employees', (string) $was, $support, null, null, $was);
             $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32))];
             session_regenerate_id(true);
+        }
+
+        // Radiance support viewing the shop as an employee (#130; owner, 2026-10-27, dialog: "See only, no changes"): Itigil
+        // (sso/stop_view) goes through to modules/sso, which ends it; Bumalik sa admin (sso/leave) and signing out end it
+        // here first, so whatever they log is Radiance support's; any other change is refused; and the shop file is
+        // read-only for the rest of the request (SQLite query_only: per request, no connection is kept), so nothing is
+        // ever recorded under that person
+        if (\Radiance\Support::viewing($_SESSION) > 0) {
+            if ($post && $module === 'sso' && $method === 'stop_view') {
+                // modules/sso ends it, and logs whom it was
+            } elseif ($post && (($module === 'sso' && $method === 'leave') || ($module === 'login' && $method === 'logout'))) {
+                \Radiance\Support::view_end($_SESSION);
+            } elseif (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD', 'OPTIONS'], true)) {
+                self::refuse_viewing();
+            } else {
+                $db->pdo()->exec('PRAGMA query_only = ON');
+            }
         }
 
         // linked mode comes before sign-in, as RadOSPOS's pre_controller hook ran before Secure_Controller
@@ -133,7 +152,7 @@ class Guard extends Trongate
         // for Radiance support, who gets in with its pass from the admin (modules/sso, #124); a ban signs out who is
         // signed in
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
-        if ($stop !== null && !\Radiance\Support::signed_in($db)) {
+        if ($stop !== null && !\Radiance\Support::signed_in($db) && \Radiance\Support::viewing($_SESSION) === 0) {
             if ($stop === 'ban' && !empty($_SESSION['rpos_person_id'])) {
                 $_SESSION = ['rpos_csrf' => $_SESSION['rpos_csrf']];
                 session_regenerate_id(true);
@@ -155,6 +174,21 @@ class Guard extends Trongate
             exit;
         }
         redirect(BASE_URL . 'login');
+        exit;
+    }
+
+    /** A change while viewing as an employee (#130): refused, said as a toast to HTMX, the page left as it is */
+    private static function refuse_viewing(): never
+    {
+        http_response_code(403);
+        header('Cache-Control: no-store');
+        $text = \Radiance\Lang::line('rpos_support_view_refused');
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('HX-Reswap: none');
+            header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'warning', 'message' => $text]], JSON_HEX_TAG | JSON_HEX_AMP));
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $text;
         exit;
     }
 

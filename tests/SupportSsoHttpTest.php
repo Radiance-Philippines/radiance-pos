@@ -332,4 +332,96 @@ final class SupportSsoHttpTest extends TestCase
         [$status] = self::request($support, 'GET', 'chat/person/1', [], true);
         $this->assertSame(404, $status);
     }
+
+    public function test_support_views_the_shop_as_an_employee_and_nothing_changes(): void
+    {
+        // #130 (owner, 2026-10-27: "mag add ng impersonate button. or bumalik sa admin.radianceph.com"; dialog: "See
+        // only, no changes", "Sign out, then the admin")
+        $super = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'super'")->fetchColumn();
+        $manager = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
+        self::$db->exec("INSERT INTO people (first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ('Kim', 'Cashier', '', '', '', '', '', '', '', '', '')");
+        $kim = (int) self::$db->lastInsertId();
+        self::$db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('kim', ?, ?, 0, 2, '', '')")->execute([password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4]), $kim]);
+        foreach (['home', 'sales'] as $permission) {
+            self::$db->prepare("INSERT INTO grants (permission_id, person_id, menu_group) SELECT permission_id, ?, 'home' FROM permissions WHERE permission_id = ?")->execute([$kim, $permission]);
+        }
+        $count = static fn (string $table): int => (int) self::$db->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
+
+        // nobody but Radiance support's own session may
+        [$cashier, $cashier_csrf] = self::sign_in('kim', 'cashier-password');
+        $this->assertSame(404, self::request($cashier, 'GET', 'sso/view_as', [], true)[0]);
+        $this->assertSame(404, self::request($cashier, 'POST', 'sso/view_as/' . $manager, ['csrf_token' => $cashier_csrf], true)[0]);
+        $this->assertSame(404, self::request($cashier, 'POST', 'sso/leave', ['csrf_token' => $cashier_csrf])[0]);
+
+        [$jar, $csrf] = self::support_sign_in();
+        [, , $page] = self::request($jar, 'GET', 'home');
+        $this->assertStringContainsString('Back to admin.radianceph.com', $page);
+        $this->assertMatchesRegularExpression('#hx-get="[^"]*/sso/view_as"#', $page, 'View as an employee, in the slide-over');
+        [$status, , $list] = self::request($jar, 'GET', 'sso/view_as', [], true);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Kim Cashier', $list);
+        $this->assertStringContainsString('sso/view_as/' . $manager, $list);
+        $this->assertStringNotContainsString('sso/view_as/' . $super . '"', $list, 'never super itself');
+        $this->assertSame(404, self::request($jar, 'POST', 'sso/view_as/' . $super, ['csrf_token' => $csrf], true)[0]);
+
+        // the manager's every page opens while viewed as (the shop file read-only: nothing a page writes may break it)
+        [$status, $headers] = self::request($jar, 'POST', 'sso/view_as/' . $manager, ['csrf_token' => $csrf], true);
+        $this->assertSame(200, $status);
+        $this->assertStringEndsWith('/' . self::$slug . '/', $headers['hx-redirect'] ?? '');
+        foreach (['home', 'sales', 'receivings', 'items', 'customers', 'suppliers', 'employees', 'reports', 'office', 'config/tab/general', 'cashups', 'expenses', 'activity_log', 'tutorials', 'chat'] as $path) {
+            [$status, , $page] = self::request($jar, 'GET', $path);
+            $this->assertContains($status, [200, 302], $path);
+            if ($status === 200 && $path !== 'chat') {
+                $this->assertStringContainsString('data-rpos-viewing', $page, $path . ': the viewing bar');
+            }
+        }
+        [$status, , $page] = self::request($jar, 'GET', 'config/tab/general');
+        $this->assertStringNotContainsString('name="application_status"', $page, "the manager's Settings, not super's");
+        $this->assertSame(200, self::request($jar, 'POST', 'sso/stop_view', ['csrf_token' => $csrf], true)[0]);
+
+        // as the cashier: their screens only, and every change refused, nothing written
+        $sales = $count('sales');
+        $presence = $count('rpos_presence');
+        $activity = $count('rpos_activity');
+        self::request($jar, 'POST', 'sso/view_as/' . $kim, ['csrf_token' => $csrf], true);
+        [, , $page] = self::request($jar, 'GET', 'home');
+        $this->assertStringContainsString('Viewing as Kim Cashier', $page);
+        $this->assertStringContainsString('view only, nothing changes', $page);
+        $this->assertStringNotContainsString('Signed in as Radiance support', $page);
+        $this->assertStringContainsString('&quot;beat&quot;:false', $page, 'not shown as online');
+        [$status] = self::request($jar, 'GET', 'config/tab/general');
+        $this->assertNotSame(200, $status, "the cashier has no Settings");
+        $this->assertSame(200, self::request($jar, 'GET', 'sales')[0]);
+        foreach ([['sales/add', ['item' => '1']], ['sales/change_mode', ['mode' => 'return']], ['chat/presence', []], ['customers/save', ['first_name' => 'X', 'last_name' => 'Y']]] as [$path, $fields]) {
+            [$status, $headers, $body] = self::request($jar, 'POST', $path, $fields + ['csrf_token' => $csrf], true);
+            $this->assertSame(403, $status, $path);
+            $this->assertStringContainsString('View only while you view the POS as someone else', $body, $path);
+            $this->assertStringContainsString('rpos-toast', $headers['hx-trigger'] ?? '', $path . ': said as a toast');
+        }
+        $this->assertSame($sales, $count('sales'));
+        $this->assertSame($presence, $count('rpos_presence'));
+        $this->assertSame($activity + 1, $count('rpos_activity'), 'only Radiance support\'s own support.viewed_as');
+        $viewed = self::logged('support.viewed_as');
+        $this->assertSame($super, (int) end($viewed)['person_id'], 'logged as Radiance support, never as the person viewed');
+
+        // Itigil: Radiance support again
+        [$status, $headers] = self::request($jar, 'POST', 'sso/stop_view', ['csrf_token' => $csrf], true);
+        $this->assertSame(200, $status);
+        $ended = self::logged('support.view_ended');
+        $this->assertSame($super, (int) end($ended)['person_id']);
+        [, , $page] = self::request($jar, 'GET', 'home');
+        $this->assertStringContainsString('Signed in as Radiance support', $page);
+        $this->assertStringNotContainsString('data-rpos-viewing', $page);
+
+        // Bumalik sa admin while viewing: the session ends as Radiance support's, then the admin
+        self::request($jar, 'POST', 'sso/view_as/' . $kim, ['csrf_token' => $csrf], true);
+        [$status, $headers] = self::request($jar, 'POST', 'sso/leave', ['csrf_token' => $csrf]);
+        $this->assertSame(302, $status);
+        $this->assertSame('https://admin.radianceph.com/pos', $headers['location'] ?? '');
+        $left = self::logged('support.left');
+        $this->assertSame($super, (int) end($left)['person_id']);
+        [$status, $headers] = self::request($jar, 'GET', 'home');
+        $this->assertSame(302, $status);
+        $this->assertStringEndsWith('/login', $headers['location'] ?? '');
+    }
 }

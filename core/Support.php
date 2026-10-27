@@ -17,6 +17,10 @@ namespace Radiance;
  *   release) is ended.
  * - It is left out of the shop's people: the Employees list and its look-up, and the pickers (chat, mentions, presence,
  *   the co-worker card, notices, the receiving's, sale's and expense's employee); its past sales and activity stay.
+ * - It may view the shop as one of its employees (#130; owner, 2026-10-27: "mag add ng impersonate button"; dialog:
+ *   "See only, no changes"): the session's person becomes that employee (their menus, pages and numbers), super kept
+ *   as VIEW_SELF; modules/guard refuses every change and opens the shop file read-only meanwhile (view_start(),
+ *   view_end(), viewing()). The session's own limits still apply.
  * Unit-tested: tests/SupportSsoTest.php.
  */
 final class Support
@@ -29,6 +33,11 @@ final class Support
     public const SESSION_NAME = 'rpos_support_name';
     public const SESSION_AT = 'rpos_support_at';
     public const SESSION_SEEN = 'rpos_support_seen';
+    /** viewing the shop as an employee (#130): who is viewed, and the support session's own person (super) */
+    public const VIEW_AS = 'rpos_support_view_as';
+    public const VIEW_SELF = 'rpos_support_view_self';
+    /** where "Bumalik sa admin" goes once the session has ended (#130): admin.radianceph.com > POS v3 */
+    public const ADMIN_URL = 'https://admin.radianceph.com/pos';
     /** at most 2 hours without a request, 8 hours in all */
     public const IDLE = 7200;
     public const ABSOLUTE = 28800;
@@ -91,6 +100,39 @@ final class Support
         return self::email($session) !== null && self::is($db, (int) $session['rpos_person_id']);
     }
 
+    /**
+     * The employee Radiance support is viewing the shop as (#130), 0 when it is not: the session carries the flag, the
+     * person viewed is the session's person, and the support person is kept
+     */
+    public static function viewing(?array $session = null): int
+    {
+        $session ??= $_SESSION ?? [];
+        $as = (int) ($session[self::VIEW_AS] ?? 0);
+
+        return $as > 0 && self::email($session) !== null && (int) ($session['rpos_person_id'] ?? 0) === $as && (int) ($session[self::VIEW_SELF] ?? 0) > 0 ? $as : 0;
+    }
+
+    /** Start viewing as $person_id (an employee of the shop, never super itself): Radiance support's session only */
+    public static function view_start(array &$session, int $person_id): void
+    {
+        $session[self::VIEW_SELF] = (int) $session['rpos_person_id'];
+        $session[self::VIEW_AS] = $person_id;
+        $session['rpos_person_id'] = $person_id;
+        $session['rpos_menu_group'] = 'home';
+        unset($session['rpos_sale_location'], $session['rpos_bir_badge']);
+    }
+
+    /** Back to Radiance support's own person; nothing when not viewing */
+    public static function view_end(array &$session): void
+    {
+        $self = (int) ($session[self::VIEW_SELF] ?? 0);
+        if ($self > 0 && isset($session[self::VIEW_AS])) {
+            $session['rpos_person_id'] = $self;
+            $session['rpos_menu_group'] = 'home';
+        }
+        unset($session[self::VIEW_AS], $session[self::VIEW_SELF], $session['rpos_sale_location'], $session['rpos_bir_badge']);
+    }
+
     /** How an activity row made in a support session names who did it: "Radiance support (<email>)" */
     public static function label(string $email): string
     {
@@ -130,6 +172,14 @@ final class Support
         $flag = isset($session[self::SESSION]);
         if ($person_id <= 0) {
             return 'none';
+        }
+        if (isset($session[self::VIEW_AS])) {
+            // viewing as an employee (#130): still Radiance support's session, so its clock is the one checked below; the
+            // person viewed must be the session's person, and the support person still super
+            if (!$flag || self::viewing($session) === 0 || !self::is($db, (int) $session[self::VIEW_SELF])) {
+                return 'not_super';
+            }
+            $person_id = (int) $session[self::VIEW_SELF];
         }
         $super = self::is($db, $person_id);
         if (!$super && !$flag) {

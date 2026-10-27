@@ -81,6 +81,10 @@ final class Activity_list
         'support.signed_in' => 'rpos_activity_action_support_signed_in',
         'support.signed_out' => 'rpos_activity_action_support_signed_out',
         'support.refused' => 'rpos_activity_action_support_refused',
+        // viewing the shop as an employee, and leaving for the admin (#130, modules/sso)
+        'support.viewed_as' => 'rpos_activity_action_support_viewed_as',
+        'support.view_ended' => 'rpos_activity_action_support_view_ended',
+        'support.left' => 'rpos_activity_action_support_left',
         'activity.printed' => 'rpos_activity_action_activity_printed',
         'activity.exported' => 'rpos_activity_action_activity_exported',
         'report.exported' => 'rpos_activity_action_report_exported',
