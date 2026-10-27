@@ -92,6 +92,7 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         <?php if ($step === 'overview') : ?>
             <?php // the "BIR Compliant" badge (#100): earned, or how many of its checks are left ?>
             <p class="rpos-setup-badge"><?php echo Form::bir_badge($badge['ok'], $badge['count']); ?> <span><?php echo rpos_t($badge['ok'] ? 'rpos_setup_badge_ok_text' : 'rpos_setup_badge_fix_text'); ?></span></p>
+            <?php $training ??= null; require dirname(__DIR__, 2) . '/training/views/offer.php'; /* the free training (#104) */ ?>
             <?php if ($all_problems === []) : ?>
                 <p class="rpos-note rpos-note-ok"><?php echo rpos_t('rpos_setup_overview_none'); ?></p>
             <?php else : ?>
