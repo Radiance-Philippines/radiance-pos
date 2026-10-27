@@ -43,6 +43,28 @@ if [ "$channel" = current ] && [ "${3:-}" != --while-open ]; then
 	fi
 	echo "every shop on core/$channel is closed"
 fi
+# Sinag's update notice (#129; owner, 2026-10-27, dialog "Full screen, like store-loco"): every open screen of the line's
+# shops reads <site root>/rpos-update/state.json (tools/update-notice.php) every 15 s. "updating" covers them with Sinag
+# and holds them; the grace lets each one see it and a request in flight finish before anything is migrated or switched.
+# "done" with the line's release when this script ends, however it ends (the old release after a roll-back or a failed
+# migration), opens their pages again on it. RPOS_UPDATE_GRACE=<seconds> (20; 0 for none).
+notice_shops=()
+notice_roots=()
+for index in ${folders[@]+"${folders[@]}"}; do
+	notice_shops+=("$(basename "$(dirname "$index")")")
+	notice_roots+=("$(dirname "$(dirname "$index")")")
+done
+notice() {
+	[ ${#notice_shops[@]} -gt 0 ] || return 0
+	printf '%s\n' "${notice_roots[@]}" | sort -u | while read -r root; do
+		"$PHP" "$RELEASES/$release/tools/update-notice.php" "$root" "$1" "$2" "${notice_shops[@]}" || echo "update notice not written at $root (the release goes on)" >&2
+	done
+}
+if [ ${#notice_shops[@]} -gt 0 ]; then
+	notice updating "$release"
+	trap 'notice done "$(basename "$(readlink "$link" 2>/dev/null || echo none)")"' EXIT
+	sleep "${RPOS_UPDATE_GRACE:-20}"
+fi
 # their shop files get the release's migrations first (additive, one transaction each; tools/migrate.php)
 for index in ${folders[@]+"${folders[@]}"}; do
 	tenant=$(sed -nE "s/^define\('RPOS_TENANT_DIR', '([^']+)'\);$/\1/p" "$index")

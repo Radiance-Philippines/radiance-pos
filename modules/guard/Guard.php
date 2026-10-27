@@ -59,6 +59,8 @@ class Guard extends Trongate
         header('X-Frame-Options: SAMEORIGIN');
         header('Referrer-Policy: same-origin');
         header('Permissions-Policy: camera=(), microphone=(), geolocation=()');
+        // the release that answers (#129, core/Release): a page from before a release sees it on its next HTMX request
+        header('X-Rpos-Release: ' . \Radiance\Release::id());
 
         // a module's css/js file: the very test engine/Core.php makes (the path only), so nothing else skips this guard
         if (strpos((string) parse_url(ASSUMED_URL, PHP_URL_PATH), MODULE_ASSETS_TRIGGER) !== false) {

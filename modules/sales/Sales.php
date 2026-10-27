@@ -1412,8 +1412,10 @@ class Sales extends Trongate
             'can_mail' => Sales_mail::from_settings()->configured(),
             'email_receipt' => $this->email_receipt(),
             'machine' => $this->machine,
-            // a shop with machines, on a device that is none: said to whoever may set it (Settings, the config grant)
-            'machine_notice' => $this->machine === null && (new Bir_machines($this->db))->count() > 0 && Grants::has($this->db, $this->person_id, 'config'),
+            // a shop with machines, on a device that is none: said to everyone on the register (#127; owner, 2026-10-27:
+            // "Sell, warn everyone"), with the way to Settings for whoever may set it (the config grant)
+            'machine_notice' => $this->machine === null && (new Bir_machines($this->db))->count() > 0,
+            'machine_can_set' => Grants::has($this->db, $this->person_id, 'config'),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {

@@ -34,6 +34,7 @@ $lang["rpos_chat_file_count"] = "Hanggang %1 file lang bawat mensahe.";
 $lang["rpos_chat_remove_file"] = "Alisin";
 $lang["rpos_chat_keep"] = "Itinatago ang mga mensahe at file nang %1 buwan.";
 $lang["rpos_chat_download"] = "I-download";
+$lang["rpos_chat_print"] = "I-print";
 $lang["rpos_chat_close_viewer"] = "Isara";
 $lang["rpos_chat_preview"] = "Silipin";
 $lang["rpos_chat_preview_loading"] = "Binubuksan ang file…";

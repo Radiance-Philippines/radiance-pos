@@ -47,6 +47,11 @@
             \Radiance\Lang::load('rpos_setup');
             require_once dirname(__DIR__, 2) . '/config/lib/Form.php';
             echo ' ' . \RposConfig\Form::bir_badge($rpos_bir_badge['ok'], $rpos_bir_badge['count'], $rpos_bir_badge['href']);
+        }
+        // the tutorials (#103): every one of the person's screens
+        if (!empty($rpos_tutorials_any)) {
+            \Radiance\Lang::load('rpos_tutorials');
+            echo ' <a class="rpos-tutorials-footer" href="' . rpos_e(rpos_url('tutorials')) . '"><span aria-hidden="true">▶</span> ' . rpos_t('rpos_tutorials_title') . '</a>';
         } ?></p>
     </div>
 </div>
