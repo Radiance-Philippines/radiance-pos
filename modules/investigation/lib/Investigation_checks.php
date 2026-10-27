@@ -883,7 +883,8 @@ final class Investigation_checks
             if ($who === $support) {
                 continue;
             }
-            $r = $receivers[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'n' => 0, 'no_supplier' => 0, 'first' => (string) $row['m']];
+            $r = $receivers[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'n' => 0, 'no_supplier' => 0, 'first' => (string) $row['m'], 'months' => 0];
+            $r['months']++;
             if ($r['n'] === 0) {
                 $months[(string) $row['m']][] = ['kind' => 'receiving_start', 'who' => $r['who']];
             }
@@ -983,9 +984,11 @@ final class Investigation_checks
                     'p75' => $p['p75'], 'longest' => $p['longest'], 'units' => $p['units'], 'value' => $p['value']];
             }
         }
+        // per month of their receiving: a person who received for years has more gaps than one who received for months
         foreach ($this->selling_gaps()['by_receiver'] as $who => $g) {
             if ($who !== $support && $g['n'] >= self::MIN_EVENTS) {
-                $people[] = ['kind' => 'gaps', 'who' => $this->name($who), 'n' => $g['n'], 'value' => $g['value']];
+                $months_n = max(1, (int) ($receivers[$who]['months'] ?? 1));
+                $people[] = ['kind' => 'gaps', 'who' => $this->name($who), 'n' => $g['n'], 'value' => $g['value'], 'months' => $months_n, 'per_month' => round($g['n'] / $months_n, 1)];
             }
         }
         $returns = $this->returns();

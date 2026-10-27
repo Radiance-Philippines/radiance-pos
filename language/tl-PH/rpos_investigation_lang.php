@@ -161,4 +161,4 @@ $lang["rpos_investigation_col_receiver"] = "Nagre-receive noon";
 $lang["rpos_investigation_col_expected"] = "Benta sanang nawala (cost)";
 $lang["rpos_investigation_mark_zero_stock"] = "zero ang stock";
 $lang["rpos_investigation_mark_on_hand"] = "may stock sa POS";
-$lang["rpos_investigation_story_gaps"] = "Habang si %1 ang nagre-receive para sa shop, %2 item na karaniwang mabenta ang ilang linggong walang benta habang zero ang stock: mga %3 sa cost ng karaniwang benta.";
+$lang["rpos_investigation_story_gaps"] = "Habang si %1 ang nagre-receive para sa shop (%4 buwan ng pag-receive), %2 beses na ilang linggong walang benta ang isang item na karaniwang mabenta habang zero ang stock, %5 bawat buwan: mga %3 sa cost ng karaniwang benta.";

@@ -161,4 +161,4 @@ $lang["rpos_investigation_col_receiver"] = "Receiving for the shop";
 $lang["rpos_investigation_col_expected"] = "Usual sales missed (cost)";
 $lang["rpos_investigation_mark_zero_stock"] = "zero stock";
 $lang["rpos_investigation_mark_on_hand"] = "stock in the POS";
-$lang["rpos_investigation_story_gaps"] = "While %1 was receiving for the shop, %2 items that usually sell steadily went weeks without a sale at zero stock: about %3 at cost of the usual sales.";
+$lang["rpos_investigation_story_gaps"] = "While %1 was receiving for the shop (%4 months of receiving), %2 times an item that usually sells steadily went weeks without a sale at zero stock, %5 a month: about %3 at cost of the usual sales.";
