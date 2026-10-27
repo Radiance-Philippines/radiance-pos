@@ -21,6 +21,24 @@
 ## htmx — public/js/lib/htmx.min.js
 - htmx.org **2.0.4** (https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js), BSD-0, sha256 `e209dda5c8235479…`.
 
+## The chat's document preview — public/js/lib/preview (#125)
+- Loaded only in the chat's sandboxed preview frame (modules/chat/views/preview.php), and only the ones of the kind of
+  file opened (Chat_files::PREVIEWS); never on the POS pages themselves. Exactly as the packages ship them (fetched on
+  the ribs02 build server, `npm pack` / SheetJS's own CDN tarball); all parse at ES2022 or lower (es-check), for the
+  cashier PCs' Chrome 99/109. Licence texts and versions: `public/license/<name>.license|.version`.
+- docx-preview **0.4.1** (Apache-2.0, Volodymyr Baydalka) `dist/docx-preview.min.js`, sha256 `c4a133c65a112799…`, with
+  JSZip **3.10.2** (MIT or GPLv3, MIT taken) `dist/jszip.min.js`, sha256 `7f839b2d4688b845…`: Word (.docx).
+- SheetJS Community Edition **0.20.3** (Apache-2.0; https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz, not npm's old
+  0.18.5) `dist/xlsx.mini.min.js`, sha256 `0cb353f830d72883…`: Excel (.xlsx) and CSV.
+- PDF.js (pdfjs-dist) **3.11.174** (Apache-2.0, Mozilla) `legacy/build/pdf.min.js` sha256 `978fd1b2d134a98e…` and
+  `legacy/build/pdf.worker.min.js` sha256 `38cde5311957b86b…`: the last classic-script build (4.x and later are ES
+  modules, which a sandboxed frame cannot load from the shop without CORS). Run with `isEvalSupported: false` (the fix
+  for CVE-2024-4367 in that line) and no worker thread (the worker script runs in the frame, `pdfjsWorker`).
+- marked **18.1.2** (MIT) `lib/marked.umd.js`, sha256 `9eb730d2362ae1a8…`, then DOMPurify **3.4.17** (Apache-2.0 or
+  MPL-2.0, Apache taken) `dist/purify.min.js`, sha256 `cd37898f9782adf5…`: Markdown (.md).
+- Upgrading: fetch the new release on ribs02, check it with es-check es2022, replace the file, update the hash here and
+  the .version file, run tests/ChatPreviewHttpTest.php and open each kind in the chat.
+
 ## bootstrap-select — public/css/lib/bootstrap-select.min.css
 - bootstrap-select **1.13.18** (SnapAppointments, MIT), `dist/css/bootstrap-select.min.css` exactly as RadOSPOS ships
   it (`public/bower_components/bootstrap-select`, bundled into its `dist/opensourcepos.min.css`), sha256
