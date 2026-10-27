@@ -50,6 +50,10 @@ class Templates extends Trongate
         $data['rpos_bir_badge'] = self::bir_badge($db, $person_id);
         // the menu item marked open: the module of the address, or the one a page belongs to (the orders: Receivings)
         $data['rpos_current'] = (string) ($data['menu_module'] ?? '') !== '' ? (string) $data['menu_module'] : (strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE);
+        // the tutorials (#103): Sinag offers the page's under the top bar (modules/tutorials/views/offer.php), the footer
+        // links to all of the person's; none while a new shop's setup shows
+        $data['rpos_tutorials'] = $person_id > 0 && empty($data['rpos_bare']) ? \Radiance\Tutorials::on_page($db, $person_id, $data['rpos_current']) : [];
+        $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)

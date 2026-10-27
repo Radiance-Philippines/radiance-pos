@@ -194,6 +194,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 
         <?php $rpos_mode = \Radiance\ShopMode::current(); require __DIR__ . '/balance_bar.php'; /* an unpaid balance (core/ShopMode) */ ?>
         <?php if (!empty($rpos_check_banner)) { require dirname(__DIR__, 2) . '/setup/views/banner.php'; } /* the setup check (#95) */ ?>
+        <?php if (!empty($rpos_tutorials)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103) */ ?>
         <?php if (!empty($rpos_linked)) : ?>
             <div class="tw-alert tw-alert-info tw-text-center radiance-linked-notice">
                 <?php echo rpos_t('rpos_radiance_linked_notice'); ?>

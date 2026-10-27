@@ -1,0 +1,61 @@
+# The tutorials' videos (#103)
+
+Short videos of the everyday tasks, with Sinag (the footer's sun) saying each step in Taglish. The POS shows
+them on the Tutorials page, in the slide-over, and as Sinag's offer on the pages they are about
+(`core/Tutorials.php`, `modules/tutorials`). Each video is a real run of the POS, recorded in a headless
+browser on a **local tutorial shop with SAMPLE data**, never a client's shop, then encoded on the build
+server.
+
+## 1. The tutorial shop (local, once)
+
+```sh
+# a new shop at dev/tenants/tutorial (its files are gitignored), language Tagalog, admin / tutorial-pw
+php <<'PHP'
+<?php
+require 'tools/new-shop.php';
+$dir = 'dev/tenants/tutorial';
+@mkdir($dir, 0700, true);
+file_put_contents("$dir/.env", "BASE_URL=http://127.0.0.1:8097/tutorial/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . bin2hex(random_bytes(32)) . "\n");
+rpos_new_shop_build("$dir/pos.sqlite", ['company' => 'Radiance Demo Pharmacy', 'address' => "123 Rizal St., Brgy. Poblacion\nLipa City, Batangas",
+    'phone' => '0917 123 4567', 'email' => '', 'location' => '', 'admin_username' => 'admin',
+    'admin_password_hash' => password_hash('tutorial-pw', PASSWORD_BCRYPT)], getcwd());
+(new PDO("sqlite:$dir/pos.sqlite"))->exec("UPDATE app_config SET value = 'tl-PH' WHERE key = 'language_code'");
+PHP
+# two weeks of SAMPLE sales, customers (SC, PWD, ...), suppliers, items, a BIR machine (#111)
+php tools/seed-bir-demo.php --file dev/tenants/tutorial/pos.sqlite --days 14 --yes
+php -S 127.0.0.1:8097 dev/router.php     # PHP_CLI_SERVER_WORKERS=2 at most on the laptop
+```
+
+The cash count clip needs a day with no shift yet (two shifts a day): record it on a second shop made the same
+way (`TUTORIAL_BASE=http://127.0.0.1:8097/tutorial2/`, `TUTORIAL_DB=…/dev/tenants/tutorial2/pos.sqlite`), and
+the supplier order on a shop with no order yet.
+
+## 2. Record (the laptop: a headless Chrome, no build)
+
+```sh
+node tools/tutorials/record.cjs <playwright-core dir> <raw dir> [clip ...]
+```
+
+`<playwright-core dir>`: any project's `node_modules/playwright-core` (e.g. the admin's). Playwright's video
+needs its ffmpeg: `ln -s /usr/bin/ffmpeg ~/.cache/ms-playwright/ffmpeg-<n>/ffmpeg-linux` (the error names the
+folder). Each clip (`clips/<name>.cjs`) becomes `<raw>/<name>.webm` and `<raw>/<name>.json` (where the title card
+starts and the end card ends). Check a clip by a contact sheet:
+`ffmpeg -ss <lead> -i <raw>/<name>.webm -vf "fps=1/2,scale=560:-1,tile=4x5" -frames:v 1 sheet.png`.
+
+The kit (`kit.cjs`): the title and end cards; Sinag in a corner with a speech bubble (`t.say(text, face)`); the
+pointer and a red box (`t.point`, `t.click`, `t.type`); a clean register before the title (`t.reset()`); in the
+recording only, a stand-in for the browser's print window and "are you sure?" box (a headless browser shows
+neither), and the live stream left out (it holds one of the local server's two workers).
+
+## 3. Encode (on ribs02, never the laptop)
+
+```sh
+rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/encode.sh ribs:/srv/build/tutorials/
+ssh ribs 'cd /srv/build/tutorials && bash encode.sh raw out'
+rsync -a --include='*.mp4' --include='*.jpg' --exclude='*' ribs:/srv/build/tutorials/out/ public/images/tutorials/
+```
+
+H.264 MP4 (Fedora's ffmpeg-free on ribs02 has OpenH264; x264 where the ffmpeg has it), 1280 × 720, no sound,
+about 1–1.6 MB a clip, and a poster of the title card. The videos live in `public/images/tutorials` because every
+shop folder already serves `images/` (deploy/tenant.sh). A new clip also needs its line in
+`core/Tutorials::ALL` and its title, line and steps in `language/*/rpos_tutorials_lang.php` (tests/TutorialsTest).
