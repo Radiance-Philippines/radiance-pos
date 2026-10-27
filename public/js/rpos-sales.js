@@ -100,6 +100,12 @@
     document.addEventListener('click', function (event) {
         if (hinted(event.target) && holdsHint(event.target.value)) { event.target.value = ''; }
     });
+    // and the first key typed or scanned into a box that shows only its hint (the focus put back in it): the hint goes
+    // first, so a scan is never written into the hint (#103)
+    document.addEventListener('keydown', function (event) {
+        var input = event.target;
+        if (hinted(input) && input.value !== '' && input.value === input.getAttribute('data-rpos-hint') && event.key && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { input.value = ''; }
+    }, true);
     // and a double click searches the box's text again ($(this).autocomplete('search'): jQuery UI needs one character)
     document.addEventListener('dblclick', function (event) {
         var input = event.target;

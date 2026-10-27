@@ -38,9 +38,20 @@
     document.addEventListener('focusout', function (event) {
         if (hintBox(event.target)) { event.target.setAttribute('value', event.target.getAttribute('data-rpos-hint')); }
     });
+    // a box whose text IS the hint (its value set, so the attribute no longer shows through: the focus put back in it
+    // after a supplier was chosen) is emptied too, by a click or by the first key typed or scanned into it, so what is
+    // typed is never written into the middle of the hint (#103: a scan after choosing the supplier found nothing)
+    var holdsHint = function (input) { return input.value !== '' && input.value === input.getAttribute('data-rpos-hint'); };
     document.addEventListener('click', function (event) {
-        if (hintBox(event.target)) { event.target.setAttribute('value', ''); }
+        if (hintBox(event.target)) {
+            event.target.setAttribute('value', '');
+            if (holdsHint(event.target)) { event.target.value = ''; }
+        }
     });
+    document.addEventListener('keydown', function (event) {
+        var input = event.target;
+        if (hintBox(input) && holdsHint(input) && event.key && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { input.value = ''; }
+    }, true);
 
     // ---------------------------------------------------------------- suggestions (#item, #supplier)
 
