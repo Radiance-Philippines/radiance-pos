@@ -55,4 +55,7 @@ Radiance support, the owner's account only): the admin signs a 60-second, one-us
 ## Deploy
 A push to `main` runs CI (PHP 8.5 lint, PHPUnit) and builds the `deploy` branch. On the host:
 `deploy/activate.sh <release>` switches `~/radiance-pos/core/current`, checks every shop's sign-in page answers,
-and goes back to the previous release if one does not.
+and goes back to the previous release if one does not. While it runs, every open screen of the line's shops shows
+Sinag's full-screen update notice (#129): it writes `public_html/rpos-update/state.json` (`tools/update-notice.php`),
+"updating" before it migrates (then a 20 s grace, `RPOS_UPDATE_GRACE`), "done" with the line's release when it ends,
+and the pages open again on it (`public/js/rpos-update.js`).

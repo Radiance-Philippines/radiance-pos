@@ -54,6 +54,9 @@ class Templates extends Trongate
         // links to all of the person's; none while a new shop's setup shows
         $data['rpos_tutorials'] = $person_id > 0 && empty($data['rpos_bare']) ? \Radiance\Tutorials::on_page($db, $person_id, $data['rpos_current']) : [];
         $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
+        // Sinag's update notice (#129, public/js/rpos-update.js): this page's release, where its line's release state is
+        // read, and her words in the person's language
+        $data['rpos_update'] = ['release' => \Radiance\Release::id()] + \Radiance\Release::notice_source(BASE_URL) + ['words' => self::update_words()];
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
@@ -68,6 +71,18 @@ class Templates extends Trongate
                 + self::live_hub($person_id)
             : null;
         $this->render('radiance', $data);
+    }
+
+    /** Sinag's words in the update notice (#129, language/<code>/rpos_update_lang.php) */
+    private static function update_words(): array
+    {
+        \Radiance\Lang::load('rpos_update');
+        $words = [];
+        foreach (['title', 'text', 'hold', 'done_title', 'done_text', 'slow', 'refresh'] as $key) {
+            $words[$key] = \Radiance\Lang::line('rpos_update_' . $key);
+        }
+
+        return $words;
     }
 
     /**

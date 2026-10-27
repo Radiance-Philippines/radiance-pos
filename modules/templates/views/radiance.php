@@ -15,6 +15,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
     <?php if (!empty($rpos_live)) : ?><meta name="rpos-live" content="<?php echo rpos_e(json_encode($rpos_live, JSON_UNESCAPED_SLASHES)); ?>"><?php endif; ?>
     <?php if (!empty($rpos_person_card)) : ?><meta name="rpos-person-card" content="<?php echo rpos_e($rpos_person_card); ?>"><?php endif; ?>
+    <?php // Sinag's update notice (#129): this page's release and where its line's state is read (public/js/rpos-update.js) ?>
+    <?php if (!empty($rpos_update)) : ?><meta name="rpos-update" content="<?php echo rpos_e(json_encode($rpos_update, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
     <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
@@ -37,6 +39,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-notices.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-dark.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
@@ -50,6 +53,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-chat.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-presence.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-person.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
@@ -241,5 +245,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     </script>
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
+    <?php // Sinag for the update notice (#129, public/js/rpos-update.js): drawn only when a release runs ?>
+    <template id="rpos-update-sinag"><?php $rpos_sinag = ['id' => 'rpos-update-sun', 'face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 160]; require __DIR__ . '/sinag.php'; ?></template>
 </body>
 </html>

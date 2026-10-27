@@ -5,6 +5,19 @@
  *   php -S 127.0.0.1:8096 dev/router.php
  */
 $uri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
+// the site root's release state, as Hostinger serves public_html/rpos-update/state.json (#129, tools/update-notice.php):
+// locally dev/site/rpos-update/state.json (php tools/update-notice.php dev/site updating <release> <shop>)
+if ($uri === '/rpos-update/state.json') {
+    $state = __DIR__ . '/site/rpos-update/state.json';
+    if (!is_file($state)) {
+        http_response_code(404);
+        return true;
+    }
+    header('Content-Type: application/json');
+    header('Cache-Control: no-store');
+    readfile($state);
+    return true;
+}
 if (!preg_match('#^/([a-z0-9_-]+)(/.*)?$#', $uri, $m)) {
     http_response_code(404);
     echo 'Open /<shop>/ (dev/tenants/<shop>/.env)';

@@ -177,4 +177,24 @@ final class TutorialsHttpTest extends TestCase
         [, , $home] = self::request($jar, 'GET', 'home');
         $this->assertStringContainsString('tutorials/show/chat"', $home, 'Home offers the chat\'s');
     }
+
+    public function test_every_answer_and_page_name_their_release_for_sinags_update_notice(): void
+    {
+        // #129: a page from before a release sees the release on its next answer (X-Rpos-Release, modules/guard), and
+        // every page carries its own and where its line's state is read (public/js/rpos-update.js), and Sinag for it
+        [, $headers] = self::request(sys_get_temp_dir() . '/rpos-tutorials-jar-none', 'GET', 'login');
+        $this->assertSame(\Radiance\Release::id(), $headers['x-rpos-release'] ?? null, 'the sign-in page too');
+        [$jar] = self::sign_in('carla', 'cashier-password');
+        [, $headers, $page] = self::request($jar, 'GET', 'sales', '', ['HX-Request: true']);
+        $this->assertSame(\Radiance\Release::id(), $headers['x-rpos-release'] ?? null, 'an HTMX answer');
+        [, , $page] = self::request($jar, 'GET', 'home');
+        $this->assertSame(1, preg_match('/<meta name="rpos-update" content="([^"]+)">/', $page, $m));
+        $cfg = json_decode(html_entity_decode($m[1], ENT_QUOTES), true);
+        $this->assertSame(\Radiance\Release::id(), $cfg['release']);
+        $this->assertSame('/rpos-update/state.json', $cfg['url']);
+        $this->assertSame(self::$slug, $cfg['shop']);
+        $this->assertSame(['title', 'text', 'hold', 'done_title', 'done_text', 'slow', 'refresh'], array_keys($cfg['words']));
+        $this->assertStringContainsString('js/rpos-update.js', $page);
+        $this->assertStringContainsString('<template id="rpos-update-sinag"><svg class="rpos-sinag rpos-update-sinag" data-face="info"', $page);
+    }
 }
