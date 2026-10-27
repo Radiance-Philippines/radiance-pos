@@ -41,11 +41,15 @@ foreach ($messages as $rpos_m) :
         </div>
         <?php endif; ?>
         <?php foreach ($rpos_docs as $rpos_f) : ?>
-        <?php $rpos_ext = strtoupper(pathinfo($rpos_f['name'], PATHINFO_EXTENSION)); ?>
-        <a class="rpos-chat-doc" href="<?php echo rpos_e(rpos_url('chat/file/' . $rpos_f['file_id'])); ?>" target="_blank" rel="noopener" title="<?php echo rpos_t('rpos_chat_download'); ?>">
+        <?php
+        $rpos_ext = strtoupper(pathinfo($rpos_f['name'], PATHINFO_EXTENSION));
+        // a click opens its preview in the chat (#125, rpos-chat.js); the arrow, a Ctrl-click or no script downloads it
+        $rpos_preview = Chat_files::preview($rpos_f) !== null;
+        ?>
+        <a class="rpos-chat-doc" href="<?php echo rpos_e(rpos_url('chat/file/' . $rpos_f['file_id'])); ?>" target="_blank" rel="noopener" title="<?php echo rpos_t($rpos_preview ? 'rpos_chat_preview' : 'rpos_chat_download'); ?>"<?php if ($rpos_preview) : ?> data-rpos-chat-preview="<?php echo rpos_e(rpos_url('chat/preview/' . $rpos_f['file_id'])); ?>" data-name="<?php echo rpos_e($rpos_f['name']); ?>"<?php endif; ?>>
             <span class="rpos-chat-doc-icon is-<?php echo rpos_e(strtolower($rpos_ext)); ?>" aria-hidden="true"><?php echo rpos_e($rpos_ext); ?></span>
             <span class="rpos-chat-doc-text"><strong><?php echo rpos_e($rpos_f['name']); ?></strong><span><?php echo rpos_e(Chat_files::size_label($rpos_f['size'])); ?></span></span>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg>
+            <span class="rpos-chat-doc-get" data-rpos-chat-doc-download title="<?php echo rpos_t('rpos_chat_download'); ?>"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg></span>
         </a>
         <?php endforeach; ?>
         <?php if ($rpos_m['body'] !== '') : ?>

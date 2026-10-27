@@ -19,6 +19,7 @@ require_once __DIR__ . '/lib/Chat_presence.php';
  *   POST chat/send/{thread}         send body, files[] (Chat_files: known safe types only), mentions[] (records) and people[]
  *                                  (co-workers after "@", #69); answers the new messages
  *   GET  chat/file/{id}             a picture or file of a conversation of the person's (?thumb=1: a picture's small copy)
+ *   GET  chat/preview/{id}          the page that draws a document of one of them in the chat's preview (#125)
  *   GET  chat/mention?q=            what "#<q>" finds (JSON): items, sales, receivings the person may open (Chat_mentions)
  *   POST chat/read_thread/{thread}  read up to message_id (the conversation is on screen)
  *   GET  chat/share?ref=item:12     Share in chat (#62): the record's card, the person's branches and people, a note
@@ -288,13 +289,7 @@ class Chat extends Trongate
     public function file(): void
     {
         $this->open();
-        $id = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
-        $file = ctype_digit($id) ? $this->store()->file((int) $id) : null;
-        $thread = $file !== null ? $this->store()->thread((int) $file['thread_id']) : null;
-        if ($file === null || $thread === null || !$this->store()->is_member($thread, $this->me)) {
-            http_response_code(404);
-            exit;
-        }
+        $file = $this->member_file();
         $thumb = !empty($_GET['thumb']) && $file['thumb'] !== null;
         $path = $this->files()->absolute((string) ($thumb ? $file['thumb'] : $file['path']));
         if ($path === null) {
@@ -317,6 +312,52 @@ class Chat extends Trongate
         }
         readfile($path);
         exit;
+    }
+
+    /**
+     * chat/preview/{id}: the page that draws a document in the chat's preview (owner, 2026-10-27: "this is download only
+     * no preview"; #125), only to the people of its conversation. It is the frame's page only: rpos-chat.js fetches the
+     * file (chat/file) and hands it over, so the page asks for nothing itself. Its own origin (sandbox), so a document
+     * drawn in it never reaches the POS page, its session or its cookies; only its own scripts run (nonce), nothing is
+     * fetched (no connect-src), pictures and fonts only from the file itself (data:, blob:), framed by the POS only.
+     */
+    public function preview(): void
+    {
+        $this->open();
+        $file = $this->member_file();
+        $preview = Chat_files::preview($file);
+        if ($preview === null) {
+            http_response_code(404);
+            exit;
+        }
+        $nonce = base64_encode(random_bytes(16));
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: text/html; charset=utf-8');
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        header('Referrer-Policy: no-referrer');
+        header("Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'nonce-" . $nonce . "'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+        $kind = $preview[0];
+        $libs = $preview[1];
+        $name = (string) $file['name'];
+        require __DIR__ . '/views/preview.php';
+        exit;
+    }
+
+    /** The kept file of the address (chat/file/{id}, chat/preview/{id}) if the person is of its conversation; else 404 */
+    private function member_file(): array
+    {
+        $id = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $file = ctype_digit($id) ? $this->store()->file((int) $id) : null;
+        $thread = $file !== null ? $this->store()->thread((int) $file['thread_id']) : null;
+        if ($file === null || $thread === null || !$this->store()->is_member($thread, $this->me)) {
+            http_response_code(404);
+            exit;
+        }
+
+        return $file;
     }
 
     public function read_thread(): void

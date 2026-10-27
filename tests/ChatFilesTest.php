@@ -107,6 +107,12 @@ final class ChatFilesTest extends TestCase
         $this->assertSame('rpos_chat_file_type', $this->keep('noext', 'hello'));
         $macros = $this->office('m.xlsx', ['[Content_Types].xml' => '<Types><Override ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>', 'xl/workbook.xml' => '<workbook/>', 'xl/vbaProject.bin' => 'VBA']);
         $this->assertSame('rpos_chat_file_type', $this->keep('prices.xlsx', $macros), 'macros inside');
+        $ns = '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">';
+        $xlsm = $this->office('m2.xlsx', ['[Content_Types].xml' => $ns . '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.ms-excel.sheet.macroEnabled.main+xml"/></Types>', 'xl/workbook.xml' => '<workbook/>']);
+        $this->assertSame('rpos_chat_file_type', $this->keep('renamed.xlsx', $xlsm), 'a macro-enabled workbook renamed .xlsx (no VBA part in it)');
+        $bin = $this->office('m3.xlsx', ['[Content_Types].xml' => $ns . '<Default Extension="bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/></Types>', 'xl/workbook.xml' => '<workbook/>', 'xl/code.bin' => 'x']);
+        $this->assertSame('rpos_chat_file_type', $this->keep('bin.xlsx', $bin), 'a part of the macro type by its extension');
+        $this->assertSame('rpos_chat_file_type', $this->keep('broken.xlsx', $this->office('m4.xlsx', ['[Content_Types].xml' => '<Types', 'xl/workbook.xml' => '<workbook/>'])), 'unreadable content types');
         $this->assertSame('rpos_chat_file_too_big', $this->files->keep($this->file('big.pdf', '%PDF-1.4'), 'big.pdf', 1, UPLOAD_ERR_INI_SIZE, '2026-10-24 09:00:00'));
         $this->assertSame('rpos_chat_file_too_big', $this->keep('huge.pdf', '%PDF-1.4' . str_repeat('x', Chat_files::MAX_BYTES)));
         $this->assertSame([], glob($this->dir . '/*/*/*') ?: [], 'nothing refused is kept');
@@ -118,10 +124,34 @@ final class ChatFilesTest extends TestCase
         $this->assertSame(['document', 'application/pdf', null], [$pdf['kind'], $pdf['mime'], $pdf['thumb']]);
         $xlsx = $this->keep('Order sheet.xlsx', $this->office('o.xlsx', ['[Content_Types].xml' => '<Types><Default Extension="xml" ContentType="application/xml"/></Types>', 'xl/workbook.xml' => '<workbook/>', '_rels/.rels' => '<Relationships/>']));
         $this->assertSame('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', $xlsx['mime']);
+        // as SheetJS writes every workbook (#125): the .xlsb type listed for "bin", and no .bin part
+        $sheetjs = $this->keep('Order sheet.xlsx', $this->office('s.xlsx', ['[Content_Types].xml' => '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="bin" ContentType="application/vnd.ms-excel.sheet.binary.macroEnabled.main"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/></Types>', 'xl/workbook.xml' => '<workbook/>', '_rels/.rels' => '<Relationships/>']));
+        $this->assertIsArray($sheetjs, 'a SheetJS workbook is sent');
         $docx = $this->keep('Memo.docx', $this->office('d.docx', ['[Content_Types].xml' => '<Types/>', 'word/document.xml' => '<document/>', '_rels/.rels' => '<Relationships/>']));
         $this->assertSame('document', $docx['kind']);
         $this->assertSame('text/csv', $this->keep('stock.csv', "item,qty\nBiogesic,12\n")['mime']);
         $this->assertSame('text/plain', $this->keep('note.txt', "Paki-check po\n")['mime']);
+        $md = $this->keep('Paalala.md', "# Paalala\n\n- **Biogesic**: 12\n");
+        $this->assertSame(['document', 'text/markdown'], [$md['kind'], $md['mime']], 'Markdown (#125)');
+        $this->assertSame('rpos_chat_file_type', $this->keep('notes.md', "a\0b"), 'binary named as Markdown');
+        $this->assertSame('rpos_chat_file_type', $this->keep('page.md', "<html><body><img src=x onerror=alert(1)><script>alert(2)</script></body></html>"), 'a web page named as Markdown');
+    }
+
+    public function testWhichFilesHaveAPreviewInTheChat(): void
+    {
+        // #125: every document kept has its preview and the libraries it needs are here; a picture has its viewer
+        $documents = array_unique(array_map(static fn (array $t): string => $t[1], array_filter(Chat_files::TYPES, static fn (array $t): bool => $t[0] === 'document')));
+        foreach ($documents as $mime) {
+            $preview = Chat_files::preview(['kind' => 'document', 'mime' => $mime]);
+            $this->assertNotNull($preview, $mime);
+            foreach ($preview[1] as $lib) {
+                $this->assertFileExists(dirname(__DIR__) . '/public/js/lib/preview/' . $lib, $mime);
+            }
+        }
+        $this->assertSame(['docx', ['jszip.min.js', 'docx-preview.min.js']], Chat_files::preview(['kind' => 'document', 'mime' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']));
+        $this->assertSame(['txt', []], Chat_files::preview(['kind' => 'document', 'mime' => 'text/plain']));
+        $this->assertNull(Chat_files::preview(['kind' => 'image', 'mime' => 'image/png']));
+        $this->assertNull(Chat_files::preview(['kind' => 'document', 'mime' => 'application/zip']));
     }
 
     public function testNamesAndSizes(): void

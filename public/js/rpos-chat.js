@@ -542,7 +542,15 @@
 
     // ---------------------------------------------------------------- a picture, full size, over the chat
     var viewer = null;
-    var closeViewer = function () { if (viewer) { viewer.remove(); viewer = null; } };
+    var unhook = null;
+    var closeViewer = function () {
+        if (unhook) { unhook(); unhook = null; }
+        if (!viewer) { return; }
+        var v = viewer;
+        viewer = null;
+        if (v.open && typeof v.close === 'function') { v.close(); }
+        v.remove();
+    };
     document.addEventListener('click', function (e) {
         var pic = e.target.closest && e.target.closest('[data-rpos-chat-pic]');
         if (!pic || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
@@ -572,6 +580,84 @@
         viewer.appendChild(open);
         viewer.addEventListener('click', function (ev) { if (ev.target === viewer || ev.target === x) { closeViewer(); } });
         c.appendChild(viewer);
+        x.focus();
+    });
+
+    // ---------------------------------------------------------------- a document, drawn in its own sandboxed frame (#125)
+    // The frame (chat/preview, rpos-chat-preview.js) has its own origin: it cannot read the POS page, its session or
+    // its cookies, so the chat fetches the file and hands it the bytes, once, after the frame says it is ready with
+    // the random word given in its address (a frame that went elsewhere cannot know it). It is a dialog of its own over
+    // the chat, so Esc closes it before the chat: the browser gives Esc to the top dialog (newer Chrome also when the
+    // focus is in the frame); where it does not, the frame says Esc itself and the preview closes a moment later.
+    document.addEventListener('click', function (e) {
+        var doc = e.target.closest && e.target.closest('[data-rpos-chat-preview]');
+        if (!doc || e.ctrlKey || e.metaKey || e.shiftKey || e.button || e.target.closest('[data-rpos-chat-doc-download]')) { return; }
+        e.preventDefault();
+        closeViewer();
+        var c = chat();
+        if (!c) { return; }
+        var file = doc.getAttribute('href');
+        var name = doc.getAttribute('data-name') || '';
+        var words = new Uint8Array(16);
+        (window.crypto || window.msCrypto).getRandomValues(words);
+        var token = Array.prototype.map.call(words, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        var bytes = fetch(file, { credentials: 'same-origin' }).then(function (r) {
+            if (!r.ok) { throw new Error('HTTP ' + r.status); }
+            return r.arrayBuffer();
+        });
+        bytes.catch(function () {});
+        var box = document.createElement('dialog');
+        box.className = 'rpos-chat-docview';
+        box.setAttribute('aria-label', name);
+        viewer = box;
+        var bar = document.createElement('div');
+        bar.className = 'rpos-chat-viewer-bar';
+        var title = document.createElement('strong');
+        title.textContent = name;
+        title.title = name;
+        var open = document.createElement('a');
+        open.className = 'rpos-chat-viewer-get';
+        open.href = file;
+        open.target = '_blank';
+        open.rel = 'noopener';
+        open.textContent = c.getAttribute('data-download') || 'Download';
+        var x = document.createElement('button');
+        x.type = 'button';
+        x.className = 'rpos-chat-viewer-x';
+        x.setAttribute('aria-label', c.getAttribute('data-close') || 'Close');
+        x.innerHTML = '&times;';
+        bar.appendChild(title);
+        bar.appendChild(open);
+        bar.appendChild(x);
+        var frame = document.createElement('iframe');
+        frame.className = 'rpos-chat-viewer-frame';
+        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.setAttribute('referrerpolicy', 'no-referrer');
+        frame.title = name;
+        frame.src = doc.getAttribute('data-rpos-chat-preview') + '#' + token;
+        var sent = false;
+        var listen = function (ev) {
+            var d = ev.data;
+            if (viewer !== box || ev.source !== frame.contentWindow || !d || d.token !== token) { return; }
+            if (d.rpos === 'preview-esc') { setTimeout(function () { if (viewer === box) { closeViewer(); } }, 150); return; }
+            if (d.rpos !== 'preview-ready' || sent) { return; }
+            sent = true;
+            bytes.then(function (buffer) {
+                if (frame.contentWindow) { frame.contentWindow.postMessage({ rpos: 'preview-file', token: token, buffer: buffer }, '*', [buffer]); }
+            }, function () {
+                if (frame.contentWindow) { frame.contentWindow.postMessage({ rpos: 'preview-file', token: token, error: true }, '*'); }
+            });
+        };
+        window.addEventListener('message', listen);
+        unhook = function () { window.removeEventListener('message', listen); };
+        x.addEventListener('click', closeViewer);
+        // closed by the browser (Esc), or a click beside the panel
+        box.addEventListener('close', function () { if (viewer === box) { closeViewer(); } });
+        box.addEventListener('click', function (ev) { if (ev.target === box) { closeViewer(); } });
+        box.appendChild(bar);
+        box.appendChild(frame);
+        c.appendChild(box);
+        if (typeof box.showModal === 'function') { box.showModal(); } else { box.setAttribute('open', ''); }
         x.focus();
     });
     var dv = dialog();

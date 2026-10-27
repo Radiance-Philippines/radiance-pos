@@ -9,12 +9,12 @@
  * - PDF: starts as a PDF and the content type says so;
  * - Excel XLSX and Word DOCX: really that Office format (its parts are there), without macros (no vbaProject.bin, not
  *   macro-enabled), and not a zip bomb (entries and unpacked size limited); never unpacked here;
- * - CSV and TXT: text (no NUL bytes).
+ * - CSV, TXT and Markdown (MD, #125): text (no NUL bytes).
  * Everything else is refused: zip / rar / 7z and every other archive, programs and scripts, html / svg / xml, the
  * macro-enabled and the old binary Office files (.xls, .doc: their macros cannot be checked), any other type.
  *
  * Files are kept in the shop's chat_files folder (outside the website) under a random name; the name as sent is only
- * shown. Unit-tested: tests/ChatFilesTest.php.
+ * shown. Every document but a picture has a preview in the chat (PREVIEWS, #125). Unit-tested: tests/ChatFilesTest.php.
  */
 final class Chat_files
 {
@@ -37,7 +37,33 @@ final class Chat_files
         'docx' => ['document', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/octet-stream']],
         'csv' => ['document', 'text/csv', ['text/csv', 'text/plain', 'application/csv']],
         'txt' => ['document', 'text/plain', ['text/plain']],
+        'md' => ['document', 'text/markdown', ['text/plain', 'text/markdown', 'text/x-markdown']],
     ];
+
+    /**
+     * The preview each document gets in the chat (owner, 2026-10-27: "this is download only no preview", dialog: a
+     * browser library, Word / Excel / CSV "+ pdf, md, any other helpful file formats"; #125): served type => [what
+     * public/js/rpos-chat-preview.js draws, the libraries in public/js/lib/preview it needs (VENDOR.md)]. Pictures
+     * have their own viewer.
+     */
+    public const PREVIEWS = [
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => ['docx', ['jszip.min.js', 'docx-preview.min.js']],
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => ['xlsx', ['xlsx.mini.min.js']],
+        'text/csv' => ['csv', ['xlsx.mini.min.js']],
+        'application/pdf' => ['pdf', ['pdf.min.js', 'pdf.worker.min.js']],
+        'text/markdown' => ['md', ['marked.umd.js', 'purify.min.js']],
+        'text/plain' => ['txt', []],
+    ];
+
+    /**
+     * A kept file's preview: [kind, libraries], or null (a picture, or a type without one)
+     * @param array{kind: string, mime: string} $file
+     * @return array{0: string, 1: list<string>}|null
+     */
+    public static function preview(array $file): ?array
+    {
+        return $file['kind'] === 'image' ? null : (self::PREVIEWS[$file['mime']] ?? null);
+    }
 
     /** the browser's file picker: the same list */
     public static function accept_attribute(): string
@@ -82,7 +108,7 @@ final class Chat_files
             'pdf' => str_contains((string) file_get_contents($tmp, false, null, 0, 1024), '%PDF-'),
             'xlsx' => self::ooxml($tmp, 'xl/workbook.xml'),
             'docx' => self::ooxml($tmp, 'word/document.xml'),
-            'csv', 'txt' => !str_contains((string) file_get_contents($tmp, false, null, 0, 65536), "\0"),
+            'csv', 'txt', 'md' => !str_contains((string) file_get_contents($tmp, false, null, 0, 65536), "\0"),
             default => true,
         };
         if (!$ok) {
@@ -189,6 +215,35 @@ final class Chat_files
     }
 
     /** An Office file that is really one: its parts there, no macros, not a zip bomb (never unpacked) */
+    /**
+     * No part of the package is of a macro type: no Override says so (a macro-enabled workbook or document, its VBA
+     * project), and no Default does for an extension a part has. A Default alone names no part: SheetJS, which many
+     * programs export with, lists the .xlsb type for "bin" in every workbook it writes, with no .bin in it (#125).
+     */
+    private static function no_macro_types(string $types, ZipArchive $zip): bool
+    {
+        $xml = $types !== '' ? @simplexml_load_string($types, SimpleXMLElement::class, LIBXML_NONET) : false;
+        if ($xml === false) {
+            return false;
+        }
+        $macro = static fn (string $type): bool => str_contains(strtolower($type), 'macroenabled') || str_contains(strtolower($type), 'vbaproject');
+        $extensions = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $extensions[strtolower(pathinfo((string) ($zip->statIndex($i)['name'] ?? ''), PATHINFO_EXTENSION))] = true;
+        }
+        foreach ($xml->children() as $entry) {
+            $type = (string) ($entry['ContentType'] ?? '');
+            if (!$macro($type)) {
+                continue;
+            }
+            if ($entry->getName() !== 'Default' || isset($extensions[strtolower((string) ($entry['Extension'] ?? ''))])) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private static function ooxml(string $file, string $part): bool
     {
         if (!class_exists('ZipArchive')) {
@@ -214,9 +269,7 @@ final class Chat_files
                     return false;
                 }
             }
-            $types = (string) $zip->getFromName('[Content_Types].xml', 1048576);
-
-            return !str_contains(strtolower($types), 'macroenabled') && !str_contains(strtolower($types), 'vbaproject');
+            return self::no_macro_types((string) $zip->getFromName('[Content_Types].xml', 1048576), $zip);
         } finally {
             $zip->close();
         }

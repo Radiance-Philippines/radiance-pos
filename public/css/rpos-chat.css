@@ -150,6 +150,10 @@
 #ospos .rpos-chat-doc-icon.is-pdf { background: #dc2626; }
 #ospos .rpos-chat-doc-icon.is-xlsx, #ospos .rpos-chat-doc-icon.is-csv { background: #15803d; }
 #ospos .rpos-chat-doc-icon.is-docx { background: #1d4ed8; }
+#ospos .rpos-chat-doc-icon.is-md { background: #7c3aed; }
+/* the arrow downloads; the rest of the card opens the preview (#125) */
+#ospos .rpos-chat-doc-get { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 32px; height: 32px; margin-right: -6px; border-radius: 999px; }
+#ospos .rpos-chat-doc-get:hover { color: var(--r-brand-dark); background: var(--r-wash-2); }
 #ospos .rpos-chat-ref-icon { color: var(--r-brand-dark); background: var(--r-brand-soft); }
 #ospos .rpos-chat-doc-text, #ospos .rpos-chat-ref-text { display: grid; flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 1.3; color: var(--r-muted); }
 #ospos .rpos-chat-doc-text strong, #ospos .rpos-chat-ref-text strong { overflow: hidden; font-size: 13px; color: var(--r-ink); text-overflow: ellipsis; white-space: nowrap; }
@@ -162,6 +166,17 @@
 #ospos .rpos-chat-viewer img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 6px; }
 #ospos .rpos-chat-viewer-x { position: absolute; top: 10px; right: 12px; width: 44px; height: 44px; padding: 0; font-size: 28px; line-height: 1; color: #fff; background: rgb(255 255 255 / .12); border: 0; border-radius: 999px; }
 #ospos .rpos-chat-viewer-open { position: absolute; bottom: 16px; padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff; background: rgb(255 255 255 / .14); border-radius: 999px; }
+/* a document (#125): a dialog of its own over the chat (Esc closes it first), its name, Download and Close on top, the
+   frame that draws it below; the whole screen on a phone */
+#ospos .rpos-chat-docview { position: fixed; inset: 0; display: flex; flex-direction: column; gap: 8px; width: auto; max-width: none; height: auto; max-height: none; margin: 0; padding: 8px; color: #fff; background: transparent; border: 0; }
+#ospos .rpos-chat-docview::backdrop { background: rgb(0 0 0 / .86); }
+@media (min-width: 768px) { #ospos .rpos-chat-docview { inset: 16px 24px; margin: 0 auto; max-width: 1180px; padding: 0; } }
+#ospos .rpos-chat-viewer-bar { display: flex; flex: none; align-items: center; gap: 8px; min-height: 44px; padding-left: 8px; color: #fff; }
+#ospos .rpos-chat-viewer-bar strong { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+#ospos .rpos-chat-viewer-get { flex: none; padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff; text-decoration: none; background: rgb(255 255 255 / .14); border-radius: 999px; }
+#ospos .rpos-chat-viewer-get:hover, #ospos .rpos-chat-viewer-get:focus { color: #fff; text-decoration: none; background: rgb(255 255 255 / .24); }
+#ospos .rpos-chat-docview .rpos-chat-viewer-x { position: static; flex: none; }
+#ospos .rpos-chat-viewer-frame { flex: 1 1 auto; width: 100%; min-height: 0; background: #e7e5e4; border: 0; border-radius: 10px; }
 #ospos .rpos-chat-compose textarea { flex: 1 1 auto; min-height: 44px; max-height: 140px; margin: 0; padding: 11px 16px; font-size: 15px; line-height: 1.4; color: var(--r-ink); resize: none; background: var(--ospos-input-bg, var(--ospos-bg)); border: 1px solid var(--r-field); border-radius: 22px; }
 #ospos .rpos-chat-compose textarea:focus { border-color: var(--r-brand); outline: 0; box-shadow: var(--r-ring); }
 #ospos .rpos-chat-send { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border-radius: 999px; }
