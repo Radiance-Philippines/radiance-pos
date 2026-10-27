@@ -2,8 +2,8 @@
 /*
  * Record the tutorials (#103): node tools/tutorials/record.cjs <playwright-core dir> <out dir> [clip ...]
  * On the local tutorial shop (README.md): signs in once (not recorded), makes this browser the shop's BIR machine, then
- * records each clip (tools/tutorials/clips/<name>.cjs) as <out>/<name>.webm. encode.sh turns them into the MP4s and
- * posters the POS shows (public/videos/tutorials).
+ * records each clip (tools/tutorials/clips/<name>.cjs) as <out>/<name>.webm (<name>.en.webm in English, TUTORIAL_LANG=en). encode.sh turns them into the MP4s and
+ * posters the POS shows (public/images/tutorials).
  */
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +18,8 @@ const playwright = require(path.resolve(pw));
 const base = process.env.TUTORIAL_BASE || 'http://127.0.0.1:8097/tutorial/';
 const user = process.env.TUTORIAL_USER || 'admin';
 const pass = process.env.TUTORIAL_PASS || 'tutorial-pw';
+// the language Sinag speaks (#142): tl (Taglish, <name>.webm) or en (English, <name>.en.webm, on an English shop)
+const lang = process.env.TUTORIAL_LANG === 'en' ? 'en' : 'tl';
 
 (async () => {
     fs.mkdirSync(out, { recursive: true });
@@ -41,7 +43,7 @@ const pass = process.env.TUTORIAL_PASS || 'tutorial-pw';
     const clips = fs.readdirSync(dir).filter((f) => f.endsWith('.cjs')).map((f) => f.slice(0, -4)).filter((n) => only.length === 0 || only.includes(n));
     for (const name of clips) {
         const clip = require(path.join(dir, name + '.cjs'));
-        const t = await kit.open({ playwright, base, state, out, name });
+        const t = await kit.open({ playwright, base, state, out, name: lang === 'tl' ? name : name + '.' + lang, lang });
         try {
             await clip.run(t);
         } catch (e) {

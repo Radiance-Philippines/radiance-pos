@@ -26,9 +26,15 @@ final class TutorialsTest extends TestCase
         $en = array_column(self::pairs('en-US'), 1, 0);
         $tl = array_column(self::pairs('tl-PH'), 1, 0);
         foreach (\Radiance\Tutorials::ALL as $id => [$module, $pages, $group]) {
-            $this->assertSame('images/tutorials/' . $id . '.mp4', \Radiance\Tutorials::video($id), $id . ': its video');
-            $this->assertSame('images/tutorials/' . $id . '.jpg', \Radiance\Tutorials::poster($id), $id . ': its poster');
-            $this->assertLessThan(3 * 1024 * 1024, filesize(dirname(__DIR__) . '/public/images/tutorials/' . $id . '.mp4'), $id . ': small enough for a shop\'s line');
+            // the Taglish video on Taglish screens, the English one on English screens (#142)
+            foreach (['tl-PH' => '', 'en-US' => '.en'] as $code => $mark) {
+                \Radiance\Lang::use($code);
+                $this->assertSame('images/tutorials/' . $id . $mark . '.mp4', \Radiance\Tutorials::video($id), $id . ': its video in ' . $code);
+                $this->assertSame('images/tutorials/' . $id . $mark . '.jpg', \Radiance\Tutorials::poster($id), $id . ': its poster in ' . $code);
+                $this->assertTrue(\Radiance\Tutorials::in_language($id), $id . ': Sinag speaks ' . $code);
+                $this->assertLessThan(3 * 1024 * 1024, filesize(dirname(__DIR__) . '/public/images/tutorials/' . $id . $mark . '.mp4'), $id . ': small enough for a shop\'s line');
+            }
+            \Radiance\Lang::use('en-US');
             $this->assertContains($group, \Radiance\Tutorials::GROUPS, $id);
             $this->assertNotSame([], $pages, $id . ': a page Sinag offers it on');
             $this->assertFileExists(dirname(__DIR__) . '/tools/tutorials/clips/' . $id . '.cjs', $id . ': its recording');
@@ -45,7 +51,7 @@ final class TutorialsTest extends TestCase
         $this->assertNull(\Radiance\Tutorials::video('../../core/Auth'), 'only the catalogue\'s');
         $this->assertNull(\Radiance\Tutorials::video('nope'));
         // nothing in the folder the catalogue does not know (a forgotten clip would be served to nobody)
-        $files = array_map(static fn (string $f): string => basename($f, '.mp4'), glob(dirname(__DIR__) . '/public/images/tutorials/*.mp4') ?: []);
+        $files = array_map(static fn (string $f): string => preg_replace('/\.en$/', '', basename($f, '.mp4')), glob(dirname(__DIR__) . '/public/images/tutorials/*.mp4') ?: []);
         $this->assertSame([], array_values(array_diff($files, array_keys(\Radiance\Tutorials::ALL))));
     }
 

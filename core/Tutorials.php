@@ -4,9 +4,10 @@ namespace Radiance;
 /**
  * The tutorials (owner, 2026-10-25: "tutorial gifs / vids"; 2026-10-27: Sinag presents them, in the videos and on the
  * pages; #103): short videos of the everyday tasks, recorded on the local tutorial shop by tools/tutorials (SAMPLE data,
- * never a client's), Sinag saying each step in Taglish. Each is for the people with the module it shows (Grants), and
+ * never a client's), Sinag saying each step in Taglish or English. Each is for the people with the module it shows (Grants), and
  * Sinag offers it on the pages it is about (modules/tutorials/views/offer.php). The videos and their posters:
- * public/images/tutorials/<id>.mp4|.jpg (images: the folder every shop already serves, deploy/tenant.sh).
+ * public/images/tutorials/<id>.mp4|.jpg, and <id>.en.mp4|.en.jpg in English (#142; images: the folder every shop already
+ * serves, deploy/tenant.sh).
  * Their words: language/<code>/rpos_tutorials_lang.php (title, a line, the steps).
  */
 final class Tutorials
@@ -38,15 +39,25 @@ final class Tutorials
         return array_values(array_filter(self::for_person($db, $person_id), static fn (string $id): bool => in_array($module, self::ALL[$id][1], true)));
     }
 
-    /** The video's path under public/, or null when it is not here (not recorded yet) */
+    /**
+     * The video's path under public/, or null when it is not here (not recorded yet): the one in the person's language
+     * (owner, 2026-10-28: "the training videos are still in tagalog even if we changed to english", #142), <id>.en.mp4
+     * on English screens, else the Taglish one (<id>.mp4, the first recordings)
+     */
     public static function video(string $id): ?string
     {
-        return isset(self::ALL[$id]) && is_file(self::dir() . '/' . $id . '.mp4') ? 'images/tutorials/' . $id . '.mp4' : null;
+        return self::file($id, 'mp4');
     }
 
     public static function poster(string $id): ?string
     {
-        return isset(self::ALL[$id]) && is_file(self::dir() . '/' . $id . '.jpg') ? 'images/tutorials/' . $id . '.jpg' : null;
+        return self::file($id, 'jpg');
+    }
+
+    /** Whether Sinag speaks the page's language in the video (false: the Taglish one stands in for it) */
+    public static function in_language(string $id): bool
+    {
+        return self::mark() === '' || (isset(self::ALL[$id]) && is_file(self::dir() . '/' . $id . self::mark() . '.mp4'));
     }
 
     /** A tutorial's language keys' stem: rpos_tutorial_<id with _> */
@@ -62,6 +73,26 @@ final class Tutorials
     public static function steps(string $id): array
     {
         return array_values(array_filter(array_map('trim', explode('|', Lang::line(self::key($id) . '_steps'))), static fn (string $s): bool => $s !== ''));
+    }
+
+    private static function file(string $id, string $ext): ?string
+    {
+        if (!isset(self::ALL[$id])) {
+            return null;
+        }
+        foreach (array_unique([self::mark(), '']) as $mark) {
+            if (is_file(self::dir() . '/' . $id . $mark . '.' . $ext)) {
+                return 'images/tutorials/' . $id . $mark . '.' . $ext;
+            }
+        }
+
+        return null;
+    }
+
+    /** The files' language mark: '' Taglish, '.en' English (Lang::code(): the person's language, else the shop's) */
+    private static function mark(): string
+    {
+        return Lang::code() === 'tl-PH' ? '' : '.en';
     }
 
     private static function dir(): string

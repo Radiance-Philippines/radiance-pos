@@ -18,7 +18,7 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
     <video class="rpos-tutorial-video" src="<?php echo rpos_e(rpos_asset($rpos_video)); ?>"<?php echo $rpos_poster !== null ? ' poster="' . rpos_e(rpos_asset($rpos_poster)) . '"' : ''; ?>
            controls autoplay muted loop playsinline preload="metadata" aria-label="<?php echo rpos_t($rpos_key . '_title'); ?>"></video>
     <?php endif; ?>
-    <p class="rpos-tutorial-note"><?php echo rpos_t('rpos_tutorials_video_note'); ?></p>
+    <p class="rpos-tutorial-note"><?php echo rpos_t(\Radiance\Tutorials::in_language($id) ? 'rpos_tutorials_video_note' : 'rpos_tutorials_video_note_other'); ?></p>
     <h2 class="rpos-tutorial-steps-title"><?php echo rpos_t('rpos_tutorials_steps'); ?></h2>
     <ol class="rpos-tutorial-steps">
         <?php foreach ($steps as $rpos_step) : ?>
