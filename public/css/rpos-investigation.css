@@ -63,3 +63,32 @@
 #ospos .rpos-rca-next li { margin: 0 0 4px; }
 #ospos .rpos-rca-caution { margin-top: 10px !important; font-size: 12px; color: var(--r-soft); }
 #ospos .rpos-rca-idle { display: block; font-size: 11px; font-weight: 400; color: var(--r-soft); }
+
+/* the sections to jump to (#147): a wrapping row of soft chips under the filters */
+#ospos .rpos-rca-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+#ospos .rpos-rca-nav-label { margin-right: 4px; font-size: 12px; font-weight: 600; color: var(--r-soft); }
+#ospos .rpos-rca-nav a { padding: 4px 11px; font-size: 12px; font-weight: 600; color: var(--r-muted); text-decoration: none; background: var(--r-wash-2); border-radius: 999px; transition: background-color .15s ease, color .15s ease; }
+#ospos .rpos-rca-nav a:hover, #ospos .rpos-rca-nav a:focus-visible { color: var(--r-ink); background: var(--r-line); }
+#ospos .rpos-rca-card { scroll-margin-top: 90px; }
+
+/* Sinag's word over each check (#147): Sinag beside four short parts; the records folded under it */
+#ospos .rpos-rca-sinag { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 10px; padding: 12px 14px; background: rgba(245, 158, 11, .07); border: 1px solid rgba(245, 158, 11, .28); border-radius: 14px; }
+#ospos .rpos-rca-sinag-face { flex: none; width: 44px; height: 44px; }
+#ospos .rpos-rca-sinag-says { display: grid; gap: 8px; min-width: 0; margin: 0; }
+#ospos .rpos-rca-sinag-says div { margin: 0; }
+#ospos .rpos-rca-sinag-says dt { margin: 0 0 1px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: #b45309; }
+#ospos[data-mode=dark] .rpos-rca-sinag-says dt { color: #fcd34d; }
+#ospos .rpos-rca-sinag-says dd { max-width: 920px; margin: 0; font-size: 14px; line-height: 1.55; color: var(--r-text); }
+#ospos .rpos-rca-sinag-says .is-what dd { font-weight: 600; color: var(--r-ink); }
+#ospos .rpos-rca-records { margin: 0; }
+#ospos .rpos-rca-records > summary { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 6px 12px; font-size: 13px; font-weight: 600; color: var(--r-brand); list-style: none; cursor: pointer; border: 1px solid var(--r-line); border-radius: 999px; }
+#ospos .rpos-rca-records > summary::-webkit-details-marker { display: none; }
+#ospos .rpos-rca-records > summary::before { content: "▸"; transition: transform .15s ease; }
+#ospos .rpos-rca-records[open] > summary::before { transform: rotate(90deg); }
+#ospos .rpos-rca-scorecard tbody tr.is-focus th, #ospos .rpos-rca-scorecard tbody tr.is-focus td { background: rgba(59, 130, 246, .10); box-shadow: inset 0 1px 0 rgba(59, 130, 246, .35), inset 0 -1px 0 rgba(59, 130, 246, .35); }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-rca-records > summary::before, #ospos .rpos-rca-nav a { transition: none; } }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#ospos .rpos-rca-nav a, #ospos .rpos-rca-records > summary { min-height: 40px; display: inline-flex; align-items: center; }
+	#ospos .rpos-rca-sinag { padding: 10px 12px; }
+	#ospos .rpos-rca-sinag-face { width: 36px; height: 36px; }
+}

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib/Investigation_checks.php';
+require_once __DIR__ . '/lib/Investigation_explain.php';
 require_once dirname(__DIR__) . '/activity_log/lib/Activity_list.php';
 
 use Radiance\AppConfig;
@@ -59,6 +60,8 @@ class Investigation extends Trongate
             'to_day' => $to_day,
             'location' => $this->location(),
             'locations' => $this->locations(),
+            'person' => $this->person(),
+            'people' => $this->people(),
             'checks' => Investigation_checks::CHECKS,
             'query' => $this->query(),
         ]);
@@ -73,7 +76,10 @@ class Investigation extends Trongate
             exit;
         }
         [, $from_day, $to_day] = $this->asked();
-        $checks = new Investigation_checks($this->db, $from_day . ' 00:00:00', date('Y-m-d', strtotime($to_day . ' +1 day')) . ' 00:00:00', $this->location());
+        // one person asked (#148): every check and the story are theirs; the scorecard stays everyone's, against the shop,
+        // with theirs marked (one person against only themself would mark nothing)
+        $checks = new Investigation_checks($this->db, $from_day . ' 00:00:00', date('Y-m-d', strtotime($to_day . ' +1 day')) . ' 00:00:00', $this->location(),
+            $check === 'scorecard' ? null : $this->person());
         @set_time_limit(120);
         $result = $checks->$check();
         $this->view(in_array($check, ['story', 'scorecard'], true) ? $check : 'section', [
@@ -82,9 +88,12 @@ class Investigation extends Trongate
             'columns' => self::COLUMNS[$check] ?? [],
             'cell' => fn (array $row, array $column): string => $this->cell($row, $column),
             'marks' => static fn (string $check, array $row): array => self::marks($check, $row),
-            'summary' => in_array($check, ['story', 'scorecard'], true) ? '' : $this->summary($check, $result),
+            'summary' => $summary = in_array($check, ['story', 'scorecard'], true) ? '' : $this->summary($check, $result),
+            // Sinag's word over the check (#147)
+            'explain' => in_array($check, ['story', 'scorecard'], true) ? null : Investigation_explain::of($check, $result, $summary),
             'query' => $this->query(),
             'super' => \Radiance\Support::person_id($this->db),
+            'focus' => $this->person(),
         ]);
     }
 
@@ -203,11 +212,39 @@ class Investigation extends Trongate
         return $out;
     }
 
+    /** the person asked (#148; owner, 2026-10-28: "add filter by branch or by employee."), one of people(); else null */
+    private function person(): ?int
+    {
+        $id = (int) ($_GET['person'] ?? 0);
+
+        return $id > 0 && isset($this->people()[$id]) ? $id : null;
+    }
+
+    /** @return array<int, string> the shop's people, the ones removed too (their records are the shop's), never support */
+    private function people(): array
+    {
+        static $people = null;
+        if ($people !== null) {
+            return $people;
+        }
+        $people = [];
+        $super = \Radiance\Support::person_id($this->db);
+        foreach ($this->db->select("SELECT e.person_id, TRIM(p.first_name || ' ' || p.last_name) AS name, e.deleted FROM {employees} e JOIN {people} p ON p.person_id = e.person_id ORDER BY e.deleted, name COLLATE NOCASE") as $row) {
+            if ((int) $row['person_id'] === $super) {
+                continue;
+            }
+            $people[(int) $row['person_id']] = (string) $row['name'] . ((int) $row['deleted'] === 1 ? ' ' . Lang::line('rpos_investigation_person_removed') : '');
+        }
+
+        return $people;
+    }
+
     /** the query string a section is asked with: the page's own filters */
     private function query(): string
     {
         [$range, $from_day, $to_day] = $this->asked();
-        $q = ['range' => $range] + ($range === 'custom' ? ['from' => $from_day, 'to' => $to_day] : []) + ($this->location() !== null ? ['location' => $this->location()] : []);
+        $q = ['range' => $range] + ($range === 'custom' ? ['from' => $from_day, 'to' => $to_day] : []) + ($this->location() !== null ? ['location' => $this->location()] : [])
+            + ($this->person() !== null ? ['person' => $this->person()] : []);
 
         return http_build_query($q);
     }

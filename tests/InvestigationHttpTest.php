@@ -316,7 +316,8 @@ final class InvestigationHttpTest extends TestCase
         $split = self::section($jar, 'split_receivings');
         $this->assertSame(1, preg_match('#<tr[^>]*>(?:(?!</tr>).)*Lea Reyes(?:(?!</tr>).)*</tr>#s', $split, $lea_day));
         $this->assertSame(3, substr_count($lea_day[0], '>RECV '), "lea's three receivings, each a link");
-        $this->assertSame(5, substr_count($split, 'Ivan Santos'), "ivan's five days");
+        $this->assertSame(5, substr_count($split, '>Ivan Santos</td>'), "ivan's five days");
+        $this->assertStringContainsString("Most are Ivan Santos's (5 of the 6 shown).", $split, 'Sinag says whose most (#147)');
 
         $voids = self::section($jar, 'voids');
         $this->assertSame(4, substr_count($voids, '>same person<'));
@@ -387,6 +388,41 @@ final class InvestigationHttpTest extends TestCase
         $short = self::section($jar, 'scorecard', 'range=custom&from=2026-09-01&to=2026-09-30');
         $this->assertMatchesRegularExpression('#data-rpos-rca-person="4">\s*<th scope="row">Lea Reyes <small class="rpos-rca-idle">no records in this range</small>#', $short);
         $this->assertStringNotContainsString('data-rpos-rca-person="1"', $short, 'never super');
+    }
+
+    public function test_sinag_explains_each_check_and_one_person_can_be_asked(): void
+    {
+        // #147 (owner, 2026-10-28: "per section kekwento ni sinag ano yung issue, pano nangyare yon, known bug ba sya,
+        // pano aayusing") and #148 ("add filter by branch or by employee.")
+        [$jar] = self::support();
+        [, , $page] = self::request($jar, 'GET', 'investigation?range=all');
+        $this->assertMatchesRegularExpression('#<select name="person"[^>]*>\s*<option value="0">Everyone</option>#', $page);
+        $this->assertStringContainsString('<option value="3">Kim Cruz</option>', $page);
+        $this->assertStringNotContainsString('<option value="1">', $page, 'never support');
+        $this->assertStringContainsString('<a href="#rpos-rca-voids" data-rpos-rca-nav="voids">', $page, 'a section to jump to');
+
+        $voids = self::section($jar, 'voids');
+        foreach (['What I found', 'How it happens', 'Is it a bug?', 'How to fix it'] as $part) {
+            $this->assertStringContainsString('<dt>' . $part . '</dt>', $voids);
+        }
+        $this->assertMatchesRegularExpression('#<dd>I found \d+ here\.#', $voids);
+        $this->assertStringContainsString('were cancelled in the old OSPOS, which kept no record of who or when: a known limit of OSPOS', $voids, 'the known limit said plainly');
+        $this->assertStringContainsString('Give the right to void only to a supervisor', $voids);
+        $this->assertMatchesRegularExpression('#<details class="rpos-rca-records"( open)?>\s*<summary>Show the records \(\d+\)</summary>#', $voids, 'the records folded under it');
+        $below = self::section($jar, 'below_cost');
+        $this->assertStringContainsString('have a cost that looks like a pack\'s', $below);
+        $papers = self::section($jar, 'supplier_papers');
+        $this->assertStringNotContainsString('What I found', $papers, 'nothing found: one line, no box');
+
+        // one person: their records only; the scorecard stays everyone's, theirs marked
+        $kim = self::section($jar, 'voids', 'range=all&person=3');
+        $lea = self::section($jar, 'voids', 'range=all&person=4');
+        $this->assertStringContainsString('Kim Cruz', $kim);
+        $this->assertStringNotContainsString('Kim Cruz', $lea);
+        $card = self::section($jar, 'scorecard', 'range=all&person=4');
+        $this->assertStringContainsString('<tr data-rpos-rca-person="4" class="is-focus">', $card);
+        $this->assertStringContainsString('<tr data-rpos-rca-person="3">', $card, 'the others still there to compare');
+        $this->assertSame(self::section($jar, 'voids', 'range=all&person=999'), self::section($jar, 'voids'), 'someone not of the shop: everyone');
     }
 
     public function test_the_story_tells_what_the_records_show_in_order(): void
