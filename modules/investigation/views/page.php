@@ -39,6 +39,10 @@ $rpos_section = static fn (string $check): string => rpos_url('investigation/sec
         <button type="submit" class="tw-btn tw-btn-primary tw-btn-sm"><?php echo rpos_t('rpos_investigation_apply'); ?></button>
     </form>
 
+    <section class="rpos-rca-card rpos-rca-story" id="rpos-rca-story" hx-get="<?php echo rpos_e($rpos_section('story')); ?>" hx-trigger="load" hx-swap="innerHTML">
+        <h2 class="rpos-rca-card-title"><?php echo rpos_t('rpos_investigation_story'); ?></h2>
+        <p class="rpos-rca-loading"><?php echo rpos_t('rpos_investigation_loading'); ?></p>
+    </section>
     <section class="rpos-rca-card" id="rpos-rca-scorecard" hx-get="<?php echo rpos_e($rpos_section('scorecard')); ?>" hx-trigger="load" hx-swap="innerHTML">
         <h2 class="rpos-rca-card-title"><?php echo rpos_t('rpos_investigation_scorecard'); ?></h2>
         <p class="rpos-rca-loading"><?php echo rpos_t('rpos_investigation_loading'); ?></p>

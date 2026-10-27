@@ -47,3 +47,18 @@
 }
 @media print { #ospos .rpos-rca-filters { display: none; } #ospos .rpos-rca-table-wrap { overflow: visible; } }
 #ospos .rpos-rca-nte { font-weight: 700; white-space: nowrap; }
+
+/* the story (#135): a lead line, a timeline by month, the people, what to check next */
+#ospos .rpos-rca-story { border-color: var(--r-brand-line); }
+#ospos .rpos-rca-tale { max-width: 900px; font-size: 14px; line-height: 1.65; color: var(--r-text); }
+#ospos .rpos-rca-tale p { margin: 0 0 8px; }
+#ospos .rpos-rca-tale-lead { font-size: 15px; color: var(--r-ink); }
+#ospos .rpos-rca-timeline { margin: 8px 0 12px; padding: 0 0 0 18px; list-style: none; border-left: 2px solid var(--r-brand-line); }
+#ospos .rpos-rca-timeline li { position: relative; margin: 0 0 12px; }
+#ospos .rpos-rca-timeline li::before { content: ""; position: absolute; top: 6px; left: -25px; width: 10px; height: 10px; background: var(--r-brand); border-radius: 50%; }
+#ospos .rpos-rca-timeline h3, #ospos .rpos-rca-tale-head { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-rca-tale-head { margin-top: 14px; }
+#ospos .rpos-rca-tale p.is-cut_spike, #ospos .rpos-rca-tale p.is-received_then_cut { padding-left: 10px; border-left: 3px solid #f59e0b; }
+#ospos .rpos-rca-next { margin: 0 0 10px; padding-left: 20px; }
+#ospos .rpos-rca-next li { margin: 0 0 4px; }
+#ospos .rpos-rca-caution { margin-top: 10px !important; font-size: 12px; color: var(--r-soft); }

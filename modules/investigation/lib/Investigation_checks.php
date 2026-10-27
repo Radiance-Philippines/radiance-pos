@@ -620,6 +620,172 @@ final class Investigation_checks
         return ['rows' => $rows, 'medians' => $medians];
     }
 
+    // ================================================================================================ the story
+
+    /** a month with stock cut by hand this many times the usual month's value, and at least this much, is told */
+    public const SPIKE_RATIO = 2.0;
+    public const SPIKE_MIN = 500000;
+    /** a person's month of receiving is told at this many receivings with this share of one item each */
+    public const BURST_MIN = 20;
+    public const BURST_SINGLE = 0.6;
+    /** stock cut by others after a person's receivings, on the items they received, is told from this much */
+    public const LINKED_MIN = 500000;
+
+    /**
+     * The story (#135; owner, 2026-10-28: "sa RCA Pipeline gawen itong parang kwento."): what the records show, in order:
+     * the overview; month by month, a person who starts receiving, a month of receivings of one item each (and the
+     * busiest day), a month when stock was cut by hand far more than usual (by whom, the largest items, the reasons
+     * written); then the people: a receiver whose received items were later cut by others, no supplier on their
+     * receivings, and each person the scorecard marks; and what to check next. Events, not sentences: the page words
+     * them in its language (views/story.php).
+     * @return array{overview: array<string, mixed>, months: array<string, list<array>>, people: list<array>, next: list<array>}
+     */
+    public function story(): array
+    {
+        $overview = $this->db->row(
+            'SELECT COUNT(*) AS sales, MIN(s.sale_time) AS first_at, MAX(s.sale_time) AS last_at, COUNT(DISTINCT s.employee_id) AS people FROM {sales} s'
+            . ' WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id'),
+            $this->range()
+        ) ?? ['sales' => 0, 'first_at' => null, 'last_at' => null, 'people' => 0];
+        $months = [];
+        $people = [];
+        $next = [];
+        $loc = $this->location !== null ? ' AND ri.item_location = :loc' : '';
+
+        // receiving, by person and month
+        $receivers = [];
+        foreach ($this->db->select(
+            'WITH r AS (SELECT rc.receiving_id, rc.employee_id, rc.supplier_id, rc.receiving_time, COUNT(*) AS lines FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
+            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc" . $this->by('rc.employee_id') . ' GROUP BY rc.receiving_id)'
+            . " SELECT strftime('%Y-%m', receiving_time) AS m, employee_id, COUNT(*) AS n, SUM(lines = 1) AS single, SUM(COALESCE(supplier_id, 0) = 0) AS no_supplier FROM r GROUP BY m, employee_id ORDER BY m",
+            $this->range()
+        ) as $row) {
+            $who = (int) $row['employee_id'];
+            $r = $receivers[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'n' => 0, 'no_supplier' => 0, 'first' => (string) $row['m']];
+            if ($r['n'] === 0) {
+                $months[(string) $row['m']][] = ['kind' => 'receiving_start', 'who' => $r['who']];
+            }
+            $r['n'] += (int) $row['n'];
+            $r['no_supplier'] += (int) $row['no_supplier'];
+            $receivers[$who] = $r;
+            if ((int) $row['n'] >= self::BURST_MIN && (int) $row['single'] >= self::BURST_SINGLE * (int) $row['n']) {
+                $day = $this->db->row(
+                    "SELECT date(rc.receiving_time) AS day, COUNT(*) AS n FROM {receivings} rc WHERE rc.employee_id = :who AND strftime('%Y-%m', rc.receiving_time) = :m GROUP BY day ORDER BY n DESC, day LIMIT 1",
+                    ['who' => $who, 'm' => (string) $row['m']]
+                );
+                $months[(string) $row['m']][] = ['kind' => 'receiving_single', 'who' => $r['who'], 'n' => (int) $row['n'], 'single' => (int) $row['single'],
+                    'day_n' => (int) ($day['n'] ?? 0), 'day' => (string) ($day['day'] ?? '')];
+            }
+        }
+
+        // stock cut by hand, by month: the months far above the usual one
+        $manual = 'inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ' AND inv.trans_date >= :from AND inv.trans_date < :to' . ($this->location !== null ? ' AND inv.trans_location = :loc' : '') . $this->by('inv.trans_user');
+        $cut = [];
+        foreach ($this->db->select("SELECT strftime('%Y-%m', inv.trans_date) AS m, inv.trans_user, COUNT(*) AS n, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS v FROM {inventory} inv LEFT JOIN {items} i ON i.item_id = inv.trans_items WHERE $manual GROUP BY m, inv.trans_user", $this->range()) as $row) {
+            $m = (string) $row['m'];
+            $cut[$m] ??= ['n' => 0, 'v' => 0.0, 'by' => []];
+            $cut[$m]['n'] += (int) $row['n'];
+            $cut[$m]['v'] += (float) $row['v'];
+            $cut[$m]['by'][(int) $row['trans_user']] = (float) $row['v'];
+        }
+        $usual = self::median(array_map(static fn (array $c): float => $c['v'], array_values($cut)));
+        $spikes = [];
+        foreach ($cut as $m => $c) {
+            if ($c['v'] < self::SPIKE_MIN || $c['v'] < self::SPIKE_RATIO * $usual) {
+                continue;
+            }
+            arsort($c['by']);
+            $top = (int) array_key_first($c['by']);
+            $params = ['m' => $m] + array_diff_key($this->range(), ['from' => 1, 'to' => 1]);
+            $where = "inv.trans_inventory < 0 AND " . self::MANUAL_STOCK . " AND strftime('%Y-%m', inv.trans_date) = :m" . ($this->location !== null ? ' AND inv.trans_location = :loc' : '') . $this->by('inv.trans_user');
+            $items = array_column($this->db->select("SELECT COALESCE(NULLIF(i.name, ''), '#' || inv.trans_items) AS item, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS v FROM {inventory} inv LEFT JOIN {items} i ON i.item_id = inv.trans_items WHERE $where GROUP BY inv.trans_items ORDER BY v DESC LIMIT 3", $params), 'item');
+            $reasons = array_column($this->db->select("SELECT TRIM(inv.trans_comment) AS c, COUNT(*) AS n FROM {inventory} inv WHERE $where AND TRIM(inv.trans_comment) <> '' GROUP BY c ORDER BY n DESC LIMIT 3", $params), 'c');
+            $months[$m][] = ['kind' => 'cut_spike', 'n' => $c['n'], 'value' => (int) round($c['v']), 'usual' => (int) round($usual), 'who' => $this->name($top), 'items' => $items, 'reasons' => $reasons];
+            $spikes[] = $items;
+        }
+        ksort($months);
+
+        // the people: a receiver's received items cut later by others; no supplier on their receivings
+        foreach ($receivers as $who => $r) {
+            if ($r['n'] < self::BURST_MIN) {
+                continue;
+            }
+            $linked = $this->db->row(
+                'WITH rec AS (SELECT ri.item_id, MIN(rc.receiving_time) AS first_at FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
+                . " WHERE rc.employee_id = :who AND rc.receiving_time >= :from AND rc.receiving_time < :to$loc GROUP BY ri.item_id)"
+                . ' SELECT (SELECT COUNT(*) FROM rec) AS items, COUNT(DISTINCT inv.trans_items) AS cut_items, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS v'
+                . ' FROM {inventory} inv JOIN rec ON rec.item_id = inv.trans_items LEFT JOIN {items} i ON i.item_id = inv.trans_items'
+                . ' WHERE inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ' AND inv.trans_user <> :who AND inv.trans_date > rec.first_at AND inv.trans_date < :to',
+                ['who' => $who, 'from' => $this->from, 'to' => $this->to] + ($this->location !== null ? ['loc' => $this->location] : [])
+            );
+            if ($linked !== null && (float) $linked['v'] >= self::LINKED_MIN) {
+                $people[] = ['kind' => 'received_then_cut', 'who' => $r['who'], 'value' => (int) round((float) $linked['v']), 'cut_items' => (int) $linked['cut_items'], 'items' => (int) $linked['items']];
+                $next[] = ['kind' => 'next_receipts', 'who' => $r['who']];
+            }
+            if ($r['no_supplier'] >= 0.9 * $r['n']) {
+                $people[] = ['kind' => 'receiving_no_supplier', 'who' => $r['who'], 'no_supplier' => $r['no_supplier'], 'n' => $r['n']];
+            }
+        }
+
+        // the people the scorecard marks, in plain words
+        $card = $this->scorecard();
+        foreach ($card['rows'] as $row) {
+            foreach ($row['marks'] as $mark) {
+                if (in_array($mark, ['voids_rate', 'returns_rate', 'discounted_rate', 'scpwd_rate', 'temp_rate'], true)) {
+                    $people[] = ['kind' => 'rate', 'mark' => $mark, 'who' => $row['who'], 'rate' => (float) $row[$mark], 'usual' => (float) $card['medians'][$mark]];
+                } elseif ($mark === 'cash_rate') {
+                    $people[] = ['kind' => 'cash_low', 'who' => $row['who'], 'rate' => (float) $row['cash_rate'], 'usual' => (float) $card['medians']['cash_rate']];
+                } elseif ($mark === 'below') {
+                    $people[] = ['kind' => 'below', 'who' => $row['who'], 'n' => (int) $row['below']];
+                } elseif ($mark === 'short') {
+                    $people[] = ['kind' => 'short', 'who' => $row['who'], 'n' => (int) $row['short']];
+                }
+            }
+        }
+        $returns = $this->returns();
+        $unsold = [];
+        foreach ($returns['rows'] as $row) {
+            if (!empty($row['unsold'])) {
+                $unsold[$row['who']] = ($unsold[$row['who']] ?? 0) + 1;
+            }
+        }
+        foreach ($unsold as $who => $n) {
+            if ($n >= self::MIN_EVENTS) {
+                $people[] = ['kind' => 'returns_unsold', 'who' => $who, 'n' => $n];
+            }
+        }
+        foreach ($this->cash_shifts()['people'] as $p) {
+            if ($p['longest_run'] >= self::MIN_EVENTS) {
+                $people[] = ['kind' => 'short_run', 'who' => $p['who'], 'run' => $p['longest_run'], 'short' => $p['short'], 'shifts' => $p['shifts']];
+            }
+        }
+        $ids = $this->scpwd_ids();
+        $many = count(array_filter($ids['rows'], static fn (array $r): bool => in_array('names', $r['marks'], true)));
+        if ($many > 0) {
+            $people[] = ['kind' => 'scpwd_names', 'n' => $many];
+        }
+        $held = $this->suspended();
+        if ($held['total'] >= 10) {
+            $people[] = ['kind' => 'suspended', 'n' => $held['total'], 'value' => array_sum(array_column($held['rows'], 'amount'))];
+        }
+
+        // what to check next
+        $recount = array_values(array_unique(array_merge(...($spikes !== [] ? $spikes : [[]]))));
+        if ($recount !== []) {
+            $next[] = ['kind' => 'next_recount', 'items' => array_slice($recount, 0, 6)];
+        }
+        $stock = $this->stock_adjustments();
+        $no_reason = (int) $this->db->value('SELECT COUNT(*) FROM {inventory} inv WHERE ' . $manual . " AND TRIM(inv.trans_comment) = ''", $this->range());
+        if ($stock['total'] > 0 && $no_reason >= 0.25 * $stock['total']) {
+            $next[] = ['kind' => 'next_reasons', 'n' => $no_reason, 'total' => $stock['total']];
+        }
+        if ($people !== []) {
+            $next[] = ['kind' => 'next_talk'];
+        }
+
+        return ['overview' => $overview, 'months' => $months, 'people' => $people, 'next' => $next];
+    }
+
     /** @param list<int|float> $values */
     public static function median(array $values): float
     {

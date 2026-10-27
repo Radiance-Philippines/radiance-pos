@@ -94,11 +94,11 @@ final class InvestigationHttpTest extends TestCase
         $person = static function (int $id, string $first, string $last) use ($row): void {
             $row('people', ['person_id' => $id, 'first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
         };
-        foreach ([3 => ['Kim', 'Cruz', 'kim'], 4 => ['Lea', 'Reyes', 'lea']] as $id => [$first, $last, $user]) {
+        foreach ([3 => ['Kim', 'Cruz', 'kim'], 4 => ['Lea', 'Reyes', 'lea'], 5 => ['Ivan', 'Santos', 'ivan']] as $id => [$first, $last, $user]) {
             $person($id, $first, $last);
             $row('employees', ['username' => $user, 'password' => password_hash('x', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
         }
-        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0]] as $id => [$name, $cost, $price, $type]) {
+        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0], 6 => ['Celecoxib', 2450, 3000, 0]] as $id => [$name, $cost, $price, $type]) {
             $row('items', ['item_id' => $id, 'name' => $name, 'category' => 'MED', 'description' => '', 'cost_price' => $cost, 'unit_price' => $price, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => $type, 'deleted' => 0]);
         }
         $sale = 100;
@@ -155,6 +155,17 @@ final class InvestigationHttpTest extends TestCase
         }
         // stock cut by hand, no reason
         $row('inventory', ['trans_items' => 1, 'trans_user' => 4, 'trans_date' => '2026-10-13 18:00:00', 'trans_comment' => '', 'trans_location' => 1, 'trans_inventory' => -5000]);
+        // the story's case (#135): ivan receives Celecoxib one item at a time in September, with no supplier; kim cuts 400
+        // of it by hand at the month's end, after small cuts in July and August
+        for ($i = 0; $i < 25; $i++) {
+            $id = 200 + $i;
+            $row('receivings', ['receiving_id' => $id, 'receiving_time' => sprintf('2026-09-%02d %02d:%02d:00', 1 + intdiv($i, 5), 9 + $i % 5, $i), 'supplier_id' => null, 'employee_id' => 5, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
+            $row('receivings_items', ['receiving_id' => $id, 'item_id' => 6, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 10000, 'item_cost_price' => 2450,
+                'item_unit_price' => 3000, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
+        }
+        foreach (['2026-07-15 18:00:00' => [1, -5000, ''], '2026-08-15 18:00:00' => [1, -5000, ''], '2026-09-28 18:00:00' => [6, -400000, 'Lacking']] as $at => [$item, $qty, $why]) {
+            $row('inventory', ['trans_items' => $item, 'trans_user' => 3, 'trans_date' => $at, 'trans_comment' => $why, 'trans_location' => 1, 'trans_inventory' => $qty]);
+        }
         // a cash count ₱150.00 short
         $row('cash_up', ['cashup_id' => 7, 'open_date' => '2026-10-14 08:00:00', 'close_date' => '2026-10-14 20:00:00', 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0, 'note' => 0,
             'closed_amount_cash' => 250000, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => 250000, 'description' => '', 'open_employee_id' => 3, 'close_employee_id' => 3, 'deleted' => 0, 'closed_amount_due' => 0]);
@@ -281,8 +292,9 @@ final class InvestigationHttpTest extends TestCase
         $this->assertStringContainsString('Loss ₱2.00', $below, '2 x (3.00 - 2.00)');
 
         $split = self::section($jar, 'split_receivings');
-        $this->assertStringContainsString('Lea Reyes', $split);
-        $this->assertSame(3, substr_count($split, '>RECV '), 'the three receivings, each a link');
+        $this->assertSame(1, preg_match('#<tr[^>]*>(?:(?!</tr>).)*Lea Reyes(?:(?!</tr>).)*</tr>#s', $split, $lea_day));
+        $this->assertSame(3, substr_count($lea_day[0], '>RECV '), "lea's three receivings, each a link");
+        $this->assertSame(5, substr_count($split, 'Ivan Santos'), "ivan's five days");
 
         $voids = self::section($jar, 'voids');
         $this->assertSame(4, substr_count($voids, '>same person<'));
@@ -333,8 +345,44 @@ final class InvestigationHttpTest extends TestCase
         $this->assertNotEmpty($kim[1] ?? '');
         $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Voids /100">#', $kim[1], "kim's voids: twice the median and more");
         $this->assertDoesNotMatchRegularExpression('#is-marked" data-label="Voids /100"#', $lea[1] ?? '');
-        $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Split receiving days">1</td>#', $lea[1] ?? '');
+        $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Split receiving days">\d+</td>#', $lea[1] ?? '');
         $this->assertLessThan(strpos($card, 'data-rpos-rca-person="4"'), strpos($card, 'data-rpos-rca-person="3"') ?: PHP_INT_MAX, 'the most marks first');
+    }
+
+    public function test_the_story_tells_what_the_records_show_in_order(): void
+    {
+        // #135 (owner, 2026-10-28: "sa RCA Pipeline gawen itong parang kwento.")
+        [$jar] = self::support();
+        [, , $page] = self::request($jar, 'GET', 'investigation');
+        $this->assertMatchesRegularExpression('#id="rpos-rca-story" hx-get="[^"]*/investigation/section/story\?range=all" hx-trigger="load"#', $page, 'first on the page');
+        $story = preg_replace('/\s+/', ' ', strip_tags(self::section($jar, 'story')));
+        $this->assertStringContainsString('RCA Test has ', $story);
+        // in order: September, then October
+        $this->assertLessThan(strpos($story, 'October 2026'), strpos($story, 'September 2026'));
+        $this->assertStringContainsString('Ivan Santos begins receiving stock.', $story);
+        $this->assertStringContainsString('Ivan Santos makes 25 receivings this month, and 25 of them have one item only; on September 1, 2026 alone there are 5.', $story);
+        $this->assertStringContainsString('Stock is cut by hand 1 times, worth ₱9,800.00 at cost, against ₱25.00 in a usual month; most of it by Kim Cruz. The largest: Celecoxib.', $story);
+        $this->assertStringContainsString('The reasons written most: "Lacking".', $story);
+        $this->assertStringContainsString("After Ivan Santos's receivings, stock cut by hand by others on the very items Ivan Santos received comes to ₱9,800.00 (1 of the 1 items Ivan Santos received).", $story);
+        $this->assertStringContainsString("25 of Ivan Santos's 25 receivings name no supplier.", $story);
+        $this->assertMatchesRegularExpression('#Kim Cruz voids [\d.]+ sales in every 100, where the shop\'s usual is [\d.]+\.#', $story);
+        $this->assertStringContainsString('1 SC/PWD ID numbers were used under more than one name.', $story);
+        $this->assertStringContainsString("Match Ivan Santos's receivings with the suppliers' delivery receipts and invoices for those dates.", $story);
+        $this->assertStringContainsString('Count again, on the shelf, the items with the largest cuts: Celecoxib.', $story);
+        $this->assertStringContainsString('Ask for a reason on every stock cut: 3 of the 4 had none.', $story);
+        $this->assertStringContainsString('never a finding of guilt', $story);
+        // in Tagalog too
+        self::$db->exec("UPDATE app_config SET value = 'tl-PH' WHERE key = 'language_code'");
+        try {
+            [$tl] = self::support();
+            $kwento = preg_replace('/\s+/', ' ', strip_tags(self::section($tl, 'story')));
+            $this->assertStringContainsString('Ang kwento', $kwento);
+            $this->assertStringContainsString('Setyembre 2026', $kwento);
+            $this->assertStringContainsString('Nagsimulang mag-receive ng stock si Ivan Santos.', $kwento);
+            $this->assertStringContainsString('Binawasan nang mano-mano ang stock nang 1 beses', $kwento);
+        } finally {
+            self::$db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
+        }
     }
 
     // ================================================================================================ the NTE (#132)
