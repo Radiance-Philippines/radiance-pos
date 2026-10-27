@@ -167,7 +167,9 @@ final class Investigation_checks
     /**
      * Voided and cancelled sales (a completed sale is voided with a reason since #97; OSPOS's deleted sales are
      * cancelled ones): who rang it, who voided it, how long after, its amount, and the marks: voided by the one who rang
-     * it; voided LATE_VOID_MINUTES or more after the sale; rung again cheaper by the same cashier within RERING_MINUTES.
+     * it; voided LATE_VOID_MINUTES or more after the sale; rung again cheaper by the same cashier within RERING_MINUTES
+     * with at least half of the same items (owner, 2026-10-28, on JVM: any cheaper sale in ten minutes is every sale in a
+     * busy shop); no record of who voided it or when (OSPOS kept none: a sale it deleted is only marked cancelled).
      * @return array{rows: list<array>, total: int, by_person: array<int, int>}
      */
     public function voids(): array
@@ -196,13 +198,18 @@ final class Investigation_checks
             $minutes = $row['voided_at'] !== null ? (int) floor((strtotime((string) $row['voided_at']) - strtotime((string) $row['sale_time'])) / 60) : null;
             $row['minutes'] = $minutes;
             $row['late'] = $minutes !== null && $minutes >= self::LATE_VOID_MINUTES;
+            // rung again cheaper: the same person's next sale within RERING_MINUTES with at least half of its items, for less
             $again = $this->db->row(
                 'SELECT s.sale_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount FROM {sales} s'
                 . " WHERE s.employee_id = :who AND s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time > :at AND s.sale_time <= datetime(:at, '+" . self::RERING_MINUTES . " minutes')"
+                . ' AND 2 * (SELECT COUNT(DISTINCT x.item_id) FROM {sales_items} x WHERE x.sale_id = s.sale_id AND x.item_id IN (SELECT v.item_id FROM {sales_items} v WHERE v.sale_id = :voided))'
+                . ' >= (SELECT COUNT(DISTINCT v.item_id) FROM {sales_items} v WHERE v.sale_id = :voided)'
+                . ' AND (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) < :amount'
                 . ' ORDER BY s.sale_time LIMIT 1',
-                ['who' => (int) $row['employee_id'], 'at' => (string) $row['at']]
+                ['who' => (int) $row['employee_id'], 'at' => (string) $row['at'], 'voided' => (int) $row['sale_id'], 'amount' => (float) $row['amount']]
             );
-            $row['rerung'] = $again !== null && (float) $again['amount'] < (float) $row['amount'] ? (int) $again['sale_id'] : null;
+            $row['rerung'] = $again !== null ? (int) $again['sale_id'] : null;
+            $row['no_record'] = $row['voided_at'] === null;
         }
 
         return ['rows' => $rows, 'total' => array_sum($by_person), 'by_person' => $by_person];

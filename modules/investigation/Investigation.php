@@ -86,7 +86,7 @@ class Investigation extends Trongate
     public static function marks(string $check, array $row): array
     {
         return match ($check) {
-            'voids' => array_keys(array_filter(['self' => $row['self'] ?? false, 'late' => $row['late'] ?? false, 'rerung' => ($row['rerung'] ?? null) !== null])),
+            'voids' => array_keys(array_filter(['self' => $row['self'] ?? false, 'late' => $row['late'] ?? false, 'rerung' => ($row['rerung'] ?? null) !== null, 'no_record' => $row['no_record'] ?? false])),
             'returns' => array_keys(array_filter(['unsold' => $row['unsold'] ?? false, 'cash' => $row['cash'] ?? false])),
             'scpwd_ids' => $row['marks'] ?? [],
             'stock_adjustments' => !empty($row['no_reason']) ? ['no_reason'] : [],

@@ -98,4 +98,5 @@ $lang["rpos_investigation_mark_week"] = "many in a week";
 $lang["rpos_investigation_mark_branches"] = "two branches in a day";
 $lang["rpos_investigation_mark_short"] = "too short";
 $lang["rpos_investigation_mark_no_reason"] = "no reason";
+$lang["rpos_investigation_mark_no_record"] = "no record of who or when (OSPOS)";
 $lang["rpos_investigation_people_short"] = "Short %1 of %2 shifts, %3 in a row at most; over %4; exact %5; in all %6.";

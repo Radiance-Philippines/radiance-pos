@@ -98,4 +98,5 @@ $lang["rpos_investigation_mark_week"] = "marami sa isang linggo";
 $lang["rpos_investigation_mark_branches"] = "dalawang branch sa isang araw";
 $lang["rpos_investigation_mark_short"] = "masyadong maikli";
 $lang["rpos_investigation_mark_no_reason"] = "walang dahilan";
+$lang["rpos_investigation_mark_no_record"] = "walang tala kung sino o kailan (OSPOS)";
 $lang["rpos_investigation_people_short"] = "Kulang sa %1 sa %2 shift, hanggang %3 sunod-sunod; sobra %4; eksakto %5; lahat-lahat %6.";

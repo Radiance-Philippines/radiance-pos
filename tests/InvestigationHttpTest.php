@@ -131,6 +131,9 @@ final class InvestigationHttpTest extends TestCase
             $row('rpos_voids', ['sale_id' => $id, 'was_status' => 0, 'voided_at' => $voided, 'voided_by' => 3, 'machine_id' => null, 'entry_id' => null, 'number' => null]);
         }
         $ring(3, '2026-10-23 11:05:00', [[1, 1000, 10000, 500, 0]]);
+        // a sale cancelled as OSPOS did (no void record), then a cheaper sale of another item: not rung again
+        $ring(3, '2026-10-26 10:50:00', [[5, 2000, 8000, 100, 0]], 2);
+        $ring(3, '2026-10-26 10:53:00', [[1, 1000, 10000, 500, 0]]);
         // a return in cash of an item never sold
         $ring(4, '2026-10-24 10:00:00', [[5, -1000, 8000, 100, 0]], 0, 4);
         // one SC ID number, two names
@@ -284,7 +287,8 @@ final class InvestigationHttpTest extends TestCase
         $voids = self::section($jar, 'voids');
         $this->assertSame(4, substr_count($voids, '>same person<'));
         $this->assertSame(1, substr_count($voids, '>late<'));
-        $this->assertSame(1, substr_count($voids, '>rung again cheaper<'));
+        $this->assertSame(1, substr_count($voids, '>rung again cheaper<'), 'only the one with the same item');
+        $this->assertSame(1, substr_count($voids, '>no record of who or when (OSPOS)<'));
 
         $returns = self::section($jar, 'returns');
         $this->assertStringContainsString('Never sold syrup', $returns);
@@ -355,7 +359,7 @@ final class InvestigationHttpTest extends TestCase
         [$keys, $page] = self::nte_keys($jar, 3);
         $this->assertStringContainsString('Notice to Explain (NTE)', $page);
         $this->assertStringContainsString('For Kim Cruz', strip_tags($page));
-        $this->assertCount(4, $keys['voids'] ?? [], "her four voids");
+        $this->assertCount(5, $keys['voids'] ?? [], 'her four voids and the one OSPOS cancelled');
         $this->assertCount(1, $keys['below_cost'] ?? [], 'the line below cost, not the SC/PWD one nor the wrong cost');
         $this->assertArrayHasKey('cash_shifts', $keys);
         $this->assertArrayHasKey('temporary_items', $keys);
