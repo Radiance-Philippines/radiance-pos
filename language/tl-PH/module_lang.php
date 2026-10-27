@@ -35,6 +35,8 @@ $lang["module_notices"] = "Mga anunsyo";
 $lang["module_notices_desc"] = "Magdagdag, mag-update, magbura, at maghanap ng anunsyo sa notice board.";
 // CUSTOM CODE 10.25.2024
 
+$lang["module_investigation"] = "Pagsisiyasat";
+$lang["module_investigation_desc"] = "Mga kahina-hinalang benta, void, return, receiving at stock na dapat suriin.";
 $lang["module_office"] = "Opisina";
 $lang["module_office_desc"] = "Listahan ng mga module sa menu ng Opisina.";
 $lang["module_receivings"] = "Receiving";

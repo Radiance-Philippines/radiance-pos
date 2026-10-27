@@ -35,6 +35,8 @@ $lang["module_notices"] = "Notice Board";
 $lang["module_notices_desc"] = "Add, Update, Delete, and Search Notices in the Notice Board.";
 // CUSTOM CODE 10.25.2024
 
+$lang["module_investigation"] = "Investigation";
+$lang["module_investigation_desc"] = "Suspicious sales, voids, returns, receivings and stock, to review.";
 $lang["module_office"] = "Office";
 $lang["module_office_desc"] = "List office menu modules.";
 $lang["module_receivings"] = "Receivings";

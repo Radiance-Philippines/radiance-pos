@@ -1,0 +1,341 @@
+<?php
+use PHPUnit\Framework\TestCase;
+use Radiance\SupportPass;
+
+/*
+ * The Investigation page (#131, modules/investigation) through the web server: Radiance support's own session only (on
+ * its menu, 404 for the shop's people and while viewing as one of them), read only, and each check finding exactly the
+ * case seeded for it in a new shop (dev/router.php): sold below cost (with the SC/PWD 20% and a wrong cost apart), split
+ * receivings, voids (by the same person, late, rung again cheaper), returns (no sale before, cash), an SC/PWD ID with two
+ * names, a price lowered and put back, stock cut by hand without a reason, a short cash count, a sale at an hour the
+ * shop never sells, a temporary item, a suspended sale never finished, a deletion; and the person with the voids marked
+ * against the shop's median.
+ */
+require_once __DIR__ . '/../tools/new-shop.php';
+
+final class InvestigationHttpTest extends TestCase
+{
+    private static ?array $server = null;
+    private static string $slug = '';
+    private static string $dir = '';
+    private static int $port = 0;
+    private static string $secret = '';
+    private static ?PDO $db = null;
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!function_exists('proc_open') || !function_exists('curl_init')) {
+            return;
+        }
+        self::$slug = 'rpos-rca-test-' . bin2hex(random_bytes(3));
+        self::$dir = dirname(__DIR__) . '/dev/tenants/' . self::$slug;
+        mkdir(self::$dir, 0700, true);
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        self::$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+        fclose($socket);
+        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\n");
+        rpos_new_shop_build(self::$dir . '/pos.sqlite', ['company' => 'RCA Test', 'address' => 'Lipa', 'phone' => '', 'email' => '', 'location' => '',
+            'admin_username' => 'manager', 'admin_password_hash' => password_hash('manager-password', PASSWORD_BCRYPT, ['cost' => 4])], dirname(__DIR__));
+        $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
+        $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
+        self::$db = $db;
+        self::seed($db);
+        $pair = sodium_crypto_sign_keypair();
+        self::$secret = base64_encode(sodium_crypto_sign_secretkey($pair));
+        file_put_contents(self::$dir . '/support-sso-dev.pub', base64_encode(sodium_crypto_sign_publickey($pair)) . "\n");
+        self::$server = [proc_open(
+            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
+            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes
+        ), $pipes];
+        for ($i = 0; $i < 100; $i++) {
+            $probe = @fsockopen('127.0.0.1', self::$port, $errno, $errstr, 0.1);
+            if ($probe) {
+                fclose($probe);
+                break;
+            }
+            usleep(50000);
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (self::$server !== null) {
+            proc_terminate(self::$server[0]);
+            proc_close(self::$server[0]);
+        }
+        self::$db = null;
+        if (self::$dir !== '' && is_dir(self::$dir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::$dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            }
+            rmdir(self::$dir);
+        }
+        foreach (glob(sys_get_temp_dir() . '/rpos-rca-jar-*') ?: [] as $jar) {
+            @unlink($jar);
+        }
+    }
+
+    protected function setUp(): void
+    {
+        if (self::$server === null) {
+            $this->markTestSkipped('needs proc_open and curl');
+        }
+    }
+
+    /** One case for every check (October 2026, the shop's time); kim (3) and lea (4) ring the sales */
+    private static function seed(PDO $db): void
+    {
+        $row = static function (string $table, array $values) use ($db): void {
+            $db->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')->execute(array_values($values));
+        };
+        $person = static function (int $id, string $first, string $last) use ($row): void {
+            $row('people', ['person_id' => $id, 'first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        };
+        foreach ([3 => ['Kim', 'Cruz', 'kim'], 4 => ['Lea', 'Reyes', 'lea']] as $id => [$first, $last, $user]) {
+            $person($id, $first, $last);
+            $row('employees', ['username' => $user, 'password' => password_hash('x', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
+        }
+        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0]] as $id => [$name, $cost, $price, $type]) {
+            $row('items', ['item_id' => $id, 'name' => $name, 'category' => 'MED', 'description' => '', 'cost_price' => $cost, 'unit_price' => $price, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => $type, 'deleted' => 0]);
+        }
+        $sale = 100;
+        $ring = static function (int $who, string $at, array $lines, int $status = 0, int $type = 0, string $pay = 'Cash') use ($row, &$sale): int {
+            $id = ++$sale;
+            $row('sales', ['sale_id' => $id, 'sale_time' => $at, 'customer_id' => null, 'employee_id' => $who, 'comment' => '', 'invoice_number' => null, 'sale_status' => $status, 'sale_type' => $type]);
+            $total = 0;
+            foreach ($lines as $n => [$item, $qty, $price, $cost, $disc]) {
+                $row('sales_items', ['sale_id' => $id, 'item_id' => $item, 'line' => $n + 1, 'description' => '', 'serialnumber' => '', 'quantity_purchased' => $qty, 'item_cost_price' => $cost,
+                    'item_unit_price' => $price, 'discount' => $disc, 'discount_type' => 0, 'item_location' => 1, 'print_option' => 0]);
+                $total += intdiv($qty * $price * (10000 - $disc), 10000000);
+            }
+            $row('sales_payments', ['sale_id' => $id, 'payment_type' => $pay, 'payment_amount' => $total, 'cash_refund' => 0, 'cash_adjustment' => 0, 'employee_id' => $who, 'payment_time' => $at, 'reference_code' => '']);
+
+            return $id;
+        };
+        // the everyday sales: 55 each, at 10:00-11:59 on October's days
+        for ($i = 0; $i < 55; $i++) {
+            foreach ([3, 4] as $who) {
+                $ring($who, sprintf('2026-10-%02d %02d:%02d:00', 1 + $i % 20, 10 + ($who - 3), $i % 60), [[1, 1000, 10000, 500, 0]]);
+            }
+        }
+        // below cost: Paracetamol at 2.00 against 3.00; the same with the SC 20%; a cost that is a pack's
+        $ring(3, '2026-10-21 10:05:00', [[2, 2000, 200, 300, 0]]);
+        $ring(3, '2026-10-21 10:06:00', [[2, 1000, 200, 300, 2000]]);
+        $ring(3, '2026-10-21 10:07:00', [[3, 1000, 100, 5000, 0]]);
+        // voids: kim voids four of her own, one 45 minutes later, one rung again cheaper at once
+        foreach (['2026-10-22 10:00:00' => '2026-10-22 10:45:00', '2026-10-22 11:00:00' => '2026-10-22 11:01:00', '2026-10-23 10:00:00' => '2026-10-23 10:01:00', '2026-10-23 11:00:00' => '2026-10-23 11:01:00'] as $at => $voided) {
+            $id = $ring(3, $at, [[1, 3000, 10000, 500, 0]], 2);
+            $row('rpos_voids', ['sale_id' => $id, 'was_status' => 0, 'voided_at' => $voided, 'voided_by' => 3, 'machine_id' => null, 'entry_id' => null, 'number' => null]);
+        }
+        $ring(3, '2026-10-23 11:05:00', [[1, 1000, 10000, 500, 0]]);
+        // a return in cash of an item never sold
+        $ring(4, '2026-10-24 10:00:00', [[5, -1000, 8000, 100, 0]], 0, 4);
+        // one SC ID number, two names
+        foreach (['2026-10-25 10:00:00' => 'Juan Dela Cruz', '2026-10-25 10:30:00' => 'Pedro Santos'] as $at => $name) {
+            $id = $ring(4, $at, [[1, 1000, 10000, 500, 2000]]);
+            $row('rpos_discount_buyers', ['sale_id' => $id, 'code' => 'SC', 'id_number' => '1234-5678', 'name' => $name, 'tin' => '', 'child_name' => '', 'child_birth_date' => '', 'recorded_at' => $at]);
+        }
+        // Gauze lowered to 50.00 at 09:00, sold at it at 10:30, put back at 12:00
+        $row('rpos_activity', ['at' => '2026-10-10 09:00:00', 'person_id' => 3, 'action' => 'item.price', 'what_table' => 'items', 'what_id' => '1', 'summary' => 'Gauze', 'before_json' => '{"unit_price":10000}', 'after_json' => '{"unit_price":5000}']);
+        $ring(3, '2026-10-10 10:30:00', [[1, 2000, 5000, 500, 0]]);
+        $row('rpos_activity', ['at' => '2026-10-10 12:00:00', 'person_id' => 3, 'action' => 'item.price', 'what_table' => 'items', 'what_id' => '1', 'summary' => 'Gauze', 'before_json' => '{"unit_price":5000}', 'after_json' => '{"unit_price":10000}']);
+        // a deletion
+        $row('rpos_activity', ['at' => '2026-10-11 09:00:00', 'person_id' => 4, 'action' => 'item.deleted', 'what_table' => 'items', 'what_id' => '9', 'summary' => 'Old cream', 'before_json' => null, 'after_json' => null]);
+        // three receivings of one line each by lea on one day
+        foreach ([1, 2, 5] as $n => $item) {
+            $row('receivings', ['receiving_id' => 50 + $n, 'receiving_time' => sprintf('2026-10-12 %02d:00:00', 8 + $n), 'supplier_id' => null, 'employee_id' => 4, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
+            $row('receivings_items', ['receiving_id' => 50 + $n, 'item_id' => $item, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 10000, 'item_cost_price' => 400,
+                'item_unit_price' => 9000, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
+        }
+        // stock cut by hand, no reason
+        $row('inventory', ['trans_items' => 1, 'trans_user' => 4, 'trans_date' => '2026-10-13 18:00:00', 'trans_comment' => '', 'trans_location' => 1, 'trans_inventory' => -5000]);
+        // a cash count ₱150.00 short
+        $row('cash_up', ['cashup_id' => 7, 'open_date' => '2026-10-14 08:00:00', 'close_date' => '2026-10-14 20:00:00', 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0, 'note' => 0,
+            'closed_amount_cash' => 250000, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => 250000, 'description' => '', 'open_employee_id' => 3, 'close_employee_id' => 3, 'deleted' => 0, 'closed_amount_due' => 0]);
+        $row('rpos_cash_counts', ['cashup_id' => 7, 'denominations' => '{}', 'counted' => 235000, 'employee_id' => 3, 'counted_at' => '2026-10-14 20:00:00']);
+        // a sale at 03:00, an hour the shop never sells at
+        $ring(4, '2026-10-15 03:10:00', [[1, 1000, 10000, 500, 0]]);
+        // a temporary item
+        $ring(3, '2026-10-16 10:20:00', [[4, 1000, 4500, 0, 0]]);
+        // a sale suspended at the start of the month and never finished
+        $ring(4, '2026-10-01 10:30:00', [[1, 5000, 10000, 500, 0]], 1);
+    }
+
+    /** @return array{0: int, 1: array<string, string>, 2: string} */
+    private static function request(string $jar, string $method, string $path, array $post = [], bool $htmx = false): array
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);
+        $got = [];
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_COOKIEJAR => $jar,
+            CURLOPT_COOKIEFILE => $jar,
+            CURLOPT_TIMEOUT => 30,
+            CURLOPT_HTTPHEADER => $htmx ? ['HX-Request: true'] : [],
+            CURLOPT_HEADERFUNCTION => function ($ch, $h) use (&$got) {
+                $p = strpos($h, ':');
+                if ($p !== false) {
+                    $got[strtolower(trim(substr($h, 0, $p)))] = trim(substr($h, $p + 1));
+                }
+
+                return strlen($h);
+            },
+        ]);
+        if ($method === 'POST') {
+            curl_setopt($ch, CURLOPT_POST, true);
+            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($post));
+        }
+        $body = (string) curl_exec($ch);
+
+        return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $got, $body];
+    }
+
+    private static function jar(): string
+    {
+        return sys_get_temp_dir() . '/rpos-rca-jar-' . bin2hex(random_bytes(4));
+    }
+
+    /** Signed in as Radiance support with a fresh pass (core/SupportPass, the shop's dev key): [jar, CSRF token] */
+    private static function support(): array
+    {
+        $claims = ['v' => 1, 'aud' => 'rpos-support', 'shop' => self::$slug, 'email' => 'villenabassi@gmail.com', 'name' => 'Bassi', 'iat' => time(), 'exp' => time() + 60, 'nonce' => bin2hex(random_bytes(16))];
+        $body = SupportPass::b64url_encode((string) json_encode($claims));
+        $pass = $body . '.' . SupportPass::b64url_encode(sodium_crypto_sign_detached(SupportPass::CONTEXT . $body, (string) base64_decode(self::$secret)));
+        $jar = self::jar();
+        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . $pass);
+        TestCase::assertSame(302, $status, 'the pass signs in');
+        [, , $page] = self::request($jar, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+
+        return [$jar, $m[1] ?? ''];
+    }
+
+    private static function sign_in(string $username, string $password): string
+    {
+        $jar = self::jar();
+        [, , $page] = self::request($jar, 'GET', 'login');
+        preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $page, $m);
+        self::request($jar, 'POST', 'login/submit', ['username' => $username, 'password' => $password, 'csrf_token' => $m[1] ?? '']);
+
+        return $jar;
+    }
+
+    /** A section's HTML, as the page asks for it */
+    private static function section(string $jar, string $check, string $query = 'range=all'): string
+    {
+        [$status, , $html] = self::request($jar, 'GET', 'investigation/section/' . $check . '?' . $query, [], true);
+        TestCase::assertSame(200, $status, $check);
+
+        return html_entity_decode($html, ENT_QUOTES);
+    }
+
+    // =========================================================================================================
+
+    public function test_only_radiance_supports_own_session_has_it(): void
+    {
+        $manager = self::sign_in('manager', 'manager-password');
+        [, , $home] = self::request($manager, 'GET', 'home');
+        $this->assertStringNotContainsString('/investigation"', $home, "not on the shop's own menu");
+        $this->assertSame(404, self::request($manager, 'GET', 'investigation')[0]);
+        $this->assertSame(404, self::request($manager, 'GET', 'investigation/section/voids', [], true)[0]);
+
+        [$jar, $csrf] = self::support();
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertMatchesRegularExpression('#href="[^"]*/investigation"#', $home, "on Radiance support's menu");
+        [$status, , $page] = self::request($jar, 'GET', 'investigation');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Investigation (RCA)', $page);
+        $this->assertMatchesRegularExpression('#hx-get="[^"]*/investigation/section/scorecard\?range=all" hx-trigger="load"#', $page);
+        foreach (Investigation_checks_list::CHECKS as $check) {
+            $this->assertStringContainsString('data-rpos-rca-check="' . $check . '"', $page, $check);
+        }
+        $this->assertSame(404, self::request($jar, 'GET', 'investigation/section/nope', [], true)[0]);
+
+        // nothing written by any of it
+        $before = (int) self::$db->query('SELECT COUNT(*) FROM rpos_activity')->fetchColumn();
+        foreach (array_merge(['scorecard'], Investigation_checks_list::CHECKS) as $check) {
+            self::section($jar, $check);
+        }
+        $this->assertSame($before, (int) self::$db->query('SELECT COUNT(*) FROM rpos_activity')->fetchColumn());
+
+        // while viewing the shop as an employee (#130): not there
+        self::request($jar, 'POST', 'sso/view_as/3', ['csrf_token' => $csrf], true);
+        $this->assertSame(404, self::request($jar, 'GET', 'investigation')[0]);
+        self::request($jar, 'POST', 'sso/stop_view', ['csrf_token' => $csrf], true);
+        $this->assertSame(200, self::request($jar, 'GET', 'investigation')[0]);
+    }
+
+    public function test_each_check_finds_its_case(): void
+    {
+        [$jar] = self::support();
+        $below = self::section($jar, 'below_cost');
+        $this->assertStringContainsString('Paracetamol', $below);
+        $this->assertStringContainsString('Counted apart: SC/PWD 20% 1 · a cost that looks wrong 1.', $below);
+        $this->assertStringNotContainsString('Pack mistake', $below, 'a wrong cost is not a loss');
+        $this->assertStringContainsString('Loss ₱2.00', $below, '2 x (3.00 - 2.00)');
+
+        $split = self::section($jar, 'split_receivings');
+        $this->assertStringContainsString('Lea Reyes', $split);
+        $this->assertSame(3, substr_count($split, '>RECV '), 'the three receivings, each a link');
+
+        $voids = self::section($jar, 'voids');
+        $this->assertSame(4, substr_count($voids, '>same person<'));
+        $this->assertSame(1, substr_count($voids, '>late<'));
+        $this->assertSame(1, substr_count($voids, '>rung again cheaper<'));
+
+        $returns = self::section($jar, 'returns');
+        $this->assertStringContainsString('Never sold syrup', $returns);
+        $this->assertStringContainsString('>no sale before<', $returns);
+        $this->assertStringContainsString('>cash<', $returns);
+
+        $ids = self::section($jar, 'scpwd_ids');
+        $this->assertStringContainsString('12345678', $ids, 'compared without its dash');
+        $this->assertStringContainsString('>many names<', $ids);
+
+        $prices = self::section($jar, 'price_changes');
+        $this->assertStringContainsString('Gauze', $prices);
+        $this->assertMatchesRegularExpression('#<td[^>]*class="is-num"[^>]*>1</td>\s*</tr>#', $prices, 'one line sold at the lowered price');
+
+        $stock = self::section($jar, 'stock_adjustments');
+        $this->assertStringContainsString('>no reason<', $stock);
+        $this->assertStringContainsString('₱25.00', $stock, '5 at 5.00');
+
+        $cash = self::section($jar, 'cash_shifts');
+        $this->assertStringContainsString('-₱150.00', $cash);
+        $this->assertStringContainsString('Kim Cruz: Short 1 of 1 shifts', $cash);
+
+        $hours = self::section($jar, 'off_hours');
+        $this->assertStringContainsString('03:00', $hours);
+        $this->assertSame(1, substr_count($hours, 'sales/receipt/'));
+
+        $this->assertStringContainsString('TEMP gloves', self::section($jar, 'temporary_items'));
+        $this->assertSame(1, substr_count(self::section($jar, 'suspended'), 'sales/receipt/'));
+        $this->assertStringContainsString('Old cream', self::section($jar, 'sensitive'));
+
+        // a range with none of it
+        $this->assertStringContainsString('Nothing to review here in this range.', self::section($jar, 'voids', 'range=custom&from=2025-01-01&to=2025-01-31'));
+    }
+
+    public function test_the_person_with_the_voids_stands_out_against_the_median(): void
+    {
+        [$jar] = self::support();
+        $card = self::section($jar, 'scorecard');
+        $this->assertStringContainsString('Shop median', $card);
+        preg_match('#<tr data-rpos-rca-person="3">(.*?)</tr>#s', $card, $kim);
+        preg_match('#<tr data-rpos-rca-person="4">(.*?)</tr>#s', $card, $lea);
+        $this->assertNotEmpty($kim[1] ?? '');
+        $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Voids /100">#', $kim[1], "kim's voids: twice the median and more");
+        $this->assertDoesNotMatchRegularExpression('#is-marked" data-label="Voids /100"#', $lea[1] ?? '');
+        $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Split receiving days">1</td>#', $lea[1] ?? '');
+        $this->assertLessThan(strpos($card, 'data-rpos-rca-person="4"'), strpos($card, 'data-rpos-rca-person="3"') ?: PHP_INT_MAX, 'the most marks first');
+    }
+}
+
+/** the checks' names, as the page lists them (modules/investigation/lib/Investigation_checks.php) */
+final class Investigation_checks_list
+{
+    public const CHECKS = ['below_cost', 'split_receivings', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+}

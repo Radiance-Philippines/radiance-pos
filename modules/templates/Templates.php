@@ -47,6 +47,10 @@ class Templates extends Trongate
         $data['rpos_linked'] = Guard::linked();
         // Radiance support's session (#124, core/Support): its banner on every page, with the admin's email
         $data['rpos_support'] = \Radiance\Support::signed_in($db) ? \Radiance\Support::email() : null;
+        // Radiance support's Investigation (#131, modules/investigation): on its own menu only, last
+        if ($data['rpos_support'] !== null && empty($data['rpos_bare'])) {
+            $data['rpos_menu'][] = ['module_id' => 'investigation', 'name_lang_key' => 'module_investigation', 'desc_lang_key' => 'module_investigation_desc', 'sort' => 999];
+        }
         // viewing the shop as an employee (#130): whom, on the same bar, with Itigil and Bumalik sa admin
         $rpos_as = \Radiance\Support::viewing();
         $data['rpos_viewing'] = $rpos_as > 0 ? ['email' => \Radiance\Support::email(),
