@@ -12,7 +12,8 @@ use Radiance\Money;
  *
  *   GET investigation                    the page: the range (the shop's whole history by default) and the branch, then
  *                                        each person against the shop and every check, each drawn when it comes near
- *   GET investigation/section/<check>    one of them (Investigation_checks), as the page's part
+ *   GET investigation/section/<check>    one of them (Investigation_checks), as the page's part; "story" (#135): the
+ *                                        records told in order, in plain words, with what to check next
  *
  * Radiance support's own session only (core/Support; on the menu only there): anyone else, and Radiance support while
  * it views the shop as an employee (#130), gets 404. Read only: nothing here writes.
@@ -62,7 +63,7 @@ class Investigation extends Trongate
     {
         $this->open();
         $check = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
-        if ($check !== 'scorecard' && !in_array($check, Investigation_checks::CHECKS, true)) {
+        if (!in_array($check, ['story', 'scorecard'], true) && !in_array($check, Investigation_checks::CHECKS, true)) {
             http_response_code(404);
             exit;
         }
@@ -70,13 +71,13 @@ class Investigation extends Trongate
         $checks = new Investigation_checks($this->db, $from_day . ' 00:00:00', date('Y-m-d', strtotime($to_day . ' +1 day')) . ' 00:00:00', $this->location());
         @set_time_limit(120);
         $result = $checks->$check();
-        $this->view($check === 'scorecard' ? 'scorecard' : 'section', [
+        $this->view(in_array($check, ['story', 'scorecard'], true) ? $check : 'section', [
             'check' => $check,
             'result' => $result,
             'columns' => self::COLUMNS[$check] ?? [],
             'cell' => fn (array $row, array $column): string => $this->cell($row, $column),
             'marks' => static fn (string $check, array $row): array => self::marks($check, $row),
-            'summary' => $check === 'scorecard' ? '' : $this->summary($check, $result),
+            'summary' => in_array($check, ['story', 'scorecard'], true) ? '' : $this->summary($check, $result),
             'query' => $this->query(),
             'super' => \Radiance\Support::person_id($this->db),
         ]);
@@ -86,7 +87,7 @@ class Investigation extends Trongate
     public static function marks(string $check, array $row): array
     {
         return match ($check) {
-            'voids' => array_keys(array_filter(['self' => $row['self'] ?? false, 'late' => $row['late'] ?? false, 'rerung' => ($row['rerung'] ?? null) !== null])),
+            'voids' => array_keys(array_filter(['self' => $row['self'] ?? false, 'late' => $row['late'] ?? false, 'rerung' => ($row['rerung'] ?? null) !== null, 'no_record' => $row['no_record'] ?? false])),
             'returns' => array_keys(array_filter(['unsold' => $row['unsold'] ?? false, 'cash' => $row['cash'] ?? false])),
             'scpwd_ids' => $row['marks'] ?? [],
             'stock_adjustments' => !empty($row['no_reason']) ? ['no_reason'] : [],
