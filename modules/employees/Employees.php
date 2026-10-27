@@ -151,7 +151,11 @@ class Employees extends Persons
             'tiebreak' => 'people.person_id',
         ]);
 
-        return $this->define_list($query, $this->people_columns([], []), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']));
+        // a Notice to Explain for this person (#132, modules/nte): whoever has this list may make one
+        \Radiance\Lang::load('rpos_nte');
+        $nte = ['nte' => ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide', 'value' => static fn (array $r): string => '<a class="rpos-nte-link" href="' . rpos_e(rpos_url('nte/person/' . (int) $r['person_id'])) . '" title="' . rpos_t('rpos_nte_make') . '">' . rpos_t('rpos_nte_short') . '</a>']];
+
+        return $this->define_list($query, $this->people_columns([], $nte), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']));
     }
 
     // ------------------------------------------------------------------ the form

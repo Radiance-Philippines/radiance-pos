@@ -28,6 +28,7 @@ $lang["rpos_activity_action_machine_device_cleared"] = "BIR machine: itinigil sa
 $lang["rpos_activity_action_machine_device_set"] = "BIR machine: ginamit sa device na ito";
 $lang["rpos_activity_action_machine_removed"] = "Inalis ang BIR machine";
 $lang["rpos_activity_action_machine_saved"] = "Na-save ang BIR machine";
+$lang["rpos_activity_action_nte_made"] = "Gumawa ng NTE (Notice to Explain)";
 $lang["rpos_activity_action_receiving_changed"] = "Binago ang receiving";
 $lang["rpos_activity_action_receiving_completed"] = "Natapos ang receiving";
 $lang["rpos_activity_action_receiving_deleted"] = "Binura ang receiving";

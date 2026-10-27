@@ -1,0 +1,627 @@
+<?php
+/**
+ * The Investigation page's checks (#131; owner, 2026-10-27: "add a nav for RCA / Investigation. this check suspicious
+ * activities of cashiers and suspicious sales. like bigger base price than selling price??? single day continues
+ * divided receiving ... pls check historically. or search for web search for common analysis findings"). Read only,
+ * over the range asked (the shop's whole history by default). Each check lists the records behind it; nothing here is
+ * a verdict: a pattern to review, never proof (loss-prevention practice: Agilence, ACFE fraud tree, the research note
+ * in DECISIONS.md). Money is in centavos and quantities in thousandths, as the shop file stores them.
+ *
+ * The cashier scorecard compares each cashier with the shop's own median (a small shop has two to five cashiers, too
+ * few for z-scores): a rate at least RATIO times the median, on at least MIN_SALES sales and MIN_EVENTS events of
+ * their own, is marked; the cash share is marked when it is at most half the median (a skimmer records non-cash).
+ */
+final class Investigation_checks
+{
+    public const LIMIT = 200;
+    public const RATIO = 2.0;
+    public const MIN_SALES = 20;
+    public const MIN_EVENTS = 3;
+    /** receivings of one line each by one person from one supplier on one day */
+    public const SPLIT_MIN = 3;
+    /** the SC/PWD 20% as stored (percent x 100) */
+    public const SC_RATE = 2000;
+    /** a cost this many times the price: a pack or unit mistake in the cost, listed apart */
+    public const SUSPECT_COST = 5;
+    public const RETURN_LOOKBACK_DAYS = 30;
+    /** a voided sale rung again cheaper by the same cashier within this many minutes */
+    public const RERING_MINUTES = 10;
+    public const LATE_VOID_MINUTES = 30;
+    /** a shift ₱100.00 or more over or short */
+    public const SHIFT_MIN = 10000;
+    /** an hour of the day with under 1% of the shop's sales */
+    public const OFF_HOURS_SHARE = 0.01;
+    /** SC/PWD ID numbers: more than this many sales in one week, or more than one name, or two branches in a day */
+    public const ID_WEEK_MAX = 5;
+    public const CHECKS = ['below_cost', 'split_receivings', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+    /** activity rows worth a look: deletions, people and their permissions, settings, money corrections */
+    public const SENSITIVE = ['item.deleted', 'item.bulk', 'item.import', 'employee.saved', 'employee.deleted', 'settings.saved', 'settings.locations', 'settings.location_archived',
+        'receiving.deleted', 'receiving.changed', 'cashup.changed', 'cashup.deleted', 'sale.edited', 'customer.discount', 'machine.removed', 'machine.device_set', 'machine.device_cleared'];
+
+    /** the line's net unit price (centavos) after its own discount */
+    private const UNIT_NET = '(CASE WHEN si.discount_type = 0 THEN si.item_unit_price * (10000 - si.discount) / 10000.0 ELSE si.item_unit_price - si.discount END)';
+    /** the line's net amount (centavos) */
+    private const LINE_NET = '(CASE WHEN si.discount_type = 0 THEN si.quantity_purchased * si.item_unit_price * (10000 - si.discount) / 10000000.0 ELSE si.quantity_purchased * (si.item_unit_price - si.discount) / 1000.0 END)';
+    private const MANUAL_STOCK = "inv.trans_comment NOT LIKE 'POS %' AND inv.trans_comment NOT LIKE 'RECV %' AND inv.trans_comment NOT LIKE 'Deleting receiving %'";
+
+    /** @var array<int, string>|null */
+    private ?array $names = null;
+
+    /**
+     * @param string $from first moment, 'Y-m-d H:i:s' (the shop's time)
+     * @param string $to the moment after the last, 'Y-m-d H:i:s'
+     * @param int|null $location a branch (stock location), null for every branch
+     * @param int|null $person one person's records only (the NTE, #132), null for everyone's
+     */
+    public function __construct(private object $db, private string $from, private string $to, private ?int $location = null, private ?int $person = null)
+    {
+    }
+
+    /** A person's name ('#id' for one no longer in the shop) */
+    public function name(int $person_id): string
+    {
+        if ($this->names === null) {
+            $this->names = [];
+            foreach ($this->db->select("SELECT person_id, TRIM(first_name || ' ' || last_name) AS name FROM {people}") as $row) {
+                $this->names[(int) $row['person_id']] = (string) $row['name'];
+            }
+        }
+
+        return ($this->names[$person_id] ?? '') !== '' ? $this->names[$person_id] : '#' . $person_id;
+    }
+
+    /** @return array<string, mixed> the range's parameters */
+    private function range(): array
+    {
+        return ['from' => $this->from, 'to' => $this->to] + ($this->location !== null ? ['loc' => $this->location] : []) + ($this->person !== null ? ['person' => $this->person] : []);
+    }
+
+    /** one person's records only (nothing when everyone's): $column is the record's person */
+    private function by(string $column): string
+    {
+        return $this->person !== null ? " AND $column = :person" : '';
+    }
+
+    /** a sale has a line at the branch asked (nothing when every branch) */
+    private function sale_at(string $sale = 's'): string
+    {
+        return $this->location !== null ? " AND EXISTS (SELECT 1 FROM {sales_items} l WHERE l.sale_id = $sale.sale_id AND l.item_location = :loc)" : '';
+    }
+
+    private function has_table(string $table): bool
+    {
+        return (int) $this->db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = :t", ['t' => (defined('DB_PREFIX') ? DB_PREFIX : '') . $table]) === 1;
+    }
+
+    // ================================================================================================ the checks
+
+    /**
+     * Sold below cost: a completed sale's line whose net price is under its cost. The 20% SC/PWD lines (a buyer on the
+     * sale, or a 20% line discount) are counted apart: with the VAT exemption a thin-margin medicine sells below cost
+     * by law. A cost SUSPECT_COST times the price or more is a cost mistake (a pack's cost on a piece), counted apart.
+     * @return array{rows: list<array>, counts: array<string, int>, loss: int, by_person: array<int, int>}
+     */
+    public function below_cost(): array
+    {
+        $buyers = $this->has_table('rpos_discount_buyers') ? 'EXISTS (SELECT 1 FROM {rpos_discount_buyers} b WHERE b.sale_id = s.sale_id)' : '0';
+        $base = 'SELECT s.sale_id, s.sale_time, s.employee_id, si.item_id, si.line, COALESCE(NULLIF(i.name, \'\'), si.description) AS item,'
+            . ' si.quantity_purchased AS qty, si.item_unit_price AS price, si.item_cost_price AS cost, ' . self::UNIT_NET . ' AS net,'
+            . " CASE WHEN si.item_unit_price > 0 AND si.item_cost_price >= " . self::SUSPECT_COST . " * si.item_unit_price THEN 'suspect'"
+            . " WHEN $buyers OR (si.discount_type = 0 AND si.discount = " . self::SC_RATE . ") THEN 'scpwd' ELSE 'main' END AS kind"
+            . ' FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id LEFT JOIN {items} i ON i.item_id = si.item_id'
+            . ' WHERE s.sale_time >= :from AND s.sale_time < :to AND s.sale_status = 0 AND s.sale_type IN (0, 1)'
+            . ' AND si.quantity_purchased > 0 AND si.item_cost_price > 0 AND ' . self::UNIT_NET . ' < si.item_cost_price'
+            . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id');
+        $counts = ['main' => 0, 'scpwd' => 0, 'suspect' => 0];
+        $loss = 0;
+        $by_person = [];
+        foreach ($this->db->select("SELECT kind, employee_id, COUNT(*) AS n, SUM((cost - net) * qty / 1000.0) AS loss FROM ($base) GROUP BY kind, employee_id", $this->range()) as $row) {
+            $counts[$row['kind']] += (int) $row['n'];
+            if ($row['kind'] === 'main') {
+                $loss += (int) round((float) $row['loss']);
+                $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + (int) $row['n'];
+            }
+        }
+        $rows = $this->db->select("SELECT * FROM ($base) WHERE kind = 'main' ORDER BY (cost - net) * qty DESC, sale_time DESC LIMIT " . self::LIMIT, $this->range());
+        foreach ($rows as &$row) {
+            $row['loss'] = (int) round(((float) $row['cost'] - (float) $row['net']) * (int) $row['qty'] / 1000);
+            $row['net'] = (int) round((float) $row['net']);
+            $row['who'] = $this->name((int) $row['employee_id']);
+        }
+
+        return ['rows' => $rows, 'counts' => $counts, 'loss' => $loss, 'by_person' => $by_person];
+    }
+
+    /**
+     * Split receivings (the owner's own example): one person, one supplier, one day, SPLIT_MIN or more receivings of
+     * one line each, where one receiving of many lines was the way. It can stay under a limit, cover a shrink with
+     * receipts, or rewrite costs and prices one item at a time; or be a delivery that came in pieces.
+     * @return array{rows: list<array>, total: int, by_person: array<int, int>}
+     */
+    public function split_receivings(): array
+    {
+        $loc = $this->location !== null ? ' AND ri.item_location = :loc' : '';
+        $rows = $this->db->select(
+            'WITH r AS (SELECT rc.receiving_id, rc.employee_id, rc.supplier_id, date(rc.receiving_time) AS day, MIN(rc.receiving_time) AS at,'
+            . ' COUNT(*) AS lines, MIN(ri.item_id) AS item_id, SUM(ri.quantity_purchased) AS qty, SUM(ri.quantity_purchased * ri.item_cost_price / 1000.0) AS cost'
+            . ' FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
+            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc" . $this->by('rc.employee_id') . ' GROUP BY rc.receiving_id)'
+            . ' SELECT r.day, r.employee_id, r.supplier_id, COUNT(*) AS receivings, MIN(r.at) AS first_at, MAX(r.at) AS last_at, SUM(r.qty) AS qty, SUM(r.cost) AS cost,'
+            . " GROUP_CONCAT(COALESCE(NULLIF(i.name, ''), '#' || r.item_id), ' · ') AS items, GROUP_CONCAT(r.receiving_id) AS ids,"
+            . " (SELECT COALESCE(NULLIF(sp.company_name, ''), '') FROM {suppliers} sp WHERE sp.person_id = r.supplier_id) AS supplier"
+            . ' FROM r LEFT JOIN {items} i ON i.item_id = r.item_id WHERE r.lines = 1'
+            . ' GROUP BY r.day, r.employee_id, r.supplier_id HAVING COUNT(*) >= ' . self::SPLIT_MIN
+            . ' ORDER BY receivings DESC, r.day DESC LIMIT ' . self::LIMIT,
+            $this->range()
+        );
+        $by_person = [];
+        foreach ($rows as &$row) {
+            $row['who'] = $this->name((int) $row['employee_id']);
+            $row['cost'] = (int) round((float) $row['cost']);
+            $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+        }
+
+        return ['rows' => $rows, 'total' => count($rows), 'by_person' => $by_person];
+    }
+
+    /**
+     * Voided and cancelled sales (a completed sale is voided with a reason since #97; OSPOS's deleted sales are
+     * cancelled ones): who rang it, who voided it, how long after, its amount, and the marks: voided by the one who rang
+     * it; voided LATE_VOID_MINUTES or more after the sale; rung again cheaper by the same cashier within RERING_MINUTES.
+     * @return array{rows: list<array>, total: int, by_person: array<int, int>}
+     */
+    public function voids(): array
+    {
+        $voids = $this->has_table('rpos_voids');
+        $at = $voids ? 'COALESCE(v.voided_at, s.sale_time)' : 's.sale_time';
+        $rows = $this->db->select(
+            'SELECT s.sale_id, s.sale_time, s.employee_id, ' . ($voids ? 'v.voided_at, v.voided_by' : 'NULL AS voided_at, NULL AS voided_by') . ", $at AS at,"
+            . ' (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount,'
+            . ($this->has_table('rpos_activity') ? " (SELECT a.summary FROM {rpos_activity} a WHERE a.action = 'sale.voided' AND a.what_id = CAST(s.sale_id AS TEXT) ORDER BY a.activity_id DESC LIMIT 1) AS reason" : " '' AS reason")
+            . ' FROM {sales} s' . ($voids ? ' LEFT JOIN {rpos_voids} v ON v.sale_id = s.sale_id' : '')
+            . " WHERE s.sale_status = 2 AND $at >= :from AND $at < :to" . $this->sale_at() . $this->by('s.employee_id')
+            . " ORDER BY $at DESC",
+            $this->range()
+        );
+        $by_person = [];
+        foreach ($rows as $row) {
+            $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+        }
+        $rows = array_slice($rows, 0, self::LIMIT);
+        foreach ($rows as &$row) {
+            $row['amount'] = (int) round((float) $row['amount']);
+            $row['who'] = $this->name((int) $row['employee_id']);
+            $row['by'] = $row['voided_by'] !== null ? $this->name((int) $row['voided_by']) : '';
+            $row['self'] = $row['voided_by'] !== null && (int) $row['voided_by'] === (int) $row['employee_id'];
+            $minutes = $row['voided_at'] !== null ? (int) floor((strtotime((string) $row['voided_at']) - strtotime((string) $row['sale_time'])) / 60) : null;
+            $row['minutes'] = $minutes;
+            $row['late'] = $minutes !== null && $minutes >= self::LATE_VOID_MINUTES;
+            $again = $this->db->row(
+                'SELECT s.sale_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount FROM {sales} s'
+                . " WHERE s.employee_id = :who AND s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time > :at AND s.sale_time <= datetime(:at, '+" . self::RERING_MINUTES . " minutes')"
+                . ' ORDER BY s.sale_time LIMIT 1',
+                ['who' => (int) $row['employee_id'], 'at' => (string) $row['at']]
+            );
+            $row['rerung'] = $again !== null && (float) $again['amount'] < (float) $row['amount'] ? (int) $again['sale_id'] : null;
+        }
+
+        return ['rows' => $rows, 'total' => array_sum($by_person), 'by_person' => $by_person];
+    }
+
+    /**
+     * Returns: who, what, how much, how it was paid back; marked when an item of it was not sold at the shop in the
+     * RETURN_LOOKBACK_DAYS before (a refund with no sale behind it), and when the money went back in cash.
+     * @return array{rows: list<array>, total: int, amount: int, by_person: array<int, int>}
+     */
+    public function returns(): array
+    {
+        $rows = $this->db->select(
+            'SELECT s.sale_id, s.sale_time, s.employee_id, SUM(' . self::LINE_NET . ") AS amount, GROUP_CONCAT(COALESCE(NULLIF(i.name, ''), si.description), ' · ') AS items,"
+            . " (SELECT GROUP_CONCAT(DISTINCT p.payment_type) FROM {sales_payments} p WHERE p.sale_id = s.sale_id) AS payments,"
+            . ' MIN(EXISTS (SELECT 1 FROM {sales} s2 JOIN {sales_items} x ON x.sale_id = s2.sale_id WHERE x.item_id = si.item_id AND s2.sale_status = 0 AND s2.sale_type IN (0, 1)'
+            . " AND s2.sale_time < s.sale_time AND s2.sale_time >= datetime(s.sale_time, '-" . self::RETURN_LOOKBACK_DAYS . " days'))) AS sold_before"
+            . ' FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id LEFT JOIN {items} i ON i.item_id = si.item_id'
+            . ' WHERE s.sale_type = 4 AND s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id')
+            . ' GROUP BY s.sale_id ORDER BY s.sale_time DESC',
+            $this->range()
+        );
+        $by_person = [];
+        $amount = 0;
+        foreach ($rows as $row) {
+            $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+            $amount += (int) round(abs((float) $row['amount']));
+        }
+        $rows = array_slice($rows, 0, self::LIMIT);
+        foreach ($rows as &$row) {
+            $row['amount'] = (int) round(abs((float) $row['amount']));
+            $row['who'] = $this->name((int) $row['employee_id']);
+            $row['unsold'] = (int) $row['sold_before'] === 0;
+            $row['cash'] = in_array('Cash', explode(',', (string) $row['payments']), true);
+        }
+
+        return ['rows' => $rows, 'total' => count($by_person) > 0 ? array_sum($by_person) : 0, 'amount' => $amount, 'by_person' => $by_person];
+    }
+
+    /**
+     * SC/PWD ID numbers (the medicine booklet is gone since DOH AO 2024-0017: the shop's own record is the only count):
+     * an ID with more than one name, more than ID_WEEK_MAX sales in one week, at two branches in one day, or too short
+     * to be one. IDs compared without spaces, dashes and dots, in capitals.
+     * @return array{rows: list<array>, total: int, ids: int}
+     */
+    public function scpwd_ids(): array
+    {
+        if (!$this->has_table('rpos_discount_buyers')) {
+            return ['rows' => [], 'total' => 0, 'ids' => 0];
+        }
+        $rows = $this->db->select(
+            "WITH b AS (SELECT UPPER(REPLACE(REPLACE(REPLACE(b.id_number, ' ', ''), '-', ''), '.', '')) AS id, b.code, LOWER(TRIM(b.name)) AS name, TRIM(b.name) AS shown,"
+            . ' s.sale_time, s.sale_id, s.employee_id, (SELECT MIN(si.item_location) FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS loc'
+            . ' FROM {rpos_discount_buyers} b JOIN {sales} s ON s.sale_id = b.sale_id WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ')'
+            . ' SELECT id, MIN(code) AS code, COUNT(*) AS uses, COUNT(DISTINCT name) AS names, GROUP_CONCAT(DISTINCT shown) AS shown_names, COUNT(DISTINCT date(sale_time)) AS days,'
+            . ' MIN(sale_time) AS first_at, MAX(sale_time) AS last_at, COUNT(DISTINCT employee_id) AS cashiers,'
+            . " (SELECT MAX(c) FROM (SELECT COUNT(*) AS c FROM b b2 WHERE b2.id = b.id GROUP BY strftime('%Y-%W', b2.sale_time))) AS week_max,"
+            . ' (SELECT MAX(c) FROM (SELECT COUNT(DISTINCT loc) AS c FROM b b3 WHERE b3.id = b.id GROUP BY date(b3.sale_time))) AS branches_day'
+            . ' FROM b GROUP BY id HAVING names > 1 OR week_max > ' . self::ID_WEEK_MAX . ' OR branches_day > 1 OR LENGTH(id) < 4'
+            . ' ORDER BY uses DESC LIMIT ' . self::LIMIT,
+            $this->range()
+        );
+        $ids = (int) $this->db->value(
+            "SELECT COUNT(DISTINCT UPPER(REPLACE(REPLACE(REPLACE(b.id_number, ' ', ''), '-', ''), '.', ''))) FROM {rpos_discount_buyers} b JOIN {sales} s ON s.sale_id = b.sale_id"
+            . ' WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id'),
+            $this->range()
+        );
+        foreach ($rows as &$row) {
+            $row['marks'] = array_values(array_filter([
+                (int) $row['names'] > 1 ? 'names' : null,
+                (int) $row['week_max'] > self::ID_WEEK_MAX ? 'week' : null,
+                (int) $row['branches_day'] > 1 ? 'branches' : null,
+                strlen((string) $row['id']) < 4 ? 'short' : null,
+            ]));
+        }
+
+        return ['rows' => $rows, 'total' => count($rows), 'ids' => $ids];
+    }
+
+    /**
+     * A price lowered and put back (the activity log, since #97): an item's price lowered, then raised again within a
+     * day, with the sales of that item rung at the lowered price in between, and who did each.
+     * @return array{rows: list<array>, total: int}
+     */
+    public function price_changes(): array
+    {
+        if (!$this->has_table('rpos_activity')) {
+            return ['rows' => [], 'total' => 0];
+        }
+        $changes = $this->db->select(
+            "SELECT at, person_id, what_id, before_json, after_json FROM {rpos_activity} WHERE action = 'item.price' AND at >= :from AND at < :to ORDER BY what_id, at",
+            ['from' => $this->from, 'to' => $this->to]
+        );
+        $mine = $this->person;
+        $rows = [];
+        $low = [];
+        foreach ($changes as $change) {
+            $before = json_decode((string) $change['before_json'], true);
+            $after = json_decode((string) $change['after_json'], true);
+            if (!is_array($before) || !is_array($after) || !isset($before['unit_price'], $after['unit_price'])) {
+                continue;
+            }
+            $item = (int) $change['what_id'];
+            if ((int) $after['unit_price'] < (int) $before['unit_price']) {
+                $low[$item] = ['at' => (string) $change['at'], 'by' => (int) $change['person_id'], 'was' => (int) $before['unit_price'], 'low' => (int) $after['unit_price']];
+                continue;
+            }
+            $down = $low[$item] ?? null;
+            unset($low[$item]);
+            if ($down === null || (int) $after['unit_price'] < $down['was'] || strtotime((string) $change['at']) - strtotime($down['at']) > 86400 || ($mine !== null && $down['by'] !== $mine)) {
+                continue;
+            }
+            $sold = $this->db->row(
+                'SELECT COUNT(*) AS lines, COALESCE(SUM(si.quantity_purchased), 0) AS qty, GROUP_CONCAT(DISTINCT s.employee_id) AS cashiers FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id'
+                . ' WHERE si.item_id = :item AND s.sale_status = 0 AND s.sale_time >= :down AND s.sale_time < :up AND si.item_unit_price = :low',
+                ['item' => $item, 'down' => $down['at'], 'up' => (string) $change['at'], 'low' => $down['low']]
+            );
+            $rows[] = ['item_id' => $item, 'item' => (string) ($this->db->value('SELECT name FROM {items} WHERE item_id = :id', ['id' => $item]) ?? '#' . $item),
+                'lowered_at' => $down['at'], 'lowered_by' => $this->name($down['by']), 'raised_at' => (string) $change['at'], 'raised_by' => $this->name((int) $change['person_id']),
+                'was' => $down['was'], 'low' => $down['low'], 'lines' => (int) $sold['lines'], 'qty' => (int) $sold['qty'],
+                'cashiers' => implode(', ', array_map(fn (string $id): string => $this->name((int) $id), array_filter(explode(',', (string) $sold['cashiers']))))];
+        }
+        usort($rows, static fn (array $a, array $b): int => $b['lines'] <=> $a['lines'] ?: strcmp($b['lowered_at'], $a['lowered_at']));
+
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows)];
+    }
+
+    /**
+     * Stock taken off by hand (Update stock, an item's quantity, an import), not by a sale or a receiving: the shrink a
+     * count can hide. Its value at the item's cost; marked when no reason was written.
+     * @return array{rows: list<array>, total: int, value: int, by_person: array<int, int>, value_by_person: array<int, int>}
+     */
+    public function stock_adjustments(): array
+    {
+        $where = 'inv.trans_date >= :from AND inv.trans_date < :to AND inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ($this->location !== null ? ' AND inv.trans_location = :loc' : '') . $this->by('inv.trans_user');
+        $by_person = [];
+        $value_by_person = [];
+        $value = 0;
+        $total = 0;
+        foreach ($this->db->select("SELECT inv.trans_user, COUNT(*) AS n, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS value FROM {inventory} inv LEFT JOIN {items} i ON i.item_id = inv.trans_items WHERE $where GROUP BY inv.trans_user", $this->range()) as $row) {
+            $by_person[(int) $row['trans_user']] = (int) $row['n'];
+            $value_by_person[(int) $row['trans_user']] = (int) round((float) $row['value']);
+            $value += (int) round((float) $row['value']);
+            $total += (int) $row['n'];
+        }
+        $rows = $this->db->select(
+            "SELECT inv.trans_id, inv.trans_date, inv.trans_user, inv.trans_items, COALESCE(NULLIF(i.name, ''), '#' || inv.trans_items) AS item, inv.trans_location, inv.trans_comment,"
+            . " -inv.trans_inventory AS qty, -inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0 AS value FROM {inventory} inv LEFT JOIN {items} i ON i.item_id = inv.trans_items"
+            . " WHERE $where ORDER BY value DESC, inv.trans_date DESC LIMIT " . self::LIMIT,
+            $this->range()
+        );
+        foreach ($rows as &$row) {
+            $row['value'] = (int) round((float) $row['value']);
+            $row['who'] = $this->name((int) $row['trans_user']);
+            $row['no_reason'] = trim((string) $row['trans_comment']) === '';
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'value' => $value, 'by_person' => $by_person, 'value_by_person' => $value_by_person];
+    }
+
+    /**
+     * Cash count shifts over or short (radiance-pos's counts, #110: what was counted against what the shift should
+     * hold; OSPOS's older cash-ups have no expected amount): each person's run of shorts, overs, and shifts counted to the
+     * centavo every time; the shifts SHIFT_MIN or more off listed.
+     * @return array{rows: list<array>, people: list<array>}
+     */
+    public function cash_shifts(): array
+    {
+        if (!$this->has_table('rpos_cash_counts')) {
+            return ['rows' => [], 'people' => []];
+        }
+        $shifts = $this->db->select(
+            'SELECT c.cashup_id, c.open_date, c.close_date, c.open_employee_id, cc.employee_id, c.closed_amount_cash AS expected, cc.counted, cc.counted - c.closed_amount_cash AS diff, c.description'
+            . ' FROM {cash_up} c JOIN {rpos_cash_counts} cc ON cc.cashup_id = c.cashup_id WHERE c.deleted = 0 AND c.close_date >= :from AND c.close_date < :to' . $this->by('cc.employee_id') . ' ORDER BY c.close_date',
+            ['from' => $this->from, 'to' => $this->to] + ($this->person !== null ? ['person' => $this->person] : [])
+        );
+        $people = [];
+        $rows = [];
+        foreach ($shifts as $shift) {
+            $who = (int) $shift['employee_id'];
+            $diff = (int) $shift['diff'];
+            $p = $people[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'shifts' => 0, 'short' => 0, 'over' => 0, 'exact' => 0, 'net' => 0, 'run' => 0, 'longest_run' => 0];
+            $p['shifts']++;
+            $p['net'] += $diff;
+            $p[$diff < 0 ? 'short' : ($diff > 0 ? 'over' : 'exact')]++;
+            $p['run'] = $diff < 0 ? $p['run'] + 1 : 0;
+            $p['longest_run'] = max($p['longest_run'], $p['run']);
+            $people[$who] = $p;
+            if (abs($diff) >= self::SHIFT_MIN) {
+                $rows[] = $shift + ['who' => $p['who']];
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => (int) $a['diff'] <=> (int) $b['diff']);
+
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'people' => array_values($people)];
+    }
+
+    /**
+     * Off-hours: sales in an hour of the day when the shop hardly ever sells (under OFF_HOURS_SHARE of its sales),
+     * by cashier.
+     * @return array{rows: list<array>, total: int, hours: list<int>, by_person: array<int, int>}
+     */
+    public function off_hours(): array
+    {
+        $hist = [];
+        $all = 0;
+        // the shop's hours are everyone's sales; only the sales listed are one person's
+        foreach ($this->db->select("SELECT CAST(strftime('%H', s.sale_time) AS INTEGER) AS h, COUNT(*) AS n FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to" . $this->sale_at() . ' GROUP BY h', array_diff_key($this->range(), ['person' => 1])) as $row) {
+            $hist[(int) $row['h']] = (int) $row['n'];
+            $all += (int) $row['n'];
+        }
+        if ($all < 100) {
+            return ['rows' => [], 'total' => 0, 'hours' => [], 'by_person' => []];
+        }
+        $hours = array_keys(array_filter($hist, static fn (int $n): bool => $n / $all < self::OFF_HOURS_SHARE));
+        if ($hours === []) {
+            return ['rows' => [], 'total' => 0, 'hours' => [], 'by_person' => []];
+        }
+        $in = implode(', ', array_map('intval', $hours));
+        $rows = $this->db->select(
+            'SELECT s.sale_id, s.sale_time, s.employee_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount FROM {sales} s'
+            . " WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND CAST(strftime('%H', s.sale_time) AS INTEGER) IN ($in)" . $this->sale_at() . $this->by('s.employee_id')
+            . ' ORDER BY s.sale_time DESC',
+            $this->range()
+        );
+        $by_person = [];
+        foreach ($rows as $row) {
+            $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+        }
+        $rows = array_slice($rows, 0, self::LIMIT);
+        foreach ($rows as &$row) {
+            $row['amount'] = (int) round((float) $row['amount']);
+            $row['who'] = $this->name((int) $row['employee_id']);
+        }
+
+        return ['rows' => $rows, 'total' => array_sum($by_person), 'hours' => $hours, 'by_person' => $by_person];
+    }
+
+    /**
+     * Temporary items (typed in at the register, item_type 3): a price nobody set in Items. Their lines, largest first.
+     * @return array{rows: list<array>, total: int, amount: int, by_person: array<int, int>, amount_by_person: array<int, int>}
+     */
+    public function temporary_items(): array
+    {
+        $where = 's.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND i.item_type = 3' . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id');
+        $by_person = [];
+        $amount_by_person = [];
+        $amount = 0;
+        $total = 0;
+        foreach ($this->db->select('SELECT s.employee_id, COUNT(*) AS n, SUM(' . self::LINE_NET . ") AS amount FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id JOIN {items} i ON i.item_id = si.item_id WHERE $where GROUP BY s.employee_id", $this->range()) as $row) {
+            $by_person[(int) $row['employee_id']] = (int) $row['n'];
+            $amount_by_person[(int) $row['employee_id']] = (int) round((float) $row['amount']);
+            $amount += (int) round((float) $row['amount']);
+            $total += (int) $row['n'];
+        }
+        $rows = $this->db->select(
+            "SELECT s.sale_id, s.sale_time, s.employee_id, COALESCE(NULLIF(si.description, ''), i.name) AS item, si.quantity_purchased AS qty, si.item_unit_price AS price, " . self::LINE_NET . ' AS amount'
+            . " FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id JOIN {items} i ON i.item_id = si.item_id WHERE $where ORDER BY amount DESC LIMIT " . self::LIMIT,
+            $this->range()
+        );
+        foreach ($rows as &$row) {
+            $row['amount'] = (int) round((float) $row['amount']);
+            $row['who'] = $this->name((int) $row['employee_id']);
+        }
+
+        return ['rows' => $rows, 'total' => $total, 'amount' => $amount, 'by_person' => $by_person, 'amount_by_person' => $amount_by_person];
+    }
+
+    /**
+     * Suspended sales never finished (held more than a day): their goods may have left without being paid for.
+     * @return array{rows: list<array>, total: int, by_person: array<int, int>}
+     */
+    public function suspended(): array
+    {
+        $rows = $this->db->select(
+            'SELECT s.sale_id, s.sale_time, s.employee_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount, s.comment FROM {sales} s'
+            . " WHERE s.sale_status = 1 AND s.sale_time >= :from AND s.sale_time < :to AND s.sale_time < datetime('now', 'localtime', '-1 day')" . $this->sale_at() . $this->by('s.employee_id')
+            . ' ORDER BY s.sale_time DESC',
+            $this->range()
+        );
+        $by_person = [];
+        foreach ($rows as $row) {
+            $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+        }
+        $rows = array_slice($rows, 0, self::LIMIT);
+        foreach ($rows as &$row) {
+            $row['amount'] = (int) round((float) $row['amount']);
+            $row['who'] = $this->name((int) $row['employee_id']);
+        }
+
+        return ['rows' => $rows, 'total' => array_sum($by_person), 'by_person' => $by_person];
+    }
+
+    /**
+     * The activity log's sensitive rows (since #97): deletions, people and their permissions, settings, corrections.
+     * @return array{rows: list<array>, total: int}
+     */
+    public function sensitive(): array
+    {
+        if (!$this->has_table('rpos_activity')) {
+            return ['rows' => [], 'total' => 0];
+        }
+        $in = implode(', ', array_map(static fn (string $a): string => "'" . $a . "'", self::SENSITIVE));
+        $params = ['from' => $this->from, 'to' => $this->to] + ($this->person !== null ? ['person' => $this->person] : []);
+        $mine = $this->by('person_id');
+        $total = (int) $this->db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to$mine", $params);
+        $rows = $this->db->select("SELECT activity_id, at, person_id, action, summary FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to$mine ORDER BY at DESC LIMIT " . self::LIMIT, $params);
+        foreach ($rows as &$row) {
+            $row['who'] = $this->name((int) $row['person_id']);
+        }
+
+        return ['rows' => $rows, 'total' => $total];
+    }
+
+    // ================================================================================================ the scorecard
+
+    /**
+     * Each cashier's rates against the shop's median (the people with sales in the range):
+     * sales, net amount; voids and returns per 100 sales; manual discounts per 100 (not the 20% SC/PWD); the SC/PWD
+     * share; the cash share; below-cost lines; temporary items' share; hand-made stock cuts (value); split receiving days;
+     * cash shifts short. A cell is marked when it stands out (see the class).
+     * @return array{rows: list<array>, medians: array<string, float>}
+     */
+    public function scorecard(): array
+    {
+        $buyers = $this->has_table('rpos_discount_buyers') ? 'EXISTS (SELECT 1 FROM {rpos_discount_buyers} b WHERE b.sale_id = s.sale_id)' : '0';
+        $people = [];
+        foreach ($this->db->select(
+            'SELECT s.employee_id, COUNT(*) AS sales, SUM((SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id)) AS amount,'
+            . ' SUM(EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.discount > 0 AND NOT (si.discount_type = 0 AND si.discount = ' . self::SC_RATE . ")) AND NOT $buyers) AS discounted,"
+            . " SUM($buyers OR EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.discount_type = 0 AND si.discount = " . self::SC_RATE . ')) AS scpwd'
+            . ' FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ' GROUP BY s.employee_id',
+            $this->range()
+        ) as $row) {
+            $people[(int) $row['employee_id']] = ['person_id' => (int) $row['employee_id'], 'who' => $this->name((int) $row['employee_id']), 'sales' => (int) $row['sales'],
+                'amount' => (int) round((float) $row['amount']), 'discounted' => (int) $row['discounted'], 'scpwd' => (int) $row['scpwd']];
+        }
+        $cash = [];
+        foreach ($this->db->select(
+            "SELECT s.employee_id, SUM(CASE WHEN p.payment_type = 'Cash' THEN p.payment_amount ELSE 0 END) AS cash, SUM(p.payment_amount) AS paid FROM {sales} s JOIN {sales_payments} p ON p.sale_id = s.sale_id"
+            . ' WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ' GROUP BY s.employee_id',
+            $this->range()
+        ) as $row) {
+            $cash[(int) $row['employee_id']] = (float) $row['paid'] > 0 ? 100 * (float) $row['cash'] / (float) $row['paid'] : null;
+        }
+        $voids = $this->voids()['by_person'];
+        $returns = $this->returns()['by_person'];
+        $below = $this->below_cost()['by_person'];
+        $temp = $this->temporary_items()['amount_by_person'];
+        $stock = $this->stock_adjustments()['value_by_person'];
+        $split = $this->split_receivings()['by_person'];
+        $short = [];
+        foreach ($this->cash_shifts()['people'] as $p) {
+            $short[$p['person_id']] = $p['short'];
+        }
+        $rows = [];
+        foreach ($people as $id => $p) {
+            $per100 = static fn (int $n): float => $p['sales'] > 0 ? round(100 * $n / $p['sales'], 1) : 0.0;
+            $rows[] = $p + [
+                'voids' => $voids[$id] ?? 0, 'voids_rate' => $per100($voids[$id] ?? 0),
+                'returns' => $returns[$id] ?? 0, 'returns_rate' => $per100($returns[$id] ?? 0),
+                'discounted_rate' => $per100($p['discounted']), 'scpwd_rate' => $per100($p['scpwd']),
+                'cash_rate' => isset($cash[$id]) ? round($cash[$id], 1) : null,
+                'below' => $below[$id] ?? 0, 'temp_rate' => $p['amount'] > 0 ? round(100 * ($temp[$id] ?? 0) / $p['amount'], 1) : 0.0,
+                'stock_value' => $stock[$id] ?? 0, 'split_days' => $split[$id] ?? 0, 'short' => $short[$id] ?? 0,
+            ];
+        }
+        // the people who cut stock or received but did not sell in the range: on the card too
+        foreach ([$stock, $split] as $extra) {
+            foreach ($extra as $id => $n) {
+                if (!isset($people[$id]) && $n > 0) {
+                    $rows[] = ['person_id' => $id, 'who' => $this->name($id), 'sales' => 0, 'amount' => 0, 'discounted' => 0, 'scpwd' => 0, 'voids' => 0, 'voids_rate' => 0.0,
+                        'returns' => 0, 'returns_rate' => 0.0, 'discounted_rate' => 0.0, 'scpwd_rate' => 0.0, 'cash_rate' => null, 'below' => 0, 'temp_rate' => 0.0,
+                        'stock_value' => $stock[$id] ?? 0, 'split_days' => $split[$id] ?? 0, 'short' => $short[$id] ?? 0];
+                    $people[$id] = true;
+                }
+            }
+        }
+        $medians = [];
+        $counted = array_values(array_filter($rows, static fn (array $r): bool => $r['sales'] >= self::MIN_SALES));
+        foreach (['voids_rate', 'returns_rate', 'discounted_rate', 'scpwd_rate', 'cash_rate', 'temp_rate'] as $key) {
+            $medians[$key] = self::median(array_values(array_filter(array_column($counted, $key), static fn ($v): bool => $v !== null)));
+        }
+        $events = ['voids_rate' => 'voids', 'returns_rate' => 'returns', 'discounted_rate' => 'discounted', 'scpwd_rate' => 'scpwd'];
+        foreach ($rows as &$row) {
+            $row['marks'] = [];
+            if ($row['sales'] >= self::MIN_SALES && count($counted) >= 2) {
+                foreach ($events as $key => $count) {
+                    if ($row[$count] >= self::MIN_EVENTS && $row[$key] > 0 && $row[$key] >= self::RATIO * max($medians[$key], 0.1)) {
+                        $row['marks'][] = $key;
+                    }
+                }
+                if ($row['temp_rate'] > 0 && $row['temp_rate'] >= self::RATIO * max($medians['temp_rate'], 0.1)) {
+                    $row['marks'][] = 'temp_rate';
+                }
+                if ($row['cash_rate'] !== null && $medians['cash_rate'] > 0 && $row['cash_rate'] <= $medians['cash_rate'] / self::RATIO) {
+                    $row['marks'][] = 'cash_rate';
+                }
+            }
+            foreach (['below' => self::MIN_EVENTS, 'split_days' => 1, 'short' => self::MIN_EVENTS] as $key => $min) {
+                if ($row[$key] >= $min) {
+                    $row['marks'][] = $key;
+                }
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => count($b['marks']) <=> count($a['marks']) ?: $b['sales'] <=> $a['sales']);
+
+        return ['rows' => $rows, 'medians' => $medians];
+    }
+
+    /** @param list<int|float> $values */
+    public static function median(array $values): float
+    {
+        if ($values === []) {
+            return 0.0;
+        }
+        sort($values);
+        $n = count($values);
+
+        return (float) ($n % 2 === 1 ? $values[intdiv($n, 2)] : ($values[$n / 2 - 1] + $values[$n / 2]) / 2);
+    }
+}

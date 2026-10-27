@@ -28,6 +28,7 @@ $lang["rpos_activity_action_machine_device_cleared"] = "BIR machine: device stop
 $lang["rpos_activity_action_machine_device_set"] = "BIR machine: used on this device";
 $lang["rpos_activity_action_machine_removed"] = "BIR machine removed";
 $lang["rpos_activity_action_machine_saved"] = "BIR machine saved";
+$lang["rpos_activity_action_nte_made"] = "Made an NTE (Notice to Explain)";
 $lang["rpos_activity_action_receiving_changed"] = "Receiving changed";
 $lang["rpos_activity_action_receiving_completed"] = "Receiving completed";
 $lang["rpos_activity_action_receiving_deleted"] = "Receiving deleted";
