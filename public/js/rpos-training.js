@@ -1,0 +1,1 @@
+(function(){"use strict";document.addEventListener("submit",function(t){var n=t.target.closest&&t.target.closest("[data-rpos-training-confirm]");n&&!window.confirm(n.getAttribute("data-rpos-training-confirm"))&&t.preventDefault()})})();

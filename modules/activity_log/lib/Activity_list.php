@@ -74,6 +74,9 @@ final class Activity_list
         'setup.step' => 'rpos_activity_action_setup_step',
         'setup.skipped' => 'rpos_activity_action_setup_skipped',
         'shop.mode' => 'rpos_activity_action_shop_mode',
+        // the free training (#104, modules/training)
+        'shop.training_requested' => 'rpos_activity_action_shop_training_requested',
+        'shop.training_cancelled' => 'rpos_activity_action_shop_training_cancelled',
         // Radiance support's pass from the admin (#124, modules/sso; its session's end in modules/guard)
         'support.signed_in' => 'rpos_activity_action_support_signed_in',
         'support.signed_out' => 'rpos_activity_action_support_signed_out',

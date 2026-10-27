@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
+require_once dirname(__DIR__) . '/training/Training.php';
 
 /**
  * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
@@ -55,6 +56,8 @@ class Home extends Trongate
                 'tablet' => Home_dashboard::bento($panels, 2, Home_dashboard::SHAPES),
                 'phone' => Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES),
             ],
+            // the free training's offer (#104): the shop's admin, until a training is done
+            'training' => Training::offer($this->db(), (int) $_SESSION['rpos_person_id']),
         ]);
     }
 

@@ -10,7 +10,9 @@
  * stay for phones only, where the menu hides behind ☰; on a wider screen the menu bar already has them.
  * The panels are a bento ("Pls bentofy"): tiles of one or two cells that meet edge to edge, placed per screen size by
  * Home_dashboard::bento for exactly this person's panels (four columns from 1200px, two on a tablet and on a phone).
- * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento)
+ * Above them, for the shop's admin, the free training's offer or where its request is (#104, modules/training).
+ * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento), $training
+ * (Training::offer)
  */
 $rpos_titles = [
     'today' => rpos_t('rpos_home_my_sales'),
@@ -37,6 +39,8 @@ $rpos_titles = [
         </div>
     <?php endforeach; ?>
 </div>
+
+<?php $training ??= null; require dirname(__DIR__, 2) . '/training/views/offer.php'; ?>
 
 <div class="rpos-home-today" aria-label="<?php echo rpos_t('rpos_home_today'); ?>">
     <?php foreach ($panels as $rpos_panel) : ?>

@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/config/lib/Store.php';
 require_once dirname(__DIR__) . '/config/lib/Logo.php';
 require_once dirname(__DIR__) . '/config/lib/Form.php';
 require_once dirname(__DIR__) . '/items/Vat_exempt_store.php';
+require_once dirname(__DIR__) . '/training/Training.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -279,6 +280,8 @@ class Setup extends Trongate
             'locations' => $step === 'location' ? Store::locations($db) : [],
             'example' => '',
             'finished' => isset($_GET['finished']),
+            // the free training's offer (#104) on the setup check's first page
+            'training' => $step === 'overview' ? Training::offer($db, (int) ($_SESSION['rpos_person_id'] ?? 0)) : null,
         ]);
     }
 }

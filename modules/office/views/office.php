@@ -17,4 +17,12 @@
             <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('activity_log'); ?>"><?php echo rpos_t('rpos_activity_title'); ?></a>
         </div>
     <?php endif; ?>
+    <?php if (!empty($training)) : /* the free training (#104): the same people */ ?>
+        <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('rpos_training_card_text'); ?>">
+            <a class="tw-block" href="<?php echo rpos_url('training'); ?>">
+                <?php echo rpos_module_icon('training', \Radiance\Lang::line('rpos_training_title')); ?>
+            </a>
+            <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('training'); ?>"><?php echo rpos_t('rpos_training_title'); ?></a>
+        </div>
+    <?php endif; ?>
 </div>
