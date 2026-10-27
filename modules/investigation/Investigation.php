@@ -26,6 +26,8 @@ class Investigation extends Trongate
     private const COLUMNS = [
         'below_cost' => [['when', 'sale_time', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['price', 'price', 'money'], ['net', 'net', 'money'], ['cost', 'cost', 'money'], ['loss', 'loss', 'money']],
         'split_receivings' => [['when', 'day', 'day'], ['person', 'who', 'text'], ['supplier', 'supplier', 'text'], ['receiving', 'ids', 'receivings'], ['items', 'items', 'text'], ['cost', 'cost', 'money']],
+        'late_receivings' => [['when', 'trans_date', 'date'], ['receiving', 'receiving_id', 'receivings'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['sold_first', 'units', 'qty'], ['value', 'value', 'money'], ['days_late', 'days', 'int']],
+        'unpapered_receivings' => [['month', 'm', 'month'], ['person', 'who', 'text'], ['receivings_n', 'n', 'int'], ['no_supplier', 'no_supplier', 'int'], ['no_reference', 'no_reference', 'int']],
         'voids' => [['when', 'at', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['voided_by', 'by', 'text'], ['minutes', 'minutes', 'int'], ['amount', 'amount', 'money'], ['reason', 'reason', 'text']],
         'returns' => [['when', 'sale_time', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['items', 'items', 'text'], ['amount', 'amount', 'money'], ['paid_back', 'payments', 'text']],
         'scpwd_ids' => [['id', 'id', 'text'], ['names', 'shown_names', 'text'], ['sales', 'uses', 'int'], ['first', 'first_at', 'date'], ['last', 'last_at', 'date']],
@@ -112,6 +114,12 @@ class Investigation extends Trongate
             $parts[] = Lang::line('rpos_investigation_col_value') . ' ' . Money::format((int) $result['value']);
         } elseif ($check === 'temporary_items' && $total > 0) {
             $parts[] = Lang::line('rpos_investigation_col_amount') . ' ' . Money::format((int) $result['amount']);
+        } elseif ($check === 'late_receivings') {
+            foreach ($result['people'] as $p) {
+                if ($p['late'] > 0) {
+                    $parts[] = $p['who'] . ': ' . Lang::line('rpos_investigation_people_late', (string) $p['late'], (string) $p['lines'], (string) $p['share'], (string) $p['median'], (string) $p['longest'], Money::format((int) $p['value']));
+                }
+            }
         } elseif ($check === 'cash_shifts') {
             $total = count($result['rows']);
             foreach ($result['people'] as $p) {
@@ -136,6 +144,7 @@ class Investigation extends Trongate
         return match ($as) {
             'date' => rpos_e(date($format . ' ' . AppConfig::get('timeformat', 'h:i:s A'), (int) strtotime((string) $value))),
             'day' => rpos_e(date($format, (int) strtotime((string) $value))),
+            'month' => rpos_e(date('m/Y', (int) strtotime((string) $value . '-01'))),
             'money' => rpos_e(Money::format((int) $value)),
             'qty' => rpos_e(Money::format_quantity((int) $value)),
             'int' => rpos_e((string) (int) $value),

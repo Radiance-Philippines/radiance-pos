@@ -134,3 +134,17 @@ $lang["rpos_investigation_story_next_recount"] = "Bilangin ulit sa estante ang m
 $lang["rpos_investigation_story_next_reasons"] = "Hilingin na may isinulat na dahilan sa bawat bawas sa stock: %1 sa %2 ang wala.";
 $lang["rpos_investigation_story_next_suppliers"] = "Itala ang supplier sa bawat receiving, para maitugma ang bawat isa sa delivery receipt nito.";
 $lang["rpos_investigation_story_next_talk"] = "Hingin muna ang panig ng mga taong nabanggit dito bago ang anumang pasya; ang NTE ang nagbibigay sa kanila ng pagkakataong iyon nang nakasulat.";
+// late stock-in (#138), receivings without papers (#141)
+$lang["rpos_investigation_col_late"] = "Huling stock-in %";
+$lang["rpos_investigation_col_sold_first"] = "Nabenta bago na-receive";
+$lang["rpos_investigation_col_days_late"] = "Araw na huli";
+$lang["rpos_investigation_col_month"] = "Buwan";
+$lang["rpos_investigation_col_receivings_n"] = "Mga receiving";
+$lang["rpos_investigation_col_no_supplier"] = "Walang supplier";
+$lang["rpos_investigation_col_no_reference"] = "Walang DR/invoice no.";
+$lang["rpos_investigation_late_receivings"] = "Huling stock-in";
+$lang["rpos_investigation_late_receivings_why"] = "Mga receiving na dumating matapos maubos ang item at mabenta nang mas mababa sa zero: nabenta ang paninda bago ito naipasok. Araw na huli: mula nang bumaba sa zero ang stock. Ang pinakamatagal muna.";
+$lang["rpos_investigation_unpapered_receivings"] = "Mga receiving na walang supplier o DR number";
+$lang["rpos_investigation_unpapered_receivings_why"] = "Walang papel ng supplier na maitutugma sa mga ito. Itala ang supplier at ang DR/invoice number sa bawat receiving.";
+$lang["rpos_investigation_people_late"] = "huli sa %1 sa %2 linya (%3%), %4 araw sa karaniwan, hanggang %5; %6 ang nabenta bago na-receive";
+$lang["rpos_investigation_story_late_stockin"] = "Ni-receive ni %1 ang %2 sa %3 linya (%4%) nang naubos na at nabenta na nang mas mababa sa zero ang item: %5 araw na huli sa karaniwan, 3 sa 4 ay sa loob ng %6 araw, hanggang %7 araw; %8 na piraso ang nabenta bago na-receive (%9 sa cost).";

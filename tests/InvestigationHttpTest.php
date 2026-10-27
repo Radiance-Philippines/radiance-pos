@@ -98,7 +98,7 @@ final class InvestigationHttpTest extends TestCase
             $person($id, $first, $last);
             $row('employees', ['username' => $user, 'password' => password_hash('x', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
         }
-        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0], 6 => ['Celecoxib', 2450, 3000, 0]] as $id => [$name, $cost, $price, $type]) {
+        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0], 6 => ['Celecoxib', 2450, 3000, 0], 7 => ['Losartan', 300, 500, 0]] as $id => [$name, $cost, $price, $type]) {
             $row('items', ['item_id' => $id, 'name' => $name, 'category' => 'MED', 'description' => '', 'cost_price' => $cost, 'unit_price' => $price, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => $type, 'deleted' => 0]);
         }
         $sale = 100;
@@ -166,6 +166,13 @@ final class InvestigationHttpTest extends TestCase
         foreach (['2026-07-15 18:00:00' => [1, -5000, ''], '2026-08-15 18:00:00' => [1, -5000, ''], '2026-09-28 18:00:00' => [6, -400000, 'Lacking']] as $at => [$item, $qty, $why]) {
             $row('inventory', ['trans_items' => $item, 'trans_user' => 3, 'trans_date' => $at, 'trans_comment' => $why, 'trans_location' => 1, 'trans_inventory' => $qty]);
         }
+        // late stock-in (#138): Losartan, 10 on hand, sold down to -5 by September 10; ivan receives 20 on September 20
+        foreach ([['2026-09-01 08:00:00', 3, 'Manual Edit of Quantity', 10000], ['2026-09-05 10:00:00', 3, 'POS 900', -10000], ['2026-09-10 10:00:00', 3, 'POS 901', -5000], ['2026-09-20 10:00:00', 5, 'RECV 300', 20000]] as [$at, $who, $why, $qty]) {
+            $row('inventory', ['trans_items' => 7, 'trans_user' => $who, 'trans_date' => $at, 'trans_comment' => $why, 'trans_location' => 1, 'trans_inventory' => $qty]);
+        }
+        $row('receivings', ['receiving_id' => 300, 'receiving_time' => '2026-09-20 10:00:00', 'supplier_id' => null, 'employee_id' => 5, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
+        $row('receivings_items', ['receiving_id' => 300, 'item_id' => 7, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 20000, 'item_cost_price' => 300,
+            'item_unit_price' => 500, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
         // a cash count ₱150.00 short
         $row('cash_up', ['cashup_id' => 7, 'open_date' => '2026-10-14 08:00:00', 'close_date' => '2026-10-14 20:00:00', 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0, 'note' => 0,
             'closed_amount_cash' => 250000, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => 250000, 'description' => '', 'open_employee_id' => 3, 'close_employee_id' => 3, 'deleted' => 0, 'closed_amount_due' => 0]);
@@ -328,6 +335,14 @@ final class InvestigationHttpTest extends TestCase
         $this->assertSame(1, substr_count($hours, 'sales/receipt/'));
 
         $this->assertStringContainsString('TEMP gloves', self::section($jar, 'temporary_items'));
+        // late stock-in (#138): Losartan received 10 days after it went below zero, 5 sold before it came in
+        $late = self::section($jar, 'late_receivings');
+        $this->assertMatchesRegularExpression('#>RECV 300</a></td><td data-label="Person">Ivan Santos</td><td data-label="Item">Losartan</td><td[^>]*>20</td><td[^>]*>5</td><td[^>]*>₱15.00</td><td[^>]*>10</td>#', $late);
+        $this->assertStringContainsString('Ivan Santos: late on 1 of 1 lines (100%), 10 days at the median, 10 at most; ₱15.00 sold before received', $late);
+        // receivings with no supplier or DR number (#141), by person and month
+        $unpapered = self::section($jar, 'unpapered_receivings');
+        $this->assertMatchesRegularExpression('#>09/2026</td><td data-label="Person">Ivan Santos</td><td[^>]*>26</td><td[^>]*>26</td><td[^>]*>26</td>#', $unpapered);
+        $this->assertMatchesRegularExpression('#>10/2026</td><td data-label="Person">Lea Reyes</td><td[^>]*>3</td>#', $unpapered);
         $this->assertSame(1, substr_count(self::section($jar, 'suspended'), 'sales/receipt/'));
         $this->assertStringContainsString('Old cream', self::section($jar, 'sensitive'));
 
@@ -364,13 +379,13 @@ final class InvestigationHttpTest extends TestCase
         // in order: September, then October
         $this->assertLessThan(strpos($story, 'October 2026'), strpos($story, 'September 2026'));
         $this->assertStringContainsString('Ivan Santos begins receiving stock.', $story);
-        $this->assertStringContainsString('Ivan Santos makes 25 receivings this month, and 25 of them have one item only; on September 1, 2026 alone there are 5.', $story);
+        $this->assertStringContainsString('Ivan Santos makes 26 receivings this month, and 26 of them have one item only; on September 1, 2026 alone there are 5.', $story);
         $this->assertStringContainsString('Stock is cut by hand 1 times, worth ₱9,800.00 at cost, against ₱25.00 in a usual month; most of it by Kim Cruz. The largest: Celecoxib.', $story);
         $this->assertStringContainsString('The reasons written most: "Lacking".', $story);
-        $this->assertStringContainsString('Within 90 days of Ivan Santos receiving them, others cut by hand ₱9,800.00 of the very items Ivan Santos received (1 of the 1 items Ivan Santos received).', $story);
+        $this->assertStringContainsString('Within 90 days of Ivan Santos receiving them, others cut by hand ₱9,800.00 of the very items Ivan Santos received (1 of the 2 items Ivan Santos received).', $story);
         // no receiving in this shop names a supplier: said once, for the shop, not pinned on ivan
-        $this->assertStringContainsString("28 of the shop's 28 receivings name no supplier", $story);
-        $this->assertStringNotContainsString("of Ivan Santos's 25 receivings name no supplier", $story);
+        $this->assertStringContainsString("29 of the shop's 29 receivings name no supplier", $story);
+        $this->assertStringNotContainsString("of Ivan Santos's 26 receivings name no supplier", $story);
         $this->assertStringContainsString('Name the supplier on every receiving', $story);
         $this->assertMatchesRegularExpression('#Kim Cruz voids [\d.]+ sales in every 100, where the shop\'s usual is [\d.]+\.#', $story);
         $this->assertStringContainsString('1 SC/PWD ID numbers were used under more than one name.', $story);
