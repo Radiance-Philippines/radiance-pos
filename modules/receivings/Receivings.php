@@ -488,7 +488,7 @@ class Receivings extends Trongate
     {
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $this->db = new Db();
-        foreach (['receivings', 'rpos_receivings', 'rpos_orders', 'sales', 'items', 'suppliers', 'employees', 'reports', 'error'] as $file) {
+        foreach (['receivings', 'rpos_receivings', 'rpos_orders', 'rpos_papers', 'sales', 'items', 'suppliers', 'employees', 'reports', 'error'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'receivings')) {
@@ -920,6 +920,8 @@ class Receivings extends Trongate
             'cart_version' => $this->version(),
             'can_suppliers' => Grants::has_module($this->db, $this->person_id, 'suppliers'),
             'can_items' => Grants::has_module($this->db, $this->person_id, 'items'),
+            // the suppliers' papers (#140): the owner or an admin (config) and Radiance support, never while viewing
+            'can_papers' => \Radiance\Support::viewing() === 0 && (\Radiance\Support::signed_in($this->db) || Grants::has_module($this->db, $this->person_id, 'config')),
             'today' => (new DateTimeImmutable('today'))->format('Y-m-d'),
             'order_mode' => $order_mode,
             'order_link' => $link === null ? null : ['id' => (int) $link['order_id'], 'number' => Order_rules::number((int) $link['order_id']),
