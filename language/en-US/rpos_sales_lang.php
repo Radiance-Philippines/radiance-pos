@@ -54,6 +54,7 @@ $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: 
 
 // the BIR machine this device is (#86, Configuration > Tax > Machines)
 $lang["rpos_sales_machine"] = "Machine: %1";
+$lang["rpos_sales_machine_ask"] = "Ask whoever has Settings in your shop to set this device as its BIR machine.";
 $lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
 $lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";
 

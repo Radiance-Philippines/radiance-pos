@@ -53,6 +53,7 @@ $lang["rpos_sales_withholding_over"] = "Bahagi ng babayaran ang Withholding Tax:
 
 // the BIR machine this device is (#86, Configuration > Tax > Machines)
 $lang["rpos_sales_machine"] = "Makina: %1";
+$lang["rpos_sales_machine_ask"] = "Ipaayos ito sa may access sa Mga setting ng shop ninyo: itakda ang device na ito bilang BIR machine nito.";
 $lang["rpos_sales_machine_none"] = "Hindi isa sa mga BIR machine ng shop ang device na ito: walang machine invoice number ang mga benta rito.";
 $lang["rpos_sales_machine_settings"] = "Itakda sa Mga setting > Buwis";
 

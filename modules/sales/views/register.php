@@ -46,8 +46,14 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 <?php if ($machine !== null) : ?>
     <p id="rpos-register-machine" class="rpos-register-machine"><span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_sales_machine', (string) $machine['name']); ?></p>
 <?php elseif ($machine_notice) : ?>
-    <div id="rpos-register-machine-notice" class="<?php echo $alert; ?> tw-alert-info rpos-register-machine-notice" role="note">
-        <?php echo rpos_t('rpos_sales_machine_none'); ?> <a href="<?php echo rpos_e(rpos_url('config/tab/tax') . '#rpos-machines'); ?>"><?php echo rpos_t('rpos_sales_machine_settings'); ?></a>
+    <?php // to everyone on the register (#127): the way to Settings for whoever may set it, who to ask for anyone else ?>
+    <div id="rpos-register-machine-notice" class="<?php echo $alert; ?> tw-alert-warning rpos-register-machine-notice" role="alert">
+        <?php echo rpos_t('rpos_sales_machine_none'); ?>
+        <?php if (!empty($machine_can_set)) : ?>
+            <a href="<?php echo rpos_e(rpos_url('config/tab/tax') . '#rpos-machines'); ?>"><?php echo rpos_t('rpos_sales_machine_settings'); ?></a>
+        <?php else : ?>
+            <?php echo rpos_t('rpos_sales_machine_ask'); ?>
+        <?php endif; ?>
     </div>
 <?php endif; ?>
 

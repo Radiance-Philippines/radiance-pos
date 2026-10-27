@@ -269,4 +269,29 @@ final class SalesVoidHttpTest extends TestCase
         [$status] = self::request($jar, 'GET', 'activity_log/csv');
         $this->assertSame(403, $status);
     }
+
+    public function test_a_pc_that_is_no_machine_warns_everyone_on_the_register(): void
+    {
+        // a shop without machines: no word of them
+        [$jar] = self::sign_in('kim', 'cashier-password');
+        [, , $page] = self::request($jar, 'GET', 'sales');
+        $this->assertStringNotContainsString('rpos-register-machine-notice', $page);
+        // a shop with a machine, on a PC that is none of them (#127; owner, 2026-10-27: "Sell, warn everyone"): the cashier
+        // is warned too and told who sets it; whoever has Settings gets the way there
+        self::$db->exec("INSERT INTO rpos_machines (name, location_id, min, serial_no, ptu_no, ptu_date, created_at, updated_at) VALUES ('Counter 1', 1, 'MIN-127', 'SN-127', 'PTU-127', '2026-01-02', '2026-10-27 21:00:00', '2026-10-27 21:00:00')");
+        try {
+            [, , $page] = self::request($jar, 'GET', 'sales');
+            $this->assertStringContainsString('id="rpos-register-machine-notice"', $page);
+            $this->assertStringContainsString("This device is not one of the shop's BIR machines", html_entity_decode($page, ENT_QUOTES));
+            $this->assertStringContainsString('Ask whoever has Settings in your shop', $page);
+            $this->assertStringNotContainsString('config/tab/tax', $page, 'not a way they cannot take');
+            [$manager] = self::sign_in('manager', 'manager-password');
+            [, , $page] = self::request($manager, 'GET', 'sales');
+            $this->assertStringContainsString('id="rpos-register-machine-notice"', $page);
+            $this->assertStringContainsString('config/tab/tax#rpos-machines', $page);
+            $this->assertStringNotContainsString('Ask whoever has Settings in your shop', $page);
+        } finally {
+            self::$db->exec('DELETE FROM rpos_machines');
+        }
+    }
 }
