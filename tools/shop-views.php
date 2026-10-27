@@ -11,12 +11,15 @@ declare(strict_types=1);
  * For every shop (tenants/<slug>/pos.sqlite, opened read-only):
  * - receipt.html, invoice.html: its customer email (Sales_receipt::email, the Send button's own) for its latest
  *   completed sale (not a return), a made-up customer in place of the sale's own (the shop's logo, colour, words, items and prices);
+ *   quote.html, work_order.html (#76): the same for its latest quote / work order, or, the shop having made none yet,
+ *   that latest sale shown as one, without its payments (listed in the index's email_samples);
  * - access.json: every employee (not deleted): their menus (Grants::menu_with_home without the retired and linked-mode
  *   modules, as the top bar shows them), their Home panels and its bento on a laptop and a phone
  *   (Home_dashboard::panels / bento: the shop's sales only for who may see them, #96), whether they see the whole
  *   shop's sales (shop_sales), and their permissions by module (location ones with the location's name).
  *   Usernames and names only: no password, no email, no money of a person.
- * - index.json (all shops): each shop's name, brand colour, logo or not, the sale used, its people count, its "BIR
+ * - index.json (all shops): each shop's name, brand colour, logo or not, the sale used, its emails (kind => subject)
+ *   and which of them are samples, its people count, its "BIR
  *   Compliant" badge ("bir": ok, problems, ptu, checked_at; #100), when.
  *
  *   php tools/shop-views.php --all [--stale <seconds>]   every shop (one PHP process each), skipping one done within
@@ -90,20 +93,32 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
     }
     @mkdir($out . '/' . $slug, 0700, true);
 
-    // the customer emails, for the latest completed sale (not a return: more bought than given back)
+    // the customer emails, for the latest completed sale (not a return: more bought than given back); the quote and the
+    // work order (#76: "hwo does it look like???") for the shop's latest one, or, none made yet, that sale shown as one
     $sale_id = (int) ($db->value('SELECT s.sale_id FROM {sales} s WHERE s.sale_status = :done AND (SELECT SUM(i.quantity_purchased) FROM {sales_items} i WHERE i.sale_id = s.sale_id) > 0 ORDER BY s.sale_id DESC LIMIT 1',
         ['done' => Radiance\Pos\SaveRows::COMPLETED]) ?? 0);
+    $documents = [];
+    foreach (['quote' => Radiance\Pos\SaveRows::SALE_TYPE_QUOTE, 'work_order' => Radiance\Pos\SaveRows::SALE_TYPE_WORK_ORDER] as $kind => $type) {
+        $documents[$kind] = (int) ($db->value('SELECT sale_id FROM {sales} WHERE sale_type = :type AND sale_status <> :canceled ORDER BY sale_id DESC LIMIT 1',
+            ['type' => $type, 'canceled' => Radiance\Pos\SaveRows::CANCELED]) ?? 0);
+    }
     $kinds = [];
-    if ($sale_id > 0) {
-        $store = new Radiance\Pos\SqliteStore($db);
-        $employee = (int) ($db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0);
+    $samples = [];
+    $store = new Radiance\Pos\SqliteStore($db);
+    foreach (['receipt' => $sale_id, 'invoice' => $sale_id] + $documents as $kind => $id) {
+        $as_document = $id === 0 && isset($documents[$kind]);
+        $id = $as_document ? $sale_id : $id;
+        if ($id === 0) {
+            continue;
+        }
+        $employee = (int) ($db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $id]) ?? 0);
         $receipts = new Sales_receipt($db, $store, new Radiance\Pos\Register($store, $employee, new DateTimeImmutable('now')), $employee);
-        $sample = ['name' => 'Juan Dela Cruz', 'first' => 'Juan', 'email' => 'juan.delacruz@example.com'];
-        foreach (['receipt', 'invoice'] as $kind) {
-            $mail = $receipts->email($sale_id, $kind, null, $sample);
-            if ($mail !== null) {
-                rpos_views_put($out . '/' . $slug . '/' . $kind . '.html', $mail[2]);
-                $kinds[$kind] = $mail[1];
+        $mail = $receipts->email($id, $kind, null, ['name' => 'Juan Dela Cruz', 'first' => 'Juan', 'email' => 'juan.delacruz@example.com', 'as_document' => $as_document]);
+        if ($mail !== null) {
+            rpos_views_put($out . '/' . $slug . '/' . $kind . '.html', $mail[2]);
+            $kinds[$kind] = $mail[1];
+            if ($as_document) {
+                $samples[] = $kind;
             }
         }
     }
@@ -156,6 +171,8 @@ function rpos_views_shop(string $root, string $home, string $slug, string $out):
         'logo' => $has_logo,
         'sale_id' => $sale_id > 0 ? $sale_id : null,
         'emails' => $kinds,
+        // the kinds shown with the latest sale, the shop having made none of its own yet (the admin says so)
+        'email_samples' => $samples,
         'people' => count($people),
         // the "BIR Compliant" badge (#100), for the admin's POS v3 list: earned or how many to fix, the PTU, when
         'bir' => rpos_views_bir($db),

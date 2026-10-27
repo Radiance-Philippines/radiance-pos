@@ -6,7 +6,9 @@
  *   the mail) or its name.
  * - The headline: what it is, the amount, the number and the time; a greeting, or the shop's own invoice message.
  * - The items, the totals with VAT, how it was paid, the change.
- * - The footer: the shop's footer line (Return Policy, the shops' own tagline), its address and phone.
+ * - The footer: the shop's footer line (Return Policy, the shops' own tagline) on a receipt or an invoice only, as
+ *   they print (OSPOS's quote and work order have none: its "SERVES AS A SALES INVOICE" is never on a quote, #76), its
+ *   address and phone.
  * Made for mail programs: tables, inline styles, 600 px at most, web-safe fonts, no pictures in the mail itself.
  * $r: Sales::receipt_data() (+ kind for a document), $kind: receipt | invoice | tax_invoice | quote | work_order,
  * $intro: the opening line (plain text)
@@ -41,7 +43,7 @@ $row = static fn (string $label, string $value, string $style = ''): string => '
 $placeholders = ['this is a default comment', 'this is a default quote comment'];
 $note = trim((string) ($r['comments'] ?? ''));
 // the shop's footer line, without the rows typed to divide a paper receipt (the stored text is not changed)
-$footer = Sales_mail::footer_text((string) $r['return_policy']);
+$footer = in_array($kind, ['receipt', 'invoice', 'tax_invoice'], true) ? Sales_mail::footer_text((string) $r['return_policy']) : '';
 ?>
 <!doctype html>
 <html lang="<?php echo rpos_e(substr(\Radiance\Lang::code(), 0, 2)); ?>">

@@ -16,7 +16,7 @@ use Radiance\Pos\SqliteStore;
 
 /**
  * A saved sale as it prints and as it is emailed, apart from the request: the receipt and document pages (Sales), the
- * Send and Preview email buttons (Sales), and tools/email-samples.php (each shop's sample emails for the admin, owner
+ * Send and Preview email buttons (Sales), and tools/shop-views.php (each shop's sample emails for the admin, owner
  * 2026-10-25: "pa preview ng mga invoice / receipts per client"; #79) all build it here.
  */
 final class Sales_receipt
@@ -211,8 +211,9 @@ final class Sales_receipt
      * One email for every kind (owner, 2026-10-25: "make it more beaiutiful", "so as the invoice", #79):
      * [to, subject, html] of a saved sale, or null when there is no such sale.
      * $fresh: the sale just completed (Sales::fresh_receipt), else it is read back. $sample: a made-up customer in place
-     * of the sale's own (tools/email-samples.php: the admin sees a shop's email, never its customers):
-     * ['name' => ..., 'first' => ..., 'email' => ...]
+     * of the sale's own (tools/shop-views.php: the admin sees a shop's email, never its customers):
+     * ['name' => ..., 'first' => ..., 'email' => ..., 'as_document' => bool]; as_document: a sale shown as the quote or
+     * work order the shop has not made yet (#76), so it keeps no payments, as neither does (Register::complete)
      * @return array{0: string, 1: string, 2: string}|null
      */
     public function email(int $sale_id, string $type, ?array $fresh = null, ?array $sample = null): ?array
@@ -230,6 +231,10 @@ final class Sales_receipt
             $data['customer'] = (string) $sample['name'];
             $data['customer_info'] = (string) $sample['name'];
             $data['customer_email'] = (string) $sample['email'];
+            if (!empty($sample['as_document'])) {
+                $data['payments'] = [];
+                $data['giftcard_balance'] = null;
+            }
         }
         $total = (string) ($data['page']['display']['total'] ?? '');
         if ($type === 'receipt') {

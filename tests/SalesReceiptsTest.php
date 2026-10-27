@@ -109,4 +109,14 @@ final class SalesReceiptsTest extends TestCase
         $quote = $this->render('document_page', $this->sale(Num::zero()) + ['kind' => 'quote']);
         $this->assertStringNotContainsString('Withholding', $quote, 'a quote is not an invoice');
     }
+
+    public function test_the_footer_line_is_on_the_receipt_and_invoice_emails_only(): void
+    {
+        $r = ['return_policy' => "THIS RECEIPT SERVES AS A SALES INVOICE.\nSALAMAT PO!"] + $this->sale(Num::zero());
+        foreach (['receipt' => true, 'invoice' => true, 'tax_invoice' => true, 'quote' => false, 'work_order' => false] as $kind => $has) {
+            $html = Sales_receipt::render_email(['r' => $r + ['kind' => $kind], 'kind' => $kind, 'intro' => 'Hi']);
+            $this->assertSame($has, str_contains($html, 'SERVES AS A SALES INVOICE'), $kind . ': as it prints (#76)');
+            $this->assertStringContainsString('Lipa', $html, $kind . ': the address stays');
+        }
+    }
 }
