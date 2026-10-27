@@ -55,6 +55,7 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
                 </select>
             </label>
             <label class="rpos-nte-field"><span><?php echo rpos_t('rpos_nte_date'); ?></span><input type="date" name="notice_date" class="tw-input" value="<?php echo rpos_e($in['notice_date']); ?>"></label>
+            <label class="rpos-nte-field"><span><?php echo rpos_t('rpos_nte_to_name'); ?></span><input type="text" name="to_name" maxlength="100" class="tw-input" value="<?php echo rpos_e($in['to_name'] ?? $person['name']); ?>"><small><?php echo rpos_t('rpos_nte_to_name_help'); ?></small></label>
             <label class="rpos-nte-field"><span><?php echo rpos_t('rpos_nte_position'); ?></span><input type="text" name="position" maxlength="100" class="tw-input" value="<?php echo rpos_e($in['position']); ?>"></label>
             <label class="rpos-nte-field is-wide"><span><?php echo rpos_t('rpos_nte_subject'); ?></span><input type="text" name="subject" maxlength="200" class="tw-input" value="<?php echo rpos_e($in['subject']); ?>"></label>
             <div class="rpos-nte-field is-wide">

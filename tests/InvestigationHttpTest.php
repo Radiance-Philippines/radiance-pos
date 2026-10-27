@@ -364,7 +364,7 @@ final class InvestigationHttpTest extends TestCase
 
         // the notice, in Tagalog, from two of her records; a record of someone else sent along is not taken
         $lea = self::nte_keys($jar, 4)[0];
-        $post = ['csrf_token' => $csrf, 'range' => 'all', 'lang' => 'tl', 'notice_date' => '2026-10-28', 'position' => 'Kahera',
+        $post = ['csrf_token' => $csrf, 'range' => 'all', 'lang' => 'tl', 'notice_date' => '2026-10-28', 'to_name' => 'Kim Cruz', 'position' => 'Kahera',
             'subject' => 'Mga void at lugi sa cost', 'ground' => 'Pandaraya o sadyang paglabag sa tiwala ng employer (Labor Code Art. 297 [c])',
             'days' => '5', 'signer' => 'Ana Lim', 'signer_position' => 'May-ari', 'extra' => 'May nawawalang ₱500 sa kaha noong Oktubre 20.',
             'facts' => [$keys['below_cost'][0], $keys['voids'][0], $lea['returns'][0]], 'as' => 'print'];
@@ -409,6 +409,10 @@ final class InvestigationHttpTest extends TestCase
         $this->assertStringContainsString('preventive suspension from October 28, 2026 to November 11, 2026 (15 days)', $xml);
         $this->assertStringContainsString('serious and imminent threat', $xml);
         $this->assertStringContainsString('in sale POS', $xml);
+
+        // a shared account's notice names the person who used it
+        [, , $html] = self::request($jar, 'POST', 'nte/make/3', ['to_name' => 'Jerry Santos'] + $post);
+        $this->assertStringContainsString('Jerry Santos, Kahera', html_entity_decode($html, ENT_QUOTES));
 
         // what due process asks for is asked for
         foreach ([['days' => '3'], ['days' => '31'], ['suspend' => '1', 'suspend_days' => '40'], ['ground' => ''], ['signer' => ''], ['facts' => [], 'extra' => ''], ['hearing_at' => '2026-11-03T10:00', 'hearing_place' => '']] as $bad) {
