@@ -25,6 +25,11 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-brand.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
+    <?php // Sinag's update notice (#129) here too: a release while this page is open shows on it as on every other page ?>
+    <meta name="rpos-update" content="<?php echo rpos_e(json_encode(Templates::update_meta(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
+    <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
@@ -119,5 +124,6 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
       </div>
     </div>
   </main>
+  <template id="rpos-update-sinag"><?php $rpos_sinag = ['id' => 'rpos-update-sun', 'face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 160]; require APPPATH . 'modules/templates/views/sinag.php'; ?></template>
 </body>
 </html>
