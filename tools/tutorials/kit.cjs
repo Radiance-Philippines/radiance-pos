@@ -85,7 +85,7 @@ const LAYER = `(() => {
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function open({ playwright, base, state, out, name, viewport = { width: 1280, height: 720 } }) {
+async function open({ playwright, base, state, out, name, lang = 'tl', viewport = { width: 1280, height: 720 } }) {
     const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const dir = fs.mkdtempSync(path.join(out, '.rec-'));
     const ctx = await browser.newContext({ viewport, storageState: state, recordVideo: { dir, size: viewport }, deviceScaleFactor: 1 });
@@ -137,6 +137,9 @@ async function open({ playwright, base, state, out, name, viewport = { width: 12
     const t = {
         page,
         base,
+        lang,
+        /** the words in the recording's language (#142): Taglish, or English for the English video (TUTORIAL_LANG=en) */
+        l: (tl, en) => (lang === 'en' ? en : tl),
         /** a clean register (a sale left from an earlier take is cancelled); before the title card, so it is not shown */
         async reset() {
             await page.goto(base + 'home', { waitUntil: 'load' });
@@ -169,7 +172,7 @@ async function open({ playwright, base, state, out, name, viewport = { width: 12
         /** Sinag says a step (face: info, success, warning, danger; side: where Sinag sits, left or right) */
         async say(text, face = 'info', { side, numbered = true, ms = 1300 } = {}) {
             if (numbered) { n++; }
-            Object.assign(s, { text, face, step: numbered ? 'Hakbang ' + n : '' });
+            Object.assign(s, { text, face, step: numbered ? t.l('Hakbang ', 'Step ') + n : '' });
             if (side) { s.side = side; }
             await sync(); await wait(ms);
         },
@@ -211,7 +214,7 @@ async function open({ playwright, base, state, out, name, viewport = { width: 12
         wait,
         async end(text, ms = 2600) {
             s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await wait(ms);
-            s.text = ''; s.card = ['Ayan na!', text]; await sync(); await wait(1800);
+            s.text = ''; s.card = [t.l('Ayan na!', 'All done!'), text]; await sync(); await wait(1800);
             t.until = (Date.now() - started) / 1000;
         },
         /** the video, as <out>/<name>.webm; the seconds before the title card are its lead (trimmed by encode.sh) */

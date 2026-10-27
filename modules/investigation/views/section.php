@@ -5,7 +5,7 @@
  * $columns, $cell, $marks, $summary
  */
 $rpos_rows = $result['rows'] ?? [];
-$rpos_with_marks = in_array($check, ['voids', 'returns', 'scpwd_ids', 'stock_adjustments'], true);
+$rpos_with_marks = in_array($check, ['voids', 'returns', 'scpwd_ids', 'stock_adjustments', 'selling_gaps'], true);
 $rpos_why = $check === 'off_hours'
     ? rpos_t('rpos_investigation_off_hours_why', implode(', ', array_map(static fn (int $h): string => sprintf('%02d:00', $h), $result['hours'] ?? [])))
     : rpos_t('rpos_investigation_' . $check . '_why');

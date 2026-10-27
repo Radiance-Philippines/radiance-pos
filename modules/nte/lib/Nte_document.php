@@ -19,7 +19,7 @@ final class Nte_document
     public const MIN_DAYS = 5;
     public const MAX_SUSPENSION_DAYS = 30;
     /** the checks a fact can come from, in the order the NTE lists them */
-    public const CHECKS = ['below_cost', 'voids', 'returns', 'split_receivings', 'stock_adjustments', 'cash_shifts', 'price_changes', 'temporary_items', 'suspended', 'scpwd_ids', 'off_hours', 'sensitive'];
+    public const CHECKS = ['below_cost', 'late_receivings', 'voids', 'returns', 'split_receivings', 'stock_adjustments', 'cash_shifts', 'price_changes', 'temporary_items', 'suspended', 'scpwd_ids', 'off_hours', 'sensitive'];
 
     public const TEXT = [
         'tl' => [
@@ -37,6 +37,7 @@ final class Nte_document
             'numbers' => [5 => 'lima', 6 => 'anim', 7 => 'pito', 8 => 'walo', 9 => 'siyam', 10 => 'sampu', 14 => 'labing-apat', 15 => 'labinlima'],
             // the facts, one sentence per record
             'below_cost' => 'Noong %1, sa benta %2, naibenta mo ang %3 (%4) sa %5 bawat isa, mas mababa sa cost nitong %6; lugi na %7.',
+            'late_receivings' => 'Noong %1, sa %2, ni-receive mo ang %3 (%4) %5 araw matapos itong maubos sa stock; %6 na ang nabenta bago ito na-receive (%7 sa cost).',
             'voids' => 'Noong %1, na-void ang benta %2 na ni-ring mo, na nagkakahalaga ng %3%4.',
             'voids_late' => ', %1 minuto pagkatapos ng benta',
             'voids_self' => ', at ikaw rin ang nag-void',
@@ -71,6 +72,7 @@ final class Nte_document
             'received' => 'Received by:', 'signature' => 'Signature', 'name' => 'Name', 'received_at' => 'Date and time received',
             'numbers' => [5 => 'five', 6 => 'six', 7 => 'seven', 8 => 'eight', 9 => 'nine', 10 => 'ten', 14 => 'fourteen', 15 => 'fifteen'],
             'below_cost' => 'On %1, in sale %2, you sold %3 (%4) at %5 each, below its cost of %6; a loss of %7.',
+            'late_receivings' => 'On %1, in %2, you received %3 (%4) %5 days after it had run out; %6 had been sold before it was received (%7 at cost).',
             'voids' => 'On %1, sale %2, which you rang up, was voided, in the amount of %3%4.',
             'voids_late' => ', %1 minutes after the sale',
             'voids_self' => ', and you voided it yourself',
@@ -120,7 +122,7 @@ final class Nte_document
             'voids', 'returns', 'suspended', 'off_hours' => (string) $row['sale_id'],
             'temporary_items' => $row['sale_id'] . '-' . md5((string) $row['item']),
             'split_receivings' => (string) $row['day'],
-            'stock_adjustments' => (string) $row['trans_id'],
+            'stock_adjustments', 'late_receivings' => (string) $row['trans_id'],
             'cash_shifts' => (string) $row['cashup_id'],
             'price_changes' => $row['item_id'] . '-' . strtotime((string) $row['lowered_at']),
             'scpwd_ids' => (string) $row['id'],
@@ -146,6 +148,7 @@ final class Nte_document
 
         return match ($check) {
             'below_cost' => $t('below_cost', $when((string) $row['sale_time']), $sale($row['sale_id']), (string) $row['item'], $qty((int) $row['qty']), $money((int) $row['net']), $money((int) $row['cost']), $money((int) $row['loss'])),
+            'late_receivings' => $t('late_receivings', $when((string) $row['trans_date']), 'RECV ' . (int) $row['receiving_id'], (string) $row['item'], $qty((int) $row['qty']), (string) $row['days'], $qty((int) $row['units']), $money((int) $row['value'])),
             'voids' => $t('voids', $when((string) $row['at']), $sale($row['sale_id']), $money((int) $row['amount']),
                 (!empty($row['late']) ? $t('voids_late', (string) $row['minutes']) : '') . (!empty($row['self']) ? $t('voids_self') : '') . (($row['rerung'] ?? null) !== null ? $t('voids_rerung', $sale($row['rerung'])) : '') . (!empty($row['no_record']) ? $t('voids_no_record') : '')),
             'returns' => $t('returns', $when((string) $row['sale_time']), $sale($row['sale_id']), (string) $row['items'], $money((int) $row['amount']), (string) $row['payments'], !empty($row['unsold']) ? $t('returns_unsold') : ''),

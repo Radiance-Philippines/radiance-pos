@@ -1,6 +1,7 @@
 # The tutorials' videos (#103)
 
-Short videos of the everyday tasks, with Sinag (the footer's sun) saying each step in Taglish. The POS shows
+Short videos of the everyday tasks, with Sinag (the footer's sun) saying each step, in Taglish and in English
+(#142: an English screen gets the English video, `core/Tutorials`). The POS shows
 them on the Tutorials page, in the slide-over, and as Sinag's offer on the pages they are about
 (`core/Tutorials.php`, `modules/tutorials`). Each video is a real run of the POS, recorded in a headless
 browser on a **local tutorial shop with SAMPLE data**, never a client's shop, then encoded on the build
@@ -26,6 +27,9 @@ php tools/seed-bir-demo.php --file dev/tenants/tutorial/pos.sqlite --days 14 --y
 php -S 127.0.0.1:8097 dev/router.php     # PHP_CLI_SERVER_WORKERS=2 at most on the laptop
 ```
 
+The English videos are recorded the same way on English shops: `tutorial-en` and `tutorial-en2`, made as above
+with `'en-US'` for the language, so the screens in them are English too.
+
 The cash count clip needs a day with no shift yet (two shifts a day): record it on a second shop made the same
 way (`TUTORIAL_BASE=http://127.0.0.1:8097/tutorial2/`, `TUTORIAL_DB=…/dev/tenants/tutorial2/pos.sqlite`), and
 the supplier order on a shop with no order yet.
@@ -34,7 +38,13 @@ the supplier order on a shop with no order yet.
 
 ```sh
 node tools/tutorials/record.cjs <playwright-core dir> <raw dir> [clip ...]
+# English: Sinag's words, the cards and the typed text in English, on the English shop; <raw>/<name>.en.webm
+TUTORIAL_LANG=en TUTORIAL_BASE=http://127.0.0.1:8097/tutorial-en/ TUTORIAL_DB=$PWD/dev/tenants/tutorial-en/pos.sqlite \
+  node tools/tutorials/record.cjs <playwright-core dir> <raw dir> [clip ...]
 ```
+
+Each clip has its words twice, `t.l('Taglish', 'English')`; a step's words match its line in
+`language/<code>/rpos_tutorials_lang.php` (the steps shown under the video).
 
 `<playwright-core dir>`: any project's `node_modules/playwright-core` (e.g. the admin's). Playwright's video
 needs its ffmpeg: `ln -s /usr/bin/ffmpeg ~/.cache/ms-playwright/ffmpeg-<n>/ffmpeg-linux` (the error names the
