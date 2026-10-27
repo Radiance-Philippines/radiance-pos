@@ -44,7 +44,6 @@ class Login extends Trongate
             $_SESSION[self::FLASH] = match ($result) {
                 \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
                 \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
-                \Radiance\Auth::SUPPORT_ONLY => \Radiance\Lang::line('rpos_support_password_refused'),
                 default => \Radiance\Lang::line($result),
             };
             redirect(BASE_URL . 'login');

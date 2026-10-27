@@ -11,8 +11,9 @@ namespace Radiance;
  *   has the shop on maintenance, closed, or on a balance past its due date (core/ShopMode). Radiance support gets in
  *   through its pass from the admin (modules/sso), which these switches never stop.
  * - Radiance support ("super", core/Support) never signs in with a password (#124; owner, 2026-10-26: "super seperate
- *   account from their db"): its name is refused first, whatever the password (SUPPORT_ONLY), and so is the account
- *   found under any other spelling of it.
+ *   account from their db"), and the sign-in page answers it exactly as a name that is not in the shop, in the same
+ *   words and the same time, under any spelling (owner, 2026-10-27: "do not mention those things just say user not
+ *   found / normal login").
  * Fixed here (security): reCAPTCHA, when the shop turns it on, is checked BEFORE the password is accepted;
  * OSPOS signed the person in first, so a failed reCAPTCHA still left a session.
  */
@@ -24,9 +25,6 @@ final class Auth
     public const BAD_CAPTCHA = 'login_invalid_gcaptcha';
     /** the shop is on maintenance or closed from the admin (core/ShopMode): only Radiance support, from the admin */
     public const STOPPED = 'stopped';
-    /** "super": Radiance support signs in from admin.radianceph.com, never with a password (#124) */
-    public const SUPPORT_ONLY = 'support_only';
-
     /**
      * @param object $db modules/db Db
      * @param callable|null $captcha fn(string $response): bool, called only when the shop turned reCAPTCHA on
@@ -35,9 +33,6 @@ final class Auth
     public static function attempt(object $db, string $username, string $password, ?callable $captcha = null, string $captcha_response = ''): array
     {
         $username = trim($username);
-        if (Support::is_name($username)) {
-            return [self::SUPPORT_ONLY, 0];
-        }
         if ($username === '' || $password === '') {
             return [self::BAD_LOGIN, 0];
         }
@@ -57,6 +52,12 @@ final class Auth
         }
 
         $row = $db->row('SELECT person_id, username, password, hash_version FROM {employees} WHERE username = :u AND deleted = 0 LIMIT 1', ['u' => $username]);
+        // "super" (Radiance support, #124) has no password and is answered exactly as a name that is not here: the same
+        // words and the same time (owner, 2026-10-27: "do not mention those things just say user not found / normal
+        // login"); it signs in only with a pass from the admin (modules/sso)
+        if ($row !== null && (Support::is_name($username) || Support::is_name((string) ($row['username'] ?? '')))) {
+            $row = null;
+        }
         if ($row === null) {
             password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
 
@@ -64,10 +65,6 @@ final class Auth
         }
 
         $person_id = (int) $row['person_id'];
-        // the account the database matched (its own collation) is super's, whatever was typed
-        if (Support::is_name((string) ($row['username'] ?? ''))) {
-            return [self::SUPPORT_ONLY, 0];
-        }
         if ((string) $row['hash_version'] === '2') {
             return password_verify($password, (string) $row['password']) ? [self::OK, $person_id] : [self::BAD_LOGIN, 0];
         }
