@@ -34,6 +34,7 @@ $lang["rpos_chat_file_count"] = "Up to %1 files per message.";
 $lang["rpos_chat_remove_file"] = "Remove";
 $lang["rpos_chat_keep"] = "Messages and files are kept for %1 months.";
 $lang["rpos_chat_download"] = "Download";
+$lang["rpos_chat_print"] = "Print";
 $lang["rpos_chat_close_viewer"] = "Close";
 $lang["rpos_chat_preview"] = "Preview";
 $lang["rpos_chat_preview_loading"] = "Opening the file…";

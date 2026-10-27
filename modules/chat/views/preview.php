@@ -62,6 +62,24 @@ $rpos_conf = [
     /* a phone: the words flow to its width, the page's own margins made small */
     .is-narrow .docx-wrapper > section.docx { width: auto !important; min-height: 0 !important; padding: 20px 16px !important; overflow-wrap: anywhere; }
     .is-narrow .docx-wrapper table { width: 100% !important; }
+    /* on paper (Print): the document only, at its own size; Word and PDF pages carry their own margins */
+    @page { margin: <?php echo in_array($kind, ['docx', 'pdf'], true) ? '0' : '12mm'; ?>; }
+    @media print {
+        html, body { background: #fff; }
+        #rpos-preview-root { padding: 0; }
+        .rpos-cap, .rpos-tabs, .rpos-note { display: none; }
+        .rpos-paper { max-width: none; padding: 0; border-radius: 0; box-shadow: none; }
+        .rpos-sheet { max-height: none; overflow: visible; border: 0; border-radius: 0; }
+        .rpos-sheet th, .rpos-sheet td { max-width: none; white-space: normal; }
+        .rpos-sheet thead th, .rpos-sheet tbody th { position: static; }
+        .rpos-pages { display: block; }
+        .rpos-page { width: auto !important; height: auto !important; box-shadow: none; break-after: page; }
+        .rpos-page:last-child { break-after: auto; }
+        .rpos-page canvas { width: 100%; height: auto; }
+        .docx-wrapper { zoom: 1 !important; }
+        .docx-wrapper > section.docx { min-height: 0 !important; margin: 0 !important; box-shadow: none !important; break-after: page; }
+        .docx-wrapper > section.docx:last-child { break-after: auto; }
+    }
 </style>
 <script type="application/json" id="rpos-preview"><?php echo json_encode($rpos_conf, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?></script>
 <?php foreach ($libs as $rpos_lib) : ?>

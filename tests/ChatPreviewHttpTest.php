@@ -163,7 +163,7 @@ final class ChatPreviewHttpTest extends TestCase
             [$status, $headers, $page] = self::request($jar, 'chat/preview/' . self::$files[$key]);
             $this->assertSame(200, $status, $key);
             $csp = $headers['content-security-policy'] ?? '';
-            $this->assertStringStartsWith('sandbox allow-scripts;', $csp, $key . ': its own origin, no forms, no popups, no top navigation');
+            $this->assertStringStartsWith('sandbox allow-scripts allow-modals;', $csp, $key . ': its own origin, no forms, no popups, no top navigation; modals for Print only');
             $this->assertMatchesRegularExpression("/script-src 'nonce-([A-Za-z0-9+\\/=]+)';/", $csp);
             preg_match("/'nonce-([A-Za-z0-9+\\/=]+)'/", $csp, $n);
             $this->assertStringContainsString("default-src 'none'", $csp, 'nothing fetched');

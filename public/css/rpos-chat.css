@@ -175,6 +175,8 @@
 #ospos .rpos-chat-viewer-bar strong { flex: 1 1 auto; min-width: 0; overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 #ospos .rpos-chat-viewer-get { flex: none; padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff; text-decoration: none; background: rgb(255 255 255 / .14); border-radius: 999px; }
 #ospos .rpos-chat-viewer-get:hover, #ospos .rpos-chat-viewer-get:focus { color: #fff; text-decoration: none; background: rgb(255 255 255 / .24); }
+#ospos button.rpos-chat-viewer-get { font: inherit; font-size: 13px; font-weight: 600; line-height: inherit; border: 0; cursor: pointer; }
+#ospos button.rpos-chat-viewer-get:disabled { opacity: .45; cursor: default; }
 #ospos .rpos-chat-docview .rpos-chat-viewer-x { position: static; flex: none; }
 #ospos .rpos-chat-viewer-frame { flex: 1 1 auto; width: 100%; min-height: 0; background: #e7e5e4; border: 0; border-radius: 10px; }
 #ospos .rpos-chat-compose textarea { flex: 1 1 auto; min-height: 44px; max-height: 140px; margin: 0; padding: 11px 16px; font-size: 15px; line-height: 1.4; color: var(--r-ink); resize: none; background: var(--ospos-input-bg, var(--ospos-bg)); border: 1px solid var(--r-field); border-radius: 22px; }

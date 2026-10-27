@@ -621,17 +621,24 @@
         open.target = '_blank';
         open.rel = 'noopener';
         open.textContent = c.getAttribute('data-download') || 'Download';
+        // Print (owner, 2026-10-27: "allow print."): the frame prints its own document, once it is drawn
+        var print = document.createElement('button');
+        print.type = 'button';
+        print.className = 'rpos-chat-viewer-get';
+        print.textContent = c.getAttribute('data-print') || 'Print';
+        print.disabled = true;
         var x = document.createElement('button');
         x.type = 'button';
         x.className = 'rpos-chat-viewer-x';
         x.setAttribute('aria-label', c.getAttribute('data-close') || 'Close');
         x.innerHTML = '&times;';
         bar.appendChild(title);
+        bar.appendChild(print);
         bar.appendChild(open);
         bar.appendChild(x);
         var frame = document.createElement('iframe');
         frame.className = 'rpos-chat-viewer-frame';
-        frame.setAttribute('sandbox', 'allow-scripts');
+        frame.setAttribute('sandbox', 'allow-scripts allow-modals');
         frame.setAttribute('referrerpolicy', 'no-referrer');
         frame.title = name;
         frame.src = doc.getAttribute('data-rpos-chat-preview') + '#' + token;
@@ -640,6 +647,7 @@
             var d = ev.data;
             if (viewer !== box || ev.source !== frame.contentWindow || !d || d.token !== token) { return; }
             if (d.rpos === 'preview-esc') { setTimeout(function () { if (viewer === box) { closeViewer(); } }, 150); return; }
+            if (d.rpos === 'preview-drawn') { print.disabled = false; return; }
             if (d.rpos !== 'preview-ready' || sent) { return; }
             sent = true;
             bytes.then(function (buffer) {
@@ -648,8 +656,17 @@
                 if (frame.contentWindow) { frame.contentWindow.postMessage({ rpos: 'preview-file', token: token, error: true }, '*'); }
             });
         };
+        var printNow = function () {
+            if (!print.disabled && frame.contentWindow) { frame.contentWindow.postMessage({ rpos: 'preview-print', token: token }, '*'); }
+        };
+        // Ctrl+P while the preview is open prints the document, not the POS page behind it
+        var keys = function (ev) {
+            if (viewer === box && (ev.ctrlKey || ev.metaKey) && !ev.altKey && String(ev.key).toLowerCase() === 'p') { ev.preventDefault(); printNow(); }
+        };
         window.addEventListener('message', listen);
-        unhook = function () { window.removeEventListener('message', listen); };
+        document.addEventListener('keydown', keys, true);
+        unhook = function () { window.removeEventListener('message', listen); document.removeEventListener('keydown', keys, true); };
+        print.addEventListener('click', printNow);
         x.addEventListener('click', closeViewer);
         // closed by the browser (Esc), or a click beside the panel
         box.addEventListener('close', function () { if (viewer === box) { closeViewer(); } });

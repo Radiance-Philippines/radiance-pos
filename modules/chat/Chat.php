@@ -338,7 +338,7 @@ class Chat extends Trongate
         header('Cache-Control: private, no-store');
         header('X-Content-Type-Options: nosniff');
         header('Referrer-Policy: no-referrer');
-        header("Content-Security-Policy: sandbox allow-scripts; default-src 'none'; script-src 'nonce-" . $nonce . "'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
+        header("Content-Security-Policy: sandbox allow-scripts allow-modals; default-src 'none'; script-src 'nonce-" . $nonce . "'; style-src 'unsafe-inline'; img-src data: blob:; font-src data: blob:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'");
         $kind = $preview[0];
         $libs = $preview[1];
         $name = (string) $file['name'];

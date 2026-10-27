@@ -5,7 +5,7 @@
  * list's numbers). $list, $people, $thread_html, $open_key
  */
 ?>
-<div class="rpos-chat<?php echo $thread_html !== '' ? ' is-thread' : ''; ?>" data-rpos-chat data-list="<?php echo rpos_e(rpos_url('chat/list')); ?>" data-open-base="<?php echo rpos_e(rpos_url('chat/open_thread/')); ?>" data-me="<?php echo (int) ($_SESSION['rpos_person_id'] ?? 0); ?>" data-close="<?php echo rpos_t('rpos_chat_close_viewer'); ?>" data-download="<?php echo rpos_t('rpos_chat_download'); ?>">
+<div class="rpos-chat<?php echo $thread_html !== '' ? ' is-thread' : ''; ?>" data-rpos-chat data-list="<?php echo rpos_e(rpos_url('chat/list')); ?>" data-open-base="<?php echo rpos_e(rpos_url('chat/open_thread/')); ?>" data-me="<?php echo (int) ($_SESSION['rpos_person_id'] ?? 0); ?>" data-close="<?php echo rpos_t('rpos_chat_close_viewer'); ?>" data-download="<?php echo rpos_t('rpos_chat_download'); ?>" data-print="<?php echo rpos_t('rpos_chat_print'); ?>">
     <aside class="rpos-chat-side" id="rpos-chat-side" aria-label="<?php echo rpos_t('rpos_chat_title'); ?>">
         <?php require __DIR__ . '/list.php'; ?>
     </aside>

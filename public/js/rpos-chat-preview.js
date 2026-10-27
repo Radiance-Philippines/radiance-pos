@@ -9,6 +9,8 @@
  * - pdf: PDF.js (each page drawn when it comes near, the first `pages` pages; no scripts, no eval);
  * - md: marked, then DOMPurify (a picture from the internet shows its words: nothing is fetched); txt: as text.
  * Links in a document never go anywhere (their address is shown on hover), and nothing is fetched from anywhere.
+ * Print (owner, 2026-10-27: "allow print."): once drawn it tells the chat, whose Print button (or Ctrl+P) asks for it;
+ * the frame prints its own document (every PDF page drawn first), with the page's styles for paper (preview.php).
  */
 (function () {
     'use strict';
@@ -16,6 +18,9 @@
     var root = document.getElementById('rpos-preview-root');
     var token = (location.hash || '').slice(1);
     var done = false;
+    var drawn = false;
+    // what has to be ready before printing: every PDF page drawn (they are drawn as they come near on the screen)
+    var prepare = function () { return Promise.resolve(); };
 
     var label = function (key, n) { return String(conf.labels[key] || '').replace('%1', n === undefined ? '' : Number(n).toLocaleString()); };
     var el = function (tag, cls, text) {
@@ -112,9 +117,9 @@
                 var base = first.getViewport({ scale: 1 });
                 var width = function () { return Math.min(root.clientWidth - 24, 1100); };
                 var draw = function (box) {
-                    if (box.getAttribute('data-drawn')) { return; }
+                    if (box.rposDrawn) { return box.rposDrawn; }
                     box.setAttribute('data-drawn', '1');
-                    doc.getPage(Number(box.getAttribute('data-page'))).then(function (page) {
+                    box.rposDrawn = doc.getPage(Number(box.getAttribute('data-page'))).then(function (page) {
                         var one = page.getViewport({ scale: 1 });
                         var scale = width() / one.width;
                         var ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -127,7 +132,10 @@
                         box.appendChild(canvas);
                         return page.render({ canvasContext: canvas.getContext('2d'), viewport: view }).promise;
                     }).catch(function () { box.appendChild(el('p', 'rpos-note is-error', label('failed'))); });
+
+                    return box.rposDrawn;
                 };
+                prepare = function () { return Promise.all(Array.prototype.map.call(pages.children, draw)); };
                 var near = 'IntersectionObserver' in window ? new IntersectionObserver(function (seen) {
                     seen.forEach(function (s) { if (s.isIntersecting) { near.unobserve(s.target); draw(s.target); } });
                 }, { rootMargin: '800px 0px' }) : null;
@@ -202,17 +210,30 @@
         var a = e.target.closest && e.target.closest('a');
         if (a && (a.getAttribute('href') || '').charAt(0) !== '#') { e.preventDefault(); }
     }, true);
+    var printing = false;
+    var printNow = function () {
+        if (!drawn || printing) { return; }
+        printing = true;
+        prepare().then(function () { window.print(); }, function () { window.print(); }).then(function () { printing = false; });
+    };
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { parent.postMessage({ rpos: 'preview-esc', token: token }, '*'); }
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'p') { e.preventDefault(); printNow(); }
     });
 
     window.addEventListener('message', function (e) {
         var d = e.data;
-        if (e.source !== parent || done || !d || d.rpos !== 'preview-file' || d.token !== token) { return; }
+        if (e.source !== parent || !d || d.token !== token) { return; }
+        if (d.rpos === 'preview-print') { printNow(); return; }
+        if (done || d.rpos !== 'preview-file') { return; }
         done = true;
         if (d.error || !(d.buffer instanceof ArrayBuffer) || !draw[conf.kind]) { say('failed', 'is-error'); return; }
         if (!d.buffer.byteLength) { say('empty'); return; }
-        Promise.resolve().then(function () { return draw[conf.kind](d.buffer); }).then(tame, function (err) {
+        Promise.resolve().then(function () { return draw[conf.kind](d.buffer); }).then(function () {
+            tame();
+            drawn = true;
+            parent.postMessage({ rpos: 'preview-drawn', token: token }, '*');
+        }, function (err) {
             if (window.console) { console.error(err); }
             say('failed', 'is-error');
         });
