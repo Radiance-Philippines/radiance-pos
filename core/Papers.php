@@ -219,6 +219,173 @@ final class Papers
         return ['lines' => $lines, 'bad' => $bad];
     }
 
+    /** the words a DR's total sits beside, strongest first; and the lines that are not the total */
+    private const TOTAL_WORDS = ['GRAND TOTAL', 'TOTAL AMOUNT DUE', 'AMOUNT DUE', 'TOTAL AMOUNT', 'NET AMOUNT', 'TOTAL SALES', 'TOTAL'];
+    private const NOT_TOTAL = ['SUBTOTAL', 'SUB TOTAL', 'SUB-TOTAL', 'VATABLE', 'VAT AMOUNT', 'VAT-EXEMPT', 'VAT EXEMPT', 'ZERO RATED', 'LESS', 'DISCOUNT', 'TOTAL QTY', 'TOTAL QUANTITY', 'NO. OF ITEMS'];
+    private const MONTHS = ['JAN' => 1, 'FEB' => 2, 'MAR' => 3, 'APR' => 4, 'MAY' => 5, 'JUN' => 6, 'JUL' => 7, 'AUG' => 8, 'SEP' => 9, 'OCT' => 10, 'NOV' => 11, 'DEC' => 12];
+
+    /**
+     * What a DR photo's text says (#144; owner, 2026-10-28: "scanning it will run a ocr model from china most
+     * leightweight. with limitation.", dialog: pre-fill + DR photos only): its number, date, total and the supplier
+     * it is from, read from the lines the browser's OCR found (public/js/rpos-papers-ocr.js). Only a guess for the
+     * form to show, never saved by itself; a field not found is ''. A date more than a year back or a week ahead is
+     * taken for a misread.
+     * @param list<string> $lines the OCR's lines, top to bottom
+     * @param list<array{person_id: int|string, name: string}> $suppliers
+     * @return array{reference: string, date: string, total: string, supplier_id: int}
+     */
+    public static function read_dr(array $lines, array $suppliers, string $today): array
+    {
+        $lines = array_values(array_filter(array_map(static fn ($l): string => trim(preg_replace('/\s+/', ' ', (string) $l) ?? ''), $lines), static fn (string $l): bool => $l !== ''));
+
+        return ['reference' => self::read_number($lines), 'date' => self::read_date($lines, $today), 'total' => self::read_total($lines), 'supplier_id' => self::read_supplier($lines, $suppliers)];
+    }
+
+    /** the DR / invoice number: after "DR", "Invoice", "SI", "No." or "#"; a run of 3 or more digits (letters and dashes kept) */
+    private static function read_number(array $lines): string
+    {
+        $patterns = [
+            '/\b(?:D\.?\s?R\.?|DELIVERY\s+RECEIPT|(?:SALES\s+|CHARGE\s+)?INVOICE|S\.?\s?I\.?)\s*(?:NO\.?|N[O0]|#|NUMBER)?\s*[:.#]?\s*([A-Z]{0,3}-?\d{3,}[A-Z0-9-]*)/i',
+            '/(?:\bNO\.?|\bN[O0]\b|#)\s*[:.]?\s*([A-Z]{0,3}-?\d{3,}[A-Z0-9-]*)/i',
+        ];
+        foreach ($patterns as $re) {
+            foreach ($lines as $line) {
+                // a phone number, a TIN or a date is not the DR's number
+                if (preg_match('/\b(TIN|TEL|PHONE|CEL|MOBILE|CONTACT|DATE)\b/i', $line) === 1 && preg_match('/\b(DR|INVOICE|NO)\b/i', $line) !== 1) {
+                    continue;
+                }
+                if (preg_match($re, $line, $m) === 1 && self::ref_key($m[1]) !== '') {
+                    return strtoupper(rtrim($m[1], '-'));
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /** the paper's date: on a line that says DATE if there is one, else the first date that reads */
+    private static function read_date(array $lines, string $today): string
+    {
+        $found = [];
+        foreach ($lines as $i => $line) {
+            foreach (self::dates_in($line) as $d) {
+                $found[] = [preg_match('/\bDATE\b/i', $line) === 1 ? 0 : 1, $i, $d];
+            }
+        }
+        usort($found, static fn (array $a, array $b): int => [$a[0], $a[1]] <=> [$b[0], $b[1]]);
+        $from = date('Y-m-d', (int) strtotime($today . ' -1 year'));
+        $to = date('Y-m-d', (int) strtotime($today . ' +7 days'));
+        foreach ($found as [, , $d]) {
+            if ($d >= $from && $d <= $to) {
+                return $d;
+            }
+        }
+
+        return '';
+    }
+
+    /** @return list<string> the dates a line has ('Y-m-d'): 10/26/2026, 10-26-26, 2026-10-26, Oct 26, 2026, 26 Oct 2026 */
+    private static function dates_in(string $line): array
+    {
+        $out = [];
+        if (preg_match_all('#\b(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})\b#', $line, $m, PREG_SET_ORDER) > 0) {
+            foreach ($m as [, $a, $b, $y]) {
+                $y = strlen($y) === 2 ? 2000 + (int) $y : (int) $y;
+                if (checkdate((int) $a, (int) $b, $y)) {
+                    $out[] = sprintf('%04d-%02d-%02d', $y, (int) $a, (int) $b);
+                }
+            }
+        }
+        if (preg_match_all('#\b(\d{4})-(\d{1,2})-(\d{1,2})\b#', $line, $m, PREG_SET_ORDER) > 0) {
+            foreach ($m as [, $y, $a, $b]) {
+                if (checkdate((int) $a, (int) $b, (int) $y)) {
+                    $out[] = sprintf('%04d-%02d-%02d', (int) $y, (int) $a, (int) $b);
+                }
+            }
+        }
+        $month = '(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?';
+        if (preg_match_all('#\b' . $month . '\s*(\d{1,2}),?\s*(\d{4})\b#i', $line, $m, PREG_SET_ORDER) > 0) {
+            foreach ($m as [, $mon, $d, $y]) {
+                $mo = self::MONTHS[strtoupper($mon)];
+                if (checkdate($mo, (int) $d, (int) $y)) {
+                    $out[] = sprintf('%04d-%02d-%02d', (int) $y, $mo, (int) $d);
+                }
+            }
+        }
+        if (preg_match_all('#\b(\d{1,2})\s*' . $month . ',?\s*(\d{4})\b#i', $line, $m, PREG_SET_ORDER) > 0) {
+            foreach ($m as [, $d, $mon, $y]) {
+                $mo = self::MONTHS[strtoupper($mon)];
+                if (checkdate($mo, (int) $d, (int) $y)) {
+                    $out[] = sprintf('%04d-%02d-%02d', (int) $y, $mo, (int) $d);
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The total as typed in the form ("1,234.50"): beside the strongest total word. A total line whose amount does not
+     * read cleanly ("DUE,228.00": its "1" lost) leaves it '' for the owner, never a guess; only a paper with no total
+     * line at all takes its largest amount.
+     */
+    private static function read_total(array $lines): string
+    {
+        $money = static function (string $line): array {
+            preg_match_all('/(?<![\d.,])(\d{1,3}(?:,\d{3})+(?:\.\d{2})?|\d+\.\d{2})(?![\d])/', $line, $m);
+
+            return array_map(static fn (string $v): int => (int) round((float) str_replace(',', '', $v) * 100), $m[1]);
+        };
+        $total_line = false;
+        foreach (self::TOTAL_WORDS as $word) {
+            foreach ($lines as $i => $line) {
+                $upper = strtoupper($line);
+                if (!str_contains($upper, $word) || array_filter(self::NOT_TOTAL, static fn (string $not): bool => str_contains($upper, $not)) !== []) {
+                    continue;
+                }
+                $total_line = true;
+                // the amount on the line, else on the next (a total's figure often sits under or beside it)
+                $amounts = $money($line) ?: $money($lines[$i + 1] ?? '');
+                if ($amounts !== []) {
+                    return number_format(max($amounts) / 100, 2);
+                }
+            }
+        }
+        if ($total_line) {
+            return '';
+        }
+        $all = [];
+        foreach ($lines as $line) {
+            $all = array_merge($all, $money($line));
+        }
+
+        return $all === [] ? '' : number_format(max($all) / 100, 2);
+    }
+
+    /** the supplier whose name's words show in the paper's first lines (most of them), else 0 */
+    private static function read_supplier(array $lines, array $suppliers): int
+    {
+        $head = ' ' . preg_replace('/[^A-Z0-9]+/', ' ', strtoupper(implode(' ', array_slice($lines, 0, 8)))) . ' ';
+        $common = ['INC', 'CORP', 'CORPORATION', 'CO', 'LTD', 'THE', 'AND', 'OF', 'SAMPLE', 'TRADING', 'ENTERPRISES', 'ENTERPRISE', 'PHARMA', 'PHARMACEUTICAL', 'DISTRIBUTOR', 'DISTRIBUTORS', 'DRUG', 'DRUGS', 'MEDICAL', 'SUPPLY', 'SUPPLIES', 'PHILS', 'PHILIPPINES'];
+        $best = [0.0, 0, 0];
+        foreach ($suppliers as $s) {
+            $words = array_values(array_diff(array_filter(explode(' ', (string) preg_replace('/[^A-Z0-9]+/', ' ', strtoupper((string) $s['name']))), static fn (string $w): bool => strlen($w) >= 3), $common));
+            if ($words === []) {
+                $words = array_values(array_filter(explode(' ', (string) preg_replace('/[^A-Z0-9]+/', ' ', strtoupper((string) $s['name']))), static fn (string $w): bool => strlen($w) >= 3));
+            }
+            if ($words === []) {
+                continue;
+            }
+            $hits = count(array_filter($words, static fn (string $w): bool => str_contains($head, ' ' . $w . ' ')));
+            $score = $hits / count($words);
+            if ($score >= 0.6 && [$score, $hits] > [$best[0], $best[2]]) {
+                $best = [$score, (int) $s['person_id'], $hits];
+            }
+        }
+
+        return $best[1];
+    }
+
     /** a typed date as 'Y-m-d', or null */
     public static function date(string $text): ?string
     {

@@ -193,7 +193,7 @@ final class SupplierPapersHttpTest extends TestCase
     public function test_papers_matched_to_the_receivings_and_the_ones_no_receiving_answers(): void
     {
         $m = self::$m;
-        [$kim] = self::sign_in('kim', 'kim-password');
+        [$kim, $kim_csrf] = self::sign_in('kim', 'kim-password');
         $this->assertSame(404, self::request($kim, 'GET', 'supplier_papers')[0], 'only the owner or an admin');
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');
         [$status, , $page] = self::request($jar, 'GET', 'supplier_papers?months=3');
@@ -202,6 +202,18 @@ final class SupplierPapersHttpTest extends TestCase
         $this->assertStringContainsString('No papers filed in these months yet.', $page);
         [, , $receivings] = self::request($jar, 'GET', 'receivings');
         $this->assertStringContainsString('id="rpos-supplier-papers"', $receivings, 'Receivings links it for the admin');
+
+        // the DR reader (#144): the browser's OCR lines in, what they say out; nothing kept; the reader's files offered
+        [, , $form] = self::request($jar, 'GET', 'supplier_papers/add', [], true);
+        $this->assertMatchesRegularExpression('#data-src="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=\d+" data-base="/rpos-ocr/v6-tiny/"#', $form);
+        $this->assertStringContainsString('js/rpos-papers-ocr.js', $form);
+        [$status, $headers, $json] = self::request($jar, 'POST', 'supplier_papers/read', ['csrf_token' => $csrf, 'lines' => ['SAMPLE PHARMA', 'DELIVERY RECEIPT DR No. 0055021', 'Date: ' . date('m/d/Y', strtotime("$m-04")), 'TOTAL 50.00']], true);
+        $this->assertSame(200, $status);
+        $this->assertStringStartsWith('application/json', $headers['content-type'] ?? '');
+        $this->assertSame(['reference' => '0055021', 'date' => "$m-04", 'total' => '50.00', 'supplier_id' => 20], json_decode($json, true));
+        $this->assertSame(0, (int) self::$db->query('SELECT COUNT(*) FROM rpos_supplier_papers')->fetchColumn(), 'reading keeps nothing');
+        $this->assertSame(404, self::request($kim, 'POST', 'supplier_papers/read', ['csrf_token' => $kim_csrf, 'lines' => ['x']], true)[0]);
+        $this->assertSame(403, self::request($jar, 'POST', 'supplier_papers/read', ['lines' => ['x']], true)[0], 'no CSRF token, no read');
 
         // a file that is not a paper's is refused, the form back with the words kept
         $txt = tempnam(sys_get_temp_dir(), 'rpos-txt-') . '.txt';

@@ -69,6 +69,14 @@
 #ospos .rpos-papers-field[hidden] { display: none; }
 #ospos .rpos-papers-field > span { font-size: 12px; font-weight: 600; color: var(--r-soft); }
 #ospos .rpos-papers-field small { font-size: 12px; line-height: 1.4; color: var(--r-muted); }
+/* the DR reader's word under the file (#144), and the fields it filled, to be checked */
+#ospos .rpos-papers-ocr { margin: -4px 0 0; padding: 8px 12px; font-size: 13px; line-height: 1.45; color: var(--r-text); background: var(--r-wash-2); border-radius: 10px; }
+#ospos .rpos-papers-ocr[hidden] { display: none; }
+#ospos .rpos-papers-ocr.is-busy::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; vertical-align: -1px; border: 2px solid var(--r-line); border-top-color: var(--r-brand); border-radius: 50%; animation: rpos-papers-spin .8s linear infinite; }
+#ospos .rpos-papers-ocr.is-done { color: #92400e; background: rgba(245, 158, 11, .12); }
+#ospos[data-mode=dark] .rpos-papers-ocr.is-done { color: #fcd34d; }
+#ospos .rpos-papers-form .is-ocr { border-color: #f59e0b !important; box-shadow: 0 0 0 2px rgba(245, 158, 11, .25) !important; }
+@keyframes rpos-papers-spin { to { transform: rotate(360deg); } }
 #ospos .rpos-papers-error { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: #b91c1c; }
 #ospos[data-mode=dark] .rpos-papers-error { color: #fca5a5; }
 
@@ -82,4 +90,4 @@
 	#ospos .rpos-papers-tab { display: inline-flex; align-items: center; min-height: 44px; }
 	#ospos .rpos-papers-filters select, #ospos .rpos-papers-field input, #ospos .rpos-papers-field select, #ospos .rpos-papers-add { min-height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { #ospos .rpos-papers-tab { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-papers-tab { transition: none; } #ospos .rpos-papers-ocr.is-busy::before { animation: none; } }

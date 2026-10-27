@@ -27,8 +27,15 @@ $rpos_statement = $in['kind'] === 'statement';
     <label class="rpos-papers-field"><span><?php echo rpos_t('rpos_papers_file'); ?></span>
         <input type="file" name="paper_file" class="tw-input" accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.csv,image/*,application/pdf">
         <small><?php echo rpos_t('rpos_papers_file_help'); ?></small>
+        <small><?php echo rpos_t('rpos_papers_ocr_limits'); ?></small>
         <?php echo $rpos_err('paper_file'); ?>
     </label>
+    <p class="rpos-papers-ocr" role="status" aria-live="polite" hidden data-rpos-papers-ocr
+       data-src="<?php echo rpos_e(rpos_asset('js/lib/ocr/rpos-ocr.min.js')); ?>" data-base="<?php echo rpos_e(Supplier_papers::OCR_BASE); ?>" data-read="<?php echo rpos_e(rpos_url('supplier_papers/read')); ?>"
+       data-first="<?php echo rpos_t('rpos_papers_ocr_first'); ?>" data-reading="<?php echo rpos_t('rpos_papers_ocr_reading'); ?>" data-done="<?php echo rpos_t('rpos_papers_ocr_done'); ?>"
+       data-none="<?php echo rpos_t('rpos_papers_ocr_none'); ?>" data-failed="<?php echo rpos_t('rpos_papers_ocr_failed'); ?>"
+       data-field-reference="<?php echo rpos_t('rpos_papers_ocr_field_reference'); ?>" data-field-date="<?php echo rpos_t('rpos_papers_ocr_field_date'); ?>"
+       data-field-total="<?php echo rpos_t('rpos_papers_ocr_field_total'); ?>" data-field-supplier="<?php echo rpos_t('rpos_papers_ocr_field_supplier'); ?>"></p>
 
     <div class="rpos-papers-grid">
         <label class="rpos-papers-field"><span><?php echo rpos_t('suppliers_supplier'); ?></span>
@@ -68,6 +75,7 @@ $rpos_statement = $in['kind'] === 'statement';
         <textarea name="note" rows="2" maxlength="500" class="tw-input"><?php echo rpos_e($in['note']); ?></textarea>
     </label>
 </form>
+<script src="<?php echo rpos_e(rpos_asset('js/rpos-papers-ocr.js')); ?>"></script>
 <script>
 // a statement has a period and its lines; a DR has neither
 (function () {

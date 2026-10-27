@@ -16,6 +16,7 @@ use Radiance\Papers;
  *   GET  supplier_papers               the months' papers, matched or not, and the receivings no paper shows
  *   GET  supplier_papers/add           the form (in the dialog)
  *   POST supplier_papers/save          a paper kept: its file (Chat_files' checks), its words, a statement's lines
+ *   POST supplier_papers/read          what a DR photo's OCR lines say (#144: read in the browser, pre-fill only)
  *   GET  supplier_papers/show/<id>     one paper: its file, its lines, the receivings it matched
  *   GET  supplier_papers/file/<id>     its file (a picture or a PDF in the page, a spreadsheet downloaded)
  *   POST supplier_papers/remove/<id>   marked removed
@@ -25,6 +26,8 @@ use Radiance\Papers;
  */
 class Supplier_papers extends Trongate
 {
+    /** the DR reader's models and runtime, served once for every shop (#144, tools/ocr/README.md) */
+    public const OCR_BASE = '/rpos-ocr/v6-tiny/';
     /** the files a paper may be: a photo of it, its PDF, a statement's spreadsheet */
     public const TYPES = ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'xlsx', 'csv'];
     /** the months the list shows, this one included */
@@ -122,6 +125,20 @@ class Supplier_papers extends Trongate
         \Radiance\Activity::log($this->db, 'papers.added', 'rpos_supplier_papers', (string) $id, Lang::line('rpos_papers_kind_' . $in['kind']) . (trim($in['reference']) !== '' ? ' ' . trim($in['reference']) : '') . ' · ' . $date);
         $_SESSION[self::FLASH] = ['success', Lang::line('rpos_papers_saved')];
         $this->go(rpos_url('supplier_papers/show/' . $id));
+    }
+
+    /**
+     * supplier_papers/read (POST, #144): the lines the browser's OCR read off a DR photo (public/js/rpos-papers-ocr.js)
+     * -> what they say (core/Papers::read_dr) as JSON, for the form to fill in its empty fields. Nothing is kept.
+     */
+    public function read(): void
+    {
+        $this->open(true);
+        $lines = is_array($_POST['lines'] ?? null) ? array_values(array_filter($_POST['lines'], 'is_string')) : [];
+        $lines = array_map(static fn (string $l): string => mb_substr($l, 0, 300), array_slice($lines, 0, 200));
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode(Papers::read_dr($lines, $this->store()->suppliers(), date('Y-m-d')), JSON_UNESCAPED_UNICODE);
     }
 
     public function show(): void

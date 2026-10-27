@@ -104,4 +104,35 @@ final class PapersTest extends TestCase
             ['kind' => 'dr', 'paper_date' => '', 'period_to' => ''],
         ]));
     }
+
+    /** the suppliers of the DR reader's cases */
+    private const SUPPLIERS = [['person_id' => 10, 'name' => 'SAMPLE Pharma Distributor Inc.'], ['person_id' => 11, 'name' => 'SAMPLE Generics Trading'], ['person_id' => 12, 'name' => 'Zuellig Pharma Corporation']];
+
+    public function test_a_dr_photos_lines_read_by_the_browsers_ocr(): void
+    {
+        // PP-OCRv6 tiny's own lines off a tilted, blurred sales invoice (#144, recorded 2026-10-28)
+        $invoice = ['SAMPLE Generics Trading', '12 Rizal Ave., Lipa City · Tel. (043) 756-1234', 'SALES INVOICE No. 118843', 'Sold to: Radiance Demo Pharmacy Date: Oct 21,2026',
+            'Insulin glargine pen 5 850.00', '4,250.00', 'Metformin 500mg tablet 300 1.50', '450.00', 'Subtotal 4,700.00', 'TOTAL 4,700.00'];
+        $this->assertSame(['reference' => '118843', 'date' => '2026-10-21', 'total' => '4,700.00', 'supplier_id' => 11], Papers::read_dr($invoice, self::SUPPLIERS, '2026-10-28'));
+        // a DR whose total the OCR misread ("1,228.00" lost its 1): left for the owner, never the largest line instead
+        $dr = ['SAMPLE PHARMA DISTRIBUTOR INC.', '88 Katipunan Ave., Quezon City · TIN 000-123-456-000', 'DELIVERY RECEIPT DR No. 0055021', 'Delivered to: Radiance Demo Pharmacy Date: 10/26/2026',
+            'Vitamin C 500 mg capsule 24 9.50 228.00', 'Paraceta mol 500 mg tablet 100 2.00 200.00', 'Losartan 50 mg tablet 200 4.00 800.00', 'TOTAL AMOUNT DUE,228.00', 'Received by:'];
+        $this->assertSame(['reference' => '0055021', 'date' => '2026-10-26', 'total' => '', 'supplier_id' => 10], Papers::read_dr($dr, self::SUPPLIERS, '2026-10-28'));
+        $this->assertSame('55021', Papers::ref_key('0055021'), 'still the same DR as 55021 for the matching');
+    }
+
+    public function test_what_the_dr_reader_will_not_guess(): void
+    {
+        // the total beside its words or under them; a subtotal or VAT line is not it; a paper with no total line: its largest amount
+        $this->assertSame('12,500.00', Papers::read_dr(['DR# 7781', 'VATABLE SALES 11,160.71', 'GRAND TOTAL', 'P 12,500.00'], [], '2026-10-28')['total']);
+        $this->assertSame('980.50', Papers::read_dr(['Invoice 5521', 'Gauze 10 98.05 980.50'], [], '2026-10-28')['total']);
+        // a phone number or a TIN is not the DR number; a date too far back or ahead is a misread
+        $read = Papers::read_dr(['Tel. 0917-123-4567', 'TIN 123-456-789-000', 'Date: 10/26/2019', 'Received 26 Oct 2026'], [], '2026-10-28');
+        $this->assertSame(['reference' => '', 'date' => '2026-10-26', 'total' => '', 'supplier_id' => 0], $read);
+        $this->assertSame('', Papers::read_dr(['Date: 11/30/2026'], [], '2026-10-28')['date']);
+        // a supplier only when most of its own words show (not just "Pharma")
+        $this->assertSame(0, Papers::read_dr(['PHARMA PLUS DRUGSTORE', 'DR No. 1234'], self::SUPPLIERS, '2026-10-28')['supplier_id']);
+        $this->assertSame(12, Papers::read_dr(['ZUELLIG PHARMA CORP', 'DR No. 1234'], self::SUPPLIERS, '2026-10-28')['supplier_id']);
+        $this->assertSame(['reference' => '', 'date' => '', 'total' => '', 'supplier_id' => 0], Papers::read_dr([], self::SUPPLIERS, '2026-10-28'));
+    }
 }

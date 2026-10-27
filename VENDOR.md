@@ -102,3 +102,16 @@
 - tableExport.jquery.plugin 1.10.22 (MIT, © 2015-2021 hhurz), with bootstrap-table 1.18.3's export extension menu: not
   shipped. Its algorithm for JSON, XML, CSV, TXT, SQL, MS-Excel and PDF is ported without jQuery (the lists, in the
   browser) and to PHP (the reports, on the server), so the files come out as RadOSPOS's do. Licence text in public/license.
+
+## The DR reader — public/js/lib/ocr/rpos-ocr.min.js and the site's /rpos-ocr/v6-tiny/ (#144)
+- Loaded only in the supplier paper form (modules/supplier_papers, public/js/rpos-papers-ocr.js), when a DR / invoice
+  photo is chosen; never on the cashier's screens. Built on ribs02 by `tools/ocr/build.sh` (esbuild bundle of
+  `tools/ocr/entry.mjs`; versions pinned in `tools/ocr/package.json` + `package-lock.json`).
+- ppu-paddle-ocr **6.6.1** (MIT, PT Perkasa Pilar Utama) `/web` with ppu-ocv **4.0.0** (MIT) and onnxruntime-web
+  **1.23.2** (MIT, Microsoft), its WebAssembly build only (`onnxruntime-web/wasm`, one thread). Bundle sha256
+  `0cdc1ae68b33e1bf…`.
+- The site's `/rpos-ocr/v6-tiny/` (uploaded once for every shop, outside the releases; tools/ocr/README.md):
+  PaddleOCR **PP-OCRv6 tiny** (Baidu, Apache-2.0) `PP-OCRv6_tiny_det.ort` (1.9 MB, sha256 `2816e82d26a09d6a…`),
+  `PP-OCRv6_tiny_rec.ort` (4.5 MB, `efc46adf1bde1e05…`), `ppocrv6_tiny_dict.txt` (`2f3717bbd530b681…`), from
+  https://huggingface.co/snowfluke/ppu-paddle-ocr-models; onnxruntime-web's `ort-wasm-simd-threaded.wasm` (11.9 MB,
+  `45eaee27761ad883…`) and `.mjs` (`90a557d15c02bac4…`). Licence texts: `public/license/rpos-ocr.license`.

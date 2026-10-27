@@ -18,6 +18,20 @@ if ($uri === '/rpos-update/state.json') {
     readfile($state);
     return true;
 }
+// the DR reader's models and runtime (#144), as Hostinger serves public_html/rpos-ocr/<version>/ for every shop:
+// locally dev/site/rpos-ocr/ (tools/ocr/README.md)
+if (preg_match('#^/rpos-ocr/([a-z0-9-]+)/([A-Za-z0-9_.-]+)$#', $uri, $o) === 1) {
+    $file = __DIR__ . '/site/rpos-ocr/' . $o[1] . '/' . $o[2];
+    if ($o[2][0] === '.' || !is_file($file)) {
+        http_response_code(404);
+        return true;
+    }
+    $types = ['mjs' => 'text/javascript', 'wasm' => 'application/wasm', 'txt' => 'text/plain; charset=utf-8'];
+    header('Content-Type: ' . ($types[pathinfo($file, PATHINFO_EXTENSION)] ?? 'application/octet-stream'));
+    header('Cache-Control: public, max-age=31536000, immutable');
+    readfile($file);
+    return true;
+}
 if (!preg_match('#^/([a-z0-9_-]+)(/.*)?$#', $uri, $m)) {
     http_response_code(404);
     echo 'Open /<shop>/ (dev/tenants/<shop>/.env)';
