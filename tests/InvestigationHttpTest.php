@@ -456,6 +456,11 @@ final class InvestigationHttpTest extends TestCase
         $this->assertArrayHasKey('temporary_items', $keys);
         $this->assertArrayNotHasKey('returns', $keys, "lea's return is not kim's");
         $this->assertStringNotContainsString('Never sold syrup', $page);
+        // Select all, and one box per group that ticks its findings (owner, 2026-10-28: "add a select all"); neither is sent
+        $this->assertSame(1, substr_count($page, '<input type="checkbox" data-rpos-nte-all>'));
+        $this->assertSame(count($keys), substr_count($page, '<input type="checkbox" data-rpos-nte-group-all '), 'a box in each group\'s heading');
+        $this->assertStringContainsString('Select all findings', $page);
+        $this->assertDoesNotMatchRegularExpression('#<input type="checkbox" name="[^"]*" data-rpos-nte-(all|group-all)#', $page);
 
         // the notice, in Tagalog, from two of her records; a record of someone else sent along is not taken
         $lea = self::nte_keys($jar, 4)[0];

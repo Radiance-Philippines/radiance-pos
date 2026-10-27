@@ -36,10 +36,12 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
             <?php echo $rpos_err('facts'); ?>
             <?php if ($lines === []) : ?>
                 <p class="rpos-nte-none"><?php echo rpos_t('rpos_nte_no_findings'); ?></p>
+            <?php else : ?>
+                <label class="rpos-nte-all"><input type="checkbox" data-rpos-nte-all> <span><?php echo rpos_t('rpos_nte_select_all'); ?></span></label>
             <?php endif; ?>
             <?php foreach ($lines as $rpos_check => $rpos_facts) : ?>
-            <fieldset class="rpos-nte-group">
-                <legend><?php echo rpos_t('rpos_investigation_' . $rpos_check); ?> <span>(<?php echo count($rpos_facts); ?>)</span></legend>
+            <fieldset class="rpos-nte-group" data-rpos-nte-group>
+                <legend><label><input type="checkbox" data-rpos-nte-group-all aria-label="<?php echo rpos_t('rpos_nte_select_group', \Radiance\Lang::line('rpos_investigation_' . $rpos_check)); ?>"> <?php echo rpos_t('rpos_investigation_' . $rpos_check); ?> <span>(<?php echo count($rpos_facts); ?>)</span></label></legend>
                 <?php foreach ($rpos_facts as $rpos_f) : ?>
                 <label class="rpos-nte-fact"><input type="checkbox" name="facts[]" value="<?php echo rpos_e($rpos_f['key']); ?>"<?php echo in_array($rpos_f['key'], $in['facts'], true) ? ' checked' : ''; ?>> <span><?php echo rpos_e($rpos_f['text']); ?></span></label>
                 <?php endforeach; ?>
@@ -96,10 +98,32 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
     </form>
 </div>
 <script>
-// a ground's example fills the box (added to what is there); the suspension's days show when it is ticked
+// a ground's example fills the box (added to what is there); the suspension's days show when it is ticked; a group's box
+// and Select all tick or clear their findings at once (owner, 2026-10-28: "add a select all"), showing "some" (a dash)
+// when only part of them is ticked
 (function () {
     var form = document.querySelector('[data-rpos-nte-form]');
     if (!form) { return; }
+    var all = form.querySelector('[data-rpos-nte-all]');
+    var groups = Array.prototype.slice.call(form.querySelectorAll('[data-rpos-nte-group]'));
+    var facts = function (root) { return Array.prototype.slice.call(root.querySelectorAll('input[name="facts[]"]')); };
+    var show = function (box, list) {
+        var on = list.filter(function (f) { return f.checked; }).length;
+        box.checked = list.length > 0 && on === list.length;
+        box.indeterminate = on > 0 && on < list.length;
+    };
+    var sync = function () {
+        groups.forEach(function (g) { show(g.querySelector('[data-rpos-nte-group-all]'), facts(g)); });
+        if (all) { show(all, facts(form)); }
+    };
+    form.addEventListener('change', function (e) {
+        var t = e.target;
+        if (t === all || (t.hasAttribute && t.hasAttribute('data-rpos-nte-group-all'))) {
+            facts(t === all ? form : t.closest('[data-rpos-nte-group]')).forEach(function (f) { f.checked = t.checked; });
+        }
+        if (t === all || t.name === 'facts[]' || t.hasAttribute('data-rpos-nte-group-all')) { sync(); }
+    });
+    sync();
     var ground = form.querySelector('textarea[name="ground"]');
     form.addEventListener('click', function (e) {
         var chip = e.target.closest && e.target.closest('[data-rpos-nte-ground]');
