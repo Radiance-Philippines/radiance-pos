@@ -146,6 +146,15 @@ $lang["rpos_investigation_late_receivings"] = "Late stock-in";
 $lang["rpos_investigation_late_receivings_why"] = "Receivings that came after the item was already sold below zero: the goods were sold before they were put in. Days late: since the stock went below zero. The worst first.";
 $lang["rpos_investigation_unpapered_receivings"] = "Receivings with no supplier or DR number";
 $lang["rpos_investigation_unpapered_receivings_why"] = "No supplier's paper can be matched to these. Name the supplier and the DR/invoice number on every receiving.";
+$lang["rpos_investigation_supplier_papers"] = "Supplier papers with no receiving";
+$lang["rpos_investigation_supplier_papers_why"] = "The DRs and statement lines the owner filed (Receivings > Supplier papers) that no receiving answers, by number or by amount near the date: the delivery may never have reached the stock. Below the count, the receivings in those months that no paper shows, by who received them.";
+$lang["rpos_investigation_col_paper_date"] = "Paper's date";
+$lang["rpos_investigation_col_dr_number"] = "DR / invoice no.";
+$lang["rpos_investigation_col_filed_by"] = "Filed by";
+$lang["rpos_investigation_col_paper"] = "Paper";
+$lang["rpos_investigation_open_paper"] = "Open";
+$lang["rpos_investigation_papers_no_paper"] = "receivings with no paper: %1 (%2)";
+$lang["rpos_investigation_papers_person"] = "%1 with no paper (%2)";
 $lang["rpos_investigation_people_late"] = "late on %1 of %2 lines (%3%), %4 days at the median, %5 at most; %6 sold before received";
 $lang["rpos_investigation_story_late_stockin"] = "%1 received %2 of %3 lines (%4%) only after the item had run out and been sold below zero: %5 days late at the median, 3 in 4 within %6 days, %7 at most; %8 had been sold before they were received (%9 at cost).";
 // selling gaps (#139)

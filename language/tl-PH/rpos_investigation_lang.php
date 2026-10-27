@@ -146,6 +146,15 @@ $lang["rpos_investigation_late_receivings"] = "Huling stock-in";
 $lang["rpos_investigation_late_receivings_why"] = "Mga receiving na dumating matapos maubos ang item at mabenta nang mas mababa sa zero: nabenta ang paninda bago ito naipasok. Araw na huli: mula nang bumaba sa zero ang stock. Ang pinakamatagal muna.";
 $lang["rpos_investigation_unpapered_receivings"] = "Mga receiving na walang supplier o DR number";
 $lang["rpos_investigation_unpapered_receivings_why"] = "Walang papel ng supplier na maitutugma sa mga ito. Itala ang supplier at ang DR/invoice number sa bawat receiving.";
+$lang["rpos_investigation_supplier_papers"] = "Mga papel ng supplier na walang receiving";
+$lang["rpos_investigation_supplier_papers_why"] = "Ang mga DR at linya ng statement na na-file ng may-ari (Receivings > Mga papel ng supplier) na walang katugmang receiving, ayon sa numero o sa halaga malapit sa petsa: maaaring hindi naipasok sa stock ang delivery. Sa ilalim ng bilang, ang mga receiving sa mga buwang iyon na walang papel, ayon sa tumanggap.";
+$lang["rpos_investigation_col_paper_date"] = "Petsa ng papel";
+$lang["rpos_investigation_col_dr_number"] = "Numero ng DR / invoice";
+$lang["rpos_investigation_col_filed_by"] = "Nag-file";
+$lang["rpos_investigation_col_paper"] = "Papel";
+$lang["rpos_investigation_open_paper"] = "Buksan";
+$lang["rpos_investigation_papers_no_paper"] = "mga receiving na walang papel: %1 (%2)";
+$lang["rpos_investigation_papers_person"] = "%1 na walang papel (%2)";
 $lang["rpos_investigation_people_late"] = "huli sa %1 sa %2 linya (%3%), %4 araw sa karaniwan, hanggang %5; %6 ang nabenta bago na-receive";
 $lang["rpos_investigation_story_late_stockin"] = "Ni-receive ni %1 ang %2 sa %3 linya (%4%) nang naubos na at nabenta na nang mas mababa sa zero ang item: %5 araw na huli sa karaniwan, 3 sa 4 ay sa loob ng %6 araw, hanggang %7 araw; %8 na piraso ang nabenta bago na-receive (%9 sa cost).";
 // selling gaps (#139)

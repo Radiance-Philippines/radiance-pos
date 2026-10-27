@@ -72,6 +72,9 @@ $tabindex = 0;
                 <li class="tw-float-right rpos-recv-order-links">
                     <a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-low-stock-order"><span class="glyphicon glyphicon-stats">&nbsp;</span><?php echo rpos_t('rpos_orders_start_low_stock'); ?></a>
                     <a href="<?php echo rpos_e(rpos_url('orders')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-orders-list"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('rpos_orders_title'); ?></a>
+                    <?php if (!empty($can_papers)) : ?>
+                        <a href="<?php echo rpos_e(rpos_url('supplier_papers')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-supplier-papers"><span class="glyphicon glyphicon-file">&nbsp;</span><?php echo rpos_e(\Radiance\Lang::line('rpos_papers_open')); ?></a>
+                    <?php endif; ?>
                 </li>
             </ul>
         </div>

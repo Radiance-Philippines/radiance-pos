@@ -33,7 +33,7 @@ final class Investigation_checks
     public const OFF_HOURS_SHARE = 0.01;
     /** SC/PWD ID numbers: more than this many sales in one week, or more than one name, or two branches in a day */
     public const ID_WEEK_MAX = 5;
-    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'selling_gaps', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'supplier_papers', 'selling_gaps', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
     /** activity rows worth a look: deletions, people and their permissions, settings, money corrections */
     public const SENSITIVE = ['item.deleted', 'item.bulk', 'item.import', 'employee.saved', 'employee.deleted', 'settings.saved', 'settings.locations', 'settings.location_archived',
         'receiving.deleted', 'receiving.changed', 'cashup.changed', 'cashup.deleted', 'sale.edited', 'customer.discount', 'machine.removed', 'machine.device_set', 'machine.device_cleared'];
@@ -253,6 +253,58 @@ final class Investigation_checks
         }
 
         return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => $total];
+    }
+
+    /**
+     * The suppliers' papers (#140; owner, 2026-10-28: "dapat ba pag uploadin ko si owner ng mga receiving papers from
+     * supplier???"): each DR, or statement line, the owner filed that no receiving answers (by its number, or its amount
+     * near its date: core/Papers), the delivery that may never have reached the stock; and, in the months the papers
+     * cover, the receivings no paper shows, by who received them. One person asked: their receivings only.
+     * @return array{rows: list<array>, total: int, no_paper: int, no_paper_value: int, people: list<array>}
+     */
+    public function supplier_papers(): array
+    {
+        $none = ['rows' => [], 'total' => 0, 'no_paper' => 0, 'no_paper_value' => 0, 'people' => []];
+        if (!$this->has_table('rpos_supplier_papers')) {
+            return $none;
+        }
+        require_once dirname(__DIR__, 2) . '/supplier_papers/lib/Paper_store.php';
+        $m = (new \Paper_store($this->db))->matching(substr($this->from, 0, 10), date('Y-m-d', strtotime($this->to . ' -1 day')));
+        $rows = [];
+        if ($this->person === null) {
+            foreach ($m['papers'] as $p) {
+                $base = ['paper_id' => (int) $p['paper_id'], 'supplier' => trim((string) $p['supplier_name']) !== '' ? (string) $p['supplier_name'] : '', 'who' => (string) $p['added_by_name']];
+                if ($p['kind'] === 'dr') {
+                    if (($m['items']['paper:' . (int) $p['paper_id']]['how'] ?? 'none') === 'none') {
+                        $rows[] = $base + ['day' => (string) $p['paper_date'], 'reference' => (string) $p['reference'], 'amount' => (int) $p['total']];
+                    }
+                    continue;
+                }
+                foreach ($m['lines'][(int) $p['paper_id']] ?? [] as $l) {
+                    if (($m['items']['line:' . (int) $l['line_id']]['how'] ?? 'none') === 'none') {
+                        $rows[] = $base + ['day' => (string) $l['line_date'], 'reference' => (string) $l['reference'], 'amount' => (int) $l['amount']];
+                    }
+                }
+            }
+        }
+        $people = [];
+        $value = 0;
+        $count = 0;
+        foreach ($m['unmatched'] as $id) {
+            $r = $m['receivings'][$id];
+            if ($this->person !== null && (int) $r['employee_id'] !== $this->person) {
+                continue;
+            }
+            $who = (int) $r['employee_id'];
+            $people[$who] ??= ['person_id' => $who, 'who' => $this->name($who), 'n' => 0, 'value' => 0];
+            $people[$who]['n']++;
+            $people[$who]['value'] += (int) $r['total'];
+            $value += (int) $r['total'];
+            $count++;
+        }
+        usort($people, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
+
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'no_paper' => $count, 'no_paper_value' => $value, 'people' => array_values($people)];
     }
 
     /** selling gaps (#139): a steady seller sold on this many days of the range, and a gap at least this long */

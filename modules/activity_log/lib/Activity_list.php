@@ -87,6 +87,9 @@ final class Activity_list
         'support.left' => 'rpos_activity_action_support_left',
         // a Notice to Explain made (#132, modules/nte)
         'nte.made' => 'rpos_activity_action_nte_made',
+        // a supplier's paper filed or removed (#140, modules/supplier_papers)
+        'papers.added' => 'rpos_activity_action_papers_added',
+        'papers.removed' => 'rpos_activity_action_papers_removed',
         'activity.printed' => 'rpos_activity_action_activity_printed',
         'activity.exported' => 'rpos_activity_action_activity_exported',
         'report.exported' => 'rpos_activity_action_report_exported',

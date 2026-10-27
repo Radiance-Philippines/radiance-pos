@@ -28,6 +28,7 @@ class Investigation extends Trongate
         'split_receivings' => [['when', 'day', 'day'], ['person', 'who', 'text'], ['supplier', 'supplier', 'text'], ['receiving', 'ids', 'receivings'], ['items', 'items', 'text'], ['cost', 'cost', 'money']],
         'late_receivings' => [['when', 'trans_date', 'date'], ['receiving', 'receiving_id', 'receivings'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['sold_first', 'units', 'qty'], ['value', 'value', 'money'], ['days_late', 'days', 'int']],
         'unpapered_receivings' => [['month', 'm', 'month'], ['person', 'who', 'text'], ['receivings_n', 'n', 'int'], ['no_supplier', 'no_supplier', 'int'], ['no_reference', 'no_reference', 'int']],
+        'supplier_papers' => [['paper_date', 'day', 'day'], ['supplier', 'supplier', 'text'], ['dr_number', 'reference', 'text'], ['amount', 'amount', 'money'], ['filed_by', 'who', 'text'], ['paper', 'paper_id', 'paper']],
         'selling_gaps' => [['item', 'item', 'text'], ['gap_from', 'from', 'day'], ['gap_to', 'to', 'day'], ['gap_days', 'days', 'int'], ['per_week', 'per_week', 'text'], ['stock_start', 'stock', 'qty'],
             ['received_in_gap', 'receiving_id', 'receivings'], ['receiver', 'receiver', 'text'], ['expected', 'value', 'money']],
         'voids' => [['when', 'at', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['voided_by', 'by', 'text'], ['minutes', 'minutes', 'int'], ['amount', 'amount', 'money'], ['reason', 'reason', 'text']],
@@ -123,6 +124,13 @@ class Investigation extends Trongate
                     $parts[] = $p['who'] . ': ' . Lang::line('rpos_investigation_people_late', (string) $p['late'], (string) $p['lines'], (string) $p['share'], (string) $p['median'], (string) $p['longest'], Money::format((int) $p['value']));
                 }
             }
+        } elseif ($check === 'supplier_papers') {
+            if ($result['no_paper'] > 0) {
+                $parts[] = Lang::line('rpos_investigation_papers_no_paper', (string) $result['no_paper'], Money::format((int) $result['no_paper_value']));
+                foreach (array_slice($result['people'], 0, 5) as $p) {
+                    $parts[] = $p['who'] . ': ' . Lang::line('rpos_investigation_papers_person', (string) $p['n'], Money::format((int) $p['value']));
+                }
+            }
         } elseif ($check === 'cash_shifts') {
             $total = count($result['rows']);
             foreach ($result['people'] as $p) {
@@ -152,6 +160,7 @@ class Investigation extends Trongate
             'qty' => rpos_e(Money::format_quantity((int) $value)),
             'int' => rpos_e((string) (int) $value),
             'sale' => '<a href="' . rpos_e(rpos_url('sales/receipt/' . (int) $value)) . '" target="_blank" rel="noopener">POS ' . (int) $value . '</a>',
+            'paper' => '<a href="' . rpos_e(rpos_url('supplier_papers/show/' . (int) $value)) . '" target="_blank" rel="noopener">' . rpos_e(Lang::line('rpos_investigation_open_paper')) . '</a>',
             'receivings' => implode(' ', array_map(static fn (string $id): string => '<a href="' . rpos_e(rpos_url('receivings/receipt/' . (int) $id)) . '" target="_blank" rel="noopener">RECV ' . (int) $id . '</a>', explode(',', (string) $value))),
             'action' => rpos_e(Lang::line(\Activity_list::label_key((string) $value))),
             default => rpos_e((string) $value),

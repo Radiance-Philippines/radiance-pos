@@ -1,0 +1,11 @@
+{
+  "name": "rpos-ocr",
+  "private": true,
+  "description": "radiance-pos #144: the DR reader's bundle (tools/ocr/build.sh, on ribs02)",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "esbuild": "0.25.12",
+    "onnxruntime-web": "1.23.2",
+    "ppu-paddle-ocr": "6.6.1"
+  }
+}
