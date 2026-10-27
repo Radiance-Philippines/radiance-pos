@@ -47,6 +47,10 @@ class Templates extends Trongate
         $data['rpos_linked'] = Guard::linked();
         // Radiance support's session (#124, core/Support): its banner on every page, with the admin's email
         $data['rpos_support'] = \Radiance\Support::signed_in($db) ? \Radiance\Support::email() : null;
+        // viewing the shop as an employee (#130): whom, on the same bar, with Itigil and Bumalik sa admin
+        $rpos_as = \Radiance\Support::viewing();
+        $data['rpos_viewing'] = $rpos_as > 0 ? ['email' => \Radiance\Support::email(),
+            'name' => (string) ($db->value("SELECT TRIM(first_name || ' ' || last_name) FROM {people} WHERE person_id = :id", ['id' => $rpos_as]) ?? '')] : null;
         $data['rpos_bir_badge'] = self::bir_badge($db, $person_id);
         // the menu item marked open: the module of the address, or the one a page belongs to (the orders: Receivings)
         $data['rpos_current'] = (string) ($data['menu_module'] ?? '') !== '' ? (string) $data['menu_module'] : (strtolower(explode('?', (string) (SEGMENTS[1] ?? DEFAULT_MODULE))[0]) ?: DEFAULT_MODULE);
@@ -133,7 +137,8 @@ class Templates extends Trongate
     {
         require_once dirname(__DIR__) . '/chat/lib/Chat_presence.php';
 
-        return ['url' => rpos_url('chat/presence'), 'beat' => !\Radiance\Support::is($db, $person_id),
+        // nor while Radiance support views the shop as someone (#130): that person is not online
+        return ['url' => rpos_url('chat/presence'), 'beat' => !\Radiance\Support::is($db, $person_id) && \Radiance\Support::viewing() === 0,
             'every' => Chat_presence::BEAT_SECONDS, 'poll' => Chat_presence::POLL_SECONDS];
     }
 

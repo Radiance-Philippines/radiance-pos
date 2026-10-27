@@ -27,5 +27,14 @@ $lang["rpos_mode_signin_stopped"] = "This shop is closed for now. Only Radiance 
 
 // Radiance support (#124; owner, 2026-10-26: "switch to sso ... super seperate account from their db"): "super" signs in
 // only from admin.radianceph.com (modules/sso), never with a password (core/Auth, core/Support)
+$lang["rpos_support_back_admin"] = "Back to admin.radianceph.com";
 $lang["rpos_support_banner"] = "Signed in as Radiance support";
 $lang["rpos_support_no_password"] = "This account signs in through Radiance support, from admin.radianceph.com. It has no password.";
+$lang["rpos_support_stop_view"] = "Stop";
+$lang["rpos_support_view_as"] = "View as an employee";
+$lang["rpos_support_view_as_lead"] = "You see the POS as this person sees it: their menu, pages and numbers. View only: nothing is saved, sold, counted or deleted while you view, and they are not shown as online.";
+$lang["rpos_support_view_as_none"] = "This shop has no other employees.";
+$lang["rpos_support_view_as_open"] = "View";
+$lang["rpos_support_view_refused"] = "View only while you view the POS as someone else: nothing can change. Press Stop at the top to work again.";
+$lang["rpos_support_viewing"] = "Viewing as";
+$lang["rpos_support_viewing_note"] = "view only, nothing changes";

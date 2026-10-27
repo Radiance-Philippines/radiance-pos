@@ -158,19 +158,38 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 </div>
             </div>
         </div>
-        <?php if (!empty($rpos_support)) : /* Radiance support's session (#124, core/Support): on every page, in the sticky header */ ?>
+        <?php if (!empty($rpos_support) || !empty($rpos_viewing)) : /* Radiance support's session (#124, core/Support): on every page, in the sticky header; viewing as an employee (#130) on it too */ ?>
         <style>
         .rpos-support-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;padding:6px 16px;font-size:14px;line-height:1.35;color:#fff;background:#4338ca;border-bottom:1px solid #3730a3;text-align:center}
         .rpos-support-bar svg{flex:none;width:18px;height:18px}
         .rpos-support-bar .rpos-support-who{opacity:.9;overflow-wrap:anywhere}
+        .rpos-support-bar.is-viewing{background:#b45309;border-color:#92400e}
+        .rpos-support-bar form{display:inline;margin:0}
+        .rpos-support-act{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:#fff;text-decoration:none;background:rgba(255,255,255,.16);border:0;border-radius:999px;cursor:pointer}
+        .rpos-support-act:hover,.rpos-support-act:focus{color:#fff;text-decoration:none;background:rgba(255,255,255,.28)}
         #ospos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
+        #ospos[data-mode=dark] .rpos-support-bar.is-viewing{background:#92400e;border-color:#78350f}
+        @media screen and (max-width:767px),screen and (pointer:coarse){.rpos-support-act{min-height:40px}}
         @media print{.rpos-support-bar{display:none}}
         </style>
+        <?php $rpos_leave = '<form method="post" action="' . rpos_e(rpos_url('sso/leave')) . '"><input type="hidden" name="csrf_token" value="' . rpos_e(rpos_csrf_token()) . '"><button type="submit" class="rpos-support-act" data-rpos-support-leave>' . rpos_t('rpos_support_back_admin') . '</button></form>'; ?>
+        <?php if (!empty($rpos_viewing)) : ?>
+        <div class="rpos-support-bar is-viewing" role="status" data-rpos-support data-rpos-viewing>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7C3.42 8.1 7.4 5 12 5s8.58 3.1 9.94 6.65a1 1 0 0 1 0 .7C20.58 15.9 16.6 19 12 19s-8.58-3.1-9.94-6.65"/><circle cx="12" cy="12" r="3"/></svg>
+            <strong><?php echo rpos_t('rpos_support_viewing'); ?> <?php echo rpos_e($rpos_viewing['name']); ?></strong>
+            <span class="rpos-support-who"><?php echo rpos_t('rpos_support_viewing_note'); ?> · <?php echo rpos_e((string) $rpos_viewing['email']); ?></span>
+            <form method="post" action="<?php echo rpos_e(rpos_url('sso/stop_view')); ?>"><input type="hidden" name="csrf_token" value="<?php echo rpos_e(rpos_csrf_token()); ?>"><button type="submit" class="rpos-support-act" data-rpos-support-stop><?php echo rpos_t('rpos_support_stop_view'); ?></button></form>
+            <?php echo $rpos_leave; ?>
+        </div>
+        <?php else : ?>
         <div class="rpos-support-bar" role="status" data-rpos-support>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg>
             <strong><?php echo rpos_t('rpos_support_banner'); ?></strong>
             <span class="rpos-support-who"><?php echo rpos_e($rpos_support); ?></span>
+            <?php echo Table_list::dialog_link(rpos_url('sso/view_as'), \Radiance\Lang::line('rpos_support_view_as'), rpos_t('rpos_support_view_as') . '…', [], 'a', 'rpos-support-act'); ?>
+            <?php echo $rpos_leave; ?>
         </div>
+        <?php endif; ?>
         <?php endif; ?>
         </div>
         <script>
