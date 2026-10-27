@@ -1,8 +1,10 @@
 <?php
 /*
  * Each person against the shop (#131, Investigation_checks::scorecard): their rates beside the shop's median; a marked
- * cell stands out (twice the median, or half for cash), and the people with the most marks come first. $result
+ * cell stands out (twice the median, or half for cash), and the people with the most marks come first; each person's
+ * NTE (#132) with the page's range (never super's). $result, $query, $super
  */
+\Radiance\Lang::load('rpos_nte');
 $rpos_cols = [
     ['sales', 'sales', 'int'], ['amount', 'amount', 'money'], ['voids', 'voids_rate', 'rate'], ['returns', 'returns_rate', 'rate'], ['discounts', 'discounted_rate', 'rate'],
     ['scpwd', 'scpwd_rate', 'rate'], ['cash', 'cash_rate', 'rate'], ['below', 'below', 'int'], ['temp', 'temp_rate', 'rate'], ['stock', 'stock_value', 'money'],
@@ -34,6 +36,7 @@ $rpos_show = static function (mixed $value, string $as): string {
         <thead><tr>
             <th scope="col"><?php echo rpos_t('rpos_investigation_col_person'); ?></th>
             <?php foreach ($rpos_cols as $rpos_c) : ?><th scope="col" class="is-num"><?php echo rpos_t('rpos_investigation_col_' . $rpos_c[0]); ?></th><?php endforeach; ?>
+            <th scope="col"><span class="tw-sr-only"><?php echo rpos_t('rpos_nte_make'); ?></span></th>
         </tr></thead>
         <tbody>
         <?php foreach ($result['rows'] as $rpos_row) : ?>
@@ -42,12 +45,14 @@ $rpos_show = static function (mixed $value, string $as): string {
                 <?php foreach ($rpos_cols as $rpos_c) : $rpos_marked = isset($rpos_mark_of[$rpos_c[1]]) && in_array($rpos_mark_of[$rpos_c[1]], $rpos_row['marks'], true); ?>
                 <td class="is-num<?php echo $rpos_marked ? ' is-marked' : ''; ?>" data-label="<?php echo rpos_t('rpos_investigation_col_' . $rpos_c[0]); ?>"><?php echo $rpos_show($rpos_row[$rpos_c[1]], $rpos_c[2]); ?></td>
                 <?php endforeach; ?>
+                <td><?php if ((int) $rpos_row['person_id'] !== $super) : ?><a class="rpos-rca-nte" href="<?php echo rpos_e(rpos_url('nte/person/' . (int) $rpos_row['person_id']) . '?' . $query); ?>" title="<?php echo rpos_t('rpos_nte_make'); ?>"><?php echo rpos_t('rpos_nte_short'); ?></a><?php endif; ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>
         <tfoot><tr>
             <th scope="row"><?php echo rpos_t('rpos_investigation_median'); ?></th>
             <?php foreach ($rpos_cols as $rpos_c) : ?><td class="is-num"><?php echo isset($result['medians'][$rpos_c[1]]) ? $rpos_show($result['medians'][$rpos_c[1]], 'rate') : ''; ?></td><?php endforeach; ?>
+            <td></td>
         </tr></tfoot>
     </table>
 </div>

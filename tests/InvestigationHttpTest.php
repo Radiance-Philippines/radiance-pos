@@ -332,6 +332,113 @@ final class InvestigationHttpTest extends TestCase
         $this->assertMatchesRegularExpression('#<td class="is-num is-marked" data-label="Split receiving days">1</td>#', $lea[1] ?? '');
         $this->assertLessThan(strpos($card, 'data-rpos-rca-person="4"'), strpos($card, 'data-rpos-rca-person="3"') ?: PHP_INT_MAX, 'the most marks first');
     }
+
+    // ================================================================================================ the NTE (#132)
+
+    /** kim's records' keys in her NTE form, by check */
+    private static function nte_keys(string $jar, int $person): array
+    {
+        [$status, , $page] = self::request($jar, 'GET', 'nte/person/' . $person . '?range=all');
+        TestCase::assertSame(200, $status);
+        preg_match_all('#name="facts\[\]" value="([a-z_]+):([^"]+)"#', $page, $m, PREG_SET_ORDER);
+        $keys = [];
+        foreach ($m as [, $check, $id]) {
+            $keys[$check][] = $check . ':' . $id;
+        }
+
+        return [$keys, html_entity_decode($page, ENT_QUOTES)];
+    }
+
+    public function test_an_nte_from_a_persons_own_records(): void
+    {
+        [$jar, $csrf] = self::support();
+        [$keys, $page] = self::nte_keys($jar, 3);
+        $this->assertStringContainsString('Notice to Explain (NTE)', $page);
+        $this->assertStringContainsString('For Kim Cruz', strip_tags($page));
+        $this->assertCount(4, $keys['voids'] ?? [], "her four voids");
+        $this->assertCount(1, $keys['below_cost'] ?? [], 'the line below cost, not the SC/PWD one nor the wrong cost');
+        $this->assertArrayHasKey('cash_shifts', $keys);
+        $this->assertArrayHasKey('temporary_items', $keys);
+        $this->assertArrayNotHasKey('returns', $keys, "lea's return is not kim's");
+        $this->assertStringNotContainsString('Never sold syrup', $page);
+
+        // the notice, in Tagalog, from two of her records; a record of someone else sent along is not taken
+        $lea = self::nte_keys($jar, 4)[0];
+        $post = ['csrf_token' => $csrf, 'range' => 'all', 'lang' => 'tl', 'notice_date' => '2026-10-28', 'position' => 'Kahera',
+            'subject' => 'Mga void at lugi sa cost', 'ground' => 'Pandaraya o sadyang paglabag sa tiwala ng employer (Labor Code Art. 297 [c])',
+            'days' => '5', 'signer' => 'Ana Lim', 'signer_position' => 'May-ari', 'extra' => 'May nawawalang ₱500 sa kaha noong Oktubre 20.',
+            'facts' => [$keys['below_cost'][0], $keys['voids'][0], $lea['returns'][0]], 'as' => 'print'];
+        $activity = (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'nte.made'")->fetchColumn();
+        [$status, , $html] = self::request($jar, 'POST', 'nte/make/3', $post);
+        $html = html_entity_decode($html, ENT_QUOTES);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('NOTICE TO EXPLAIN (ABISO NA MAGPALIWANAG)', $html);
+        $this->assertStringContainsString('Oktubre 28, 2026', $html);
+        $this->assertStringContainsString('Kim Cruz, Kahera', $html);
+        $this->assertStringContainsString('naibenta mo ang Paracetamol (2) sa ₱2.00 bawat isa, mas mababa sa cost nitong ₱3.00; lugi na ₱2.00.', $html);
+        $this->assertMatchesRegularExpression('#na-void ang benta POS \d+ na ni-ring mo#', $html);
+        $this->assertStringNotContainsString('Never sold syrup', $html, "a record that is not hers is not in her notice");
+        $this->assertStringContainsString('May nawawalang ₱500 sa kaha noong Oktubre 20.', $html, 'the facts written in');
+        $this->assertStringContainsString('maaaring paglabag sa: Pandaraya o sadyang paglabag sa tiwala ng employer (Labor Code Art. 297 [c])', $html);
+        $this->assertStringContainsString('sa loob ng lima (5) araw mula sa pagkatanggap mo ng abisong ito', $html);
+        $this->assertStringContainsString('May karapatan kang marinig', $html);
+        $this->assertStringContainsString('hindi pa pasya o paghatol', $html);
+        $this->assertStringNotContainsString('preventive suspension', $html, 'none unless asked');
+        $this->assertStringContainsString('Ana Lim', $html);
+        $this->assertSame(3, substr_count($html, '<li>'), 'two records and one fact written in');
+        $this->assertSame($activity + 1, (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'nte.made'")->fetchColumn());
+        $logged = self::$db->query("SELECT person_id, what_id FROM rpos_activity WHERE action = 'nte.made' ORDER BY activity_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+        $this->assertSame(['person_id' => 1, 'what_id' => '3'], ['person_id' => (int) $logged['person_id'], 'what_id' => (string) $logged['what_id']], "made by Radiance support, about kim");
+
+        // with a hearing and a preventive suspension, in English, as a Word file
+        [$status, $headers, $docx] = self::request($jar, 'POST', 'nte/make/3', ['lang' => 'en', 'hearing_at' => '2026-11-03T10:00', 'hearing_place' => 'the shop office',
+            'suspend' => '1', 'suspend_start' => '2026-10-28', 'suspend_days' => '15', 'days' => '7', 'as' => 'word'] + $post);
+        $this->assertSame(200, $status);
+        $this->assertSame('application/vnd.openxmlformats-officedocument.wordprocessingml.document', $headers['content-type'] ?? '');
+        $this->assertStringContainsString('attachment; filename="NTE Kim Cruz 2026-10-28.docx"', $headers['content-disposition'] ?? '');
+        $file = tempnam(sys_get_temp_dir(), 'rpos-nte-test-');
+        file_put_contents($file, $docx);
+        $zip = new ZipArchive();
+        $this->assertTrue($zip->open($file) === true, 'a .docx is a zip');
+        $xml = html_entity_decode((string) $zip->getFromName('word/document.xml'), ENT_QUOTES | ENT_XML1);
+        $zip->close();
+        unlink($file);
+        $this->assertStringContainsString('NOTICE TO EXPLAIN', $xml);
+        $this->assertStringContainsString('within seven (7) days from your receipt of this notice', $xml);
+        $this->assertStringContainsString('A hearing or conference is set on November 3, 2026, 10:00 AM at the shop office.', $xml);
+        $this->assertStringContainsString('preventive suspension from October 28, 2026 to November 11, 2026 (15 days)', $xml);
+        $this->assertStringContainsString('serious and imminent threat', $xml);
+        $this->assertStringContainsString('in sale POS', $xml);
+
+        // what due process asks for is asked for
+        foreach ([['days' => '3'], ['days' => '31'], ['suspend' => '1', 'suspend_days' => '40'], ['ground' => ''], ['signer' => ''], ['facts' => [], 'extra' => ''], ['hearing_at' => '2026-11-03T10:00', 'hearing_place' => '']] as $bad) {
+            [$status] = self::request($jar, 'POST', 'nte/make/3', $bad + $post);
+            $this->assertSame(422, $status, json_encode($bad));
+        }
+    }
+
+    public function test_who_may_make_an_nte(): void
+    {
+        // the shop's admin (the Employees permission): yes, and the Employees list has it on each row
+        $manager = self::sign_in('manager', 'manager-password');
+        $this->assertSame(200, self::request($manager, 'GET', 'nte/person/3')[0]);
+        [, , $list] = self::request($manager, 'GET', 'employees/search?limit=25&offset=0', [], true);
+        $this->assertStringContainsString('nte/person/3', $list);
+        // a person without it: no
+        $kim = self::sign_in('kim', 'x');
+        $this->assertSame(404, self::request($kim, 'GET', 'nte/person/4')[0]);
+        // super, or no one: never the person of one
+        [$jar, $csrf] = self::support();
+        $this->assertSame(404, self::request($jar, 'GET', 'nte/person/1')[0]);
+        $this->assertSame(404, self::request($jar, 'GET', 'nte/person/999')[0]);
+        $this->assertSame(404, self::request($jar, 'GET', 'nte/make/3')[0], 'a POST only');
+        // the scorecard links each person's
+        $this->assertStringContainsString('nte/person/3?range=all', self::section($jar, 'scorecard'));
+        // not while viewing as an employee (#130)
+        self::request($jar, 'POST', 'sso/view_as/2', ['csrf_token' => $csrf], true);
+        $this->assertSame(404, self::request($jar, 'GET', 'nte/person/3')[0]);
+        self::request($jar, 'POST', 'sso/stop_view', ['csrf_token' => $csrf], true);
+    }
 }
 
 /** the checks' names, as the page lists them (modules/investigation/lib/Investigation_checks.php) */

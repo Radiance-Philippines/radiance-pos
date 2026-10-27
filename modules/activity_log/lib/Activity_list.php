@@ -85,6 +85,8 @@ final class Activity_list
         'support.viewed_as' => 'rpos_activity_action_support_viewed_as',
         'support.view_ended' => 'rpos_activity_action_support_view_ended',
         'support.left' => 'rpos_activity_action_support_left',
+        // a Notice to Explain made (#132, modules/nte)
+        'nte.made' => 'rpos_activity_action_nte_made',
         'activity.printed' => 'rpos_activity_action_activity_printed',
         'activity.exported' => 'rpos_activity_action_activity_exported',
         'report.exported' => 'rpos_activity_action_report_exported',

@@ -51,8 +51,9 @@ final class Investigation_checks
      * @param string $from first moment, 'Y-m-d H:i:s' (the shop's time)
      * @param string $to the moment after the last, 'Y-m-d H:i:s'
      * @param int|null $location a branch (stock location), null for every branch
+     * @param int|null $person one person's records only (the NTE, #132), null for everyone's
      */
-    public function __construct(private object $db, private string $from, private string $to, private ?int $location = null)
+    public function __construct(private object $db, private string $from, private string $to, private ?int $location = null, private ?int $person = null)
     {
     }
 
@@ -72,7 +73,13 @@ final class Investigation_checks
     /** @return array<string, mixed> the range's parameters */
     private function range(): array
     {
-        return ['from' => $this->from, 'to' => $this->to] + ($this->location !== null ? ['loc' => $this->location] : []);
+        return ['from' => $this->from, 'to' => $this->to] + ($this->location !== null ? ['loc' => $this->location] : []) + ($this->person !== null ? ['person' => $this->person] : []);
+    }
+
+    /** one person's records only (nothing when everyone's): $column is the record's person */
+    private function by(string $column): string
+    {
+        return $this->person !== null ? " AND $column = :person" : '';
     }
 
     /** a sale has a line at the branch asked (nothing when every branch) */
@@ -104,7 +111,7 @@ final class Investigation_checks
             . ' FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id LEFT JOIN {items} i ON i.item_id = si.item_id'
             . ' WHERE s.sale_time >= :from AND s.sale_time < :to AND s.sale_status = 0 AND s.sale_type IN (0, 1)'
             . ' AND si.quantity_purchased > 0 AND si.item_cost_price > 0 AND ' . self::UNIT_NET . ' < si.item_cost_price'
-            . ($this->location !== null ? ' AND si.item_location = :loc' : '');
+            . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id');
         $counts = ['main' => 0, 'scpwd' => 0, 'suspect' => 0];
         $loss = 0;
         $by_person = [];
@@ -138,7 +145,7 @@ final class Investigation_checks
             'WITH r AS (SELECT rc.receiving_id, rc.employee_id, rc.supplier_id, date(rc.receiving_time) AS day, MIN(rc.receiving_time) AS at,'
             . ' COUNT(*) AS lines, MIN(ri.item_id) AS item_id, SUM(ri.quantity_purchased) AS qty, SUM(ri.quantity_purchased * ri.item_cost_price / 1000.0) AS cost'
             . ' FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
-            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc GROUP BY rc.receiving_id)"
+            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc" . $this->by('rc.employee_id') . ' GROUP BY rc.receiving_id)'
             . ' SELECT r.day, r.employee_id, r.supplier_id, COUNT(*) AS receivings, MIN(r.at) AS first_at, MAX(r.at) AS last_at, SUM(r.qty) AS qty, SUM(r.cost) AS cost,'
             . " GROUP_CONCAT(COALESCE(NULLIF(i.name, ''), '#' || r.item_id), ' · ') AS items, GROUP_CONCAT(r.receiving_id) AS ids,"
             . " (SELECT COALESCE(NULLIF(sp.company_name, ''), '') FROM {suppliers} sp WHERE sp.person_id = r.supplier_id) AS supplier"
@@ -172,7 +179,7 @@ final class Investigation_checks
             . ' (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount,'
             . ($this->has_table('rpos_activity') ? " (SELECT a.summary FROM {rpos_activity} a WHERE a.action = 'sale.voided' AND a.what_id = CAST(s.sale_id AS TEXT) ORDER BY a.activity_id DESC LIMIT 1) AS reason" : " '' AS reason")
             . ' FROM {sales} s' . ($voids ? ' LEFT JOIN {rpos_voids} v ON v.sale_id = s.sale_id' : '')
-            . " WHERE s.sale_status = 2 AND $at >= :from AND $at < :to" . $this->sale_at()
+            . " WHERE s.sale_status = 2 AND $at >= :from AND $at < :to" . $this->sale_at() . $this->by('s.employee_id')
             . " ORDER BY $at DESC",
             $this->range()
         );
@@ -214,7 +221,7 @@ final class Investigation_checks
             . ' MIN(EXISTS (SELECT 1 FROM {sales} s2 JOIN {sales_items} x ON x.sale_id = s2.sale_id WHERE x.item_id = si.item_id AND s2.sale_status = 0 AND s2.sale_type IN (0, 1)'
             . " AND s2.sale_time < s.sale_time AND s2.sale_time >= datetime(s.sale_time, '-" . self::RETURN_LOOKBACK_DAYS . " days'))) AS sold_before"
             . ' FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id LEFT JOIN {items} i ON i.item_id = si.item_id'
-            . ' WHERE s.sale_type = 4 AND s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . ($this->location !== null ? ' AND si.item_location = :loc' : '')
+            . ' WHERE s.sale_type = 4 AND s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id')
             . ' GROUP BY s.sale_id ORDER BY s.sale_time DESC',
             $this->range()
         );
@@ -249,7 +256,7 @@ final class Investigation_checks
         $rows = $this->db->select(
             "WITH b AS (SELECT UPPER(REPLACE(REPLACE(REPLACE(b.id_number, ' ', ''), '-', ''), '.', '')) AS id, b.code, LOWER(TRIM(b.name)) AS name, TRIM(b.name) AS shown,"
             . ' s.sale_time, s.sale_id, s.employee_id, (SELECT MIN(si.item_location) FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS loc'
-            . ' FROM {rpos_discount_buyers} b JOIN {sales} s ON s.sale_id = b.sale_id WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . ')'
+            . ' FROM {rpos_discount_buyers} b JOIN {sales} s ON s.sale_id = b.sale_id WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ')'
             . ' SELECT id, MIN(code) AS code, COUNT(*) AS uses, COUNT(DISTINCT name) AS names, GROUP_CONCAT(DISTINCT shown) AS shown_names, COUNT(DISTINCT date(sale_time)) AS days,'
             . ' MIN(sale_time) AS first_at, MAX(sale_time) AS last_at, COUNT(DISTINCT employee_id) AS cashiers,'
             . " (SELECT MAX(c) FROM (SELECT COUNT(*) AS c FROM b b2 WHERE b2.id = b.id GROUP BY strftime('%Y-%W', b2.sale_time))) AS week_max,"
@@ -260,7 +267,7 @@ final class Investigation_checks
         );
         $ids = (int) $this->db->value(
             "SELECT COUNT(DISTINCT UPPER(REPLACE(REPLACE(REPLACE(b.id_number, ' ', ''), '-', ''), '.', ''))) FROM {rpos_discount_buyers} b JOIN {sales} s ON s.sale_id = b.sale_id"
-            . ' WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at(),
+            . ' WHERE s.sale_status = 0 AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id'),
             $this->range()
         );
         foreach ($rows as &$row) {
@@ -289,6 +296,7 @@ final class Investigation_checks
             "SELECT at, person_id, what_id, before_json, after_json FROM {rpos_activity} WHERE action = 'item.price' AND at >= :from AND at < :to ORDER BY what_id, at",
             ['from' => $this->from, 'to' => $this->to]
         );
+        $mine = $this->person;
         $rows = [];
         $low = [];
         foreach ($changes as $change) {
@@ -304,7 +312,7 @@ final class Investigation_checks
             }
             $down = $low[$item] ?? null;
             unset($low[$item]);
-            if ($down === null || (int) $after['unit_price'] < $down['was'] || strtotime((string) $change['at']) - strtotime($down['at']) > 86400) {
+            if ($down === null || (int) $after['unit_price'] < $down['was'] || strtotime((string) $change['at']) - strtotime($down['at']) > 86400 || ($mine !== null && $down['by'] !== $mine)) {
                 continue;
             }
             $sold = $this->db->row(
@@ -329,7 +337,7 @@ final class Investigation_checks
      */
     public function stock_adjustments(): array
     {
-        $where = 'inv.trans_date >= :from AND inv.trans_date < :to AND inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ($this->location !== null ? ' AND inv.trans_location = :loc' : '');
+        $where = 'inv.trans_date >= :from AND inv.trans_date < :to AND inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ($this->location !== null ? ' AND inv.trans_location = :loc' : '') . $this->by('inv.trans_user');
         $by_person = [];
         $value_by_person = [];
         $value = 0;
@@ -368,8 +376,8 @@ final class Investigation_checks
         }
         $shifts = $this->db->select(
             'SELECT c.cashup_id, c.open_date, c.close_date, c.open_employee_id, cc.employee_id, c.closed_amount_cash AS expected, cc.counted, cc.counted - c.closed_amount_cash AS diff, c.description'
-            . ' FROM {cash_up} c JOIN {rpos_cash_counts} cc ON cc.cashup_id = c.cashup_id WHERE c.deleted = 0 AND c.close_date >= :from AND c.close_date < :to ORDER BY c.close_date',
-            ['from' => $this->from, 'to' => $this->to]
+            . ' FROM {cash_up} c JOIN {rpos_cash_counts} cc ON cc.cashup_id = c.cashup_id WHERE c.deleted = 0 AND c.close_date >= :from AND c.close_date < :to' . $this->by('cc.employee_id') . ' ORDER BY c.close_date',
+            ['from' => $this->from, 'to' => $this->to] + ($this->person !== null ? ['person' => $this->person] : [])
         );
         $people = [];
         $rows = [];
@@ -401,7 +409,8 @@ final class Investigation_checks
     {
         $hist = [];
         $all = 0;
-        foreach ($this->db->select("SELECT CAST(strftime('%H', s.sale_time) AS INTEGER) AS h, COUNT(*) AS n FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to" . $this->sale_at() . ' GROUP BY h', $this->range()) as $row) {
+        // the shop's hours are everyone's sales; only the sales listed are one person's
+        foreach ($this->db->select("SELECT CAST(strftime('%H', s.sale_time) AS INTEGER) AS h, COUNT(*) AS n FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to" . $this->sale_at() . ' GROUP BY h', array_diff_key($this->range(), ['person' => 1])) as $row) {
             $hist[(int) $row['h']] = (int) $row['n'];
             $all += (int) $row['n'];
         }
@@ -415,7 +424,7 @@ final class Investigation_checks
         $in = implode(', ', array_map('intval', $hours));
         $rows = $this->db->select(
             'SELECT s.sale_id, s.sale_time, s.employee_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount FROM {sales} s'
-            . " WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND CAST(strftime('%H', s.sale_time) AS INTEGER) IN ($in)" . $this->sale_at()
+            . " WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND CAST(strftime('%H', s.sale_time) AS INTEGER) IN ($in)" . $this->sale_at() . $this->by('s.employee_id')
             . ' ORDER BY s.sale_time DESC',
             $this->range()
         );
@@ -438,7 +447,7 @@ final class Investigation_checks
      */
     public function temporary_items(): array
     {
-        $where = 's.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND i.item_type = 3' . ($this->location !== null ? ' AND si.item_location = :loc' : '');
+        $where = 's.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to AND i.item_type = 3' . ($this->location !== null ? ' AND si.item_location = :loc' : '') . $this->by('s.employee_id');
         $by_person = [];
         $amount_by_person = [];
         $amount = 0;
@@ -470,7 +479,7 @@ final class Investigation_checks
     {
         $rows = $this->db->select(
             'SELECT s.sale_id, s.sale_time, s.employee_id, (SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id) AS amount, s.comment FROM {sales} s'
-            . " WHERE s.sale_status = 1 AND s.sale_time >= :from AND s.sale_time < :to AND s.sale_time < datetime('now', 'localtime', '-1 day')" . $this->sale_at()
+            . " WHERE s.sale_status = 1 AND s.sale_time >= :from AND s.sale_time < :to AND s.sale_time < datetime('now', 'localtime', '-1 day')" . $this->sale_at() . $this->by('s.employee_id')
             . ' ORDER BY s.sale_time DESC',
             $this->range()
         );
@@ -497,8 +506,10 @@ final class Investigation_checks
             return ['rows' => [], 'total' => 0];
         }
         $in = implode(', ', array_map(static fn (string $a): string => "'" . $a . "'", self::SENSITIVE));
-        $total = (int) $this->db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to", ['from' => $this->from, 'to' => $this->to]);
-        $rows = $this->db->select("SELECT activity_id, at, person_id, action, summary FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to ORDER BY at DESC LIMIT " . self::LIMIT, ['from' => $this->from, 'to' => $this->to]);
+        $params = ['from' => $this->from, 'to' => $this->to] + ($this->person !== null ? ['person' => $this->person] : []);
+        $mine = $this->by('person_id');
+        $total = (int) $this->db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to$mine", $params);
+        $rows = $this->db->select("SELECT activity_id, at, person_id, action, summary FROM {rpos_activity} WHERE action IN ($in) AND at >= :from AND at < :to$mine ORDER BY at DESC LIMIT " . self::LIMIT, $params);
         foreach ($rows as &$row) {
             $row['who'] = $this->name((int) $row['person_id']);
         }
@@ -523,7 +534,7 @@ final class Investigation_checks
             'SELECT s.employee_id, COUNT(*) AS sales, SUM((SELECT SUM(' . self::LINE_NET . ') FROM {sales_items} si WHERE si.sale_id = s.sale_id)) AS amount,'
             . ' SUM(EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.discount > 0 AND NOT (si.discount_type = 0 AND si.discount = ' . self::SC_RATE . ")) AND NOT $buyers) AS discounted,"
             . " SUM($buyers OR EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.discount_type = 0 AND si.discount = " . self::SC_RATE . ')) AS scpwd'
-            . ' FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . ' GROUP BY s.employee_id',
+            . ' FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ' GROUP BY s.employee_id',
             $this->range()
         ) as $row) {
             $people[(int) $row['employee_id']] = ['person_id' => (int) $row['employee_id'], 'who' => $this->name((int) $row['employee_id']), 'sales' => (int) $row['sales'],
@@ -532,7 +543,7 @@ final class Investigation_checks
         $cash = [];
         foreach ($this->db->select(
             "SELECT s.employee_id, SUM(CASE WHEN p.payment_type = 'Cash' THEN p.payment_amount ELSE 0 END) AS cash, SUM(p.payment_amount) AS paid FROM {sales} s JOIN {sales_payments} p ON p.sale_id = s.sale_id"
-            . ' WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . ' GROUP BY s.employee_id',
+            . ' WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to' . $this->sale_at() . $this->by('s.employee_id') . ' GROUP BY s.employee_id',
             $this->range()
         ) as $row) {
             $cash[(int) $row['employee_id']] = (float) $row['paid'] > 0 ? 100 * (float) $row['cash'] / (float) $row['paid'] : null;

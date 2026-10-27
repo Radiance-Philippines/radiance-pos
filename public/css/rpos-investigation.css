@@ -46,3 +46,4 @@
 	#ospos .rpos-rca-title { font-size: 20px; }
 }
 @media print { #ospos .rpos-rca-filters { display: none; } #ospos .rpos-rca-table-wrap { overflow: visible; } }
+#ospos .rpos-rca-nte { font-weight: 700; white-space: nowrap; }

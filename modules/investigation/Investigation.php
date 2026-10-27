@@ -77,6 +77,8 @@ class Investigation extends Trongate
             'cell' => fn (array $row, array $column): string => $this->cell($row, $column),
             'marks' => static fn (string $check, array $row): array => self::marks($check, $row),
             'summary' => $check === 'scorecard' ? '' : $this->summary($check, $result),
+            'query' => $this->query(),
+            'super' => \Radiance\Support::person_id($this->db),
         ]);
     }
 
