@@ -28,6 +28,8 @@ class Investigation extends Trongate
         'split_receivings' => [['when', 'day', 'day'], ['person', 'who', 'text'], ['supplier', 'supplier', 'text'], ['receiving', 'ids', 'receivings'], ['items', 'items', 'text'], ['cost', 'cost', 'money']],
         'late_receivings' => [['when', 'trans_date', 'date'], ['receiving', 'receiving_id', 'receivings'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['sold_first', 'units', 'qty'], ['value', 'value', 'money'], ['days_late', 'days', 'int']],
         'unpapered_receivings' => [['month', 'm', 'month'], ['person', 'who', 'text'], ['receivings_n', 'n', 'int'], ['no_supplier', 'no_supplier', 'int'], ['no_reference', 'no_reference', 'int']],
+        'selling_gaps' => [['item', 'item', 'text'], ['gap_from', 'from', 'day'], ['gap_to', 'to', 'day'], ['gap_days', 'days', 'int'], ['per_week', 'per_week', 'text'], ['stock_start', 'stock', 'qty'],
+            ['received_in_gap', 'receiving_id', 'receivings'], ['receiver', 'receiver', 'text'], ['expected', 'value', 'money']],
         'voids' => [['when', 'at', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['voided_by', 'by', 'text'], ['minutes', 'minutes', 'int'], ['amount', 'amount', 'money'], ['reason', 'reason', 'text']],
         'returns' => [['when', 'sale_time', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['items', 'items', 'text'], ['amount', 'amount', 'money'], ['paid_back', 'payments', 'text']],
         'scpwd_ids' => [['id', 'id', 'text'], ['names', 'shown_names', 'text'], ['sales', 'uses', 'int'], ['first', 'first_at', 'date'], ['last', 'last_at', 'date']],
@@ -93,6 +95,7 @@ class Investigation extends Trongate
             'returns' => array_keys(array_filter(['unsold' => $row['unsold'] ?? false, 'cash' => $row['cash'] ?? false])),
             'scpwd_ids' => $row['marks'] ?? [],
             'stock_adjustments' => !empty($row['no_reason']) ? ['no_reason'] : [],
+            'selling_gaps' => [!empty($row['zero']) ? 'zero_stock' : 'on_hand'],
             default => [],
         };
     }

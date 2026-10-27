@@ -148,3 +148,17 @@ $lang["rpos_investigation_unpapered_receivings"] = "Receivings with no supplier 
 $lang["rpos_investigation_unpapered_receivings_why"] = "No supplier's paper can be matched to these. Name the supplier and the DR/invoice number on every receiving.";
 $lang["rpos_investigation_people_late"] = "late on %1 of %2 lines (%3%), %4 days at the median, %5 at most; %6 sold before received";
 $lang["rpos_investigation_story_late_stockin"] = "%1 received %2 of %3 lines (%4%) only after the item had run out and been sold below zero: %5 days late at the median, 3 in 4 within %6 days, %7 at most; %8 had been sold before they were received (%9 at cost).";
+// selling gaps (#139)
+$lang["rpos_investigation_selling_gaps"] = "Selling gaps";
+$lang["rpos_investigation_selling_gaps_why"] = "Items that sell steadily but went two weeks or more without a sale while the shop was open. At zero stock: the goods may never have been received, and sold off the books or never shelved. With stock in the POS: on the books, but nothing rung up. Who received for the shop then, and the sales the usual pace would have made (at cost).";
+$lang["rpos_investigation_col_gap_from"] = "Last sale";
+$lang["rpos_investigation_col_gap_to"] = "Next sale";
+$lang["rpos_investigation_col_gap_days"] = "Days without a sale";
+$lang["rpos_investigation_col_per_week"] = "Usual a week";
+$lang["rpos_investigation_col_stock_start"] = "Stock in the POS";
+$lang["rpos_investigation_col_received_in_gap"] = "Received during";
+$lang["rpos_investigation_col_receiver"] = "Receiving for the shop";
+$lang["rpos_investigation_col_expected"] = "Usual sales missed (cost)";
+$lang["rpos_investigation_mark_zero_stock"] = "zero stock";
+$lang["rpos_investigation_mark_on_hand"] = "stock in the POS";
+$lang["rpos_investigation_story_gaps"] = "While %1 was receiving for the shop, %2 items that usually sell steadily went weeks without a sale at zero stock: about %3 at cost of the usual sales.";

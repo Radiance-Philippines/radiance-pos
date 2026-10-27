@@ -148,3 +148,17 @@ $lang["rpos_investigation_unpapered_receivings"] = "Mga receiving na walang supp
 $lang["rpos_investigation_unpapered_receivings_why"] = "Walang papel ng supplier na maitutugma sa mga ito. Itala ang supplier at ang DR/invoice number sa bawat receiving.";
 $lang["rpos_investigation_people_late"] = "huli sa %1 sa %2 linya (%3%), %4 araw sa karaniwan, hanggang %5; %6 ang nabenta bago na-receive";
 $lang["rpos_investigation_story_late_stockin"] = "Ni-receive ni %1 ang %2 sa %3 linya (%4%) nang naubos na at nabenta na nang mas mababa sa zero ang item: %5 araw na huli sa karaniwan, 3 sa 4 ay sa loob ng %6 araw, hanggang %7 araw; %8 na piraso ang nabenta bago na-receive (%9 sa cost).";
+// selling gaps (#139)
+$lang["rpos_investigation_selling_gaps"] = "Mga puwang sa benta";
+$lang["rpos_investigation_selling_gaps_why"] = "Mga item na karaniwang mabenta pero dalawang linggo o higit na walang benta habang bukas ang shop. Kapag zero ang stock: baka hindi kailanman na-receive ang paninda, at nabenta nang hindi naitala o hindi nailagay sa estante. Kapag may stock sa POS: nakatala, pero walang na-ring. Kung sino ang nagre-receive noon, at ang benta sana sa karaniwang bilis (sa cost).";
+$lang["rpos_investigation_col_gap_from"] = "Huling benta";
+$lang["rpos_investigation_col_gap_to"] = "Sunod na benta";
+$lang["rpos_investigation_col_gap_days"] = "Araw na walang benta";
+$lang["rpos_investigation_col_per_week"] = "Karaniwan sa isang linggo";
+$lang["rpos_investigation_col_stock_start"] = "Stock sa POS";
+$lang["rpos_investigation_col_received_in_gap"] = "Na-receive sa pagitan";
+$lang["rpos_investigation_col_receiver"] = "Nagre-receive noon";
+$lang["rpos_investigation_col_expected"] = "Benta sanang nawala (cost)";
+$lang["rpos_investigation_mark_zero_stock"] = "zero ang stock";
+$lang["rpos_investigation_mark_on_hand"] = "may stock sa POS";
+$lang["rpos_investigation_story_gaps"] = "Habang si %1 ang nagre-receive para sa shop, %2 item na karaniwang mabenta ang ilang linggong walang benta habang zero ang stock: mga %3 sa cost ng karaniwang benta.";

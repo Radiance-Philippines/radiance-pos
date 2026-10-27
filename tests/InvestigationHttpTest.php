@@ -98,7 +98,7 @@ final class InvestigationHttpTest extends TestCase
             $person($id, $first, $last);
             $row('employees', ['username' => $user, 'password' => password_hash('x', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
         }
-        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0], 6 => ['Celecoxib', 2450, 3000, 0], 7 => ['Losartan', 300, 500, 0]] as $id => [$name, $cost, $price, $type]) {
+        foreach ([1 => ['Gauze', 500, 10000, 0], 2 => ['Paracetamol', 300, 200, 0], 3 => ['Pack mistake', 5000, 100, 0], 4 => ['TEMP gloves', 0, 4500, 3], 5 => ['Never sold syrup', 100, 8000, 0], 6 => ['Celecoxib', 2450, 3000, 0], 7 => ['Losartan', 300, 500, 0], 8 => ['Amlodipine', 400, 800, 0], 9 => ['Vitamin C', 200, 500, 0]] as $id => [$name, $cost, $price, $type]) {
             $row('items', ['item_id' => $id, 'name' => $name, 'category' => 'MED', 'description' => '', 'cost_price' => $cost, 'unit_price' => $price, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => $type, 'deleted' => 0]);
         }
         $sale = 100;
@@ -170,6 +170,21 @@ final class InvestigationHttpTest extends TestCase
         foreach ([['2026-09-01 08:00:00', 3, 'Manual Edit of Quantity', 10000], ['2026-09-05 10:00:00', 3, 'POS 900', -10000], ['2026-09-10 10:00:00', 3, 'POS 901', -5000], ['2026-09-20 10:00:00', 5, 'RECV 300', 20000]] as [$at, $who, $why, $qty]) {
             $row('inventory', ['trans_items' => 7, 'trans_user' => $who, 'trans_date' => $at, 'trans_comment' => $why, 'trans_location' => 1, 'trans_inventory' => $qty]);
         }
+        // a selling gap (#139): Amlodipine sells every day of June to August but for July 10-30, its stock at zero from
+        // July 9; Vitamin C keeps the shop open; ivan receives Amlodipine on July 25
+        for ($t = strtotime('2026-06-01'); $t <= strtotime('2026-08-31'); $t += 86400) {
+            $day = date('Y-m-d', $t);
+            $ring(4, $day . ' 10:15:00', [[9, 1000, 500, 200, 0]]);
+            if ($day <= '2026-07-09' || $day >= '2026-07-31') {
+                $ring(4, $day . ' 10:20:00', [[8, 1000, 800, 400, 0]]);
+            }
+        }
+        $row('inventory', ['trans_items' => 8, 'trans_user' => 4, 'trans_date' => '2026-06-01 08:00:00', 'trans_comment' => 'Manual Edit of Quantity', 'trans_location' => 1, 'trans_inventory' => 39000]);
+        $row('inventory', ['trans_items' => 8, 'trans_user' => 4, 'trans_date' => '2026-07-09 10:20:00', 'trans_comment' => 'POS 950', 'trans_location' => 1, 'trans_inventory' => -39000]);
+        $row('inventory', ['trans_items' => 8, 'trans_user' => 5, 'trans_date' => '2026-07-25 10:00:00', 'trans_comment' => 'RECV 400', 'trans_location' => 1, 'trans_inventory' => 50000]);
+        $row('receivings', ['receiving_id' => 400, 'receiving_time' => '2026-07-25 10:00:00', 'supplier_id' => null, 'employee_id' => 5, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
+        $row('receivings_items', ['receiving_id' => 400, 'item_id' => 8, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 50000, 'item_cost_price' => 400,
+            'item_unit_price' => 800, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
         $row('receivings', ['receiving_id' => 300, 'receiving_time' => '2026-09-20 10:00:00', 'supplier_id' => null, 'employee_id' => 5, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
         $row('receivings_items', ['receiving_id' => 300, 'item_id' => 7, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 20000, 'item_cost_price' => 300,
             'item_unit_price' => 500, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
@@ -338,7 +353,13 @@ final class InvestigationHttpTest extends TestCase
         // late stock-in (#138): Losartan received 10 days after it went below zero, 5 sold before it came in
         $late = self::section($jar, 'late_receivings');
         $this->assertMatchesRegularExpression('#>RECV 300</a></td><td data-label="Person">Ivan Santos</td><td data-label="Item">Losartan</td><td[^>]*>20</td><td[^>]*>5</td><td[^>]*>₱15.00</td><td[^>]*>10</td>#', $late);
-        $this->assertStringContainsString('Ivan Santos: late on 1 of 1 lines (100%), 10 days at the median, 10 at most; ₱15.00 sold before received', $late);
+        $this->assertStringContainsString('Ivan Santos: late on 1 of 2 lines (50%), 10 days at the median, 10 at most; ₱15.00 sold before received', $late);
+        // a selling gap (#139): Amlodipine, 21 days without a sale at zero stock, received by ivan in the middle of it
+        $gaps = self::section($jar, 'selling_gaps');
+        $this->assertMatchesRegularExpression('#<td data-label="Item">Amlodipine</td><td data-label="Last sale">07/09/2026</td><td data-label="Next sale">07/31/2026</td><td[^>]*>21</td>#', $gaps);
+        $this->assertStringContainsString('>RECV 400</a>', $gaps);
+        $this->assertStringContainsString('>zero stock<', $gaps);
+        $this->assertStringNotContainsString('Vitamin C', $gaps, 'a steady seller with no gap');
         // receivings with no supplier or DR number (#141), by person and month
         $unpapered = self::section($jar, 'unpapered_receivings');
         $this->assertMatchesRegularExpression('#>09/2026</td><td data-label="Person">Ivan Santos</td><td[^>]*>26</td><td[^>]*>26</td><td[^>]*>26</td>#', $unpapered);
@@ -382,9 +403,9 @@ final class InvestigationHttpTest extends TestCase
         $this->assertStringContainsString('Ivan Santos makes 26 receivings this month, and 26 of them have one item only; on September 1, 2026 alone there are 5.', $story);
         $this->assertStringContainsString('Stock is cut by hand 1 times, worth ₱9,800.00 at cost, against ₱25.00 in a usual month; most of it by Kim Cruz. The largest: Celecoxib.', $story);
         $this->assertStringContainsString('The reasons written most: "Lacking".', $story);
-        $this->assertStringContainsString('Within 90 days of Ivan Santos receiving them, others cut by hand ₱9,800.00 of the very items Ivan Santos received (1 of the 2 items Ivan Santos received).', $story);
+        $this->assertStringContainsString('Within 90 days of Ivan Santos receiving them, others cut by hand ₱9,800.00 of the very items Ivan Santos received (1 of the 3 items Ivan Santos received).', $story);
         // no receiving in this shop names a supplier: said once, for the shop, not pinned on ivan
-        $this->assertStringContainsString("29 of the shop's 29 receivings name no supplier", $story);
+        $this->assertStringContainsString("30 of the shop's 30 receivings name no supplier", $story);
         $this->assertStringNotContainsString("of Ivan Santos's 26 receivings name no supplier", $story);
         $this->assertStringContainsString('Name the supplier on every receiving', $story);
         $this->assertMatchesRegularExpression('#Kim Cruz voids [\d.]+ sales in every 100, where the shop\'s usual is [\d.]+\.#', $story);

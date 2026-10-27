@@ -33,7 +33,7 @@ final class Investigation_checks
     public const OFF_HOURS_SHARE = 0.01;
     /** SC/PWD ID numbers: more than this many sales in one week, or more than one name, or two branches in a day */
     public const ID_WEEK_MAX = 5;
-    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'selling_gaps', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
     /** activity rows worth a look: deletions, people and their permissions, settings, money corrections */
     public const SENSITIVE = ['item.deleted', 'item.bulk', 'item.import', 'employee.saved', 'employee.deleted', 'settings.saved', 'settings.locations', 'settings.location_archived',
         'receiving.deleted', 'receiving.changed', 'cashup.changed', 'cashup.deleted', 'sale.edited', 'customer.discount', 'machine.removed', 'machine.device_set', 'machine.device_cleared'];
@@ -253,6 +253,105 @@ final class Investigation_checks
         }
 
         return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => $total];
+    }
+
+    /** selling gaps (#139): a steady seller sold on this many days of the range, and a gap at least this long */
+    public const GAP_ITEM_DAYS = 60;
+    public const GAP_DAYS = 14;
+    /** ...that long against the item's usual days between sales, the shop open on this share of the gap's days */
+    public const GAP_TIMES = 4;
+    public const GAP_OPEN = 0.8;
+    public const GAP_ITEMS = 300;
+
+    /**
+     * Selling gaps (#139; owner, 2026-10-28: "may times na di niya talaga iniistock-in at hindi pinapunch paano naten
+     * ito madedetect"): goods never received and never rung up leave no record, but an item that sells steadily (on
+     * GAP_ITEM_DAYS days or more) going GAP_DAYS or more (and GAP_TIMES its usual interval) without a sale while the shop
+     * is open is a sign. Each gap with the item's stock in the POS at its start (zero or less: never put in; above zero:
+     * on the books but nothing rung), the receiving that came during it, who received most for the shop then, and the
+     * sales the usual pace would have made (at cost). The largest first.
+     * @return array{rows: list<array>, total: int, by_receiver: array<int, array{n: int, value: int}>}
+     */
+    public function selling_gaps(): array
+    {
+        $loc_sale = $this->location !== null ? ' AND si.item_location = :loc' : '';
+        $params = array_diff_key($this->range(), ['person' => 1]);
+        $open = array_flip(array_column($this->db->select(
+            "SELECT DISTINCT date(s.sale_time) AS d FROM {sales} s WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND s.sale_time >= :from AND s.sale_time < :to" . $this->sale_at(),
+            $params
+        ), 'd'));
+        $items = $this->db->select(
+            "SELECT si.item_id, COUNT(DISTINCT date(s.sale_time)) AS days, SUM(si.quantity_purchased) AS qty FROM {sales} s JOIN {sales_items} si ON si.sale_id = s.sale_id"
+            . " WHERE s.sale_status = 0 AND s.sale_type IN (0, 1) AND si.quantity_purchased > 0 AND s.sale_time >= :from AND s.sale_time < :to$loc_sale"
+            . ' GROUP BY si.item_id HAVING days >= ' . self::GAP_ITEM_DAYS . ' ORDER BY days DESC LIMIT ' . self::GAP_ITEMS,
+            $params
+        );
+        $rows = [];
+        $by_receiver = [];
+        foreach ($items as $it) {
+            $item = (int) $it['item_id'];
+            $days = array_column($this->db->select(
+                "SELECT DISTINCT date(s.sale_time) AS d FROM {sales_items} si JOIN {sales} s ON s.sale_id = si.sale_id WHERE si.item_id = :item AND s.sale_status = 0 AND s.sale_type IN (0, 1)"
+                . " AND si.quantity_purchased > 0 AND s.sale_time >= :from AND s.sale_time < :to$loc_sale ORDER BY d",
+                ['item' => $item] + $params
+            ), 'd');
+            if (count($days) < 2) {
+                continue;
+            }
+            $steps = [];
+            for ($i = 1, $n = count($days); $i < $n; $i++) {
+                $steps[] = (int) round((strtotime($days[$i]) - strtotime($days[$i - 1])) / 86400);
+            }
+            $usual = max(1.0, self::median($steps));
+            $span_days = max(1, count($open));
+            $per_day = ((int) $it['qty'] / 1000) / $span_days;
+            foreach ($steps as $i => $gap) {
+                if ($gap < self::GAP_DAYS || $gap < self::GAP_TIMES * $usual) {
+                    continue;
+                }
+                $from = $days[$i];
+                $to = $days[$i + 1];
+                $open_days = 0;
+                for ($t = strtotime($from . ' +1 day'); $t < strtotime($to); $t += 86400) {
+                    $open_days += isset($open[date('Y-m-d', $t)]) ? 1 : 0;
+                }
+                if ($open_days < self::GAP_OPEN * ($gap - 1)) {
+                    continue;
+                }
+                $stock = (int) ($this->db->value(
+                    'SELECT COALESCE(SUM(trans_inventory), 0) FROM {inventory} WHERE trans_items = :item AND trans_date < :at' . ($this->location !== null ? ' AND trans_location = :loc' : ''),
+                    ['item' => $item, 'at' => $from . ' 23:59:59'] + ($this->location !== null ? ['loc' => $this->location] : [])
+                ) ?? 0);
+                $in = $this->db->row(
+                    "SELECT trans_user, trans_date, trans_comment FROM {inventory} WHERE trans_items = :item AND trans_comment LIKE 'RECV %' AND trans_inventory > 0 AND trans_date > :a AND trans_date < :b ORDER BY trans_date LIMIT 1",
+                    ['item' => $item, 'a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00']
+                );
+                $main = $this->db->row(
+                    'SELECT employee_id, COUNT(*) AS n FROM {receivings} WHERE receiving_time > :a AND receiving_time < :b GROUP BY employee_id ORDER BY n DESC LIMIT 1',
+                    ['a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00']
+                );
+                $receiver = $main !== null ? (int) $main['employee_id'] : 0;
+                if ($this->person !== null && $receiver !== $this->person) {
+                    continue;
+                }
+                $cost = (int) ($this->db->value('SELECT cost_price FROM {items} WHERE item_id = :id', ['id' => $item]) ?? 0);
+                $expected = $per_day * $open_days;
+                $value = (int) round($expected * $cost);
+                $rows[] = ['item_id' => $item, 'item' => (string) ($this->db->value('SELECT name FROM {items} WHERE item_id = :id', ['id' => $item]) ?? '#' . $item),
+                    'from' => $from, 'to' => $to, 'days' => $gap - 1, 'open_days' => $open_days, 'per_week' => round(7 * $per_day, 1), 'stock' => $stock, 'zero' => $stock <= 0,
+                    'expected' => (int) round($expected * 1000), 'value' => $value,
+                    'received_at' => $in['trans_date'] ?? null, 'received_by' => $in !== null ? $this->name((int) $in['trans_user']) : '', 'receiving_id' => $in !== null ? (int) preg_replace('/\D/', '', (string) $in['trans_comment']) : null,
+                    'receiver' => $receiver > 0 ? $this->name($receiver) : '', 'receiver_id' => $receiver];
+                if ($receiver > 0 && $stock <= 0) {
+                    $by_receiver[$receiver] ??= ['n' => 0, 'value' => 0];
+                    $by_receiver[$receiver]['n']++;
+                    $by_receiver[$receiver]['value'] += $value;
+                }
+            }
+        }
+        usort($rows, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
+
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'by_receiver' => $by_receiver];
     }
 
     /**
@@ -882,6 +981,11 @@ final class Investigation_checks
             if ($p['person_id'] !== $support && $p['late'] >= self::MIN_EVENTS && $p['share'] >= 10) {
                 $people[] = ['kind' => 'late_stockin', 'who' => $p['who'], 'late' => $p['late'], 'lines' => $p['lines'], 'share' => $p['share'], 'median' => $p['median'],
                     'p75' => $p['p75'], 'longest' => $p['longest'], 'units' => $p['units'], 'value' => $p['value']];
+            }
+        }
+        foreach ($this->selling_gaps()['by_receiver'] as $who => $g) {
+            if ($who !== $support && $g['n'] >= self::MIN_EVENTS) {
+                $people[] = ['kind' => 'gaps', 'who' => $this->name($who), 'n' => $g['n'], 'value' => $g['value']];
             }
         }
         $returns = $this->returns();
