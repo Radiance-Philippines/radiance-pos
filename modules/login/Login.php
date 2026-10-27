@@ -129,6 +129,8 @@ class Login extends Trongate
         $data['news'] = \Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         $data['bir_compliant'] = self::bir_compliant();
+        // Sinag's update notice (#129) on this page too (modules/templates: Templates::update_meta)
+        require_once dirname(__DIR__) . '/templates/Templates.php';
         extract($data, EXTR_SKIP);
         require __DIR__ . '/views/signin.php';
     }
