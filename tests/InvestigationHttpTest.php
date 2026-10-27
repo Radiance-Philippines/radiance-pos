@@ -363,7 +363,7 @@ final class InvestigationHttpTest extends TestCase
         $this->assertStringContainsString('Ivan Santos makes 25 receivings this month, and 25 of them have one item only; on September 1, 2026 alone there are 5.', $story);
         $this->assertStringContainsString('Stock is cut by hand 1 times, worth ₱9,800.00 at cost, against ₱25.00 in a usual month; most of it by Kim Cruz. The largest: Celecoxib.', $story);
         $this->assertStringContainsString('The reasons written most: "Lacking".', $story);
-        $this->assertStringContainsString("After Ivan Santos's receivings, stock cut by hand by others on the very items Ivan Santos received comes to ₱9,800.00 (1 of the 1 items Ivan Santos received).", $story);
+        $this->assertStringContainsString('Within 90 days of Ivan Santos receiving them, others cut by hand ₱9,800.00 of the very items Ivan Santos received (1 of the 1 items Ivan Santos received).', $story);
         // no receiving in this shop names a supplier: said once, for the shop, not pinned on ivan
         $this->assertStringContainsString("28 of the shop's 28 receivings name no supplier", $story);
         $this->assertStringNotContainsString("of Ivan Santos's 25 receivings name no supplier", $story);

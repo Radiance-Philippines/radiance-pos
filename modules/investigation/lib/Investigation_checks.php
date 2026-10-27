@@ -628,8 +628,9 @@ final class Investigation_checks
     /** a person's month of receiving is told at this many receivings with this share of one item each */
     public const BURST_MIN = 20;
     public const BURST_SINGLE = 0.6;
-    /** stock cut by others after a person's receivings, on the items they received, is told from this much */
+    /** stock cut by others within LINKED_DAYS after a person received those very items is told from this much */
     public const LINKED_MIN = 500000;
+    public const LINKED_DAYS = 90;
 
     /**
      * The story (#135; owner, 2026-10-28: "sa RCA Pipeline gawen itong parang kwento."): what the records show, in order:
@@ -718,12 +719,16 @@ final class Investigation_checks
             if ($r['n'] < self::BURST_MIN) {
                 continue;
             }
+            // only a cut within LINKED_DAYS of this person receiving that very item: a shop's opening stock, received by one
+            // person years ago, links nothing
             $linked = $this->db->row(
-                'WITH rec AS (SELECT ri.item_id, MIN(rc.receiving_time) AS first_at FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
-                . " WHERE rc.employee_id = :who AND rc.receiving_time >= :from AND rc.receiving_time < :to$loc GROUP BY ri.item_id)"
-                . ' SELECT (SELECT COUNT(*) FROM rec) AS items, COUNT(DISTINCT inv.trans_items) AS cut_items, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS v'
-                . ' FROM {inventory} inv JOIN rec ON rec.item_id = inv.trans_items LEFT JOIN {items} i ON i.item_id = inv.trans_items'
-                . ' WHERE inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ' AND inv.trans_user <> :who AND inv.trans_date > rec.first_at AND inv.trans_date < :to',
+                'SELECT (SELECT COUNT(DISTINCT ri.item_id) FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
+                . " WHERE rc.employee_id = :who AND rc.receiving_time >= :from AND rc.receiving_time < :to$loc) AS items,"
+                . ' COUNT(DISTINCT inv.trans_items) AS cut_items, SUM(-inv.trans_inventory * COALESCE(i.cost_price, 0) / 1000.0) AS v'
+                . ' FROM {inventory} inv LEFT JOIN {items} i ON i.item_id = inv.trans_items'
+                . ' WHERE inv.trans_inventory < 0 AND ' . self::MANUAL_STOCK . ' AND inv.trans_user <> :who AND inv.trans_date >= :from AND inv.trans_date < :to'
+                . ' AND EXISTS (SELECT 1 FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id WHERE rc.employee_id = :who AND ri.item_id = inv.trans_items'
+                . " AND rc.receiving_time < inv.trans_date AND rc.receiving_time >= datetime(inv.trans_date, '-" . self::LINKED_DAYS . " days')$loc)",
                 ['who' => $who, 'from' => $this->from, 'to' => $this->to] + ($this->location !== null ? ['loc' => $this->location] : [])
             );
             if ($linked !== null && (float) $linked['v'] >= self::LINKED_MIN) {
