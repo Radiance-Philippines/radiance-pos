@@ -218,9 +218,14 @@ final class TrainingHttpTest extends TestCase
         [, , $home] = self::request($jar, 'GET', 'home');
         $this->assertStringNotContainsString('data-rpos-training-offer', $home);
 
-        // a new one, taken back while it waits
+        // a new one, taken back while it waits (the file that came with it: two requests in the same second sort by
+        // their random part, so the newest is not always the largest name)
+        $requests = static fn (): array => array_filter(glob(self::training() . '/*.json') ?: [], static fn (string $f): bool => !str_ends_with($f, '.status.json'));
+        $before = $requests();
         self::request($jar, 'POST', 'training/request', self::form($csrf));
-        $second = basename((string) max(array_filter(glob(self::training() . '/*.json') ?: [], static fn (string $f): bool => !str_ends_with($f, '.status.json'))), '.json');
+        $new = array_values(array_diff($requests(), $before));
+        $this->assertCount(1, $new, 'one new request');
+        $second = basename($new[0], '.json');
         $this->assertNotSame($id, $second);
         [$status, $headers] = self::request($jar, 'POST', 'training/cancel/' . $second, http_build_query(['csrf_token' => $csrf]));
         $this->assertSame(302, $status);
