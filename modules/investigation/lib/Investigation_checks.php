@@ -651,6 +651,8 @@ final class Investigation_checks
         $people = [];
         $next = [];
         $loc = $this->location !== null ? ' AND ri.item_location = :loc' : '';
+        // Radiance support (super, core/Support) is Radiance's, not one of the shop's people: never in the story
+        $support = \Radiance\Support::person_id($this->db);
 
         // receiving, by person and month
         $receivers = [];
@@ -661,6 +663,11 @@ final class Investigation_checks
             $this->range()
         ) as $row) {
             $who = (int) $row['employee_id'];
+            $shop_receivings = ($shop_receivings ?? 0) + (int) $row['n'];
+            $shop_no_supplier = ($shop_no_supplier ?? 0) + (int) $row['no_supplier'];
+            if ($who === $support) {
+                continue;
+            }
             $r = $receivers[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'n' => 0, 'no_supplier' => 0, 'first' => (string) $row['m']];
             if ($r['n'] === 0) {
                 $months[(string) $row['m']][] = ['kind' => 'receiving_start', 'who' => $r['who']];
@@ -694,6 +701,7 @@ final class Investigation_checks
             if ($c['v'] < self::SPIKE_MIN || $c['v'] < self::SPIKE_RATIO * $usual) {
                 continue;
             }
+            unset($c['by'][$support]);
             arsort($c['by']);
             $top = (int) array_key_first($c['by']);
             $params = ['m' => $m] + array_diff_key($this->range(), ['from' => 1, 'to' => 1]);
@@ -722,14 +730,22 @@ final class Investigation_checks
                 $people[] = ['kind' => 'received_then_cut', 'who' => $r['who'], 'value' => (int) round((float) $linked['v']), 'cut_items' => (int) $linked['cut_items'], 'items' => (int) $linked['items']];
                 $next[] = ['kind' => 'next_receipts', 'who' => $r['who']];
             }
-            if ($r['no_supplier'] >= 0.9 * $r['n']) {
+            if ($r['no_supplier'] >= 0.9 * $r['n'] && ($shop_no_supplier ?? 0) < 0.5 * ($shop_receivings ?? 0)) {
                 $people[] = ['kind' => 'receiving_no_supplier', 'who' => $r['who'], 'no_supplier' => $r['no_supplier'], 'n' => $r['n']];
             }
+        }
+        if (($shop_receivings ?? 0) >= self::BURST_MIN && ($shop_no_supplier ?? 0) >= 0.9 * $shop_receivings) {
+            // the shop's own way: almost no receiving names its supplier, so no one stands out by it
+            array_unshift($people, ['kind' => 'shop_no_supplier', 'no_supplier' => $shop_no_supplier, 'n' => $shop_receivings]);
+            $next[] = ['kind' => 'next_suppliers'];
         }
 
         // the people the scorecard marks, in plain words
         $card = $this->scorecard();
         foreach ($card['rows'] as $row) {
+            if ((int) $row['person_id'] === $support) {
+                continue;
+            }
             foreach ($row['marks'] as $mark) {
                 if (in_array($mark, ['voids_rate', 'returns_rate', 'discounted_rate', 'scpwd_rate', 'temp_rate'], true)) {
                     $people[] = ['kind' => 'rate', 'mark' => $mark, 'who' => $row['who'], 'rate' => (float) $row[$mark], 'usual' => (float) $card['medians'][$mark]];
@@ -770,7 +786,8 @@ final class Investigation_checks
         }
 
         // what to check next
-        $recount = array_values(array_unique(array_merge(...($spikes !== [] ? $spikes : [[]]))));
+        // the latest months' items first: what is on the shelf today
+        $recount = array_values(array_unique(array_merge(...($spikes !== [] ? array_reverse($spikes) : [[]]))));
         if ($recount !== []) {
             $next[] = ['kind' => 'next_recount', 'items' => array_slice($recount, 0, 6)];
         }
