@@ -409,7 +409,8 @@ function rpos_seed_items(object $db, int $owner, int $location, array $categorie
             $parsed = Item_rules::parse_item([
                 'name' => $name, 'category' => $category, 'item_number' => $number, 'cost_price' => $cost, 'unit_price' => $price, 'receiving_quantity' => '1',
                 'reorder_level' => '0', 'supplier_id' => (string) $supplier, 'tax_category_id' => (string) ($exempt ? $categories['exempt'] : $categories['vat']),
-                'description' => 'SAMPLE item made by tools/seed-bir-demo.php (#111)',
+                // at most 30 characters: a receiving keeps the item's description on its line, in OSPOS's 30 (Receivings_rules)
+                'description' => 'SAMPLE item (seed, #111)',
             ], ['existing' => null, 'locations' => $locations, 'current_quantities' => [], 'destination_tax' => true, 'tax_category_ids' => [$categories['vat'], $categories['exempt']],
                 'supplier_ids' => array_values($suppliers), 'item_types' => [Item_rules::ITEM], 'default_pack_name' => 'Each', 'multi_pack' => false, 'include_hsn' => false,
                 'barcode_taken' => static fn (string $number): bool => $store->barcode_taken($number, null)]);
