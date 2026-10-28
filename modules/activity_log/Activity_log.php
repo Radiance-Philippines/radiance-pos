@@ -211,6 +211,8 @@ class Activity_log extends Trongate
             'page_size' => max(25, (int) AppConfig::get('lines_per_page', '25')),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('rpos_activity_none'),
+            // #156: other dates, a person or a kind of action narrow it
+            'filtered' => $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d') || $filters['person'] !== null || $filters['group'] !== null,
             'selectable' => false,
             'columns' => $columns,
             'card_line' => static fn (array $r): string => rpos_e((string) $r['summary']),

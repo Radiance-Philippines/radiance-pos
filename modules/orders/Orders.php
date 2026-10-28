@@ -495,7 +495,9 @@ class Orders extends Trongate
             'key' => 'order_id',
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
-            'no_rows' => $this->chosen_statuses($get) !== [] || trim((string) ($get['search'] ?? '')) !== '' ? $L('rpos_orders_no_results') : $L('rpos_orders_none_yet'),
+            'no_rows' => $L('rpos_orders_none_yet'),
+            // #156: narrowed by a status: "Nothing matches" and the way back (a search is seen by the list itself)
+            'filtered' => $this->chosen_statuses($get) !== [],
             'selectable' => false,
             'columns' => $columns,
         ]);

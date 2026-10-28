@@ -548,6 +548,8 @@ class Cashups extends Office_screen
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('cashups_no_cashups_to_display'),
+            // #156: other dates or the Deleted filter narrow it (a shift itself is opened with the buttons above)
+            'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
             'columns' => [
                 'cashup_id' => ['title' => $L('cashups_id')],
                 // no "...name" column, so the phone card has no headline (RadOSPOS table_cards.js)

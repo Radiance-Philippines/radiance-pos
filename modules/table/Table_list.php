@@ -24,6 +24,11 @@ final class Table_list
     private $prepare;
     private bool $selectable;
     private string $no_rows;
+    /** the request narrows the list (a filter, a tab, dates, a branch): empty means "nothing matches", never "none yet" */
+    private bool $filtered;
+    /** the next step when there is nothing yet (#156): the module's buttons (New, Import) and its tutorial */
+    private string $next;
+    private string $clear_url;
     private int $page_size;
     private string $storage_key;
     private string $export_name;
@@ -45,6 +50,9 @@ final class Table_list
         $this->prepare = $definition['prepare'] ?? null;
         $this->selectable = (bool) ($definition['selectable'] ?? true);
         $this->no_rows = (string) ($definition['no_rows'] ?? '');
+        $this->filtered = (bool) ($definition['filtered'] ?? false);
+        $this->next = (string) ($definition['next'] ?? '');
+        $this->clear_url = (string) ($definition['clear_url'] ?? preg_replace('#/search$#', '', $this->url));
         $this->page_size = (int) ($definition['page_size'] ?? 25);
         $this->storage_key = (string) ($definition['storage_key'] ?? '');
         $this->export_name = (string) ($definition['export_name'] ?? '');
@@ -171,6 +179,44 @@ final class Table_list
      * under the other ("fields+rows": the stock card); public/js/rpos-motion.js
      * @param array<string, string> $buttons
      */
+    /**
+     * An empty list says what to do next (#156; found by the sweep #151, the owner's dialog 2026-10-28): narrowed by a
+     * search or a filter, "Nothing matches" with a way back to the whole list (never "No X yet" when a filter is what
+     * returned nothing); with nothing there yet, the list's own words and its next step (New, Import, its tutorial)
+     */
+    private function empty_html(array $state): string
+    {
+        if ($this->filtered || trim((string) ($state['search'] ?? '')) !== '') {
+            return '<div class="rpos-table-empty"><span>' . rpos_t('rpos_table_nothing_matches') . '</span>'
+                . ($this->clear_url !== '' ? '<a class="tw-btn tw-btn-default tw-btn-sm" href="' . rpos_e($this->clear_url) . '">' . rpos_t('rpos_table_clear') . '</a>' : '') . '</div>';
+        }
+
+        return '<div class="rpos-table-empty"><span>' . rpos_e($this->no_rows) . '</span>' . $this->next . '</div>';
+    }
+
+    /**
+     * An empty list's next steps (#156): a button for each [url, label, dialog title or null for a page link], then the
+     * first tutorial about the page the person may watch (core/Tutorials::on_page); '' when there is none
+     * @param list<array{0: string, 1: string, 2: ?string}> $actions
+     */
+    public static function next(array $actions, object $db, int $person_id, string $module): string
+    {
+        $html = '';
+        foreach ($actions as [$url, $label, $dialog]) {
+            $html .= $dialog !== null
+                ? self::dialog_link($url, $dialog, rpos_e($label), ['submit' => \Radiance\Lang::line('common_submit')], 'a', 'modal-dlg tw-btn tw-btn-primary tw-btn-sm')
+                : '<a class="tw-btn tw-btn-primary tw-btn-sm" href="' . rpos_e($url) . '">' . rpos_e($label) . '</a>';
+        }
+        foreach (\Radiance\Tutorials::on_page($db, $person_id, $module) as $id) {
+            \Radiance\Lang::load('rpos_tutorials');
+            $title = \Radiance\Lang::line(\Radiance\Tutorials::key($id) . '_title');
+            $html .= self::dialog_link(rpos_url('tutorials/show/' . $id), $title, '<span aria-hidden="true">▶</span> ' . rpos_e($title), [], 'a', 'modal-dlg tw-btn tw-btn-default tw-btn-sm');
+            break;
+        }
+
+        return $html;
+    }
+
     public static function dialog_link(string $url, string $title, string $inner, array $buttons = [], string $tag = 'a', string $class = 'modal-dlg', string $loading = ''): string
     {
         $attributes = ' class="' . rpos_e($class) . '" title="' . rpos_e($title) . '" data-rpos-dialog'
@@ -325,7 +371,7 @@ final class Table_list
                 </thead>
                 <tbody>
                     <?php if ($rows === []) : ?>
-                    <tr class="no-records-found"><td colspan="<?= $visible_columns ?>"><?= rpos_e($this->no_rows) ?></td></tr>
+                    <tr class="no-records-found"><td colspan="<?= $visible_columns ?>"><?= $this->empty_html($state) ?></td></tr>
                     <?php endif; ?>
                     <?php foreach ($rows as $index => $row) : ?>
                     <?php $key = rpos_e((string) ($row[$this->key] ?? '')); ?>

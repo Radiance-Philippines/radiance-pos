@@ -157,6 +157,9 @@ class Expenses extends Office_screen
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('expenses_no_expenses_to_display'),
+            // #156: other dates or a filter narrow it; none yet: New expense, the page's tutorial
+            'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
+            'next' => Table_list::next([[rpos_url('expenses/view'), $L('expenses_new'), $L('expenses_new')]], $this->db(), $this->person_id, 'expenses'),
             // the page's Total row under the expenses (get_expenses_data_last_row); the export takes it too, as RadOSPOS's
             'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['expense_id' => '-', '_total' => true] + Expenses_list::page_totals($rows)]),
             'columns' => [

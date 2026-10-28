@@ -148,6 +148,8 @@ class Giftcards extends Office_screen
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('giftcards_no_giftcards_to_display'),
+            // none yet (#156): New gift card, the page's tutorial
+            'next' => Table_list::next([[rpos_url('giftcards/view'), $L('giftcards_new'), $L('giftcards_new')]], $this->db(), $this->person_id, 'giftcards'),
             'columns' => [
                 'giftcard_id' => ['title' => $L('common_id')],
                 'last_name' => ['title' => $L('common_last_name')],

@@ -228,6 +228,8 @@ class Notices extends Trongate
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('notices_no_notices_to_display'),
+            // none yet (#156): New notice, the page's tutorial
+            'next' => Table_list::next([[rpos_url('notices/view'), $L('notices_new'), $L('notices_new')]], $this->db(), $this->person_id, 'notices'),
             'columns' => [
                 'notice_id' => ['title' => $L('common_id')],
                 'category' => ['title' => $L('notices_category'), 'value' => static fn (array $r): string => rpos_e($category_label($r))],

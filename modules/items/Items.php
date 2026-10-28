@@ -694,6 +694,9 @@ class Items extends Trongate
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '10'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('items_no_items_to_display'),
+            // #156: narrowed by a filter or dates other than the page's; none yet: New item, Import, the tutorial
+            'filtered' => in_array(true, $filters['flags'], true) || !empty($filters['vat_exempt']) || $filters['start_date'] !== '2010-01-01' || $filters['end_date'] !== date('Y-m-d'),
+            'next' => Table_list::next([[rpos_url('items/view'), $L('items_new'), $L('items_new')], [rpos_url('items/csv_import'), $L('common_import_csv'), $L('items_import_items_csv')]], $this->db(), $this->person_id, 'items'),
             'prepare' => function (array $rows) use ($destination_tax, $vat_exempt): array {
                 $rows = $destination_tax ? $rows : $this->with_tax_percents($rows);
                 if ($vat_exempt) {

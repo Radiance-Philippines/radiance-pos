@@ -31,6 +31,9 @@
 .bootstrap-table .fixed-table-container .table thead th .sortable { cursor: pointer; padding-right: 30px !important; user-select: none; }
 .bootstrap-table .fixed-table-container .table tbody tr.selected td { background-color: rgba(0, 0, 0, .075); }
 .bootstrap-table .fixed-table-container .table tbody tr.no-records-found td { text-align: center; }
+/* an empty list's words and its next step (#156): New, Import, its tutorial; or the way back to the whole list */
+.rpos-table-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px 10px; padding: 14px 8px; color: var(--r-muted, #64748b); }
+.rpos-table-empty > span { flex-basis: 100%; }
 .bootstrap-table .fixed-table-container .table tbody tr .card-view { display: flex; }
 .bootstrap-table .fixed-table-container .table tbody tr .card-view .card-view-title { font-weight: 700; display: inline-block; min-width: 30%; width: auto !important; text-align: left !important; }
 .bootstrap-table .fixed-table-container .table tbody tr .card-view .card-view-value { width: 100% !important; }

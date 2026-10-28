@@ -46,7 +46,7 @@ final class TableListTest extends TestCase
         $this->assertSame($links, Table_list::pages($page, $pages));
     }
 
-    private function list(): Table_list
+    private function list(array $extra = []): Table_list
     {
         $query = new Table_query([
             'from' => '{products} p',
@@ -55,7 +55,7 @@ final class TableListTest extends TestCase
             'default_sort' => ['id', 'asc'],
         ]);
 
-        return new Table_list([
+        return new Table_list($extra + [
             'id' => 'products',
             'url' => 'http://shop.test/demo/products/search',
             'export_name' => 'products',
@@ -105,10 +105,24 @@ final class TableListTest extends TestCase
 
     public function test_no_rows_says_so_and_hides_the_pagination(): void
     {
-        $html = $this->list()->body($this->fetched(['search' => 'zzz'], [], 0));
-        $this->assertStringContainsString('<tr class="no-records-found"><td colspan="5">No Products to display.</td></tr>', $html);
+        $html = $this->list(['next' => '<a class="tw-btn" href="http://shop.test/demo/products/view">New Product</a>'])->body($this->fetched([], [], 0));
+        $this->assertStringContainsString('<tr class="no-records-found"><td colspan="5"><div class="rpos-table-empty"><span>No Products to display.</span><a class="tw-btn" href="http://shop.test/demo/products/view">New Product</a></div></td></tr>', $html, 'none yet: its words and the next step (#156)');
         $this->assertStringNotContainsString('ul class="pagination', $html);
         $this->assertStringContainsString('<div class="fixed-table-pagination" style="display: none;">', $html, 'bootstrap-table hides "Showing 0 to 0 of 0 rows" under an empty list');
+    }
+
+    /** #156: an empty list narrowed by a search or a filter never says "none yet": nothing matches, and the way back */
+    public function test_a_search_or_a_filter_that_finds_nothing_says_nothing_matches(): void
+    {
+        $next = ['next' => '<a href="http://shop.test/demo/products/view">New Product</a>'];
+        foreach ([$this->list($next)->body($this->fetched(['search' => 'zzz'], [], 0)), $this->list($next + ['filtered' => true])->body($this->fetched([], [], 0))] as $html) {
+            $this->assertStringContainsString('Nothing matches your search or filters.', $html);
+            $this->assertStringContainsString('<a class="tw-btn tw-btn-default tw-btn-sm" href="http://shop.test/demo/products">Show everything</a>', $html, 'the page itself: no search, no filter');
+            $this->assertStringNotContainsString('No Products to display.', $html);
+            $this->assertStringNotContainsString('New Product', $html);
+        }
+        $html = $this->list(['filtered' => true, 'clear_url' => 'http://shop.test/demo/sales/manage'])->body($this->fetched([], [], 0));
+        $this->assertStringContainsString('href="http://shop.test/demo/sales/manage">Show everything</a>', $html);
     }
 
     public function test_the_pagination_shows_under_rows(): void
