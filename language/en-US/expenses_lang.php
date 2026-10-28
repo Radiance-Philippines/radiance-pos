@@ -47,3 +47,6 @@ $lang["expenses_supplier_tax_code"] = "Tax Code";
 $lang["expenses_tax_amount"] = "Tax";
 $lang["expenses_tax_amount_number"] = "";
 $lang["expenses_update"] = "Update Expense";
+// a new shop with no expense category yet (#150)
+$lang["rpos_expenses_no_category"] = "No expense category yet: add one in Office > Expenses Categories.";
+$lang["rpos_expenses_no_category_ask"] = "No expense category yet: ask the owner to add one in Office > Expenses Categories.";

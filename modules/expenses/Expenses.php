@@ -266,6 +266,8 @@ class Expenses extends Office_screen
             'errors' => $errors,
             'payment_options' => $payments,
             'categories' => $store->categories($expense !== null ? (int) $expense['expense_category_id'] : null),
+            // a shop with no category yet is told where they come from (#150)
+            'can_categories' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'expenses_categories'),
             'employees' => $this->employees($expense !== null ? (int) $expense['employee_id'] : null),
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
