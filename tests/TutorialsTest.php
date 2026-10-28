@@ -94,8 +94,12 @@ final class TutorialsTest extends TestCase
         // #145: a +faststart MP4 lists its tracks first; one of sound has the handler "soun"
         $this->assertTrue(\Radiance\Tutorials::has_voice("ftypisom....moov....trak....mdia....hdlr\0\0\0\0\0\0\0\0vide....trak....hdlr\0\0\0\0\0\0\0\0soun"));
         $this->assertFalse(\Radiance\Tutorials::has_voice("ftypisom....moov....trak....mdia....hdlr\0\0\0\0\0\0\0\0vide"));
+        // every video shipped has Sinag's voice now (#145), in both languages
         foreach (array_keys(\Radiance\Tutorials::ALL) as $id) {
-            $this->assertFalse(\Radiance\Tutorials::voiced($id), $id . ': no voice yet in the videos shipped (#145 waits for the key)');
+            $this->assertTrue(\Radiance\Tutorials::voiced($id), $id . ': Sinag says it');
+        }
+        foreach (glob(dirname(__DIR__) . '/public/images/tutorials/*.mp4') as $file) {
+            $this->assertTrue(\Radiance\Tutorials::has_voice((string) file_get_contents($file, false, null, 0, 262144)), basename($file) . ' has its sound');
         }
     }
 }

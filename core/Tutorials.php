@@ -14,17 +14,42 @@ final class Tutorials
 {
     /** id => [the module it needs ('' anyone signed in), the pages (modules) Sinag offers it on, its group] */
     public const ALL = [
+        // in the groups' order (GROUPS), as the Tutorials page shows them; each with Sinag's voice (#145, #146)
         'benta' => ['sales', ['sales'], 'cashier'],
         'sc-pwd' => ['sales', ['sales'], 'cashier'],
         'return' => ['sales', ['sales'], 'cashier'],
         'cash-count' => ['cashups', ['cashups'], 'cashier'],
+        'suspend' => ['sales', ['sales'], 'cashier'],
+        'void' => ['sales', ['sales'], 'cashier'],
+        'reprint' => ['sales', ['sales'], 'cashier'],
+        'giftcard' => ['giftcards', ['giftcards'], 'cashier'],
+        'shortcuts' => ['sales', ['sales'], 'cashier'],
         'receiving' => ['receivings', ['receivings'], 'stock'],
         'supplier-order' => ['receivings', ['receivings', 'orders'], 'stock'],
         'update-stock' => ['items', ['items'], 'stock'],
+        'new-item' => ['items', ['items'], 'stock'],
+        'barcodes' => ['items', ['items'], 'stock'],
+        'stock-card' => ['items', ['items'], 'stock'],
+        'special-discounts' => ['items', ['items'], 'stock'],
+        'supplier-papers' => ['config', ['supplier_papers'], 'stock'],
+        'customers' => ['customers', ['customers'], 'customers'],
         'bir-z' => ['reports', ['reports'], 'owner'],
+        'reports' => ['reports', ['reports'], 'owner'],
+        'remittance' => ['', ['home'], 'owner'],
+        'employees' => ['employees', ['employees'], 'owner'],
+        'notices' => ['notices', ['notices'], 'owner'],
+        'expenses' => ['expenses', ['expenses'], 'owner'],
+        'activity-log' => ['config', ['activity_log'], 'owner'],
+        'nte' => ['employees', ['nte'], 'owner'],
+        'settings-receipt' => ['config', ['config'], 'owner'],
+        'settings-cash' => ['config', ['config'], 'owner'],
+        'settings-payments' => ['config', ['config'], 'owner'],
+        'bir-setup' => ['config', ['config'], 'owner'],
+        'training' => ['config', ['training'], 'owner'],
         'chat' => ['', ['home'], 'team'],
+        'profile' => ['', ['home'], 'team'],
     ];
-    public const GROUPS = ['cashier', 'stock', 'owner', 'team'];
+    public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
 
     /** The tutorials of the person (their modules), in the catalogue's order, the ones whose video is here */
     public static function for_person(object $db, int $person_id): array

@@ -152,7 +152,9 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringContainsString('tutorials/show/receiving"', $receivings);
         $this->assertStringContainsString('tutorials/show/supplier-order"', $receivings);
         [, , $config] = self::request($jar, 'GET', 'config');
-        $this->assertStringNotContainsString('data-rpos-tutorials-offer', $config, 'a page with none: no offer');
+        $this->assertStringContainsString('tutorials/show/settings-receipt"', $config, 'Settings offers its own (#146)');
+        [, , $office] = self::request($jar, 'GET', 'office');
+        $this->assertStringNotContainsString('data-rpos-tutorials-offer', $office, 'a page with none: no offer');
 
         // one in the slide-over: the video, its steps
         [$status, , $show] = self::request($jar, 'GET', 'tutorials/show/benta', '', ['HX-Request: true']);
@@ -161,10 +163,11 @@ final class TutorialsHttpTest extends TestCase
         $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video" src="[^"]*/images/tutorials/benta\.en\.mp4\?v=\d+" poster="[^"]*/images/tutorials/benta\.en\.jpg\?v=\d+"#', $show);
         $this->assertStringContainsString('The shop in the videos is a SAMPLE.', $show);
         $this->assertStringContainsString('<li>Open Sales in the menu.</li>', $show, 'the steps as Sinag says them in English');
-        // a video without Sinag's voice yet plays as before: muted, looped, no voice button (#145)
-        $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video"[^>]* controls autoplay muted loop playsinline#', $show);
-        $this->assertStringNotContainsString('data-rpos-tutorial-unmute', $show);
-        $this->assertSame(9, substr_count($show, '<li>'), 'its nine steps');
+        // with Sinag's voice (#145): it plays once with its sound, never looped; a button if the browser keeps it muted
+        $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video"[^>]* controls playsinline preload="auto" data-rpos-tutorial-play#', $show);
+        $this->assertStringNotContainsString(' loop ', $show);
+        $this->assertStringContainsString('data-rpos-tutorial-unmute', $show);
+        $this->assertSame(9, substr_count($show, '<li>'), 'its steps, as Sinag says them');
         $this->assertStringNotContainsString('<html', $show, 'a fragment');
         [$status, , $full] = self::request($jar, 'GET', 'tutorials/show/benta');
         $this->assertSame(200, $status);
@@ -178,7 +181,7 @@ final class TutorialsHttpTest extends TestCase
         [$jar] = self::sign_in('carla', 'cashier-password');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
-        $this->assertSame(['benta', 'sc-pwd', 'return', 'chat'], self::ids($page), 'Kahera and the chat: no cash count, no stock, no BIR');
+        $this->assertSame(['benta', 'sc-pwd', 'return', 'suspend', 'void', 'reprint', 'shortcuts', 'remittance', 'chat', 'profile'], self::ids($page), 'Kahera, their takings, the chat, their profile: no cash count, no stock, no BIR');
         $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/benta', '', ['HX-Request: true'])[0]);
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/bir-z', '', ['HX-Request: true'])[0], 'not one of their screens');
         [, , $home] = self::request($jar, 'GET', 'home');

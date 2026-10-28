@@ -1,4 +1,4 @@
-// Bagong customer: the name, the phone, the SC/PWD discount code so the register gives it by itself (#146; Taglish or
+// Bagong customer: the name, the contact number, the SC/PWD discount code so the register gives it by itself (#146; Taglish or
 // English; needs customers)
 module.exports = {
     lead: { tl: 'Bagong customer, at ang SC/PWD discount code para kusang maibigay ang 20%.', en: 'A new customer, and the SC/PWD code so the 20% is given by itself.' },
@@ -14,7 +14,7 @@ module.exports = {
         await t.say(l('I-type ang pangalan at apelyido.', 'Type the first and last name.'), 'info', { side: 'left' });
         await t.type('#rpos-dialog [name="first_name"]', 'Lourdes', { delay: 90, after: 300 });
         await t.type('#rpos-dialog [name="last_name"]', 'Mendoza (SAMPLE ' + n + ')', { delay: 70, after: 500 });
-        await t.say(l('Ang numero ng telepono, para sa resibo sa SMS o email.', 'The phone number, for receipts and reminders.'), 'info', { side: 'left' });
+        await t.say(l('Ang contact number, para makontak sila.', 'Their contact number, to reach them.'), 'info', { side: 'left' });
         await t.type('#rpos-dialog [name="phone_number"]', '0917 555 0' + n, { delay: 80, after: 500 });
         await t.say(l('Senior o PWD? Piliin ang kanyang <b>discount code</b>: kusang ibibigay ng Kahera ang 20% at hihingin ang ID.', 'A senior or PWD? Choose their <b>discount code</b>: the register gives the 20% by itself and asks for the ID.'), 'info', { side: 'left', ms: 2200 });
         await t.choose('#rpos-dialog [name="discount_code"]', 'SC');
