@@ -115,6 +115,24 @@ final class SupplierPapersHttpTest extends TestCase
         $recv(5, '20', null, '', 18, 500);
     }
 
+    /** #159: a receiving's receipt offers to file its DR, the form filled from the receiving */
+    public function testAReceivingsReceiptOffersToFileItsDrFilledFromIt(): void
+    {
+        [$owner] = self::sign_in('manager', 'manager-password');
+        [$status, , $receipt] = self::request($owner, 'GET', 'receivings/receipt/1');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('supplier_papers/add?receiving=1', $receipt);
+        $this->assertStringContainsString('File its DR', $receipt);
+        [, , $form] = self::request($owner, 'GET', 'supplier_papers/add?receiving=1', [], true);
+        $this->assertMatchesRegularExpression('/name="reference"[^>]*value="10457"/', $form);
+        $this->assertMatchesRegularExpression('/<option value="20" selected/', $form);
+        $this->assertStringContainsString('value="' . self::$m . '-05"', $form, 'the day it came');
+        // a person without Settings gets no such button
+        [$kim] = self::sign_in('kim', 'kim-password');
+        [, , $receipt] = self::request($kim, 'GET', 'receivings/receipt/1');
+        $this->assertStringNotContainsString('supplier_papers/add', $receipt);
+    }
+
     private static function request(string $jar, string $method, string $path, array $post = [], bool $htmx = false): array
     {
         $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);

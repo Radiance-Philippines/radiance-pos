@@ -138,3 +138,5 @@ $lang["rpos_orders_why_have_below"] = "%1 nasa stock (binilang na 0), %2 naka-or
 $lang["rpos_orders_why_order"] = "orderin ang %1";
 $lang["rpos_orders_why_order_packs"] = "orderin ang %1 pakete na tig-%2 (%3)";
 $lang["rpos_orders_why_nothing"] = "walang oorderin";
+// the next step after an order is saved (#159)
+$lang["rpos_orders_next_receive"] = "Pagdating nito: I-receive";

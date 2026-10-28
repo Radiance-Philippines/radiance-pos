@@ -201,6 +201,10 @@ final class SalesVoidHttpTest extends TestCase
         $this->assertStringContainsString('rpos-void-banner', $body);
         $this->assertStringContainsString('data-rpos-can-void="0"', $body);
         $this->assertStringContainsString('POS 1 voided', json_decode($headers['hx-trigger'], true)['rpos-toast']['message']);
+        // the next step (#159): ring it again at the register
+        $next = json_decode($headers['hx-trigger'], true)['rpos-toast']['next'] ?? [];
+        $this->assertSame('Ring it again', $next[0]['label'] ?? null);
+        $this->assertStringEndsWith('/sales', (string) ($next[0]['href'] ?? ''));
         $this->assertSame(2, (int) self::sale(1)['sale_status']);
         $this->assertSame(9000, self::stock());
         $void = self::$db->query('SELECT * FROM rpos_voids')->fetch(PDO::FETCH_ASSOC);

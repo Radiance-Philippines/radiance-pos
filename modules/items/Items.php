@@ -139,6 +139,15 @@ class Items extends Trongate
             'rpos-toast' => ['type' => 'success', 'message' => $message],
             'rpos-table-refresh' => ['table' => 'items', 'highlight' => (string) $saved_id],
         ];
+        // a new item's next steps (#159): its stock in (a stocked item, for whoever receives), its label
+        if ($item_id === null) {
+            $next = [];
+            if ((string) ($parsed['item']['stock_type'] ?? '0') === '0' && \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings')) {
+                $next[] = ['label' => \Radiance\Lang::line('rpos_items_next_receive'), 'href' => rpos_url('receivings')];
+            }
+            $next[] = ['label' => \Radiance\Lang::line('rpos_items_next_label'), 'barcodes' => rpos_url('barcodes/items'), 'ids' => [$saved_id]];
+            $events['rpos-toast']['next'] = $next;
+        }
         if (($_POST['rpos_action'] ?? '') === 'new') {
             // "New": saved, and the form stays open for the next item, keeping what OSPOS keeps (its whitelist)
             $this->trigger($events);

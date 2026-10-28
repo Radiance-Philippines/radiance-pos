@@ -287,6 +287,32 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertStringContainsString('People who may sell but have no branch: 1.', $html);
     }
 
+    /** #159: a new item's toast offers its next steps: its stock in, its label */
+    public function testANewItemsToastOffersItsStockInAndItsLabel(): void
+    {
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        [, , $form] = self::request($owner, 'GET', 'items/view', [], true);
+        $post = ['csrf_token' => $token];
+        preg_match_all('/<input[^>]*\bname="([^"]+)"[^>]*>/', $form, $inputs, PREG_SET_ORDER);
+        foreach ($inputs as [$tag, $name]) {
+            if (preg_match('/type="(checkbox|radio|file|submit|button)"/', $tag) && !preg_match('/\bchecked\b/', $tag)) {
+                continue;
+            }
+            preg_match('/\bvalue="([^"]*)"/', $tag, $value);
+            $post[$name] = html_entity_decode($value[1] ?? '', ENT_QUOTES);
+        }
+        $post = array_merge($post, ['name' => 'SAMPLE Vitamin C', 'category' => 'MED', 'cost_price' => '5.00', 'unit_price' => '9.00', 'csrf_token' => $token]);
+        unset($post['item_id']);
+        [$status, $headers, $body] = self::request($owner, 'POST', 'items/save', $post, true);
+        $toast = json_decode((string) ($headers['hx-trigger'] ?? '{}'), true)['rpos-toast'] ?? [];
+        $this->assertSame('success', $toast['type'] ?? null, substr(strip_tags($body), 0, 300));
+        $labels = array_column($toast['next'] ?? [], 'label');
+        $this->assertSame(['Receive its stock', 'Print its label'], $labels);
+        $id = (int) self::$db->query("SELECT item_id FROM items WHERE name = 'SAMPLE Vitamin C'")->fetchColumn();
+        $this->assertSame([$id], $toast['next'][1]['ids']);
+        $this->assertStringEndsWith('/barcodes/items', $toast['next'][1]['barcodes']);
+    }
+
     public function testAPersonWithNoBranchIsRefusedTheRegisterWithWhoToAsk(): void
     {
         [$nora, $token] = self::sign_in('nora', 'nora-password');

@@ -21,6 +21,10 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
         <?php \Radiance\Lang::load('rpos_chat'); /* Share in chat (#62): the card goes into a conversation the person chooses */ ?>
         <?php echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=receiving:' . (int) $r['receiving_id'], \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share">&nbsp;</span>' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', $receipt_btn); ?>
+        <?php if (!empty($can_papers)) : /* the next step (#159): its DR into Supplier papers, filled from this receiving */ ?>
+        <?php \Radiance\Lang::load('rpos_papers'); ?>
+        <?php echo Table_list::dialog_link(rpos_url('supplier_papers/add') . '?receiving=' . (int) $r['receiving_id'], \Radiance\Lang::line('rpos_papers_add'), '<span class="glyphicon glyphicon-file">&nbsp;</span>' . rpos_t('rpos_receivings_file_dr'), [], 'button', $receipt_btn . ' rpos-recv-file-dr'); ?>
+        <?php endif; ?>
         <a href="<?php echo rpos_url('receivings'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-save">&nbsp;</span><?php echo rpos_t('receivings_register'); ?></a>
     </div>
 

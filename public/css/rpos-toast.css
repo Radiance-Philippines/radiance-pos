@@ -58,6 +58,14 @@
 /* a toast whose text opens what it is about (a live notice or chat message) */
 #ospos button.rpos-toast-text { margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; background: none; border: 0; }
 #ospos button.rpos-toast-text:hover, #ospos button.rpos-toast-text:focus-visible { text-decoration: underline; outline: none; }
+/* the next step after the action (#159): a pill on a line of its own under the words and the x */
+#ospos .rpos-toast-bubble.has-next { flex-wrap: wrap; column-gap: 8px; }
+#ospos button.rpos-toast-next { font: inherit; font-weight: 700; cursor: pointer; }
+/* the words and the x fill the first line, so the steps start a line of their own */
+#ospos .rpos-toast-bubble.has-next .rpos-toast-text { flex: 1 1 calc(100% - 52px); }
+#ospos .rpos-toast-next { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; min-height: 36px; margin: 8px 0 0; padding: 0 14px; font-weight: 700; color: var(--r-brand); text-decoration: none; background: var(--r-brand-wash, #f0f9ff); border: 1px solid var(--r-brand-line, #bae6fd); border-radius: 999px; }
+#ospos .rpos-toast-next:hover, #ospos .rpos-toast-next:focus-visible { color: #fff; background: var(--r-brand); outline: none; }
+@media screen and (pointer: coarse) { #ospos .rpos-toast-next { min-height: 44px; } }
 #ospos .rpos-toast-close { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; margin: -4px 0 -4px 0; padding: 0; color: inherit; cursor: pointer; opacity: .6; background: transparent; border: 0; border-radius: 999px; }
 #ospos .rpos-toast-close svg { width: 16px; height: 16px; }
 #ospos .rpos-toast-close:hover { opacity: 1; background: rgba(15, 23, 42, .06); }

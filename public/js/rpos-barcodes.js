@@ -30,7 +30,10 @@
 			return;
 		}
 		event.preventDefault();
-		var boxes = document.querySelectorAll((button.getAttribute('data-rpos-barcodes-rows') || '') + ' input[name="ids[]"]:checked');
+		// the ticked rows, or the items it names (data-rpos-barcodes-ids="7,8": a new item's "Print its label", #159)
+		var named = (button.getAttribute('data-rpos-barcodes-ids') || '').split(',').filter(function (id) { return /^[0-9]+$/.test(id); });
+		var boxes = named.length ? named.map(function (id) { return { value: id }; })
+			: document.querySelectorAll((button.getAttribute('data-rpos-barcodes-rows') || '') + ' input[name="ids[]"]:checked');
 		if (boxes.length === 0) {
 			return;
 		}

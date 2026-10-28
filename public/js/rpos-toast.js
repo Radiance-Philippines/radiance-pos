@@ -9,6 +9,10 @@
  *   it bubbles to document: listened to here only, so a Settings save shows ONE toast), by a script's "rpos-toast"
  *   event, or by window.rposToast(message, type, open). type: success (default), info, warning, danger. open: a
  *   dialog link's selector or a function; the text then opens it (a live notice or chat message, rpos-chat.js).
+ *   next (#159): the usual next steps after the action, pills under the words: {"label", "href"} (a page),
+ *   {"label", "dialog"} (opens in the slide-over, as a dialog link), {"label", "post"} (an action) or {"label",
+ *   "barcodes", "ids"} (the label sheet in a new tab, rpos-barcodes.js), one or a list;
+ *   "Receive stock" and "Print its label" after a new item, "Receive it" after an order, "Ring it again" after a void.
  *   The same message already showing or waiting is not shown twice: its time starts again.
  * - At most 3 bubbles at once (2 on a phone), one under the other, the rest wait their turn. Each stays long enough to
  *   read: 4 s for success, 5 s info, 6 s a warning, 7 s an error, plus 60 ms for each character after the first 40,
@@ -203,6 +207,39 @@
         x.innerHTML = X_ICON;
         bubble.appendChild(text);
         bubble.appendChild(x);
+        // the next steps (#159): a page (href), a dialog the slide-over opens (dialog) or an action (post); htmx reads
+        // the new links' attributes
+        var steps = Array.isArray(t.next) ? t.next : (t.next ? [t.next] : []);
+        steps.forEach(function (step) {
+            if (!step || !step.label || !(step.href || step.dialog || step.post || step.barcodes)) { return; }
+            var go = document.createElement(step.post || step.barcodes ? 'button' : 'a');
+            go.className = 'rpos-toast-next';
+            go.textContent = step.label;
+            if (step.barcodes) {
+                // the label sheet in a new tab (rpos-barcodes.js), for the items it names
+                go.type = 'button';
+                go.setAttribute('data-rpos-barcodes', step.barcodes);
+                go.setAttribute('data-rpos-barcodes-ids', (step.ids || []).join(','));
+            } else if (step.post) {
+                go.type = 'button';
+                go.setAttribute('hx-post', step.post);
+                go.setAttribute('hx-swap', 'none');
+            } else {
+                go.href = step.href || step.dialog;
+            }
+            if (step.dialog) {
+                go.className += ' modal-dlg';
+                go.setAttribute('data-rpos-dialog', '');
+                go.setAttribute('title', step.label);
+                go.setAttribute('hx-get', step.dialog);
+                go.setAttribute('hx-target', '#rpos-dialog-message');
+                go.setAttribute('hx-swap', 'innerHTML');
+            }
+            go.addEventListener('click', function () { dismiss(t, true); });
+            if (bubble.className.indexOf('has-next') < 0) { bubble.className += ' has-next'; }
+            bubble.appendChild(go);
+            if ((step.dialog || step.post) && window.htmx) { window.htmx.process(go); }
+        });
         el.appendChild(bubble);
         el.addEventListener('animationend', function (e) { if (e.target === bubble && !t.leaving) { el.classList.remove('is-in'); } });
         return el;
@@ -368,7 +405,7 @@
     };
 
     // ---------------------------------------------------------------- raising one
-    var toast = function (message, type, open) {
+    var toast = function (message, type, open, next) {
         message = message === null || message === undefined ? '' : String(message).trim();
         if (!message || !ready()) { return; }
         var kind = kindOf(type);
@@ -385,7 +422,7 @@
         for (var j = 0; j < waiting.length; j++) {
             if (waiting[j].kind === kind && waiting[j].message === message) { return; }
         }
-        waiting.push({ message: message, kind: kind, open: open || null, left: duration(kind, message), timer: null, since: 0, leaving: false, el: null });
+        waiting.push({ message: message, kind: kind, open: open || null, next: next || null, left: duration(kind, message) + (next ? 3000 : 0), timer: null, since: 0, leaving: false, el: null });
         pump();
     };
     // shown again above a dialog opened after it (rpos-dialog.js), placed for it
@@ -398,7 +435,7 @@
 
     document.addEventListener('rpos-toast', function (event) {
         var detail = event.detail || {};
-        toast(detail.message, detail.type, detail.open);
+        toast(detail.message, detail.type, detail.open, detail.next);
     });
 
     // Escape: the toast with the focus, or the one under the pointer; nothing else hears it then

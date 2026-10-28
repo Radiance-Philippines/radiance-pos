@@ -16,6 +16,7 @@ $lang["rpos_void_heading"] = "I-void ang bentang ito";
 $lang["rpos_void_help"] = "Para sa pagkakamali: mananatili ang benta na may markang VOID at sariling void number, babalik ang stock nito, at i-ring mo ulit nang tama. Piliin kung bakit, saka pindutin ang I-void.";
 $lang["rpos_void_locked"] = "Hindi na binabago ang natapos na benta (BIR). Kung mali, i-void ito na may dahilan at i-ring ulit.";
 $lang["rpos_void_locked_note"] = "Tapos na: hindi na babaguhin ang bentang ito (BIR). Ang mali ay ini-void na may dahilan, saka ini-ring ulit.";
+$lang["rpos_void_next_ring"] = "I-ring ulit";
 $lang["rpos_void_no_restore"] = "Hindi na ibinabalik ang na-void na benta: hindi na mababawi ang void. I-ring ulit ang benta.";
 $lang["rpos_void_not_completed"] = "Ang natapos na benta lang ang ini-void dito. Ang naka-suspend na benta, quote o work order ay kinakansela sa Kahera.";
 $lang["rpos_void_note_add"] = "Idagdag ang tala";

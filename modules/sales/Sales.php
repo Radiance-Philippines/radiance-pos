@@ -1098,7 +1098,9 @@ class Sales extends Trongate
         }
         $void = $result['void'];
         $this->trigger([
-            'rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_void_done', 'POS ' . $sale_id, $void !== null && $void['number'] !== null ? 'VOID No. ' . Bir_machines::number((int) $void['number']) : 'VOID')],
+            'rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_void_done', 'POS ' . $sale_id, $void !== null && $void['number'] !== null ? 'VOID No. ' . Bir_machines::number((int) $void['number']) : 'VOID'),
+                // the next step (#159): the sale rung again, right, at the register
+                'next' => [['label' => Lang::line('rpos_void_next_ring'), 'href' => rpos_url('sales')]]],
             'rpos-table-refresh' => ['table' => 'sales'],
         ]);
         echo $this->locked_form($form, []);

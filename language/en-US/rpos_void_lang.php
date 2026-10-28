@@ -17,6 +17,7 @@ $lang["rpos_void_heading"] = "Void this sale";
 $lang["rpos_void_help"] = "For a mistake: the sale is kept and marked VOID with its own void number, its stock comes back, and you ring it again correctly. Choose why, then press Void.";
 $lang["rpos_void_locked"] = "A completed sale is never changed (BIR). If it is wrong, void it with a reason and ring it again.";
 $lang["rpos_void_locked_note"] = "Completed: this sale is never changed (BIR). A mistake is voided with a reason, then rung again.";
+$lang["rpos_void_next_ring"] = "Ring it again";
 $lang["rpos_void_no_restore"] = "A voided sale is not restored: a void is final. Ring the sale again.";
 $lang["rpos_void_not_completed"] = "Only a completed sale is voided here. A suspended sale, a quote or a work order is canceled at the register.";
 $lang["rpos_void_note_add"] = "Add note";

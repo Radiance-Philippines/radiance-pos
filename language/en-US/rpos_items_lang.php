@@ -59,3 +59,6 @@ $lang["rpos_items_cover_bulk_own"] = "Their own:";
 // the owner says the special discounts are right as they are (#158: Home's setup list)
 $lang["rpos_items_cover_reviewed"] = "These are right";
 $lang["rpos_items_cover_reviewed_done"] = "Checked %1: Home stops asking.";
+// a new item's next steps, in its toast (#159)
+$lang["rpos_items_next_receive"] = "Receive its stock";
+$lang["rpos_items_next_label"] = "Print its label";

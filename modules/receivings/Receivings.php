@@ -130,6 +130,8 @@ class Receivings extends Trongate
             'view_module' => 'receivings',
             'view_file' => 'receipt',
             'receipt' => $this->receipt_data($page, $row, $time, $fresh !== null, $print),
+            // the next step (#159): file the delivery's DR, for whoever files the suppliers' papers (#140)
+            'can_papers' => \Radiance\Support::viewing() === 0 && (\Radiance\Support::signed_in($this->db) || Grants::has_module($this->db, $this->person_id, 'config')),
             'dialog_html' => $this->table->dialog(),
         ]);
     }

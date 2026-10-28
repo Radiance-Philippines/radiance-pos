@@ -11,6 +11,9 @@
 #ospos .rpos-orders-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 #ospos .rpos-orders-inline { display: inline; margin: 0; }
 #ospos .rpos-orders-flash { margin: 0 0 12px; }
+/* the next step after an order is saved (#159) */
+#ospos .rpos-orders-flash { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#ospos .rpos-orders-flash-next { margin-left: auto; }
 #ospos .rpos-orders-none { color: var(--r-faint); }
 #ospos .rpos-orders-open { display: inline-flex; padding: 4px; color: var(--r-brand); }
 
