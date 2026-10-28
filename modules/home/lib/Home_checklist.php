@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_machines.php';
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_device.php';
+require_once dirname(__DIR__, 2) . '/expenses/lib/Expense_schedules.php';
 
 /**
  * The owner's setup checklist on Home (#158; found by the read-only sweep #151, the owner's dialog 2026-10-28: all four
@@ -11,6 +12,7 @@ require_once dirname(__DIR__, 2) . '/reports/bir/Bir_device.php';
  *   - this PC is not one of the shop's BIR machines (only where the shop has machines);
  *   - the special discounts never checked (which categories SC / PWD / NAAC / SP cover; until then every one is);
  *   - no expense category (an expense needs one, #150);
+ *   - recurring expenses due and not recorded or skipped yet (#167, lib/Expense_schedules);
  *   - people who may sell but have no branch to sell from (the register refuses them, #154).
  */
 final class Home_checklist
@@ -46,6 +48,10 @@ final class Home_checklist
         }
         if ($count('SELECT COUNT(*) FROM {expense_categories} WHERE deleted = 0') === 0) {
             $lines[] = ['line' => 'rpos_home_check_expense_category', 'count' => 1, 'url' => rpos_url('expenses_categories'), 'button' => 'rpos_home_check_expense_category_go'];
+        }
+        $due = count((new Expense_schedules($db))->due(date('Y-m-d')));
+        if ($due > 0) {
+            $lines[] = ['line' => 'rpos_home_check_expenses_due', 'count' => $due, 'url' => rpos_url('expenses'), 'button' => 'rpos_home_check_expenses_due_go'];
         }
         $no_branch = $count("SELECT COUNT(*) FROM {employees} e WHERE e.deleted = 0" . \Radiance\Support::not_sql($db, 'e.person_id') . "
             AND EXISTS (SELECT 1 FROM {grants} g WHERE g.person_id = e.person_id AND g.permission_id = 'sales')

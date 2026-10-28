@@ -213,7 +213,8 @@ class Cashups extends Office_screen
         }
         $open = $this->store()->still_open($cashup);
         $format = $this->datetime_format();
-        $figures = $this->store()->reconcile($cashup, $open ? date('Y-m-d H:i:s') : (string) $cashup['close_date'], \Radiance\AppConfig::enabled('date_or_time_format'), $open ? null : (int) $cashup['closed_amount_cash']);
+        $figures = $this->store()->reconcile($cashup, $open ? date('Y-m-d H:i:s') : (string) $cashup['close_date'], \Radiance\AppConfig::enabled('date_or_time_format'), $open ? null : (int) $cashup['closed_amount_cash'],
+            $open ? null : $this->store()->gcash_counted((int) $cashup['cashup_id']));
         $count = $this->store()->count((int) $cashup['cashup_id']);
         $paper = ($_GET['paper'] ?? '') === 'a4' ? 'a4' : '80';
         header('Cache-Control: no-store');
@@ -266,13 +267,13 @@ class Cashups extends Office_screen
         if ($error === null && $amount < 0) {
             $error = ['rpos_cashups_open_negative', []];
         }
-        $open = $store->open_count();
+        $open = $store->open_count(null, $this->branch());
         if ($error === null && $open !== null) {
             $error = ['rpos_cashups_already_open', [(string) $store->shift_number($open)]];
         }
         if ($error === null) {
             try {
-                $id = $store->open_for($this->person_id, $amount, date('Y-m-d H:i:s'));
+                $id = $store->open_for($this->person_id, $amount, date('Y-m-d H:i:s'), $this->branch());
             } catch (Throwable $e) {
                 error_log('radiance-pos cashups/open_shift: ' . $e->getMessage());
                 $error = ['cashups_error_adding_updating', []];
@@ -335,8 +336,11 @@ class Cashups extends Office_screen
         $parts = $this->closing_parts($cashup, $_POST);
         $remark = Office_rules::text($_POST, 'remark');
         $errors = $parts['errors'];
+        if ($parts['gcash_asked'] && $parts['gcash'] === null && !isset($errors['gcash_counted'])) {
+            $errors['gcash_counted'] = ['rpos_cashups_gcash_required', []];
+        }
         if ($errors === []) {
-            $check = Cashup_rules::close_errors($parts['counted'] !== null, $parts['figures']['short_over'] ?? null, $remark, fn (int $centavos): string => $this->currency($centavos));
+            $check = Cashup_rules::close_errors($parts['counted'] !== null, $parts['figures']['short_over'] ?? null, $remark, fn (int $centavos): string => $this->currency($centavos), $parts['figures']['gcash_short_over'] ?? null);
             foreach ($check as $field => $error) {
                 $errors[$field === 'description' ? 'remark' : $field] = $error;
             }
@@ -350,7 +354,7 @@ class Cashups extends Office_screen
             return;
         }
         try {
-            $result = $store->close_shift((int) $cashup['cashup_id'], $this->person_id, (int) $parts['counted'], $parts['pieces'], $remark, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'));
+            $result = $store->close_shift((int) $cashup['cashup_id'], $this->person_id, (int) $parts['counted'], $parts['pieces'], $remark, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'), $parts['gcash_asked'] ? $parts['gcash'] : null);
         } catch (Throwable $e) {
             error_log('radiance-pos cashups/close_shift: ' . $e->getMessage());
             $result = ['ok' => false, 'error' => 'cashups_error_adding_updating', 'shift' => 0];
@@ -365,6 +369,51 @@ class Cashups extends Office_screen
         $message = $short_over === 0 ? \Radiance\Lang::line('rpos_cashups_shift_closed_even', $shift)
             : \Radiance\Lang::line($short_over < 0 ? 'rpos_cashups_shift_closed_short' : 'rpos_cashups_shift_closed_over', $shift, $this->currency(abs($short_over)));
         $this->shift_done($message, (int) $cashup['cashup_id']);
+    }
+
+    /** POST cashups/choose_branch: count another of the person's branches' drawers (#165; the register sells from it too) */
+    public function choose_branch(): void
+    {
+        $this->open(true);
+        $location = (int) Office_rules::text($_POST, 'location_id');
+        if (isset($this->branches()[$location])) {
+            $_SESSION['rpos_sale_location'] = $location;
+        }
+        echo $this->today_html();
+    }
+
+    /**
+     * The branch whose drawer this page counts (#165): in a shop with two branches or more, the one the person's register
+     * sells from (their sales branches; the register's choice, rpos_sale_location), else their first; null: the shop's
+     * one drawer (one branch, or someone with no sales branch)
+     */
+    private function branch(): ?int
+    {
+        if (!$this->store()->per_branch()) {
+            return null;
+        }
+        $mine = $this->branches();
+        if ($mine === []) {
+            return null;
+        }
+        $chosen = (int) ($_SESSION['rpos_sale_location'] ?? 0);
+
+        return isset($mine[$chosen]) ? $chosen : (int) array_key_first($mine);
+    }
+
+    /** The branches the person sells from (Stock_location::get_allowed_locations('sales'), as the register): id => name */
+    private function branches(): array
+    {
+        $out = [];
+        foreach ($this->db()->select(
+            "SELECT s.location_id, s.location_name FROM {stock_locations} s JOIN {permissions} p ON p.location_id = s.location_id
+             JOIN {grants} g ON g.permission_id = p.permission_id WHERE g.person_id = :person AND p.module_id = 'sales' AND s.deleted = 0 ORDER BY s.location_id",
+            ['person' => $this->person_id]
+        ) as $row) {
+            $out[(int) $row['location_id']] = (string) $row['location_name'];
+        }
+
+        return $out;
     }
 
     /** An opening or a closing saved: the toast, the dialog closed, today's shifts and the history drawn again */
@@ -390,15 +439,22 @@ class Cashups extends Office_screen
         $today = date('Y-m-d');
         $format = $this->datetime_format();
         $with_time = \Radiance\AppConfig::enabled('date_or_time_format');
-        $open = $store->open_count();
+        $branch = $this->branch();
+        $open = $store->open_count(null, $branch);
         $shifts = [];
-        foreach ($store->day_shifts($today) as $row) {
+        foreach ($store->day_shifts($today, $branch) as $row) {
             $row['expected'] = null;
             $row['short_over'] = null;
+            $row['gcash_counted'] = null;
             if ($row['open']) {
                 $row['expected'] = $store->closing($row, date('Y-m-d H:i:s'), $with_time)['closed_amount_cash'];
             } else {
                 $row['short_over'] = (int) $row['closed_amount_cash'] - $store->closing($row, (string) $row['close_date'], $with_time)['closed_amount_cash'];
+                // GCash as the cashier read it (#166), when it was asked
+                $row['gcash_counted'] = $store->gcash_counted((int) $row['cashup_id']);
+                if ($row['gcash_counted'] !== null) {
+                    $row['gcash_short_over'] = $store->reconcile($row, (string) $row['close_date'], $with_time, null, $row['gcash_counted'])['gcash_short_over'];
+                }
             }
             $shifts[(int) $row['shift']] = $row;
         }
@@ -413,6 +469,9 @@ class Cashups extends Office_screen
             'time' => static fn (string $stored): string => Office_rules::show_datetime($stored, \Radiance\AppConfig::get('timeformat', 'h:i:s A')),
             'money' => fn (int $centavos): string => $this->currency($centavos),
             'format' => $format,
+            // #165: the branch whose drawer this is, and the others the person may count
+            'branch' => $branch,
+            'branches' => $branch !== null ? $this->branches() : [],
         ]);
     }
 
@@ -421,11 +480,13 @@ class Cashups extends Office_screen
     {
         $store = $this->store();
         $default = Cashup_settings::default_amount();
-        $open = $store->open_count();
+        $branch = $this->branch();
+        $open = $store->open_count(null, $branch);
         $person = $this->db()->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $this->person_id]);
 
         return $this->render('opening', [
-            'shift' => count($store->day_shifts(date('Y-m-d'))) + 1,
+            'shift' => count($store->day_shifts(date('Y-m-d'), $branch)) + 1,
+            'branch_name' => $branch !== null ? (string) ($this->branches()[$branch] ?? '') : '',
             'blocked' => $open !== null ? $store->shift_number($open) : null,
             'amount_text' => $typed ?? ($default !== null ? $this->amount_text($default) : ''),
             'default_text' => $default !== null ? $this->currency($default) : '',
@@ -481,7 +542,26 @@ class Cashups extends Office_screen
                 $counted = $amount;
             }
         }
-        $figures = $this->store()->reconcile($cashup, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'), $counted);
+        // GCash as read from the GCash app (#166): asked when the shop takes GCash or the shift has any
+        $gcash = null;
+        $gcash_text = trim(Office_rules::text($post, 'gcash_counted'));
+        if ($gcash_text !== '') {
+            $amount = Office_rules::amount($gcash_text, false);
+            if (($error = Office_rules::amount_error($amount, 'rpos_cashups_gcash_counted', 'rpos_cashups_gcash_required', 'cashups_amount_number')) !== null) {
+                $errors['gcash_counted'] = $error;
+            } elseif ($amount < 0) {
+                $errors['gcash_counted'] = ['rpos_cashups_counted_negative', []];
+            } else {
+                $gcash = $amount;
+            }
+        }
+        $figures = $this->store()->reconcile($cashup, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'), $counted, $gcash);
+        $gcash_asked = \Radiance\AppConfig::get('payment_options_order') === 'cashgcash' || $figures['gcash_expected'] !== 0;
+        if (!$gcash_asked) {
+            $gcash = null;
+            $figures['gcash_counted'] = null;
+            $figures['gcash_short_over'] = null;
+        }
         $given = is_array($post['denomination'] ?? null) ? $post['denomination'] : [];
         $typed = [];
         $lines = [];
@@ -491,14 +571,19 @@ class Cashups extends Office_screen
             $lines[$value] = isset($count['pieces'][$value]) ? $this->amount_text($value * $count['pieces'][$value]) : '';
         }
         $so = $figures['short_over'];
+        $gso = $figures['gcash_short_over'] ?? 0;
 
         return [
             'counted' => $counted,
             'pieces' => $count['pieces'],
             'errors' => $errors,
             'figures' => $figures,
+            'gcash' => $gcash,
+            'gcash_asked' => $gcash_asked,
+            'gcash_text' => $gcash_text,
             'figures_html' => $this->render('reconcile_figures', [
                 'figures' => $figures,
+                'gcash_asked' => $gcash_asked,
                 'money' => fn (int $centavos): string => $this->currency($centavos),
                 'signed' => fn (int $centavos): string => $this->signed($centavos),
             ]),
@@ -506,7 +591,7 @@ class Cashups extends Office_screen
             'lines' => $lines,
             'count_total' => $count['pieces'] !== [] ? $this->amount_text((int) $counted) : '',
             'locked' => $count['pieces'] !== [],
-            'state' => $so === null ? 'pending' : ($so < 0 ? 'short' : ($so > 0 ? 'over' : 'even')),
+            'state' => $so === null ? 'pending' : ($so < 0 || ($so === 0 && $gso < 0) ? 'short' : ($so > 0 || $gso > 0 ? 'over' : 'even')),
         ];
     }
 

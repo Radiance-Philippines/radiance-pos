@@ -29,6 +29,11 @@ final class Activity
     public const SUMMARY_MAX = 1000;
     /** the longest value of one setting shown in a summary */
     private const VALUE_MAX = 80;
+    /**
+     * The moment a row is written at, when not now: only tools/seed-demo.php sets it, from the command line, while it
+     * lives the demo shop's past days (#164); a request never does (null: the clock)
+     */
+    public static ?string $at = null;
 
     /**
      * This device's BIR machine id (#86), asked only when a row is written: modules/guard sets it (Bir_device). Null:
@@ -88,7 +93,7 @@ final class Activity
         }
 
         return $db->insert('rpos_activity', [
-            'at' => date('Y-m-d H:i:s'),
+            'at' => self::$at ?? date('Y-m-d H:i:s'),
             'person_id' => $person,
             'action' => mb_substr($action, 0, 64),
             'what_table' => mb_substr($table, 0, 64),

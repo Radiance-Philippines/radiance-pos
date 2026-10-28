@@ -8,6 +8,7 @@
  * @var array|null $figures Cashup_store::reconcile(), null while the dates do not read
  * @var callable(int): string $money the amount with the shop's currency
  * @var callable(int): string $signed the same, with + or - before it
+ * @var bool $gcash_asked GCash checked at the closing too (#166): what came in by GCash against the GCash app
  */
 ?>
 <div class="rpos-cashup-figures" id="rpos-cashup-figures" data-rpos-cashup-figures>
@@ -46,6 +47,25 @@
                 }; ?></span>
             <?php endif; ?>
         </div>
+
+        <?php if (!empty($gcash_asked)) : ?>
+            <?php $rpos_gso = $figures['gcash_short_over']; ?>
+            <div class="rpos-cashup-gcash">
+                <h5 class="rpos-cashup-other-title"><?php echo rpos_t('rpos_cashups_gcash'); ?></h5>
+                <table class="rpos-cashup-sum">
+                    <tbody>
+                        <tr><th scope="row"><?php echo rpos_t('rpos_cashups_gcash_expected'); ?></th><td><?php echo rpos_e($money($figures['gcash_expected'])); ?></td></tr>
+                        <tr class="rpos-cashup-counted"><th scope="row"><?php echo rpos_t('rpos_cashups_gcash_counted'); ?></th><td><?php echo $figures['gcash_counted'] === null ? '&mdash;' : rpos_e($money($figures['gcash_counted'])); ?></td></tr>
+                    </tbody>
+                </table>
+                <?php if ($rpos_gso !== null) : ?>
+                    <div class="rpos-cashup-verdict rpos-cashup-<?php echo $rpos_gso < 0 ? 'short' : ($rpos_gso > 0 ? 'over' : 'even'); ?>" role="status">
+                        <span class="rpos-cashup-badge"><?php echo $rpos_gso < 0 ? rpos_t('rpos_cashups_badge_short') : ($rpos_gso > 0 ? rpos_t('rpos_cashups_badge_over') : rpos_t('rpos_cashups_badge_even')); ?></span>
+                        <span class="rpos-cashup-words"><?php echo $rpos_gso < 0 ? rpos_t('rpos_cashups_gcash_words_short', $money(abs($rpos_gso))) : ($rpos_gso > 0 ? rpos_t('rpos_cashups_gcash_words_over', $money($rpos_gso)) : rpos_t('rpos_cashups_gcash_words_even')); ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <div class="rpos-cashup-other">
             <h5 class="rpos-cashup-other-title"><?php echo rpos_t('rpos_cashups_other_payments'); ?></h5>

@@ -97,13 +97,17 @@ final class Cashup_rules
      * $short_over null: not worked out (nothing to check but the count).
      * @return array<string, array{0: string, 1: list<string>}>
      */
-    public static function close_errors(bool $counted, ?int $short_over, string $description, callable $money): array
+    public static function close_errors(bool $counted, ?int $short_over, string $description, callable $money, ?int $gcash_short_over = null): array
     {
         if (!$counted) {
             return ['closed_amount_cash' => ['rpos_cashups_count_required', []]];
         }
         if ($short_over !== null && $short_over !== 0 && trim($description) === '') {
             return ['description' => [$short_over < 0 ? 'rpos_cashups_remark_short' : 'rpos_cashups_remark_over', [$money(abs($short_over))]]];
+        }
+        // GCash off too (#166): said why in the same remark
+        if ($gcash_short_over !== null && $gcash_short_over !== 0 && trim($description) === '') {
+            return ['description' => ['rpos_cashups_remark_gcash', [$money(abs($gcash_short_over))]]];
         }
 
         return [];

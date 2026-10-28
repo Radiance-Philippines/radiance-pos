@@ -18,6 +18,8 @@
  * @var string $stale_day
  * @var callable(string): string $time
  * @var callable(int): string $money
+ * @var int|null $branch the branch whose drawer this is (#165, two branches or more), null: the shop's one drawer
+ * @var array<int, string> $branches the branches the person may count (a switch when more than one)
  */
 $rpos_count = max(2, $shifts === [] ? 0 : max(array_keys($shifts)));
 $rpos_name = static fn (array $row, string $who): string => trim(($row[$who . '_first_name'] ?? '') . ' ' . ($row[$who . '_last_name'] ?? ''));
@@ -47,6 +49,20 @@ if ($stale === null) {
     <div class="rpos-cashup-today-head">
         <h2 class="rpos-cashup-today-title" id="rpos-cashup-today-title"><?php echo rpos_t('rpos_cashups_today_title', $today); ?></h2>
         <p class="rpos-cashup-today-help"><?php echo rpos_t('rpos_cashups_today_help'); ?></p>
+        <?php if (($branch ?? null) !== null) : ?>
+            <?php if (count($branches) > 1) : ?>
+                <form class="rpos-cashup-branch" hx-post="<?php echo rpos_e(rpos_url('cashups/choose_branch')); ?>" hx-trigger="change" hx-target="#rpos-cashup-today" hx-swap="outerHTML">
+                    <label for="rpos-cashup-branch"><?php echo rpos_t('rpos_cashups_branch_choose'); ?></label>
+                    <select id="rpos-cashup-branch" name="location_id" class="form-control input-sm">
+                        <?php foreach ($branches as $rpos_id => $rpos_name_of) : ?>
+                            <option value="<?php echo (int) $rpos_id; ?>"<?php echo (int) $rpos_id === (int) $branch ? ' selected' : ''; ?>><?php echo rpos_e($rpos_name_of); ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            <?php else : ?>
+                <p class="rpos-cashup-branch"><?php echo rpos_t('rpos_cashups_branch', rpos_e((string) ($branches[$branch] ?? ''))); ?></p>
+            <?php endif; ?>
+        <?php endif; ?>
     </div>
 
     <?php if ($stale !== null) : ?>
@@ -97,6 +113,15 @@ if ($stale === null) {
                                 <dt><?php echo rpos_t('rpos_cashups_counted'); ?></dt>
                                 <dd><b><?php echo rpos_e($money((int) $rpos_row['closed_amount_cash'])); ?></b><small><?php echo rpos_t('rpos_cashups_at_by', $time((string) $rpos_row['close_date']), $rpos_name($rpos_row, 'close')); ?></small></dd>
                             </div>
+                            <?php if (($rpos_row['gcash_counted'] ?? null) !== null) : ?>
+                                <?php $rpos_gso = (int) ($rpos_row['gcash_short_over'] ?? 0); ?>
+                                <div>
+                                    <dt><?php echo rpos_t('rpos_cashups_gcash'); ?></dt>
+                                    <dd><b><?php echo rpos_e($money((int) $rpos_row['gcash_counted'])); ?></b>
+                                        <span class="rpos-cashup-chip rpos-cashup-chip-<?php echo $rpos_gso < 0 ? 'short' : ($rpos_gso > 0 ? 'over' : 'even'); ?>"><?php echo $rpos_gso === 0 ? rpos_t('rpos_cashups_badge_even')
+                                            : ($rpos_gso < 0 ? rpos_t('rpos_cashups_badge_short') : rpos_t('rpos_cashups_badge_over')) . ' ' . rpos_e($money(abs($rpos_gso))); ?></span></dd>
+                                </div>
+                            <?php endif; ?>
                             <div>
                                 <dt><?php echo rpos_t('rpos_cashups_short_over'); ?></dt>
                                 <dd><?php $rpos_so = (int) $rpos_row['short_over']; ?>

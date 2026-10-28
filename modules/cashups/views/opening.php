@@ -7,6 +7,7 @@
  * @var int|null $blocked the shift still open, null when none
  * @var string $amount_text
  * @var string $default_text
+ * @var string $branch_name the branch whose drawer it is (#165, two branches or more), '' for the shop's one drawer
  * @var string $who
  * @var string $when
  * @var array<string, array{0: string, 1: list<string>}> $errors
@@ -18,7 +19,7 @@ $rpos_addon = '<span class="rpos-cashup-amount-symbol" aria-hidden="true">' . rp
 $rpos_error = isset($errors['open_amount_cash']) ? Office_rules::message($errors['open_amount_cash']) : '';
 ?>
 <div id="cashups_opening_wrap" class="rpos-office-form rpos-cashup-shift-form" data-rpos-dialog-default="submit">
-    <p class="rpos-cashup-shift-form-title"><?php echo rpos_t('rpos_cashups_shift', (string) $shift); ?></p>
+    <p class="rpos-cashup-shift-form-title"><?php echo rpos_t('rpos_cashups_shift', (string) $shift); ?><?php echo ($branch_name ?? '') !== '' ? ' · ' . rpos_e($branch_name) : ''; ?></p>
     <?php if ($blocked !== null) : ?>
         <p class="rpos-cashup-shift-form-alert" role="alert"><?php echo rpos_t('rpos_cashups_already_open', (string) $blocked); ?></p>
     <?php else : ?>

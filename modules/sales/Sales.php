@@ -546,6 +546,7 @@ class Sales extends Trongate
             if ($location > 0 && $location !== $this->register->location && isset($this->locations()[$location])) {
                 $this->register->location = $location;
                 $_SESSION['rpos_sale_location'] = $location;
+                $this->cash = null; // the other branch's drawer (#165)
             }
             $mode = $this->post('mode');
 
@@ -595,7 +596,7 @@ class Sales extends Trongate
         if ($error === null) {
             try {
                 $cashups = new Cashup_store($this->db);
-                $opened = $cashups->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'));
+                $opened = $cashups->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'), $this->register->location);
                 $shift = $cashups->shift_number((array) $cashups->cashup($opened));
                 $this->cash = null;
             } catch (\Throwable $e) {
@@ -1335,8 +1336,8 @@ class Sales extends Trongate
     // =========================================================================================================
 
     /**
-     * Whether the shop asks for the opening cash, whether this is "super", the shop's open shift (#110: one at a time,
-     * whoever opened it); read once a request (open_cash() reads it again after opening), nothing at all while the
+     * Whether the shop asks for the opening cash, whether this is "super", the open shift of the register's branch
+     * (#110: one at a time, whoever opened it; #165: each branch its own); read once a request (open_cash() reads it again after opening), nothing at all while the
      * shop does not ask for it
      * @return array{required: bool, super: bool, open: ?array}
      */
@@ -1350,7 +1351,7 @@ class Sales extends Trongate
                     Lang::load($file);
                 }
                 $this->cash['super'] = Cashup_gate::is_super($this->db, $this->person_id);
-                $this->cash['open'] = (new Cashup_store($this->db))->open_count();
+                $this->cash['open'] = (new Cashup_store($this->db))->open_count(null, $this->register->location);
             }
         }
 
@@ -1380,7 +1381,7 @@ class Sales extends Trongate
         $receipt = isset($_SESSION[self::RECEIPT]) && is_string($_SESSION[self::RECEIPT]) ? @unserialize($_SESSION[self::RECEIPT], ['allowed_classes' => [Num::class]]) : null;
 
         return [
-            'shift' => count((new Cashup_store($this->db))->day_shifts((new DateTimeImmutable('today'))->format('Y-m-d'))) + 1,
+            'shift' => count((new Cashup_store($this->db))->day_shifts((new DateTimeImmutable('today'))->format('Y-m-d'), $this->register->location)) + 1,
             'amount_text' => array_key_exists('text', $card) ? (string) $card['text'] : ($default !== null ? Cashup_settings::amount_text($default) : ''),
             'default_text' => $default !== null ? Cashup_settings::currency($default) : '',
             'error' => (string) ($card['error'] ?? ''),

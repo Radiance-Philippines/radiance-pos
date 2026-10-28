@@ -32,14 +32,28 @@ require_once __DIR__ . '/Cashup_rules.php';
  * cash. A shift's drawer is worked out between its own opening and closing moments, whatever the shop's date setting,
  * so Shift 2 never counts Shift 1's sales (closing() / reconcile(), and so the BIR readings too); a cash count without
  * a shift row (OSPOS's own, from before) keeps OSPOS's arithmetic exactly.
+ *
+ * Branches (#165; found seeding the demo, #164; owner's dialog 2026-10-29: "One count per branch"): in a shop with two
+ * branches or more (archived ones not counted) each branch's drawer has its own shifts. A shift keeps the branch it
+ * was opened at (rpos_cash_shifts.location_id, migrations/0024); open_count(), open_for() and day_shifts() take the
+ * branch, so the second branch's cashier opens their own Shift 1 while the first branch's is open, and a shift's
+ * drawer counts only its branch's sales (a sale is at the branch of its lines). Cash expenses keep no branch: until
+ * the drawer / wallet study is decided (#168), a branch's drawer pays the cash expenses its own cashier records
+ * (the one who opened it). A count from before (no branch, 0) belongs to every branch, as it did. A one-branch shop
+ * works exactly as before.
  */
 final class Cashup_store
 {
     /** reports/Summary_payments with sale_type 'complete': POS, invoice and return sales, completed */
     private const SALE_TYPES = [0, 1, 4];
+    /** the payment type GCash is saved as (the register's payment options, cashgcash) */
+    public const GCASH = 'GCash';
 
     /** @var array<int, ?array> the shift rows read so far, by cash count */
     private array $shifts = [];
+
+    /** how many branches the shop has (not archived), read once */
+    private ?int $branches = null;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -78,9 +92,10 @@ final class Cashup_store
         $open = (int) $cashup['open_amount_cash'];
         $transfer = (int) $cashup['transfer_amount_cash'];
         $from = (string) $cashup['open_date'];
-        $payments = $this->payments($from, $now, $date_and_time);
+        $branch = $this->branch($cashup);
+        $payments = $this->payments($from, $now, $date_and_time, null, $branch);
         $cash_sales = $payments[\Radiance\Pos\Payment::CASH] ?? 0;
-        $cash_expenses = $this->cash_expenses($from, $now, $date_and_time);
+        $cash_expenses = $this->cash_expenses($from, $now, $date_and_time, $branch > 0 ? (int) $cashup['open_employee_id'] : null);
         $cash = $open + $transfer + $cash_sales - $cash_expenses;
         $due = $payments[\Radiance\Pos\Payment::DUE] ?? 0;
         $card = ($payments['Debit Card'] ?? 0) + ($payments['Credit Card'] ?? 0);
@@ -106,17 +121,20 @@ final class Cashup_store
      * sales - refunds is closing()'s cash_sales); the other payments are every other type as recorded (cards, GCash,
      * gift cards as one line, Withholding Tax, Due, ...), never in the drawer. $counted: the cash counted (Closed
      * Cash), null while not counted; short_over = counted - expected (below 0 short, above 0 over), null then too.
+     * GCash (#166): the shift's GCash payments (gcash_expected, refunds taken off) against what the cashier read from
+     * the GCash app ($gcash: null while not typed; gcash_short_over the same way)
      * @param array{open_date: string, open_amount_cash: int|string, transfer_amount_cash: int|string} $cashup
-     * @return array{opening: int, transfer: int, cash_sales: int, cash_refunds: int, cash_expenses: int, expected: int, counted: ?int, short_over: ?int, other: array<string, int>}
+     * @return array{opening: int, transfer: int, cash_sales: int, cash_refunds: int, cash_expenses: int, expected: int, counted: ?int, short_over: ?int, other: array<string, int>, gcash_expected: int, gcash_counted: ?int, gcash_short_over: ?int}
      */
-    public function reconcile(array $cashup, string $to, bool $date_and_time, ?int $counted): array
+    public function reconcile(array $cashup, string $to, bool $date_and_time, ?int $counted, ?int $gcash = null): array
     {
         $closing = $this->closing($cashup, $to, $date_and_time);
         $date_and_time = $this->moments($cashup, $date_and_time);
         $from = (string) $cashup['open_date'];
-        $returns = $this->payments($from, $to, $date_and_time, [4])[\Radiance\Pos\Payment::CASH] ?? 0;
+        $branch = $this->branch($cashup);
+        $returns = $this->payments($from, $to, $date_and_time, [4], $branch)[\Radiance\Pos\Payment::CASH] ?? 0;
         $other = [];
-        foreach ($this->payments($from, $to, $date_and_time) as $type => $amount) {
+        foreach ($this->payments($from, $to, $date_and_time, null, $branch) as $type => $amount) {
             if ($type === \Radiance\Pos\Payment::CASH) {
                 continue;
             }
@@ -135,21 +153,34 @@ final class Cashup_store
             'counted' => $counted,
             'short_over' => $counted === null ? null : $counted - $closing['closed_amount_cash'],
             'other' => $other,
+            'gcash_expected' => $other[self::GCASH] ?? 0,
+            'gcash_counted' => $gcash,
+            'gcash_short_over' => $gcash === null ? null : $gcash - ($other[self::GCASH] ?? 0),
         ];
+    }
+
+    /** The GCash a closed shift's cashier read from the app (#166), null when it was not asked */
+    public function gcash_counted(int $cashup_id): ?int
+    {
+        $value = $this->shift($cashup_id)['gcash_counted'] ?? null;
+
+        return $value === null ? null : (int) $value;
     }
 
     /**
      * The cash count open now (not deleted, not closed: still_open()), the latest; the shop's when $person_id is null
-     * (the shift in progress, #110: one at a time), else only one $person_id opened. The register asks for the opening
-     * cash while the shop has none open (#94, #110).
+     * (the shift in progress, #110: one at a time), else only one $person_id opened; at $location's drawer only (#165,
+     * a shop with two branches or more; null: any). The register asks for the opening cash while its branch has none
+     * open (#94, #110).
      */
-    public function open_count(?int $person_id = null): ?array
+    public function open_count(?int $person_id = null, ?int $location = null): ?array
     {
+        $params = $person_id !== null ? ['person' => $person_id] : [];
         $rows = $this->db->select(
             'SELECT c.*, o.first_name AS open_first_name, o.last_name AS open_last_name FROM {cash_up} c LEFT JOIN {people} o ON o.person_id = c.open_employee_id
              WHERE c.deleted = 0' . ($person_id !== null ? ' AND c.open_employee_id = :person' : '') . ' AND c.closed_amount_cash = 0 AND c.closed_amount_due = 0
-             AND c.closed_amount_card = 0 AND c.closed_amount_check = 0 ORDER BY c.open_date DESC, c.cashup_id DESC LIMIT 50',
-            $person_id !== null ? ['person' => $person_id] : []
+             AND c.closed_amount_card = 0 AND c.closed_amount_check = 0' . $this->at_branch('c', $location, $params) . ' ORDER BY c.open_date DESC, c.cashup_id DESC LIMIT 50',
+            $params
         );
         foreach ($rows as $row) {
             if ($this->still_open($row)) {
@@ -164,20 +195,21 @@ final class Cashup_store
      * The shift's opening (#94 the register's card, #110 Cash count's "I-verify ang opening cash"): a cash count opened
      * now by $person_id with $amount as its Open Cash, the row the Cash count screen saves for a new one (opened and
      * "closed" now by them, every other amount 0.00, Total = - Open Cash, no notes, no description), and its shift row.
-     * In one transaction that looks first: while the shop has a cash count open (a second tap, another tab, another
-     * cashier) that one is kept and nothing is added.
+     * In one transaction that looks first: while the drawer has a cash count open (a second tap, another tab, another
+     * cashier) that one is kept and nothing is added. $location: the branch whose drawer it is (#165: the register's
+     * branch; kept with the shift, 0 when not known); with two branches or more each has its own.
      * @param string $now 'Y-m-d H:i:s', the shop's time
      * @return int the cash count's id
      */
-    public function open_for(int $person_id, int $amount, string $now): int
+    public function open_for(int $person_id, int $amount, string $now, ?int $location = null): int
     {
-        return $this->db->transaction(function (object $db) use ($person_id, $amount, $now): int {
-            $open = $this->open_count();
+        return $this->db->transaction(function (object $db) use ($person_id, $amount, $now, $location): int {
+            $open = $this->open_count(null, $location);
             if ($open !== null) {
                 return (int) $open['cashup_id'];
             }
             $id = $db->insert('cash_up', self::opening_row($person_id, $amount, $now));
-            $db->insert('rpos_cash_shifts', ['cashup_id' => $id, 'opened_at' => $now, 'closed_at' => '', 'closed_by' => 0]);
+            $db->insert('rpos_cash_shifts', ['cashup_id' => $id, 'opened_at' => $now, 'closed_at' => '', 'closed_by' => 0, 'location_id' => max(0, (int) $location)]);
             unset($this->shifts[$id]);
             \Radiance\Activity::log($db, 'cashup.opened', 'cash_up', $id, \Radiance\Money::format($amount), null, ['open_amount_cash' => $amount], $person_id);
 
@@ -191,11 +223,12 @@ final class Cashup_store
      * window), Total worked out, the remark (when given) as Description with Notes ticked, the shift closed. In one
      * transaction, only while the count is still open.
      * @param array<int, int> $pieces denomination in centavos => how many ([] when the total was typed)
+     * @param int|null $gcash the GCash received as read from the GCash app (#166), null when it was not asked
      * @return array{ok: bool, error: ?string, shift: int}
      */
-    public function close_shift(int $cashup_id, int $person_id, int $counted, array $pieces, string $remark, string $now, bool $date_and_time): array
+    public function close_shift(int $cashup_id, int $person_id, int $counted, array $pieces, string $remark, string $now, bool $date_and_time, ?int $gcash = null): array
     {
-        return $this->db->transaction(function (object $db) use ($cashup_id, $person_id, $counted, $pieces, $remark, $now, $date_and_time): array {
+        return $this->db->transaction(function (object $db) use ($cashup_id, $person_id, $counted, $pieces, $remark, $now, $date_and_time, $gcash): array {
             $cashup = $this->cashup($cashup_id);
             if ($cashup === null || (int) $cashup['deleted'] !== 0) {
                 return ['ok' => false, 'error' => 'cashups_no_cashups_to_display', 'shift' => 0];
@@ -224,7 +257,7 @@ final class Cashup_store
             [$was, $now_is] = \Radiance\Activity::changed($cashup, $row, array_keys($row));
             \Radiance\Activity::log($db, 'cashup.closed', 'cash_up', $cashup_id, 'Shift ' . $shift . ' · ' . \Radiance\Money::format($counted), $was, $now_is, $person_id);
             if ($this->shift($cashup_id) !== null) {
-                $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by WHERE cashup_id = :id', ['at' => $now, 'by' => $person_id, 'id' => $cashup_id]);
+                $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by, gcash_counted = :gcash WHERE cashup_id = :id', ['at' => $now, 'by' => $person_id, 'gcash' => $gcash, 'id' => $cashup_id]);
                 unset($this->shifts[$cashup_id]);
             }
             $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $cashup_id]);
@@ -248,15 +281,16 @@ final class Cashup_store
      * @param string $day 'Y-m-d'
      * @return list<array<string, mixed>>
      */
-    public function day_shifts(string $day): array
+    public function day_shifts(string $day, ?int $location = null): array
     {
+        $params = ['from' => $day . ' 00:00:00', 'to' => (new DateTimeImmutable($day))->modify('+1 day')->format('Y-m-d') . ' 00:00:00'];
         $rows = $this->db->select(
             'SELECT c.*, o.first_name AS open_first_name, o.last_name AS open_last_name, x.first_name AS close_first_name, x.last_name AS close_last_name
              FROM {cash_up} c
              LEFT JOIN {people} o ON o.person_id = c.open_employee_id
              LEFT JOIN {people} x ON x.person_id = c.close_employee_id
-             WHERE c.deleted = 0 AND c.open_date >= :from AND c.open_date < :to ORDER BY c.open_date, c.cashup_id',
-            ['from' => $day . ' 00:00:00', 'to' => (new DateTimeImmutable($day))->modify('+1 day')->format('Y-m-d') . ' 00:00:00']
+             WHERE c.deleted = 0 AND c.open_date >= :from AND c.open_date < :to' . $this->at_branch('c', $location, $params) . ' ORDER BY c.open_date, c.cashup_id',
+            $params
         );
         foreach ($rows as $i => &$row) {
             $row['shift'] = $i + 1;
@@ -267,10 +301,14 @@ final class Cashup_store
         return $rows;
     }
 
-    /** A cash count's shift number: its place among its day's cash counts (not deleted), by when they were opened */
+    /**
+     * A cash count's shift number: its place among its day's cash counts (not deleted), by when they were opened; with
+     * two branches or more, among its own branch's (#165)
+     */
     public function shift_number(array $cashup): int
     {
-        foreach ($this->day_shifts(substr((string) $cashup['open_date'], 0, 10)) as $row) {
+        $branch = $this->branch($cashup);
+        foreach ($this->day_shifts(substr((string) $cashup['open_date'], 0, 10), $branch > 0 ? $branch : null) as $row) {
             if ((int) $row['cashup_id'] === (int) $cashup['cashup_id']) {
                 return (int) $row['shift'];
             }
@@ -303,6 +341,33 @@ final class Cashup_store
         }
 
         return $this->shifts[$cashup_id];
+    }
+
+    /** Whether each branch has its own drawer (#165): the shop has two branches or more, archived ones not counted */
+    public function per_branch(): bool
+    {
+        return ($this->branches ??= (int) $this->db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0')) > 1;
+    }
+
+    /** The branch whose drawer a cash count is (#165): its shift's, 0 for the shop's (one branch, or a count from before) */
+    public function branch(array $cashup): int
+    {
+        if (!$this->per_branch() || !isset($cashup['cashup_id'])) {
+            return 0;
+        }
+
+        return (int) ($this->shift((int) $cashup['cashup_id'])['location_id'] ?? 0);
+    }
+
+    /** SQL: only the cash counts of $location's drawer (#165): its own and the shop's (0); '' for any */
+    private function at_branch(string $alias, ?int $location, array &$params): string
+    {
+        if ($location === null || $location <= 0 || !$this->per_branch()) {
+            return '';
+        }
+        $params['branch'] = $location;
+
+        return " AND COALESCE((SELECT s.location_id FROM {rpos_cash_shifts} s WHERE s.cashup_id = $alias.cashup_id), 0) IN (0, :branch)";
     }
 
     /** closing()'s range: a shift's own moments (#110), else the shop's setting (whole days unless date and time) */
@@ -381,9 +446,14 @@ final class Cashup_store
      * @param list<int>|null $sale_types
      * @return array<string, int> payment type => centavos
      */
-    public function payments(string $from, string $to, bool $date_and_time, ?array $sale_types = null): array
+    public function payments(string $from, string $to, bool $date_and_time, ?array $sale_types = null, int $branch = 0): array
     {
         [$range, $params] = self::range('s.sale_time', $from, $to, $date_and_time);
+        // a branch's drawer (#165): the sales rung at that branch (the location of their lines)
+        if ($branch > 0) {
+            $range .= ' AND EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.item_location = :branch)';
+            $params['branch'] = $branch;
+        }
         $types = array_map('intval', $sale_types !== null ? array_values(array_intersect($sale_types, self::SALE_TYPES)) : self::SALE_TYPES);
         if ($types === []) {
             return [];
@@ -406,9 +476,14 @@ final class Cashup_store
     }
 
     /** Expense::get_payments_summary(only_cash, not deleted): the amounts of the expenses whose type contains "Cash" */
-    public function cash_expenses(string $from, string $to, bool $date_and_time): int
+    public function cash_expenses(string $from, string $to, bool $date_and_time, ?int $employee_id = null): int
     {
         [$range, $params] = self::range('e.date', $from, $to, $date_and_time);
+        // a branch's drawer (#165): only the cash expenses its own cashier recorded (expenses keep no branch; #168)
+        if ($employee_id !== null) {
+            $range .= ' AND e.employee_id = :employee';
+            $params['employee'] = $employee_id;
+        }
 
         return (int) $this->db->value(
             "SELECT COALESCE(SUM(e.amount), 0) FROM {expenses} e WHERE e.deleted = 0 AND e.payment_type LIKE :cash ESCAPE '!' AND " . $range,
