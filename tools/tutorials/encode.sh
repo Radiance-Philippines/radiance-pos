@@ -56,9 +56,16 @@ PY
 		mix+="[v$n]"
 	done
 	if [ "$n" -gt 0 ]; then
+		# the voice padded to the clip's length exactly, and the output that long: ffmpeg 8's -shortest with an endless
+		# apad failed at random ("No space left on device", error -28) with the disk nowhere near full
+		if [ -n "$until" ]; then
+			dur=$(awk -v a="$until" -v b="${lead:-0}" 'BEGIN { printf "%.3f", a - b }')
+		else
+			dur=$(awk -v a="$("$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$webm")" -v b="${lead:-0}" 'BEGIN { printf "%.3f", a - b }')
+		fi
 		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" "${audio_in[@]}" \
-			-filter_complex "${filters}${mix}amix=inputs=$n:normalize=0:dropout_transition=0,apad,loudnorm=I=-16:TP=-1.5:LRA=11[voice]" \
-			-map 0:v -map "[voice]" -shortest "${codec[@]}" -pix_fmt yuv420p -c:a aac -b:a 64k -ac 1 -ar 24000 \
+			-filter_complex "${filters}${mix}amix=inputs=$n:normalize=0:dropout_transition=0,apad=whole_dur=${dur},loudnorm=I=-16:TP=-1.5:LRA=11[voice]" \
+			-map 0:v -map "[voice]" -t "$dur" "${codec[@]}" -pix_fmt yuv420p -c:a aac -b:a 64k -ac 1 -ar 24000 \
 			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
 	else
 		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" -an "${codec[@]}" -pix_fmt yuv420p \
