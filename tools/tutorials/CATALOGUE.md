@@ -41,10 +41,10 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | item-kits | Item kits: one item made of several, sold together | item_kits | ✅ |
 | attributes | Item attributes: hidden in every shop since #155 (owner: "Hide, keep data"), no tutorial | attributes | — |
 | new-supplier | A new supplier with its BIR details: TIN, VAT, the ATC for the 2307 | suppliers | ✅ |
-| return-to-supplier | Return goods to the supplier (Receivings > Return) | receivings | |
-| receive-order | Receive a supplier order: the order's lines filled in | receivings | |
-| receiving-fix | Reprint, change or delete a receiving | reports_receivings | |
-| acknowledge | A stock or price update notice: read it and Acknowledge | notices | |
+| return-to-supplier | Return goods to the supplier (Receivings > Return) | receivings | ✅ |
+| receive-order | Receive a supplier order: the order's lines filled in | receivings | ✅ |
+| receiving-fix | Reprint, change or delete a receiving | reports_receivings | ✅ |
+| acknowledge | A stock or price update notice: read it and Acknowledge | notices | ✅ |
 
 ## Customers
 | id | The task | Needs | |

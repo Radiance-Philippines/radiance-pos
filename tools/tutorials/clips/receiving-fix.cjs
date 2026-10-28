@@ -1,0 +1,27 @@
+// Itama ang isang receiving: Detailed Receivings > its Edit, the DR number or the note changed, its receipt again
+// (#146; Taglish or English; reports_receivings). The items and their stock stay as received.
+module.exports = {
+    lead: { tl: 'Itama ang DR number o tala ng isang receiving, at i-print ulit ang resibo nito.', en: "Correct a receiving's DR number or note, and print its receipt again." },
+    async run(t) {
+        const l = t.l;
+        await t.go('reports/detailed_receivings');
+        await t.page.waitForSelector('a.modal-dlg[hx-get*="receivings/edit/"]', { timeout: 15000 });
+        await t.wait(800);
+        await t.title(l('Itama ang receiving', 'Correcting a receiving'), l('Mga report · Detalyadong receiving', 'Reports · Detailed Receivings'));
+        await t.say(l('Sa <b>Detalyadong receiving</b>, nakalista ang bawat receiving at ang mga item nito.', 'In <b>Detailed Receivings</b>, every receiving is listed with its items.'), 'info', { side: 'right', ms: 1800 });
+        await t.say(l('Pindutin ang <b>Edit</b> ng receiving na itatama.', 'Press <b>Edit</b> on the receiving to correct.'), 'info', { side: 'right' });
+        await t.click(t.page.locator('a.modal-dlg[hx-get*="receivings/edit/"]').first(), { after: 0 });
+        await t.page.waitForSelector('#rpos-dialog #recv_edit_reference', { timeout: 10000 });
+        await t.wait(900);
+        await t.say(l('Ang <b>RECV</b> na numero ay nagbubukas ng resibo nito para i-print ulit.', "The <b>RECV</b> number opens its receipt to print again."), 'info', { side: 'left', ms: 1700 });
+        await t.point('#rpos-dialog #receipt_number', { ms: 1300 });
+        await t.unbox();
+        await t.say(l('Itama ang <b>DR number</b> o ang <b>tala</b>. Hindi nagbabago ang mga item at ang stock.', 'Correct the <b>DR number</b> or the <b>note</b>. The items and the stock stay as received.'), 'info', { side: 'left', ms: 2000 });
+        const ref = t.page.locator('#rpos-dialog #recv_edit_reference');
+        await ref.fill('');
+        await t.type('#rpos-dialog #recv_edit_reference', 'DR-' + String(Date.now()).slice(-5), { delay: 100, after: 500 });
+        await t.say(l('Pindutin ang <b>I-submit</b>. Nakatala sa activity log ang pagbabago.', 'Press <b>Submit</b>. The change is in the activity log.'), 'success', { side: 'left', ms: 1700 });
+        await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 1800 });
+        await t.end(l('Naitama ang receiving!', 'The receiving is corrected!'));
+    },
+};
