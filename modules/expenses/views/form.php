@@ -15,6 +15,7 @@
  * @var string $currency_symbol
  * @var bool $currency_after
  * @var string $date_format
+ * @var array{schedule_id: int, due_date: string}|null $due a due recurring expense being recorded (#167)
  */
 $rpos_action = rpos_url('expenses/save/' . ($expense_id ?? -1));
 $rpos_err = static fn (string $field): string => isset($errors[$field]) ? ' has-error' : '';
@@ -43,6 +44,10 @@ $rpos_has_supplier = (string) ($values['supplier_id'] ?? '') !== '';
     hx-post="<?= rpos_e($rpos_action) ?>" hx-target="#expenses_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
+    <?php if (!empty($due)) : ?>
+        <input type="hidden" name="schedule_id" value="<?= (int) $due['schedule_id'] ?>">
+        <input type="hidden" name="due_date" value="<?= rpos_e((string) $due['due_date']) ?>">
+    <?php endif; ?>
     <fieldset id="item_basic_info">
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
             <label for="expenses_info" class="tw-form-label tw-col-3"><?= rpos_t('expenses_info') ?></label>

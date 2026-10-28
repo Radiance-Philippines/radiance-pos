@@ -83,6 +83,13 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
                 <?php echo $rpos_line('&minus; ' . rpos_t('rpos_cashups_cash_expenses'), $money($figures['cash_expenses'])); ?>
                 <?php echo $rpos_line('= ' . rpos_t('rpos_cashups_expected'), $money($figures['expected']), 'rpos-cashup-slip-strong'); ?>
                 <?php echo $rpos_line(rpos_t('rpos_cashups_counted'), $figures['counted'] === null ? '—' : $money($figures['counted']), 'rpos-cashup-slip-strong'); ?>
+                <?php if (($figures['gcash_counted'] ?? null) !== null) : ?>
+                    <?php /* GCash as the cashier read it from the GCash app (#166) */ ?>
+                    <?php echo $rpos_line(rpos_t('rpos_cashups_gcash_expected'), $money((int) $figures['gcash_expected'])); ?>
+                    <?php echo $rpos_line(rpos_t('rpos_cashups_gcash_counted'), $money((int) $figures['gcash_counted'])); ?>
+                    <?php $rpos_gso = (int) $figures['gcash_short_over']; ?>
+                    <?php echo $rpos_line(rpos_t('rpos_cashups_gcash'), $rpos_gso === 0 ? rpos_t('rpos_cashups_badge_even') : (($rpos_gso < 0 ? rpos_t('rpos_cashups_badge_short') : rpos_t('rpos_cashups_badge_over')) . ' ' . $money(abs($rpos_gso))), 'rpos-cashup-slip-strong'); ?>
+                <?php endif; ?>
             </tbody>
         </table>
         <p class="rpos-cashup-slip-verdict rpos-cashup-slip-<?php echo $rpos_state; ?>">

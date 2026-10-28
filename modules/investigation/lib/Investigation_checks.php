@@ -1,4 +1,6 @@
 <?php
+require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_store.php';
+
 /**
  * The Investigation page's checks (#131; owner, 2026-10-27: "add a nav for RCA / Investigation. this check suspicious
  * activities of cashiers and suspicious sales. like bigger base price than selling price??? single day continues
@@ -623,14 +625,24 @@ final class Investigation_checks
         if (!$this->has_table('rpos_cash_counts')) {
             return ['rows' => [], 'people' => []];
         }
+        // what the drawer should have held is worked out as Cash count does it (Cashup_store::closing: the shift's own
+        // times and branch, #110 / #165); the cash counted is the count by bill and coin, else the closed cash typed.
+        // (It compared the count with closed_amount_cash, which a shift's closing sets to the count itself: every
+        // shift looked exact; found seeding the demo, #164.)
+        $store = new Cashup_store($this->db);
+        $with_time = \Radiance\AppConfig::enabled('date_or_time_format');
         $shifts = $this->db->select(
-            'SELECT c.cashup_id, c.open_date, c.close_date, c.open_employee_id, cc.employee_id, c.closed_amount_cash AS expected, cc.counted, cc.counted - c.closed_amount_cash AS diff, c.description'
-            . ' FROM {cash_up} c JOIN {rpos_cash_counts} cc ON cc.cashup_id = c.cashup_id WHERE c.deleted = 0 AND c.close_date >= :from AND c.close_date < :to' . $this->by('cc.employee_id') . ' ORDER BY c.close_date',
+            'SELECT c.*, COALESCE(cc.employee_id, c.close_employee_id) AS employee_id, COALESCE(cc.counted, c.closed_amount_cash) AS counted'
+            . ' FROM {cash_up} c LEFT JOIN {rpos_cash_counts} cc ON cc.cashup_id = c.cashup_id WHERE c.deleted = 0 AND c.close_date >= :from AND c.close_date < :to'
+            . ' AND (cc.cashup_id IS NOT NULL OR EXISTS (SELECT 1 FROM {rpos_cash_shifts} s WHERE s.cashup_id = c.cashup_id AND s.closed_at <> \'\'))'
+            . $this->by('COALESCE(cc.employee_id, c.close_employee_id)') . ' ORDER BY c.close_date',
             ['from' => $this->from, 'to' => $this->to] + ($this->person !== null ? ['person' => $this->person] : [])
         );
         $people = [];
         $rows = [];
         foreach ($shifts as $shift) {
+            $shift['expected'] = (int) $store->closing($shift, (string) $shift['close_date'], $with_time)['closed_amount_cash'];
+            $shift['diff'] = (int) $shift['counted'] - $shift['expected'];
             $who = (int) $shift['employee_id'];
             $diff = (int) $shift['diff'];
             $p = $people[$who] ?? ['person_id' => $who, 'who' => $this->name($who), 'shifts' => 0, 'short' => 0, 'over' => 0, 'exact' => 0, 'net' => 0, 'run' => 0, 'longest_run' => 0];

@@ -335,7 +335,7 @@
     // ---------------------------------------------------------------- a shift's closing (#110)
     // As the total or the count by bill and coin is typed: the figures (what the drawer should hold, SHORT / OVER) come
     // back from the server (cashups/closing_figures), the count's lines and sum with them; while a count by bill and
-    // coin is typed the total is its sum (read-only); the remark shows only while the drawer is short or over.
+    // coin is typed the total is its sum (read-only); the remark shows only while the drawer (or GCash, #166) is short or over.
     var closeTimer = null;
     var closeSeq = 0;
     var reclose = function (form) {
@@ -389,7 +389,7 @@
     };
     document.addEventListener('input', function (event) {
         var input = event.target;
-        if (!input.matches || !input.matches('[data-rpos-cashup-total], [data-rpos-cashup-denomination]')) { return; }
+        if (!input.matches || !input.matches('[data-rpos-cashup-total], [data-rpos-cashup-denomination], [data-rpos-cashup-gcash]')) { return; }
         var form = input.closest('form[data-rpos-cashup-close]');
         if (form) { reclose(form); }
     });

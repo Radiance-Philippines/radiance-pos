@@ -96,5 +96,7 @@ $lang["rpos_home_check_special_discounts"] = "Suriin kung aling kategorya ang sa
 $lang["rpos_home_check_special_discounts_go"] = "Buksan ang Special discounts";
 $lang["rpos_home_check_expense_category"] = "Wala pang kategorya ng gastos: kailangan ito ng bawat gastos.";
 $lang["rpos_home_check_expense_category_go"] = "Magdagdag ng kategorya";
+$lang["rpos_home_check_expenses_due"] = "May mga paulit-ulit na gastos na dapat bayaran: i-record ang bawat isa sa totoong halaga, o laktawan.";
+$lang["rpos_home_check_expenses_due_go"] = "Buksan ang Mga gastos";
 $lang["rpos_home_check_no_branch"] = "Mga taong may pahintulot magbenta pero walang branch: %1. Hindi magbubukas ang Kahera para sa kanila.";
 $lang["rpos_home_check_no_branch_go"] = "Buksan ang Mga tauhan";

@@ -55,6 +55,19 @@ $rpos_off = $parts !== null && in_array($parts['state'], ['short', 'over'], true
         require __DIR__ . '/denominations.php';
         ?>
 
+        <?php if (!empty($parts['gcash_asked'])) : ?>
+            <?php /* GCash as read from the GCash app (#166): checked like the drawer */ ?>
+            <label for="gcash_counted" class="rpos-cashup-amount-label"><?php echo rpos_t('rpos_cashups_gcash_counted'); ?></label>
+            <p class="rpos-cashup-counted-note"><?php echo rpos_t('rpos_cashups_gcash_help'); ?></p>
+            <div class="rpos-cashup-amount-field<?php echo isset($errors['gcash_counted']) ? ' has-error' : ''; ?>">
+                <?php echo $currency_after ? '' : $rpos_addon; ?>
+                <input type="text" name="gcash_counted" id="gcash_counted" value="<?php echo rpos_e((string) ($parts['gcash_text'] ?? '')); ?>" class="tw-input rpos-cashup-amount-input"
+                       inputmode="decimal" enterkeyhint="done" autocomplete="off" placeholder="0.00" data-rpos-cashup-gcash>
+                <?php echo $currency_after ? $rpos_addon : ''; ?>
+            </div>
+            <?php echo $rpos_error('gcash_counted'); ?>
+        <?php endif; ?>
+
         <div class="rpos-cashup-reconcile rpos-cashup-reconcile-shift">
             <h4 class="rpos-cashup-reconcile-title"><?php echo rpos_t('rpos_cashups_reconcile_title'); ?></h4>
             <?php echo $parts['figures_html']; ?>

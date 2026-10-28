@@ -96,5 +96,7 @@ $lang["rpos_home_check_special_discounts"] = "Check which categories the SC, PWD
 $lang["rpos_home_check_special_discounts_go"] = "Open Special discounts";
 $lang["rpos_home_check_expense_category"] = "There is no expense category yet: an expense needs one.";
 $lang["rpos_home_check_expense_category_go"] = "Add a category";
+$lang["rpos_home_check_expenses_due"] = "Recurring expenses are due: record each with the real amount, or skip it.";
+$lang["rpos_home_check_expenses_due_go"] = "Open Expenses";
 $lang["rpos_home_check_no_branch"] = "People who may sell but have no branch: %1. The register won't open for them.";
 $lang["rpos_home_check_no_branch_go"] = "Open Employees";

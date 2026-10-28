@@ -55,6 +55,7 @@
 #ospos .rpos-cashup-short .rpos-cashup-badge { background: var(--r-danger); }
 #ospos .rpos-cashup-over .rpos-cashup-badge { background: var(--r-warning-dark); }
 #ospos .rpos-cashup-even .rpos-cashup-badge { background: var(--r-success); }
+#ospos .rpos-cashup-gcash { margin: 14px 0 0; padding: 12px 0 0; border-top: 1px dashed var(--r-line); }
 #ospos .rpos-cashup-other { margin: 12px 0 0; }
 #ospos .rpos-cashup-other-title { margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-cashup-other-none { margin: 0; font-size: 13px; color: var(--r-muted); }
@@ -137,6 +138,9 @@
 #ospos .rpos-cashup-today { margin: 0 0 18px; padding: 18px 20px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); }
 #ospos .rpos-cashup-today-title { margin: 0 0 2px; font-size: 20px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-cashup-today-help { margin: 0 0 14px; font-size: 14px; color: var(--r-muted); }
+#ospos .rpos-cashup-branch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 14px; font-size: 14px; color: var(--r-muted); }
+#ospos .rpos-cashup-branch label { margin: 0; font-weight: 600; }
+#ospos .rpos-cashup-branch select { width: auto; min-width: 180px; border-radius: 999px; }
 #ospos .rpos-cashup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
 #ospos .rpos-cashup-big { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 320px; max-width: 520px; min-height: 60px; padding: 12px 22px;
     font-size: 18px; font-weight: 700; line-height: 1.25; white-space: normal; text-align: left; color: #fff; border: 0; border-radius: var(--r-radius); box-shadow: var(--r-shadow-md); }
@@ -195,3 +199,26 @@
     #ospos .rpos-cashup-amount-field .rpos-cashup-amount-input { font-size: max(24px, 1em); }
     #ospos .rpos-cashup-remark textarea { font-size: max(16px, 1em); }
 }
+
+/* recurring expenses (#167): the "Expenses due" card above the list, the recurring ones under it, the days grid */
+#ospos .rpos-expense-due, #ospos .rpos-expense-recurring { margin: 0 0 16px; padding: 14px 16px; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 16px); }
+#ospos .rpos-expense-due { border-color: var(--r-warning-line, #fde68a); background: var(--r-warning-wash, #fffbeb); }
+#ospos .rpos-expense-recurring { margin-top: 16px; }
+#ospos .rpos-expense-due-title { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-expense-due-help { margin: 0 0 10px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-expense-due-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-expense-due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 10px; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line-soft, #f1f5f9); border-radius: var(--r-radius-sm, 10px); }
+#ospos .rpos-expense-due-row.is-late { border-color: var(--r-warning-line, #fde68a); }
+#ospos .rpos-expense-due-row.is-off { opacity: .6; }
+#ospos .rpos-expense-due-what { display: flex; flex: 1 1 220px; flex-direction: column; min-width: 0; }
+#ospos .rpos-expense-due-what small { color: var(--r-muted); font-size: 12px; }
+#ospos .rpos-expense-due-amount { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#ospos .rpos-expense-due-actions { display: flex; gap: 6px; }
+#ospos .rpos-expense-days { display: grid; grid-template-columns: repeat(7, minmax(38px, 1fr)); gap: 4px; }
+#ospos .rpos-expense-day { position: relative; display: block; margin: 0; font-weight: 500; cursor: pointer; }
+#ospos .rpos-expense-day.is-last { grid-column: span 3; }
+#ospos .rpos-expense-day input { position: absolute; opacity: 0; pointer-events: none; }
+#ospos .rpos-expense-day span { display: flex; align-items: center; justify-content: center; min-height: 34px; border: 1px solid var(--r-line); border-radius: 999px; }
+/* sibling selectors, not :has(): the shops' Chromium 99 */
+#ospos .rpos-expense-day input:checked + span { color: #fff; background: var(--r-primary, #d97706); border-color: transparent; }
+#ospos .rpos-expense-day input:focus-visible + span { outline: 2px solid var(--r-primary, #d97706); outline-offset: 2px; }

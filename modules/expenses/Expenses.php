@@ -3,6 +3,7 @@ require_once __DIR__ . '/lib/Office_screen.php';
 require_once __DIR__ . '/lib/Expenses_list.php';
 require_once __DIR__ . '/lib/Expense_rules.php';
 require_once __DIR__ . '/lib/Expense_store.php';
+require_once __DIR__ . '/lib/Expense_schedules.php';
 
 /**
  * Expenses (RadOSPOS controllers/Expenses.php, models/Expense.php, views/expenses/*, tabular_helper
@@ -17,6 +18,12 @@ require_once __DIR__ . '/lib/Expense_store.php';
  *   POST expenses/delete             delete the ticked expenses (ids[])
  *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (suppliers/suggest in RadOSPOS: with the
  *                                    suppliers grant too, as there)
+ * Recurring expenses as due reminders (#167, lib/Expense_schedules):
+ *   GET  expenses/due                the "Expenses due" card again (HTMX)
+ *   GET  expenses/view?schedule=&due=   a new expense filled in from a due recurring expense; saved, the day is done
+ *   POST expenses/skip_due           a due day let go (schedule_id, due_date)
+ *   GET  expenses/recurring          the recurring expenses again (HTMX)
+ *   GET  expenses/recurring_form/{id}, POST expenses/recurring_save/{id}, POST expenses/recurring_stop/{id}
  *
  * modules/expenses/lib also holds what the four office screens share (Office_screen, Office_rules).
  */
@@ -40,9 +47,23 @@ class Expenses extends Office_screen
         }
         $this->open();
         $id = $this->segment_id();
-        echo $this->form($id !== null ? $this->store()->expense($id) : null, null, []);
+        $due = $id === null ? $this->due_from($_GET) : null;
+        echo $this->form($id !== null ? $this->store()->expense($id) : null, null, [], $due);
 
         return null;
+    }
+
+    /** A due day of a recurring expense, from ?schedule=&due= (or the posted schedule_id, due_date): [schedule, day] or null */
+    private function due_from(array $source): ?array
+    {
+        $id = (int) ($source['schedule'] ?? $source['schedule_id'] ?? 0);
+        $day = is_string($source['due'] ?? $source['due_date'] ?? null) ? (string) ($source['due'] ?? $source['due_date']) : '';
+        $schedules = $this->schedules();
+        if ($id <= 0 || !$schedules->is_due($id, $day, date('Y-m-d'))) {
+            return null;
+        }
+
+        return [$schedules->get($id), $day];
     }
 
     public function save(): void
@@ -63,12 +84,18 @@ class Expenses extends Office_screen
             'employee' => fn (int $person_id): ?array => $store->employee($person_id),
         ]);
         if ($parsed['errors'] !== []) {
-            echo $this->form($existing, $_POST, $parsed['errors']);
+            echo $this->form($existing, $_POST, $parsed['errors'], $id === null ? $this->due_from($_POST) : null);
 
             return;
         }
+        // a due recurring expense being recorded (#167): the day is done once it is saved
+        $due = $id === null ? $this->due_from($_POST) : null;
         try {
             $saved = $store->save($id, $parsed['expense']);
+            if ($due !== null) {
+                $this->schedules()->mark((int) $due[0]['schedule_id'], $due[1], $saved, $this->person_id, date('Y-m-d H:i:s'));
+                $this->trigger(['rpos-expense-due' => true]);
+            }
         } catch (Throwable $e) {
             error_log('radiance-pos expenses/save: ' . $e->getMessage());
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('expenses_error_adding_updating')]]);
@@ -123,7 +150,133 @@ class Expenses extends Office_screen
                 'filter_labels' => array_map(static fn (string $key): string => \Radiance\Lang::line($key), Expenses_list::FILTERS),
             ]), $result)),
             'summary_html' => $this->summary($filters, false, $result['total'] > 0),
+            'due_html' => $this->due_html(),
+            'recurring_html' => $this->recurring_html(),
         ];
+    }
+
+    // ------------------------------------------------------------------ recurring expenses (#167)
+
+    /** GET expenses/due: the "Expenses due" card again */
+    public function due(): void
+    {
+        $this->open();
+        echo $this->due_html();
+    }
+
+    /** POST expenses/skip_due: a due day let go (paid some other way, or not this time); nothing is recorded */
+    public function skip_due(): void
+    {
+        $this->open(true);
+        $due = $this->due_from($_POST);
+        if ($due !== null) {
+            $this->schedules()->mark((int) $due[0]['schedule_id'], $due[1], null, $this->person_id, date('Y-m-d H:i:s'));
+            \Radiance\Activity::log($this->db(), 'expense.recurring_skipped', 'rpos_expense_schedules', (int) $due[0]['schedule_id'], (string) $due[0]['description'] . ' · ' . $due[1], null, ['due_date' => $due[1]]);
+            $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_expenses_recurring_skipped', Expense_schedules::expense_description($due[0], $due[1]))]]);
+        }
+        echo $this->due_html();
+    }
+
+    /** GET expenses/recurring: the recurring expenses again */
+    public function recurring(): void
+    {
+        $this->open();
+        echo $this->recurring_html();
+    }
+
+    /** GET expenses/recurring_form/{id}: a recurring expense's form (no id: a new one), into the dialog */
+    public function recurring_form(): void
+    {
+        $this->open();
+        $id = $this->segment_id();
+        echo $this->recurring_form_html($id !== null ? $this->schedules()->get($id) : null, null, []);
+    }
+
+    /** POST expenses/recurring_save/{id} */
+    public function recurring_save(): void
+    {
+        $this->open(true);
+        $id = $this->segment_id();
+        $existing = $id !== null ? $this->schedules()->get($id) : null;
+        $store = $this->store();
+        $parsed = Expense_schedules::parse($_POST, ['category' => fn (int $category_id): ?array => $store->category($category_id), 'payment_options' => $this->payment_options(), 'today' => date('Y-m-d')]);
+        if ($parsed['errors'] !== []) {
+            echo $this->recurring_form_html($existing, $_POST, $parsed['errors']);
+
+            return;
+        }
+        $this->schedules()->save($existing !== null ? (int) $existing['schedule_id'] : null, $parsed['schedule'], $this->person_id, date('Y-m-d H:i:s'));
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_expenses_recurring_saved', $parsed['schedule']['description'])],
+            'rpos-dialog-close' => true,
+            'rpos-expense-due' => true,
+            'rpos-expense-recurring' => true,
+        ]);
+        header('HX-Reswap: none');
+    }
+
+    /** POST expenses/recurring_stop/{id}: stop reminding (the expenses it made stay) */
+    public function recurring_stop(): void
+    {
+        $this->open(true);
+        $id = $this->segment_id();
+        $row = $id !== null ? $this->schedules()->get($id) : null;
+        if ($row !== null && $this->schedules()->stop($id, $this->person_id)) {
+            $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_expenses_recurring_stopped', (string) $row['description'])], 'rpos-expense-due' => true]);
+        }
+        echo $this->recurring_html();
+    }
+
+    private function schedules(): Expense_schedules
+    {
+        return new Expense_schedules($this->db());
+    }
+
+    /** The "Expenses due" card: each due day of a recurring expense, Record (the form filled in) and Skip; '' when none */
+    private function due_html(): string
+    {
+        $due = $this->schedules()->due(date('Y-m-d'));
+
+        return $this->render('due', [
+            'due' => $due,
+            'money' => fn (int $centavos): string => $this->currency($centavos),
+            'day' => static fn (string $ymd): string => Office_rules::show_datetime($ymd . ' 00:00:00', \Radiance\AppConfig::get('dateformat', 'm/d/Y')),
+        ]);
+    }
+
+    /** The recurring expenses, with New, Edit and Stop */
+    private function recurring_html(): string
+    {
+        return $this->render('recurring', [
+            'schedules' => $this->schedules()->all(),
+            'ready' => $this->schedules()->ready(),
+            'money' => fn (int $centavos): string => $this->currency($centavos),
+            'day' => static fn (string $ymd): string => Office_rules::show_datetime($ymd . ' 00:00:00', \Radiance\AppConfig::get('dateformat', 'm/d/Y')),
+        ]);
+    }
+
+    private function recurring_form_html(?array $schedule, ?array $posted, array $errors): string
+    {
+        $days = $posted !== null ? (is_array($posted['day'] ?? null) ? array_values(array_filter($posted['day'], 'is_string')) : [])
+            : ($schedule !== null ? explode(',', (string) $schedule['days']) : ['1']);
+        $values = [
+            'expense_category_id' => $posted !== null ? Office_rules::text($posted, 'expense_category_id') : (string) ($schedule['expense_category_id'] ?? ''),
+            'description' => $posted !== null ? Office_rules::text($posted, 'description') : (string) ($schedule['description'] ?? ''),
+            'amount' => $posted !== null ? Office_rules::text($posted, 'amount') : ((int) ($schedule['amount'] ?? 0) > 0 ? $this->amount_text((int) $schedule['amount']) : ''),
+            'payment_type' => $posted !== null ? Office_rules::text($posted, 'payment_type') : (string) ($schedule['payment_type'] ?? ''),
+            'starts' => $posted !== null ? Office_rules::text($posted, 'starts') : (string) ($schedule['starts'] ?? date('Y-m-d')),
+        ];
+
+        return $this->render('recurring_form', [
+            'schedule_id' => $schedule !== null ? (int) $schedule['schedule_id'] : null,
+            'values' => $values,
+            'days' => array_flip($days),
+            'errors' => $errors,
+            'categories' => $this->store()->categories($schedule !== null ? (int) $schedule['expense_category_id'] : null),
+            'payment_options' => $this->payment_options(),
+            'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
+            'currency_after' => $this->currency_after(),
+        ]);
     }
 
     /** The rows again, with the payments summary under the table (out of band) */
@@ -227,11 +380,18 @@ class Expenses extends Office_screen
      * Expenses::view: the stored expense, or a new one (now, the person signed in); $posted what was sent back when
      * there is something to fix
      */
-    private function form(?array $expense, ?array $posted, array $errors): string
+    private function form(?array $expense, ?array $posted, array $errors, ?array $due = null): string
     {
         $store = $this->store();
         $format = $this->datetime_format();
         $now = date('Y-m-d H:i:s');
+        // a due recurring expense (#167): the new expense filled in from it, dated its due day
+        if ($expense === null && $due !== null) {
+            [$schedule, $day] = $due;
+            $expense = ['date' => $day < date('Y-m-d') ? $day . ' 09:00:00' : $now, 'supplier_id' => null, 'supplier_tax_code' => '', 'amount' => (int) $schedule['amount'], 'tax_amount' => 0,
+                'payment_type' => (string) $schedule['payment_type'], 'expense_category_id' => (int) $schedule['expense_category_id'], 'employee_id' => $this->person_id,
+                'description' => Expense_schedules::expense_description($schedule, $day), 'deleted' => 0, 'expense_id' => null];
+        }
         $values = [
             'date' => Office_rules::show_datetime($expense['date'] ?? $now, $format),
             'supplier_id' => $expense !== null && $expense['supplier_id'] !== null ? (string) (int) $expense['supplier_id'] : '',
@@ -263,7 +423,8 @@ class Expenses extends Office_screen
         }
 
         return $this->render('form', [
-            'expense_id' => $expense !== null ? (int) $expense['expense_id'] : null,
+            'expense_id' => $expense !== null && $expense['expense_id'] !== null ? (int) $expense['expense_id'] : null,
+            'due' => $due !== null ? ['schedule_id' => (int) $due[0]['schedule_id'], 'due_date' => $due[1]] : null,
             'values' => $values,
             'iso' => $iso,
             'errors' => $errors,

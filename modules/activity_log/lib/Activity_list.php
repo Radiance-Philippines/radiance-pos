@@ -88,6 +88,9 @@ final class Activity_list
         // a Notice to Explain made (#132, modules/nte)
         'nte.made' => 'rpos_activity_action_nte_made',
         // a supplier's paper filed or removed (#140, modules/supplier_papers)
+        'expense.recurring' => 'rpos_activity_action_expense_recurring',
+        'expense.recurring_stopped' => 'rpos_activity_action_expense_recurring_stopped',
+        'expense.recurring_skipped' => 'rpos_activity_action_expense_recurring_skipped',
         'papers.added' => 'rpos_activity_action_papers_added',
         'papers.removed' => 'rpos_activity_action_papers_removed',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)

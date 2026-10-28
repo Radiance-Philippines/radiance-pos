@@ -190,8 +190,10 @@ final class InvestigationHttpTest extends TestCase
             'item_unit_price' => 500, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
         // a cash count ₱150.00 short
         $row('cash_up', ['cashup_id' => 7, 'open_date' => '2026-10-14 08:00:00', 'close_date' => '2026-10-14 20:00:00', 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0, 'note' => 0,
-            'closed_amount_cash' => 250000, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => 250000, 'description' => '', 'open_employee_id' => 3, 'close_employee_id' => 3, 'deleted' => 0, 'closed_amount_due' => 0]);
-        $row('rpos_cash_counts', ['cashup_id' => 7, 'denominations' => '{}', 'counted' => 235000, 'employee_id' => 3, 'counted_at' => '2026-10-14 20:00:00']);
+            'closed_amount_cash' => 145000, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => 45000, 'description' => '', 'open_employee_id' => 3, 'close_employee_id' => 3, 'deleted' => 0, 'closed_amount_due' => 0]);
+        // the drawer should hold 1,600.00 (1,000.00 opening cash + the day's 600.00 in cash sales); counted 1,450.00, as a
+        // closing writes it (the count is the closed cash too)
+        $row('rpos_cash_counts', ['cashup_id' => 7, 'denominations' => '{}', 'counted' => 145000, 'employee_id' => 3, 'counted_at' => '2026-10-14 20:00:00']);
         // a sale at 03:00, an hour the shop never sells at
         $ring(4, '2026-10-15 03:10:00', [[1, 1000, 10000, 500, 0]]);
         // a temporary item

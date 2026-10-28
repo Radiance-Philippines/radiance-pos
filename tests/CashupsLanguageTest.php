@@ -17,7 +17,7 @@ final class CashupsLanguageTest extends TestCase
     ];
 
     /** the lines that are the same words in both languages */
-    private const KEPT = ['SHORT', 'OVER', '80 mm', 'A4', 'Cash count', 'Shift %1', '%1 · %2'];
+    private const KEPT = ['SHORT', 'OVER', '80 mm', 'A4', 'Cash count', 'Shift %1', 'Branch: %1', 'GCash', '%1 · %2'];
 
     /** @return list<array{0: string, 1: string}> key, value in file order */
     private static function pairs(string $code): array
