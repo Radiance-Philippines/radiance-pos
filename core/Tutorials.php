@@ -31,6 +31,7 @@ final class Tutorials
         'supplier-order' => ['receivings', ['receivings', 'orders'], 'stock'],
         'receive-order' => ['receivings', ['receivings', 'orders'], 'stock'],
         'return-to-supplier' => ['receivings', ['receivings'], 'stock'],
+        'transfer' => ['receivings', ['receivings'], 'stock'],
         'receiving-fix' => ['reports', ['reports'], 'stock'],
         'update-stock' => ['items', ['items'], 'stock'],
         'new-item' => ['items', ['items'], 'stock'],
@@ -75,8 +76,27 @@ final class Tutorials
     /** The tutorials of the person (their modules), in the catalogue's order, the ones whose video is here */
     public static function for_person(object $db, int $person_id): array
     {
+        // each screen asked once (a list of people asks for every row: Employees' Certified, #162)
+        $has = [];
+        $may = static function (string $module) use ($db, $person_id, &$has): bool {
+            return $module === '' || ($has[$module] ??= Grants::has_module($db, $person_id, $module));
+        };
+
         return array_values(array_filter(array_keys(self::ALL), static fn (string $id): bool => self::video($id) !== null
-            && (self::ALL[$id][0] === '' || Grants::has_module($db, $person_id, self::ALL[$id][0]))));
+            && $may(self::ALL[$id][0]) && self::shop_has($db, $id)));
+    }
+
+    /**
+     * A tutorial about something the shop may not have: moving stock between branches needs two of them, a quote or an
+     * invoice needs them turned on (Settings > Invoice); the others always
+     */
+    private static function shop_has(object $db, string $id): bool
+    {
+        return match ($id) {
+            'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
+            'quote-invoice' => AppConfig::enabled('invoice_enable'),
+            default => true,
+        };
     }
 
     /** The person's tutorials about a page (module) */

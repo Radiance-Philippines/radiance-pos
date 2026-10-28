@@ -155,7 +155,34 @@ class Employees extends Persons
         \Radiance\Lang::load('rpos_nte');
         $nte = ['nte' => ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide', 'value' => static fn (array $r): string => '<a class="rpos-nte-link" href="' . rpos_e(rpos_url('nte/person/' . (int) $r['person_id'])) . '" title="' . rpos_t('rpos_nte_make') . '">' . rpos_t('rpos_nte_short') . '</a>']];
 
-        return $this->define_list($query, $this->people_columns([], $nte), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']));
+        // Certified Radiance (#162): each person's badges, and how far along a role they have not earned yet
+        \Radiance\Lang::load('rpos_cert');
+        $certified = ['certified' => ['title' => \Radiance\Lang::line('rpos_cert_team'), 'value' => static fn (array $r): string => (string) ($r['_cert'] ?? '')]];
+        $prepare = function (array $rows): array {
+            $db = $this->db();
+            $now = date('Y-m-d H:i:s');
+            foreach ($rows as &$r) {
+                $html = '';
+                foreach (array_keys(\Radiance\Certification::roles($db, (int) $r['person_id'])) as $role) {
+                    $status = \Radiance\Certification::status($db, (int) $r['person_id'], $role, $now);
+                    if ($status['certified'] !== null) {
+                        ob_start();
+                        $rpos_badge_role = $role;
+                        $rpos_badge_small = true;
+                        require dirname(__DIR__) . '/certification/views/badge.php';
+                        $html .= (string) ob_get_clean();
+                    } elseif ($status['done'] > 0) {
+                        $html .= '<span class="rpos-cert-progress-chip">' . rpos_e(\Radiance\Lang::line('rpos_cert_role_' . $role)) . ' ' . (int) $status['done'] . '/' . (int) $status['total'] . '</span>';
+                    }
+                }
+                $r['_cert'] = $html === '' ? '' : '<span class="rpos-cert-badges">' . $html . '</span>';
+            }
+            unset($r);
+
+            return $rows;
+        };
+
+        return $this->define_list($query, $this->people_columns([], $certified + $nte), static fn (array $r): string => self::card_parts([$r['first_name'], $r['phone_number']], (int) $r['person_id']), $prepare);
     }
 
     // ------------------------------------------------------------------ the form

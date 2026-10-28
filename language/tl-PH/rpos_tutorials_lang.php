@@ -182,3 +182,6 @@ $lang["rpos_tutorial_receiving_fix_steps"] = "Sa Detalyadong receiving, nakalist
 $lang["rpos_tutorial_return_to_supplier_title"] = "Ibalik sa supplier";
 $lang["rpos_tutorial_return_to_supplier_lead"] = "Ibalik ang paninda sa supplier: bababa ang stock at may resibo ang pagbalik.";
 $lang["rpos_tutorial_return_to_supplier_steps"] = "Sa Receiving, piliin ang Return sa mode.|Piliin ang supplier.|I-type o i-scan ang item na ibabalik, at kung ilan.|Isulat kung bakit: sira, expired, o mali ang dumating.|Pindutin ang Tapusin: bababa ang stock.";
+$lang["rpos_tutorial_transfer_title"] = "Ilipat sa ibang branch";
+$lang["rpos_tutorial_transfer_lead"] = "Ilipat ang stock mula sa isang branch papunta sa isa pa.";
+$lang["rpos_tutorial_transfer_steps"] = "Sa Receiving, piliin ang Requisition sa mode.|Saan manggagaling ang stock, at saan ito pupunta.|I-type o i-scan ang item, at kung ilan ang ililipat.|Pindutin ang Tapusin: bababa ang stock sa una at tataas sa ikalawa.";

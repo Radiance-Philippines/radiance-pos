@@ -33,7 +33,7 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | new-item | A new item with its barcode, cost, price and category | items | ✅ |
 | barcodes | Print barcode labels for items | items | ✅ |
 | stock-card | An item's stock card: every sale, receiving and count (Inventory Count Details) | items | ✅ |
-| transfer | Move stock to another branch (Receivings > Requisition; 2+ branches) | receivings + both branches | |
+| transfer | Move stock to another branch (Receivings > Requisition; 2+ branches) | receivings + both branches | ✅ |
 | supplier-papers | File a supplier's DR with the photo reader, see what was not received | config | ✅ |
 | special-discounts | Which categories get SC/PWD/NAAC/SP; the VAT-exempt medicine notice | items | ✅ |
 | items-import | Items from a CSV file (the template, the import, the errors it lists) | items | ✅ |

@@ -182,3 +182,6 @@ $lang["rpos_tutorial_receiving_fix_steps"] = "In Detailed Receivings, every rece
 $lang["rpos_tutorial_return_to_supplier_title"] = "Return to the supplier";
 $lang["rpos_tutorial_return_to_supplier_lead"] = "Return goods to the supplier: the stock goes down and the return has its receipt.";
 $lang["rpos_tutorial_return_to_supplier_steps"] = "In Receivings, choose Return as the mode.|Choose the supplier.|Type or scan the item going back, and how many.|Write why: damaged, expired, or the wrong item came.|Press Finish: the stock goes down.";
+$lang["rpos_tutorial_transfer_title"] = "Moving stock to another branch";
+$lang["rpos_tutorial_transfer_lead"] = "Move stock from one branch to another.";
+$lang["rpos_tutorial_transfer_steps"] = "In Receivings, choose Requisition as the mode.|Where the stock comes from, and where it goes.|Type or scan the item, and how many move.|Press Finish: the stock goes down at the first and up at the second.";

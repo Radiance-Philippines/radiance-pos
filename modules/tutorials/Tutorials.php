@@ -33,6 +33,7 @@ class Tutorials extends Trongate
             'view_module' => 'tutorials',
             'view_file' => 'page',
             'groups' => $groups,
+            'cert' => \Radiance\Certification::ready($this->db) && \Radiance\Certification::roles($this->db, $this->person_id) !== [],
         ]);
     }
 
