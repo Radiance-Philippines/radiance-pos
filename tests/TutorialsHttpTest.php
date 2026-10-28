@@ -138,7 +138,9 @@ final class TutorialsHttpTest extends TestCase
         [$jar] = self::sign_in('manager', 'manager-password');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
-        $this->assertSame(array_keys(\Radiance\Tutorials::ALL), self::ids($page));
+        // all but what this shop has no screen for (#146): moving stock between branches (one branch), quotes and
+        // invoices (turned off, as a new shop starts)
+        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), ['transfer', 'quote-invoice'])), self::ids($page));
         $this->assertStringContainsString('class="rpos-tutorials-footer"', $page, 'the footer links here');
         [, , $sales] = self::request($jar, 'GET', 'sales');
         $this->assertStringContainsString('data-rpos-tutorials-offer="sales"', $sales);
@@ -181,7 +183,7 @@ final class TutorialsHttpTest extends TestCase
         [$jar] = self::sign_in('carla', 'cashier-password');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
-        $this->assertSame(['benta', 'sc-pwd', 'return', 'suspend', 'void', 'reprint', 'shortcuts', 'sale-note', 'quote-invoice', 'email-receipt', 'remittance', 'chat', 'profile', 'home-cards'], self::ids($page), 'Kahera, their takings, the chat, their profile: no cash count, no stock, no BIR');
+        $this->assertSame(['benta', 'sc-pwd', 'return', 'suspend', 'void', 'reprint', 'shortcuts', 'sale-note', 'email-receipt', 'remittance', 'chat', 'profile', 'home-cards'], self::ids($page), 'Kahera, their takings, the chat, their profile: no cash count, no stock, no BIR');
         $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/benta', '', ['HX-Request: true'])[0]);
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/bir-z', '', ['HX-Request: true'])[0], 'not one of their screens');
         [, , $home] = self::request($jar, 'GET', 'home');
