@@ -47,7 +47,8 @@ const lang = process.env.TUTORIAL_LANG === 'en' ? 'en' : 'tl';
         try {
             await clip.run(t);
         } catch (e) {
-            console.error(name + ': ' + e.message.split('\n')[0]);
+            const where = (e.stack || '').split('\n').find((l) => l.includes('/clips/')) || '';
+            console.error(name + ': ' + e.message.split('\n')[0] + (where ? ' (' + where.trim().replace(/^at /, '').replace(/.*\/clips\//, 'clips/') + ')' : ''));
         }
         const done = await t.close();
         console.log(name + ': ' + done.file + ' (' + done.seconds.toFixed(1) + ' s)');

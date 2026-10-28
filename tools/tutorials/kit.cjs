@@ -162,6 +162,14 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await page.request.post(base + 'sales/change_mode', { headers, form: { mode: 'sale' } });
             await page.request.post(base + 'receivings/cancel_receiving', { headers });
         },
+        /** one value from the tutorial shop's own file (read only: TUTORIAL_DB), e.g. the card just made */
+        value(sql) {
+            const { DatabaseSync } = require('node:sqlite');
+            const db = new DatabaseSync(process.env.TUTORIAL_DB || path.join(__dirname, '../../dev/tenants/tutorial/pos.sqlite'), { readOnly: true });
+            const row = db.prepare(sql).get();
+            db.close();
+            return row ? Object.values(row)[0] : null;
+        },
         /** the newest completed sale of the tutorial shop (read only, its own file: TUTORIAL_DB), as "POS <id>" */
         newestSale() {
             const { DatabaseSync } = require('node:sqlite');
@@ -193,15 +201,16 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await page.waitForURL(/\/sales$/, { timeout: 15000 }).catch(() => {});
             return t.newestSale();
         },
-        /** pick an option of a POS picker (a bootstrap-select look-alike: its button, then the option by its words) */
-        async pick(selector, words, { after = 600 } = {}) {
-            await t.click(page.locator(selector).locator('xpath=ancestor::*[@data-rpos-picker][1]//button[contains(@class,"dropdown-toggle")]'), { after: 500 });
-            await t.click(page.locator('.dropdown-menu.open li a, .dropdown-menu.show li a, .dropdown-menu li a').filter({ hasText: words }).first(), { after });
+        /** pick an option of a POS picker (a bootstrap-select look-alike): its button, then the option (by value) */
+        async pick(selector, value, { after = 600 } = {}) {
+            const wrap = page.locator(selector).first().locator('xpath=ancestor::*[@data-rpos-picker][1]');
+            await t.click(wrap.locator('button.dropdown-toggle').first(), { after: 500 });
+            await t.click(wrap.locator('a.dropdown-item[data-value="' + value + '"]').first(), { after });
         },
-        /** choose in a select of the shop: a POS picker by its option's words, a plain select by its value */
-        async choose(selector, value, words, { after = 600 } = {}) {
+        /** choose in a select of the shop: a POS picker through its menu, a plain select directly; by value */
+        async choose(selector, value, { after = 600 } = {}) {
             const picker = await page.locator(selector).first().evaluate((el) => !!el.closest('[data-rpos-picker]')).catch(() => false);
-            if (picker) { await t.pick(selector, words, { after }); return; }
+            if (picker) { await t.pick(selector, value, { after }); return; }
             await t.select(selector, value, { after });
         },
         /** go to an address of the shop and wait for it to settle */
@@ -228,7 +237,11 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
         quiet: async () => { s.text = ''; await sync(); },
         /** move the pointer to the element, slowly, and box it */
         async point(sel, { ms = 420 } = {}) {
-            const el = typeof sel === 'string' ? page.locator(sel).first() : sel;
+            let el = typeof sel === 'string' ? page.locator(sel).first() : sel;
+            // a POS picker's select is hidden: its button is what shows
+            if (await el.evaluate((e) => e.tagName === 'SELECT' && !!e.closest('[data-rpos-picker]')).catch(() => false)) {
+                el = el.locator('xpath=ancestor::*[@data-rpos-picker][1]').locator('button.dropdown-toggle').first();
+            }
             await el.scrollIntoViewIfNeeded().catch(() => {});
             await el.waitFor({ state: 'visible', timeout: 10000 });
             // wait for it to stop moving (an opening dialog, a list that fills)
