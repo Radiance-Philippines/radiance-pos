@@ -1,0 +1,25 @@
+{
+ "_": "How Sinag's voice says some words (#145; owner, 2026-10-28). For the voice only: the screens and the steps under the video keep the written words. tl.spell: a Taglish action word starts with i- (owner: \"if its an action word then it must start at i-\") and the voice says the i as \"ee\", so each i-word has its Filipino spelling (the owner's pick: \"itayp\", \"iskan\"); voice.sh stops on an i-word that is not here. en.ipa: the English voice's sound for a word (Sinag = \"see-nahg\").",
+ "tl": {
+  "spell": {
+   "i-type": "itayp",
+   "i-submit": "isabmit",
+   "i-print": "iprint",
+   "i-scan": "iskan",
+   "i-hold": "ihold",
+   "i-verify": "iverifay",
+   "i-email": "iimeyl",
+   "i-void": "ivoyd",
+   "i-update": "iapdeyt",
+   "i-ring": "iring",
+   "i-export": "iexport",
+   "i-download": "idawnlowd",
+   "i-save": "iseyb"
+  }
+ },
+ "en": {
+  "ipa": {
+   "Sinag": "ˈsiːnɑɡ"
+  }
+ }
+}

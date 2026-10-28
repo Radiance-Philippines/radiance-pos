@@ -62,7 +62,10 @@ neither), and the live stream left out (it holds one of the local server's two w
 Every line Sinag says is logged with its time in `<raw>/<name>.json` (`lines`). The voice is made on ribs02 by Google
 Cloud Text-to-Speech with the owner's own key (`/srv/build/tutorials/.gcp-tts.key`, put there by the owner's
 `sinag-voice-key.sh`), male voices (owner: "Male, friendly"; fil-PH for Taglish, en-US for English, the best the key
-has unless `VOICE_TL` / `VOICE_EN`), each line once, kept by its words:
+has unless `VOICE_TL` / `VOICE_EN`), each line once, kept by its words. The voices are the owner's picks by ear
+(fil-ph-Neural2-D, en-US-Chirp3-HD-Achird). How some words are said is in `say.json`, for the voice only: a Taglish
+action word is written `i-type` and said "ee-" (its Filipino spelling, `itayp`; voice.sh stops on an i-word it
+has no spelling for), and the English voice says Sinag "see-nahg" (IPA). A changed spelling makes its lines again.
 
 ```sh
 rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/voice.sh tools/tutorials/encode.sh ribs:/srv/build/tutorials/
