@@ -56,3 +56,6 @@ $lang["rpos_items_cover_help"] = "Kung aling mamimiling SC, PWD, NAAC at Solo Pa
 $lang["rpos_items_cover_more"] = "Ano ang sakop ng batas";
 $lang["rpos_items_cover_bulk_follow"] = "Kapareho ng Kategorya nila";
 $lang["rpos_items_cover_bulk_own"] = "Sariling marka nila:";
+// the owner says the special discounts are right as they are (#158: Home's setup list)
+$lang["rpos_items_cover_reviewed"] = "Tama na ang mga ito";
+$lang["rpos_items_cover_reviewed_done"] = "Nasuri %1: hindi na ito itatanong sa Home.";

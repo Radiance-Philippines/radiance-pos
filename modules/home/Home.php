@@ -9,6 +9,7 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
 require_once dirname(__DIR__) . '/training/Training.php';
+require_once __DIR__ . '/lib/Home_checklist.php';
 
 /**
  * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
@@ -67,6 +68,28 @@ class Home extends Trongate
     private function panels(int $person_id): array
     {
         return Home_dashboard::panels($this->db(), $person_id);
+    }
+
+    /**
+     * GET home/checklist: the owner's setup checklist (#158, Home_checklist), for the owner or an admin (the Settings
+     * grant) only, and nothing once all is set up; the page asks for it after it shows, so Home never waits for it
+     */
+    public function checklist(): void
+    {
+        $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        header('Cache-Control: no-store');
+        if ($person_id <= 0 || !\Radiance\Grants::has($this->db(), $person_id, 'config')) {
+            return;
+        }
+        $lines = Home_checklist::lines($this->db());
+        if ($lines === []) {
+            return;
+        }
+        \Radiance\Lang::load('rpos_home');
+        $lines_for_view = $lines;
+        (static function (array $lines): void {
+            require __DIR__ . '/views/checklist.php';
+        })($lines_for_view);
     }
 
     /** GET home/panel/<name>: one panel's content (the page shows a skeleton until it arrives) */

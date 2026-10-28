@@ -41,6 +41,10 @@ $rpos_law = [
             <input type="search" class="tw-input tw-input-sm" placeholder="<?= rpos_e($rpos_L('rpos_items_cover_filter')) ?>" aria-label="<?= rpos_e($rpos_L('rpos_items_cover_filter')) ?>" data-rpos-cover-filter autocomplete="off">
         </label>
         <span class="rpos-cover-count"><?= rpos_e($rpos_L('rpos_items_cover_count', number_format($count))) ?></span>
+        <?php /* #158: the owner checked and every category is right as it is: Home's setup list stops asking */ ?>
+        <?php if (($reviewed ?? '') === '') : ?>
+        <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('items/cover_reviewed')) ?>" hx-swap="outerHTML"><?= rpos_e($rpos_L('rpos_items_cover_reviewed')) ?></button>
+        <?php endif; ?>
     </div>
 
     <?php if ($count === 0) : ?>

@@ -42,6 +42,9 @@ $rpos_titles = [
 
 <?php $training ??= null; require dirname(__DIR__, 2) . '/training/views/offer.php'; ?>
 
+<?php /* the owner's setup checklist (#158): asked for after the page shows; nothing comes back for anyone else */ ?>
+<div id="rpos-home-checklist" hx-get="<?php echo rpos_e(rpos_url('home/checklist')); ?>" hx-trigger="load" hx-swap="outerHTML"></div>
+
 <div class="rpos-home-today" aria-label="<?php echo rpos_t('rpos_home_today'); ?>">
     <?php foreach ($panels as $rpos_panel) : ?>
     <?php
