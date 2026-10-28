@@ -15,6 +15,7 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
     <?php endif; ?>
     <p class="rpos-tutorial-lead"><?php echo rpos_t($rpos_key . '_lead'); ?></p>
     <?php if ($rpos_video !== null) : ?>
+    <?php if (\Radiance\Tutorials::voiced($id)) : ?>
     <video class="rpos-tutorial-video" src="<?php echo rpos_e(rpos_asset($rpos_video)); ?>"<?php echo $rpos_poster !== null ? ' poster="' . rpos_e(rpos_asset($rpos_poster)) . '"' : ''; ?>
            controls playsinline preload="auto" data-rpos-tutorial-play aria-label="<?php echo rpos_t($rpos_key . '_title'); ?>"></video>
     <button type="button" class="rpos-tutorial-unmute" hidden data-rpos-tutorial-unmute><?php echo rpos_t('rpos_tutorials_unmute'); ?></button>
@@ -38,6 +39,11 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
         if (b) { b.addEventListener('click', function () { v.muted = false; v.play().catch(function () {}); b.hidden = true; }); }
     }());
     </script>
+    <?php else : ?>
+    <?php // a video without Sinag's voice yet: as before, muted and looped like a GIF ?>
+    <video class="rpos-tutorial-video" src="<?php echo rpos_e(rpos_asset($rpos_video)); ?>"<?php echo $rpos_poster !== null ? ' poster="' . rpos_e(rpos_asset($rpos_poster)) . '"' : ''; ?>
+           controls autoplay muted loop playsinline preload="metadata" aria-label="<?php echo rpos_t($rpos_key . '_title'); ?>"></video>
+    <?php endif; ?>
     <?php endif; ?>
     <p class="rpos-tutorial-note"><?php echo rpos_t(\Radiance\Tutorials::in_language($id) ? 'rpos_tutorials_video_note' : 'rpos_tutorials_video_note_other'); ?></p>
     <h2 class="rpos-tutorial-steps-title"><?php echo rpos_t('rpos_tutorials_steps'); ?></h2>

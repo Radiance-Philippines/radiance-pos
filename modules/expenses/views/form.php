@@ -106,6 +106,11 @@ $rpos_has_supplier = (string) ($values['supplier_id'] ?? '') !== '';
             <label for="category" class="tw-form-label tw-col-3"><?= rpos_t('expenses_categories_name') ?></label>
             <div class="tw-col-6">
                 <select name="expense_category_id" class="tw-input" id="category"><?= $rpos_options($categories, (string) $values['expense_category_id']) ?></select>
+                <?php if ($categories === []) : ?>
+                    <p class="help-block rpos-expense-no-category"><?= !empty($can_categories)
+                        ? rpos_e(\Radiance\Lang::line('rpos_expenses_no_category')) . ' <a href="' . rpos_e(rpos_url('expenses_categories')) . '">' . rpos_t('module_expenses_categories') . ' →</a>'
+                        : rpos_t('rpos_expenses_no_category_ask') ?></p>
+                <?php endif; ?>
             </div>
         </div>
 

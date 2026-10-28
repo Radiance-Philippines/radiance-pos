@@ -138,10 +138,10 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
     const lines = [];
     const durations = (() => { try { return JSON.parse(fs.readFileSync(process.env.TUTORIAL_VOICE, 'utf8'))[lang] || {}; } catch (e) { return {}; } })();
     const spoken = (html) => String(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-    const speak = async (text, ms) => {
+    const speak = async (text, ms, kind = 'note') => {
         const words = spoken(text);
         if (words === '') { await wait(ms); return; }
-        lines.push({ text: words, at: (Date.now() - started) / 1000 });
+        lines.push({ text: words, at: (Date.now() - started) / 1000, kind });
         // no voice yet: about the time it takes to read it aloud, so the first take is close to the voiced one
         const long = durations[words] !== undefined ? durations[words] * 1000 + 350 : Math.max(ms, words.length * 62);
         await wait(Math.max(ms, long));
@@ -151,6 +151,8 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
         page,
         base,
         lang,
+        /** the numbered steps said, in order (written under the video: steps.cjs) */
+        steps: [],
         /** the words in the recording's language (#142): Taglish, or English for the English video (TUTORIAL_LANG=en) */
         l: (tl, en) => (lang === 'en' ? en : tl),
         /** a clean register (a sale left from an earlier take is cancelled); before the title card, so it is not shown */
@@ -162,6 +164,14 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await page.request.post(base + 'sales/change_mode', { headers, form: { mode: 'sale' } });
             await page.request.post(base + 'receivings/cancel_receiving', { headers });
         },
+        /** one value from the tutorial shop's own file (read only: TUTORIAL_DB), e.g. the card just made */
+        value(sql) {
+            const { DatabaseSync } = require('node:sqlite');
+            const db = new DatabaseSync(process.env.TUTORIAL_DB || path.join(__dirname, '../../dev/tenants/tutorial/pos.sqlite'), { readOnly: true });
+            const row = db.prepare(sql).get();
+            db.close();
+            return row ? Object.values(row)[0] : null;
+        },
         /** the newest completed sale of the tutorial shop (read only, its own file: TUTORIAL_DB), as "POS <id>" */
         newestSale() {
             const { DatabaseSync } = require('node:sqlite');
@@ -170,6 +180,41 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             db.close();
             return 'POS ' + row.id;
         },
+        /**
+         * A sale rung before the title card (not in the video): an item, cash, Complete, the receipt's print pressed; for
+         * a clip about what is done to a sale afterwards (void, reprint). Returns its "POS <id>".
+         */
+        async ringQuietly(query = 'Parace', cash = '200') {
+            await page.goto(base + 'sales', { waitUntil: 'load' });
+            await page.locator('#item').click();
+            await page.locator('#item').pressSequentially(query, { delay: 40 });
+            await page.locator('.rpos-suggest[data-for="item"] .rpos-suggest-item').first().waitFor({ timeout: 10000 });
+            await page.locator('.rpos-suggest[data-for="item"] .rpos-suggest-item').first().click();
+            await page.waitForSelector('#register .rpos-stepper', { timeout: 10000 });
+            await page.locator('#amount_tendered').fill('');
+            await page.locator('#amount_tendered').pressSequentially(cash, { delay: 40 });
+            await page.click('#add_payment_button');
+            await page.waitForSelector('#finish_sale_button:not([disabled])', { timeout: 10000 });
+            await wait(400);
+            await page.click('#finish_sale_button');
+            await page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
+            await page.waitForSelector('#rpos-tut-print-go', { timeout: 8000 }).catch(() => {});
+            await page.click('#rpos-tut-print-go').catch(() => {});
+            await page.waitForURL(/\/sales$/, { timeout: 15000 }).catch(() => {});
+            return t.newestSale();
+        },
+        /** pick an option of a POS picker (a bootstrap-select look-alike): its button, then the option (by value) */
+        async pick(selector, value, { after = 600 } = {}) {
+            const wrap = page.locator(selector).first().locator('xpath=ancestor::*[@data-rpos-picker][1]');
+            await t.click(wrap.locator('button.dropdown-toggle').first(), { after: 500 });
+            await t.click(wrap.locator('a.dropdown-item[data-value="' + value + '"]').first(), { after });
+        },
+        /** choose in a select of the shop: a POS picker through its menu, a plain select directly; by value */
+        async choose(selector, value, { after = 600 } = {}) {
+            const picker = await page.locator(selector).first().evaluate((el) => !!el.closest('[data-rpos-picker]')).catch(() => false);
+            if (picker) { await t.pick(selector, value, { after }); return; }
+            await t.select(selector, value, { after });
+        },
         /** go to an address of the shop and wait for it to settle */
         async go(where) {
             await page.goto(base + where, { waitUntil: 'load' });
@@ -177,9 +222,10 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await wait(500);
         },
         async title(title, subtitle = '', ms = 2600) {
+            t.titleWords = spoken(title);
             s.card = [title, subtitle]; await sync();
             t.lead = (Date.now() - started) / 1000;
-            await speak(title, ms);
+            await speak(title, ms, 'title');
             s.card = null; await sync(); await wait(400);
         },
         /** Sinag says a step (face: info, success, warning, danger; side: where Sinag sits, left or right) */
@@ -189,12 +235,18 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             if (numbered) { n++; }
             Object.assign(s, { text, face, step: numbered ? t.l('Hakbang ', 'Step ') + n : '' });
             if (side) { s.side = side; }
-            await sync(); await speak(voice ?? text, ms);
+            // the steps written under the video are these (steps.cjs): the bubble's words, not a voice-only variant
+            if (numbered) { t.steps.push(spoken(text)); }
+            await sync(); await speak(voice ?? text, ms, numbered ? 'step' : 'note');
         },
         quiet: async () => { s.text = ''; await sync(); },
         /** move the pointer to the element, slowly, and box it */
         async point(sel, { ms = 420 } = {}) {
-            const el = typeof sel === 'string' ? page.locator(sel).first() : sel;
+            let el = typeof sel === 'string' ? page.locator(sel).first() : sel;
+            // a POS picker's select is hidden: its button is what shows
+            if (await el.evaluate((e) => e.tagName === 'SELECT' && !!e.closest('[data-rpos-picker]')).catch(() => false)) {
+                el = el.locator('xpath=ancestor::*[@data-rpos-picker][1]').locator('button.dropdown-toggle').first();
+            }
             await el.scrollIntoViewIfNeeded().catch(() => {});
             await el.waitFor({ state: 'visible', timeout: 10000 });
             // wait for it to stop moving (an opening dialog, a list that fills)
@@ -228,8 +280,8 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
         unbox: async () => { s.box = null; await sync(); },
         wait,
         async end(text, ms = 2600) {
-            s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await speak(text, ms);
-            s.text = ''; s.card = [t.l('Ayan na!', 'All done!'), text]; await sync(); await speak(t.l('Ayan na!', 'All done!'), 1800);
+            s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await speak(text, ms, 'end');
+            s.text = ''; s.card = [t.l('Ayan na!', 'All done!'), text]; await sync(); await speak(t.l('Ayan na!', 'All done!'), 1800, 'card');
             t.until = (Date.now() - started) / 1000;
         },
         /** the video, as <out>/<name>.webm; the seconds before the title card are its lead (trimmed by encode.sh) */
@@ -238,7 +290,7 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await ctx.close();
             const file = await video.path();
             fs.copyFileSync(file, path.join(out, name + '.webm'));
-            fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ lead: Math.max(0, (t.lead || 0) - 0.2), until: t.until || null, lang, lines }));
+            fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ lead: Math.max(0, (t.lead || 0) - 0.2), until: t.until || null, lang, lines, steps: t.steps, title: t.titleWords || '' }));
             fs.rmSync(dir, { recursive: true, force: true });
             await browser.close();
             return { file: path.join(out, name + '.webm'), seconds: (Date.now() - started) / 1000 };

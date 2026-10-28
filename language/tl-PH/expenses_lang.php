@@ -47,3 +47,6 @@ $lang["expenses_supplier_tax_code"] = "Tax code";
 $lang["expenses_tax_amount"] = "Buwis";
 $lang["expenses_tax_amount_number"] = "";
 $lang["expenses_update"] = "I-update ang gastos";
+// a new shop with no expense category yet (#150)
+$lang["rpos_expenses_no_category"] = "Wala pang kategorya ng gastos: magdagdag sa Opisina > Mga kategorya ng gastos.";
+$lang["rpos_expenses_no_category_ask"] = "Wala pang kategorya ng gastos: hilingin sa may-ari na magdagdag sa Opisina > Mga kategorya ng gastos.";
