@@ -170,6 +170,40 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             db.close();
             return 'POS ' + row.id;
         },
+        /**
+         * A sale rung before the title card (not in the video): an item, cash, Complete, the receipt's print pressed; for
+         * a clip about what is done to a sale afterwards (void, reprint). Returns its "POS <id>".
+         */
+        async ringQuietly(query = 'Parace', cash = '200') {
+            await page.goto(base + 'sales', { waitUntil: 'load' });
+            await page.locator('#item').click();
+            await page.locator('#item').pressSequentially(query, { delay: 40 });
+            await page.locator('.rpos-suggest[data-for="item"] .rpos-suggest-item').first().waitFor({ timeout: 10000 });
+            await page.locator('.rpos-suggest[data-for="item"] .rpos-suggest-item').first().click();
+            await page.waitForSelector('#register .rpos-stepper', { timeout: 10000 });
+            await page.locator('#amount_tendered').fill('');
+            await page.locator('#amount_tendered').pressSequentially(cash, { delay: 40 });
+            await page.click('#add_payment_button');
+            await page.waitForSelector('#finish_sale_button:not([disabled])', { timeout: 10000 });
+            await wait(400);
+            await page.click('#finish_sale_button');
+            await page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
+            await page.waitForSelector('#rpos-tut-print-go', { timeout: 8000 }).catch(() => {});
+            await page.click('#rpos-tut-print-go').catch(() => {});
+            await page.waitForURL(/\/sales$/, { timeout: 15000 }).catch(() => {});
+            return t.newestSale();
+        },
+        /** pick an option of a POS picker (a bootstrap-select look-alike: its button, then the option by its words) */
+        async pick(selector, words, { after = 600 } = {}) {
+            await t.click(page.locator(selector).locator('xpath=ancestor::*[@data-rpos-picker][1]//button[contains(@class,"dropdown-toggle")]'), { after: 500 });
+            await t.click(page.locator('.dropdown-menu.open li a, .dropdown-menu.show li a, .dropdown-menu li a').filter({ hasText: words }).first(), { after });
+        },
+        /** choose in a select of the shop: a POS picker by its option's words, a plain select by its value */
+        async choose(selector, value, words, { after = 600 } = {}) {
+            const picker = await page.locator(selector).first().evaluate((el) => !!el.closest('[data-rpos-picker]')).catch(() => false);
+            if (picker) { await t.pick(selector, words, { after }); return; }
+            await t.select(selector, value, { after });
+        },
         /** go to an address of the shop and wait for it to settle */
         async go(where) {
             await page.goto(base + where, { waitUntil: 'load' });
