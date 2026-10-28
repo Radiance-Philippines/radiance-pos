@@ -2,7 +2,7 @@
 /*
  * One check of the Investigation page (#131, Investigation::section): its title, how many and what they add up to, why
  * it is looked at, and the records behind it (the largest or newest first), each with its marks. $check, $result,
- * $columns, $cell, $marks, $summary
+ * $columns, $cell, $marks, $summary; Sinag's word over it, the records folded under it (#147): $explain
  */
 $rpos_rows = $result['rows'] ?? [];
 $rpos_with_marks = in_array($check, ['voids', 'returns', 'scpwd_ids', 'stock_adjustments', 'selling_gaps'], true);
@@ -14,10 +14,22 @@ $rpos_why = $check === 'off_hours'
     <h2 class="rpos-rca-card-title"><?php echo rpos_t('rpos_investigation_' . $check); ?></h2>
     <span class="rpos-rca-count<?php echo $rpos_rows !== [] ? ' has-findings' : ''; ?>"><?php echo rpos_e($summary); ?></span>
 </div>
-<p class="rpos-rca-why"><?php echo $rpos_why; ?></p>
-<?php if ($rpos_rows === []) : ?>
+<?php if ($explain === null || $explain['found'] === 0) : ?>
     <p class="rpos-rca-none"><?php echo rpos_t('rpos_investigation_none'); ?></p>
 <?php else : ?>
+<?php // Sinag's word over the check (#147): what was found, how it happens, a bug or not, how to fix it ?>
+<div class="rpos-rca-sinag">
+    <div class="rpos-rca-sinag-face" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-rca-sinag-' . $check, 'face' => 'warning', 'size' => 44]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+    <dl class="rpos-rca-sinag-says">
+        <?php foreach (['what', 'how', 'bug', 'fix'] as $rpos_part) : ?>
+        <div class="is-<?php echo $rpos_part; ?>"><dt><?php echo rpos_t('rpos_investigation_explain_' . $rpos_part); ?></dt><dd><?php echo rpos_e($explain[$rpos_part]); ?></dd></div>
+        <?php endforeach; ?>
+    </dl>
+</div>
+<details class="rpos-rca-records"<?php echo count($rpos_rows) <= 3 ? ' open' : ''; ?>>
+    <summary><?php echo rpos_e(\Radiance\Lang::line('rpos_investigation_show_records', (string) count($rpos_rows))); ?></summary>
+    <p class="rpos-rca-why"><?php echo $rpos_why; ?></p>
+    <?php if ($rpos_rows !== []) : ?>
 <div class="rpos-rca-table-wrap">
     <table class="rpos-rca-table">
         <thead><tr>
@@ -36,4 +48,6 @@ $rpos_why = $check === 'off_hours'
         </tbody>
     </table>
 </div>
+    <?php endif; ?>
+</details>
 <?php endif; ?>
