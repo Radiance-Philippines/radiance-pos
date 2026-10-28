@@ -127,7 +127,7 @@ class Barcodes extends Trongate
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, $module)) {
             http_response_code(403);
             header('Content-Type: text/plain; charset=utf-8');
-            echo Lang::line('error_no_permission_module') . ' ' . Lang::line('module_' . $module);
+            echo \Radiance\Refusal::no_permission(Lang::line('module_' . $module), $this->db(), $this->person_id);
             exit;
         }
     }

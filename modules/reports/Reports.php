@@ -102,7 +102,7 @@ class Reports extends Trongate
             $this->refuse(404, Lang::line('rpos_reports_unknown'));
         }
         if (!Grants::has($this->db, $this->person_id, $def['perm'])) {
-            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $def['perm'] . ')');
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_reports') . ' (' . $def['perm'] . ')', $this->db, $this->person_id));
         }
         // #96: a form of the shop's sales needs "See the whole shop's sales"; without it only the X-Reading, their own
         if (!Bir_catalog::may_open($page, $this->grants(), $this->own_sales_only() === null)) {
@@ -177,7 +177,7 @@ class Reports extends Trongate
         $def = (array) Bir_catalog::page('z_reading');
         foreach (['reports_sales', 'cashups'] as $grant) {
             if (!Grants::has($this->db, $this->person_id, $grant)) {
-                $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $grant . ')');
+                $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_reports') . ' (' . $grant . ')', $this->db, $this->person_id));
             }
         }
         // the Z-Reading is the shop's day (#96): closing it needs "See the whole shop's sales" too
@@ -226,7 +226,7 @@ class Reports extends Trongate
     {
         $this->open();
         if (!Grants::has($this->db, $this->person_id, Report_catalog::OPERATIONS_PERMISSION)) {
-            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . Report_catalog::OPERATIONS_PERMISSION . ')');
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_reports') . ' (' . Report_catalog::OPERATIONS_PERMISSION . ')', $this->db, $this->person_id));
         }
         if ($this->own_sales_only() !== null) {
             $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
@@ -402,7 +402,7 @@ class Reports extends Trongate
             if ($own !== null && Report_catalog::sales_scope($report) === 'shop' && Grants::has($this->db, $this->person_id, $permission)) {
                 $this->refuse(403, Lang::line('rpos_reports_own_sales_only'), true);
             }
-            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports') . ' (' . $permission . ')');
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_reports') . ' (' . $permission . ')', $this->db, $this->person_id));
         }
 
         return new Report_page($report, $this->db, $this->person_id, [], $own);
@@ -431,7 +431,7 @@ class Reports extends Trongate
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'reports')) {
-            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_reports'));
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_reports'), $this->db, $this->person_id));
         }
     }
 

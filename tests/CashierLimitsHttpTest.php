@@ -270,6 +270,11 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertStringContainsString('no branch to sell from', $html);
         $this->assertSame(0, (int) self::$db->query('SELECT COUNT(*) FROM sales WHERE employee_id = 7')->fetchColumn());
 
+        // a screen she may not open says who gives it (#157)
+        [$status, , $html] = self::request($nora, 'GET', 'items');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('Ask the owner to give it to you', $html);
+
         // kim has the branch: the register opens
         [$kim] = self::sign_in('kim', 'kim-password');
         [$status, , $html] = self::request($kim, 'GET', 'sales');

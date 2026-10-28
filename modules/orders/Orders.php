@@ -425,7 +425,7 @@ class Orders extends Trongate
         }
         $refusal = Order_rules::refusal($this->db, $this->person_id, Guard::linked());
         if ($refusal !== null) {
-            $this->refuse(403, Lang::line($refusal) . ($refusal === 'error_no_permission_module' ? ' ' . Lang::line('module_receivings') : ''));
+            $this->refuse(403, $refusal === 'error_no_permission_module' ? \Radiance\Refusal::no_permission(Lang::line('module_receivings'), $this->db, $this->person_id) : Lang::line($refusal));
         }
         if ($this->db->driver() !== 'sqlite') {
             $this->refuse(503, Lang::line('rpos_receivings_needs_sqlite'));
