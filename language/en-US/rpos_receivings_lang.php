@@ -15,3 +15,5 @@ $lang["rpos_receivings_supplier_unknown"] = "Choose the supplier from the list, 
 $lang["rpos_receivings_employee_unknown"] = "Choose the employee from the list.";
 $lang["rpos_receivings_qty_less"] = "One fewer";
 $lang["rpos_receivings_qty_more"] = "One more";
+// the next step after a receiving (#159): its DR into Supplier papers
+$lang["rpos_receivings_file_dr"] = "File its DR";

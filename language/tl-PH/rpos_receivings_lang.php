@@ -15,3 +15,5 @@ $lang["rpos_receivings_supplier_unknown"] = "Piliin ang supplier sa listahan, o 
 $lang["rpos_receivings_employee_unknown"] = "Piliin ang tauhan sa listahan.";
 $lang["rpos_receivings_qty_less"] = "Bawasan ng isa";
 $lang["rpos_receivings_qty_more"] = "Dagdagan ng isa";
+// the next step after a receiving (#159): its DR into Supplier papers
+$lang["rpos_receivings_file_dr"] = "I-file ang DR nito";

@@ -59,3 +59,6 @@ $lang["rpos_items_cover_bulk_own"] = "Sariling marka nila:";
 // the owner says the special discounts are right as they are (#158: Home's setup list)
 $lang["rpos_items_cover_reviewed"] = "Tama na ang mga ito";
 $lang["rpos_items_cover_reviewed_done"] = "Nasuri %1: hindi na ito itatanong sa Home.";
+// a new item's next steps, in its toast (#159)
+$lang["rpos_items_next_receive"] = "I-receive ang stock nito";
+$lang["rpos_items_next_label"] = "I-print ang label nito";

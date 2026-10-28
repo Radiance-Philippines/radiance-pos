@@ -54,10 +54,19 @@ class Supplier_papers extends Trongate
         ]);
     }
 
+    /** GET supplier_papers/add[?receiving=<id>]: the form; from a receiving's receipt (#159), its supplier, DR and day */
     public function add(): void
     {
         $this->open();
-        $this->view('form', ['in' => self::blank(), 'errors' => [], 'suppliers' => $this->store()->suppliers()]);
+        $in = self::blank();
+        $receiving = is_string($_GET['receiving'] ?? null) && ctype_digit($_GET['receiving']) ? (int) $_GET['receiving'] : 0;
+        $row = $receiving > 0 ? $this->db->row('SELECT supplier_id, reference, receiving_time FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving]) : null;
+        if ($row !== null) {
+            $in['supplier_id'] = (int) ($row['supplier_id'] ?? 0);
+            $in['reference'] = (string) ($row['reference'] ?? '');
+            $in['paper_date'] = substr((string) $row['receiving_time'], 0, 10);
+        }
+        $this->view('form', ['in' => $in, 'errors' => [], 'suppliers' => $this->store()->suppliers()]);
     }
 
     public function save(): void

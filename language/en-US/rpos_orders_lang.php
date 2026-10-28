@@ -139,3 +139,5 @@ $lang["rpos_orders_why_have_below"] = "%1 in stock (counted as 0), %2 on order";
 $lang["rpos_orders_why_order"] = "order %1";
 $lang["rpos_orders_why_order_packs"] = "order %1 packs of %2 (%3)";
 $lang["rpos_orders_why_nothing"] = "nothing to order";
+// the next step after an order is saved (#159)
+$lang["rpos_orders_next_receive"] = "When it comes: Receive it";
