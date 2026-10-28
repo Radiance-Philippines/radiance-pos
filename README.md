@@ -6,6 +6,24 @@ the same business rules and the same look. (Until the SQLite store lands, sign-i
 OSPOS MySQL database.) Decisions: `DECISIONS.md`. Third-party code:
 `VENDOR.md`.
 
+## Where it wins, and where it loses (compared 2026-10-28)
+Against Tovrika (tovrika.com/pos: ₱599 / ₱1,099 / ₱3,999 a month) and TinyPOS (buddyapp.net, a phone app),
+with Radiance Store beside it. Public pages state our own facts only and never name either.
+
+| Wins | |
+|---|---|
+| **No ceilings** | No limit on products, sales or staff. Tovrika's plans stop at 50 / 150 / 1,500 products and 10,000 / 25,000 / 150,000 transactions. |
+| **Big shops** | hss holds 299,911 sales and jvmpharmacy 178,467, both imported and verified total for total. That is more than Tovrika's top plan allows. |
+| **History kept** | Nothing deletes a sale: every install holds its sales back to its first day, the oldest to July 2022. Tovrika keeps 3 months / 1 year / 3+ years by plan. The BIR minimum is 5 years from the year's filing deadline (NIRC Sec. 235 as amended by EOPT, RA 11976; RR 7-2024 §4), longer while a case is open, and a fraud case reaches back 10 (Sec. 222), so we keep it all. Gap: the 14 nightly copies sit on the same Hostinger server, in Singapore (#163). |
+| **Real clients** | 20 pharmacies (12 on pos.radianceph.com, Rassel's Pharmacy and 7 of its clients on pos.rasselspharmacy.com), on 22 shop installs. |
+| **Philippine rules** | Senior citizen and PWD sales at 20% off with the VAT removed (RR 7-2010; a shop setting, off by default, see `DECISIONS.md`). The BIR Compliant badge comes only after a shop's setup checks pass (#100); never "BIR accredited". |
+
+| Loses | |
+|---|---|
+| **Offline** | It runs on Hostinger, so a shop without internet can't sell. Tovrika (web + Android) and TinyPOS keep selling offline. |
+| **Price for one small shop** | ₱1,999 a month is more than Tovrika's ₱1,099 Standard plan and TinyPOS's about ₱1,750 lifetime licence. |
+| **Printers and phones** | Receipts print through the browser. TinyPOS prints to Bluetooth thermal printers and scans with the phone camera. |
+
 ## Layout
 | Folder | What |
 |---|---|
