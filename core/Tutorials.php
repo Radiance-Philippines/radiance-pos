@@ -24,6 +24,7 @@ final class Tutorials
         'reprint' => ['sales', ['sales'], 'cashier'],
         'giftcard' => ['giftcards', ['giftcards'], 'cashier'],
         'shortcuts' => ['sales', ['sales'], 'cashier'],
+        'sale-note' => ['sales', ['sales'], 'cashier'],
         'receiving' => ['receivings', ['receivings'], 'stock'],
         'supplier-order' => ['receivings', ['receivings', 'orders'], 'stock'],
         'update-stock' => ['items', ['items'], 'stock'],
@@ -32,9 +33,13 @@ final class Tutorials
         'stock-card' => ['items', ['items'], 'stock'],
         'special-discounts' => ['items', ['items'], 'stock'],
         'supplier-papers' => ['config', ['supplier_papers'], 'stock'],
+        'new-supplier' => ['suppliers', ['suppliers'], 'stock'],
         'customers' => ['customers', ['customers'], 'customers'],
+        'customer-stats' => ['customers', ['customers'], 'customers'],
         'bir-z' => ['reports', ['reports'], 'owner'],
         'reports' => ['reports', ['reports'], 'owner'],
+        'heatmap' => ['reports', ['reports'], 'owner'],
+        'bir-books' => ['reports', ['reports'], 'owner'],
         'remittance' => ['', ['home'], 'owner'],
         'employees' => ['employees', ['employees'], 'owner'],
         'notices' => ['notices', ['notices'], 'owner'],
@@ -53,6 +58,7 @@ final class Tutorials
         'training' => ['config', ['training'], 'owner'],
         'chat' => ['', ['home'], 'team'],
         'profile' => ['', ['home'], 'team'],
+        'home-cards' => ['', ['home'], 'team'],
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
 

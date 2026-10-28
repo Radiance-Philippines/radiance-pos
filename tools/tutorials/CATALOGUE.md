@@ -22,7 +22,7 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | shortcuts | The keyboard shortcuts: a whole sale with Alt + 1 to Alt + 9 | sales | ✅ |
 | quote-invoice | A quote or an invoice from Register Mode; printed or emailed | sales + invoice_enable | |
 | email-receipt | Email a receipt (Preview email), and share a sale in the chat | sales | |
-| sale-note | A note on a completed sale (Daily Sales > the sale > Add note) | reports_sales | |
+| sale-note | A note on a completed sale (Daily Sales > the sale > Add note) | reports_sales | ✅ |
 
 ## Stock (items, receivings)
 | id | The task | Needs | |
@@ -40,7 +40,7 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | bulk-edit | Change many items at once (Bulk Edit) | items | |
 | item-kits | Item kits: one item made of several, sold together | item_kits | |
 | attributes | Item attributes: hidden in every shop since #155 (owner: "Hide, keep data"), no tutorial | attributes | — |
-| new-supplier | A new supplier with its BIR details: TIN, VAT, the ATC for the 2307 | suppliers | |
+| new-supplier | A new supplier with its BIR details: TIN, VAT, the ATC for the 2307 | suppliers | ✅ |
 | return-to-supplier | Return goods to the supplier (Receivings > Return) | receivings | |
 | receive-order | Receive a supplier order: the order's lines filled in | receivings | |
 | receiving-fix | Reprint, change or delete a receiving | reports_receivings | |
@@ -50,7 +50,7 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | id | The task | Needs | |
 |---|---|---|---|
 | customers | A customer's record: SC/PWD code and buyer ID, rewards, their sales | customers | ✅ |
-| customer-stats | A customer's Stats: their sales, total, average | customers | |
+| customer-stats | A customer's Stats: their sales, total, average | customers | ✅ |
 | customers-import | Customers from a CSV file | customers | |
 
 ## For the owner (Office, Reports, Settings)
@@ -69,9 +69,9 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | activity-log | The activity log: who did what, printed for the BIR | config | ✅ |
 | nte | A Notice to Explain from a person's records | employees | ✅ |
 | training | Ask Radiance for a free training visit | config | ✅ |
-| home-cards | The Home screen: today, the week, low stock to order, best sellers, when the shop sells | anyone | |
-| heatmap | When the shop sells: the suggested opening and closing time | reports_operations | |
-| bir-books | The BIR books: X-Reading per cashier, SC/PWD/NAAC/SP sales books, 2550Q, 2551Q, 2307, the inventory list | reports | |
+| home-cards | The Home screen: today, the week, low stock to order, best sellers, when the shop sells | anyone | ✅ |
+| heatmap | When the shop sells: the suggested opening and closing time | reports_operations | ✅ |
+| bir-books | The BIR books: X-Reading per cashier, SC/PWD/NAAC/SP sales books, 2550Q, 2551Q, 2307, the inventory list | reports | ✅ |
 | settings-info | The shop's information on every receipt: name, address, logo, return policy | config | ✅ |
 | settings-invoice | Turn on quotes, invoices and work orders, and their numbers | config | ✅ |
 | settings-reward | Customer rewards: packages and points | config | ✅ |
