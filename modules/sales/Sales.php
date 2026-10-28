@@ -916,6 +916,10 @@ class Sales extends Trongate
             'page_size' => (int) AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('sales_no_sales_to_display'),
+            // #156: other dates or a filter narrow it; none yet: back to the register
+            'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
+            'clear_url' => rpos_url('sales/manage'),
+            'next' => Table_list::next([[rpos_url('sales'), Lang::line('module_sales'), null]], $this->db, $this->person_id, 'sales'),
             // no bulk action: a sale is voided one at a time, from its dialog, with its own reason (#97)
             'selectable' => false,
             // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's

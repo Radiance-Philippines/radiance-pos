@@ -18,7 +18,6 @@ $lang["rpos_orders_status"] = "Status";
 $lang["rpos_orders_emailed"] = "Emailed";
 $lang["rpos_orders_all_statuses"] = "All statuses";
 $lang["rpos_orders_none_yet"] = "No supplier orders yet. Make one in Receivings (Order from supplier), or start from low stock.";
-$lang["rpos_orders_no_results"] = "No orders found.";
 $lang["rpos_orders_status_open"] = "Open";
 $lang["rpos_orders_status_sent"] = "Sent";
 $lang["rpos_orders_status_partial"] = "Partly received";

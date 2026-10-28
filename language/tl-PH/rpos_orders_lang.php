@@ -17,7 +17,6 @@ $lang["rpos_orders_status"] = "Status";
 $lang["rpos_orders_emailed"] = "Na-email";
 $lang["rpos_orders_all_statuses"] = "Lahat ng status";
 $lang["rpos_orders_none_yet"] = "Wala pang order sa supplier. Gumawa sa Receivings (Order sa supplier), o simulan sa low stock.";
-$lang["rpos_orders_no_results"] = "Walang nahanap na order.";
 $lang["rpos_orders_status_open"] = "Bukas";
 $lang["rpos_orders_status_sent"] = "Naipadala";
 $lang["rpos_orders_status_partial"] = "Bahagyang natanggap";

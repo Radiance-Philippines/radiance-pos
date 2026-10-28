@@ -191,6 +191,8 @@ class Item_kits extends Trongate
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '10'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('item_kits_no_item_kits_to_display'),
+            // none yet (#156): New item kit
+            'next' => Table_list::next([[rpos_url('item_kits/view'), $L('item_kits_new'), $L('item_kits_new')]], $this->db(), $this->person_id, 'item_kits'),
             'prepare' => fn (array $rows): array => $this->store()->with_totals($rows, $shop->currency_decimals, $shop->scale),
             'columns' => [
                 'item_kit_id' => ['title' => $L('item_kits_kit')],

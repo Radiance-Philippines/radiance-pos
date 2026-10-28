@@ -122,6 +122,8 @@ class Expenses_categories extends Office_screen
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('expenses_categories_no_expenses_categories_to_display'),
+            // none yet (#156): New category
+            'next' => Table_list::next([[rpos_url('expenses_categories/view'), $L('expenses_categories_new'), $L('expenses_categories_new')]], $this->db(), $this->person_id, 'expenses_categories'),
             'columns' => [
                 'expense_category_id' => ['title' => $L('expenses_categories_category_id')],
                 'category_name' => ['title' => $L('expenses_categories_name')],

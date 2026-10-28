@@ -90,6 +90,11 @@ abstract class Persons extends Trongate
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
             'no_rows' => \Radiance\Lang::line('common_no_persons_to_display'),
+            // nobody yet (#156): New <person>, the customers' CSV import, the page's tutorial
+            'next' => Table_list::next(array_merge(
+                [[rpos_url($module . '/view'), \Radiance\Lang::line($module . '_new'), \Radiance\Lang::line($module . '_new')]],
+                $module === 'customers' ? [[rpos_url($module . '/csv_import'), \Radiance\Lang::line('common_import_csv'), \Radiance\Lang::line('customers_import_items_csv')]] : []
+            ), $this->db(), $this->person_id, $module),
             'prepare' => $prepare,
             'columns' => $columns,
             'card_line' => $card_line,
