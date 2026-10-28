@@ -119,6 +119,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                            hx-get="<?php echo rpos_url('sales/item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                 </li>
+<?php if (!empty($can_new_item)) : ?>
                 <li class="tw-float-right <?php echo $li; ?>">
                     <?php // RadOSPOS: the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
@@ -130,6 +131,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                         'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg mobile:!tw-float-none ' . $touch_btn . ' phone:tw-inline-flex phone:tw-h-12 phone:tw-items-center'
                     )); ?>
                 </li>
+                <?php endif; ?>
             </ul>
         </div>
     </form>
@@ -373,6 +375,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
                         <?php // RadOSPOS: the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
+<?php if (!empty($can_new_customer)) : ?>
                         <?php echo str_replace('<button type="button"', '<button type="button" id="new_customer_button"', Table_list::dialog_link(
                             rpos_url('customers/view'),
                             \Radiance\Lang::line('sales_new_customer'),
@@ -381,6 +384,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                             'button',
                             'tw-btn tw-btn-info tw-btn-sm modal-dlg ' . $touch_btn
                         )); ?>
+                        <?php endif; ?>
                         <?php echo str_replace('<button type="button"', '<button type="button" id="show_keyboard_help"', Table_list::dialog_link(
                             rpos_url('sales/help'),
                             \Radiance\Lang::line('sales_key_title'),

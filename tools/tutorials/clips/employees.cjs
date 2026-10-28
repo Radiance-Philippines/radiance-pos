@@ -26,7 +26,9 @@ module.exports = {
             if (await box.count() && !(await box.isChecked())) { await t.click(box, { after: 600 }); }
         }
         await t.say(l('Kailangan din ang branch kung saan siya magbebenta. Ang "makita ang benta ng buong shop" ay para lang sa may-ari o supervisor.', 'They also need the branch they sell at. "See the whole shop\'s sales" is for the owner or a supervisor only.'), 'warning', { side: 'left', ms: 2400 });
-        const branch = t.page.locator('#rpos-dialog input[name="grants[]"][value^="sales_"]').filter({ hasNot: t.page.locator('[value="sales_delete"]') }).first();
+        // the branch's own permission for Sales (permissions with a location), not change price or delete
+        const branchId = t.value("SELECT permission_id FROM permissions WHERE module_id = 'sales' AND location_id IS NOT NULL ORDER BY location_id LIMIT 1");
+        const branch = t.page.locator('#rpos-dialog input[name="grants[]"][value="' + branchId + '"]').first();
         if (await branch.count() && !(await branch.isChecked()) && !(await branch.isDisabled())) { await t.click(branch, { after: 700 }); }
         await t.say(l('Pindutin ang <b>I-submit</b>. Makakapag-sign in na siya.', 'Press <b>Submit</b>. They can sign in now.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
