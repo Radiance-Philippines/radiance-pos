@@ -158,7 +158,7 @@ abstract class Persons extends Trongate
             exit;
         }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, $this->module_id())) {
-            $this->refuse(\Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_' . $this->module_id()));
+            $this->refuse(\Radiance\Refusal::no_permission(\Radiance\Lang::line('module_' . $this->module_id()), $this->db(), $this->person_id));
         }
     }
 

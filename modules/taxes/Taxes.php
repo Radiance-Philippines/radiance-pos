@@ -390,7 +390,7 @@ class Taxes extends Trongate
         }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'taxes')) {
             http_response_code(403);
-            $message = \Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_taxes');
+            $message = \Radiance\Refusal::no_permission(\Radiance\Lang::line('module_taxes'), $this->db(), $this->person_id);
             if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
                 $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
                 header('HX-Reswap: none');

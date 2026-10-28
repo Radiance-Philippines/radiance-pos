@@ -305,7 +305,7 @@ class Notices extends Trongate
             exit;
         }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'notices')) {
-            $this->refuse(\Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_notices'));
+            $this->refuse(\Radiance\Refusal::no_permission(\Radiance\Lang::line('module_notices'), $this->db(), $this->person_id));
         }
     }
 

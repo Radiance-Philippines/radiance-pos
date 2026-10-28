@@ -1343,7 +1343,7 @@ class Items extends Trongate
         }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'items')) {
             http_response_code(403);
-            $message = \Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_items');
+            $message = \Radiance\Refusal::no_permission(\Radiance\Lang::line('module_items'), $this->db(), $this->person_id);
             if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
                 $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
                 header('HX-Reswap: none');

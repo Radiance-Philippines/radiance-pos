@@ -492,7 +492,7 @@ class Receivings extends Trongate
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'receivings')) {
-            $this->refuse(403, Lang::line('error_no_permission_module') . ' ' . Lang::line('module_receivings'));
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('module_receivings'), $this->db, $this->person_id));
         }
         if ($this->db->driver() !== 'sqlite') {
             $this->refuse(503, Lang::line('rpos_receivings_needs_sqlite'));
@@ -527,7 +527,7 @@ class Receivings extends Trongate
         }
         if (!$this->can_edit_receivings()) {
             http_response_code(403);
-            $message = Lang::line('error_no_permission_module') . ' ' . Lang::line('reports_detailed_receivings_report');
+            $message = \Radiance\Refusal::no_permission(Lang::line('reports_detailed_receivings_report'), $this->db, $this->person_id);
             if ($this->htmx()) {
                 $this->toast('danger', $message);
                 header('HX-Reswap: none');
