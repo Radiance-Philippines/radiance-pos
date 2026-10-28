@@ -1232,7 +1232,13 @@ class Sales extends Trongate
         $this->register = new Register($this->store, $this->person_id, new DateTimeImmutable('now'));
         RegisterState::load($this->register, isset($_SESSION[self::SESSION]) && is_string($_SESSION[self::SESSION]) ? $_SESSION[self::SESSION] : null);
         $locations = $this->locations();
-        if ($locations !== [] && !isset($locations[$this->register->location])) {
+        // no branch to sell from (#154; found by the sweep #151, the owner's dialog 2026-10-28: "Refuse until set"):
+        // refused, the page and every action, never the shop's default branch as before
+        if ($locations === []) {
+            $this->refuse(403, Lang::line('rpos_sales_no_branch'), Grants::has_module($this->db, $this->person_id, 'employees')
+                ? [rpos_url('employees'), Lang::line('rpos_sales_no_branch_open')] : null);
+        }
+        if (!isset($locations[$this->register->location])) {
             $chosen = (int) ($_SESSION['rpos_sale_location'] ?? 0);
             $this->register->location = isset($locations[$chosen]) ? $chosen : (int) array_key_first($locations);
         }
@@ -1780,16 +1786,18 @@ class Sales extends Trongate
         }
     }
 
-    private function refuse(int $code, string $message): never
+    /** $link: [url, label] of where to fix it, for whoever may (#154: Employees, for the owner) */
+    private function refuse(int $code, string $message, ?array $link = null): never
     {
         http_response_code($code);
         if ($this->htmx()) {
             header('HX-Retarget: #rpos-register-messages');
             header('HX-Reswap: innerHTML');
-            echo '<div class="tw-alert tw-alert-danger tw-pr-[35px]">' . rpos_e($message) . '</div>';
+            echo '<div class="tw-alert tw-alert-danger tw-pr-[35px]">' . rpos_e($message)
+                . ($link !== null ? ' <a href="' . rpos_e($link[0]) . '">' . rpos_e($link[1]) . '</a>' : '') . '</div>';
             exit;
         }
-        $this->templates->radiance(['title' => Lang::line('module_sales'), 'view_module' => 'sales', 'view_file' => 'refused', 'message' => $message]);
+        $this->templates->radiance(['title' => Lang::line('module_sales'), 'view_module' => 'sales', 'view_file' => 'refused', 'message' => $message, 'link' => $link]);
         exit;
     }
 }

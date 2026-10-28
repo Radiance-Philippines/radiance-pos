@@ -35,9 +35,10 @@ final class Cashups_list
      * @param array{start_date: string, end_date: string, flags: array<string, bool>} $filters
      * @return array<string, mixed> Table_query's spec
      */
-    public static function spec(array $filters): array
+    /** $only: a cashier's own counts only (#153), opened or closed by that person; null: the whole shop's */
+    public static function spec(array $filters, ?int $only = null): array
     {
-        return [
+        $spec = [
             'select' => 'cash_up.*, open_employees.first_name AS open_first_name, open_employees.last_name AS open_last_name,'
                 . ' close_employees.first_name AS close_first_name, close_employees.last_name AS close_last_name',
             'from' => '{cash_up} cash_up'
@@ -56,5 +57,11 @@ final class Cashups_list
             'default_sort' => ['cashup_id', 'asc'],
             'tiebreak' => 'cash_up.cashup_id',
         ];
+        if ($only !== null) {
+            $spec['where'][] = '(cash_up.open_employee_id = :only_open OR cash_up.close_employee_id = :only_close)';
+            $spec['params'] += ['only_open' => $only, 'only_close' => $only];
+        }
+
+        return $spec;
     }
 }
