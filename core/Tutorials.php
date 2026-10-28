@@ -54,6 +54,27 @@ final class Tutorials
         return self::file($id, 'jpg');
     }
 
+    /**
+     * Whether the video has Sinag's voice (#145): until it does, it plays as before (muted, looped, like a GIF), so no
+     * "Turn on Sinag's voice" is offered for a silent one. An MP4 made with +faststart has its track list first; a track
+     * of sound is named "soun" there.
+     */
+    public static function voiced(string $id): bool
+    {
+        $video = self::video($id);
+        if ($video === null) {
+            return false;
+        }
+
+        return self::has_voice((string) file_get_contents(dirname(__DIR__) . '/public/' . $video, false, null, 0, 262144));
+    }
+
+    /** an MP4's first bytes say it has a sound track (its handler "soun") */
+    public static function has_voice(string $head): bool
+    {
+        return preg_match('/hdlr.{8}soun/s', $head) === 1;
+    }
+
     /** Whether Sinag speaks the page's language in the video (false: the Taglish one stands in for it) */
     public static function in_language(string $id): bool
     {

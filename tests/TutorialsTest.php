@@ -88,4 +88,14 @@ final class TutorialsTest extends TestCase
         $this->assertStringContainsString("'http://127.0.0.1:8097/tutorial/'", $code, 'the local tutorial shop by default');
         $this->assertStringNotContainsString('radianceph.com', $code, 'no shop on the host');
     }
+
+    public function test_a_video_with_sinags_voice_is_told_from_a_silent_one(): void
+    {
+        // #145: a +faststart MP4 lists its tracks first; one of sound has the handler "soun"
+        $this->assertTrue(\Radiance\Tutorials::has_voice("ftypisom....moov....trak....mdia....hdlr\0\0\0\0\0\0\0\0vide....trak....hdlr\0\0\0\0\0\0\0\0soun"));
+        $this->assertFalse(\Radiance\Tutorials::has_voice("ftypisom....moov....trak....mdia....hdlr\0\0\0\0\0\0\0\0vide"));
+        foreach (array_keys(\Radiance\Tutorials::ALL) as $id) {
+            $this->assertFalse(\Radiance\Tutorials::voiced($id), $id . ': no voice yet in the videos shipped (#145 waits for the key)');
+        }
+    }
 }
