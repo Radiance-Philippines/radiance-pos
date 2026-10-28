@@ -67,3 +67,6 @@ $lang["rpos_sales_special_off_item"] = "No %1 discount: this item is marked not 
 $lang["rpos_sales_special_off_saved"] = "No %1 discount: it was not covered when it was sold.";
 $lang["rpos_sales_special_summary"] = "The %1 discount is on %2 of %3 items; the others keep their price and VAT.";
 $lang["rpos_sales_receipt_special_note"] = "[%1] = with the %1 discount; the other items at their own price, with VAT.";
+// no branch to sell from (#154): refused, with who to ask and where it is set
+$lang["rpos_sales_no_branch"] = "You have no branch to sell from yet, so the register can't open. Ask the owner to set your branch: Office > Employees > you > Permissions > the branch.";
+$lang["rpos_sales_no_branch_open"] = "Open Employees";

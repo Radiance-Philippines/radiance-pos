@@ -39,9 +39,16 @@ require_once __DIR__ . '/lib/Cashups_list.php';
  * denomination whose sum becomes Closed Cash (kept in rpos_cash_counts, migrations/0013). Closing needs the cash
  * counted (Closed Cash starts empty, not at the expected figure as OSPOS's did), and a drawer short or over needs a
  * remark in Description. The list marks each count Open, SHORT, OVER or even, with its slip.
+ *
+ * Who may change a count (#153; found by the sweep #151, owner's dialog 2026-10-28: "Owner/admin only, locked after
+ * Z"): a cashier (cashups without Settings) sees, prints and closes only their own counts (opened or closed by them)
+ * and never changes or deletes a closed one; the owner or an admin (the Settings grant) corrects or deletes a closed
+ * count, but never once that day's Z-Reading is closed (BIR: the day is closed). Each is refused on the server.
  */
 class Cashups extends Office_screen
 {
+    private ?bool $corrects = null;
+
     protected function module_id(): string
     {
         return 'cashups';
@@ -60,7 +67,9 @@ class Cashups extends Office_screen
         }
         $this->open();
         $id = $this->segment_id();
-        echo $this->form($id !== null ? $this->store()->cashup($id) : null, null, []);
+        $cashup = $id !== null ? $this->store()->cashup($id) : null;
+        $this->may_change($cashup);
+        echo $this->form($cashup, null, []);
 
         return null;
     }
@@ -73,6 +82,10 @@ class Cashups extends Office_screen
         $existing = $id !== null ? $store->cashup($id) : null;
         if ($existing === null) {
             $id = null;
+        }
+        $this->may_change($existing);
+        if (!$this->corrects() && isset($_POST['deleted'])) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_delete_owner'));
         }
         $parsed = Cashup_rules::parse($_POST, [
             'existing' => $existing,
@@ -101,6 +114,10 @@ class Cashups extends Office_screen
             }
             $errors = Cashup_rules::close_errors($counted, $short_over, (string) $row['description'], fn (int $centavos): string => $this->currency($centavos));
         }
+        // a closed count never lands in a day its Z-Reading has closed (a correction moving its close date there)
+        if ($errors === [] && !Cashup_store::is_open($row) && $this->z_closed((string) $row['close_date'])) {
+            $errors['close_date'] = ['rpos_cashups_z_into_closed', []];
+        }
         if ($errors !== []) {
             echo $this->form($existing, $_POST, $errors);
 
@@ -127,11 +144,20 @@ class Cashups extends Office_screen
     public function delete(): void
     {
         $this->open(true);
+        if (!$this->corrects()) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_delete_owner'));
+        }
         $ids = $this->posted_ids($_POST);
         if ($ids === []) {
             $this->deleted(false, \Radiance\Lang::line('cashups_none_selected'));
 
             return;
+        }
+        foreach ($ids as $one) {
+            $cashup = $this->store()->cashup($one);
+            if ($cashup !== null && $this->z_locked($cashup)) {
+                $this->refuse(\Radiance\Lang::line('rpos_cashups_z_locked_id', (string) $one));
+            }
         }
         try {
             $this->store()->delete($ids);
@@ -175,6 +201,9 @@ class Cashups extends Office_screen
         $this->open();
         $id = $this->segment_id();
         $cashup = $id !== null ? $this->store()->cashup($id) : null;
+        if ($cashup !== null && !$this->corrects() && !$this->mine($cashup)) {
+            $cashup = null;
+        }
         if ($cashup === null) {
             http_response_code(404);
             header('Content-Type: text/plain; charset=utf-8');
@@ -514,7 +543,7 @@ class Cashups extends Office_screen
             'id' => 'cashups',
             'url' => rpos_url('cashups/search'),
             'export_name' => 'cashups',
-            'query' => $this->table->query(Cashups_list::spec($filters)),
+            'query' => $this->table->query(Cashups_list::spec($filters, $this->corrects() ? null : $this->person_id)),
             'key' => 'cashup_id',
             'page_size' => (int) \Radiance\AppConfig::get('lines_per_page', '25'),
             'storage_key' => (string) $this->person_id,
@@ -545,19 +574,27 @@ class Cashups extends Office_screen
                     'value' => static fn (array $r): string => '<a href="' . rpos_e(rpos_url('cashups/slip/' . (int) $r['cashup_id'])) . '" target="_blank" rel="noopener" class="rpos-cashup-slip-link" title="'
                         . rpos_t('rpos_cashups_slip_print') . '" aria-label="' . rpos_t('rpos_cashups_slip_print') . '"><span class="glyphicon glyphicon-print"></span></a>',
                 ],
+                // changed only by whoever may (#153): a closed count by the owner or an admin, until its day's Z-Reading
                 'edit' => [
                     'title' => '',
                     'card' => 'open',
-                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('cashups/view/' . (int) $r['cashup_id']), $L('cashups_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
+                    'value' => static fn (array $r): string => match ($r['_change']) {
+                        'yes' => Table_list::dialog_link(rpos_url('cashups/view/' . (int) $r['cashup_id']), $L('cashups_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
+                        'z' => '<span class="rpos-cashup-locked" title="' . rpos_e($L('rpos_cashups_locked_z')) . '" aria-label="' . rpos_e($L('rpos_cashups_locked_z')) . '"><span class="glyphicon glyphicon-lock"></span></span>',
+                        default => '<span class="rpos-cashup-locked" title="' . rpos_e($L('rpos_cashups_locked_owner')) . '" aria-label="' . rpos_e($L('rpos_cashups_locked_owner')) . '"><span class="glyphicon glyphicon-lock"></span></span>',
+                    },
                 ],
             ],
             // each closed count against what its drawer should hold (closing()'s arithmetic, as the BIR readings)
             'prepare' => function (array $rows): array {
                 $store = $this->store();
                 $with_time = \Radiance\AppConfig::enabled('date_or_time_format');
+                $corrects = $this->corrects();
                 foreach ($rows as &$r) {
-                    $r['_short_over'] = $store->still_open($r) ? null
+                    $open = $store->still_open($r);
+                    $r['_short_over'] = $open ? null
                         : (int) $r['closed_amount_cash'] - $store->closing($r, (string) $r['close_date'], $with_time)['closed_amount_cash'];
+                    $r['_change'] = $open ? 'yes' : (!$corrects ? 'owner' : ($this->z_locked($r) ? 'z' : 'yes'));
                 }
                 unset($r);
 
@@ -566,6 +603,75 @@ class Cashups extends Office_screen
             // a phone shows each cash-up as its open date, then the total, who opened it, its id and how it came out
             'card_line' => fn (array $r): string => implode(' · ', array_map('rpos_e', array_filter([$this->currency((int) $r['closed_amount_total']), trim(($r['open_first_name'] ?? '') . ' ' . ($r['open_last_name'] ?? '')), '#' . (int) $r['cashup_id']], static fn (string $s): bool => $s !== ''))) . ' ' . $this->mark($r),
         ]);
+    }
+
+    // ------------------------------------------------------------------ who may change a count (#153)
+
+    /** The owner or an admin (the Settings grant): corrects and deletes a closed count; a cashier keeps to their own */
+    private function corrects(): bool
+    {
+        return $this->corrects ??= \Radiance\Grants::has($this->db(), $this->person_id, 'config');
+    }
+
+    /** A count of their own: opened or closed by them */
+    private function mine(array $cashup): bool
+    {
+        return (int) $cashup['open_employee_id'] === $this->person_id || (int) $cashup['close_employee_id'] === $this->person_id;
+    }
+
+    /**
+     * Refused (a toast, the dialog stays shut) unless the person may open this count to change it: a new one (no
+     * count) or a closed one only the owner or an admin, someone else's never a cashier, a closed one never once its
+     * day's Z-Reading is closed. An open count of their own (its closing) is a cashier's.
+     */
+    private function may_change(?array $cashup): void
+    {
+        $corrects = $this->corrects();
+        if ($cashup === null) {
+            if (!$corrects) {
+                $this->refuse(\Radiance\Lang::line('rpos_cashups_new_by_shift'));
+            }
+
+            return;
+        }
+        if (!$corrects && !$this->mine($cashup)) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_not_yours'));
+        }
+        if ($this->store()->still_open($cashup)) {
+            return;
+        }
+        if (!$corrects) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_closed_owner'));
+        }
+        if ($this->z_locked($cashup)) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_z_locked'));
+        }
+    }
+
+    /** A closed count whose day a Z-Reading has closed: never changed again, by anyone */
+    private function z_locked(array $cashup): bool
+    {
+        return !$this->store()->still_open($cashup) && $this->z_closed((string) $cashup['close_date']);
+    }
+
+    /**
+     * A time a closed Z-Reading holds: inside a Z's span (from the previous Z's close, or the machine's first sale, to
+     * its close), or on a day a Z was closed (a count made after the day's Z is that day's still). No BIR machine, no
+     * Z: never.
+     */
+    private function z_closed(string $time): bool
+    {
+        if ($time === '') {
+            return false;
+        }
+        try {
+            return (int) $this->db()->value(
+                'SELECT COUNT(*) FROM {rpos_z_readings} WHERE (from_time <= :at AND to_time >= :at2) OR substr(to_time, 1, 10) = substr(:at3, 1, 10)',
+                ['at' => $time, 'at2' => $time, 'at3' => $time]
+            ) > 0;
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ the form

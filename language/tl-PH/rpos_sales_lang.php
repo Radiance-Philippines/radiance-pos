@@ -65,3 +65,6 @@ $lang["rpos_sales_special_off_item"] = "Walang %1 discount: minarkahang hindi sa
 $lang["rpos_sales_special_off_saved"] = "Walang %1 discount: hindi ito sakop noong naibenta.";
 $lang["rpos_sales_special_summary"] = "May %1 discount ang %2 sa %3 item; ang iba ay nasa sariling presyo at may VAT.";
 $lang["rpos_sales_receipt_special_note"] = "[%1] = may %1 discount; ang ibang item ay nasa sariling presyo, may VAT.";
+// no branch to sell from (#154): refused, with who to ask and where it is set
+$lang["rpos_sales_no_branch"] = "Wala ka pang branch na pagbebentahan, kaya hindi mabubuksan ang Kahera. Hilingin sa may-ari na itakda ang branch mo: Opisina > Mga tauhan > ikaw > Mga permission > ang branch.";
+$lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";

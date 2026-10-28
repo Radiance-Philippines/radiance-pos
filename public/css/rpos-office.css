@@ -84,6 +84,8 @@
 /* the list's Short / Over: Open, SHORT (red), OVER (amber), BALANCED (green); the slip beside it */
 #ospos .rpos-cashup-chip { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid; border-radius: 999px; }
 #ospos .rpos-cashup-chip-open { color: var(--r-brand-ink); background: var(--r-brand-wash); border-color: var(--r-brand-line); }
+/* a closed count only the owner or an admin may change, or one its day's Z-Reading has locked (#153) */
+#ospos .rpos-cashup-locked { display: inline-flex; align-items: center; color: var(--r-muted, #78716c); cursor: help; }
 #ospos .rpos-cashup-chip-short { color: var(--r-danger-ink); background: var(--r-danger-wash); border-color: var(--r-danger-line); }
 #ospos .rpos-cashup-chip-over { color: var(--r-warning-ink); background: var(--r-warning-wash); border-color: var(--r-warning-line); }
 #ospos .rpos-cashup-chip-even { color: var(--r-success-ink); background: var(--r-success-wash); border-color: var(--r-success-line); }

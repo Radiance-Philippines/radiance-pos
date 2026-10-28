@@ -342,7 +342,8 @@ final class SupportSsoHttpTest extends TestCase
         self::$db->exec("INSERT INTO people (first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ('Kim', 'Cashier', '', '', '', '', '', '', '', '', '')");
         $kim = (int) self::$db->lastInsertId();
         self::$db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('kim', ?, ?, 0, 2, '', '')")->execute([password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4]), $kim]);
-        foreach (['home', 'sales'] as $permission) {
+        // the register needs a branch to sell from (#154): sales_stock, the shop's branch
+        foreach (['home', 'sales', 'sales_stock'] as $permission) {
             self::$db->prepare("INSERT INTO grants (permission_id, person_id, menu_group) SELECT permission_id, ?, 'home' FROM permissions WHERE permission_id = ?")->execute([$kim, $permission]);
         }
         $count = static fn (string $table): int => (int) self::$db->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn();
