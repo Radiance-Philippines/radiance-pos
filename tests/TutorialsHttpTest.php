@@ -181,7 +181,7 @@ final class TutorialsHttpTest extends TestCase
         [$jar] = self::sign_in('carla', 'cashier-password');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
-        $this->assertSame(['benta', 'sc-pwd', 'return', 'suspend', 'void', 'reprint', 'shortcuts', 'sale-note', 'remittance', 'chat', 'profile', 'home-cards'], self::ids($page), 'Kahera, their takings, the chat, their profile: no cash count, no stock, no BIR');
+        $this->assertSame(['benta', 'sc-pwd', 'return', 'suspend', 'void', 'reprint', 'shortcuts', 'sale-note', 'quote-invoice', 'email-receipt', 'remittance', 'chat', 'profile', 'home-cards'], self::ids($page), 'Kahera, their takings, the chat, their profile: no cash count, no stock, no BIR');
         $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/benta', '', ['HX-Request: true'])[0]);
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/bir-z', '', ['HX-Request: true'])[0], 'not one of their screens');
         [, , $home] = self::request($jar, 'GET', 'home');

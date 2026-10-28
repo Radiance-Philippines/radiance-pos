@@ -1,0 +1,4 @@
+Id,Barcode,"Item Name",Category,"Supplier ID","Cost Price","Unit Price","Tax 1 Name","Tax 1 Percent","Tax 2 Name","Tax 2 Percent","Reorder Level",Description,"Allow Alt Description","Item has Serial Number",Image,HSN,location_stock
+,,"Ascorbic Acid 500mg tablet (SAMPLE)",MED,,3.50,6.00,VAT,12,,,20,,0,0,,,100
+,,"Cetirizine 10mg tablet (SAMPLE)",MED,,4.00,8.00,VAT,12,,,20,,0,0,,,60
+,,"Cotton Balls 100s (SAMPLE)",SUPPLIES,,25.00,45.00,VAT,12,,,10,,0,0,,,24

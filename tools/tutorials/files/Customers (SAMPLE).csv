@@ -1,0 +1,3 @@
+First Name,Last Name,Gender,Consent,Email,Phone Number,Address 1,Address2,City,State,Zip,Country,Comments,Company,Account Number,Discount,Discount_Type,Taxable
+Lorna,Villanueva (SAMPLE),0,y,lorna.sample@example.com,0917 555 0101,12 Mabini St.,,Lipa City,Batangas,4217,Philippines,,,,0,0,y
+Ramon,De Guzman (SAMPLE),1,y,,0918 555 0102,4 Rizal Ave.,,Lipa City,Batangas,4217,Philippines,,,,0,0,y
