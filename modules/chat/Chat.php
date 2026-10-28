@@ -221,6 +221,8 @@ class Chat extends Trongate
         }
         header('Cache-Control: private, max-age=60');
         echo $this->render('person', [
+            // Certified Radiance (#162): the badges they earned
+            'certified' => array_keys(\Radiance\Certification::certificates($db, $id)),
             'person' => ['id' => $id, 'name' => trim($row['first_name'] . ' ' . $row['last_name'])],
             'branches' => array_values($this->store()->locations($id)),
             'sales' => $sales,

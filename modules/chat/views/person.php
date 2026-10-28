@@ -20,6 +20,12 @@ require_once dirname(__DIR__, 2) . '/table/Table_list.php';
             <?php echo Chat_view::presence_text((int) $person['id'], $presence, 'rpos-person-presence'); ?>
         </span>
     </div>
+    <?php if (!empty($certified)) : /* Certified Radiance (#162) */ ?>
+    <?php \Radiance\Lang::load('rpos_cert'); ?>
+    <div class="rpos-cert-badges rpos-person-cert">
+        <?php foreach ($certified as $rpos_badge_role) : $rpos_badge_small = true; require dirname(__DIR__, 2) . '/certification/views/badge.php'; endforeach; ?>
+    </div>
+    <?php endif; ?>
     <?php if ($sales !== null) : ?>
     <div class="rpos-person-sales">
         <small><?php echo rpos_t('rpos_chat_person_sales_today'); ?></small>

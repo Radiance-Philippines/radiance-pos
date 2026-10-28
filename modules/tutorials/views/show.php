@@ -37,6 +37,14 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
             });
         }
         if (b) { b.addEventListener('click', function () { v.muted = false; v.play().catch(function () {}); b.hidden = true; }); }
+        // Certified Radiance (#162): watched to its end, most of it really played (skipping to the end does not count)
+        v.addEventListener('ended', function () {
+            var played = 0;
+            for (var i = 0; i < v.played.length; i++) { played += v.played.end(i) - v.played.start(i); }
+            if (!v.duration || played / v.duration < <?php echo \Radiance\Certification::PLAYED; ?>) { return; }
+            var meta = document.querySelector('meta[name="csrf-token"]');
+            fetch(<?php echo json_encode(rpos_url('certification/watched/' . $id)); ?>, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': meta ? meta.getAttribute('content') : '', 'HX-Request': 'true' } }).catch(function () {});
+        });
     }());
     </script>
     <?php else : ?>

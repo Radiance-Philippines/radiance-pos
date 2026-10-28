@@ -26,5 +26,7 @@ reports/target/
 dev/run/
 dev/tenants/*/chat_files/
 dev/tenants/*/supplier_papers/
+# a local shop's mail written to files instead of sent (RPOS_MAIL_CAPTURE, the tutorial shops)
+dev/tenants/*/mail-capture/
 # the local site root of Sinag's update notice (#129, dev/router.php)
 dev/site/

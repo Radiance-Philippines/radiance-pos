@@ -1,0 +1,1043 @@
+{
+ "cashier": [
+  {
+   "id": "cashier-01",
+   "source": "benta",
+   "answer": 0,
+   "en": {
+    "q": "You typed the cash the customer gave. What do you press next?",
+    "choices": [
+     "Add Payment, then Complete",
+     "Print, then Complete",
+     "Suspend, then Add Payment",
+     "Complete, then Add Payment"
+    ]
+   },
+   "tl": {
+    "q": "Na-type mo na ang perang ibinigay ng customer. Ano ang susunod na pipindutin?",
+    "choices": [
+     "Magdagdag ng bayad, saka Tapusin",
+     "Print, saka Tapusin",
+     "I-hold, saka Magdagdag ng bayad",
+     "Tapusin, saka Magdagdag ng bayad"
+    ]
+   }
+  },
+  {
+   "id": "cashier-02",
+   "source": "sc-pwd",
+   "answer": 0,
+   "en": {
+    "q": "A senior buys medicine. What must you type before the sale can be completed?",
+    "choices": [
+     "Their OSCA or PWD ID number",
+     "Their home address",
+     "Their contact number",
+     "The doctor's name"
+    ]
+   },
+   "tl": {
+    "q": "May senior na bibili ng gamot. Ano ang dapat i-type bago matapos ang benta?",
+    "choices": [
+     "Ang numero ng kanyang OSCA o PWD ID",
+     "Ang address ng kanyang bahay",
+     "Ang kanyang contact number",
+     "Ang pangalan ng doktor"
+    ]
+   }
+  },
+  {
+   "id": "cashier-03",
+   "source": "sc-pwd",
+   "answer": 0,
+   "en": {
+    "q": "On a senior or PWD sale, how is the 20% discount given?",
+    "choices": [
+     "It comes off by itself, and the medicine has no VAT",
+     "You type 20% in the payment box",
+     "A manager enters it from the Office",
+     "You take it off the cash by hand"
+    ]
+   },
+   "tl": {
+    "q": "Sa benta sa senior o PWD, paano naibibigay ang 20% discount?",
+    "choices": [
+     "Kusang naibabawas, at walang VAT ang gamot",
+     "I-type ang 20% sa kahon ng bayad",
+     "Ang manager ang maglalagay mula sa Opisina",
+     "Ibawas mo nang mano-mano sa cash"
+    ]
+   }
+  },
+  {
+   "id": "cashier-04",
+   "source": "return",
+   "answer": 0,
+   "en": {
+    "q": "A customer brings back an item. Where do you start the return?",
+    "choices": [
+     "In Register Mode, choose Return",
+     "In Daily Sales, press Void",
+     "In Receivings, choose Return",
+     "In Cashups, press Verify"
+    ]
+   },
+   "tl": {
+    "q": "May customer na magsasauli ng item. Saan sisimulan ang return?",
+    "choices": [
+     "Sa Transaksyon, piliin ang Return",
+     "Sa Arawang benta, pindutin ang I-void",
+     "Sa Receiving, piliin ang Return",
+     "Sa Cash count, pindutin ang I-verify"
+    ]
+   }
+  },
+  {
+   "id": "cashier-05",
+   "source": "cash-count",
+   "answer": 0,
+   "en": {
+    "q": "At the end of the shift, the drawer is short. What should you do?",
+    "choices": [
+     "Write why, then press Verify",
+     "Add your own money to make it even",
+     "Change the opening cash amount",
+     "Void the last sale"
+    ]
+   },
+   "tl": {
+    "q": "Sa dulo ng shift, kulang ang pera sa drawer. Ano ang dapat gawin?",
+    "choices": [
+     "Isulat kung bakit, saka pindutin ang I-verify",
+     "Dagdagan ng sariling pera para pumantay",
+     "Palitan ang halaga ng opening cash",
+     "I-void ang huling benta"
+    ]
+   }
+  },
+  {
+   "id": "cashier-06",
+   "source": "suspend",
+   "answer": 0,
+   "en": {
+    "q": "A customer steps away and will come back later. What do you press after ringing up the items?",
+    "choices": [
+     "Suspend",
+     "Void",
+     "Return",
+     "Complete"
+    ]
+   },
+   "tl": {
+    "q": "Aalis muna ang customer at babalik mamaya. Ano ang pipindutin mo pagkatapos i-ring ang mga item?",
+    "choices": [
+     "I-hold",
+     "I-void",
+     "Return",
+     "Tapusin"
+    ]
+   }
+  },
+  {
+   "id": "cashier-07",
+   "source": "void",
+   "answer": 0,
+   "en": {
+    "q": "A completed sale was rung wrong. What is the right way to fix it?",
+    "choices": [
+     "Void it with its reason, then ring it again",
+     "Edit the items on the completed sale",
+     "Delete it from Daily Sales",
+     "Take a return without the receipt"
+    ]
+   },
+   "tl": {
+    "q": "Mali ang na-ring sa tapos nang benta. Ano ang tamang paraan para itama ito?",
+    "choices": [
+     "I-void ito na may dahilan, saka i-ring ulit",
+     "Baguhin ang mga item sa tapos nang benta",
+     "Burahin ito sa Arawang benta",
+     "Gumawa ng return kahit walang resibo"
+    ]
+   }
+  },
+  {
+   "id": "cashier-08",
+   "source": "void",
+   "answer": 0,
+   "en": {
+    "q": "After you void a sale, what should you print for the BIR?",
+    "choices": [
+     "The VOID slip",
+     "The Z-Reading",
+     "A new sales receipt",
+     "The X-Reading"
+    ]
+   },
+   "tl": {
+    "q": "Pagkatapos mong i-void ang benta, ano ang dapat i-print para sa BIR?",
+    "choices": [
+     "Ang VOID slip",
+     "Ang Z-Reading",
+     "Bagong resibo ng benta",
+     "Ang X-Reading"
+    ]
+   }
+  },
+  {
+   "id": "cashier-09",
+   "source": "reprint",
+   "answer": 0,
+   "en": {
+    "q": "A customer lost their receipt. Where do you find the sale to print it again?",
+    "choices": [
+     "Daily Sales, then press the ₱ on its line",
+     "Cashups, then press Verify",
+     "Receivings, then Detailed Receivings",
+     "Suspended, then Unsuspend"
+    ]
+   },
+   "tl": {
+    "q": "Nawala ng customer ang resibo. Saan mo hahanapin ang benta para i-print ulit?",
+    "choices": [
+     "Sa Arawang benta, saka pindutin ang ₱ sa hilera nito",
+     "Sa Cash count, saka pindutin ang I-verify",
+     "Sa Receiving, saka sa Detalyadong receiving",
+     "Sa Naka-hold, saka pindutin ang Ituloy"
+    ]
+   }
+  },
+  {
+   "id": "cashier-10",
+   "source": "giftcard",
+   "answer": 0,
+   "en": {
+    "q": "A customer pays with a gift card. What do you do after choosing Gift Card as the payment?",
+    "choices": [
+     "Type the card's number, then Add Payment",
+     "Type the card's value, then Complete",
+     "Scan the customer's ID",
+     "Make a New Gift Card first"
+    ]
+   },
+   "tl": {
+    "q": "Gift card ang ibabayad ng customer. Ano ang gagawin pagkatapos piliin ang Gift Card sa bayad?",
+    "choices": [
+     "I-type ang numero ng card, saka Magdagdag ng bayad",
+     "I-type ang halaga ng card, saka Tapusin",
+     "I-scan ang ID ng customer",
+     "Gumawa muna ng Bagong gift card"
+    ]
+   }
+  },
+  {
+   "id": "cashier-11",
+   "source": "shortcuts",
+   "answer": 0,
+   "en": {
+    "q": "At the register, what does Alt + 7 do?",
+    "choices": [
+     "Adds the payment and completes the sale",
+     "Moves to the item box",
+     "Suspends the sale",
+     "Cancels the sale"
+    ]
+   },
+   "tl": {
+    "q": "Sa Kahera, ano ang ginagawa ng Alt + 7?",
+    "choices": [
+     "Idinadagdag ang bayad at tinatapos ang benta",
+     "Pumupunta sa kahon ng item",
+     "Ini-hold ang benta",
+     "Kinakansela ang benta"
+    ]
+   }
+  },
+  {
+   "id": "cashier-12",
+   "source": "sale-note",
+   "answer": 0,
+   "en": {
+    "q": "A completed sale needs a remark added to it. What do you do?",
+    "choices": [
+     "Open it in Daily Sales and press Add note",
+     "Edit the sale's items and price",
+     "Void it and write the note on a new one",
+     "Write it on the Notice Board"
+    ]
+   },
+   "tl": {
+    "q": "Kailangang lagyan ng tala ang isang tapos nang benta. Ano ang gagawin?",
+    "choices": [
+     "Buksan ito sa Arawang benta at pindutin ang Idagdag ang tala",
+     "Baguhin ang mga item at presyo ng benta",
+     "I-void ito at isulat ang tala sa bago",
+     "Isulat ito sa Notice Board"
+    ]
+   }
+  },
+  {
+   "id": "cashier-13",
+   "source": "quote-invoice",
+   "answer": 0,
+   "en": {
+    "q": "You make a quote for a customer. What happens to the stock?",
+    "choices": [
+     "Nothing: a quote is not a sale and takes no stock",
+     "The stock goes down at once",
+     "The stock goes down when it is printed",
+     "The stock is held for 30 days"
+    ]
+   },
+   "tl": {
+    "q": "Gumawa ka ng quote para sa customer. Ano ang mangyayari sa stock?",
+    "choices": [
+     "Wala: hindi pa benta ang quote at hindi bumabawas ng stock",
+     "Bababa agad ang stock",
+     "Bababa ang stock kapag na-print",
+     "Itatabi ang stock nang 30 araw"
+    ]
+   }
+  },
+  {
+   "id": "cashier-14",
+   "source": "email-receipt",
+   "answer": 0,
+   "en": {
+    "q": "A customer wants the receipt by email. What do you press on the sale's receipt?",
+    "choices": [
+     "Send Receipt",
+     "Print",
+     "Add note",
+     "Void"
+    ]
+   },
+   "tl": {
+    "q": "Gusto ng customer ang resibo sa email. Ano ang pipindutin sa resibo ng benta?",
+    "choices": [
+     "Ipadala ang resibo",
+     "Print",
+     "Idagdag ang tala",
+     "I-void"
+    ]
+   }
+  },
+  {
+   "id": "cashier-15",
+   "source": "remittance",
+   "answer": 0,
+   "en": {
+    "q": "Before you hand over the day's money, where do you see your own totals?",
+    "choices": [
+     "My Remittance at the top",
+     "The Z-Reading in Reports",
+     "The best sellers on Home",
+     "The Notice Board"
+    ]
+   },
+   "tl": {
+    "q": "Bago mag-remit, saan mo makikita ang sariling kabuuan mo ngayong araw?",
+    "choices": [
+     "Sa My Remittance sa itaas",
+     "Sa Z-Reading sa Mga report",
+     "Sa pinakamabenta sa Home",
+     "Sa Notice Board"
+    ]
+   }
+  }
+ ],
+ "inventory": [
+  {
+   "id": "inventory-01",
+   "source": "receiving",
+   "answer": 0,
+   "en": {
+    "q": "While receiving, you see the supplier's price has changed. What do you do?",
+    "choices": [
+     "Change the cost and the SRP before pressing Finish",
+     "Leave it; the POS fixes it after Finish",
+     "Return the items to the supplier",
+     "Ask the register to change it at the next sale"
+    ]
+   },
+   "tl": {
+    "q": "Habang nagre-receive, nakita mong nagbago ang presyo ng supplier. Ano ang gagawin?",
+    "choices": [
+     "Palitan ang cost at ang SRP bago pindutin ang Tapusin",
+     "Hayaan lang; aayusin ng POS pagkatapos",
+     "Ibalik ang mga item sa supplier",
+     "Ipabago sa Kahera sa susunod na benta"
+    ]
+   }
+  },
+  {
+   "id": "inventory-02",
+   "source": "supplier-order",
+   "answer": 0,
+   "en": {
+    "q": "With Start from low stock, how does the POS work out how many to order?",
+    "choices": [
+     "From the last 30 days' sales",
+     "From the supplier's last DR",
+     "From the item's Reorder Level only",
+     "From last year's inventory list"
+    ]
+   },
+   "tl": {
+    "q": "Sa Simulan sa low stock, paano kinukuwenta ng POS kung ilan ang oorderin?",
+    "choices": [
+     "Mula sa nabenta sa nakaraang 30 araw",
+     "Mula sa huling DR ng supplier",
+     "Mula lang sa Reorder level ng item",
+     "Mula sa listahan ng imbentaryo noong nakaraang taon"
+    ]
+   }
+  },
+  {
+   "id": "inventory-03",
+   "source": "receive-order",
+   "answer": 0,
+   "en": {
+    "q": "An order arrives and you press Receive. Its lines are filled in. What must you still do?",
+    "choices": [
+     "Count what came and correct any short",
+     "Type every item again",
+     "Nothing; press Finish without checking",
+     "Create a new order for the supplier"
+    ]
+   },
+   "tl": {
+    "q": "Dumating ang order at pinindot mo ang Receive. Nakahanda na ang mga linya. Ano pa ang dapat gawin?",
+    "choices": [
+     "Bilangin ang dumating at itama kung kulang",
+     "I-type ulit ang bawat item",
+     "Wala; Tapusin agad nang hindi tinitingnan",
+     "Gumawa ng bagong order sa supplier"
+    ]
+   }
+  },
+  {
+   "id": "inventory-04",
+   "source": "return-to-supplier",
+   "answer": 0,
+   "en": {
+    "q": "Damaged goods are going back to the supplier. Where do you record it?",
+    "choices": [
+     "Receivings, with Return as the mode",
+     "Sales, with Return in Register Mode",
+     "Receivings, with Requisition as the mode",
+     "Daily Sales, then Void"
+    ]
+   },
+   "tl": {
+    "q": "Ibabalik sa supplier ang mga sirang paninda. Saan ito itatala?",
+    "choices": [
+     "Sa Receiving, piliin ang Return sa mode",
+     "Sa Kahera, piliin ang Return sa Transaksyon",
+     "Sa Receiving, piliin ang Requisition sa mode",
+     "Sa Arawang benta, saka I-void"
+    ]
+   }
+  },
+  {
+   "id": "inventory-05",
+   "source": "receiving-fix",
+   "answer": 0,
+   "en": {
+    "q": "You correct a receiving's DR number in Detailed Receivings. What happens to its items and stock?",
+    "choices": [
+     "They stay as received",
+     "The stock is counted again",
+     "The items are taken off the stock",
+     "The receiving is voided"
+    ]
+   },
+   "tl": {
+    "q": "Itinama mo ang DR number ng receiving sa Detalyadong receiving. Ano ang mangyayari sa mga item at stock?",
+    "choices": [
+     "Hindi nagbabago, gaya ng na-receive",
+     "Bibilangin ulit ang stock",
+     "Ibabawas sa stock ang mga item",
+     "Mai-void ang receiving"
+    ]
+   }
+  },
+  {
+   "id": "inventory-06",
+   "source": "transfer",
+   "answer": 0,
+   "en": {
+    "q": "To move stock from one branch to another, which mode do you choose in Receivings?",
+    "choices": [
+     "Requisition",
+     "Return",
+     "Receive",
+     "Quote"
+    ]
+   },
+   "tl": {
+    "q": "Para ilipat ang stock mula sa isang branch papunta sa iba, anong mode ang pipiliin sa Receiving?",
+    "choices": [
+     "Requisition",
+     "Return",
+     "Receive",
+     "Quote"
+    ]
+   }
+  },
+  {
+   "id": "inventory-07",
+   "source": "update-stock",
+   "answer": 0,
+   "en": {
+    "q": "Two pieces of an item were damaged. How do you take them off the stock?",
+    "choices": [
+     "Update Inventory, type -2, write why, then Submit",
+     "Void the last sale of that item",
+     "Edit the item and change its price",
+     "Receive it again with 0 as the quantity"
+    ]
+   },
+   "tl": {
+    "q": "Dalawang piraso ng isang item ang nasira. Paano mo ito ibabawas sa stock?",
+    "choices": [
+     "I-update ang imbentaryo, i-type ang -2, isulat kung bakit, I-submit",
+     "I-void ang huling benta ng item na iyon",
+     "Baguhin ang item at ang presyo nito",
+     "I-receive ulit nang 0 ang dami"
+    ]
+   }
+  },
+  {
+   "id": "inventory-08",
+   "source": "new-item",
+   "answer": 0,
+   "en": {
+    "q": "You just added a new item. How does its stock come in?",
+    "choices": [
+     "By a Receiving when the delivery arrives",
+     "You type the stock on the New Item form",
+     "It starts with 100 by itself",
+     "Through the Notice Board"
+    ]
+   },
+   "tl": {
+    "q": "Kakagawa mo lang ng bagong item. Paano papasok ang stock nito?",
+    "choices": [
+     "Sa Receiving, pagdating ng delivery",
+     "I-type ang stock sa form ng Bagong item",
+     "Kusang magsisimula sa 100",
+     "Sa Notice Board"
+    ]
+   }
+  },
+  {
+   "id": "inventory-09",
+   "source": "stock-card",
+   "answer": 0,
+   "en": {
+    "q": "Why is an item's stock what it is? Where do you see every move of its stock?",
+    "choices": [
+     "Inventory Count Details on the item's line",
+     "Bulk Edit on the Items list",
+     "Generate Barcodes in Items",
+     "My Remittance at the top"
+    ]
+   },
+   "tl": {
+    "q": "Bakit ganito ang stock ng item? Saan makikita ang bawat galaw ng stock nito?",
+    "choices": [
+     "Sa Detalye ng bilang sa hilera ng item",
+     "Sa Bulk Edit sa Mga item",
+     "Sa Gumawa ng barcode sa Mga item",
+     "Sa My Remittance sa itaas"
+    ]
+   }
+  },
+  {
+   "id": "inventory-10",
+   "source": "special-discounts",
+   "answer": 0,
+   "en": {
+    "q": "A category holds goods that are not medicine or basic needs. What should be done with its special discounts?",
+    "choices": [
+     "Take them off, as the law says",
+     "Leave every discount on",
+     "Double them for seniors",
+     "Turn them on only for NAAC"
+    ]
+   },
+   "tl": {
+    "q": "May kategoryang hindi gamot o pangunahing bilihin. Ano ang dapat gawin sa special discount nito?",
+    "choices": [
+     "Alisin, ayon sa batas",
+     "Hayaang sakop ang lahat ng discount",
+     "Doblehin para sa senior",
+     "Buksan lang para sa NAAC"
+    ]
+   }
+  },
+  {
+   "id": "inventory-11",
+   "source": "supplier-papers",
+   "answer": 0,
+   "en": {
+    "q": "In Supplier papers, a DR has no matching receiving. What does it mean?",
+    "choices": [
+     "A delivery that never reached the stock",
+     "The DR was printed twice",
+     "The supplier was already paid",
+     "The items were already sold"
+    ]
+   },
+   "tl": {
+    "q": "Sa Mga papel ng supplier, may DR na walang katugmang receiving. Ano ang ibig sabihin nito?",
+    "choices": [
+     "Delivery na hindi naipasok sa stock",
+     "Dalawang beses na-print ang DR",
+     "Bayad na ang supplier",
+     "Naibenta na ang mga item"
+    ]
+   }
+  },
+  {
+   "id": "inventory-12",
+   "source": "items-import",
+   "answer": 0,
+   "en": {
+    "q": "You import items from a CSV file and one line is wrong. What happens?",
+    "choices": [
+     "Nothing goes in, and it says which line",
+     "Only the good lines go in",
+     "The wrong line is fixed by itself",
+     "Everything goes in, errors and all"
+    ]
+   },
+   "tl": {
+    "q": "Nag-import ka ng mga item mula sa CSV at may isang linyang mali. Ano ang mangyayari?",
+    "choices": [
+     "Walang ipapasok, at sasabihin kung alin",
+     "Ang tamang linya lang ang papasok",
+     "Kusang aayusin ang maling linya",
+     "Papasok lahat, kasama ang mali"
+    ]
+   }
+  },
+  {
+   "id": "inventory-13",
+   "source": "bulk-edit",
+   "answer": 0,
+   "en": {
+    "q": "In Bulk Edit, what happens to a field you leave empty?",
+    "choices": [
+     "It stays as it is",
+     "It is cleared on every ticked item",
+     "It is set to 0",
+     "It copies the first item's value"
+    ]
+   },
+   "tl": {
+    "q": "Sa Bulk Edit, ano ang mangyayari sa field na iniwan mong blangko?",
+    "choices": [
+     "Hindi ito nagbabago",
+     "Mabubura ito sa lahat ng naka-check",
+     "Magiging 0 ito",
+     "Kokopyahin ang laman ng unang item"
+    ]
+   }
+  },
+  {
+   "id": "inventory-14",
+   "source": "new-supplier",
+   "answer": 0,
+   "en": {
+    "q": "When adding a new supplier, what is the ATC?",
+    "choices": [
+     "The code on the 2307 they give you",
+     "The supplier's TIN",
+     "The DR number",
+     "The supplier's contact number"
+    ]
+   },
+   "tl": {
+    "q": "Sa paggawa ng bagong supplier, ano ang ATC?",
+    "choices": [
+     "Ang code sa 2307 na ibinibigay nila sa iyo",
+     "Ang TIN ng supplier",
+     "Ang numero ng DR",
+     "Ang contact number ng supplier"
+    ]
+   }
+  },
+  {
+   "id": "inventory-15",
+   "source": "acknowledge",
+   "answer": 0,
+   "en": {
+    "q": "A stock or price update notice shows on Home. What do you do after reading it?",
+    "choices": [
+     "Press Acknowledge, so it is kept that you read it",
+     "Delete the notice",
+     "Reply to it in the chat",
+     "Print it for the BIR"
+    ]
+   },
+   "tl": {
+    "q": "May abiso ng pagbabago ng stock o presyo sa Home. Ano ang gagawin pagkatapos itong basahin?",
+    "choices": [
+     "Pindutin ang Acknowledge, para nakatalang nabasa mo",
+     "Burahin ang abiso",
+     "Sagutin ito sa chat",
+     "I-print ito para sa BIR"
+    ]
+   }
+  }
+ ],
+ "manager": [
+  {
+   "id": "manager-01",
+   "source": "reports",
+   "answer": 0,
+   "en": {
+    "q": "In the sales summary report, how is profit worked out?",
+    "choices": [
+     "Sales less their cost",
+     "Sales less cost and tax",
+     "Sales less tax only",
+     "Sales less the discounts"
+    ]
+   },
+   "tl": {
+    "q": "Sa buod ng benta sa Mga report, paano kinukuwenta ang tubo?",
+    "choices": [
+     "Benta bawas ang puhunan",
+     "Benta bawas ang puhunan at buwis",
+     "Benta bawas ang buwis lang",
+     "Benta bawas ang mga discount"
+    ]
+   }
+  },
+  {
+   "id": "manager-02",
+   "source": "bir-z",
+   "answer": 0,
+   "en": {
+    "q": "At the end of the day, what do you do with the Z-Reading?",
+    "choices": [
+     "Print it for the BIR, then press Close the day",
+     "Press Close the day, then delete it",
+     "Email it to the supplier",
+     "Print it only at the end of the month"
+    ]
+   },
+   "tl": {
+    "q": "Sa dulo ng araw, ano ang gagawin sa Z-Reading?",
+    "choices": [
+     "I-print para sa BIR, saka pindutin ang Isara ang araw",
+     "Pindutin ang Isara ang araw, saka burahin ito",
+     "I-email sa supplier",
+     "I-print lang sa katapusan ng buwan"
+    ]
+   }
+  },
+  {
+   "id": "manager-03",
+   "source": "bir-books",
+   "answer": 0,
+   "en": {
+    "q": "In the BIR books, what does the X-Reading show?",
+    "choices": [
+     "Each cashier's sales in the shift",
+     "The day's closing for the whole machine",
+     "The suppliers' 2307 forms",
+     "The year-end inventory list"
+    ]
+   },
+   "tl": {
+    "q": "Sa mga BIR book, ano ang ipinapakita ng X-Reading?",
+    "choices": [
+     "Ang benta ng bawat kahera sa shift",
+     "Ang pagsara ng araw ng buong machine",
+     "Ang mga 2307 mula sa supplier",
+     "Ang listahan ng imbentaryo sa katapusan ng taon"
+    ]
+   }
+  },
+  {
+   "id": "manager-04",
+   "source": "employees",
+   "answer": 0,
+   "en": {
+    "q": "You are setting up a new cashier. Which screens do you tick on the Permissions tab?",
+    "choices": [
+     "Sales and Cashups",
+     "Reports and Configuration",
+     "Employees and Expenses",
+     "Every screen in Office"
+    ]
+   },
+   "tl": {
+    "q": "Nagse-set up ka ng bagong tauhan para sa Kahera. Aling mga screen ang i-check sa tab na Mga permission?",
+    "choices": [
+     "Benta at Cash count",
+     "Mga report at Mga setting",
+     "Mga tauhan at Mga gastos",
+     "Lahat ng screen sa Opisina"
+    ]
+   }
+  },
+  {
+   "id": "manager-05",
+   "source": "notices",
+   "answer": 0,
+   "en": {
+    "q": "The shop has several branches. When posting a notice, what else do you choose?",
+    "choices": [
+     "For everyone, or for one branch",
+     "Which supplier receives it",
+     "Which receipt it prints on",
+     "Which customer it is for"
+    ]
+   },
+   "tl": {
+    "q": "May ilang branch ang shop. Sa paggawa ng notice, ano pa ang pipiliin?",
+    "choices": [
+     "Para sa lahat, o sa isang branch lang",
+     "Aling supplier ang tatanggap nito",
+     "Saang resibo ito ipi-print",
+     "Kung para saang customer ito"
+    ]
+   }
+  },
+  {
+   "id": "manager-06",
+   "source": "expenses",
+   "answer": 0,
+   "en": {
+    "q": "An expense was paid with cash from the drawer. What does that affect?",
+    "choices": [
+     "It comes off the shift's cash count",
+     "It comes off the item's stock",
+     "It is added to the day's sales",
+     "Nothing; it is only a note"
+    ]
+   },
+   "tl": {
+    "q": "Binayaran ang gastos gamit ang cash mula sa drawer. Saan ito may epekto?",
+    "choices": [
+     "Bawas ito sa cash count ng shift",
+     "Bawas ito sa stock ng item",
+     "Dagdag ito sa benta ng araw",
+     "Wala; tala lang ito"
+    ]
+   }
+  },
+  {
+   "id": "manager-07",
+   "source": "activity-log",
+   "answer": 0,
+   "en": {
+    "q": "You need to check who changed a price, and when. Where do you look?",
+    "choices": [
+     "The activity log",
+     "The Notice Board",
+     "The Home screen",
+     "My Remittance"
+    ]
+   },
+   "tl": {
+    "q": "Kailangan mong alamin kung sino ang nagbago ng presyo, at kailan. Saan titingin?",
+    "choices": [
+     "Sa talaan ng gawain (activity log)",
+     "Sa Notice Board",
+     "Sa Home",
+     "Sa My Remittance"
+    ]
+   }
+  },
+  {
+   "id": "manager-08",
+   "source": "nte",
+   "answer": 0,
+   "en": {
+    "q": "When writing an NTE, what is the least number of days you give the person to answer?",
+    "choices": [
+     "Five days",
+     "One day",
+     "Two days",
+     "Three days"
+    ]
+   },
+   "tl": {
+    "q": "Sa paggawa ng NTE, ilang araw man lang ang ibibigay sa tauhan para sumagot?",
+    "choices": [
+     "Limang araw",
+     "Isang araw",
+     "Dalawang araw",
+     "Tatlong araw"
+    ]
+   }
+  },
+  {
+   "id": "manager-09",
+   "source": "settings-receipt",
+   "answer": 0,
+   "en": {
+    "q": "Why can't the BIR receipt template be chosen yet?",
+    "choices": [
+     "The TIN, VAT, MIN, serial or PTU is not set yet",
+     "The shop's logo is missing",
+     "The printer is turned off",
+     "The return policy is empty"
+    ]
+   },
+   "tl": {
+    "q": "Bakit hindi pa mapipili ang BIR sa Template ng resibo?",
+    "choices": [
+     "Kulang pa ang TIN, VAT, MIN, serial o PTU",
+     "Wala pang logo ang shop",
+     "Naka-off ang printer",
+     "Walang laman ang return policy"
+    ]
+   }
+  },
+  {
+   "id": "manager-10",
+   "source": "settings-cash",
+   "answer": 0,
+   "en": {
+    "q": "You tick Count the opening cash before selling. What happens at the start of each shift?",
+    "choices": [
+     "The register asks for the opening cash before the first sale",
+     "The register prints a Z-Reading",
+     "The drawer opens by itself",
+     "The day's sales are closed"
+    ]
+   },
+   "tl": {
+    "q": "Na-check mo ang Bilangin ang panimulang cash bago magbenta. Ano ang mangyayari sa simula ng bawat shift?",
+    "choices": [
+     "Hihingin muna ng Kahera ang panimulang cash bago ang unang benta",
+     "Magpi-print ang Kahera ng Z-Reading",
+     "Kusang bubukas ang drawer",
+     "Maisasara ang benta ng araw"
+    ]
+   }
+  },
+  {
+   "id": "manager-11",
+   "source": "settings-payments",
+   "answer": 0,
+   "en": {
+    "q": "Where do you set which payment buttons the register shows?",
+    "choices": [
+     "Configuration, Localization tab: Payment Options Order",
+     "Configuration, Receipt tab",
+     "Configuration, Tax tab",
+     "Employees, Permissions tab"
+    ]
+   },
+   "tl": {
+    "q": "Saan itatakda kung aling mga button ng bayad ang nasa Kahera?",
+    "choices": [
+     "Mga setting, tab na Wika at rehiyon: Pagkakasunod ng mga paraan ng bayad",
+     "Mga setting, tab na Resibo",
+     "Mga setting, tab na Buwis",
+     "Mga tauhan, tab na Mga permission"
+    ]
+   }
+  },
+  {
+   "id": "manager-12",
+   "source": "settings-info",
+   "answer": 0,
+   "en": {
+    "q": "Where on the receipt does the return policy from the Information tab print?",
+    "choices": [
+     "At the foot of the receipt",
+     "At the top, beside the logo",
+     "On a separate slip",
+     "Only on the VOID slip"
+    ]
+   },
+   "tl": {
+    "q": "Saan sa resibo lumalabas ang return policy mula sa tab na Impormasyon?",
+    "choices": [
+     "Sa ilalim ng resibo",
+     "Sa itaas, katabi ng logo",
+     "Sa hiwalay na slip",
+     "Sa VOID slip lang"
+    ]
+   }
+  },
+  {
+   "id": "manager-13",
+   "source": "bir-setup",
+   "answer": 0,
+   "en": {
+    "q": "On the Tax tab, what must the shop's BIR details match exactly?",
+    "choices": [
+     "The Certificate of Registration (2303)",
+     "The last Z-Reading",
+     "A supplier's 2307",
+     "The shop's business card"
+    ]
+   },
+   "tl": {
+    "q": "Sa tab na Buwis, saan dapat eksaktong tumugma ang detalye ng shop sa BIR?",
+    "choices": [
+     "Sa Certificate of Registration (2303)",
+     "Sa huling Z-Reading",
+     "Sa 2307 ng isang supplier",
+     "Sa business card ng shop"
+    ]
+   }
+  },
+  {
+   "id": "manager-14",
+   "source": "backup",
+   "answer": 0,
+   "en": {
+    "q": "You want your own copy of the whole shop. Where is Backup?",
+    "choices": [
+     "Configuration, General tab",
+     "Reports, BIR forms",
+     "Configuration, Tax tab",
+     "Items, Import CSV"
+    ]
+   },
+   "tl": {
+    "q": "Gusto mo ng sariling kopya ng buong shop. Nasaan ang Backup?",
+    "choices": [
+     "Mga setting, tab na Pangkalahatan",
+     "Mga report, BIR forms",
+     "Mga setting, tab na Buwis",
+     "Mga item, Import CSV"
+    ]
+   }
+  },
+  {
+   "id": "manager-15",
+   "source": "customers",
+   "answer": 0,
+   "en": {
+    "q": "You add a senior as a new customer. What makes the register give the 20% by itself?",
+    "choices": [
+     "Choosing their discount code on their record",
+     "Typing 20% after their name",
+     "Ticking Rewards on their record",
+     "Adding their contact number"
+    ]
+   },
+   "tl": {
+    "q": "Nagdagdag ka ng senior bilang bagong customer. Ano ang gagawin para kusang ibigay ng Kahera ang 20%?",
+    "choices": [
+     "Piliin ang kanyang discount code sa record niya",
+     "I-type ang 20% pagkatapos ng pangalan niya",
+     "I-check ang Reward sa record niya",
+     "Ilagay ang kanyang contact number"
+    ]
+   }
+  }
+ ]
+}

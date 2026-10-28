@@ -255,6 +255,9 @@ class Home extends Trongate
             'username' => $username,
             'support' => \Radiance\Support::is($this->db(), $this->person_id),
             'errors' => $errors,
+            // Certified Radiance (#162): the badges earned, and whether there is one to work for
+            'certified' => \Radiance\Certification::certificates($this->db(), $this->person_id),
+            'cert_roles' => array_keys(\Radiance\Certification::roles($this->db(), $this->person_id)),
         ]);
     }
 

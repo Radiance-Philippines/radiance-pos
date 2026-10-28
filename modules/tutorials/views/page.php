@@ -11,6 +11,9 @@
         <div>
             <h1 class="rpos-tutorials-title"><?php echo rpos_t('rpos_tutorials_title'); ?></h1>
             <p class="rpos-tutorials-lead"><?php echo rpos_t('rpos_tutorials_lead'); ?></p>
+            <?php if (!empty($cert)) : /* Certified Radiance (#162): the badge these lead to */ ?>
+            <p class="rpos-tutorials-cert"><a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification')); ?>"><?php \Radiance\Lang::load('rpos_cert'); echo rpos_t('rpos_cert_get'); ?>: <?php echo rpos_t('rpos_cert_title'); ?> →</a></p>
+            <?php endif; ?>
         </div>
     </header>
     <?php if ($groups === []) : ?>

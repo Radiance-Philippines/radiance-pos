@@ -20,6 +20,18 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
 };
 ?>
 <div id="profile_form_wrap" data-rpos-dialog-default="submit" data-rpos-home="profile">
+<?php if (!empty($certified) || !empty($cert_roles)) : /* Certified Radiance (#162): the badges, or the way to them */ ?>
+<?php \Radiance\Lang::load('rpos_cert'); ?>
+<link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-cert.css')) ?>">
+<div class="rpos-profile-cert">
+    <?php foreach (array_keys($certified ?? []) as $rpos_badge_role) : $rpos_badge_small = false; ?>
+        <?php require dirname(__DIR__, 2) . '/certification/views/badge.php'; ?>
+    <?php endforeach; ?>
+    <?php if (count($certified ?? []) < count($cert_roles ?? [])) : ?>
+        <a class="rpos-profile-cert-get" href="<?= rpos_e(rpos_url('certification')) ?>"><?= rpos_t('rpos_cert_get') ?> →</a>
+    <?php endif; ?>
+</div>
+<?php endif; ?>
 <?php if (count($languages) > 1) : ?>
 <div class="radiance-profile-language">
     <p class="radiance-profile-caption" id="profile_language_label"><?= rpos_t('radiance_language') ?></p>

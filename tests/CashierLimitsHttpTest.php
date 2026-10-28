@@ -313,6 +313,59 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertStringEndsWith('/barcodes/items', $toast['next'][1]['barcodes']);
     }
 
+    /** #162: Certified Radiance through the web server: the tutorials watched, the exam, the badge, the certificate */
+    public function testCertifiedRadianceFromTheWatchedTutorialsToTheExamAndItsCertificate(): void
+    {
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        $me = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
+        [$status, , $page] = self::request($owner, 'GET', 'certification');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Certified Radiance Cashier', $page);
+        $this->assertStringContainsString('Watch all', $page, 'no exam before the tutorials');
+        [$status] = self::request($owner, 'GET', 'certification/exam/cashier');
+        $this->assertSame(302, $status, 'back to the page');
+
+        foreach (\Radiance\Certification::ROLES['cashier'] as $id) {
+            [$status] = self::request($owner, 'POST', 'certification/watched/' . $id, ['csrf_token' => $token], true);
+            $this->assertSame(204, $status, $id);
+        }
+        $watched = (int) self::$db->query('SELECT COUNT(*) FROM rpos_tutorial_watched WHERE person_id = ' . $me)->fetchColumn();
+        $this->assertGreaterThan(5, $watched);
+        [, , $page] = self::request($owner, 'GET', 'certification');
+        $this->assertStringContainsString('certification/exam/cashier', $page, 'Take the exam');
+
+        [$status, , $exam] = self::request($owner, 'GET', 'certification/exam/cashier');
+        $this->assertSame(200, $status);
+        $this->assertSame(10, preg_match_all('/<legend>/', $exam));
+        $attempt = (int) self::$db->query("SELECT attempt_id FROM rpos_cert_attempts WHERE person_id = $me AND role = 'cashier' ORDER BY attempt_id DESC LIMIT 1")->fetchColumn();
+        $paper = json_decode((string) self::$db->query('SELECT questions FROM rpos_cert_attempts WHERE attempt_id = ' . $attempt)->fetchColumn(), true);
+        $bank = [];
+        foreach (\Radiance\Certification::bank()['cashier'] as $q) {
+            $bank[$q['id']] = (int) $q['answer'];
+        }
+        $post = ['csrf_token' => $token];
+        foreach ($paper as $item) {
+            $post['answer[' . $item['id'] . ']'] = (string) array_search($bank[$item['id']], $item['order'], true);
+        }
+        [$status, , $result] = self::request($owner, 'POST', 'certification/submit/' . $attempt, $post);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('10 of 10 right', $result);
+        $this->assertStringContainsString('You passed', $result);
+        [$status, , $cert] = self::request($owner, 'GET', 'certification/certificate/' . $me . '/cashier');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Certified Radiance Cashier', $cert);
+        $this->assertStringContainsString('Limits Test', $cert, "the shop's name");
+
+        // the badge on the people card, in Employees; kim sees no one else's certificate
+        [, , $employees] = self::request($owner, 'GET', 'employees/search', [], true);
+        $this->assertStringContainsString('rpos-cert-badge-cashier', $employees);
+        [, , $card] = self::request($owner, 'GET', 'chat/person/' . $me, [], true);
+        $this->assertStringContainsString('Certified Radiance Cashier', $card);
+        [$kim] = self::sign_in('kim', 'kim-password');
+        [$status] = self::request($kim, 'GET', 'certification/certificate/' . $me . '/cashier');
+        $this->assertSame(404, $status);
+    }
+
     public function testAPersonWithNoBranchIsRefusedTheRegisterWithWhoToAsk(): void
     {
         [$nora, $token] = self::sign_in('nora', 'nora-password');
