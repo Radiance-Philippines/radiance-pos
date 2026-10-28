@@ -1409,6 +1409,9 @@ class Sales extends Trongate
             'currency_symbol' => AppConfig::get('currency_symbol', '₱'),
             'stock_names' => $this->stock_names(),
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
+            // New Item / New Customer only for whoever may use those screens (#152: a cashier got "403 Unexpected error")
+            'can_new_item' => Grants::has_module($this->db, $this->person_id, 'items'),
+            'can_new_customer' => Grants::has_module($this->db, $this->person_id, 'customers'),
             'can_mail' => Sales_mail::from_settings()->configured(),
             'email_receipt' => $this->email_receipt(),
             'machine' => $this->machine,

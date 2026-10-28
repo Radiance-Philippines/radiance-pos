@@ -20,6 +20,9 @@ const STYLE = `
 [data-rpos-tutorials-offer] { display: none !important; }
 #rpos-tut-layer { position: fixed; inset: 0; z-index: 2147483000; pointer-events: none; margin: 0; padding: 0; width: auto; height: auto; border: 0; background: transparent; overflow: visible; font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
 #rpos-tut-dot { position: fixed; left: 0; top: 0; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; background: rgba(239, 68, 68, .35); border: 2px solid #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, .15); transition: transform .12s ease; }
+#rpos-tut-keys { position: fixed; left: 50%; top: 42%; transform: translate(-50%, -50%); display: flex; gap: 10px; align-items: center; padding: 14px 22px; font: 800 34px/1 system-ui, sans-serif; color: #0c1d38; background: rgba(255, 251, 235, .96); border: 2px solid #f59e0b; border-radius: 18px; box-shadow: 0 12px 40px rgba(12, 29, 56, .25); opacity: 0; transition: opacity .2s ease; pointer-events: none; }
+#rpos-tut-keys.is-on { opacity: 1; }
+#rpos-tut-keys kbd { padding: 8px 14px; font: inherit; background: #fff; border: 2px solid #cbd5e1; border-bottom-width: 5px; border-radius: 10px; }
 #rpos-tut-dot.is-down { transform: scale(.7); background: rgba(239, 68, 68, .6); }
 #rpos-tut-box { position: fixed; border: 3px solid #ef4444; border-radius: 10px; box-shadow: 0 0 0 4px rgba(239, 68, 68, .18); opacity: 0; transition: opacity .2s ease, left .25s ease, top .25s ease, width .25s ease, height .25s ease; }
 #rpos-tut-box.is-on { opacity: 1; }
@@ -55,7 +58,7 @@ const LAYER = `(() => {
     layer = document.createElement('div'); layer.id = 'rpos-tut-layer';
     // in the top layer (a popover), so a dialog the page opens does not cover Sinag, the pointer or the box
     layer.setAttribute('popover', 'manual');
-    layer.innerHTML = '<div id="rpos-tut-box"></div><div id="rpos-tut-guide" class="is-left is-off"><div class="rpos-tut-sun"></div><div id="rpos-tut-bubble"></div></div><div id="rpos-tut-card"><div class="rpos-tut-sun"></div><h1></h1><p></p><div class="rpos-tut-brand">Radiance POS V3</div></div><div id="rpos-tut-dot"></div>';
+    layer.innerHTML = '<div id="rpos-tut-box"></div><div id="rpos-tut-guide" class="is-left is-off"><div class="rpos-tut-sun"></div><div id="rpos-tut-bubble"></div></div><div id="rpos-tut-card"><div class="rpos-tut-sun"></div><h1></h1><p></p><div class="rpos-tut-brand">Radiance POS V3</div></div><div id="rpos-tut-dot"></div><div id="rpos-tut-keys"></div>';
     document.body.appendChild(layer);
     try { layer.showPopover(); } catch (e) {}
     document.addEventListener('mousemove', (e) => { const d = document.getElementById('rpos-tut-dot'); if (d) { d.style.left = e.clientX + 'px'; d.style.top = e.clientY + 'px'; } }, true);
@@ -79,6 +82,8 @@ const LAYER = `(() => {
   card.classList.toggle('is-on', !!s.card);
   card.querySelector('h1').textContent = (s.card && s.card[0]) || '';
   card.querySelector('p').textContent = (s.card && s.card[1]) || '';
+  const keys = document.getElementById('rpos-tut-keys');
+  if (keys) { keys.innerHTML = s.keys ? s.keys.split('+').map((k) => '<kbd>' + k.trim() + '</kbd>').join('<span>+</span>') : ''; keys.classList.toggle('is-on', !!s.keys); }
   const box = document.getElementById('rpos-tut-box');
   if (s.box) { Object.assign(box.style, { left: s.box.x - 6 + 'px', top: s.box.y - 6 + 'px', width: s.box.w + 12 + 'px', height: s.box.h + 12 + 'px' }); box.classList.add('is-on'); } else { box.classList.remove('is-on'); }
 })()`;
@@ -124,7 +129,7 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
     // time, so every page waited on the other: not needed in a recording, it is left out
     await ctx.route((url) => /\/live$/.test(url.pathname), (route) => route.abort());
     const page = await ctx.newPage();
-    const s = { text: '', face: 'info', side: 'left', card: null, box: null, step: '', x: viewport.width / 2, y: viewport.height / 2 };
+    const s = { text: '', face: 'info', side: 'left', card: null, box: null, step: '', keys: '', x: viewport.width / 2, y: viewport.height / 2 };
     const sync = async () => {
         await page.evaluate(([st, layer]) => { window.__rposTut = st; (0, eval)(layer); }, [s, LAYER]).catch(() => {});
     };
@@ -278,6 +283,14 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             s.box = null; await sync(); await wait(after);
         },
         unbox: async () => { s.box = null; await sync(); },
+        /** a key or keys pressed, shown big on the screen while it happens (the keyboard shortcuts' clip) */
+        async press(combo, { label, ms = 1100, after = 600 } = {}) {
+            s.keys = label || combo.replace(/Alt/g, 'ALT').replace(/Escape/g, 'ESC'); await sync();
+            await wait(500);
+            await page.keyboard.press(combo);
+            await wait(ms);
+            s.keys = ''; await sync(); await wait(after);
+        },
         wait,
         async end(text, ms = 2600) {
             s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await speak(text, ms, 'end');

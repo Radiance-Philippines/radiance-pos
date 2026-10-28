@@ -142,6 +142,8 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringContainsString('class="rpos-tutorials-footer"', $page, 'the footer links here');
         [, , $sales] = self::request($jar, 'GET', 'sales');
         $this->assertStringContainsString('data-rpos-tutorials-offer="sales"', $sales);
+        $this->assertStringContainsString('id="new_item_button"', $sales, 'the owner has New Item');
+        $this->assertStringContainsString('id="new_customer_button"', $sales, 'and New Customer');
         foreach (['benta', 'sc-pwd', 'return'] as $id) {
             $this->assertStringContainsString('tutorials/show/' . $id . '"', $sales, 'Kahera offers ' . $id);
         }
@@ -181,6 +183,10 @@ final class TutorialsHttpTest extends TestCase
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/bir-z', '', ['HX-Request: true'])[0], 'not one of their screens');
         [, , $home] = self::request($jar, 'GET', 'home');
         $this->assertStringContainsString('tutorials/show/chat"', $home, 'Home offers the chat\'s');
+        // the register offers New Item / New Customer only to whoever may use them (#152: "403 Unexpected error")
+        [, , $register] = self::request($jar, 'GET', 'sales');
+        $this->assertStringNotContainsString('id="new_item_button"', $register);
+        $this->assertStringNotContainsString('id="new_customer_button"', $register);
     }
 
     public function test_every_answer_and_page_name_their_release_for_sinags_update_notice(): void
