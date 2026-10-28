@@ -85,7 +85,7 @@ final class ItemsStoreTest extends TestCase
         ];
     }
 
-    private function save(?int $id, array $parsed, array $attributes = [], bool $destination_tax = true): int
+    private function save(?int $id, array $parsed, ?array $attributes = [], bool $destination_tax = true): int
     {
         return $this->store->save($id, $parsed, [1 => 'stock', 2 => 'branch'], $attributes, ['destination_tax' => $destination_tax, 'comment' => 'Manual Edit of Quantity', 'picture' => null, 'remove_picture' => false]);
     }
@@ -225,6 +225,9 @@ final class ItemsStoreTest extends TestCase
             [$id, 1, 'UNILAB', null], [$id, 2, 'Branded', null], [$id, 3, null, 500], [$second, 1, 'UNILAB', null],
         ], array_map(static fn (array $r): array => [(int) $r['item_id'], (int) $r['definition_id'], $r['attribute_value'], $r['attribute_decimal']], $links));
         $this->assertSame(1, (int) $this->db->value("SELECT COUNT(*) FROM {attribute_values} WHERE attribute_value = 'UNILAB'"), 'the same text is one value');
+        // attributes hidden (#155): the item form asks for none, and saving leaves the item's links as they are
+        $this->save($id, $this->parsed(), null);
+        $this->assertSame(3, (int) $this->db->value('SELECT COUNT(*) FROM {attribute_links} WHERE item_id = :id', ['id' => $id]));
         // saving again with no attributes removes the item's links (not the dropdown's choices)
         $this->save($id, $this->parsed());
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {attribute_links} WHERE item_id = :id', ['id' => $id]));

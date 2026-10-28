@@ -73,8 +73,9 @@ final class ModuleIconsTest extends TestCase
                     $shown = array_merge($shown, $menu);
                 }
             }
-            // super's and the admin's menus between them hold all 19 (the layout then drops the retired ones)
-            $shown = array_values(array_unique($shown));
+            // super's and the admin's menus between them hold all 19 (the layout then drops the retired ones), but item
+            // attributes, hidden unless Radiance support turns them on (#155): the icon is there for when it does
+            $shown = array_values(array_unique(array_merge($shown, ['attributes'])));
             sort($shown);
             sort($all);
             $this->assertSame($all, $shown);

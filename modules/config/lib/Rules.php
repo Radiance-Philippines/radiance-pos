@@ -62,6 +62,8 @@ final class Rules
         $r = new Batch($post, $number_locale, $grouping);
         if ($super) {
             $r->flag('application_status');
+            // item attributes, hidden in every shop unless Radiance support turns them on for it (#155)
+            $r->flag(\Radiance\ItemAttributes::KEY);
             $notice = $r->raw('application_notice');
             if ($notice !== null) {
                 $r->set('application_notice', htmlspecialchars($notice, ENT_QUOTES, 'UTF-8'));

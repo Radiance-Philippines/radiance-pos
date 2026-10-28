@@ -59,6 +59,9 @@ echo Form::open('save_general', 'general_config_form');
                         <?php echo Form::tip('config_application_notice_tooltip'); ?>
                     </div>
                 </div>
+
+                <?php /* item attributes (#155): hidden unless turned on here, by Radiance support only */ ?>
+                <?php echo Form::checkbox_row('rpos_config_attributes_shown', \Radiance\ItemAttributes::KEY, $v(\Radiance\ItemAttributes::KEY) === '1', 'rpos_config_attributes_shown_tip'); ?>
             <?php endif; ?>
 
             <?php echo Form::select_row('config_login_form', 'login_form', Options::translated(Options::LOGIN_FORMS), $v('login_form')); ?>

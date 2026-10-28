@@ -32,6 +32,25 @@ final class GrantsMenuTest extends TestCase
         }
     }
 
+    /** #155: item attributes leave the menu (and the employee form) unless Radiance support turned them on */
+    public function testItemAttributesAreOnTheMenuOnlyWhenTheShopShowsThem(): void
+    {
+        [$db, $file] = rpos_people_test_shop('grants_attributes');
+        try {
+            $ids = static fn (array $menu): array => array_column($menu, 'module_id');
+            $db->insert('modules', ['name_lang_key' => 'module_attributes', 'desc_lang_key' => 'module_attributes_desc', 'sort' => 25, 'module_id' => 'attributes']);
+            $db->insert('permissions', ['permission_id' => 'attributes', 'module_id' => 'attributes']);
+            $db->insert('grants', ['permission_id' => 'attributes', 'person_id' => 3, 'menu_group' => 'office']);
+            Radiance\AppConfig::set_all([]);
+            $this->assertNotContains('attributes', $ids(Radiance\Grants::menu($db, 3, 'office')));
+            Radiance\AppConfig::set_all([Radiance\ItemAttributes::KEY => '1']);
+            $this->assertContains('attributes', $ids(Radiance\Grants::menu($db, 3, 'office')));
+        } finally {
+            Radiance\AppConfig::set_all([]);
+            rpos_people_test_drop($file);
+        }
+    }
+
     public function testWhoSeesTheShopsSalesAndAWorkmatesSales(): void
     {
         // #96: super, the admin and the manager (given it by migrations/0012) see the shop's sales; the cashier their own

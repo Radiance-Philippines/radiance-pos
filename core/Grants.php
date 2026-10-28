@@ -42,7 +42,7 @@ final class Grants
     {
         $groups = $menu_group === 'office' ? ['office', 'both'] : ['home', 'both'];
 
-        return $db->select(
+        $menu = $db->select(
             'SELECT m.module_id, m.name_lang_key, m.desc_lang_key, m.sort
              FROM {modules} m
              JOIN {permissions} p ON p.permission_id = m.module_id
@@ -51,6 +51,9 @@ final class Grants
              ORDER BY m.sort ASC',
             ['person' => $person_id, 'g1' => $groups[0], 'g2' => $groups[1]]
         );
+
+        // item attributes leave the menu unless Radiance support turned them on for the shop (#155)
+        return ItemAttributes::shown() ? $menu : array_values(array_filter($menu, static fn (array $m): bool => $m['module_id'] !== 'attributes'));
     }
 
     /**

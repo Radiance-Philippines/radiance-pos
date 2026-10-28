@@ -94,6 +94,15 @@ final class ConfigRulesTest extends TestCase
         $this->assertSame('1', Rules::general(['application_status' => 'application_status'], true)['values']['application_status']);
     }
 
+    /** item attributes (#155): hidden unless Radiance support turns them on; nobody else's post moves the switch */
+    public function test_only_radiance_support_shows_the_item_attributes(): void
+    {
+        $this->assertArrayNotHasKey('rpos_attributes_shown', Rules::general(['rpos_attributes_shown' => 'rpos_attributes_shown', 'lines_per_page' => '25'], false)['values']);
+        $this->assertSame('1', Rules::general(['rpos_attributes_shown' => 'rpos_attributes_shown', 'lines_per_page' => '25'], true)['values']['rpos_attributes_shown']);
+        // the unticked checkbox posts its empty value
+        $this->assertSame('0', Rules::general(['rpos_attributes_shown' => '', 'lines_per_page' => '25'], true)['values']['rpos_attributes_shown']);
+    }
+
     public function test_general_tab_values(): void
     {
         $r = Rules::general([

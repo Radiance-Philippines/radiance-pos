@@ -94,7 +94,8 @@ class Items extends Trongate
         }
         $locations = $this->locations();
         $parsed = Item_rules::parse_item($_POST, $this->form_context($existing, $locations, $item_id));
-        [$attributes, $attribute_errors] = $this->posted_attributes($_POST);
+        // attributes hidden (#155): none asked for, and the item keeps the ones it has (null: leave them)
+        [$attributes, $attribute_errors] = \Radiance\ItemAttributes::shown() ? $this->posted_attributes($_POST) : [null, []];
         $errors = $parsed['errors'] + $attribute_errors;
         [$picture, $picture_error] = $errors === [] ? $this->accept_picture() : [null, null];
         if ($picture_error !== null) {
@@ -152,6 +153,11 @@ class Items extends Trongate
     public function attributes(): void
     {
         $this->open(true);
+        if (!\Radiance\ItemAttributes::shown()) {
+            http_response_code(404);
+
+            return;
+        }
         $item_id = $this->segment_id();
         [$posted] = $this->posted_attributes($_POST, false);
         $chosen = is_scalar($_POST['definition_name'] ?? null) ? (int) $_POST['definition_name'] : -1;
@@ -238,7 +244,7 @@ class Items extends Trongate
     public function generate_csv_file(): void
     {
         $this->open();
-        $attributes = array_column($this->db()->select("SELECT definition_name FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP' ORDER BY definition_name"), 'definition_name');
+        $attributes = \Radiance\ItemAttributes::shown() ? array_column($this->db()->select("SELECT definition_name FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP' ORDER BY definition_name"), 'definition_name') : [];
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="import_items.csv"');
         header('Cache-Control: no-store');
@@ -263,8 +269,9 @@ class Items extends Trongate
             return;
         }
         $store = $this->store();
+        // attributes hidden (#155): a file's attribute_ columns are left alone, as any column the import does not read
         $definitions = [];
-        foreach ($this->db()->select("SELECT definition_id, definition_name, definition_type FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP'") as $definition) {
+        foreach (\Radiance\ItemAttributes::shown() ? $this->db()->select("SELECT definition_id, definition_name, definition_type FROM {attribute_definitions} WHERE deleted = 0 AND definition_type != 'GROUP'") : [] as $definition) {
             $values = [];
             if ($definition['definition_type'] === 'DROPDOWN') {
                 foreach ($this->db()->select('SELECT av.attribute_id, av.attribute_value FROM {attribute_links} al JOIN {attribute_values} av ON av.attribute_id = al.attribute_id WHERE al.item_id IS NULL AND al.definition_id = :d', ['d' => (int) $definition['definition_id']]) as $value) {
@@ -919,7 +926,7 @@ class Items extends Trongate
             'currency_after' => $this->currency_after(),
             'picture_url' => ($found = $this->picture_file($picture)) !== null ? rpos_url('items/pic/' . rawurlencode($found)) : '',
             'picture_size' => $found !== null ? $this->picture_size($found) : null,
-            'attributes_html' => $this->attributes_block($item_id, $attributes, -1, $errors),
+            'attributes_html' => \Radiance\ItemAttributes::shown() ? $this->attributes_block($item_id, $attributes, -1, $errors) : '',
             'coverage_html' => $this->coverage_block($item, $posted),
             'vat_exempt_html' => $item !== null ? $this->vat_exempt_section($item) : '',
         ]);
@@ -1173,6 +1180,10 @@ class Items extends Trongate
     /** Attribute definitions shown on items (get_definitions_by_flags(SHOW_IN_ITEMS)) */
     private function shown_definitions(): array
     {
+        if (!\Radiance\ItemAttributes::shown()) {
+            return [];
+        }
+
         return array_map('intval', array_column($this->db()->select("SELECT definition_id FROM {attribute_definitions} WHERE (definition_flags & 1) != 0 AND deleted = 0 AND definition_type != 'GROUP' ORDER BY definition_id"), 'definition_id'));
     }
 

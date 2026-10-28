@@ -67,11 +67,12 @@ final class Item_store
      * Save the item form (Items::save). $parsed is Item_rules::parse_item()'s result without errors.
      * @param array{item: array<string, mixed>, quantities: array<int, int>, taxes: list<array{name: string, percent: int}>} $parsed
      * @param array<int, string> $locations the person's stock locations (id => name)
-     * @param array<int, array{type: string, value: string, attribute_id: int|null}> $attributes definition => posted value
+     * @param array<int, array{type: string, value: string, attribute_id: int|null}>|null $attributes definition => posted
+     *   value; null: the item's attributes are left as they are (attributes hidden, #155)
      * @param array{destination_tax: bool, comment: string, picture: string|null, remove_picture: bool} $options
      * @return int the item id
      */
-    public function save(?int $item_id, array $parsed, array $locations, array $attributes, array $options): int
+    public function save(?int $item_id, array $parsed, array $locations, ?array $attributes, array $options): int
     {
         return $this->db->transaction(function (object $db) use ($item_id, $parsed, $locations, $attributes, $options): int {
             $item = $parsed['item'];
@@ -134,7 +135,9 @@ final class Item_store
                 $this->notice($notice, $location_id, $now);
             }
 
-            $this->save_attributes($item_id, $attributes);
+            if ($attributes !== null) {
+                $this->save_attributes($item_id, $attributes);
+            }
             // the activity log (#97): a new item, or a change of its price or cost
             [$was, $now_is] = \Radiance\Activity::changed($existing, $item, ['unit_price', 'cost_price']);
             if ($new_item || $was !== []) {
