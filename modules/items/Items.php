@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/home/lib/Home_checklist.php';
 require_once dirname(__DIR__) . '/table/Table_query.php';
 require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once __DIR__ . '/Item_timeline.php';
@@ -394,7 +395,19 @@ class Items extends Trongate
             'rows_html' => implode('', array_map(fn (array $row): string => $this->render('categories_row', ['row' => $row]), $rows)),
             'count' => count($rows),
             'ready' => $coverage->ready(),
+            // the Home checklist's line (#158) until a category is marked or the owner says these are right
+            'reviewed' => \Radiance\AppConfig::get(Home_checklist::COVER_REVIEWED),
         ]);
+    }
+
+    /** POST items/cover_reviewed: the owner says the categories' special discounts are right as they are (#158) */
+    public function cover_reviewed(): void
+    {
+        $this->open(true);
+        $now = date('Y-m-d H:i:s');
+        $this->db()->exec('INSERT INTO {app_config} ("key", "value") VALUES (:k, :v) ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"', ['k' => Home_checklist::COVER_REVIEWED, 'v' => $now]);
+        \Radiance\Activity::log($this->db(), 'item.cover_reviewed', 'items', '', '');
+        echo '<span class="rpos-cover-reviewed" role="status">' . rpos_t('rpos_items_cover_reviewed_done', date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'))) . '</span>';
     }
 
     /**

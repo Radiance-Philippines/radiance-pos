@@ -19,6 +19,7 @@ $lang["rpos_activity_action_customer_discount"] = "Binago ang discount code ng c
 $lang["rpos_activity_action_employee_deleted"] = "Binura ang tauhan";
 $lang["rpos_activity_action_employee_saved"] = "Na-save ang tauhan o ang mga permiso";
 $lang["rpos_activity_action_item_bulk"] = "Sabay-sabay na binago ang mga item (bulk edit)";
+$lang["rpos_activity_action_item_cover_reviewed"] = "Sinabing tama ang mga special discount";
 $lang["rpos_activity_action_item_created"] = "Nagdagdag ng item";
 $lang["rpos_activity_action_item_deleted"] = "Binura ang mga item";
 $lang["rpos_activity_action_item_import"] = "In-import ang mga item (CSV)";

@@ -258,6 +258,35 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertSame(1, self::deleted(2));
     }
 
+    /** #158: the owner's setup checklist on Home: what is still to set up, each with its button; nothing for a cashier */
+    public function testTheOwnersSetupListOnHomeSaysWhatIsLeftAndEachLineGoesWhenDone(): void
+    {
+        [$kim] = self::sign_in('kim', 'kim-password');
+        [$status, , $html] = self::request($kim, 'GET', 'home/checklist', [], true);
+        $this->assertSame(200, $status);
+        $this->assertSame('', trim($html), 'a cashier gets nothing');
+
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        [, , $home] = self::request($owner, 'GET', 'home');
+        $this->assertStringContainsString('hx-get="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/home/checklist"', $home, 'asked for after the page shows');
+        [, , $html] = self::request($owner, 'GET', 'home/checklist', [], true);
+        $this->assertStringContainsString("Sinag's setup list:", htmlspecialchars_decode($html, ENT_QUOTES));
+        $this->assertStringContainsString(htmlspecialchars("This PC isn't one of the shop's BIR machines", ENT_QUOTES), $html, 'the shop has a machine, this browser is not it');
+        $this->assertStringContainsString('Check which categories the SC, PWD, NAAC and Solo Parent discounts cover', $html);
+        $this->assertStringContainsString('People who may sell but have no branch: 1.', $html, 'nora');
+        $this->assertStringContainsString('/employees">Open Employees</a>', $html);
+        $categories = (int) self::$db->query('SELECT COUNT(*) FROM expense_categories WHERE deleted = 0')->fetchColumn();
+        $this->assertSame($categories === 0, str_contains($html, 'There is no expense category yet'));
+
+        // the special discounts said to be right: that line goes, the others stay
+        [$status, , $done] = self::request($owner, 'POST', 'items/cover_reviewed', ['csrf_token' => $token], true);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Home stops asking', $done);
+        [, , $html] = self::request($owner, 'GET', 'home/checklist', [], true);
+        $this->assertStringNotContainsString('Check which categories', $html);
+        $this->assertStringContainsString('People who may sell but have no branch: 1.', $html);
+    }
+
     public function testAPersonWithNoBranchIsRefusedTheRegisterWithWhoToAsk(): void
     {
         [$nora, $token] = self::sign_in('nora', 'nora-password');

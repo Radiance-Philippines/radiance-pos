@@ -214,3 +214,15 @@
     #ospos .rpos-home-news { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     #ospos .rpos-home-figure { font-size: 28px; }
 }
+
+/* the owner's setup checklist (#158): Sinag's short list above the Today panels, each line with its button */
+#ospos .rpos-home-checklist { margin: 0 0 14px; padding: 14px 16px; background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); border-radius: var(--r-radius-lg, 16px); box-shadow: var(--r-shadow-xs); }
+#ospos .rpos-home-checklist-head { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-home-checklist-head strong { color: var(--r-ink); }
+#ospos .rpos-home-checklist-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-home-checklist-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 14px; line-height: 1.4; color: var(--r-text); }
+#ospos .rpos-home-checklist-lines li > span { flex: 1 1 260px; min-width: 0; }
+@media screen and (max-width: 767px) {
+    #ospos .rpos-home-checklist { margin: 0 8px 14px; }
+    #ospos .rpos-home-checklist-lines li .tw-btn { min-height: 40px; }
+}

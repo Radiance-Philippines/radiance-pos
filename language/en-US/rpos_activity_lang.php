@@ -19,6 +19,7 @@ $lang["rpos_activity_action_customer_discount"] = "Customer's discount code chan
 $lang["rpos_activity_action_employee_deleted"] = "Employee deleted";
 $lang["rpos_activity_action_employee_saved"] = "Employee or permissions saved";
 $lang["rpos_activity_action_item_bulk"] = "Items changed together (bulk edit)";
+$lang["rpos_activity_action_item_cover_reviewed"] = "Said the special discounts are right";
 $lang["rpos_activity_action_item_created"] = "Item added";
 $lang["rpos_activity_action_item_deleted"] = "Items deleted";
 $lang["rpos_activity_action_item_import"] = "Items imported (CSV)";
