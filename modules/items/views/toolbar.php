@@ -10,6 +10,10 @@ foreach ($ranges as $key => $range) {
     $rpos_ranges[\Radiance\Lang::line($key)] = $range;
 }
 $rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lang::line($key), Items_list::FILTERS);
+// "Search attributes" only while the shop shows item attributes (#155)
+if (!\Radiance\ItemAttributes::shown()) {
+    unset($rpos_filter_labels['search_custom']);
+}
 $rpos_filter_on = array_keys(array_filter($filters['flags']));
 // #101: "Suggested VAT-exempt", where the shop gets those suggestions (Vat_exempt_store::enabled)
 if (!empty($vat_exempt)) {

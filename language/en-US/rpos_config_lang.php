@@ -65,3 +65,6 @@ $lang["rpos_config_order_cover_days"] = "Order days of cover";
 $lang["rpos_config_company_invalid"] = "Type the shop's name in letters.";
 $lang["rpos_config_address_invalid"] = "Type the full address, e.g. 123 Rizal St., Brgy. San Roque, Antipolo City.";
 $lang["rpos_config_phone_invalid"] = "Type a Philippine number, e.g. 0917 123 4567 or (02) 8123 4567; more than one with \" / \".";
+// item attributes (#155): hidden unless Radiance support turns them on (Settings > General, support only)
+$lang["rpos_config_attributes_shown"] = "Item attributes";
+$lang["rpos_config_attributes_shown_tip"] = "Shows the item attributes (the Attributes screen, the fields on the item form, the import's attribute columns) for this shop. Off: hidden, and the values already saved stay on their items, old sales and reports. Only Radiance support sees this.";

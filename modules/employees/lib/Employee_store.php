@@ -42,7 +42,10 @@ final class Employee_store
     /** @return list<array{module_id: string, sort: int}> Module::get_all_modules */
     public function modules(): array
     {
-        return $this->db->select('SELECT module_id, sort FROM {modules} ORDER BY sort, module_id');
+        $modules = $this->db->select('SELECT module_id, sort FROM {modules} ORDER BY sort, module_id');
+
+        // item attributes hidden (#155): not on the form either
+        return \Radiance\ItemAttributes::shown() ? $modules : array_values(array_filter($modules, static fn (array $m): bool => $m['module_id'] !== 'attributes'));
     }
 
     /** @return array<string, string> every permission => its module (Module::get_all_permissions) */
@@ -58,8 +61,11 @@ final class Employee_store
      */
     public function offered_permissions(): array
     {
-        return array_map('strval', array_column($this->db->select('SELECT p.permission_id, p.module_id FROM {permissions} p
+        $offered = array_map('strval', array_column($this->db->select('SELECT p.permission_id, p.module_id FROM {permissions} p
             LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.location_id IS NULL OR l.deleted = 0'), 'module_id', 'permission_id'));
+
+        // item attributes hidden (#155): the Attributes permission is not offered, so whoever holds it keeps it
+        return \Radiance\ItemAttributes::shown() ? $offered : array_filter($offered, static fn (string $module): bool => $module !== 'attributes');
     }
 
     /**

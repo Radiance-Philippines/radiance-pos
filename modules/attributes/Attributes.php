@@ -296,6 +296,11 @@ class Attributes extends Trongate
             header('Allow: POST');
             exit;
         }
+        // hidden in every shop unless Radiance support turned them on for it (#155); support itself still opens it
+        if (!\Radiance\ItemAttributes::shown() && !\Radiance\Support::signed_in($this->db())) {
+            http_response_code(404);
+            exit;
+        }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'attributes')) {
             http_response_code(403);
             $message = \Radiance\Lang::line('error_no_permission_module') . ' ' . \Radiance\Lang::line('module_attributes');
