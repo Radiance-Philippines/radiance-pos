@@ -72,11 +72,11 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | home-cards | The Home screen: today, the week, low stock to order, best sellers, when the shop sells | anyone | |
 | heatmap | When the shop sells: the suggested opening and closing time | reports_operations | |
 | bir-books | The BIR books: X-Reading per cashier, SC/PWD/NAAC/SP sales books, 2550Q, 2551Q, 2307, the inventory list | reports | |
-| settings-info | The shop's information on every receipt: name, address, logo, return policy | config | |
-| settings-invoice | Turn on quotes, invoices and work orders, and their numbers | config | |
-| settings-reward | Customer rewards: packages and points | config | |
-| settings-email | Email for receipts and supplier orders (Setup & Conf > Email) | config | |
-| backup | Download a backup of the shop now (General) | config | |
+| settings-info | The shop's information on every receipt: name, address, logo, return policy | config | ✅ |
+| settings-invoice | Turn on quotes, invoices and work orders, and their numbers | config | ✅ |
+| settings-reward | Customer rewards: packages and points | config | ✅ |
+| settings-email | Email for receipts and supplier orders (Setup & Conf > Email) | config | ✅ |
+| backup | Download a backup of the shop now (General) | config | ✅ |
 
 ## The team
 | id | The task | Needs | |
