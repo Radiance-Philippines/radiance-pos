@@ -1,6 +1,7 @@
 /*
  * radiance-pos page behaviour, no framework: the live clock (the shop's PHP date format), the phone menu
- * toggle, and the dark-mode switch (the same localStorage key as OSPOS). HTMX does the rest.
+ * toggle, the dark-mode switch (the same localStorage key as OSPOS), and money boxes that start at zero (#149).
+ * HTMX does the rest.
  */
 (function () {
     'use strict';
@@ -123,5 +124,22 @@
             var input = e.target.form && e.target.form.querySelector('[data-rpos-new-total]');
             if (input) { setTimeout(function () { newTotal(input); }, 0); }
         }
+    });
+    // a money box holding only zero (a new gift card's value, an expense's amount: 0.00, #149) empties as one goes into
+    // it, so typing 500 makes 500 and not 0.00500 (refused: "at most 2 decimals"); left empty, it gets its 0.00 back.
+    // Nothing else typed is touched; no input event, so nothing is sent while it happens.
+    var zeroLike = /^\s*0+(?:[.,]0+)?\s*$/;
+    document.addEventListener('focusin', function (e) {
+        var el = e.target;
+        if (!el || el.tagName !== 'INPUT' || el.getAttribute('inputmode') !== 'decimal' || el.readOnly || el.disabled || !zeroLike.test(el.value)) { return; }
+        el.setAttribute('data-rpos-was', el.value);
+        if (!el.getAttribute('placeholder')) { el.setAttribute('placeholder', el.value); }
+        el.value = '';
+    });
+    document.addEventListener('focusout', function (e) {
+        var el = e.target;
+        if (!el || !el.hasAttribute || !el.hasAttribute('data-rpos-was')) { return; }
+        if (el.value.trim() === '') { el.value = el.getAttribute('data-rpos-was'); }
+        el.removeAttribute('data-rpos-was');
     });
 })();
