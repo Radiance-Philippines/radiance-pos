@@ -38,6 +38,8 @@
 #ospos .rpos-tutorial-title { margin: 8px 0 4px; font-size: 22px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-tutorial-lead { margin: 0 0 12px; font-size: 15px; color: var(--r-muted); }
 #ospos .rpos-tutorial-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0c1d38; border-radius: var(--r-radius-lg); }
+#ospos .rpos-tutorial-unmute { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 8px 14px; font-size: 14px; font-weight: 600; color: #fff; background: var(--r-brand); border: 0; border-radius: 999px; cursor: pointer; }
+#ospos .rpos-tutorial-unmute[hidden] { display: none; }
 #ospos .rpos-tutorial-note { margin: 8px 0 0; font-size: 12px; color: var(--r-soft); }
 #ospos .rpos-tutorial-steps-title { margin: 16px 0 6px; font-size: 16px; font-weight: 700; color: var(--r-ink); }
 #ospos .rpos-tutorial-steps { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.55; color: var(--r-text); }

@@ -12,7 +12,9 @@ module.exports = {
         await t.page.waitForSelector('#mode_form button:has-text("Return")', { timeout: 10000 });
         await t.wait(800);
         const receipt = t.newestSale();
-        await t.say(l('I-type o i-scan ang numero ng resibo, gaya ng <b>' + receipt + '</b>.', 'Type or scan the receipt\'s number, like <b>' + receipt + '</b>.'));
+        // the number changes with every take: Sinag's voice says it without (#145)
+        await t.say(l('I-type o i-scan ang numero ng resibo, gaya ng <b>' + receipt + '</b>.', 'Type or scan the receipt\'s number, like <b>' + receipt + '</b>.'),
+            'info', { voice: l('I-type o i-scan ang numero ng resibo.', 'Type or scan the receipt\'s number.') });
         await t.type('#item', receipt, { delay: 120, after: 1000 });
         await t.page.keyboard.press('Enter');
         await t.page.waitForSelector('#register .rpos-stepper', { timeout: 10000 });

@@ -57,11 +57,28 @@ pointer and a red box (`t.point`, `t.click`, `t.type`); a clean register before 
 recording only, a stand-in for the browser's print window and "are you sure?" box (a headless browser shows
 neither), and the live stream left out (it holds one of the local server's two workers).
 
+## 2b. Sinag's voice (#145)
+
+Every line Sinag says is logged with its time in `<raw>/<name>.json` (`lines`). The voice is made on ribs02 by Google
+Cloud Text-to-Speech with the owner's own key (`/srv/build/tutorials/.gcp-tts.key`, put there by the owner's
+`sinag-voice-key.sh`), male voices (owner: "Male, friendly"; fil-PH for Taglish, en-US for English, the best the key
+has unless `VOICE_TL` / `VOICE_EN`), each line once, kept by its words:
+
+```sh
+rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/voice.sh tools/tutorials/encode.sh ribs:/srv/build/tutorials/
+ssh ribs 'cd /srv/build/tutorials && bash voice.sh raw voice'          # -> voice/durations.json
+rsync -a ribs:/srv/build/tutorials/voice/durations.json <somewhere>/
+TUTORIAL_VOICE=<somewhere>/durations.json node tools/tutorials/record.cjs ...   # again: each step waits for its words
+```
+
+The second take waits for each spoken line (without the durations, about 16 characters a second). A line whose words
+change every take (a receipt's number) says it without them: `t.say(text, face, { voice: '...' })`.
+
 ## 3. Encode (on ribs02, never the laptop)
 
 ```sh
 rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/encode.sh ribs:/srv/build/tutorials/
-ssh ribs 'cd /srv/build/tutorials && bash encode.sh raw out'
+ssh ribs 'cd /srv/build/tutorials && VOICE=voice bash encode.sh raw out'   # VOICE: lay in Sinag's voice
 rsync -a --include='*.mp4' --include='*.jpg' --exclude='*' ribs:/srv/build/tutorials/out/ public/images/tutorials/
 ```
 

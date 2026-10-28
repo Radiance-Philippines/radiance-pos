@@ -86,6 +86,8 @@
         var d = dialog();
         if (!d || !d.open) { return; }
         if (fromHistory !== true) { leaveHistory(); }
+        // a tutorial's video (Sinag's voice, #145) or any sound in it stops at once, not after the panel's fade
+        d.querySelectorAll('video, audio').forEach(function (m) { try { m.pause(); } catch (e) {} });
         d.classList.remove('in');
         var done = function () {
             closing = null;

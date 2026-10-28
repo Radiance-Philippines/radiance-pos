@@ -159,7 +159,10 @@ final class TutorialsHttpTest extends TestCase
         $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video" src="[^"]*/images/tutorials/benta\.en\.mp4\?v=\d+" poster="[^"]*/images/tutorials/benta\.en\.jpg\?v=\d+"#', $show);
         $this->assertStringContainsString('The shop in the videos is a SAMPLE.', $show);
         $this->assertStringContainsString('<li>Open Sales in the menu.</li>', $show, 'the steps as Sinag says them in English');
-        $this->assertStringContainsString('muted', $show);
+        // with Sinag's voice, once (#145): not muted, not looped; a button for a browser that refuses the sound
+        $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video"[^>]* controls playsinline preload="auto" data-rpos-tutorial-play#', $show);
+        $this->assertDoesNotMatchRegularExpression('#<video[^>]*\\b(muted|loop)\\b#', $show);
+        $this->assertStringContainsString('data-rpos-tutorial-unmute', $show);
         $this->assertSame(9, substr_count($show, '<li>'), 'its nine steps');
         $this->assertStringNotContainsString('<html', $show, 'a fragment');
         [$status, , $full] = self::request($jar, 'GET', 'tutorials/show/benta');
