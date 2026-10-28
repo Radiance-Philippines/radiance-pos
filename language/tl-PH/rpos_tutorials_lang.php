@@ -16,6 +16,7 @@ $lang["rpos_tutorials_offer_hide"] = "Itago";
 $lang["rpos_tutorials_steps"] = "Mga hakbang";
 $lang["rpos_tutorials_video_note"] = "Taglish ang sinasabi ni Sinag sa video; SAMPLE ang tindahan dito.";
 $lang["rpos_tutorials_video_note_other"] = "Taglish ang sinasabi ni Sinag sa video na ito; SAMPLE ang tindahan dito.";
+$lang["rpos_tutorials_unmute"] = "🔊 Pakinggan si Sinag";
 $lang["rpos_tutorials_none"] = "Wala pang tutorial para sa mga screen mo.";
 $lang["rpos_tutorial_benta_title"] = "Paano magbenta";
 $lang["rpos_tutorial_benta_lead"] = "Ang item, ang dami, ang bayad, Tapusin at ang resibo.";

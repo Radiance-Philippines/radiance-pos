@@ -133,6 +133,19 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
     page.on('framenavigated', (f) => { if (f === page.mainFrame()) { s.box = null; } });
     const started = Date.now();
     let n = 0;
+    // Sinag's voice (#145): every line said, with when (seconds since the recording began); its length when the voice
+    // is already made (TUTORIAL_VOICE: voice.sh's durations.json), so the clip waits for the words
+    const lines = [];
+    const durations = (() => { try { return JSON.parse(fs.readFileSync(process.env.TUTORIAL_VOICE, 'utf8'))[lang] || {}; } catch (e) { return {}; } })();
+    const spoken = (html) => String(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const speak = async (text, ms) => {
+        const words = spoken(text);
+        if (words === '') { await wait(ms); return; }
+        lines.push({ text: words, at: (Date.now() - started) / 1000 });
+        // no voice yet: about the time it takes to read it aloud, so the first take is close to the voiced one
+        const long = durations[words] !== undefined ? durations[words] * 1000 + 350 : Math.max(ms, words.length * 62);
+        await wait(Math.max(ms, long));
+    };
 
     const t = {
         page,
@@ -166,15 +179,17 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
         async title(title, subtitle = '', ms = 2600) {
             s.card = [title, subtitle]; await sync();
             t.lead = (Date.now() - started) / 1000;
-            await wait(ms);
+            await speak(title, ms);
             s.card = null; await sync(); await wait(400);
         },
         /** Sinag says a step (face: info, success, warning, danger; side: where Sinag sits, left or right) */
-        async say(text, face = 'info', { side, numbered = true, ms = 1300 } = {}) {
+        /** Sinag says a step (face: info, success, warning, danger; side: where Sinag sits, left or right; voice: the words
+         * spoken when they differ from the bubble's, e.g. without a receipt's number) */
+        async say(text, face = 'info', { side, numbered = true, ms = 1300, voice } = {}) {
             if (numbered) { n++; }
             Object.assign(s, { text, face, step: numbered ? t.l('Hakbang ', 'Step ') + n : '' });
             if (side) { s.side = side; }
-            await sync(); await wait(ms);
+            await sync(); await speak(voice ?? text, ms);
         },
         quiet: async () => { s.text = ''; await sync(); },
         /** move the pointer to the element, slowly, and box it */
@@ -213,8 +228,8 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
         unbox: async () => { s.box = null; await sync(); },
         wait,
         async end(text, ms = 2600) {
-            s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await wait(ms);
-            s.text = ''; s.card = [t.l('Ayan na!', 'All done!'), text]; await sync(); await wait(1800);
+            s.box = null; Object.assign(s, { text, face: 'success', step: '' }); await sync(); await speak(text, ms);
+            s.text = ''; s.card = [t.l('Ayan na!', 'All done!'), text]; await sync(); await speak(t.l('Ayan na!', 'All done!'), 1800);
             t.until = (Date.now() - started) / 1000;
         },
         /** the video, as <out>/<name>.webm; the seconds before the title card are its lead (trimmed by encode.sh) */
@@ -223,7 +238,7 @@ async function open({ playwright, base, state, out, name, lang = 'tl', viewport 
             await ctx.close();
             const file = await video.path();
             fs.copyFileSync(file, path.join(out, name + '.webm'));
-            fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ lead: Math.max(0, (t.lead || 0) - 0.2), until: t.until || null }));
+            fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ lead: Math.max(0, (t.lead || 0) - 0.2), until: t.until || null, lang, lines }));
             fs.rmSync(dir, { recursive: true, force: true });
             await browser.close();
             return { file: path.join(out, name + '.webm'), seconds: (Date.now() - started) / 1000 };

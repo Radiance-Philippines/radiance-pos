@@ -2,8 +2,9 @@
 # The tutorials' videos (#103) from record.cjs's recordings, on the build server (ribs02, never the laptop):
 #   tools/tutorials/encode.sh <raw dir> <out dir>
 # For each <raw>/<name>.webm (+ <name>.json: the lead before the title card, the end of the end card):
-#   <out>/<name>.mp4   H.264 (main, yuv420p, faststart, no sound), 1280 x 720: plays on the cashier PCs'
-#                      Chrome 99/109 and on phones, autoplays muted and loops in the POS (modules/tutorials)
+#   <out>/<name>.mp4   H.264 (main, yuv420p, faststart), 1280 x 720, with Sinag's voice (AAC 64k mono) when
+#                      VOICE=<voice dir> has it (voice.sh, #145), else silent: plays on the cashier PCs' Chrome 99/109
+#                      and on phones; in the POS it plays once with its voice when opened (modules/tutorials)
 #   <out>/<name>.jpg   the poster: the title card
 #   <out>/<name>.sheet.png  a contact sheet to check the clip by eye (not shipped)
 set -euo pipefail
@@ -28,8 +29,41 @@ for webm in "$raw"/*.webm; do
 	fi
 	cut=(-ss "${lead:-0}")
 	[ -n "$until" ] && cut+=(-to "$until")
-	nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" -an "${codec[@]}" -pix_fmt yuv420p \
-		-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
+	# Sinag's voice (#145): each line's speech (voice.sh, VOICE=<voice dir>) laid in where it was said; none: silent
+	mapfile -t voiced < <(python3 - "$raw/$name.json" "${VOICE:-}" "${lead:-0}" <<'PY'
+import hashlib, json, os, sys
+meta_file, voice, lead = sys.argv[1], sys.argv[2], float(sys.argv[3])
+if not voice or not os.path.exists(meta_file) or not os.path.exists(os.path.join(voice, 'voices.json')):
+    sys.exit(0)
+meta = json.load(open(meta_file))
+name = json.load(open(os.path.join(voice, 'voices.json'))).get(meta.get('lang', 'tl'), '')
+for line in meta.get('lines', []):
+    mp3 = os.path.join(voice, meta.get('lang', 'tl'), hashlib.sha1((name + '|' + line['text']).encode()).hexdigest() + '.mp3')
+    at = int(round((line['at'] - lead) * 1000))
+    if os.path.exists(mp3) and at >= 0:
+        print(mp3)
+        print(at)
+PY
+)
+	audio_in=()
+	filters=''
+	mix=''
+	n=0
+	for ((i = 0; i < ${#voiced[@]}; i += 2)); do
+		n=$((n + 1))
+		audio_in+=(-i "${voiced[i]}")
+		filters+="[$n:a]aresample=24000,adelay=${voiced[i+1]}:all=1[v$n];"
+		mix+="[v$n]"
+	done
+	if [ "$n" -gt 0 ]; then
+		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" "${audio_in[@]}" \
+			-filter_complex "${filters}${mix}amix=inputs=$n:normalize=0:dropout_transition=0,apad,loudnorm=I=-16:TP=-1.5:LRA=11[voice]" \
+			-map 0:v -map "[voice]" -shortest "${codec[@]}" -pix_fmt yuv420p -c:a aac -b:a 64k -ac 1 -ar 24000 \
+			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
+	else
+		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" -an "${codec[@]}" -pix_fmt yuv420p \
+			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
+	fi
 	nice -n 10 "$FFMPEG" -v error -y -ss 1.2 -i "$out/$name.mp4" -frames:v 1 -q:v 4 -vf "scale=960:-2" "$out/$name.jpg"
 	nice -n 10 "$FFMPEG" -v error -y -i "$out/$name.mp4" -vf "fps=1/2,scale=480:-1,tile=5x6" -frames:v 1 "$out/$name.sheet.png"
 	printf '%s: %s s, %s KB\n' "$name" "$("$FFPROBE" -v error -show_entries format=duration -of csv=p=0 "$out/$name.mp4" | cut -d. -f1)" "$(( $(stat -c %s "$out/$name.mp4") / 1024 ))"

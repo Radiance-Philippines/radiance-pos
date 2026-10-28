@@ -16,6 +16,7 @@ $lang["rpos_tutorials_offer_hide"] = "Hide";
 $lang["rpos_tutorials_steps"] = "Steps";
 $lang["rpos_tutorials_video_note"] = "The shop in the videos is a SAMPLE.";
 $lang["rpos_tutorials_video_note_other"] = "Sinag speaks Taglish in this video; the shop in it is a SAMPLE.";
+$lang["rpos_tutorials_unmute"] = "🔊 Turn on Sinag's voice";
 $lang["rpos_tutorials_none"] = "There are no tutorials for your screens yet.";
 $lang["rpos_tutorial_benta_title"] = "How to ring a sale";
 $lang["rpos_tutorial_benta_lead"] = "An item, its quantity, the cash, Complete and the receipt.";
