@@ -1,0 +1,105 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+/*
+ * tools/seed-demo.php (#164): what it may write (a new folder inside dev/tenants or /srv/build for a build; the demo
+ * shop or a seeded copy for a catch-up; never another shop), and two days of the demo built and lived: both branches
+ * sell, each opens and closes its own shifts (#165) with GCash read from the app (#166), each machine closes its Z,
+ * the recurring expenses remind (#167), nothing is written with a time after the moment lived, and a catch-up lives
+ * on from where the build stopped without doing anything twice.
+ */
+require_once __DIR__ . '/../tools/seed-demo.php';
+
+if (!defined('BASE_URL')) {
+    define('BASE_URL', 'http://shop.test/demo/');
+}
+if (!defined('APPPATH')) {
+    define('APPPATH', dirname(__DIR__) . '/');
+}
+
+final class SeedDemoTest extends TestCase
+{
+    private string $tmp;
+
+    protected function setUp(): void
+    {
+        $this->tmp = sys_get_temp_dir() . '/rpos-seed-demo-' . bin2hex(random_bytes(4));
+        mkdir($this->tmp . '/repo/dev/tenants/copy', 0700, true);
+        mkdir($this->tmp . '/home/tenants/demo', 0700, true);
+        mkdir($this->tmp . '/home/tenants/pgt', 0700, true);
+        foreach (['home/tenants/demo', 'home/tenants/pgt', 'repo/dev/tenants/copy'] as $dir) {
+            touch($this->tmp . '/' . $dir . '/pos.sqlite');
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        exec('rm -rf ' . escapeshellarg($this->tmp));
+    }
+
+    public function test_it_writes_only_a_new_folder_the_demo_or_a_copy(): void
+    {
+        $repo = $this->tmp . '/repo';
+        $this->assertSame(realpath($repo . '/dev/tenants') . '/new', rpos_demo_build_dir($repo . '/dev/tenants/new', $repo, []));
+        foreach (['outside' => $this->tmp . '/home/tenants/new', 'a shop file already there' => $repo . '/dev/tenants/copy'] as $what => $dir) {
+            try {
+                rpos_demo_build_dir($dir, $repo, []);
+                $this->fail('not refused: ' . $what);
+            } catch (Rpos_demo_refusal $e) {
+                $this->addToAssertionCount(1);
+            }
+        }
+        $this->assertSame('demo', rpos_demo_target(['shop' => 'demo'], $this->tmp . '/home', $repo)['slug']);
+        $this->assertSame('copy', rpos_demo_target(['file' => $repo . '/dev/tenants/copy/pos.sqlite'], $this->tmp . '/home', $repo)['slug']);
+        foreach ([['shop' => 'pgt'], ['file' => $this->tmp . '/home/tenants/pgt/pos.sqlite'], []] as $o) {
+            try {
+                rpos_demo_target($o, $this->tmp . '/home', $repo);
+                $this->fail('not refused: ' . json_encode($o));
+            } catch (Rpos_demo_refusal $e) {
+                $this->addToAssertionCount(1);
+            }
+        }
+    }
+
+    public function test_two_days_built_and_lived_on_both_branches(): void
+    {
+        // the tool as it is run (a shop file has no table prefix; the tests' own files do): a build, then a catch-up
+        $repo = dirname(__DIR__);
+        $name = '.seed-test-' . bin2hex(random_bytes(3));
+        $dir = $repo . '/dev/tenants/' . $name;
+        $php = escapeshellarg(PHP_BINARY);
+        $tool = escapeshellarg($repo . '/tools/seed-demo.php');
+        try {
+            exec("$php $tool --build " . escapeshellarg($dir) . " --yes --start 2026-08-01 --until '2026-08-02 12:00:00' 2>&1", $out, $code);
+            $this->assertSame(0, $code, implode("\n", $out));
+            $built = json_decode(implode("\n", array_filter($out, static fn (string $l): bool => !preg_match('/^\d{4}-\d{2}-\d{2}  /', $l))), true);
+            $this->assertSame('ok', $built['integrity']);
+            $this->assertGreaterThan(100, $built['made']['sale']);
+            $this->assertSame(16, $built['made']['opening_stock'], 'eight suppliers at two branches');
+
+            $db = new PDO('sqlite:' . $dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            // each branch its own shifts (#165): two days, the second day's Shift 1 still open at noon; GCash read (#166)
+            $shifts = $db->query("SELECT location_id, COUNT(*), SUM(closed_at <> ''), SUM(gcash_counted IS NOT NULL) FROM rpos_cash_shifts GROUP BY location_id ORDER BY location_id")->fetchAll(PDO::FETCH_NUM);
+            $this->assertSame([[1, 3, 2, 2], [2, 3, 2, 2]], array_map(static fn (array $r): array => array_map('intval', $r), $shifts));
+            $this->assertSame(2, (int) $db->query('SELECT COUNT(*) FROM rpos_z_readings')->fetchColumn(), "each machine's Z of the first day");
+            $this->assertSame(9, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedules')->fetchColumn(), 'the recurring expenses set up (#167)');
+            $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedule_done')->fetchColumn(), "Lacson's rent recorded the day after; Mandalagan's still due");
+
+            exec("$php $tool --check --file " . escapeshellarg($dir . '/pos.sqlite') . ' 2>&1', $check);
+            $this->assertContains('no time after now', $check, 'nothing written after the moment lived');
+
+            // the catch-up lives on from where it stopped, and only once
+            $sales = (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn();
+            exec("$php $tool --catch-up --file " . escapeshellarg($dir . '/pos.sqlite') . " --yes --until '2026-08-02 12:00:00' 2>&1", $again, $code);
+            $this->assertSame(0, $code, implode("\n", $again));
+            $this->assertSame($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn(), 'nothing twice');
+            exec("$php $tool --catch-up --file " . escapeshellarg($dir . '/pos.sqlite') . " --yes --until '2026-08-02 15:00:00' 2>&1", $later, $code);
+            $this->assertSame(0, $code, implode("\n", $later));
+            $this->assertGreaterThan($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn());
+            $this->assertSame('2026-08-02 15:00:00', $db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_seeded_to'")->fetchColumn());
+            $db = null;
+        } finally {
+            exec('rm -rf ' . escapeshellarg($dir));
+        }
+    }
+}

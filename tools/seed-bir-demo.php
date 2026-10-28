@@ -22,7 +22,7 @@ declare(strict_types=1);
  *   (Radiance, a SAMPLE accreditation); the shop's name and address only when they are still OSPOS's placeholders.
  *   RposConfig\Store::save_config, as Settings saves; the setup checks are printed at the end (RposConfig\Checks).
  * - The taxes, destination-based as a new shop has them: the 12% VAT (code, category, jurisdiction with the VAT inside
- *   the price, rate) found, or added through Tax_store; one VAT-exempt category "VAT-EXEMPT (Sec. 109)" with no rate.
+ *   the price, rate) found, or added through Tax_store; one VAT-exempt category "VAT-exempt (Sec. 109)" (the name Vat_exempt_store looks for) with no rate.
  * - One BIR machine "SAMPLE Counter 1" (SAMPLE MIN, serial no., PTU; Bir_machines); two SAMPLE cashiers who cannot sign
  *   in (Employee_store, a random password nobody knows, no permission); SC, PWD, NAAC and Solo Parent customers and a
  *   company that withholds 1% (Customer_rules + Customer_store); two suppliers with their BIR details, a VAT-registered
@@ -255,7 +255,8 @@ function rpos_seed_taxes(object $db): array
         return $category($name);
     };
     $vat = $category('VAT') ?: $add('VAT');
-    $exempt = $category('VAT-EXEMPT (Sec. 109)') ?: $add('VAT-EXEMPT (Sec. 109)');
+    // the name Items' VAT-exempt suggestion looks for (Vat_exempt_store::CATEGORY, an exact match): one category, not two
+    $exempt = $category('VAT-exempt (Sec. 109)') ?: $add('VAT-exempt (Sec. 109)');
     if ($db->value('SELECT 1 FROM {tax_rates} WHERE rate_tax_code_id = :c AND rate_tax_category_id = :k AND rate_jurisdiction_id = :j', ['c' => $code, 'k' => $vat, 'j' => $jurisdiction]) === null) {
         $taxes->save_rate(null, ['rate_tax_code_id' => $code, 'rate_tax_category_id' => $vat, 'rate_jurisdiction_id' => $jurisdiction, 'tax_rate' => 120000, 'tax_rounding_code' => 1]);
     }

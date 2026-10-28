@@ -1,0 +1,112 @@
+<!doctype html>
+<!--
+  Study #168 (drawer vs wallet): three screens to look at, drawn as POS v3 would show them. A mock-up only: nothing
+  here is wired to the app. Rendered to PNG with headless Chrome (one per <section>).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Study #168: drawer vs wallet</title>
+<style>
+  :root { --ink: #1c1917; --muted: #78716c; --line: #e7e5e4; --wash: #fafaf9; --amber: #d97706; --amber-wash: #fffbeb; --amber-line: #fde68a; --green: #059669; --red: #dc2626; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: #f5f5f4; font: 15px/1.45 "Source Sans 3", system-ui, sans-serif; color: var(--ink); }
+  section { width: 980px; margin: 0 auto 28px; padding: 22px 24px; background: #fff; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 10px 30px -18px rgba(28,25,23,.35); }
+  h1 { margin: 0 0 4px; font-size: 22px; }
+  h2 { margin: 18px 0 8px; font-size: 16px; }
+  .lead { margin: 0 0 16px; color: var(--muted); }
+  .tag { display: inline-block; padding: 2px 10px; font-size: 12px; font-weight: 700; color: #78350f; background: var(--amber-wash); border: 1px solid var(--amber-line); border-radius: 999px; }
+  .row { display: grid; grid-template-columns: 180px 1fr; gap: 10px; align-items: center; margin: 0 0 10px; }
+  .row label { font-weight: 600; color: var(--muted); }
+  .input { padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+  .choices { display: grid; gap: 6px; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; }
+  .choice.on { border-color: var(--amber); background: var(--amber-wash); }
+  .dot { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 2px solid var(--line); border-radius: 999px; }
+  .choice.on .dot { border-color: var(--amber); box-shadow: inset 0 0 0 4px #fff; background: var(--amber); }
+  .choice small { display: block; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { padding: 7px 4px; border-bottom: 1px solid var(--line); text-align: left; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.sum td { font-weight: 700; border-top: 2px solid var(--ink); }
+  .chip { display: inline-block; padding: 1px 9px; font-size: 12px; font-weight: 700; border-radius: 999px; }
+  .short { color: #fff; background: var(--red); } .even { color: #fff; background: var(--green); }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0 0 14px; }
+  .card { padding: 14px 16px; background: var(--wash); border: 1px solid var(--line); border-radius: 16px; }
+  .card b { display: block; font-size: 24px; }
+  .card span { color: var(--muted); font-size: 13px; }
+  .plus { color: var(--green); } .minus { color: var(--red); }
+  .note { margin: 12px 0 0; padding: 10px 12px; font-size: 13px; color: #78350f; background: var(--amber-wash); border: 1px solid var(--amber-line); border-radius: 12px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+</style>
+</head>
+<body>
+
+<section id="expense">
+  <span class="tag">1 · Expense form</span>
+  <h1>New expense: "Paid from"</h1>
+  <p class="lead">Every new expense says where the money came from. Only "a drawer" takes it out of that branch's cash count and the Z-Reading's "Less withdrawal".</p>
+  <div class="row"><label>Amount</label><div class="input">₱ 250.00</div></div>
+  <div class="row"><label>Category</label><div class="input">Transportation</div></div>
+  <div class="row"><label>Paid from</label>
+    <div class="choices">
+      <div class="choice on"><span class="dot"></span><div>Drawer · Lacson <small>Shift 1 is open (Ana Santos): the cash count expects ₱250.00 less</small></div></div>
+      <div class="choice"><span class="dot"></span><div>Drawer · Mandalagan <small>Shift 2 is open (Dennis Aquino)</small></div></div>
+      <div class="choice"><span class="dot"></span><div>Wallet · Cash <small>the owner's cash, not a drawer: no cash count changes</small></div></div>
+      <div class="choice"><span class="dot"></span><div>Wallet · GCash <small>the shop's GCash account: no cash count changes</small></div></div>
+      <div class="choice"><span class="dot"></span><div>Wallet · Bank <small>a transfer or a check from the shop's account</small></div></div>
+    </div>
+  </div>
+  <p class="note">Today a GCash expense also comes out of the drawer (OSPOS matches any payment containing "Cash"). With "Paid from", the payment type stays what it was (Cash, GCash…), and the drawer is chosen, never guessed.</p>
+</section>
+
+<section id="drawer">
+  <span class="tag">2 · Cash count closing</span>
+  <h1>The drawer is cash only</h1>
+  <p class="lead">Lacson · Shift 1 · Ana Santos. What the drawer should hold, then GCash checked against the GCash app (already built, #166).</p>
+  <div class="two">
+    <div>
+      <h2>Drawer (cash)</h2>
+      <table>
+        <tr><td>Opening cash</td><td class="n">₱2,000.00</td></tr>
+        <tr><td>+ Cash sales</td><td class="n">₱18,420.50</td></tr>
+        <tr><td>− Cash refunds</td><td class="n">₱120.00</td></tr>
+        <tr><td>− Paid out of this drawer</td><td class="n">₱250.00</td></tr>
+        <tr class="sum"><td>= Should be in the drawer</td><td class="n">₱20,050.50</td></tr>
+        <tr><td>Counted</td><td class="n">₱20,050.50 <span class="chip even">BALANCED</span></td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>GCash (from the GCash app)</h2>
+      <table>
+        <tr><td>GCash sales this shift</td><td class="n">₱6,315.00</td></tr>
+        <tr><td>GCash received (app)</td><td class="n">₱6,165.00</td></tr>
+        <tr class="sum"><td>GCash</td><td class="n"><span class="chip short">SHORT</span> ₱150.00</td></tr>
+      </table>
+      <p class="note">Rent paid by GCash (₱35,000) no longer makes this drawer look ₱35,000 over: it was paid from the wallet.</p>
+    </div>
+  </div>
+</section>
+
+<section id="wallet">
+  <span class="tag">3 · Wallet (owner only)</span>
+  <h1>The business's money</h1>
+  <p class="lead">What the drawers handed over, what came in by GCash, less what the wallet paid. One line per movement, newest first.</p>
+  <div class="cards">
+    <div class="card"><span>Cash (handed over)</span><b>₱148,230.00</b><span>from 12 closed shifts this week</span></div>
+    <div class="card"><span>GCash</span><b>₱41,905.00</b><span>sales by GCash, less GCash paid out</span></div>
+    <div class="card"><span>Bank</span><b>₱0.00</b><span>typed in when deposited</span></div>
+  </div>
+  <table>
+    <tr><th>When</th><th>What</th><th>Branch</th><th class="n">Cash</th><th class="n">GCash</th></tr>
+    <tr><td>Oct 29 · 14:30</td><td>Shift 1 closed, cash handed over (Ana Santos)</td><td>Lacson</td><td class="n plus">+₱18,050.50</td><td class="n"></td></tr>
+    <tr><td>Oct 29 · 14:30</td><td>GCash sales, Shift 1</td><td>Lacson</td><td class="n"></td><td class="n plus">+₱6,165.00</td></tr>
+    <tr><td>Oct 29 · 10:20</td><td>Expense: Electricity (CENECO), Lacson · October</td><td>—</td><td class="n minus">−₱15,880.00</td><td class="n"></td></tr>
+    <tr><td>Oct 29 · 10:20</td><td>Expense: Rent, Mandalagan branch · October</td><td>—</td><td class="n"></td><td class="n minus">−₱22,000.00</td></tr>
+    <tr><td>Oct 28 · 21:05</td><td>Shift 2 closed, cash handed over (Dennis Aquino)</td><td>Mandalagan</td><td class="n plus">+₱7,412.00</td><td class="n"></td></tr>
+  </table>
+  <p class="note">Questions for the owner: is "handed over" the whole counted cash less the next shift's opening cash? Is the bank tracked, or only cash and GCash? Who may see the Wallet (owner only, or managers too)?</p>
+</section>
+
+</body>
+</html>
