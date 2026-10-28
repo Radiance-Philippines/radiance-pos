@@ -1,6 +1,7 @@
 // Mga barcode label: items ticked in the list, Generate Barcodes, the sheet printed for the shelves (#146; Taglish or
 // English; needs items)
 module.exports = {
+    lead: { tl: 'Mga label na may barcode para sa estante at sa mga item.', en: 'Barcode labels for the shelves and the items.' },
     async run(t) {
         const l = t.l;
         await t.go('items');

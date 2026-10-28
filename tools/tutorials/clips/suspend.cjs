@@ -1,6 +1,7 @@
 // I-hold ang benta: a sale held (Suspend) for a customer coming back, the register free, the sale finished later
 // (Suspended > Unsuspend) (#146; Taglish or English)
 module.exports = {
+    lead: { tl: 'I-hold ang benta habang wala pa ang customer, at ituloy ito pagbalik niya.', en: 'Hold a sale while the customer is away, and finish it when they are back.' },
     async run(t) {
         const l = t.l;
         await t.reset();

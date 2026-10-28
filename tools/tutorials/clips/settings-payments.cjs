@@ -1,6 +1,7 @@
 // Ang bayad at pag-round off: Settings > Localization > the register's payment buttons (Cash / GCash), cash rounding
 // (#146; Taglish or English; config)
 module.exports = {
+    lead: { tl: 'Ang mga button ng bayad sa Kahera at ang pag-round off ng cash.', en: "The register's payment buttons and cash rounding." },
     async run(t) {
         const l = t.l;
         await t.go('config/tab/locale');

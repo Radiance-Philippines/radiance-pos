@@ -1,6 +1,7 @@
 // Gift card: a new card with its value, then paying with it at the register (Gift Card, its number) (#146; Taglish or
 // English; needs giftcards)
 module.exports = {
+    lead: { tl: 'Gumawa ng gift card na may halaga, at ibayad ito sa Kahera.', en: 'Make a gift card with its value, and pay with it at the register.' },
     async run(t) {
         const l = t.l;
         await t.reset();

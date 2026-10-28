@@ -1,6 +1,7 @@
 // Bagong tauhan: the name, the sign-in and language, the screens they may use (permissions) and the branch; a
 // cashier sees only their own sales unless "the whole shop's sales" is ticked (#146; Taglish or English; employees)
 module.exports = {
+    lead: { tl: 'Bagong tauhan: sign-in, wika, at kung aling mga screen ang magagamit niya.', en: 'A new employee: their sign-in, language and the screens they may use.' },
     async run(t) {
         const l = t.l;
         const n = String(Date.now()).slice(-4);

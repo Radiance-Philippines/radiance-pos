@@ -1,5 +1,6 @@
 // Ang Notice Board: a notice for everyone or one branch, and who sees it (#146; Taglish or English; notices)
 module.exports = {
+    lead: { tl: 'Paskil sa Notice Board na makikita ng lahat sa itaas ng screen.', en: 'A notice everyone sees at the top of their screen.' },
     async run(t) {
         const l = t.l;
         await t.go('notices');

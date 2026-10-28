@@ -1,6 +1,7 @@
 // Pag-print ulit ng resibo: a past sale found in Daily Sales, its receipt opened and printed again (#146; Taglish or
 // English; needs Daily Sales: reports_sales)
 module.exports = {
+    lead: { tl: 'Hanapin ang benta sa Arawang benta at i-print ulit ang resibo.', en: 'Find the sale in Daily Sales and print its receipt again.' },
     async run(t) {
         const l = t.l;
         await t.reset();

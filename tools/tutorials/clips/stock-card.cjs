@@ -1,6 +1,7 @@
 // Ang stock card ng item: every sale, receiving and count that moved its stock (Inventory Count Details) (#146;
 // Taglish or English; needs items)
 module.exports = {
+    lead: { tl: 'Bawat galaw ng stock ng isang item: benta, receiving, at mano-manong bilang.', en: "Every move of an item's stock: sales, receivings and counts by hand." },
     async run(t) {
         const l = t.l;
         await t.go('items');

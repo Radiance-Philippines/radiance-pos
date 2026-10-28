@@ -1,6 +1,7 @@
 // Bagong item: its name, barcode, category, cost and price; its stock comes in by a receiving (#146; Taglish or
 // English; needs items)
 module.exports = {
+    lead: { tl: 'Bagong item: pangalan, barcode, kategorya, puhunan at presyo.', en: 'A new item: its name, barcode, category, cost and price.' },
     async run(t) {
         const l = t.l;
         const code = 'SAMPLE-' + String(Date.now()).slice(-6);

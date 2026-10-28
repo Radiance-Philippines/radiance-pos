@@ -1,6 +1,7 @@
 // Pag-void ng benta: a completed sale found in Daily Sales, opened, voided with its reason, the VOID slip (only before
 // the day's Z; the right to void: sales_delete) (#146; Taglish or English)
 module.exports = {
+    lead: { tl: 'Ang tapos nang benta na mali: i-void na may dahilan, may VOID slip para sa BIR.', en: 'A completed sale gone wrong: voided with its reason, with a VOID slip for the BIR.' },
     async run(t) {
         const l = t.l;
         await t.reset();

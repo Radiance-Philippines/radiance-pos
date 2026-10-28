@@ -1,6 +1,7 @@
 // Ang resibo sa Settings: the receipt type (BIR, Default, Short, Tablet), the print box at the register, the return
 // to the register after printing (#146; Taglish or English; the owner or an admin: config)
 module.exports = {
+    lead: { tl: 'Ang uri ng resibo, ang Print sa Kahera, at ang pagbalik pagkatapos mag-print.', en: "The receipt type, the register's Print box, and the return after printing." },
     async run(t) {
         const l = t.l;
         await t.go('office');

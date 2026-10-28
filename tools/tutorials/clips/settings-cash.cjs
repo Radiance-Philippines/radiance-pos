@@ -1,6 +1,7 @@
 // Ang panimulang cash: Settings > General > count the opening cash before selling, the usual opening cash; the
 // register's card that asks for it (#146; Taglish or English; config)
 module.exports = {
+    lead: { tl: 'Hingin ang panimulang cash bago ang unang benta ng bawat shift.', en: "Ask for the opening cash before each shift's first sale." },
     async run(t) {
         const l = t.l;
         await t.reset();

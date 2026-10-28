@@ -1,6 +1,7 @@
 // Gastos: an expense of the shop (its category, amount, how it was paid), counted in the day's cash (#146; Taglish or
 // English; expenses)
 module.exports = {
+    lead: { tl: 'Itala ang gastos ng shop, ang kategorya at kung paano ito binayaran.', en: "Record the shop's expense, its category and how it was paid." },
     async run(t) {
         const l = t.l;
         // a category to file it under, made before the title card when the tutorial shop has none (not in the video)

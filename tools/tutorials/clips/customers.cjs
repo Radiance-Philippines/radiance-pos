@@ -1,6 +1,7 @@
 // Bagong customer: the name, the phone, the SC/PWD discount code so the register gives it by itself (#146; Taglish or
 // English; needs customers)
 module.exports = {
+    lead: { tl: 'Bagong customer, at ang SC/PWD discount code para kusang maibigay ang 20%.', en: 'A new customer, and the SC/PWD code so the 20% is given by itself.' },
     async run(t) {
         const l = t.l;
         const n = String(Date.now()).slice(-3);
