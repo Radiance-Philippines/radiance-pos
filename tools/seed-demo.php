@@ -17,8 +17,14 @@ declare(strict_types=1);
  *   php tools/seed-demo.php --catch-up --file <dev copy> --yes
  *   php tools/seed-demo.php --install <dir> --shop demo --yes   on the host: the built file becomes demo's. The current
  *                                                          file is kept beside it (pos.sqlite.before-seed-<time>, never
- *                                                          deleted); the admin's sign-in (person 2) and the mail
- *                                                          settings are carried over from it; then --catch-up
+ *                                                          deleted); the mail settings are carried over from it, the
+ *                                                          shown sign-ins get DEMO_PASSWORD (#169); then --catch-up
+ *   php tools/seed-demo.php --reset --shop demo --yes      the hourly cron (#169): the demo back to its seeded shop, lived on
+ *                                                          to now. The seeded copy (tenants/demo/pristine.sqlite, never
+ *                                                          served) lives the hours since; a fresh copy of it, the shown
+ *                                                          sign-ins on DEMO_PASSWORD, replaces the visitors' file (the
+ *                                                          owner's dialog: "the visitor's copy is not kept"); the shop
+ *                                                          answers 503 for that moment (core/Demo::RESETTING)
  *   php tools/seed-demo.php --check --file <pos.sqlite>    every table has rows (EMPTY_BY_DESIGN apart); exit 3 if not
  *   options: --start Y-m-d (the first day, --build only; default 2026-08-01), --until 'Y-m-d H:i:s' (default now)
  * Exit 0 done, 1 an error (the event being written is undone; those before it stay), 2 refused, 3 a table is empty.
@@ -191,7 +197,7 @@ function rpos_demo_time(string $day, int $minutes, int $seconds = 0): string
 /** --name value / --flag */
 function rpos_demo_options(array $argv): array
 {
-    $flags = ['yes', 'catch-up', 'check'];
+    $flags = ['yes', 'catch-up', 'check', 'reset'];
     $o = [];
     for ($i = 1; $i < count($argv); $i++) {
         $arg = (string) $argv[$i];
@@ -2231,7 +2237,7 @@ function rpos_demo_check(object $db, ?string $now = null): array
 
 /**
  * On the host: the built file becomes the demo's. The demo's current file is checkpointed and kept beside it
- * (pos.sqlite.before-seed-<time>); person 2's sign-in and the mail settings come from it; the built papers and chat
+ * (pos.sqlite.before-seed-<time>); the mail settings come from it (the shown sign-ins get DEMO_PASSWORD, #169); the built papers and chat
  * files are moved into the shop's folder
  */
 function rpos_demo_install(string $built_dir, string $shop_dir): array
@@ -2247,17 +2253,18 @@ function rpos_demo_install(string $built_dir, string $shop_dir): array
     }
     $old = new PDO('sqlite:' . $live, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $old->exec('PRAGMA wal_checkpoint(TRUNCATE)');
-    $login = $old->query('SELECT username, password, hash_version FROM employees WHERE person_id = 2')->fetch(PDO::FETCH_ASSOC);
     $mail = [];
     foreach ($old->query("SELECT key, value FROM app_config WHERE key IN ('protocol', 'mailpath', 'smtp_host', 'smtp_user', 'smtp_pass', 'smtp_port', 'smtp_timeout', 'smtp_crypto', 'email')")->fetchAll(PDO::FETCH_ASSOC) as $row) {
         $mail[(string) $row['key']] = (string) $row['value'];
     }
     $old = null;
-    if (!is_array($login)) {
-        throw new Rpos_demo_refusal('the demo has no person 2 to carry over');
+    // the shown sign-ins get the demo's one public password (#169: the owner's own admin is the public Owner, the demo
+    // keeps no private password); the mail settings stay (no mail leaves the demo anyway, core/Demo)
+    $env = \Radiance\Env::load($shop_dir . '/.env');
+    if (\Radiance\Demo::password($env) !== '') {
+        rpos_demo_public_signins($new, $env);
     }
-    $new->transaction(static function (object $db) use ($login, $mail): void {
-        $db->update('employees', ['username' => (string) $login['username'], 'password' => (string) $login['password'], 'hash_version' => (int) $login['hash_version']], 'person_id = 2', []);
+    $new->transaction(static function (object $db) use ($mail): void {
         foreach ($mail as $key => $value) {
             $db->exec('INSERT INTO {app_config} (`key`, `value`) VALUES (:k, :v) ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`', ['k' => $key, 'v' => $value]);
         }
@@ -2271,6 +2278,12 @@ function rpos_demo_install(string $built_dir, string $shop_dir): array
         }
     }
     rename($built, $live);
+    // the seeded copy the hourly reset starts from (#169), made before any visitor sees the shop
+    if (!is_file($shop_dir . '/pristine.sqlite')) {
+        $copy = rpos_demo_connect($live, false);
+        $copy->exec('VACUUM INTO ' . $copy->pdo()->quote($shop_dir . '/pristine.sqlite'));
+        $copy = null;
+    }
     foreach (['supplier_papers', 'chat_files'] as $folder) {
         if (is_dir($built_dir . '/' . $folder)) {
             if (is_dir($shop_dir . '/' . $folder)) {
@@ -2281,6 +2294,77 @@ function rpos_demo_install(string $built_dir, string $shop_dir): array
     }
 
     return ['kept' => $kept, 'file' => $live];
+}
+
+/** The demo's shown sign-ins (core/Demo: DEMO_SIGNIN) set to their one public password (DEMO_PASSWORD) */
+function rpos_demo_public_signins(object $db, array $env): int
+{
+    $password = \Radiance\Demo::password($env);
+    if ($password === '') {
+        throw new Rpos_demo_refusal('the demo .env has no DEMO_PASSWORD: the shown sign-ins would have none');
+    }
+    $done = 0;
+    foreach (\Radiance\Demo::signins($env) as $signin) {
+        $row = $db->row('SELECT person_id, password FROM {employees} WHERE username = :u AND deleted = 0', ['u' => $signin['username']]);
+        if ($row !== null && !password_verify($password, (string) $row['password'])) {
+            $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id', ['id' => (int) $row['person_id']]);
+            $done++;
+        }
+    }
+
+    return $done;
+}
+
+/**
+ * The hourly reset (#169): the seeded copy lived on to $until, then a fresh copy of it in place of the visitors' file.
+ * The papers' and chat's files stay where they are (the demo takes no upload and removes none, core/Demo).
+ */
+function rpos_demo_reset(string $shop_dir, string $until): array
+{
+    $live = $shop_dir . '/pos.sqlite';
+    $pristine = $shop_dir . '/pristine.sqlite';
+    $env = \Radiance\Env::load($shop_dir . '/.env');
+    if (strtolower((string) ($env['ENV'] ?? '')) !== 'demo') {
+        throw new Rpos_demo_refusal("$shop_dir/.env is not ENV=demo: only the demo shop is reset");
+    }
+    if (!is_file($pristine)) {
+        // the first reset: the shop as it was just installed is the seeded copy
+        $db = rpos_demo_connect($live, false);
+        if (!rpos_demo_is_seeded($db)) {
+            throw new Rpos_demo_refusal("$live was not made by tools/seed-demo.php: never reset");
+        }
+        $db->exec('VACUUM INTO ' . $db->pdo()->quote($pristine));
+        $db = null;
+    }
+    $db = rpos_demo_connect($pristine, false);
+    if (!rpos_demo_is_seeded($db)) {
+        throw new Rpos_demo_refusal("$pristine was not made by tools/seed-demo.php");
+    }
+    rpos_demo_boot($db);
+    $made = rpos_demo_live($db, $until);
+    $signins = rpos_demo_public_signins($db, $env);
+    $next = $live . '.next-' . getmypid();
+    $db->exec('VACUUM INTO ' . $db->pdo()->quote($next));
+    $db = null;
+    // a moment with the shop closed (503), so nothing writes the visitors' file while it goes
+    $marker = $shop_dir . '/' . \Radiance\Demo::RESETTING;
+    touch($marker);
+    try {
+        usleep(1500000);
+        // the visitors' copy is not kept (the owner's dialog): its WAL first, so no other file ever shares it
+        foreach (['-wal', '-shm'] as $suffix) {
+            if (is_file($live . $suffix)) {
+                unlink($live . $suffix);
+            }
+        }
+        if (!rename($next, $live)) {
+            throw new RuntimeException("could not put $next in place");
+        }
+    } finally {
+        @unlink($marker);
+    }
+
+    return ['made' => $made, 'signins_set' => $signins];
 }
 
 function rpos_demo_main(array $argv): int
@@ -2332,6 +2416,17 @@ function rpos_demo_main(array $argv): int
             $installed = rpos_demo_install(rtrim((string) $o['install'], '/'), rtrim($home, '/') . '/tenants/demo');
             echo 'installed; the old file kept as ' . $installed['kept'] . "\n";
             $o['catch-up'] = true;
+        }
+        if (isset($o['reset'])) {
+            if (($o['shop'] ?? null) !== 'demo') {
+                throw new Rpos_demo_refusal('--reset is for --shop demo only');
+            }
+            $dir = rtrim($home, '/') . '/tenants/demo';
+            define('RPOS_TENANT_DIR', $dir);
+            $result = rpos_demo_reset($dir, $until);
+            echo json_encode(['reset' => 'demo', 'until' => $until] + $result + ['seconds' => (int) (microtime(true) - $started)]) . "\n";
+
+            return 0;
         }
         if (isset($o['catch-up'])) {
             $target = rpos_demo_target($o, $home, $repo);

@@ -93,8 +93,10 @@ class Employees extends Persons
 
             return;
         }
-        // Employee::delete_list: never yourself, never the super user
-        if (in_array($this->person_id, $ids, true) || in_array(\Radiance\Support::person_id($this->db()), $ids, true)) {
+        // Employee::delete_list: never yourself, never the super user; on the demo shop never a shown sign-in (#169)
+        $shown = \Radiance\Demo::on() ? array_map('intval', array_column($this->db()->select('SELECT person_id, username FROM {employees}'), 'person_id', 'username')) : [];
+        $shown = array_intersect_key($shown, array_flip(array_column(\Radiance\Demo::on() ? \Radiance\Demo::signins() : [], 'username')));
+        if (in_array($this->person_id, $ids, true) || in_array(\Radiance\Support::person_id($this->db()), $ids, true) || array_intersect($ids, $shown) !== []) {
             $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
 
             return;
@@ -285,6 +287,11 @@ class Employees extends Persons
     {
         if ($id === null) {
             return false;
+        }
+        // the demo shop's shown sign-ins (#169, core/Demo): nobody locks the next visitor out
+        $username = (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $id]);
+        if (\Radiance\Demo::is_signin($username)) {
+            return true;
         }
 
         return \Radiance\Support::is($this->db(), $id) || ($id !== $this->person_id && Employee_rules::outranks($target, $editor, $super));

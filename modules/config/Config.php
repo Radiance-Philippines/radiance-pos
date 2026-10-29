@@ -111,7 +111,9 @@ class Config extends Trongate
         $result = Rules::info($_POST);
         $errors = $result['errors'];
         $logo = null;
-        if ($errors === []) {
+        if ($errors === [] && \Radiance\Demo::on() && is_array($_FILES['company_logo'] ?? null) && (int) ($_FILES['company_logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $errors['company_logo'] = \Radiance\Demo::line('rpos_demo_no_upload'); // the demo shop takes no file (#169)
+        } elseif ($errors === []) {
             [$logo, $upload_error] = Logo::store($_FILES['company_logo'] ?? [], Logo::dir());
             if ($upload_error !== null) {
                 $errors['company_logo'] = $upload_error;
@@ -405,6 +407,13 @@ class Config extends Trongate
     public function backup_db(): void
     {
         $this->allow();
+        // the demo shop's file is never downloaded (#169, core/Demo)
+        if (\Radiance\Demo::on()) {
+            http_response_code(403);
+            echo rpos_e(\Radiance\Demo::line('rpos_demo_no_backup'));
+
+            return;
+        }
         $db = $this->db();
         if ($db->driver() !== 'sqlite') {
             http_response_code(501);
