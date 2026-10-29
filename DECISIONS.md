@@ -554,3 +554,31 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   files, unsent), `ENCRYPTION_KEY` (changing it loses every saved secret), `RADIANCE_SYNC_SECRET`, `DEV_SIGNIN`. Before
   a write the file is copied to `tenants/<slug>/env-backups/`; it is written whole, read back, and put back as it was
   if it does not read as asked.
+
+## Cash counts with branches, GCash at closing, expenses that leave the drawer (2026-10-29, found seeding the demo, #164)
+- **One count per branch (#165; owner's dialog: "One count per branch").** OSPOS's cash-ups know no branches, and
+  #110 kept one shift open for the whole shop. With two branches open at once, the second branch was never asked
+  for an opening count, and the first branch's drawer was expected to hold both branches' cash. Now each branch's
+  shift is its own (rpos_cash_shifts.location_id). A drawer expects only its branch's sales (the location of their
+  lines). One-branch shops are unchanged; a count from before belongs to every branch.
+- **Cash expenses with branches, interim until #168 is decided.** Expenses keep no branch, so a branch's drawer pays
+  only the cash expenses its own cashier (who opened the shift) records. A one-branch shop still takes every cash
+  expense of the shift's window, as OSPOS does.
+- **GCash at closing (#166; "Yes, check GCash too").** The cashier types what the GCash app shows received. The
+  count shows GCash short/over beside the cash, and a remark is required when it is off. It is kept in
+  rpos_cash_shifts.gcash_counted; NULL when not asked.
+- **Kept as OSPOS for now (#168, "Study more first").** A "cash expense" is any expense whose payment type contains
+  "Cash" (OSPOS `like('payment_type', 'Cash')`), so a GCash expense lowers the drawer's expected cash and the BIR
+  Z-Reading's "Less withdrawal". The drawer/wallet proposal and its screens are in docs/study-168; nothing changes
+  until the owner decides.
+- **Fixed (Investigation, #131).** The cash count check compared the count with closed_amount_cash, which a shift's
+  closing sets to the count itself, so every shift looked exact. It now compares with the drawer worked out by
+  Cashup_store::closing.
+
+## The demo shop (#169; owner, 2026-10-29: "show the username and passsowrd in the login screen. its a demo site")
+- ENV=demo works only on the shop called demo (core/Demo), with its sign-ins and their one public password in its
+  .env. The owner's own admin is the public Owner, so the demo keeps no private password.
+- Every hour at :07 (the host's cron, deploy/demo-seed-cron.sh) the demo goes back to its seeded shop, lived on to
+  that minute. The visitors' copy is not kept.
+- Guarded on the demo: no mail leaves (it is captured), the shown sign-ins never change, no file is uploaded, no
+  backup is downloaded.
