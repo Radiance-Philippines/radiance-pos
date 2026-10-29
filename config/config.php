@@ -16,6 +16,21 @@ if (empty($rpos_env['BASE_URL'])) {
 define('BASE_URL', rtrim($rpos_env['BASE_URL'], '/') . '/');
 // Trongate's 'dev' mode logs anyone in and runs SQL files from module folders: never allowed here
 define('ENV', strtolower($rpos_env['ENV'] ?? 'live') === 'dev' ? 'live' : strtolower($rpos_env['ENV'] ?? 'live'));
+// the demo shop (#169, core/Demo: ENV=demo, the shop called demo): no mail ever leaves it (written to its folder, as a
+// local copy's), and while its hourly reset swaps the shop file it answers 503 for that moment
+if (ENV === 'demo' && defined('RPOS_TENANT') && RPOS_TENANT === 'demo' && defined('RPOS_TENANT_DIR')) {
+    if (($rpos_env['RPOS_MAIL_CAPTURE'] ?? '') === '') {
+        $rpos_env['RPOS_MAIL_CAPTURE'] = RPOS_TENANT_DIR . '/mail-capture';
+        $GLOBALS['rpos_env'] = $rpos_env;
+    }
+    if (PHP_SAPI !== 'cli' && is_file(RPOS_TENANT_DIR . '/' . \Radiance\Demo::RESETTING)) {
+        http_response_code(503);
+        header('Retry-After: 5');
+        header('Content-Type: text/plain; charset=utf-8');
+        echo \Radiance\Demo::line('rpos_demo_resetting');
+        exit;
+    }
+}
 define('DEFAULT_MODULE', 'home');
 define('DEFAULT_METHOD', 'index');
 define('MODULE_ASSETS_TRIGGER', '_module');

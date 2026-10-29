@@ -1263,6 +1263,9 @@ class Items extends Trongate
         if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             return [null, null];
         }
+        if (\Radiance\Demo::on()) {
+            return [null, \Radiance\Demo::line('rpos_demo_no_upload')]; // the demo shop takes no file (#169)
+        }
         $max_kb = (int) \Radiance\AppConfig::get('image_max_size', '128');
         if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || ($max_kb > 0 && (int) $file['size'] > $max_kb * 1024)) {
             return [null, \Radiance\Lang::line('rpos_items_image_too_large', (string) $max_kb)];

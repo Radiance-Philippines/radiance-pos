@@ -159,6 +159,10 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 </div>
             </div>
         </div>
+        <?php if (\Radiance\Demo::on()) : /* the demo shop (#169, core/Demo): on every page, when its changes are wiped next */ ?>
+        <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-demo.css'); ?>">
+        <div class="rpos-demo-bar" role="status" data-rpos-demo><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_bar', date('h:i A', \Radiance\Demo::next_reset(time())))); ?></div>
+        <?php endif; ?>
         <?php if (!empty($rpos_support) || !empty($rpos_viewing)) : /* Radiance support's session (#124, core/Support): on every page, in the sticky header; viewing as an employee (#130) on it too */ ?>
         <style>
         .rpos-support-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;margin:0;padding:6px 16px;font-size:14px;line-height:1.35;color:#fff;background:#4338ca;border-bottom:1px solid #3730a3;text-align:center}

@@ -25,6 +25,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-brand.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-demo.css'); ?>">
     <?php // Sinag's update notice (#129) here too: a release while this page is open shows on it as on every other page ?>
     <meta name="rpos-update" content="<?php echo rpos_e(json_encode(Templates::update_meta(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
@@ -88,6 +89,37 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
                 Local test copy: <b><?php echo rpos_e($rpos_dev_user); ?></b> / <b><?php echo rpos_e($rpos_dev_pass); ?></b>
                 <button type="button" class="tw-btn tw-btn-info tw-btn-sm tw-ml-2" onclick="var f=this.form;f.username.value=<?php echo rpos_e(json_encode($rpos_dev_user)); ?>;f.password.value=<?php echo rpos_e(json_encode($rpos_dev_pass)); ?>;f.submit();">Sign in</button>
               </div>
+            <?php endif; ?>
+
+            <?php
+            // the demo shop (#169, core/Demo): its sign-ins shown, one tap each (owner, 2026-10-29: "show the username and
+            // passsowrd in the login screen. its a demo site. its expected")
+            $rpos_demo = \Radiance\Demo::on() ? \Radiance\Demo::signins() : [];
+            $rpos_demo_pass = \Radiance\Demo::password();
+            ?>
+            <?php if ($rpos_demo !== [] && $rpos_demo_pass !== '') : ?>
+              <div class="rpos-demo-signin" role="note">
+                <p class="rpos-demo-signin-title"><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_title')); ?></p>
+                <div class="rpos-demo-signin-list">
+                  <?php foreach ($rpos_demo as $rpos_s) : ?>
+                    <button type="button" class="rpos-demo-signin-btn" data-rpos-demo-user="<?php echo rpos_e($rpos_s['username']); ?>">
+                      <b><?php echo rpos_e(\Radiance\Demo::line(\Radiance\Demo::ROLES[$rpos_s['role']])); ?></b>
+                      <small><?php echo rpos_e($rpos_s['username']); ?></small>
+                    </button>
+                  <?php endforeach; ?>
+                </div>
+                <p class="rpos-demo-signin-pass"><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_password', $rpos_demo_pass)); ?> · <?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_wiped')); ?></p>
+              </div>
+              <script>
+                document.addEventListener('click', function (event) {
+                  var button = event.target.closest ? event.target.closest('[data-rpos-demo-user]') : null;
+                  if (!button) { return; }
+                  var form = button.closest('form');
+                  form.username.value = button.getAttribute('data-rpos-demo-user');
+                  form.password.value = <?php echo json_encode($rpos_demo_pass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                  form.submit();
+                });
+              </script>
             <?php endif; ?>
 
             <?php if (!empty($error)) : ?>

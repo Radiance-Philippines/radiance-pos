@@ -223,7 +223,9 @@ class Setup extends Trongate
         $result = Rules::sections($sections, $_POST, [], AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'), $stored, Store::vat_facts($db, $stored), date('Y-m-d'), Store::machines($db));
         $errors = $result['errors'];
         $values = $result['values'];
-        if ($errors === [] && $step === 'business') {
+        if ($errors === [] && $step === 'business' && \Radiance\Demo::on() && is_array($_FILES['company_logo'] ?? null) && (int) ($_FILES['company_logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+            $errors['company_logo'] = \Radiance\Demo::line('rpos_demo_no_upload'); // the demo shop takes no file (#169)
+        } elseif ($errors === [] && $step === 'business') {
             [$logo, $upload_error] = Logo::store($_FILES['company_logo'] ?? [], Logo::dir());
             if ($upload_error !== null) {
                 $errors['company_logo'] = $upload_error;

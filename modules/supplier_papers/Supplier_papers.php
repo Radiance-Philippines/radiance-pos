@@ -107,7 +107,11 @@ class Supplier_papers extends Trongate
             $errors['supplier_id'] = 'rpos_papers_error_supplier';
         }
         $upload = $_FILES['paper_file'] ?? null;
-        if (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        if (\Radiance\Demo::on()) {
+            // the demo shop takes no file (#169, core/Demo)
+            Lang::load('rpos_demo');
+            $errors['paper_file'] = 'rpos_demo_no_upload';
+        } elseif (!is_array($upload) || ($upload['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
             $errors['paper_file'] = 'rpos_papers_error_file';
         } elseif (!in_array(strtolower(pathinfo((string) $upload['name'], PATHINFO_EXTENSION)), self::TYPES, true)) {
             $errors['paper_file'] = 'rpos_papers_error_type';

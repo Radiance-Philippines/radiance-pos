@@ -104,6 +104,11 @@ class Chat extends Trongate
         }
         // every file checked and kept first; one refused refuses the message (nothing of it is kept)
         $uploads = self::uploads($_FILES['files'] ?? null);
+        // the demo shop takes no file (#169, core/Demo)
+        if ($uploads !== [] && \Radiance\Demo::on()) {
+            \Radiance\Lang::load('rpos_demo');
+            $this->refuse('rpos_demo_no_upload');
+        }
         if (count($uploads) > Chat_files::MAX_FILES) {
             $this->refuse('rpos_chat_file_count', (string) Chat_files::MAX_FILES);
         }

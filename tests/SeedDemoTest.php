@@ -98,8 +98,34 @@ final class SeedDemoTest extends TestCase
             $this->assertGreaterThan($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn());
             $this->assertSame('2026-08-02 15:00:00', $db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_seeded_to'")->fetchColumn());
             $db = null;
+
+            // the hourly reset (#169): a visitor's change is wiped, the shop lived on to the reset, the shown sign-ins on
+            // the one public password, the seeded copy kept apart
+            $shop = $this->tmp . '/home2/tenants/demo';
+            mkdir(dirname($shop), 0700, true);
+            exec('cp -a ' . escapeshellarg($dir) . ' ' . escapeshellarg($shop)); // another disk: a copy
+            file_put_contents($shop . '/.env', "BASE_URL=http://shop.test/demo/\nENV=demo\nDB_DRIVER=sqlite\nDEMO_SIGNIN=admin:owner,rose:manager,mark:inventory,ana:cashier\nDEMO_PASSWORD=demo2026\n");
+            // the first reset keeps the shop as it is as the seeded copy; a visitor comes after it
+            exec('RPOS_HOME=' . escapeshellarg($this->tmp . '/home2') . " $php $tool --reset --shop demo --yes --until '2026-08-02 15:30:00' 2>&1", $first, $code);
+            $this->assertSame(0, $code, implode("\n", $first));
+            $visitor = new PDO('sqlite:' . $shop . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $visitor->exec("UPDATE app_config SET value = 'A visitor was here' WHERE key = 'company'");
+            $visitor = null;
+            exec('RPOS_HOME=' . escapeshellarg($this->tmp . '/home2') . " $php $tool --reset --shop demo --yes --until '2026-08-02 16:00:00' 2>&1", $reset, $code);
+            $this->assertSame(0, $code, implode("\n", $reset));
+            $db = new PDO('sqlite:' . $shop . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $this->assertSame('Radiance Demo Pharmacy', $db->query("SELECT value FROM app_config WHERE key = 'company'")->fetchColumn(), "the visitor's change wiped");
+            $this->assertSame('2026-08-02 16:00:00', $db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_seeded_to'")->fetchColumn());
+            foreach (['admin', 'rose', 'mark', 'ana'] as $user) {
+                $this->assertTrue(password_verify('demo2026', (string) $db->query("SELECT password FROM employees WHERE username = '$user'")->fetchColumn()), $user);
+            }
+            $this->assertFileExists($shop . '/pristine.sqlite');
+            $this->assertFileDoesNotExist($shop . '/' . Radiance\Demo::RESETTING, 'open again');
+            $db = null;
+            exec('RPOS_HOME=' . escapeshellarg($this->tmp . '/home2') . " $php $tool --reset --shop pgt --yes 2>&1", $refused, $code);
+            $this->assertSame(2, $code, 'only the demo shop is reset');
         } finally {
-            exec('rm -rf ' . escapeshellarg($dir));
+            exec('rm -rf ' . escapeshellarg($dir)); // the build folder inside dev/tenants (a test's own)
         }
     }
 }

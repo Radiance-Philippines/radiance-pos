@@ -217,7 +217,15 @@ class Home extends Trongate
 
             return;
         }
-        $account = $this->db()->row('SELECT password FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+        $account = $this->db()->row('SELECT username, password FROM {employees} WHERE person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+        // a sign-in shown on the demo's login screen keeps its password (#169, core/Demo)
+        if ($account !== null && \Radiance\Demo::is_signin((string) $account['username'])) {
+            $message = \Radiance\Demo::line('rpos_demo_signin_locked');
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
+            echo $this->profile_form(['_' => ['rpos_demo_signin_locked', []]]);
+
+            return;
+        }
         $problem = Home_profile::password_problem($_POST, static fn (string $current): bool => $account !== null && password_verify($current, (string) $account['password']));
         if ($problem !== null) {
             [$field, $key, $args] = $problem;

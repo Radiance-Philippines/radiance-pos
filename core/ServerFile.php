@@ -179,6 +179,10 @@ final class ServerFile
         }
         switch ($kind) {
             case 'choice':
+                // the demo shop alone may be ENV=demo (#169, core/Demo)
+                if ($key === 'ENV' && $value === 'demo' && $slug === 'demo') {
+                    return ['value' => $value, 'error' => null];
+                }
                 if (!in_array($value, $choices, true)) {
                     return ['value' => $value, 'error' => $key === 'ENV' ? Lang::line('rpos_admin_env_live_only') : Lang::line('rpos_admin_env_choice', $key, implode(' / ', $choices))];
                 }
