@@ -1724,7 +1724,9 @@ function rpos_demo_receive(object $db, string $at, int $branch, int $location, s
     // the DR's photo, filed by Mark (three in four)
     if ($reference !== '' && $dice->roll(4) !== 0) {
         $total = (int) round((float) $db->value('SELECT SUM(quantity_purchased * item_cost_price / 1000.0) FROM {receivings_items} WHERE receiving_id = :r', ['r' => $id]));
-        rpos_demo_paper($db, (new DateTimeImmutable($at))->modify('+' . (20 + $dice->roll(40)) . ' minutes')->format('Y-m-d H:i:s'), 'dr', $supplier, $reference, substr($at, 0, 10), '', $total, [], $id);
+        // filed within the hour, never later than the present (a build or a catch-up stops at now)
+        $filed = min((new DateTimeImmutable($at))->modify('+' . (20 + $dice->roll(40)) . ' minutes')->format('Y-m-d H:i:s'), max($at, date('Y-m-d H:i:s')));
+        rpos_demo_paper($db, $filed, 'dr', $supplier, $reference, substr($at, 0, 10), '', $total, [], $id);
     }
 
     return 1;
