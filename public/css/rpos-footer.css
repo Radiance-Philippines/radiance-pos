@@ -20,3 +20,6 @@
     #ospos .rpos-sinag-body, #ospos .rpos-sinag-face, #ospos .rpos-sinag-eyes { transition: none; }
 }
 @media print { #ospos .radiance-footer { display: none; } }
+
+/* the footer's Help link (#170, modules/help), beside Tutorials: on every page, so here */
+#ospos .rpos-help-footer { margin-left: 8px; font-weight: 700; white-space: nowrap; }

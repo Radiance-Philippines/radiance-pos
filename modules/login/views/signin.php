@@ -26,6 +26,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-brand.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-demo.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-help.css'); ?>">
     <?php // Sinag's update notice (#129) here too: a release while this page is open shows on it as on every other page ?>
     <meta name="rpos-update" content="<?php echo rpos_e(json_encode(Templates::update_meta(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
@@ -152,6 +153,23 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
               <p class="rpos-signin-badge"><?php echo \RposConfig\Form::bir_badge(true, 0); ?></p>
             <?php endif; ?>
           </form>
+          <?php
+          // Help for whoever cannot sign in yet (#170, core/Help::SIGNIN; owner's dialog: "forgot my password, my account
+          // is locked, I opened the wrong shop's link"): closed until asked, so the form stays first; "Radiance", never
+          // "Radiance support" here (a refused sign-in says nothing of it, tests/SupportSsoHttpTest)
+          \Radiance\Lang::load('rpos_help');
+          ?>
+          <details class="rpos-signin-help" data-rpos-signin-help>
+            <summary><span class="glyphicon glyphicon-question-sign" aria-hidden="true"></span> <?php echo rpos_t('rpos_help_signin_title'); ?></summary>
+            <p class="rpos-signin-help-here"><?php echo rpos_e(\Radiance\Lang::line('rpos_help_signin_here', $company)); ?></p>
+            <dl>
+              <?php foreach (\Radiance\Help::SIGNIN as $rpos_id) : $rpos_key = \Radiance\Help::signin_key($rpos_id); ?>
+              <dt><?php echo rpos_t($rpos_key . '_q'); ?></dt>
+              <dd><?php foreach (\Radiance\Help::paragraphs(\Radiance\Lang::line($rpos_key . '_a')) as $rpos_p) : ?><p><?php echo rpos_e($rpos_p); ?></p><?php endforeach; ?></dd>
+              <?php endforeach; ?>
+            </dl>
+            <p class="rpos-signin-help-mail"><?php echo rpos_t('rpos_help_signin_mail'); ?> <a href="mailto:support@radianceph.com">support@radianceph.com</a></p>
+          </details>
         </section>
       </div>
     </div>

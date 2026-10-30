@@ -52,6 +52,11 @@
         if (!empty($rpos_tutorials_any)) {
             \Radiance\Lang::load('rpos_tutorials');
             echo ' <a class="rpos-tutorials-footer" href="' . rpos_e(rpos_url('tutorials')) . '"><span aria-hidden="true">▶</span> ' . rpos_t('rpos_tutorials_title') . '</a>';
+        }
+        // Help / FAQ (#170): for everyone signed in, as the top bar's Help button
+        if (!empty($_SESSION['rpos_person_id'])) {
+            \Radiance\Lang::load('rpos_help');
+            echo ' <a class="rpos-help-footer" href="' . rpos_e(rpos_url('help')) . '"><span aria-hidden="true">?</span> ' . rpos_t('rpos_help_title') . '</a>';
         } ?></p>
     </div>
 </div>

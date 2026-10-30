@@ -189,9 +189,10 @@
 #ospos[data-mode=dark] .rpos-chat-ref-icon, #ospos[data-mode=dark] .rpos-chat-chip-icon { color: #1c1917; background: var(--r-brand); }
 #ospos[data-mode=dark] .rpos-chat-avatar.is-branch { background: var(--r-brand); }
 
-/* a phone: the top bar's five buttons on one line; the dialog across the screen; the list, then the conversation */
+/* a phone: the top bar's six buttons on one line (Help, #170, the sixth); the dialog across the screen; the list, then
+   the conversation */
 @media screen and (max-width: 767px) {
-    #ospos .radiance-topbar-actions { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+    #ospos .radiance-topbar-actions { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
     #ospos .radiance-topbar-btn { padding-left: 2px; padding-right: 2px; font-size: 11px; }
     #ospos .radiance-topbar-btn .radiance-topbar-count { position: absolute; top: 3px; right: 6px; margin: 0; }
     #ospos .radiance-topbar-btn { position: relative; }
