@@ -37,6 +37,21 @@
 .rpos-cert-badge.is-small .rpos-cert-badge-name { font-size: 11px; font-weight: 700; color: var(--r-warning-ink, #78350f); white-space: nowrap; }
 .rpos-cert-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 
+/* the Referrer badge (#171, modules/refer/views/badge.php): the same soft medal in its level's metal; small: a chip */
+.rpos-refer-badge { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; --rb-a: #fde7d3; --rb-b: #d08a4e; --rb-c: #9a5a2a; --rb-wash: #fdf3ea; --rb-line: #f1cfae; --rb-ink: #7c3f12; --rb-glow: #d08a4e4d; }
+.rpos-refer-badge-silver { --rb-a: #ffffff; --rb-b: #cbd5e1; --rb-c: #8a97a8; --rb-wash: #f5f7fa; --rb-line: #d5dce6; --rb-ink: #334155; --rb-glow: #cbd5e14d; }
+.rpos-refer-badge-gold { --rb-a: #fff7e0; --rb-b: #fcd34d; --rb-c: #e0a106; --rb-wash: #fffbeb; --rb-line: #fde68a; --rb-ink: #78350f; --rb-glow: #fcd34d4d; }
+.rpos-refer-medal { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 48px; height: 48px; color: var(--rb-ink); background: radial-gradient(circle at 35% 30%, var(--rb-a) 0%, var(--rb-b) 50%, var(--rb-c) 100%); border-radius: 999px; box-shadow: 0 0 0 3px var(--rb-glow), 0 4px 14px -4px var(--rb-c); }
+.rpos-refer-medal svg { width: 24px; height: 24px; }
+.rpos-refer-badge-name { font-weight: 700; font-size: 16px; color: var(--r-ink, #0f172a); }
+.rpos-refer-badge.is-dim { opacity: .45; filter: grayscale(.7); }
+.rpos-refer-badge.is-small { gap: 5px; padding: 2px 9px 2px 3px; background: var(--rb-wash); border: 1px solid var(--rb-line); border-radius: 999px; }
+.rpos-refer-badge.is-small .rpos-refer-medal { width: 20px; height: 20px; box-shadow: none; }
+.rpos-refer-badge.is-small .rpos-refer-medal svg { width: 12px; height: 12px; }
+.rpos-refer-badge.is-small .rpos-refer-badge-name { font-size: 11px; color: var(--rb-ink); white-space: nowrap; }
+#ospos[data-mode=dark] .rpos-refer-badge.is-small { background: rgba(255, 255, 255, .06); }
+#ospos[data-mode=dark] .rpos-refer-badge.is-small .rpos-refer-badge-name { color: var(--rb-line); }
+
 /* the exam */
 #ospos .rpos-cert-questions { display: grid; gap: 14px; margin: 0; padding: 0 0 0 22px; }
 #ospos .rpos-cert-question fieldset { margin: 0; padding: 12px 14px; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 16px); }
@@ -83,5 +98,10 @@
 #ospos .rpos-profile-cert .rpos-cert-medal { width: 36px; height: 36px; }
 #ospos .rpos-profile-cert .rpos-cert-badge-name { font-size: 14px; }
 #ospos .rpos-profile-cert-get { font-weight: 700; color: var(--r-warning-ink, #78350f); }
+/* Refer & earn in the profile (#171): the Referrer badge, if any, and the way to the page */
+#ospos .rpos-profile-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); border-radius: var(--r-radius-lg, 16px); }
+#ospos .rpos-profile-refer .rpos-refer-medal { width: 36px; height: 36px; }
+#ospos .rpos-profile-refer .rpos-refer-badge-name { font-size: 14px; }
+#ospos .rpos-profile-refer-go { font-weight: 700; color: var(--r-success-ink, #065f46); }
 /* Employees (#162): a role on its way, how many of its tutorials watched */
 .rpos-cert-progress-chip { display: inline-flex; align-items: center; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--r-muted, #64748b); background: var(--r-wash-2, #f1f5f9); border-radius: 999px; white-space: nowrap; }

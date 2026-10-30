@@ -73,6 +73,7 @@ final class Help
         'chat' => ['', 'account', ['chat']],
         'tell-everyone' => ['', 'account', ['notices']],
         'certified' => ['', 'account', []],
+        'refer' => ['', 'account', []],
         'updating' => ['', 'account', []],
     ];
     public const GROUPS = ['cashier', 'cash', 'stock', 'customers', 'owner', 'bir', 'account'];
@@ -93,7 +94,8 @@ final class Help
 
     /**
      * A question about something the shop may not have: a branch's own cash count and moving stock need two branches,
-     * a quote needs it turned on (Settings > Invoice), the badges their exams; the others always
+     * a quote needs it turned on (Settings > Invoice), the badges their exams, Refer & earn a person of the shop's; the
+     * others always
      */
     private static function shop_has(object $db, int $person_id, string $id): bool
     {
@@ -101,6 +103,8 @@ final class Help
             'branch-count', 'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
             'quote' => AppConfig::enabled('invoice_enable'),
             'certified' => Certification::ready($db) && Certification::roles($db, $person_id) !== [],
+            // Refer & earn (#171): the shop's people, not Radiance support
+            'refer' => !Support::is($db, $person_id),
             default => true,
         };
     }

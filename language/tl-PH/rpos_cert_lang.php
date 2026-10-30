@@ -35,4 +35,4 @@ $lang["rpos_cert_certificate_text"] = "ay nakapanood ng mga tutorial ng Radiance
 $lang["rpos_cert_certificate_at"] = "sa %1, noong %2";
 $lang["rpos_cert_certificate_no"] = "Certificate Blg. %1";
 $lang["rpos_cert_get"] = "Magpa-certify";
-$lang["rpos_cert_team"] = "Certified";
+$lang["rpos_cert_team"] = "Mga badge";

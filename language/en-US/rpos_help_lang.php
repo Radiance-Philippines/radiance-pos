@@ -141,6 +141,8 @@ $lang["rpos_help_tell_everyone_q"] = "How do I tell everyone something?";
 $lang["rpos_help_tell_everyone_a"] = "In Chat, open your branch under Branches: everyone in the branch reads it. Type @everyone to call them all, or @ and a name to call one person.|For something everyone must see at the top of their screen, whoever has the Notice Board posts it there.";
 $lang["rpos_help_certified_q"] = "How do I become a Certified Radiance cashier, inventory or manager?";
 $lang["rpos_help_certified_a"] = "Watch your role's tutorials to the end, then take its exam: 10 questions, 8 to pass. Your badge shows on your profile, your card and in the chat.";
+$lang["rpos_help_refer_q"] = "How do I earn ₱500 by referring a shop?";
+$lang["rpos_help_refer_a"] = "Open Refer & earn from your profile (or Home's card) and share your own link or QR with a shop owner who needs a POS. When that shop starts Radiance POS V3 and pays its first month, Radiance sends you ₱500 by GCash.|Put your GCash name and number there so Radiance knows where to send it. Each referral shows where it is, and your Referrer badge grows: Bronze at 1 shop, Silver at 3, Gold at 5.";
 $lang["rpos_help_updating_q"] = "The screen says Radiance POS is updating.";
 $lang["rpos_help_updating_a"] = "Wait about a minute: everything already saved is safe. Don't scan or type yet; the page comes back by itself when it's done.|Radiance updates after closing time, so this rarely shows while you sell.";
 // the sign-in page's questions (core/Help::SIGNIN)

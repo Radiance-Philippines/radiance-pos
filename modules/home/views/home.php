@@ -12,7 +12,7 @@
  * Home_dashboard::bento for exactly this person's panels (four columns from 1200px, two on a tablet and on a phone).
  * Above them, for the shop's admin, the free training's offer or where its request is (#104, modules/training).
  * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento), $training
- * (Training::offer)
+ * (Training::offer), $refer (Refer::offer: Refer & earn's card, #171)
  */
 $rpos_titles = [
     'today' => rpos_t('rpos_home_my_sales'),
@@ -41,6 +41,7 @@ $rpos_titles = [
 </div>
 
 <?php $training ??= null; require dirname(__DIR__, 2) . '/training/views/offer.php'; ?>
+<?php $refer ??= false; require dirname(__DIR__, 2) . '/refer/views/offer.php'; ?>
 
 <?php /* the owner's setup checklist (#158): asked for after the page shows; nothing comes back for anyone else */ ?>
 <div id="rpos-home-checklist" hx-get="<?php echo rpos_e(rpos_url('home/checklist')); ?>" hx-trigger="load" hx-swap="outerHTML"></div>

@@ -165,7 +165,7 @@ final class TrainingHttpTest extends TestCase
         $this->assertStringContainsString('id="training_form"', $page);
         $this->assertMatchesRegularExpression('/name="contact_phone"[^>]*value="0917 123 4567"/', $page);
         $this->assertMatchesRegularExpression('/<textarea[^>]*name="address"[^>]*>\s*Lipa City<\/textarea>/', $page);
-        $this->assertStringContainsString('min="' . (new DateTimeImmutable('tomorrow'))->format('Y-m-d') . '"', $page);
+        $this->assertStringContainsString('min="' . (new DateTimeImmutable('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d') . '"', $page);
 
         // refused: what to fix, what was typed kept
         [$status, , $page] = self::request($jar, 'POST', 'training/request', self::form($csrf, ['participants' => '0', 'contact_phone' => 'ewrwerew', 'notes' => 'keep me']));
@@ -199,7 +199,7 @@ final class TrainingHttpTest extends TestCase
         $this->assertCount(1, glob(self::training() . '/*.json') ?: []);
 
         // Radiance schedules it (the admin's file): shown, and no longer taken back here
-        file_put_contents(self::training() . '/' . $id . '.status.json', json_encode(['status' => 'scheduled', 'at' => (new DateTimeImmutable('tomorrow'))->format('Y-m-d') . ' 14:00', 'note' => 'Bring the receipt printer.']));
+        file_put_contents(self::training() . '/' . $id . '.status.json', json_encode(['status' => 'scheduled', 'at' => (new DateTimeImmutable('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d') . ' 14:00', 'note' => 'Bring the receipt printer.']));
         [, , $page] = self::request($jar, 'GET', 'training');
         $this->assertStringContainsString('Scheduled', $page);
         $this->assertStringContainsString('02:00 PM', $page);
@@ -211,7 +211,7 @@ final class TrainingHttpTest extends TestCase
         $this->assertStringContainsString('data-rpos-training-offer="scheduled"', $home);
 
         // done: the form again, the request among the earlier ones, Home's offer gone
-        file_put_contents(self::training() . '/' . $id . '.status.json', json_encode(['status' => 'done', 'at' => (new DateTimeImmutable('tomorrow'))->format('Y-m-d') . ' 14:00']));
+        file_put_contents(self::training() . '/' . $id . '.status.json', json_encode(['status' => 'done', 'at' => (new DateTimeImmutable('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d') . ' 14:00']));
         [, , $page] = self::request($jar, 'GET', 'training');
         $this->assertStringContainsString('id="training_form"', $page);
         $this->assertStringContainsString('Earlier requests', $page);

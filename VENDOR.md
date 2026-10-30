@@ -115,3 +115,8 @@
   `PP-OCRv6_tiny_rec.ort` (4.5 MB, `efc46adf1bde1e05…`), `ppocrv6_tiny_dict.txt` (`2f3717bbd530b681…`), from
   https://huggingface.co/snowfluke/ppu-paddle-ocr-models; onnxruntime-web's `ort-wasm-simd-threaded.wasm` (11.9 MB,
   `45eaee27761ad883…`) and `.mjs` (`90a557d15c02bac4…`). Licence texts: `public/license/rpos-ocr.license`.
+
+## QR Code Generator — public/js/lib/qrcode.js (#171)
+- qrcode-generator **2.0.4** (MIT, © 2009 Kazuhiko Arase; npm `dist/qrcode.js`, sha512 checked against the registry's
+  integrity, sha256 `79ec86f82856005b…`): byte for byte, plain ES5 (the Windows 7 cashier PCs). public/js/rpos-refer.js
+  draws the Refer & earn link's QR with it, its corners softened. Licence text in public/license.

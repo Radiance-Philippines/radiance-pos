@@ -32,6 +32,13 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
     <?php endif; ?>
 </div>
 <?php endif; ?>
+<?php if (!empty($refer)) : /* Refer & earn (#171): the Referrer badge, and the way to the page */ ?>
+<?php \Radiance\Lang::load('rpos_refer'); ?>
+<div class="rpos-profile-refer">
+    <?php if (!empty($referrer)) : $rpos_badge_level = $referrer; $rpos_badge_small = false; require dirname(__DIR__, 2) . '/refer/views/badge.php'; endif; ?>
+    <a class="rpos-profile-refer-go" href="<?= rpos_e(rpos_url('refer')) ?>"><?= rpos_t('rpos_refer_profile_link', '₱' . number_format(\Radiance\Referrals::AMOUNT)) ?> →</a>
+</div>
+<?php endif; ?>
 <?php if (count($languages) > 1) : ?>
 <div class="radiance-profile-language">
     <p class="radiance-profile-caption" id="profile_language_label"><?= rpos_t('radiance_language') ?></p>

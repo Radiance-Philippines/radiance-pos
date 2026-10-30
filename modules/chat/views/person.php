@@ -20,10 +20,11 @@ require_once dirname(__DIR__, 2) . '/table/Table_list.php';
             <?php echo Chat_view::presence_text((int) $person['id'], $presence, 'rpos-person-presence'); ?>
         </span>
     </div>
-    <?php if (!empty($certified)) : /* Certified Radiance (#162) */ ?>
-    <?php \Radiance\Lang::load('rpos_cert'); ?>
+    <?php if (!empty($certified) || !empty($referrer)) : /* Certified Radiance (#162), the Referrer badge (#171) */ ?>
+    <?php \Radiance\Lang::load('rpos_cert'); \Radiance\Lang::load('rpos_refer'); ?>
     <div class="rpos-cert-badges rpos-person-cert">
-        <?php foreach ($certified as $rpos_badge_role) : $rpos_badge_small = true; require dirname(__DIR__, 2) . '/certification/views/badge.php'; endforeach; ?>
+        <?php foreach ($certified ?? [] as $rpos_badge_role) : $rpos_badge_small = true; require dirname(__DIR__, 2) . '/certification/views/badge.php'; endforeach; ?>
+        <?php if (!empty($referrer)) : $rpos_badge_level = $referrer; $rpos_badge_small = true; require dirname(__DIR__, 2) . '/refer/views/badge.php'; endif; ?>
     </div>
     <?php endif; ?>
     <?php if ($sales !== null) : ?>

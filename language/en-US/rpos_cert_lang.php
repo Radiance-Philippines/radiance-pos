@@ -35,4 +35,4 @@ $lang["rpos_cert_certificate_text"] = "has watched the Radiance POS tutorials of
 $lang["rpos_cert_certificate_at"] = "at %1, on %2";
 $lang["rpos_cert_certificate_no"] = "Certificate No. %1";
 $lang["rpos_cert_get"] = "Get certified";
-$lang["rpos_cert_team"] = "Certified";
+$lang["rpos_cert_team"] = "Badges";

@@ -35,6 +35,7 @@ $lang["rpos_activity_action_machine_saved"] = "BIR machine saved";
 $lang["rpos_activity_action_nte_made"] = "Made an NTE (Notice to Explain)";
 $lang["rpos_activity_action_papers_added"] = "Filed a supplier's paper";
 $lang["rpos_activity_action_papers_removed"] = "Removed a supplier's paper";
+$lang["rpos_activity_action_person_referral_gcash"] = "Refer & earn: GCash for the ₱500 saved";
 $lang["rpos_activity_action_receiving_changed"] = "Receiving changed";
 $lang["rpos_activity_action_receiving_completed"] = "Receiving completed";
 $lang["rpos_activity_action_receiving_deleted"] = "Receiving deleted";
