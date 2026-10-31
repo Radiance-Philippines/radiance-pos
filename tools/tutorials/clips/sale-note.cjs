@@ -8,8 +8,8 @@ module.exports = {
         const sale = await t.ringQuietly('Vitamin');
         const id = sale.replace(/\D/g, '');
         await t.go('sales/manage');
-        await t.title(l('Tala sa isang benta', 'A note on a sale'), l('Kahera · Arawang benta', 'Sales · Daily Sales'));
-        await t.say(l('Sa <b>Arawang benta</b>, hanapin ang benta.', 'In <b>Daily Sales</b>, find the sale.'), 'info', { side: 'right' });
+        await t.title(l('Tala sa isang benta', 'A note on a sale'), l('Kahera · Arawang benta', 'Register · Sales by day'));
+        await t.say(l('Sa <b>Arawang benta</b>, hanapin ang benta.', 'In <b>Sales by day</b>, find the sale.'), 'info', { side: 'right' });
         await t.type('input[name="search"]', sale, { delay: 110, after: 0 });
         await t.page.waitForFunction((n) => document.querySelectorAll('a[hx-get$="sales/edit/' + n + '"]').length > 0, id, { timeout: 15000 }).catch(() => {});
         await t.wait(800);

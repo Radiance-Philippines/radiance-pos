@@ -18,7 +18,7 @@ module.exports = {
         await t.point('#rpos-dialog #password', { ms: 800 });
         await t.point('#rpos-dialog #repeat_password', { ms: 800 });
         await t.unbox();
-        await t.say(l('Pindutin ang <b>I-submit</b>. Huwag ibahagi ang password kahit kanino.', 'Press <b>Submit</b>. Never share your password.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>. Huwag ibahagi ang password kahit kanino.', 'Press <b>Save</b>. Never share your password.'), 'success', { side: 'left' });
         await t.point('#rpos-dialog #submit', { ms: 1200 });
         await t.unbox();
         await t.end(l('Sa iyo ang iyong account!', 'Your account is yours!'));

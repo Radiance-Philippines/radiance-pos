@@ -4,7 +4,7 @@ module.exports = {
         const l = t.l;
         await t.go('reports');
         await t.title(l('BIR forms at Z-Reading', 'The BIR forms and the Z-Reading'), l('Mga report · pagsara ng araw', 'Reports · closing the day'));
-        await t.say(l('Nasa <b>Mga report</b> ang lahat ng BIR form: sales summary, sales books, X at Z-Reading, 2550Q, 2307.', 'Every BIR form is in <b>Reports</b>: the sales summary, the sales books, the X and Z-Readings, 2550Q, 2307.'), 'info', { side: 'right', ms: 2400 });
+        await t.say(l('Sa <b>Mga report</b>, nasa tile na <b>Buwis at BIR</b> ang lahat ng BIR form: sales summary, sales books, X at Z-Reading, 2550Q, 2307.', 'In <b>Reports</b>, every BIR form is in the <b>Taxes & BIR</b> tile: the sales summary, the sales books, the X and Z-Readings, 2550Q, 2307.'), 'info', { side: 'right', ms: 2400 });
         await t.point('a[href$="reports/bir/sales_summary"]', { ms: 900 });
         await t.point('a[href$="reports/bir/certificates"]', { ms: 900 });
         await t.unbox();

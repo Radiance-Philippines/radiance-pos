@@ -164,7 +164,7 @@ final class TutorialsHttpTest extends TestCase
         // an English shop: the English video (#142)
         $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video" src="[^"]*/images/tutorials/benta\.en\.mp4\?v=\d+" poster="[^"]*/images/tutorials/benta\.en\.jpg\?v=\d+"#', $show);
         $this->assertStringContainsString('The shop in the videos is a SAMPLE.', $show);
-        $this->assertStringContainsString('<li>Open Sales in the menu.</li>', $show, 'the steps as Sinag says them in English');
+        $this->assertStringContainsString('<li>Open Register in the menu.</li>', $show, 'the steps as Sinag says them in English');
         // with Sinag's voice (#145): it plays once with its sound, never looped; a button if the browser keeps it muted
         $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video"[^>]* controls playsinline preload="auto" data-rpos-tutorial-play#', $show);
         $this->assertStringNotContainsString(' loop ', $show);

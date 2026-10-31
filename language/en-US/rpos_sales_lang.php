@@ -23,7 +23,7 @@ $lang["rpos_sales_customer_unknown"] = "Choose the customer from the list, or le
 $lang["rpos_sales_employee_unknown"] = "Choose the employee from the list.";
 $lang["rpos_sales_receipt_qty"] = "Qty";
 $lang["rpos_sales_receipt_vatable"] = "VATable sales";
-$lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Configuration > Setup > Email).";
+$lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Settings > Setup > Email).";
 $lang["rpos_sales_qty_less"] = "One fewer";
 $lang["rpos_sales_qty_more"] = "One more";
 
@@ -55,7 +55,7 @@ $lang["rpos_sales_withholding_over"] = "Withholding Tax is part of what is due: 
 $lang["rpos_sales_machine"] = "Machine: %1";
 $lang["rpos_sales_machine_ask"] = "Ask whoever has Settings in your shop to set this device as its BIR machine.";
 $lang["rpos_sales_machine_none"] = "This device is not one of the shop's BIR machines: its sales take no machine invoice number.";
-$lang["rpos_sales_machine_settings"] = "Set it in Configuration > Tax";
+$lang["rpos_sales_machine_settings"] = "Set it in Settings > Tax";
 
 // which lines the special discount covers (#99, Items > Categories and the item form): the register's mark per line,
 // and on a sale it did not cover every line of, the receipts' note ("[SC]" after each line it covered)

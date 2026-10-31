@@ -10,7 +10,7 @@ module.exports = {
         const page = t.page;
         await t.go('cashups');
         await t.title(l('Tapat ba ang cash sa benta?', 'Does the cash match the sales?'), l('Ang cash count ng bawat shift', 'Every shift\'s cash count'));
-        await t.say(l('Sa <b>Cash count</b>, kita ang bawat shift ngayong araw: sino ang nagbilang, at kulang o sobra.', 'In <b>Cashups</b>, every shift of the day: who counted, and short or over.'), 'info', { side: 'left', ms: 2000 });
+        await t.say(l('Sa <b>Cash count</b>, kita ang bawat shift ngayong araw: sino ang nagbilang, at kulang o sobra.', 'In <b>Cash count</b>, every shift of the day: who counted, and short or over.'), 'info', { side: 'left', ms: 2000 });
         await t.point('.rpos-cashup-shifts', { ms: 2200 });
         await t.unbox();
         await t.say(l('Ang Shift 1: kulang ng 10 piso, at may isinulat na dahilan.', 'Shift 1: 10 pesos short, with the reason written.'), 'warning', { side: 'left' });

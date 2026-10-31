@@ -9,9 +9,9 @@ module.exports = {
         const sale = await t.ringQuietly('Parace');
         const id = sale.replace(/\D/g, '');
         await t.go('sales');
-        await t.title(l('Pag-void ng benta', 'Voiding a sale'), l('Kahera · may dahilan, bago ang Z-Reading', 'Sales · with its reason, before the Z-Reading'));
+        await t.title(l('Pag-void ng benta', 'Voiding a sale'), l('Kahera · may dahilan, bago ang Z-Reading', 'Register · with its reason, before the Z-Reading'));
         await t.say(l('Mali ang naibenta? Hindi binabago ang tapos nang benta: ini-void ito at ini-ring ulit.', 'A sale went wrong? A completed sale is never changed: it is voided and rung again.'), 'info', { side: 'left', ms: 1800 });
-        await t.say(l('Buksan ang <b>Arawang benta</b>.', 'Open <b>Daily Sales</b>.'), 'info', { side: 'left' });
+        await t.say(l('Buksan ang <b>Arawang benta</b>.', 'Open <b>Sales by day</b>.'), 'info', { side: 'left' });
         await t.click('#sales_takings_button', { after: 0 });
         await t.page.waitForURL(/sales\/manage/, { timeout: 15000 });
         await t.wait(1000);

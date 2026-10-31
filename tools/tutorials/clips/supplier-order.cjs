@@ -5,8 +5,8 @@ module.exports = {
         const l = t.l;
         await t.reset();
         await t.go('receivings');
-        await t.title(l('Order sa supplier', 'Ordering from suppliers'), l('Receiving · Simulan sa low stock', 'Receivings · Start from low stock'));
-        await t.say(l('Sa <b>Receiving</b>, pindutin ang <b>Simulan sa low stock</b>.', 'In <b>Receivings</b>, press <b>Start from low stock</b>.'), 'info', { side: 'left' });
+        await t.title(l('Order sa supplier', 'Ordering from suppliers'), l('Receiving · Simulan sa low stock', 'Receiving · Start from low stock'));
+        await t.say(l('Sa <b>Receiving</b>, pindutin ang <b>Simulan sa low stock</b>.', 'In <b>Receiving</b>, press <b>Start from low stock</b>.'), 'info', { side: 'left' });
         await t.click('#rpos-low-stock-order', { after: 0 });
         await t.page.waitForURL(/orders\/low_stock/, { timeout: 15000 });
         await t.wait(1200);

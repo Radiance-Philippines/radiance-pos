@@ -5,13 +5,13 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('items');
-        await t.title(l('Ang stock card ng item', 'An item\'s stock card'), l('Mga item · Detalye ng bilang', 'Items · Inventory Count Details'));
+        await t.title(l('Ang stock card ng item', 'An item\'s stock card'), l('Mga item · Detalye ng bilang ng imbentaryo', 'Items · Stock history'));
         await t.say(l('Bakit ganito ang stock? Hanapin ang item sa <b>Mga item</b>.', 'Why is the stock what it is? Find the item in <b>Items</b>.'), 'info', { side: 'left' });
-        await t.type('input[name="search"]', 'Vitamin', { delay: 110, after: 300 });
+        await t.type('input[name="search"]', 'Vitamin B1', { delay: 110, after: 300 });
         await t.page.waitForFunction(() => document.querySelectorAll('a[href*="items/count_details/"]').length === 1, null, { timeout: 15000 }).catch(() => {});
         await t.wait(900);
-        await t.say(l('Pindutin ang <b>Detalye ng bilang</b> sa hilera ng item.', 'Press <b>Inventory Count Details</b> on the item\'s line.'), 'info', { side: 'left' });
-        await t.click('a[href*="items/count_details/"]', { after: 0 });
+        await t.say(l('Pindutin ang <b>Detalye ng bilang ng imbentaryo</b> sa hilera ng item.', 'Press <b>Stock history</b> on the item\'s line.'), 'info', { side: 'left' });
+        await t.click(t.page.locator('a[href*="items/count_details/"]').first(), { after: 0 });
         await t.page.waitForSelector('#rpos-dialog .rpos-tl, #rpos-dialog .rpos-tl-none', { timeout: 15000 });
         await t.wait(1200);
         await t.say(l('Nakalista ayon sa araw ang bawat galaw ng stock: benta (POS), receiving (RECV), at mano-manong bilang, may oras at tao.', 'Every move of its stock is listed by day: sales (POS), receivings (RECV) and counts by hand, with the time and the person.'), 'info', { side: 'left', ms: 2200 });

@@ -6,7 +6,7 @@ module.exports = {
         const l = t.l;
         await t.go('reports');
         await t.title(l('Ang mga BIR book', 'The BIR books'), l('Mga report · BIR forms', 'Reports · BIR forms'));
-        await t.say(l('Nasa <b>Mga report</b> ang lahat ng BIR form, handang i-print o i-export.', 'Every BIR form is in <b>Reports</b>, ready to print or export.'), 'info', { side: 'right', ms: 1800 });
+        await t.say(l('Sa <b>Mga report</b>, nasa tile na <b>Buwis at BIR</b> ang lahat ng BIR form, handang i-print o i-export.', 'In <b>Reports</b>, every BIR form is in the <b>Taxes & BIR</b> tile, ready to print or export.'), 'info', { side: 'right', ms: 1800 });
         for (const [page, tl, en] of [
             ['x_reading', 'Ang <b>X-Reading</b>: ang benta ng bawat kahera sa shift.', "The <b>X-Reading</b>: each cashier's sales in the shift."],
             ['sales_book', 'Ang mga <b>sales book</b> ng SC, PWD, NAAC at Solo Parent.', 'The <b>sales books</b> for SC, PWD, NAAC and Solo Parent.'],

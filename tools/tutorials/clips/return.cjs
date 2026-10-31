@@ -5,9 +5,9 @@ module.exports = {
         // a sale to take back: the newest completed one the tutorial shop has
         await t.reset();
         await t.go('sales');
-        await t.title(l('Paano mag-return', 'How to take a return'), l('Kahera · Return (isinauli)', 'Sales · Return'));
-        await t.say(l('Sa <b>Transaksyon</b>, piliin ang <b>Return (isinauli)</b>.', 'In <b>Register Mode</b>, choose <b>Return</b>.'), 'info', { side: 'left' });
-        await t.click('#mode_form button:has-text("' + l('Resibo ng benta', 'Sales Receipt') + '")', { after: 700 });
+        await t.title(l('Paano mag-return', 'How to take a return'), l('Kahera · Return (isinauli)', 'Register · Return'));
+        await t.say(l('Sa <b>Transaksyon</b>, piliin ang <b>Return (isinauli)</b>.', 'In <b>Sale type</b>, choose <b>Return</b>.'), 'info', { side: 'left' });
+        await t.click('#mode_form button:has-text("' + l('Resibo ng benta', 'Sales receipt') + '")', { after: 700 });
         await t.click('.dropdown-menu a:has-text("Return")', { after: 0 });
         await t.page.waitForSelector('#mode_form button:has-text("Return")', { timeout: 10000 });
         await t.wait(800);
@@ -22,9 +22,9 @@ module.exports = {
         await t.say(l('Lalabas ang mga item ng resibo. Alisin ang hindi isasauli.', 'The receipt\'s items come up. Remove the ones not returned.'), 'info');
         await t.point('#register tbody tr:first-child', { ms: 1400 });
         await t.unbox();
-        await t.say(l('Ibabalik ang pera: pindutin ang <b>Magdagdag ng bayad</b>.', 'The cash goes back: press <b>Add Payment</b>.'));
+        await t.say(l('Ibabalik ang pera: pindutin ang <b>Magdagdag ng bayad</b>.', 'The cash goes back: press <b>Take payment</b>.'));
         await t.click('#add_payment_button', { after: 1300 });
-        await t.say(l('Pindutin ang <b>Tapusin</b>.', 'Press <b>Complete</b>.'));
+        await t.say(l('Pindutin ang <b>Tapusin</b>.', 'Press <b>Finish sale</b>.'));
         await t.click('#finish_sale_button', { after: 0 });
         await t.page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
         await t.page.waitForSelector('#rpos-tut-print', { timeout: 8000 }).catch(() => {});

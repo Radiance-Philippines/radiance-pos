@@ -30,7 +30,7 @@ $lang["receivings_find_or_scan_item_or_receipt"] = "Find or scan an item or a re
 $lang["receivings_id"] = "Receiving no.";
 $lang["receivings_item_name"] = "Item";
 $lang["receivings_mode"] = "Kind";
-$lang["receivings_new_supplier"] = "New Supplier";
+$lang["receivings_new_supplier"] = "Add supplier";
 // CUSTOM CODE 11.09.2024 - added language for Serial
 $lang["receivings_no_serial"] = "No serial no.";
 $lang["receivings_one_or_multiple"] = "receiving(s)";
@@ -41,7 +41,7 @@ $lang["receivings_receipt_number"] = "Receiving no.";
 $lang["receivings_receiving"] = "Receive";
 $lang["receivings_reference"] = "Reference";
 $lang["receivings_register"] = "Receiving";
-$lang["receivings_requisition"] = "Requisition";
+$lang["receivings_requisition"] = "Branch transfer";
 $lang["receivings_return"] = "Return";
 $lang["receivings_serial_abbrv"] = "Serial no.";
 $lang["receivings_select_supplier"] = "Choose the supplier (if any)";

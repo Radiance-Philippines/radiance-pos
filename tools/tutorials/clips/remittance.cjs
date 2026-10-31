@@ -4,9 +4,11 @@ module.exports = {
     lead: { tl: 'Ang sariling benta at pera ngayong araw, bago mag-remit.', en: 'Your own sales and money today, before you hand it over.' },
     async run(t) {
         const l = t.l;
+        // a sale of today for the list (the seeded copy stops at 6 AM), before the title
+        await t.ringQuietly('Paracetamol 500', '100');
         await t.go('home');
-        await t.title(l('My Remittance', 'My Remittance'), l('Ang sariling benta at pera ngayong araw', 'Your own sales and money today'));
-        await t.say(l('Bago mag-remit, pindutin ang <b>My Remittance</b> sa itaas.', 'Before you hand over the money, press <b>My Remittance</b> at the top.'), 'info', { side: 'left' });
+        await t.title(l('Remittance ko', 'My Remittance'), l('Ang sariling benta at pera ngayong araw', 'Your own sales and money today'));
+        await t.say(l('Bago mag-remit, pindutin ang <b>Remittance ko</b> sa itaas.', 'Before you hand over the money, press <b>My Remittance</b> at the top.'), 'info', { side: 'left' });
         await t.click('a[hx-get$="home/remittance"], a[href$="home/remittance"]', { after: 0 });
         await t.page.waitForSelector('#rpos-dialog a[href*="sales/receipt/"], #rpos-dialog table', { timeout: 15000 }).catch(() => {});
         await t.wait(1200);
