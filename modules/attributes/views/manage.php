@@ -1,8 +1,8 @@
 <?php
 /*
- * The attributes screen (RadOSPOS views/attributes/manage.php): the New Attribute button, the list (modules/table)
+ * The attributes screen: the New Attribute button, the list (modules/table)
  * with its toolbar, the slide-over dialog the definition form opens in. rpos-float.js puts the form's labels into its
- * fields as RadOSPOS's radiance-float.js does; rpos-catalogue.js runs the form.
+ * fields; rpos-catalogue.js runs the form.
  */
 ?>
 <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-attributes.css')) ?>">

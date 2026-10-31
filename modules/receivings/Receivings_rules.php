@@ -3,12 +3,12 @@ use Radiance\Pos\Num;
 
 /**
  * The receivings module's plain rules (no database, no session; tests/ReceivingsRulesTest.php): the notices a saved
- * receiving posts (RadOSPOS models/Receiving.php save()), the ship-pack choices of a line, how amounts are shown in
- * the cart's boxes, the receiving's date in the Edit dialog, and the text limits of OSPOS's columns.
+ * receiving posts, the ship-pack choices of a line, how amounts are shown in
+ * the cart's boxes, the receiving's date in the Edit dialog, and the text limits of the shop's columns.
  */
 final class Receivings_rules
 {
-    /** OSPOS's column sizes (varchar): a longer value is refused, never cut (DECISIONS, "Over-long values") */
+    /** The shop's column sizes (varchar): a longer value is refused, never cut (DECISIONS, "Over-long values") */
     public const MAX_DESCRIPTION = 30;
     public const MAX_SERIAL = 30;
     public const MAX_REFERENCE = 32;
@@ -20,9 +20,9 @@ final class Receivings_rules
      * The notices of a saved receiving, as Receiving::save() builds them (C-048), in the order it creates them: one per
      * stock location in the order the lines reach it ("RECV n INVENTORY UPDATES", acknowledgeable, type RECEIVING),
      * then one for every location (-1, "RECV n SRP UPDATES") when an SRP changed. A line whose prices changed gets a
-     * location line only when its SRP changed (OSPOS: a cost-only change is in no notice). Each entry ends with a line
-     * break and the entries are joined with one, as OSPOS does. The item and location names are escaped: the notice
-     * is shown as HTML (C-112), and only OSPOS's own <b> and the receipt link are markup.
+     * location line only when its SRP changed (a cost-only change is in no notice). Each entry ends with a line
+     * break and the entries are joined with one. The item and location names are escaped: the notice
+     * is shown as HTML (C-112), and only the notice's own <b> and the receipt link are markup.
      * @param list<array{item_id: int, location: int, name: string, received: Num, srp_before: Num, srp: Num, prices_changed: bool}> $saved
      * @param callable(Num): string $currency to_currency()
      * @param array<int, string> $location_names
@@ -63,7 +63,7 @@ final class Receivings_rules
         return $notices;
     }
 
-    /** "{$items_received}" in OSPOS: the quantity as a PHP 7.4 float prints (20, -3, 1.5) */
+    /** "{$items_received}": the quantity as a PHP 7.4 float prints (20, -3, 1.5) */
     public static function received_text(Num $received): string
     {
         return $received->float14()->text();
@@ -71,7 +71,7 @@ final class Receivings_rules
 
     /**
      * The ship-pack choices of a line (Receiving_lib::add_item): x1, or the item's pack and x1. The value is the pack
-     * itself (RadOSPOS used the pack as shown, so at 0 quantity decimals a pack of 2.5 became 2); the line's own pack
+     * itself (never the pack as shown, so at 0 quantity decimals a pack of 2.5 stays 2.5); the line's own pack
      * stays a choice (a returned receiving's line keeps the pack it was received in).
      * @return array<string, string> value => label
      */
@@ -91,8 +91,8 @@ final class Receivings_rules
 
     /**
      * An amount as a cart box shows it for editing (to_currency_no_money / to_quantity_decimals): the shop's decimals
-     * and thousands separator, never fewer decimals than the value has (OSPOS showed 1.5 packs as "2" at 0 quantity
-     * decimals, and the next edit of the line then received 2: fixed, as the item form does)
+     * and thousands separator, never fewer decimals than the value has (1.5 packs never show as "2" at 0 quantity
+     * decimals, so the next edit of the line never receives 2, as the item form does)
      */
     public static function input_amount(Num $value, int $decimals, bool $grouping): string
     {
@@ -108,7 +108,7 @@ final class Receivings_rules
 
     /**
      * The Edit dialog's date (Receivings::save: dateformat + timeformat) as MySQL's DATETIME text, or null when it does
-     * not read as a date in that format (RadOSPOS then failed with a PHP error: refused here)
+     * not read as a date in that format (refused, never a PHP error)
      */
     public static function parse_datetime(string $text, string $format): ?string
     {
@@ -148,7 +148,7 @@ final class Receivings_rules
         return $date === false ? '' : $date->format('Y-m-d');
     }
 
-    /** A text longer than its OSPOS column (characters, as MySQL utf8 counts them) */
+    /** A text longer than its column (characters, as MySQL utf8 counts them) */
     public static function too_long(?string $text, int $max): bool
     {
         return $text !== null && mb_strlen($text, 'UTF-8') > $max;

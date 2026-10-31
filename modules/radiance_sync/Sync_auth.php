@@ -1,8 +1,7 @@
 <?php
 /**
- * Who may call the Radiance Store bridge (RadOSPOS controllers/Radiance_sync.php authenticate(), address_allowed(),
- * remember_nonce(); C-077, C-107). Everything here except the nonce needs no database, so an unsigned caller learns
- * nothing about it, and the checks run in RadOSPOS's order:
+ * Who may call the Radiance Store bridge (authenticate, address allowed, remember the nonce; C-077, C-107). Everything here except the nonce needs no database, so an unsigned caller learns
+ * nothing about it, and the checks run in the order Radiance Store's importer expects:
  *  1. off (404 not_found) unless the shop's .env has RADIANCE_SYNC_ENABLED=true and a RADIANCE_SYNC_SECRET of 32+ chars;
  *  2. HTTPS only (403), as CodeIgniter's is_https() decides it (HTTPS, X-Forwarded-Proto: https, Front-End-Https);
  *  3. RADIANCE_SYNC_ALLOW_IPS, when set: the caller's address must be in it, compared as packed addresses (403);
@@ -66,16 +65,16 @@ final class Sync_auth
         return strtoupper((string) ($server['REQUEST_METHOD'] ?? 'GET')) . "\n" . (string) ($server['REQUEST_URI'] ?? '') . "\n" . $timestamp . "\n" . $nonce . "\n" . hash('sha256', $body);
     }
 
-    /** The signature a caller sends (Store's ospos.rs sign(); tests and tools) */
+    /** The signature a caller sends (Radiance Store's importer's sign(); tests and tools) */
     public static function sign(string $secret, string $method, string $request_uri, string $timestamp, string $nonce, string $body = ''): string
     {
         return hash_hmac('sha256', self::payload(['REQUEST_METHOD' => $method, 'REQUEST_URI' => $request_uri], $timestamp, $nonce, $body), $secret);
     }
 
     /**
-     * Record a nonce; false when it was seen before (the primary key refuses it), as RadOSPOS remember_nonce: about one
+     * Record a nonce; false when it was seen before (the primary key refuses it): about one
      * request in 50 first forgets the nonces older than NONCE_TTL (by then their timestamp is stale anyway). The only
-     * write the bridge makes. A shop still on MySQL gets the table on first use, as RadOSPOS creates it.
+     * write the bridge makes. A shop still on MySQL gets the table on first use.
      */
     public static function remember_nonce(Db $db, string $nonce, int $now): bool
     {
@@ -93,7 +92,7 @@ final class Sync_auth
         try {
             $db->exec('INSERT INTO {radiance_nonces} (nonce, seen_at) VALUES (:n, :t)', ['n' => $nonce, 't' => $now]);
         } catch (PDOException) {
-            return false; // RadOSPOS: any failed insert counts as a replay
+            return false; // any failed insert counts as a replay
         }
 
         return true;
@@ -138,7 +137,7 @@ final class Sync_auth
         return !empty($server['HTTP_FRONT_END_HTTPS']) && strtolower((string) $server['HTTP_FRONT_END_HTTPS']) !== 'off';
     }
 
-    /** CodeIgniter's ip_address() with no proxy_ips (RadOSPOS's setting): REMOTE_ADDR, 0.0.0.0 when it is not an address */
+    /** CodeIgniter's ip_address() with no proxy_ips: REMOTE_ADDR, 0.0.0.0 when it is not an address */
     public static function ip_address(array $server): string
     {
         $address = (string) ($server['REMOTE_ADDR'] ?? '');

@@ -3,11 +3,11 @@ namespace Radiance;
 
 /**
  * The shop's uploads folder: its logo and item pictures. Every shop on the host keeps it in its web folder
- * (<public_html>/<slug>/uploads, deploy/tenant.sh: made there, or a link to the shop's OSPOS uploads); only some have a
- * tenants/<slug>/uploads too. A request knows its web folder (the shop's index.php); a tool run for a shop from the
- * command line (tools/shop-views.php) sets RPOS_UPLOADS_DIR from find(). Owner, 2026-10-25, on phd's sample email
- * in the admin: "the brand hex is not being followed???" — the brand colour looked in tenants/<slug>/uploads only, so
- * 23 of 24 shops' emails had the default colour.
+ * (<public_html>/<slug>/uploads, deploy/tenant.sh: made there, or a link to the shop's earlier uploads folder); only
+ * some have a tenants/<slug>/uploads too. A request knows its web folder (the shop's index.php); a tool run for a shop
+ * from the command line (tools/shop-views.php) sets RPOS_UPLOADS_DIR from find(). Owner, 2026-10-25, on phd's sample
+ * email in the admin: "the brand hex is not being followed???" — the brand colour looked in tenants/<slug>/uploads
+ * only, so 23 of 24 shops' emails had the default colour.
  */
 final class Uploads
 {

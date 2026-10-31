@@ -2,8 +2,8 @@
 namespace RposConfig;
 
 /**
- * The secrets on the System tab (smtp_pass, msg_pwd, mailchimp_api_key, mailchimp_list_id) are stored the way OSPOS's
- * CodeIgniter 3 Encryption library writes them, so a shop's copied values still read and OSPOS can read ours:
+ * The secrets on the System tab (smtp_pass, msg_pwd, mailchimp_api_key, mailchimp_list_id) are stored the way
+ * CodeIgniter 3's Encryption library writes them, so a shop's stored values still read and a copy back reads ours:
  * AES-128-CBC with a random IV, keys derived from the shop's ENCRYPTION_KEY by HKDF-SHA512 ("encryption", and
  * "authentication" for the HMAC), stored as hex(HMAC-SHA512(base64)) . base64(IV . ciphertext).
  */
@@ -11,7 +11,7 @@ final class Crypt
 {
     private const CIPHER = 'aes-128-cbc';
 
-    /** The shop's key (.env ENCRYPTION_KEY); '' when it is missing or still OSPOS's placeholder */
+    /** The shop's key (.env ENCRYPTION_KEY); '' when it is missing or still the placeholder */
     public static function key(): string
     {
         $key = (string) ($GLOBALS['rpos_env']['ENCRYPTION_KEY'] ?? '');

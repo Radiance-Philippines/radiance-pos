@@ -2,8 +2,7 @@
 namespace Radiance;
 
 /**
- * Who may open what: OSPOS's {modules}, {permissions} and {grants} (RadOSPOS models/Module.php and
- * Employee::has_grant / has_module_grant), read as they are.
+ * Who may open what: the shop's {modules}, {permissions} and {grants}, read as they are.
  */
 final class Grants
 {
@@ -11,8 +10,8 @@ final class Grants
      * "See the whole shop's sales" (#96; owner, 2026-10-25: "they should only be able to see their own sales at all
      * times"): a Radiance permission of the Reports module (migrations/0012), next to Reports > Transactions in
      * Employees > Permissions. Its module is Reports, not Sales: everyone it was given to already holds a Reports grant,
-     * so it opens no module for anyone (has_module), and its name starts with "reports_", so OSPOS's own name-prefix
-     * module check (has_module_grant: LIKE 'sales%') never takes it for a Sales grant either.
+     * so it opens no module for anyone (has_module), and its name starts with "reports_", so a name-prefix module
+     * check (LIKE 'sales%') never takes it for a Sales grant either.
      */
     public const SHOP_SALES = 'reports_sales_all';
 
@@ -58,8 +57,8 @@ final class Grants
 
     /**
      * menu(), with Home always first for a person who may open it (the "home" grant on any menu group). Home is the
-     * dashboard (owner, 2026-10-24: "pls do not remove the home icon ... home / dashboard"); OSPOS puts an admin's
-     * Home grant on the Office menu only, so on the main menu bar it was missing (alphaton, jvmpharmacy).
+     * dashboard (owner, 2026-10-24: "pls do not remove the home icon ... home / dashboard"); a shop's data may hold an
+     * admin's Home grant on the Office menu only, so on the main menu bar it was missing (alphaton, jvmpharmacy).
      * @return array<int, array{module_id: string, name_lang_key: string, desc_lang_key: string, sort: int}>
      */
     public static function menu_with_home(object $db, int $person_id, string $menu_group): array

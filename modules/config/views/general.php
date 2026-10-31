@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Pangkalahatan (RadOSPOS views/configs/general_config.php). Application status and its notice are shown to
+ * Settings > Pangkalahatan. Application status and its notice are shown to
  * person 1 only, and only person 1's save writes them (register C-034 / C-052). The bootstrap-toggle (% / ₱), the
  * bootstrap-select of file types and the Backup button are drawn natively.
  */
@@ -96,7 +96,7 @@ echo Form::open('save_general', 'general_config_form');
                                 <span class="tw-input-group-addon tw-input-group-addon-sm"><?php echo rpos_t('config_image_allowed_file_types'); ?></span>
                                 <input type="hidden" name="image_allowed_types_shown" value="1">
                                 <?php
-                                // RadOSPOS's selectpicker (multiple, data-selected-text-format "count > 1", data-width 100%): one
+                                // a selectpicker (multiple, data-selected-text-format "count > 1", data-width 100%): one
                                 // column of ticks; closed it names the one type chosen, or says "3 items selected"
                                 $rpos_chosen = array_values(array_intersect(Options::IMAGE_TYPES, $rpos_allowed));
                                 $rpos_count = \Radiance\Lang::line('rpos_config_items_selected');
@@ -151,6 +151,30 @@ echo Form::open('save_general', 'general_config_form');
                 <?php echo Form::label('config_backup_database', 'backup_db'); ?>
                 <div class="tw-col-2">
                     <a id="backup_db" class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/backup_db')); ?>" download><?php echo rpos_icon('download-alt'); ?><?php echo rpos_t('config_backup_button'); ?></a>
+                </div>
+            </div>
+
+            <?php
+            // the Sales register's view (#188, core/RegisterView): List or Tiles for everyone who has not picked their own
+            // in their Profile; a segmented pair of radios, saved with the tab
+            $rpos_view = \Radiance\RegisterView::shop_default($v(\Radiance\RegisterView::SHOP_KEY));
+            ?>
+            <div class="rpos-config-cash rpos-config-register" id="rpos-config-register">
+                <h4 class="rpos-config-cash-title"><?php echo rpos_t('rpos_config_register_heading'); ?></h4>
+                <p class="rpos-config-cash-help"><?php echo rpos_t('rpos_config_register_help'); ?></p>
+                <div class="<?php echo Form::ROW; ?>">
+                    <?php echo Form::label('rpos_config_register_view', 'rpos_register_view_list', false, 'tw-col-2', ['id' => 'rpos_register_view_label']); ?>
+                    <div class="tw-col-8">
+                        <div class="rpos-seg" role="radiogroup" aria-labelledby="rpos_register_view_label" aria-describedby="rpos_register_view_help">
+                            <?php foreach ([\Radiance\RegisterView::LIST => ['list', 'rpos_config_register_list'], \Radiance\RegisterView::TILES => ['layout-grid', 'rpos_config_register_tiles']] as $rpos_value => [$rpos_icon_name, $rpos_label]) : ?>
+                                <label class="rpos-seg-option">
+                                    <input type="radio" name="<?php echo \Radiance\RegisterView::SHOP_KEY; ?>" id="rpos_register_view_<?php echo $rpos_value; ?>" value="<?php echo $rpos_value; ?>"<?php echo $rpos_view === $rpos_value ? ' checked' : ''; ?>>
+                                    <span class="rpos-seg-face"><?php echo rpos_icon($rpos_icon_name); ?><?php echo rpos_t($rpos_label); ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <p class="rpos-config-cash-note" id="rpos_register_view_help"><?php echo rpos_t('rpos_config_register_view_help'); ?></p>
+                    </div>
                 </div>
             </div>
 

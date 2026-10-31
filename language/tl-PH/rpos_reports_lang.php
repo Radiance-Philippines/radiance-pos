@@ -1,5 +1,6 @@
 <?php
-/* radiance-pos's own wording for modules/reports (OSPOS's own stays in reports_lang.php). Same keys, same order as en-US. */
+/* radiance-pos's own wording for modules/reports (the base lines are in reports_lang.php). Same keys, same order as
+   en-US. */
 
 $lang["rpos_reports_show_lines"] = "Ipakita ang mga linya";
 $lang["rpos_reports_failed"] = "Hindi nagawa ang report na ito.";
@@ -176,3 +177,45 @@ $lang["rpos_reports_ops_a_day"] = "Transaksyon kada araw";
 $lang["rpos_reports_ops_sales_a_day"] = "Benta kada araw";
 $lang["rpos_reports_ops_empty"] = "Walang natapos na benta sa panahong ito. Subukan ang mas mahabang panahon o ang Buong kasaysayan.";
 $lang["rpos_reports_ops_empty_all"] = "Wala pang natapos na benta bago ngayong araw.";
+// the Reports page by subject (#187; owner, 2026-10-31: "its hard to navigate the reports"; modules/reports/views/listing.php, Report_catalog::SUBJECTS)
+$lang["rpos_reports_subject_sales"] = "Benta";
+$lang["rpos_reports_subject_stock"] = "Mga item at stock";
+$lang["rpos_reports_subject_people"] = "Mga tao";
+$lang["rpos_reports_subject_money_out"] = "Perang lumabas";
+$lang["rpos_reports_subject_taxes"] = "Buwis at BIR";
+$lang["rpos_reports_busy_hours"] = "Oras na mabenta";
+$lang["rpos_reports_branches"] = "Mga branch";
+$lang["rpos_reports_hint_my_sales"] = "Ang mga benta na ikaw ang nag-ring up";
+$lang["rpos_reports_hint_transactions"] = "Benta kada araw, at bawat benta";
+$lang["rpos_reports_hint_payments"] = "Paano nagbayad ang mga customer";
+$lang["rpos_reports_hint_discounts"] = "Mga naibigay na discount, at saang benta";
+$lang["rpos_reports_hint_busy_hours"] = "Kailan mabenta ang tindahan, kada oras";
+$lang["rpos_reports_hint_branches"] = "Benta at kita ng bawat branch";
+$lang["rpos_reports_hint_items"] = "Ano ang nabenta, kada item";
+$lang["rpos_reports_hint_categories"] = "Benta ayon sa kategorya";
+$lang["rpos_reports_hint_low_stock"] = "Mga item na nasa reorder level o mas mababa";
+$lang["rpos_reports_hint_stock_in_all"] = "Stock na hawak at ang halaga nito";
+$lang["rpos_reports_hint_item_ratings"] = "Ano ang pinakamabenta sa huling 7 at 30 araw";
+$lang["rpos_reports_hint_customers"] = "Benta ayon sa customer";
+$lang["rpos_reports_hint_employees"] = "Benta ayon sa tauhan";
+$lang["rpos_reports_hint_suppliers"] = "Benta ng mga item ng bawat supplier";
+$lang["rpos_reports_hint_expenses"] = "Mga gastos ayon sa kategorya";
+$lang["rpos_reports_hint_receivings"] = "Bawat receiving at ang mga item nito";
+$lang["rpos_reports_hint_taxes"] = "Buwis ayon sa rate";
+$lang["rpos_reports_hint_sales_taxes"] = "Buwis ayon sa uri at hurisdiksyon";
+$lang["rpos_reports_view_graph"] = "Graph";
+$lang["rpos_reports_view_table"] = "Talaan";
+$lang["rpos_reports_view_detail"] = "Detalye";
+$lang["rpos_reports_views"] = "Tingnan ang report bilang";
+$lang["rpos_reports_bir_forms"] = "Mga BIR form";
+$lang["rpos_reports_find"] = "Hanapin ang report";
+$lang["rpos_reports_find_clear"] = "I-clear ang paghahanap";
+$lang["rpos_reports_find_one"] = "1 report ang nahanap";
+$lang["rpos_reports_find_many"] = "%1 report ang nahanap";
+$lang["rpos_reports_find_none"] = "Walang report na “%1”";
+$lang["rpos_reports_find_none_help"] = "Tingnan ang spelling, o hanapin ayon sa paksa: Benta, Item, Tao, Gastos, Buwis, BIR.";
+$lang["rpos_reports_find_all"] = "Ipakita lahat ng report";
+$lang["rpos_reports_none_title"] = "Wala ka pang report na mabubuksan";
+$lang["rpos_reports_none_text"] = "Nabubuksan mo ang Mga report, pero wala pang report doon na naka-on para sa iyo: may sariling permission ang bawat report.";
+$lang["rpos_reports_none_employees"] = "Buksan ang Mga tauhan";
+$lang["rpos_reports_none_home"] = "Bumalik sa Home";

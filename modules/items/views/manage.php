@@ -1,6 +1,6 @@
 <?php
 /*
- * The items screen (RadOSPOS views/items/manage.php): the New Item button, the list (modules/table) with its toolbar,
+ * The items screen: the New Item button, the list (modules/table) with its toolbar,
  * the slide-over dialog the forms open in.
  */
 ?>

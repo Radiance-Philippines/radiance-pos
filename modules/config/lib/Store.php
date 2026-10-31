@@ -7,12 +7,12 @@ require_once __DIR__ . '/Checks.php';
  * The Settings writes, each in one transaction (modules/db Db::transaction: the write lock first):
  * - app_config rows (Appconfig::batch_save: update the key, or insert it), values always text, never NULL;
  * - the office icon (modules.sort of "office": 999 shown, 0 hidden; Module::set_show_office_group);
- * - the category dropdown attribute (definition -1, "ospos_category"; Attribute::save_definition / delete_definition);
+ * - the category dropdown attribute (definition -1, saved or marked deleted);
  * - stock locations with their permissions and grants, rewards (customers_packages), tables (dinner_tables).
  */
 final class Store
 {
-    /** OSPOS's CATEGORY_DEFINITION_ID */
+    /** The category dropdown attribute's definition id */
     public const CATEGORY_DEFINITION_ID = -1;
 
     /** The modules a stock location gets a permission for (Stock_location::save) */
@@ -60,7 +60,7 @@ final class Store
     }
 
     /**
-     * Config::save_general: ticked saves (or brings back) the "ospos_category" DROPDOWN definition -1; unticked marks it
+     * Config::save_general: ticked saves (or brings back) the category DROPDOWN definition -1; unticked marks it
      * deleted
      */
     public static function set_category_dropdown(object $db, bool $on): void
@@ -72,7 +72,7 @@ final class Store
             return;
         }
         $row = $db->row('SELECT definition_id FROM {attribute_definitions} WHERE definition_id = :id', ['id' => $id]);
-        $data = ['definition_name' => 'ospos_category', 'definition_flags' => 0, 'definition_type' => 'DROPDOWN', 'deleted' => 0];
+        $data = ['definition_name' => 'category', 'definition_flags' => 0, 'definition_type' => 'DROPDOWN', 'deleted' => 0];
         if ($row === null) {
             $db->insert('attribute_definitions', $data + ['definition_id' => $id]);
         } else {
@@ -93,7 +93,7 @@ final class Store
 
     /**
      * The archived stock locations (#123; owner, 2026-10-26: "branch archive only not deleted. contact radiance support to
-     * return."): stock_locations.deleted = 1, OSPOS's own soft delete, kept with their sales, stock history and grants
+     * return."): stock_locations.deleted = 1, a soft delete, kept with their sales, stock history and grants
      * @return array<int, string> location_id => name
      */
     public static function archived_locations(object $db): array
@@ -132,7 +132,7 @@ final class Store
 
     /**
      * Restore an archived stock location (#123: Radiance support only, checked by the caller): deleted = 0. A location
-     * archived before #123 lost its permissions (OSPOS deleted them): they are made again under its name, granted to no
+     * archived before #123 lost its permissions (deleted then): they are made again under its name, granted to no
      * one; and an item added since gets its 0 quantity there. Logged.
      * @throws ReservedName when another location (or permission) holds its name now
      * @throws \DomainException when it is not archived
@@ -178,10 +178,10 @@ final class Store
      * - a renamed location: its permissions are re-created under the new name and every grant they had is given back
      *   to the same people with the same menu group;
      * - a location no longer posted: archived (#123), as archive_location(): marked deleted, its permissions and grants
-     *   kept (OSPOS removed them), logged as archived.
-     * Fixed from OSPOS (data integrity): a new location keeps the id it was given (OSPOS looked it up again by name and
-     * could delete it at once), a rename no longer hands the location to every employee, and a new one is granted only to
-     * the people who hold the module (OSPOS granted it to all, which opened Items / Sales / Receivings to everyone).
+     *   kept (never removed), logged as archived.
+     * Data integrity: a new location keeps the id it was given (never looked up again by name, which could delete it
+     * at once), a rename no longer hands the location to every employee, and a new one is granted only to
+     * the people who hold the module (granting it to all would open Items / Sales / Receivings to everyone).
      * A name whose permission id another permission holds (a location called "delete" would be sales_delete) throws
      * ReservedName and nothing is saved.
      * @param array<int, array{id: int|null, name: string}> $rows

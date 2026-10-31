@@ -19,7 +19,7 @@ declare(strict_types=1);
  * - Settings > Tax and > Resibo: the BIR registration (registered name "Radiance Demo Pharmacy (SAMPLE)", TIN
  *   000-000-000-00000, branch 00000, RDO 041, VAT-registered, micro, a Top Withholding Agent since the first day, the
  *   signatory, FIFO), SC/PWD/Solo Parent sales VAT-exempt, the BIR receipt as the receipt, invoices on, the POS provider
- *   (Radiance, a SAMPLE accreditation); the shop's name and address only when they are still OSPOS's placeholders.
+ *   (Radiance, a SAMPLE accreditation); the shop's name and address only when they are still the install's placeholders.
  *   RposConfig\Store::save_config, as Settings saves; the setup checks are printed at the end (RposConfig\Checks).
  * - The taxes, destination-based as a new shop has them: the 12% VAT (code, category, jurisdiction with the VAT inside
  *   the price, rate) found, or added through Tax_store; one VAT-exempt category "VAT-exempt (Sec. 109)" (the name Vat_exempt_store looks for) with no rate.
@@ -282,7 +282,7 @@ function rpos_seed_settings(object $db, string $first, array $taxes): void
     if ((string) ($config['sales_invoice_format'] ?? '') === '') {
         $values['sales_invoice_format'] = '{CO}';
     }
-    // the shop's own name and address stay, unless they are still OSPOS's install placeholders
+    // the shop's own name and address stay, unless they are still the install's placeholders
     if (in_array(strtolower(trim((string) ($config['company'] ?? ''))), ['', 'company name'], true)) {
         $values['company'] = 'Radiance Demo Pharmacy (SAMPLE)';
     }
@@ -410,7 +410,7 @@ function rpos_seed_items(object $db, int $owner, int $location, array $categorie
             $parsed = Item_rules::parse_item([
                 'name' => $name, 'category' => $category, 'item_number' => $number, 'cost_price' => $cost, 'unit_price' => $price, 'receiving_quantity' => '1',
                 'reorder_level' => '0', 'supplier_id' => (string) $supplier, 'tax_category_id' => (string) ($exempt ? $categories['exempt'] : $categories['vat']),
-                // at most 30 characters: a receiving keeps the item's description on its line, in OSPOS's 30 (Receivings_rules)
+                // at most 30 characters: a receiving keeps the item's description on its line, in its 30 (Receivings_rules)
                 'description' => 'SAMPLE item (seed, #111)',
             ], ['existing' => null, 'locations' => $locations, 'current_quantities' => [], 'destination_tax' => true, 'tax_category_ids' => [$categories['vat'], $categories['exempt']],
                 'supplier_ids' => array_values($suppliers), 'item_types' => [Item_rules::ITEM], 'default_pack_name' => 'Each', 'multi_pack' => false, 'include_hsn' => false,
@@ -599,7 +599,7 @@ function rpos_seed_ring(SqliteStore $store, array $setup, string $time, int $cas
     if ($withholding) {
         // a company buyer withholds 1% of the amount net of VAT (WC158) and gives the shop its 2307
         $register->add_payment(Payment::WITHHOLDING, $total->div(112)->round(2)->text(2));
-        // what is left to pay (the page's amount_due is OSPOS's change, 0 until overpaid)
+        // what is left to pay (the page's amount_due is the change, 0 until overpaid)
         $paid = $register->index();
         $total = $paid['total']->sub($paid['payments_total']);
     }

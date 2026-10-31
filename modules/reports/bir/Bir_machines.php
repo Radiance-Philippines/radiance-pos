@@ -497,7 +497,7 @@ final class Bir_machines
 /**
  * The register's device's machine (MachineCounter, called from SaveRows::save's transaction): a completed sale takes
  * its number here. One that has a number keeps it (an edit, a re-save) and is not added to the grand total again,
- * unless a void took that number: completed again (OSPOS's Restore), it is issued anew, with a new number.
+ * unless a void took that number: completed again (Restore), it is issued anew, with a new number.
  */
 final class Bir_counter implements MachineCounter
 {

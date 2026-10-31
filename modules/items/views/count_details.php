@@ -1,6 +1,6 @@
 <?php
 /*
- * "Inventory Count Details", the item's stock card (RadOSPOS views/items/form_count_details.php): the item, a stock
+ * "Inventory Count Details", the item's stock card: the item, a stock
  * location and its quantity now, and every stock move there, newest first, as a timeline by day (#72): the time,
  * who made it (their card on hover, #73), in or out, and the remark; a sale's or a receiving's remark (POS n, RECV n)
  * links to its receipt with a preview, for the people who may open it.

@@ -1,9 +1,9 @@
 <?php
 /**
- * The SQL behind a list (RadOSPOS models' search() + get_found_rows(), as bootstrap-table called them with
+ * The SQL behind a list (the search and the found rows, as bootstrap-table asks with
  * search / sort / order / limit / offset). Plain PHP, no framework and no connection, so the rules are unit-tested:
  * - sorting only by the whitelisted columns (key => SQL expression); anything else falls back to the default sort
- *   (OSPOS passed the request's sort straight into ORDER BY);
+ *   (a request's sort never goes straight into ORDER BY);
  * - the search text is matched with LIKE '%text%' on each search column, OR-ed (CodeIgniter's like()/or_like()),
  *   with %, _ and the escape character itself escaped (ESCAPE '!', as CodeIgniter writes it), as bound parameters;
  * - paging: a page size from the allowed list (10/25/50/100, or the shop's lines_per_page), an offset that is a
@@ -12,7 +12,7 @@
  */
 final class Table_query
 {
-    /** bootstrap-table's page list, as RadOSPOS shows it */
+    /** bootstrap-table's page list */
     public const PAGE_SIZES = [10, 25, 50, 100];
 
     /** The longest search text taken (the widest searched column is varchar(255)) */
@@ -221,7 +221,7 @@ final class Table_query
         $order = isset($this->sortable[$state['sort'] ?? '']) ? self::order((string) $state['order']) : $this->default_sort[1];
         $sql = $this->sortable[$key] . ' ' . strtoupper($order);
         if ($this->tiebreak !== '' && $this->tiebreak !== $this->sortable[$key]) {
-            // equal values keep the order MySQL gave OSPOS's grouped rows: the key, ascending
+            // equal values keep the grouped rows' order: the key, ascending
             $sql .= ', ' . $this->tiebreak . ' ASC';
         }
 

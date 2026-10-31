@@ -14,7 +14,7 @@ module.exports = {
         }
         await t.go('expenses');
         await t.title(l('Pagtatala ng gastos', 'Recording an expense'), l('Mga gastos · kategorya at halaga', 'Expenses · category and amount'));
-        await t.say(l('Sa <b>Mga gastos</b>, pindutin ang <b>Bagong gastos</b>.', 'In <b>Expenses</b>, press <b>New Expense</b>.'), 'info', { side: 'left' });
+        await t.say(l('Sa <b>Mga gastos</b>, pindutin ang <b>Bagong gastos</b>.', 'In <b>Expenses</b>, press <b>Add expense</b>.'), 'info', { side: 'left' });
         await t.click(t.page.locator('button.modal-dlg[hx-get$="expenses/view"]').first(), { after: 0 });
         await t.page.waitForSelector('#rpos-dialog [name="description"]', { timeout: 10000 });
         await t.wait(900);
@@ -27,7 +27,7 @@ module.exports = {
         await t.say(l('Paano ito binayaran: cash mula sa drawer ay bawas sa cash count ng shift.', 'How it was paid: cash from the drawer comes off the shift\'s cash count.'), 'info', { side: 'left', ms: 1800 });
         await t.point('#rpos-dialog [name="payment_type"]', { ms: 1200 });
         await t.unbox();
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
         await t.end(l('Naitala ang gastos!', 'The expense is recorded!'));
     },

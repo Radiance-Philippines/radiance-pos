@@ -10,15 +10,15 @@ module.exports = {
         const first = t.value("SELECT location_id FROM stock_locations WHERE deleted = 0 ORDER BY location_id LIMIT 1");
         if (!second || second === first) { throw new Error('the tutorial shop has one branch: record on tutorial3 / tutorial-en3'); }
         await t.go('receivings');
-        await t.title(l('Ilipat sa ibang branch', 'Moving stock to another branch'), l('Receiving · Requisition', 'Receivings · Requisition'));
-        await t.say(l('Sa <b>Receiving</b>, piliin ang <b>Requisition</b> sa mode.', 'In <b>Receivings</b>, choose <b>Requisition</b> as the mode.'), 'info', { side: 'left' });
+        await t.title(l('Ilipat sa ibang branch', 'Moving stock to another branch'), l('Receiving · Requisition (transfer ng stock)', 'Receiving · Branch transfer'));
+        await t.say(l('Sa <b>Receiving</b>, piliin ang <b>Requisition (transfer ng stock)</b> sa mode.', 'In <b>Receiving</b>, choose <b>Branch transfer</b> as the mode.'), 'info', { side: 'left' });
         await t.choose('#rpos-mode', 'requisition', { after: 1200 });
         await t.page.waitForSelector('#rpos-stock-destination', { state: 'attached', timeout: 10000 });
         await t.say(l('Saan manggagaling ang stock, at saan ito pupunta.', 'Where the stock comes from, and where it goes.'), 'info', { side: 'left' });
         await t.choose('#rpos-stock-source', String(first), { after: 700 });
         await t.choose('#rpos-stock-destination', String(second), { after: 900 });
         await t.say(l('I-type o i-scan ang item, at kung ilan ang ililipat.', 'Type or scan the item, and how many move.'), 'info', { side: 'left' });
-        await t.type('#item', 'Vitamin C', { delay: 100, after: 900 });
+        await t.type('#item', 'Ascorbic Acid 500', { delay: 100, after: 900 });
         await t.click('.rpos-suggest[data-for="item"] .rpos-suggest-item', { after: 1300 });
         const qty = await t.point('input[name="quantity"]', { ms: 300 });
         await qty.fill('');

@@ -3,25 +3,26 @@
 declare(strict_types=1);
 
 /*
- * tools/export-ospos.php: the way back (DECISIONS.md: SQLite, "Going back"). Copies a shop's radiance-pos SQLite file
- * into an EMPTY OSPOS MySQL database that has the shop's OSPOS structure, so old OSPOS can open it, then proves the
- * copy is exact with the same checks as the import (tools/import-ospos.php).
- *   mysqldump --no-data <frozen OSPOS db> | mysql <new empty db>        (the shop's own OSPOS structure)
- *   php tools/export-ospos.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <new db's OSPOS .env>
- * Target: --socket PATH | --host HOST[:PORT], --user, --password, --db; or --env FILE. --prefix (default ospos_).
+ * tools/export-mysql.php: the way back (DECISIONS.md: SQLite, "Going back"). Copies a shop's radiance-pos SQLite file
+ * into an EMPTY MySQL database that has the shop's MySQL structure, then proves the copy is exact with the same
+ * checks as the import (tools/import-mysql.php).
+ *   mysqldump --no-data <the shop's frozen MySQL db> | mysql <new empty db>     (the shop's own MySQL structure)
+ *   php tools/export-mysql.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <new db's .env>
+ * Target: --socket PATH | --host HOST[:PORT], --user, --password, --db; or --env FILE. --prefix (default: the target's
+ * own, read from it: rpos_detect_prefix).
  * Every target table must be empty (nothing is overwritten); its tables and columns must fit core/schema_map.php.
  * --batch 200 rows per INSERT transaction, --pause-ms 20 after each (the SQLite file is only read), --sample 50.
- * Steps. 1 preflight: target schema fits, target empty, every text fits its OSPOS column length. 2 copy: every table in foreign-key order, scaled INTEGER ->
+ * Steps. 1 preflight: target schema fits, target empty, every text fits its MySQL column length. 2 copy: every table in foreign-key order, scaled INTEGER ->
  * DECIMAL text by exact string arithmetic, then each AUTO_INCREMENT set past the SQLite counter. 3 verify (shared with
  * the import): row counts, every DECIMAL column's exact SUM, sampled rows and every row equal, integrity_check.
  * Exit 0 all equal; 1 a verification difference; 2 refused; 3 an error.
  */
 
-require_once __DIR__ . '/import-ospos.php';
+require_once __DIR__ . '/import-mysql.php';
 
 function rpos_export_usage(): string
 {
-    return "usage: php tools/export-ospos.php --from FILE.sqlite (--env FILE | --socket PATH | --host HOST[:PORT]) [--user U --password P --db DB] [--prefix ospos_] [--batch 200] [--pause-ms 20] [--sample 50] [--no-full-compare]\n";
+    return "usage: php tools/export-mysql.php --from FILE.sqlite (--env FILE | --socket PATH | --host HOST[:PORT]) [--user U --password P --db DB] [--prefix PREFIX] [--batch 200] [--pause-ms 20] [--sample 50] [--no-full-compare]\n";
 }
 
 /** Insert one batch of rows into MySQL as a single multi-row INSERT */
@@ -65,12 +66,12 @@ function rpos_export_main(array $argv): int
         'db' => rpos_opt($o, 'db', $env['MYSQL_DB_NAME'] ?? null),
     ];
     $from = (string) rpos_opt($o, 'from', '');
-    $prefix = (string) rpos_opt($o, 'prefix', 'ospos_');
+    $prefix = rpos_opt($o, 'prefix'); // null: the target's own (rpos_detect_prefix, once connected)
     $batch = max(1, (int) rpos_opt($o, 'batch', '200'));
     $pauseUs = (int) round((float) rpos_opt($o, 'pause-ms', '20') * 1000);
     $sample = max(0, (int) rpos_opt($o, 'sample', '50'));
     $map = require (string) rpos_opt($o, 'schema-map', $root . '/core/schema_map.php');
-    $migrationSql = (string) file_get_contents((string) rpos_opt($o, 'migration', $root . '/migrations/0001_ospos_schema.sql'));
+    $migrationSql = (string) file_get_contents((string) rpos_opt($o, 'migration', $root . '/migrations/0001_schema.sql'));
     if ($from === '' || !is_file($from) || empty($conn['db'])) {
         fwrite(STDERR, "--from (an existing pos.sqlite) and the target --db (or --env) are required\n" . rpos_export_usage());
 
@@ -83,9 +84,10 @@ function rpos_export_main(array $argv): int
         $my = rpos_mysql_connect($conn);
         // rpos_mysql_connect() opens the import's READ ONLY session; the export is the one tool that writes MySQL
         $my->exec('SET SESSION TRANSACTION READ WRITE');
-        rpos_out("export-ospos: $from -> {$conn['db']} (prefix $prefix)");
+        $prefix ??= rpos_detect_prefix($my, (string) $conn['db']);
+        rpos_out("export-mysql: $from -> {$conn['db']} (prefix $prefix)");
 
-        // 1. preflight: the target has the shop's OSPOS structure (the same fit check as the import) and is empty
+        // 1. preflight: the target has the shop's MySQL structure (the same fit check as the import) and is empty
         $target = rpos_read_schema($my, (string) $conn['db'], $prefix);
         $checked = rpos_import_plan($map, $target, $migrationSql);
         rpos_out('PREFLIGHT');
@@ -113,7 +115,7 @@ function rpos_export_main(array $argv): int
         }
         rpos_out('  target structure fits, every table empty');
 
-        // every text fits its OSPOS column (SQLite TEXT has no length; MySQL would refuse or cut a longer value)
+        // every text fits its MySQL column (SQLite TEXT has no length; MySQL would refuse or cut a longer value)
         $tooLong = [];
         foreach ($map as $t => $tmap) {
             if (!$plan[$t]['in_source']) {
@@ -136,7 +138,7 @@ function rpos_export_main(array $argv): int
 
             return 2;
         }
-        rpos_out('  every text fits its OSPOS column length');
+        rpos_out('  every text fits its MySQL column length');
 
         // 2. copy, parents first (the map is in foreign-key order); keys are checked again by the verify step
         rpos_out('COPY');
@@ -201,7 +203,7 @@ function rpos_export_main(array $argv): int
 
         // 3. verify with the import's checks (MySQL rows against the SQLite rows they came from)
         $my->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
-        // null: rows without a parent that the shop's file carried from OSPOS are reported, not failed (they went back as they were)
+        // null: rows without a parent that the shop's file carried from its source are reported, not failed (they went back as they were)
         $failures = rpos_import_verify($my, $lite, $map, $plan, $expectedSeq, $sample, !isset($o['no-full-compare']), null);
         $my->exec('COMMIT');
         foreach ($counterErrors as $x) {
@@ -210,11 +212,11 @@ function rpos_export_main(array $argv): int
         $failures += count($counterErrors);
         rpos_out();
         rpos_out('TIME: ' . rpos_seconds($t0));
-        rpos_out($failures === 0 ? "RESULT: OK. Every count, DECIMAL sum and row agrees; AUTO_INCREMENT counters set. Written: {$conn['db']}" : "RESULT: $failures difference(s): do NOT open this database in OSPOS");
+        rpos_out($failures === 0 ? "RESULT: OK. Every count, DECIMAL sum and row agrees; AUTO_INCREMENT counters set. Written: {$conn['db']}" : "RESULT: $failures difference(s): do NOT use this database for a shop");
 
         return $failures === 0 ? 0 : 1;
     } catch (Throwable $e) {
-        fwrite(STDERR, 'export-ospos: ' . $e->getMessage() . "\n");
+        fwrite(STDERR, 'export-mysql: ' . $e->getMessage() . "\n");
 
         return 3;
     }

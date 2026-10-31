@@ -1,7 +1,7 @@
 <?php
 /**
- * The notices on the shop's file (RadOSPOS models/Notice.php, controllers/Notices.php save / delete / acknowledged,
- * Employee::get_employees_with_access_to_location, Stock_location::get_allowed_locations): the board's pages, the
+ * The notices on the shop's file (save / delete / acknowledged, the people with access to a location, the allowed
+ * locations): the board's pages, the
  * notice form's save with its recipients, the delete, the acknowledgement of a receiving notice. Every write is one
  * Db::transaction() (the write lock first, all or nothing). Unit-tested: tests/NoticesStoreTest.php.
  *
@@ -170,7 +170,7 @@ final class Notice_store
         }
 
         return array_map('intval', array_column($this->db->select(
-            // only people who are there (a grant can name a person gone from people, an old OSPOS orphan, #56)
+            // only people who are there (a grant can name a person gone from people, an orphan in old records, #56)
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
             . ' JOIN {people} pp ON pp.person_id = g.person_id'

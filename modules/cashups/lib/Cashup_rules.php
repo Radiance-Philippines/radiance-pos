@@ -2,12 +2,12 @@
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 
 /**
- * The cash-up form (RadOSPOS views/cashups/form.php + Cashups::save / ajax_cashup_total), checked on the server.
+ * The cash-up form (Cashups::save, the running total), checked on the server.
  * Plain PHP, unit-tested.
- * - Open Date, Close Date: required, in the shop's date and time format (RadOSPOS: a PHP error on anything else).
+ * - Open Date, Close Date: required, in the shop's date and time format (anything else is refused with a message, never a PHP error).
  * - Open Cash, In/Out Cash, Closed Cash, Dues, Cards, Checks: amounts in the shop's number format, at most 2 decimals;
- *   blank is 0.00 (what the form starts with; MySQL's strict mode refused a blank in RadOSPOS).
- * - Total: Cashups::_calculate_total() of the amounts saved, worked out again on the server (RadOSPOS saved the
+ *   blank is 0.00 (what the form starts with; MySQL's strict mode refuses a blank).
+ * - Total: Cashups::_calculate_total() of the amounts saved, worked out again on the server (never the
  *   read-only field as the page posted it):
  *       Closed Cash - Open Cash - In/Out Cash + Dues + Cards + Checks
  * - Opened By, Closed By: an employee (not deleted), or the one the cash-up already has. Notes: the box ticked.

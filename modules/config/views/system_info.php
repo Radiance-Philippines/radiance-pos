@@ -1,10 +1,10 @@
 <?php
 /*
- * Settings > Setup & Conf > Setup & Conf (RadOSPOS views/configs/system_info.php, register C-068): what to send when
+ * Settings > Setup & Conf > Setup & Conf (C-068): what to send when
  * reporting a problem, and the shop's own folders checked against the permissions this host needs
  * (modules/config/lib/SystemInfo.php). The labels on the left, the details on the right; "Copy Info" copies the
  * details (public/js/rpos-system-info.js), the browser's time zone is compared with the shop's.
- * Paths are never shown in full, setting values never. Kept from RadOSPOS: green ✓ / red ✗ per line, the
+ * Paths are never shown in full, setting values never. Green ✓ / red ✗ per line, the
  * security warning with one line of advice per problem.
  *
  * $info  Config::system_info()
@@ -25,7 +25,7 @@ $rpos_section = 'style="font-weight: 700; margin: 0 0 6px"';
         <div class="tw-row">
             <div class="tw-col-sm-2" align="left"><br><p <?php echo $rpos_section; ?>><?php echo rpos_t('rpos_sysinfo_general'); ?></p></div>
             <div class="tw-col-sm-8" align="left" data-rpos-copy-part><br>
-                <?php echo rpos_t('config_ospos_info'); ?>: <?php echo rpos_e($info['ospos_version']); ?><br>
+                <?php echo rpos_t('config_data_version'); ?>: <?php echo rpos_e($info['data_version']); ?><br>
                 <?php echo rpos_t('rpos_sysinfo_version'); ?>: <?php echo rpos_e($info['version'] . ($info['build'] !== null ? ' (' . $info['build'] . ')' : '')); ?><br>
                 <?php echo rpos_t('rpos_sysinfo_language_code'); ?>: <?php echo rpos_e($info['language_code']); ?><br><br>
                 <div id="TimeError" hidden>

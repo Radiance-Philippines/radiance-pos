@@ -2,12 +2,12 @@
 namespace Radiance;
 
 /**
- * Radiance's news on the sign-in page and Home (RadOSPOS helpers/radiance_news_helper.php, the same rules).
+ * Radiance's news on the sign-in page and Home.
  * - The feed is the admin's (https://admin.radianceph.com/api/news.json: the posts written in the admin plus the
  *   site's hand-written ones, radianceph#6), or radianceph.com's own news.json when the admin does not answer.
  * - It is asked again every 10 minutes, with If-Modified-Since to the feed the copy came from (an unchanged feed is a
  *   304 with no body), and kept in the shop's folder.
- * - When no feed answers, the old copy (or the OSPOS retirement post) is shown, so signing in never waits more than
+ * - When no feed answers, the kept copy (or a News from Radiance card) is shown, so signing in never waits more than
  *   the 2-second timeout per feed.
  */
 final class News
@@ -111,9 +111,9 @@ final class News
             if (!is_array($post) || empty($post['title']) || !is_string($post['url'] ?? null) || strpos($post['url'], 'https://radianceph.com/') !== 0) {
                 continue;
             }
-            // Radiance POS V3 is its own product (#184; owner, 2026-10-31: "its a totally different product"): the
-            // posts about the old OSPOS (its retirement) are for its shops, not shown here
-            if (preg_match('/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i', (string) $post['title'] . ' ' . (string) ($post['summary'] ?? '') . ' ' . $post['url']) === 1) {
+            // Radiance POS V3 is its own product (#184; owner, 2026-10-31: "its a totally different product"): a
+            // post about another product (rpos_names_other_product) is not shown here
+            if (rpos_names_other_product((string) $post['title'] . ' ' . (string) ($post['summary'] ?? '') . ' ' . $post['url'])) {
                 continue;
             }
             $date = isset($post['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $post['date']) ? date('F j, Y', strtotime($post['date'])) : '';

@@ -1,13 +1,12 @@
 <?php
 /*
- * RadOSPOS's own barcode sheet for given items, made WITHOUT writing anything: its real view
- * (application/views/barcodes/barcode_sheet.php), Barcode_lib, the emberlabs classes, character_limiter and to_currency,
- * on RadOSPOS's PHP (7.4), with a stand-in for CodeIgniter that reads the shop's settings and rows with SELECTs only.
- * Items::generate_barcodes would SAVE a generated item number; here it is only kept in memory (what RadOSPOS would
- * write is printed to stderr). Used to compare radiance-pos's sheet with RadOSPOS's side by side.
+ * The reference barcode sheet for given items, made WITHOUT writing anything: its real view and libraries, on PHP 7.4,
+ * with a stand-in for CodeIgniter that reads the shop's settings and rows with SELECTs only.
+ * Items::generate_barcodes would SAVE a generated item number; here it is only kept in memory (what would be written
+ * is printed to stderr). Used to compare radiance-pos's sheet with the reference side by side.
  *
- *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> items <id,id,…> [location] > sheet.html
- *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> kits '<json kits>' > sheet.html
+ *   php74.sh sheet.php <reference checkout> <mysql socket> <database> items <id,id,…> [location] > sheet.html
+ *   php74.sh sheet.php <reference checkout> <mysql socket> <database> kits '<json kits>' > sheet.html
  *   RPOS_CONFIG='{"barcode_type":"Ean13",…}' in the environment: Settings > Barcode values to use instead of the stored
  *     kits: [{"id":1,"name":"…","cost_price":"12.50","unit_price":"20.00"}, …] (totals as Item_kits computes them)
  */
@@ -21,8 +20,10 @@ require APPPATH . 'libraries/Barcode_lib.php';
 
 $db = new mysqli('localhost', 'root', '', $database, 0, $socket);
 $db->set_charset('utf8mb4');
+// the reference database's table prefix: its table ending in app_config, minus that ending
+$prefix = (string) substr((string) ($db->query("SHOW TABLES LIKE '%app\\_config'")->fetch_row()[0] ?? 'app_config'), 0, -strlen('app_config'));
 $config = [];
-foreach ($db->query('SELECT `key`, `value` FROM ospos_app_config')->fetch_all(MYSQLI_ASSOC) as $row) {
+foreach ($db->query('SELECT `key`, `value` FROM ' . $prefix . 'app_config')->fetch_all(MYSQLI_ASSOC) as $row) {
     $config[$row['key']] = $row['value'];
 }
 foreach (json_decode((string) getenv('RPOS_CONFIG'), true) ?: [] as $key => $value) {
@@ -94,15 +95,16 @@ $CI->barcode_lib = new Barcode_lib();
 if ($what === 'items') {
     $ids = array_map('intval', explode(',', $list));
     // Item::get_multiple_info($item_ids, $location_id), the columns the sheet reads
-    $result = $db->query('SELECT ospos_items.* FROM ospos_items LEFT JOIN ospos_item_quantities ON ospos_item_quantities.item_id = ospos_items.item_id
-        WHERE location_id = ' . $location . ' AND ospos_items.item_id IN (' . implode(',', $ids) . ') GROUP BY ospos_items.item_id')->fetch_all(MYSQLI_ASSOC);
+    [$i, $q] = [$prefix . 'items', $prefix . 'item_quantities'];
+    $result = $db->query("SELECT $i.* FROM $i LEFT JOIN $q ON $q.item_id = $i.item_id
+        WHERE location_id = " . $location . " AND $i.item_id IN (" . implode(',', $ids) . ") GROUP BY $i.item_id")->fetch_all(MYSQLI_ASSOC);
     $barcode_config = $CI->barcode_lib->get_barcode_config();
     // Items::generate_barcodes, without $this->Item->save()
     foreach ($result as &$item) {
         if (empty($item['item_number']) && $CI->config->item('barcode_generate_if_empty')) {
             $barcode_instance = Barcode_lib::barcode_instance($item, $barcode_config);
             $item['item_number'] = $barcode_instance->getData();
-            fwrite(STDERR, 'RadOSPOS would save item ' . $item['item_id'] . ' item_number=' . $item['item_number'] . "\n");
+            fwrite(STDERR, 'the reference would save item ' . $item['item_id'] . ' item_number=' . $item['item_number'] . "\n");
         }
     }
     unset($item);

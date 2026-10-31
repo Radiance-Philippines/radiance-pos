@@ -1,7 +1,7 @@
 <?php
 
-// radiance-pos Settings (modules/config). The first 13 are RadOSPOS's own config_ keys (its config_lang.php, newer than
-// the copy in language/), the rest are radiance-pos's. Same keys, same order as en-US/rpos_config_lang.php.
+// radiance-pos Settings (modules/config). The first 13 are config_ keys newer than config_lang.php, the rest are
+// radiance-pos's. Same keys, same order as en-US/rpos_config_lang.php.
 $lang["config_sc_pwd_vat_exempt"] = "Walang VAT ang benta sa SC/PWD/Solo Parent";
 $lang["config_sc_pwd_vat_exempt_tooltip"] = "Kapag naka-check, walang VAT ang benta sa customer na SC, PWD o SP (Solo Parent): inaalis muna ang VAT sa presyo (P112.00 ay nagiging P100.00) bago ibawas ang discount (20%, Solo Parent 10%), ayon sa patakaran ng BIR para sa VAT-registered. May VAT pa rin ang benta sa customer na NAAC (RR 13-2020). Kapag hindi: may VAT gaya ng dati.";
 $lang["config_business_min"] = "MIN (Machine Identification No.)";
@@ -68,3 +68,10 @@ $lang["rpos_config_phone_invalid"] = "Ilagay ang numero sa Pilipinas, hal. 0917 
 // item attributes (#155): hidden unless Radiance support turns them on (Settings > General, support only)
 $lang["rpos_config_attributes_shown"] = "Mga attribute ng item";
 $lang["rpos_config_attributes_shown_tip"] = "Ipinapakita ang mga attribute ng item (ang screen ng Attributes, ang mga field sa form ng item, ang mga attribute column ng import) para sa shop na ito. Kapag naka-off: nakatago, at nananatili ang mga value na naka-save na sa mga item, lumang benta at report. Ang Radiance support lang ang nakakakita nito.";
+// the Sales register's view (#188; owner, 2026-10-31: "an owner / admin can set default view. a person can set its own view.")
+$lang["rpos_config_register_heading"] = "Kahera";
+$lang["rpos_config_register_help"] = "Kung paano ipapakita ng Kahera ang mga item sa mga nagbebenta. Pwedeng pumili ang bawat isa ng sariling itsura sa Profile nila (ang pangalan nila sa itaas); mas nauuna ang pinili nila.";
+$lang["rpos_config_register_view"] = "Itsura ng Kahera";
+$lang["rpos_config_register_list"] = "Listahan";
+$lang["rpos_config_register_tiles"] = "Mga tile";
+$lang["rpos_config_register_view_help"] = "Listahan: hanapin o i-scan ang bawat item; nasa table sa ilalim ng box ang mga linya nito, gaya ng dati. Mga tile: pindutin ang mga item, una ang Pinakamabenta, saka ang bawat kategorya; katabi nila ang benta, at gumagana pa rin ang paghahanap at pag-scan.";

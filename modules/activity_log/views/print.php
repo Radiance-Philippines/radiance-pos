@@ -9,7 +9,7 @@
 $theme = (string) preg_replace('/<\?php.*?\?>/s', '', (string) file_get_contents(dirname(__DIR__, 2) . '/templates/views/theme_boot.php'));
 $value = static fn (string $v): string => $v !== '' ? rpos_e($v) : '—';
 $period = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($filters['start_date']) ?: 0) . ' – ' . date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($filters['end_date']) ?: 0);
-?><!doctype html><html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="ospos"><head><meta charset="utf-8">
+?><!doctype html><html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="rpos"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><?php echo $theme; ?>
 <title><?php echo rpos_e($shop->get('company') . ' | ' . \Radiance\Lang::line('rpos_activity_title')); ?></title>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">

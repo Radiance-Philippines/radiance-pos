@@ -1,6 +1,6 @@
 <?php
 /*
- * The Tax Rates tab (RadOSPOS views/taxes/tax_rates.php): the New Tax button and the list (modules/table)
+ * The Tax Rates tab: the New Tax button and the list (modules/table)
  */
 ?>
 <div id="title_bar" class="tw-btn-toolbar touch:tw-h-auto">

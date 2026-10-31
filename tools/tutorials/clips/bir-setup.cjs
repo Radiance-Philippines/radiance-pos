@@ -5,8 +5,8 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('config/tab/tax');
-        await t.title(l('Ang BIR setup', 'The BIR setup'), l('Mga setting · Buwis', 'Configuration · Tax'));
-        await t.say(l('Sa <b>Mga setting</b>, tab na <b>Buwis</b>. I-type nang eksakto ang nasa Certificate of Registration (2303) ng shop.', 'In <b>Configuration</b>, the <b>Tax</b> tab. Type exactly what the shop\'s Certificate of Registration (2303) says.'), 'info', { side: 'right', ms: 2400 });
+        await t.title(l('Ang BIR setup', 'The BIR setup'), l('Mga setting · Buwis', 'Settings · Tax'));
+        await t.say(l('Sa <b>Mga setting</b>, tab na <b>Buwis</b>. I-type nang eksakto ang nasa Certificate of Registration (2303) ng shop.', 'In <b>Settings</b>, the <b>Tax</b> tab. Type exactly what the shop\'s Certificate of Registration (2303) says.'), 'info', { side: 'right', ms: 2400 });
         await t.point('#bir_registered_name', { ms: 900 });
         await t.point('#business_tin', { ms: 900 });
         await t.unbox();

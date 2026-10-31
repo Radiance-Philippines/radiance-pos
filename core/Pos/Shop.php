@@ -2,9 +2,8 @@
 namespace Radiance\Pos;
 
 /**
- * The shop's money settings ({app_config} rows, as text), read the way OSPOS reads them: the helpers
- * totals_decimals() / tax_decimals() / cash_decimals() / quantity_decimals() treat an empty or "0" setting as 0, and
- * bcmath works at scale max(2, currency + tax decimals) (hooks/load_config.php).
+ * The shop's money settings ({app_config} rows, as text): totals_decimals() / tax_decimals() / cash_decimals() /
+ * quantity_decimals() treat an empty or "0" setting as 0, and bcmath works at scale max(2, currency + tax decimals).
  */
 final class Shop
 {
@@ -49,7 +48,7 @@ final class Shop
     }
 
     /**
-     * Sale_lib::reset_cash_rounding(): the shop rounds cash when cash has fewer decimals than the currency, or
+     * The shop rounds cash when cash has fewer decimals than the currency, or
      * always with "half five" (to 0.05)
      */
     public function cash_rounding(): bool

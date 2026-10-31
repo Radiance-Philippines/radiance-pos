@@ -1,5 +1,5 @@
 <?php
-/* Settings > Mesa (RadOSPOS views/configs/table_config.php + partial/dinner_tables.php): edited only while tables are on */
+/* Settings > Mesa: edited only while tables are on */
 use RposConfig\Form;
 
 $enabled = $v('dinner_table_enable') === '1';

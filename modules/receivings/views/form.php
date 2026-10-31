@@ -1,6 +1,6 @@
 <?php
 /*
- * The Edit dialog of a saved receiving (RadOSPOS views/receivings/form.php, drawn as radiance-float.js leaves it:
+ * The Edit dialog of a saved receiving (drawn as rpos-float.js leaves it:
  * floating labels inside the fields): Receiving # (the receipt), the date, the supplier (type to search; an emptied
  * box means no supplier), the reference, the employee, the comments. Submit saves; Delete sits in the dialog's footer
  * (public/js/rpos-receivings.js asks first). A problem comes back as this form with the messages in #error_message_box.

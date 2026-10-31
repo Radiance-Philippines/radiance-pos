@@ -4,7 +4,7 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('config/tab/email');
-        await t.title(l('Email ng shop', "The shop's email"), l('Opisina · Mga setting · Email', 'Office · Configuration · Email'));
+        await t.title(l('Email ng shop', "The shop's email"), l('Opisina · Mga setting · Email', 'Office · Settings · Email'));
         await t.say(l('Sa tab na <b>Email</b>: dito dumadaan ang resibo sa email at ang order sa supplier.', 'On the <b>Email</b> tab: receipts by email and supplier orders go out from here.'), 'info', { side: 'right', ms: 1800 });
         await t.point('[name="protocol"]', { ms: 1300 });
         await t.unbox();
@@ -12,7 +12,7 @@ module.exports = {
         await t.point('[name="smtp_host"]', { ms: 1300 });
         await t.unbox();
         await t.say(l('Hindi alam? Magtanong sa Radiance support: tutulungan ka namin.', "Not sure? Ask Radiance support: we'll help."), 'info', { side: 'right', ms: 1600 });
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'success', { side: 'right' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'right' });
         await t.point('#submit_email', { ms: 1300 });
         await t.unbox();
         await t.end(l('Handa na ang email ng shop!', "The shop's email is ready!"));

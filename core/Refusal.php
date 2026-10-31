@@ -3,7 +3,7 @@ namespace Radiance;
 
 /**
  * A refusal says who to ask (#157; found by the read-only sweep #151, the owner's dialog 2026-10-28: all four CTA
- * groups): OSPOS's "You do not have permission to access the module named Items", then the way to get it, in plain
+ * groups): "You do not have permission to access the module named Items", then the way to get it, in plain
  * words: the owner gives it (Office > Employees > the person > Permissions), or, for someone who may open Employees
  * (the owner, an admin), they can give it to themselves there. Plain text: it is a toast or a page's line.
  */

@@ -1,6 +1,6 @@
 <?php
 /*
- * The tax category rows (RadOSPOS partial/tax_categories.php): "Tax Category n", name, sequence, + and −, the id
+ * The tax category rows: "Tax Category n", name, sequence, + and −, the id
  * @var list<array{id: int|null, tax_category: string, sequence_text: string}> $rows
  */
 $rpos_bad = [];

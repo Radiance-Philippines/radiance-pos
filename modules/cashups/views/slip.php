@@ -28,7 +28,7 @@ $rpos_other = $paper === 'a4' ? '80' : 'a4';
 $rpos_line = static fn (string $label, string $value, string $class = ''): string => '<tr' . ($class !== '' ? ' class="' . $class . '"' : '') . '><th scope="row">' . $label . '</th><td>' . rpos_e($value) . '</td></tr>';
 ?>
 <!doctype html>
-<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="ospos">
+<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="rpos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

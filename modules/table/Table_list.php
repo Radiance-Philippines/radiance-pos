@@ -1,15 +1,15 @@
 <?php
 use Radiance\Lang;
 /**
- * A list screen's table, drawn on the server: RadOSPOS's bootstrap-table lists (public/js/manage_tables.js,
- * helpers/tabular_helper.php) with the same markup and classes, so the built Radiance CSS draws them the same way.
+ * A list screen's table, drawn on the server: bootstrap-table's markup and classes, so the built Radiance CSS draws
+ * them.
  * HTMX asks for the rows (search, sort, page, page size, filters); public/js/rpos-table.js adds what has to run in
  * the browser (column chooser, select-all, sticky header, phone cards, dropdowns, date range). modules/table/README.md
  * has the API.
  */
 final class Table_list
 {
-    /** The export menu, in RadOSPOS's order and wording (bootstrap-table export's TYPE_NAME, the same in every language) */
+    /** The export menu, in its order and wording (bootstrap-table export's TYPE_NAME, the same in every language) */
     public const EXPORT_TYPES = ['json' => 'JSON', 'xml' => 'XML', 'csv' => 'CSV', 'txt' => 'TXT', 'sql' => 'SQL', 'excel' => 'MS-Excel', 'pdf' => 'PDF'];
 
     private string $id;
@@ -127,7 +127,7 @@ final class Table_list
                 </ul>
             </div>
             <?php if ($this->export_name !== '') : ?>
-            <?php /* bootstrap-table's export button as RadOSPOS shows it: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
+            <?php /* bootstrap-table's export button: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
             <div class="export btn-group" data-rpos-export-name="<?= rpos_e($this->export_name) ?>">
                 <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
                     <i class="glyphicon glyphicon-export icon-share"></i>
@@ -171,9 +171,9 @@ final class Table_list
     }
 
     /**
-     * A row action or a button that opens a record dialog (RadOSPOS's class="modal-dlg" links): GET $url into the
+     * A row action or a button that opens a record dialog (class="modal-dlg" links): GET $url into the
      * slide-over dialog (public/js/rpos-dialog.js), titled $title; $buttons are the footer buttons
-     * (['submit' => label, 'new' => label]; none = a Close button), as OSPOS's data-btn-* attributes.
+     * (['submit' => label, 'new' => label]; none = a Close button), as data-btn-* attributes.
      * $inner is HTML (an icon, or the button's text). $loading names the skeleton the dialog shows while it loads when
      * it is not a form's fields: rows (a table), board (the Notice board), tables (My Remittance), or two of them one
      * under the other ("fields+rows": the stock card); public/js/rpos-motion.js
@@ -259,12 +259,11 @@ final class Table_list
     }
 
     /**
-     * A toolbar date range: RadOSPOS's daterangepicker (bootstrap-daterangepicker 2.1.27, views/partial/daterangepicker.php
-     * there, alwaysShowCalendars): the "01/01/2010 - 10/21/2026" field opens the preset ranges with Apply / Cancel under
+     * A toolbar date range: bootstrap-daterangepicker 2.1.27 (alwaysShowCalendars): the "01/01/2010 - 10/21/2026" field opens the preset ranges with Apply / Cancel under
      * them, and beside them the start and end boxes over two linked month calendars (2010-01-01 to today; a shop
      * reporting by date and time also gets the hour / minute / second selects). public/js/rpos-table.js draws the
      * calendars with the plugin's own markup and classes, so its CSS (public/css/lib/daterangepicker.css) and the
-     * Radiance rules in tailwind.css style them as in RadOSPOS. Sends start_date and end_date (YYYY-MM-DD, or with
+     * Radiance rules in tailwind.css style them. Sends start_date and end_date (YYYY-MM-DD, or with
      * $time_format "YYYY-MM-DD HH:MM:SS") with the list's requests.
      * @param array<string, array{0: string, 1: string}> $ranges label (already in the person's language) => [from, to]
      * @param array{local?: bool, aria?: string, width?: string|null} $options local: the hidden start / end do not refresh a
@@ -281,7 +280,7 @@ final class Table_list
         $local = !empty($options['local']) ? ' data-rpos-local="1"' : '';
         $width_value = array_key_exists('width', $options) ? $options['width'] : '180px';
         $width = $width_value !== null ? ' style="width: ' . rpos_e($width_value) . ';"' : '';
-        // OSPOS takes the calendar's names from CodeIgniter's English calendar_lang in every language
+        // the calendar's names are English in every language
         $months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
         $days = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
         $html = '<div class="rpos-daterange dropdown" data-rpos-daterange data-format="' . rpos_e($date_format) . '"'
@@ -311,7 +310,7 @@ final class Table_list
     }
 
     /**
-     * A toolbar multi-select (RadOSPOS's bootstrap-select "[Select]" with show-tick, "count > 1"): ticks posted as
+     * A toolbar multi-select (bootstrap-select's "[Select]" with show-tick, "count > 1"): ticks posted as
      * $name[] with the list's requests
      * @param array<string, string> $options value => label
      * @param list<string> $selected
@@ -446,12 +445,12 @@ final class Table_list
         [$before, $after] = array_pad(explode('{0}', \Radiance\Lang::line('tables_rows_per_page'), 2), 2, '');
         $sizes = self::page_sizes($limit, $total);
         ob_start(); ?>
-    <?php /* no display of its own under rows: jQuery's show() gives RadOSPOS's the one its CSS gives (widgets.css stacks
+    <?php /* no display of its own under rows: the one its CSS gives (widgets.css stacks
              it in a centred column on a phone) */ ?>
     <div class="fixed-table-pagination"<?= $total === 0 ? ' style="display: none;"' : '' ?>>
         <div class="pull-left pagination-detail">
             <span class="pagination-info"><?= rpos_e($info) ?></span>
-            <?php /* the page-size button always shows, as on RadOSPOS (even "25 rows per page" with 4 rows); its menu only
+            <?php /* the page-size button always shows (even "25 rows per page" with 4 rows); its menu only
                      offers the sizes the rows need */ ?>
             <div class="page-list"><?= rpos_e($before) ?><div class="btn-group dropdown dropup">
                 <button class="btn btn-default btn-sm dropdown-toggle" type="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">

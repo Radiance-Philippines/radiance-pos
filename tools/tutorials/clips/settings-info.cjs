@@ -5,8 +5,8 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('config/tab/info');
-        await t.title(l('Ang impormasyon ng shop', "The shop's information"), l('Opisina · Mga setting · Impormasyon', 'Office · Configuration · Information'));
-        await t.say(l('Sa <b>Mga setting</b>, ang tab na <b>Impormasyon</b>: ito ang nasa itaas ng bawat resibo.', 'In <b>Configuration</b>, the <b>Information</b> tab: it is at the top of every receipt.'), 'info', { side: 'right' });
+        await t.title(l('Ang impormasyon ng shop', "The shop's information"), l('Opisina · Mga setting · Impormasyon', 'Office · Settings · Information'));
+        await t.say(l('Sa <b>Mga setting</b>, ang tab na <b>Impormasyon</b>: ito ang nasa itaas ng bawat resibo.', 'In <b>Settings</b>, the <b>Information</b> tab: it is at the top of every receipt.'), 'info', { side: 'right' });
         await t.point('[name="company"]', { ms: 1300 });
         await t.unbox();
         await t.say(l('Ang <b>pangalan ng shop</b> at ang <b>address</b> nito, gaya ng nasa BIR.', "The <b>shop's name</b> and its <b>address</b>, as the BIR has them."), 'info', { side: 'right', ms: 1800 });
@@ -21,7 +21,7 @@ module.exports = {
         await t.say(l('Ang <b>return policy</b>: nakasulat sa ilalim ng resibo.', 'The <b>return policy</b>: printed at the foot of the receipt.'), 'info', { side: 'right' });
         await t.point('[name="return_policy"]', { ms: 1300 });
         await t.unbox();
-        await t.say(l('Kapag may binago, pindutin ang <b>I-submit</b>.', 'After a change, press <b>Submit</b>.'), 'success', { side: 'right' });
+        await t.say(l('Kapag may binago, pindutin ang <b>I-submit</b>.', 'After a change, press <b>Save</b>.'), 'success', { side: 'right' });
         await t.point('#submit_info', { ms: 1300 });
         await t.unbox();
         await t.end(l('Tama na ang impormasyon sa resibo!', "The receipt's information is right!"));

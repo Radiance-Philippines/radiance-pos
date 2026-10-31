@@ -2,7 +2,7 @@
 require_once dirname(__DIR__) . '/table/Table_list.php';
 
 /**
- * The Radiance layout (the look of RadOSPOS: views/partial/header.php and footer.php there), as Trongate
+ * The Radiance layout (the header and the footer), as Trongate
  * templates: $this->templates->radiance($data) draws the top bar, the module menu, the page
  * (view_module / view_file, as display() finds it) and the aurora footer.
  * The top bar's Profile, My Remittance and Notice buttons open modules/home's dialogs in the slide-over dialog
@@ -24,7 +24,7 @@ class Templates extends Trongate
         $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $data['rpos_user'] = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]) ?? ['first_name' => '', 'last_name' => ''];
         // linked mode (C-076): a module Radiance Store manages leaves the menu and the home / office grid, and the banner
-        // says selling continues here (RadOSPOS Secure_Controller + views/partial/header.php)
+        // says selling continues here
         $data['rpos_menu'] = Guard::menu_without_locked(\Radiance\Grants::menu_with_home($db, $person_id, $_SESSION['rpos_menu_group'] ?? 'home'));
         // a new shop's setup comes first (modules/setup, #91): no module menu while it shows
         if (!empty($data['rpos_bare'])) {
@@ -72,7 +72,7 @@ class Templates extends Trongate
         // read, and her words in the person's language
         $data['rpos_update'] = self::update_meta();
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
-        $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
+        $data['rpos_now'] = date($this->date_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
         $data['rpos_badges'] = \Radiance\Badges::counts($db, $person_id);
         // a co-worker's card on hovering their name (chat/person, #73): for people with Employees or Reports
@@ -172,8 +172,8 @@ class Templates extends Trongate
         $this->render('error_404', []);
     }
 
-    /** OSPOS keeps PHP date() formats already; this only guards an empty value */
-    private function ospos_format(string $format): string
+    /** The shop keeps PHP date() formats already; this only guards an empty value */
+    private function date_format(string $format): string
     {
         return trim($format) === '' ? 'm/d/Y h:i:s A' : $format;
     }

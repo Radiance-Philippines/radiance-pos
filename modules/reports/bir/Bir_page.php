@@ -680,7 +680,7 @@ final class Bir_page
     /**
      * The SI / OR number of each sale of a book [4] (owner, 2026-10-25: no BIR penalty): the invoice number its machine
      * issued (#86), a return's own return number ("RETURN 000000004"); a sale from before the machines keeps its
-     * invoice number from OSPOS, else "POS n" (book_rows)
+     * stored invoice number, else "POS n" (book_rows)
      * @param list<int> $sale_ids
      * @return array<int, string>
      */
@@ -1867,7 +1867,7 @@ final class Bir_page
         $theme = (string) file_get_contents(dirname(__DIR__, 2) . '/templates/views/theme_boot.php');
         $theme = (string) preg_replace('/<\?php.*?\?>/s', '', $theme);
 
-        return '<!doctype html><html lang="' . rpos_e(Lang::code()) . '" id="ospos"><head><meta charset="utf-8">'
+        return '<!doctype html><html lang="' . rpos_e(Lang::code()) . '" id="rpos"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1.0">' . $theme
             . '<title>' . rpos_e($this->shop->get('company') . ' | ' . $this->title($in)) . '</title>'
             . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '">'

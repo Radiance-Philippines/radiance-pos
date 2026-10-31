@@ -1,9 +1,8 @@
 <?php
 /**
- * The item writes (RadOSPOS Items::save, Items::save_inventory, Item::delete_list with Item_quantity, Inventory,
- * Item_taxes, Attribute and Notice), each inside one Db::transaction() (the write lock first, all or nothing), and the
+ * The item writes (the item, its stock, quantities, ledger, taxes, attributes and notices), each inside one Db::transaction() (the write lock first, all or nothing), and the
  * bulk delete through Db::in_batches(). Times are written explicitly in the shop's time zone (SQLite's
- * CURRENT_TIMESTAMP is UTC; OSPOS's MySQL used local time).
+ * CURRENT_TIMESTAMP is UTC; the shops' records are in local time).
  */
 final class Item_store
 {
@@ -35,7 +34,7 @@ final class Item_store
     }
 
     /**
-     * The stock card's moves of the item at the location, newest first (RadOSPOS's order; migrations/0011's index reads
+     * The stock card's moves of the item at the location, newest first (migrations/0011's index reads
      * them in it): $limit of them from $offset (a page, #119), every one with $limit 0
      * @return list<array{trans_date: string, trans_inventory: int, trans_comment: string, trans_user: int, first_name: ?string, last_name: ?string}>
      */
@@ -84,7 +83,7 @@ final class Item_store
                 $item['pic_filename'] = null;
             }
 
-            // C-025: a new retail price is announced to everyone with a stock location (before the save, as OSPOS)
+            // C-025: a new retail price is announced to everyone with a stock location (before the save)
             if ($existing !== null && (int) $existing['unit_price'] !== (int) $item['unit_price']) {
                 $notice = Item_rules::srp_notice($item_id, $item['name'], \Radiance\Money::format((int) $existing['unit_price']), \Radiance\Money::format((int) $item['unit_price']));
                 $this->notice($notice, -1, $now);
@@ -261,7 +260,7 @@ final class Item_store
             } elseif ($row['item'] !== []) {
                 $db->update('items', $row['item'], 'item_id = :id', ['id' => $item_id]);
             }
-            // save_tax_data: the row's taxes replace the item's (none = none, as OSPOS)
+            // save_tax_data: the row's taxes replace the item's (none = none)
             $db->exec('DELETE FROM {items_taxes} WHERE item_id = :id', ['id' => $item_id]);
             $seen = [];
             foreach ($row['taxes'] as $tax) {
@@ -340,7 +339,7 @@ final class Item_store
             'created_at' => $now,
             'updated_at' => $now,
         ]);
-        // only people who are there: a shop's grants can name a person gone from people (an old OSPOS orphan), and a
+        // only people who are there: a shop's grants can name a person gone from people (an orphan in old records), and a
         // notice for them broke the whole save (notice_persons -> people; LR Pharmacy, 2026-10-24: "cannot update quantity", #56)
         $people = $this->db->select(
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'

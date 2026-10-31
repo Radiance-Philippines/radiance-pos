@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 /*
  * tools/new-shop-seed.php: writes deploy/new-shop-seed.sql, the rows a new shop starts with (tools/new-shop.php), from
- * a shop file made of OSPOS's own install. Nothing in it is typed by hand. To make it again:
+ * a shop file made of the starting install. Nothing in it is typed by hand. To make it again:
  *
- *   1. a new MySQL database with RadOSPOS's install in its order (RadOSPOS README "Add a new client"):
- *      database/master.sql, database/3.4.3.sql, database/3.5.1.sql;
- *   2. php tools/import-ospos.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
+ *   1. a new MySQL database with the install SQL in its order (from the reference checkout): database/master.sql,
+ *      database/3.4.3.sql, database/3.5.1.sql;
+ *   2. php tools/import-mysql.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
  *   3. php tools/new-shop-seed.php <seed.sqlite> > deploy/new-shop-seed.sql
  *
  * Every table's rows in rowid order, then the AUTOINCREMENT counters. Left out:
- * - sessions (OSPOS's install carries old sign-in sessions; radiance-pos keeps its sessions in files);
+ * - sessions (the install carries old sign-in sessions; radiance-pos keeps its sessions in files);
  * - rpos_migrations (tools/new-shop.php records them);
  * - notices and notice_persons: the install's 2024 "Radiance POS: Update Version 3.4.3" notice (owner, 2026-10-25:
  *   "leave it out on new shops.", #63), and their counters, so a new shop's first notice is number 1.
@@ -43,8 +43,8 @@ function rpos_seed_value(mixed $v): string
 /** @return string the seed SQL for the shop file's rows */
 function rpos_seed_sql(PDO $db, string $source): string
 {
-    $out = ["-- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), OSPOS's own install",
-        "-- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-ospos.php). Made by",
+    $out = ["-- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), the starting install",
+        "-- (database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by",
         "-- tools/new-shop-seed.php from $source; do not edit by hand, make it again (see that tool).", ''];
     $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
     foreach ($tables as $table) {
@@ -66,7 +66,7 @@ function rpos_seed_sql(PDO $db, string $source): string
         }
         $out[] = '';
     }
-    $out[] = '-- the AUTOINCREMENT counters, as OSPOS\'s AUTO_INCREMENT left them';
+    $out[] = '-- the AUTOINCREMENT counters, as the install\'s AUTO_INCREMENT left them';
     $out[] = 'DELETE FROM sqlite_sequence;';
     foreach ($db->query('SELECT name, seq FROM sqlite_sequence ORDER BY name')->fetchAll(PDO::FETCH_NUM) as [$name, $seq]) {
         if (!in_array($name, RPOS_SEED_SKIP, true)) {

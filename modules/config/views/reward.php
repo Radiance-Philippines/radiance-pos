@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Reward (RadOSPOS views/configs/reward_config.php + partial/customer_rewards.php): a package per row, its
+ * Settings > Reward: a package per row, its
  * name and its points percent. The rows are edited (and saved) only while customer rewards are on.
  */
 use RposConfig\Form;

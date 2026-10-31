@@ -1,7 +1,7 @@
 <?php
 
-// radiance-pos Settings (modules/config). The first 13 are RadOSPOS's own config_ keys (its config_lang.php, newer than
-// the copy in language/), the rest are radiance-pos's. Same keys, same order as tl-PH/rpos_config_lang.php.
+// radiance-pos Settings (modules/config). The first 13 are config_ keys newer than config_lang.php, the rest are
+// radiance-pos's. Same keys, same order as tl-PH/rpos_config_lang.php.
 $lang["config_sc_pwd_vat_exempt"] = "SC/PWD/Solo Parent Sales VAT-exempt";
 $lang["config_sc_pwd_vat_exempt_tooltip"] = "When ticked, a sale to a customer marked SC, PWD or SP (Solo Parent) charges no VAT: each price loses the VAT inside it (P112.00 becomes P100.00) before the discount (20%, Solo Parent 10%), as the BIR rules for VAT-registered sellers. A sale to an NAAC customer keeps its VAT (RR 13-2020). Off: VAT is charged as before.";
 $lang["config_business_min"] = "MIN (Machine Identification No.)";
@@ -68,3 +68,10 @@ $lang["rpos_config_phone_invalid"] = "Type a Philippine number, e.g. 0917 123 45
 // item attributes (#155): hidden unless Radiance support turns them on (Settings > General, support only)
 $lang["rpos_config_attributes_shown"] = "Item attributes";
 $lang["rpos_config_attributes_shown_tip"] = "Shows the item attributes (the Attributes screen, the fields on the item form, the import's attribute columns) for this shop. Off: hidden, and the values already saved stay on their items, old sales and reports. Only Radiance support sees this.";
+// the Sales register's view (#188; owner, 2026-10-31: "an owner / admin can set default view. a person can set its own view.")
+$lang["rpos_config_register_heading"] = "Sales register";
+$lang["rpos_config_register_help"] = "How the register shows the items to the people who sell. Each person can pick their own view in their Profile (their name at the top); their pick comes first.";
+$lang["rpos_config_register_view"] = "Register view";
+$lang["rpos_config_register_list"] = "List";
+$lang["rpos_config_register_tiles"] = "Tiles";
+$lang["rpos_config_register_view_help"] = "List: find or scan each item; its lines show in a table under the box, as before. Tiles: tap the items, Best sellers first, then each category; the sale shows beside them, and finding or scanning still works.";

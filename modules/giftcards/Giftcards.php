@@ -4,8 +4,7 @@ require_once __DIR__ . '/lib/Giftcard_rules.php';
 require_once __DIR__ . '/lib/Giftcard_store.php';
 
 /**
- * Gift Cards (RadOSPOS controllers/Giftcards.php, models/Giftcard.php, views/giftcards/*, tabular_helper
- * get_giftcards_manage_table_headers / get_giftcard_data_row). Everything needs the "giftcards" grant; every write is
+ * Gift Cards: the list and the form. Everything needs the "giftcards" grant; every write is
  * a POST (CSRF checked by modules/guard) and one transaction.
  *
  *   GET  giftcards                       the list (modules/table): ID, Last Name, First Name, Gift Card Number, Value
@@ -13,11 +12,10 @@ require_once __DIR__ . '/lib/Giftcard_store.php';
  *   GET  giftcards/view/{id}             the gift card form (no id: a new card), into the slide-over dialog
  *   POST giftcards/save/{id}             save it
  *   POST giftcards/delete                delete the ticked cards (ids[])
- *   GET  giftcards/suggest_customer?term=   the Customer box's suggestions (Customers::suggest in RadOSPOS: with the
- *                                        customers grant too, as there)
+ *   GET  giftcards/suggest_customer?term=   the Customer box's suggestions (with the
+ *                                        customers grant too)
  *
- * RadOSPOS shows no value history for a card (a sale paid by gift card lowers its value; the sales keep the
- * payments), so there is none here either.
+ * A card has no value history (a sale paid by gift card lowers its value; the sales keep the payments).
  */
 class Giftcards extends Office_screen
 {
@@ -75,7 +73,7 @@ class Giftcards extends Office_screen
 
             return;
         }
-        // the card's number (RadOSPOS printed the new card's row id here: Giftcard::save overwrote the number with it)
+        // the card's number (never the new card's row id)
         $this->saved(\Radiance\Lang::line($id === null ? 'giftcards_successful_adding' : 'giftcards_successful_updating') . ' ' . $saved['giftcard_number'], $saved['giftcard_id']);
     }
 
@@ -98,9 +96,9 @@ class Giftcards extends Office_screen
     }
 
     /**
-     * The Customer box's suggestions, as you type. Only for someone who may also open Customers: RadOSPOS asked
-     * customers/suggest, which refused anyone without that grant, so the customers' names and phone numbers stay with
-     * the people allowed to see them (the box then suggests nothing, as it did there)
+     * The Customer box's suggestions, as you type. Only for someone who may also open Customers, so
+     * the customers' names and phone numbers stay with the people allowed to see them (anyone else: the box suggests
+     * nothing)
      */
     public function suggest_customer(): void
     {
@@ -117,7 +115,7 @@ class Giftcards extends Office_screen
         return ['table_html' => $list->render($this->render('toolbar', []), $result)];
     }
 
-    /** Giftcard::search + tabular_helper get_giftcard_data_row */
+    /** The search and the rows */
     protected function list(array $get): Table_list
     {
         $query = $this->table->query([
@@ -133,7 +131,7 @@ class Giftcards extends Office_screen
             ],
             // Giftcard::search: the customer's names, "first last", the card number, the customer's id
             'search' => ['person.first_name', 'person.last_name', "person.first_name || ' ' || person.last_name", 'giftcards.giftcard_number', 'CAST(giftcards.person_id AS TEXT)'],
-            // RadOSPOS sends no sort at first: the cards in id order
+            // no sort asked at first: the cards in id order
             'default_sort' => ['giftcard_id', 'asc'],
             'tiebreak' => 'giftcards.giftcard_id',
         ]);
@@ -165,7 +163,7 @@ class Giftcards extends Office_screen
                     'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('giftcards/view/' . (int) $r['giftcard_id']), $L('giftcards_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
                 ],
             ],
-            // a phone shows each row as a card; as RadOSPOS's table_cards.js, the first "...name" column is its headline
+            // a phone shows each row as a card; the first "...name" column is its headline
             'card_line' => fn (array $r): string => implode(' · ', array_map('rpos_e', array_filter([$this->currency((int) $r['value']), trim(($r['first_name'] ?? '') . ' ' . ($r['last_name'] ?? '')), '#' . (int) $r['giftcard_id']], static fn (string $s): bool => $s !== ''))),
         ]);
     }

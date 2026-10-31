@@ -1,4 +1,4 @@
-<?php /* Office tiles (RadOSPOS views/home/office.php): icon + name, the module's description as the tooltip; the icon is the module's squircle tile (#115, core/ModuleIcons). */ ?>
+<?php /* Office tiles: icon + name, the module's description as the tooltip; the icon is the module's squircle tile (#115, core/ModuleIcons). */ ?>
 <div id="office_module_list" class="phone:tw-grid phone:tw-grid-cols-4 phone:tw-gap-x-1 phone:tw-gap-y-3.5 phone:tw-px-0 phone:tw-py-4">
     <?php foreach ($modules as $module) : ?>
         <?php $id = $module['module_id']; ?>

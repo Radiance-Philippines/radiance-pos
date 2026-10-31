@@ -1,8 +1,8 @@
 <?php
 /*
- * The short receipt (RadOSPOS views/sales/receipt_short.php, upstream OSPOS's layout): description / qty / total
+ * The short receipt: description / qty / total
  * per line, the subtotal and taxes, each payment, then the change (or what is still due). Every line of the sale
- * is listed, as RadOSPOS lists the cart it is given. The sale number is "POS 123" (DECISIONS Q4).
+ * is listed, as the cart gives it. The sale number is "POS 123" (DECISIONS Q4).
  */
 use Radiance\Pos\Line;
 

@@ -1,6 +1,6 @@
 <?php
 /*
- * The supplier form (RadOSPOS views/suppliers/form.php): company (required), category, agency, the person fields,
+ * The supplier form: company (required), category, agency, the person fields,
  * account number, tax id, then radiance-pos's BIR fields (#74). Posted with HTMX into the dialog; a problem comes back
  * as this form again.
  */

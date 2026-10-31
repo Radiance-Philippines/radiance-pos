@@ -3,12 +3,12 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
 require_once dirname(__DIR__, 2) . '/reports/bir/Bir_atc.php';
 
 /**
- * The supplier form (RadOSPOS views/suppliers/form.php, Suppliers::save): the company (required), the agency, the
+ * The supplier form (Suppliers::save): the company (required), the agency, the
  * category (Supplier::GOODS_SUPPLIER 0 / COST_SUPPLIER 1), the person fields, the account number and the tax id.
  * Fixed on purpose: the required fields and the email format are checked on the server too; a category that is not
  * one of the two, a value longer than its column, or an account number another supplier has are refused with a
- * message (OSPOS stored what was posted, cut long text, and failed on the account number's unique key with "Supplier
- * update or add failed").
+ * message (never stored as posted, never cut, never a bare "Supplier update or add failed" from the account
+ * number's unique key).
  *
  * The BIR fields (#74, owner 2026-10-25: "2307 for suppliers"; migrations/0006, rpos_bir_suppliers): individual or
  * corporation, VAT-registered or not, the tax code withheld (Bir_atc: WI codes for individuals, WC for corporations),

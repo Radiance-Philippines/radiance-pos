@@ -11,8 +11,7 @@ use Radiance\Pos\Takings;
 use Radiance\Pos\Voids;
 
 /**
- * A saved sale from Daily Sales (RadOSPOS Sales::edit / save / delete / restore, Sale::update, delete_list,
- * restore_list): no framework, unit-tested on a shop file.
+ * A saved sale from Daily Sales (edit, save, void): no framework, unit-tested on a shop file.
  *
  * A COMPLETED sale is never changed (#97; owner, 2026-10-25: "Void with reason" = no edits after completion; a mistake
  * is voided with a reason and its own void number, then rung again; every action logged. BIR: RMC 5-2021 Annex B 10(c)
@@ -21,8 +20,8 @@ use Radiance\Pos\Voids;
  * a voided (canceled) sale too: plan() and apply() refuse them (locked()), and the shop file refuses any change of its
  * rows (migration 0014's triggers). What is left on such a sale:
  *   - void(): with a reason (Voids::REASONS; the text required for "other"), recorded with who and when, the machine's
- *     VOID number on a BIR machine (#86), the stock back once ("Deleting sale n", as OSPOS's delete), final: there is
- *     no restore (OSPOS's Restore turned a canceled sale suspended, to be completed again under the same number). On a
+ *     VOID number on a BIR machine (#86), the stock back once ("Deleting sale n"), final: there is
+ *     no restore (a canceled sale never turns suspended, to be completed again under the same number). On a
  *     machine, a sale whose Z-Reading is closed is not voided (RMO 24-2023 IV(5)(f): no adjustment of a day after its
  *     Z): it is returned (Return mode, its receipt).
  *   - note(): a note added to the sale's record in the activity log, with who and when. It never changes the sale: not
@@ -31,19 +30,19 @@ use Radiance\Pos\Voids;
  * changes the sale's date, customer, employee, comment and invoice number, the type of each payment (the amounts are
  * never edited: "In order to maintain tradition the only element that can change on prior payments is the payment
  * type"), a refund given another way than cash (the payment becomes that type, amount less refund), and adds one
- * payment when the sale still has a balance due. As OSPOS, with these fixed (DECISIONS.md, Fixed on purpose):
- *   - a payment is changed only if it belongs to this sale (OSPOS updated any posted payment_id);
- *   - an existing payment is never deleted: OSPOS deleted every payment whose amount was 0, which is the change
- *     row of a sale paid with GCash (Cash 0.00, refund 95.00), so saving a comment moved 95.00 in the day's totals;
- *   - a payment keeps its own type when the form did not offer it (Due, Check, Debit Card on old sales: OSPOS's
- *     select had no such option, the browser sent the first one, so Due became Cash); a gift card payment keeps
+ * payment when the sale still has a balance due. With these on purpose (DECISIONS.md, Fixed on purpose):
+ *   - a payment is changed only if it belongs to this sale (never any posted payment_id);
+ *   - an existing payment is never deleted, not one whose amount is 0 either: that is the change
+ *     row of a sale paid with GCash (Cash 0.00, refund 95.00), so saving a comment never moves 95.00 in the day's totals;
+ *   - a payment keeps its own type when the form did not offer it (Due, Check, Debit Card on old sales: the
+ *     select has no such option and the browser sends the first one, so Due would become Cash); a gift card payment keeps
  *     its type; a posted type must be one the form offered;
  *   - the new payment's amount is read as an amount ("1,000.00"), not as text;
- *   - the invoice number is kept when the form does not show it (invoices off: OSPOS saved NULL), and must be
- *     unique on the server too (OSPOS only checked it in the browser);
- *   - the date must parse (OSPOS failed with a PHP error); the customer must exist (or none); the employee must exist;
- *   - a sale whose customer changes takes its reward points with it (OSPOS left them on the old customer, and a
- *     later re-save took them from the new one);
+ *   - the invoice number is kept when the form does not show it (invoices off: never NULL), and must be
+ *     unique on the server too, not only in the browser;
+ *   - the date must parse (refused, never a PHP error); the customer must exist (or none); the employee must exist;
+ *   - a sale whose customer changes takes its reward points with it (never left on the old customer, so a
+ *     later re-save never takes them from the new one);
  *   - everything (sale, payments, stock dates, points) is written in one transaction.
  * The special-discount buyer a completed sale was given to (#85) is shown, never changed: #85's correction of a typo is
  * gone with the rest of the edits (a wrong buyer is a wrong sale: void it and ring it again).
@@ -59,7 +58,7 @@ final class Sales_edit
     {
     }
 
-    /** The stored payments of a sale in OSPOS's order (its (sale_id, payment_type) index) */
+    /** The stored payments of a sale in its index's order ((sale_id, payment_type)) */
     public function payments(int $sale_id): array
     {
         $rows = $this->store->rows('sales_payments', ['sale_id' => $sale_id]);
@@ -69,7 +68,7 @@ final class Sales_edit
     }
 
     /**
-     * Sales::edit(): what the dialog shows. balance_due: OSPOS's round(amount_due - tendered + refund) (0 when
+     * Sales::edit(): what the dialog shows. balance_due: round(amount_due - tendered + refund) (0 when
      * negative and the shop does not round cash), shown with a new payment row when it is not 0. locked: a completed
      * or voided sale (read-only, #97), with its void (Voids::latest), the closed Z that holds it (closed_z) and its
      * notes (Activity::notes).

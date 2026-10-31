@@ -15,8 +15,8 @@ module.exports = {
         await t.title(l('Cash count: Shift 1 at Shift 2', 'Cash count: Shift 1 and Shift 2'), l('Opening, mga benta, closing', 'The opening, the sales, the closing'));
 
         // ---- Shift 1: Ana opens it
-        await t.say(l('Sa simula ng <b>Shift 1</b>, buksan ang <b>Cash count</b> sa menu.', 'At the start of <b>Shift 1</b>, open <b>Cashups</b> in the menu.'), 'info', { side: 'left' });
-        await t.point('a[href$="/cashups"]:has-text("' + l('Cash count', 'Cashups') + '")', { ms: 900 });
+        await t.say(l('Sa simula ng <b>Shift 1</b>, buksan ang <b>Cash count</b> sa menu.', 'At the start of <b>Shift 1</b>, open <b>Cash count</b> in the menu.'), 'info', { side: 'left' });
+        await t.point('a[href$="/cashups"]:has-text("' + 'Cash count' + '")', { ms: 900 });
         await t.say(l('Pindutin ang <b>I-verify ang opening cash</b>.', 'Press <b>Verify the opening cash</b>.'));
         await t.click('button:has-text("opening cash")', { after: 1100 });
         await t.say(l('Bilangin ang pera sa drawer at i-type ang halaga.', 'Count the money in the drawer and type the amount.'), 'info', { side: 'left' });

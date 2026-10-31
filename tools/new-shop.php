@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 /*
  * tools/new-shop.php: a new shop on radiance-pos (owner, 2026-10-24: "i should be able to setup a new pos v3 instance
- * easily via the admin/radianceph.com"). It does what OSPOS's "Add a new client" did (RadOSPOS README: master.sql,
- * 3.4.3.sql, 3.5.1.sql, a .env with a new ENCRYPTION_KEY, deploy/tenant.sh new), for a SQLite shop:
+ * easily via the admin/radianceph.com"): the install SQL (master.sql, 3.4.3.sql, 3.5.1.sql), a .env with a new
+ * ENCRYPTION_KEY and deploy/tenant.sh new, for a SQLite shop:
  *
  * 1. The shop file:
  *    - migrations/0001 (the schema);
- *    - deploy/new-shop-seed.sql (the rows of OSPOS's own install; tools/new-shop-seed.php);
+ *    - deploy/new-shop-seed.sql (the rows of the starting install; tools/new-shop-seed.php);
  *    - every later migration (tools/migrate.php).
  * 2. The request's details: company name, address, phone, e-mail, the first location's name, and the admin's
  *    (person 2) sign-in name and password. The password arrives as a bcrypt hash; the plain password never reaches this
@@ -90,7 +90,7 @@ function rpos_new_shop_check(array $in, string $root, string $site): array
     return [$spec, $errors];
 }
 
-/** The shop's SQLite file at $file, from the schema, OSPOS's install rows, every migration and the request */
+/** The shop's SQLite file at $file, from the schema, the install's rows, every migration and the request */
 function rpos_new_shop_build(string $file, array $spec, string $repo): void
 {
     $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -98,10 +98,10 @@ function rpos_new_shop_build(string $file, array $spec, string $repo): void
     foreach (['journal_mode = WAL', 'synchronous = FULL', 'busy_timeout = 5000', 'foreign_keys = OFF', 'wal_autocheckpoint = 1000'] as $pragma) {
         $db->exec("PRAGMA $pragma");
     }
-    $db->exec((string) file_get_contents($repo . '/migrations/0001_ospos_schema.sql'));
+    $db->exec((string) file_get_contents($repo . '/migrations/0001_schema.sql'));
     $db->exec('BEGIN IMMEDIATE');
     $db->exec((string) file_get_contents($repo . '/deploy/new-shop-seed.sql'));
-    $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+    $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_schema', gmdate('Y-m-d H:i:s')]);
     $db->exec('COMMIT');
     $db->exec('PRAGMA foreign_keys = ON');
     if ($db->query('PRAGMA foreign_key_check')->fetchAll() !== []) {

@@ -1,7 +1,7 @@
 -- radiance-pos migration 0022: the suppliers' papers (owner, 2026-10-28: "dapat ba pag uploadin ko si owner ng mga
 -- receiving papers from supplier???", dialog: both a delivery's DR / invoice and the monthly statement; the owner or an
--- admin only; a receiving stays optional but flagged; #140). Additive: two new tables, IF NOT EXISTS; OSPOS never reads
--- them. A paper is what the supplier handed over, kept with its picture or PDF, so the Investigation page can say which
+-- admin only; a receiving stays optional but flagged; #140). Additive: two new tables, IF NOT EXISTS.
+-- A paper is what the supplier handed over, kept with its picture or PDF, so the Investigation page can say which
 -- delivery never reached the stock (a paper with no receiving) and which receiving no paper shows.
 --   paper_id     the paper
 --   kind         'dr' a delivery receipt or invoice (one delivery), 'statement' a supplier's statement (many DRs)
@@ -14,7 +14,7 @@
 --   total        the paper's total in centavos (0 when not typed)
 --   file*        the picture or PDF under the shop's folder (Papers_files), its name as uploaded, type and size
 --   note         the owner's own words
---   added_by / added_at  who added it and when (the shop's time); deleted 1 = removed (kept, as OSPOS keeps its rows)
+--   added_by / added_at  who added it and when (the shop's time); deleted 1 = removed (kept, as the shop's other rows are)
 CREATE TABLE IF NOT EXISTS "rpos_supplier_papers" (
     "paper_id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
     "kind" TEXT NOT NULL DEFAULT 'dr',

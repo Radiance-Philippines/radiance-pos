@@ -1,7 +1,7 @@
 <?php
 /*
- * radiance-pos's own receivings wording in Taglish (docs/i18n/pos-glossary.md of RadOSPOS: receiving, lokasyon,
- * tauhan, paglalarawan). Same keys, same order as language/en-US/rpos_receivings_lang.php.
+ * radiance-pos's own receivings wording in Taglish (the glossary's receiving, lokasyon, tauhan, paglalarawan). Same
+ * keys, same order as language/en-US/rpos_receivings_lang.php.
  */
 
 $lang["rpos_receivings_stock_in"] = "[%1 sa %2]";

@@ -1,8 +1,8 @@
 <?php
 /**
- * A report as it was when its page opened. RadOSPOS put every row of a report into its page and bootstrap-table
- * paged and sorted them in the browser, so the figures on screen stayed those of the moment the page was made. A big
- * report does not fit in a page here (a year of detailed sales of a large shop is 79,000 sales and 300,000 lines),
+ * A report as it was when its page opened: the figures on screen stay those of the moment the page was made,
+ * whatever page or sort is asked for next. A big
+ * report does not fit in one page (a year of detailed sales of a large shop is 79,000 sales and 300,000 lines),
  * so the engine's answer is kept for a while in the shop's cache folder (outside the website) and the page asks for
  * its pages and sorts from it: the same snapshot, without running the report again for each click.
  *

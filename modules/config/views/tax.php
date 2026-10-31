@@ -3,7 +3,7 @@
  * Settings > Buwis (#89, owner 2026-10-25: "from generic pos. iupdate at gaweng specific pos. para sa pilipinas. para
  * sa BIR."): the shop's BIR registration in BIR's terms, in sections (modules/config/views/sections, Sections::TABS):
  * the business with BIR, VAT and SC/PWD, the POS machine and its permit, the POS provider, books and returns, then
- * OSPOS's generic tax engine under Advanced (unchanged in behaviour). Every field says what it is and where to find it.
+ * The generic tax engine under Advanced (unchanged in behaviour). Every field says what it is and where to find it.
  * At the top: what is wrong with the setup and what to change (Checks; owner: "make sure that clients will never have
  * a penalty on BIR"), redrawn by every save.
  * Reads $c / $v (the settings), $vat (Store::vat_facts), $problems (Checks::tax), $tax_codes / $tax_categories /

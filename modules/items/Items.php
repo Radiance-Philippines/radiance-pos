@@ -11,7 +11,7 @@ require_once __DIR__ . '/Item_coverage.php';
 require_once __DIR__ . '/Vat_exempt_store.php';
 
 /**
- * Items (RadOSPOS controllers/Items.php, models/Item.php, views/items/*): the list, the item form, deleting, the
+ * Items: the list, the item form, deleting, the
  * inventory adjust dialog and the stock card. Everything needs the "items" grant (Employee::has_module_grant), every
  * write is a POST (modules/guard checks its CSRF token), stock changes only at the person's own stock locations.
  *
@@ -68,7 +68,7 @@ class Items extends Trongate
     }
 
     /**
-     * items/view/{id}: the item form (OSPOS's own address). Trongate's view() helper has this name; called with a view
+     * items/view/{id}: the item form (its address the shops know). Trongate's view() helper has this name; called with a view
      * name it still does what Trongate's does.
      */
     public function view(string $view = '', array $data = [], ?bool $return_as_str = null): ?string
@@ -149,7 +149,7 @@ class Items extends Trongate
             $events['rpos-toast']['next'] = $next;
         }
         if (($_POST['rpos_action'] ?? '') === 'new') {
-            // "New": saved, and the form stays open for the next item, keeping what OSPOS keeps (its whitelist)
+            // "New": saved, and the form stays open for the next item, keeping the fields it keeps (its whitelist)
             $this->trigger($events);
             echo $this->form(null, array_intersect_key($_POST, array_flip(['name', 'category', 'cost_price', 'unit_price', 'receiving_quantity', 'reorder_level', 'tax_names', 'tax_percents', 'attribute_links'])) + $this->posted_quantities(), []);
 
@@ -781,7 +781,7 @@ class Items extends Trongate
         ]);
     }
 
-    /** The list's #toolbar (views/items/manage.php in OSPOS): Delete, the date range, the filters, the location */
+    /** The list's #toolbar: Delete, the date range, the filters, the location */
     private function toolbar(array $get): string
     {
         $locations = $this->locations();
@@ -818,8 +818,8 @@ class Items extends Trongate
     }
 
     /**
-     * The stored picture's file name in the shop's folder: as saved, or for an old OSPOS name without an extension
-     * (formerly pic_id), the file that starts with it (Items::update_pic_filename; not written back here)
+     * The stored picture's file name in the shop's folder: as saved, or for an old name without an extension
+     * (formerly pic_id), the file that starts with it (not written back here)
      */
     private function picture_file(string $file): ?string
     {
@@ -1002,7 +1002,7 @@ class Items extends Trongate
         ]);
     }
 
-    /** ids[] (the ticked rows) as item ids, or item_ids "1:2:3" as OSPOS posted them */
+    /** ids[] (the ticked rows) as item ids, or item_ids "1:2:3" as the barcode links post them */
     private function posted_ids(array $source): array
     {
         $ids = is_array($source['ids'] ?? null) ? $source['ids'] : (is_string($source['item_ids'] ?? null) ? explode(':', $source['item_ids']) : []);
@@ -1051,7 +1051,7 @@ class Items extends Trongate
         return array_filter($_POST, static fn ($v, $k): bool => is_string($k) && str_starts_with($k, 'quantity_') && is_string($v), ARRAY_FILTER_USE_BOTH);
     }
 
-    /** OSPOS's currency_side(): the symbol after the amount for the shop's number locale */
+    /** currency_side(): the symbol after the amount for the shop's number locale */
     private function currency_after(): bool
     {
         if (!class_exists('NumberFormatter')) {
@@ -1253,7 +1253,7 @@ class Items extends Trongate
     }
 
     /**
-     * The uploaded item_image, checked as OSPOS's upload settings say (image_allowed_types, image_max_size KB,
+     * The uploaded item_image, checked as the shop's upload settings say (image_allowed_types, image_max_size KB,
      * image_max_width / _height) and moved into the shop's folder
      * @return array{0: string|null, 1: string|null} the stored file name, or the problem
      */
@@ -1297,7 +1297,7 @@ class Items extends Trongate
         return [$name, null];
     }
 
-    /** items/pic/{file} and items/pic_thumb/{file} (52 x 32, made once beside the picture, as OSPOS's pic_thumb) */
+    /** items/pic/{file} and items/pic_thumb/{file} (52 x 32, made once beside the picture) */
     private function send_picture(bool $thumb): void
     {
         $name = basename(rawurldecode(explode('?', (string) (SEGMENTS[3] ?? ''))[0]));
@@ -1352,7 +1352,7 @@ class Items extends Trongate
     // ------------------------------------------------------------------ plumbing
 
     /**
-     * Every request: the "items" grant (Secure_Controller with module_id items), and a POST for a write. Loads the
+     * Every request: the "items" grant (module_id items), and a POST for a write. Loads the
      * wording the screens use.
      */
     private function open(bool $write = false): void

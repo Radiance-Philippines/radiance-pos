@@ -1,7 +1,7 @@
 <?php
 /*
- * The Update dialog of a SUSPENDED sale (a quote, an open work order: not an invoice yet; RadOSPOS views/sales/form.php,
- * drawn as radiance-float.js leaves it: floating labels inside the fields, captions above the payment rows): Sale #
+ * The Update dialog of a SUSPENDED sale (a quote, an open work order: not an invoice yet,
+ * drawn as rpos-float.js leaves it: floating labels inside the fields, captions above the payment rows): Sale #
  * (the receipt), the date, the invoice number (invoices on; "Send Invoice" when the customer has an email and the shop
  * sends mail), a new payment while a balance is due, each payment's type and refund type (amounts read-only; a gift
  * card keeps its type), the customer and the employee (type to search), the comment. Submit saves. A completed or

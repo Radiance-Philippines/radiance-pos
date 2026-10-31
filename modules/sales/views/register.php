@@ -1,10 +1,14 @@
 <?php
 /*
- * The register (RadOSPOS views/sales/register.php, same structure and classes): drawn from the money engine's
+ * The register: drawn from the money engine's
  * page ($page) and redrawn by HTMX after every action into #rpos-register (views/register_page.php).
  * Desktop: cart 70% / sale 29%; tablet (mobile:, < 992px) cart lines as cards beside the sale; phone (< 768px)
  * everything stacked with the fixed total bar. touch: = coarse pointer or phone (44px targets, 16px inputs).
  * Above it, the BIR machine this device is (#86), or, in a shop with machines, a notice for whoever may set one.
+ * Tiles view (#188, core/RegisterView): the items as tiles to tap under "Find or scan" (the panel is kept across the
+ * redraws, hx-preserve; public/js/rpos-tiles.js loads it from sales/tiles), and the sale's lines move into the sale's
+ * column above its totals (the cards there at every width, public/css/rpos-tiles.css). Typing narrows the tiles in
+ * place of the suggestions; a scan's Enter adds the item as always.
  */
 use Radiance\Pos\Cart;
 use Radiance\Pos\Line;
@@ -13,7 +17,7 @@ use Radiance\Pos\Num;
 $touch_btn   = 'touch:tw-py-[11px]';
 $touch_input = 'touch:tw-h-[44px] touch:tw-text-base';
 $li          = 'mobile:!tw-float-none mobile:!tw-m-0';
-$form_label  = 'sm:tw-mb-0 sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right mobile:!tw-m-0 mobile:!tw-p-0';
+$form_label  = 'sm:tw-mb-0 sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right mobile:!tw-m-0 mobile:!tw-p-0';
 $cart_input  = 'tw-input tw-input-sm mobile:tw-w-full mobile:tw-min-w-0 ' . $touch_input;
 $cell_label  = 'tw-hidden mobile:tw-mb-0.5 mobile:tw-block mobile:tw-truncate mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500';
 $card_btn    = 'mobile:tw-flex mobile:tw-h-11 mobile:tw-w-11 mobile:tw-items-center mobile:tw-justify-center mobile:tw-rounded-lg mobile:tw-text-lg';
@@ -33,6 +37,7 @@ if ($selected_payment === null || !isset($payment_options[$selected_payment])) {
 }
 $tabindex = 0;
 $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n);
+$tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView::TILES;
 ?>
 <div id="rpos-register-messages">
     <?php foreach ($messages as [$kind, $text]) : ?>
@@ -57,7 +62,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
     </div>
 <?php endif; ?>
 
-<div id="register_wrapper" class="tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
+<div id="register_wrapper" class="<?php echo $tiles_view ? 'rpos-register-tiles ' : ''; ?>tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
 
     <?php // Top register controls ?>
     <form id="mode_form" class="tw-card phone:tw-mb-2 phone:tw-rounded-xl" hx-post="<?php echo rpos_url('sales/change_mode'); ?>" hx-trigger="change">
@@ -81,7 +86,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 <?php endif; ?>
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
-                    <?php // RadOSPOS: a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
+                    <?php // a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" data-rpos-dialog-width="750" id="show_suspended_sales_button"', Table_list::dialog_link(
                         rpos_url('sales/suspended'),
                         \Radiance\Lang::line('sales_suspended_sales'),
@@ -111,6 +116,14 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     <label for="item" class="<?php echo $form_label; ?>"><?php echo rpos_t('sales_find_or_scan_item_or_receipt'); ?></label>
                 </li>
                 <li class="rpos-suggest-host tw-float-left <?php echo $li; ?> mobile:tw-min-w-0 mobile:tw-flex-1">
+                    <?php if ($tiles_view) : ?>
+                        <?php // Tiles (#188): the text typed narrows the tiles (rpos-tiles.js, 300 ms after the last key); Enter adds what was typed or scanned ?>
+                        <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>"
+                               class="tw-input tw-input-sm mobile:tw-w-full <?php echo $touch_input; ?> phone:tw-h-12"
+                               autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
+                               aria-controls="rpos-tiles" data-rpos-tiles-search
+                               data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>">
+                    <?php else : ?>
                     <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>"
                            class="tw-input tw-input-sm mobile:tw-w-full <?php echo $touch_input; ?> phone:tw-h-12"
                            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
@@ -118,10 +131,11 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                            data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
                            hx-get="<?php echo rpos_url('sales/item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
+                    <?php endif; ?>
                 </li>
 <?php if (!empty($can_new_item)) : ?>
                 <li class="tw-float-right <?php echo $li; ?>">
-                    <?php // RadOSPOS: the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
+                    <?php // the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
                         \Radiance\Lang::line('sales_new_item'),
@@ -136,7 +150,16 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
         </div>
     </form>
 
-    <?php // Sale Items List (mobile: one card per line, newest first) ?>
+    <?php if ($tiles_view) : ?>
+        <?php
+        // the tiles (#188): the panel is drawn once and kept as the register redraws (hx-preserve); its host says the
+        // register's branch, and the script loads the tiles again when it changes
+        require __DIR__ . '/tiles_panel.php';
+        ?>
+    <?php endif; ?>
+
+    <?php // Sale Items List (mobile: one card per line, newest first); Tiles: in the sale's column (below) ?>
+    <?php ob_start(); ?>
     <table class="sales_table_100 mobile:tw-block mobile:tw-w-full" id="register">
         <thead class="mobile:tw-hidden">
             <tr>
@@ -166,11 +189,11 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                 $line_no = (int) $item['line'];
                 $edit_url = rpos_url('sales/edit_item/' . $line_no);
                 $fixed = (int) $item['discount_type'] === Line::FIXED;
-                // the discount as RadOSPOS shows it: fixed in currency, percent at 2 decimals
+                // the discount as shown: fixed in currency, percent at 2 decimals
                 $discount_value = $fixed ? $display->currency_no_money($item['discount']) : $display->decimals($item['discount']);
                 $number = $item['item_number'] !== null && $item['item_number'] !== '' ? $item['item_number'] : (string) $item['item_id']; // DECISIONS Q3
                 ?>
-                <tbody class="cart-line-group mobile:tw-block" id="cart_<?php echo $line_no; ?>" data-line="<?php echo $line_no; ?>"
+                <tbody class="cart-line-group mobile:tw-block" id="cart_<?php echo $line_no; ?>" data-line="<?php echo $line_no; ?>" data-item-id="<?php echo (int) $item['item_id']; ?>" data-qty="<?php echo rpos_e($item['quantity']->text()); ?>"
                        hx-post="<?php echo $edit_url; ?>" hx-trigger="change, keydown[key=='Enter'&&target.tagName=='INPUT']" hx-include="this" hx-sync="this:queue last">
                     <tr class="cart-line mobile:tw-mt-2.5 mobile:tw-grid mobile:tw-grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)_44px] mobile:tw-items-end mobile:tw-gap-x-2 mobile:tw-gap-y-1.5 mobile:tw-rounded-t-xl mobile:tw-border mobile:tw-border-b-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2 mobile:tw-pt-2.5 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left">
                         <td class="cart-del mobile:tw-col-start-4 mobile:tw-row-span-2 mobile:tw-row-start-1 mobile:tw-self-start mobile:tw-justify-self-end">
@@ -251,19 +274,19 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     <tr class="cart-line-extra mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-x-2 mobile:tw-gap-y-1 mobile:tw-rounded-b-xl mobile:tw-border mobile:tw-border-t-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2.5 mobile:tw-text-xs mobile:tw-text-slate-500 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left mobile:[&>td:first-child]:tw-hidden mobile:[&>td:last-child]:tw-hidden">
                         <td> </td>
                         <?php if ($item['allow_alt_description']) : ?>
-                            <td style="color: #2F4F4F;"><?php echo rpos_t('sales_description_abbrv'); ?></td>
+                            <td style="color: #2F4F4F;" class="cart-extra-label"><?php echo rpos_t('sales_description_abbrv'); ?></td>
                         <?php endif; ?>
-                        <td colspan="2" style="text-align: left;" class="mobile:tw-flex-auto">
+                        <td colspan="2" style="text-align: left;" class="cart-desc mobile:tw-flex-auto">
                             <?php if ($item['allow_alt_description']) : ?>
                                 <input type="text" name="description" value="<?php echo rpos_e($item['description']); ?>" class="<?php echo $cart_input; ?>" onclick="this.select();" maxlength="255" aria-label="<?php echo rpos_t('sales_description_abbrv'); ?>">
                             <?php elseif ($item['description'] !== '') : ?>
                                 <?php echo rpos_e($item['description']); ?>
                             <?php else : ?>
-                                <?php echo rpos_t('sales_no_description'); ?>
+                                <span class="rpos-no-desc"><?php echo rpos_t('sales_no_description'); ?></span>
                             <?php endif; ?>
                         </td>
-                        <td><?php echo $item['is_serialized'] ? rpos_t('sales_serial') : ''; ?></td>
-                        <td colspan="4" style="text-align: left;" class="mobile:tw-flex-auto">
+                        <td class="cart-extra-label"><?php echo $item['is_serialized'] ? rpos_t('sales_serial') : ''; ?></td>
+                        <td colspan="4" style="text-align: left;" class="cart-serial mobile:tw-flex-auto"<?php echo $item['is_serialized'] ? '' : ' data-empty'; ?>>
                             <?php if ($item['is_serialized']) : ?>
                                 <input type="text" name="serialnumber" value="<?php echo rpos_e($item['serialnumber']); ?>" class="<?php echo $cart_input; ?>" onclick="this.select();" maxlength="30" aria-label="<?php echo rpos_t('sales_serial'); ?>">
                             <?php endif; ?>
@@ -274,10 +297,12 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
             <?php endforeach; ?>
         <?php endif; ?>
     </table>
+    <?php $rpos_lines = (string) ob_get_clean(); ?>
+    <?php echo $tiles_view ? '' : $rpos_lines; ?>
 </div>
 
 <?php // Overall Sale ?>
-<div id="overall_sale" class="tw-card tablet:tw-ml-[1%] tablet:tw-w-[40%] phone:tw-mx-2 phone:tw-mt-3 phone:tw-w-auto phone:tw-float-none phone:tw-scroll-mt-2 phone:tw-py-3">
+<div id="overall_sale" class="tw-card <?php echo $tiles_view ? 'rpos-sale-tiles ' : ''; ?>tablet:tw-ml-[1%] tablet:tw-w-[40%] phone:tw-mx-2 phone:tw-mt-3 phone:tw-w-auto phone:tw-float-none phone:tw-scroll-mt-2 phone:tw-py-3">
     <div class="tw-card-body tw-py-0">
         <?php if ($customer !== null) : ?>
             <table class="sales_table_100">
@@ -362,9 +387,9 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
         <?php else : ?>
             <form id="select_customer_form" hx-post="<?php echo rpos_url('sales/select_customer'); ?>" autocomplete="off">
                 <div class="tw-clearfix" id="select_customer">
-                    <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
+                    <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
                     <div class="rpos-suggest-host">
-                        <?php // RadOSPOS: the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
+                        <?php // the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
                         <input type="text" name="customer" id="customer" value="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
                                data-rpos-hint="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customer_suggestions"
@@ -374,7 +399,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
-                        <?php // RadOSPOS: the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
+                        <?php // the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
 <?php if (!empty($can_new_customer)) : ?>
                         <?php echo str_replace('<button type="button"', '<button type="button" id="new_customer_button"', Table_list::dialog_link(
                             rpos_url('customers/view'),
@@ -397,6 +422,16 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                     </div>
                 </div>
             </form>
+        <?php endif; ?>
+
+        <?php if ($tiles_view) : ?>
+            <?php // Tiles (#188): the sale's lines beside the tiles, above its totals, newest first ?>
+            <div class="rpos-ticket" id="rpos-ticket">
+                <?php if ($cart_count > 0) : ?>
+                    <p class="rpos-ticket-caption"><?php echo rpos_t('rpos_sales_tiles_ticket'); ?></p>
+                <?php endif; ?>
+                <?php echo $rpos_lines; ?>
+            </div>
         <?php endif; ?>
 
         <table class="sales_table_100 phone:tw-scroll-mt-2" id="sale_totals">
@@ -442,7 +477,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
             </table>
 
             <?php
-            // what check_payment_type() switches to as the payment type changes (RadOSPOS register.php)
+            // what check_payment_type() switches to as the payment type changes
             $payment_state = [
                 'cash_mode' => (string) ($page['cash_mode'] ?? ''),
                 'total' => $shown['total'],
@@ -582,7 +617,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
                                 </div>
                                 <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
                                     <div class="tw-relative tw-table tw-border-separate">
-                                        <span class="tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-rounded-l-btn-sm tw-border tw-border-r-0 tw-border-solid tw-border-[color:var(--ospos-input-border)] tw-bg-slate-50 tw-px-[10px] tw-py-[5px] tw-text-center tw-align-middle tw-text-[12px] tw-font-normal tw-leading-none">#</span>
+                                        <span class="tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-rounded-l-btn-sm tw-border tw-border-r-0 tw-border-solid tw-border-[color:var(--rpos-input-border)] tw-bg-slate-50 tw-px-[10px] tw-py-[5px] tw-text-center tw-align-middle tw-text-[12px] tw-font-normal tw-leading-none">#</span>
                                         <input type="text" name="sales_invoice_number" id="sales_invoice_number" value="<?php echo rpos_e((string) ($page['invoice_number'] ?? '')); ?>" maxlength="32"
                                                class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-l-none <?php echo $touch_input; ?>"
                                                hx-post="<?php echo rpos_url('sales/set_invoice_number'); ?>" hx-trigger="input changed delay:300ms" hx-swap="none">
@@ -599,7 +634,7 @@ $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n
 
 <?php if ($cart_count > 0) : ?>
     <?php // Phone only: keeps the total in view and jumps to the payment section ?>
-    <a href="#sale_totals" class="mobile-pay-bar tw-hidden phone:tw-fixed phone:tw-inset-x-0 phone:tw-bottom-0 phone:tw-z-[1020] phone:tw-flex phone:tw-min-h-[56px] phone:tw-items-center phone:tw-justify-between phone:tw-gap-3 phone:tw-bg-slate-900 phone:tw-px-3.5 phone:tw-pb-[calc(8px_+_env(safe-area-inset-bottom,0px))] phone:tw-pt-2 phone:tw-text-white phone:tw-no-underline phone:tw-shadow-[0_-8px_24px_-8px_rgba(15,23,42,.45)] phone:tw-rounded-t-2xl phone:hover:tw-text-white phone:hover:tw-no-underline phone:focus:tw-text-white" data-scroll-to="sale_totals">
+    <a href="#sale_totals" class="mobile-pay-bar tw-hidden phone:tw-fixed phone:tw-inset-x-0 phone:tw-bottom-0 phone:tw-z-[1020] phone:tw-flex phone:tw-min-h-[56px] phone:tw-items-center phone:tw-justify-between phone:tw-gap-3 phone:tw-bg-slate-900 phone:tw-px-3.5 phone:tw-pb-[calc(8px_+_env(safe-area-inset-bottom,0px))] phone:tw-pt-2 phone:tw-text-white phone:tw-no-underline phone:tw-shadow-[0_-8px_24px_-8px_rgba(15,23,42,.45)] phone:tw-rounded-t-2xl phone:hover:tw-text-white phone:hover:tw-no-underline phone:focus:tw-text-white" data-scroll-to="<?php echo $tiles_view ? 'rpos-ticket' : 'sale_totals'; ?>">
         <span class="tw-text-[20px] tw-font-bold"><?php echo rpos_e($shown['total']); ?></span>
         <span class="tw-whitespace-nowrap tw-rounded-full tw-bg-emerald-500 tw-px-4 tw-py-[9px] tw-text-[15px] tw-font-bold"><?php echo rpos_t($cover ? 'sales_complete_sale' : 'sales_add_payment'); ?> <span class="glyphicon glyphicon-chevron-down"></span></span>
     </a>

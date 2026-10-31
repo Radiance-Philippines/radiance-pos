@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Setup at settings > Mga integration (RadOSPOS views/configs/integrations_config.php: Mailchimp). Typing a
+ * Settings > Setup at settings > Mga integration (Mailchimp). Typing a
  * key asks Mailchimp for its lists (config/check_mailchimp_api_key) and fills the list choice.
  */
 use RposConfig\Form;

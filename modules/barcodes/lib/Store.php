@@ -10,8 +10,7 @@ use Radiance\Pos\Num;
 use Radiance\Pos\Shop;
 
 /**
- * The barcode sheet's reads and its one write (RadOSPOS Item::get_multiple_info, Item::save of item_number,
- * Item_kit::get_info + Item_kits::_add_totals_to_item_kit) on the shop's file.
+ * The barcode sheet's reads and its one write (an item's item_number; a kit's info with its totals) on the shop's file.
  */
 final class Store
 {
@@ -44,7 +43,7 @@ final class Store
      * gets the number its barcode carries (Sheet::generated_number). Written in batches (Db::in_batches: one
      * transaction per 200, then a pause), each one only if the item still has none and no other item has that number
      * (Item_store::barcode_taken, deleted items too, unless the shop allows duplicate barcodes). $rows get the number
-     * either way, as RadOSPOS's sheet shows it.
+     * either way, as the sheet shows it.
      * @param list<array<string, mixed>> $rows
      * @return list<array{0: string, 1: string}> [name, number] of the items whose number was not saved (taken)
      */

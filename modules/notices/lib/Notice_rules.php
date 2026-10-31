@@ -2,7 +2,7 @@
 require_once __DIR__ . '/Notice_store.php';
 
 /**
- * The notice form's rules (RadOSPOS views/notices/form.php's jQuery validate rules and Notices::save), checked on the
+ * The notice form's rules (its jQuery validate rules and Notices::save), checked on the
  * server, as plain PHP so they are unit-tested (tests/NoticesRulesTest.php):
  * - title, category and message are required; the category is one of EMPLOYEE, MEMO, SYSTEM, UPDATE, WARNING;
  * - EMPLOYEE is no longer offered (#107: a notice to picked people is a chat message now): refused for a new notice and
@@ -10,8 +10,8 @@ require_once __DIR__ . '/Notice_store.php';
  * - EMPLOYEE: at least one employee (stock_location -2, "Target Employees"); SYSTEM: everyone (stock_location -1,
  *   the form shows "All" and does not let it change); MEMO, UPDATE, WARNING: a location is required, "All" (-1) or
  *   one of the person's own locations (the form's list).
- * Fixed on purpose: RadOSPOS checked all of it in the browser only, so a crafted post could save an unknown category
- * (MySQL then failed or stored ''), notify a person who is not an employee, or a location the author does not hold;
+ * Fixed on purpose: none of it is left to the browser, so a crafted post never saves an unknown category
+ * (the database would fail or store ''), notifies a person who is not an employee, or a location the author does not hold;
  * a title over 255 characters or a message over 65,535 bytes (the MySQL columns) is refused, never cut.
  */
 final class Notice_rules
@@ -89,7 +89,7 @@ final class Notice_rules
         ];
     }
 
-    /** A posted text field as typed (OSPOS keeps a notice as it was written); an array or a missing field is '' */
+    /** A posted text field as typed (a notice is kept as it was written); an array or a missing field is '' */
     private static function text(array $post, string $field): string
     {
         return is_string($post[$field] ?? null) ? $post[$field] : '';

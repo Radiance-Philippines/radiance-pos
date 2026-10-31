@@ -2,7 +2,7 @@
 -- "add a notice to the item when opened or a chip when this item should be vat exempted. to inform the users to turn
 -- off VAT here. everything is suggestive, but include a CTA."; #101). Medicines on the FDA's list (NIRC Sec. 109(1)(AA);
 -- RR 4-2021; RMC No. 87-2026) are suggested in Items; nothing changes unless someone presses "Make it VAT-exempt".
--- Additive: one new table, IF NOT EXISTS; OSPOS never reads it, so a copy back to OSPOS is unchanged. One row per item
+-- Additive: one new table, IF NOT EXISTS, so a copy back to MySQL is unchanged. One row per item
 -- the shop answered:
 --   item_id       the item (items.item_id); no foreign key: an item is never removed (deleting one only marks it deleted)
 --   state         'dismissed' ("Not this one": the suggestion stops) or 'exempted' (made VAT-exempt with the button)

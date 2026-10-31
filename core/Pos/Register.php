@@ -2,17 +2,16 @@
 namespace Radiance\Pos;
 
 /**
- * The sales register: what a cashier does (OSPOS controllers/Sales.php and the session half of Sale_lib) on a sale
- * that lives between requests (OSPOS keeps it in the session; here it is this object's state: the Cart, the
+ * The sales register: what a cashier does on a sale that lives between requests (this object's state: the Cart, the
  * Payments with their cash rounding flags, the customer, the register mode, the document numbers). Each public
- * action is one OSPOS request and returns the page OSPOS shows after it (a view model: amounts as Num, what the
- * page prints in 'display', the register's Complete button and amount field in 'ui'), or null when OSPOS shows
- * nothing. Totals come from Totals, taxes from Tax, the saved rows from SaveRows, numbers from Numbering.
+ * action is one request and returns the page shown after it (a view model: amounts as Num, what the page prints in
+ * 'display', the register's Complete button and amount field in 'ui'), or null when the page shows nothing. Totals come
+ * from Totals, taxes from Tax, the saved rows from SaveRows, numbers from Numbering.
  *
  * Gift cards are charged min(amount due, card value) and refused for another customer's card or an unknown one
  * (behaviour 19); reward points likewise up to the customer's points; a Cash payment adds the cash rounding
  * difference as a "Cash Adjustment" payment (behaviour 15); the change is refunded from the Cash payment, or a
- * Cash row of 0.00 is added for it (fb1918e fix 2).
+ * Cash row of 0.00 is added for it.
  *
  * A customer with a discount code (SC, PWD, NAAC, Solo Parent: DiscountBuyer) is a special-discount buyer (#85): the
  * customer panel asks for the ID number BIR names for the code, the name and the TIN (buyer()), and a sale or invoice
@@ -233,7 +232,7 @@ final class Register
                     $data['warning'] = $this->out_of_stock($kit_id, $location);
                 }
             }
-            // Sale_lib::add_item_kit(): the components share what is left of a fixed kit discount
+            // a kit's components share what is left of a fixed kit discount
             $stock_warning = null;
             $result = true;
             $component_discount = $discount;
@@ -437,7 +436,7 @@ final class Register
             $current = $this->payments->get($type)?->payment_amount ?? Num::zero();
             $card = $this->store->giftcard($number);
             $value = $card === null ? Num::zero() : Schema::num('giftcards', 'value', $card['value']);
-            // Giftcard::get_giftcard_customer(): 0 for an unknown card, so it is refused for any customer (behaviour 19)
+            // an unknown card has customer 0, so it is refused for any customer (behaviour 19)
             $card_customer = $card === null ? 0 : $card['person_id'];
             if ($card_customer !== null && (string) $card_customer !== (string) $this->get_customer()) {
                 $data['error'] = ['key' => 'giftcards_cannot_use', 'args' => [$number]];
@@ -506,7 +505,7 @@ final class Register
 
     /**
      * Sales::complete(): saves the sale (or the quote / work order / invoice) and returns the receipt; null when
-     * the sale could not be saved (OSPOS shows a blank page and keeps the cart, behaviour 2 / zero_large-0009)
+     * the sale could not be saved (the cart is kept, behaviour 2 / zero_large-0009)
      */
     public function complete(): ?array
     {
@@ -596,7 +595,7 @@ final class Register
             if ($work_order_number === null || $work_order_number === '') {
                 $work_order_number = $numbering->render($this->shop->get('work_order_format'), $customer);
             }
-            // Sale::check_work_order_number_exists() looks in invoice_number (README: never finds a duplicate)
+            // the work order number check looks in invoice_number (README: never finds a duplicate)
             if ($sale_id === -1 && $this->number_exists('invoice_number', $work_order_number)) {
                 $data['error'] = ['key' => 'sales_work_order_number_duplicate'];
 
@@ -721,7 +720,7 @@ final class Register
     }
 
     // =====================================================================================================
-    // Sale_lib: session, payments, totals
+    // the sale between requests, payments, totals
     // =====================================================================================================
 
     public function get_mode(): string
@@ -741,19 +740,19 @@ final class Register
         return $this->price_work_orders === 'true' || $this->price_work_orders === '1';
     }
 
-    /** Sale_lib::get_total() on the cart as it is now */
+    /** The sale's total on the cart as it is now */
     private function get_total(bool $include_cash_rounding = true): Num
     {
         return $this->totals->sale_total($this->cart, $this->cart_taxes()['taxes'], $this->payments->cash_mode, $include_cash_rounding);
     }
 
-    /** Sale_lib::get_amount_due() */
+    /** What is left to pay */
     private function amount_due(): Num
     {
         return $this->totals->amount_due($this->cart, $this->cart_taxes()['taxes'], $this->payments);
     }
 
-    /** Sale_lib::get_totals() */
+    /** Every total the page, the receipt and the save use */
     private function get_totals(array $taxes): array
     {
         return $this->totals->totals($this->cart, $taxes, $this->payments, $this->get_mode());
@@ -881,7 +880,7 @@ final class Register
     }
 
     /**
-     * Sale_lib::is_vat_exempt_sale(): the shop's SC/PWD setting and an SC, PWD or Solo Parent customer (NAAC keeps
+     * Whether the sale is VAT-exempt: the shop's SC/PWD setting and an SC, PWD or Solo Parent customer (NAAC keeps
      * its VAT: DiscountBuyer::VAT_EXEMPT)
      */
     private function is_vat_exempt_sale(): bool
@@ -895,7 +894,7 @@ final class Register
     }
 
     /**
-     * Sale_lib::sync_vat_exemption(): while the sale is exempt each line is priced without the VAT inside it, in
+     * While the sale is exempt each line is priced without the VAT inside it, in
      * centavos (112.00 -> 100.00), so the 20% comes off the VAT-free price; otherwise the prices come back. Only the
      * lines the sale's code covers lose their VAT (#99); the others keep their price.
      */
@@ -929,7 +928,7 @@ final class Register
         return $exempt;
     }
 
-    /** Sale_lib::clear_all() */
+    /** A fresh sale: cart, payments, customer and numbers cleared */
     private function clear_all(): void
     {
         $this->sale_id = -1;
@@ -950,7 +949,7 @@ final class Register
         $this->forget_buyer();
     }
 
-    /** Sale_lib::out_of_stock(): a warning when the cart takes more than the stock, or goes below reorder level */
+    /** A warning when the cart takes more than the stock, or goes below reorder level */
     private function out_of_stock(string $item_key, int $location): array|string
     {
         if ($item_key === '-1') {
@@ -973,7 +972,7 @@ final class Register
         return '';
     }
 
-    /** Sale::is_valid_receipt(): "POS 12", or (invoices on) an invoice number */
+    /** A receipt number typed: "POS 12", or (invoices on) an invoice number */
     private function is_valid_receipt(string &$receipt): bool
     {
         if ($receipt === '') {
@@ -995,7 +994,7 @@ final class Register
         return false;
     }
 
-    /** Item_kit::is_valid_item_kit() */
+    /** Whether the text names a kit ("KIT 12" or a kit number) */
     private function is_valid_item_kit(string $key): bool
     {
         if ($key === '' || $key === '0') {
@@ -1017,7 +1016,7 @@ final class Register
         return count($this->store->rows('sales', [$column => $number])) === 1;
     }
 
-    /** The saved lines of a sale in the receipt order (Sale::get_sale_items_ordered) */
+    /** The saved lines of a sale in the receipt order */
     private function sale_items_ordered(int $sale_id): array
     {
         $rows = $this->store->rows('sales_items', ['sale_id' => $sale_id]);
@@ -1052,7 +1051,7 @@ final class Register
         return $items;
     }
 
-    /** Sale_lib::return_entire_sale(): every line of the receipt, negative, with its customer */
+    /** A whole sale returned: every line of the receipt, negative, with its customer */
     private function return_entire_sale(string $receipt): void
     {
         $sale_id = (int) explode(' ', $receipt)[1];
@@ -1078,7 +1077,7 @@ final class Register
     }
 
     /**
-     * Sale_lib::mark_loaded_vat_exempt(): lines of a saved exempt sale (no taxes stored) are already VAT-free. A sale
+     * Lines of a saved exempt sale (no taxes stored) are already VAT-free. A sale
      * that kept how its items were rung (#99: a line its code did not cover) brings each line back as it was: covered
      * or not, VAT-free or not; a special sale that kept nothing had every line covered, so its lines stay covered
      * whatever the marks say now.
@@ -1112,7 +1111,7 @@ final class Register
         }
     }
 
-    /** Sale_lib::copy_entire_sale(): a saved sale back in the cart (resume, reprint) */
+    /** A saved sale back in the cart (resume, reprint) */
     private function copy_entire_sale(int $sale_id): void
     {
         $this->cart->lines = [];
@@ -1311,8 +1310,8 @@ final class Register
     }
 
     /**
-     * The page as a view model: the amounts OSPOS passed to the view (Num), its lines, taxes and payments, and
-     * what it prints ('display': to_currency() and friends)
+     * The page as a view model: the amounts the view shows (Num), its lines, taxes and payments, and what it prints
+     * ('display': Display::currency() and friends)
      *
      * @param array<int|string, Line> $lines
      */

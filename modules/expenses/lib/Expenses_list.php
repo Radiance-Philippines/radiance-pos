@@ -2,25 +2,24 @@
 require_once __DIR__ . '/Office_rules.php';
 
 /**
- * The expenses list (RadOSPOS Expenses::search, models/Expense.php search() / get_found_rows() /
- * get_payments_summary(), tabular_helper get_expenses_data_row / _data_last_row / _manage_payments_summary), for
+ * The expenses list (the search, the found rows, the payments summary, the data rows and the Total row), for
  * modules/table. Plain PHP (no framework, no connection), unit-tested.
  * - Rows: the expenses dated in the date range (DATE(date) between the two days, today by default), not deleted; the
  *   "Deleted" filter lists the deleted ones instead.
  * - Search: the employee's first name, last name and "first last", the date, the payment type, the amount (as MySQL
  *   writes it, "150.00") and the category name.
  * - Filters (the "[Select]" list): Cash (also an expense without a payment type), Due, Check, Credit Card, Debit
- *   Card: the payment type CONTAINS that word, as OSPOS's LIKE does (so Cash also finds GCash); ticked together they
+ *   Card: the payment type CONTAINS that word, a LIKE (so Cash also finds GCash); ticked together they
  *   must all match. The words are the LOCKED English payment labels (pos-glossary §0).
  * - The payments summary under the list: per payment type, the sum of the amounts of the date range and the filters
- *   (not the search, as OSPOS), with no "OR no payment type" for Cash.
+ *   (not the search), with no "OR no payment type" for Cash.
  * - The Total row: the page's amounts and taxes.
- * The default order is the expense id (OSPOS sent no ORDER BY; MariaDB's GROUP BY gave the id order). "Created By"
- * sorts by the name (OSPOS ordered by a column its query did not have, and the list failed).
+ * The default order is the expense id. "Created By" sorts by the name (a column the query has, so the list never
+ * fails).
  */
 final class Expenses_list
 {
-    /** The "[Select]" filters, in RadOSPOS's order (Expenses::index), with their language keys */
+    /** The "[Select]" filters, in their order, with their language keys */
     public const FILTERS = [
         'only_cash' => 'expenses_cash_filter',
         'only_due' => 'expenses_due_filter',

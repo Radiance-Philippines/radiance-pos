@@ -1,6 +1,6 @@
 <?php
 /*
- * "Item Import from CSV" (RadOSPOS views/items/form_csv_import.php): the template to download, the file to send.
+ * "Item Import from CSV": the template to download, the file to send.
  * A problem comes back here, with the lines that failed (nothing is imported then).
  */
 ?>

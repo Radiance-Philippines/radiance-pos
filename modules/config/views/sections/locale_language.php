@@ -1,8 +1,8 @@
 <?php
 /*
  * "Language" (#90; Settings > Wika at rehiyon, and the setup wizard's last step, #91): only the languages radiance-pos
- * speaks (core/Lang::SUPPORTED, one line each). The list preselects the shop's stored language (register C-057:
- * OSPOS showed English on a Taglish shop and saving switched it).
+ * speaks (core/Lang::SUPPORTED, one line each). The list preselects the shop's stored language (C-057: a Taglish
+ * shop never shows English there, so saving never switches it).
  */
 use RposConfig\Form;
 use RposConfig\Options;

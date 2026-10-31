@@ -1,6 +1,6 @@
 -- radiance-pos migration 0026: recurring expenses as due reminders (#167; owner, 2026-10-29: "can we add recurring
--- expenses???"; dialog: "Due reminders to confirm (Recommended)"). Additive: two new tables, IF NOT EXISTS; OSPOS never
--- reads them. An expense the shop pays again and again (rent, salaries, bills) is set up once; on each of its days it
+-- expenses???"; dialog: "Due reminders to confirm (Recommended)"). Additive: two new tables, IF NOT EXISTS.
+-- An expense the shop pays again and again (rent, salaries, bills) is set up once; on each of its days it
 -- shows as due on the Expenses page (and Home); someone confirms the real amount and only then is it an expense (an
 -- ordinary row of expenses), or skips it.
 --   rpos_expense_schedules

@@ -2,22 +2,22 @@
 namespace RposConfig;
 
 /**
- * Settings > Setup & Conf > System Info (RadOSPOS views/configs/system_info.php, register C-068), for a radiance-pos
+ * Settings > Setup & Conf > System Info (C-068), for a radiance-pos
  * shop: the versions, the PHP extensions radiance-pos uses, the browser / server lines, the shop's SQLite file, and
  * the shop's own folders and files checked against the permissions that fit the host. Labels only, never a full path,
  * never a setting's value.
  *
- * The permission rules (Hostinger, RadOSPOS d909607, deploy/tenant.sh, tools/snapshot.php):
+ * The permission rules (Hostinger, deploy/tenant.sh, tools/snapshot.php):
  *   uploads            755: the web server shows the logo from it (sign-in, receipts), nobody else may write
  *   uploads/item_pics  750 (755 passes): nobody else may write; radiance-pos sends the pictures itself (items/pic)
  *   logs               750: not group-writable, no access for others
  *   backups, sessions, cache   700: only the shop (nightly snapshots, sign-ins, the cache)
- *   pos.sqlite, .env   600: no access for others (as RadOSPOS's rule for import_customers.csv)
+ *   pos.sqlite, .env   600: no access for others
  * Each failure says which permission to set; a missing one says it is missing.
  */
 final class SystemInfo
 {
-    /** The extensions radiance-pos calls (RadOSPOS listed GD, BC Math, INTL, OpenSSL, MBString, Curl; radiance-pos has no bcmath call) */
+    /** The extensions radiance-pos calls (no bcmath: radiance-pos has no bcmath call) */
     public const EXTENSIONS = ['GD' => 'gd', 'INTL' => 'intl', 'OpenSSL' => 'openssl', 'MBString' => 'mbstring', 'Curl' => 'curl', 'PDO SQLite' => 'pdo_sqlite', 'Fileinfo' => 'fileinfo', 'Ctype' => 'ctype'];
 
     /** rule => [mode test, advice key] */
@@ -84,7 +84,7 @@ final class SystemInfo
     }
 
     /**
-     * RadOSPOS's checks: each place's mode (null = missing), writable / readable, the security check, and the problem
+     * The checks: each place's mode (null = missing), writable / readable, the security check, and the problem
      * (advice key, or "missing") when it fails
      * @param list<array{0: string, 1: string, 2: string, 3: string}> $places
      * @return list<array{label: string, mode: ?int, need: string, ok: bool, secure: bool, problem: ?string}>

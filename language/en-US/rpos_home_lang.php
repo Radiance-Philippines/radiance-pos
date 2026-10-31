@@ -1,8 +1,7 @@
 <?php
 /* radiance-pos's own wording for modules/home (the top bar's Profile, My Remittance and Notice board), modules/notices
- * (OSPOS's own stays in radiance_lang.php, notices_lang.php, employees_lang.php
- * and common_lang.php). The first two are RadOSPOS release's own lines, which radiance-pos's copies of
- * employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in tl-PH. */
+ * (the base lines are in radiance_lang.php, notices_lang.php, employees_lang.php and common_lang.php). The first
+ * two are lines that employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in tl-PH. */
 
 $lang["rpos_home_mismatch_error"] = "You can only change your own account.";
 $lang["rpos_home_notice_show_more"] = "Show more (%1 more)";
@@ -111,3 +110,11 @@ $lang["rpos_home_hide_title"] = "Hide this for 30 days, only for you";
 $lang["rpos_home_hidden_training"] = "Hidden for 30 days. The free training is still in Office.";
 $lang["rpos_home_hidden_refer"] = "Hidden for 30 days. Refer & earn is still in your profile (your name at the top) and in Help.";
 $lang["rpos_home_hide_failed"] = "It could not be hidden. Please try again.";
+// a person's own Sales register view, in their Profile (#188; owner: "the list / tiles is on the user profile")
+$lang["rpos_home_register_view"] = "Sales register view";
+$lang["rpos_home_register_shop"] = "Shop's default (%1)";
+$lang["rpos_home_register_list"] = "List";
+$lang["rpos_home_register_tiles"] = "Tiles";
+$lang["rpos_home_register_hint"] = "Only for you. Tiles: tap the items. List: find or scan them. The shop's default is set in Settings.";
+$lang["rpos_home_register_saved"] = "Saved. Your Sales register view: %1.";
+$lang["rpos_home_register_failed"] = "Your view couldn't be saved. Please try again.";

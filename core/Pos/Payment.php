@@ -21,8 +21,8 @@ final class Payment
     public const WITHHOLDING = 'Withholding Tax';
 
     /**
-     * OSPOS held the amount as decimal text ("0.00" read back, a bcmath sum) rather than a typed float: shown
-     * negated on the page, a zero amount then prints "-₱0.00" (ICU keeps the sign of -0.0)
+     * The amount is held as decimal text ("0.00" read back, a bcmath sum) rather than a typed float: shown negated on
+     * the page, a zero amount then prints "-₱0.00" (ICU keeps the sign of -0.0)
      */
     public bool $decimal_text = false;
 

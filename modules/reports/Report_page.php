@@ -14,8 +14,7 @@ final class Report_refusal extends RuntimeException
 
 /**
  * One report for one person: its inputs (the lists the person may choose from, the values of the URL), the
- * engine's answer, and the page RadOSPOS draws for it (views/reports/tabular.php, tabular_details.php,
- * graphical.php, filters.php): the title and dates, the inputs above the report, the table (Report_table) or the
+ * engine's answer, and the page drawn for it: the title and dates, the inputs above the report, the table (Report_table) or the
  * chart (Chartist, public/js/rpos-reports.js), the totals under it with "After tax" under Profit (17ace1a).
  * Needs a database (Db, or any object with select/row/value), the shop's settings (AppConfig) and wording (Lang).
  */
@@ -266,7 +265,7 @@ final class Report_page
             }
             echo '<!doctype html><html lang="' . rpos_e(Lang::code()) . '"><head><meta charset="utf-8"><title>' . rpos_t('module_reports') . '</title>'
                 . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '"><link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '"></head>'
-                . '<body id="ospos"><div class="tw-container"><div class="tw-alert tw-alert-danger" style="margin:24px 0">' . rpos_t('rpos_reports_too_large')
+                . '<body id="rpos"><div class="tw-container"><div class="tw-alert tw-alert-danger" style="margin:24px 0">' . rpos_t('rpos_reports_too_large')
                 . '</div><p><a href="' . rpos_e(rpos_url('reports')) . '">' . rpos_t('module_reports') . '</a></p></div></body></html>';
         });
     }
@@ -562,8 +561,8 @@ final class Report_page
             }
         })();
 
-        // a report without rows exports bootstrap-table's message row, as RadOSPOS; a detailed report's message cell was
-        // dropped there with the detail column (a row of empty cells), so it exports no row here
+        // a report without rows exports bootstrap-table's message row; a detailed report's message cell goes
+        // with the detail column (a row of empty cells), so it exports no row
         $no_rows = $rows === [] && ($this->def['view'] ?? '') !== 'details' ? Lang::line('reports_no_reports_to_display') : null;
 
         return [$titles, $lines, $no_rows];
@@ -585,7 +584,7 @@ final class Report_page
         $e = static fn (string $t): string => rpos_e($t);
         ob_start(); ?>
 <!doctype html>
-<html lang="<?= $e(Lang::code()) ?>" id="ospos">
+<html lang="<?= $e(Lang::code()) ?>" id="rpos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -631,7 +630,7 @@ final class Report_page
             $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
             $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
         }
-        // #114: the expenses have no branch (OSPOS keeps no location with an expense): said once, where a comparison would be
+        // #114: the expenses have no branch (no location is kept with an expense): said once, where a comparison would be
         $no_branch = $name === 'expenses_categories' && $this->branch_plan() !== null
             ? '<p class="rpos-rd-note">' . rpos_t('rpos_reports_chart_expenses_no_branch') . '</p>' : '';
         $html = $this->head_html($values)
@@ -768,14 +767,75 @@ final class Report_page
     private function head_html(array $values): string
     {
         // a report with the date range field shows its dates there; the line under the title stays for paper only
-        // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant"; RadOSPOS report_has_date_filter)
+        // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant")
         $paper_only = in_array('dates', Report_filters::visible($this->kind), true) ? ' radiance-print-only' : '';
 
         // the way back to the Reports page above every report's title, as the BIR forms have it (owner, 2026-10-25:
-        // "pls add back to report to all reports."; #88); not on paper
+        // "pls add back to report to all reports."; #88); not on paper. Beside the title, the report's other views (#187)
         return '<p class="rpos-report-back print_hide phone:tw-px-[15px]"><a href="' . rpos_e(rpos_url('reports')) . '"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> ' . rpos_t('module_reports') . '</a></p>'
-            . '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+            . '<div class="rpos-report-titlebar"><div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+            . $this->views_html($values) . '</div>'
             . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight' . $paper_only . '">' . rpos_e($this->subtitle($values)) . '</div>';
+    }
+
+    /**
+     * The Graph / Table / Detail toggle (#187): this report's other views this person opens (Report_catalog::views), each
+     * opening with the same dates, branch and inputs where it has them (else its own defaults: the first customer of a
+     * Detail, as a bare link opens it); this one marked as the one shown. Nothing when the report has one view.
+     */
+    public function views_html(array $values): string
+    {
+        $views = Report_catalog::views($this->report, $this->grants(), $this->own === null);
+        if (count($views) < 2 || !in_array($this->report, $views, true)) {
+            return '';
+        }
+        $icons = ['graph' => 'chart-column', 'table' => 'th', 'detail' => 'list'];
+        $html = '<nav class="rpos-rx-views print_hide" aria-label="' . rpos_t('rpos_reports_views') . '">';
+        foreach ($views as $view => $report) {
+            $face = rpos_icon($icons[$view]) . '<span>' . rpos_t('rpos_reports_view_' . $view) . '</span>';
+            $html .= $report === $this->report
+                ? '<span class="rpos-rx-view is-on" aria-current="page">' . $face . '</span>'
+                : '<a class="rpos-rx-view" href="' . rpos_e(rpos_url($this->view_path($report, $values))) . '">' . $face . '</a>';
+        }
+
+        return $html . '</nav>';
+    }
+
+    /**
+     * Another view's address with this one's inputs (#187): the dates, the branch, the kind of sale and the rest that both
+     * show (Report_filters::visible); what only the other shows takes its own default (its first customer, employee,
+     * supplier or discount, today's dates where this one has none)
+     */
+    public function view_path(string $report, array $values): string
+    {
+        $def = Report_catalog::get($report);
+        if ($def === null) {
+            return 'reports/' . $report;
+        }
+        $kind = (string) $def['kind'];
+        $fields = static function (string $kind): array {
+            $out = [];
+            foreach (Report_filters::visible($kind) as $field) {
+                array_push($out, ...($field === 'dates' ? ['start', 'end'] : [$field]));
+            }
+
+            return $out;
+        };
+        $next = (new self($report, $this->db, $this->person_id, $this->engine, $this->own))->defaults();
+        foreach (array_intersect($fields($this->kind), $fields($kind)) as $field) {
+            if (isset($values[$field])) {
+                $next[$field] = (string) $values[$field];
+            }
+        }
+
+        return Report_filters::path($report, $kind, $next);
+    }
+
+    /** @return list<string> the person's permission ids (Report_catalog::may_open) */
+    private function grants(): array
+    {
+        return array_map(static fn (array $r): string => (string) $r['permission_id'],
+            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
     }
 
     /** The page's stylesheets and scripts around its content (the dialogs' own scripts where the report edits) */
@@ -828,9 +888,9 @@ final class Report_page
     }
 
     /**
-     * The report's inputs above it (views/reports/filters.php): the date range with OSPOS's presets, then each list,
+     * The report's inputs above it: the date range with its presets, then each list,
      * holding this report's values; changing one opens the report with it (public/js/rpos-reports.js builds the URL
-     * from the layout). One stock location: no location list, as RadOSPOS.
+     * from the layout). One stock location: no location list.
      */
     private function filters_html(array $values): string
     {
@@ -872,7 +932,7 @@ final class Report_page
     }
 
     /**
-     * The date range field (modules/table's: RadOSPOS's daterangepicker with its preset ranges and two calendars); with
+     * The date range field (modules/table's: the daterangepicker with its preset ranges and two calendars); with
      * the shop reporting by date and time the ranges run from 00:00:00 to 23:59:59 and the calendars take a time
      */
     private function date_range(string $start, string $end): string

@@ -7,7 +7,7 @@ module.exports = {
         const n = String(Date.now()).slice(-3);
         await t.go('suppliers');
         await t.title(l('Bagong supplier', 'A new supplier'), l('Mga supplier · TIN, VAT, ATC', 'Suppliers · TIN, VAT, ATC'));
-        await t.say(l('Sa <b>Mga supplier</b>, pindutin ang <b>Bagong supplier</b>.', 'In <b>Suppliers</b>, press <b>New Supplier</b>.'), 'info', { side: 'left' });
+        await t.say(l('Sa <b>Mga supplier</b>, pindutin ang <b>Bagong supplier</b>.', 'In <b>Suppliers</b>, press <b>Add supplier</b>.'), 'info', { side: 'left' });
         await t.click(t.page.locator('button.modal-dlg[hx-get$="suppliers/view"]').first(), { after: 0 });
         await t.page.waitForSelector('#rpos-dialog [name="company_name"]', { timeout: 10000 });
         await t.wait(900);
@@ -22,7 +22,7 @@ module.exports = {
         await t.say(l('Ang <b>ATC</b>: ang code sa 2307 na ibinibigay nila sa iyo.', 'The <b>ATC</b>: the code on the 2307 they give you.'), 'info', { side: 'left', ms: 1700 });
         await t.point('#rpos-dialog [name="bir_atc"]', { ms: 1300 });
         await t.unbox();
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
         await t.end(l('Nakatala na ang supplier!', 'The supplier is on the list!'));
     },

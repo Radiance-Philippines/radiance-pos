@@ -1,21 +1,20 @@
 <?php
 /**
- * What the Radiance Store bridge sends (RadOSPOS controllers/Radiance_sync.php manifest() and table(); C-077): the
- * shop's tables exactly as RadOSPOS exports them from MySQL, so Store's importer (store-loco crates/http/src/ospos.rs
- * + crates/import) reads a radiance-pos shop unchanged:
- * - tables are named with OSPOS's prefix (ospos_sales: the importer only reads entries named "_table_ospos_x.csv"),
- *   whatever the shop file calls them;
+ * What the Radiance Store bridge sends (the manifest and the tables; C-077): the shop's tables exactly as a MySQL
+ * shop exports them, so Radiance Store's importer reads a radiance-pos shop unchanged:
+ * - tables go by their plain names (items, sales …), whatever prefix a MySQL shop gives them; Radiance Store's
+ *   importer takes the plain names (owner, 2026-11-01);
  * - a page is phpMyAdmin-style CSV: the header row first, every value quoted ("" inside), NULL bare, an empty string as
  *   nothing; a DECIMAL column (a scaled INTEGER in the shop file, core/schema_map.php) goes out as MySQL's DECIMAL text
  *   with the column's scale (1250 at scale 2 -> "12.50"), by integer arithmetic (core/Money::to_decimal), never a float;
  *   FLOAT columns as MySQL prints them;
- * - paging as RadOSPOS: a paged table is cut on its integer key column and a page always holds whole groups of it, so a
+ * - paging: a paged table is cut on its integer key column and a page always holds whole groups of it, so a
  *   composite key (sale_id, item_id, line) is never split; "until" (the manifest's high-water mark) makes the fetch a
  *   stable snapshot. Inside a key group the rows keep InnoDB's order (the rest of the primary key); a table read in one
  *   page keeps the order the shop's rows were copied in (MySQL's primary key order);
  * - password hashes (employees.password, hash_version) and the app_config credentials are never sent.
  * Reads only: on SQLite the connection is switched to query_only after the nonce is recorded, and every read runs in one
- * transaction (one consistent snapshot, as RadOSPOS's READ ONLY REPEATABLE READ transaction).
+ * transaction (one consistent snapshot, as a READ ONLY REPEATABLE READ transaction).
  */
 final class Sync_export
 {
@@ -23,11 +22,11 @@ final class Sync_export
     public const PAGE_MAX = 20000;
     public const SINGLE_PAGE_MAX = 50000;
 
-    /** RadOSPOS application/config/config.php; the shop's app_config application_version row wins, as in OSPOS */
-    public const OSPOS_APPLICATION_VERSION = '3.3.6';
+    /** The application version Radiance Store's importer expects; the shop's app_config application_version row wins */
+    public const STORE_APPLICATION_VERSION = '3.3.6';
 
     /**
-     * Exportable tables => the integer column a page is cut on (null = the whole table in one page), RadOSPOS's list
+     * Exportable tables => the integer column a page is cut on (null = the whole table in one page), the list Radiance Store's importer expects
      * @var array<string, string|null>
      */
     public const TABLES = [
@@ -71,8 +70,12 @@ final class Sync_export
         'tax_rates' => null,
     ];
 
-    /** Columns that never leave the server */
-    public const REDACTED_COLUMNS = ['employees' => ['password', 'hash_version']];
+    /**
+     * Columns that never leave the server: the password hashes, and radiance-pos's own column on employees (a
+     * person's Sales register view, migrations/0030, #188), so the table goes out in the shape Radiance Store's importer
+     * expects
+     */
+    public const REDACTED_COLUMNS = ['employees' => ['password', 'hash_version', 'register_view']];
 
     /** app_config rows that hold credentials */
     public const SECRET_CONFIG_KEYS = [
@@ -91,14 +94,6 @@ final class Sync_export
         $this->sqlite = $db->driver() !== 'mysql';
     }
 
-    /** The prefix tables are named with: OSPOS's (ospos_), or a MySQL shop's own DB_PREFIX */
-    public static function prefix(): string
-    {
-        $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
-
-        return $prefix !== '' ? $prefix : 'ospos_';
-    }
-
     /** From here on this connection cannot write (SQLite); called once the nonce is recorded */
     public function lock_read_only(): void
     {
@@ -109,7 +104,7 @@ final class Sync_export
 
     /**
      * What there is to fetch: each exportable table with its row count and, for a paged table, the highest value of its
-     * page column (RadOSPOS manifest(), the same keys in the same order)
+     * page column (the manifest's keys, in the order Radiance Store's importer expects)
      * @return array<string, mixed>
      */
     public function manifest(string $tenant, string $database, int $now): array
@@ -121,7 +116,7 @@ final class Sync_export
                 if (!$this->table_exists($table)) {
                     continue;
                 }
-                $entry = ['name' => self::prefix() . $table, 'key' => $key];
+                $entry = ['name' => $table, 'key' => $key];
                 if ($key !== null && in_array($key, $this->columns($table), true)) {
                     $row = $this->db->row("SELECT COUNT(*) AS n, MAX(`$key`) AS hi FROM {" . $table . '}');
                     $entry['rows'] = (int) $row['n'];
@@ -143,10 +138,10 @@ final class Sync_export
         }
 
         return [
-            'source' => 'ospos',
+            'source' => 'radiance-pos',
             'tenant' => $tenant,
             'database' => $database,
-            'application_version' => $config['application_version'] ?? self::OSPOS_APPLICATION_VERSION,
+            'application_version' => $config['application_version'] ?? self::STORE_APPLICATION_VERSION,
             'schema_version' => $schema_version,
             'company' => $config['company'] ?? null,
             'server_time' => $now,
@@ -156,7 +151,7 @@ final class Sync_export
     }
 
     /**
-     * One page of a table (RadOSPOS table()). $query is the request's query string (name, after, until, limit).
+     * One page of a table. $query is the request's query string (name, after, until, limit).
      * Refusals: ['status' => 404|413, 'error' => ...]. Otherwise ['status' => 200, 'table', 'next', 'done', 'lines'],
      * where lines yields the CSV lines (header first), each ending "\n", read inside one read transaction that ends
      * when the lines run out.
@@ -164,9 +159,7 @@ final class Sync_export
      */
     public function page(array $query): array
     {
-        $name = is_string($query['name'] ?? null) ? $query['name'] : '';
-        $prefix = self::prefix();
-        $table = strpos($name, $prefix) === 0 ? substr($name, strlen($prefix)) : $name;
+        $table = is_string($query['name'] ?? null) ? $query['name'] : '';
         if (!array_key_exists($table, self::TABLES) || !$this->table_exists($table)) {
             return ['status' => 404, 'error' => 'unknown_table'];
         }
@@ -215,7 +208,7 @@ final class Sync_export
 
         return [
             'status' => 200,
-            'table' => $prefix . $table,
+            'table' => $table,
             'next' => $next,
             'done' => $done,
             'lines' => $this->lines($table, $fields, $sql, $params),
@@ -236,7 +229,7 @@ final class Sync_export
     }
 
     /**
-     * A value as MySQL's text protocol gives it to RadOSPOS: a DECIMAL column's scaled integer back to its exact text,
+     * A value as MySQL's text protocol gives it: a DECIMAL column's scaled integer back to its exact text,
      * a FLOAT as MySQL prints it, everything else as stored
      * @param array<string, mixed>|null $column core/schema_map.php's column
      */

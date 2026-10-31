@@ -3,14 +3,14 @@
 # for every shop it copies the newest tenants/<slug>/backups/pos-*.sqlite written by deploy/snapshot-all.sh, checks the
 # copy (same size, PRAGMA integrity_check = ok), and keeps the newest --keep copies per shop here.
 #
-#   tools/pull-snapshots.sh --host user@host [--ssh "ssh -p 65002 -i KEY"] [--dest ~/ospos-snapshots/radiance-pos] [--keep 30]
+#   tools/pull-snapshots.sh --host user@host [--ssh "ssh -p 65002 -i KEY"] [--dest ~/radiance-snapshots/radiance-pos] [--keep 30]
 #
 # --ssh is the ssh command without the host (rsync -e uses it too). Nothing on the server is changed. Exit 1 if any
 # shop failed.
 set -u
 SSH="ssh"
 HOST=""
-DEST="$HOME/ospos-snapshots/radiance-pos"
+DEST="$HOME/radiance-snapshots/radiance-pos"
 KEEP=30
 REMOTE_HOME='~/radiance-pos'
 while [ $# -gt 0 ]; do

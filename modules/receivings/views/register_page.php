@@ -6,7 +6,7 @@
  * (public/js/rpos-receivings.js: suggestions, the line edits, the new item / supplier going into the receiving).
  */
 ?>
-<?php // the pickers: bootstrap-select's own CSS, as RadOSPOS bundles it (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
+<?php // the pickers: bootstrap-select's own CSS (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
@@ -17,7 +17,7 @@
 <?php // the slide-over and the toasts of modules/table, for the New Item and New Supplier forms ?>
 <?php echo $dialog_html; ?>
 
-<?php // the New Supplier / New Item forms' floating labels, as on the Suppliers page (rpos-float.js, RadOSPOS's radiance-float.js) ?>
+<?php // the New Supplier / New Item forms' floating labels, as on the Suppliers page (rpos-float.js) ?>
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <?php // no scan is lost: the scans are queued and sent in order (#47); before the register's own script ?>
 <script src="<?php echo rpos_asset('js/rpos-scan.js'); ?>" defer></script>

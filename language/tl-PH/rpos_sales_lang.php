@@ -1,7 +1,7 @@
 <?php
 /*
- * Ang sariling salita ng kahera sa radiance-pos (mga key na wala sa sales_lang.php ng RadOSPOS, o naka-English
- * dati sa resibo). Pareho ang mga key at ang ayos sa language/en-US/rpos_sales_lang.php.
+ * Ang sariling salita ng kahera sa radiance-pos (mga key na wala sa sales_lang.php, gaya ng mga nasa resibo). Pareho
+ * ang mga key at ang ayos sa language/en-US/rpos_sales_lang.php.
  */
 
 $lang["rpos_sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD/Solo Parent)";
@@ -68,3 +68,36 @@ $lang["rpos_sales_receipt_special_note"] = "[%1] = may %1 discount; ang ibang it
 // no branch to sell from (#154): refused, with who to ask and where it is set
 $lang["rpos_sales_no_branch"] = "Wala ka pang branch na pagbebentahan, kaya hindi mabubuksan ang Kahera. Hilingin sa may-ari na itakda ang branch mo: Opisina > Mga tauhan > ikaw > Mga permission > ang branch.";
 $lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";
+
+// ang Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): ang mga item bilang tile sa ilalim ng "Hanapin o i-scan"
+$lang["rpos_sales_tiles_label"] = "Mga item na pipindutin";
+$lang["rpos_sales_tiles_categories"] = "Mga kategorya";
+$lang["rpos_sales_tiles_best"] = "Pinakamabenta";
+$lang["rpos_sales_tiles_best_note"] = "Pinakamaraming nabenta sa branch na ito nitong nakaraang %1 araw.";
+$lang["rpos_sales_tiles_all"] = "Lahat ng item";
+$lang["rpos_sales_tiles_kits"] = "Mga kit";
+$lang["rpos_sales_tiles_add"] = "Idagdag ang %1";
+$lang["rpos_sales_tiles_in_stock"] = "%1 ang stock";
+$lang["rpos_sales_tiles_out"] = "Ubos na";
+$lang["rpos_sales_tiles_kit_one"] = "Kit na may 1 item";
+$lang["rpos_sales_tiles_kit_parts"] = "Kit na may %1 item";
+$lang["rpos_sales_tiles_more"] = "Ipakita pa (%1 pa)";
+$lang["rpos_sales_tiles_found"] = "%1 ang nakita para sa “%2”";
+$lang["rpos_sales_tiles_clear"] = "Burahin ang hinahanap";
+$lang["rpos_sales_tiles_no_match_title"] = "Walang tumugma sa “%1”";
+$lang["rpos_sales_tiles_no_match"] = "Tingnan ang spelling, o mag-type ng mas kaunting letra. Barcode o numero ng resibo ang tina-type? Pindutin ang Enter para idagdag.";
+$lang["rpos_sales_tiles_empty_tab_title"] = "Wala pang item dito";
+$lang["rpos_sales_tiles_empty_tab"] = "Pumili ng ibang kategorya, o i-type ang pangalan ng item sa itaas.";
+$lang["rpos_sales_tiles_none_title"] = "Wala pang item";
+$lang["rpos_sales_tiles_none"] = "Idagdag ang mga item ng shop at lalabas sila rito bilang mga tile na pipindutin.";
+$lang["rpos_sales_tiles_none_ask"] = "Hilingin sa may-ari o manager na idagdag ang mga item ng shop sa Mga item. Habang wala pa, gumagana pa rin ang pag-scan ng barcode.";
+$lang["rpos_sales_tiles_add_item"] = "Magdagdag ng item";
+$lang["rpos_sales_tiles_error_title"] = "Hindi na-load ang mga item";
+$lang["rpos_sales_tiles_error"] = "May nagka-problema habang kinukuha. Subukan ulit; pwede pa ring mag-scan o mag-type ng item sa itaas.";
+$lang["rpos_sales_tiles_offline_title"] = "Offline ka";
+$lang["rpos_sales_tiles_offline"] = "Babalik ang mga tile kapag may internet na. Tingnan ang Wi-Fi o data, saka subukan ulit.";
+$lang["rpos_sales_tiles_session_title"] = "Na-sign out ka";
+$lang["rpos_sales_tiles_session"] = "Natapos na ang sign-in mo. Mag-sign in ulit para makapagbenta.";
+$lang["rpos_sales_tiles_retry"] = "Subukan ulit";
+$lang["rpos_sales_tiles_signin"] = "Mag-sign in ulit";
+$lang["rpos_sales_tiles_ticket"] = "Mga item sa bentang ito";

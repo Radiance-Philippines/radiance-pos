@@ -16,7 +16,7 @@ module.exports = {
         await t.say(l('Punan ito, i-save bilang CSV, at piliin ang file.', 'Fill it in, save it as CSV, and choose the file.'), 'info', { side: 'left' });
         await t.page.setInputFiles('#rpos-dialog #file_path', path.join(__dirname, '../files', l('Mga customer (SAMPLE).csv', 'Customers (SAMPLE).csv')));
         await t.wait(800);
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2200 });
         await t.end(l('Nasa listahan na ang mga customer!', 'The customers are on the list!'));
     },

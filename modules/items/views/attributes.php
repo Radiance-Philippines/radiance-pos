@@ -1,8 +1,8 @@
 <?php
 /*
- * The item's attributes (RadOSPOS views/attributes/item.php): "Add Attribute" lists the definitions not on the item
+ * The item's attributes: "Add Attribute" lists the definitions not on the item
  * yet; choosing one asks the server for this block again with it added (the values typed so far go along). Each
- * field has a remove button. Text and decimal values may not contain _ or | (OSPOS joins values with them).
+ * field has a remove button. Text and decimal values may not contain _ or | (the stored values are joined with them).
  */
 ?>
 <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf rf-picker">

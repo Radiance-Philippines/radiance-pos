@@ -1,7 +1,7 @@
 -- radiance-pos migration 0013: the drawer counted by denomination when a cash count is closed (owner, 2026-10-25:
 -- "we should make the opening cash before operating.", "add in wizard setup. but we need a way to reconcile"; #94).
--- Additive: one new table, IF NOT EXISTS; OSPOS never reads it, so a copy back to OSPOS is unchanged, and cash_up
--- (what the BIR X / Z readings read) keeps OSPOS's own columns. One row per cash count closed with a count by
+-- Additive: one new table, IF NOT EXISTS, so a copy back to MySQL is unchanged, and cash_up (what the BIR X / Z
+-- readings read) keeps its own columns. One row per cash count closed with a count by
 -- denomination (Cash count > close: P1000 ... P0.25); a cash count without a row was counted as one amount (Closed
 -- Cash). No foreign key: a cash count is never removed (deleting one only marks it deleted).
 --   cashup_id     the cash count (cash_up.cashup_id)

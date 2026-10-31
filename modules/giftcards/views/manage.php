@@ -1,8 +1,8 @@
 <?php
 /*
- * The gift cards screen (RadOSPOS views/giftcards/manage.php): the New Gift Card button, the list (modules/table) with
+ * The gift cards screen: the New Gift Card button, the list (modules/table) with
  * its toolbar (Delete), the slide-over dialog the gift card form opens in. rpos-float.js puts the form's labels into
- * its fields as RadOSPOS's radiance-float.js does; rpos-office.js runs the Customer box.
+ * its fields; rpos-office.js runs the Customer box.
  */
 ?>
 <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-office.css')) ?>">

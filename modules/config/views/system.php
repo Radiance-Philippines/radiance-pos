@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Setup at settings (RadOSPOS views/configs/system_config.php): its own pills for Email, Mensahe (SMS) and
+ * Settings > Setup at settings: its own pills for Email, Mensahe (SMS) and
  * Mga integration (Mailchimp). System Info, Order and License are not part of radiance-pos yet.
  */
 ?>

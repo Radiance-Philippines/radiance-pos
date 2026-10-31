@@ -2,7 +2,7 @@
 namespace Radiance\Pos;
 
 /**
- * Invoice, quote and work order numbers from the shop's formats (OSPOS Token_lib): "%" date codes first (strftime,
+ * Invoice, quote and work order numbers from the shop's formats: "%" date codes first (strftime,
  * the sale's date), then {TOKEN} or {TOKEN:width} (zero padded):
  *   {CO}   invoices saved so far (so the first invoice is 0, behaviour 29)   {SCO}  suspended invoices
  *   {YCO}  invoices saved this year                                         {QCO}  quotes this year
@@ -16,7 +16,7 @@ final class Numbering
     {
     }
 
-    /** Token_lib::render() */
+    /** A format with its date codes and tokens filled in */
     public function render(string $format, ?array $customer = null): string
     {
         $text = str_contains($format, '%') ? self::strftime($format, $this->now) : $format;

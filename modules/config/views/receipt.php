@@ -1,8 +1,8 @@
 <?php
 /*
- * Settings > Resibo (RadOSPOS views/configs/receipt_config.php). The printer lists, margins, header / footer and silent
+ * Settings > Resibo. The printer lists, margins, header / footer and silent
  * printing need Firefox's jsPrintSetup add-on: without it they are disabled (the printers show N/A) and saving first
- * asks, as on OSPOS. A disabled field is not posted, so it keeps its value. The printers are this browser's own choice
+ * asks. A disabled field is not posted, so it keeps its value. The printers are this browser's own choice
  * (localStorage), never saved in the shop.
  */
 use RposConfig\Form;
@@ -14,7 +14,7 @@ $rpos_px = static function (string $label, string $name, int $max, string $unit,
 $rpos_behaviour = static function (string $name) use ($v): string {
     $html = '';
     foreach (Options::CHECK_BEHAVIOURS as $choice) {
-        $html .= Form::radio($name, $choice, $v($name) === $choice, 'config_' . $name . '_' . $choice) . "\n"; // RadOSPOS: the labels one per line (a space between them)
+        $html .= Form::radio($name, $choice, $v($name) === $choice, 'config_' . $name . '_' . $choice) . "\n"; // the labels one per line (a space between them)
     }
 
     return Form::row(Form::label('config_' . $name, $name), Form::col('tw-col-8', $html));

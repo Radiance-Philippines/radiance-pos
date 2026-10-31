@@ -3,8 +3,8 @@ namespace RposConfig;
 
 /**
  * Mailchimp's audience lists for an API key (Config::_mailchimp with Mailchimp_lib::getLists): GET /3.0/lists at the
- * key's data centre (the part after "-"). Fixed: the data centre must look like one ("us21"); OSPOS put whatever
- * followed the "-" into the address, so a crafted key sent the request, key included, to any host.
+ * key's data centre (the part after "-"). Fixed: the data centre must look like one ("us21"); putting whatever
+ * follows the "-" into the address would let a crafted key send the request, key included, to any host.
  */
 final class Mailchimp
 {

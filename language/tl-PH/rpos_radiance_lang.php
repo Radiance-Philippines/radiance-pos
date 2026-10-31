@@ -1,7 +1,6 @@
 <?php
 /* radiance-pos's own wording for the Radiance integrations (modules/guard, modules/templates): the subscription message
- * (C-051) and linked mode (C-076). RadOSPOS hard-codes these in English (Login.php, hooks/radiance_link.php,
- * views/partial/header.php); Q17 and Q21 make them follow the language. Same keys, same order in en-US. */
+ * (C-051) and linked mode (C-076); Q17 and Q21 make them follow the language. Same keys, same order in en-US. */
 
 $lang["rpos_radiance_unpaid"] = "Pakibayaran ang subscription para magamit ulit ang POS!";
 $lang["rpos_radiance_linked_receivings"] = "Sa Radiance Store na ginagawa ang mga receiving.";

@@ -1,6 +1,6 @@
 <?php
 /*
- * The Tax Jurisdictions tab (RadOSPOS views/taxes/tax_jurisdictions.php + partial/tax_jurisdictions.php)
+ * The Tax Jurisdictions tab
  */
 ?>
 <form action="<?= rpos_e(rpos_url('taxes/save_tax_jurisdictions')) ?>" id="tax_jurisdictions_form" method="post" accept-charset="utf-8" novalidate

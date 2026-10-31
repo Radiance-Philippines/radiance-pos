@@ -2,7 +2,7 @@
 require_once __DIR__ . '/Office_rules.php';
 
 /**
- * The expense reads and writes (RadOSPOS models/Expense.php) on the shop's file, each write one Db::transaction().
+ * The expense reads and writes on the shop's file, each write one Db::transaction().
  * Deleting marks the expenses deleted (the Deleted filter lists them; the form's Deleted box brings one back).
  */
 final class Expense_store

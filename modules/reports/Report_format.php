@@ -1,7 +1,7 @@
 <?php
 /**
- * A report figure as RadOSPOS prints it, from the engine's answer (reports/README.md): money, quantities and
- * percents come as whole numbers at their column's scale, already the figure OSPOS shows (rounded as its ICU
+ * A report figure as printed, from the engine's answer (reports/README.md): money, quantities and
+ * percents come as whole numbers at their column's scale, already the figure shown (rounded as ICU
  * formatting rounds), so this only writes them out: to_currency / to_currency_tax (the shop's symbol, thousands
  * grouped, "-₱22.50"), to_quantity_decimals (grouped), MySQL's plain text ("105.00", "12.0000"), "98.36%", a line
  * discount ("10.00%" for a percent discount, else money), dates in the shop's date (and time) format. A NULL figure
@@ -122,7 +122,7 @@ final class Report_format
     }
 
     /**
-     * A summary figure under the table (tabular.php: to_currency, except Total quantity, which RadOSPOS printed as
+     * A summary figure under the table (tabular.php: to_currency, except Total quantity, printed as
      * the model's float)
      * @param array{key: string, kind: string, scale?: int, format?: string} $column
      */

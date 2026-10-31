@@ -1,8 +1,7 @@
 <?php
 /* radiance-pos's own wording for modules/home (the top bar's Profile, My Remittance and Notice board), modules/notices
- * (OSPOS's own stays in radiance_lang.php, notices_lang.php, employees_lang.php
- * and common_lang.php). The first two are RadOSPOS release's own lines, which radiance-pos's copies of
- * employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in en-US. */
+ * (the base lines are in radiance_lang.php, notices_lang.php, employees_lang.php and common_lang.php). The first
+ * two are lines that employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in en-US. */
 
 $lang["rpos_home_mismatch_error"] = "Ang sarili mong account lang ang mapapalitan mo.";
 $lang["rpos_home_notice_show_more"] = "Ipakita pa (%1 pa)";
@@ -111,3 +110,11 @@ $lang["rpos_home_hide_title"] = "Itago ito ng 30 araw, sa iyo lang";
 $lang["rpos_home_hidden_training"] = "Itinago ng 30 araw. Nasa Opisina pa rin ang Libreng training.";
 $lang["rpos_home_hidden_refer"] = "Itinago ng 30 araw. Nasa profile mo (ang pangalan mo sa itaas) at sa Tulong pa rin ang Refer & earn.";
 $lang["rpos_home_hide_failed"] = "Hindi ito naitago. Subukan ulit.";
+// a person's own Sales register view, in their Profile (#188; owner: "the list / tiles is on the user profile")
+$lang["rpos_home_register_view"] = "Itsura ng Kahera";
+$lang["rpos_home_register_shop"] = "Default ng shop (%1)";
+$lang["rpos_home_register_list"] = "Listahan";
+$lang["rpos_home_register_tiles"] = "Mga tile";
+$lang["rpos_home_register_hint"] = "Para sa iyo lang. Mga tile: pindutin ang mga item. Listahan: hanapin o i-scan sila. Sa Mga setting itinatakda ang default ng shop.";
+$lang["rpos_home_register_saved"] = "Na-save. Itsura ng Kahera mo: %1.";
+$lang["rpos_home_register_failed"] = "Hindi na-save ang itsura mo. Subukan ulit.";

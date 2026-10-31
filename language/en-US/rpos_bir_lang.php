@@ -2,7 +2,6 @@
 /* radiance-pos's wording for the BIR forms (#74: modules/reports/bir, the supplier form's BIR fields, Configuration > Tax). BIR's own labels stay in English in the code (DECISIONS Q21). Same keys, same order in tl-PH. */
 
 // the Reports page's BIR card and the forms' titles
-$lang["rpos_bir_reports"] = "BIR";
 $lang["rpos_bir_records"] = "BIR records (not filed)";
 $lang["rpos_bir_records_help"] = "Kept for BIR to see when they ask (the PTU evaluation, an audit): never filed.";
 $lang["rpos_bir_sales_summary"] = "BIR Sales Summary Report";
@@ -49,13 +48,13 @@ $lang["rpos_bir_value"] = "Value";
 $lang["rpos_bir_amount"] = "Amount";
 $lang["rpos_bir_source"] = "Comes from";
 $lang["rpos_bir_source_pos"] = "This POS";
-$lang["rpos_bir_source_set"] = "Configuration";
-$lang["rpos_bir_source_unset"] = "Set it in Configuration";
+$lang["rpos_bir_source_set"] = "Settings";
+$lang["rpos_bir_source_unset"] = "Set it in Settings";
 $lang["rpos_bir_source_calc"] = "Calculated";
 $lang["rpos_bir_source_suggested"] = "Suggested: check it";
 $lang["rpos_bir_source_type"] = "Type it in eBIRForms";
 $lang["rpos_bir_source_hidden"] = "Needs the Receivings report permission";
-$lang["rpos_bir_open_settings"] = "Open Configuration > Tax";
+$lang["rpos_bir_open_settings"] = "Open Settings > Tax";
 $lang["rpos_bir_payee_type"] = "Individual or corporation";
 $lang["rpos_bir_payee_individual"] = "Individual";
 $lang["rpos_bir_payee_corporation"] = "Corporation (non-individual)";
@@ -101,14 +100,14 @@ $lang["rpos_bir_stat_withheld"] = "Tax withheld";
 $lang["rpos_bir_stat_items"] = "Lines";
 $lang["rpos_bir_stat_total_cost"] = "Total cost";
 // what each form says about its figures
-$lang["rpos_bir_note_settings"] = "Configuration > Tax still lacks: %s";
+$lang["rpos_bir_note_settings"] = "Settings > Tax still lacks: %s";
 $lang["rpos_bir_note_computed"] = "Worked out from the saved sales. The grand total, the reset counter and the Z-counter are counted from every sale in this shop's file, not kept by a machine, so a sale edited or deleted later changes them.";
 $lang["rpos_bir_note_not_recorded_summary"] = "Columns marked — are ones BIR asks for that radiance-pos does not record: sales written on manual invoices. BIR does not say what Sales Overrun/Overflow and Total Income are. The NAAC and Solo Parent VAT goes to Discount: Others under Adjustment on VAT, as E-1 has no column of its own for it.";
 $lang["rpos_bir_note_numbers"] = "SI/OR No. is the sale number on the receipt (POS 123). It is one series for the whole shop, not one per machine, and a voided sale keeps its own number.";
 $lang["rpos_bir_note_rounding"] = "Some days show a rounding of a centavo or so between Net Sales and the VAT breakdown: sales with quantities that are not whole numbers.";
 $lang["rpos_bir_note_book_ids"] = "The name, ID number and TIN are the ones the cashier confirmed at the sale, kept with each sale since this shop began recording them. A sale from before has no ID number (—): write it in, or keep the ID copies; its name and TIN are the customer's.";
 $lang["rpos_bir_note_customer_code"] = "A sale is in the book of the discount code it was rung with (kept with the sale). A sale from before the records is in the book of the customer's code today.";
-$lang["rpos_bir_note_vat_charged"] = "%s of these sales charged VAT (Configuration > Tax: the VAT exemption of these sales was off when they were rung). They are listed with the VAT charged and 0.00 VAT-exempt sales.";
+$lang["rpos_bir_note_vat_charged"] = "%s of these sales charged VAT (Settings > Tax: the VAT exemption of these sales was off when they were rung). They are listed with the VAT charged and 0.00 VAT-exempt sales.";
 $lang["rpos_bir_note_partial"] = "Only the items the discount covers are in the book (Items > Categories). In a sale with other items, those are ordinary sales: VATable, and a discount on them is an ordinary discount (E-1: Others).";
 $lang["rpos_bir_note_naac_vat"] = "An NAAC sale keeps its VAT (RR 13-2020: not VAT-exempt): Gross Sales/Receipts is the shelf value with its VAT, Sales Discount the discount given and Net Sales what the buyer paid. BIR numbers these columns [5], [8] and [9]; it has no [6] or [7].";
 $lang["rpos_bir_note_sp_columns"] = "BIR's Solo Parent book (Annex E-5) has no VAT columns though the sale is VAT-exempt: VAT Amount and VAT Exempt Sales are shown as in the SC book. Age of child is worked out on the day of the sale.";
@@ -119,16 +118,16 @@ $lang["rpos_bir_tape_computed"] = "Computed from the saved sales.";
 $lang["rpos_bir_print_computed"] = "Worked out by radiance-pos from the saved sales.";
 $lang["rpos_bir_note_worksheet"] = "A worksheet to copy into eBIRForms or eFPS: radiance-pos does not file the return. Lines marked Type it are not in the POS, and the calculated lines count them as 0.";
 $lang["rpos_bir_note_output_vat"] = "Item 31B is 12 percent of the VATable sales (%1\$s), as the form works it out; the receipts charged %2\$s.";
-$lang["rpos_bir_note_not_vat_shop"] = "This shop is set as Non-VAT (Configuration > Tax): it files 2551Q, not 2550Q.";
-$lang["rpos_bir_note_vat_shop"] = "This shop is set as VAT-registered (Configuration > Tax): it files 2550Q, not 2551Q.";
-$lang["rpos_bir_note_vat_rows"] = "Some sales of this quarter charged VAT. A non-VAT shop does not charge VAT: check Configuration > Tax.";
+$lang["rpos_bir_note_not_vat_shop"] = "This shop is set as Non-VAT (Settings > Tax): it files 2551Q, not 2550Q.";
+$lang["rpos_bir_note_vat_shop"] = "This shop is set as VAT-registered (Settings > Tax): it files 2550Q, not 2551Q.";
+$lang["rpos_bir_note_vat_rows"] = "Some sales of this quarter charged VAT. A non-VAT shop does not charge VAT: check Settings > Tax.";
 $lang["rpos_bir_note_eight_percent"] = "This shop is set to the 8 percent income tax: 8 percent filers do not pay the 3 percent percentage tax.";
 $lang["rpos_bir_note_percentage_base"] = "Taxable Amount is what customers owed after every discount on the receipt (SC and PWD discounts too), less returns. The rate is 1 percent from July 1, 2020 to June 30, 2023 and 3 percent otherwise.";
 $lang["rpos_bir_note_purchases_grant"] = "Purchases (items 44 and 48) need the Receivings report permission.";
 $lang["rpos_bir_note_purchases_vat"] = "Purchases come from the receivings, at cost. The cost from a VAT-registered supplier is taken as VAT-inclusive (input VAT = 12/112 of it); it is not read from the supplier's invoice, so check it against the invoices.";
 $lang["rpos_bir_note_linked"] = "This shop is linked to Radiance Store: receivings made there are not in this POS.";
 $lang["rpos_bir_note_unclassified"] = "Not classified, so left out of items 44 and 48: %1\$s of receivings (from %2\$s suppliers whose VAT registration is not set in their BIR fields, and %3\$s on %4\$s receivings without a supplier).";
-$lang["rpos_bir_note_not_twa"] = "Only a Top Withholding Agent withholds on purchases of goods and services. This shop is not marked as one (Configuration > Tax), so these 2307s are a preview.";
+$lang["rpos_bir_note_not_twa"] = "Only a Top Withholding Agent withholds on purchases of goods and services. This shop is not marked as one (Settings > Tax), so these 2307s are a preview.";
 $lang["rpos_bir_note_twa_since"] = "Receivings before %s, when the shop started withholding, are left out.";
 $lang["rpos_bir_note_2307_base"] = "The income payment is the receiving's cost, net of VAT for a VAT-registered supplier; the tax withheld is that at the rate of the supplier's tax code.";
 $lang["rpos_bir_note_2307_missing"] = "%s suppliers still need their BIR fields (TIN, individual or corporation, tax code): open them in Suppliers.";
@@ -179,8 +178,8 @@ $lang["rpos_bir_supplier_registered_name_help"] = "Empty: the company name";
 $lang["rpos_bir_supplier_registered_address"] = "Registered address";
 $lang["rpos_bir_supplier_registered_address_help"] = "Empty: the address above";
 $lang["rpos_bir_supplier_zip"] = "Registered ZIP code";
-$lang["rpos_bir_note_drawer"] = "Opening Fund, Cash In Drawer and SHORT/OVER come from the day's cash count: at the start of the shift open one in Cashups with the Opening cash (the opening fund), and close it at the end with the cash counted.";
-$lang["rpos_bir_open_cashups"] = "Open Cashups";
+$lang["rpos_bir_note_drawer"] = "Opening Fund, Cash In Drawer and SHORT/OVER come from the day's cash count: at the start of the shift open one in Cash count with the Opening cash (the opening fund), and close it at the end with the cash counted.";
+$lang["rpos_bir_open_cashups"] = "Open Cash count";
 
 // BIR machines (#86): Configuration > Tax
 $lang["rpos_bir_machines_heading"] = "BIR machines";

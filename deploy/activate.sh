@@ -2,7 +2,7 @@
 # Run ON the host after a release is unpacked into ~/radiance-pos/core/releases/<release>: point a release line at
 # it, migrate and check every shop on that line, and go back to the line's previous release if one does not answer.
 #   deploy/activate.sh <release> [current|canary] [--while-open]
-# Two lines, as RadOSPOS (C-067): core/canary (demo) gets a release first, core/current (every paying shop) after it
+# Two lines (C-067): core/canary (demo) gets a release first, core/current (every paying shop) after it
 # passed there. A shop's line is the core/<line> its folder's index.php requires (deploy/tenant.sh channel). Keeps
 # the 3 newest releases and the ones either line points at.
 set -euo pipefail

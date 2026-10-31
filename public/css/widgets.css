@@ -162,8 +162,8 @@
 	   leave an 8px gap after the search box */
 	.fixed-table-toolbar::before,
 	.fixed-table-toolbar::after,
-	#ospos .bootstrap-table .fixed-table-toolbar::before,
-	#ospos .bootstrap-table .fixed-table-toolbar::after
+	#rpos .bootstrap-table .fixed-table-toolbar::before,
+	#rpos .bootstrap-table .fixed-table-toolbar::after
 	{
 		content: none;
 	}
@@ -197,7 +197,7 @@
 	}
 
 	/*
-	 * Manage screens on a phone (table_cards.js turns on bootstrap-table's card view at 767px and below):
+	 * Manage screens on a phone (public/js/rpos-table.js turns on bootstrap-table's card view at 767px and below):
 	 * each row is a card, label above value in two columns, the row's actions in a footer strip,
 	 * the select box in the corner. Pattern: stacked label/value cards with record actions in the
 	 * card footer (Filament responsive tables, store-loco's DataTable phone cards).
@@ -229,13 +229,13 @@
 		padding: 14px 14px 12px;
 		border: 1px solid rgb(0 0 0 / .1);
 		border-radius: 12px;
-		background: var(--ospos-bg, #fff);
+		background: var(--rpos-bg, #fff);
 		box-shadow: 0 1px 2px rgb(0 0 0 / .06);
 	}
 
 	.has-card-view tr.selected .card-views
 	{
-		border-color: var(--ospos-info, #5bc0de);
+		border-color: var(--rpos-info, #5bc0de);
 		box-shadow: 0 0 0 2px rgb(91 192 222 / .35);
 	}
 
@@ -254,7 +254,7 @@
 		display: none !important;
 	}
 
-	/* the record's name (table_cards.js marks it) leads the card, full width */
+	/* the record's name (public/js/rpos-table.js marks it) leads the card, full width */
 	.has-card-view .card-view.card-view-headline
 	{
 		flex-basis: 100%;
@@ -275,7 +275,7 @@
 		font-weight: 600 !important;
 		letter-spacing: .04em;
 		text-transform: uppercase;
-		color: var(--ospos-muted, #888);
+		color: var(--rpos-muted, #888);
 	}
 
 	.has-card-view .card-view .card-view-value
@@ -284,7 +284,7 @@
 		overflow-wrap: anywhere;
 		font-size: 15px;
 		line-height: 1.35;
-		color: var(--ospos-text, #222);
+		color: var(--rpos-text, #222);
 	}
 
 	/* the select box sits in the top-right corner of the card */
@@ -365,7 +365,7 @@
 	 * across and down and the same 8px edges as the date range, the filters and the search row under them.
 	 * An odd one out takes the whole row, every button is one line and 44px, nothing wraps.
 	 */
-	#ospos #title_bar
+	#rpos #title_bar
 	{
 		display: flex;
 		flex-direction: row-reverse;
@@ -490,32 +490,32 @@
  */
 @media screen and (max-width: 767px), screen and (pointer: coarse)
 {
-	#ospos .tw-btn,
-	#ospos .btn,
-	#ospos .bootstrap-select > .dropdown-toggle,
-	#ospos input.tw-input:not([type=checkbox]):not([type=radio]),
-	#ospos input.form-control,
-	#ospos select.tw-input,
-	#ospos select.form-control
+	#rpos .tw-btn,
+	#rpos .btn,
+	#rpos .bootstrap-select > .dropdown-toggle,
+	#rpos input.tw-input:not([type=checkbox]):not([type=radio]),
+	#rpos input.form-control,
+	#rpos select.tw-input,
+	#rpos select.form-control
 	{
 		min-height: 44px;
 	}
 
-	#ospos .bootstrap-select > .dropdown-toggle
+	#rpos .bootstrap-select > .dropdown-toggle
 	{
 		display: flex;
 		align-items: center;
 	}
 
-	#ospos .bootstrap-select > .dropdown-toggle .filter-option
+	#rpos .bootstrap-select > .dropdown-toggle .filter-option
 	{
 		position: static;
 		display: flex;
 		align-items: center;
 	}
 
-	#ospos .tw-btn:not(.tw-btn-block):not(.tw-block),
-	#ospos .btn:not(.btn-block)
+	#rpos .tw-btn:not(.tw-btn-block):not(.tw-block),
+	#rpos .btn:not(.btn-block)
 	{
 		display: inline-flex;
 		align-items: center;

@@ -2,17 +2,14 @@
 use Radiance\Pos\Num;
 
 /**
- * The rules of RadOSPOS's Item Kits screen (controllers/Item_kits.php, models/Item_kit.php, Item_kit_items.php,
- * views/item_kits/*), as plain PHP (no framework, no connection) so they are unit-tested: what the kit form saves, what
+ * The rules of the Item Kits screen, as plain PHP (no framework, no connection) so they are unit-tested: what the kit form saves, what
  * it refuses, the list's wholesale and retail totals (Item_kits::_add_totals_to_item_kit). Amounts are whole numbers:
  * the discount in centavos, quantities in thousandths (core/schema_map.php).
  *
- * Fixed on purpose (DECISIONS.md "fixed outright"): every check runs on the server. OSPOS checked only the name and
- * the kit number in the browser and posted the rest to MySQL as typed, so a blank or non-number discount, quantity
- * or sequence failed the save ("Item Kit add or update failed"), and extra decimals were rounded by MySQL; here each
- * is named, and more decimals than the column holds are refused, never rounded. The kit number is also checked on
- * the server. A Kit Item cleared on the form saves the kit with none (OSPOS posted '' and MySQL refused it, so a kit
- * item could never be removed). Components must be standard or amount-entry items that are not deleted (what the
+ * Fixed on purpose (DECISIONS.md "fixed outright"): every check runs on the server: a blank or non-number discount,
+ * quantity or sequence is named, never a bare "Item Kit add or update failed", and more decimals than the column
+ * holds are refused, never rounded. The kit number is also checked on the server. A Kit Item cleared on the form
+ * saves the kit with none, so a kit item can be removed. Components must be standard or amount-entry items that are not deleted (what the
  * form offers), and the Kit Item a kit-type item; an item a kit already holds stays allowed.
  */
 final class Item_kit_rules
@@ -164,7 +161,7 @@ final class Item_kit_rules
 
     /**
      * A stored amount as the form shows it (to_quantity_decimals): the shop's decimals, but never fewer than the value
-     * has (OSPOS showed a quantity of 1.5 as "2" with no quantity decimals, so saving the form changed the kit)
+     * has (a quantity of 1.5 never shows as "2" with no quantity decimals, so saving the form never changes the kit)
      */
     public static function input_amount(int $value, int $scale, int $decimals): string
     {
@@ -177,7 +174,7 @@ final class Item_kit_rules
     }
 
     /**
-     * Item_kits::_add_totals_to_item_kit(), with OSPOS's own arithmetic (PHP floats at 14 digits, bcmath at the shop's
+     * Item_kits::_add_totals_to_item_kit(), with the proven arithmetic (PHP floats at 14 digits, bcmath at the shop's
      * working scale, round() half up): the wholesale total is every component's cost x quantity; the retail total is
      * the kit item's own price plus the components the price option counts (all of them; or, with "Kit and Stock",
      * the stocked ones), less the kit discount.

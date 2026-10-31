@@ -1,6 +1,6 @@
 <?php
 /*
- * The tax jurisdiction rows (RadOSPOS partial/tax_jurisdictions.php): "Tax Jurisdiction n", name, tax group, tax type,
+ * The tax jurisdiction rows: "Tax Jurisdiction n", name, tax group, tax type,
  * reporting authority, group sequence, cascade sequence, + and −, the id
  * @var list<array{id: int|null, jurisdiction_name: string, tax_group: string, type_text: string, reporting_authority: string, sequence_text: string, cascade_text: string}> $rows
  * @var array<string, string> $tax_types

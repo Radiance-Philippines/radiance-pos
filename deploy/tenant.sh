@@ -3,7 +3,7 @@
 #
 #   deploy/tenant.sh new <site public_html>/<slug> [uploads folder]
 #       needs ~/radiance-pos/tenants/<slug>/.env first (README: One code, many shops);
-#       the optional uploads folder is the shop's OSPOS uploads (logo, item pictures), linked, not copied
+#       the optional uploads folder is the shop's own uploads (logo, item pictures), linked, not copied
 #   deploy/tenant.sh channel <site public_html>/<slug> <current|canary>
 #       which release line the shop runs (C-067: demo on canary gets a release first; deploy/activate.sh <rel> <line>)
 #   deploy/tenant.sh list        every shop folder and its release line

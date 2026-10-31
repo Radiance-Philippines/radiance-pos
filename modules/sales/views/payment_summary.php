@@ -1,6 +1,6 @@
 <?php
 /*
- * The payments summary under Daily Sales (tabular_helper get_sales_manage_payments_summary): each payment type's
+ * The payments summary under Daily Sales: each payment type's
  * amount (paid less refunds), gift cards as one, then the total; a plain row of figures as under the reports
  * (owner, 2026-10-21). Shown while the list has rows (Sales::takings_summary). Replaced (out of band) with every
  * list request.

@@ -1,8 +1,8 @@
 <?php
 /*
- * One page of the notice board's cards (RadOSPOS views/home/notice_cards.php: Home::notice draws the first page,
- * Home::notice_list the search, the category filter and "Show more"), newest first, the same markup and classes.
- * Titles and messages print as safe HTML (Notice_html, RadOSPOS radiance_html_helper: C-112), line breaks kept.
+ * One page of the notice board's cards (Home::notice draws the first page, Home::notice_list the search, the
+ * category filter and "Show more"), newest first.
+ * Titles and messages print as safe HTML (Notice_html: C-112), line breaks kept.
  * A receiving notice not yet acknowledged has an Acknowledge button (notices/acknowledged: the receiving comes from
  * the notice's own title on the server). "Show more" replaces itself with the next page and its own button.
  * Inventory, SRP and receiving notices are cards with the item as it is now (notice_entries.php, #61); every card
@@ -34,7 +34,7 @@ $rpos_badges = [
         <div class="tw-card-header" style="display: flex; justify-content: space-between; align-items: center;">
             <h2 class="tw-card-title" style="flex-grow: 1;">
                 <?php if (($rpos_recv = $rpos_notice['rpos_receiving'] ?? null) !== null) : ?>
-                <?php /* OSPOS's link may point at an OSPOS that is gone: this shop's own receipt (#61) */ ?>
+                <?php /* the stored link may point at an address that is gone: this shop's own receipt (#61) */ ?>
                 <b><?php if (!empty($notice_can['receivings'])) : ?><a href="<?= rpos_e(rpos_url('receivings/receipt/' . $rpos_recv['receiving_id'])) ?>" target="_blank" rel="noopener noreferrer" data-receiving-id="<?= (int) $rpos_recv['receiving_id'] ?>"><?= rpos_e($rpos_recv['text']) ?></a><?php else : ?><?= rpos_e($rpos_recv['text']) ?><?php endif; ?></b>
                 <?php else : ?>
                 <b><?= Notice_html::html((string) $rpos_notice['title']) ?></b>

@@ -14,7 +14,7 @@ require_once __DIR__ . '/lib/Home_checklist.php';
 require_once __DIR__ . '/lib/Home_cards.php';
 
 /**
- * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
+ * The home page and the top bar's dialogs:
  *
  *   GET  home                       the home page: "Today" (owner, 2026-10-24: My sales today, notices, low stock,
  *                                   expiring soon, Radiance news), and on phones first a tile for every module the
@@ -24,20 +24,21 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
  *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
+ *   POST home/register_view         the signed-in person's own Sales register view (view=list|tiles|'' the shop's
+ *                                   default, #188, core/RegisterView); answers Profile's switch drawn again
  *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
  *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
  *   GET  home/remittance            My Remittance: the person's own figures for today
  *   GET  home/checklist             Sinag's setup list (#158), the card in the "For you" band, asked for after the page shows
  *   POST home/hide                  put a promo of the "For you" band away for a while, for this person (card=<name>, #179)
  *
- * Every signed-in employee may use them (RadOSPOS: Home has no module of its own to grant), and only for themselves
- * (C-102): a person id in the address that is not the signed-in one (RadOSPOS's home/notice/5) gets
+ * Every signed-in employee may use them (Home has no module of its own to grant), and only for themselves
+ * (C-102): a person id in the address that is not the signed-in one (home/notice/5) gets
  * employees_mismatch_error, and nothing reads a person from the request. Writes are POSTs (modules/guard has already
  * checked their CSRF token) in one Db::transaction().
  *
- * Fixed on purpose (security), as RadOSPOS release did on 2026-10-22 (8281262): the password change works on the
- * signed-in account only (RadOSPOS checked the password of the POSTED username, then changed the account in the
- * URL) and its rules are checked on the server (the 8-character minimum was checked in the browser only); a
+ * On purpose (security, since 2026-10-22): the password change works on the signed-in account only (never the
+ * password of a POSTED username checked, then the account in the URL changed) and its rules are checked on the server (the 8-character minimum was checked in the browser only); a
  * password over 72 bytes is refused (bcrypt would cut it).
  */
 class Home extends Trongate
@@ -227,7 +228,7 @@ class Home extends Trongate
 
     // ------------------------------------------------------------------ Profile
 
-    /** GET: the Profile dialog (RadOSPOS change_password: views/home/form_change_password.php) */
+    /** GET: the Profile dialog */
     public function profile(): void
     {
         $this->open();
@@ -258,8 +259,60 @@ class Home extends Trongate
 
             return;
         }
-        // RadOSPOS reloads the page (window.location.reload()) so every word follows the new language
+        // the page reloads so every word follows the new language
         header('HX-Refresh: true');
+    }
+
+    /**
+     * POST: the signed-in person's own Sales register view (#188; owner: "the list / tiles is on the user profile"): List,
+     * Tiles, or '' (follow the shop's default, Configuration > General). Only for a person who may sell. Answers the
+     * switch drawn again with a toast; on the register itself the page then opens again in that view (rpos-tiles.js).
+     */
+    public function register_view(): void
+    {
+        $this->open(true);
+        $choice = \Radiance\RegisterView::person_choice($_POST['view'] ?? null);
+        $saved = false;
+        if ($choice !== null && $this->register_view_shown()) {
+            try {
+                $this->db()->transaction(fn (Db $db): int => $db->update('employees', [\Radiance\RegisterView::COLUMN => $choice], 'person_id = :id AND deleted = 0', ['id' => $this->person_id]));
+                $saved = true;
+            } catch (Throwable $e) {
+                error_log('radiance-pos home/register_view: ' . $e->getMessage());
+            }
+        }
+        if (!$saved) {
+            http_response_code($choice === null ? 422 : 403);
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_home_register_failed')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $data = $this->register_view_data();
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_home_register_saved', $data['labels'][$choice])],
+            'rpos-register-view' => ['view' => \Radiance\RegisterView::resolve($choice, $data['shop'])],
+        ]);
+        echo $this->render('profile_register', $data);
+    }
+
+    /** Whether Profile offers the register view: a person who may sell, on a shop file that keeps it (SQLite) */
+    private function register_view_shown(): bool
+    {
+        return $this->db()->driver() === 'sqlite' && \Radiance\Grants::has_module($this->db(), $this->person_id, 'sales');
+    }
+
+    /** What Profile's register view switch shows: the person's own choice, the shop's default, the choices' names */
+    private function register_view_data(): array
+    {
+        $shop = \Radiance\RegisterView::shop_default(\Radiance\AppConfig::get(\Radiance\RegisterView::SHOP_KEY));
+        $names = [\Radiance\RegisterView::LIST => \Radiance\Lang::line('rpos_home_register_list'), \Radiance\RegisterView::TILES => \Radiance\Lang::line('rpos_home_register_tiles')];
+
+        return [
+            'own' => \Radiance\RegisterView::stored($this->db(), $this->person_id),
+            'shop' => $shop,
+            'labels' => [\Radiance\RegisterView::SHOP => \Radiance\Lang::line('rpos_home_register_shop', $names[$shop])] + $names,
+        ];
     }
 
     /** POST: change the signed-in person's own password (Home::save) */
@@ -325,6 +378,8 @@ class Home extends Trongate
             // Refer & earn (#171): the Referrer badge, and the way to the page for a person of the shop's
             'referrer' => \Radiance\Referrals::level_of($this->person_id),
             'refer' => Refer::may($this->db(), $this->person_id),
+            // the Sales register's view, only for whoever may sell (#188)
+            'register_view' => $this->register_view_shown() ? $this->register_view_data() : null,
         ]);
     }
 

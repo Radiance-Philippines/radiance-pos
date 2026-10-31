@@ -2,7 +2,6 @@
 /* radiance-pos's wording for the BIR forms (#74: modules/reports/bir, the supplier form's BIR fields, Configuration > Tax). BIR's own labels stay in English in the code (DECISIONS Q21). Same keys, same order in en-US. */
 
 // the Reports page's BIR card and the forms' titles
-$lang["rpos_bir_reports"] = "BIR";
 $lang["rpos_bir_records"] = "Mga record para sa BIR (hindi ini-file)";
 $lang["rpos_bir_records_help"] = "Itinatago para makita ng BIR kapag hiningi (sa PTU evaluation o audit). Hindi ito ini-file.";
 $lang["rpos_bir_sales_summary"] = "BIR Sales Summary Report";

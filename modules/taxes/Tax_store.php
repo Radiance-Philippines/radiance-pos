@@ -1,16 +1,15 @@
 <?php
 /**
- * The Taxes screen's reads and writes (RadOSPOS models/Tax.php, Tax_code.php, Tax_category.php,
- * Tax_jurisdiction.php) on the shop's file. Each save is one Db::transaction() (the write lock first): all of a tab
+ * The Taxes screen's reads and writes on the shop's file. Each save is one Db::transaction() (the write lock first): all of a tab
  * is saved, or none of it.
  *
  * Fixed on purpose (data integrity, DECISIONS.md "fixed outright"):
  * - a tax code row is saved by its id, so renaming a code keeps its tax rates, its customers and the shop's default
- *   (Tax_code::save_tax_codes keyed the rows by the code's text: a renamed code was soft-deleted and a new id
+ *   (never by the code's text: a renamed code is never soft-deleted with a new id
  *   inserted, leaving the rates on a hidden code whose rate form could then no longer be saved). A NEW row whose code
- *   is a removed code's brings that code back, as OSPOS did;
- * - a tax code, category or jurisdiction that is in use is not removed (OSPOS soft-deleted it: the item, customer and
- *   rate forms then lost it from their lists, and the next save of such an item dropped its tax category, so its VAT):
+ *   is a removed code's brings that code back;
+ * - a tax code, category or jurisdiction that is in use is not removed (soft-deleted, the item, customer and
+ *   rate forms would lose it from their lists, and the next save of such an item would drop its tax category, so its VAT):
  *   a code used by a tax rate, a customer or the default tax code; a category used by a tax rate, an item or the
  *   default tax category; a jurisdiction used by a tax rate or the default tax jurisdiction;
  * - a second tax rate for the same code, category and jurisdiction is refused (both were charged).
@@ -237,7 +236,7 @@ final class Tax_store
         });
     }
 
-    /** Tax::delete_list: the rates are deleted (rows, as OSPOS) */
+    /** Tax::delete_list: the rates are deleted (rows) */
     public function delete_rates(array $ids): int
     {
         $ids = array_values(array_filter(array_map('intval', $ids), static fn (int $id): bool => $id > 0));

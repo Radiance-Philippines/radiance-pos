@@ -5,7 +5,7 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('config/tab/general');
-        await t.title(l('Backup ng shop', "A backup of the shop"), l('Opisina · Mga setting · Pangkalahatan', 'Office · Configuration · General'));
+        await t.title(l('Backup ng shop', "A backup of the shop"), l('Opisina · Mga setting · Pangkalahatan', 'Office · Settings · General'));
         await t.say(l('Kusang nagba-backup ang Radiance gabi-gabi. Gusto mo ng sariling kopya? Nasa tab na <b>Pangkalahatan</b>.', 'Radiance backs up every night by itself. Want a copy of your own? It is on the <b>General</b> tab.'), 'info', { side: 'right', ms: 2200 });
         await t.page.locator('#backup_db').scrollIntoViewIfNeeded().catch(() => {});
         await t.wait(600);

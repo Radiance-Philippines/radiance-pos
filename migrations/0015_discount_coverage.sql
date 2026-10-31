@@ -4,13 +4,12 @@
 -- supplies), RA 10754 / RR 5-2017 (PWD at a drugstore: medicines), RA 10699 / RR 13-2020 (NAAC: medicines, vaccines,
 -- prescribed vitamins; VAT kept), RA 11861 / RR 1-2023 (Solo Parent: the child's milk, supplements, diapers, prescribed
 -- medicines and vaccines). A shop marks a whole category, and an item may differ from its category.
--- Additive: new tables only, IF NOT EXISTS; nothing in the OSPOS tables changes, OSPOS never reads these, and
--- tools/export-ospos.php leaves them out (it copies only core/schema_map.php's tables), so a copy back to OSPOS is
--- unchanged. Nothing is written here: with no row every category and every item stays covered by every code, which is
+-- Additive: new tables only, IF NOT EXISTS; nothing in 0001's tables changes, and tools/export-mysql.php leaves
+-- them out (it copies only core/schema_map.php's tables), so a copy back to MySQL is unchanged. Nothing is written here: with no row every category and every item stays covered by every code, which is
 -- how every sale was rung before #99, so no shop's money changes until a manager unmarks something (Items > Categories,
 -- the item form). core/Pos/Coverage says how a mark is read.
 
--- A category's mark per code (no row: covered). The category is the items' own text (items.category, OSPOS's free text),
+-- A category's mark per code (no row: covered). The category is the items' own text (items.category, free text),
 -- without trailing spaces; compared without case, as the items' column is.
 CREATE TABLE IF NOT EXISTS "rpos_category_coverage" (
     "category" TEXT COLLATE NOCASE NOT NULL,

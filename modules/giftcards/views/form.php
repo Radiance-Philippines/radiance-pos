@@ -1,8 +1,8 @@
 <?php
 /*
- * The gift card form (RadOSPOS views/giftcards/form.php): Customer (type to search the customers), Gift Card Number
+ * The gift card form: Customer (type to search the customers), Gift Card Number
  * (required with series numbering; with random numbering a blank number on a new card is made on save), Value. The
- * same markup and classes; rpos-float.js floats the labels as radiance-float.js does. Posted with HTMX into the
+ * rpos-float.js floats the labels. Posted with HTMX into the
  * dialog; a problem comes back as this form again, with the messages in #error_message_box and the fields marked
  * .has-error.
  * @var int|null $giftcard_id

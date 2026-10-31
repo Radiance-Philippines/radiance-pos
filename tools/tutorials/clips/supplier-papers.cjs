@@ -6,8 +6,8 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('receivings');
-        await t.title(l('Mga papel ng supplier', 'Supplier papers'), l('Receiving · ang DR, binasa ng POS', 'Receivings · the DR, read by the POS'));
-        await t.say(l('Itago ang bawat DR ng supplier sa POS. Sa <b>Receiving</b>, pindutin ang <b>Mga papel ng supplier</b>.', 'Keep every supplier DR in the POS. In <b>Receivings</b>, press <b>Supplier papers</b>.'), 'info', { side: 'left', ms: 1800 });
+        await t.title(l('Mga papel ng supplier', 'Supplier papers'), l('Receiving · ang DR, binasa ng POS', 'Receiving · the DR, read by the POS'));
+        await t.say(l('Itago ang bawat DR ng supplier sa POS. Sa <b>Receiving</b>, pindutin ang <b>Mga papel ng supplier</b>.', 'Keep every supplier DR in the POS. In <b>Receiving</b>, press <b>Supplier papers</b>.'), 'info', { side: 'left', ms: 1800 });
         await t.click('#rpos-supplier-papers', { after: 0 });
         await t.page.waitForURL(/supplier_papers/, { timeout: 15000 });
         await t.wait(900);

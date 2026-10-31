@@ -18,8 +18,7 @@ use Radiance\Pos\Shop;
 use Radiance\Pos\SqliteStore;
 
 /**
- * Receivings (stock in; RadOSPOS controllers/Receivings.php, libraries/Receiving_lib.php, models/Receiving.php,
- * views/receivings/receiving.php, receipt.php, form.php): the money engine (core/Pos Receiving) behind RadOSPOS's
+ * Receivings (stock in): the money engine (core/Pos Receiving) behind the
  * receiving screen, on the shop's SQLite file (SqliteStore).
  *
  *   GET  receivings                        the receiving screen (Receive / Return / Requisition between locations)
@@ -40,7 +39,7 @@ use Radiance\Pos\SqliteStore;
  *
  * The receiving lives in $_SESSION between requests (Receivings_state, as text). Cost and SRP come from the engine:
  * a posted price is used only with receivings_change_price and the items module, outside a requisition (C-017; the
- * server checks it, C-111). Nothing is cut to fit: a text longer than its OSPOS column is refused.
+ * server checks it, C-111). Nothing is cut to fit: a text longer than its column is refused.
  */
 class Receivings extends Trongate
 {
@@ -143,7 +142,7 @@ class Receivings extends Trongate
     /**
      * Receivings::change_mode(): the mode when the source and destination sent are the current ones (the reference is
      * cleared), else the source and destination. Only what the screen offers is taken: a mode in the list, a source
-     * and a destination among the person's locations (RadOSPOS took any mode and any destination).
+     * and a destination among the person's locations (never any mode or any destination).
      */
     public function change_mode(): void
     {
@@ -176,8 +175,8 @@ class Receivings extends Trongate
 
     /**
      * Receivings::edit_item(): what the line's form sends. What the screen did not offer to change is what the line
-     * already has: cost and SRP without the grants or in a requisition (RadOSPOS posted them hidden and, before
-     * 70173f3, saved what was posted), the description unless the item allows another, the serial number and the
+     * already has: cost and SRP without the grants or in a requisition (never what a hidden field
+     * posts), the description unless the item allows another, the serial number and the
      * expiry date unless the item is serialized, a pack that is not one of the line's choices.
      */
     public function edit_item(): void
@@ -377,7 +376,7 @@ class Receivings extends Trongate
     }
 
     // =========================================================================================================
-    // The Edit dialog (RadOSPOS views/receivings/form.php, opened from Detailed Receivings; here also from the
+    // The Edit dialog (opened from Detailed Receivings and from the
     // receipt): reports_receivings
     // =========================================================================================================
 
@@ -483,7 +482,7 @@ class Receivings extends Trongate
     // =========================================================================================================
 
     /**
-     * Opens the shop: the receivings grant (Secure_Controller('receivings')), a receivings location, the engine on the
+     * Opens the shop: the receivings grant, a receivings location, the engine on the
      * shop's file and the receiving from the session. $state false: a read-only request that never saves it.
      */
     private function open(bool $state = true): void
@@ -520,7 +519,7 @@ class Receivings extends Trongate
         }
     }
 
-    /** The Edit dialog needs reports_receivings (Detailed Receivings opens it; RadOSPOS let anyone with Receivings change or delete any receiving) */
+    /** The Edit dialog needs reports_receivings (Detailed Receivings opens it; never anyone with Receivings changing or deleting any receiving) */
     private function open_editor(): void
     {
         $this->open(false);
@@ -550,7 +549,7 @@ class Receivings extends Trongate
         $this->respond($page);
     }
 
-    /** An action OSPOS answers with nothing (comment, reference, print after sale) */
+    /** An action answered with nothing (comment, reference, print after sale) */
     private function quiet(callable $action): void
     {
         $this->require_post();
@@ -565,7 +564,7 @@ class Receivings extends Trongate
      * the notices, all in one transaction (BEGIN IMMEDIATE: the write lock first). The screen must be the one the
      * person finished from (a line edit sent at the same moment draws it again instead); what the finish form sends
      * (comment, reference, payment, amount tendered) is taken as sent. A failed save keeps the receiving on screen
-     * with the message (as RadOSPOS's error page, which left the cart in place).
+     * with the message (the cart stays in place).
      */
     private function finish(bool $requisition): void
     {
@@ -585,7 +584,7 @@ class Receivings extends Trongate
             $this->receiving->reference = $this->post('recv_reference');
         }
         if ($this->receiving->reference === '') {
-            // no reference typed: none (RadOSPOS saved NULL unless the box had been typed in and emptied again)
+            // no reference typed: none (NULL, also when the box was typed in and emptied again)
             $this->receiving->reference = null;
         }
         if (array_key_exists('recv_print_after_sale', $_POST)) {
@@ -1123,7 +1122,7 @@ class Receivings extends Trongate
         return array_values(array_unique($out, SORT_REGULAR));
     }
 
-    /** A column's value as OSPOS's query returned it (decimals as MySQL prints them) */
+    /** A column's value as the list's query returns it (decimals as MySQL prints them) */
     private function plain(string $table, string $column, mixed $value): string
     {
         return (string) (Schema::text($table, $column, $value) ?? '');

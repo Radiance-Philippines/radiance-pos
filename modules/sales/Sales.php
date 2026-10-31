@@ -8,6 +8,7 @@ require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
+require_once __DIR__ . '/Sales_tiles.php';
 require_once __DIR__ . '/../reports/bir/Bir_device.php';
 require_once __DIR__ . '/../reports/bir/Bir_shop.php';
 // the opening cash before selling (#94): the cashier's own cash count, opened from the register
@@ -28,14 +29,18 @@ use Radiance\Pos\RegisterState;
 use Radiance\Pos\SaveRows;
 use Radiance\Pos\Schema;
 use Radiance\Pos\SqliteStore;
+use Radiance\RegisterView;
 
 /**
- * The cashier (Kahera; RadOSPOS controllers/Sales.php + views/sales/register.php): the money engine (core/Pos
- * Register) behind the RadOSPOS register screen, on the shop's SQLite file (SqliteStore).
+ * The cashier (Kahera): the money engine (core/Pos
+ * Register) behind the register screen, on the shop's SQLite file (SqliteStore).
  *
  *   GET  sales                         the register
  *   POST sales/<action>                every register action, sent by HTMX; answers the register again (partial)
  *   GET  sales/item_search?item=       item / kit / receipt suggestions (typed, 300 ms debounce)
+ *   GET  sales/tiles?tab=&q=&page=     the Tiles view's items at the register's branch (#188, Sales_tiles); a tile's tap
+ *                                      posts sales/add with the value the search would pick (public/js/rpos-tiles.js)
+ *   GET  sales/tile_pic/<item id>      a tile's picture (the item's own, made tile-sized once)
  *   GET  sales/customer_search?customer=
  *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
@@ -43,7 +48,7 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales/email_preview/<id>/<receipt|invoice|quote|work_order>  the customer email as it would go, sent to no one
  *   GET  sales/manage                  Daily Sales (reports_sales): the list, its search / export, the payments
  *   GET  sales/search, sales/export    summary; GET sales/edit/<id> the sale's dialog (a completed or voided sale
- *                                      read-only, #97; a suspended one RadOSPOS's Update), POST sales/save/<id>
+ *                                      read-only, #97; a suspended one its Update), POST sales/save/<id>
  *                                      (Update of a suspended sale; Void of a completed one, with a reason, sales_delete)
  *   POST sales/note/<id>               a note added to a sale (the activity log; the sale is not changed)
  *   GET  sales/void_slip/<id>          the VOID document of a voided sale
@@ -60,9 +65,12 @@ use Radiance\Pos\SqliteStore;
  * customer panel (POST sales/set_buyer as typed; Complete sends them too), kept with the completed sale (#85).
  *
  * The sale lives in $_SESSION between requests (RegisterState, as text). Prices come from the engine: a posted
- * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
+ * price is used only with the items module and the sales_change_price grant, as the price field shows
  * only then. A completed sale, a suspend, a cancel and their document numbers are written in one transaction
  * (BEGIN IMMEDIATE), so two cashiers never take the same number.
+ *
+ * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
+ * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
  *
  * A device set as one of the shop's BIR machines (#86, Settings > Tax > Machines: Bir_device) gives each completed sale
  * that machine's next invoice number in the same transaction (Bir_counter); the register shows the machine's name. On
@@ -73,7 +81,7 @@ class Sales extends Trongate
     private const SESSION = 'rpos_sale';
     private const RECEIPT = 'rpos_sale_receipt';
     private const FLASH = 'rpos_sale_flash';
-    /** whether the register last drawn offered Complete (the button RadOSPOS shows) */
+    /** whether the register last drawn offered Complete (the button shown) */
     private const CAN_COMPLETE = 'rpos_sale_can_complete';
 
     /** the opening cash's "Open" refused with scripts off: what to say on the card drawn next (#94) */
@@ -147,7 +155,7 @@ class Sales extends Trongate
 
     /**
      * sales/edit/<id>: the sale's dialog. A completed or voided sale is shown read-only (#97: never changed; its
-     * receipt, invoice, Share, notes and, with sales_delete, Void with a reason); a suspended sale is RadOSPOS's Update
+     * receipt, invoice, Share, notes and, with sales_delete, Void with a reason); a suspended sale is the Update
      * dialog (views/sales/form.php)
      */
     public function edit(): void
@@ -167,7 +175,7 @@ class Sales extends Trongate
     /**
      * POST sales/save/<id>: Submit of a suspended sale's Update dialog, or Void (rpos_action void) of a completed one.
      * Any change of a completed or voided sale is refused (409, said plainly, logged): its date, customer, cashier,
-     * invoice number, payments, comment, buyer, OSPOS's Delete (now Void, with a reason) and Restore (gone: a void is
+     * invoice number, payments, comment, buyer, Delete (now Void, with a reason) and Restore (gone: a void is
      * final, the sale is rung again).
      */
     public function save(): void
@@ -229,7 +237,7 @@ class Sales extends Trongate
     }
 
     /**
-     * POST sales/delete (RadOSPOS's toolbar Delete of the ticked sales): refused, 409 (#97). A sale is voided one at a
+     * POST sales/delete (a toolbar Delete of the ticked sales): refused, 409 (#97). A sale is voided one at a
      * time, from its own dialog, with its own reason; the toolbar has no Delete any more.
      */
     public function delete(): void
@@ -345,7 +353,7 @@ class Sales extends Trongate
         $this->partial('pick', ['suggestions' => array_slice($out, 0, 5), 'target' => 'employee']);
     }
 
-    /** Item, kit and (in return mode) receipt suggestions, as RadOSPOS item_search (names, then item numbers, then kits) */
+    /** Item, kit and (in return mode) receipt suggestions, (names, then item numbers, then kits) */
     public function item_search(): void
     {
         $this->open(false);
@@ -358,6 +366,100 @@ class Sales extends Trongate
             $suggestions = array_merge($suggestions, $this->item_suggestions($term), $this->kit_suggestions($term));
         }
         $this->partial('suggestions', ['suggestions' => array_slice($suggestions, 0, 25), 'target' => 'item', 'term' => $term]);
+    }
+
+    /**
+     * The Tiles view's items (#188): a tab of tiles (best: Best sellers, all, kits, cat:<category>) or what the text
+     * typed in "Find or scan" finds (q), at the register's own branch, PAGE at a time (page). Page 1 answers the whole
+     * panel (the tabs, the tiles, Show more); a later page only its tiles and the next Show more. Read only: the sale
+     * is not touched, the session is let go as soon as the best sellers are kept (a picture asked meanwhile waits on
+     * nothing).
+     */
+    public function tiles(): void
+    {
+        $this->open(false);
+        $tiles = new Sales_tiles($this->db, $this->register->location);
+        $best = $this->best_sellers($tiles);
+        session_write_close();
+        $q = mb_substr(trim($this->get('q')), 0, 100);
+        $page = max(1, min(100000, (int) $this->get('page')));
+        $categories = $tiles->categories();
+        $has_kits = $tiles->has_kits();
+        [$tab, $category] = Sales_tiles::tab($this->get('tab'), $categories, $best['ids'] !== [], $has_kits);
+        $result = $tiles->page($tab, $category, $q, $page, $best['ids']);
+        $dir = $this->picture_dir();
+        $display = $this->register->display();
+        foreach ($result['tiles'] as &$tile) {
+            $file = $tile['pic'] !== '' ? Sales_tiles::picture($dir, $tile['pic']) : null;
+            $tile['pic_url'] = $file !== null ? rpos_url('sales/tile_pic/' . $tile['item_id']) . '?v=' . substr(md5($file . '|' . (int) @filemtime($dir . '/' . $file)), 0, 10) : '';
+            $tile['price_text'] = $tile['price'] !== null ? $display->currency(Schema::num('items', 'unit_price', $tile['price'])) : '';
+            $tile['stock_num'] = $tile['stock'] !== null ? Schema::num('item_quantities', 'quantity', $tile['stock']) : null;
+            $tile['stock_text'] = $tile['stock_num'] !== null ? $display->quantity($tile['stock_num']) : '';
+        }
+        unset($tile);
+        header('Cache-Control: no-store');
+        $this->partial('tiles', [
+            'page_only' => $page > 1,
+            'page' => $page,
+            'result' => $result,
+            'tab' => $tab,
+            'category' => $category,
+            'q' => $q,
+            'categories' => $categories,
+            'has_best' => $best['ids'] !== [],
+            'best_days' => $best['days'],
+            'has_kits' => $has_kits,
+            'has_items' => $page > 1 || $result['total'] > 0 || $tiles->has_items(),
+            'can_new_item' => Grants::has_module($this->db, $this->person_id, 'items'),
+            'location' => $this->register->location,
+        ]);
+    }
+
+    /** GET sales/tile_pic/<item id> (#188): the item's picture, tile-sized (Sales_tiles::tile_file); 404 without one */
+    public function tile_pic(): void
+    {
+        $this->open(false);
+        session_write_close();
+        $id = $this->url_id();
+        $stored = $id !== null ? $this->db->value('SELECT pic_filename FROM {items} WHERE item_id = :id AND deleted = 0', ['id' => $id]) : null;
+        $dir = $this->picture_dir();
+        $file = is_string($stored) && $stored !== '' ? Sales_tiles::picture($dir, $stored) : null;
+        if ($file === null) {
+            http_response_code(404);
+
+            return;
+        }
+        $path = Sales_tiles::tile_file($dir, $file);
+        $info = @getimagesize($path);
+        header('Content-Type: ' . (is_array($info) ? $info['mime'] : 'application/octet-stream'));
+        header('Cache-Control: private, max-age=86400');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+    }
+
+    /**
+     * The branch's best sellers (Sales_tiles::best), worked out once every 10 minutes per branch for this person (kept
+     * in the session): the tabs and every redraw of the tiles ask for them
+     * @return array{ids: list<int>, days: int}
+     */
+    private function best_sellers(Sales_tiles $tiles): array
+    {
+        $key = 'rpos_tiles_best';
+        $location = $this->register->location;
+        $kept = $_SESSION[$key][$location] ?? null;
+        if (is_array($kept) && (int) ($kept['at'] ?? 0) > time() - 600 && is_array($kept['ids'] ?? null)) {
+            return ['ids' => array_map('intval', $kept['ids']), 'days' => (int) ($kept['days'] ?? 0)];
+        }
+        $best = $tiles->best(new DateTimeImmutable('now'));
+        $_SESSION[$key] = [$location => ['at' => time(), 'ids' => $best['ids'], 'days' => $best['days']]];
+
+        return $best;
+    }
+
+    /** The shop's item pictures (Items::picture_dir) */
+    private function picture_dir(): string
+    {
+        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : APPPATH . 'storage') . '/uploads/item_pics';
     }
 
     /** Customers::suggest (first / last / full name, email, phone, company; not deleted; by last name) */
@@ -453,7 +555,7 @@ class Sales extends Trongate
             $data['machine']['reprint'] = $this->reprint_time();
         }
         $data['print_after_sale'] = $print && $data['animate'];
-        // RadOSPOS: "Email Receipt" ticked at the register sends it as the receipt opens
+        // "Email Receipt" ticked at the register sends it as the receipt opens
         $data['auto_email'] = $data['animate'] && !empty($fresh['email_receipt']) && $data['can_send'];
         if ($fresh !== null && empty($fresh['shown'])) {
             $fresh['shown'] = true;
@@ -519,7 +621,7 @@ class Sales extends Trongate
 
     /**
      * POST sales/discard_suspended_sale: the quote / work order just printed is canceled (Sale::delete_suspended_sale;
-     * RadOSPOS did it with a plain link, a GET)
+     * a POST, never a plain link)
      */
     public function discard_suspended_sale(): void
     {
@@ -640,7 +742,7 @@ class Sales extends Trongate
             }
             if ($line !== null) {
                 $display = $this->register->display();
-                // what the page did not offer to change is what the line already has (RadOSPOS posts it hidden)
+                // what the page did not offer to change is what the line already has (never a hidden field)
                 if (!$this->can_change_price()) {
                     $post['price'] = $display->currency_no_money($line->price);
                 }
@@ -788,8 +890,8 @@ class Sales extends Trongate
     public function unsuspend(): void
     {
         $this->act(function (): array {
-            // only a suspended sale comes back (fixed: RadOSPOS took any sale id, and completing a resumed completed
-            // sale saved it again, taking its stock twice)
+            // only a suspended sale comes back (fixed: never any sale id, so a completed sale is never resumed
+            // and saved again, taking its stock twice)
             $sale_id = (int) $this->post('suspended_sale_id');
             $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
             // the opening cash first (#94): the suspended sale stays suspended until the cash count is open
@@ -811,8 +913,8 @@ class Sales extends Trongate
     // =========================================================================================================
 
     /**
-     * Daily Sales and the Update dialog need reports_sales (RadOSPOS checked it on the list only; its edit and save
-     * answered anyone with the sales module: fixed). Without "See the whole shop's sales" (#96) the list, its totals,
+     * Daily Sales and the Update dialog need reports_sales (on the list, the edit and the
+     * save: never anyone with just the sales module). Without "See the whole shop's sales" (#96) the list, its totals,
      * its payments summary, its export, the Update dialog and Delete / Restore are the person's own sales only.
      */
     private function open_takings(): void
@@ -868,7 +970,7 @@ class Sales extends Trongate
         return $own === null || (int) ($this->db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0) === $own;
     }
 
-    /** The list (tabular_helper get_sales_manage_table_headers / get_sale_data_row) */
+    /** The list (the sales' headers and rows) */
     private function takings_list(array $get): Table_list
     {
         $filters = $this->takings_filters($get);
@@ -879,7 +981,7 @@ class Sales extends Trongate
         $L = static fn (string $key): string => Lang::line($key);
         $e4 = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 4);
         $cents = static fn (?int $v): ?Num => $v === null ? null : Num::scaled($v, 2);
-        // the cell as RadOSPOS shows it (to_currency: empty for none)
+        // the cell as the list shows it (to_currency: empty for none)
         $money = static fn (string $key, callable $num): array => [
             'value' => static fn (array $r): string => !empty($r['_total']) ? '<b>' . rpos_e($display->currency($num($r[$key]) ?? Num::zero())) . '</b>' : rpos_e(($n = $num($r[$key])) === null ? '' : $display->currency($n)),
         ];
@@ -898,7 +1000,7 @@ class Sales extends Trongate
         ];
         if ($invoices) {
             $columns['invoice_number'] = ['title' => $L('sales_invoice_number'), 'value' => $dash(static fn (array $r): string => rpos_e((string) ($r['invoice_number'] ?? '')))];
-            // headed by a no-break space, as RadOSPOS's '&nbsp' title (the export reads it: JSON writes 0 for it)
+            // headed by a no-break space, an '&nbsp' title (the export reads it: JSON writes 0 for it)
             $columns['invoice'] = ['title' => "\u{00A0}", 'action' => true, 'class' => 'print_hide rpos-sales-link', 'value' => $dash(static fn (array $r): string => empty($r['invoice_number']) ? ''
                 : '<a href="' . rpos_e(rpos_url('sales/invoice/' . (int) $r['sale_id'])) . '" title="' . rpos_t('sales_show_invoice') . '" aria-label="' . rpos_t('sales_show_invoice') . '"><span class="glyphicon glyphicon-list-alt"></span></a>')];
         }
@@ -923,7 +1025,7 @@ class Sales extends Trongate
             'next' => Table_list::next([[rpos_url('sales'), Lang::line('module_sales'), null]], $this->db, $this->person_id, 'sales'),
             // no bulk action: a sale is voided one at a time, from its dialog, with its own reason (#97)
             'selectable' => false,
-            // the page's Total row under the sales (get_sale_data_last_row); the export takes it too, as RadOSPOS's
+            // the page's Total row under the sales (get_sale_data_last_row); the export takes it too
             'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['sale_id' => '-', '_total' => true] + Sales_list::page_totals($rows) + ['sale_time' => '', 'payment_type' => null]]),
             'columns' => $columns,
             'card_line' => static function (array $r) use ($display, $e4): string {
@@ -936,7 +1038,7 @@ class Sales extends Trongate
         ]);
     }
 
-    /** The list's #toolbar: the date range, the "[Select]" filters (RadOSPOS's Delete / Restore are gone, #97) */
+    /** The list's #toolbar: the date range, the "[Select]" filters (no Delete / Restore, #97) */
     private function takings_toolbar(array $get): string
     {
         $filters = $this->takings_filters($get);
@@ -970,15 +1072,15 @@ class Sales extends Trongate
         echo $this->takings_summary($get, true, $result['total'] > 0);
     }
 
-    /** The Total row has no tick box (RadOSPOS empties its first cell) */
+    /** The Total row has no tick box (its first cell is empty) */
     private function takings_body(string $html): string
     {
         return (string) preg_replace('#<label><input data-index="\d+" name="ids\[\]" value="-" type="checkbox" aria-label="-"><span></span></label>#', '', $html);
     }
 
     /**
-     * The payments summary under the table (get_sales_manage_payments_summary), shown while the list has rows (RadOSPOS
-     * filled it only then, and left the previous day's figures standing under an empty list: here it is emptied)
+     * The payments summary under the table (get_sales_manage_payments_summary), shown while the list has rows (an
+     * empty list empties it, never leaving the previous day's figures standing)
      */
     private function takings_summary(array $get, bool $oob, bool $rows): string
     {
@@ -1108,7 +1210,7 @@ class Sales extends Trongate
     }
 
     /**
-     * A change of a completed or voided sale, or OSPOS's Delete / Restore, refused (#97): 409 with the reason in plain
+     * A change of a completed or voided sale, or a Delete / Restore, refused (#97): 409 with the reason in plain
      * words (a toast for the screen, the same text for a hand-made POST), and logged as refused
      * @param list<int> $ids
      */
@@ -1219,7 +1321,7 @@ class Sales extends Trongate
     // =========================================================================================================
 
     /**
-     * Opens the shop: the sales grant (Secure_Controller('sales')), the engine on the shop's file and the sale
+     * Opens the shop: the sales grant, the engine on the shop's file and the sale
      * from the session. $state false: a read-only request (suggestions, dialogs) that never saves the sale.
      */
     private function open(bool $state = true): void
@@ -1266,7 +1368,7 @@ class Sales extends Trongate
         $this->respond($page);
     }
 
-    /** An action OSPOS answers with nothing (comment, invoice number, check boxes) */
+    /** An action answered with nothing (comment, invoice number, check boxes) */
     private function quiet(callable $action): void
     {
         $this->require_post();
@@ -1432,6 +1534,8 @@ class Sales extends Trongate
             // "Sell, warn everyone"), with the way to Settings for whoever may set it (the config grant)
             'machine_notice' => $this->machine === null && (new Bir_machines($this->db))->count() > 0,
             'machine_can_set' => Grants::has($this->db, $this->person_id, 'config'),
+            // List or Tiles (#188): the person's own choice, else the shop's default
+            'view' => RegisterView::of($this->db, $this->person_id),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {
@@ -1592,7 +1696,7 @@ class Sales extends Trongate
     }
 
     /**
-     * Sale::get_payment_options(): the locale's order (RadOSPOS "cashgcash": Cash, GCash; Due and Check are not
+     * Sale::get_payment_options(): the locale's order ("cashgcash": Cash, GCash; Due and Check are not
      * offered, DECISIONS Q1), Gift Card always, Withholding Tax with a customer on a sale or invoice (#84), Reward Points
      * with a customer when rewards are on, the deposits for a work order. The labels are the stored payment types (English in every language).
      */
@@ -1656,7 +1760,7 @@ class Sales extends Trongate
         return $out;
     }
 
-    /** RadOSPOS shows the price field only with the items module and sales_change_price */
+    /** The price field shows only with the items module and sales_change_price */
     private function can_change_price(): bool
     {
         return Grants::has($this->db, $this->person_id, 'items') && Grants::has($this->db, $this->person_id, 'sales_change_price');

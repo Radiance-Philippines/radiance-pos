@@ -1,6 +1,6 @@
 <?php
 /*
- * The cashier's wording with OSPOS's %1, %2 placeholders (Lang::line() formats %s only): rpos_sales_line() as
+ * The cashier's wording with its %1, %2 placeholders (Lang::line() formats %s only): rpos_sales_line() as
  * text, rpos_sales_t() escaped for the page.
  */
 if (!function_exists('rpos_sales_line')) {

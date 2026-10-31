@@ -1,7 +1,7 @@
 <?php
 /**
- * The notice board's inventory, SRP and receiving notices, read from the text OSPOS (and radiance-pos, as OSPOS words
- * it: Item_rules::inventory_notice / srp_notice, Receivings_rules::notices) stores, so the board can show them as
+ * The notice board's inventory, SRP and receiving notices, read from the text stored (radiance-pos words
+ * it in Item_rules::inventory_notice / srp_notice, Receivings_rules::notices), so the board can show them as
  * cards (owner, 2026-10-24: "can we display the inventory updates much beatifully", "add the product preview / link.
  * just like in the chat", #61). Nothing stored is changed; a message with any part that is not one of these shapes
  * is not parsed at all, and the board shows it as before.
@@ -82,8 +82,8 @@ final class Notice_entries
     }
 
     /**
-     * A receiving notice's title: its words and receiving, read from OSPOS's link (data-receiving-id; the link itself
-     * may point at an OSPOS that is gone, so the board makes its own)
+     * A receiving notice's title: its words and receiving, read from the stored link (data-receiving-id; the link itself
+     * may point at an address that is gone, so the board makes its own)
      * @return array{text: string, receiving_id: int}|null
      */
     public static function receiving_title(string $title): ?array
@@ -120,7 +120,7 @@ final class Notice_entries
         return $out;
     }
 
-    /** A quantity as OSPOS wrote it ("3.000", "-2", "1.5") without its trailing zeros; anything else as it is */
+    /** A quantity as stored ("3.000", "-2", "1.5") without its trailing zeros; anything else as it is */
     public static function quantity(string $text): string
     {
         $text = trim(self::text($text));
@@ -134,7 +134,7 @@ final class Notice_entries
         return $text === '-0' || $text === '' ? '0' : $text;
     }
 
-    /** Words as plain text: OSPOS's markup and escapes out (the view escapes them again) */
+    /** Words as plain text: the stored markup and escapes out (the view escapes them again) */
     private static function text(string $html): string
     {
         return trim(html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8'));

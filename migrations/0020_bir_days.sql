@@ -4,8 +4,8 @@
 -- the Z-counter (modules/reports/bir Bir_sales::accumulated). That was read again from every sale on every reading
 -- (about 0.4 s on the biggest shop, more each day). Here each closed day's share is kept, per stock location, and added
 -- up instead; the history is read again only for a day that changed.
--- Additive: new tables and triggers only, IF NOT EXISTS; nothing in any table is written or changed, OSPOS never reads
--- these, and tools/export-ospos.php leaves them out (it copies core/schema_map.php's tables only). Nothing is pruned:
+-- Additive: new tables and triggers only, IF NOT EXISTS; nothing in any table is written or changed, and
+-- tools/export-mysql.php leaves these out (it copies core/schema_map.php's tables only). Nothing is pruned:
 -- a copy worked out from the sales, a few rows a day, kept for good and rebuilt from the sales whenever it is unsure.
 -- Exact: every figure is the one the full-history SQL gives, to the centavo, per location too (Bir_days, Bir_sales::
 -- day_figures; tests/BirDaysTest compares them on every day); today is never kept.

@@ -10,15 +10,14 @@ use RposBarcodes\Sheet;
 use RposBarcodes\Store;
 
 /**
- * Generate Barcodes (RadOSPOS Items::generate_barcodes, Item_kits::generate_barcodes, views/barcodes/barcode_sheet.php,
- * libraries/Barcode_lib.php): the barcode sheet of the ticked items or kits, laid out by Settings > Barcode, opened in
+ * Generate Barcodes: the barcode sheet of the ticked items or kits, laid out by Settings > Barcode, opened in
  * a new tab from the list's toolbar (public/js/rpos-barcodes.js).
  *
  *   POST barcodes/items       ids[]: the items' sheet (the "items" grant), at the items list's stock location; an
  *                             item with no item number gets one first when Settings > Barcode says "generate if empty"
  *   POST barcodes/item_kits   ids[]: the kits' sheet (the "item_kits" grant), "KIT <id>", always Code 39 or Code 128
  *
- * A POST with the CSRF token (modules/guard), not RadOSPOS's GET items/generate_barcodes/1:2:3: making the sheet can
+ * A POST with the CSRF token (modules/guard), never a GET: making the sheet can
  * write item numbers (lib/Store.php: in batches, never a number another item has).
  */
 class Barcodes extends Trongate
@@ -56,7 +55,7 @@ class Barcodes extends Trongate
         $this->sheet($config, $rows, []);
     }
 
-    /** The sheet page (barcode_sheet.php): its own document, as RadOSPOS opens it in a new tab */
+    /** The sheet page (barcode_sheet.php): its own document, opened in a new tab */
     private function sheet(array $config, array $rows, array $not_saved): void
     {
         $display = new Display(new Shop($this->money_config()));
@@ -112,7 +111,7 @@ class Barcodes extends Trongate
         return $config;
     }
 
-    /** A POST, by an employee with the module's grant (Secure_Controller('items') / ('item_kits')) */
+    /** A POST, by an employee with the module's grant (items / item_kits) */
     private function open(string $module): void
     {
         foreach (['items', 'item_kits', 'error', 'rpos_extra'] as $file) {

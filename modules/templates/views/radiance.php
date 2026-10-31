@@ -1,14 +1,14 @@
 <?php
 /*
- * The Radiance page (RadOSPOS views/partial/header.php + footer.php, same structure and classes, so the built
- * Radiance CSS draws it exactly as on OSPOS): the top bar (clock, dark mode, the signed-in employee's Profile,
+ * The Radiance page (the structure and classes the built
+ * Radiance CSS draws): the top bar (clock, dark mode, the signed-in employee's Profile,
  * My Remittance, Notice, Logout, the shop's name), the module menu (the shop's grants, home or office group), the
  * page, the aurora footer, the back-to-top button, and the slide-over dialog the top bar's buttons open (once per page).
  * HTMX sends this session's CSRF token on every request (hx-headers on <body>; modules/guard checks it).
  */
 $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_name'] ?? ''));
 ?><!doctype html>
-<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="ospos">
+<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="rpos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -18,7 +18,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php // Sinag's update notice (#129): this page's release and where its line's state is read (public/js/rpos-update.js) ?>
     <?php if (!empty($rpos_update)) : ?><meta name="rpos-update" content="<?php echo rpos_e(json_encode($rpos_update, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
-    <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
+    <?php // every page: "<shop> | <product> <version>" from app_config (C-059), never the page's name ?>
     <title><?php echo rpos_e($rpos_company . ' | ' . rpos_product() . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,7 +60,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
     <div class="wrapper">
-        <?php /* the top bar and the module menu stay on screen while the page scrolls (owner, 2026-10-22), as RadOSPOS 83fe8c1 */ ?>
+        <?php /* the top bar and the module menu stay on screen while the page scrolls (owner, 2026-10-22) */ ?>
         <div class="radiance-header" id="radiance_header">
         <div class="radiance-topbar print:tw-hidden">
             <div class="tw-container radiance-topbar-inner">
@@ -76,8 +76,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 
                 <div class="radiance-topbar-actions">
                     <?php
-                    // the cashier's own actions as pill buttons (RadOSPOS header.php): Profile (the name), My Remittance
-                    // and Notice open their dialog, titled as there (the two with the time the page was drawn); Logout
+                    // the cashier's own actions as pill buttons: Profile (the name), My Remittance
+                    // and Notice open their dialog, titled with their names (the two with the time the page was drawn); Logout
                     // stays a POST. Phones: the four share one line (44 px targets, tailwind.css)
                     echo Table_list::dialog_link(
                         rpos_url('home/profile'),
@@ -178,8 +178,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         .rpos-support-bar form{display:inline;margin:0}
         .rpos-support-act{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:#fff;text-decoration:none;background:rgba(255,255,255,.16);border:0;border-radius:999px;cursor:pointer}
         .rpos-support-act:hover,.rpos-support-act:focus{color:#fff;text-decoration:none;background:rgba(255,255,255,.28)}
-        #ospos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
-        #ospos[data-mode=dark] .rpos-support-bar.is-viewing{background:#92400e;border-color:#78350f}
+        #rpos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
+        #rpos[data-mode=dark] .rpos-support-bar.is-viewing{background:#92400e;border-color:#78350f}
         @media screen and (max-width:767px),screen and (pointer:coarse){.rpos-support-act{min-height:40px}}
         @media print{.rpos-support-bar{display:none}}
         </style>
@@ -244,7 +244,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 
     <?php require __DIR__ . '/footer.php'; ?>
 
-    <?php // long pages (RadOSPOS partial/footer.php, owner 2026-10-21: "for long pages add a back to top"): appears after about one screen of scrolling ?>
+    <?php // long pages (owner 2026-10-21: "for long pages add a back to top"): appears after about one screen of scrolling ?>
     <button type="button" class="radiance-to-top" data-to-top aria-label="<?php echo rpos_t('radiance_back_to_top'); ?>" title="<?php echo rpos_t('radiance_back_to_top'); ?>" tabindex="-1">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
     </button>

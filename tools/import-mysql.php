@@ -3,15 +3,15 @@
 declare(strict_types=1);
 
 /*
- * tools/import-ospos.php: copies one OSPOS MySQL database into a NEW SQLite file for radiance-pos, then proves the
+ * tools/import-mysql.php: copies one shop's MySQL database into a NEW SQLite file for radiance-pos, then proves the
  * copy is exact.
  *
- *   php tools/import-ospos.php --socket /path/mysql.sock --user root --db ospos_pgt --to /path/pos.sqlite
- *   php tools/import-ospos.php --env ~/radiance-pos/tenants/<slug>/.env --to ~/radiance-pos/tenants/<slug>/pos.sqlite
+ *   php tools/import-mysql.php --socket /path/mysql.sock --user root --db <database> --to /path/pos.sqlite
+ *   php tools/import-mysql.php --env ~/radiance-pos/tenants/<slug>/.env --to ~/radiance-pos/tenants/<slug>/pos.sqlite
  *
- * Source: --socket PATH | --host HOST[:PORT] [--port N], --user, --password, --db; or --env FILE (an OSPOS tenant .env:
+ * Source: --socket PATH | --host HOST[:PORT] [--port N], --user, --password, --db; or --env FILE (a shop's MySQL .env:
  *   MYSQL_HOST_NAME, MYSQL_USERNAME, MYSQL_PASSWORD, MYSQL_DB_NAME; explicit options win). --prefix (default: the .env's
- *   DB_PREFIX, else ospos_).
+ *   DB_PREFIX, else the source's own, read from it: rpos_detect_prefix).
  * Target: --to FILE; refused if it exists, unless --replace (and then never while it has a -wal/-shm file: a shop may be
  *   using it). The copy is built in FILE.partial and renamed to FILE only once every check passed.
  * --batch 200 --pause-ms 20   rows per commit and the pause after each (DECISIONS.md: SQLite, bulk writes)
@@ -21,7 +21,7 @@ declare(strict_types=1);
  * --refuse-orphans            stop on rows whose parent is missing instead of carrying them (below)
  *
  * Steps. 1 preflight (nothing written yet): the source's tables and columns must fit core/schema_map.php; every foreign
- * key is checked on the source (byte for byte, as SQLite will). Rows whose parent is gone (OSPOS's MySQL let them in:
+ * key is checked on the source (byte for byte, as SQLite will). Rows whose parent is gone (MySQL let them in:
  * 6 of the 23 client databases have some, 2026-10-21) are listed and CARRIED AS THEY ARE: the copy runs with
  * foreign_keys OFF and the verify step requires PRAGMA foreign_key_check to find exactly those rows, no more, no fewer
  * (old data is never changed; SQLite checks keys on new writes, so no new orphan can appear). An orphan of a
@@ -36,7 +36,7 @@ declare(strict_types=1);
  * MySQL is never written: a READ ONLY session and transaction, SELECTs only.
  */
 
-require_once __DIR__ . '/schema-from-ospos.php';
+require_once __DIR__ . '/schema-from-mysql.php';
 
 /** The owner's settings on every SQLite connection: [pragma, value set, value read back] */
 const RPOS_SQLITE_PRAGMAS = [
@@ -213,7 +213,7 @@ function rpos_import_plan(array $map, array $source, string $migrationSql): arra
 
     $sqliteTables = $mem->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'rpos_migrations'")->fetchAll(PDO::FETCH_COLUMN);
     foreach (array_diff($sqliteTables, array_keys($map)) as $t) {
-        $errors[] = "migration has table $t that core/schema_map.php lacks: regenerate both with tools/schema-from-ospos.php";
+        $errors[] = "migration has table $t that core/schema_map.php lacks: regenerate both with tools/schema-from-mysql.php";
     }
     foreach (array_keys($source['tables']) as $t) {
         if (!isset($map[$t])) {
@@ -485,7 +485,7 @@ function rpos_copy_table(PDO $my, PDO $lite, string $t, array $tmap, array $plan
 }
 
 /**
- * AUTOINCREMENT counters = MySQL's AUTO_INCREMENT - 1 (or the largest id, if higher), so ids OSPOS already gave out
+ * AUTOINCREMENT counters = MySQL's AUTO_INCREMENT - 1 (or the largest id, if higher), so ids the source already gave out
  * (even of deleted rows) are never given again.
  *
  * @return array<string, int> the expected sqlite_sequence per table
@@ -766,7 +766,7 @@ function rpos_import_verify(PDO $my, PDO $lite, array $map, array $plan, array $
     $fk = $lite->query('PRAGMA foreign_key_check')->fetchAll(PDO::FETCH_NUM);
     $found = rpos_foreign_key_check_by_name($lite, $map, $fk);
     if ($carried === null) {
-        rpos_out('PRAGMA foreign_key_check: ' . ($fk ? count($fk) . ' row(s) without a parent, carried from OSPOS as they are (' . rpos_counts_text($found) . ')' : 'clean'));
+        rpos_out('PRAGMA foreign_key_check: ' . ($fk ? count($fk) . ' row(s) without a parent, carried from the source as they are (' . rpos_counts_text($found) . ')' : 'clean'));
     } else {
         ksort($carried);
         if ($found === $carried) {
@@ -830,8 +830,8 @@ function rpos_import_verify(PDO $my, PDO $lite, array $map, array $plan, array $
 
 function rpos_import_usage(): string
 {
-    return "usage: php tools/import-ospos.php (--socket PATH | --host HOST[:PORT] [--port N] | --env FILE) [--user U] [--password P]\n"
-        . "         [--db DB] [--prefix ospos_] --to FILE.sqlite [--replace] [--batch 200] [--pause-ms 20] [--sample 50]\n"
+    return "usage: php tools/import-mysql.php (--socket PATH | --host HOST[:PORT] [--port N] | --env FILE) [--user U] [--password P]\n"
+        . "         [--db DB] [--prefix PREFIX] --to FILE.sqlite [--replace] [--batch 200] [--pause-ms 20] [--sample 50]\n"
         . "         [--no-full-compare] [--preflight-only] [--refuse-orphans]\n";
 }
 
@@ -887,14 +887,14 @@ function rpos_import_main(array $argv): int
         'password' => rpos_opt($o, 'password', $env['MYSQL_PASSWORD'] ?? null),
         'db' => rpos_opt($o, 'db', $env['MYSQL_DB_NAME'] ?? null),
     ];
-    $prefix = (string) rpos_opt($o, 'prefix', $env['DB_PREFIX'] ?? 'ospos_');
+    $prefix = rpos_opt($o, 'prefix', $env['DB_PREFIX'] ?? null); // null: the source's own (rpos_detect_prefix, once connected)
     $to = rpos_opt($o, 'to');
     $batch = (int) rpos_opt($o, 'batch', '200');
     $pauseUs = (int) round((float) rpos_opt($o, 'pause-ms', '20') * 1000);
     $sample = (int) rpos_opt($o, 'sample', '50');
     $full = !isset($o['no-full-compare']);
     $mapFile = (string) rpos_opt($o, 'schema-map', $root . '/core/schema_map.php');
-    $migrationFile = (string) rpos_opt($o, 'migration', $root . '/migrations/0001_ospos_schema.sql');
+    $migrationFile = (string) rpos_opt($o, 'migration', $root . '/migrations/0001_schema.sql');
     if (empty($conn['db']) || $to === null || $batch < 1 || $sample < 0) {
         fwrite(STDERR, "--db (or --env) and --to are required; --batch >= 1, --sample >= 0\n" . rpos_import_usage());
 
@@ -919,7 +919,7 @@ function rpos_import_main(array $argv): int
         }
     }
     if (!is_file($mapFile) || !is_file($migrationFile)) {
-        fwrite(STDERR, "missing $mapFile or $migrationFile: run tools/schema-from-ospos.php first\n");
+        fwrite(STDERR, "missing $mapFile or $migrationFile: run tools/schema-from-mysql.php first\n");
 
         return 2;
     }
@@ -937,8 +937,9 @@ function rpos_import_main(array $argv): int
         $my->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
         $my->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
         $info = rpos_mysql_rows($my, 'SELECT VERSION() AS v, @@session.time_zone AS tz, @@system_time_zone AS stz, NOW() AS now')[0];
+        $prefix ??= rpos_detect_prefix($my, (string) $conn['db']);
         $where = !empty($conn['socket']) ? 'socket ' . $conn['socket'] : 'host ' . ($conn['host'] ?? '127.0.0.1');
-        rpos_out("import-ospos: {$conn['db']} ({$info['v']}, $where, prefix $prefix) -> $to");
+        rpos_out("import-mysql: {$conn['db']} ({$info['v']}, $where, prefix $prefix) -> $to");
         rpos_out("  MySQL time zone {$info['tz']} (system {$info['stz']}, now {$info['now']}): TIMESTAMP text is copied as MySQL shows it in this zone");
         rpos_out("  batches of $batch rows, " . ($pauseUs / 1000) . " ms pause; a consistent READ ONLY snapshot of the source");
 
@@ -988,7 +989,7 @@ function rpos_import_main(array $argv): int
         }
         $carried = [];
         if ($orphans) {
-            rpos_out('  Rows whose parent is gone in OSPOS: CARRIED AS THEY ARE (old data is never changed; SQLite checks keys on new writes):');
+            rpos_out('  Rows whose parent is gone in the source: CARRIED AS THEY ARE (old data is never changed; SQLite checks keys on new writes):');
             foreach ($orphans as $x) {
                 $carried[$x['fk']] = $x['count'];
                 foreach ($x['lines'] as $line) {
@@ -1012,7 +1013,7 @@ function rpos_import_main(array $argv): int
         }
         $lite->exec('BEGIN IMMEDIATE');
         $lite->exec($migrationSql);
-        $lite->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+        $lite->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_schema', gmdate('Y-m-d H:i:s')]);
         $lite->exec('COMMIT');
         rpos_out();
         rpos_out('COPY');

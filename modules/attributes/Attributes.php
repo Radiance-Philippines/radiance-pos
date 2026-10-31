@@ -5,7 +5,7 @@ require_once __DIR__ . '/Attribute_rules.php';
 require_once __DIR__ . '/Attribute_store.php';
 
 /**
- * Attributes (RadOSPOS controllers/Attributes.php, models/Attribute.php, views/attributes/*): the list of attribute
+ * Attributes: the list of attribute
  * definitions, the definition form (types GROUP, DROPDOWN, DECIMAL, TEXT, DATE, CHECKBOX; group; visibility; unit;
  * dropdown values), deleting. The category dropdown (definition -1, Settings > "Category dropdown") is edited here
  * too: its values are the item form's categories. Everything needs the "attributes" grant
@@ -18,7 +18,7 @@ require_once __DIR__ . '/Attribute_store.php';
  *   POST attributes/save_attribute_value   add a value to a saved dropdown (definition_id, attribute_value): the list again
  *   POST attributes/delete_attribute_value remove one (definition_id, attribute_value): the list again
  *   POST attributes/delete                 delete the ticked definitions (ids[]; marked deleted)
- *   GET  attributes/suggest_attribute/{id}?term=   a definition's values (JSON, as OSPOS answered)
+ *   GET  attributes/suggest_attribute/{id}?term=   a definition's values (JSON)
  */
 class Attributes extends Trongate
 {
@@ -75,7 +75,7 @@ class Attributes extends Trongate
         $id = $this->segment_id();
         $existing = $id !== Attribute_rules::NO_DEFINITION_ID ? $store->definition($id) : null;
         if ($id !== Attribute_rules::NO_DEFINITION_ID && ($existing === null || (int) $existing['deleted'] !== 0)) {
-            // OSPOS meant to bring a deleted definition back here, but called a method that does not exist (an error page)
+            // a deleted definition is not brought back here: refused with the save error
             $this->refuse(\Radiance\Lang::line('attributes_definition_error_adding_updating', ''));
 
             return;
@@ -108,7 +108,7 @@ class Attributes extends Trongate
         header('HX-Reswap: none');
     }
 
-    /** "+" on a saved dropdown: the value is saved at once, as in OSPOS; the answer is the value list again */
+    /** "+" on a saved dropdown: the value is saved at once; the answer is the value list again */
     public function save_attribute_value(): void
     {
         $this->open(true);
@@ -120,7 +120,7 @@ class Attributes extends Trongate
         echo $this->render('values', ['definition_id' => $definition !== null ? (int) $definition['definition_id'] : 0, 'values' => $definition !== null ? $this->store()->values((int) $definition['definition_id']) : [], 'error' => $error, 'is_new' => false]);
     }
 
-    /** The trash on a saved dropdown's value: removed at once, as in OSPOS; the answer is the value list again */
+    /** The trash on a saved dropdown's value: removed at once; the answer is the value list again */
     public function delete_attribute_value(): void
     {
         $this->open(true);
@@ -164,7 +164,7 @@ class Attributes extends Trongate
 
     // ------------------------------------------------------------------ the list
 
-    /** The list (Attribute::search, tabular_helper get_attribute_definition_manage_table_headers / _data_row) */
+    /** The list: its columns and rows */
     private function list(array $get): Table_list
     {
         $query = $this->table->query([
@@ -179,7 +179,7 @@ class Attributes extends Trongate
                 'definition_group' => 'p.definition_name',
             ],
             'search' => ['d.definition_name', 'd.definition_type'],
-            'default_sort' => ['definition_id', 'asc'], // OSPOS sent no sort: the definitions in id order
+            'default_sort' => ['definition_id', 'asc'], // no sort asked: the definitions in id order
             'tiebreak' => 'd.definition_id',
         ]);
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
@@ -257,7 +257,7 @@ class Attributes extends Trongate
             'stored_type' => $is_new ? null : $type,
             'values' => $values,
             'errors' => $errors,
-            // Attributes::view: the groups, then "[Select]" (OSPOS added it last)
+            // Attributes::view: the groups, then "[Select]" last
             'groups' => $store->groups($id) + ['' => \Radiance\Lang::line('common_none_selected_text')],
             'flag_options' => $flag_options,
             'selected_flags' => $selected_flags,
@@ -284,7 +284,7 @@ class Attributes extends Trongate
 
     // ------------------------------------------------------------------ plumbing
 
-    /** Every request: the "attributes" grant (Secure_Controller with module_id attributes), and a POST for a write */
+    /** Every request: the "attributes" grant (module_id attributes), and a POST for a write */
     private function open(bool $write = false): void
     {
         foreach (['attributes', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue'] as $file) {

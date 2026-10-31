@@ -1,8 +1,8 @@
 <?php
 /*
- * The notices screen (RadOSPOS views/notices/manage.php): the New Notice button, the list (modules/table) with its
- * Delete toolbar, the slide-over dialog the notice form opens in. rpos-float.js puts the form's labels into its fields
- * as RadOSPOS's radiance-float.js does; the form's own behaviour is in rpos-home.js (loaded by the layout).
+ * The notices screen: the New Notice button, the list (modules/table) with its
+ * Delete toolbar, the slide-over dialog the notice form opens in. rpos-float.js puts the form's labels into its fields;
+ * the form's own behaviour is in rpos-home.js (loaded by the layout).
  */
 ?>
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>

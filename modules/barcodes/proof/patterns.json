@@ -1,5 +1,5 @@
 {
-    "made_by": "RadOSPOS /home/bassi/Github/RadOSPOS-rel (Barcode_lib + emberlabs, PHP 7.4.33)",
+    "made_by": "the reference (Barcode_lib + emberlabs, PHP 7.4.33)",
     "draw": [
         {
             "type": "Code128",

@@ -7,7 +7,7 @@ namespace RposConfig;
  *   id => [the view (modules/config/views/sections/<id>.php), the settings it shows]
  * A section's view draws its fields with their explanations; its saving rules are Rules::section($id); its checks are
  * Checks::about() of its settings. A tab is a list of sections (TABS); the wizard's steps name sections too.
- * Every setting key keeps its name and meaning (tools/export-ospos.php copies app_config back to OSPOS).
+ * Every setting key keeps its name and meaning (tools/export-mysql.php copies app_config back to MySQL).
  */
 final class Sections
 {
