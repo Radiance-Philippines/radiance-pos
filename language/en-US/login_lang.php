@@ -1,13 +1,13 @@
 <?php
 
-$lang["login_gcaptcha"] = "I'm not a robot.";
-$lang["login_go"] = "Let's Go";
-$lang["login_invalid_gcaptcha"] = "Please verify that you are not a robot.";
-$lang["login_invalid_installation"] = "The installation is not correct, check your php.ini file.";
-$lang["login_invalid_username_and_password"] = "Invalid username and/or password.";
+$lang["login_gcaptcha"] = "I'm a person, not a robot.";
+$lang["login_go"] = "Sign in";
+$lang["login_invalid_gcaptcha"] = "Tick the box to show you're not a robot.";
+$lang["login_invalid_installation"] = "This shop isn't set up right on the server. Tell Radiance support.";
+$lang["login_invalid_username_and_password"] = "The username or the password is wrong.";
 $lang["login_login"] = "Login";
-$lang["login_logout"] = "Logout";
-$lang["login_migration_needed"] = "A database migration to %1 will start after login.";
+$lang["login_logout"] = "Sign out";
+$lang["login_migration_needed"] = "The shop's data will be updated to %1 after you sign in.";
 $lang["login_password"] = "Password";
 $lang["login_username"] = "Username";
-$lang["login_welcome"] = "Sign in to continue to POS";
+$lang["login_welcome"] = "Sign in to the POS";

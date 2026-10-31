@@ -1,4 +1,4 @@
-The barcode sheet draws its barcodes with a port of the classes RadOSPOS uses
+The barcode sheet draws its barcodes with a port of these classes
 (modules/barcodes/lib/Symbology.php):
 
 Code 39, Code 128: emberlabs Barcode Creator

@@ -144,7 +144,7 @@ final class CashupsTest extends TestCase
         $this->assertSame(['open_date', 'close_date', 'closed_amount_cash', 'closed_amount_due', 'open_employee_id', 'description'], array_keys($bad['errors']));
         $this->assertSame(['cashups_date_required', []], $bad['errors']['open_date']);
         $this->assertSame(['cashups_amount_number', []], $bad['errors']['closed_amount_due']);
-        $this->assertSame('Choose Opened By from the list.', Office_rules::message($bad['errors']['open_employee_id']));
+        $this->assertSame('Choose Opened by from the list.', Office_rules::message($bad['errors']['open_employee_id']));
 
         // blank amounts are 0.00; a saved cash-up keeps its (deleted) employee
         $kept = Cashup_rules::parse(['closed_amount_due' => '', 'open_employee_id' => '9'] + $post, ['existing' => ['open_employee_id' => 9, 'close_employee_id' => 1]] + $ctx);
@@ -275,7 +275,7 @@ final class CashupsTest extends TestCase
         $signed = static fn (int $c): string => ($c > 0 ? '+' : ($c < 0 ? '-' : '')) . $money(abs($c));
         $text = static fn (string $html): string => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode((string) preg_replace('/<[^>]+>/', ' ', $html))));
         $html = $this->view('reconcile_figures', ['figures' => $figures, 'money' => $money, 'signed' => $signed]);
-        foreach (['Open Cash ₱1,000.00', '+ Cash sales ₱559.50', '− Cash refunds (returns) ₱50.00', '± In/Out Cash -₱50.00', '− Cash expenses ₱70.00', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00',
+        foreach (['Opening cash ₱1,000.00', '+ Cash sales ₱559.50', '− Cash refunds (returns) ₱50.00', '± Cash in/out -₱50.00', '− Cash expenses ₱70.00', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00',
             'SHORT The drawer has ₱39.50 less than it should.', 'GCash ₱200.00', 'Withholding Tax ₱20.00'] as $line) {
             $this->assertStringContainsString($line, $text($html), $line);
         }
@@ -286,7 +286,7 @@ final class CashupsTest extends TestCase
         $this->assertStringContainsString('Cash counted —', $text($pending));
         $this->assertStringContainsString('rpos-cashup-pending', $pending);
         $this->assertStringContainsString('No other payments in this shift.', $text($pending));
-        $this->assertStringContainsString('Fix the Open Date and Close Date', $this->view('reconcile_figures', ['figures' => null, 'money' => $money, 'signed' => $signed]));
+        $this->assertStringContainsString('Fix the Opened on and Closed on', $this->view('reconcile_figures', ['figures' => null, 'money' => $money, 'signed' => $signed]));
 
         if (!defined('BASE_URL')) {
             define('BASE_URL', 'http://shop.test/demo/');
@@ -299,7 +299,7 @@ final class CashupsTest extends TestCase
             'paper' => '80', 'shop' => 'Botika', 'address' => 'Pasig', 'opened' => '10/22/2026 08:00:00 AM', 'closed' => '10/22/2026 09:00:00 PM', 'printed' => '10/22/2026 09:01:00 PM',
             'money' => $money, 'signed' => $signed, 'amount_text' => static fn (int $c): string => number_format($c / 100, 2), 'currency_symbol' => '₱']);
         $this->assertStringContainsString('@page { size: 80mm auto; margin: 3mm; }', $slip);
-        foreach (['Botika', 'Cash count slip #12', 'Opened By Ana Reyes', 'Closed By Ben Cruz', 'Close Date 10/22/2026 09:00:00 PM', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00', 'SHORT ₱39.50',
+        foreach (['Botika', 'Cash count slip #12', 'Opened by Ana Reyes', 'Closed by Ben Cruz', 'Closed on 10/22/2026 09:00:00 PM', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00', 'SHORT ₱39.50',
             '₱1000 × 1 1,000.00', '₱20 × 17 340.00', 'Total of the count ₱1,340.00', 'GCash ₱200.00', 'Sukli <GCash>', 'Counted by', 'Checked by', 'Printed 10/22/2026 09:01:00 PM'] as $line) {
             $this->assertStringContainsString($line, $text($slip), $line);
         }
@@ -308,7 +308,7 @@ final class CashupsTest extends TestCase
             'opened' => 'x', 'closed' => '', 'printed' => 'y', 'money' => $money, 'signed' => $signed, 'amount_text' => $money, 'currency_symbol' => '₱']);
         $this->assertStringContainsString('@page { size: A4 portrait; margin: 15mm; }', $a4);
         $this->assertStringContainsString('Still open: the drawer is not counted yet.', $text($a4));
-        $this->assertStringNotContainsString('Closed By', $text($a4));
+        $this->assertStringNotContainsString('Closed by', $text($a4));
 
         // the list marks each count, and its slip is beside it
         $controller = (string) file_get_contents(dirname(__DIR__) . '/modules/cashups/Cashups.php');

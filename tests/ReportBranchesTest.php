@@ -148,7 +148,7 @@ final class ReportBranchesTest extends TestCase
         $pdo->exec("INSERT INTO sales_payments (sale_id, payment_type, payment_amount, cash_refund, cash_adjustment, payment_time)
             VALUES (1, 'Cash', 10000, 0, 0, '2025-03-01 10:00:00'), (1, 'GCash', 23600, 0, 0, '2025-03-01 10:00:00'), (2, 'Cash', 13, 0, 0, '2025-03-01 11:00:00'),
                    (3, 'Cash', 13, 0, 0, '2025-03-02 09:00:00'), (4, 'Cash', 11200, 0, 0, '2025-02-20 12:00:00'), (5, 'Cash', 33600, 0, 0, '2025-03-03 15:00:00')");
-        $pdo->exec("INSERT INTO tax_categories (tax_category_id, tax_category, tax_group_sequence, deleted) VALUES (1, 'Standard', 0, 0)");
+        $pdo->exec("INSERT INTO tax_categories (tax_category_id, tax_category, tax_group_sequence, deleted) VALUES (1, 'Regular', 0, 0)");
         $pdo->exec("INSERT INTO tax_jurisdictions (jurisdiction_id, jurisdiction_name, tax_group, tax_type, reporting_authority) VALUES (1, 'Philippines', 'VAT', 0, 'BIR')");
         $pdo->exec("INSERT INTO sales_taxes (sale_id, jurisdiction_id, tax_category_id, tax_type, tax_group, sale_tax_basis, sale_tax_amount, name, tax_rate)
             VALUES (1, 1, 1, 0, 'VAT', 3360000, 360100, 'VAT', 120000), (5, 1, 1, 0, 'VAT', 3360000, 360000, 'VAT', 120000)");
@@ -498,7 +498,7 @@ final class ReportBranchesTest extends TestCase
         $this->assertStringContainsString('the centavo left over goes to its largest branch', $payments);
         // expenses: no location in OSPOS, said in one line
         $expenses = $this->page('graphical_summary_expenses_categories')->html(['2025-03-01', '2025-03-02', '0', 'all', '0']);
-        $this->assertStringContainsString('Expenses are not split by branch: OSPOS keeps no stock location with an expense.', $expenses);
+        $this->assertStringContainsString('Expenses are not split by branch: an expense is recorded without one.', $expenses);
         $this->assertStringNotContainsString('Expenses are not split', $this->page('graphical_summary_expenses_categories', 3)->html(['2025-03-01', '2025-03-02', '0', 'all', '0']), 'Carla has one branch: nothing to say');
     }
 }

@@ -13,7 +13,7 @@ use Radiance\SupportPass;
  * - the same pass again, one for another shop, an expired one, a badly signed or broken one: 403 and a plain page that
  *   gives no reason, no session, each refusal logged with its reason;
  * - a closed shop still lets the pass in;
- * - "super" with any password gets the sign-in page's normal "Invalid username and/or password." (nothing names it);
+ * - "super" with any password gets the sign-in page's normal "The username or the password is wrong." (nothing names it);
  *   its Profile has no password to change, and a change posted by hand is refused;
  * - super is not in the shop's Employees list nor the chat's people, and has no co-worker card.
  */
@@ -284,7 +284,7 @@ final class SupportSsoHttpTest extends TestCase
                 $this->assertSame(302, $status);
                 $this->assertStringEndsWith('/login', $headers['location'] ?? '');
                 [, , $page] = self::request($jar, 'GET', 'login');
-                $this->assertStringContainsString('Invalid username and/or password.', $page, $user);
+                $this->assertStringContainsString('The username or the password is wrong.', $page, $user);
                 $this->assertStringNotContainsString('Radiance support', $page, $user);
                 [$status] = self::request($jar, 'GET', 'home');
                 $this->assertSame(302, $status, 'not signed in');

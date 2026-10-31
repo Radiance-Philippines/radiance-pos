@@ -24,7 +24,7 @@ $lang["rpos_sales_customer_unknown"] = "Choose the customer from the list, or le
 $lang["rpos_sales_employee_unknown"] = "Choose the employee from the list.";
 $lang["rpos_sales_receipt_qty"] = "Qty";
 $lang["rpos_sales_receipt_vatable"] = "VATable sales";
-$lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Configuration > Setup & Conf > Email).";
+$lang["rpos_sales_mail_not_set_up"] = "This shop has no email set up yet (Configuration > Setup > Email).";
 $lang["rpos_sales_qty_less"] = "One fewer";
 $lang["rpos_sales_qty_more"] = "One more";
 

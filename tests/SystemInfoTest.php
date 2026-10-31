@@ -138,9 +138,12 @@ final class SystemInfoTest extends TestCase
     {
         $licenses = Licenses::all(dirname(__DIR__) . '/public/license', 'Radiance POS 3.5.1', dirname(__DIR__) . '/VENDOR.md');
         $this->assertSame('Radiance POS 3.5.1', $licenses[0]['title']);
-        $this->assertSame((string) file_get_contents(dirname(__DIR__) . '/public/license/LICENSE'), $licenses[0]['text'], 'whole: RadOSPOS cut it at 2000 bytes');
-        $this->assertGreaterThan(2000, strlen($licenses[0]['text']));
-        $this->assertStringContainsString('MUST BE RETAINED', $licenses[0]['text']);
+        $this->assertSame((string) file_get_contents(dirname(__DIR__) . '/public/license/LICENSE'), $licenses[0]['text'], 'whole');
+        // #184: Radiance POS V3's own notice; OSPOS's licence is kept for the record outside public/ (nothing of OSPOS ships)
+        $this->assertStringContainsString('Radiance POS V3', $licenses[0]['text']);
+        $this->assertStringContainsString('Radiance Innovation Centers in the Philippines', $licenses[0]['text']);
+        $this->assertDoesNotMatchRegularExpression('/OSPOS|Open Source Point of Sale/i', $licenses[0]['text']);
+        $this->assertStringContainsString('MUST BE RETAINED', (string) file_get_contents(dirname(__DIR__) . '/docs/credits/ospos-LICENSE.txt'));
         $titles = array_column($licenses, 'title');
         $this->assertNotContains('Beautiful Flat Icons', $titles, 'removed with the old module icons (owner, 2026-10-26)');
         $this->assertContains('Lucide 1.59.0 (the module icons and the glyphicons)', $titles);

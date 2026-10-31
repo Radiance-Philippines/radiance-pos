@@ -487,11 +487,16 @@ final class GoldenReplay
         return is_array($value) && isset($value['key']) && is_string($value['key']) && count(array_diff(array_keys($value), ['key', 'args', 'suffix'])) === 0;
     }
 
-    /** A message key (OSPOS language line) in the shop's wording: %1, %2 replaced, then a suffix */
+    /**
+     * A message key (OSPOS language line) in OSPOS's wording, as the fixtures recorded it: %1, %2 replaced, then a
+     * suffix. Radiance POS V3 words them its own way (#184): the replay checks the same message with the same values
+     * came out, from OSPOS's English kept for the tests only (ospos-wording.json); a line of radiance-pos's own from
+     * language/en-US.
+     */
     private static function message(array $message): string
     {
         if (self::$lang === null) {
-            self::$lang = [];
+            self::$lang = (array) (json_decode((string) file_get_contents(__DIR__ . '/ospos-wording.json'), true)['lines'] ?? []);
             foreach (glob(dirname(__DIR__, 2) . '/language/en-US/*_lang.php') as $file) {
                 $lang = [];
                 include $file;

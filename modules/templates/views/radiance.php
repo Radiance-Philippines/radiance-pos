@@ -19,7 +19,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php if (!empty($rpos_update)) : ?><meta name="rpos-update" content="<?php echo rpos_e(json_encode($rpos_update, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
-    <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
+    <title><?php echo rpos_e($rpos_company . ' | ' . rpos_product() . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">

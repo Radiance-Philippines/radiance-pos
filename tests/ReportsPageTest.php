@@ -222,7 +222,7 @@ final class ReportsPageTest extends TestCase
         $this->assertSame([1, 3], array_keys($all->options()['entity']));
         $this->assertStringContainsString('₱224.00', $all->html(['2025-03-01', '2025-03-02', '1', 'complete', '0']));
         // not about sales: unchanged for her (Item ratings, low stock)
-        $this->assertStringContainsString('Low Inventory Report', $this->page('inventory_low', 3, [], 3)->html([]));
+        $this->assertStringContainsString('Items running low', $this->page('inventory_low', 3, [], 3)->html([]));
     }
 
     public function testABareLinkOpensTodayInRadOsposUrl(): void
@@ -237,12 +237,12 @@ final class ReportsPageTest extends TestCase
     public function testSummaryPage(): void
     {
         $html = $this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
-        $this->assertStringContainsString('<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">Transactions Summary Report</div>', $html);
+        $this->assertStringContainsString('<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">Transactions by day</div>', $html);
         // #88: the way back to the Reports page, right above the title, not on paper
         $this->assertMatchesRegularExpression('#<p class="rpos-report-back print_hide[^"]*"><a href="[^"]*/reports"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> Reports</a></p><div id="page_title"#', $html);
         $this->assertStringContainsString('>03/01/2025 - 03/02/2025</div>', $html);
         // the inputs: the date range, the sale types, the person's two locations, All first then reversed
-        $this->assertStringContainsString('<label for="daterangepicker">Date Range</label>', $html);
+        $this->assertStringContainsString('<label for="daterangepicker">Days</label>', $html);
         $this->assertStringContainsString('value="03/01/2025 - 03/02/2025"', $html);
         $this->assertMatchesRegularExpression('#<select name="location" id="report_filter_location"[^>]*><option value="all" selected="selected">All</option><option value="2">Annex</option><option value="1">stock</option></select>#', $html);
         $this->assertStringContainsString('data-base="http://shop.test/demo/reports/summary_sales"', $html);
@@ -259,11 +259,11 @@ final class ReportsPageTest extends TestCase
     {
         $page = $this->page('detailed_sales');
         $html = $page->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
-        $this->assertStringContainsString('Detailed Transactions Report', $html);
+        $this->assertStringContainsString('Every transaction in detail', $html);
         $this->assertStringContainsString('data-rpos-report-detail', $html);
         $this->assertMatchesRegularExpression('#<tr data-index="0" data-uniqueid="3" data-has-detail-view="true">#', $html, 'newest sale first');
         $this->assertStringContainsString('<td data-sort="1">1 [Annex]</td>', $html, 'two locations: the line\'s location after its quantity');
-        $this->assertStringContainsString('href="http://shop.test/demo/sales/edit/3" class="modal-dlg print_hide" title="Update" data-rpos-dialog', $html);
+        $this->assertStringContainsString('href="http://shop.test/demo/sales/edit/3" class="modal-dlg print_hide" title="Save" data-rpos-dialog', $html);
         $this->assertStringContainsString('data-btn-submit="Submit" data-btn-delete="Delete"', $html);
         $this->assertStringContainsString('<input type="checkbox" data-field="comment" data-rpos-local="1"', $html);
         $this->assertStringContainsString('all[list][f] = false', $html, 'Comments hidden until the person shows them');
@@ -275,7 +275,7 @@ final class ReportsPageTest extends TestCase
         $this->assertNull($this->page('detailed_sales', 3)->load_snapshot($m[1]), 'another person cannot read it');
         $this->assertNull($this->page('summary_sales')->load_snapshot($m[1]), 'nor another report');
         [$titles, $rows] = $page->export_rows($snapshot, ['columns' => 'id,total,comment', 'sort' => 'total', 'order' => 'asc', 'sorts' => 'sale_time:desc']);
-        $this->assertSame(['Trans. ID', 'Total', 'Comments'], $titles);
+        $this->assertSame(['Trans. no.', 'Total', 'Remarks'], $titles);
         $this->assertSame([['2', '₱20.25', 'promo'], ['3', '₱112.00', ''], ['1', '₱224.00', '']], iterator_to_array($rows, false));
         $rows_html = $page->rows_html($snapshot, ['offset' => '0', 'sort' => 'total', 'order' => 'desc'], true);
         $this->assertStringContainsString('hx-swap-oob="true"', $rows_html);
@@ -309,8 +309,8 @@ final class ReportsPageTest extends TestCase
     public function testInventoryAndTheLocationsAPersonHolds(): void
     {
         $html = $this->page('inventory_summary')->html(['all', 'all']);
-        $this->assertStringContainsString('Inventory Summary Report', $html);
-        $this->assertStringContainsString('<span class="radiance-stat-label">Total Quantity</span>', $html);
+        $this->assertStringContainsString('The stock and its value', $html);
+        $this->assertStringContainsString('<span class="radiance-stat-label">Qty in all</span>', $html);
         $this->assertStringNotContainsString('id="report_filter_location"', $html, 'one items location: no list, as RadOSPOS');
         $carla = $this->page('summary_items', 3);
         $this->assertStringNotContainsString('id="report_filter_location"', $carla->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']));
@@ -325,7 +325,7 @@ final class ReportsPageTest extends TestCase
         $this->assertStringContainsString('id="report_filters"', $bad, 'the inputs stay, to choose again');
         $missing = $this->page('summary_sales', 1, ['binary' => self::$dir . '/no-engine'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('This report could not be made. The report engine is not installed (bin/rpos-report).', $missing);
-        $this->assertStringContainsString('Transactions Summary Report', $missing);
+        $this->assertStringContainsString('Transactions by day', $missing);
         $this->assertStringContainsString('class="rpos-report-back print_hide', $missing, 'a failed report has the way back too');
         touch(self::$dir . '/not-a-folder');
         $cache = $this->page('summary_sales', 1, ['snapshots' => self::$dir . '/not-a-folder/reports'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);

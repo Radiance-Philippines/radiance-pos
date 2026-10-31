@@ -106,7 +106,7 @@ final class ToastTest extends TestCase
         $dialog = (string) file_get_contents(__DIR__ . '/../modules/table/views/dialog.php');
         $this->assertStringContainsString("\\Radiance\\Lang::load('error');", $dialog);
         $this->assertStringContainsString('data-error-label="<?= rpos_t(\'error_unknown\') ?>"', $dialog);
-        foreach (['en-US' => 'Unexpected error', 'tl-PH' => 'Hindi inaasahang error'] as $code => $text) {
+        foreach (['en-US' => 'Something went wrong', 'tl-PH' => 'Hindi inaasahang error'] as $code => $text) {
             $lang = [];
             require __DIR__ . '/../language/' . $code . '/error_lang.php';
             $this->assertSame($text, $lang['error_unknown'], $code);

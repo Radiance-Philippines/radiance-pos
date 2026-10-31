@@ -65,10 +65,11 @@ final class NewsTest extends TestCase
         $this->assertGreaterThan(time() - 5, filemtime($this->dir . '/radiance-news.json'));
     }
 
-    public function testNoCopyAndNoFeedShowsTheRetirementPost(): void
+    public function testNoCopyAndNoFeedShowsRadiancesNewsPage(): void
     {
+        // #184: Radiance POS V3's own (the old OSPOS retirement post is for OSPOS's shops)
         $posts = News::posts($this->dir, 3, fn () => null);
-        $this->assertSame('https://radianceph.com/news/ospos-retires-december-2026/', $posts[0]['url']);
+        $this->assertSame(['News from Radiance', 'https://radianceph.com/news/'], [$posts[0]['title'], $posts[0]['url']]);
     }
 
     public function testOnlyRadiancephLinks(): void

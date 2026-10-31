@@ -57,3 +57,18 @@ function rpos_icon(string $name): string
 {
     return '<span class="glyphicon glyphicon-' . rpos_e((string) preg_replace('/[^a-z0-9-]/', '', $name)) . ' rpos-icon" aria-hidden="true"></span>';
 }
+
+/**
+ * The product's name on pages, reports and the licence (#184; owner, 2026-10-31: "its a totally different product"):
+ * the shop's app_config application_name, but never OSPOS's own ("Open Source Point of Sale", "OSPOS"), which old shop
+ * files may still hold (their data is left as it is): then, and when empty, "Radiance POS"
+ */
+function rpos_product(): string
+{
+    $name = trim(\Radiance\AppConfig::get('application_name'));
+    if ($name === '' || preg_match('/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i', $name) === 1) {
+        return 'Radiance POS';
+    }
+
+    return $name;
+}

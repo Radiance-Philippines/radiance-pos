@@ -696,7 +696,7 @@ class Config extends Trongate
                 $data['info'] = $this->system_info($db);
                 break;
             case 'license':
-                $data['licenses'] = Licenses::all(APPPATH . 'public/license', trim(AppConfig::get('application_name') . ' ' . AppConfig::get('application_version')), APPPATH . 'VENDOR.md');
+                $data['licenses'] = Licenses::all(APPPATH . 'public/license', trim(rpos_product() . ' ' . (defined('RPOS_VERSION') ? RPOS_VERSION : '')), APPPATH . 'VENDOR.md');
                 break;
         }
 

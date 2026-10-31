@@ -64,7 +64,7 @@ $lang["rpos_bir_non_vat"] = "Non-VAT";
 $lang["rpos_bir_regular"] = "Regular supplier";
 $lang["rpos_bir_regular_counts"] = "%1\$s receivings this year, %2\$s last year";
 $lang["rpos_bir_missing"] = "Still needed";
-$lang["rpos_bir_missing_tin"] = "TIN (the Tax Id, 9 digits)";
+$lang["rpos_bir_missing_tin"] = "TIN (9 digits)";
 $lang["rpos_bir_missing_payee_type"] = "individual or corporation";
 $lang["rpos_bir_missing_atc"] = "tax code (ATC)";
 $lang["rpos_bir_atc_goods"] = "goods";
@@ -168,7 +168,7 @@ $lang["rpos_bir_rdo_invalid"] = "The RDO code is up to 4 letters or digits.";
 $lang["rpos_bir_zip_invalid"] = "The ZIP code is 4 digits.";
 // the supplier form
 $lang["rpos_bir_supplier_heading"] = "BIR";
-$lang["rpos_bir_supplier_help"] = "For BIR Form 2307 and the 2550Q worksheet (Reports > BIR). The supplier's TIN is the Tax Id above; leave the registered name, address and ZIP empty when they are the ones above.";
+$lang["rpos_bir_supplier_help"] = "For BIR Form 2307 and the 2550Q worksheet (Reports > BIR). The supplier's TIN is the TIN field above; leave the registered name, address and ZIP empty when they are the ones above.";
 $lang["rpos_bir_supplier_payee_type"] = "Individual or corporation";
 $lang["rpos_bir_supplier_vat_status"] = "VAT registration";
 $lang["rpos_bir_supplier_atc"] = "Tax code withheld (ATC)";
@@ -179,7 +179,7 @@ $lang["rpos_bir_supplier_registered_name_help"] = "Empty: the company name";
 $lang["rpos_bir_supplier_registered_address"] = "Registered address";
 $lang["rpos_bir_supplier_registered_address_help"] = "Empty: the address above";
 $lang["rpos_bir_supplier_zip"] = "Registered ZIP code";
-$lang["rpos_bir_note_drawer"] = "Opening Fund, Cash In Drawer and SHORT/OVER come from the day's cash count: at the start of the shift open one in Cashups with the Open Cash (the opening fund), and close it at the end with the cash counted.";
+$lang["rpos_bir_note_drawer"] = "Opening Fund, Cash In Drawer and SHORT/OVER come from the day's cash count: at the start of the shift open one in Cashups with the Opening cash (the opening fund), and close it at the end with the cash counted.";
 $lang["rpos_bir_open_cashups"] = "Open Cashups";
 
 // BIR machines (#86): Configuration > Tax

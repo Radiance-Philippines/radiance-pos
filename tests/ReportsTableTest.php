@@ -85,7 +85,7 @@ final class ReportsTableTest extends TestCase
     {
         $columns = self::table()->columns();
         $this->assertSame(['id', 'sale_time', 'employee_name', 'quantity', 'total', 'payment_type', 'comment', 'tax_percent'], array_column($columns, 'key'), 'a column the engine does not give is left out');
-        $this->assertSame('Trans. ID', $columns[0]['title_text']);
+        $this->assertSame('Trans. no.', $columns[0]['title_text']);
         $with = Report_table::resolve([['key' => 'item_name', 'title' => 'reports_item_name', 'sorter' => null, 'sortable' => true, 'visible' => true], ['key' => 'last_week_purchased', 'title' => 'reports_rating_last_7_days', 'sorter' => null, 'sortable' => true, 'visible' => true]],
             [['key' => 'item_name', 'kind' => 'text'], ['key' => '1', 'kind' => 'quantity', 'scale' => 3, 'format' => 'plain'], ['key' => '2', 'kind' => 'quantity', 'scale' => 3, 'format' => 'plain'], ['key' => 'last_week_purchased', 'kind' => 'quantity', 'scale' => 3]],
             static fn (string $k): string => $k, ['1' => 'stock', '2' => 'Branch']);
@@ -172,11 +172,11 @@ final class ReportsTableTest extends TestCase
         $this->assertStringContainsString('aria-label="Export" data-toggle="dropdown" type="button" title="Export data"', $html, 'bootstrap-table export\'s own English, as RadOSPOS shows it in every language');
         $this->assertStringContainsString('<input type="hidden" name="sorts" id="report_test-sorts" value="sale_time:desc">', $html);
         $this->assertMatchesRegularExpression('#<th class="" data-field="sale_time" data-col="sale_time" aria-sort="descending"><div class="th-inner sortable both desc" role="button"#', $html);
-        $this->assertStringContainsString('<div class="th-inner">Payment Type</div>', $html, 'not sortable');
+        $this->assertStringContainsString('<div class="th-inner">Paid by</div>', $html, 'not sortable');
         $this->assertStringContainsString('<td class="" data-col="total" data-label="Total">-₱5.00</td>', $html);
         $this->assertStringContainsString('<td class="" data-col="sale_time" data-label="Date">03/03/2025 10:00:00 AM</td>', $html);
         $this->assertStringContainsString('<tr data-index="0" data-uniqueid="4">', $html);
-        $this->assertStringContainsString('Showing 1 to 4 of 4 rows', $html);
+        $this->assertStringContainsString('1 to 4 of 4 lines', $html);
         $this->assertStringNotContainsString('detail-icon', $html);
         $empty = $table->body($table->page([], []));
         $this->assertStringContainsString('<tr class="no-records-found"><td colspan="8">No Items to display.</td></tr>', $empty);
@@ -212,12 +212,12 @@ final class ReportsTableTest extends TestCase
             'details' => ['1' => [[['name' => 'A']], [['used' => '0', 'earned' => '1.5']]], '2' => [[['name' => 'B']], null]]];
         // the shop gives points and the report has some: every row's lines get the points table (RadOSPOS appended it to each)
         $html = self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => true])->body($page);
-        $this->assertStringContainsString('<th data-field="0" data-numeric="1"><div class="th-inner sortable both" role="button" tabindex="0">Points Used</div>', $html);
+        $this->assertStringContainsString('<th data-field="0" data-numeric="1"><div class="th-inner sortable both" role="button" tabindex="0">Points used</div>', $html);
         $this->assertStringContainsString('<td data-sort="0">0</td><td data-sort="1.5">1.5</td>', $html);
-        $this->assertSame(2, substr_count($html, 'Points Earned'));
+        $this->assertSame(2, substr_count($html, 'Points earned'));
         // points off, or none in the report: no points table
-        $this->assertStringNotContainsString('Points Used', self::table(['details' => $line_columns, 'rewards' => false, 'any_rewards' => true])->body($page));
-        $this->assertStringNotContainsString('Points Used', self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => false])->body($page));
+        $this->assertStringNotContainsString('Points used', self::table(['details' => $line_columns, 'rewards' => false, 'any_rewards' => true])->body($page));
+        $this->assertStringNotContainsString('Points used', self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => false])->body($page));
     }
 
     public function testSeparatorRow(): void

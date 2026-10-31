@@ -156,13 +156,13 @@ final class ExpensesRulesTest extends TestCase
         ]), self::ctx());
         $this->assertSame(['date', 'supplier_name', 'amount', 'tax_amount', 'payment_type', 'category', 'employee_id', 'description'], array_keys($parsed['errors']));
         $this->assertSame([
-            'date is a required field',
+            'Type the date',
             'Choose the Supplier from the suggestions.',
-            'Expense Amount required',
+            'Type the expense\'s amount',
             'Tax must be a number.',
-            'Choose the Payment Type from the list.',
+            'Choose how it was paid from the list.',
             'Choose the Category from the list.',
-            'Choose Created By from the list.',
+            'Choose Recorded by from the list.',
             'Description is too long (at most 255 characters).',
         ], array_values(array_map([Office_rules::class, 'message'], $parsed['errors'])));
 

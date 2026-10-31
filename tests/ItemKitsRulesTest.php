@@ -66,7 +66,7 @@ final class ItemKitsRulesTest extends TestCase
         $result = Item_kit_rules::parse($post, self::context());
         $this->assertSame([], $result['errors']);
         $this->assertSame(0, $result['kit']['kit_discount_type']);
-        // OSPOS posted '' when "Kit Item" was cleared and MySQL refused it: the kit item can be removed now
+        // OSPOS posted '' when "Item in the kit" was cleared and MySQL refused it: the kit item can be removed now
         $this->assertSame(0, $result['kit']['item_id']);
         // no items posted: a kit with none (Item_kit_items::save deleted them all)
         unset($post['item_kit_qty'], $post['item_kit_seq']);
@@ -84,11 +84,11 @@ final class ItemKitsRulesTest extends TestCase
             'name', 'item_kit_number', 'item_name', 'kit_discount_type', 'kit_discount', 'price_option', 'print_option', 'description',
             'item_qty_1', 'item_seq_1', 'item_qty_3', 'item_qty_5', 'item_qty_9', 'item_qty_7',
         ], array_keys($result['errors']));
-        $this->assertSame('Item Name is a required field.', Item_kit_rules::message($result['errors']['name']));
-        $this->assertSame('Item Kit Number is already present in the database.', Item_kit_rules::message($result['errors']['item_kit_number']));
+        $this->assertSame('Type the item\'s name.', Item_kit_rules::message($result['errors']['name']));
+        $this->assertSame('Another item or kit already has this barcode.', Item_kit_rules::message($result['errors']['item_kit_number']));
         $this->assertSame('Flu Care Kit cannot be part of an item kit.', Item_kit_rules::message($result['errors']['item_qty_3']));
         $this->assertSame('The quantity of Biogesic must be a number with at most 3 decimals.', Item_kit_rules::message($result['errors']['item_qty_1']));
-        $this->assertSame('Item Kit Description is too long (255 characters at most).', Item_kit_rules::message($result['errors']['description']));
+        $this->assertSame('Kit description is too long (255 characters at most).', Item_kit_rules::message($result['errors']['description']));
     }
 
     public function test_the_discount_is_read_as_mysql_read_the_posted_text(): void

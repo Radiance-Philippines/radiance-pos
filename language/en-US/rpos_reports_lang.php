@@ -111,7 +111,7 @@ $lang["rpos_reports_chart_tax_split"] = "An item's tax goes to the branch that s
 $lang["rpos_reports_chart_sales_tax_split"] = "A sale's taxes are its branch's. A sale with items from two or more branches is split by each branch's share of the sale, and the centavo left over goes to its largest branch.";
 $lang["rpos_reports_chart_rate_branches"] = "Tax by rate and branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Tax by jurisdiction and branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "Expenses are not split by branch: OSPOS keeps no stock location with an expense.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "Expenses are not split by branch: an expense is recorded without one.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Operations heatmap";
 $lang["rpos_reports_ops_title"] = "Operations heatmap";

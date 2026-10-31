@@ -1,9 +1,9 @@
 <?php
 
-$lang["enum_half_down"] = "Half Down";
-$lang["enum_half_even"] = "Half Even";
-$lang["enum_half_five"] = "Half Five";
-$lang["enum_half_odd"] = "Half Odd";
-$lang["enum_half_up"] = "Half Up";
-$lang["enum_round_down"] = "Round Down";
-$lang["enum_round_up"] = "Round Up";
+$lang["enum_half_down"] = "Nearest, halves down";
+$lang["enum_half_even"] = "Nearest, halves to even";
+$lang["enum_half_five"] = "Nearest five centavos";
+$lang["enum_half_odd"] = "Nearest, halves to odd";
+$lang["enum_half_up"] = "Nearest, halves up";
+$lang["enum_round_down"] = "Always down";
+$lang["enum_round_up"] = "Always up";

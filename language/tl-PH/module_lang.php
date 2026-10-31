@@ -28,7 +28,7 @@ $lang["module_items_desc"] = "Magdagdag, mag-update, magbura, at maghanap ng ite
 $lang["module_messages"] = "Mga mensahe";
 $lang["module_messages_desc"] = "Magpadala ng mensahe sa mga customer, supplier at tauhan.";
 $lang["module_migrate"] = "I-migrate";
-$lang["module_migrate_desc"] = "I-update ang database ng OSPOS.";
+$lang["module_migrate_desc"] = "I-update ang data ng shop.";
 
 // CUSTOM CODE 10.25.2024
 $lang["module_notices"] = "Mga anunsyo";

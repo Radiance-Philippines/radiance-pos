@@ -51,7 +51,7 @@ final class TaxesRulesTest extends TestCase
             // a row added on the page needs its name (OSPOS's browser check on new rows)
             '5:tax_code_name:rpos_catalogue_required',
         ], self::keys($result['errors']));
-        $this->assertSame('Tax Code is too long (32 characters at most).', Tax_rules::message($result['errors'][3]));
+        $this->assertSame('Tax code is too long (32 characters at most).', Tax_rules::message($result['errors'][3]));
     }
 
     public function test_nothing_posted_never_removes_every_code(): void
@@ -73,7 +73,7 @@ final class TaxesRulesTest extends TestCase
             '5:tax_category:taxes_tax_category_duplicate',
         ], self::keys($result['errors']));
         $this->assertSame(-5, $result['rows'][3]['tax_group_sequence']);
-        $this->assertSame('Tax Group Sequence must be a whole number from -128 to 127.', Tax_rules::message($result['errors'][0]));
+        $this->assertSame('Tax group order must be a whole number from -128 to 127.', Tax_rules::message($result['errors'][0]));
     }
 
     public function test_tax_groups_are_unique_against_every_stored_row(): void
@@ -90,7 +90,7 @@ final class TaxesRulesTest extends TestCase
         // "old" is held by a removed jurisdiction (3): the unique key still counts it; VAT is row 1's own group
         $result = Tax_rules::jurisdiction_rows($post, ['vat' => 1, 'old' => 3]);
         $this->assertSame(['2:tax_group:taxes_tax_group_not_unique'], self::keys($result['errors']));
-        $this->assertSame('Tax Group OLD is not unique', Tax_rules::message($result['errors'][0]));
+        $this->assertSame('Tax group OLD is used twice', Tax_rules::message($result['errors'][0]));
         $this->assertSame(1, $result['rows'][1]['tax_type']);
 
         $post['tax_group'][2] = 'lgu ';
@@ -150,7 +150,7 @@ final class TaxesRulesTest extends TestCase
         // the empty first choice (OSPOS: '' or 0, which MySQL refused), a removed or unknown one, a rounding code that is none
         $bad = Tax_rules::rate(['rate_tax_code_id' => '', 'rate_tax_category_id' => '0', 'rate_jurisdiction_id' => '9', 'tax_rate' => '12', 'tax_rounding_code' => '0'], $context);
         $this->assertSame(['rate_tax_code_id', 'rate_tax_category_id', 'rate_jurisdiction_id', 'tax_rounding_code'], array_keys($bad['errors']));
-        $this->assertSame('Choose the Tax Code.', Tax_rules::message($bad['errors']['rate_tax_code_id']));
+        $this->assertSame('Choose the tax code.', Tax_rules::message($bad['errors']['rate_tax_code_id']));
     }
 
     public function test_the_catalogue_wording_has_the_same_keys_in_both_languages(): void
@@ -179,9 +179,9 @@ final class TaxesRulesTest extends TestCase
     public function test_the_list_shows_rates_and_rounding_codes_as_ospos(): void
     {
         $this->assertSame('12.0000', Tax_rules::rate_text(120000));
-        $this->assertSame('Half Up', Tax_rules::rounding_name(1));
-        $this->assertSame('Half Five', Tax_rules::rounding_name(7));
-        $this->assertSame('Unknown', Tax_rules::rounding_name(0));
+        $this->assertSame('Nearest, halves up', Tax_rules::rounding_name(1));
+        $this->assertSame('Nearest five centavos', Tax_rules::rounding_name(7));
+        $this->assertSame('Not known', Tax_rules::rounding_name(0));
         $this->assertSame('vat', Tax_rules::key('VAT  '));
     }
 }

@@ -146,7 +146,7 @@ class Reports extends Trongate
         return new Bir_page($page, $this->db, $config, [
             'now' => date('Y-m-d H:i:s'),
             'user' => (string) $this->db->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]),
-            'software' => (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
+            'software' => rpos_product() . ' ' . RPOS_VERSION . ($build !== '' ? ' (release ' . $build . ')' : ''),
             'receivings' => Grants::has($this->db, $this->person_id, 'reports_receivings'),
             'settings' => Grants::has_module($this->db, $this->person_id, 'config'),
             'cashups' => Grants::has_module($this->db, $this->person_id, 'cashups'),
