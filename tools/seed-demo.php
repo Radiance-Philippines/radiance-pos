@@ -332,7 +332,10 @@ function rpos_demo_build(string $dir, string $repo, string $start): array
     ], $repo);
     rename($partial, $dir . '/pos.sqlite');
     $db = rpos_demo_connect($dir . '/pos.sqlite', true);
-    \RposConfig\Store::save_config($db, [RPOS_DEMO_MARKER => 'building ' . date('Y-m-d H:i:s'), RPOS_DEMO_SEEDED_TO => $start . ' 00:00:00']);
+    // the demo in English (owner, 2026-10-31, #186: "pls yung demo default mo sa english"); a visitor can still switch
+    // to Taglish in their profile; the shops themselves start in Taglish (new-shop.php, C-099)
+    \RposConfig\Store::save_config($db, [RPOS_DEMO_MARKER => 'building ' . date('Y-m-d H:i:s'), RPOS_DEMO_SEEDED_TO => $start . ' 00:00:00',
+        'language_code' => 'en-US', 'language' => 'english']);
     rpos_demo_boot($db);
     $at = $start . ' 06:00:00';
     $clock = new Rpos_demo_clock($db);

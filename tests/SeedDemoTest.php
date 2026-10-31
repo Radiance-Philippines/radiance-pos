@@ -85,6 +85,9 @@ final class SeedDemoTest extends TestCase
             // the catalogue's items as a pharmacy keeps them: no serial number, no other description (#176: the item
             // form's unticked checkboxes were sent, and every item came out serialized, no +/- at the register)
             $this->assertSame([0, 0], array_map('intval', $db->query('SELECT SUM(is_serialized), SUM(allow_alt_description) FROM items')->fetch(PDO::FETCH_NUM)));
+            // the demo in English (#186), its people following the shop
+            $this->assertSame(['en-US', 'english'], [$db->query("SELECT value FROM app_config WHERE key = 'language_code'")->fetchColumn(), $db->query("SELECT value FROM app_config WHERE key = 'language'")->fetchColumn()]);
+            $this->assertSame(0, (int) $db->query("SELECT COUNT(*) FROM employees WHERE language_code <> ''")->fetchColumn());
             $this->assertSame(9, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedules')->fetchColumn(), 'the recurring expenses set up (#167)');
             $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedule_done')->fetchColumn(), "Lacson's rent recorded the day after; Mandalagan's still due");
 
