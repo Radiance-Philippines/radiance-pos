@@ -13,7 +13,7 @@ module.exports = {
         await t.say(l('Hindi makita ang report? I-type ang pangalan nito sa <b>Hanapin ang report</b>.', "Can't see a report? Type its name in <b>Find a report</b>."), 'info', { side: 'right' });
         await t.type('#rpos-reports-find', 'stock', { delay: 140, after: 1500 });
         await t.click('[data-rpos-rx-clear]', { after: 900 });
-        await t.say(l('Bawat report: <b>Graph</b>, <b>Talaan</b> o <b>Detalye</b>. Halimbawa, ang buod ng benta: pindutin ang <b>Talaan</b> sa hilera ng Benta.', 'Each report: <b>Graph</b>, <b>Table</b> or <b>Detail</b>. For example, the sales summary: press <b>Table</b> on the Sales row.'), 'info', { side: 'right', ms: 2200 });
+        await t.say(l('Bawat report: <b>Graph</b>, <b>Talaan</b> o <b>Detalye</b>. Halimbawa, ang buod ng benta: pindutin ang <b>Talaan</b> sa hilera ng <b>Mga transaksyon</b>.', 'Each report: <b>Graph</b>, <b>Table</b> or <b>Detail</b>. For example, the sales summary: press <b>Table</b> on the Sales row.'), 'info', { side: 'right', ms: 2200 });
         await t.click('a.rpos-rx-chip[href$="reports/summary_sales"]', { after: 0 });
         await t.page.waitForURL(/reports\/summary_sales/, { timeout: 15000 });
         await t.wait(1600);
