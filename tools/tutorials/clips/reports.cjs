@@ -10,7 +10,7 @@ module.exports = {
         await t.point('a[href$="reports/graphical_summary_sales"]', { ms: 900 });
         await t.point('a[href$="reports/inventory_low"]', { ms: 900 });
         await t.unbox();
-        await t.say(l('Halimbawa, ang buod ng benta: pindutin ang <b>Transactions</b> sa Summary.', 'For example, the sales summary: press <b>Transactions</b> under Summary.'), 'info', { side: 'right' });
+        await t.say(l('Halimbawa, ang buod ng benta: pindutin ang <b>Mga transaksyon</b> sa Summary.', 'For example, the sales summary: press <b>Sales</b> under Summary.'), 'info', { side: 'right' });
         await t.click('a[href$="reports/summary_sales"]', { after: 0 });
         await t.page.waitForURL(/reports\/summary_sales/, { timeout: 15000 });
         await t.wait(1600);

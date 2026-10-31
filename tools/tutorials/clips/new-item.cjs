@@ -7,7 +7,7 @@ module.exports = {
         const code = 'SAMPLE-' + String(Date.now()).slice(-6);
         await t.go('items');
         await t.title(l('Bagong item', 'A new item'), l('Mga item · pangalan, barcode, presyo', 'Items · name, barcode, price'));
-        await t.say(l('Sa <b>Mga item</b>, pindutin ang <b>Bagong item</b>.', 'In <b>Items</b>, press <b>New Item</b>.'), 'info', { side: 'left' });
+        await t.say(l('Sa <b>Mga item</b>, pindutin ang <b>Bagong item</b>.', 'In <b>Items</b>, press <b>Add item</b>.'), 'info', { side: 'left' });
         await t.click(t.page.locator('button.modal-dlg[hx-get$="items/view"]').first(), { after: 0 });
         await t.page.waitForSelector('#rpos-dialog #item_form [name="name"]', { timeout: 10000 });
         await t.wait(900);
@@ -21,7 +21,7 @@ module.exports = {
         await t.type('#rpos-dialog [name="cost_price"]', '1.20', { delay: 120, after: 300 });
         await t.type('#rpos-dialog [name="unit_price"]', '2.50', { delay: 120, after: 600 });
         await t.say(l('Wala pang stock ang bagong item: papasok ito sa <b>Receiving</b> pagdating ng delivery.', 'A new item has no stock yet: it comes in by a <b>Receiving</b> when the delivery arrives.'), 'info', { side: 'left', ms: 1800 });
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2200 });
         await t.end(l('Nasa listahan na ang bagong item!', 'The new item is on the list!'));
     },

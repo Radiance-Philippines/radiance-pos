@@ -6,8 +6,8 @@ module.exports = {
         const l = t.l;
         await t.reset();
         await t.go('config/tab/general');
-        await t.title(l('Ang panimulang cash', 'The opening cash'), l('Mga setting · Pangkalahatan · Cash count', 'Configuration · General · Cash count'));
-        await t.say(l('Sa <b>Mga setting</b>, tab na <b>Pangkalahatan</b>, hanapin ang <b>Cash count</b>.', 'In <b>Configuration</b>, the <b>General</b> tab, find <b>Cash count</b>.'), 'info', { side: 'right' });
+        await t.title(l('Ang panimulang cash', 'The opening cash'), l('Mga setting · Pangkalahatan · Cash count', 'Settings · General · Cash count'));
+        await t.say(l('Sa <b>Mga setting</b>, tab na <b>Pangkalahatan</b>, hanapin ang <b>Cash count</b>.', 'In <b>Settings</b>, the <b>General</b> tab, find <b>Cash count</b>.'), 'info', { side: 'right' });
         const box = t.page.locator('input[type="checkbox"][name="rpos_cash_open_required"]').first();
         await box.scrollIntoViewIfNeeded();
         await t.wait(600);
@@ -18,7 +18,7 @@ module.exports = {
         await amount.fill('');
         await amount.pressSequentially('1000', { delay: 150 });
         await t.unbox();
-        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Submit</b>.'), 'info', { side: 'right' });
+        await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'info', { side: 'right' });
         await t.click(t.page.locator('#general_tab input[type="submit"]').first(), { after: 1800 });
         await t.say(l('Ngayon, sa simula ng bawat shift, hihingin muna ng Kahera ang panimulang cash bago ang unang benta.', 'Now, at the start of every shift, the register asks for the opening cash before the first sale.'), 'success', { side: 'left', ms: 2000 });
         await t.go('sales');

@@ -7,8 +7,8 @@ module.exports = {
         await t.reset();
         const customer = t.value("SELECT p.first_name AS n FROM {customers} c JOIN {people} p ON p.person_id = c.person_id WHERE c.deleted = 0 ORDER BY p.person_id LIMIT 1".replace(/\{(\w+)\}/g, '$1'));
         await t.go('sales');
-        await t.title(l('Quote o invoice', 'A quote or an invoice'), l('Kahera · Register Mode', 'Sales · Register Mode'));
-        await t.say(l('Sa <b>Register Mode</b>, piliin ang <b>Quote</b> (o Invoice).', 'In <b>Register Mode</b>, choose <b>Quote</b> (or Invoice).'), 'info', { side: 'left' });
+        await t.title(l('Quote o invoice', 'A quote or an invoice'), l('Kahera · Transaksyon', 'Register · Sale type'));
+        await t.say(l('Sa <b>Transaksyon</b>, piliin ang <b>Quotation</b> (o Invoice).', 'In <b>Sale type</b>, choose <b>Quote</b> (or Invoice).'), 'info', { side: 'left' });
         await t.choose('#rpos-mode', 'sale_quote', { after: 1200 });
         await t.page.waitForSelector('#customer', { timeout: 10000 });
         await t.say(l('Kailangan ng quote ang customer: i-type ang pangalan at piliin.', 'A quote needs its customer: type the name and pick it.'), 'info', { side: 'left' });
@@ -29,7 +29,7 @@ module.exports = {
         await t.page.waitForURL((u) => !/\/sales$/.test(u.pathname), { timeout: 15000 }).catch(() => {});
         await t.page.waitForSelector('#rpos-tut-print-go', { timeout: 6000 }).catch(() => {});
         await t.wait(1200);
-        await t.say(l('I-print ito o i-email sa customer. Pagbili niya, buksan ito sa <b>Suspended</b> at gawing benta.', 'Print it or email it to the customer. When they buy, open it in <b>Suspended</b> and make it a sale.'), 'info', { side: 'left', ms: 2400 });
+        await t.say(l('I-print ito o i-email sa customer. Pagbili niya, buksan ito sa <b>Naka-hold</b> at gawing benta.', 'Print it or email it to the customer. When they buy, open it in <b>On hold</b> and make it a sale.'), 'info', { side: 'left', ms: 2400 });
         if (await t.page.locator('#rpos-tut-print-go').count()) {
             await t.click('#rpos-tut-print-go', { ms: 900, after: 800 });
         }

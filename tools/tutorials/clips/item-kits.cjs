@@ -6,7 +6,7 @@ module.exports = {
         const n = String(Date.now()).slice(-3);
         await t.go('item_kits');
         await t.title(l('Item kit', 'Item kits'), l('Mga item kit · ilang item sa isa', 'Item Kits · several items in one'));
-        await t.say(l('Sa <b>Mga item kit</b>, pindutin ang <b>Bagong item kit</b>.', 'In <b>Item Kits</b>, press <b>New Item Kit</b>.'), 'info', { side: 'left' });
+        await t.say(l('Sa <b>Mga item kit</b>, pindutin ang <b>Bagong item kit</b>.', 'In <b>Item Kits</b>, press <b>Add item kit</b>.'), 'info', { side: 'left' });
         await t.click(t.page.locator('.modal-dlg[hx-get$="item_kits/view"]').first(), { after: 0 });
         await t.page.waitForSelector('#rpos-dialog [name="name"]', { timeout: 10000 });
         await t.wait(900);
@@ -25,7 +25,7 @@ module.exports = {
         await t.say(l('Ang dami ng bawat isa sa kit.', 'How many of each are in the kit.'), 'info', { side: 'left' });
         await t.point('#rpos-dialog #item_kit_items', { ms: 1400 });
         await t.unbox();
-        await t.say(l('Pindutin ang <b>I-submit</b>. Sa Kahera, i-type ang pangalan ng kit.', 'Press <b>Submit</b>. At the register, type the kit\'s name.'), 'success', { side: 'left', ms: 1700 });
+        await t.say(l('Pindutin ang <b>I-submit</b>. Sa Kahera, i-type ang pangalan ng kit.', 'Press <b>Save</b>. At the register, type the kit\'s name.'), 'success', { side: 'left', ms: 1700 });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
         await t.end(l('Handa na ang kit!', 'The kit is ready!'));
     },

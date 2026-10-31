@@ -10,13 +10,13 @@ module.exports = {
             const submit = HTMLFormElement.prototype.submit;
             HTMLFormElement.prototype.submit = function () { if (this.target === '_blank') { this.target = '_self'; } return submit.call(this); };
         });
-        await t.title(l('Mga barcode label', 'Barcode labels'), l('Mga item · Gumawa ng barcode', 'Items · Generate Barcodes'));
+        await t.title(l('Mga barcode label', 'Barcode labels'), l('Mga item · Gumawa ng barcode', 'Items · Print barcodes'));
         await t.say(l('Sa <b>Mga item</b>, lagyan ng tsek ang mga item na kailangan ng label.', 'In <b>Items</b>, tick the items that need labels.'), 'info', { side: 'left' });
         const boxes = t.page.locator('#items-body input[name="ids[]"]');
         await t.click(boxes.nth(0), { after: 500 });
         await t.click(boxes.nth(1), { after: 500 });
         await t.click(boxes.nth(2), { after: 800 });
-        await t.say(l('Pindutin ang <b>Gumawa ng barcode</b>.', 'Press <b>Generate Barcodes</b>.'), 'info', { side: 'left' });
+        await t.say(l('Pindutin ang <b>Gumawa ng barcode</b>.', 'Press <b>Print barcodes</b>.'), 'info', { side: 'left' });
         await t.click('#generate_barcodes', { after: 0 });
         await t.page.waitForLoadState('load');
         await t.wait(1800);

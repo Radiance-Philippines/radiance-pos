@@ -10,12 +10,12 @@ module.exports = {
         await t.page.waitForSelector('[data-rpos-chat-new]', { timeout: 15000 });
         await t.wait(900);
         await t.say(l('Pumili ng kausap: i-type ang pangalan niya.', 'Pick who to talk to: type their name.'), 'info', { side: 'left' });
-        await t.type('[data-rpos-chat-new]', 'Maria', { delay: 120, after: 700 });
+        await t.type('[data-rpos-chat-new]', 'Rosario', { delay: 120, after: 700 });
         await t.click('.rpos-chat-person:not([hidden])', { after: 0 });
         await t.page.waitForSelector('[data-rpos-chat-body]', { timeout: 15000 });
         await t.wait(900);
         await t.say(l('I-type ang mensahe, saka pindutin ang <b>Send</b>.', 'Type the message, then press <b>Send</b>.'), 'info', { side: 'left' });
-        await t.type('[data-rpos-chat-body]', l('Maria, paki-check ang stock ng Vitamin C bago mag-close.', 'Maria, please check the Vitamin C stock before closing.'), { delay: 45, after: 400 });
+        await t.type('[data-rpos-chat-body]', l('Rose, paki-check ang stock ng Ascorbic Acid bago mag-close.', 'Rose, please check the Ascorbic Acid stock before closing.'), { delay: 45, after: 400 });
         await t.click('.rpos-chat-send', { after: 1400 });
         await t.say(l('Maaari ring magpadala ng file: larawan, PDF, Excel, Word, CSV.', 'Files can be sent too: pictures, PDF, Excel, Word, CSV.'), 'info', { side: 'left' });
         await t.point('.rpos-chat-attach, label:has([data-rpos-chat-pick])', { ms: 800 });

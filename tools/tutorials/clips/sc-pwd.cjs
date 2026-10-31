@@ -4,7 +4,7 @@ module.exports = {
         const l = t.l;
         await t.reset();
         await t.go('sales');
-        await t.title(l('Benta sa senior at PWD', 'A senior or PWD sale'), l('Kahera · 20% discount at walang VAT', 'Sales · the 20% discount and no VAT'));
+        await t.title(l('Benta sa senior at PWD', 'A senior or PWD sale'), l('Kahera · 20% discount at walang VAT', 'Register · the 20% discount and no VAT'));
         await t.say(l('Sa kahon ng customer, i-type ang pangalan ng senior o PWD.', 'In the customer box, type the senior\'s or PWD\'s name.'), 'info', { side: 'left' });
         await t.type('#customer', 'Remed', { delay: 110, after: 900 });
         await t.say(l('Piliin siya sa listahan.', 'Pick them in the list.'));
@@ -23,12 +23,12 @@ module.exports = {
         await t.say(l('Kusang naibawas ang <b>20%</b>, at walang VAT ang gamot ng senior.', 'The <b>20%</b> comes off by itself, and the senior\'s medicine has no VAT.'), 'success', { side: 'left', ms: 1500 });
         await t.point('#rpos-vat-exempt', { ms: 1500 });
         await t.unbox();
-        await t.say(l('I-type ang perang ibinigay, saka <b>Magdagdag ng bayad</b>.', 'Type the cash given, then <b>Add Payment</b>.'));
+        await t.say(l('I-type ang perang ibinigay, saka <b>Magdagdag ng bayad</b>.', 'Type the cash given, then <b>Take payment</b>.'));
         const cash = await t.point('#amount_tendered', { ms: 250 });
         await cash.fill('');
         await cash.pressSequentially('100', { delay: 140 });
         await t.click('#add_payment_button', { after: 1300 });
-        await t.say(l('Pindutin ang <b>Tapusin</b>.', 'Press <b>Complete</b>.'));
+        await t.say(l('Pindutin ang <b>Tapusin</b>.', 'Press <b>Finish sale</b>.'));
         await t.click('#finish_sale_button', { after: 0 });
         await t.page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
         await t.page.waitForSelector('#rpos-tut-print', { timeout: 8000 }).catch(() => {});

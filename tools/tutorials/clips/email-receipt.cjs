@@ -32,8 +32,8 @@ module.exports = {
         const sale = t.newestSale();
         const id = sale.replace(/\D/g, '');
         await t.go('sales/manage');
-        await t.title(l('Resibo sa email', 'A receipt by email'), l('Kahera · Arawang benta', 'Sales · Daily Sales'));
-        await t.say(l('Gusto ng customer ang resibo sa email? Sa <b>Arawang benta</b>, hanapin ang benta.', 'The customer wants the receipt by email? In <b>Daily Sales</b>, find the sale.'), 'info', { side: 'right', ms: 1800 });
+        await t.title(l('Resibo sa email', 'A receipt by email'), l('Kahera · Arawang benta', 'Register · Sales by day'));
+        await t.say(l('Gusto ng customer ang resibo sa email? Sa <b>Arawang benta</b>, hanapin ang benta.', 'The customer wants the receipt by email? In <b>Sales by day</b>, find the sale.'), 'info', { side: 'right', ms: 1800 });
         await t.type('input[name="search"]', sale, { delay: 110, after: 0 });
         await page.waitForFunction((n) => document.querySelectorAll('a[href$="sales/receipt/' + n + '"]').length > 0, id, { timeout: 15000 }).catch(() => {});
         await t.wait(800);
@@ -42,7 +42,7 @@ module.exports = {
         await page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
         await page.waitForSelector('#show_email_button', { timeout: 8000 });
         await t.wait(900);
-        await t.say(l('Pindutin ang <b>Ipadala ang resibo</b>: pupunta ito sa email ng customer.', "Press <b>Send Receipt</b>: it goes to the customer's email."), 'success', { side: 'left', ms: 1800 });
+        await t.say(l('Pindutin ang <b>Ipadala ang resibo</b>: pupunta ito sa email ng customer.', "Press <b>Email the receipt</b>: it goes to the customer's email."), 'success', { side: 'left', ms: 1800 });
         await t.click('#show_email_button', { after: 2400 });
         await t.end(l('Naipadala ang resibo!', 'The receipt is sent!'));
     },

@@ -6,7 +6,7 @@ module.exports = {
         const l = t.l;
         await t.reset();
         await t.go('sales');
-        await t.title(l('Mga shortcut sa keyboard', 'Keyboard shortcuts'), l('Kahera · mas mabilis, walang mouse', 'Sales · faster, no mouse'));
+        await t.title(l('Mga shortcut sa keyboard', 'Keyboard shortcuts'), l('Kahera · mas mabilis, walang mouse', 'Register · faster, no mouse'));
         await t.say(l('Mas mabilis ang Kahera sa keyboard. Pindutin ang <b>Shortcuts</b>, o <b>Alt + 9</b>, para makita ang lahat.', 'The register is faster with the keyboard. Press <b>Shortcuts</b>, or <b>Alt + 9</b>, to see them all.'), 'info', { side: 'left', ms: 1800 });
         await t.press('Alt+9', { label: 'ALT + 9', after: 900 });
         await t.page.waitForSelector('#rpos-dialog #system_shortcuts', { timeout: 10000 }).catch(() => {});

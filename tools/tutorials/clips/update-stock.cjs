@@ -10,7 +10,7 @@ module.exports = {
         // the list redrawn for the search: one row left
         await t.page.waitForFunction(() => document.querySelectorAll('a[href*="items/inventory/"]').length === 1, null, { timeout: 15000 });
         await t.wait(900);
-        await t.say(l('Pindutin ang <b>I-update ang imbentaryo</b> sa hilera ng item.', 'Press <b>Update Inventory</b> on the item\'s line.'));
+        await t.say(l('Pindutin ang <b>I-update ang imbentaryo</b> sa hilera ng item.', 'Press <b>Update stock</b> on the item\'s line.'));
         await t.click('a[href*="items/inventory/2"]', { after: 1400 });
         await t.say(l('Makikita ang kasalukuyang dami sa stock.', 'The quantity in stock shows.'), 'info', { side: 'left' });
         await t.point('#rpos-dialog #quantity', { ms: 1300 });
@@ -20,7 +20,7 @@ module.exports = {
         await t.click(less, { after: 900 });
         await t.say(l('Isulat kung bakit, para alam ng may-ari.', 'Write why, so the owner knows.'), 'info', { side: 'left' });
         await t.type('#rpos-dialog #trans_comment', l('2 nabasag sa estante', '2 broken on the shelf'), { delay: 75, after: 600 });
-        await t.say(l('Pindutin ang <b>I-submit</b>. Naka-record ito sa kasaysayan ng item.', 'Press <b>Submit</b>. It is kept in the item\'s history.'), 'success', { side: 'left' });
+        await t.say(l('Pindutin ang <b>I-submit</b>. Naka-record ito sa kasaysayan ng item.', 'Press <b>Save</b>. It is kept in the item\'s history.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
         await t.end(l('Na-update na ang stock!', 'The stock is updated!'));
     },
