@@ -55,8 +55,8 @@ final class SuppliersStoreTest extends TestCase
         $this->assertSame([], $parsed['errors']);
         $this->assertSame(['company_name' => 'UNILAB INC', 'agency_name' => 'Agency', 'category' => 1, 'account_number' => null, 'tax_id' => '000-111'], $parsed['supplier']);
         $this->assertSame(['Uni', 'Lab'], [$parsed['person']['first_name'], $parsed['person']['last_name']]);
-        $this->assertSame('Cost Supplier', Supplier_rules::category_name(1));
-        $this->assertSame('Goods Supplier', Supplier_rules::category_name(0));
+        $this->assertSame('Services and costs', Supplier_rules::category_name(1));
+        $this->assertSame('Goods', Supplier_rules::category_name(0));
     }
 
     public function testAddsAndUpdates(): void

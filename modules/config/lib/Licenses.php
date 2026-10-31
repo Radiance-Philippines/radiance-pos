@@ -5,8 +5,8 @@ use Radiance\Lang;
 
 /**
  * Settings > Setup & Conf > License (RadOSPOS Config::_licenses, views/configs/license_config.php): first the
- * application (app_config application_name + application_version) with license/LICENSE (OSPOS's MIT licence: the
- * wording, the CSS and the screens come from it), then every <name>.version (the title) + <name>.license (the text)
+ * application (app_config application_name + application_version) with license/LICENSE (Radiance POS V3's own notice;
+ * #184: OSPOS's licence is kept for the record in docs/credits, as nothing of OSPOS is shipped now), then every <name>.version (the title) + <name>.license (the text)
  * pair in public/license, then radiance-pos's own list of third-party code, VENDOR.md.
  *
  * Unlike RadOSPOS: the texts are shown whole (RadOSPOS cut each one at 2000 bytes, mid-sentence in OSPOS's own

@@ -71,11 +71,11 @@ final class ShopViewsTest extends TestCase
             $text = static fn (array $mail): string => (string) preg_replace('/\s+/', ' ', strip_tags($mail[2]));
             $receipt = $text($receipts->email(1, 'receipt', null, $sample));
             $this->assertStringContainsString('Cash', $receipt);
-            foreach (['quote' => 'Quote', 'work_order' => 'Work Order'] as $kind => $title) {
+            foreach (['quote' => 'Quote', 'work_order' => 'Work order'] as $kind => $title) {
                 $mail = $receipts->email(1, $kind, null, $sample + ['as_document' => true]);
                 $this->assertStringStartsWith($title . ' POS 1 from Botika', $mail[1], $kind);
                 $this->assertStringNotContainsString('Cash', $text($mail), $kind . ': a quote or work order is paid by none');
-                $this->assertStringNotContainsString('Change Due', $text($mail), $kind);
+                $this->assertStringNotContainsString('Change ₱', $text($mail), $kind);
                 $this->assertStringContainsString('Juan Dela Cruz', $text($mail), $kind . ': the made-up customer');
             }
         } finally {

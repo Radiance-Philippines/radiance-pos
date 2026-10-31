@@ -52,12 +52,12 @@ final class AttributesRulesTest extends TestCase
             'definition_name' => ' ', 'definition_type' => '9', 'definition_group' => '3', 'definition_unit' => str_repeat('u', 17),
         ], ['existing' => null, 'groups' => [1 => 'Order Attributes']]);
         $this->assertSame(['definition_name', 'definition_type', 'definition_group', 'definition_unit'], array_keys($result['errors']));
-        $this->assertSame('Attribute name is a required field', Attribute_rules::message($result['errors']['definition_name']));
+        $this->assertSame('Type the attribute\'s name', Attribute_rules::message($result['errors']['definition_name']));
         // a one-word label inside a sentence starts small; a title-case one ("Choose the Tax Code.") stays
         $this->assertSame('Choose the group.', Attribute_rules::message($result['errors']['definition_group']));
 
         $values = Attribute_rules::definition(['definition_name' => 'X', 'definition_type' => '1', 'definition_values' => ['a_b']], ['existing' => null, 'groups' => []]);
-        $this->assertSame("Attribute value cannot contain '_' or '|'", Attribute_rules::message($values['errors']['definition_value']));
+        $this->assertSame("A value can't have _ or | in it", Attribute_rules::message($values['errors']['definition_value']));
     }
 
     public function test_a_type_changes_only_as_the_form_offers(): void
@@ -65,12 +65,12 @@ final class AttributesRulesTest extends TestCase
         $groups = ['groups' => [1 => 'Order Attributes']];
         // TEXT -> DATE is offered; DROPDOWN -> DECIMAL is not; a disabled DATE list posts nothing and stays DATE
         $this->assertSame([], Attribute_rules::definition(['definition_name' => 'Expiry', 'definition_type' => '4'], ['existing' => self::stored(3, 'TEXT')] + $groups)['errors']);
-        $refused = Attribute_rules::definition(['definition_name' => 'Type', 'definition_type' => '2'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
+        $refused = Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '2'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
         $this->assertSame('This attribute cannot be changed to DECIMAL.', Attribute_rules::message($refused['errors']['definition_type']));
         // DROPDOWN -> TEXT is offered, but RadOSPOS refuses it: refused before anything is written
-        $text = Attribute_rules::definition(['definition_name' => 'Type', 'definition_type' => '3'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
+        $text = Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '3'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
         $this->assertSame('This attribute cannot be changed to TEXT.', Attribute_rules::message($text['errors']['definition_type']));
-        $this->assertSame([], Attribute_rules::definition(['definition_name' => 'Type', 'definition_type' => '5'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups)['errors']);
+        $this->assertSame([], Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '5'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups)['errors']);
         $date = Attribute_rules::definition(['definition_name' => 'Expiry'], ['existing' => self::stored(5, 'DATE')] + $groups);
         $this->assertSame([], $date['errors']);
         $this->assertSame('DATE', $date['definition']['definition_type']);
@@ -91,8 +91,8 @@ final class AttributesRulesTest extends TestCase
         $this->assertSame('Items', Attribute_rules::visibility('TEXT', 1));
         $this->assertSame('Items, Sales, Receivings', Attribute_rules::visibility('DROPDOWN', 7));
         $this->assertSame('-', Attribute_rules::visibility('GROUP', 7));
-        $this->assertSame('[Select]', Attribute_rules::visibility('GROUP', 0));
-        $this->assertSame('[Select]', Attribute_rules::visibility('TEXT', 0));
+        $this->assertSame('[Choose]', Attribute_rules::visibility('GROUP', 0));
+        $this->assertSame('[Choose]', Attribute_rules::visibility('TEXT', 0));
     }
 
     public function test_values_convert_as_valid_decimal_and_valid_date_read_them(): void

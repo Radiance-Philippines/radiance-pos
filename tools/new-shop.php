@@ -176,7 +176,7 @@ function rpos_new_shop(array $spec, string $root, string $repo, string $base, ca
         rpos_new_shop_build($partial, $spec, $repo);
         rename($partial, $tenant . '/pos.sqlite');
         chmod($tenant . '/pos.sqlite', 0600);
-        $say('Shop file made: OSPOS\'s install, every migration, the shop\'s details.');
+        $say('Shop file made: the base install, every migration, the shop\'s details.');
         $env = $tenant . '/.env';
         file_put_contents($env, rpos_new_shop_env($spec, $base, $now));
         chmod($env, 0600);

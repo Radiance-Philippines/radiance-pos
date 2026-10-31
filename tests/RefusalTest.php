@@ -24,7 +24,7 @@ final class RefusalTest extends TestCase
         try {
             Radiance\Lang::use('en-US');
             // johanna (4): no Employees, so the owner gives it
-            $this->assertSame('You do not have permission to access the module named Items. Ask the owner to give it to you: Office > Employees > your name > Permissions.',
+            $this->assertSame('You don\'t have access to Items. Ask the owner to give it to you: Office > Employees > your name > Permissions.',
                 Radiance\Refusal::no_permission('Items', $db, 4));
             // the admin (2) may open Employees: they give it to themselves
             $this->assertStringEndsWith('You can give it to yourself: Office > Employees > your name > Permissions.', Radiance\Refusal::no_permission('Items', $db, 2));

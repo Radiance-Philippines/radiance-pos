@@ -148,7 +148,7 @@ final class BarcodeSheetTest extends TestCase
         // cost 2 x 4.75 + 6.00; price: the Kit Item's 20.00 + 2 x 6.50 + 7.99, less 10%
         $this->assertSame(['₱15.50', '₱36.89'], [$display->currency($rows[0]['cost_price']), $display->currency($rows[0]['unit_price'])]);
         $label = Sheet::label($rows[0], self::config(['barcode_first_row' => 'name', 'barcode_second_row' => 'category', 'barcode_third_row' => 'cost_price']), [\Radiance\Lang::class, 'line'], static fn (Num $n): string => $display->currency($n));
-        $this->assertSame([['Item Name Flu Care Kit', false], ['', false], ['Wholesale Price ₱15.50', false]], $label['rows']);
+        $this->assertSame([['Item name Flu Care Kit', false], ['', false], ['Cost (wholesale) ₱15.50', false]], $label['rows']);
         $this->assertSame('KIT 7', Decoder::code128($label['drawing']->row));
     }
 
@@ -159,10 +159,10 @@ final class BarcodeSheetTest extends TestCase
         $money = static fn (Num $n): string => (new Display(new Shop(['currency_decimals' => '2', 'currency_symbol' => '₱', 'thousands_separator' => '1'])))->currency($n);
         $line = [\Radiance\Lang::class, 'line'];
         $config = self::config();
-        $this->assertSame(['Item Name ACETYLCYSTEINE 200MG EFFERVESCENT', true], Sheet::layout('name', $item, $config, $line, $money));
+        $this->assertSame(['Item name ACETYLCYSTEINE 200MG EFFERVESCENT', true], Sheet::layout('name', $item, $config, $line, $money));
         $this->assertSame(['Category MED', false], Sheet::layout('category', $item, $config, $line, $money));
-        $this->assertSame(['Wholesale Price ₱9.96', false], Sheet::layout('cost_price', $item, $config, $line, $money));
-        $this->assertSame(['Retail Price ₱2,000.00', false], Sheet::layout('unit_price', $item, $config, $line, $money));
+        $this->assertSame(['Cost (wholesale) ₱9.96', false], Sheet::layout('cost_price', $item, $config, $line, $money));
+        $this->assertSame(['Selling price ₱2,000.00', false], Sheet::layout('unit_price', $item, $config, $line, $money));
         $this->assertSame(['PGT Pharmacy', false], Sheet::layout('company_name', $item, $config, $line, $money));
         $this->assertSame(['1465', false], Sheet::layout('item_code', $item, $config, $line, $money), 'barcode content "id": the id');
         $this->assertSame(['4800016644795', false], Sheet::layout('item_code', $item, ['barcode_content' => 'number'] + $config, $line, $money));
@@ -202,7 +202,7 @@ final class BarcodeSheetTest extends TestCase
         $this->assertSame(2, $rows->length, 'two labels a row: three labels on two rows');
         $this->assertSame([2, 1], [(new DOMXPath($dom))->query('td', $rows->item(0))->length, (new DOMXPath($dom))->query('td', $rows->item(1))->length]);
         $this->assertSame(3, substr_count($html, '<svg class="rpos-barcode"'));
-        $this->assertStringContainsString('Item Name &lt;script&gt;x&lt;/script&gt;', $html);
+        $this->assertStringContainsString('Item name &lt;script&gt;x&lt;/script&gt;', $html);
         $this->assertStringNotContainsString('<script>x', $html);
         $this->assertStringContainsString('Bio&lt;b&gt; did not get the item number 7: another item already has it.', $html);
         $this->assertStringContainsString('css/rpos-barcodes.css', $html);

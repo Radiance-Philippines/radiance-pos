@@ -13,8 +13,8 @@ final class LangTest extends TestCase
 
     public function test_ospos_numbered_placeholders(): void
     {
-        $this->assertSame('Gift Card 123 remaining value is ₱5.00!', Lang::line('giftcards_remaining_balance', '123', '₱5.00'));
-        $this->assertSame('Gift Card %1 remaining value is %2!', Lang::line('giftcards_remaining_balance'));
+        $this->assertSame('Gift card 123 has ₱5.00 left!', Lang::line('giftcards_remaining_balance', '123', '₱5.00'));
+        $this->assertSame('Gift card %1 has %2 left!', Lang::line('giftcards_remaining_balance'));
     }
 
     public function test_printf_numbered_placeholders_stay_printf(): void

@@ -111,7 +111,7 @@ $lang["rpos_reports_chart_tax_split"] = "Ang buwis ng isang item ay sa branch na
 $lang["rpos_reports_chart_sales_tax_split"] = "Sa branch nito ang mga buwis ng isang benta. Ang benta na may item mula sa dalawa o higit pang branch ay hinahati ayon sa bahagi ng bawat branch sa benta, at ang natirang sentimo ay napupunta sa pinakamalaking branch nito.";
 $lang["rpos_reports_chart_rate_branches"] = "Buwis ayon sa rate at branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Buwis ayon sa jurisdiction at branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "Hindi nahahati ang gastos ayon sa branch: walang lokasyon ang gastos sa OSPOS.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "Hindi nahahati ang gastos ayon sa branch: walang branch ang naitatalang gastos.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Heatmap ng operasyon";
 $lang["rpos_reports_ops_title"] = "Heatmap ng operasyon";

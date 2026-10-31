@@ -67,7 +67,7 @@ final class TableListTest extends TestCase
                 'id' => ['title' => 'ID'],
                 'name' => ['title' => 'Name'],
                 'price' => ['title' => 'Price', 'value' => static fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['price']))],
-                'edit' => ['title' => '', 'value' => static fn (array $r): string => Table_list::dialog_link('http://shop.test/demo/products/view/' . (int) $r['id'], 'Update', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit'])],
+                'edit' => ['title' => '', 'value' => static fn (array $r): string => Table_list::dialog_link('http://shop.test/demo/products/view/' . (int) $r['id'], 'Save', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit'])],
             ],
         ]);
     }
@@ -90,7 +90,7 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('Biogesic &lt;b&gt;500&lt;/b&gt;', $html, 'values are escaped');
         $this->assertStringNotContainsString('<b>500</b>', $html);
         $this->assertStringContainsString('₱6.50', $html);
-        $this->assertStringContainsString('<span class="pagination-info">Showing 26 to 50 of 1444 rows</span>', $html);
+        $this->assertStringContainsString('<span class="pagination-info">26 to 50 of 1444 lines</span>', $html);
         $this->assertMatchesRegularExpression('/<div class="th-inner sortable both desc"[^>]*hx-vals="\{&quot;sort&quot;:&quot;name&quot;,&quot;order&quot;:&quot;asc&quot;/', $html, 'the sorted column shows its arrow and flips on the next click');
         $this->assertMatchesRegularExpression('/<div class="th-inner sortable both"[^>]*hx-vals="\{&quot;sort&quot;:&quot;id&quot;,&quot;order&quot;:&quot;asc&quot;/', $html);
         $this->assertStringContainsString('<div class="th-inner">Price</div>', $html, 'a column the query cannot sort has no sort link');
@@ -237,17 +237,17 @@ final class TableListTest extends TestCase
 
     public function test_the_multiselect_names_its_choice(): void
     {
-        $options = ['a' => 'Empty Barcode Items', 'b' => 'Out Of Stock Items', 'c' => 'Deleted'];
-        $this->assertStringContainsString('<div class="filter-option-inner-inner">[Select]</div>', Table_list::multiselect('filters', 'filters', $options, [], '[Select]'));
-        $one = Table_list::multiselect('filters', 'filters', $options, ['b'], '[Select]');
-        $this->assertStringContainsString('<div class="filter-option-inner-inner">Out Of Stock Items</div>', $one);
+        $options = ['a' => 'Items with no barcode', 'b' => 'Items out of stock', 'c' => 'Deleted'];
+        $this->assertStringContainsString('<div class="filter-option-inner-inner">[Choose]</div>', Table_list::multiselect('filters', 'filters', $options, [], '[Choose]'));
+        $one = Table_list::multiselect('filters', 'filters', $options, ['b'], '[Choose]');
+        $this->assertStringContainsString('<div class="filter-option-inner-inner">Items out of stock</div>', $one);
         $this->assertStringContainsString('<li class="selected"><label class="rpos-option"><input type="checkbox" name="filters[]" value="b" checked>', $one);
-        $this->assertStringContainsString('<div class="filter-option-inner-inner">2 selected</div>', Table_list::multiselect('filters', 'filters', $options, ['a', 'c'], '[Select]'));
+        $this->assertStringContainsString('<div class="filter-option-inner-inner">2 selected</div>', Table_list::multiselect('filters', 'filters', $options, ['a', 'c'], '[Choose]'));
     }
 
     public function test_the_multiselect_tick_comes_before_the_text_as_bootstrap_select_draws_it(): void
     {
-        $html = Table_list::multiselect('employee', 'employee', ['2' => 'Company Admin'], ['2'], '[Select]');
+        $html = Table_list::multiselect('employee', 'employee', ['2' => 'Company Admin'], ['2'], '[Choose]');
         $this->assertStringContainsString('<span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">Company Admin</span>', $html);
         $this->assertStringNotContainsString('bs-ok-default', $html);
     }

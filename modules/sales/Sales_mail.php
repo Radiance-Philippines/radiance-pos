@@ -99,7 +99,7 @@ final class Sales_mail
             'MIME-Version: 1.0',
             'Content-Type: text/html; charset=UTF-8',
             'Content-Transfer-Encoding: base64',
-            'User-Agent: OSPOS',
+            'User-Agent: RadiancePOS',
         ]);
 
         return ['to' => $to, 'subject' => $subject, 'headers' => $headers, 'body' => rtrim(chunk_split(base64_encode($html), 76, "\r\n"))];
