@@ -1,8 +1,8 @@
 /*
  * modules/reports: what the report pages need on top of the Radiance CSS (public/css/tailwind.css already holds
- * RadOSPOS's report rules: .radiance-report-filters chips, slim report rows, the totals, the Chartist colours) and
+ * the report rules: .radiance-report-filters chips, slim report rows, the totals, the Chartist colours) and
  * modules/table's (public/css/rpos-table.css):
- * 1. the date range field inside its chip (modules/table's widget, drawn as RadOSPOS's daterangepicker input);
+ * 1. the date range field inside its chip (modules/table's widget, a daterangepicker input);
  * 2. the table: at 768 px and wider it scrolls inside its own box, sized by public/js/rpos-reports.js so the totals
  *    stay under it (d0a62a3), its head sticky at the top of the box; on phones the page scrolls and a copy of the head
  *    stays under the menu (9e81b5e); reports keep their tables on phones (C-092), scrolling sideways in their box;

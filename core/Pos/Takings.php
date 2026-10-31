@@ -2,8 +2,8 @@
 namespace Radiance\Pos;
 
 /**
- * The sales list ("takings", Sale::get_info) row of a saved sale and the customer's spending total
- * (Customer::get_stats), computed from the stored rows the way OSPOS's SQL computes them:
+ * The sales list ("takings") row of a saved sale and the customer's spending total, computed from the stored rows
+ * the way the shops' figures were always added up:
  *   amount_due = ROUND(SUM(line price less its rounded percent discount), currency) [+ the added taxes, each line
  *                tax rounded] + the cash adjustment once per sale LINE (the payments are joined to every line,
  *                behaviour 16: 1257.87 + 2 x 2.13 for a 1260.00 sale)
@@ -88,7 +88,7 @@ final class Takings
         ];
     }
 
-    /** Customer::get_stats()->total: what a customer paid over their completed sales (0 with none) */
+    /** What a customer paid over their completed sales (0 with none) */
     public function customer_total(int $customer_id): Num
     {
         // one sum in the store (Store::customer_paid), not two reads per sale of the customer's

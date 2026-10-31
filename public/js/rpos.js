@@ -1,13 +1,13 @@
 /*
  * radiance-pos page behaviour, no framework: the live clock (the shop's PHP date format), the phone menu
- * toggle, the dark-mode switch (the same localStorage key as OSPOS), and money boxes that start at zero (#149).
+ * toggle, the dark-mode switch (localStorage "radiance-mode"), and money boxes that start at zero (#149).
  * HTMX does the rest.
  */
 (function () {
     'use strict';
     var root = document.documentElement;
 
-    // PHP date() letters the OSPOS formats use -> today's values
+    // PHP date() letters the shop's formats use -> today's values
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
     var formatDate = function (format, d) {
         var h12 = d.getHours() % 12 || 12;

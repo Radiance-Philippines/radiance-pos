@@ -1,6 +1,5 @@
 /*
- * The people screens' browser part (modules/customers, suppliers, employees), what RadOSPOS did with jQuery in
- * views/people/manage.php and the forms:
+ * The people screens' browser part (modules/customers, suppliers, employees), the lists and the forms:
  * - the Email button: on only while a ticked row has an email, then opens one mailto: with every ticked address;
  * - the dialog's tabs (Information / Stats / MailChimp, Information / Login / Permissions), Bootstrap's data-toggle="tab";
  * - the customer form: choosing a discount code puts its discount in the (read-only) discount box (SC, PWD, NAAC

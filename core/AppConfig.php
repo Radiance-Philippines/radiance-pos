@@ -2,8 +2,7 @@
 namespace Radiance;
 
 /**
- * The shop's settings table ({app_config}: key, value), read once per request. The same rows old OSPOS uses,
- * so a setting changed in either app holds in both.
+ * The shop's settings table ({app_config}: key, value), read once per request.
  */
 final class AppConfig
 {

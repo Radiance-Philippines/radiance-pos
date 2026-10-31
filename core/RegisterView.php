@@ -65,7 +65,7 @@ final class RegisterView
 
     /**
      * A person's own choice, read from their employee row ('' when it is the shop's default, or the shop file has no
-     * such column yet: an OSPOS database, a file before migrations/0030)
+     * such column yet: a MySQL database, a file before migrations/0030)
      */
     public static function stored(object $db, int $person_id): string
     {

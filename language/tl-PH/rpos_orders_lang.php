@@ -1,7 +1,7 @@
 <?php
 /*
- * radiance-pos's own wording for orders to suppliers in Taglish (docs/i18n/pos-glossary.md of RadOSPOS: receiving,
- * lokasyon, supplier, item). Same keys, same order as language/en-US/rpos_orders_lang.php.
+ * radiance-pos's own wording for orders to suppliers in Taglish (the glossary's receiving, lokasyon, supplier,
+ * item). Same keys, same order as language/en-US/rpos_orders_lang.php.
  */
 
 $lang["rpos_orders_title"] = "Mga order sa supplier";

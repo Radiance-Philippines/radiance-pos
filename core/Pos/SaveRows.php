@@ -2,7 +2,7 @@
 namespace Radiance\Pos;
 
 /**
- * What saving a sale writes (OSPOS Sale::save and friends), as rows of the shop's tables, all or nothing:
+ * What saving a sale writes, as rows of the shop's tables, all or nothing:
  * sales, sales_payments (gift cards and reward points charged, behaviour 18 fixed: a re-saved suspended sale first
  * gives back what it took), customers.points and sales_reward_points (points earned on what was paid: payments less
  * change, without the points spent; the INT column rounds 66.666 to 67), sales_items (a zero-price line without its
@@ -52,7 +52,7 @@ final class SaveRows
     }
 
     /**
-     * Sale::save(): returns the sale id, or -1 when nothing was saved (an empty cart, a refused value)
+     * Saves the sale: returns the sale id, or -1 when nothing was saved (an empty cart, a refused value)
      *
      * @param array<int, Line> $lines
      * @param array<string, Payment> $payments
@@ -206,8 +206,8 @@ final class SaveRows
     }
 
     /**
-     * Sale::clear_suspended_sale_detail(): a sale saved again starts clean. What its stored payments took from gift
-     * cards and what its points did to the customer are given back first (RadOSPOS fb1918e, behaviour 18).
+     * A sale saved again starts clean. What its stored payments took from gift cards and what its points did to the
+     * customer are given back first (behaviour 18).
      */
     public function clear_suspended_sale_detail(int $sale_id): void
     {
@@ -240,9 +240,9 @@ final class SaveRows
     }
 
     /**
-     * Sale::delete(): a sale is never removed, it becomes canceled; a completed one gives its stock back
+     * A sale is never removed, it becomes canceled; a completed one gives its stock back
      * ("Deleting sale N" in the inventory). The void is recorded (Voids) with $voided_by, who canceled it: the
-     * register's cancel moves its stock as employee 0, as OSPOS did, but the void is the cashier's. $reason: why a
+     * register's cancel moves its stock as employee 0, but the void is the cashier's. $reason: why a
      * completed sale is voided (#97: ['code' => ..., 'text' => ...], Voids::reason()), null for a cancel of something
      * that was no invoice yet. A sale already canceled changes nothing.
      * @param array{code: string, text: string}|null $reason
@@ -360,7 +360,7 @@ final class SaveRows
         return implode(' · ', $parts);
     }
 
-    /** Sale::save_customer_rewards(): only with rewards on and a customer in a package */
+    /** The customer's reward points: only with rewards on and a customer in a package */
     private function save_customer_rewards(int $customer_id, int $sale_id, Num $paid, Num $used): void
     {
         if (!$this->shop->on('customer_reward_enable')) {

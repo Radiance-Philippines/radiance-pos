@@ -1,6 +1,6 @@
 /*
  * Every button's leading icon (#179; owner, 2026-10-31: "lagi nalang yung mga buttons walang icons???"). The glyphicons
- * of radiance-base.css (RadOSPOS's, Lucide line icons drawn as a mask in the text's colour) plus these: the same
+ * of radiance-base.css (Lucide line icons drawn as a mask in the text's colour) plus these: the same
  * Lucide 1.59.0 icons (ISC, public/license/lucide.license), made by tools/glyphs.mjs from lucide-react's own files.
  * In PHP: rpos_icon('play') (core/helpers.php) before the button's words; in a script: <span class="glyphicon
  * glyphicon-play" aria-hidden="true"></span>. A name here never repeats one of radiance-base.css's (plus, ok, remove,

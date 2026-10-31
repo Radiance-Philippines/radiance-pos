@@ -1,17 +1,17 @@
 /*
- * The list tables (modules/table, README there): what bootstrap-table did in the browser for RadOSPOS's lists
- * (public/js/manage_tables.js there), next to HTMX, which fetches the rows. No framework.
+ * The list tables (modules/table, README there): bootstrap-table's behaviour in the browser, next to HTMX, which
+ * fetches the rows. No framework.
  * - dropdowns (columns, export, page size, "[Select]" filters, date range): .open on the group, closed by a click
  *   elsewhere or Esc;
- * - the column chooser, remembered per employee in localStorage like OSPOS (localStorage[employee][list][field]);
+ * - the column chooser, remembered per employee in localStorage (localStorage[employee][list][field]);
  * - row checkboxes, select-all, a click on a row ticks it (clickToSelect), the toolbar's selection buttons enabled
  *   only with a selection;
  * - the sticky header: a copy of the table head fixed at the top of the window while the table scrolls under it, as
  *   wide as the table's own box (bootstrap-table's sticky-header extension; the 1170 px cap is not applied);
- * - phones (< 768 px): each row becomes bootstrap-table's card view (RadOSPOS's table_cards.js), drawn by RadOSPOS's
- *   own rules in widgets.css and tailwind.css; tapping a card ticks it, its edit button opens the record;
- * - the date range (RadOSPOS's daterangepicker: presets beside two calendars), the CSV export of the current filter, the row a save or a stock change
- *   touched lit up for a moment (OSPOS's highlight_row).
+ * - phones (< 768 px): each row becomes bootstrap-table's card view, drawn by the rules in widgets.css and
+ *   tailwind.css; tapping a card ticks it, its edit button opens the record;
+ * - the date range (a daterangepicker: presets beside two calendars), the CSV export of the current filter, the row a
+ *   save or a stock change touched lit up for a moment.
  */
 (function () {
     'use strict';
@@ -148,7 +148,7 @@
     });
 
     // clickToSelect: a click on a row (on a phone, anywhere on its card) ticks it; its links and buttons (the card's
-    // edit button) do their own thing, as bootstrap-table with RadOSPOS's dialog links
+    // edit button) do their own thing
     document.addEventListener('click', function (event) {
         var target = event.target;
         if (!target || !target.closest) { return; }
@@ -181,7 +181,7 @@
     };
 
     // ---------------------------------------------------------------- date range
-    // RadOSPOS's daterangepicker (bootstrap-daterangepicker 2.1.27, alwaysShowCalendars, 2010-01-01 to today): a preset
+    // the daterangepicker (bootstrap-daterangepicker 2.1.27, alwaysShowCalendars, 2010-01-01 to today): a preset
     // applies at once; on the two linked calendars a first click picks the start and a second the end (hovering shows
     // the range), the boxes above them take a typed date, Apply sends the range, Cancel closes. The markup and classes
     // are the plugin's, so public/css/lib/daterangepicker.css and the Radiance rules draw it the same way.
@@ -198,7 +198,7 @@
         return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null;
     };
 
-    // PHP date() letters of the shop's date and time formats, as OSPOS shows a date
+    // PHP date() letters of the shop's date and time formats
     var formatDate = function (d, format, months) {
         var h12 = d.getHours() % 12 || 12;
         var map = {
@@ -320,7 +320,7 @@
         widget.querySelector('.calendar.' + side + ' .calendar-table').innerHTML = html + '</tbody></table>';
     };
 
-    // a shop reporting by date and time: hour (1-12), minute, second and AM / PM under each box, as OSPOS (timePicker,
+    // a shop reporting by date and time: hour (1-12), minute, second and AM / PM under each box (timePicker,
     // timePickerSeconds, 12-hour); the end's are off until an end is picked
     var renderTime = function (widget, p, side) {
         var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
@@ -683,12 +683,12 @@
     });
 
     // ---------------------------------------------------------------- phone cards
-    // RadOSPOS turns on bootstrap-table's card view at 767 px and below (public/js/table_cards.js there, bootstrap-table
-    // 1.18.3 initRow): a row is one cell holding .card-views, with a .card-view per column (the select box first, then
-    // each column's title over its value; an empty value leaves an empty .card-view, which the CSS hides). The first
-    // shown column whose field ends in "name" is the headline, the untitled ones (edit, receipt, stock...) the action
-    // strip. Built here from the server's cells, so RadOSPOS's own rules (widgets.css, tailwind.css) draw the cards; the
-    // cells (with the same nodes, so their checkbox and links keep their state) come back when the window widens.
+    // bootstrap-table's card view at 767 px and below (as bootstrap-table 1.18.3 initRow draws it): a row is one cell
+    // holding .card-views, with a .card-view per column (the select box first, then each column's title over its value;
+    // an empty value leaves an empty .card-view, which the CSS hides). The first shown column whose field ends in
+    // "name" is the headline, the untitled ones (edit, receipt, stock...) the action strip. Built here from the
+    // server's cells, so the rules in widgets.css and tailwind.css draw the cards; the cells (with the same nodes, so
+    // their checkbox and links keep their state) come back when the window widens.
     var carded = new WeakMap();
 
     var cardTitles = function (grid) {
@@ -700,7 +700,7 @@
         return titles;
     };
 
-    // table_cards.js mark_headline: the first visible field matching /name$/i
+    // the headline: the first visible field matching /name$/i
     var headlineOf = function (table, grid) {
         var prefs = loadPrefs(table);
         var found = null;

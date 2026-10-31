@@ -1,8 +1,8 @@
 <?php
 /* Ang sariling salita ng radiance-pos para sa Panimulang cash bago magbenta at sa pagtutugma ng drawer sa pagsasara
    (#94): modules/cashups (ang form ng pagsasara, ang listahan, ang slip, ang bahagi sa Settings / setup wizard) at
-   ang "I-verify ang opening cash — Shift n" ng Kahera (modules/sales). Nasa cashups_lang.php ang sa OSPOS. Pareho ang mga key
-   at ang ayos sa en-US. */
+   ang "I-verify ang opening cash — Shift n" ng Kahera (modules/sales); nasa cashups_lang.php ang mga pangunahing
+   linya. Pareho ang mga key at ang ayos sa en-US. */
 
 $lang["rpos_cashups_already_closed"] = "Sarado na ang shift na ito.";
 $lang["rpos_cashups_already_open"] = "Bukas pa ang Shift %1: i-verify muna ang closing cash nito.";

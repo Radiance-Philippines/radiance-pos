@@ -1,8 +1,7 @@
 <?php
 /* radiance-pos's own wording for modules/home (the top bar's Profile, My Remittance and Notice board), modules/notices
- * (OSPOS's own stays in radiance_lang.php, notices_lang.php, employees_lang.php
- * and common_lang.php). The first two are RadOSPOS release's own lines, which radiance-pos's copies of
- * employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in en-US. */
+ * (the base lines are in radiance_lang.php, notices_lang.php, employees_lang.php and common_lang.php). The first
+ * two are lines that employees_lang.php and radiance_lang.php do not have yet. Same keys, same order in en-US. */
 
 $lang["rpos_home_mismatch_error"] = "Ang sarili mong account lang ang mapapalitan mo.";
 $lang["rpos_home_notice_show_more"] = "Ipakita pa (%1 pa)";

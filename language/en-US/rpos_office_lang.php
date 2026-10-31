@@ -1,5 +1,5 @@
 <?php
-/* radiance-pos's own wording for modules/giftcards, expenses, expenses_categories and cashups (OSPOS's own stays in
+/* radiance-pos's own wording for modules/giftcards, expenses, expenses_categories and cashups (the base lines are in
    giftcards_lang.php, expenses_lang.php, expenses_categories_lang.php and cashups_lang.php). Same keys, same order
    as tl-PH. */
 

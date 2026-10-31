@@ -1,15 +1,15 @@
 /*
  * Settings (modules/config): what the built Radiance CSS in public/css does not draw yet.
- * 1. (public/css/tailwind.css, refreshed from RadOSPOS 850e450, now draws the caption rows and the + / − rows.)
- * 2. Native stand-ins for the jQuery plugins RadOSPOS draws with: bootstrap-toggle (% / ₱), jasny fileinput (logo),
+ * 1. (public/css/tailwind.css now draws the caption rows and the + / − rows.)
+ * 2. Native stand-ins for jQuery plugins: bootstrap-toggle (% / ₱), jasny fileinput (logo),
  *    bootstrap-select (file types), bootstrap-tagsinput (formats); bootstrap-notify's toasts are Sinag's (rpos-toast.css).
  * 3. Phone and touch: one column, 44 px targets.
  * Only design tokens (var(--r-*)), so dark mode (html[data-mode=dark]) follows.
  */
 
-/* a caption row's columns (search suggestions, image limits, label rows) keep RadOSPOS's widths: the row is at most
-   780 px (tailwind.css), so "Allowed file types" wraps onto a row of its own, as there; RadOSPOS 850e450's
-   tailwind.css shows "Retail Price" whole in its 210 px column */
+/* a caption row's columns (search suggestions, image limits, label rows) keep their widths: the row is at most
+   780 px (tailwind.css), so "Allowed file types" wraps onto a row of its own; tailwind.css shows "Retail Price" whole
+   in its 210 px column */
 #rpos .rpos-config .tw-input-group > select.tw-input { flex: 1 1 auto; }
 
 /* "Fields in red are required" */
@@ -18,14 +18,14 @@
 /* ---------------------------------------------------------------- the + / − buttons and (i) */
 #rpos .rpos-config button.glyphicon[class*=add_], #rpos .rpos-config button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
 #rpos .rpos-config button.glyphicon[hidden] { display: none; }
-/* the (i): RadOSPOS's <label class="tw-form-label"> around the glyph, laid out by tailwind.css as there */
+/* the (i): a <label class="tw-form-label"> around the glyph, laid out by tailwind.css */
 #rpos .rpos-config .rpos-tip .glyphicon { cursor: help; }
 #rpos .rpos-config .rpos-tip a { color: var(--r-brand); }
 .rpos-tooltip { position: absolute; pointer-events: none; }
 
-/* ---------------------------------------------------------------- errors (jQuery validate's list in OSPOS) */
+/* ---------------------------------------------------------------- errors (the list of what to fix) */
 #rpos .rpos-config .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
-#rpos .rpos-config .error_message_box:empty { margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
+#rpos .rpos-config .error_message_box:empty { margin-bottom: 7px; } /* empty, the box still takes its 7 px */
 #rpos .rpos-config .error_message_box li { margin: 2px 0; }
 #rpos .rpos-config .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
 #rpos .rpos-config .has-error .tw-input, #rpos .rpos-config .has-error.rf .rf-group { border-color: var(--rpos-error-border, var(--r-danger)); }
@@ -56,7 +56,7 @@
 
 /* ---------------------------------------------------------------- file types (bootstrap-select, multiple)
    the shared multi-select (public/css/rpos-table.css .rpos-multiselect, tailwind.css's bootstrap-select look); it fills
-   its input group as RadOSPOS's data-width 100% */
+   its input group (100% wide) */
 #rpos .rpos-config .rpos-multiselect.input-group-btn { display: table-cell; width: 100%; }
 #rpos .rpos-config .rpos-multiselect > .dropdown-toggle { width: 100%; }
 #rpos .rpos-config .rpos-multiselect > .dropdown-toggle .filter-option { padding-right: inherit; } /* bootstrap-select .bs3 */
@@ -71,7 +71,7 @@
 #rpos .rpos-no-access { margin: 24px 0; font-size: 16px; color: var(--r-text); }
 
 /* ---------------------------------------------------------------- phone (390 px) and touch
-   as RadOSPOS: tailwind.css alone sizes the tabs, fields, 16 px checkboxes and the small Submit on the right */
+   tailwind.css alone sizes the tabs, fields, 16 px checkboxes and the small Submit on the right */
 /* a tap leaves the hover look on the pill under the finger (bright in dark mode): no hover look without hover */
 @media (hover: none) {
 	#rpos .rpos-config .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }

@@ -1,7 +1,7 @@
 <?php
 
-// radiance-pos Settings (modules/config). The first 13 are RadOSPOS's own config_ keys (its config_lang.php, newer than
-// the copy in language/), the rest are radiance-pos's. Same keys, same order as en-US/rpos_config_lang.php.
+// radiance-pos Settings (modules/config). The first 13 are config_ keys newer than config_lang.php, the rest are
+// radiance-pos's. Same keys, same order as en-US/rpos_config_lang.php.
 $lang["config_sc_pwd_vat_exempt"] = "Walang VAT ang benta sa SC/PWD/Solo Parent";
 $lang["config_sc_pwd_vat_exempt_tooltip"] = "Kapag naka-check, walang VAT ang benta sa customer na SC, PWD o SP (Solo Parent): inaalis muna ang VAT sa presyo (P112.00 ay nagiging P100.00) bago ibawas ang discount (20%, Solo Parent 10%), ayon sa patakaran ng BIR para sa VAT-registered. May VAT pa rin ang benta sa customer na NAAC (RR 13-2020). Kapag hindi: may VAT gaya ng dati.";
 $lang["config_business_min"] = "MIN (Machine Identification No.)";

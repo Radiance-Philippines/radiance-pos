@@ -4,8 +4,8 @@ namespace Radiance\Pos;
 /**
  * An exact decimal held as an integer and its scale (value = $units / 10^$scale): the money engine's working number.
  *
- * OSPOS computes a cart with bcmath at the working scale bcscale(max(2, currency + tax decimals)), which truncates
- * every result (75 / 1.12 = 66.9642, not 66.9643), and with PHP 7.4 floats in a few places. Num reproduces both on
+ * A cart is computed with bcmath's rules at the working scale bcscale(max(2, currency + tax decimals)), which truncate
+ * every result (75 / 1.12 = 66.9642, not 66.9643), and with PHP 7.4 float rules in a few places. Num does both on
  * integers only:
  *   - bc_add / bc_sub / bc_mul / bc_div truncate toward zero at the scale given, as bcmath does;
  *   - round() is PHP's round() (half up / down / even / odd on the decimal value, as PHP 7.4 pre-rounds);
@@ -56,7 +56,7 @@ final class Num
     }
 
     /**
-     * A PHP value as OSPOS's arithmetic sees it: int, a float (through its 14-digit text), a numeric string
+     * A PHP value as the money arithmetic sees it: int, a float (through its 14-digit text), a numeric string
      * ("112.0000", "-0.45", "1.0E+13"), null / '' / false as 0, a non-numeric string by its leading number
      */
     public static function of(int|float|string|bool|self|null $value): self

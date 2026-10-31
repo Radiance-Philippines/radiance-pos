@@ -2,11 +2,10 @@
 namespace Radiance;
 
 /**
- * Signing in with OSPOS's own employees ({employees}), the same rules as RadOSPOS Employee::login and
- * Login::login_check:
+ * Signing in with the shop's own employees ({employees}):
  * - the username must belong to an employee who is not deleted;
  * - hash_version 2 is password_verify (bcrypt); hash_version 1 is the old md5, and a correct md5 password is
- *   upgraded to password_hash on the spot (hash_version 2), as OSPOS does;
+ *   upgraded to password_hash on the spot (hash_version 2);
  * - while the subscription is off (app_config application_status != 1) nobody signs in here; so too while the admin
  *   has the shop on maintenance, closed, or on a balance past its due date (core/ShopMode). Radiance support gets in
  *   through its pass from the admin (modules/sso), which these switches never stop.
@@ -14,8 +13,8 @@ namespace Radiance;
  *   account from their db"), and the sign-in page answers it exactly as a name that is not in the shop, in the same
  *   words and the same time, under any spelling (owner, 2026-10-27: "do not mention those things just say user not
  *   found / normal login").
- * Fixed here (security): reCAPTCHA, when the shop turns it on, is checked BEFORE the password is accepted;
- * OSPOS signed the person in first, so a failed reCAPTCHA still left a session.
+ * Security: reCAPTCHA, when the shop turns it on, is checked BEFORE the password is accepted, so a failed
+ * reCAPTCHA never leaves a session.
  */
 final class Auth
 {

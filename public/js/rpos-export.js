@@ -1,13 +1,12 @@
 /*
  * The lists' "Export data" menu (modules/table): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of what the table shows,
- * the page on screen with the columns shown, made in the browser as RadOSPOS made them.
+ * the page on screen with the columns shown, made in the browser.
  *
- * RadOSPOS (public/js/manage_tables.js there) turns on bootstrap-table's export extension (1.18.3) with
- * exportDataType 'basic' (the rows on the page), exportTypes ['json', 'xml', 'csv', 'txt', 'sql', 'excel', 'pdf'] and
- * exportOptions {fileName: the resource's last part: customers, items, item_kits...}; tableExport.jquery.plugin
- * 1.10.22 writes the file and FileSaver saves it. Those exportOptions replace the extension's default ones, so there
- * is no onCellHtmlData and the plugin reads every cell itself. This file is the plugin's algorithm for those seven
- * types, without jQuery, on the same table:
+ * The files are what bootstrap-table's export extension (1.18.3) makes with exportDataType 'basic' (the rows on the
+ * page), exportTypes ['json', 'xml', 'csv', 'txt', 'sql', 'excel', 'pdf'] and exportOptions {fileName: the resource's
+ * last part: customers, items, item_kits...}; tableExport.jquery.plugin 1.10.22 writes the file and FileSaver saves it.
+ * Those exportOptions replace the extension's default ones, so there is no onCellHtmlData and the plugin reads every
+ * cell itself. This file is the plugin's algorithm for those seven types, without jQuery, on the same table:
  * - the table as bootstrap-table hands it over: the select box column taken out (stateField), the columns the person
  *   hid left out, the untitled action columns kept (an empty heading), an empty table's message as one cell spanning
  *   every column;
@@ -20,7 +19,7 @@
  *   that read as numbers once their commas go become numbers; XML: <tabledata>, nothing escaped; MS-Excel: the
  *   Excel 2000 HTML sheet "Table" (.xls); PDF: jsPDF 1.3.5 and jsPDF-AutoTable 2.0.17 (public/js/lib, loaded the
  *   first time a PDF is asked for) with the plugin's settings and drawing hooks: A4 portrait, 8 pt, the dark blue
- *   heading, cut to fit. jsPDF's built-in fonts have no ₱, so it prints as ± exactly as in RadOSPOS.
+ *   heading, cut to fit. jsPDF's built-in fonts have no ₱, so it prints as ±.
  * The cells' HTML is parsed in a <template> (inert: no image loads, no script, no event handler). The plugin re-parsed
  * the cells' decoded text with jQuery in the page, so a name typed as <img src=x onerror=...> ran on export there;
  * the file comes out the same here without that.
@@ -93,8 +92,8 @@
         return Array.prototype.slice.call(content.childNodes);
     };
 
-    // An item's picture link: RadOSPOS's is <a class="rollover" href><img src></a>, radiance-pos's <img> also carries
-    // its size and lazy loading; the file gets RadOSPOS's <img src="...">
+    // An item's picture link: <a class="rollover" href><img src></a>, its <img> also carrying its size and lazy
+    // loading; the file gets a plain <img src="...">
     var pictureHtml = function (link) {
         var copy = link.cloneNode(true);
         each(copy.querySelectorAll('img'), function (img) {

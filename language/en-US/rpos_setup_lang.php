@@ -108,7 +108,7 @@ $lang["rpos_setup_help_income_tax"] = "For a sole proprietor: the income tax opt
 $lang["rpos_setup_choice_income_graduated"] = "Tax on net income at 0% to 35%; a non-VAT shop also pays the 3% percentage tax.";
 $lang["rpos_setup_choice_income_eight_percent"] = "8% of gross sales above ₱250,000, in place of both the graduated income tax and the 3% percentage tax. Only for non-VAT sellers with sales of ₱3,000,000 or less.";
 $lang["rpos_setup_choice_income_not_set"] = "The forms leave it blank.";
-// Advanced: OSPOS's tax engine
+// Advanced: the tax engine
 $lang["rpos_setup_help_default_tax_1"] = "Tax 1: the tax a new item gets while items carry their own taxes (destination-based tax off). VAT-registered: VAT, 12. Non-VAT: empty.";
 $lang["rpos_setup_help_default_tax_2"] = "A second tax for new items. Philippine shops leave it empty.";
 $lang["rpos_setup_help_destination_tax"] = "On: every sale uses the tax code below and the rates in Taxes, by the item's tax category; the items' own taxes are not used. Off: each item's own Tax 1 / Tax 2.";

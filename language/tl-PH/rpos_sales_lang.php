@@ -1,7 +1,7 @@
 <?php
 /*
- * Ang sariling salita ng kahera sa radiance-pos (mga key na wala sa sales_lang.php ng RadOSPOS, o naka-English
- * dati sa resibo). Pareho ang mga key at ang ayos sa language/en-US/rpos_sales_lang.php.
+ * Ang sariling salita ng kahera sa radiance-pos (mga key na wala sa sales_lang.php, gaya ng mga nasa resibo). Pareho
+ * ang mga key at ang ayos sa language/en-US/rpos_sales_lang.php.
  */
 
 $lang["rpos_sales_vat_exempt"] = "VAT-exempt na benta (SC/PWD/Solo Parent)";

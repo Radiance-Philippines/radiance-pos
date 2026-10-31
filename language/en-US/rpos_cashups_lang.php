@@ -1,7 +1,8 @@
 <?php
 /* radiance-pos's own wording for the opening cash before selling and reconciling the drawer at close (#94):
    modules/cashups (the close form, the list, the slip, the Settings / setup wizard block) and the register's
-   "Verify the opening cash — Shift n" card (modules/sales). OSPOS's own stays in cashups_lang.php. Same keys, same order as tl-PH. */
+   "Verify the opening cash — Shift n" card (modules/sales); the base lines are in cashups_lang.php. Same keys, same
+   order as tl-PH. */
 
 $lang["rpos_cashups_already_closed"] = "This shift is already closed.";
 $lang["rpos_cashups_already_open"] = "Shift %1 is still open: verify its closing cash first.";

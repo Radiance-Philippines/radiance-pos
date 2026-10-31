@@ -2,15 +2,15 @@
 namespace Radiance\Pos;
 
 /**
- * A sale's totals (OSPOS Sale_lib::get_totals / get_total / get_amount_due), at the working scale:
+ * A sale's totals (totals(), sale_total(), amount_due()), at the working scale:
  *   prediscount subtotal = the lines' quantity x price;  discount = the lines' rounded discounts
  *   subtotal = discounted lines less the taxes included in them;  total = discounted lines plus the taxes added
- *     on top, rounded half up to the currency (RadOSPOS fb1918e fix 3: 15.425 is 15.43, as the takings list it)
+ *     on top, rounded half up to the currency (15.425 is 15.43, as the takings list it)
  *   cash total = the total rounded the shop's cash way (Rounding::round_number with the cash rounding code)
  *   amount due = total less payments, shown only once overpaid (behaviour 14); covered = within half a currency
  *     unit (in return mode: down to minus half a unit)
- * get_total() is what a gift card, reward points or the cash adjustment are charged on: only taxes added on top
- * (fb1918e fix 1: the VAT inside a price is not added again).
+ * sale_total() is what a gift card, reward points or the cash adjustment are charged on: only taxes added on top
+ * (the VAT inside a price is not added again).
  */
 final class Totals
 {
@@ -18,19 +18,19 @@ final class Totals
     {
     }
 
-    /** Sale_lib::round_to_currency(): half up to currency decimals */
+    /** Half up to currency decimals */
     public function round_to_currency(Num $amount): Num
     {
         return $amount->round($this->shop->currency_decimals, Num::HALF_UP);
     }
 
-    /** Sale_lib::check_for_cash_rounding() */
+    /** The total rounded the shop's cash way */
     public function cash_round(Num $total): Num
     {
         return Rounding::round_number($this->shop->cash_rounding_code, $total, $this->shop->cash_decimals);
     }
 
-    /** Sale_lib::get_total(): lines plus added taxes, half up to the currency, cash-rounded in cash mode */
+    /** Lines plus added taxes, half up to the currency, cash-rounded in cash mode */
     public function sale_total(Cart $cart, array $taxes, ?int $cash_mode, bool $include_cash_rounding = true): Num
     {
         $total = $cart->subtotal(true);
@@ -49,7 +49,7 @@ final class Totals
         return $total;
     }
 
-    /** Sale_lib::get_amount_due(): what is left to pay (exactly 0 once it rounds to 0 at currency decimals) */
+    /** What is left to pay (exactly 0 once it rounds to 0 at currency decimals) */
     public function amount_due(Cart $cart, array $taxes, Payments $payments): Num
     {
         $paid = $payments->total();
@@ -60,7 +60,7 @@ final class Totals
         return Num::bc_comp($rounded, 0, $this->shop->currency_decimals) === 0 ? Num::zero() : $due;
     }
 
-    /** Sale_lib::get_totals(): every total the register, the receipt and the save use */
+    /** Every total the register, the receipt and the save use */
     public function totals(Cart $cart, array $taxes, Payments $payments, string $mode): array
     {
         $w = $this->shop->scale;

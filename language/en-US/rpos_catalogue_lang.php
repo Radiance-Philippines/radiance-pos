@@ -1,5 +1,5 @@
 <?php
-/* radiance-pos's own wording for modules/taxes, modules/item_kits and modules/attributes (OSPOS's own stays in
+/* radiance-pos's own wording for modules/taxes, modules/item_kits and modules/attributes (the base lines are in
    taxes_lang.php, item_kits_lang.php and attributes_lang.php). Same keys, same order in tl-PH. */
 
 $lang["rpos_catalogue_add_row"] = "Add a row";

@@ -1,13 +1,11 @@
 /*
- * The catalogue screens' behaviour (modules/taxes, modules/item_kits, modules/attributes), ported from the inline
- * scripts of RadOSPOS views/taxes/*, views/item_kits/form.php and views/attributes/form.php (jQuery there, plain
- * ES2015 here: the Windows 7 cashier PCs run Chrome 109). HTMX does the requests; the server checks everything again.
+ * The catalogue screens' behaviour (modules/taxes, modules/item_kits, modules/attributes), plain ES2015 (the Windows 7
+ * cashier PCs run Chrome 109). HTMX does the requests; the server checks everything again.
  * - Taxes: the tabs (the open one kept in the address's #fragment); the repeating rows' + (a copy of the row after
- *   it, emptied, id -1, "Tax Code n") and − (always shown, as RadOSPOS: its hide_show_remove counted every input
- *   whose name holds "tax_code" / "jurisdiction" / "tax_category", at least two per row; the last row is kept).
+ *   it, emptied, id -1, "Tax Code n") and − (always shown; the last row is kept).
  * - Item kits: "Add Item" and "Kit Item" suggestions (typed, 300 ms debounce, arrows + Enter or a click), a chosen item
  *   added as a row (sequence 0, quantity 1) or, when already there, its quantity + 1; the trash removes a row.
- * - Attributes: the type list as OSPOS limits it, the fields each type shows, dropdown values (+ / trash), and the
+ * - Attributes: the types an attribute may be, the fields each type shows, dropdown values (+ / trash), and the
  *   "Attribute Visibility" picker in the dialog.
  */
 (function () {
@@ -179,7 +177,7 @@
         input.setAttribute('aria-activedescendant', list[index].id);
         list[index].scrollIntoView({ block: 'nearest' });
         if (input.getAttribute('data-rpos-kit-suggest') === 'kit_item') {
-            // Item_kits form: "focus: fill_value", the highlighted kit item fills the field at once
+            // the kit form: the highlighted kit item fills the field at once
             input.value = list[index].getAttribute('data-label');
             var hidden = kitItemField(input);
             if (hidden) {
@@ -204,8 +202,8 @@
         input.focus();
     }
 
-    // a chosen item: a new row (sequence 0, quantity 1), or one more of an item the kit already has (what OSPOS's
-    // script meant to do: it looked for the row under an id no row had, and added a second row that overwrote the first)
+    // a chosen item: a new row (sequence 0, quantity 1), or one more of an item the kit already has (never a second row
+    // of the same item)
     function addKitItem(form, id, label) {
         var table = form ? form.querySelector('[data-rpos-kit-items]') : null;
         if (!table || !/^[0-9]+$/.test(id)) {
@@ -465,7 +463,7 @@
         }
     });
 
-    // Enter in "Attribute Values" adds the value (OSPOS: keypress 13), before the dialog's own Enter (Submit)
+    // Enter in "Attribute Values" adds the value, before the dialog's own Enter (Submit)
     document.addEventListener('keydown', function (e) {
         var t = e.target;
         if (e.key !== 'Enter' && e.key !== ' ') {

@@ -1,6 +1,5 @@
 /*
- * The office screens (modules/giftcards, expenses, expenses_categories, cashups): what RadOSPOS's views/giftcards,
- * expenses and cashups did with jQuery UI, bootstrap-datetimepicker and inline scripts.
+ * The office screens (modules/giftcards, expenses, expenses_categories, cashups): their browser part, without jQuery.
  * - Print (printdoc()): the list on paper.
  * - The look-up boxes (a gift card's Customer, an expense's Supplier): HTMX fetches the suggestions as you type
  *   (300 ms); a pick puts the label in the box and the id in the hidden field; an emptied box clears it; arrows + Enter
@@ -8,7 +7,7 @@
  *   chosen supplier is read-only, the red X removes it.
  * - Dates: the calendar beside a date (and a click on a read-only date) opens the browser's date and time picker; the
  *   pick is written in the shop's own format (dateformat + timeformat, PHP date() letters).
- * - The cash-up Total: worked out on the server (cashups/ajax_cashup_total) as an amount is typed, as RadOSPOS did;
+ * - The cash-up Total: worked out on the server (cashups/ajax_cashup_total) as an amount is typed;
  *   on the close form also "Check the drawer" (#94): what the drawer should hold, SHORT / OVER, the count by denomination.
  * The shared list (rpos-table.js) and dialog (rpos-dialog.js) do the rest. ES2015, no :has() (Chrome 99 cashier PCs).
  */
@@ -47,7 +46,7 @@
         closeList(listOf(input));
         var remove = removeButtonFor(input);
         if (remove) {
-            // RadOSPOS: a chosen supplier is read-only until the red X removes it
+            // a chosen supplier is read-only until the red X removes it
             input.setAttribute('readonly', 'readonly');
             remove.style.display = 'inline-block';
         }
@@ -154,7 +153,7 @@
     var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     var pad = function (n) { return (n < 10 ? '0' : '') + n; };
 
-    /** PHP date($format) for a Date (the letters OSPOS's formats use) */
+    /** PHP date($format) for a Date (the letters the shop's formats use) */
     var formatDate = function (format, d) {
         var h = d.getHours();
         var out = '';

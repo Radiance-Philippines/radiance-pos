@@ -1,11 +1,10 @@
 /*
- * Settings (modules/config), the page's behaviour, ported from the inline scripts of RadOSPOS views/configs/*.php
- * (jQuery there, plain ES2015 here: the Windows 7 cashier PCs run Chrome 109):
+ * Settings (modules/config), the page's behaviour, plain ES2015 (the Windows 7 cashier PCs run Chrome 109):
  * - toasts: a save answers with HX-Trigger {"rpos-toast": {message, type}}, drawn by the one toast system (Sinag says
- *   it at the top centre, public/js/rpos-toast.js, #108), as bootstrap-notify placed it; a refused request too;
+ *   it at the top centre, public/js/rpos-toast.js, #108); a refused request too;
  * - the (i) tooltips, on hover, focus and tap;
  * - each tab's enable / disable rules (reCAPTCHA keys, destination-based tax, invoices and work orders, the mail
- *   protocol, rewards, tables, jsPrintSetup) and, just before a save, the fields OSPOS enabled before serialising;
+ *   protocol, rewards, tables, jsPrintSetup) and, just before a save, the disabled fields enabled so they are sent;
  * - a checkbox's hidden "off" twin follows it (a disabled box posts nothing, so its value is kept);
  * - the repeating rows' + / − (stock locations, rewards, tables), the logo picker, the file-type picker, the barcode
  *   format tags, the number locale example and the Mailchimp key check;
@@ -126,7 +125,7 @@
 	});
 	window.addEventListener('scroll', hideTip, { passive: true });
 
-	// ------------------------------------------------------------ enable / disable, as OSPOS's views did
+	// ------------------------------------------------------------ enable / disable
 	function setDisabled(el, disabled) {
 		if (!el) {
 			return;
@@ -158,8 +157,7 @@
 	}
 
 	var rules = {
-		// general_config.php: the reCAPTCHA keys are required while reCAPTCHA is on (OSPOS's script meant to disable them
-		// otherwise, but its else branch enabled them: they stay editable)
+		// general_config.php: the reCAPTCHA keys are required while reCAPTCHA is on (otherwise they stay editable)
 		general_config_form: {
 			apply: function (form) {
 				var on = checked(form, 'gcaptcha_enable');
@@ -287,7 +285,7 @@
 		}
 	}
 
-	// ------------------------------------------------------------ before a save (OSPOS's beforeSerialize)
+	// ------------------------------------------------------------ before a save
 	document.body.addEventListener('htmx:confirm', function (e) {
 		var form = e.detail.elt;
 		if (!form || form.tagName !== 'FORM' || !form.hasAttribute('data-rpos-config-form')) {
@@ -499,7 +497,7 @@
 	});
 
 	// ------------------------------------------------------------ file types (bootstrap-select, multiple)
-	// RadOSPOS's selectpicker: the button opens one column of ticks; a click ticks or unticks a type and the menu stays
+	// a multiple selectpicker: the button opens one column of ticks; a click ticks or unticks a type and the menu stays
 	// open; closed, it names the one type chosen, or "3 items selected" (data-selected-text-format "count > 1")
 	var MULTI = '#config_page [data-rpos-multiselect]';
 	function closeMultis(except) {
@@ -639,7 +637,7 @@
 		return window.rposMotion && el ? window.rposMotion.pending(el, name) : function () {};
 	}
 
-	// ------------------------------------------------------------ JSON calls (OSPOS's $.post)
+	// ------------------------------------------------------------ JSON calls
 	function post(path, data) {
 		var body = new URLSearchParams();
 		Object.keys(data).forEach(function (k) { body.append(k, data[k]); });

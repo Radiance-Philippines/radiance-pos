@@ -2,10 +2,9 @@
 namespace Radiance\Pos;
 
 /**
- * Receiving stock (OSPOS Receivings controller, Receiving_lib, Receiving::save, with Radiance's changes,
- * behaviour 30): a line is received in packs (receiving_quantity), its total is packs x pack size x the SELLING
- * price (SRP), typing a new cost or SRP updates the item, and the stored discount is always 0. Completing adds
- * packs x pack size to the stock and writes the inventory row "RECV n".
+ * Receiving stock (with Radiance's rules, behaviour 30): a line is received in packs (receiving_quantity), its total is
+ * packs x pack size x the SELLING price (SRP), typing a new cost or SRP updates the item, and the stored discount is
+ * always 0. Completing adds packs x pack size to the stock and writes the inventory row "RECV n".
  *
  * A line is an array: line, item_id, item_location, description, serialnumber, expiration, quantity (Num),
  * discount (Num|null), discount_type, in_stock (Num), cost (Num), srp (Num), receiving_quantity (Num), total (Num).
@@ -13,7 +12,7 @@ namespace Radiance\Pos;
  * Besides the golden master's flow (receive, return, kits): the requisition (Receivings::requisition_complete: each
  * line moves from the stock source to the destination), the reprint of a saved receiving (Receivings::receipt) and,
  * after a save, what each line did to the item ($saved: the prices before and after, the quantity received), from
- * which the receivings module writes RadOSPOS's notices in the same transaction.
+ * which the receivings module writes the shop's notices in the same transaction.
  */
 final class Receiving
 {
@@ -23,9 +22,9 @@ final class Receiving
     public int $supplier_id = -1;
     public string $comment = '';
     public ?string $reference = null;
-    /** the stock source (Receiving_lib::get_stock_source): where lines are received, or taken from in a requisition */
+    /** the stock source: where lines are received, or taken from in a requisition */
     public int $location = 1;
-    /** the stock destination of a requisition (Receiving_lib::get_stock_destination) */
+    /** the stock destination of a requisition */
     public int $destination = 1;
     /**
      * What the last save did, per line in cart order: item_id, location, name, received (Num: packs x pack size),
@@ -206,9 +205,8 @@ final class Receiving
     /**
      * Receivings::requisition_complete(): from the stock source to the destination, each line becomes two, + its
      * quantity at the destination and - at the source (at the item's current cost and SRP, so no price changes), then
-     * the receiving is saved as complete() saves it. Kept from the line: its pack (RadOSPOS took the item's pack
-     * again, so a line shown "x1" moved the full pack: fixed). No money moves: the two lines carry no discount (RadOSPOS
-     * passed the discount type as the discount; it saved 0 anyway).
+     * the receiving is saved as complete() saves it. Kept from the line: its pack (so a line shown "x1" moves one, not
+     * the item's full pack). No money moves: the two lines carry no discount.
      */
     public function requisition_complete(): array
     {
@@ -227,9 +225,8 @@ final class Receiving
 
     /**
      * Receivings::receipt(): a saved receiving printed again, its lines as saved: the cost and SRP it was received at
-     * (RadOSPOS reprinted at the item's current prices, and its argument shift made the pack the receiving id: C-022,
-     * fixed), deleted items included, in line order (the receipt prints the last first, as at completion). Null when there is no such receiving. The
-     * cart in progress is left alone (RadOSPOS reprinted through the session cart and emptied it).
+     * (never the item's current prices; C-022), deleted items included, in line order (the receipt prints the last
+     * first, as at completion). Null when there is no such receiving. The cart in progress is left alone.
      */
     public function receipt(int $receiving_id): ?array
     {
@@ -271,7 +268,7 @@ final class Receiving
         return $page;
     }
 
-    /** Receiving_lib::get_item_total(): packs x pack size x price, less the discount */
+    /** A line's total: packs x pack size x price, less the discount */
     public function item_total(Num $quantity, Num $price, ?Num $discount, int $discount_type, Num $receiving_quantity): Num
     {
         $w = $this->shop->scale;
@@ -294,7 +291,7 @@ final class Receiving
         return $total;
     }
 
-    /** Receiving_lib::add_item() */
+    /** An item added to the receiving (or a requisition's line) */
     private function add_item(string $key, Num $quantity, int $location, ?Num $discount, int $discount_type, ?Num $receiving_quantity = null, ?string $description = null, ?string $serialnumber = null, ?string $expiration = null, bool $include_deleted = false): bool
     {
         $item_id = $this->store->receivable_item_id($key, $include_deleted);
@@ -362,9 +359,9 @@ final class Receiving
     }
 
     /**
-     * Receiving_lib::return_entire_receiving(): every line back, negative, with its supplier. The lines come in the
-     * order RadOSPOS's MySQL returned them (Receiving::get_receiving_items has no ORDER BY: InnoDB reads the primary
-     * key, receiving_id, item_id, line), so the return's lines are numbered as RadOSPOS numbers them
+     * A whole receiving returned: every line back, negative, with its supplier. The lines come in primary key order
+     * (receiving_id, item_id, line), as a MySQL InnoDB read with no ORDER BY gives them, so the return's lines are
+     * numbered as the shops' earlier returns were
      */
     private function return_entire_receiving(string $receipt): void
     {
@@ -386,7 +383,7 @@ final class Receiving
         $this->supplier_id = $receiving !== null && $receiving['supplier_id'] !== null ? (int) $receiving['supplier_id'] : -1;
     }
 
-    /** Receiving::save() */
+    /** Saves the receiving: its rows, the stock and the inventory lines; returns the receiving id */
     private function save(?string $payment_type): int
     {
         if ($this->cart === []) {
@@ -418,7 +415,7 @@ final class Receiving
                         'quantity_purchased' => $item['quantity'],
                         'receiving_quantity' => $item['receiving_quantity'],
                         // DECISIONS Q7: the discount the cart applied (the shop's default receivings discount on a line
-                        // not edited since), so the saved receiving adds up to the total shown; RadOSPOS saved 0
+                        // not edited since), so the saved receiving adds up to the total shown
                         'discount' => $item['discount'] ?? Num::zero(),
                         'discount_type' => $item['discount_type'],
                         'item_cost_price' => $item['cost'],

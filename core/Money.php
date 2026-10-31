@@ -5,9 +5,9 @@ namespace Radiance;
  * Money and quantities as whole numbers (DECISIONS.md: SQLite). A shop's file holds every DECIMAL(p,s) column as an
  * INTEGER of value x 10^s (core/schema_map.php gives each column's scale): money in centavos (scale 2), quantities in
  * thousandths (3), tax rates in ten-thousandths (4). Arithmetic is done on integers; text exists only for display and
- * input. Rounding is half up (away from zero), as MySQL ROUND and the fixed OSPOS (RadOSPOS fb1918e) round.
- * DISPLAY is the exception: OSPOS shows amounts and quantities through ICU (to_currency, to_quantity_decimals), which
- * rounds half to even, so format() and format_quantity() do too (8.5 with no quantity decimals shows "8", as in OSPOS).
+ * input. Rounding is half up (away from zero), as MySQL ROUND rounds.
+ * DISPLAY is the exception: amounts and quantities are shown as ICU formats them, which rounds half to even, so
+ * format() and format_quantity() do too (8.5 with no quantity decimals shows "8").
  */
 final class Money
 {
@@ -61,7 +61,7 @@ final class Money
         return $a < 0 ? -$q : $q;
     }
 
-    /** $a / $b rounded half to even, for display only (ICU's default, as OSPOS shows numbers): 85 / 10 = 8, 95 / 10 = 10 */
+    /** $a / $b rounded half to even, for display only (ICU's default): 85 / 10 = 8, 95 / 10 = 10 */
     private static function round_div_half_even(int $a, int $b): int
     {
         $q = intdiv($a, $b);
@@ -91,7 +91,7 @@ final class Money
 
     /**
      * Centavos as the shop shows money (Settings > Wika at rehiyon): currency symbol, currency decimals, thousands
-     * separator; negative as "-₱32.14" like OSPOS
+     * separator; negative as "-₱32.14"
      */
     public static function format(int $centavos): string
     {

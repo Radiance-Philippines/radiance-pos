@@ -1,5 +1,6 @@
 <?php
-/* radiance-pos's own wording for modules/reports (OSPOS's own stays in reports_lang.php). Same keys, same order as en-US. */
+/* radiance-pos's own wording for modules/reports (the base lines are in reports_lang.php). Same keys, same order as
+   en-US. */
 
 $lang["rpos_reports_show_lines"] = "Ipakita ang mga linya";
 $lang["rpos_reports_failed"] = "Hindi nagawa ang report na ito.";

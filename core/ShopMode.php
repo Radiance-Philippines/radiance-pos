@@ -11,7 +11,7 @@ namespace Radiance;
  * - ban (a terminated client): every page says the account is closed, those signed in are signed out, nobody signs in
  *   but "super"; nothing of the shop is touched, and lifting the ban opens it as it was;
  * - balance: a bar on every page with the amount, the due date, the ways to pay and the payment QR, while everyone
- *   keeps working; after the due date (the day after it, in the shop's time) new sign-ins are refused as OSPOS's
+ *   keeps working; after the due date (the day after it, in the shop's time) new sign-ins are refused as the
  *   subscription switch does (core/Auth), "super" still signs in, and those signed in keep working.
  * The Radiance Store bridge (radiance_sync) is Radiance's own and stays open in every mode.
  * The file: {"mode": "normal|maintenance|ban|balance", "balance": {"amount": centavos, "due": "Y-m-d", "mop": text,

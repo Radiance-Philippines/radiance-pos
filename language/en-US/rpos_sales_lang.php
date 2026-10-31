@@ -1,8 +1,7 @@
 <?php
 /*
- * radiance-pos's own cashier wording (keys RadOSPOS's sales_lang.php does not have, or had hard-coded in English:
- * the default receipt's Cashier / Item / Amount / TOTAL / Payment / CHANGE, DECISIONS.md Q21). Same keys, same
- * order, in language/tl-PH/rpos_sales_lang.php.
+ * radiance-pos's own cashier wording (keys sales_lang.php does not have, such as the default receipt's Cashier / Item /
+ * Amount / TOTAL / Payment / CHANGE, DECISIONS.md Q21). Same keys, same order, in language/tl-PH/rpos_sales_lang.php.
  */
 
 $lang["rpos_sales_vat_exempt"] = "VAT-exempt sale (SC/PWD/Solo Parent)";

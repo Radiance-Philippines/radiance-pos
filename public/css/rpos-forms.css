@@ -1,8 +1,8 @@
 /*
- * Record forms' rules from RadOSPOS public/dist/opensourcepos.min.css that radiance-pos's built Tailwind CSS does not
- * carry: the 5px padding of every *_basic_info / *_login_info / *_permission_info fieldset (items too), the
- * permissions list, and the dialog's "Fields in red are required" spacing (3px, then the empty error box's 7px, as
- * RadOSPOS spaces it above the tabs). Loaded by the layout on every page. Only design tokens, so dark mode follows.
+ * Record forms' rules that radiance-pos's built Tailwind CSS does not carry: the 5px padding of every *_basic_info /
+ * *_login_info / *_permission_info fieldset (items too), the permissions list, and the dialog's "Fields in red are
+ * required" spacing (3px, then the empty error box's 7px, above the tabs). Loaded by the layout on every page. Only
+ * design tokens, so dark mode follows.
  */
 #rpos #csv_form #item_basic_info, #rpos #item_basic_info, #rpos #customer_basic_info, #rpos #employee_basic_info, #rpos #employee_login_info,
 #rpos #employee_permission_info, #rpos #supplier_basic_info { padding: 5px; }
