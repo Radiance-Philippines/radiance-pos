@@ -120,7 +120,7 @@ final class ConfigStoreTest extends TestCase
         $this->assertSame(999, (int) $this->db->value("SELECT sort FROM {modules} WHERE module_id = 'office'"));
 
         Store::set_category_dropdown($this->db, true);
-        $this->assertSame(['definition_name' => 'ospos_category', 'definition_type' => 'DROPDOWN', 'deleted' => 0], $this->db->row('SELECT definition_name, definition_type, deleted FROM {attribute_definitions} WHERE definition_id = -1'));
+        $this->assertSame(['definition_name' => 'category', 'definition_type' => 'DROPDOWN', 'deleted' => 0], $this->db->row('SELECT definition_name, definition_type, deleted FROM {attribute_definitions} WHERE definition_id = -1'));
         Store::set_category_dropdown($this->db, false);
         $this->assertSame(1, (int) $this->db->value('SELECT deleted FROM {attribute_definitions} WHERE definition_id = -1'));
         Store::set_category_dropdown($this->db, true);

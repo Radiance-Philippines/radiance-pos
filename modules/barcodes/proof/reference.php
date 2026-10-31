@@ -12,12 +12,12 @@
  * rows x settings, generate() and validate() per type, and character_limiter(…, 40).
  */
 if (PHP_MAJOR_VERSION !== 7) {
-    fwrite(STDERR, "run this with RadOSPOS's PHP 7.4 (php74.sh)\n");
+    fwrite(STDERR, "run this with the reference's PHP 7.4 (php74.sh)\n");
     exit(1);
 }
 $rel = rtrim($argv[1] ?? '', '/');
 if ($rel === '' || !is_file($rel . '/application/libraries/Barcode_lib.php')) {
-    fwrite(STDERR, "usage: php74.sh reference.php <RadOSPOS folder>\n");
+    fwrite(STDERR, "usage: php74.sh reference.php <reference checkout>\n");
     exit(1);
 }
 define('BASEPATH', $rel . '/vendor/codeigniter/framework/system/');
@@ -245,7 +245,7 @@ foreach ([
 }
 
 echo json_encode([
-    'made_by' => 'RadOSPOS ' . $rel . ' (Barcode_lib + emberlabs, PHP ' . PHP_VERSION . ')',
+    'made_by' => 'the reference (Barcode_lib + emberlabs, PHP ' . PHP_VERSION . ')',
     'draw' => $cases,
     'instances' => $instances,
     'generate' => $generated,

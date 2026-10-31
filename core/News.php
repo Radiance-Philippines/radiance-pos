@@ -112,8 +112,8 @@ final class News
                 continue;
             }
             // Radiance POS V3 is its own product (#184; owner, 2026-10-31: "its a totally different product"): a
-            // post about another product (the pattern below) is not shown here
-            if (preg_match('/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i', (string) $post['title'] . ' ' . (string) ($post['summary'] ?? '') . ' ' . $post['url']) === 1) {
+            // post about another product (rpos_names_other_product) is not shown here
+            if (rpos_names_other_product((string) $post['title'] . ' ' . (string) ($post['summary'] ?? '') . ' ' . $post['url'])) {
                 continue;
             }
             $date = isset($post['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $post['date']) ? date('F j, Y', strtotime($post['date'])) : '';

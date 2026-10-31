@@ -130,18 +130,18 @@ final class RadianceSyncHttpTest extends TestCase
         $this->assertSame(self::$slug, $manifest['tenant']);
         $this->assertSame('pos.sqlite', $manifest['database'], 'no MYSQL_DB_NAME in this shop\'s .env: the file\'s name');
         $this->assertSame('Bridge Test', $manifest['company']);
-        $this->assertContains(['name' => 'ospos_items', 'key' => 'item_id', 'rows' => 1, 'until' => 1], $manifest['tables']);
+        $this->assertContains(['name' => 'items', 'key' => 'item_id', 'rows' => 1, 'until' => 1], $manifest['tables']);
 
-        $path = 'radiance_sync/table?name=ospos_items&after=0&until=1&limit=20000';
+        $path = 'radiance_sync/table?name=items&after=0&until=1&limit=20000';
         [$status, $headers, $body] = self::get($path, self::signed($path));
         $this->assertSame(200, $status, $body);
         $this->assertSame('text/csv; charset=utf-8', $headers['content-type']);
-        $this->assertSame(['ospos_items', '1', '1'], [$headers['x-radiance-table'], $headers['x-radiance-next-after'], $headers['x-radiance-done']]);
+        $this->assertSame(['items', '1', '1'], [$headers['x-radiance-table'], $headers['x-radiance-next-after'], $headers['x-radiance-done']]);
         $this->assertStringEndsWith("\n" . '"Gauze","-",NULL,NULL,,"3.75","12.00","0.000","1.000","1",NULL,"0","0","0","0","0",NULL,"1.000","Each","0",' . "\n", $body);
 
-        $path = 'radiance_sync/table?name=ospos_app_config';
+        $path = 'radiance_sync/table?name=app_config';
         [, $headers, $body] = self::get($path, self::signed($path));
-        $this->assertSame(['ospos_app_config', '0', '1'], [$headers['x-radiance-table'], $headers['x-radiance-next-after'], $headers['x-radiance-done']]);
+        $this->assertSame(['app_config', '0', '1'], [$headers['x-radiance-table'], $headers['x-radiance-next-after'], $headers['x-radiance-done']]);
         $this->assertStringNotContainsString('hunter2', $body);
         $this->assertSame(0, self::sessions(), 'no session file is kept');
     }
@@ -154,7 +154,7 @@ final class RadianceSyncHttpTest extends TestCase
         $this->assertSame([401, '{"error":"unauthorized"}'], [$stale[0], $stale[2]]);
         $other = self::get('radiance_sync/manifest', self::signed('radiance_sync/table'));
         $this->assertSame(401, $other[0], 'signed for another address');
-        [$status, , $body] = self::get('radiance_sync/table?name=ospos_sessions', self::signed('radiance_sync/table?name=ospos_sessions'));
+        [$status, , $body] = self::get('radiance_sync/table?name=sessions', self::signed('radiance_sync/table?name=sessions'));
         $this->assertSame([404, '{"error":"unknown_table"}'], [$status, $body]);
         [$status, , $body] = self::get('radiance_sync', self::signed('radiance_sync'));
         $this->assertSame([404, '{"error":"not_found"}'], [$status, $body]);
@@ -174,7 +174,7 @@ final class RadianceSyncHttpTest extends TestCase
     {
         self::write_env(false);
         try {
-            foreach (['radiance_sync/manifest', 'radiance_sync/table?name=ospos_items', 'radiance_sync'] as $path) {
+            foreach (['radiance_sync/manifest', 'radiance_sync/table?name=items', 'radiance_sync'] as $path) {
                 [$status, , $body] = self::get($path, self::signed($path));
                 $this->assertSame([404, '{"error":"not_found"}'], [$status, $body], $path);
                 $this->assertSame([404, '{"error":"not_found"}'], array_values(array_diff_key(self::get($path, [], false), [1 => 1])), "$path unsigned over HTTP");

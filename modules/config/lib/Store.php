@@ -72,7 +72,7 @@ final class Store
             return;
         }
         $row = $db->row('SELECT definition_id FROM {attribute_definitions} WHERE definition_id = :id', ['id' => $id]);
-        $data = ['definition_name' => 'ospos_category', 'definition_flags' => 0, 'definition_type' => 'DROPDOWN', 'deleted' => 0];
+        $data = ['definition_name' => 'category', 'definition_flags' => 0, 'definition_type' => 'DROPDOWN', 'deleted' => 0];
         if ($row === null) {
             $db->insert('attribute_definitions', $data + ['definition_id' => $id]);
         } else {

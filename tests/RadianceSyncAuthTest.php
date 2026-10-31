@@ -55,7 +55,7 @@ final class RadianceSyncAuthTest extends TestCase
     {
         $result = Sync_auth::check(self::env(), self::server(), '', self::NOW);
         $this->assertSame(['ok' => true, 'nonce' => '00112233445566778899aabbccddeeff', 'timestamp' => self::NOW], $result);
-        $query = '/pgt/radiance_sync/table?name=ospos_items&after=0&until=3103&limit=20000';
+        $query = '/pgt/radiance_sync/table?name=items&after=0&until=3103&limit=20000';
         $this->assertSame('ok', self::outcome(Sync_auth::check(self::env(), self::server([], null, null, $query), '', self::NOW)));
     }
 
@@ -139,7 +139,7 @@ final class RadianceSyncAuthTest extends TestCase
     {
         $bad = '401 unauthorized (bad_signature)';
         $signed = self::server();
-        $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['REQUEST_URI' => '/pgt/radiance_sync/table?name=ospos_items']), '', self::NOW)));
+        $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['REQUEST_URI' => '/pgt/radiance_sync/table?name=items']), '', self::NOW)));
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['REQUEST_METHOD' => 'PUT']), '', self::NOW)));
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['HTTP_X_RADIANCE_TIMESTAMP' => (string) (self::NOW + 1)]), '', self::NOW)));
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['HTTP_X_RADIANCE_NONCE' => '00112233445566778899aabbccddeef0']), '', self::NOW)));

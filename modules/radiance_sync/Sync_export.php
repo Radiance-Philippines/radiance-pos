@@ -2,8 +2,8 @@
 /**
  * What the Radiance Store bridge sends (the manifest and the tables; C-077): the shop's tables exactly as a MySQL
  * shop exports them, so Radiance Store's importer reads a radiance-pos shop unchanged:
- * - tables are named with the prefix Radiance Store's importer expects in its entry names (prefix()), whatever the
- *   shop file calls them;
+ * - tables go by their plain names (items, sales …), whatever prefix a MySQL shop gives them; Radiance Store's
+ *   importer takes the plain names (owner, 2026-11-01);
  * - a page is phpMyAdmin-style CSV: the header row first, every value quoted ("" inside), NULL bare, an empty string as
  *   nothing; a DECIMAL column (a scaled INTEGER in the shop file, core/schema_map.php) goes out as MySQL's DECIMAL text
  *   with the column's scale (1250 at scale 2 -> "12.50"), by integer arithmetic (core/Money::to_decimal), never a float;
@@ -94,14 +94,6 @@ final class Sync_export
         $this->sqlite = $db->driver() !== 'mysql';
     }
 
-    /** The prefix tables are named with: the one Radiance Store's importer expects, or a MySQL shop's own DB_PREFIX */
-    public static function prefix(): string
-    {
-        $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
-
-        return $prefix !== '' ? $prefix : 'ospos_';
-    }
-
     /** From here on this connection cannot write (SQLite); called once the nonce is recorded */
     public function lock_read_only(): void
     {
@@ -124,7 +116,7 @@ final class Sync_export
                 if (!$this->table_exists($table)) {
                     continue;
                 }
-                $entry = ['name' => self::prefix() . $table, 'key' => $key];
+                $entry = ['name' => $table, 'key' => $key];
                 if ($key !== null && in_array($key, $this->columns($table), true)) {
                     $row = $this->db->row("SELECT COUNT(*) AS n, MAX(`$key`) AS hi FROM {" . $table . '}');
                     $entry['rows'] = (int) $row['n'];
@@ -146,7 +138,7 @@ final class Sync_export
         }
 
         return [
-            'source' => 'ospos',
+            'source' => 'radiance-pos',
             'tenant' => $tenant,
             'database' => $database,
             'application_version' => $config['application_version'] ?? self::STORE_APPLICATION_VERSION,
@@ -167,9 +159,7 @@ final class Sync_export
      */
     public function page(array $query): array
     {
-        $name = is_string($query['name'] ?? null) ? $query['name'] : '';
-        $prefix = self::prefix();
-        $table = strpos($name, $prefix) === 0 ? substr($name, strlen($prefix)) : $name;
+        $table = is_string($query['name'] ?? null) ? $query['name'] : '';
         if (!array_key_exists($table, self::TABLES) || !$this->table_exists($table)) {
             return ['status' => 404, 'error' => 'unknown_table'];
         }
@@ -218,7 +208,7 @@ final class Sync_export
 
         return [
             'status' => 200,
-            'table' => $prefix . $table,
+            'table' => $table,
             'next' => $next,
             'done' => $done,
             'lines' => $this->lines($table, $fields, $sql, $params),

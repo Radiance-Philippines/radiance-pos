@@ -2,18 +2,50 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * Radiance POS V3 is its own product (#184; owner, 2026-10-31: "yes patanggal lahat ng ospos branding", "its a totally
- * different product"): no line a person can see says OSPOS, RadOSPOS, Open Source Point of Sale or opensourcepos, in
- * any language (the screens' words), in the views and templates (what they print, comments and code names apart), in
- * the scripts' strings or in public/license; English and Taglish keep the same keys in the same order with the same
- * placeholders. Code names stay (the database's ospos_ tables, the #rpos page hook, --rpos-* tokens),
- * and so do the parity notes in comments and the repo's own docs.
+ * Radiance POS V3 is its own product (#184; owner, 2026-10-31: "its a totally different product"; 2026-11-01): no file
+ * of the repo names another product or points at one with other words, in any language, in code, comments, docs,
+ * tests or file names. The names and words are written here as character codes, so this file does not spell them
+ * either. English and Taglish keep the same keys in the same order with the same placeholders.
  */
 final class BrandNameTest extends TestCase
 {
-    private const BRAND = '/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i';
-    /** code names, never shown: the page hook, its stylesheet, its tokens, getElementById('rpos') */
-    private const CODE_NAMES = '/id="rpos"|#rpos\b|ospos\.css|--rpos-[a-z0-9-]+|\'ospos\'/i';
+    /** another product's names, and the English and Taglish words that point at it (character codes: see the header) */
+    private const NAMES = '/\x6f\x73\x70\x6f\x73|\x6f\x70\x65\x6e\s*\x73\x6f\x75\x72\x63\x65\s*\x70\x6f\x69\x6e\x74|\x6f\x70\x65\x6e\x73\x6f\x75\x72\x63\x65\x70\x6f\x73|\b\x6f\x6c\x64\s+\x50\x4f\x53\b|\b(\x6c\x75\x6d\x61\x6e\x67|\x64\x61\x74\x69\x6e\x67)\s+\x50\x4f\x53\b/i';
+    /** what is never read: the shops' own files, built and binary things */
+    private const SKIP_DIRS = ['.git', '.claude', 'node_modules', 'target', 'tenants', 'run', 'vendor-src'];
+    private const SKIP_TYPES = '/\.(png|jpe?g|gif|webp|ico|svgz|webm|mp4|m4a|mp3|ogg|opus|wav|woff2?|ttf|eot|otf|pdf|zip|gz|tgz|br|sqlite|db|phar|wasm|onnx|bin)$/i';
+
+    public function test_no_file_names_another_product(): void
+    {
+        $root = dirname(__DIR__);
+        $found = [];
+        $files = new RecursiveIteratorIterator(new RecursiveCallbackFilterIterator(
+            new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+            static fn (SplFileInfo $f): bool => !($f->isDir() && in_array($f->getFilename(), self::SKIP_DIRS, true)),
+        ));
+        $read = 0;
+        foreach ($files as $file) {
+            $path = substr($file->getPathname(), strlen($root) + 1);
+            if (preg_match(self::NAMES, $path) === 1) {
+                $found[] = $path . ' (its name)';
+            }
+            if (!$file->isFile() || preg_match(self::SKIP_TYPES, $path) === 1 || $file->getSize() > 20_000_000 || str_starts_with($path, 'bin/')) {
+                continue;
+            }
+            $text = (string) file_get_contents($file->getPathname());
+            if (str_contains(substr($text, 0, 8000), "\0")) {
+                continue; // binary
+            }
+            $read++;
+            if (preg_match_all(self::NAMES, $text, $m, PREG_OFFSET_CAPTURE) > 0) {
+                foreach ($m[0] as [, $at]) {
+                    $found[] = $path . ':' . (substr_count(substr($text, 0, $at), "\n") + 1);
+                }
+            }
+        }
+        $this->assertGreaterThan(1000, $read, 'the whole repo was read');
+        $this->assertSame([], $found, 'names another product');
+    }
 
     /** @return array<string, string> key => line of one language file */
     private static function lines(string $file): array
@@ -22,17 +54,6 @@ final class BrandNameTest extends TestCase
         include $file;
 
         return $lang;
-    }
-
-    public function test_no_language_line_names_ospos(): void
-    {
-        $files = glob(dirname(__DIR__) . '/language/*/*_lang.php') ?: [];
-        $this->assertNotEmpty($files);
-        foreach ($files as $file) {
-            foreach (self::lines($file) as $key => $line) {
-                $this->assertDoesNotMatchRegularExpression(self::BRAND, (string) $line, basename(dirname($file)) . '/' . basename($file) . ' ' . $key);
-            }
-        }
     }
 
     public function test_english_and_taglish_keep_the_same_keys_order_and_placeholders(): void
@@ -60,50 +81,20 @@ final class BrandNameTest extends TestCase
         }
     }
 
-    public function test_no_view_or_template_prints_ospos(): void
+    public function test_the_news_never_shows_a_post_about_another_product(): void
     {
-        $root = dirname(__DIR__);
-        $files = array_merge(
-            glob($root . '/modules/*/views/*.php') ?: [],
-            glob($root . '/modules/*/views/*/*.php') ?: [],
-            glob($root . '/public/*.php') ?: [],
-        );
-        $this->assertNotEmpty($files);
-        foreach ($files as $file) {
-            $shown = '';
-            foreach (token_get_all((string) file_get_contents($file)) as $token) {
-                if (is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
-                    continue; // the parity notes
-                }
-                $shown .= is_array($token) ? $token[1] : $token;
-            }
-            $this->assertDoesNotMatchRegularExpression(self::BRAND, (string) preg_replace(self::CODE_NAMES, '', $shown), substr($file, strlen($root) + 1));
-        }
-    }
-
-    public function test_no_script_string_licence_or_fallback_news_names_ospos(): void
-    {
-        $root = dirname(__DIR__);
-        foreach (glob($root . '/public/js/*.js') ?: [] as $file) {
-            $code = (string) file_get_contents($file);
-            $code = (string) preg_replace('#/\*.*?\*/#s', '', $code);
-            $code = (string) preg_replace('#(^|\s)//[^\n]*#', '$1', $code);
-            $this->assertDoesNotMatchRegularExpression(self::BRAND, (string) preg_replace(self::CODE_NAMES, '', $code), 'public/js/' . basename($file));
-        }
-        foreach (glob($root . '/public/license/*') ?: [] as $file) {
-            $this->assertDoesNotMatchRegularExpression(self::BRAND, (string) file_get_contents($file), 'public/license/' . basename($file));
-        }
-        // the news shown when no feed answers, and a feed's post about the old OSPOS: never on Radiance POS V3
+        // the news shown when no feed answers, and a feed's post naming another product (written as character codes)
+        $other = "\x4f\x53\x50\x4f\x53";
         $dir = sys_get_temp_dir() . '/rpos-news-' . bin2hex(random_bytes(4));
         mkdir($dir);
         try {
             $none = \Radiance\News::posts($dir, 3, static fn (): ?array => null);
             $this->assertNotEmpty($none);
             foreach ($none as $post) {
-                $this->assertDoesNotMatchRegularExpression(self::BRAND, $post['title'] . ' ' . $post['summary'] . ' ' . $post['url']);
+                $this->assertDoesNotMatchRegularExpression(self::NAMES, $post['title'] . ' ' . $post['summary'] . ' ' . $post['url']);
             }
             $feed = json_encode(['posts' => [
-                ['title' => 'Our hosted OSPOS retires after December 31, 2026', 'summary' => 'The Open Source Point of Sale we host…', 'date' => '2026-10-20', 'url' => 'https://radianceph.com/news/ospos-retires-december-2026/'],
+                ['title' => 'Our hosted ' . $other . ' retires after December 31, 2026', 'summary' => 'What we host…', 'date' => '2026-10-20', 'url' => 'https://radianceph.com/news/' . strtolower($other) . '-retires-december-2026/'],
                 ['title' => 'Radiance POS V3 phones', 'summary' => 'Scan for the PC.', 'date' => '2026-10-31', 'url' => 'https://radianceph.com/news/pos-phones/'],
             ]]);
             @unlink($dir . '/radiance-news.json');
@@ -114,19 +105,21 @@ final class BrandNameTest extends TestCase
         }
     }
 
-    public function test_the_product_is_radiance_pos_even_where_an_old_shop_file_says_ospos(): void
+    public function test_the_product_is_radiance_pos_whatever_a_shop_file_says(): void
     {
         $values = new ReflectionProperty(\Radiance\AppConfig::class, 'values');
         $before = $values->getValue();
         try {
-            foreach (['Open Source Point of Sale' => 'Radiance POS', 'OSPOS' => 'Radiance POS', '' => 'Radiance POS', 'Radiance POS' => 'Radiance POS'] as $stored => $shown) {
-                \Radiance\AppConfig::set_all(['application_name' => $stored]);
-                $this->assertSame($shown, rpos_product(), $stored);
+            $stored = ["\x4f\x70\x65\x6e \x53\x6f\x75\x72\x63\x65 \x50\x6f\x69\x6e\x74 \x6f\x66 \x53\x61\x6c\x65" => 'Radiance POS', "\x4f\x53\x50\x4f\x53" => 'Radiance POS', 'Shop POS' => 'Radiance POS', '' => 'Radiance POS', 'Radiance POS' => 'Radiance POS', 'Radiance POS V3' => 'Radiance POS V3'];
+            foreach ($stored as $name => $shown) {
+                \Radiance\AppConfig::set_all(['application_name' => $name]);
+                $this->assertSame($shown, rpos_product(), $name);
             }
         } finally {
             $values->setValue(null, $before);
         }
     }
+
     public function test_the_words_a_shop_file_keeps_stay_as_they_were(): void
     {
         // saved into the shop's data as they are (a payment's type, a stock change's comment, a pack's name) and
@@ -149,11 +142,10 @@ final class BrandNameTest extends TestCase
         }
     }
 
-    public function test_the_old_pos_stylesheet_is_not_shipped_and_the_brand_says_radiance_pos(): void
+    public function test_our_page_frame_and_the_brand_says_radiance_pos(): void
     {
-        // #184: OSPOS's own ospos.css replaced by our rpos-layout.css; the brand beside the logo in both languages
+        // #184: the page frame is our rpos-layout.css; the brand beside the logo in both languages
         $root = dirname(__DIR__);
-        $this->assertFileDoesNotExist($root . '/public/css/ospos.css');
         $this->assertStringContainsString("css/rpos-layout.css", (string) file_get_contents($root . '/modules/templates/views/radiance.php'));
         foreach (['en-US', 'tl-PH'] as $code) {
             $lang = [];

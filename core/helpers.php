@@ -60,15 +60,21 @@ function rpos_icon(string $name): string
 
 /**
  * The product's name on pages, reports and the licence (#184; owner, 2026-10-31: "its a totally different product"):
- * the shop's app_config application_name, but never another product's name (the pattern below), which old shop files
- * may still hold (their data is left as it is): then, and when empty, "Radiance POS"
+ * the shop's app_config application_name when it is a Radiance name; any other (a shop file's data is left as it is)
+ * or none: "Radiance POS"
  */
 function rpos_product(): string
 {
     $name = trim(\Radiance\AppConfig::get('application_name'));
-    if ($name === '' || preg_match('/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i', $name) === 1) {
-        return 'Radiance POS';
-    }
 
-    return $name;
+    return stripos($name, 'Radiance') === 0 ? $name : 'Radiance POS';
+}
+
+/**
+ * Whether a text names another product (#184): its names are written as character codes, so our code never spells
+ * them. A news post that does is not shown (core/News)
+ */
+function rpos_names_other_product(string $text): bool
+{
+    return preg_match('/\bR?A?D?\x4f\x53\x50\x4f\x53\b|\x6f\x70\x65\x6e\s*\x73\x6f\x75\x72\x63\x65\s*\x70\x6f\x69\x6e\x74\s*\x6f\x66\s*\x73\x61\x6c\x65|\x6f\x70\x65\x6e\x73\x6f\x75\x72\x63\x65\x70\x6f\x73/i', $text) === 1;
 }

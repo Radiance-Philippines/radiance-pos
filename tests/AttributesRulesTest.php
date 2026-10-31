@@ -80,10 +80,10 @@ final class AttributesRulesTest extends TestCase
 
     public function test_the_category_dropdown_keeps_its_name_type_and_visibility(): void
     {
-        $category = self::stored(-1, 'DROPDOWN', 0, null, 'ospos_category');
+        $category = self::stored(-1, 'DROPDOWN', 0, null, 'category');
         $result = Attribute_rules::definition(['definition_name' => 'renamed', 'definition_type' => '3', 'definition_flags' => ['1'], 'definition_group' => '1'], ['existing' => $category, 'groups' => [1 => 'G']]);
         $this->assertSame([], $result['errors']);
-        $this->assertSame(['definition_name' => 'ospos_category', 'definition_type' => 'DROPDOWN', 'definition_unit' => null, 'definition_flags' => 0, 'definition_fk' => null], $result['definition']);
+        $this->assertSame(['definition_name' => 'category', 'definition_type' => 'DROPDOWN', 'definition_unit' => null, 'definition_flags' => 0, 'definition_fk' => null], $result['definition']);
     }
 
     public function test_the_list_shows_visibility(): void

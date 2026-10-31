@@ -85,22 +85,22 @@ final class RadianceSyncExportTest extends TestCase
     {
         $manifest = $this->export()->manifest('pgt', 'shop_pgt', 1792662205);
         $this->assertSame(['source', 'tenant', 'database', 'application_version', 'schema_version', 'company', 'server_time', 'page_max', 'tables'], array_keys($manifest));
-        $this->assertSame('ospos', $manifest['source']);
+        $this->assertSame('radiance-pos', $manifest['source']);
         $this->assertSame('3.3.6', $manifest['application_version'], 'the bridge\'s version when app_config has no application_version');
         $this->assertSame('20210714140000', $manifest['schema_version'], 'MySQL sends BIGINT as text');
         $this->assertSame('Shop "One", Inc.', $manifest['company']);
         $this->assertSame(20000, $manifest['page_max']);
         $this->assertCount(38, $manifest['tables'], 'every exportable table the shop file has');
         $byName = array_column($manifest['tables'], null, 'name');
-        $this->assertSame(['name' => 'shop_app_config', 'key' => null, 'rows' => 7], $byName['shop_app_config'], 'credential rows count');
-        $this->assertSame(['name' => 'shop_sales', 'key' => 'sale_id', 'rows' => 5, 'until' => 8], $byName['shop_sales']);
-        $this->assertSame(['name' => 'shop_sales_items', 'key' => 'sale_id', 'rows' => 8, 'until' => 8], $byName['shop_sales_items']);
-        $this->assertSame(['name' => 'shop_cash_up', 'key' => 'cashup_id', 'rows' => 0, 'until' => 0], $byName['shop_cash_up']);
-        $this->assertArrayNotHasKey('shop_radiance_nonces', $byName);
-        $this->assertArrayNotHasKey('shop_sessions', $byName);
-        $this->assertSame(array_map(static fn (string $t): string => 'shop_' . $t, array_keys(Sync_export::TABLES)), array_keys($byName), 'the bridge\'s order');
+        $this->assertSame(['name' => 'app_config', 'key' => null, 'rows' => 7], $byName['app_config'], 'credential rows count');
+        $this->assertSame(['name' => 'sales', 'key' => 'sale_id', 'rows' => 5, 'until' => 8], $byName['sales']);
+        $this->assertSame(['name' => 'sales_items', 'key' => 'sale_id', 'rows' => 8, 'until' => 8], $byName['sales_items']);
+        $this->assertSame(['name' => 'cash_up', 'key' => 'cashup_id', 'rows' => 0, 'until' => 0], $byName['cash_up']);
+        $this->assertArrayNotHasKey('radiance_nonces', $byName);
+        $this->assertArrayNotHasKey('sessions', $byName);
+        $this->assertSame(array_keys(Sync_export::TABLES), array_keys($byName), 'the bridge\'s order');
         $json = json_encode($manifest);
-        $this->assertStringStartsWith('{"source":"ospos","tenant":"pgt","database":"shop_pgt","application_version":"3.3.6","schema_version":"20210714140000","company":"Shop \"One\", Inc.","server_time":1792662205,"page_max":20000,"tables":[{"name":"shop_app_config","key":null,"rows":7},{"name":"shop_attribute_definitions","key":"definition_id","rows":0,"until":0},', $json);
+        $this->assertStringStartsWith('{"source":"radiance-pos","tenant":"pgt","database":"shop_pgt","application_version":"3.3.6","schema_version":"20210714140000","company":"Shop \"One\", Inc.","server_time":1792662205,"page_max":20000,"tables":[{"name":"app_config","key":null,"rows":7},{"name":"attribute_definitions","key":"definition_id","rows":0,"until":0},', $json);
     }
 
     public function test_the_manifest_follows_the_shop_file(): void
@@ -113,14 +113,14 @@ final class RadianceSyncExportTest extends TestCase
         $this->assertSame('3.5.1', $manifest['application_version']);
         $this->assertNull($manifest['schema_version'], 'no migration recorded');
         $this->assertNull($manifest['company'], 'no company setting');
-        $this->assertNotContains('shop_customers_points', array_column($manifest['tables'], 'name'), 'a table the file lacks is left out');
-        $this->assertSame(['status' => 404, 'error' => 'unknown_table'], $this->export()->page(['name' => 'shop_customers_points']));
+        $this->assertNotContains('customers_points', array_column($manifest['tables'], 'name'), 'a table the file lacks is left out');
+        $this->assertSame(['status' => 404, 'error' => 'unknown_table'], $this->export()->page(['name' => 'customers_points']));
     }
 
     public function test_a_page_is_phpmyadmin_csv_with_exact_decimals(): void
     {
-        $page = $this->csv(['name' => 'shop_items', 'after' => '0', 'until' => '30', 'limit' => '20000']);
-        $this->assertSame(['status' => 200, 'table' => 'shop_items', 'next' => 30, 'done' => true], array_diff_key($page, ['csv' => 1]));
+        $page = $this->csv(['name' => 'items', 'after' => '0', 'until' => '30', 'limit' => '20000']);
+        $this->assertSame(['status' => 200, 'table' => 'items', 'next' => 30, 'done' => true], array_diff_key($page, ['csv' => 1]));
         $this->assertSame(
             '"name","category","supplier_id","item_number","description","cost_price","unit_price","reorder_level","receiving_quantity","item_id","pic_filename","allow_alt_description","is_serialized","stock_type","item_type","deleted","tax_category_id","qty_per_pack","pack_name","low_sell_item_id","hsn_code"' . "\n"
             . '"1 CC ""SYRINGE""","-",NULL,NULL,,"3.75","12.00","0.000","1.000","10",NULL,"0","0","0","0","0",NULL,"1.500","Each","0",' . "\n"
@@ -142,10 +142,10 @@ final class RadianceSyncExportTest extends TestCase
 
     public function test_secrets_never_leave(): void
     {
-        $employees = $this->csv(['name' => 'shop_employees', 'until' => '2']);
+        $employees = $this->csv(['name' => 'employees', 'until' => '2']);
         $this->assertSame('"username","person_id","deleted","language","language_code"' . "\n" . '"super","1","0",NULL,' . "\n" . '"cashier","2","0","english","en-US"' . "\n", $employees['csv']);
         $this->assertStringNotContainsString('$2y$', $employees['csv']);
-        $config = $this->csv(['name' => 'shop_app_config']);
+        $config = $this->csv(['name' => 'app_config']);
         $this->assertSame('"key","value"' . "\n" . '"company","Shop ""One"", Inc."' . "\n" . '"address","Line 1' . "\n" . 'Line 2"' . "\n" . '"timezone","Asia/Manila"' . "\n" . '"notice",' . "\n", $config['csv']);
         foreach (['hunter2', 'smtp_pass', 'encryption_key', 'msg_pwd'] as $secret) {
             $this->assertStringNotContainsString($secret, $config['csv']);
@@ -155,30 +155,30 @@ final class RadianceSyncExportTest extends TestCase
     public function test_a_page_holds_whole_key_groups_up_to_until(): void
     {
         // limit 2: row 2 is sale 1's second line, so the page is the whole of sale 1 (three lines)
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '0', 'until' => '8', 'limit' => '2']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '0', 'until' => '8', 'limit' => '2']);
         $this->assertSame([1, false], [$page['next'], $page['done']]);
         $this->assertSame(['1,10,2', '1,10,3', '1,20,1'], self::keys($page['csv'], [0, 1, 4]));
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '1', 'until' => '8', 'limit' => '2']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '1', 'until' => '8', 'limit' => '2']);
         $this->assertSame([3, false], [$page['next'], $page['done']]);
         $this->assertSame(['2,30,1', '3,10,1'], self::keys($page['csv'], [0, 1, 4]));
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '3', 'until' => '8', 'limit' => '2']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '3', 'until' => '8', 'limit' => '2']);
         $this->assertSame([5, false], [$page['next'], $page['done']]);
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '5', 'until' => '8', 'limit' => '2']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '5', 'until' => '8', 'limit' => '2']);
         $this->assertSame([8, true], [$page['next'], $page['done']], 'fewer rows than the limit: the last page');
         $this->assertSame(['8,10,1'], self::keys($page['csv'], [0, 1, 4]));
         // a sale rung after the manifest (sale 9) stays out: the fetch stops at until
         $this->db->insert('sales', ['sale_id' => 9, 'sale_time' => '2025-01-27 08:00:00', 'employee_id' => 1, 'sale_status' => 0, 'sale_type' => 0]);
         $this->db->insert('sales_items', ['sale_id' => 9, 'item_id' => 10, 'line' => 1, 'quantity_purchased' => 1000, 'item_cost_price' => 1, 'item_unit_price' => 1, 'item_location' => 1]);
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '5', 'until' => '8', 'limit' => '2']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '5', 'until' => '8', 'limit' => '2']);
         $this->assertSame(['8,10,1'], self::keys($page['csv'], [0, 1, 4]));
         // a boundary row exactly at until is the last page
-        $page = $this->csv(['name' => 'shop_sales_items', 'after' => '3', 'until' => '5', 'limit' => '1']);
+        $page = $this->csv(['name' => 'sales_items', 'after' => '3', 'until' => '5', 'limit' => '1']);
         $this->assertSame([5, true], [$page['next'], $page['done']]);
     }
 
     public function test_rows_inside_a_key_group_keep_innodb_order(): void
     {
-        $page = $this->csv(['name' => 'shop_sales_payments', 'after' => '0', 'until' => '8', 'limit' => '20000']);
+        $page = $this->csv(['name' => 'sales_payments', 'after' => '0', 'until' => '8', 'limit' => '20000']);
         $this->assertSame(
             '"payment_id","sale_id","payment_type","payment_amount","cash_refund","cash_adjustment","employee_id","payment_time","reference_code"' . "\n"
             . '"4","1","Cash","-0.05","95.00","0","1","2025-01-26 14:38:38",' . "\n"
@@ -191,42 +191,44 @@ final class RadianceSyncExportTest extends TestCase
     public function test_paging_parameters(): void
     {
         // no after / until: until 0, an empty last page
-        $page = $this->csv(['name' => 'shop_sales']);
+        $page = $this->csv(['name' => 'sales']);
         $this->assertSame([0, true], [$page['next'], $page['done']]);
         $this->assertSame(1, substr_count($page['csv'], "\n"), 'the header only');
         // limit 0 or text: 5000; negative: 1; huge: 20000
-        $this->assertSame(8, $this->csv(['name' => 'shop_sales', 'until' => '8', 'limit' => '0'])['next']);
-        $this->assertSame(8, $this->csv(['name' => 'shop_sales', 'until' => '8', 'limit' => 'abc'])['next']);
-        $this->assertSame([1, false], array_values(array_intersect_key($this->csv(['name' => 'shop_sales', 'until' => '8', 'limit' => '-5']), ['next' => 1, 'done' => 1])));
-        $this->assertSame(8, $this->csv(['name' => 'shop_sales', 'until' => '8', 'limit' => '999999'])['next']);
+        $this->assertSame(8, $this->csv(['name' => 'sales', 'until' => '8', 'limit' => '0'])['next']);
+        $this->assertSame(8, $this->csv(['name' => 'sales', 'until' => '8', 'limit' => 'abc'])['next']);
+        $this->assertSame([1, false], array_values(array_intersect_key($this->csv(['name' => 'sales', 'until' => '8', 'limit' => '-5']), ['next' => 1, 'done' => 1])));
+        $this->assertSame(8, $this->csv(['name' => 'sales', 'until' => '8', 'limit' => '999999'])['next']);
         // numbers read as PHP (int) reads them
-        $this->assertSame([2, false], array_values(array_intersect_key($this->csv(['name' => 'shop_sales', 'after' => '1x', 'until' => '8abc', 'limit' => '1y']), ['next' => 1, 'done' => 1])));
+        $this->assertSame([2, false], array_values(array_intersect_key($this->csv(['name' => 'sales', 'after' => '1x', 'until' => '8abc', 'limit' => '1y']), ['next' => 1, 'done' => 1])));
         // after past until: nothing, done at until
-        $page = $this->csv(['name' => 'shop_sales', 'after' => '8', 'until' => '3', 'limit' => '5']);
+        $page = $this->csv(['name' => 'sales', 'after' => '8', 'until' => '3', 'limit' => '5']);
         $this->assertSame([3, true, 1], [$page['next'], $page['done'], substr_count($page['csv'], "\n")]);
-        // the name may come without the prefix; a table in one page ignores after/until
-        $this->assertSame('shop_sales', $this->csv(['name' => 'sales', 'until' => '8'])['table']);
-        $whole = $this->csv(['name' => 'shop_app_config', 'after' => '5', 'until' => '1', 'limit' => '1']);
+        // the plain name, whatever prefix the shop's tables have; a prefixed name is not a table; a table in one page
+        // ignores after/until
+        $this->assertSame('sales', $this->csv(['name' => 'sales', 'until' => '8'])['table']);
+        $this->assertSame(['status' => 404, 'error' => 'unknown_table'], $this->export()->page(['name' => 'shop_sales']));
+        $whole = $this->csv(['name' => 'app_config', 'after' => '5', 'until' => '1', 'limit' => '1']);
         $this->assertSame([0, true, 5], [$whole['next'], $whole['done'], substr_count($whole['csv'], "\n") - 1]);
     }
 
     public function test_refusals(): void
     {
-        foreach ([[], ['name' => ''], ['name' => 'shop_sessions'], ['name' => 'shop_radiance_nonces'], ['name' => 'SHOP_ITEMS'], ['name' => ['shop_items']], ['name' => 'shop_rpos_migrations'], ['name' => 'shop_items;--']] as $query) {
+        foreach ([[], ['name' => ''], ['name' => 'sessions'], ['name' => 'radiance_nonces'], ['name' => 'ITEMS'], ['name' => ['items']], ['name' => 'rpos_migrations'], ['name' => 'items;--']] as $query) {
             $this->assertSame(['status' => 404, 'error' => 'unknown_table'], $this->export()->page($query), json_encode($query));
         }
         // a table read in one page refuses more than 50,000 rows
         $this->db->pdo()->exec("INSERT INTO shop_dinner_tables (dinner_table_id, name, status, deleted) WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 50001) SELECT x, 't' || x, 0, 0 FROM c");
-        $this->assertSame(['status' => 413, 'error' => 'table_too_large'], $this->export()->page(['name' => 'shop_dinner_tables']));
+        $this->assertSame(['status' => 413, 'error' => 'table_too_large'], $this->export()->page(['name' => 'dinner_tables']));
         $this->db->exec('DELETE FROM {dinner_tables} WHERE dinner_table_id = 50001');
-        $this->assertSame(200, $this->export()->page(['name' => 'shop_dinner_tables'])['status']);
+        $this->assertSame(200, $this->export()->page(['name' => 'dinner_tables'])['status']);
     }
 
     public function test_once_locked_the_connection_only_reads(): void
     {
         $export = $this->export();
         $export->lock_read_only();
-        $this->assertSame(200, $this->csv(['name' => 'shop_sales', 'until' => '8'])['status']);
+        $this->assertSame(200, $this->csv(['name' => 'sales', 'until' => '8'])['status']);
         $this->assertSame(38, count($export->manifest('pgt', 'x', 1)['tables']));
         $this->expectException(PDOException::class);
         $this->db->exec("UPDATE {items} SET name = 'x' WHERE item_id = 10");

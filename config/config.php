@@ -40,7 +40,7 @@ define('ERROR_404', 'templates/error_404');
 $rpos_is_mysql = strtolower((string) ($rpos_env['DB_DRIVER'] ?? (empty($rpos_env['MYSQL_DB_NAME']) ? 'sqlite' : 'mysql'))) === 'mysql';
 // a SQLite file never has one, whatever an old .env says (staging kept a DB_PREFIX from its MySQL days and every
 // query asked for a prefixed app_config)
-define('DB_PREFIX', $rpos_is_mysql ? ($rpos_env['DB_PREFIX'] ?? 'ospos_') : '');
+define('DB_PREFIX', $rpos_is_mysql ? (string) ($rpos_env['DB_PREFIX'] ?? '') : '');
 // Runs before every request (modules/guard): security headers, CSRF, sign-in; then (modules/setup) a new shop's
 // setup for its admin, only where the shop's own switch rpos_setup_wizard is on (#91)
 define('INTERCEPTORS', ['guard' => 'check', 'setup' => 'check']);
