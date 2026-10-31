@@ -23,6 +23,15 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  *   so the grant was lost);
  * - the rules above are checked on the server too (OSPOS only in the browser); a password longer than bcrypt reads
  *   (72 bytes) is refused instead of being cut; the username is stored without surrounding spaces (sign-in trims it).
+ *
+ * Changed by the owner (2026-10-31, #177: "ang hirap intindihin ng permission page sa employees"; dialog: "Role first
+ * + plain switches", menu place "Automatic"): the Permissions tab is the person's job (ROLES: a fixed set of switches,
+ * picking one ticks them; any other mix is "Other"), their branch picked once for every part that has branches (a
+ * different branch per part stays possible, and an employee whose branches already differ keeps them until changed),
+ * and plain-words switches in five groups (GROUPS). Home and Office are given by themselves (AUTOMATIC) and where a
+ * module shows in the menu is MENU_MAP's, the same for everyone, written when an employee is saved (the menu group
+ * dropdowns are gone; the rows of employees not saved since stay as they are). The posted form is still the source of
+ * truth: the job's name is never posted, every box is checked here as before, and a part with branches needs one.
  */
 final class Employee_rules
 {
@@ -30,6 +39,51 @@ final class Employee_rules
     public const LANGUAGES = \Radiance\Lang::SUPPORTED;
 
     public const MENU_GROUPS = ['home' => 'module_home', 'office' => 'module_office', 'both' => 'module_both'];
+
+    /**
+     * Where each module shows (owner, 2026-10-31, #177: "Automatic", the same for everyone): the everyday screens on
+     * Home, the shop's own running in Office; Home itself on both; a module not listed here on Home
+     */
+    public const MENU_MAP = [
+        'home' => 'both', 'office' => 'home',
+        'sales' => 'home', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home', 'items' => 'home', 'item_kits' => 'home',
+        'suppliers' => 'home', 'receivings' => 'home', 'expenses' => 'home', 'messages' => 'home',
+        'reports' => 'office', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
+        'expenses_categories' => 'office', 'attributes' => 'office',
+    ];
+
+    /** Given by themselves: Home always, Office when any module the person has is in Office */
+    public const AUTOMATIC = ['home', 'office'];
+
+    /** The switches, one permission each, in the tab's five groups (a permission not here: the "Other" group) */
+    public const GROUPS = [
+        'selling' => ['sales', 'cashups', 'sales_delete', 'sales_change_price', 'giftcards'],
+        'stock' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'suppliers', 'attributes'],
+        'people' => ['customers', 'employees', 'notices'],
+        'money' => ['reports', \Radiance\Grants::SHOP_SALES, 'expenses', 'expenses_categories'],
+        'settings' => ['config', 'taxes'],
+    ];
+
+    /** A switch that works only with another one on (its module) */
+    public const NEEDS = ['sales_delete' => 'sales', 'sales_change_price' => 'sales', 'receivings_change_price' => 'receivings', \Radiance\Grants::SHOP_SALES => 'reports'];
+
+    /** The icon of each group's heading and of each job */
+    public const ICONS = [
+        'selling' => 'shopping-cart', 'stock' => 'tags', 'people' => 'user', 'money' => 'usd', 'settings' => 'cog', 'others' => 'option-horizontal',
+        'cashier' => 'shopping-cart', 'inventory' => 'tags', 'manager' => 'stats', 'owner' => 'home', 'custom' => 'pencil',
+    ];
+
+    /**
+     * The jobs (owner, 2026-10-31, the demo's own roles, tools/seed-demo.php): the switches and reports each ticks.
+     * "*" = every switch and report the shop has; "-x" leaves x out. A job never sets the branches.
+     */
+    public const ROLES = [
+        'cashier' => ['sales', 'cashups', 'giftcards', 'customers'],
+        'inventory' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'suppliers', 'notices',
+            'reports', 'reports_inventory', 'reports_items', 'reports_receivings', 'reports_suppliers'],
+        'manager' => ['*', '-employees'],
+        'owner' => ['*'],
+    ];
 
     /**
      * Radiance's own permissions (OSPOS has no wording for them): permission => [its wording, the plain-words line
@@ -116,9 +170,10 @@ final class Employee_rules
      * @param array<string, string> $editor permission => menu group the editor holds
      * @param callable(string): ?string $label a sub-permission's wording (null: not listed)
      * @param (callable(string): ?string)|null $help the plain-words line under a sub-permission (null: none)
-     * @return list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, help: ?string, granted: bool, can_grant: bool}>}>
+     * @param array<string, int> $locations a branch's permission => the branch (stock_locations.location_id)
+     * @return list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, help: ?string, granted: bool, can_grant: bool, location_id: ?int}>}>
      */
-    public static function tree(array $modules, array $permissions, array $target, array $editor, bool $super, callable $label, ?callable $help = null): array
+    public static function tree(array $modules, array $permissions, array $target, array $editor, bool $super, callable $label, ?callable $help = null, array $locations = []): array
     {
         $known = array_flip(array_map(static fn (array $m): string => (string) $m['module_id'], $modules));
         $subs = [];
@@ -141,7 +196,7 @@ final class Employee_rules
                     continue; // no wording: not listed (its grant is kept as it is)
                 }
                 $sub_rows[] = ['permission_id' => $id, 'label' => $text, 'help' => $help !== null ? $help($id) : null, 'granted' => isset($target[$id]),
-                    'can_grant' => $super || isset($editor[$id]) || isset($target[$id])];
+                    'can_grant' => $super || isset($editor[$id]) || isset($target[$id]), 'location_id' => isset($locations[$id]) ? (int) $locations[$id] : null];
             }
             $rows[] = [
                 'module_id' => $module,
@@ -156,13 +211,12 @@ final class Employee_rules
     }
 
     /**
-     * The grants a posted permissions tab gives (grants[] = permission ids, menu_group[module] = home|office|both)
-     * @param list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, granted: bool, can_grant: bool}>}> $tree
-     * @param array<string, string> $target what the employee holds now (permission => menu group)
-     * @param array<string, string> $permission_modules every permission => its module
-     * @return array{grants: array<string, string>, errors: array<string, array{0: string, 1: list<string>}>}
+     * The boxes a posted permissions tab ticks (permission => true): grants[]; with branches_mode=all (the tab's
+     * "Which branch?"), every branch in branches[] for each part with branches that is on, the parts' own branch boxes
+     * not read; with branches_mode=parts, or none posted (the form before #177, the tests), the parts' own boxes
+     * @return array<string, true>
      */
-    public static function parse_grants(array $post, array $tree, array $target, array $permission_modules): array
+    public static function ticked(array $post, array $tree): array
     {
         $posted = [];
         foreach (is_array($post['grants'] ?? null) ? $post['grants'] : [] as $value) {
@@ -170,11 +224,64 @@ final class Employee_rules
                 $posted[$value] = true;
             }
         }
-        $groups = is_array($post['menu_group'] ?? null) ? $post['menu_group'] : [];
+        if (($post['branches_mode'] ?? null) !== 'all') {
+            return $posted;
+        }
+        $branches = [];
+        foreach (is_array($post['branches'] ?? null) ? $post['branches'] : [] as $value) {
+            if (is_scalar($value) && preg_match('/^\d+$/D', (string) $value) === 1) {
+                $branches[(int) $value] = true;
+            }
+        }
+        foreach ($tree as $module) {
+            foreach ($module['subs'] as $sub) {
+                if (($sub['location_id'] ?? null) === null) {
+                    continue;
+                }
+                unset($posted[$sub['permission_id']]);
+                if (isset($posted[$module['module_id']]) && isset($branches[$sub['location_id']])) {
+                    $posted[$sub['permission_id']] = true;
+                }
+            }
+        }
+
+        return $posted;
+    }
+
+    /**
+     * The grants a posted permissions tab gives (ticked()). Home and Office are given or taken by themselves
+     * (AUTOMATIC: Office while a module in Office is on); every module's menu group is MENU_MAP's (a posted menu_group
+     * is not read, #177); a part with branches needs one of them, Reports one report.
+     * @param list<array{module_id: string, granted: bool, menu_group: string, can_grant: bool, subs: list<array{permission_id: string, label: string, granted: bool, can_grant: bool, location_id?: ?int}>}> $tree
+     * @param array<string, string> $target what the employee holds now (permission => menu group)
+     * @param array<string, string> $permission_modules every permission => its module
+     * @return array{grants: array<string, string>, errors: array<string, array{0: string, 1: list<string>}>}
+     */
+    public static function parse_grants(array $post, array $tree, array $target, array $permission_modules): array
+    {
+        $posted = self::ticked($post, $tree);
+        $rows = array_column($tree, null, 'module_id');
+        $office = false;
+        foreach ($tree as $module) {
+            $id = $module['module_id'];
+            if (isset($posted[$id]) && !in_array($id, self::AUTOMATIC, true) && (self::MENU_MAP[$id] ?? 'home') === 'office') {
+                $office = true;
+            }
+        }
+        if (isset($rows['home']) && $rows['home']['can_grant']) {
+            $posted['home'] = true;
+        }
+        if (isset($rows['office'])) {
+            if (!$office) {
+                unset($posted['office']);
+            } elseif ($rows['office']['can_grant']) {
+                $posted['office'] = true;
+            }
+        }
         $grants = [];
         $errors = [];
         $listed = [];
-        $missing_sub = false;
+        $missing = null;
         foreach ($tree as $module) {
             $id = $module['module_id'];
             $listed[$id] = true;
@@ -188,11 +295,14 @@ final class Employee_rules
                 $errors['grants'] = ['rpos_people_grant_not_held', []];
                 continue;
             }
-            $group = is_string($groups[$id] ?? null) && isset(self::MENU_GROUPS[$groups[$id]]) ? $groups[$id] : 'home';
-            $grants[$id] = $group;
+            $grants[$id] = self::MENU_MAP[$id] ?? 'home';
             $with_sub = false;
+            $has_branches = false;
+            $with_branch = false;
             foreach ($module['subs'] as $sub) {
                 $listed[$sub['permission_id']] = true;
+                $branch = ($sub['location_id'] ?? null) !== null;
+                $has_branches = $has_branches || $branch;
                 if (!isset($posted[$sub['permission_id']])) {
                     continue;
                 }
@@ -202,9 +312,12 @@ final class Employee_rules
                 }
                 $grants[$sub['permission_id']] = '--';
                 $with_sub = true;
+                $with_branch = $with_branch || $branch;
             }
-            if ($module['subs'] !== [] && !$with_sub) {
-                $missing_sub = true;
+            if ($missing === null && $has_branches && !$with_branch) {
+                $missing = ['rpos_people_perm_branch_required', [self::switch_label($id)]];
+            } elseif ($missing === null && $module['subs'] !== [] && !$with_sub) {
+                $missing = $id === 'reports' ? ['rpos_people_perm_reports_required', []] : ['employees_subpermission_required', []];
             }
         }
         // what the form did not list stays as it was, unless its module is no longer granted
@@ -216,11 +329,216 @@ final class Employee_rules
                 }
             }
         }
-        if (!isset($errors['grants']) && ($grants === [] || $missing_sub)) {
+        if (!isset($errors['grants']) && $grants === []) {
             $errors['grants'] = ['employees_subpermission_required', []];
+        } elseif (!isset($errors['grants']) && $missing !== null) {
+            $errors['grants'] = $missing;
         }
 
         return ['grants' => $grants, 'errors' => $errors];
+    }
+
+    /** A module's switch wording (its own, else OSPOS's module name), a language key */
+    public static function switch_label(string $permission_id): string
+    {
+        foreach (self::GROUPS as $ids) {
+            if (in_array($permission_id, $ids, true)) {
+                return 'rpos_people_perm_' . $permission_id;
+            }
+        }
+
+        return 'module_' . $permission_id;
+    }
+
+    /**
+     * The Permissions tab as the owner reads it (#177), from tree() (its boxes as granted, or as posted back): the
+     * job, the branches, the five groups of switches and the other permissions, the reports
+     * @param array<int, string> $branches the shop's branches (not archived): location_id => name
+     * @param bool $parts show each part's own branches (they differ, or the owner asked for it)
+     * @return array{role: ?string, roles: array<string, list<string>>, branches: list<array{location_id: int, name: string, checked: bool, can_grant: bool}>,
+     *   parts: list<array{module_id: string, label: string, granted: bool, subs: list<array<string, mixed>>}>, mixed: bool,
+     *   groups: array<string, list<array<string, mixed>>>, reports: list<array<string, mixed>>, others: list<array<string, mixed>>}
+     */
+    public static function layout(array $tree, array $branches, bool $parts = false, bool $new = false): array
+    {
+        $rows = [];
+        foreach ($tree as $module) {
+            $rows[$module['module_id']] = $module;
+        }
+        $subs = [];
+        foreach ($tree as $module) {
+            foreach ($module['subs'] as $sub) {
+                $subs[$sub['permission_id']] = $sub + ['module_id' => $module['module_id'], 'module_granted' => $module['granted']];
+            }
+        }
+        $switch = static function (string $id) use ($rows, $subs): ?array {
+            if (isset($rows[$id])) {
+                $m = $rows[$id];
+
+                return ['permission_id' => $id, 'label' => 'rpos_people_perm_' . $id, 'help' => 'rpos_people_perm_' . $id . '_help', 'granted' => $m['granted'], 'can_grant' => $m['can_grant'], 'needs' => null];
+            }
+            if (isset($subs[$id]) && ($subs[$id]['location_id'] ?? null) === null) {
+                $sub = $subs[$id];
+
+                return ['permission_id' => $id, 'label' => 'rpos_people_perm_' . $id, 'help' => 'rpos_people_perm_' . $id . '_help', 'granted' => $sub['granted'] && $sub['module_granted'], 'can_grant' => $sub['can_grant'],
+                    'needs' => self::NEEDS[$id] ?? $sub['module_id']];
+            }
+
+            return null;
+        };
+        $placed = array_fill_keys(self::AUTOMATIC, true);
+        $groups = [];
+        foreach (self::GROUPS as $group => $ids) {
+            foreach ($ids as $id) {
+                $row = $switch($id);
+                if ($row !== null) {
+                    // the shop's own wording for Radiance's permission (#96)
+                    if (isset(self::OWN_PERMISSIONS[$id])) {
+                        [$row['label'], $row['help']] = self::OWN_PERMISSIONS[$id];
+                    }
+                    $groups[$group][] = $row;
+                    $placed[$id] = true;
+                }
+            }
+        }
+        // the reports, under the Reports switch
+        $reports = [];
+        foreach ($rows['reports']['subs'] ?? [] as $sub) {
+            if (!isset($placed[$sub['permission_id']]) && ($sub['location_id'] ?? null) === null) {
+                $reports[] = $sub + ['granted_now' => $sub['granted'] && $rows['reports']['granted']];
+                $placed[$sub['permission_id']] = true;
+            }
+        }
+        // the parts with branches: their own boxes
+        $part_rows = [];
+        foreach ($tree as $module) {
+            $own = array_values(array_filter($module['subs'], static fn (array $sub): bool => ($sub['location_id'] ?? null) !== null));
+            if ($own === []) {
+                continue;
+            }
+            // in the branches' own order, as "Which branch?" lists them
+            usort($own, static fn (array $a, array $b): int => (int) $a['location_id'] <=> (int) $b['location_id']);
+            foreach ($own as $sub) {
+                $placed[$sub['permission_id']] = true;
+            }
+            $part_rows[] = ['module_id' => $module['module_id'], 'label' => self::switch_label($module['module_id']), 'granted' => $module['granted'],
+                'subs' => array_map(static fn (array $sub): array => $sub + ['checked' => $sub['granted'] && $module['granted']], $own)];
+        }
+        // everything else (a module radiance-pos has no switch for, a sub-permission of one): as OSPOS words it
+        $others = [];
+        foreach ($tree as $module) {
+            if (!isset($placed[$module['module_id']])) {
+                $others[] = ['permission_id' => $module['module_id'], 'label' => 'module_' . $module['module_id'], 'help' => 'module_' . $module['module_id'] . '_desc', 'text' => null,
+                    'granted' => $module['granted'], 'can_grant' => $module['can_grant'], 'needs' => null];
+                $placed[$module['module_id']] = true;
+            }
+            foreach ($module['subs'] as $sub) {
+                if (!isset($placed[$sub['permission_id']])) {
+                    $others[] = ['permission_id' => $sub['permission_id'], 'label' => 'module_' . $module['module_id'], 'help' => null, 'text' => $sub['label'],
+                        'granted' => $sub['granted'] && $module['granted'], 'can_grant' => $sub['can_grant'], 'needs' => $module['module_id']];
+                    $placed[$sub['permission_id']] = true;
+                }
+            }
+        }
+        // a switch that needs another: drawn off (and disabled) while that one is off
+        foreach ($groups as &$list) {
+            foreach ($list as &$row) {
+                $row['needs_on'] = $row['needs'] === null || !empty($rows[$row['needs']]['granted']);
+            }
+            unset($row);
+        }
+        unset($list);
+        foreach ($others as &$row) {
+            $row['needs_on'] = $row['needs'] === null || !empty($rows[$row['needs']]['granted']);
+        }
+        unset($row);
+        // the branches: the same for every part that is on, or they differ
+        $sets = [];
+        foreach ($part_rows as $part) {
+            if ($part['granted']) {
+                $set = array_values(array_map(static fn (array $sub): int => (int) $sub['location_id'], array_filter($part['subs'], static fn (array $sub): bool => $sub['checked'])));
+                sort($set);
+                $sets[implode(',', $set)] = $set;
+            }
+        }
+        $mixed = count($sets) > 1;
+        $common = $sets === [] ? ($new && count($branches) === 1 ? array_keys($branches) : []) : array_values($sets)[0];
+        $union = [];
+        foreach ($sets as $set) {
+            $union = array_merge($union, $set);
+        }
+        $branch_rows = [];
+        foreach ($branches as $location_id => $name) {
+            $can = false;
+            foreach ($part_rows as $part) {
+                foreach ($part['subs'] as $sub) {
+                    $can = $can || ((int) $sub['location_id'] === (int) $location_id && $sub['can_grant']);
+                }
+            }
+            $branch_rows[] = ['location_id' => (int) $location_id, 'name' => (string) $name, 'checked' => in_array((int) $location_id, $mixed ? $union : $common, true), 'can_grant' => $can];
+        }
+        $layout = ['groups' => $groups, 'reports' => $reports, 'others' => $others, 'parts' => $part_rows, 'branches' => $branch_rows, 'mixed' => $mixed || $parts];
+        $layout['roles'] = self::roles($layout);
+        $layout['role'] = self::role_of($layout, $new);
+
+        return $layout;
+    }
+
+    /**
+     * Each job's boxes in this shop: its switches and reports (ROLES), of the ones the tab has
+     * @return array<string, list<string>>
+     */
+    public static function roles(array $layout): array
+    {
+        $all = [];
+        foreach ($layout['groups'] as $rows) {
+            foreach ($rows as $row) {
+                $all[] = $row['permission_id'];
+            }
+        }
+        $reports = array_column($layout['reports'], 'permission_id');
+        $out = [];
+        foreach (self::ROLES as $role => $ids) {
+            $list = in_array('*', $ids, true) ? array_merge($all, $reports) : array_values(array_intersect($ids, array_merge($all, $reports)));
+            foreach ($ids as $id) {
+                if (str_starts_with($id, '-')) {
+                    $list = array_values(array_diff($list, [substr($id, 1)]));
+                }
+            }
+            $out[$role] = array_values($list);
+        }
+
+        return $out;
+    }
+
+    /** The job the ticked switches and reports are exactly (null: a new employee with nothing ticked), else "custom" */
+    public static function role_of(array $layout, bool $new = false): ?string
+    {
+        $on = [];
+        foreach ($layout['groups'] as $rows) {
+            foreach ($rows as $row) {
+                if ($row['granted']) {
+                    $on[] = $row['permission_id'];
+                }
+            }
+        }
+        foreach ($layout['reports'] as $sub) {
+            if ($sub['granted_now']) {
+                $on[] = $sub['permission_id'];
+            }
+        }
+        if ($on === [] && $new) {
+            return null;
+        }
+        sort($on);
+        foreach ($layout['roles'] as $role => $ids) {
+            sort($ids);
+            if ($ids === $on) {
+                return $role;
+            }
+        }
+
+        return 'custom';
     }
 
     /** The editor may not change the login of an employee who holds a permission the editor does not (super may) */

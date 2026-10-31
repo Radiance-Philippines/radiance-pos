@@ -6,12 +6,69 @@
  */
 #ospos #csv_form #item_basic_info, #ospos #item_basic_info, #ospos #customer_basic_info, #ospos #employee_basic_info, #ospos #employee_login_info,
 #ospos #employee_permission_info, #ospos #supplier_basic_info { padding: 5px; }
-#ospos #employee_permission_info p { font-weight: 700; }
 #ospos dialog.rpos-dialog #required_fields_message { margin-bottom: 7px; }
-#ospos #permission_list ul li { padding: 5px 5px 0 20px; list-style: none; }
 #ospos #employee_permission_info .rpos-not-held { font-size: 85%; font-style: italic; color: var(--r-muted); }
-/* the plain-words line under a Radiance permission (#96 "See the whole shop's sales"), under its name, the box's indent */
-#ospos #permission_list .rpos-grant-help { display: block; max-width: 60ch; margin: 2px 0 0 22px; font-size: 85%; line-height: 1.35; color: var(--r-muted); }
+
+/* the Permissions tab (#177; owner, 2026-10-31: "Role first + plain switches"): the job as a segmented pill like the
+   form's tabs, the branches as chips, the switches in five groups; soft and rounded, 44 px targets on phones */
+#ospos .rpos-perms { display: grid; gap: 14px; }
+#ospos .rpos-perms .rpos-perms-intro { margin: 0; color: var(--r-soft); }
+#ospos .rpos-perms-section { display: grid; gap: 8px; }
+#ospos .rpos-perms .rpos-perms-q { margin: 0; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#ospos .rpos-perms .rpos-perms-help, #ospos .rpos-perms .rpos-perms-role-help { margin: 0; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-perms-roles { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; background: var(--r-wash-2); border-radius: var(--r-radius); }
+#ospos .rpos-perms-role, #ospos .rpos-perms-chip { position: relative; display: block; margin: 0; font-weight: 600; cursor: pointer; }
+#ospos .rpos-perms-role { flex: 1 1 auto; }
+#ospos .rpos-perms-role input, #ospos .rpos-perms-chip input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#ospos .rpos-perms-face { display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color .2s ease, border-color .2s ease, color .2s ease, box-shadow .2s ease; }
+#ospos .rpos-perms-role .rpos-perms-face { min-height: 40px; padding: 0 8px; white-space: nowrap; border-radius: var(--r-radius-sm); color: var(--r-soft); }
+#ospos .rpos-perms-role input:checked + .rpos-perms-face { color: var(--r-ink); background: var(--ospos-bg); box-shadow: 0 1px 3px rgba(15,23,42,.1), 0 0 0 1px rgba(15,23,42,.04); }
+#ospos .rpos-perms-role input:focus-visible + .rpos-perms-face, #ospos .rpos-perms-chip input:focus-visible + .rpos-perms-face { box-shadow: var(--r-ring); }
+#ospos .rpos-perms-face .glyphicon { font-size: 13px; }
+#ospos .rpos-perms-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#ospos .rpos-perms-chip .rpos-perms-face { min-height: 36px; padding: 0 14px; border: 1px solid var(--r-field); border-radius: 999px; color: var(--r-soft); background: var(--ospos-bg); }
+#ospos .rpos-perms-chip .glyphicon { opacity: .45; }
+#ospos .rpos-perms-chip input:checked + .rpos-perms-face { color: var(--r-brand-ink); background: var(--r-brand-wash); border-color: var(--r-brand-line); }
+#ospos .rpos-perms-chip input:checked + .rpos-perms-face .glyphicon { opacity: 1; }
+#ospos .rpos-perms-chip input:disabled + .rpos-perms-face { opacity: .55; cursor: default; }
+#ospos .rpos-perms-all, #ospos .rpos-perms-parts { display: grid; gap: 10px; justify-items: start; }
+#ospos .rpos-perms-all[hidden], #ospos .rpos-perms-parts[hidden], #ospos .rpos-perms-part[hidden] { display: none; }
+#ospos .rpos-perms-part { display: grid; gap: 6px; }
+#ospos .rpos-perms-part > b { font-size: 13px; color: var(--r-soft); }
+#ospos .rpos-perms-group { padding: 12px 14px 6px; border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); background: var(--ospos-bg); }
+#ospos .rpos-perms .rpos-perms-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--r-muted); }
+#ospos .rpos-perms-switches { margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-perms-switch { padding: 2px 0; }
+#ospos .rpos-perms-switch + .rpos-perms-switch { border-top: 1px solid var(--r-line-soft); }
+#ospos .rpos-perms-switch > label { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 44px; margin: 0; padding: 8px 0; font-weight: 400; cursor: pointer; }
+#ospos .rpos-perms-switch.is-sub > label { padding-left: 24px; }
+#ospos .rpos-perms-box { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#ospos .rpos-perms-track { position: relative; flex: none; width: 40px; height: 24px; margin-top: 1px; border-radius: 999px; background: var(--r-field); transition: background-color .2s ease; }
+#ospos .rpos-perms-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.25); transition: transform .2s ease; }
+#ospos .rpos-perms-box:checked + .rpos-perms-track { background: var(--r-brand); }
+#ospos .rpos-perms-box:checked + .rpos-perms-track::after { transform: translateX(16px); }
+#ospos .rpos-perms-box:focus-visible + .rpos-perms-track { box-shadow: var(--r-ring); }
+#ospos .rpos-perms-box:disabled + .rpos-perms-track, #ospos .rpos-perms-box:disabled ~ .rpos-perms-text { opacity: .5; }
+#ospos .rpos-perms-text { display: grid; gap: 2px; min-width: 0; }
+#ospos .rpos-perms-text b { font-weight: 600; color: var(--r-text); }
+#ospos .rpos-perms-text small { font-size: 13px; line-height: 1.35; color: var(--r-muted); }
+#ospos .rpos-perms-reports { margin: 0 0 8px 52px; }
+#ospos .rpos-perms-reports summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--r-brand-ink); background: var(--r-brand-wash); cursor: pointer; list-style: none; }
+#ospos .rpos-perms-reports summary::-webkit-details-marker { display: none; }
+#ospos .rpos-perms-reports .rpos-perms-count { color: var(--r-muted); font-weight: 400; }
+#ospos .rpos-perms-reports ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 2px 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+#ospos .rpos-perms-pick { display: flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; font-weight: 400; cursor: pointer; }
+#ospos .rpos-perms-pick input { width: 18px; height: 18px; margin: 0; accent-color: var(--r-brand); }
+#ospos .rpos-perms-pick input:disabled, #ospos .rpos-perms-pick input:disabled + span { opacity: .5; cursor: default; }
+#ospos .rpos-perms-reports .rpos-grant-help { display: block; margin: 0 0 6px 26px; font-size: 12px; line-height: 1.35; color: var(--r-muted); }
+@media (pointer: coarse) {
+    #ospos .rpos-perms-role .rpos-perms-face, #ospos .rpos-perms-chip .rpos-perms-face, #ospos .rpos-perms-reports summary, #ospos .rpos-perms-pick { min-height: 44px; }
+}
+@media (max-width: 480px) {
+    #ospos .rpos-perms-roles { display: grid; grid-template-columns: repeat(2, 1fr); }
+    #ospos .rpos-perms-reports { margin-left: 0; }
+    #ospos .rpos-perms-group { padding: 10px 12px 4px; }
+}
 
 /* the login fields an editor may not change (an employee holding permissions the editor lacks) */
 #ospos #employee_login_info .rpos-locked-note { margin: 0 0 10px; font-size: 13px; font-style: italic; color: var(--r-muted); }
