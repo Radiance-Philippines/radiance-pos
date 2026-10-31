@@ -23,7 +23,8 @@ use Radiance\Lang;
  * report engine's answers (core/Reports.php runs bin/rpos-report; the figures are proven against RadOSPOS by
  * tests/reports-golden).
  *
- *   GET  reports                                   the three groups of links (listing.php), by grant
+ *   GET  reports                                   the Reports page by subject (listing.php, #187): each report once,
+ *                                                   with its Graph / Table / Detail, by grant
  *   GET  reports/<report>                           opens the report for today (ae31a81, C-044): a redirect to its URL
  *   GET  reports/<report>/<inputs...>               the report: summary_*, graphical_summary_*, detailed_sales,
  *                                                   detailed_receivings, specific_*, inventory_*, summary_dashboards;
@@ -73,7 +74,11 @@ class Reports extends Trongate
         Lang::load('rpos_activity');
         // the activity log (#97) beside the BIR forms: BIR's checklist asks for its printed copy; the Settings grant or "super"
         $activity = Grants::has_module($this->db, $this->person_id, 'config') || \Radiance\Support::is($this->db, $this->person_id);
-        $this->page('listing', ['title' => Lang::line('module_reports'), 'groups' => $groups, 'bir' => $bir, 'own_only' => $own_only, 'activity_log' => $activity]);
+        // #187: by subject, each report once with its views (the same links, the same grants)
+        $subjects = Report_catalog::subjects($groups, $bir, $activity, $shop);
+        $this->page('listing', ['title' => Lang::line('module_reports'), 'subjects' => $subjects, 'bento' => Report_catalog::bento($subjects),
+            'own_only' => $own_only, 'who' => \Radiance\Refusal::who($this->db, $this->person_id),
+            'employees' => Grants::has_module($this->db, $this->person_id, 'employees')]);
     }
 
     /** @return list<string> the signed-in person's permission ids, in the order the Reports page lists them */

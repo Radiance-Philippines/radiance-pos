@@ -79,6 +79,209 @@ final class Report_catalog
     /** "My sales": the one sales report of a person who sees only their own sales (#96), limited to them */
     public const OWN_SALES_REPORT = 'specific_employee';
 
+    /** The ways a report is seen (#187), in the order the Reports page and a report's toggle show them */
+    public const VIEWS = ['graph', 'table', 'detail'];
+
+    /**
+     * The Reports page by subject (#187; owner, 2026-10-31: "its hard to navigate the reports"; his choice in the dialog:
+     * "By subject"): each report once, under what it is about, with the views it has: a graph (graphical_summary_*, the
+     * operations heatmap), a table (summary_*, inventory_*, My Dashboard) and the detail (detailed_*, specific_*).
+     * subject => icon (core/ModuleIcons, the menu's own), title, rows: row => label, hint (what it answers), aliases
+     * (its older names, found by the search box), views: view => report. "My sales" (#96) takes its report from the
+     * employees' row for a person who sees only their own sales (subjects()); every other report is in one row only.
+     */
+    public const SUBJECTS = [
+        'sales' => ['icon' => 'sales', 'title' => 'rpos_reports_subject_sales', 'rows' => [
+            'my_sales' => ['label' => 'rpos_reports_my_sales', 'hint' => 'rpos_reports_hint_my_sales', 'aliases' => [], 'views' => []],
+            'transactions' => ['label' => 'reports_sales', 'hint' => 'rpos_reports_hint_transactions', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_sales', 'table' => 'summary_sales', 'detail' => 'detailed_sales']],
+            'payments' => ['label' => 'reports_payments', 'hint' => 'rpos_reports_hint_payments', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_payments', 'table' => 'summary_payments']],
+            'discounts' => ['label' => 'reports_discounts', 'hint' => 'rpos_reports_hint_discounts', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_discounts', 'table' => 'summary_discounts', 'detail' => 'specific_discount']],
+            'busy_hours' => ['label' => 'rpos_reports_busy_hours', 'hint' => 'rpos_reports_hint_busy_hours', 'aliases' => ['reports_operations'],
+                'views' => ['graph' => self::OPERATIONS_REPORT]],
+            'branches' => ['label' => 'rpos_reports_branches', 'hint' => 'rpos_reports_hint_branches', 'aliases' => ['reports_dashboards'],
+                'views' => ['table' => 'summary_dashboards']],
+        ]],
+        'stock' => ['icon' => 'items', 'title' => 'rpos_reports_subject_stock', 'rows' => [
+            'items' => ['label' => 'reports_items', 'hint' => 'rpos_reports_hint_items', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_items', 'table' => 'summary_items']],
+            'categories' => ['label' => 'reports_categories', 'hint' => 'rpos_reports_hint_categories', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_categories', 'table' => 'summary_categories']],
+            'low_stock' => ['label' => 'reports_inventory_low', 'hint' => 'rpos_reports_hint_low_stock', 'aliases' => ['reports_inventory'],
+                'views' => ['table' => 'inventory_low']],
+            'stock_in_all' => ['label' => 'reports_inventory_summary', 'hint' => 'rpos_reports_hint_stock_in_all', 'aliases' => ['reports_inventory'],
+                'views' => ['table' => 'inventory_summary']],
+            'item_ratings' => ['label' => 'reports_inventory_rating', 'hint' => 'rpos_reports_hint_item_ratings', 'aliases' => ['reports_inventory'],
+                'views' => ['table' => 'inventory_rating']],
+        ]],
+        'people' => ['icon' => 'customers', 'title' => 'rpos_reports_subject_people', 'rows' => [
+            'customers' => ['label' => 'reports_customers', 'hint' => 'rpos_reports_hint_customers', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_customers', 'table' => 'summary_customers', 'detail' => 'specific_customer']],
+            'employees' => ['label' => 'reports_employees', 'hint' => 'rpos_reports_hint_employees', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_employees', 'table' => 'summary_employees', 'detail' => 'specific_employee']],
+            'suppliers' => ['label' => 'reports_suppliers', 'hint' => 'rpos_reports_hint_suppliers', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_suppliers', 'table' => 'summary_suppliers', 'detail' => 'specific_supplier']],
+        ]],
+        'money_out' => ['icon' => 'expenses', 'title' => 'rpos_reports_subject_money_out', 'rows' => [
+            'expenses' => ['label' => 'reports_expenses_categories', 'hint' => 'rpos_reports_hint_expenses', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_expenses_categories', 'table' => 'summary_expenses_categories']],
+            'receivings' => ['label' => 'reports_receivings', 'hint' => 'rpos_reports_hint_receivings', 'aliases' => [],
+                'views' => ['detail' => 'detailed_receivings']],
+        ]],
+        'taxes' => ['icon' => 'taxes', 'title' => 'rpos_reports_subject_taxes', 'rows' => [
+            'taxes' => ['label' => 'reports_taxes', 'hint' => 'rpos_reports_hint_taxes', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_taxes', 'table' => 'summary_taxes']],
+            'sales_taxes' => ['label' => 'reports_sales_taxes', 'hint' => 'rpos_reports_hint_sales_taxes', 'aliases' => [],
+                'views' => ['graph' => 'graphical_summary_sales_taxes', 'table' => 'summary_sales_taxes']],
+        ]],
+    ];
+
+    /** The subject and row "My sales" is drawn in, for a person who sees only their own sales (#96) */
+    private const OWN_SALES_ROW = ['sales', 'my_sales'];
+
+    /**
+     * Where a report is on the Reports page by subject (#187): [subject, row, view], or null for no such report
+     * @return array{0: string, 1: string, 2: string}|null
+     */
+    public static function place(string $report): ?array
+    {
+        foreach (self::SUBJECTS as $subject => $def) {
+            foreach ($def['rows'] as $row => $line) {
+                foreach ($line['views'] as $view => $name) {
+                    if ($name === $report) {
+                        return [$subject, $row, $view];
+                    }
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * A report's other views this person opens (#187: the Graph / Table / Detail toggle at the top of a report): view =>
+     * report, the report itself among them, in VIEWS order; only those may_open() lets them open. A person who sees only
+     * their own sales has My sales alone (its graph and table are the whole shop's employees).
+     * @param list<string> $grants
+     * @return array<string, string>
+     */
+    public static function views(string $report, array $grants, bool $shop_sales): array
+    {
+        $place = self::place($report);
+        if ($place === null) {
+            return [];
+        }
+        $out = [];
+        foreach (self::SUBJECTS[$place[0]]['rows'][$place[1]]['views'] as $view => $name) {
+            if (self::may_open($name, $grants, $shop_sales)) {
+                $out[$view] = $name;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * The Reports page by subject (#187), made from the links listing() gives this person (the grants exactly as
+     * before): each linked report in its row, at its view; a row without a link left out, a subject without a row (and,
+     * for Taxes & BIR, without a BIR form or the activity log) left out. A person who sees only their own sales (#96)
+     * has the employee report as "My sales", first under Sales. A report listing() gives that no row holds (none today,
+     * tests/ReportsSubjectsTest) is kept as a row of its own under Sales, so nothing reachable is ever lost.
+     * @param array{graphical: list<array{0: string, 1: string}>, summary: list<array{0: string, 1: string}>, detailed: list<array{0: string, 1: string}>, inventory: list<array{0: string, 1: string}>|null} $groups listing()'s
+     * @param list<array{0: string, 1: string}> $bir Bir_catalog::listing()'s [path, title key]
+     * @param bool $records the activity log (#97) is this person's (the Settings grant or Radiance support)
+     * @return list<array{subject: string, icon: string, title: string, rows: list<array{row: string, label: string, hint: string, aliases: list<string>, text: string, views: array<string, string>}>, slots: list<string>, bir: list<array{0: string, 1: string}>, records: bool}>
+     */
+    public static function subjects(array $groups, array $bir = [], bool $records = false, bool $shop_sales = true): array
+    {
+        $found = [];
+        foreach ([$groups['graphical'], $groups['summary'], $groups['detailed'], $groups['inventory'] ?? []] as $links) {
+            foreach ($links as [$report, $text]) {
+                $place = !$shop_sales && $report === self::OWN_SALES_REPORT ? [...self::OWN_SALES_ROW, 'detail'] : self::place($report);
+                $place ??= ['sales', $report, 'table'];
+                $found[$place[0]][$place[1]]['views'][$place[2]] = $report;
+                $found[$place[0]][$place[1]]['text'] ??= $text;
+            }
+        }
+        $out = [];
+        foreach (self::SUBJECTS as $subject => $def) {
+            $rows = [];
+            $slots = [];
+            $known = $def['rows'];
+            foreach ($found[$subject] ?? [] as $row => $_) {
+                $known[$row] ??= ['label' => '', 'hint' => '', 'aliases' => [], 'views' => []];
+            }
+            foreach ($known as $row => $line) {
+                if (!isset($found[$subject][$row])) {
+                    continue;
+                }
+                $views = [];
+                foreach (self::VIEWS as $view) {
+                    if (isset($found[$subject][$row]['views'][$view])) {
+                        $views[$view] = $found[$subject][$row]['views'][$view];
+                        $slots[$view] = true;
+                    }
+                }
+                $rows[] = ['row' => $row, 'label' => $line['label'], 'hint' => $line['hint'], 'aliases' => $line['aliases'],
+                    'text' => (string) $found[$subject][$row]['text'], 'views' => $views];
+            }
+            $tile_bir = $subject === 'taxes' ? $bir : [];
+            $tile_records = $subject === 'taxes' && $records;
+            if ($rows === [] && $tile_bir === [] && !$tile_records) {
+                continue;
+            }
+            $out[] = ['subject' => $subject, 'icon' => $def['icon'], 'title' => $def['title'], 'rows' => $rows,
+                'slots' => array_values(array_filter(self::VIEWS, static fn (string $v): bool => isset($slots[$v]))), 'bir' => $tile_bir, 'records' => $tile_records];
+        }
+
+        return $out;
+    }
+
+    /**
+     * Where each tile of subjects() sits (#187: a bento, no gaps, the whole width; public/css/rpos-reports.css 7.):
+     * laptop three columns, tablet two, phone one. Taxes & BIR with three or more BIR forms runs across the whole width
+     * under the others (its rows side by side), when the others fill a row; else it is one more tile. Laptop with four
+     * tiles: the first two as tall as the third and fourth stacked beside them (Sales | Items & stock | People over
+     * Money out). The last tile of a row left part empty takes the rest of it.
+     * @param list<array{subject: string, bir: list<mixed>}> $subjects
+     * @return array<string, list<string>> subject => its classes (is-wide-d / is-wide-t, is-tall-d, is-rest-d-2 / -3, is-rest-t)
+     */
+    public static function bento(array $subjects): array
+    {
+        $out = [];
+        foreach ($subjects as $tile) {
+            $out[$tile['subject']] = [];
+        }
+        $wide = null;
+        foreach ($subjects as $tile) {
+            if ($tile['subject'] === 'taxes' && count($tile['bir']) >= 3) {
+                $wide = 'taxes';
+            }
+        }
+        foreach (['d' => 3, 't' => 2] as $screen => $columns) {
+            $plain = array_values(array_filter(array_keys($out), static fn (string $s): bool => $s !== $wide));
+            if ($wide !== null && count($plain) >= $columns) {
+                $out[$wide][] = 'is-wide-' . $screen;
+            } elseif ($wide !== null) {
+                $plain[] = $wide;
+            }
+            $n = count($plain);
+            if ($screen === 'd' && $n === 4) {
+                $out[$plain[0]][] = 'is-tall-d';
+                $out[$plain[1]][] = 'is-tall-d';
+                continue;
+            }
+            $rest = $columns - ($n - 1) % $columns;
+            if ($n > 0 && $rest > 1) {
+                $out[$plain[$n - 1]][] = $screen === 'd' ? 'is-rest-d-' . $rest : 'is-rest-t';
+            }
+        }
+
+        return $out;
+    }
+
     /**
      * What a report shows of the sales (#96; owner, 2026-10-25: "they should only be able to see their own sales at all
      * times"): 'shop' the shop's sales, so only for the people who may see them all (core/Grants::shop_sales): every

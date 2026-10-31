@@ -8,7 +8,9 @@
  *    stays under the menu (9e81b5e); reports keep their tables on phones (C-092), scrolling sideways in their box;
  * 3. a row's lines (bootstrap-table's detail view) and the + / - button;
  * 4. the chart box, the failure message, the print view;
- * 0. above them all, the way back to the Reports page (as the BIR forms', public/css/rpos-bir.css; #88).
+ * 0. above them all, the way back to the Reports page (as the BIR forms', public/css/rpos-bir.css; #88), and beside the
+ *    title the Graph / Table / Detail toggle (#187);
+ * 7. the Reports page itself, by subject (#187).
  */
 
 /* ------------------------------------------------------------------ 0. back to Reports */
@@ -18,6 +20,28 @@
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
     #ospos .rpos-report-back a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+/* the report's other views (#187, Report_page::views_html): a segmented pill on the title's line, the view shown raised
+   as the Permissions tab's roles are; under the title across the width on a phone, 44 px targets on a touch screen */
+#ospos .rpos-report-titlebar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+#ospos .rpos-report-titlebar > #page_title { flex: 1 1 auto; min-width: 0; }
+#ospos .rpos-rx-views { display: inline-flex; flex: none; gap: 2px; padding: 3px; background: var(--r-wash-2); border: 1px solid var(--r-line); border-radius: 999px; }
+#ospos .rpos-rx-view { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 600; line-height: 1; color: var(--r-soft); text-decoration: none; white-space: nowrap; border-radius: 999px; transition: background-color .15s ease, color .15s ease, box-shadow .15s ease; }
+#ospos .rpos-rx-view .rpos-icon { margin: 0; font-size: 14px; }
+#ospos a.rpos-rx-view:hover { color: var(--r-ink); text-decoration: none; background: var(--r-line-soft); }
+#ospos a.rpos-rx-view:focus-visible { outline: 2px solid var(--r-brand); outline-offset: 1px; text-decoration: none; }
+#ospos .rpos-rx-view.is-on { color: var(--r-brand-ink); background: var(--ospos-bg); box-shadow: 0 1px 3px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .04); }
+#ospos[data-mode=dark] .rpos-rx-view.is-on { color: var(--r-brand); box-shadow: 0 1px 3px rgba(0, 0, 0, .5), 0 0 0 1px rgba(255, 255, 255, .06); }
+#ospos[data-mode=dark] a.rpos-rx-view:hover { background: rgba(255, 255, 255, .06); }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-rx-view { min-height: 44px; }
+}
+@media screen and (max-width: 767px) {
+    #ospos .rpos-report-titlebar { gap: 10px; }
+    #ospos .rpos-report-titlebar > #page_title { flex-basis: 100%; }
+    #ospos .rpos-rx-views { display: flex; flex: 1 1 auto; margin: 0 15px 12px; }
+    #ospos .rpos-rx-view { flex: 1 1 0; padding: 0 10px; }
+}
+@media print { #ospos .rpos-rx-views { display: none; } }
 
 /* ------------------------------------------------------------------ 1. the inputs */
 #ospos .radiance-report-filter > .rpos-daterange { display: flex; align-items: center; }
@@ -397,3 +421,107 @@
 #ospos .rpos-ops-print .rpos-ops-table { font-size: 10.5px; }
 #ospos .rpos-ops-print .radiance-report-stats { margin: 10px 0 4px; }
 #ospos .rpos-ops-print .radiance-stat-value { font-size: 16px; }
+
+/* ------------------------------------------------------------------ 7. the Reports page by subject (#187)
+   (owner, 2026-10-31: "its hard to navigate the reports"; modules/reports/views/listing.php) A "Find a report" box, then
+   a bento of soft tiles across the whole width (Report_catalog::bento): three columns from 1200 px, two from 768 px, one
+   on a phone; the wide Taxes & BIR tile under the others with its rows side by side. In a tile each report is a row:
+   its name and what it answers, then a chip per view at a fixed place (Graph, Table, Detail line up down the tile); a
+   row with one view is itself the link. The chips are icon over word where the tile is narrow (a phone, a tablet, a
+   laptop under 1440 px) and an icon beside the word where there is room. Tokens only, so dark mode follows; rounded,
+   nothing sharp; Chrome 99 (no :has, no container queries); 48 px and more to tap on a phone. */
+#ospos .rpos-rx { --rx-chip-w: 60px; --rx-row-min: 330px; padding: 4px 15px 40px; }
+#ospos .rpos-rx-note { display: flex; align-items: flex-start; gap: 2px; margin: 0 0 16px; }
+#ospos .rpos-rx-note .rpos-icon { flex: none; margin-top: .1em; }
+#ospos .rpos-rx-top { display: flex; align-items: center; gap: 12px; margin: 4px 0 18px; }
+#ospos .rpos-rx-find { position: relative; flex: 0 1 560px; min-width: 0; }
+#ospos .rpos-rx-find > .glyphicon-search { position: absolute; top: 50%; left: 18px; font-size: 16px; color: var(--r-muted); transform: translateY(-50%); pointer-events: none; }
+#ospos .rpos-rx-find > input.tw-input { width: 100%; height: 48px; padding: 0 50px 0 48px; font-size: 16px; border-radius: 999px; background-color: var(--ospos-bg); }
+#ospos .rpos-rx-find > input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+#ospos .rpos-rx-clear { position: absolute; top: 50%; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; font-size: 16px; color: var(--r-muted); background: transparent; border: 0; border-radius: 50%; transform: translateY(-50%); cursor: pointer; transition: background-color .15s ease, color .15s ease; }
+#ospos .rpos-rx-clear[hidden] { display: none; }
+#ospos .rpos-rx-clear:hover, #ospos .rpos-rx-clear:focus-visible { color: var(--r-ink); background: var(--r-wash-2); outline: none; }
+#ospos .rpos-rx-clear .rpos-icon { margin: 0; }
+
+#ospos .rpos-rx-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+#ospos .rpos-rx-grid.is-finding { align-items: start; }
+#ospos .rpos-rx-tile { display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0 0 6px; overflow: hidden; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 20px); box-shadow: var(--r-shadow-xs); }
+#ospos .rpos-rx-tile[hidden], #ospos .rpos-rx-part[hidden], #ospos .rpos-rx-row[hidden], #ospos .rpos-rx-state[hidden] { display: none; }
+#ospos .rpos-rx-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px 12px; }
+#ospos .rpos-module-tile.rpos-rx-mark { width: 34px; height: 34px; }
+#ospos .rpos-rx-title { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; color: var(--r-ink); }
+#ospos .rpos-rx-sub { display: flex; align-items: center; gap: 8px; margin: 0; padding: 16px 20px 8px; font-size: 12px; font-weight: 700; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; color: var(--r-muted); }
+#ospos .rpos-rx-sub .rpos-icon { margin: 0; font-size: 13px; }
+
+/* a tile across the width lays its rows out in columns (as many as fit and no more than it has rows, --rx-cols, so the
+   lines run the whole width; top to bottom, then across); a tile one column wide keeps one */
+#ospos .rpos-rx-rows { margin: 0; padding: 0; list-style: none; columns: var(--rx-row-min) var(--rx-cols, 3); column-gap: 0; }
+#ospos .rpos-rx-row, #ospos .rpos-rx-link { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 60px; padding: 8px 20px; }
+#ospos .rpos-rx-row { border-top: 1px solid var(--r-line-soft); break-inside: avoid; }
+#ospos .rpos-rx-part .rpos-rx-row:not(.has-hint), #ospos .rpos-rx-part .rpos-rx-row:not(.has-hint) .rpos-rx-link { min-height: 52px; }
+#ospos .rpos-rx-row.is-link { display: block; padding: 0; }
+#ospos .rpos-rx-link { height: 100%; color: inherit; text-decoration: none; transition: background-color .15s ease; }
+#ospos .rpos-rx-link:hover, #ospos .rpos-rx-link:focus-visible { color: inherit; text-decoration: none; background: var(--r-brand-wash); }
+#ospos .rpos-rx-link:focus-visible { outline: 2px solid var(--r-brand); outline-offset: -2px; }
+#ospos .rpos-rx-name { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-width: 0; }
+#ospos .rpos-rx-label { font-size: 15px; font-weight: 600; line-height: 1.3; color: var(--r-ink); }
+#ospos .rpos-rx-hint { font-size: 13px; line-height: 1.35; color: var(--r-muted); }
+#ospos .rpos-rx-link > .glyphicon-chevron-right { flex: none; margin: 0; font-size: 15px; color: var(--r-faint); transition: color .15s ease, transform .15s ease; }
+#ospos .rpos-rx-link:hover > .glyphicon-chevron-right, #ospos .rpos-rx-link:focus-visible > .glyphicon-chevron-right { color: var(--r-brand); transform: translateX(2px); }
+
+/* the chips: a fixed place per view in the tile (--rx-slots: the views its rows have), so they line up row under row */
+#ospos .rpos-rx-chips { display: grid; flex: none; grid-template-columns: repeat(var(--rx-slots, 3), var(--rx-chip-w)); gap: 6px; }
+#ospos .rpos-rx-at-1 { grid-column: 1; }
+#ospos .rpos-rx-at-2 { grid-column: 2; }
+#ospos .rpos-rx-at-3 { grid-column: 3; }
+#ospos .rpos-rx-chip { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 48px; padding: 5px 2px; font-size: 12px; font-weight: 600; line-height: 1.1; color: var(--r-brand-ink); text-align: center; text-decoration: none; white-space: nowrap; background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: 14px; transition: background-color .15s ease, border-color .15s ease, color .15s ease; }
+#ospos .rpos-rx-chip .rpos-icon { margin: 0; font-size: 15px; }
+#ospos a.rpos-rx-chip:hover, #ospos a.rpos-rx-chip:focus-visible, #ospos .rpos-rx-link:hover .rpos-rx-chip, #ospos .rpos-rx-link:focus-visible .rpos-rx-chip { color: var(--r-brand-dark); text-decoration: none; background: var(--r-brand-soft); border-color: var(--r-brand); }
+#ospos a.rpos-rx-chip:focus-visible { outline: 2px solid var(--r-brand); outline-offset: 2px; }
+#ospos[data-mode=dark] .rpos-rx-chip { color: var(--r-brand); }
+#ospos[data-mode=dark] a.rpos-rx-chip:hover, #ospos[data-mode=dark] a.rpos-rx-chip:focus-visible, #ospos[data-mode=dark] .rpos-rx-link:hover .rpos-rx-chip { color: var(--r-brand-dark); }
+
+/* nothing found, nothing to open: a soft card that says why and what to do */
+#ospos .rpos-rx-state { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 44px 24px; text-align: center; background: var(--ospos-bg); border: 1px dashed var(--r-field); border-radius: var(--r-radius-xl, 20px); }
+#ospos .rpos-rx-state-mark { display: inline-flex; align-items: center; justify-content: center; width: 56px; height: 56px; font-size: 22px; color: var(--r-brand); background: var(--r-brand-wash); border-radius: 50%; }
+#ospos .rpos-rx-state-mark .rpos-icon { margin: 0; }
+#ospos .rpos-rx-state-title { margin: 6px 0 0; font-size: 18px; font-weight: 700; line-height: 1.3; color: var(--r-ink); overflow-wrap: anywhere; }
+#ospos .rpos-rx-state-text { max-width: 56ch; margin: 0; font-size: 14px; line-height: 1.5; color: var(--r-soft); }
+#ospos .rpos-rx-state-action { display: inline-flex; align-items: center; justify-content: center; gap: 2px; min-height: 44px; margin: 10px 0 0; padding: 0 20px; border-radius: 999px; }
+#ospos .rpos-rx-btn { font-size: 14px; font-weight: 600; color: var(--r-brand-ink); text-decoration: none; background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); cursor: pointer; transition: background-color .15s ease, border-color .15s ease; }
+#ospos .rpos-rx-btn:hover, #ospos .rpos-rx-btn:focus-visible { color: var(--r-brand-dark); text-decoration: none; background: var(--r-brand-soft); border-color: var(--r-brand); }
+#ospos[data-mode=dark] .rpos-rx-btn { color: var(--r-brand); }
+
+@media screen and (min-width: 768px) {
+    #ospos .rpos-rx-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+    #ospos .rpos-rx-tile.is-wide-t, #ospos .rpos-rx-tile.is-rest-t { grid-column: 1 / -1; }
+}
+@media screen and (min-width: 1200px) {
+    #ospos .rpos-rx-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #ospos .rpos-rx-tile.is-wide-t, #ospos .rpos-rx-tile.is-rest-t { grid-column: auto; }
+    #ospos .rpos-rx-tile.is-wide-d, #ospos .rpos-rx-tile.is-rest-d-3 { grid-column: 1 / -1; }
+    #ospos .rpos-rx-tile.is-rest-d-2 { grid-column: span 2; }
+    #ospos .rpos-rx-tile.is-tall-d { grid-row: span 2; }
+}
+/* while searching every tile takes one cell (the wide one stays across), each as tall as what is left in it */
+#ospos .rpos-rx-grid.is-finding .rpos-rx-tile.is-tall-d, #ospos .rpos-rx-grid.is-finding .rpos-rx-tile.is-rest-t,
+#ospos .rpos-rx-grid.is-finding .rpos-rx-tile.is-rest-d-2, #ospos .rpos-rx-grid.is-finding .rpos-rx-tile.is-rest-d-3 { grid-row: auto; grid-column: auto; }
+/* room for the chips' words beside their icons: a tablet held sideways (two wide tiles) and a laptop from 1440 px */
+@media screen and (min-width: 1000px) and (max-width: 1199px), screen and (min-width: 1440px) {
+    #ospos .rpos-rx { --rx-chip-w: 84px; --rx-row-min: 420px; }
+    #ospos .rpos-rx-chips { gap: 5px; }
+    #ospos .rpos-rx-chip { flex-direction: row; gap: 6px; min-height: 36px; padding: 0 8px; font-size: 13px; border-radius: 999px; }
+    #ospos .rpos-rx-chip .rpos-icon { font-size: 14px; }
+}
+@media screen and (max-width: 767px) {
+    #ospos .rpos-rx-top { margin-bottom: 14px; }
+    #ospos .rpos-rx-find { flex: 1 1 auto; }
+    #ospos .rpos-rx-head { padding: 14px 16px 10px; }
+    #ospos .rpos-rx-row, #ospos .rpos-rx-link { gap: 10px; padding: 8px 14px 8px 16px; }
+    #ospos .rpos-rx-row.is-link { padding: 0; }
+    #ospos .rpos-rx-sub { padding: 14px 16px 8px; }
+    #ospos .rpos-rx { --rx-chip-w: 58px; }
+    #ospos .rpos-rx-chips { gap: 5px; }
+    #ospos .rpos-rx-state { padding: 32px 18px; }
+}
+@media print { #ospos .rpos-rx-top, #ospos .rpos-rx-state { display: none; } }
