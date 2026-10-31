@@ -1,7 +1,7 @@
 <?php
 /**
- * How OSPOS writes a typed first or last name (Persons::nameize, str_name_case): tamtamchik/namecase 1.0.6
- * (Yuri Tkachenko, MIT, https://github.com/tamtamchik/namecase), the library RadOSPOS ships in vendor/, ported line
+ * How a typed first or last name is written (Persons::nameize, str_name_case): tamtamchik/namecase 1.0.6
+ * (Yuri Tkachenko, MIT, https://github.com/tamtamchik/namecase), ported line
  * by line. The original uses mb_ereg (Oniguruma); this port uses PCRE with Unicode word rules ((*UCP)), so it needs no
  * mbregex on the host. tests/PeopleNamecaseTest.php pins it to the original's output, run on PHP 7.4.
  *   "juan dela cruz" -> "Juan Dela Cruz", "JUAN" -> "Juan", "Juan dela Cruz" (mixed case) stays as typed.

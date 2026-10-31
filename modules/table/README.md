@@ -1,10 +1,9 @@
 # modules/table: the shared list table
 
-Every list screen of RadOSPOS (items, customers, suppliers, employees, kits, gift cards, sales, expenses...) is a
-bootstrap-table filled by AJAX (`public/js/manage_tables.js`, `application/helpers/tabular_helper.php` there).
-This module draws the same table on the server, with the same markup and classes, so the Radiance CSS
-(`public/css/*.css`: `.bootstrap-table`, `.fixed-table-container`, `.table`, pagination) draws it the same way, and
-HTMX fetches the rows. `modules/items` is the first user.
+Every list screen (items, customers, suppliers, employees, kits, gift cards, sales, expenses...) is a
+bootstrap-table. This module draws the table on the server, with bootstrap-table's markup and classes, so the
+Radiance CSS (`public/css/*.css`: `.bootstrap-table`, `.fixed-table-container`, `.table`, pagination) draws it,
+and HTMX fetches the rows. `modules/items` is the first user.
 
 What a list gets:
 
@@ -14,11 +13,11 @@ What a list gets:
 | search | as you type, one request per typed burst (`hx-trigger="input changed delay:300ms"`: also catches paste and the clear button); `LIKE '%text%'` on each search column, OR-ed, with `%`, `_` and `!` escaped (`ESCAPE '!'`), bound parameters; a new search starts at page 1 |
 | pages | page sizes 10 / 25 / 50 / 100 (and the shop's `lines_per_page` if it is another number; it is the default), the menu cut as bootstrap-table's smartDisplay (a size shows if it is the first or the one before it is under the row count: 4 rows offer 10, 30 rows 10 / 25 / 50); "Showing 1 to 25 of 1444 rows"; bootstrap-table's page links (`1 2 3 4 5 ... 58`); a page past the end shows the last page; none of it under an empty list |
 | selection | row checkboxes (`ids[]`), select-all for the page, a click on a row ticks it (clickToSelect), `.selected` rows; toolbar buttons marked `data-rpos-needs-selection` are enabled only with a selection |
-| columns | the column chooser, remembered per employee in localStorage (as OSPOS: `localStorage[employee]["rpos-table:<list>"][field]`) |
-| export | RadOSPOS's "Export data" menu (bootstrap-table's export extension as `manage_tables.js` sets it: exportDataType `basic`): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of the page on screen with the columns shown, made in the browser by `public/js/rpos-export.js` with tableExport.jquery.plugin's rules, byte for byte RadOSPOS's files (PDF: jsPDF + AutoTable), named `<export_name>.<ext>` |
+| columns | the column chooser, remembered per employee in localStorage (`localStorage[employee]["rpos-table:<list>"][field]`) |
+| export | the "Export data" menu (bootstrap-table's export extension with exportDataType `basic`): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of the page on screen with the columns shown, made in the browser by `public/js/rpos-export.js` with tableExport.jquery.plugin's rules, byte for byte the plugin's files (PDF: jsPDF + AutoTable), named `<export_name>.<ext>` |
 | sticky header | a copy of the head fixed at the top of the window while the table scrolls under it, as wide as the table's box (the 1170 px cap in tailwind.css is lifted), sorting works from it |
-| phones (< 768 px) | each row is bootstrap-table's card view, built from the cells by `rpos-table.js` and drawn by RadOSPOS's own `widgets.css` / `tailwind.css`: the select box in the corner, every shown column's title over its value (empty values left out), the first shown column whose key ends in `name` as the headline (RadOSPOS `table_cards.js`), the untitled columns as bordered buttons under a divider; a tap on the card ticks it, its edit button opens the record; an empty list's message in the dashed box |
-| dialog | `dialog_link()` opens a record form in the slide-over dialog (RadOSPOS's `modal-dlg`), as a native `<dialog>` |
+| phones (< 768 px) | each row is bootstrap-table's card view, built from the cells by `rpos-table.js` and drawn by `widgets.css` / `tailwind.css`: the select box in the corner, every shown column's title over its value (empty values left out), the first shown column whose key ends in `name` as the headline, the untitled columns as bordered buttons under a divider; a tap on the card ticks it, its edit button opens the record; an empty list's message in the dashed box |
+| dialog | `dialog_link()` opens a record form in the slide-over dialog (`modal-dlg`), as a native `<dialog>` |
 | toasts | top centre (C-091), above an open dialog |
 
 ## Files
@@ -29,13 +28,13 @@ What a list gets:
 | `Table_query.php` | the SQL: whitelisted sort, search, paging, count. No framework, unit-tested (`tests/TableQueryTest.php`) |
 | `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the export menu (`tests/TableListTest.php`) |
 | `views/dialog.php` | the dialog and the toast container: `Table::dialog()` prints them once per request and the layout calls it at the end of the body, so every page has them |
-| `public/css/rpos-table.css` | bootstrap-table's base rules (RadOSPOS loaded them from its unvendored `dist/opensourcepos.min.css`), the sticky header, cards, dialog, toasts, the skeleton bars. The layout loads it on every page |
+| `public/css/rpos-table.css` | bootstrap-table's base rules, the sticky header, cards, dialog, toasts, the skeleton bars. The layout loads it on every page |
 | `public/css/rpos-motion.css`, `public/js/rpos-motion.js` | every screen's loading states and motion, one system: the skeleton shapes put where something loads (only after 0.2 s), content coming in, menus opening and closing, the press; all off under reduced motion. The layout loads them on every page |
 | `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
 | `public/js/rpos-dialog.js` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
 | `public/js/rpos-export.js` | the Export data menu's seven files (tableExport.jquery.plugin's algorithm on the table's cells; `window.rposExport.file(list, type)`); the PDF libraries in `public/js/lib` load on the first PDF |
 
-Wording: `bootstrap_tables_lang.php` (OSPOS's own), `common_lang.php`, `datepicker_lang.php`, and the module's own
+Wording: `bootstrap_tables_lang.php`, `common_lang.php`, `datepicker_lang.php`, and the module's own
 `rpos_table_lang.php` (en-US and tl-PH, same keys). Load `bootstrap_tables`, `datepicker` and `rpos_table` in the
 module that draws a list.
 
@@ -92,7 +91,7 @@ class Items extends Trongate
                     'title' => 'Retail Price',
                     'value' => fn (array $r): string => rpos_e(\Radiance\Money::format((int) $r['unit_price'])),  // HTML, escaped by you
                 ],
-                'edit' => [                                           // no title: an action column (not in the chooser; exported empty, as RadOSPOS)
+                'edit' => [                                           // no title: an action column (not in the chooser; exported empty)
                     'title' => '',
                     'value' => fn (array $r): string => Table_list::dialog_link(rpos_url('items/view/' . (int) $r['item_id']), 'Update Item', '<span class="glyphicon glyphicon-edit"></span>', ['submit' => 'Submit']),
                 ],
@@ -104,9 +103,9 @@ class Items extends Trongate
 ```
 
 A column: `title` (text, already in the person's language), `field` (the row key shown, escaped; default the
-column's key), or `value` (a function returning **escaped HTML**; the export reads it as RadOSPOS's tableExport read
+column's key), or `value` (a function returning **escaped HTML**; the export reads it as tableExport reads
 the cell), `card` (the cell's `data-card`: `action` for an untitled column, `open` on the edit link; the phone card
-picks its headline and buttons itself, as RadOSPOS), `class`, `switchable`
+picks its headline and buttons itself), `class`, `switchable`
 (in the column chooser; default true for titled columns), `sortable` (default: the key is in the query's
 `sortable`; a column can only sort if the query allows it).
 
@@ -114,10 +113,10 @@ picks its headline and buttons itself, as RadOSPOS), `class`, `switchable`
 
 `render($toolbar_html, ...)` puts the module's toolbar inside the list's `<form>`: every named field in it goes with
 every request (filters), and a `change` refreshes the list. Mark a field that must not refresh the list with
-`data-rpos-local="1"`. Use `id="toolbar"` (RadOSPOS's CSS lays it out on phones). Ready-made widgets:
+`data-rpos-local="1"`. Use `id="toolbar"` (the CSS lays it out on phones). Ready-made widgets:
 
-- `Table_list::date_range($start, $end, $ranges, $date_format)`: RadOSPOS's date range field, sending `start_date`
-  and `end_date` (YYYY-MM-DD); `$ranges` = label => [from, to] (see `Items_list::date_ranges()` for OSPOS's list).
+- `Table_list::date_range($start, $end, $ranges, $date_format)`: the date range field, sending `start_date`
+  and `end_date` (YYYY-MM-DD); `$ranges` = label => [from, to] (see `Items_list::date_ranges()` for the shops' list).
 - `Table_list::multiselect($name, $id, $options, $selected, $none_text)`: the "[Select]" multi-select, sending `$name[]`.
 - A bulk button: `data-rpos-needs-selection`, and `hx-include="#<id>-body input[name='ids[]']:checked"`. A POST from a
   toolbar button also sends the list's form (filters, sort, page), so it can answer with `$list->body(...)` directly.

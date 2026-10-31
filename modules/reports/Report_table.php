@@ -1,16 +1,15 @@
 <?php
 /**
- * A report's table (RadOSPOS views/reports/tabular.php and tabular_details.php: a bootstrap-table filled with every
- * row of the report, sorted and paged in the browser). Here the rows stay on the server (Report_snapshot) and the
+ * A report's table: the rows stay on the server (Report_snapshot) and the
  * table is drawn a page at a time with modules/table's markup, page links and page sizes, so the Radiance CSS draws
- * it as RadOSPOS's and modules/table's script gives it the column chooser and the dropdowns:
- * - the columns are the report model's (Report_catalog), their figures formatted as RadOSPOS printed them
+ * it as a bootstrap-table and modules/table's script gives it the column chooser and the dropdowns:
+ * - the columns are the report model's (Report_catalog), their figures formatted as the reports print them
  *   (Report_format); Comments starts hidden and stays in the column chooser (8496173);
- * - it opens sorted by its date column, newest first (d09de4d), else in the engine's (OSPOS's) order; a click on a
+ * - it opens sorted by its date column, newest first (d09de4d), else in the engine's order; a click on a
  *   header sorts ascending, the next one descending, equal values keep the report's order (a stable sort, as
  *   bootstrap-table's). date_sorter compares the dates; number_sorter the digits of the figure; any other column
- *   compares its text in the locale's order, and a money or quantity column its value (RadOSPOS compared the text
- *   "1,234" before "999" there);
+ *   compares its text in the locale's order, and a money or quantity column its value (never the text, so
+ *   "999" comes before "1,234");
  * - a detailed report's rows open their lines (the + / - of bootstrap-table's detail view), with the reward points
  *   when the shop gives them; the edit link opens the sale's Update or the receiving's Edit dialog.
  * Plain PHP (no framework, no connection), unit-tested.
@@ -391,7 +390,7 @@ final class Report_table
     }
 
     /**
-     * A row's lines as RadOSPOS's detail view drew them (a bootstrap-table of the lines, sortable in the browser), then
+     * A row's lines as a detail view (a bootstrap-table of the lines, sortable in the browser), then
      * the reward points used and earned when the shop gives points
      * @param array{0: list<array<string, mixed>>, 1: mixed} $detail
      */

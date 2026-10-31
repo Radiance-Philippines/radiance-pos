@@ -14,8 +14,7 @@ final class Report_refusal extends RuntimeException
 
 /**
  * One report for one person: its inputs (the lists the person may choose from, the values of the URL), the
- * engine's answer, and the page RadOSPOS draws for it (views/reports/tabular.php, tabular_details.php,
- * graphical.php, filters.php): the title and dates, the inputs above the report, the table (Report_table) or the
+ * engine's answer, and the page drawn for it: the title and dates, the inputs above the report, the table (Report_table) or the
  * chart (Chartist, public/js/rpos-reports.js), the totals under it with "After tax" under Profit (17ace1a).
  * Needs a database (Db, or any object with select/row/value), the shop's settings (AppConfig) and wording (Lang).
  */
@@ -562,8 +561,8 @@ final class Report_page
             }
         })();
 
-        // a report without rows exports bootstrap-table's message row, as RadOSPOS; a detailed report's message cell was
-        // dropped there with the detail column (a row of empty cells), so it exports no row here
+        // a report without rows exports bootstrap-table's message row; a detailed report's message cell goes
+        // with the detail column (a row of empty cells), so it exports no row
         $no_rows = $rows === [] && ($this->def['view'] ?? '') !== 'details' ? Lang::line('reports_no_reports_to_display') : null;
 
         return [$titles, $lines, $no_rows];
@@ -631,7 +630,7 @@ final class Report_page
             $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
             $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
         }
-        // #114: the expenses have no branch (OSPOS keeps no location with an expense): said once, where a comparison would be
+        // #114: the expenses have no branch (no location is kept with an expense): said once, where a comparison would be
         $no_branch = $name === 'expenses_categories' && $this->branch_plan() !== null
             ? '<p class="rpos-rd-note">' . rpos_t('rpos_reports_chart_expenses_no_branch') . '</p>' : '';
         $html = $this->head_html($values)
@@ -768,7 +767,7 @@ final class Report_page
     private function head_html(array $values): string
     {
         // a report with the date range field shows its dates there; the line under the title stays for paper only
-        // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant"; RadOSPOS report_has_date_filter)
+        // (owner, 2026-10-23: "its already displayyed in saklaw ng petsa its redundant")
         $paper_only = in_array('dates', Report_filters::visible($this->kind), true) ? ' radiance-print-only' : '';
 
         // the way back to the Reports page above every report's title, as the BIR forms have it (owner, 2026-10-25:
@@ -889,9 +888,9 @@ final class Report_page
     }
 
     /**
-     * The report's inputs above it (views/reports/filters.php): the date range with OSPOS's presets, then each list,
+     * The report's inputs above it: the date range with its presets, then each list,
      * holding this report's values; changing one opens the report with it (public/js/rpos-reports.js builds the URL
-     * from the layout). One stock location: no location list, as RadOSPOS.
+     * from the layout). One stock location: no location list.
      */
     private function filters_html(array $values): string
     {
@@ -933,7 +932,7 @@ final class Report_page
     }
 
     /**
-     * The date range field (modules/table's: RadOSPOS's daterangepicker with its preset ranges and two calendars); with
+     * The date range field (modules/table's: the daterangepicker with its preset ranges and two calendars); with
      * the shop reporting by date and time the ranges run from 00:00:00 to 23:59:59 and the calendars take a time
      */
     private function date_range(string $start, string $end): string

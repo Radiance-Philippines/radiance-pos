@@ -1,6 +1,6 @@
 <?php
 /*
- * The tax rates list's toolbar (RadOSPOS views/taxes/tax_rates.php #toolbar): Delete the ticked rates, after OSPOS's
+ * The tax rates list's toolbar (#toolbar): Delete the ticked rates, after a confirming
  * question (taxes_confirm_delete)
  */
 ?>

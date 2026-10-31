@@ -680,7 +680,7 @@ final class Bir_page
     /**
      * The SI / OR number of each sale of a book [4] (owner, 2026-10-25: no BIR penalty): the invoice number its machine
      * issued (#86), a return's own return number ("RETURN 000000004"); a sale from before the machines keeps its
-     * invoice number from OSPOS, else "POS n" (book_rows)
+     * stored invoice number, else "POS n" (book_rows)
      * @param list<int> $sale_ids
      * @return array<int, string>
      */

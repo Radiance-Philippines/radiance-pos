@@ -1,14 +1,14 @@
 <?php
 /*
- * The receiving screen (RadOSPOS views/receivings/receiving.php, the same markup and classes): the mode and the stock
+ * The receiving screen: the mode and the stock
  * source / destination, the item box, the lines, then the supplier, the total and the finish form. Redrawn by HTMX
  * after every action into #rpos-register (views/register_page.php). The lines stay a table at every width: on a phone
- * it scrolls sideways inside its own box, as on RadOSPOS (the cashier's register turns its lines into cards and has a
- * fixed total bar; RadOSPOS's receiving screen has neither).
+ * it scrolls sideways inside its own box (the cashier's register turns its lines into cards and has a
+ * fixed total bar; the receiving screen has neither).
  *
  * Cost (Wholesale) and SRP (Retail) columns show with receivings_change_price; they can be typed with the items module
- * too, outside a requisition (C-017). There is no discount box (C-018). The line total is the engine's (C-020: RadOSPOS
- * showed SRP x whole packs x whole quantity).
+ * too, outside a requisition (C-017). There is no discount box (C-018). The line total is the engine's (C-020: never
+ * SRP x whole packs x whole quantity).
  *
  * Order mode (an order to the supplier, modules/orders, #77): the same screen without SRP, serials, payment and
  * receipt; each line and the total at cost (shown only with receivings_change_price, as the Cost column), with what
@@ -87,7 +87,7 @@ $tabindex = 0;
                     <label for="item" class="tw-form-label"><?php echo rpos_t($mode === 'return' ? 'receivings_find_or_scan_item_or_receipt' : 'receivings_find_or_scan_item'); ?></label>
                 </li>
                 <li class="rpos-suggest-host tw-float-left">
-                    <?php // RadOSPOS: no placeholder; the hint is written into the box when it is left (public/js/rpos-receivings.js) ?>
+                    <?php // no placeholder; the hint is written into the box when it is left (public/js/rpos-receivings.js) ?>
                     <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>" class="tw-input tw-input-sm"
                            data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
                            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
@@ -96,7 +96,7 @@ $tabindex = 0;
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                 </li>
                 <li class="tw-float-right">
-                    <?php // RadOSPOS: the items module's form in the slide-over; saved, the item goes into the receiving (public/js/rpos-receivings.js) ?>
+                    <?php // the items module's form in the slide-over; saved, the item goes into the receiving (public/js/rpos-receivings.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
                         \Radiance\Lang::line('sales_new_item'),
@@ -139,7 +139,7 @@ $tabindex = 0;
                 </tr>
             </tbody>
         <?php else : ?>
-            <?php // each line is its own <tbody>, one HTMX form (RadOSPOS: a <form> per line inside the one tbody) ?>
+            <?php // each line is its own <tbody>, one HTMX form ?>
             <?php foreach (array_reverse($lines) as $item) : ?>
                 <?php
                 $line_no = $item['line'];
@@ -271,11 +271,11 @@ $tabindex = 0;
             </button>
         <?php else : ?>
             <form id="select_supplier_form" hx-post="<?php echo rpos_url('receivings/select_supplier'); ?>" autocomplete="off">
-                <?php // rf-caption / rf-caption-label: what RadOSPOS's radiance-float.js gives this group on load (a caption above it) ?>
+                <?php // rf-caption / rf-caption-label: what rpos-float.js gives this group on load (a caption above it) ?>
                 <div class="form-group tw-form-group rf-caption" id="select_customer">
                     <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label"><?php echo rpos_t($order_mode ? 'rpos_orders_select_supplier' : 'receivings_select_supplier'); ?></label>
                     <div class="rpos-suggest-host">
-                        <?php // RadOSPOS: the hint is the box's value (written back when the box is left, public/js/rpos-receivings.js) ?>
+                        <?php // the hint is the box's value (written back when the box is left, public/js/rpos-receivings.js) ?>
                         <input type="text" name="supplier" id="supplier" value="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" class="tw-input tw-input-sm"
                                data-rpos-hint="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="supplier_suggestions"

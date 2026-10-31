@@ -1,6 +1,6 @@
 <?php
 /*
- * The BIR receipt (RadOSPOS views/sales/receipt_bir.php, C-011): VAT Reg. TIN (NON-VAT Reg. TIN for a shop set as
+ * The BIR receipt (C-011): VAT Reg. TIN (NON-VAT Reg. TIN for a shop set as
  * non-VAT in Settings > Buwis), MIN and SN under the address, each item on its own row then price / qty / amount,
  * "TOTAL: n Items" (n = the quantities), "Less: Withholding Tax" (RR 6-2026; the buyer's Withholding Tax payment, 0.00
  * without one) and the amount due after it, each other payment as "<type> Payment", CHANGE, then the VAT block worked

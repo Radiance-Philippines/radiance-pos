@@ -6,11 +6,10 @@ require_once __DIR__ . '/lib/Notice_store.php';
 require_once __DIR__ . '/lib/Notice_rules.php';
 
 /**
- * Notices (C-046: RadOSPOS controllers/Notices.php, models/Notice.php, views/notices/*, tabular_helper.php's notice
- * rows; the Office menu): the list of every notice, the notice form (category, title, message, and who gets it: the
+ * Notices (C-046; the Office menu): the list of every notice, the notice form (category, title, message, and who gets it: the
  * picked employees, everyone, or a location's people, C-036), deleting, and acknowledging a receiving notice from the
- * Notice board (C-049). Everything needs the "notices" grant (Employee::has_module_grant, as RadOSPOS's
- * Secure_Controller('notices'), the acknowledgement included); every write is a POST (modules/guard checks its CSRF
+ * Notice board (C-049). Everything needs the "notices" grant (Employee::has_module_grant, the
+ * acknowledgement included); every write is a POST (modules/guard checks its CSRF
  * token) in one Db::transaction().
  *
  *   GET  notices                      the list (modules/table): ID, Category, Location, Title
@@ -26,19 +25,19 @@ require_once __DIR__ . '/lib/Notice_rules.php';
  * then removed nightly by tools/live-prune.php (Notice_store::expire_updates); every other category is kept.
  *
  * Fixed on purpose (security / data integrity):
- * - the form's rules are checked on the server (RadOSPOS: in the browser only): an unknown category, a person who is
+ * - the form's rules are checked on the server, not only in the browser: an unknown category, a person who is
  *   not an employee, a location the author does not hold, an over-long title or message are refused;
- * - an EMPLOYEE notice saved again without touching the picker keeps its employees (RadOSPOS emptied its hidden list
- *   on opening the form, so the save sent no one); the picker lists every employee not deleted (RadOSPOS's
- *   employees/suggest call returned the first 5 by last name, deleted ones included);
- * - saving makes the recipients exactly the new ones, also when there are none (RadOSPOS kept the old ones then, so
- *   a notice moved to a location with no staff still showed on the old recipients' boards);
- * - acknowledging: only a receiving notice addressed to the person, once (RadOSPOS took any notice id, and a second
- *   click added a second "Acknowledged by" to the notice and the receiving); the receiving is the one the notice's
- *   title links to, never one from the request (RadOSPOS release 850e450 did the same);
+ * - an EMPLOYEE notice saved again without touching the picker keeps its employees (the hidden list is never emptied
+ *   on opening the form, so the save still reaches them); the picker lists every employee not deleted (never just
+ *   the first 5 by last name, deleted ones included);
+ * - saving makes the recipients exactly the new ones, also when there are none (so
+ *   a notice moved to a location with no staff leaves the old recipients' boards);
+ * - acknowledging: only a receiving notice addressed to the person, once (never any notice id, and a second
+ *   click never adds a second "Acknowledged by" to the notice and the receiving); the receiving is the one the notice's
+ *   title links to, never one from the request;
  * - titles print as safe HTML in the list too (C-112, Notice_html);
- * - the Location column sorts (RadOSPOS sorted by a column its query did not have, and the list came back empty).
- * KEPT as RadOSPOS: the author becomes whoever saved the notice last; "All" means every employee for a notice
+ * - the Location column sorts (by a column its query has, so the list never comes back empty).
+ * KEPT as the shops know it: the author becomes whoever saved the notice last; "All" means every employee for a notice
  * written here (an automatic notice's "All" means everyone with a location); acknowledging needs the "notices" grant,
  * so a cashier without it is refused (owner to decide).
  */
@@ -214,7 +213,7 @@ class Notices extends Trongate
                 'title' => 'notices.title',
             ],
             'search' => $search,
-            // OSPOS sends no sort at first, and MySQL returned the grouped rows in key order
+            // no sort asked at first: the grouped rows in key order
             'default_sort' => ['notice_id', 'asc'],
             'tiebreak' => 'notices.notice_id',
         ]);
@@ -291,7 +290,7 @@ class Notices extends Trongate
 
     // ------------------------------------------------------------------ plumbing
 
-    /** Every request: the wording, the "notices" grant (Secure_Controller('notices')), POST for a write */
+    /** Every request: the wording, the "notices" grant, POST for a write */
     private function open(bool $write = false): void
     {
         // rpos_chat: the form's way to the chat (#107)

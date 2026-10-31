@@ -1,6 +1,6 @@
 <?php
 /*
- * The item kits list's toolbar (RadOSPOS views/item_kits/manage.php #toolbar): Delete the ticked kits, after OSPOS's
+ * The item kits list's toolbar (#toolbar): Delete the ticked kits, after a confirming
  * question; Generate Barcodes opens their barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).
  */
 ?>

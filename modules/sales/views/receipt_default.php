@@ -1,11 +1,11 @@
 <?php
 /*
- * Radiance's default receipt (RadOSPOS views/sales/receipt_default.php, AV336IV10 - R1, C-008/C-009): Cashier and
+ * Radiance's default receipt (AV336IV10 - R1, C-008/C-009): Cashier and
  * "POS 123" at the top (with the special-discount buyer's ID under the customer), each item on its own row then
  * price / qty / amount, the discount code on a percent discount,
  * "TOTAL: n Items" (lines, not units), each payment negative, always CHANGE, the barcode of "POS 123". A sale whose
- * special discount did not cover every line marks the lines it did ("[SC]") and says what it was on (#99). The words
- * RadOSPOS had in English follow the language (DECISIONS Q21). Amounts are what the engine's page prints.
+ * special discount did not cover every line marks the lines it did ("[SC]") and says what it was on (#99). Its English
+ * words follow the language (DECISIONS Q21). Amounts are what the engine's page prints.
  */
 use Radiance\Pos\Line;
 

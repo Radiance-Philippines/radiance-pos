@@ -1,22 +1,22 @@
 <?php
 /**
- * The items list query (RadOSPOS models/Item.php search() + get_found_rows(), with Items::search's filters), for
+ * The items list query (the search, the found rows and Items::search's filters), for
  * modules/table. Plain PHP (no framework, no connection), unit-tested.
  *
- * Same rows as OSPOS:
- * - an item is listed when it has an inventory row in the date range (OSPOS joined {inventory} and filtered
- *   trans_date; here EXISTS, so no GROUP BY is needed) and a quantity row at the chosen stock location;
+ * The rows:
+ * - an item is listed when it has an inventory row in the date range (EXISTS on {inventory}'s trans_date, so no
+ *   GROUP BY is needed) and a quantity row at the chosen stock location;
  * - search: name, barcode, id, supplier company, category (LIKE '%text%'); with "Search Attributes" and attribute
- *   definitions shown on items: the item's attribute values instead, as OSPOS's "definition_value|..." text;
- * - filters: Empty Barcode (no barcode), Out Of Stock (quantity <= 0: OSPOS compared quantity with the *text*
- *   'reorder_level', which MySQL reads as 0, hence its label), Serialized, No Description, Deleted, Temporary;
+ *   definitions shown on items: the item's attribute values instead, as "definition_value|..." text;
+ * - filters: Empty Barcode (no barcode), Out Of Stock (quantity <= 0, as its label
+ *   says), Serialized, No Description, Deleted, Temporary;
  * - not temporary unless that filter is on; not deleted unless "Deleted" is on;
  * - sortable: id, barcode, name, category, wholesale, retail, profit (retail - wholesale), quantity; the default
- *   is the item id, the order OSPOS shows before a column is clicked.
+ *   is the item id, the order shown before a column is clicked.
  */
 final class Items_list
 {
-    /** The "[Select]" filters, in OSPOS's order (Items::index), with their language keys */
+    /** The "[Select]" filters, in the menu's order, with their language keys */
     public const FILTERS = [
         'empty_upc' => 'items_empty_upc_items',
         'low_inventory' => 'items_low_inventory_items',
@@ -28,12 +28,12 @@ final class Items_list
     ];
 
     /**
-     * radiance-pos's own filter, after OSPOS's (#101): the items that look VAT-exempt by law (Vat_exempt_store), offered
+     * radiance-pos's own filter, after the others (#101): the items that look VAT-exempt by law (Vat_exempt_store), offered
      * only where the shop gets those suggestions; its ids are worked out in PHP and passed to spec()
      */
     public const VAT_EXEMPT = 'vat_exempt';
 
-    /** The list's sortable columns: request key (OSPOS's column field) => SQL */
+    /** The list's sortable columns: request key (the column's field) => SQL */
     public const SORTABLE = [
         'items.item_id' => 'items.item_id',
         'item_number' => 'items.item_number',
@@ -49,7 +49,7 @@ final class Items_list
     public const SEARCH = ['items.name', 'items.item_number', 'items.item_id', 'suppliers.company_name', 'items.category'];
 
     /**
-     * The filters of a request (Items::search), checked: dates as YYYY-MM-DD (else 2010-01-01 to today, OSPOS's
+     * The filters of a request (Items::search), checked: dates as YYYY-MM-DD (else 2010-01-01 to today, the
      * defaults), the location among the allowed ones (else the default), the known filter names only
      * @param array<string, mixed> $get
      * @param list<int> $allowed_locations
@@ -99,7 +99,7 @@ final class Items_list
         $flags = $filters['flags'];
         $end = (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d');
         $where = [
-            // OSPOS: DATE_FORMAT(trans_date, "%Y-%m-%d") BETWEEN start AND end
+            // the day of trans_date BETWEEN start AND end, as a range the index reads
             'EXISTS (SELECT 1 FROM {inventory} inventory WHERE inventory.trans_items = items.item_id AND inventory.trans_date >= :start_date AND inventory.trans_date < :end_date)',
             'items.deleted = :deleted',
         ];
@@ -130,8 +130,8 @@ final class Items_list
         $search = self::SEARCH;
         $definition_ids = array_values(array_map('intval', $definition_ids));
         if ($flags['search_custom'] && $definition_ids !== []) {
-            // OSPOS: HAVING attribute_values / attribute_dtvalues / attribute_dvalues LIKE '%text%', each a
-            // GROUP_CONCAT of "definition_id_value" joined with |
+            // the attribute values LIKE '%text%': text, date and decimal values, each a
+            // "definition_id_value" joined with |
             $links = '{attribute_links} al LEFT JOIN {attribute_values} av ON av.attribute_id = al.attribute_id'
                 . ' WHERE al.item_id = items.item_id AND al.receiving_id IS NULL AND al.sale_id IS NULL AND al.definition_id IN (' . implode(', ', $definition_ids) . ')';
             $format = str_replace("'", "''", $date_format);
@@ -160,14 +160,14 @@ final class Items_list
         ];
     }
 
-    /** PHP date() letters of the shop's date format -> SQLite strftime() (dateformat_mysql in OSPOS) */
+    /** PHP date() letters of the shop's date format -> SQLite strftime() */
     public static function strftime_format(string $php_format): string
     {
         return strtr($php_format, ['d' => '%d', 'j' => '%d', 'm' => '%m', 'n' => '%m', 'Y' => '%Y', 'y' => '%Y', 'H' => '%H', 'i' => '%M', 's' => '%S']);
     }
 
     /**
-     * The date range menu (RadOSPOS partial/daterangepicker.php's ranges, same order and wording): label key =>
+     * The date range menu (the ranges the shops know, same order and wording): label key =>
      * [from, to] as YYYY-MM-DD
      * @return array<string, array{0: string, 1: string}>
      */
@@ -179,7 +179,7 @@ final class Items_list
         $day = (int) $today->format('j');
         $at = static fn (int $year, int $month, int $dom): DateTimeImmutable => (new DateTimeImmutable())->setDate($year, $month, $dom)->setTime(0, 0);
         $fy = max(1, min(12, $financial_year_month));
-        // mktime(0,0,0, financial_year, 1, Y) .. end of this month next year (OSPOS's own, odd, end date)
+        // mktime(0,0,0, financial_year, 1, Y) .. end of this month next year (the menu's own, odd, end date)
         return [
             'datepicker_today' => [$d($today), $d($today)],
             'datepicker_today_last_year' => [$d($at($y - 1, $m, $day)), $d($at($y - 1, $m, $day))],

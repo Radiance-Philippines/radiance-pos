@@ -50,7 +50,7 @@ final class Paper_store
         return $this->db->select('SELECT line_id, reference, ref_key, line_date, amount FROM {rpos_supplier_paper_lines} WHERE paper_id = :id ORDER BY line_date, line_id', ['id' => $paper_id]);
     }
 
-    /** marked removed (kept: OSPOS keeps its rows; its file stays for the record) */
+    /** marked removed (the row is kept; its file stays for the record) */
     public function remove(int $id): void
     {
         $this->db->update('rpos_supplier_papers', ['deleted' => 1], 'paper_id = :id', ['id' => $id]);

@@ -1,9 +1,9 @@
 <?php
 /**
- * A report's inputs, as RadOSPOS's helpers/report_helper.php has them (ae31a81, C-044): which inputs a report has
+ * A report's inputs (ae31a81, C-044): which inputs a report has
  * (its kind), the order its URL carries them in, which of them the page shows, the defaults a bare link opens with
- * (today, the first choice of every list), and the URL of a report with given values. The URLs are exactly
- * RadOSPOS's: reports/summary_sales/2025-03-01/2025-03-31/complete/all/0.
+ * (today, the first choice of every list), and the URL of a report with given values. The URLs are the ones
+ * the shops know: reports/summary_sales/2025-03-01/2025-03-31/complete/all/0.
  * values() reads a request's segments and checks each one; engine_params() turns them into the engine's params
  * (reports/README.md) as each Reports controller method passed them to its model. Plain PHP, unit-tested.
  */
@@ -154,7 +154,7 @@ final class Report_filters
      * The values of a request: the URL's segments over the defaults (a missing one keeps its default, as
      * views/reports/filters.php reads them), each checked. Returns the values, or the language key of what is
      * wrong: a date that is not a date (rpos_reports_bad_date), a stock location the person does not hold
-     * (rpos_reports_location_refused). Other values go to the engine as OSPOS's methods passed them (an unknown sale
+     * (rpos_reports_location_refused). Other values go to the engine as sent (an unknown sale
      * type means every sale there); ids and numbers must be whole numbers, the lists' own choices only.
      * @param list<string> $segments the URL segments after the report name (raw, still URL-encoded)
      * @param array<string, string> $defaults

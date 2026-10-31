@@ -6,7 +6,7 @@ use Radiance\Lang;
  * ano yung issue, pano nangyare yon, known bug ba sya, pano aayusing"): four short parts, in the page's language.
  *   what  what was found here, from the check's own numbers (how many, whose most, what they add up to)
  *   how   how a record like this comes about
- *   bug   whether the POS itself is at fault: the known limits said plainly (OSPOS's cancels kept no record of who,
+ *   bug   whether the POS itself is at fault: the known limits said plainly (the early cancels kept no record of who,
  *         the activity log only since October 2026, a cost that looks like a pack's); else what the records show
  *   fix   what to look at and what to change (a setting, a permission, a habit)
  * The how / bug / fix words are each check's own (language/<code>/rpos_investigation_lang.php: <check>_how|_bug|_fix);

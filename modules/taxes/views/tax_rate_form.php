@@ -1,6 +1,6 @@
 <?php
 /*
- * The tax rate form (RadOSPOS views/taxes/tax_rates_form.php): tax code, category, jurisdiction, the rate (%) and its
+ * The tax rate form: tax code, category, jurisdiction, the rate (%) and its
  * rounding. Posted with HTMX into the dialog; a problem comes back as this form again, with the messages in
  * #error_message_box and the fields marked .has-error.
  * @var int|null $id

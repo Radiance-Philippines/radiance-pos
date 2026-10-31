@@ -2,14 +2,14 @@
 require_once __DIR__ . '/People_namecase.php';
 
 /**
- * The person fields every people form posts (RadOSPOS views/people/form_basic_info.php, saved by Customers::save,
+ * The person fields every people form posts (saved by Customers::save,
  * Suppliers::save and Employees::save into {people}), as plain PHP so the rules are unit-tested:
- * - first and last name are required and written the OSPOS way (Persons::nameize: "juan dela cruz" -> "Juan Dela Cruz");
+ * - first and last name are required and written in name case (Persons::nameize: "juan dela cruz" -> "Juan Dela Cruz");
  * - the email is lowercased; suppliers and employees check its format (jQuery validate's "email" rule), customers do not;
  * - gender is 1 (M), 0 (F) or nothing;
  * - every other field is kept exactly as typed (escaped on output, never cleaned or cut).
- * Fixed on purpose: the required fields and the email format are checked on the server too (OSPOS only in the
- * browser), and a value longer than its column is refused with a message (MySQL would have cut it).
+ * Fixed on purpose: the required fields and the email format are checked on the server too, not only in the
+ * browser, and a value longer than its column is refused with a message (MySQL would have cut it).
  */
 final class People_rules
 {
@@ -34,7 +34,7 @@ final class People_rules
         'comments' => 'common_comments',
     ];
 
-    /** jQuery Validation's email rule (the one OSPOS's forms use) */
+    /** jQuery Validation's email rule (the one the forms use) */
     public const EMAIL_PATTERN = "/^[a-zA-Z0-9.!#$%&'*+\\/=?^_`{|}~-]+@[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/";
 
     /**

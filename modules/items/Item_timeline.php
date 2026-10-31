@@ -2,7 +2,7 @@
 /**
  * The stock card's moves as a timeline (owner, 2026-10-25: "make timeline and clickable links / previews??? i i dunno
  * u decide", #72): by day, newest first. Each move has its time, who made it, in or out, and its remark. A remark that
- * is OSPOS's own reference to a sale ("POS 7473") or a receiving ("RECV 117") becomes a link to that receipt, with a
+ * is the POS's own reference to a sale ("POS 7473") or a receiving ("RECV 117") becomes a link to that receipt, with a
  * one-line preview (the sale's date, customer and total; the receiving's date and supplier), for the people who may
  * open it. Any other remark stays as it is.
  */
@@ -36,7 +36,7 @@ final class Item_timeline
         return $out;
     }
 
-    /** "POS 7473" -> a sale, "RECV 117" -> a receiving (OSPOS's own remarks), else null @return array{kind: string, id: int}|null */
+    /** "POS 7473" -> a sale, "RECV 117" -> a receiving (the POS's own remarks), else null @return array{kind: string, id: int}|null */
     public static function ref(string $remark): ?array
     {
         if (preg_match('/^(POS|RECV)\s*(\d{1,10})$/i', trim($remark), $m) !== 1) {

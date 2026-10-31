@@ -1,18 +1,17 @@
 <?php
 /**
- * Items from a CSV file (RadOSPOS Items::import_csv_file, data_error_check, save_* and helpers/importfile_helper.php):
- * the same template and columns, the same checks, and still all or nothing: every row is checked before anything
+ * Items from a CSV file: the shop's template and columns, every row checked, and still all or nothing: every row is checked before anything
  * is written ("No rows were imported" when one fails), then the rows are written in batches (Db::in_batches, so a
  * cashier's sale never waits behind an import). Plain PHP, unit-tested.
  *
  * Fixed on purpose (data integrity): a row updating an item with its own barcode is not refused as a duplicate; an
- * updated quantity writes the difference to {inventory} (OSPOS wrote the new total as if it were a change); an empty
+ * updated quantity writes the difference to {inventory} (never the new total as if it were a change); an empty
  * location column of an updated item no longer skips the item's other locations; text and checkbox attributes are
- * accepted (OSPOS refused every row that had one); amounts are exact (more decimals than the column holds is refused).
+ * accepted; amounts are exact (more decimals than the column holds is refused).
  */
 final class Item_import
 {
-    /** The template's columns, in OSPOS's order, then location_<name> and attribute_<name> */
+    /** The template's columns, in the template's order, then location_<name> and attribute_<name> */
     public const COLUMNS = ['Id', 'Barcode', 'Item Name', 'Category', 'Supplier ID', 'Cost Price', 'Unit Price', 'Tax 1 Name', 'Tax 1 Percent', 'Tax 2 Name', 'Tax 2 Percent', 'Reorder Level', 'Description', 'Allow Alt Description', 'Item has Serial Number', 'Image', 'HSN'];
 
     /** The most rows one file may hold */

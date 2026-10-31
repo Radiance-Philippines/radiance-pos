@@ -1,17 +1,16 @@
 <?php
 /**
- * The rules of RadOSPOS's Taxes screen (controllers/Taxes.php, models/Tax*.php, views/taxes/*), as plain PHP (no
+ * The rules of the Taxes screen, as plain PHP (no
  * framework, no connection) so they are unit-tested: what the four tabs post, what is refused, and how a tax rate is
  * read. Errors are language keys with their arguments ("lang:<key>" a label, "text:<value>" what was typed);
  * message() puts them into words.
  *
- * Every check runs on the server (DECISIONS.md "fixed outright"). OSPOS checked only in the browser, only for the rows
- * that were on the page when it loaded, and then posted the raw text to MySQL (strict mode), so:
- * - a blank or non-number sequence failed the whole save with "changes not saved" (here: the field is named);
- * - a code, name or group longer than its column was refused by MySQL (here: refused with its length, never cut);
- * - a tax rate that was not a number (or above 10^14) was saved as 0 (parse_decimals returned false); more decimals
- *   than DECIMAL(15,4) were rounded by MySQL. Here both are refused, so a rate saved is always the rate typed.
- * Text is kept as typed (OSPOS ran xss_clean on it); the pages escape it.
+ * Every check runs on the server (DECISIONS.md "fixed outright"), for every row, not only in the browser:
+ * - a blank or non-number sequence is named, never a whole save failing with "changes not saved";
+ * - a code, name or group longer than its column is refused with its length, never cut;
+ * - a tax rate that is not a number (or above 10^14) is refused, never saved as 0; more decimals than
+ *   DECIMAL(15,4) are refused, never rounded. So a rate saved is always the rate typed.
+ * Text is kept as typed; the pages escape it.
  */
 final class Tax_rules
 {
@@ -19,7 +18,7 @@ final class Tax_rules
     public const TAX_TYPE_EXCLUDED = 1;
     public const TAX_TYPE_INCLUDED = 0;
 
-    /** Rounding_mode: code => enum_lang key, in OSPOS's order (ReflectionClass constants) */
+    /** Rounding_mode: code => enum_lang key, in the codes' order */
     public const ROUNDING = [
         1 => 'enum_half_up',
         2 => 'enum_half_down',
@@ -31,7 +30,7 @@ final class Tax_rules
     ];
     public const HALF_UP = 1;
 
-    /** The OSPOS columns (core/schema_map.php): varchar lengths, and tinyint(1) for the sequences */
+    /** The shop's columns (core/schema_map.php): varchar lengths, and tinyint(1) for the sequences */
     public const CODE_MAX = 32;
     public const CATEGORY_MAX = 32;
     public const GROUP_MAX = 32;
@@ -54,7 +53,7 @@ final class Tax_rules
 
     /**
      * Tax Codes tab (save_tax_codes): tax_code[], tax_code_name[], city[], state[], tax_code_id[] posted side by side.
-     * A row with tax_code_id -1 was added on the page; OSPOS's browser check then also required its name.
+     * A row with tax_code_id -1 was added on the page; it needs its name too.
      * @return array{rows: list<array{id: int|null, tax_code: string, tax_code_name: string, city: string, state: string}>, errors: list<array{row: int, field: string, key: string, args: list<string>}>}
      */
     public static function code_rows(array $post): array
@@ -141,7 +140,7 @@ final class Tax_rules
      * Tax Jurisdictions tab (save_tax_jurisdictions): jurisdiction_name[], tax_group[], tax_type[],
      * reporting_authority[], tax_group_sequence[], cascade_sequence[], jurisdiction_id[]. A tax group must be unique
      * among the posted rows (Taxes::save_tax_jurisdictions) and against every stored row, removed ones too (the table's
-     * unique key, which made OSPOS fail with "changes not saved"); $groups: stored tax group key => jurisdiction id.
+     * unique key, so never a bare "changes not saved"); $groups: stored tax group key => jurisdiction id.
      * @param array<string, int> $groups
      * @return array{rows: list<array{id: int|null, jurisdiction_name: string, tax_group: string, tax_type: int, type_text: string, reporting_authority: string, tax_group_sequence: int, cascade_sequence: int, sequence_text: string, cascade_text: string}>, errors: list<array{row: int, field: string, key: string, args: list<string>}>}
      */

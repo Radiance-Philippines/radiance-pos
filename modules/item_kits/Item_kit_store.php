@@ -1,9 +1,9 @@
 <?php
 /**
- * The Item Kits screen's reads and writes (RadOSPOS models/Item_kit.php, Item_kit_items.php) on the shop's file.
- * Saving a kit and its items is one Db::transaction() (OSPOS saved the kit, then its items in a second transaction,
- * so a failed item list left the kit saved). Deleting deletes the kits; their item rows go with them (the foreign
- * key's ON DELETE CASCADE), the Kit Item (an item) stays, as in OSPOS.
+ * The Item Kits screen's reads and writes on the shop's file.
+ * Saving a kit and its items is one Db::transaction() (all or nothing: a failed item list never leaves the kit
+ * saved). Deleting deletes the kits; their item rows go with them (the foreign
+ * key's ON DELETE CASCADE), the Kit Item (an item) stays.
  *
  * The form reads only the kit's own items (Item_kit_items::get_info also took the items of any kit whose kit number
  * was this kit's id, so saving such a kit copied them into it).
@@ -177,7 +177,7 @@ final class Item_kit_store
         return implode(' | ', $parts);
     }
 
-    /** A column as OSPOS printed the raw value (decimals as MySQL shows them) */
+    /** A column's raw value as the list prints it (decimals as MySQL shows them) */
     private static function plain(string $column, mixed $value): string
     {
         return \Radiance\Pos\Schema::text('items', $column, $value) ?? '';

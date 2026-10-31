@@ -1,6 +1,6 @@
 <?php
 /*
- * The suggestions under a kit form field (jQuery UI autocomplete in RadOSPOS, the same classes so the Radiance CSS
+ * The suggestions under a kit form field (jQuery UI autocomplete's classes, so the Radiance CSS
  * draws it): one option per match; public/js/rpos-catalogue.js puts the chosen one in the form. Nothing when nothing
  * matches.
  * @var list<array{value: int, label: string}> $suggestions

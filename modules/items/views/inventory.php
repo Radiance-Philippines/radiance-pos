@@ -1,6 +1,6 @@
 <?php
 /*
- * "Update Inventory" (RadOSPOS views/items/form_inventory.php): the item, a stock location of the person's, its
+ * "Update Inventory": the item, a stock location of the person's, its
  * quantity now, the amount to add (or, negative, subtract) and a comment. Saving writes a row to {inventory} and moves
  * {item_quantities} by the amount.
  */

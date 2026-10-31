@@ -1,9 +1,9 @@
 <?php
 /*
- * "Tablet (Long)" receipt (RadOSPOS views/sales/receipt_tablet_long.php, C-013): the default receipt's header, the
+ * "Tablet (Long)" receipt (C-013): the default receipt's header, the
  * sale number, invoice number and employee, Item / Price / Qty / Total with "price X" and the quantity, the discount
- * row, per tax group "VATable sales" (pre-discount subtotal - tax, as RadOSPOS), the tax and the subtotal, "TOTAL:
- * n Items", each payment, CHANGE, the return policy, the barcode. The words RadOSPOS had in English follow the
+ * row, per tax group "VATable sales" (pre-discount subtotal - tax), the tax and the subtotal, "TOTAL:
+ * n Items", each payment, CHANGE, the return policy, the barcode. Its English words follow the
  * language (DECISIONS Q21).
  */
 use Radiance\Pos\Line;

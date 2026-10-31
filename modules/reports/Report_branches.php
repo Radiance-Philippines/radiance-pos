@@ -11,14 +11,14 @@
  *   figures are the engine's own for that location, the very figures the report shows when that branch is chosen
  *   (Report_page runs the engine once per branch: the sales report for the figures every report shares, and the page's
  *   own report where it splits its rows);
- * - taxes, sales taxes and payment types (owner, 2026-10-26: "yes"), which OSPOS has for every location only: the
+ * - taxes, sales taxes and payment types (owner, 2026-10-26: "yes"), which the shop's records hold for every location only: the
  *   engine's `by_location` answer (reports/rpos-report/src/reports/branches.rs): a line's tax is the branch's that sold
  *   it; a sale's payments and sales taxes go to its branch, a sale with lines at two or more by each branch's share of
  *   the sale, the centavo left over to its largest branch;
- * - expenses: none (OSPOS keeps no location with an expense).
+ * - expenses: none (no location is kept with an expense).
  *
  * Adding up, to the centavo (DECISIONS.md, "Graphical reports: the branches side by side"): every figure of the
- * branches is the accumulated figure. The engine rounds once per figure (OSPOS's ROUND(SUM(...))), so where the parts
+ * branches is the accumulated figure. The engine rounds once per figure (ROUND(SUM(...))), so where the parts
  * carry more decimals than they are shown with (a quantity with decimals; taxes kept to 4 decimals), each branch's
  * rounded figure can be a centavo off its share of the whole: that centavo goes to the largest branch (reconcile()).
  * A sale with lines at two branches counts at both, as the report of each branch counts it (COUNT(DISTINCT sale_id) per
@@ -47,7 +47,7 @@ final class Report_branches
     /** The figures every branch has, from the sales report's summary */
     public const MONEY = ['subtotal', 'cost', 'profit'];
 
-    /** The counts the engine writes at the quantity decimals, as OSPOS prints them (the sales of a day, a tax's sales) */
+    /** The counts the engine writes at the quantity decimals, as the reports print them (the sales of a day, a tax's sales) */
     public const COUNTS = ['sales', 'report_count'];
 
     /**

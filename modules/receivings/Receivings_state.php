@@ -3,8 +3,8 @@ use Radiance\Pos\Num;
 use Radiance\Pos\Receiving;
 
 /**
- * The receiving in progress between two requests (RadOSPOS kept recv_cart, recv_mode, recv_supplier, recv_comment,
- * recv_reference, recv_stock_source and recv_stock_destination in the session): saved as text for $_SESSION and read
+ * The receiving in progress between two requests (the cart, mode, supplier, comment, reference, stock source and
+ * stock destination): saved as text for $_SESSION and read
  * back with only the engine's Num allowed; anything else, or a damaged value, starts an empty receiving. The prices
  * in it come from the engine (the item, or an edit the controller allowed), never from the browser.
  */

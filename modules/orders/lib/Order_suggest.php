@@ -87,7 +87,7 @@ final class Order_suggest
 
     /**
      * Every stocked item of the location with something to order, its supplier, and the figures: the item's own
-     * supplier, else the one it was last received from (most items of an OSPOS shop have no supplier set; Radiance
+     * supplier, else the one it was last received from (most items of a shop have no supplier set; Radiance
      * Store's Ordering page also finds an item's suppliers in its receivings), else none. By supplier, then name.
      * @return list<array{item_id: int, name: string, item_number: string, supplier_id: int, cost_price: int, basis: array}>
      */

@@ -1,7 +1,6 @@
 <?php
 /*
- * The invoice, tax invoice, quote and work order pages (RadOSPOS views/sales/invoice.php, tax_invoice.php,
- * quote.php, work_order.php; css/invoice.css): Print, Send (the customer has an email and the shop sends mail), back
+ * The invoice, tax invoice, quote and work order pages: Print, Send (the customer has an email and the shop sends mail), back
  * to the register, Daily Sales (invoices) or Discard (a quote / work order just saved), then the printed page.
  */
 $r = $receipt;

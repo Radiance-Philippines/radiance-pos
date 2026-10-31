@@ -1,6 +1,6 @@
 <?php
 /*
- * The notices list's toolbar (RadOSPOS views/notices/manage.php #toolbar): Delete the ticked notices, after OSPOS's
+ * The notices list's toolbar (#toolbar): Delete the ticked notices, after a confirming
  * question (notices_confirm_delete)
  */
 ?>

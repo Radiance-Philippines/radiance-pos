@@ -4,13 +4,13 @@
  * #rpos-register after every action), the slide-over of modules/table for every dialog the register opens (Suspended,
  * Shortcuts, New Customer = the customers module's form, New Item = the items module's form), the cashier's CSS
  * (public/css/rpos-sales.css, versioned by rpos_asset) and behaviour (public/js/rpos-sales.js: suggestions, payment
- * type, shortcuts, the new customer / item going into the sale). The forms' floating labels (rpos-float.js, RadOSPOS's
- * radiance-float.js) and the customer form's tabs and discount code (rpos-people.js) as on the Customers page.
+ * type, shortcuts, the new customer / item going into the sale). The forms' floating labels (rpos-float.js)
+ * and the customer form's tabs and discount code (rpos-people.js) as on the Customers page.
  * The Tiles view (#188): its tiles and the sale's line cards (public/css/rpos-tiles.css), its panel's loading, tabs,
  * search and taps (public/js/rpos-tiles.js, after rpos-scan.js: a tap joins the scans' queue); inert in the List view.
  */
 ?>
-<?php // the pickers: bootstrap-select's own CSS, as RadOSPOS bundles it (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
+<?php // the pickers: bootstrap-select's own CSS (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 <?php // the Tiles view (#188): the tiles, and the sale's lines as cards in the sale's column ?>

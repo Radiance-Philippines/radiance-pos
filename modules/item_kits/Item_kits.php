@@ -5,8 +5,7 @@ require_once __DIR__ . '/Item_kit_rules.php';
 require_once __DIR__ . '/Item_kit_store.php';
 
 /**
- * Item Kits (RadOSPOS controllers/Item_kits.php, models/Item_kit.php, Item_kit_items.php, views/item_kits/*): the
- * list, the kit form, deleting. Everything needs the "item_kits" grant (Employee::has_module_grant); every write is a
+ * Item Kits: the list, the kit form, deleting. Everything needs the "item_kits" grant (Employee::has_module_grant); every write is a
  * POST (modules/guard checks its CSRF token) and one transaction. The register (modules/sales) reads kits through
  * core/Pos as it always has; this screen only writes the rows it reads.
  *
@@ -15,7 +14,7 @@ require_once __DIR__ . '/Item_kit_store.php';
  *   GET  item_kits/view/{id}               the kit form (no id: a new kit), into the slide-over dialog
  *   POST item_kits/save/{id}               save it
  *   POST item_kits/delete                  delete the ticked kits (ids[])
- *   GET  item_kits/suggest_items?item=     "Add Item" suggestions (items/suggest in OSPOS)
+ *   GET  item_kits/suggest_items?item=     "Add Item" suggestions
  *   GET  item_kits/suggest_kit_items?item_name=   "Kit Item" suggestions (items/suggest_kits)
  *
  * Not ported: Generate Barcodes (barcode sheets come later, as for items).
@@ -150,7 +149,7 @@ class Item_kits extends Trongate
 
     // ------------------------------------------------------------------ the list
 
-    /** The list (Item_kit::search, tabular_helper get_item_kits_manage_table_headers / get_item_kit_data_row) */
+    /** The list (the kits' search, headers and rows) */
     private function list(array $get): Table_list
     {
         $where = [];
@@ -172,7 +171,7 @@ class Item_kits extends Trongate
             'where' => $where,
             'params' => $params,
             'sortable' => ['item_kit_id' => 'item_kit_id', 'item_kit_number' => 'item_kit_number', 'name' => 'name', 'description' => 'description'],
-            'default_sort' => ['item_kit_id', 'asc'], // OSPOS sent no sort: the kits in id order
+            'default_sort' => ['item_kit_id', 'asc'], // no sort asked: the kits in id order
             'tiebreak' => 'item_kit_id',
         ]);
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
@@ -293,7 +292,7 @@ class Item_kits extends Trongate
         return new \Radiance\Pos\Display(new \Radiance\Pos\Shop($this->money_config()));
     }
 
-    /** Every request: the "item_kits" grant (Secure_Controller with module_id item_kits), and a POST for a write */
+    /** Every request: the "item_kits" grant (module_id item_kits), and a POST for a write */
     private function open(bool $write = false): void
     {
         foreach (['item_kits', 'items', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue'] as $file) {

@@ -1,9 +1,9 @@
 <?php
 /*
- * The Taxes page (RadOSPOS views/taxes/manage.php): the four tabs, each tab's content in the page (OSPOS loaded them
- * all at once and switched with Bootstrap's tabs; public/js/rpos-catalogue.js switches them here and keeps the open
+ * The Taxes page: the four tabs, each tab's content in the page (all loaded at once;
+ * public/js/rpos-catalogue.js switches them and keeps the open
  * one in the address's #fragment), and the slide-over dialog of the tax rate form. rpos-float.js puts the labels
- * into the fields as RadOSPOS's radiance-float.js does.
+ * into the fields.
  */
 ?>
 <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-taxes.css')) ?>">

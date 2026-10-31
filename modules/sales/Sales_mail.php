@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../config/lib/Crypt.php';
 
 /**
- * Sending a receipt or an invoice by email (RadOSPOS libraries/Email_lib.php: CodeIgniter's Email with the shop's
+ * Sending a receipt or an invoice by email (with the shop's
  * Settings > System > Email values): HTML mail from the shop's email address and name, by the shop's protocol:
  *   mail      PHP mail()
  *   sendmail  the shop's mailpath (-oi -t)
@@ -11,12 +11,11 @@ require_once __DIR__ . '/../config/lib/Crypt.php';
  * Offered only when the shop has email set up (configured()): a sender address, and the protocol has what it needs.
  * A capture transport (a callable) takes the place of sending: the tests use it, never real mail; a local shop's
  * .env RPOS_MAIL_CAPTURE=<folder> writes each message there as a .eml file instead of sending it.
- * No PDF: RadOSPOS attached the invoice as a PDF made with dompdf, which radiance-pos does not have; the invoice
- * is in the mail itself (HTML).
+ * No PDF attached: the invoice is in the mail itself (HTML).
  */
 final class Sales_mail
 {
-    /** OSPOS's own invoice email message, as every install has it (it speaks of a PDF attachment radiance-pos does not make) */
+    /** The stock invoice email message the shops started with (it speaks of a PDF attachment radiance-pos does not make) */
     public const DEFAULT_INVOICE_MESSAGE = 'Dear {CU}, In attachment the receipt for sale {ISEQ}';
 
     /** @var callable|null fn(array $message): bool */
@@ -201,7 +200,7 @@ final class Sales_mail
     }
 
     /**
-     * The invoice mail's text (Settings > invoice_email_message) with OSPOS's tokens for it: {ISEQ} the invoice
+     * The invoice mail's text (Settings > invoice_email_message) with its tokens: {ISEQ} the invoice
      * number, {CO} "POS n", {CU} the customer's name; other tokens are left out
      */
     public static function invoice_text(string $text, ?string $invoice_number, int $sale_id, string $customer): string
@@ -256,7 +255,7 @@ final class Sales_mail
         return trim(implode("\n", $lines));
     }
 
-    /** Whether the shop still has OSPOS's own invoice message (it speaks of an attachment radiance-pos does not send) */
+    /** Whether the shop still has the stock invoice message (it speaks of an attachment radiance-pos does not send) */
     public static function is_default_message(string $message): bool
     {
         return trim($message) === '' || trim($message) === self::DEFAULT_INVOICE_MESSAGE;

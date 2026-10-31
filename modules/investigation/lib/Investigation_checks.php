@@ -409,11 +409,11 @@ final class Investigation_checks
     }
 
     /**
-     * Voided and cancelled sales (a completed sale is voided with a reason since #97; OSPOS's deleted sales are
-     * cancelled ones): who rang it, who voided it, how long after, its amount, and the marks: voided by the one who rang
+     * Voided and cancelled sales (a completed sale is voided with a reason since #97; a sale deleted before that is
+     * marked cancelled): who rang it, who voided it, how long after, its amount, and the marks: voided by the one who rang
      * it; voided LATE_VOID_MINUTES or more after the sale; rung again cheaper by the same cashier within RERING_MINUTES
      * with at least half of the same items (owner, 2026-10-28, on JVM: any cheaper sale in ten minutes is every sale in a
-     * busy shop); no record of who voided it or when (OSPOS kept none: a sale it deleted is only marked cancelled).
+     * busy shop); no record of who voided it or when (a sale deleted before #97 is only marked cancelled).
      * @return array{rows: list<array>, total: int, by_person: array<int, int>}
      */
     public function voids(): array
@@ -616,7 +616,7 @@ final class Investigation_checks
 
     /**
      * Cash count shifts over or short (radiance-pos's counts, #110: what was counted against what the shift should
-     * hold; OSPOS's older cash-ups have no expected amount): each person's run of shorts, overs, and shifts counted to the
+     * hold; cash-ups from before #110 have no expected amount): each person's run of shorts, overs, and shifts counted to the
      * centavo every time; the shifts SHIFT_MIN or more off listed.
      * @return array{rows: list<array>, people: list<array>}
      */

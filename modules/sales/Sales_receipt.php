@@ -77,7 +77,7 @@ final class Sales_receipt
             $taxes[] = [
                 'label' => $tax['tax_rate']->float14()->text() . '% ' . $tax['tax_group'],
                 'amount' => $display->currency_tax($tax['sale_tax_amount']),
-                'vatable' => $display->currency(($page['prediscount_subtotal'] ?? Num::zero())->sub($tax['sale_tax_amount'])), // C-013, as RadOSPOS
+                'vatable' => $display->currency(($page['prediscount_subtotal'] ?? Num::zero())->sub($tax['sale_tax_amount'])), // C-013
             ];
         }
         $hsn = [];
@@ -244,7 +244,7 @@ final class Sales_receipt
             $title = Lang::line($kind === 'tax_invoice' ? 'sales_tax_invoice' : 'sales_' . $type);
             $number = (string) ($data[$type . '_number'] ?? '') ?: (string) $data['number'];
             $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
-            // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
+            // the shop's own message, unless it is still the stock one (it speaks of an attachment there is none of)
             $message = (string) AppConfig::get('invoice_email_message');
             $intro = Sales_mail::is_default_message($message)
                 ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])

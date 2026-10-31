@@ -4,8 +4,7 @@ require_once __DIR__ . '/lib/People_rules.php';
 require_once __DIR__ . '/lib/People_store.php';
 
 /**
- * What Customers, Suppliers and Employees share (RadOSPOS controllers/Persons.php over Secure_Controller.php, and
- * views/people/manage.php): the list page with its New / CSV Import buttons and its Delete / Email toolbar, the rows
+ * What Customers, Suppliers and Employees share: the list page with its New / CSV Import buttons and its Delete / Email toolbar, the rows
  * (HTMX), the CSV export, the person fields of the forms, and the plumbing every handler runs first: the module's
  * grant (Employee::has_module_grant), POST for a write (modules/guard has already checked its CSRF token).
  * Not a module of its own: there is no modules/people/People.php, so /people is a 404.
@@ -144,7 +143,7 @@ abstract class Persons extends Trongate
     // ------------------------------------------------------------------ plumbing
 
     /**
-     * Every request: the module's grant (Secure_Controller), a POST for a write. Loads the wording the screens use.
+     * Every request: the module's grant, a POST for a write. Loads the wording the screens use.
      */
     protected function open(bool $write = false): void
     {

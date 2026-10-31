@@ -1,10 +1,10 @@
 <?php
 /*
- * "Tablet (Short) - Lenovo M9" receipt (RadOSPOS views/sales/receipt_tablet_short.php, C-013): the shop centred in a
+ * "Tablet (Short) - Lenovo M9" receipt (C-013): the shop centred in a
  * table, the sale number and employee, one bold row per item then "price X qty total", the discount on its own row,
- * dashed rules, per tax group "VATable sales: <pre-discount subtotal - tax>" (as RadOSPOS works it out), the tax and
- * the subtotal, "TOTAL: (n Items)", each payment, CHANGE, the return policy in bold, the barcode. The words
- * RadOSPOS had in English follow the language (DECISIONS Q21).
+ * dashed rules, per tax group "VATable sales: <pre-discount subtotal - tax>", the tax and
+ * the subtotal, "TOTAL: (n Items)", each payment, CHANGE, the return policy in bold, the barcode. Its English
+ * words follow the language (DECISIONS Q21).
  */
 use Radiance\Pos\Line;
 

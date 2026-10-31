@@ -1,7 +1,7 @@
 <?php
 /*
- * The person fields (RadOSPOS views/people/form_basic_info.php), the same rows, ids and classes; public/js/rpos-float.js
- * floats the labels into the fields as radiance-float.js does there. $person: the stored or posted values; $errors:
+ * The person fields, their rows, ids and classes; public/js/rpos-float.js
+ * floats the labels into the fields. $person: the stored or posted values; $errors:
  * field => [key, args] (the field's row is marked .has-error, as jQuery validate's highlight).
  * Not ported: the Nominatim (OpenStreetMap) look-up of postcode / city / state / country.
  */
