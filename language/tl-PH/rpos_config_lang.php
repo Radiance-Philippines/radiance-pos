@@ -68,3 +68,10 @@ $lang["rpos_config_phone_invalid"] = "Ilagay ang numero sa Pilipinas, hal. 0917 
 // item attributes (#155): hidden unless Radiance support turns them on (Settings > General, support only)
 $lang["rpos_config_attributes_shown"] = "Mga attribute ng item";
 $lang["rpos_config_attributes_shown_tip"] = "Ipinapakita ang mga attribute ng item (ang screen ng Attributes, ang mga field sa form ng item, ang mga attribute column ng import) para sa shop na ito. Kapag naka-off: nakatago, at nananatili ang mga value na naka-save na sa mga item, lumang benta at report. Ang Radiance support lang ang nakakakita nito.";
+// the Sales register's view (#188; owner, 2026-10-31: "an owner / admin can set default view. a person can set its own view.")
+$lang["rpos_config_register_heading"] = "Kahera";
+$lang["rpos_config_register_help"] = "Kung paano ipapakita ng Kahera ang mga item sa mga nagbebenta. Pwedeng pumili ang bawat isa ng sariling itsura sa Profile nila (ang pangalan nila sa itaas); mas nauuna ang pinili nila.";
+$lang["rpos_config_register_view"] = "Itsura ng Kahera";
+$lang["rpos_config_register_list"] = "Listahan";
+$lang["rpos_config_register_tiles"] = "Mga tile";
+$lang["rpos_config_register_view_help"] = "Listahan: hanapin o i-scan ang bawat item; nasa table sa ilalim ng box ang mga linya nito, gaya ng dati. Mga tile: pindutin ang mga item, una ang Pinakamabenta, saka ang bawat kategorya; katabi nila ang benta, at gumagana pa rin ang paghahanap at pag-scan.";

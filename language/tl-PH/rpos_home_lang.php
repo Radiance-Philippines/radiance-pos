@@ -111,3 +111,11 @@ $lang["rpos_home_hide_title"] = "Itago ito ng 30 araw, sa iyo lang";
 $lang["rpos_home_hidden_training"] = "Itinago ng 30 araw. Nasa Opisina pa rin ang Libreng training.";
 $lang["rpos_home_hidden_refer"] = "Itinago ng 30 araw. Nasa profile mo (ang pangalan mo sa itaas) at sa Tulong pa rin ang Refer & earn.";
 $lang["rpos_home_hide_failed"] = "Hindi ito naitago. Subukan ulit.";
+// a person's own Sales register view, in their Profile (#188; owner: "the list / tiles is on the user profile")
+$lang["rpos_home_register_view"] = "Itsura ng Kahera";
+$lang["rpos_home_register_shop"] = "Default ng shop (%1)";
+$lang["rpos_home_register_list"] = "Listahan";
+$lang["rpos_home_register_tiles"] = "Mga tile";
+$lang["rpos_home_register_hint"] = "Para sa iyo lang. Mga tile: pindutin ang mga item. Listahan: hanapin o i-scan sila. Sa Mga setting itinatakda ang default ng shop.";
+$lang["rpos_home_register_saved"] = "Na-save. Itsura ng Kahera mo: %1.";
+$lang["rpos_home_register_failed"] = "Hindi na-save ang itsura mo. Subukan ulit.";

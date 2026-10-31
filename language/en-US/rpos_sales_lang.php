@@ -70,3 +70,36 @@ $lang["rpos_sales_receipt_special_note"] = "[%1] = with the %1 discount; the oth
 // no branch to sell from (#154): refused, with who to ask and where it is set
 $lang["rpos_sales_no_branch"] = "You have no branch to sell from yet, so the register can't open. Ask the owner to set your branch: Office > Employees > you > Permissions > the branch.";
 $lang["rpos_sales_no_branch_open"] = "Open Employees";
+
+// the Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): the items as tiles under "Find or scan"
+$lang["rpos_sales_tiles_label"] = "Items to tap";
+$lang["rpos_sales_tiles_categories"] = "Categories";
+$lang["rpos_sales_tiles_best"] = "Best sellers";
+$lang["rpos_sales_tiles_best_note"] = "Sold most at this branch in the last %1 days.";
+$lang["rpos_sales_tiles_all"] = "All items";
+$lang["rpos_sales_tiles_kits"] = "Kits";
+$lang["rpos_sales_tiles_add"] = "Add %1";
+$lang["rpos_sales_tiles_in_stock"] = "%1 in stock";
+$lang["rpos_sales_tiles_out"] = "Out of stock";
+$lang["rpos_sales_tiles_kit_one"] = "Kit · 1 item";
+$lang["rpos_sales_tiles_kit_parts"] = "Kit · %1 items";
+$lang["rpos_sales_tiles_more"] = "Show more (%1 left)";
+$lang["rpos_sales_tiles_found"] = "%1 found for “%2”";
+$lang["rpos_sales_tiles_clear"] = "Clear search";
+$lang["rpos_sales_tiles_no_match_title"] = "Nothing matches “%1”";
+$lang["rpos_sales_tiles_no_match"] = "Check the spelling, or type fewer letters. Typing a barcode or a receipt number? Press Enter to add it.";
+$lang["rpos_sales_tiles_empty_tab_title"] = "No items here yet";
+$lang["rpos_sales_tiles_empty_tab"] = "Pick another category, or type the item's name above.";
+$lang["rpos_sales_tiles_none_title"] = "No items yet";
+$lang["rpos_sales_tiles_none"] = "Add the shop's items and they show here as tiles to tap.";
+$lang["rpos_sales_tiles_none_ask"] = "Ask the owner or a manager to add the shop's items in Items. Until then, a scanned barcode still works.";
+$lang["rpos_sales_tiles_add_item"] = "Add an item";
+$lang["rpos_sales_tiles_error_title"] = "The items didn't load";
+$lang["rpos_sales_tiles_error"] = "Something went wrong on the way. Try again; you can still scan or type an item above.";
+$lang["rpos_sales_tiles_offline_title"] = "You're offline";
+$lang["rpos_sales_tiles_offline"] = "The tiles come back once the internet does. Check the Wi-Fi or data, then try again.";
+$lang["rpos_sales_tiles_session_title"] = "You were signed out";
+$lang["rpos_sales_tiles_session"] = "Your sign-in ended. Sign in again to keep selling.";
+$lang["rpos_sales_tiles_retry"] = "Try again";
+$lang["rpos_sales_tiles_signin"] = "Sign in again";
+$lang["rpos_sales_tiles_ticket"] = "Items in this sale";

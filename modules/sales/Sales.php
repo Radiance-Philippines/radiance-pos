@@ -8,6 +8,7 @@ require_once __DIR__ . '/Sales_edit.php';
 require_once __DIR__ . '/Sales_print.php';
 require_once __DIR__ . '/Sales_mail.php';
 require_once __DIR__ . '/Sales_receipt.php';
+require_once __DIR__ . '/Sales_tiles.php';
 require_once __DIR__ . '/../reports/bir/Bir_device.php';
 require_once __DIR__ . '/../reports/bir/Bir_shop.php';
 // the opening cash before selling (#94): the cashier's own cash count, opened from the register
@@ -28,6 +29,7 @@ use Radiance\Pos\RegisterState;
 use Radiance\Pos\SaveRows;
 use Radiance\Pos\Schema;
 use Radiance\Pos\SqliteStore;
+use Radiance\RegisterView;
 
 /**
  * The cashier (Kahera; RadOSPOS controllers/Sales.php + views/sales/register.php): the money engine (core/Pos
@@ -36,6 +38,9 @@ use Radiance\Pos\SqliteStore;
  *   GET  sales                         the register
  *   POST sales/<action>                every register action, sent by HTMX; answers the register again (partial)
  *   GET  sales/item_search?item=       item / kit / receipt suggestions (typed, 300 ms debounce)
+ *   GET  sales/tiles?tab=&q=&page=     the Tiles view's items at the register's branch (#188, Sales_tiles); a tile's tap
+ *                                      posts sales/add with the value the search would pick (public/js/rpos-tiles.js)
+ *   GET  sales/tile_pic/<item id>      a tile's picture (the item's own, made tile-sized once)
  *   GET  sales/customer_search?customer=
  *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
  *   GET  sales/receipt/<id>            the receipt (just completed: the printer animation; later: a reprint)
@@ -63,6 +68,9 @@ use Radiance\Pos\SqliteStore;
  * price is used only with the items module and the sales_change_price grant, as RadOSPOS shows the price field
  * only then. A completed sale, a suspend, a cancel and their document numbers are written in one transaction
  * (BEGIN IMMEDIATE), so two cashiers never take the same number.
+ *
+ * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
+ * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
  *
  * A device set as one of the shop's BIR machines (#86, Settings > Tax > Machines: Bir_device) gives each completed sale
  * that machine's next invoice number in the same transaction (Bir_counter); the register shows the machine's name. On
@@ -358,6 +366,100 @@ class Sales extends Trongate
             $suggestions = array_merge($suggestions, $this->item_suggestions($term), $this->kit_suggestions($term));
         }
         $this->partial('suggestions', ['suggestions' => array_slice($suggestions, 0, 25), 'target' => 'item', 'term' => $term]);
+    }
+
+    /**
+     * The Tiles view's items (#188): a tab of tiles (best: Best sellers, all, kits, cat:<category>) or what the text
+     * typed in "Find or scan" finds (q), at the register's own branch, PAGE at a time (page). Page 1 answers the whole
+     * panel (the tabs, the tiles, Show more); a later page only its tiles and the next Show more. Read only: the sale
+     * is not touched, the session is let go as soon as the best sellers are kept (a picture asked meanwhile waits on
+     * nothing).
+     */
+    public function tiles(): void
+    {
+        $this->open(false);
+        $tiles = new Sales_tiles($this->db, $this->register->location);
+        $best = $this->best_sellers($tiles);
+        session_write_close();
+        $q = mb_substr(trim($this->get('q')), 0, 100);
+        $page = max(1, min(100000, (int) $this->get('page')));
+        $categories = $tiles->categories();
+        $has_kits = $tiles->has_kits();
+        [$tab, $category] = Sales_tiles::tab($this->get('tab'), $categories, $best['ids'] !== [], $has_kits);
+        $result = $tiles->page($tab, $category, $q, $page, $best['ids']);
+        $dir = $this->picture_dir();
+        $display = $this->register->display();
+        foreach ($result['tiles'] as &$tile) {
+            $file = $tile['pic'] !== '' ? Sales_tiles::picture($dir, $tile['pic']) : null;
+            $tile['pic_url'] = $file !== null ? rpos_url('sales/tile_pic/' . $tile['item_id']) . '?v=' . substr(md5($file . '|' . (int) @filemtime($dir . '/' . $file)), 0, 10) : '';
+            $tile['price_text'] = $tile['price'] !== null ? $display->currency(Schema::num('items', 'unit_price', $tile['price'])) : '';
+            $tile['stock_num'] = $tile['stock'] !== null ? Schema::num('item_quantities', 'quantity', $tile['stock']) : null;
+            $tile['stock_text'] = $tile['stock_num'] !== null ? $display->quantity($tile['stock_num']) : '';
+        }
+        unset($tile);
+        header('Cache-Control: no-store');
+        $this->partial('tiles', [
+            'page_only' => $page > 1,
+            'page' => $page,
+            'result' => $result,
+            'tab' => $tab,
+            'category' => $category,
+            'q' => $q,
+            'categories' => $categories,
+            'has_best' => $best['ids'] !== [],
+            'best_days' => $best['days'],
+            'has_kits' => $has_kits,
+            'has_items' => $page > 1 || $result['total'] > 0 || $tiles->has_items(),
+            'can_new_item' => Grants::has_module($this->db, $this->person_id, 'items'),
+            'location' => $this->register->location,
+        ]);
+    }
+
+    /** GET sales/tile_pic/<item id> (#188): the item's picture, tile-sized (Sales_tiles::tile_file); 404 without one */
+    public function tile_pic(): void
+    {
+        $this->open(false);
+        session_write_close();
+        $id = $this->url_id();
+        $stored = $id !== null ? $this->db->value('SELECT pic_filename FROM {items} WHERE item_id = :id AND deleted = 0', ['id' => $id]) : null;
+        $dir = $this->picture_dir();
+        $file = is_string($stored) && $stored !== '' ? Sales_tiles::picture($dir, $stored) : null;
+        if ($file === null) {
+            http_response_code(404);
+
+            return;
+        }
+        $path = Sales_tiles::tile_file($dir, $file);
+        $info = @getimagesize($path);
+        header('Content-Type: ' . (is_array($info) ? $info['mime'] : 'application/octet-stream'));
+        header('Cache-Control: private, max-age=86400');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
+    }
+
+    /**
+     * The branch's best sellers (Sales_tiles::best), worked out once every 10 minutes per branch for this person (kept
+     * in the session): the tabs and every redraw of the tiles ask for them
+     * @return array{ids: list<int>, days: int}
+     */
+    private function best_sellers(Sales_tiles $tiles): array
+    {
+        $key = 'rpos_tiles_best';
+        $location = $this->register->location;
+        $kept = $_SESSION[$key][$location] ?? null;
+        if (is_array($kept) && (int) ($kept['at'] ?? 0) > time() - 600 && is_array($kept['ids'] ?? null)) {
+            return ['ids' => array_map('intval', $kept['ids']), 'days' => (int) ($kept['days'] ?? 0)];
+        }
+        $best = $tiles->best(new DateTimeImmutable('now'));
+        $_SESSION[$key] = [$location => ['at' => time(), 'ids' => $best['ids'], 'days' => $best['days']]];
+
+        return $best;
+    }
+
+    /** The shop's item pictures (Items::picture_dir) */
+    private function picture_dir(): string
+    {
+        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : APPPATH . 'storage') . '/uploads/item_pics';
     }
 
     /** Customers::suggest (first / last / full name, email, phone, company; not deleted; by last name) */
@@ -1432,6 +1534,8 @@ class Sales extends Trongate
             // "Sell, warn everyone"), with the way to Settings for whoever may set it (the config grant)
             'machine_notice' => $this->machine === null && (new Bir_machines($this->db))->count() > 0,
             'machine_can_set' => Grants::has($this->db, $this->person_id, 'config'),
+            // List or Tiles (#188): the person's own choice, else the shop's default
+            'view' => RegisterView::of($this->db, $this->person_id),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {

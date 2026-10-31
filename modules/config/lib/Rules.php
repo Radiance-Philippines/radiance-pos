@@ -107,6 +107,8 @@ final class Rules
         $r->flag('multi_pack_enabled');
         $r->flag('include_hsn');
         $category = $r->flag('category_dropdown');
+        // the Sales register's view for everyone who has not picked their own in their Profile (#188, core/RegisterView)
+        $r->choice(\Radiance\RegisterView::SHOP_KEY, array_flip(\Radiance\RegisterView::VIEWS), 'rpos_config_register_view');
         $office = Batch::flag_value($post, 'show_office_group');
         $result = $r->result();
         // Cash count (#94): the opening cash before selling, checked as the new-shop setup wizard checks it
