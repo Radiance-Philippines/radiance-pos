@@ -295,7 +295,7 @@ final class ReportsPageTest extends TestCase
         $this->assertMatchesRegularExpression('#<tr data-index="0" data-uniqueid="3" data-has-detail-view="true">#', $html, 'newest sale first');
         $this->assertStringContainsString('<td data-sort="1">1 [Annex]</td>', $html, 'two locations: the line\'s location after its quantity');
         $this->assertStringContainsString('href="http://shop.test/demo/sales/edit/3" class="modal-dlg print_hide" title="Save" data-rpos-dialog', $html);
-        $this->assertStringContainsString('data-btn-submit="Submit" data-btn-delete="Delete"', $html);
+        $this->assertStringContainsString('data-btn-submit="Save" data-btn-delete="Delete"', $html);
         $this->assertStringContainsString('<input type="checkbox" data-field="comment" data-rpos-local="1"', $html);
         $this->assertStringContainsString('all[list][f] = false', $html, 'Comments hidden until the person shows them');
         $this->assertStringContainsString('rpos-sales-manage.js', $html, 'the Update dialog\'s own script');
