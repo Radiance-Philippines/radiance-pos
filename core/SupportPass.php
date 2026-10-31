@@ -32,6 +32,23 @@ final class SupportPass
     /** the longest pass read */
     public const MAX_LENGTH = 2048;
 
+    /**
+     * libsodium's functions, from the PHP extension or, when the host's PHP doesn't load it, from the pure-PHP
+     * paragonie/sodium_compat in core/lib (VENDOR.md). Hostinger's PHP 8.5 dropped the extension on 2026-10-30 and every
+     * pass was refused as not_configured (#178); this way a host setting can't switch Radiance support off again.
+     */
+    public static function sodium(): void
+    {
+        static $noted = false;
+        if (!function_exists('sodium_crypto_sign_verify_detached')) {
+            if (!$noted) {
+                $noted = true;
+                error_log('radiance-pos: this PHP has no sodium extension; Radiance support passes are checked with sodium_compat (core/lib)');
+            }
+            require_once __DIR__ . '/lib/sodium_compat/autoload.php';
+        }
+    }
+
     /** The public key of config/support_sso.php (base64 of 32 bytes); '' when it is not set */
     public static function public_key(): string
     {
@@ -62,15 +79,19 @@ final class SupportPass
 
     /**
      * Check a pass for $shop at $now: ['ok' => true, 'claims' => [email, name, iat, exp, nonce]] or ['ok' => false,
-     * 'reason' => ...] (not_configured, malformed, bad_signature, wrong_version, wrong_shop, bad_claims, too_long,
+     * 'reason' => ...] (no_sodium: neither the extension nor sodium_compat; not_configured, malformed, bad_signature, wrong_version, wrong_shop, bad_claims, too_long,
      * not_yet, expired). The nonce is not recorded here (remember_nonce()).
      * @return array{ok: true, claims: array{email: string, name: string, iat: int, exp: int, nonce: string}}|array{ok: false, reason: string}
      */
     public static function verify(mixed $pass, string $public_key, string $shop, int $now): array
     {
         $no = static fn (string $reason): array => ['ok' => false, 'reason' => $reason];
+        self::sodium();
+        if (!function_exists('sodium_crypto_sign_verify_detached')) {
+            return $no('no_sodium');
+        }
         $key = base64_decode($public_key, true);
-        if (!function_exists('sodium_crypto_sign_verify_detached') || $key === false || strlen($key) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+        if ($key === false || strlen($key) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
             return $no('not_configured');
         }
         if (!is_string($pass) || $pass === '' || strlen($pass) > self::MAX_LENGTH || substr_count($pass, '.') !== 1) {
@@ -125,6 +146,7 @@ final class SupportPass
         $payload = json_encode(['v' => self::VERSION, 'aud' => self::AUDIENCE, 'shop' => $shop, 'email' => $email, 'name' => $name,
             'iat' => $now, 'exp' => $now + $lifetime, 'nonce' => $nonce ?? bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
         $body = self::b64url_encode($payload);
+        self::sodium();
 
         return $body . '.' . self::b64url_encode(sodium_crypto_sign_detached(self::CONTEXT . $body, (string) base64_decode($secret_key, true)));
     }

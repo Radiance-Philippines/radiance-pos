@@ -118,6 +118,43 @@ final class SupportSsoTest extends TestCase
         $this->assertSame('ok', self::reason(self::pass(), self::NOW + 60 + SupportPass::SKEW));
     }
 
+    /**
+     * #178: Hostinger's PHP 8.5 stopped loading the sodium extension and every pass was refused as not_configured. The
+     * same PHP without it (php -n, then every extension module this one loads except sodium) still checks passes, with the
+     * pure-PHP sodium_compat in core/lib.
+     */
+    public function test_a_pass_is_checked_without_the_sodium_extension(): void
+    {
+        $modules = '';
+        foreach (get_loaded_extensions() as $ext) {
+            if (strtolower($ext) !== 'sodium' && is_file(ini_get('extension_dir') . '/' . strtolower($ext) . '.so')) {
+                $modules .= ' -d extension=' . escapeshellarg(strtolower($ext));
+            }
+        }
+        $check = static function (string $pass, string $public) use ($modules): array {
+            $code = 'if (extension_loaded("sodium")) { echo "{\"skip\":true}"; exit; }'
+                . 'require ' . var_export(dirname(__DIR__) . '/core/SupportPass.php', true) . ';'
+                . 'echo json_encode(Radiance\SupportPass::verify(' . var_export($pass, true) . ', ' . var_export($public, true)
+                . ', "lr", ' . (self::NOW + 5) . '));';
+            exec(escapeshellarg(PHP_BINARY) . ' -n' . $modules . ' -d error_reporting=-1 -d display_errors=stderr -r ' . escapeshellarg($code) . ' 2>&1', $lines, $exit);
+
+            return json_decode((string) end($lines), true) ?? ['out' => implode("\n", $lines), 'exit' => $exit];
+        };
+        $good = $check(self::pass(['nonce' => str_repeat('cd', 16)]), self::keys()[1]);
+        if (($good['skip'] ?? false) === true) {
+            $this->markTestSkipped('this PHP has sodium built in, so php -n still loads it');
+        }
+        $this->assertTrue($good['ok'] ?? false, json_encode($good));
+        $this->assertSame(str_repeat('cd', 16), $good['claims']['nonce']);
+        // and the signature still counts: another key's pass, a changed payload
+        $other = sodium_crypto_sign_keypair();
+        $this->assertSame('bad_signature', $check(self::pass([], base64_encode(sodium_crypto_sign_secretkey($other))), self::keys()[1])['reason'] ?? null);
+        [$body, $sig] = explode('.', self::pass());
+        $this->assertSame('bad_signature', $check(SupportPass::b64url_encode('{"v":1,"shop":"lr"}') . '.' . $sig, self::keys()[1])['reason'] ?? null);
+        // a missing key is still not_configured
+        $this->assertSame('not_configured', $check(self::pass(), '')['reason'] ?? null);
+    }
+
     public function test_a_pass_for_another_shop_expired_or_badly_signed_is_refused(): void
     {
         $this->assertSame('wrong_shop', self::reason(self::pass(), self::NOW, 'pgt'));

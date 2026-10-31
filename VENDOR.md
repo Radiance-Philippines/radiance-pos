@@ -120,3 +120,16 @@
 - qrcode-generator **2.0.4** (MIT, © 2009 Kazuhiko Arase; npm `dist/qrcode.js`, sha512 checked against the registry's
   integrity, sha256 `79ec86f82856005b…`): byte for byte, plain ES5 (the Windows 7 cashier PCs). public/js/rpos-refer.js
   draws the Refer & earn link's QR with it, its corners softened. Licence text in public/license.
+
+## sodium_compat — core/lib/sodium_compat (#178)
+- paragonie/sodium_compat **2.5.2** (ISC, © Paragon Initiative Enterprises; https://github.com/paragonie/sodium_compat,
+  tag `v2.5.2` = commit `5cbae9d0ad987e01…`, tarball sha256 `2baa8f2d91acc1bc…`): `autoload.php`, `lib/`, `src/` and
+  `LICENSE` exactly as tagged (all 49 files checked against the tag's git blobs). Pure PHP libsodium.
+- Loaded ONLY when the PHP running a shop has no sodium extension (`Radiance\SupportPass::sodium()`), so Radiance
+  support's pass (Ed25519) is still checked. Hostinger's PHP 8.5 dropped the extension on 2026-10-30 and every pass was
+  refused as `not_configured`; a host setting can no longer switch support sign-in off. When it runs, the error log says
+  so once per request ("this PHP has no sodium extension …"); `no_sodium` is the refusal if neither is there.
+  Licence text in public/license.
+- Upgrading: fetch the new tag on the ribs02 build server, check every file against the tag's git blobs, replace the
+  folder, update this entry and public/license/sodium_compat.version, run tests/SupportSsoTest.php (its no-extension test
+  runs `php -n`).
