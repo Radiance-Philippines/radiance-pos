@@ -186,6 +186,9 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertStringNotContainsString('cashups/view/1', $list);
         $this->assertStringContainsString('cashups/view/3', $list);
         $this->assertStringContainsString('only the owner or an admin can correct it', $list);
+        // the open one has no closing yet (#176): a dash, not its opening's time and person as "closed"
+        preg_match('#<tr\b(?:(?!</tr>).)*cashups/view/3(?:(?!</tr>).)*</tr>#s', $list, $row);
+        $this->assertSame(3, substr_count($row[0] ?? '', '&mdash;'), 'closed date, closed by, closing cash');
 
         [$status, $headers] = self::request($kim, 'GET', 'cashups/view/1', [], true);
         $this->assertSame(403, $status);

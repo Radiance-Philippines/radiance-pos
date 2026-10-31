@@ -49,6 +49,7 @@ final class Tutorials
         'customers-import' => ['customers', ['customers'], 'customers'],
         'bir-z' => ['reports', ['reports'], 'owner'],
         'reports' => ['reports', ['reports'], 'owner'],
+        'cash-check' => ['reports', ['cashups', 'reports'], 'owner'],
         'heatmap' => ['reports', ['reports'], 'owner'],
         'bir-books' => ['reports', ['reports'], 'owner'],
         'remittance' => ['', ['home'], 'owner'],

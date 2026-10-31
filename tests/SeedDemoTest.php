@@ -82,6 +82,9 @@ final class SeedDemoTest extends TestCase
             $shifts = $db->query("SELECT location_id, COUNT(*), SUM(closed_at <> ''), SUM(gcash_counted IS NOT NULL) FROM rpos_cash_shifts GROUP BY location_id ORDER BY location_id")->fetchAll(PDO::FETCH_NUM);
             $this->assertSame([[1, 3, 2, 2], [2, 3, 2, 2]], array_map(static fn (array $r): array => array_map('intval', $r), $shifts));
             $this->assertSame(2, (int) $db->query('SELECT COUNT(*) FROM rpos_z_readings')->fetchColumn(), "each machine's Z of the first day");
+            // the catalogue's items as a pharmacy keeps them: no serial number, no other description (#176: the item
+            // form's unticked checkboxes were sent, and every item came out serialized, no +/- at the register)
+            $this->assertSame([0, 0], array_map('intval', $db->query('SELECT SUM(is_serialized), SUM(allow_alt_description) FROM items')->fetch(PDO::FETCH_NUM)));
             $this->assertSame(9, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedules')->fetchColumn(), 'the recurring expenses set up (#167)');
             $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedule_done')->fetchColumn(), "Lacson's rent recorded the day after; Mandalagan's still due");
 

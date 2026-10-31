@@ -549,7 +549,9 @@ function rpos_demo_item_post(string $key, array $item, int $tax_category, ?strin
     return [
         'name' => $name, 'category' => $category, 'item_number' => rpos_demo_barcode($n), 'cost_price' => $cost ?? $cost_price, 'unit_price' => $price ?? $unit_price,
         'receiving_quantity' => '1', 'reorder_level' => (string) rpos_demo_reorder_level($key), 'supplier_id' => '', 'tax_category_id' => (string) $tax_category,
-        'description' => '', 'allow_alt_description' => '0', 'is_serialized' => '0',
+        // allow_alt_description and is_serialized are checkboxes: left out = unticked (the form takes any value sent,
+        // "0" too, as ticked: every item came out serialized, no +/- at the register, #176)
+        'description' => '',
     ];
 }
 
