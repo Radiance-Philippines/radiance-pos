@@ -110,7 +110,8 @@ final class EmployeesRulesTest extends TestCase
         $mine = Employee_rules::tree(self::MODULES, $permissions, [], $editor, false, static fn (string $p): ?string => $p);
         $post = ['grants' => ['home', 'reports', 'reports_sales', \Radiance\Grants::SHOP_SALES], 'menu_group' => ['home' => 'both', 'reports' => 'home']];
         $modules_of = array_column($permissions, 'module_id', 'permission_id');
-        $this->assertSame(['home' => 'both', 'reports' => 'home', 'reports_sales' => '--', 'reports_sales_all' => '--'], Employee_rules::parse_grants($post, $mine, [], $modules_of)['grants']);
+        // the menu groups are MENU_MAP's (#177), not the posted ones
+        $this->assertSame(['home' => 'both', 'reports' => 'office', 'reports_sales' => '--', 'reports_sales_all' => '--'], Employee_rules::parse_grants($post, $mine, [], $modules_of)['grants']);
         unset($editor[\Radiance\Grants::SHOP_SALES]);
         $theirs = Employee_rules::tree(self::MODULES, $permissions, [], $editor, false, static fn (string $p): ?string => $p);
         $this->assertSame(['rpos_people_grant_not_held', []], Employee_rules::parse_grants($post, $theirs, [], $modules_of)['errors']['grants']);
@@ -124,8 +125,9 @@ final class EmployeesRulesTest extends TestCase
         $post = ['grants' => ['home', 'sales', 'sales_stock', 'sales_delete', 'items', 'items_main branch', 'config'], 'menu_group' => ['home' => 'both', 'sales' => 'office', 'items' => 'evil', 'config' => 'home']];
         $parsed = Employee_rules::parse_grants($post, $tree, $target, self::modules_of());
         $this->assertSame([], $parsed['errors']);
-        // a location with a space keeps its grant; an unknown menu group is home; the unlisted sales_hidden stays with sales
-        $this->assertSame(['home' => 'both', 'items' => 'home', 'items_main branch' => '--', 'sales' => 'office', 'sales_delete' => '--', 'sales_stock' => '--', 'config' => 'home', 'sales_hidden' => '--'], $parsed['grants']);
+        // a location with a space keeps its grant; the menu groups are MENU_MAP's whatever is posted (#177); the unlisted
+        // sales_hidden stays with sales
+        $this->assertSame(['home' => 'both', 'items' => 'home', 'items_main branch' => '--', 'sales' => 'home', 'sales_delete' => '--', 'sales_stock' => '--', 'config' => 'office', 'sales_hidden' => '--'], $parsed['grants']);
     }
 
     public function testNeverGiveWhatYouDoNotHold(): void
@@ -145,15 +147,163 @@ final class EmployeesRulesTest extends TestCase
     public function testAModuleNeedsOneOfItsSubPermissions(): void
     {
         $tree = self::tree([], [], true);
-        $this->assertSame(['employees_subpermission_required', []], Employee_rules::parse_grants(['grants' => []], $tree, [], self::modules_of())['errors']['grants']);
+        // nothing ticked: Home by itself (#177, AUTOMATIC)
+        $this->assertSame(['grants' => ['home' => 'both'], 'errors' => []], Employee_rules::parse_grants(['grants' => []], $tree, [], self::modules_of()));
         $this->assertSame(['employees_subpermission_required', []], Employee_rules::parse_grants(['grants' => ['home', 'sales']], $tree, [], self::modules_of())['errors']['grants']);
         $this->assertSame([], Employee_rules::parse_grants(['grants' => ['home', 'sales', 'sales_stock']], $tree, [], self::modules_of())['errors']);
         // a sub-permission without its module is not given
         $parsed = Employee_rules::parse_grants(['grants' => ['home', 'sales_stock']], $tree, [], self::modules_of());
-        $this->assertSame(['home' => 'home'], $parsed['grants']);
+        $this->assertSame(['home' => 'both'], $parsed['grants']);
         // and an unticked module takes its unlisted sub-permissions with it
         $parsed = Employee_rules::parse_grants(['grants' => ['home']], $tree, ['home' => 'both', 'sales' => 'home', 'sales_hidden' => '--'], self::modules_of());
-        $this->assertSame(['home' => 'home'], $parsed['grants']);
+        $this->assertSame(['home' => 'both'], $parsed['grants']);
+    }
+
+    // ------------------------------------------------------------------ the Permissions tab (#177)
+
+    /** A shop as the demo: two branches (Lacson = the first, its permissions *_stock; Mandalagan), the usual modules */
+    private const SHOP_MODULES = ['home', 'customers', 'items', 'item_kits', 'suppliers', 'reports', 'receivings', 'sales', 'employees', 'giftcards', 'notices', 'taxes', 'expenses', 'expenses_categories', 'cashups', 'config', 'office', 'mystery'];
+    private const SHOP_SUBS = [
+        'items' => ['items_stock' => 1, 'items_Mandalagan' => 2],
+        'receivings' => ['receivings_change_price' => null, 'receivings_stock' => 1, 'receivings_Mandalagan' => 2],
+        'sales' => ['sales_change_price' => null, 'sales_delete' => null, 'sales_stock' => 1, 'sales_Mandalagan' => 2],
+        'reports' => ['reports_inventory' => null, 'reports_items' => null, 'reports_receivings' => null, 'reports_sales' => null, 'reports_sales_all' => null, 'reports_suppliers' => null],
+        'mystery' => ['mystery_extra' => null],
+    ];
+
+    /** @return array{0: list<array>, 1: array<string, string>} the tree for $target as the owner (who holds everything) edits it, and every permission's module */
+    private static function shop(array $target, array $editor = [], bool $super = true): array
+    {
+        $modules = array_map(static fn (string $m): array => ['module_id' => $m], self::SHOP_MODULES);
+        $permissions = [];
+        $locations = [];
+        foreach (self::SHOP_MODULES as $m) {
+            $permissions[] = ['permission_id' => $m, 'module_id' => $m];
+            foreach (self::SHOP_SUBS[$m] ?? [] as $id => $location) {
+                $permissions[] = ['permission_id' => $id, 'module_id' => $m];
+                if ($location !== null) {
+                    $locations[$id] = $location;
+                }
+            }
+        }
+        $names = ['items_stock' => 'Lacson', 'items_Mandalagan' => 'Mandalagan', 'receivings_stock' => 'Lacson', 'receivings_Mandalagan' => 'Mandalagan', 'sales_stock' => 'Lacson', 'sales_Mandalagan' => 'Mandalagan'];
+        $tree = Employee_rules::tree($modules, $permissions, $target, $editor, $super, static fn (string $p): string => $names[$p] ?? strtoupper($p), null, $locations);
+
+        return [$tree, array_column($permissions, 'module_id', 'permission_id')];
+    }
+
+    private const BRANCHES = [1 => 'Lacson', 2 => 'Mandalagan'];
+
+    public function testTheMenuGroupIsTheMapsAndHomeAndOfficeGoByThemselves(): void
+    {
+        [$tree, $of] = self::shop([]);
+        $post = ['branches_mode' => 'all', 'branches' => ['1'], 'grants' => ['sales', 'config'], 'menu_group' => ['sales' => 'office', 'config' => 'home']];
+        $parsed = Employee_rules::parse_grants($post, $tree, [], $of);
+        $this->assertSame([], $parsed['errors']);
+        $this->assertSame(['home' => 'both', 'sales' => 'home', 'sales_stock' => '--', 'config' => 'office', 'office' => 'home'], $parsed['grants']);
+        // no module in Office: no Office, even one the person had
+        [$had, $of] = self::shop(['home' => 'both', 'office' => 'home']);
+        $parsed = Employee_rules::parse_grants(['branches_mode' => 'all', 'branches' => ['1'], 'grants' => ['sales', 'office']], $had, ['home' => 'both', 'office' => 'home'], $of);
+        $this->assertArrayNotHasKey('office', $parsed['grants']);
+        foreach (Employee_rules::MENU_MAP as $module => $group) {
+            $this->assertArrayHasKey($group, Employee_rules::MENU_GROUPS, $module);
+        }
+    }
+
+    public function testTheBranchPickedOnceGoesToEveryPartThatIsOn(): void
+    {
+        [$tree, $of] = self::shop([]);
+        // a part's own boxes are not read then: sales_stock posted, Mandalagan picked
+        $post = ['branches_mode' => 'all', 'branches' => ['2', 'x', '99'], 'grants' => ['sales', 'sales_stock', 'items', 'cashups']];
+        $parsed = Employee_rules::parse_grants($post, $tree, [], $of);
+        $this->assertSame([], $parsed['errors']);
+        $this->assertSame(['home' => 'both', 'items' => 'home', 'items_Mandalagan' => '--', 'sales' => 'home', 'sales_Mandalagan' => '--', 'cashups' => 'home'], $parsed['grants']);
+        // both branches
+        $both = Employee_rules::parse_grants(['branches' => ['1', '2']] + $post, $tree, [], $of)['grants'];
+        $this->assertSame(['items_Mandalagan', 'items_stock', 'sales_Mandalagan', 'sales_stock'], array_values(array_filter(array_keys($both), static fn (string $p): bool => str_contains($p, '_') && !str_starts_with($p, 'cash'))));
+        // a part with branches needs one
+        $none = Employee_rules::parse_grants(['branches_mode' => 'all', 'grants' => ['sales']], $tree, [], $of);
+        $this->assertSame(['rpos_people_perm_branch_required', ['rpos_people_perm_sales']], $none['errors']['grants']);
+        // Reports needs a report
+        $this->assertSame(['rpos_people_perm_reports_required', []], Employee_rules::parse_grants(['branches_mode' => 'all', 'grants' => ['reports']], $tree, [], $of)['errors']['grants']);
+    }
+
+    public function testBranchesThatDifferPerPartAreKeptAsTheyAre(): void
+    {
+        // sells at Lacson, counts stock at both
+        $target = ['home' => 'both', 'sales' => 'home', 'sales_stock' => '--', 'items' => 'home', 'items_stock' => '--', 'items_Mandalagan' => '--'];
+        [$tree, $of] = self::shop($target);
+        $layout = Employee_rules::layout($tree, self::BRANCHES);
+        $this->assertTrue($layout['mixed']);
+        $this->assertSame([true, true], array_column($layout['branches'], 'checked'), 'the chips: every branch any part has');
+        $parts = array_column($layout['parts'], null, 'module_id');
+        $this->assertSame([true, false], array_column($parts['sales']['subs'], 'checked'));
+        $this->assertSame(['Lacson', 'Mandalagan'], array_column($parts['items']['subs'], 'label'), 'a branch by its name, never "Stock"');
+        // posted back as drawn (branches_mode=parts): the same grants
+        $post = ['branches_mode' => 'parts', 'branches' => ['1', '2'], 'grants' => ['sales', 'sales_stock', 'items', 'items_stock', 'items_Mandalagan']];
+        $kept = Employee_rules::parse_grants($post, $tree, $target, $of)['grants'];
+        ksort($kept);
+        ksort($target);
+        $this->assertSame($target, $kept);
+        // the same branches everywhere: not mixed, the chips are theirs
+        [$tree] = self::shop(['home' => 'both', 'sales' => 'home', 'sales_Mandalagan' => '--', 'items' => 'home', 'items_Mandalagan' => '--']);
+        $layout = Employee_rules::layout($tree, self::BRANCHES);
+        $this->assertFalse($layout['mixed']);
+        $this->assertSame([false, true], array_column($layout['branches'], 'checked'));
+        // a new employee of a one-branch shop starts at that branch; of two, at none
+        $this->assertSame([true], array_column(Employee_rules::layout(self::shop([])[0], [1 => 'Lacson'], false, true)['branches'], 'checked'));
+        $this->assertSame([false, false], array_column(Employee_rules::layout(self::shop([])[0], self::BRANCHES, false, true)['branches'], 'checked'));
+    }
+
+    public function testTheJobs(): void
+    {
+        $layout = Employee_rules::layout(self::shop([])[0], self::BRANCHES, false, true);
+        $this->assertNull($layout['role'], 'a new employee: no job yet');
+        $this->assertSame(['sales', 'cashups', 'giftcards', 'customers'], $layout['roles']['cashier']);
+        $this->assertSame(['items', 'item_kits', 'receivings', 'receivings_change_price', 'suppliers', 'notices', 'reports', 'reports_inventory', 'reports_items', 'reports_receivings', 'reports_suppliers'], $layout['roles']['inventory']);
+        $this->assertNotContains('employees', $layout['roles']['manager']);
+        $this->assertContains('employees', $layout['roles']['owner']);
+        $this->assertContains('reports_sales_all', $layout['roles']['manager']);
+        // an employee opens as the job their grants are, else Other; home, office and branches do not count
+        $cashier = ['home' => 'both', 'sales' => 'home', 'sales_Mandalagan' => '--', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home'];
+        $this->assertSame('cashier', Employee_rules::layout(self::shop($cashier)[0], self::BRANCHES)['role']);
+        $this->assertSame('custom', Employee_rules::layout(self::shop($cashier + ['sales_delete' => '--'])[0], self::BRANCHES)['role']);
+        $owner = [];
+        foreach (self::SHOP_MODULES as $m) {
+            $owner[$m] = 'home';
+            foreach (self::SHOP_SUBS[$m] ?? [] as $id => $location) {
+                $owner[$id] = '--';
+            }
+        }
+        $this->assertSame('owner', Employee_rules::layout(self::shop($owner)[0], self::BRANCHES)['role']);
+        unset($owner['employees']);
+        $this->assertSame('manager', Employee_rules::layout(self::shop($owner)[0], self::BRANCHES)['role']);
+        // the groups and their order; the switch that needs Sales; the reports under Reports, "the whole shop's sales" its own switch
+        $layout = Employee_rules::layout(self::shop($cashier)[0], self::BRANCHES);
+        $this->assertSame(['selling', 'stock', 'people', 'money', 'settings'], array_keys($layout['groups']));
+        $this->assertSame(['sales', 'cashups', 'sales_delete', 'sales_change_price', 'giftcards'], array_column($layout['groups']['selling'], 'permission_id'));
+        $this->assertSame(['sales', true], [$layout['groups']['selling'][2]['needs'], $layout['groups']['selling'][2]['needs_on']]);
+        $this->assertSame(['reports_inventory', 'reports_items', 'reports_receivings', 'reports_sales', 'reports_suppliers'], array_column($layout['reports'], 'permission_id'));
+        $this->assertSame(['reports', false], [array_column($layout['groups']['money'], null, 'permission_id')['reports_sales_all']['needs'], array_column($layout['groups']['money'], null, 'permission_id')['reports_sales_all']['needs_on']]);
+        // a module radiance-pos has no switch for, and its sub-permission: Other, as OSPOS words them
+        $this->assertSame(['mystery', 'mystery_extra'], array_column($layout['others'], 'permission_id'));
+        // never Home or Office as a switch
+        $all = array_merge(...array_values(array_map(static fn (array $rows): array => array_column($rows, 'permission_id'), $layout['groups'])));
+        $this->assertSame([], array_intersect($all, Employee_rules::AUTOMATIC));
+    }
+
+    public function testAJobIsNeverTrustedOnlyTheBoxes(): void
+    {
+        // the editor lacks config: posting it is refused whatever job is named
+        $editor = ['home' => 'both', 'sales' => 'home', 'sales_stock' => '--', 'customers' => 'home'];
+        [$tree, $of] = self::shop([], $editor, false);
+        $post = ['perm_role' => 'owner', 'branches_mode' => 'all', 'branches' => ['1'], 'grants' => ['sales', 'config']];
+        $this->assertSame(['rpos_people_grant_not_held', []], Employee_rules::parse_grants($post, $tree, [], $of)['errors']['grants']);
+        // nor a branch the editor does not hold
+        $post = ['branches_mode' => 'all', 'branches' => ['2'], 'grants' => ['sales']];
+        $this->assertSame(['rpos_people_grant_not_held', []], Employee_rules::parse_grants($post, $tree, [], $of)['errors']['grants']);
+        $layout = Employee_rules::layout($tree, self::BRANCHES, false, true);
+        $this->assertSame([true, false], array_column($layout['branches'], 'can_grant'));
     }
 
     public function testOutranks(): void

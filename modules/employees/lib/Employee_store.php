@@ -69,6 +69,22 @@ final class Employee_store
     }
 
     /**
+     * A branch's permission => its branch (#177: the tab's "Which branch?" names the branch, not the permission: the
+     * first branch's permissions are sales_stock / items_stock, so OSPOS showed it as "Stock" whatever its name)
+     * @return array<string, int>
+     */
+    public function locations(): array
+    {
+        return array_map('intval', array_column($this->db->select('SELECT permission_id, location_id FROM {permissions} WHERE location_id IS NOT NULL'), 'location_id', 'permission_id'));
+    }
+
+    /** @return array<int, string> the shop's branches (not archived): location_id => name, in their order */
+    public function branches(): array
+    {
+        return array_map('strval', array_column($this->db->select('SELECT location_id, location_name FROM {stock_locations} WHERE deleted = 0 ORDER BY location_id'), 'location_name', 'location_id'));
+    }
+
+    /**
      * Employee::save_employee: $person_id null (or not an employee) adds one
      * @param array<string, mixed> $employee username, language, and password + hash_version when one was typed
      * @param array<string, string> $grants permission => menu group, replacing the employee's
