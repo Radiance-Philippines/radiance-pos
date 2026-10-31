@@ -1,7 +1,7 @@
 -- radiance-pos migration 0003: live notices and staff chat over server-sent events (owner, 2026-10-23: "plan SSE for
 -- internal messaging", scope "Notice Board live + staff chat"; #27, #28). Additive and safe on a shop file that already
--- has data: new tables only, every statement IF NOT EXISTS, nothing in the OSPOS tables changes. OSPOS never reads
--- these tables, and tools/export-mysql.php leaves them out.
+-- has data: new tables only, every statement IF NOT EXISTS, nothing in 0001's tables changes, and
+-- tools/export-mysql.php leaves these out.
 
 -- what the live stream sends (core/Events.php): one row per person it is for, so the stream only ever reads the
 -- signed-in person's own rows. event_id only grows (AUTOINCREMENT: never reused after the nightly prune of rows older

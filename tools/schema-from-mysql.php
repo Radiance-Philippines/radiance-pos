@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 /*
  * tools/schema-from-mysql.php: writes a shop's SQLite schema (migrations/0001_schema.sql) and the column map
- * (core/schema_map.php) from OSPOS MySQL database(s), reading information_schema only.
+ * (core/schema_map.php) from a shop's MySQL database(s), reading information_schema only.
  *
- *   php tools/schema-from-mysql.php --socket /path/mysql.sock --user root --db ospos_pgt
- *   php tools/schema-from-mysql.php --host 127.0.0.1:3307 --user ospos --password secret --db ospos_pgt,ospos_b
+ *   php tools/schema-from-mysql.php --socket /path/mysql.sock --user root --db <database>
+ *   php tools/schema-from-mysql.php --host 127.0.0.1:3307 --user <user> --password <password> --db <database>,<database 2>
  *
  * --db       one database, or several (comma list or repeated): the schema is then their UNION (every table and
  *            column found in any of them); the first is the reference. A column, key or index defined differently
  *            in two databases stops the run: which definition wins is the owner's call, not this tool's.
- * --prefix   default ospos_ (removed from every table, index and constraint name)
+ * --prefix   the tables' prefix, removed from every table, index and constraint name; by default read from the first
+ *            database itself (rpos_detect_prefix: its table ending in "app_config")
  * --out-sql, --out-map   default migrations/0001_schema.sql and core/schema_map.php
  * --no-strict            plain tables instead of STRICT ones
  *
@@ -102,7 +103,7 @@ function rpos_split_host(string $host, ?string $port = null): array
 
 /**
  * A MySQL/MariaDB connection that only reads: READ ONLY session, utf8mb4, unbuffered (rows stream), and every value
- * as the string MySQL itself sends (text protocol, as OSPOS reads it), NULL as null.
+ * as the string MySQL itself sends (text protocol), NULL as null.
  *
  * @param array{socket?: ?string, host?: ?string, port?: ?string, user?: ?string, password?: ?string, db?: ?string} $c
  */
@@ -445,7 +446,7 @@ function rpos_is_mariadb(PDO $pdo): bool
     return stripos((string) rpos_mysql_value($pdo, 'SELECT VERSION()'), 'mariadb') !== false;
 }
 
-/** 'ospos_sales_ibfk_1' -> 'sales_ibfk_1', 'fk_ospos_x' -> 'fk_x' */
+/** With the prefix shop_: 'shop_sales_ibfk_1' -> 'sales_ibfk_1', 'fk_shop_x' -> 'fk_x' */
 function rpos_strip_prefix(string $name, string $prefix): string
 {
     if ($prefix === '') {
@@ -453,6 +454,36 @@ function rpos_strip_prefix(string $name, string $prefix): string
     }
 
     return preg_replace('/(^|_)' . preg_quote($prefix, '/') . '/', '$1', $name, 1);
+}
+
+/**
+ * A database's table prefix, read from the database itself: every shop database has one settings table, named
+ * "<prefix>app_config"; the prefix is its name less "app_config" ('' for a plain "app_config"). None, or several
+ * prefixes: refused (give --prefix).
+ */
+function rpos_detect_prefix(PDO $pdo, string $db): string
+{
+    $names = array_column(rpos_mysql_rows($pdo, "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_TYPE = 'BASE TABLE' AND TABLE_NAME LIKE ?", [$db, '%app_config']), 'name');
+
+    return rpos_prefix_from_tables($db, array_map('strval', $names));
+}
+
+/** @param list<string> $names the database's table names (rpos_detect_prefix) */
+function rpos_prefix_from_tables(string $db, array $names): string
+{
+    $prefixes = [];
+    foreach ($names as $name) {
+        if (str_ends_with($name, 'app_config')) {
+            $prefixes[] = substr($name, 0, -strlen('app_config'));
+        }
+    }
+    if (count($prefixes) !== 1) {
+        throw new DomainException($prefixes === []
+            ? "$db has no app_config table: not a shop database (or give --prefix)"
+            : "$db has more than one app_config table (" . implode(', ', array_map(static fn (string $p): string => $p . 'app_config', $prefixes)) . '): give --prefix');
+    }
+
+    return $prefixes[0];
 }
 
 /**
@@ -736,7 +767,7 @@ function rpos_parent_key_is_unique(array $parent, array $refColumns): bool
 }
 
 /**
- * Marks each foreign key 'sqlite' (a FOREIGN KEY clause) or 'trigger': OSPOS (InnoDB) allows a key that points at
+ * Marks each foreign key 'sqlite' (a FOREIGN KEY clause) or 'trigger': MySQL (InnoDB) allows a key that points at
  * a non-unique column, SQLite does not, so those are enforced by triggers with InnoDB's RESTRICT behaviour.
  */
 function rpos_classify_foreign_keys(array $tables): array
@@ -810,7 +841,7 @@ function rpos_match_sql(array $left, string $leftAlias, array $right, string $ri
     return implode(' AND ', $parts);
 }
 
-/** The four triggers that enforce an OSPOS foreign key whose parent columns are not unique (InnoDB RESTRICT) */
+/** The four triggers that enforce a foreign key whose parent columns are not unique (InnoDB RESTRICT) */
 function rpos_fk_trigger_sql(string $child, array $fk): string
 {
     $name = $fk['name'];
@@ -844,13 +875,19 @@ function rpos_on_update_trigger_sql(array $table, string $column): string
         . '    BEGIN UPDATE ' . rpos_qi($table['name']) . ' SET ' . rpos_qi($column) . ' = CURRENT_TIMESTAMP WHERE rowid = NEW.rowid; END;';
 }
 
+/** "3 shop databases": how many the schema was read from (their names stay out of the files) */
+function rpos_databases_text(array $dbs): string
+{
+    return count($dbs) === 1 ? 'one shop database' : count($dbs) . ' shop databases';
+}
+
 /** migrations/0001_schema.sql */
 function rpos_render_sql(array $tables, array $order, array $meta): string
 {
     $strict = $meta['strict'] ? ' STRICT' : '';
     $out = [];
-    $out[] = '-- radiance-pos migration 0001: a shop\'s OSPOS tables, in SQLite.';
-    $out[] = '-- Generated by tools/schema-from-mysql.php from ' . implode(', ', $meta['dbs']) . ' (' . $meta['server'] . '), prefix "' . $meta['prefix'] . '" removed.';
+    $out[] = '-- radiance-pos migration 0001: a shop\'s tables, in SQLite.';
+    $out[] = '-- Generated by tools/schema-from-mysql.php from ' . rpos_databases_text($meta['dbs']) . ' (' . $meta['server'] . '), their table prefix removed.';
     $out[] = '-- Do not edit: regenerate. core/schema_map.php is written with it.';
     $out[] = '--';
     $out[] = '-- Every connection first sets: PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA busy_timeout = 5000;';
@@ -863,10 +900,10 @@ function rpos_render_sql(array $tables, array $order, array $meta): string
         $out[] = '-- Tables are STRICT: a value of the wrong type (e.g. 12.5 in a centavo column) is refused, never converted.';
     }
     $out[] = '-- DEFAULT CURRENT_TIMESTAMP is UTC in SQLite (MySQL used its server\'s time zone): write times explicitly.';
-    $out[] = '-- Foreign keys are OSPOS\'s own, with its ON DELETE / ON UPDATE rules. One that points at a non-unique column';
+    $out[] = '-- Foreign keys are the source database\'s own, with its ON DELETE / ON UPDATE rules. One that points at a non-unique column';
     $out[] = '--   (allowed by InnoDB, not by SQLite) is enforced by triggers instead, with InnoDB\'s RESTRICT behaviour.';
     $out[] = '';
-    $out[] = '-- Applied migrations (radiance-pos\'s own; OSPOS\'s CodeIgniter table is "migrations")';
+    $out[] = '-- Applied migrations (radiance-pos\'s own; "migrations" below is the source database\'s own table)';
     $out[] = 'CREATE TABLE "rpos_migrations" (';
     $out[] = '    "version" INTEGER PRIMARY KEY,';
     $out[] = '    "name" TEXT NOT NULL,';
@@ -876,9 +913,9 @@ function rpos_render_sql(array $tables, array $order, array $meta): string
     foreach ($order as $name) {
         $table = $tables[$name];
         $out[] = '';
-        $out[] = "-- {$meta['prefix']}$name";
+        $out[] = "-- $name";
         if (!$table['primary']) {
-            $out[] = '-- (no primary key in OSPOS)';
+            $out[] = '-- (no primary key in the source)';
         }
         foreach ($table['foreign'] as $fk) {
             if ($fk['enforced'] === 'trigger') {
@@ -951,13 +988,13 @@ function rpos_render_map(array $tables, array $order, array $meta): string
     $out[] = '<?php';
     $out[] = '/*';
     $out[] = ' * A shop\'s SQLite tables (no prefix), in foreign-key order: generated by tools/schema-from-mysql.php with';
-    $out[] = ' * migrations/0001_schema.sql from ' . implode(', ', $meta['dbs']) . '. Do not edit: regenerate.';
+    $out[] = ' * migrations/0001_schema.sql from ' . rpos_databases_text($meta['dbs']) . '. Do not edit: regenerate.';
     $out[] = ' *';
-    $out[] = ' * columns: type int|decimal|text|datetime|date|time|real|blob; nullable; mysql = the OSPOS column type.';
+    $out[] = ' * columns: type int|decimal|text|datetime|date|time|real|blob; nullable; mysql = the MySQL column type.';
     $out[] = ' *   decimal: the INTEGER holds value x 10^scale exactly (scale 2: centavos, 3: thousandths, 4: ten-thousandths);';
     $out[] = ' *   precision = MySQL\'s total digits. enum: the allowed values (a CHECK in SQLite).';
-    $out[] = ' * primary: the primary key ([] = none in OSPOS). auto_increment: the AUTOINCREMENT column or null.';
-    $out[] = ' * foreign: OSPOS\'s foreign keys; enforced sqlite = a FOREIGN KEY clause, trigger = triggers (non-unique parent).';
+    $out[] = ' * primary: the primary key ([] = none in the source). auto_increment: the AUTOINCREMENT column or null.';
+    $out[] = ' * foreign: the source\'s foreign keys; enforced sqlite = a FOREIGN KEY clause, trigger = triggers (non-unique parent).';
     $out[] = ' */';
     $out[] = 'return [';
     foreach ($order as $name) {
@@ -1055,7 +1092,7 @@ function rpos_build_schema(PDO $pdo, array $dbs, string $prefix): array
 function rpos_schema_usage(): string
 {
     return "usage: php tools/schema-from-mysql.php (--socket PATH | --host HOST[:PORT] [--port N]) [--user U] [--password P]\n"
-        . "         --db DB[,DB2...] [--prefix ospos_] [--out-sql FILE] [--out-map FILE] [--no-strict]\n";
+        . "         --db DB[,DB2...] [--prefix PREFIX] [--out-sql FILE] [--out-map FILE] [--no-strict]\n";
 }
 
 function rpos_schema_main(array $argv): int
@@ -1079,12 +1116,20 @@ function rpos_schema_main(array $argv): int
         return 2;
     }
     $root = dirname(__DIR__);
-    $prefix = rpos_opt($o, 'prefix', 'ospos_');
+    $prefix = rpos_opt($o, 'prefix');
     $outSql = rpos_opt($o, 'out-sql', $root . '/migrations/0001_schema.sql');
     $outMap = rpos_opt($o, 'out-map', $root . '/core/schema_map.php');
 
     try {
         $pdo = rpos_mysql_connect(['socket' => rpos_opt($o, 'socket'), 'host' => rpos_opt($o, 'host'), 'port' => rpos_opt($o, 'port'), 'user' => rpos_opt($o, 'user'), 'password' => rpos_opt($o, 'password')]);
+        // no --prefix: every database's own, and they must agree (one schema, one prefix)
+        if ($prefix === null) {
+            $found = array_unique(array_map(static fn (string $db): string => rpos_detect_prefix($pdo, $db), $dbs));
+            if (count($found) > 1) {
+                throw new DomainException('the databases use different table prefixes (' . implode(', ', array_map(static fn (string $p): string => '"' . $p . '"', $found)) . '): give --prefix');
+            }
+            $prefix = reset($found);
+        }
         $s = rpos_build_schema($pdo, $dbs, $prefix);
         $meta = ['dbs' => $dbs, 'server' => $s['server'], 'prefix' => $prefix, 'strict' => !isset($o['no-strict'])];
         rpos_write_file($outSql, rpos_render_sql($s['tables'], $s['order'], $meta));

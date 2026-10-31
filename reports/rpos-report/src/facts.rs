@@ -4,7 +4,7 @@
 //! A live sale line is a fact with n = 1; a roll-up row is the sum of the facts of a day (or of a month's days)
 //! with the same keys. Every value is an exact decimal at a fixed scale, so adding facts in any grouping gives
 //! the same sums; rounding (ROUND(SUM(...))), averages and percentages happen at report time, after the adding.
-//! A fact keeps the first line it stands for in OSPOS's reading order (sale, item, line) wherever the report shows
+//! A fact keeps the first line it stands for in the reports' reading order (sale, item, line) wherever the report shows
 //! the first row's text (a category's spelling, a tax's name, a payment type's spelling).
 
 use crate::collate;
@@ -195,7 +195,7 @@ pub fn percent_text(percent: Option<Dec>, decimals: u32) -> String {
 }
 
 impl Facts {
-    /// The facts of live sales (one per line, per sale, per tax row, per payment) as OSPOS's queries see them
+    /// The facts of live sales (one per line, per sale, per tax row, per payment) as the report queries see them
     pub fn from_loaded(l: &Loaded, decimals: u32, kinds: Kinds) -> Facts {
         let mut f = Facts::default();
         let data = &l.data;

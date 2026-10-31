@@ -1,4 +1,4 @@
-//! One module per family of OSPOS report models (application/models/reports/*.php).
+//! One module per family of reports.
 
 mod branches;
 mod chart;

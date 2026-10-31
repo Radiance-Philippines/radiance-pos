@@ -1,6 +1,6 @@
 -- radiance-pos migration 0029: the phone alerts waiting to be written out (#175; owner, 2026-10-31: voided sale +
--- short/over cash, the day closed, chat + notices, time-clock cheating tries). Additive: one new table, IF NOT EXISTS;
--- OSPOS never reads it. core/Push, docs/android/DESIGN.md section 5.
+-- short/over cash, the day closed, chat + notices, time-clock cheating tries). Additive: one new table, IF NOT EXISTS.
+-- core/Push, docs/android/DESIGN.md section 5.
 --   rpos_push_queue: one alert for one phone, written in the change's own transaction (so it exists exactly when the
 --     change does), its title and body already in the person's language; after the request it goes to
 --     run/push/out/<slug>/ for admin.radianceph.com to send, and its row goes

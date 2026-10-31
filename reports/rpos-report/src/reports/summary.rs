@@ -56,7 +56,7 @@ impl Base {
         s.location == self.location && sales::sale_type_ok(&self.sale_type, s.status, s.sale_type)
     }
 
-    /// The kept line facts in OSPOS's reading order (by their first line)
+    /// The kept line facts in the reports' reading order (by their first line)
     pub fn lines(&self, w: &Where) -> Vec<&LineFact> {
         let mut v: Vec<&LineFact> = self.facts.lines.iter().filter(|l| self.keeps(l, w)).collect();
         v.sort_by_key(|l| l.first);
@@ -64,14 +64,14 @@ impl Base {
     }
 }
 
-/// The five summary figures as OSPOS's summary shows them (every one through to_currency), and the smaller "After
-/// tax" figure RadOSPOS 17ace1a shows under the profit
+/// The five summary figures as the summary shows them (every one through to_currency), and the smaller "After
+/// tax" figure under the profit
 pub fn summary_cols(ctx: &Ctx) -> Vec<Col> {
     let c = ctx.cols();
     vec![c.money("subtotal"), c.money("tax"), c.money("total"), c.money("cost"), c.money("profit"), c.money("profit_after_tax")]
 }
 
-/// RadOSPOS 17ace1a (helpers/report_helper.php report_profit_after_tax_html): the summary's profit less its tax,
+/// The "After tax" figure: the summary's profit less its tax,
 /// as `to_currency(bcsub(profit, tax, 4))` (bcmath cuts after 4 decimals, then ICU rounds half even); null where
 /// the page shows nothing (the profit or the tax is NULL: a report without rows)
 pub fn put_after_tax(row: &mut Row, profit: Option<Dec>, tax: Option<Dec>, d: u32) {

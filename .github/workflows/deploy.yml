@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/release"
           mkdir -p "$out"
-          # tools/ + migrations/: the OSPOS copy (import-mysql.php), the nightly snapshot and the SQLite schema run on the host
+          # tools/ + migrations/: the MySQL copy (import-mysql.php), the nightly snapshot and the SQLite schema run on the host
           cp -a bin config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
           # the app's own CSS and JS go out minified (owner, 2026-10-23: "are the css and js all minified for max speed?");
           # the repository keeps them readable. tailwind.css, radiance-base.css and lib/ are minified already.

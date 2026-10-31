@@ -29,12 +29,12 @@ fn add(a: &mut Option<Dec>, v: Option<Dec>) {
 }
 
 /// Per tax percent: the sales, and ROUND(SUM()) of the lines' subtotal, tax and total, over completed sales. A
-/// line without tax is in "0.00%"; a line with two taxes counts in both. Per row OSPOS works out
+/// line without tax is in "0.00%"; a line with two taxes counts in both. Per row the report works out
 ///   prices without tax (tax_included 0): subtotal = a, total = b x (1 + percent / 100), or a without a tax row;
 ///   prices with tax: subtotal = b x (100 / (100 + percent)) (the quotient cut after MariaDB's 9 digits; NULL
 ///   without a tax row), total = a;
 /// with a = q x p - ROUND(q x p x d / 100) for a percent discount, else q x (p - d), and b = the same for a percent
-/// discount, else q x p - d (OSPOS's own CASEs differ there). Both are linear in the row, so the sums per exact
+/// discount, else q x p - d (the report's own CASEs differ there). Both are linear in the row, so the sums per exact
 /// percent (the facts) give the same figures.
 pub fn summary_taxes(ctx: &Ctx) -> Result<Report, String> {
     let kinds = Kinds { lines: true, taxes: true, coarse: true, ..Kinds::default() };

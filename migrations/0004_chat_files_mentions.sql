@@ -1,6 +1,6 @@
 -- radiance-pos migration 0004: pictures, files and mentions in staff chat (owner, 2026-10-24: "allow images / files.
 -- except zip. only known safe files for pos operations", "mention of items / sales /receivcing."; #49, #52). Additive:
--- two new tables, IF NOT EXISTS; OSPOS never reads them.
+-- two new tables, IF NOT EXISTS.
 -- The files themselves are in the shop's chat_files folder (tenants/<shop>/chat_files, outside the website), served
 -- only to the people of their conversation (modules/chat: chat/file/<id>). A message's files go with it (ON DELETE
 -- CASCADE) when the retention removes it (tools/live-prune.php, #50).

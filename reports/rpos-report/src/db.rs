@@ -22,7 +22,7 @@ pub fn open(path: &str) -> Result<Connection, String> {
     Ok(conn)
 }
 
-/// The shop settings the report code reads (OSPOS's app_config, as load_config puts them in CodeIgniter's config)
+/// The shop settings the report code reads (app_config)
 #[derive(Clone, Debug)]
 pub struct Config {
     raw: HashMap<String, String>,
@@ -102,8 +102,8 @@ impl Config {
     }
 }
 
-/// OSPOS's wording that ends up inside report figures (type codes, payment groups, payment names). en-US by default;
-/// the caller passes the shop's language as "labels" (radiance-pos's language files are OSPOS's own).
+/// The wording that ends up inside report figures (type codes, payment groups, payment names). en-US by default;
+/// the caller passes the shop's language as "labels" (radiance-pos's language files).
 #[derive(Clone, Debug)]
 pub struct Labels {
     map: HashMap<String, String>,
@@ -142,7 +142,7 @@ impl Labels {
         Labels { map }
     }
 
-    /// $this->lang->line(key): FALSE (here None) for a key OSPOS does not know
+    /// $this->lang->line(key): FALSE (here None) for a key the language files do not have
     pub fn line(&self, key: &str) -> Option<&str> {
         self.map.get(key).map(|s| s.as_str())
     }
@@ -152,7 +152,7 @@ impl Labels {
     }
 }
 
-/// A report's inputs (the JSON --params), read the way OSPOS reads its URL segments
+/// A report's inputs (the JSON --params), read the way the report's URL segments are read
 #[derive(Clone, Debug)]
 pub struct Params {
     pub raw: Map<String, Value>,
@@ -265,7 +265,7 @@ pub fn add_days(d: &str, n: i64) -> String {
     format!("{:04}-{:02}-{:02}", y2, m2, d2)
 }
 
-/// The date range of a report, as OSPOS filters it: `DATE(sale_time) BETWEEN start AND end` (a shop reporting by
+/// The date range of a report, as the reports filter it: `DATE(sale_time) BETWEEN start AND end` (a shop reporting by
 /// date), or `sale_time BETWEEN start AND end` (a shop reporting by date and time). Stored times are the shop's
 /// local text 'YYYY-MM-DD HH:MM:SS', so both are text comparisons that use the time index.
 #[derive(Clone, Debug)]

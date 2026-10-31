@@ -1,6 +1,6 @@
-//! The PHP 7.4 / ICU emulation (src/php.rs) against the real PHP 7.4 that runs OSPOS: to_currency's HALF EVEN on
+//! The PHP 7.4 / ICU emulation (src/php.rs) against a real PHP 7.4: to_currency's HALF EVEN on
 //! the shortest form of a float, PHP's 14-digit float text and PHP 7.4's round(). Runs only when RPOS_PHP74 names
-//! a PHP 7.4 binary with intl (e.g. RPOS_PHP74=~/.local/share/ospos-dev/php74.sh cargo test); skipped otherwise.
+//! a PHP 7.4 binary with intl (e.g. RPOS_PHP74=<path to php 7.4> cargo test); skipped otherwise.
 
 use rpos_report::dec::Dec;
 use rpos_report::php::{float_text, round74, shown, shown_dec, Num};

@@ -1,6 +1,6 @@
 -- radiance-pos migration 0006: what BIR Form 2307 and the 2550Q worksheet need to know about a supplier (owner,
--- 2026-10-25: "add BIR Forms", "2307 for suppliers"; #74). Additive: one new table, IF NOT EXISTS; OSPOS never reads
--- it, so a copy back to OSPOS is unchanged. One row per supplier, written by the supplier form (Suppliers > BIR);
+-- 2026-10-25: "add BIR Forms", "2307 for suppliers"; #74). Additive: one new table, IF NOT EXISTS, so a copy
+-- back to MySQL (tools/export-mysql.php) is unchanged. One row per supplier, written by the supplier form (Suppliers > BIR);
 -- a supplier without a row has nothing set. The supplier's TIN stays in suppliers.tax_id ("Tax Id" on the form).
 -- No foreign key: suppliers are never removed (deleting one only marks it deleted).
 --   payee_type          '' not set, 'I' individual, 'C' corporation / non-individual (2307 item 3; WI or WC codes)

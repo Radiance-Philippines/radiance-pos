@@ -1,4 +1,4 @@
-//! Exact decimals, computed the way MariaDB computes OSPOS's DECIMAL expressions, on integers.
+//! Exact decimals, computed the way MariaDB computes the reports' DECIMAL expressions, on integers.
 //!
 //! A shop's SQLite file holds every DECIMAL(p,s) column as an INTEGER of value x 10^s (core/schema_map.php). `Dec`
 //! is such a value with its scale: v / 10^s, exact. The operations follow MariaDB's decimal arithmetic
@@ -9,7 +9,7 @@
 //!   from the operands' scales in 9-digit words plus `div_precision_increment` (4): 1/7 = 0.142857142,
 //!   100/112.0000 = 0.892857142, 5.000/3.000 = 1.666666666666666666 (checked against MariaDB 11.4: `1/3*3` = 1.0000);
 //! - `ROUND(x, d)` ([`Dec::round`]): half away from zero.
-//! A value MariaDB sends to OSPOS is rounded half up to the expression's own scale ([`Dec::at_scale`]).
+//! A value MariaDB sends back is rounded half up to the expression's own scale ([`Dec::at_scale`]).
 
 use std::cmp::Ordering;
 use std::fmt;

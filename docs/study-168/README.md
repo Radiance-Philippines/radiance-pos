@@ -9,7 +9,7 @@ The dialog answer was "Study more first", so nothing in the app changes until th
 - **The expected cash** is worked out by `Cashup_store::closing`: opening cash + the shift's Cash payments − cash
   refunds + In/Out Cash − "cash expenses".
 - **The bug: "cash expenses" includes GCash.** It means every expense whose payment type *contains* "Cash"
-  (`LIKE '%Cash%'`), which is OSPOS's own `like('payment_type', 'Cash')`, so a **GCash** expense counts too. Two
+  (`LIKE '%Cash%'`), so a **GCash** expense counts too. Two
   effects:
   - a GCash expense lowers the drawer's expected cash, so the drawer looks over;
   - the same figure is the BIR Z-Reading's "Less withdrawal" (`Bir_sales::drawer`).

@@ -171,7 +171,7 @@ fn main() {
     }
 }
 
-/// Today in the shop's time zone (app_config timezone, as OSPOS sets PHP's zone), from the host's zoneinfo
+/// Today in the shop's time zone (app_config timezone, as radiance-pos sets PHP's zone), from the host's zoneinfo
 fn shop_today(db: &str) -> String {
     let tz = rpos_report::db::open(db)
         .ok()

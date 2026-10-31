@@ -1,6 +1,6 @@
 -- radiance-pos migration 0027: the phones linked to the shop's people, for Radiance POS V3 for Android (#172; owner,
 -- 2026-10-31: "android companion app."; dialog: "Phone locked to one person"). Additive: two new tables, IF NOT
--- EXISTS; OSPOS never reads them. docs/android/DESIGN.md.
+-- EXISTS. docs/android/DESIGN.md.
 --   rpos_phone_links: a one-time code the owner (or an admin) shows as a QR to link one person's phone; kept hashed
 --     (sha256), good for 10 minutes and once
 --     code_hash, person_id, made_by, made_at, expires_at, used_at, used_by_phone

@@ -1,5 +1,5 @@
-//! radiance-pos report engine: every report of OSPOS's Reports controller (RadOSPOS 3.5.1), computed from a shop's
-//! SQLite file with OSPOS's exact figures. See reports/README.md for the contract.
+//! radiance-pos report engine: every report of the Reports page, computed from a shop's SQLite file, figure for
+//! figure (proven by tests/reports-golden). See reports/README.md for the contract.
 
 pub mod collate;
 mod collate_table;
