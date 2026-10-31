@@ -172,7 +172,9 @@
     #ospos .rpos-bir { padding: 0 8px 24px; }
     #ospos .rpos-bir-filters { margin: 8px 0; }
     #ospos .rpos-bir-filters .radiance-report-filter { flex: 1 1 100%; }
-    #ospos .rpos-bir-filters .radiance-report-filter > input[type=date], #ospos .rpos-bir-filters .radiance-report-filter > select { flex: 1 1 auto; width: 100%; max-width: none; }
+    #ospos .rpos-bir-filters, #ospos .rpos-bir-filters .radiance-report-filter { min-width: 0; }
+    #ospos .rpos-bir-filters .radiance-report-filter > input[type=date], #ospos .rpos-bir-filters .radiance-report-filter > select { flex: 1 1 auto; width: 0 !important; min-width: 0; max-width: none; }
+    #ospos .rpos-bir-filters .radiance-report-filter > select { text-overflow: ellipsis; } /* a long machine name stays in its box (#189) */
     #ospos .rpos-bir-filters .rpos-bir-show { flex: 1 1 100%; }
     #ospos .rpos-bir-toolbar { margin: 8px 0; }
     #ospos .rpos-bir-toolbar > .rpos-bir-filters, #ospos .rpos-bir-toolbar > .rpos-bir-actions { flex: 1 1 100%; margin-left: 0; }

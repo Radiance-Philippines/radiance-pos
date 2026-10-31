@@ -59,6 +59,12 @@
     #ospos .radiance-report-filter > .rpos-daterange > input[type=text] { width: 100% !important; }
     #ospos .radiance-report-filter > .rpos-daterange > .dropdown-menu { left: auto; right: -1px; }
     #ospos .rpos-report-filters-box .radiance-report-filters { margin: 8px; }
+    /* each box stays inside the screen (#189): a long customer or supplier name shortens in its box (the whole name in
+       the list it opens) instead of pushing the box, and the page, past the right edge */
+    #ospos .radiance-report-filter { min-width: 0; }
+    #ospos .radiance-report-filter > select.tw-input { width: 0 !important; min-width: 0; text-overflow: ellipsis; }
+    #ospos .radiance-report-filter > .rpos-daterange { min-width: 0; }
+    #ospos .radiance-report-filter > .rpos-daterange > input[type=text] { min-width: 0; }
 }
 
 /* ------------------------------------------------------------------ 2. the table */
