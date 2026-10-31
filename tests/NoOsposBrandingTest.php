@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
  * different product"): no line a person can see says OSPOS, RadOSPOS, Open Source Point of Sale or opensourcepos, in
  * any language (the screens' words), in the views and templates (what they print, comments and code names apart), in
  * the scripts' strings or in public/license; English and Taglish keep the same keys in the same order with the same
- * placeholders. Code names stay (the database's ospos_ tables, the #ospos page hook, ospos.css, --ospos-* tokens),
+ * placeholders. Code names stay (the database's ospos_ tables, the #ospos page hook, --ospos-* tokens),
  * and so do the parity notes in comments and the repo's own docs.
  */
 final class NoOsposBrandingTest extends TestCase
@@ -146,6 +146,19 @@ final class NoOsposBrandingTest extends TestCase
         ];
         foreach ($kept as $key => $line) {
             $this->assertSame($line, $lines[$key] ?? null, $key);
+        }
+    }
+
+    public function test_the_old_pos_stylesheet_is_not_shipped_and_the_brand_says_radiance_pos(): void
+    {
+        // #184: OSPOS's own ospos.css replaced by our rpos-layout.css; the brand beside the logo in both languages
+        $root = dirname(__DIR__);
+        $this->assertFileDoesNotExist($root . '/public/css/ospos.css');
+        $this->assertStringContainsString("css/rpos-layout.css", (string) file_get_contents($root . '/modules/templates/views/radiance.php'));
+        foreach (['en-US', 'tl-PH'] as $code) {
+            $lang = [];
+            include $root . '/language/' . $code . '/radiance_lang.php';
+            $this->assertSame('Radiance POS', $lang['radiance_point_of_sales'], $code);
         }
     }
 }

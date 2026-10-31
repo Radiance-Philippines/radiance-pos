@@ -1,0 +1,37 @@
+/*
+ * The page frame of Radiance POS V3 (#184: in place of the old POS's stylesheet, our own rules for what the pages still
+ * use): the page as a column with the footer pushed to the bottom of a short page, the page heads, the Home and Office
+ * tiles, the settings' blocks, the pickers and the dialog sizes.
+ */
+html, body { height: 100%; }
+body { display: flex; flex-direction: column; height: auto; min-height: 100%; }
+body > .wrapper { display: flex; flex: 1 0 auto; flex-direction: column; font-size: 13px; }
+/* a phone: the content box keeps the full width (a wide table must not push the page sideways) */
+@media (max-width: 767px) { body > .wrapper > .container { width: 100%; } }
+
+#title_bar { position: relative; width: 100%; height: 3em; }
+#page_title { font-size: 22px; font-weight: 400; }
+#page_subtitle { margin-bottom: .5em; font-size: 16px; font-weight: 700; text-align: center; }
+
+#home_module_list, #office_module_list { position: relative; padding: 2em 0; text-align: center; }
+.module_item { display: inline-block; min-width: 7em; text-align: center; }
+.module_item a { display: block; }
+
+#config_wrapper { text-align: center; }
+#config_info { text-align: left; }
+#config_info .wide { width: 30%; }
+#integrations_header { margin: 10px 0; padding: 10px 0; font-size: 1.4em; font-weight: 400; text-align: center; }
+
+#footer { position: relative; clear: both; margin-top: auto; padding-top: 3em; font-size: 11px; color: var(--r-muted, #64748b); text-align: center; }
+a.rollover img { padding: 3px; }
+
+button.btn.dropdown-toggle.btn-sm { color: var(--r-text, #1e293b); background-color: var(--ospos-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); }
+.dropdown-menu { font-size: 13px; }
+.bootstrap-tagsinput { color: var(--r-text, #1e293b); background-color: var(--ospos-input-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); box-shadow: none; }
+label.required { color: var(--r-danger, #e11d48); }
+
+@media (min-width: 768px) {
+    .modal-dlg .modal-dialog { width: 500px; }
+    .modal-dlg-wide .modal-dialog { width: 750px; }
+}
+.modal-body { max-height: calc(100vh - 212px); overflow-y: auto; }

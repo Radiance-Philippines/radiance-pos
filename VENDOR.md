@@ -48,8 +48,9 @@
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css` (its dark mode turned from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than
-  slate"), `widgets.css`, `ospos.css`, `login.min.css`), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
-  Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
+  slate"), `widgets.css`, `login.min.css`), Sinag. Since #184 (owner, 2026-10-31: no OSPOS branding, "its a totally
+  different product") nothing of OSPOS is shipped: its English language lines were rewritten in Radiance's own words
+  and its stylesheet `ospos.css` replaced by our own `rpos-layout.css` (its licence kept in docs/credits/). Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
 
 ## Lucide — core/ModuleIcons.php
