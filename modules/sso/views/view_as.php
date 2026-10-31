@@ -27,15 +27,15 @@
     <?php endif; ?>
 </div>
 <style>
-#ospos .rpos-viewas.is-page { max-width: 640px; margin: 8px auto 32px; padding: 0 15px; }
-#ospos .rpos-viewas-title { margin: 8px 0 6px; font-size: 22px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-viewas-lead { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--r-muted); }
-#ospos .rpos-viewas-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
-#ospos .rpos-viewas-list li + li { border-top: 1px solid var(--r-line); }
-#ospos .rpos-viewas-list form { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; }
-#ospos .rpos-viewas-who { display: grid; flex: 1 1 auto; min-width: 0; }
-#ospos .rpos-viewas-who strong { overflow: hidden; color: var(--r-ink); text-overflow: ellipsis; white-space: nowrap; }
-#ospos .rpos-viewas-who span { font-size: 12px; color: var(--r-soft); }
-#ospos .rpos-viewas-list .tw-btn { flex: none; min-height: 36px; }
-@media screen and (max-width: 767px), screen and (pointer: coarse) { #ospos .rpos-viewas-list .tw-btn { min-height: 44px; } }
+#rpos .rpos-viewas.is-page { max-width: 640px; margin: 8px auto 32px; padding: 0 15px; }
+#rpos .rpos-viewas-title { margin: 8px 0 6px; font-size: 22px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-viewas-lead { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--r-muted); }
+#rpos .rpos-viewas-list { margin: 0; padding: 0; list-style: none; border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
+#rpos .rpos-viewas-list li + li { border-top: 1px solid var(--r-line); }
+#rpos .rpos-viewas-list form { display: flex; align-items: center; gap: 12px; margin: 0; padding: 8px 12px; }
+#rpos .rpos-viewas-who { display: grid; flex: 1 1 auto; min-width: 0; }
+#rpos .rpos-viewas-who strong { overflow: hidden; color: var(--r-ink); text-overflow: ellipsis; white-space: nowrap; }
+#rpos .rpos-viewas-who span { font-size: 12px; color: var(--r-soft); }
+#rpos .rpos-viewas-list .tw-btn { flex: none; min-height: 36px; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) { #rpos .rpos-viewas-list .tw-btn { min-height: 44px; } }
 </style>

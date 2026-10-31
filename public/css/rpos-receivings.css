@@ -1,7 +1,7 @@
 /*
  * The receiving screen's own CSS (linked from modules/receivings/views). RadOSPOS draws views/receivings/receiving.php
  * with the cashier's register.css + receipt.css + ospos_print.css (bundled in dist/opensourcepos.min.css) under the
- * Radiance Tailwind layer (public/css/tailwind.css, rules prefixed #ospos). Here: the bundle's register.css rules (as
+ * Radiance Tailwind layer (public/css/tailwind.css, rules prefixed #rpos). Here: the bundle's register.css rules (as
  * the cashier's public/css/rpos-sales.css has them, kept here so each screen keeps its own), the suggestions that
  * replace RadOSPOS's jQuery UI autocomplete, and the line separators of the per-line HTMX forms. The pickers are
  * bootstrap-select's markup (core/Picker.php) under its own CSS (public/css/lib/bootstrap-select.min.css). The lines
@@ -20,38 +20,38 @@
 #register td { padding: 3px; text-align: center; }
 #overall_sale { width: 29%; float: left; margin-left: 0.1em; padding-bottom: 1em; padding-top: 1em; font-size: 13px; text-align: center; }
 #overall_sale .form-group { margin: 0; }
-/* RadOSPOS loads tailwind.css after the bundle, so its "#ospos .rf-caption { margin-bottom: 12px }" wins over the line above */
-#ospos #overall_sale .form-group.rf-caption { margin-bottom: 12px; }
+/* RadOSPOS loads tailwind.css after the bundle, so its "#rpos .rf-caption { margin-bottom: 12px }" wins over the line above */
+#rpos #overall_sale .form-group.rf-caption { margin-bottom: 12px; }
 #overall_sale .btn { margin-top: 0.5em; margin-bottom: 0.5em; }
 #payment_details, .sales_table_100 { width: 100%; }
 #sale_totals { border-top: 1px solid var(--r-line, #000); }
 #payment_details { float: left; margin-top: 0.2em; padding: 0.5em; text-align: left; clear: both; }
 #mode_form .tw-card-body::after, #add_item_form .tw-card-body::after { content: ""; display: table; clear: both; }
-#ospos .rpos-recv #payment_details label { margin: 0; font-weight: 400; }
+#rpos .rpos-recv #payment_details label { margin: 0; font-weight: 400; }
 /* each line is its own <tbody> (one HTMX form per line). RadOSPOS's per-line <form> lands as the first child of its
    tbody, so tailwind.css's "tbody > tr:first-child > td { border-top: 0 }" misses every line row: each keeps its line */
-#ospos #register > tbody.cart-line-group > tr:first-child > td { border-top: 1px solid var(--r-line-soft); }
+#rpos #register > tbody.cart-line-group > tr:first-child > td { border-top: 1px solid var(--r-line-soft); }
 
 /* the delete / refresh icons were a span and a link in RadOSPOS: buttons here, drawn the same */
-#ospos .rpos-icon-btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 4px; font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; line-height: 1; }
-#ospos .rpos-icon-btn.rpos-refresh { color: var(--ospos-link, #0284c7); }
-#ospos .rpos-icon-btn.rpos-refresh:hover { color: var(--ospos-link-hover, #0369a1); }
-#ospos .rpos-icon-btn:focus-visible { outline: 2px solid var(--r-brand, #0284c7); outline-offset: 2px; border-radius: 6px; }
+#rpos .rpos-icon-btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 4px; font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; line-height: 1; }
+#rpos .rpos-icon-btn.rpos-refresh { color: var(--rpos-link, #0284c7); }
+#rpos .rpos-icon-btn.rpos-refresh:hover { color: var(--rpos-link-hover, #0369a1); }
+#rpos .rpos-icon-btn:focus-visible { outline: 2px solid var(--r-brand, #0284c7); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------------------------------------------------------------- suggestions (jQuery UI autocomplete) */
-#ospos .rpos-suggest-host { position: relative; }
-#ospos .rpos-suggest { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1050; min-width: 100%; }
-#ospos .rpos-suggest:empty { display: none; }
-#ospos .rpos-suggest-list {
+#rpos .rpos-suggest-host { position: relative; }
+#rpos .rpos-suggest { position: absolute; top: calc(100% + 4px); left: 0; z-index: 1050; min-width: 100%; }
+#rpos .rpos-suggest:empty { display: none; }
+#rpos .rpos-suggest-list {
     max-height: min(60vh, 420px); margin: 0; padding: 6px; overflow-y: auto; list-style: none; text-align: left;
-    background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius, 10px); box-shadow: var(--r-shadow-md, 0 10px 30px -10px rgba(15,23,42,.35));
+    background: var(--rpos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius, 10px); box-shadow: var(--r-shadow-md, 0 10px 30px -10px rgba(15,23,42,.35));
 }
-#ospos #add_item_form .rpos-suggest-list { width: max(100%, 404px); }
-#ospos .rpos-suggest-item { margin: 0 !important; padding: 9px 10px; font-size: 14px; color: var(--r-text); border-radius: var(--r-radius-xs, 6px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#ospos .rpos-suggest-item:hover, #ospos .rpos-suggest-item[aria-selected="true"] { color: var(--r-brand-ink, #075985); background: var(--r-brand-wash, #e0f2fe); }
+#rpos #add_item_form .rpos-suggest-list { width: max(100%, 404px); }
+#rpos .rpos-suggest-item { margin: 0 !important; padding: 9px 10px; font-size: 14px; color: var(--r-text); border-radius: var(--r-radius-xs, 6px); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#rpos .rpos-suggest-item:hover, #rpos .rpos-suggest-item[aria-selected="true"] { color: var(--r-brand-ink, #075985); background: var(--r-brand-wash, #e0f2fe); }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-    #ospos .rpos-suggest-item { min-height: 44px; display: flex; align-items: center; font-size: 15px; white-space: normal; }
-    #ospos #add_item_form .rpos-suggest-list { width: 100%; }
+    #rpos .rpos-suggest-item { min-height: 44px; display: flex; align-items: center; font-size: 15px; white-space: normal; }
+    #rpos #add_item_form .rpos-suggest-list { width: 100%; }
 }
 
 /* ---------------------------------------------------------------- receipt.css */
@@ -70,35 +70,35 @@
 #receipt_wrapper #barcode svg { max-width: 100%; height: auto; vertical-align: middle; }
 .total-value { text-align: right; }
 .discount { font-weight: bold; text-align: right; }
-#ospos .rpos-receipt-page #control_buttons > a { text-decoration: none; }
+#rpos .rpos-receipt-page #control_buttons > a { text-decoration: none; }
 /* RadOSPOS's page draws the receipt's cells with 3px (its bundled CSS); the card itself comes from tailwind.css */
-#ospos .rpos-recv-receipt #receipt_items td { padding: 3px; }
-#ospos .rpos-recv-receipt .rpos-recv-pack { white-space: nowrap; }
+#rpos .rpos-recv-receipt #receipt_items td { padding: 3px; }
+#rpos .rpos-recv-receipt .rpos-recv-pack { white-space: nowrap; }
 
 /* ---------------------------------------------------------------- ospos_print.css: only the receipt on paper */
 @media print {
     .print_hide, .no-print, .no-print * { display: none !important; }
-    #ospos .radiance-topbar, #ospos .radiance-nav, #ospos #footer, #ospos .rpos-dialog, #ospos #control_buttons { display: none !important; }
+    #rpos .radiance-topbar, #rpos .radiance-nav, #rpos #footer, #rpos .rpos-dialog, #rpos #control_buttons { display: none !important; }
     #receipt_wrapper { font-size: 75%; }
     /* (no "#sale_return_policy { width: 100% }" here: RadOSPOS's bundle puts ospos_print.css before receipt.css, so the
        receipt's 80% wins on paper too) */
 }
 
 /* the supplier block as the Sales register's customer block (#71): the caption above the box, New Supplier full width under it */
-#ospos #select_supplier_form #supplier_label { display: block; margin: 0 0 8px; padding: 0; text-align: left; transform: none; position: static; }
-#ospos #select_supplier_form .rpos-supplier-actions { margin: 8px 0; }
-#ospos #select_supplier_form .rpos-supplier-actions > .tw-btn { display: block; width: 100%; margin: 0; }
+#rpos #select_supplier_form #supplier_label { display: block; margin: 0 0 8px; padding: 0; text-align: left; transform: none; position: static; }
+#rpos #select_supplier_form .rpos-supplier-actions { margin: 8px 0; }
+#rpos #select_supplier_form .rpos-supplier-actions > .tw-btn { display: block; width: 100%; margin: 0; }
 
 /* ---------------------------------------------------------------- orders to suppliers (modules/orders, #77, #78) */
 /* Orders and Start from low stock on the mode bar; the order the screen fills, said above the lines; what is on order */
-#ospos .rpos-recv-order-links { display: flex; flex-wrap: wrap; gap: 6px; }
-#ospos .rpos-recv-order-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
-#ospos .rpos-recv-order-link > span { flex: 1 1 260px; }
-#ospos .rpos-recv-order-open { font-weight: 600; }
-#ospos .rpos-recv-on-order { font-size: 12px; font-weight: 600; color: var(--r-warning-dark, #b45309); }
-#ospos[data-mode=dark] .rpos-recv-on-order { color: var(--r-warning, #fbbf24); }
-#ospos .rpos-recv-order-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.45; text-align: left; color: var(--r-muted); }
+#rpos .rpos-recv-order-links { display: flex; flex-wrap: wrap; gap: 6px; }
+#rpos .rpos-recv-order-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+#rpos .rpos-recv-order-link > span { flex: 1 1 260px; }
+#rpos .rpos-recv-order-open { font-weight: 600; }
+#rpos .rpos-recv-on-order { font-size: 12px; font-weight: 600; color: var(--r-warning-dark, #b45309); }
+#rpos[data-mode=dark] .rpos-recv-on-order { color: var(--r-warning, #fbbf24); }
+#rpos .rpos-recv-order-hint { margin: 6px 0 0; font-size: 12px; line-height: 1.45; text-align: left; color: var(--r-muted); }
 @media screen and (max-width: 767px) {
-    #ospos .rpos-recv-order-links { float: none !important; width: 100%; margin: 8px 0 0 !important; }
-    #ospos .rpos-recv-order-links > .tw-btn { flex: 1 1 calc(50% - 6px); min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+    #rpos .rpos-recv-order-links { float: none !important; width: 100%; margin: 8px 0 0 !important; }
+    #rpos .rpos-recv-order-links > .tw-btn { flex: 1 1 calc(50% - 6px); min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
 }

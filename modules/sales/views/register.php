@@ -17,7 +17,7 @@ use Radiance\Pos\Num;
 $touch_btn   = 'touch:tw-py-[11px]';
 $touch_input = 'touch:tw-h-[44px] touch:tw-text-base';
 $li          = 'mobile:!tw-float-none mobile:!tw-m-0';
-$form_label  = 'sm:tw-mb-0 sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right mobile:!tw-m-0 mobile:!tw-p-0';
+$form_label  = 'sm:tw-mb-0 sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right mobile:!tw-m-0 mobile:!tw-p-0';
 $cart_input  = 'tw-input tw-input-sm mobile:tw-w-full mobile:tw-min-w-0 ' . $touch_input;
 $cell_label  = 'tw-hidden mobile:tw-mb-0.5 mobile:tw-block mobile:tw-truncate mobile:tw-text-[11px] mobile:tw-font-bold mobile:tw-uppercase mobile:tw-tracking-wide mobile:tw-text-slate-500';
 $card_btn    = 'mobile:tw-flex mobile:tw-h-11 mobile:tw-w-11 mobile:tw-items-center mobile:tw-justify-center mobile:tw-rounded-lg mobile:tw-text-lg';
@@ -387,7 +387,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
         <?php else : ?>
             <form id="select_customer_form" hx-post="<?php echo rpos_url('sales/select_customer'); ?>" autocomplete="off">
                 <div class="tw-clearfix" id="select_customer">
-                    <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--ospos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
+                    <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
                     <div class="rpos-suggest-host">
                         <?php // RadOSPOS: the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
                         <input type="text" name="customer" id="customer" value="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
@@ -617,7 +617,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                                 </div>
                                 <div class="tw-relative tw-float-left tw-min-h-px tw-w-1/2 tw-px-[15px]">
                                     <div class="tw-relative tw-table tw-border-separate">
-                                        <span class="tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-rounded-l-btn-sm tw-border tw-border-r-0 tw-border-solid tw-border-[color:var(--ospos-input-border)] tw-bg-slate-50 tw-px-[10px] tw-py-[5px] tw-text-center tw-align-middle tw-text-[12px] tw-font-normal tw-leading-none">#</span>
+                                        <span class="tw-table-cell tw-w-[1%] tw-whitespace-nowrap tw-rounded-l-btn-sm tw-border tw-border-r-0 tw-border-solid tw-border-[color:var(--rpos-input-border)] tw-bg-slate-50 tw-px-[10px] tw-py-[5px] tw-text-center tw-align-middle tw-text-[12px] tw-font-normal tw-leading-none">#</span>
                                         <input type="text" name="sales_invoice_number" id="sales_invoice_number" value="<?php echo rpos_e((string) ($page['invoice_number'] ?? '')); ?>" maxlength="32"
                                                class="tw-input tw-input-sm tw-relative tw-z-[2] tw-float-left tw-mb-0 tw-table-cell tw-w-full tw-rounded-l-none <?php echo $touch_input; ?>"
                                                hx-post="<?php echo rpos_url('sales/set_invoice_number'); ?>" hx-trigger="input changed delay:300ms" hx-swap="none">

@@ -51,7 +51,7 @@ final class ModuleIconsTest extends TestCase
     {
         $css = (string) file_get_contents(self::CSS);
         $found = [];
-        preg_match_all('/#ospos(\[data-mode=dark\])? \.rpos-module-tile-([a-z_]+) \{ --mt-a: (#[0-9a-f]{6}); --mt-b: (#[0-9a-f]{6});/', $css, $m, PREG_SET_ORDER);
+        preg_match_all('/#rpos(\[data-mode=dark\])? \.rpos-module-tile-([a-z_]+) \{ --mt-a: (#[0-9a-f]{6}); --mt-b: (#[0-9a-f]{6});/', $css, $m, PREG_SET_ORDER);
         foreach ($m as [, $dark, $id, $a, $b]) {
             $found[$id][$dark === '' ? 'light' : 'dark'] = [$a, $b];
         }

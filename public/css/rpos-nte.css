@@ -3,46 +3,46 @@
  * in a grid; the print page has its own styles (views/print.php). Design tokens only, so dark mode follows; 44 px
  * targets on phones.
  */
-#ospos .rpos-nte { max-width: 1000px; margin: 8px auto 32px; padding: 0 15px; }
-#ospos .rpos-nte-title { margin: 8px 0 2px; font-size: 24px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-nte-for { margin: 0 0 4px; font-size: 15px; color: var(--r-text); }
-#ospos .rpos-nte-lead { max-width: 760px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--r-muted); }
-#ospos .rpos-nte-range { margin: 0 0 12px; }
-#ospos .rpos-nte-range label, #ospos .rpos-nte-field > span, #ospos .rpos-nte-field label > span, #ospos .rpos-nte-row label > span { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--r-soft); }
-#ospos .rpos-nte-card { margin: 0 0 14px; padding: 14px 16px; background: var(--r-page); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
-#ospos .rpos-nte-card h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-nte-help { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--r-muted); }
-#ospos .rpos-nte-none { margin: 0 0 10px; font-size: 13px; color: var(--r-soft); }
-#ospos .rpos-nte-group { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--r-line); border-radius: 10px; }
-#ospos .rpos-nte-group legend { width: auto; margin: 0; padding: 0 6px; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--r-ink); border: 0; }
-#ospos .rpos-nte-group legend span { font-weight: 400; color: var(--r-soft); }
-#ospos .rpos-nte-fact { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 6px 0; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--r-text); border-top: 1px solid var(--r-line); cursor: pointer; }
-#ospos .rpos-nte-fact:first-of-type { border-top: 0; }
-#ospos .rpos-nte-fact input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
+#rpos .rpos-nte { max-width: 1000px; margin: 8px auto 32px; padding: 0 15px; }
+#rpos .rpos-nte-title { margin: 8px 0 2px; font-size: 24px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-nte-for { margin: 0 0 4px; font-size: 15px; color: var(--r-text); }
+#rpos .rpos-nte-lead { max-width: 760px; margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--r-muted); }
+#rpos .rpos-nte-range { margin: 0 0 12px; }
+#rpos .rpos-nte-range label, #rpos .rpos-nte-field > span, #rpos .rpos-nte-field label > span, #rpos .rpos-nte-row label > span { display: block; margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--r-soft); }
+#rpos .rpos-nte-card { margin: 0 0 14px; padding: 14px 16px; background: var(--r-page); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
+#rpos .rpos-nte-card h2 { margin: 0 0 4px; font-size: 17px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-nte-help { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--r-muted); }
+#rpos .rpos-nte-none { margin: 0 0 10px; font-size: 13px; color: var(--r-soft); }
+#rpos .rpos-nte-group { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--r-line); border-radius: 10px; }
+#rpos .rpos-nte-group legend { width: auto; margin: 0; padding: 0 6px; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--r-ink); border: 0; }
+#rpos .rpos-nte-group legend span { font-weight: 400; color: var(--r-soft); }
+#rpos .rpos-nte-fact { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 6px 0; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--r-text); border-top: 1px solid var(--r-line); cursor: pointer; }
+#rpos .rpos-nte-fact:first-of-type { border-top: 0; }
+#rpos .rpos-nte-fact input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; }
 /* Select all, and each group's box in its legend (tri-state: all, none, some) */
-#ospos .rpos-nte-all { display: inline-flex; gap: 10px; align-items: center; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--r-ink); cursor: pointer; }
-#ospos .rpos-nte-group legend label { display: inline-flex; gap: 8px; align-items: center; margin: 0; font: inherit; color: inherit; cursor: pointer; }
-#ospos .rpos-nte-all input, #ospos .rpos-nte-group legend input { flex: none; width: 18px; height: 18px; margin: 0; }
-#ospos .rpos-nte-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
-#ospos .rpos-nte-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
-#ospos .rpos-nte-field.is-wide { grid-column: 1 / -1; }
-#ospos .rpos-nte-field legend { margin: 0 0 4px; padding: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-nte-field small { display: block; margin-top: 4px; font-size: 12px; color: var(--r-soft); }
-#ospos .rpos-nte-field input, #ospos .rpos-nte-field select, #ospos .rpos-nte-field textarea { width: 100%; }
-#ospos .rpos-nte-field input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; }
-#ospos .rpos-nte-row { display: flex; flex-wrap: wrap; gap: 10px 16px; }
-#ospos .rpos-nte-row[hidden] { display: none; }
-#ospos .rpos-nte-row label { flex: 1 1 200px; margin: 0; }
-#ospos .rpos-nte-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
-#ospos .rpos-nte-chip { min-height: 32px; padding: 4px 12px; font: inherit; font-size: 12px; text-align: left; color: var(--r-brand-dark); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: 999px; cursor: pointer; }
-#ospos .rpos-nte-chip:hover { border-color: var(--r-brand); }
-#ospos .rpos-nte-suspend legend label { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: var(--r-ink); cursor: pointer; }
-#ospos .rpos-nte-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #b91c1c; }
-#ospos .rpos-nte-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
-#ospos .rpos-nte-link { font-weight: 700; white-space: nowrap; }
-@media screen and (max-width: 767px) { #ospos .rpos-nte-grid { grid-template-columns: minmax(0, 1fr); } }
+#rpos .rpos-nte-all { display: inline-flex; gap: 10px; align-items: center; margin: 0 0 10px; font-size: 13px; font-weight: 700; color: var(--r-ink); cursor: pointer; }
+#rpos .rpos-nte-group legend label { display: inline-flex; gap: 8px; align-items: center; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+#rpos .rpos-nte-all input, #rpos .rpos-nte-group legend input { flex: none; width: 18px; height: 18px; margin: 0; }
+#rpos .rpos-nte-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 16px; }
+#rpos .rpos-nte-field { display: block; min-width: 0; margin: 0; padding: 0; border: 0; }
+#rpos .rpos-nte-field.is-wide { grid-column: 1 / -1; }
+#rpos .rpos-nte-field legend { margin: 0 0 4px; padding: 0; font-size: 13px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-nte-field small { display: block; margin-top: 4px; font-size: 12px; color: var(--r-soft); }
+#rpos .rpos-nte-field input, #rpos .rpos-nte-field select, #rpos .rpos-nte-field textarea { width: 100%; }
+#rpos .rpos-nte-field input[type=checkbox] { flex: none; width: 18px; height: 18px; margin: 0; }
+#rpos .rpos-nte-row { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+#rpos .rpos-nte-row[hidden] { display: none; }
+#rpos .rpos-nte-row label { flex: 1 1 200px; margin: 0; }
+#rpos .rpos-nte-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+#rpos .rpos-nte-chip { min-height: 32px; padding: 4px 12px; font: inherit; font-size: 12px; text-align: left; color: var(--r-brand-dark); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: 999px; cursor: pointer; }
+#rpos .rpos-nte-chip:hover { border-color: var(--r-brand); }
+#rpos .rpos-nte-suspend legend label { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; color: var(--r-ink); cursor: pointer; }
+#rpos .rpos-nte-error { margin: 6px 0 0; font-size: 13px; font-weight: 600; color: #b91c1c; }
+#rpos .rpos-nte-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 0; }
+#rpos .rpos-nte-link { font-weight: 700; white-space: nowrap; }
+@media screen and (max-width: 767px) { #rpos .rpos-nte-grid { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-nte-field input, #ospos .rpos-nte-field select, #ospos .rpos-nte-actions .tw-btn, #ospos .rpos-nte-chip { min-height: 44px; }
-	#ospos .rpos-nte-fact input, #ospos .rpos-nte-all input, #ospos .rpos-nte-group legend input { width: 22px; height: 22px; }
-	#ospos .rpos-nte-all { min-height: 44px; margin-bottom: 4px; }
+	#rpos .rpos-nte-field input, #rpos .rpos-nte-field select, #rpos .rpos-nte-actions .tw-btn, #rpos .rpos-nte-chip { min-height: 44px; }
+	#rpos .rpos-nte-fact input, #rpos .rpos-nte-all input, #rpos .rpos-nte-group legend input { width: 22px; height: 22px; }
+	#rpos .rpos-nte-all { min-height: 44px; margin-bottom: 4px; }
 }

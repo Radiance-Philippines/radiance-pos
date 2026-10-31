@@ -8,7 +8,7 @@
  */
 $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_name'] ?? ''));
 ?><!doctype html>
-<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="ospos">
+<html lang="<?php echo rpos_e(\Radiance\Lang::code()); ?>" id="rpos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -178,8 +178,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         .rpos-support-bar form{display:inline;margin:0}
         .rpos-support-act{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;font:inherit;font-size:13px;font-weight:600;color:#fff;text-decoration:none;background:rgba(255,255,255,.16);border:0;border-radius:999px;cursor:pointer}
         .rpos-support-act:hover,.rpos-support-act:focus{color:#fff;text-decoration:none;background:rgba(255,255,255,.28)}
-        #ospos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
-        #ospos[data-mode=dark] .rpos-support-bar.is-viewing{background:#92400e;border-color:#78350f}
+        #rpos[data-mode=dark] .rpos-support-bar{background:#3730a3;border-color:#312e81}
+        #rpos[data-mode=dark] .rpos-support-bar.is-viewing{background:#92400e;border-color:#78350f}
         @media screen and (max-width:767px),screen and (pointer:coarse){.rpos-support-act{min-height:40px}}
         @media print{.rpos-support-bar{display:none}}
         </style>

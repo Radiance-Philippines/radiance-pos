@@ -6,14 +6,14 @@ use PHPUnit\Framework\TestCase;
  * different product"): no line a person can see says OSPOS, RadOSPOS, Open Source Point of Sale or opensourcepos, in
  * any language (the screens' words), in the views and templates (what they print, comments and code names apart), in
  * the scripts' strings or in public/license; English and Taglish keep the same keys in the same order with the same
- * placeholders. Code names stay (the database's ospos_ tables, the #ospos page hook, --ospos-* tokens),
+ * placeholders. Code names stay (the database's ospos_ tables, the #rpos page hook, --rpos-* tokens),
  * and so do the parity notes in comments and the repo's own docs.
  */
 final class NoOsposBrandingTest extends TestCase
 {
     private const BRAND = '/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i';
-    /** code names, never shown: the page hook, its stylesheet, its tokens, getElementById('ospos') */
-    private const CODE_NAMES = '/id="ospos"|#ospos\b|ospos\.css|--ospos-[a-z0-9-]+|\'ospos\'/i';
+    /** code names, never shown: the page hook, its stylesheet, its tokens, getElementById('rpos') */
+    private const CODE_NAMES = '/id="rpos"|#rpos\b|ospos\.css|--rpos-[a-z0-9-]+|\'ospos\'/i';
 
     /** @return array<string, string> key => line of one language file */
     private static function lines(string $file): array

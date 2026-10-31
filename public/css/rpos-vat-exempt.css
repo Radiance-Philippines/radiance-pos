@@ -3,15 +3,15 @@
  * and the bulk dialog. The theme's own colours (radiance-base.css, rpos-dark.css), so dark mode follows; 44 px targets on
  * phones and touch screens.
  */
-#ospos .rpos-vatx-chip, .rpos-vatx-chip {
+#rpos .rpos-vatx-chip, .rpos-vatx-chip {
     display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 1px 8px; vertical-align: 1px;
     font-size: 11.5px; font-weight: 700; line-height: 18px; letter-spacing: .01em; white-space: nowrap;
     color: var(--r-warning-ink); background: var(--r-warning-wash); border: 1px solid var(--r-warning-line); border-radius: 999px;
 }
 .rpos-vatx-chip::before { content: ""; width: 6px; height: 6px; background: var(--r-warning); border-radius: 999px; }
 /* in a list cell, under the item's name, always (not beside a short name and under a long one) */
-#ospos td .rpos-vatx-chip { display: flex; width: max-content; margin: 4px 0 0; }
-#ospos .card-view-headline .rpos-vatx-chip { display: inline-flex; margin: 0 0 0 6px; }
+#rpos td .rpos-vatx-chip { display: flex; width: max-content; margin: 4px 0 0; }
+#rpos .card-view-headline .rpos-vatx-chip { display: inline-flex; margin: 0 0 0 6px; }
 
 .rpos-vatx {
     margin: 0 0 14px; padding: 12px 14px; font-size: 14px; line-height: 1.45; color: var(--r-text);
@@ -39,7 +39,7 @@
 .rpos-vatx-actions .tw-btn { min-height: 34px; }
 .rpos-vatx-choices { margin: 4px 0 10px; padding: 0; border: 0; display: grid; gap: 8px; }
 .rpos-vatx-choice { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 12px; font-weight: 400; cursor: pointer;
-    background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); transition: border-color .15s, box-shadow .15s; }
+    background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); transition: border-color .15s, box-shadow .15s; }
 .rpos-vatx-choice:hover { border-color: var(--r-warning-line); }
 .rpos-vatx-choice:has(input:checked) { border-color: var(--r-warning); box-shadow: 0 0 0 3px var(--r-warning-wash); }
 .rpos-vatx-choice input { flex: none; margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--r-warning); }

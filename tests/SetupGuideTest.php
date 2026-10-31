@@ -69,7 +69,7 @@ final class SetupGuideTest extends TestCase
         $this->assertStringContainsString("rpos_t(\$step === 'overview' ? 'rpos_setup_guide_problems_all' : 'rpos_setup_guide_problems', (string) count(\$problems))", $view);
         // it pops in once with the step, a fade for less motion (rpos-setup.css)
         $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-setup.css');
-        $this->assertStringContainsString('#ospos .rpos-guide-sinag { animation: rpos-sinag-pop .56s ease-out both; }', $css);
-        $this->assertStringContainsString('#ospos .rpos-guide-sinag, #ospos .rpos-guide-bubble { animation: rpos-toast-fade-in .15s linear both; }', $css);
+        $this->assertStringContainsString('#rpos .rpos-guide-sinag { animation: rpos-sinag-pop .56s ease-out both; }', $css);
+        $this->assertStringContainsString('#rpos .rpos-guide-sinag, #rpos .rpos-guide-bubble { animation: rpos-toast-fade-in .15s linear both; }', $css);
     }
 }

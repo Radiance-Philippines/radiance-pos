@@ -5,19 +5,19 @@
  */
 
 /* "Fields in red are required" */
-#ospos .rpos-taxes #required_fields_message { font-size: 13px; font-style: italic; color: var(--r-muted); }
+#rpos .rpos-taxes #required_fields_message { font-size: 13px; font-style: italic; color: var(--r-muted); }
 
 /* the + / − buttons (OSPOS's glyphicon spans) */
-#ospos .rpos-taxes button.glyphicon[class*=add_], #ospos .rpos-taxes button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
+#rpos .rpos-taxes button.glyphicon[class*=add_], #rpos .rpos-taxes button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
 
 /* errors (jQuery validate's list in OSPOS) */
-#ospos .rpos-taxes .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
-#ospos .rpos-taxes .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
-#ospos .rpos-taxes .error_message_box li { margin: 2px 0; }
-#ospos .rpos-taxes .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
-#ospos .rpos-taxes .has-error .tw-input { border-color: var(--ospos-error-border, var(--r-danger)); }
+#rpos .rpos-taxes .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
+#rpos .rpos-taxes .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
+#rpos .rpos-taxes .error_message_box li { margin: 2px 0; }
+#rpos .rpos-taxes .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
+#rpos .rpos-taxes .has-error .tw-input { border-color: var(--rpos-error-border, var(--r-danger)); }
 
 /* phone (390 px) and touch: as RadOSPOS, tailwind.css alone sizes the tabs, the fields and the small Submit on the right */
 @media (hover: none) {
-	#ospos .rpos-taxes .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
+	#rpos .rpos-taxes .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
 }

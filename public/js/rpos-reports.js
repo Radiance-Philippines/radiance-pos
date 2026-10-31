@@ -292,7 +292,7 @@
             tip = document.createElement('div');
             tip.className = 'rpos-rc-tip';
             tip.setAttribute('role', 'status');
-            (document.getElementById('ospos') || document.body).appendChild(tip);
+            (document.getElementById('rpos') || document.body).appendChild(tip);
         }
         hideTip();
         tip.textContent = words;

@@ -9,7 +9,7 @@ $company = \Radiance\AppConfig::get('company');
 $field_input = 'tw-peer tw-block tw-w-full tw-h-[58px] tw-px-3.5 tw-pt-[26px] tw-pb-[10px] tw-text-base tw-leading-tight tw-text-slate-900 tw-bg-white tw-border tw-border-solid tw-border-slate-300 tw-rounded-xl tw-shadow-sm tw-transition placeholder:tw-text-transparent placeholder-shown:tw-py-4 autofill:tw-pt-[26px] autofill:tw-pb-[10px] hover:tw-border-slate-400 focus:tw-pt-[26px] focus:tw-pb-[10px] focus:tw-border-sky-600 focus:tw-outline-none focus:tw-ring-4 focus:tw-ring-sky-100';
 $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-block tw-h-full tw-origin-[0_0] tw-border tw-border-solid tw-border-transparent tw-px-3.5 tw-py-4 tw-font-medium tw-text-slate-500 tw-translate-x-[2.04px] -tw-translate-y-[6.8px] tw-scale-[.85] tw-transition tw-duration-100 tw-ease-in-out peer-placeholder-shown:tw-translate-x-0 peer-placeholder-shown:tw-translate-y-0 peer-placeholder-shown:tw-scale-100 peer-autofill:tw-translate-x-[2.04px] peer-autofill:-tw-translate-y-[6.8px] peer-autofill:tw-scale-[.85] peer-focus:tw-translate-x-[2.04px] peer-focus:-tw-translate-y-[6.8px] peer-focus:tw-scale-[.85] peer-focus:tw-text-sky-700';
 ?><!doctype html>
-<html lang="<?php echo rpos_e(\Radiance\AppConfig::get('language_code', 'en-US')); ?>" id="ospos">
+<html lang="<?php echo rpos_e(\Radiance\AppConfig::get('language_code', 'en-US')); ?>" id="rpos">
 <head>
     <?php require APPPATH . 'modules/templates/views/theme_boot.php'; ?>
     <meta charset="utf-8">

@@ -11,4 +11,4 @@
 .rpos-demo-signin-btn small { font-size: 12px; color: #78716c; }
 .rpos-demo-signin-pass { margin: 8px 0 0; font-size: 12px; color: #92400e; text-align: center; }
 .rpos-demo-bar { padding: 6px 14px; font-size: 13px; font-weight: 600; text-align: center; color: #78350f; background: #fef3c7; border-bottom: 1px solid #fde68a; }
-#ospos[data-mode=dark] .rpos-demo-bar { color: #fde68a; background: #3b2a10; border-color: #78350f; }
+#rpos[data-mode=dark] .rpos-demo-bar { color: #fde68a; background: #3b2a10; border-color: #78350f; }

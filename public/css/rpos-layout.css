@@ -25,9 +25,9 @@ body > .wrapper { display: flex; flex: 1 0 auto; flex-direction: column; font-si
 #footer { position: relative; clear: both; margin-top: auto; padding-top: 3em; font-size: 11px; color: var(--r-muted, #64748b); text-align: center; }
 a.rollover img { padding: 3px; }
 
-button.btn.dropdown-toggle.btn-sm { color: var(--r-text, #1e293b); background-color: var(--ospos-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); }
+button.btn.dropdown-toggle.btn-sm { color: var(--r-text, #1e293b); background-color: var(--rpos-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); }
 .dropdown-menu { font-size: 13px; }
-.bootstrap-tagsinput { color: var(--r-text, #1e293b); background-color: var(--ospos-input-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); box-shadow: none; }
+.bootstrap-tagsinput { color: var(--r-text, #1e293b); background-color: var(--rpos-input-bg, #fff); border: 2px solid var(--r-line, #e2e8f0); box-shadow: none; }
 label.required { color: var(--r-danger, #e11d48); }
 
 @media (min-width: 768px) {

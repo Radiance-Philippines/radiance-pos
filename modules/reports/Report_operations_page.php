@@ -533,7 +533,7 @@ final class Report_operations_page
                 . '<section class="rpos-ops-paper-block"><h3>' . rpos_t('rpos_reports_ops_by_day') . '</h3>' . $this->days_html($f) . '</section>';
         }
         // paper is always light (no theme script): the dark mode's light ink would print white on white
-        return '<!doctype html><html lang="' . rpos_e(Lang::code()) . '" id="ospos"><head><meta charset="utf-8">'
+        return '<!doctype html><html lang="' . rpos_e(Lang::code()) . '" id="rpos"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
             . '<title>' . rpos_e($company . ' | ' . $this->title()) . '</title>'
             . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '">'

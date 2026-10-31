@@ -186,7 +186,7 @@ final class ToastTest extends TestCase
         $this->assertStringNotContainsString('infinite', $css);
         // the motion only for a person who did not ask for less; a plain fade otherwise
         $this->assertStringContainsString('@media (prefers-reduced-motion: no-preference) {', $css);
-        $this->assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\) \{\s*#ospos \.rpos-toasts\.is-popping \.rpos-toast-sinag, #ospos \.rpos-toast\.is-in \.rpos-toast-bubble \{ animation: rpos-toast-fade-in/', $css);
+        $this->assertMatchesRegularExpression('/@media \(prefers-reduced-motion: reduce\) \{\s*#rpos \.rpos-toasts\.is-popping \.rpos-toast-sinag, #rpos \.rpos-toast\.is-in \.rpos-toast-bubble \{ animation: rpos-toast-fade-in/', $css);
         // Chrome 99 (the Windows 7 cashier PCs): no :has(), no nesting, no container queries; :popover-open (Chrome 114)
         // never in a rule the rest depends on
         $plain = (string) preg_replace('#/\*.*?\*/#s', '', $css);
@@ -195,7 +195,7 @@ final class ToastTest extends TestCase
         $this->assertStringNotContainsString('&', $plain);
         $this->assertStringNotContainsString(':popover-open', $plain);
         // 44 px to close on a phone or a touch screen
-        $this->assertMatchesRegularExpression('/@media screen and \(max-width: 767px\), screen and \(pointer: coarse\) \{[^}]*\}\s*#ospos \.rpos-toast-close \{ width: 44px; height: 44px;/', $css);
+        $this->assertMatchesRegularExpression('/@media screen and \(max-width: 767px\), screen and \(pointer: coarse\) \{[^}]*\}\s*#rpos \.rpos-toast-close \{ width: 44px; height: 44px;/', $css);
     }
 
     public function test_how_long_a_toast_stays(): void

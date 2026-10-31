@@ -31,8 +31,8 @@ $rpos_qr = defined('RPOS_TENANT_DIR') && ShopMode::qr_path(ShopMode::home(RPOS_T
 .rpos-balance-pay{position:absolute;right:12px;top:calc(100% + 6px);display:grid;gap:10px;width:min(320px,calc(100vw - 24px));padding:16px;color:#1c1917;background:#fff;border:1px solid #e7e5e4;border-radius:14px;box-shadow:0 18px 40px -12px rgba(0,0,0,.3)}
 .rpos-balance-pay p{margin:0;white-space:pre-wrap;font-size:14px}
 .rpos-balance-pay img{display:block;width:100%;max-width:260px;height:auto;margin:0 auto;border-radius:10px;background:#fff}
-#ospos[data-mode=dark] .rpos-balance-bar:not(.is-overdue){color:#fed7aa;background:#431407;border-color:#7c2d12}
-#ospos[data-mode=dark] .rpos-balance-pay{color:#fafaf9;background:#1c1917;border-color:#44403c}
+#rpos[data-mode=dark] .rpos-balance-bar:not(.is-overdue){color:#fed7aa;background:#431407;border-color:#7c2d12}
+#rpos[data-mode=dark] .rpos-balance-pay{color:#fafaf9;background:#1c1917;border-color:#44403c}
 @media print{.rpos-balance-bar{display:none}}
 </style>
 <div class="rpos-balance-bar<?php echo $rpos_overdue ? ' is-overdue' : ''; ?>" role="status" data-rpos-balance>

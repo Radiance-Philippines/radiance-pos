@@ -4,8 +4,8 @@
  * mark's beam (about 1 of the mark's 32 units past it: -0.048 x its size), "in the Philippines" under it, the two lines
  * centred on the mark. The name itself is the lockup's aria-label. Sizes, weights and colours stay the vendored ones.
  */
-#ospos .radiance-brand-lockup { --radiance-mark: 44px; flex-direction: row; align-items: center; gap: 0; }
-#ospos .radiance-brand-lockup .radiance-brand-r { width: var(--radiance-mark); height: var(--radiance-mark); flex: none; }
-#ospos .radiance-brand-lockup .radiance-brand-name { display: flex; flex-direction: column; align-items: flex-start; margin-left: calc(-0.048 * var(--radiance-mark)); text-align: left; line-height: 1.15; }
-#ospos .radiance-login-brand .radiance-brand-lockup .radiance-brand-title { font-size: 17px; }
-#ospos .radiance-login-brand .radiance-brand-lockup .radiance-brand-sub { font-size: 12px; }
+#rpos .radiance-brand-lockup { --radiance-mark: 44px; flex-direction: row; align-items: center; gap: 0; }
+#rpos .radiance-brand-lockup .radiance-brand-r { width: var(--radiance-mark); height: var(--radiance-mark); flex: none; }
+#rpos .radiance-brand-lockup .radiance-brand-name { display: flex; flex-direction: column; align-items: flex-start; margin-left: calc(-0.048 * var(--radiance-mark)); text-align: left; line-height: 1.15; }
+#rpos .radiance-login-brand .radiance-brand-lockup .radiance-brand-title { font-size: 17px; }
+#rpos .radiance-login-brand .radiance-brand-lockup .radiance-brand-sub { font-size: 12px; }

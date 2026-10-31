@@ -10,222 +10,222 @@
 /* a caption row's columns (search suggestions, image limits, label rows) keep RadOSPOS's widths: the row is at most
    780 px (tailwind.css), so "Allowed file types" wraps onto a row of its own, as there; RadOSPOS 850e450's
    tailwind.css shows "Retail Price" whole in its 210 px column */
-#ospos .rpos-config .tw-input-group > select.tw-input { flex: 1 1 auto; }
+#rpos .rpos-config .tw-input-group > select.tw-input { flex: 1 1 auto; }
 
 /* "Fields in red are required" */
-#ospos .rpos-config #required_fields_message { font-size: 13px; font-style: italic; color: var(--r-muted); }
+#rpos .rpos-config #required_fields_message { font-size: 13px; font-style: italic; color: var(--r-muted); }
 
 /* ---------------------------------------------------------------- the + / − buttons and (i) */
-#ospos .rpos-config button.glyphicon[class*=add_], #ospos .rpos-config button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
-#ospos .rpos-config button.glyphicon[hidden] { display: none; }
+#rpos .rpos-config button.glyphicon[class*=add_], #rpos .rpos-config button.glyphicon[class*=remove_] { border: 0; font-family: inherit; line-height: 1; }
+#rpos .rpos-config button.glyphicon[hidden] { display: none; }
 /* the (i): RadOSPOS's <label class="tw-form-label"> around the glyph, laid out by tailwind.css as there */
-#ospos .rpos-config .rpos-tip .glyphicon { cursor: help; }
-#ospos .rpos-config .rpos-tip a { color: var(--r-brand); }
+#rpos .rpos-config .rpos-tip .glyphicon { cursor: help; }
+#rpos .rpos-config .rpos-tip a { color: var(--r-brand); }
 .rpos-tooltip { position: absolute; pointer-events: none; }
 
 /* ---------------------------------------------------------------- errors (jQuery validate's list in OSPOS) */
-#ospos .rpos-config .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
-#ospos .rpos-config .error_message_box:empty { margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
-#ospos .rpos-config .error_message_box li { margin: 2px 0; }
-#ospos .rpos-config .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
-#ospos .rpos-config .has-error .tw-input, #ospos .rpos-config .has-error.rf .rf-group { border-color: var(--ospos-error-border, var(--r-danger)); }
+#rpos .rpos-config .error_message_box { margin: 0 0 12px; padding: 0 15px; list-style: none; }
+#rpos .rpos-config .error_message_box:empty { margin-bottom: 7px; } /* empty, OSPOS's .error_message_box still takes its 7 px */
+#rpos .rpos-config .error_message_box li { margin: 2px 0; }
+#rpos .rpos-config .error_message_box label { margin: 0; font-size: 14px; font-weight: 600; color: var(--r-danger); }
+#rpos .rpos-config .has-error .tw-input, #rpos .rpos-config .has-error.rf .rf-group { border-color: var(--rpos-error-border, var(--r-danger)); }
 
 /* (the toasts, bootstrap-notify's top centre: the one toast system, Sinag's, public/css/rpos-toast.css, #108) */
 
 /* ---------------------------------------------------------------- % / ₱ (bootstrap-toggle) */
-#ospos .rpos-config .rpos-toggle { position: relative; display: inline-flex; align-items: stretch; height: 100%; min-width: 56px; min-height: var(--ospos-input-sm-h, 36px); margin: 0 0 0 -1px; padding: 0; cursor: pointer; border: 1px solid var(--r-field); border-radius: 0 var(--r-radius-sm) var(--r-radius-sm) 0; box-shadow: var(--r-shadow-xs); overflow: hidden; user-select: none; }
-#ospos .rpos-config .rpos-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
-#ospos .rpos-config .rpos-toggle > span { display: none; flex: 1 1 auto; align-items: center; justify-content: center; padding: 0 12px; font-weight: 700; }
-#ospos .rpos-config .rpos-toggle .rpos-toggle-on { color: #fff; background: var(--r-success); }
-#ospos .rpos-config .rpos-toggle .rpos-toggle-off { color: var(--r-soft); background: var(--r-wash-2); }
-#ospos .rpos-config .rpos-toggle:not(.off) .rpos-toggle-on, #ospos .rpos-config .rpos-toggle.off .rpos-toggle-off { display: flex; }
-#ospos .rpos-config .rpos-toggle:focus-within { box-shadow: var(--r-ring); }
-#ospos .rpos-config .tw-input-group > .tw-input-group-btn { display: flex; flex: none; width: auto; }
-#ospos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) { display: flex; flex-wrap: nowrap; }
-#ospos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) > .tw-input { flex: 1 1 auto; width: auto; min-width: 0; }
+#rpos .rpos-config .rpos-toggle { position: relative; display: inline-flex; align-items: stretch; height: 100%; min-width: 56px; min-height: var(--rpos-input-sm-h, 36px); margin: 0 0 0 -1px; padding: 0; cursor: pointer; border: 1px solid var(--r-field); border-radius: 0 var(--r-radius-sm) var(--r-radius-sm) 0; box-shadow: var(--r-shadow-xs); overflow: hidden; user-select: none; }
+#rpos .rpos-config .rpos-toggle input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#rpos .rpos-config .rpos-toggle > span { display: none; flex: 1 1 auto; align-items: center; justify-content: center; padding: 0 12px; font-weight: 700; }
+#rpos .rpos-config .rpos-toggle .rpos-toggle-on { color: #fff; background: var(--r-success); }
+#rpos .rpos-config .rpos-toggle .rpos-toggle-off { color: var(--r-soft); background: var(--r-wash-2); }
+#rpos .rpos-config .rpos-toggle:not(.off) .rpos-toggle-on, #rpos .rpos-config .rpos-toggle.off .rpos-toggle-off { display: flex; }
+#rpos .rpos-config .rpos-toggle:focus-within { box-shadow: var(--r-ring); }
+#rpos .rpos-config .tw-input-group > .tw-input-group-btn { display: flex; flex: none; width: auto; }
+#rpos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) { display: flex; flex-wrap: nowrap; }
+#rpos .rpos-config .tw-input-group:has(> .tw-input-group-btn > .rpos-toggle) > .tw-input { flex: 1 1 auto; width: auto; min-width: 0; }
 
 /* ---------------------------------------------------------------- the logo (jasny fileinput) */
-#ospos .rpos-config .fileinput { display: inline-block; max-width: 100%; }
-#ospos .rpos-config .fileinput.fileinput-new .fileinput-exists, #ospos .rpos-config .fileinput.fileinput-exists .fileinput-new { display: none; }
-#ospos .rpos-config .fileinput .thumbnail { display: flex; align-items: center; justify-content: center; max-width: 100%; }
-#ospos .rpos-config .fileinput-preview img[src=""] { display: none; }
-#ospos .rpos-config .rpos-fileinput-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-#ospos .rpos-config .btn-file { position: relative; overflow: hidden; }
-#ospos .rpos-config .btn-file > input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 100px; cursor: pointer; opacity: 0; }
-#ospos .rpos-config .btn-file:focus-within { box-shadow: var(--r-ring); }
+#rpos .rpos-config .fileinput { display: inline-block; max-width: 100%; }
+#rpos .rpos-config .fileinput.fileinput-new .fileinput-exists, #rpos .rpos-config .fileinput.fileinput-exists .fileinput-new { display: none; }
+#rpos .rpos-config .fileinput .thumbnail { display: flex; align-items: center; justify-content: center; max-width: 100%; }
+#rpos .rpos-config .fileinput-preview img[src=""] { display: none; }
+#rpos .rpos-config .rpos-fileinput-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#rpos .rpos-config .btn-file { position: relative; overflow: hidden; }
+#rpos .rpos-config .btn-file > input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; font-size: 100px; cursor: pointer; opacity: 0; }
+#rpos .rpos-config .btn-file:focus-within { box-shadow: var(--r-ring); }
 
 /* ---------------------------------------------------------------- file types (bootstrap-select, multiple)
    the shared multi-select (public/css/rpos-table.css .rpos-multiselect, tailwind.css's bootstrap-select look); it fills
    its input group as RadOSPOS's data-width 100% */
-#ospos .rpos-config .rpos-multiselect.input-group-btn { display: table-cell; width: 100%; }
-#ospos .rpos-config .rpos-multiselect > .dropdown-toggle { width: 100%; }
-#ospos .rpos-config .rpos-multiselect > .dropdown-toggle .filter-option { padding-right: inherit; } /* bootstrap-select .bs3 */
+#rpos .rpos-config .rpos-multiselect.input-group-btn { display: table-cell; width: 100%; }
+#rpos .rpos-config .rpos-multiselect > .dropdown-toggle { width: 100%; }
+#rpos .rpos-config .rpos-multiselect > .dropdown-toggle .filter-option { padding-right: inherit; } /* bootstrap-select .bs3 */
 
 /* ---------------------------------------------------------------- barcode formats (bootstrap-tagsinput) */
-#ospos .rpos-config .rpos-tags { display: inline-flex; width: auto; min-width: 230px; max-width: 100%; cursor: text; }
-#ospos .rpos-config .rpos-tags .tag [data-role=remove] { cursor: pointer; }
-#ospos .rpos-config .rpos-tags .tag [data-role=remove]::after { content: "\00d7"; }
-#ospos .rpos-config .rpos-tags input[type=text] { background: transparent; color: var(--r-ink); }
+#rpos .rpos-config .rpos-tags { display: inline-flex; width: auto; min-width: 230px; max-width: 100%; cursor: text; }
+#rpos .rpos-config .rpos-tags .tag [data-role=remove] { cursor: pointer; }
+#rpos .rpos-config .rpos-tags .tag [data-role=remove]::after { content: "\00d7"; }
+#rpos .rpos-config .rpos-tags input[type=text] { background: transparent; color: var(--r-ink); }
 
 /* ---------------------------------------------------------------- no access */
-#ospos .rpos-no-access { margin: 24px 0; font-size: 16px; color: var(--r-text); }
+#rpos .rpos-no-access { margin: 24px 0; font-size: 16px; color: var(--r-text); }
 
 /* ---------------------------------------------------------------- phone (390 px) and touch
    as RadOSPOS: tailwind.css alone sizes the tabs, fields, 16 px checkboxes and the small Submit on the right */
 /* a tap leaves the hover look on the pill under the finger (bright in dark mode): no hover look without hover */
 @media (hover: none) {
-	#ospos .rpos-config .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
+	#rpos .rpos-config .tw-tabs > li:not(.active) > a:hover { color: var(--r-soft); background-color: transparent; }
 }
 
 /* Settings > Buwis: the BIR forms' settings under the receipt's (#74), with a heading and a line on what they are for */
-#ospos .rpos-config-bir { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
-#ospos .rpos-config-bir-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config-bir-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-config-bir { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
+#rpos .rpos-config-bir-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config-bir-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
 
 /* Settings > Tax, BIR forms: the shop's BIR machines (#86), a card each; the one this device is, marked */
-#ospos .rpos-machines { clear: both; margin: 16px 0 8px; padding-top: 12px; border-top: 1px dashed var(--r-line); }
-#ospos .rpos-machines-title { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-machines-note { margin: 0 0 10px; padding: 8px 12px; font-size: 13px; }
-#ospos .rpos-machines-empty { margin: 0 0 10px; padding: 14px; font-size: 13px; color: var(--r-muted); text-align: center; border: 1px dashed var(--r-field); border-radius: var(--r-radius-lg); }
-#ospos .rpos-machines-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
-#ospos .rpos-machine { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
-#ospos .rpos-machine.is-device { border-color: var(--r-brand-line); box-shadow: 0 0 0 1px var(--r-brand-line), var(--r-shadow-xs); }
-#ospos .rpos-machine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-#ospos .rpos-machine-icon { color: var(--r-muted); }
-#ospos .rpos-machine-name { font-size: 15px; color: var(--r-ink); }
-#ospos .rpos-machine-badge { padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--r-soft); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: 999px; }
-#ospos .rpos-machine-badge.is-device { color: var(--r-brand-ink); background: var(--r-brand-wash); border-color: var(--r-brand-line); }
-#ospos .rpos-machine-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; font-size: 13px; }
-#ospos .rpos-machine-facts dt { font-size: 11px; font-weight: 600; color: var(--r-muted); }
-#ospos .rpos-machine-facts dd { margin: 0; color: var(--r-text); overflow-wrap: anywhere; }
-#ospos .rpos-machine-facts dd.rpos-machine-missing { color: var(--r-faint); font-style: italic; }
-#ospos .rpos-machine-counters { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; color: var(--r-muted); font-variant-numeric: tabular-nums; }
-#ospos .rpos-machine-counters span { white-space: nowrap; }
-#ospos .rpos-machine-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
-#ospos .rpos-machine-actions .glyphicon { margin-right: 2px; }
-#ospos .rpos-machine-remove { color: var(--r-danger); }
-#ospos .rpos-machines-add { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-#ospos .rpos-machines-device-none { font-size: 12px; color: var(--r-muted); }
+#rpos .rpos-machines { clear: both; margin: 16px 0 8px; padding-top: 12px; border-top: 1px dashed var(--r-line); }
+#rpos .rpos-machines-title { margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-machines-note { margin: 0 0 10px; padding: 8px 12px; font-size: 13px; }
+#rpos .rpos-machines-empty { margin: 0 0 10px; padding: 14px; font-size: 13px; color: var(--r-muted); text-align: center; border: 1px dashed var(--r-field); border-radius: var(--r-radius-lg); }
+#rpos .rpos-machines-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0 0 12px; padding: 0; list-style: none; }
+#rpos .rpos-machine { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; background: var(--rpos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
+#rpos .rpos-machine.is-device { border-color: var(--r-brand-line); box-shadow: 0 0 0 1px var(--r-brand-line), var(--r-shadow-xs); }
+#rpos .rpos-machine-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+#rpos .rpos-machine-icon { color: var(--r-muted); }
+#rpos .rpos-machine-name { font-size: 15px; color: var(--r-ink); }
+#rpos .rpos-machine-badge { padding: 1px 8px; font-size: 11px; font-weight: 700; color: var(--r-soft); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: 999px; }
+#rpos .rpos-machine-badge.is-device { color: var(--r-brand-ink); background: var(--r-brand-wash); border-color: var(--r-brand-line); }
+#rpos .rpos-machine-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; margin: 0; font-size: 13px; }
+#rpos .rpos-machine-facts dt { font-size: 11px; font-weight: 600; color: var(--r-muted); }
+#rpos .rpos-machine-facts dd { margin: 0; color: var(--r-text); overflow-wrap: anywhere; }
+#rpos .rpos-machine-facts dd.rpos-machine-missing { color: var(--r-faint); font-style: italic; }
+#rpos .rpos-machine-counters { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; color: var(--r-muted); font-variant-numeric: tabular-nums; }
+#rpos .rpos-machine-counters span { white-space: nowrap; }
+#rpos .rpos-machine-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+#rpos .rpos-machine-actions .glyphicon { margin-right: 2px; }
+#rpos .rpos-machine-remove { color: var(--r-danger); }
+#rpos .rpos-machines-add { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+#rpos .rpos-machines-device-none { font-size: 12px; color: var(--r-muted); }
 .rpos-machine-form .rpos-machine-help { margin: 4px 0 0; font-size: 12px; color: var(--r-muted); }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-machines-list { grid-template-columns: 1fr; }
-	#ospos .rpos-machine-actions .tw-btn, #ospos .rpos-machines-add .tw-btn { min-height: 44px; display: inline-flex; align-items: center; }
-	#ospos .rpos-machine-actions .tw-btn { flex: 1 1 auto; justify-content: center; }
+	#rpos .rpos-machines-list { grid-template-columns: 1fr; }
+	#rpos .rpos-machine-actions .tw-btn, #rpos .rpos-machines-add .tw-btn { min-height: 44px; display: inline-flex; align-items: center; }
+	#rpos .rpos-machine-actions .tw-btn { flex: 1 1 auto; justify-content: center; }
 }
 
 /* ---------------------------------------------------------------- sections (#89, #90: Buwis and Wika at rehiyon)
    a tab in sections (Form::section, views/sections): a title, a line on what it is, the rows; Advanced is a closed
    <details>. Every field has its plain-words line under it (.rpos-help) and, where choices exist, "What each choice
    does" (.rpos-choices, opened by tap or click). */
-#ospos .rpos-config .rpos-section { clear: both; max-width: 750px; margin: 0 0 18px; padding: 16px 0 4px; border-top: 1px solid var(--r-line); }
+#rpos .rpos-config .rpos-section { clear: both; max-width: 750px; margin: 0 0 18px; padding: 16px 0 4px; border-top: 1px solid var(--r-line); }
 /* a caption row (a checkbox, two fields on a line) keeps its line under it across the whole row */
-#ospos .rpos-config .rpos-section .rf-caption > [class*=tw-col-]:last-child { float: none; width: 100%; }
-#ospos .rpos-config .rpos-sectioned > .rpos-checks + .rpos-section,
-#ospos .rpos-config .rpos-sectioned > .error_message_box + .rpos-checks:empty + .rpos-section { border-top: 0; padding-top: 4px; }
-#ospos .rpos-config .rpos-section-head { margin: 0 0 4px; font-size: 17px; line-height: 1.3; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config .rpos-section-intro { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: var(--r-muted); }
-#ospos .rpos-config .rpos-section-advanced > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config .rpos-section-advanced > summary::-webkit-details-marker { display: none; }
-#ospos .rpos-config .rpos-section-advanced > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
-#ospos .rpos-config .rpos-section-advanced[open] > summary::before { transform: rotate(45deg); }
-#ospos .rpos-config .rpos-section-advanced > summary:focus-visible { outline: none; box-shadow: var(--r-ring); border-radius: var(--r-radius-sm); }
+#rpos .rpos-config .rpos-section .rf-caption > [class*=tw-col-]:last-child { float: none; width: 100%; }
+#rpos .rpos-config .rpos-sectioned > .rpos-checks + .rpos-section,
+#rpos .rpos-config .rpos-sectioned > .error_message_box + .rpos-checks:empty + .rpos-section { border-top: 0; padding-top: 4px; }
+#rpos .rpos-config .rpos-section-head { margin: 0 0 4px; font-size: 17px; line-height: 1.3; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config .rpos-section-intro { margin: 0 0 14px; font-size: 14px; line-height: 1.45; color: var(--r-muted); }
+#rpos .rpos-config .rpos-section-advanced > summary { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; cursor: pointer; list-style: none; font-size: 16px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config .rpos-section-advanced > summary::-webkit-details-marker { display: none; }
+#rpos .rpos-config .rpos-section-advanced > summary::before { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+#rpos .rpos-config .rpos-section-advanced[open] > summary::before { transform: rotate(45deg); }
+#rpos .rpos-config .rpos-section-advanced > summary:focus-visible { outline: none; box-shadow: var(--r-ring); border-radius: var(--r-radius-sm); }
 
 /* the line under a field, and the room it needs inside the floating-label column */
-#ospos .rpos-config .rpos-help { margin: 6px 2px 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
-#ospos .rpos-config .rpos-help-col { clear: both; float: none; width: 100%; }
-#ospos .rpos-config .rf-caption .rpos-help-col { min-width: 0; }
+#rpos .rpos-config .rpos-help { margin: 6px 2px 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#rpos .rpos-config .rpos-help-col { clear: both; float: none; width: 100%; }
+#rpos .rpos-config .rf-caption .rpos-help-col { min-width: 0; }
 
 /* "What each choice does" */
-#ospos .rpos-config .rpos-choices { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-text); }
-#ospos .rpos-config .rpos-choices > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; font-weight: 600; color: var(--r-brand); list-style: none; }
-#ospos .rpos-config .rpos-choices > summary::-webkit-details-marker { display: none; }
-#ospos .rpos-config .rpos-choices > summary:focus-visible { outline: none; box-shadow: var(--r-ring); border-radius: var(--r-radius-sm); }
-#ospos .rpos-config .rpos-choices dl { margin: 6px 0 0; padding: 10px 12px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); }
-#ospos .rpos-config .rpos-choices dt { margin: 8px 0 0; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config .rpos-choices dt:first-child { margin-top: 0; }
-#ospos .rpos-config .rpos-choices dd { margin: 2px 0 0; }
-#ospos .rpos-config .rpos-choices-note { margin: 8px 0 0; padding: 8px 12px; background: var(--r-brand-wash); border-left: 3px solid var(--r-brand); border-radius: var(--r-radius-sm); color: var(--r-text); }
+#rpos .rpos-config .rpos-choices { margin: 6px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-text); }
+#rpos .rpos-config .rpos-choices > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; font-weight: 600; color: var(--r-brand); list-style: none; }
+#rpos .rpos-config .rpos-choices > summary::-webkit-details-marker { display: none; }
+#rpos .rpos-config .rpos-choices > summary:focus-visible { outline: none; box-shadow: var(--r-ring); border-radius: var(--r-radius-sm); }
+#rpos .rpos-config .rpos-choices dl { margin: 6px 0 0; padding: 10px 12px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); }
+#rpos .rpos-config .rpos-choices dt { margin: 8px 0 0; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config .rpos-choices dt:first-child { margin-top: 0; }
+#rpos .rpos-config .rpos-choices dd { margin: 2px 0 0; }
+#rpos .rpos-config .rpos-choices-note { margin: 8px 0 0; padding: 8px 12px; background: var(--r-brand-wash); border-left: 3px solid var(--r-brand); border-radius: var(--r-radius-sm); color: var(--r-text); }
 
 /* a value shown, not edited (the trade name, how tax is charged now, the money format) */
-#ospos .rpos-config .rpos-shown { max-width: 780px; margin-bottom: 12px; }
-#ospos .rpos-config .rpos-shown::after { content: ""; display: table; clear: both; }
-#ospos .rpos-config .rpos-shown > .rpos-shown-label { display: block; float: none; width: auto; margin: 0; padding: 0 15px 6px; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--r-soft); text-align: left; }
-#ospos .rpos-config .rpos-shown > [class*=tw-col-] { float: none; width: 100%; }
-#ospos .rpos-config .rpos-shown-value { padding: 10px 12px; font-size: 15px; color: var(--r-ink); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); }
-#ospos .rpos-config .rpos-shown-link { margin-left: 6px; font-size: 13px; color: var(--r-brand); }
-#ospos .rpos-config .rpos-summary { margin: 0; padding: 0 0 0 18px; }
-#ospos .rpos-config .rpos-summary li { margin: 2px 0; font-size: 14px; }
-#ospos .rpos-config .rpos-muted { color: var(--r-muted); }
+#rpos .rpos-config .rpos-shown { max-width: 780px; margin-bottom: 12px; }
+#rpos .rpos-config .rpos-shown::after { content: ""; display: table; clear: both; }
+#rpos .rpos-config .rpos-shown > .rpos-shown-label { display: block; float: none; width: auto; margin: 0; padding: 0 15px 6px; font-size: 13px; font-weight: 600; line-height: 18px; color: var(--r-soft); text-align: left; }
+#rpos .rpos-config .rpos-shown > [class*=tw-col-] { float: none; width: 100%; }
+#rpos .rpos-config .rpos-shown-value { padding: 10px 12px; font-size: 15px; color: var(--r-ink); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm); }
+#rpos .rpos-config .rpos-shown-link { margin-left: 6px; font-size: 13px; color: var(--r-brand); }
+#rpos .rpos-config .rpos-summary { margin: 0; padding: 0 0 0 18px; }
+#rpos .rpos-config .rpos-summary li { margin: 2px 0; font-size: 14px; }
+#rpos .rpos-config .rpos-muted { color: var(--r-muted); }
 
 /* the TIN as BIR documents will print it, kept current while typing */
-#ospos .rpos-config .rpos-preview { margin: 6px 2px 0; font-size: 13px; color: var(--r-muted); }
-#ospos .rpos-config .rpos-preview strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; color: var(--r-ink); letter-spacing: .02em; }
+#rpos .rpos-config .rpos-preview { margin: 6px 2px 0; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-config .rpos-preview strong { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; color: var(--r-ink); letter-spacing: .02em; }
 
 /* what the VAT registration means (VAT-registered / non-VAT / not set) */
-#ospos .rpos-config .rpos-vat-block[hidden] { display: none; }
-#ospos .rpos-config .rpos-note { max-width: 750px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--r-text); background: var(--r-wash); border-left: 3px solid var(--r-line); border-radius: var(--r-radius-sm); }
-#ospos .rpos-config .rpos-note-ok { background: var(--r-success-wash); border-left-color: var(--r-success); }
-#ospos .rpos-config .rpos-note-warn { background: var(--r-warning-wash); border-left-color: var(--r-warning); }
-#ospos .rpos-config .rpos-note-danger { background: var(--r-danger-wash); border-left-color: var(--r-danger); color: var(--r-ink); }
+#rpos .rpos-config .rpos-vat-block[hidden] { display: none; }
+#rpos .rpos-config .rpos-note { max-width: 750px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--r-text); background: var(--r-wash); border-left: 3px solid var(--r-line); border-radius: var(--r-radius-sm); }
+#rpos .rpos-config .rpos-note-ok { background: var(--r-success-wash); border-left-color: var(--r-success); }
+#rpos .rpos-config .rpos-note-warn { background: var(--r-warning-wash); border-left-color: var(--r-warning); }
+#rpos .rpos-config .rpos-note-danger { background: var(--r-danger-wash); border-left-color: var(--r-danger); color: var(--r-ink); }
 
 /* ---------------------------------------------------------------- the checks at the top of a tab (Checks, Form::checks) */
-#ospos .rpos-config .rpos-checks:empty { display: none; }
-#ospos .rpos-config .rpos-checks { max-width: 750px; margin: 0 0 16px; padding: 12px 14px; background: var(--r-warning-wash); border: 1px solid var(--r-warning-line); border-radius: var(--r-radius); }
-#ospos .rpos-config .rpos-checks-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config .rpos-checks ul { margin: 0; padding: 0; list-style: none; }
-#ospos .rpos-config .rpos-check { display: block; margin: 0 0 8px; padding: 0 0 0 24px; font-size: 14px; line-height: 1.45; color: var(--r-text); text-indent: -24px; }
-#ospos .rpos-config .rpos-check:last-child { margin-bottom: 0; }
-#ospos .rpos-config .rpos-check > .glyphicon { width: 20px; text-indent: 0; color: var(--r-warning-dark); }
-#ospos .rpos-config .rpos-check-refuse > .glyphicon { color: var(--r-danger); }
-#ospos .rpos-config .rpos-check-refuse > span:not(.glyphicon) { color: var(--r-ink); font-weight: 600; }
-#ospos .rpos-config .rpos-check > * { text-indent: 0; }
-#ospos .rpos-config .rpos-check-go { white-space: nowrap; font-weight: 600; color: var(--r-brand); }
+#rpos .rpos-config .rpos-checks:empty { display: none; }
+#rpos .rpos-config .rpos-checks { max-width: 750px; margin: 0 0 16px; padding: 12px 14px; background: var(--r-warning-wash); border: 1px solid var(--r-warning-line); border-radius: var(--r-radius); }
+#rpos .rpos-config .rpos-checks-title { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config .rpos-checks ul { margin: 0; padding: 0; list-style: none; }
+#rpos .rpos-config .rpos-check { display: block; margin: 0 0 8px; padding: 0 0 0 24px; font-size: 14px; line-height: 1.45; color: var(--r-text); text-indent: -24px; }
+#rpos .rpos-config .rpos-check:last-child { margin-bottom: 0; }
+#rpos .rpos-config .rpos-check > .glyphicon { width: 20px; text-indent: 0; color: var(--r-warning-dark); }
+#rpos .rpos-config .rpos-check-refuse > .glyphicon { color: var(--r-danger); }
+#rpos .rpos-config .rpos-check-refuse > span:not(.glyphicon) { color: var(--r-ink); font-weight: 600; }
+#rpos .rpos-config .rpos-check > * { text-indent: 0; }
+#rpos .rpos-config .rpos-check-go { white-space: nowrap; font-weight: 600; color: var(--r-brand); }
 /* the setup check, from Settings (#95; only where the shop's setup switch is on) */
-#ospos .rpos-config .rpos-setup-open { margin: 0 0 10px; padding: 0 15px; }
+#rpos .rpos-config .rpos-setup-open { margin: 0 0 10px; padding: 0 15px; }
 
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-config .rpos-choices > summary, #ospos .rpos-config .rpos-check-go, #ospos .rpos-config .rpos-shown-link { min-height: 44px; }
-	#ospos .rpos-config .rpos-shown-link { display: inline-flex; align-items: center; }
-	#ospos .rpos-config .rpos-check-go { display: flex; align-items: center; width: max-content; max-width: 100%; }
-	#ospos .rpos-config .rpos-section { padding-top: 14px; }
+	#rpos .rpos-config .rpos-choices > summary, #rpos .rpos-config .rpos-check-go, #rpos .rpos-config .rpos-shown-link { min-height: 44px; }
+	#rpos .rpos-config .rpos-shown-link { display: inline-flex; align-items: center; }
+	#rpos .rpos-config .rpos-check-go { display: flex; align-items: center; width: max-content; max-width: 100%; }
+	#rpos .rpos-config .rpos-section { padding-top: 14px; }
 }
 
 /* Settings > General > Cash count (#94), also the new-shop setup wizard's block (modules/cashups/views/settings_section.php) */
-#ospos .rpos-config-cash { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
-#ospos .rpos-config-cash-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-config-cash-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
-#ospos .rpos-config-cash-note { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
-#ospos .rpos-config-cash-error { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink); }
-#ospos .rpos-config-cash-amount { max-width: 220px; }
-#ospos .rpos-config-cash input[type=checkbox] { width: 20px; height: 20px; margin-top: 6px; }
+#rpos .rpos-config-cash { clear: both; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--r-line); }
+#rpos .rpos-config-cash-title { margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-config-cash-help { margin: 0 0 12px; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-config-cash-note { margin: 4px 0 0; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#rpos .rpos-config-cash-error { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--r-danger-ink); }
+#rpos .rpos-config-cash-amount { max-width: 220px; }
+#rpos .rpos-config-cash input[type=checkbox] { width: 20px; height: 20px; margin-top: 6px; }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-    #ospos .rpos-config-cash input[type=checkbox] { width: 26px; height: 26px; }
-    #ospos .rpos-config-cash-amount input { min-height: 44px; font-size: max(16px, 1em); }
+    #rpos .rpos-config-cash input[type=checkbox] { width: 26px; height: 26px; }
+    #rpos .rpos-config-cash-amount input { min-height: 44px; font-size: max(16px, 1em); }
 }
 
 /* Settings > Stock locations (#123): a saved location is archived, never deleted; the archived ones under the form,
    each "Contact Radiance support to restore." (Restore for Radiance support only); the confirm a <dialog>, its words
    first, the buttons under them (Chrome 37+, no :has()) */
-#ospos [data-rpos-row][data-rpos-saved] [data-rpos-remove] { display: none !important; }
-#ospos .rpos-stock-archive { margin-left: 6px; vertical-align: middle; }
-#ospos .rpos-stock-archived { clear: both; margin: 18px 0 6px; }
-#ospos .rpos-stock-archived:empty { display: none; }
-#ospos .rpos-stock-archived-title { margin: 0 0 2px; padding-top: 12px; font-size: 15px; font-weight: 700; color: var(--r-ink); border-top: 1px solid var(--r-line); }
-#ospos .rpos-stock-archived-intro { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
-#ospos .rpos-stock-archived-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-#ospos .rpos-stock-archived-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 12px); }
-#ospos .rpos-stock-archived-name { font-size: 14px; font-weight: 700; color: var(--r-ink); }
-#ospos .rpos-stock-archived-name .glyphicon { margin-right: 4px; color: var(--r-muted); }
-#ospos .rpos-stock-archived-note { flex: 1 1 220px; font-size: 13px; color: var(--r-muted); }
-#ospos .rpos-confirm { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 20px 22px 18px; overflow: auto; color: var(--r-text); background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: 0 24px 48px -12px rgba(0, 0, 0, .35); }
-#ospos .rpos-confirm::backdrop { background: rgba(12, 10, 9, .45); }
-#ospos .rpos-confirm-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--r-ink); }
-#ospos .rpos-confirm-text { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
-#ospos .rpos-confirm-points { margin: 0 0 16px; padding: 0 0 0 18px; font-size: 13.5px; line-height: 1.55; color: var(--r-soft, var(--r-text)); }
-#ospos .rpos-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-#ospos .rpos-confirm-actions form { margin: 0; }
+#rpos [data-rpos-row][data-rpos-saved] [data-rpos-remove] { display: none !important; }
+#rpos .rpos-stock-archive { margin-left: 6px; vertical-align: middle; }
+#rpos .rpos-stock-archived { clear: both; margin: 18px 0 6px; }
+#rpos .rpos-stock-archived:empty { display: none; }
+#rpos .rpos-stock-archived-title { margin: 0 0 2px; padding-top: 12px; font-size: 15px; font-weight: 700; color: var(--r-ink); border-top: 1px solid var(--r-line); }
+#rpos .rpos-stock-archived-intro { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
+#rpos .rpos-stock-archived-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#rpos .rpos-stock-archived-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 12px); }
+#rpos .rpos-stock-archived-name { font-size: 14px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-stock-archived-name .glyphicon { margin-right: 4px; color: var(--r-muted); }
+#rpos .rpos-stock-archived-note { flex: 1 1 220px; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-confirm { width: min(460px, calc(100vw - 32px)); max-height: calc(100vh - 32px); margin: auto; padding: 20px 22px 18px; overflow: auto; color: var(--r-text); background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: 0 24px 48px -12px rgba(0, 0, 0, .35); }
+#rpos .rpos-confirm::backdrop { background: rgba(12, 10, 9, .45); }
+#rpos .rpos-confirm-title { margin: 0 0 8px; font-size: 18px; font-weight: 800; line-height: 1.3; color: var(--r-ink); }
+#rpos .rpos-confirm-text { margin: 0 0 10px; font-size: 14px; line-height: 1.5; }
+#rpos .rpos-confirm-points { margin: 0 0 16px; padding: 0 0 0 18px; font-size: 13.5px; line-height: 1.55; color: var(--r-soft, var(--r-text)); }
+#rpos .rpos-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#rpos .rpos-confirm-actions form { margin: 0; }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-	#ospos .rpos-stock-archive, #ospos .rpos-stock-restore, #ospos .rpos-confirm-actions .tw-btn { min-height: 44px; }
-	#ospos .rpos-confirm-actions { flex-direction: column-reverse; align-items: stretch; }
-	#ospos .rpos-confirm-actions .tw-btn { width: 100%; }
+	#rpos .rpos-stock-archive, #rpos .rpos-stock-restore, #rpos .rpos-confirm-actions .tw-btn { min-height: 44px; }
+	#rpos .rpos-confirm-actions { flex-direction: column-reverse; align-items: stretch; }
+	#rpos .rpos-confirm-actions .tw-btn { width: 100%; }
 }

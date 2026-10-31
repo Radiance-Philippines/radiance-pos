@@ -266,7 +266,7 @@ final class Report_page
             }
             echo '<!doctype html><html lang="' . rpos_e(Lang::code()) . '"><head><meta charset="utf-8"><title>' . rpos_t('module_reports') . '</title>'
                 . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '"><link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '"></head>'
-                . '<body id="ospos"><div class="tw-container"><div class="tw-alert tw-alert-danger" style="margin:24px 0">' . rpos_t('rpos_reports_too_large')
+                . '<body id="rpos"><div class="tw-container"><div class="tw-alert tw-alert-danger" style="margin:24px 0">' . rpos_t('rpos_reports_too_large')
                 . '</div><p><a href="' . rpos_e(rpos_url('reports')) . '">' . rpos_t('module_reports') . '</a></p></div></body></html>';
         });
     }
@@ -585,7 +585,7 @@ final class Report_page
         $e = static fn (string $t): string => rpos_e($t);
         ob_start(); ?>
 <!doctype html>
-<html lang="<?= $e(Lang::code()) ?>" id="ospos">
+<html lang="<?= $e(Lang::code()) ?>" id="rpos">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

@@ -4,51 +4,51 @@
  * waves flowing along the bottom (owner: "allergic tayo sa sharp things"), and what she says under her. Soft gradients only (no blur filter) and transforms for the motion, so an old cashier
  * PC (Chrome 99) draws it smoothly; hex/rgba colours only; a still picture for reduced motion.
  */
-#ospos dialog.rpos-update { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px; overflow: hidden; color: #fff7e0; background: radial-gradient(ellipse at 50% 42%, #2b1a04 0%, #160d02 55%, #080501 100%); border: 0; }
-#ospos dialog.rpos-update[open] { display: flex; align-items: center; justify-content: center; animation: rpos-update-in .3s ease-out both; }
-#ospos dialog.rpos-update::backdrop { background: rgba(8, 5, 1, .9); }
-#ospos dialog.rpos-update:focus { outline: none; }
+#rpos dialog.rpos-update { position: fixed; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 24px; overflow: hidden; color: #fff7e0; background: radial-gradient(ellipse at 50% 42%, #2b1a04 0%, #160d02 55%, #080501 100%); border: 0; }
+#rpos dialog.rpos-update[open] { display: flex; align-items: center; justify-content: center; animation: rpos-update-in .3s ease-out both; }
+#rpos dialog.rpos-update::backdrop { background: rgba(8, 5, 1, .9); }
+#rpos dialog.rpos-update:focus { outline: none; }
 
 /* the aurora: four soft lights in the sun's colours, each turning around the middle at its own pace */
-#ospos .rpos-update-aurora { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
-#ospos .rpos-update-aurora span { position: absolute; top: 42%; left: 50%; width: 120vmax; height: 120vmax; margin: -60vmax 0 0 -60vmax; border-radius: 50%; opacity: .55; will-change: transform; }
-#ospos .rpos-update-aurora span:nth-child(1) { background: radial-gradient(circle at 34% 34%, rgba(253, 224, 71, .9) 0%, rgba(253, 224, 71, 0) 30%); animation: rpos-update-turn 19s linear infinite; }
-#ospos .rpos-update-aurora span:nth-child(2) { background: radial-gradient(circle at 68% 38%, rgba(245, 158, 11, .85) 0%, rgba(245, 158, 11, 0) 32%); animation: rpos-update-turn 23s linear infinite reverse; }
-#ospos .rpos-update-aurora span:nth-child(3) { background: radial-gradient(circle at 40% 70%, rgba(251, 146, 60, .75) 0%, rgba(251, 146, 60, 0) 30%); animation: rpos-update-turn 29s linear infinite; }
-#ospos .rpos-update-aurora span:nth-child(4) { background: radial-gradient(circle at 64% 66%, rgba(250, 204, 21, .7) 0%, rgba(250, 204, 21, 0) 26%); animation: rpos-update-turn 17s linear infinite reverse; }
+#rpos .rpos-update-aurora { position: absolute; top: 0; right: 0; bottom: 0; left: 0; pointer-events: none; }
+#rpos .rpos-update-aurora span { position: absolute; top: 42%; left: 50%; width: 120vmax; height: 120vmax; margin: -60vmax 0 0 -60vmax; border-radius: 50%; opacity: .55; will-change: transform; }
+#rpos .rpos-update-aurora span:nth-child(1) { background: radial-gradient(circle at 34% 34%, rgba(253, 224, 71, .9) 0%, rgba(253, 224, 71, 0) 30%); animation: rpos-update-turn 19s linear infinite; }
+#rpos .rpos-update-aurora span:nth-child(2) { background: radial-gradient(circle at 68% 38%, rgba(245, 158, 11, .85) 0%, rgba(245, 158, 11, 0) 32%); animation: rpos-update-turn 23s linear infinite reverse; }
+#rpos .rpos-update-aurora span:nth-child(3) { background: radial-gradient(circle at 40% 70%, rgba(251, 146, 60, .75) 0%, rgba(251, 146, 60, 0) 30%); animation: rpos-update-turn 29s linear infinite; }
+#rpos .rpos-update-aurora span:nth-child(4) { background: radial-gradient(circle at 64% 66%, rgba(250, 204, 21, .7) 0%, rgba(250, 204, 21, 0) 26%); animation: rpos-update-turn 17s linear infinite reverse; }
 
-#ospos .rpos-update-body { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 560px; text-align: center; }
+#rpos .rpos-update-body { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 560px; text-align: center; }
 
 /* her rays of light: the footer's soft waves in the sun's colours, flowing along the bottom (nothing sharp) */
-#ospos .rpos-update-waves { position: absolute; right: 0; bottom: 0; left: 0; height: 46vh; overflow: hidden; }
-#ospos .rpos-update-flow { position: absolute; bottom: 0; left: 0; width: 200%; height: 100%; animation: rpos-update-flow 26s linear infinite; will-change: transform; }
-#ospos .rpos-update-flow-2 { height: 78%; animation-duration: 38s; animation-direction: reverse; }
-#ospos .rpos-update-flow-3 { height: 58%; animation-duration: 31s; }
-#ospos .rpos-update-wave { display: block; width: 100%; height: 100%; transform-origin: center bottom; animation: rpos-update-swell 7s ease-in-out infinite alternate; }
-#ospos .rpos-update-flow-1 .rpos-update-wave { opacity: .42; }
-#ospos .rpos-update-flow-2 .rpos-update-wave { opacity: .34; animation-duration: 9s; animation-delay: -3s; }
-#ospos .rpos-update-flow-3 .rpos-update-wave { opacity: .26; animation-duration: 8s; animation-delay: -5s; }
+#rpos .rpos-update-waves { position: absolute; right: 0; bottom: 0; left: 0; height: 46vh; overflow: hidden; }
+#rpos .rpos-update-flow { position: absolute; bottom: 0; left: 0; width: 200%; height: 100%; animation: rpos-update-flow 26s linear infinite; will-change: transform; }
+#rpos .rpos-update-flow-2 { height: 78%; animation-duration: 38s; animation-direction: reverse; }
+#rpos .rpos-update-flow-3 { height: 58%; animation-duration: 31s; }
+#rpos .rpos-update-wave { display: block; width: 100%; height: 100%; transform-origin: center bottom; animation: rpos-update-swell 7s ease-in-out infinite alternate; }
+#rpos .rpos-update-flow-1 .rpos-update-wave { opacity: .42; }
+#rpos .rpos-update-flow-2 .rpos-update-wave { opacity: .34; animation-duration: 9s; animation-delay: -3s; }
+#rpos .rpos-update-flow-3 .rpos-update-wave { opacity: .26; animation-duration: 8s; animation-delay: -5s; }
 
 /* Sinag: a warm glow breathing around her, she floats */
-#ospos .rpos-update-sun { position: relative; display: flex; align-items: center; justify-content: center; width: 260px; height: 260px; margin-bottom: 14px; }
-#ospos .rpos-update-sun::after { content: ""; position: absolute; top: 50%; left: 50%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; background: radial-gradient(circle, rgba(253, 224, 71, .6) 0%, rgba(245, 158, 11, .22) 42%, rgba(245, 158, 11, 0) 70%); animation: rpos-update-breathe 3.2s ease-in-out infinite alternate; will-change: transform; }
-#ospos .rpos-update-sun .rpos-update-sinag { position: relative; z-index: 1; width: 240px; height: 240px; animation: rpos-update-float 3.4s ease-in-out infinite alternate; }
+#rpos .rpos-update-sun { position: relative; display: flex; align-items: center; justify-content: center; width: 260px; height: 260px; margin-bottom: 14px; }
+#rpos .rpos-update-sun::after { content: ""; position: absolute; top: 50%; left: 50%; width: 320px; height: 320px; margin: -160px 0 0 -160px; border-radius: 50%; background: radial-gradient(circle, rgba(253, 224, 71, .6) 0%, rgba(245, 158, 11, .22) 42%, rgba(245, 158, 11, 0) 70%); animation: rpos-update-breathe 3.2s ease-in-out infinite alternate; will-change: transform; }
+#rpos .rpos-update-sun .rpos-update-sinag { position: relative; z-index: 1; width: 240px; height: 240px; animation: rpos-update-float 3.4s ease-in-out infinite alternate; }
 
-#ospos .rpos-update-title { margin: 0 0 8px; font-size: 30px; font-weight: 700; line-height: 1.2; color: #fff; }
-#ospos .rpos-update-text { margin: 0 0 6px; font-size: 17px; line-height: 1.5; color: #fde68a; }
-#ospos .rpos-update-hold { min-height: 1.5em; margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #fcd34d; opacity: .85; }
-#ospos .rpos-update-dots { display: inline-flex; gap: 8px; }
-#ospos .rpos-update-dots i { display: block; width: 9px; height: 9px; background: #fbbf24; border-radius: 50%; animation: rpos-update-dot 1.2s ease-in-out infinite; }
-#ospos .rpos-update-dots i:nth-child(2) { animation-delay: .2s; }
-#ospos .rpos-update-dots i:nth-child(3) { animation-delay: .4s; }
-#ospos .rpos-update-refresh { min-height: 44px; margin-top: 16px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 700; color: #1c1206; background: #fbbf24; border: 0; border-radius: 999px; cursor: pointer; }
-#ospos .rpos-update-refresh:hover, #ospos .rpos-update-refresh:focus { background: #fcd34d; }
-#ospos .rpos-update-refresh[hidden] { display: none; }
+#rpos .rpos-update-title { margin: 0 0 8px; font-size: 30px; font-weight: 700; line-height: 1.2; color: #fff; }
+#rpos .rpos-update-text { margin: 0 0 6px; font-size: 17px; line-height: 1.5; color: #fde68a; }
+#rpos .rpos-update-hold { min-height: 1.5em; margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: #fcd34d; opacity: .85; }
+#rpos .rpos-update-dots { display: inline-flex; gap: 8px; }
+#rpos .rpos-update-dots i { display: block; width: 9px; height: 9px; background: #fbbf24; border-radius: 50%; animation: rpos-update-dot 1.2s ease-in-out infinite; }
+#rpos .rpos-update-dots i:nth-child(2) { animation-delay: .2s; }
+#rpos .rpos-update-dots i:nth-child(3) { animation-delay: .4s; }
+#rpos .rpos-update-refresh { min-height: 44px; margin-top: 16px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 700; color: #1c1206; background: #fbbf24; border: 0; border-radius: 999px; cursor: pointer; }
+#rpos .rpos-update-refresh:hover, #rpos .rpos-update-refresh:focus { background: #fcd34d; }
+#rpos .rpos-update-refresh[hidden] { display: none; }
 
 /* done: Sinag winks, the dots rest */
-#ospos .rpos-update.is-done .rpos-update-dots { visibility: hidden; }
-#ospos .rpos-update.is-done .rpos-update-title { color: #fef08a; }
-#ospos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag { animation: rpos-update-hop .6s ease-out both; }
+#rpos .rpos-update.is-done .rpos-update-dots { visibility: hidden; }
+#rpos .rpos-update.is-done .rpos-update-title { color: #fef08a; }
+#rpos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag { animation: rpos-update-hop .6s ease-out both; }
 
 @keyframes rpos-update-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rpos-update-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
@@ -60,15 +60,15 @@
 @keyframes rpos-update-hop { 0% { transform: translateY(0) scale(1); } 45% { transform: translateY(-18px) scale(1.06); } 100% { transform: translateY(0) scale(1); } }
 
 @media screen and (max-width: 767px) {
-	#ospos .rpos-update-waves { height: 28vh; }
-	#ospos .rpos-update-sun { width: 190px; height: 190px; }
-		#ospos .rpos-update-sun::after { width: 240px; height: 240px; margin: -120px 0 0 -120px; }
-	#ospos .rpos-update-sun .rpos-update-sinag { width: 180px; height: 180px; }
-	#ospos .rpos-update-title { font-size: 24px; }
-	#ospos .rpos-update-text { font-size: 16px; }
+	#rpos .rpos-update-waves { height: 28vh; }
+	#rpos .rpos-update-sun { width: 190px; height: 190px; }
+		#rpos .rpos-update-sun::after { width: 240px; height: 240px; margin: -120px 0 0 -120px; }
+	#rpos .rpos-update-sun .rpos-update-sinag { width: 180px; height: 180px; }
+	#rpos .rpos-update-title { font-size: 24px; }
+	#rpos .rpos-update-text { font-size: 16px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#ospos dialog.rpos-update[open], #ospos .rpos-update-aurora span, #ospos .rpos-update-flow, #ospos .rpos-update-wave, #ospos .rpos-update-sun::after,
-	#ospos .rpos-update-sun .rpos-update-sinag, #ospos .rpos-update-dots i, #ospos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag { animation: none; }
+	#rpos dialog.rpos-update[open], #rpos .rpos-update-aurora span, #rpos .rpos-update-flow, #rpos .rpos-update-wave, #rpos .rpos-update-sun::after,
+	#rpos .rpos-update-sun .rpos-update-sinag, #rpos .rpos-update-dots i, #rpos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag { animation: none; }
 }

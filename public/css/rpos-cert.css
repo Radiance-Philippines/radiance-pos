@@ -3,28 +3,28 @@
  * medal in Sinag's amber, no points or rays: the owner is "allergic to sharp things"), the certificate to print (A4
  * landscape). Dark mode follows the app's tokens.
  */
-#ospos .rpos-cert { max-width: 1100px; margin: 0 auto 32px; padding: 0 8px; }
-#ospos .rpos-cert-head { margin: 8px 0 18px; }
-#ospos .rpos-cert-head h1 { margin: 6px 0 4px; font-size: 24px; color: var(--r-ink); }
-#ospos .rpos-cert-head p { margin: 0; color: var(--r-muted); font-size: 15px; line-height: 1.5; }
-#ospos .rpos-cert-none { padding: 24px; text-align: center; color: var(--r-muted); }
-#ospos .rpos-cert-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
-#ospos .rpos-cert-role { padding: 16px 18px; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 20px); box-shadow: var(--r-shadow); }
-#ospos .rpos-cert-role.is-certified { border-color: var(--r-warning-line, #fde68a); background: linear-gradient(180deg, var(--r-warning-wash, #fffbeb), var(--ospos-bg, #fff) 120px); }
-#ospos .rpos-cert-role-head { margin: 0 0 12px; }
-#ospos .rpos-cert-bar { height: 10px; overflow: hidden; background: var(--r-wash-2, #f1f5f9); border-radius: 999px; }
-#ospos .rpos-cert-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f59e0b); border-radius: 999px; transition: width .4s ease; }
-#ospos .rpos-cert-count { margin: 6px 0 10px; font-size: 13px; color: var(--r-muted); }
-#ospos .rpos-cert-list { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; list-style: none; }
-#ospos .rpos-cert-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
-#ospos .rpos-cert-list li a { flex: 1 1 auto; min-width: 0; }
-#ospos .rpos-cert-check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; font-size: 11px; color: var(--r-muted); background: var(--r-wash-2, #f1f5f9); border-radius: 999px; }
-#ospos .rpos-cert-list li.is-done .rpos-cert-check { color: #fff; background: var(--r-success, #059669); font-size: 13px; }
-#ospos .rpos-cert-state { flex: none; font-size: 12px; color: var(--r-faint, #94a3b8); }
-#ospos .rpos-cert-list li.is-done .rpos-cert-state { color: var(--r-success, #059669); }
-#ospos .rpos-cert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--r-line-soft, #f1f5f9); }
-#ospos .rpos-cert-wait, #ospos .rpos-cert-earned { font-size: 13px; color: var(--r-muted); }
-#ospos .rpos-cert-earned { color: var(--r-warning-ink, #78350f); font-weight: 600; }
+#rpos .rpos-cert { max-width: 1100px; margin: 0 auto 32px; padding: 0 8px; }
+#rpos .rpos-cert-head { margin: 8px 0 18px; }
+#rpos .rpos-cert-head h1 { margin: 6px 0 4px; font-size: 24px; color: var(--r-ink); }
+#rpos .rpos-cert-head p { margin: 0; color: var(--r-muted); font-size: 15px; line-height: 1.5; }
+#rpos .rpos-cert-none { padding: 24px; text-align: center; color: var(--r-muted); }
+#rpos .rpos-cert-roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; align-items: start; }
+#rpos .rpos-cert-role { padding: 16px 18px; background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 20px); box-shadow: var(--r-shadow); }
+#rpos .rpos-cert-role.is-certified { border-color: var(--r-warning-line, #fde68a); background: linear-gradient(180deg, var(--r-warning-wash, #fffbeb), var(--rpos-bg, #fff) 120px); }
+#rpos .rpos-cert-role-head { margin: 0 0 12px; }
+#rpos .rpos-cert-bar { height: 10px; overflow: hidden; background: var(--r-wash-2, #f1f5f9); border-radius: 999px; }
+#rpos .rpos-cert-bar > span { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #f59e0b); border-radius: 999px; transition: width .4s ease; }
+#rpos .rpos-cert-count { margin: 6px 0 10px; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-cert-list { display: grid; gap: 4px; margin: 0 0 12px; padding: 0; list-style: none; }
+#rpos .rpos-cert-list li { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; }
+#rpos .rpos-cert-list li a { flex: 1 1 auto; min-width: 0; }
+#rpos .rpos-cert-check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; font-size: 11px; color: var(--r-muted); background: var(--r-wash-2, #f1f5f9); border-radius: 999px; }
+#rpos .rpos-cert-list li.is-done .rpos-cert-check { color: #fff; background: var(--r-success, #059669); font-size: 13px; }
+#rpos .rpos-cert-state { flex: none; font-size: 12px; color: var(--r-faint, #94a3b8); }
+#rpos .rpos-cert-list li.is-done .rpos-cert-state { color: var(--r-success, #059669); }
+#rpos .rpos-cert-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 10px; border-top: 1px solid var(--r-line-soft, #f1f5f9); }
+#rpos .rpos-cert-wait, #rpos .rpos-cert-earned { font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-cert-earned { color: var(--r-warning-ink, #78350f); font-weight: 600; }
 
 /* the badge: a round medal with the role's icon, and its name; small: a chip */
 .rpos-cert-badge { display: inline-flex; align-items: center; gap: 10px; vertical-align: middle; }
@@ -49,24 +49,24 @@
 .rpos-refer-badge.is-small .rpos-refer-medal { width: 20px; height: 20px; box-shadow: none; }
 .rpos-refer-badge.is-small .rpos-refer-medal svg { width: 12px; height: 12px; }
 .rpos-refer-badge.is-small .rpos-refer-badge-name { font-size: 11px; color: var(--rb-ink); white-space: nowrap; }
-#ospos[data-mode=dark] .rpos-refer-badge.is-small { background: rgba(255, 255, 255, .06); }
-#ospos[data-mode=dark] .rpos-refer-badge.is-small .rpos-refer-badge-name { color: var(--rb-line); }
+#rpos[data-mode=dark] .rpos-refer-badge.is-small { background: rgba(255, 255, 255, .06); }
+#rpos[data-mode=dark] .rpos-refer-badge.is-small .rpos-refer-badge-name { color: var(--rb-line); }
 
 /* the exam */
-#ospos .rpos-cert-questions { display: grid; gap: 14px; margin: 0; padding: 0 0 0 22px; }
-#ospos .rpos-cert-question fieldset { margin: 0; padding: 12px 14px; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 16px); }
-#ospos .rpos-cert-question legend { float: left; width: 100%; margin: 0 0 8px; padding: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--r-ink); border: 0; }
-#ospos .rpos-cert-question legend + * { clear: both; }
-#ospos .rpos-cert-choice { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; margin: 0; padding: 8px 10px; font-weight: 400; border-radius: var(--r-radius-sm, 10px); cursor: pointer; }
-#ospos .rpos-cert-choice:hover { background: var(--r-wash, #f8fafc); }
-#ospos .rpos-cert-choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
-#ospos .rpos-cert-submit { margin: 18px 0 0; text-align: right; }
+#rpos .rpos-cert-questions { display: grid; gap: 14px; margin: 0; padding: 0 0 0 22px; }
+#rpos .rpos-cert-question fieldset { margin: 0; padding: 12px 14px; background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 16px); }
+#rpos .rpos-cert-question legend { float: left; width: 100%; margin: 0 0 8px; padding: 0; font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--r-ink); border: 0; }
+#rpos .rpos-cert-question legend + * { clear: both; }
+#rpos .rpos-cert-choice { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; margin: 0; padding: 8px 10px; font-weight: 400; border-radius: var(--r-radius-sm, 10px); cursor: pointer; }
+#rpos .rpos-cert-choice:hover { background: var(--r-wash, #f8fafc); }
+#rpos .rpos-cert-choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; }
+#rpos .rpos-cert-submit { margin: 18px 0 0; text-align: right; }
 
 /* the result */
-#ospos .rpos-cert-result { max-width: 640px; padding: 24px; text-align: center; background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 20px); }
-#ospos .rpos-cert-result h1 { margin: 14px 0 6px; font-size: 28px; }
-#ospos .rpos-cert-result-words { font-size: 16px; color: var(--r-text); }
-#ospos .rpos-cert-result .rpos-cert-list { display: inline-grid; text-align: left; }
+#rpos .rpos-cert-result { max-width: 640px; padding: 24px; text-align: center; background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 20px); }
+#rpos .rpos-cert-result h1 { margin: 14px 0 6px; font-size: 28px; }
+#rpos .rpos-cert-result-words { font-size: 16px; color: var(--r-text); }
+#rpos .rpos-cert-result .rpos-cert-list { display: inline-grid; text-align: left; }
 
 /* the certificate (its own page) */
 .rpos-cert-paper-body { margin: 0; padding: 24px; background: #f4f1ea; font-family: "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; color: #1f2937; }
@@ -94,14 +94,14 @@
 }
 
 /* the profile's badges (#162) */
-#ospos .rpos-profile-cert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); border-radius: var(--r-radius-lg, 16px); }
-#ospos .rpos-profile-cert .rpos-cert-medal { width: 36px; height: 36px; }
-#ospos .rpos-profile-cert .rpos-cert-badge-name { font-size: 14px; }
-#ospos .rpos-profile-cert-get { font-weight: 700; color: var(--r-warning-ink, #78350f); }
+#rpos .rpos-profile-cert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); border-radius: var(--r-radius-lg, 16px); }
+#rpos .rpos-profile-cert .rpos-cert-medal { width: 36px; height: 36px; }
+#rpos .rpos-profile-cert .rpos-cert-badge-name { font-size: 14px; }
+#rpos .rpos-profile-cert-get { font-weight: 700; color: var(--r-warning-ink, #78350f); }
 /* Refer & earn in the profile (#171): the Referrer badge, if any, and the way to the page */
-#ospos .rpos-profile-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); border-radius: var(--r-radius-lg, 16px); }
-#ospos .rpos-profile-refer .rpos-refer-medal { width: 36px; height: 36px; }
-#ospos .rpos-profile-refer .rpos-refer-badge-name { font-size: 14px; }
-#ospos .rpos-profile-refer-go { font-weight: 700; color: var(--r-success-ink, #065f46); }
+#rpos .rpos-profile-refer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 12px; background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); border-radius: var(--r-radius-lg, 16px); }
+#rpos .rpos-profile-refer .rpos-refer-medal { width: 36px; height: 36px; }
+#rpos .rpos-profile-refer .rpos-refer-badge-name { font-size: 14px; }
+#rpos .rpos-profile-refer-go { font-weight: 700; color: var(--r-success-ink, #065f46); }
 /* Employees (#162): a role on its way, how many of its tutorials watched */
 .rpos-cert-progress-chip { display: inline-flex; align-items: center; padding: 2px 8px; font-size: 11px; font-weight: 600; color: var(--r-muted, #64748b); background: var(--r-wash-2, #f1f5f9); border-radius: 999px; white-space: nowrap; }
