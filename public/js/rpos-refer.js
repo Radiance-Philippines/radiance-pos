@@ -17,6 +17,14 @@
             window.rposToast(label, 'success');
             return;
         }
+        // only the words change: the icon (a leading span) stays
+        var words = button.lastChild;
+        if (words && words.nodeType === 3) {
+            var was = words.nodeValue;
+            words.nodeValue = ' ' + label;
+            setTimeout(function () { words.nodeValue = was; }, 1800);
+            return;
+        }
         var before = button.innerHTML;
         button.textContent = label;
         setTimeout(function () { button.innerHTML = before; }, 1800);

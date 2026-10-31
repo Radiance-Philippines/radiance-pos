@@ -60,6 +60,9 @@
   `dist/esm/icons`, checked equal element by element; drawn inline in each module's squircle tile
   (public/css/rpos-module-icons.css; #115, owner 2026-10-25: "palitan na ang mga icon. squircle. react icons."). The
   glyphicons in radiance-base.css are Lucide icons too. No CDN, no React. Licence text: `public/license/lucide.license`.
+  Since #179 also `list-checks` (the setup list's tile), and `public/css/rpos-icons.css`: 120 more line icons as glyphicon
+  classes for the buttons' leading icons (`rpos_icon()`), made by `tools/glyphs.mjs` from lucide-react 1.59.0's own
+  `dist/esm/icons/*.mjs` (the package unpacked on ribs02 at /srv/build/lucide-1.59/x/package), never fetched at run time.
 
 ## NameCase — modules/people/lib/People_namecase.php
 - tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),

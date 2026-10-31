@@ -41,7 +41,7 @@ $rpos_archive = !empty($can_archive) && count($locations) > 1;
                     <li><?php echo rpos_t('rpos_config_stock_archive_back'); ?></li>
                 </ul>
                 <div class="rpos-confirm-actions">
-                    <form method="dialog"><button type="submit" class="tw-btn tw-btn-default tw-btn-sm"><?php echo rpos_t('rpos_config_stock_archive_cancel'); ?></button></form>
+                    <form method="dialog"><button type="submit" class="tw-btn tw-btn-default tw-btn-sm"><?php echo rpos_icon('remove'); ?><?php echo rpos_t('rpos_config_stock_archive_cancel'); ?></button></form>
                     <button type="button" class="tw-btn tw-btn-danger tw-btn-sm" hx-post="<?php echo rpos_e(rpos_url('config/archive_location/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this">
                         <span class="glyphicon glyphicon-lock" aria-hidden="true"></span> <?php echo rpos_e(Lang::line('rpos_config_stock_archive_go', $rpos_name)); ?></button>
                 </div>

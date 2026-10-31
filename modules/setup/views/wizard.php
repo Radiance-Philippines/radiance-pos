@@ -44,11 +44,11 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         </div>
         <div class="rpos-setup-leave">
             <form method="post" action="<?php echo rpos_e(rpos_url('setup/not_now')); ?>"><?php echo rpos_csrf_field(); ?>
-                <button type="submit" class="tw-btn tw-btn-default tw-btn-sm" title="<?php echo rpos_t('rpos_setup_not_now_title'); ?>"><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_not_now' : 'rpos_setup_close'); ?></button>
+                <button type="submit" class="tw-btn tw-btn-default tw-btn-sm" title="<?php echo rpos_t('rpos_setup_not_now_title'); ?>"><?php echo rpos_icon($mode === 'wizard' ? 'time' : 'remove'); ?><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_not_now' : 'rpos_setup_close'); ?></button>
             </form>
             <?php if ($mode === 'wizard') : ?>
                 <form method="post" action="<?php echo rpos_e(rpos_url('setup/skip')); ?>" onsubmit="return window.confirm(this.getAttribute('data-confirm'));" data-confirm="<?php echo rpos_t('rpos_setup_skip_confirm'); ?>"><?php echo rpos_csrf_field(); ?>
-                    <button type="submit" class="tw-btn tw-btn-link tw-btn-sm"><?php echo rpos_t('rpos_setup_skip'); ?></button>
+                    <button type="submit" class="tw-btn tw-btn-link tw-btn-sm"><?php echo rpos_icon('skip-forward'); ?><?php echo rpos_t('rpos_setup_skip'); ?></button>
                 </form>
             <?php endif; ?>
         </div>
@@ -109,15 +109,15 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                                 <span class="glyphicon glyphicon-<?php echo $rpos_p['level'] === 'refuse' ? 'exclamation-sign' : 'warning-sign'; ?>" aria-hidden="true"></span>
                                 <span><?php echo rpos_e($rpos_p['message']); ?></span>
                                 <?php if (isset($rpos_p['href'])) : ?>
-                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url((string) $rpos_p['href'])); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url((string) $rpos_p['href'])); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
                                 <?php elseif ($rpos_fix !== null) : ?>
-                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_fix) . '#' . $rpos_field); ?>"><?php echo rpos_t('rpos_setup_fix_in', \Radiance\Lang::line(Setup_state::STEPS[$rpos_fix][0])); ?></a>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_fix) . '#' . $rpos_field); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_fix_in', \Radiance\Lang::line(Setup_state::STEPS[$rpos_fix][0])); ?></a>
                                 <?php elseif ($rpos_field === 'item_categories') : ?>
-                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_icon('folder'); ?><?php echo rpos_t('rpos_setup_coverage_open'); ?></a>
                                 <?php elseif (in_array($rpos_field, ['taxes', 'customers'], true)) : ?>
-                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url($rpos_field)); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url($rpos_field)); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line('module_' . $rpos_field)); ?></a>
                                 <?php elseif ($rpos_tab !== null) : ?>
-                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_tab) . '#' . $rpos_field); ?>"><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line(Sections::TAB_NAMES[$rpos_tab])); ?></a>
+                                    <a class="rpos-check-go" href="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_tab) . '#' . $rpos_field); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_check_open_tab', \Radiance\Lang::line(Sections::TAB_NAMES[$rpos_tab])); ?></a>
                                 <?php endif; ?>
                             </li>
                         <?php endforeach; ?>
@@ -145,12 +145,12 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                             <li><span><?php echo rpos_e($rpos_category['category']); ?></span> <span class="rpos-muted"><?php echo rpos_e(\Radiance\Lang::line('rpos_setup_coverage_line', number_format($rpos_category['items']), implode(', ', $rpos_category['codes']))); ?></span></li>
                         <?php endforeach; ?>
                     </ul>
-                    <p><a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_t('rpos_setup_coverage_open'); ?></a></p>
+                    <p><a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('items/categories')); ?>"><?php echo rpos_icon('folder'); ?><?php echo rpos_t('rpos_setup_coverage_open'); ?></a></p>
                 </div>
             <?php endif; ?>
             <div class="rpos-setup-nav">
                 <span></span>
-                <a class="tw-btn tw-btn-primary rpos-setup-next" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_next)); ?>"><?php echo rpos_t('rpos_setup_start_check'); ?></a>
+                <a class="tw-btn tw-btn-primary rpos-setup-next" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_next)); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_start_check'); ?></a>
             </div>
         <?php else : ?>
             <?php echo Form::checks('setup', $problems, false, $rpos_fields, false); ?>
@@ -170,15 +170,15 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                 </fieldset>
                 <div class="rpos-setup-nav">
                     <?php if ($rpos_prev !== null) : ?>
-                        <a class="tw-btn tw-btn-default rpos-setup-back" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_prev)); ?>"><?php echo rpos_t('rpos_setup_back'); ?></a>
+                        <a class="tw-btn tw-btn-default rpos-setup-back" href="<?php echo rpos_e(rpos_url('setup/step/' . $rpos_prev)); ?>"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_setup_back'); ?></a>
                     <?php else : ?>
                         <span></span>
                     <?php endif; ?>
                     <div class="rpos-setup-forward">
                         <?php if (($mode === 'wizard' && $rpos_def[4]) || $mode === 'check') : ?>
-                            <button type="submit" class="tw-btn tw-btn-default" formaction="<?php echo rpos_e(rpos_url('setup/later/' . $step)); ?>" formnovalidate><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_later' : 'rpos_setup_skip_step'); ?></button>
+                            <button type="submit" class="tw-btn tw-btn-default" formaction="<?php echo rpos_e(rpos_url('setup/later/' . $step)); ?>" formnovalidate><?php echo rpos_icon($mode === 'wizard' ? 'time' : 'skip-forward'); ?><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_later' : 'rpos_setup_skip_step'); ?></button>
                         <?php endif; ?>
-                        <button type="submit" class="tw-btn tw-btn-primary rpos-setup-next"><?php echo rpos_t($rpos_next === null ? 'rpos_setup_finish' : 'rpos_setup_next'); ?></button>
+                        <button type="submit" class="tw-btn tw-btn-primary rpos-setup-next"><?php echo rpos_icon($rpos_next === null ? 'ok' : 'arrow-right'); ?><?php echo rpos_t($rpos_next === null ? 'rpos_setup_finish' : 'rpos_setup_next'); ?></button>
                     </div>
                 </div>
                 <?php if ($mode === 'wizard' && $rpos_def[4]) : ?>

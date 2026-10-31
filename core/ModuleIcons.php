@@ -50,6 +50,8 @@ final class ModuleIcons
         'phones' => ['smartphone', '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>'],
         // the time clock (#173), radiance-pos's own page on the Office tiles
         'clock' => ['clock', '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'],
+        // the shop's setup (#91, #95) and Sinag's setup list on Home (#158; its card in Home's "For you", #179)
+        'setup' => ['list-checks', '<path d="M13 5h8"/><path d="M13 12h8"/><path d="M13 19h8"/><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/>'],
     ];
 
     /** A module with no icon of its own (a row radiance-pos does not know): a grid on a stone tile */

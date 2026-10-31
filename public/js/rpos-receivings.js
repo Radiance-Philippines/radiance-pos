@@ -221,7 +221,9 @@
         b.className = 'btn btn-danger';
         b.id = 'delete';
         b.setAttribute('data-rpos-dialog-action', 'delete');
-        b.textContent = link.getAttribute('data-btn-delete');
+        // its leading icon (#179), as the dialog's own footer buttons (rpos-dialog.js)
+        b.innerHTML = '<span class="glyphicon glyphicon-trash rpos-icon" aria-hidden="true"></span>';
+        b.appendChild(document.createTextNode(link.getAttribute('data-btn-delete')));
         bar.appendChild(b);
     });
 

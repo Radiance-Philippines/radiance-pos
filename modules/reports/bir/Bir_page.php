@@ -319,7 +319,7 @@ final class Bir_page
             $html .= $field('<label for="rpos-bir-location">' . rpos_t('rpos_bir_location') . '</label>',
                 $this->select('location', 'rpos-bir-location', ['all' => Lang::line('rpos_bir_all_locations')] + $this->locations(), $in['location'] === null ? 'all' : (string) $in['location']));
         }
-        $html .= '<button type="submit" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-show">' . rpos_t('rpos_bir_show') . '</button></form>';
+        $html .= '<button type="submit" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-show">' . rpos_icon('filter') . rpos_t('rpos_bir_show') . '</button></form>';
         $actions = '';
         if ($print) {
             $actions .= '<a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in, ['format' => 'print'])) . '" target="_blank" rel="noopener" data-rpos-bir-print><span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</a>';
@@ -1871,11 +1871,12 @@ final class Bir_page
             . '<meta name="viewport" content="width=device-width, initial-scale=1.0">' . $theme
             . '<title>' . rpos_e($this->shop->get('company') . ' | ' . $this->title($in)) . '</title>'
             . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '">'
+            . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-icons.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-bir.css') . '">'
             . '<style>@page { size: A4 ' . ($landscape ? 'landscape' : 'portrait') . '; margin: 10mm; }</style>'
             . '</head><body class="rpos-bir-print' . ($landscape ? ' rpos-bir-print-wide' : '') . '" data-rpos-bir-print="' . rpos_e($this->page) . '">'
-            . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_t('rpos_bir_back') . '</a>'
+            . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_icon('arrow-left') . rpos_t('rpos_bir_back') . '</a>'
             . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="window.print()">'
             . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button></div>'
             . '<main class="rpos-bir-paper">' . $body . '</main></body></html>';

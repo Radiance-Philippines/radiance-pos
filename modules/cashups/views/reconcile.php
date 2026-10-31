@@ -27,7 +27,7 @@
                 <span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_cashups_slip_print'); ?> (<?php echo rpos_t('rpos_cashups_slip_paper_80'); ?>)
             </a>
             <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups/slip/' . $slip_id) . '?paper=a4'); ?>" target="_blank" rel="noopener">
-                <?php echo rpos_t('rpos_cashups_slip_paper_a4'); ?>
+                <?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_cashups_slip_paper_a4'); ?>
             </a>
         </p>
     <?php endif; ?>

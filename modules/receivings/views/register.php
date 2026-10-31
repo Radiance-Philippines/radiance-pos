@@ -28,7 +28,7 @@ $tabindex = 0;
         <div class="tw-alert tw-alert-info rpos-recv-order-link" role="status">
             <span><?php echo rpos_e(\Radiance\Lang::line($order_mode ? 'rpos_orders_filling_edit' : 'rpos_orders_filling_receive', $order_link['number'], $order_link['supplier'])); ?></span>
             <a href="<?php echo rpos_e(rpos_url('orders/show/' . $order_link['id'])); ?>" class="rpos-recv-order-open"><?php echo rpos_t('rpos_orders_open_order'); ?></a>
-            <button type="button" class="tw-btn tw-btn-default tw-btn-xs" hx-post="<?php echo rpos_url('receivings/unlink_order'); ?>"><?php echo rpos_t('rpos_orders_let_go'); ?></button>
+            <button type="button" class="tw-btn tw-btn-default tw-btn-xs" hx-post="<?php echo rpos_url('receivings/unlink_order'); ?>"><?php echo rpos_icon('unlink'); ?><?php echo rpos_t('rpos_orders_let_go'); ?></button>
         </div>
     <?php endif; ?>
     <?php foreach ($messages as [$kind, $text]) : ?>

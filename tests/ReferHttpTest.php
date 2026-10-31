@@ -137,6 +137,48 @@ final class ReferHttpTest extends TestCase
         return dirname(__DIR__) . '/dev/run/referrals/people/' . self::$slug;
     }
 
+    /**
+     * #179: Home's "For you" band comes under the dashboard's first band (the notices first), with the setup list, the
+     * promos and Home's tutorials ("Watch how to use Home"); a promo hidden for now goes for that person only
+     */
+    public function test_home_puts_the_promos_under_the_dashboard_and_one_may_hide_them_for_a_while(): void
+    {
+        [$jar, $token] = self::sign_in('manager', 'manager-password');
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $band = strpos($home, 'data-rpos-home-foryou');
+        $this->assertNotFalse($band, 'the band');
+        $this->assertLessThan($band, (int) strpos($home, 'rpos-home-panel-notices'), 'the notices come first');
+        $this->assertGreaterThan($band, (int) strpos($home, 'rpos-home-panel-news'), 'the rest after it');
+        $this->assertGreaterThan($band, (int) strpos($home, 'data-rpos-refer-offer'), 'Refer & earn in it');
+        $this->assertGreaterThan($band, (int) strpos($home, 'home/checklist'), 'the setup list in it');
+        $this->assertGreaterThan($band, (int) strpos($home, 'data-rpos-tutorials-offer="home"'), 'Home\'s tutorials in it, not under the top bar');
+        $this->assertSame(1, substr_count($home, 'data-rpos-tutorials-offer='), 'once');
+        $this->assertStringContainsString('Watch how to use Home', $home);
+        $this->assertStringContainsString('<span class="glyphicon glyphicon-link rpos-icon" aria-hidden="true"></span>Get your link', $home, 'its button, its icon');
+
+        // hidden for now: the card goes (the empty answer takes its place) and Sinag says where it still is
+        [$status, $headers, $body] = self::request($jar, 'POST', 'home/hide', http_build_query(['card' => 'refer', 'csrf_token' => $token]), ['HX-Request: true']);
+        $this->assertSame(200, $status);
+        $this->assertSame('', trim($body));
+        $toast = json_decode($headers['hx-trigger'] ?? '{}', true)['rpos-toast'] ?? [];
+        $this->assertSame('success', $toast['type'] ?? '');
+        $this->assertStringStartsWith('Hidden for 30 days.', $toast['message'] ?? '');
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertStringNotContainsString('data-rpos-refer-offer', $home);
+        $this->assertStringContainsString('data-rpos-home-foryou', $home, 'the rest of the band stays');
+
+        // only for that person: the cashier still has hers
+        [$carla] = self::sign_in('carla', 'cashier-password');
+        [, , $hers] = self::request($carla, 'GET', 'home');
+        $this->assertStringContainsString('data-rpos-refer-offer', $hers);
+        $this->assertStringNotContainsString('home/checklist', $hers, 'no setup list for a cashier');
+
+        // only the band's promos
+        [, $headers, $body] = self::request($jar, 'POST', 'home/hide', http_build_query(['card' => 'news', 'csrf_token' => $token]), ['HX-Request: true']);
+        $this->assertSame('none', $headers['hx-reswap'] ?? '');
+        $this->assertStringContainsString('could not be hidden', $headers['hx-trigger'] ?? '');
+    }
+
     public function test_a_cashier_gets_a_link_of_their_own_and_home_offers_it_until_then(): void
     {
         [$jar] = self::sign_in('carla', 'cashier-password');

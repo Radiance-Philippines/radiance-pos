@@ -10,9 +10,16 @@
  * stay for phones only, where the menu hides behind ☰; on a wider screen the menu bar already has them.
  * The panels are a bento ("Pls bentofy"): tiles of one or two cells that meet edge to edge, placed per screen size by
  * Home_dashboard::bento for exactly this person's panels (four columns from 1200px, two on a tablet and on a phone).
- * Above them, for the shop's admin, the free training's offer or where its request is (#104, modules/training).
- * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento), $training
- * (Training::offer), $refer (Refer::offer: Refer & earn's card, #171)
+ * The dashboard comes first (#179; owner, 2026-10-31: "pasikip na ng pasikip ang dashboard", "mag hire ka ng malupet na
+ * UI/UX designer para dito"): the person's figures, the week's wave and the notices, then one "For you" band, then the
+ * rest of the panels. The band (Home_dashboard::with_rail: under the first band, at a row no tile reaches across) holds
+ * small cards side by side: Sinag's setup list (#158: how many things are left, opened in place), the free training's
+ * offer (#104) and Refer & earn (#171), each of the two with "Hide for now" (Home_cards: 30 days, this person), and
+ * Home's tutorials (#103), which on every other page are the strip under the top bar. Nothing stands above the
+ * dashboard but the top bar, the menu and the bars a shop must see (the demo's, Radiance support's, a balance due).
+ * $modules (Grants::menu), $panels (Home::panels), $bento (wide / tablet / phone: Home_dashboard::bento, moved for the
+ * band), $rail (wide / tablet / phone: the band's row; null: no band), $checklist (may see the setup list), $training
+ * (Training::offer, null when hidden), $refer (Refer::offer and not hidden), $tutorials (Home's tutorials' ids)
  */
 $rpos_titles = [
     'today' => rpos_t('rpos_home_my_sales'),
@@ -40,13 +47,15 @@ $rpos_titles = [
     <?php endforeach; ?>
 </div>
 
-<?php $training ??= null; require dirname(__DIR__, 2) . '/training/views/offer.php'; ?>
-<?php $refer ??= false; require dirname(__DIR__, 2) . '/refer/views/offer.php'; ?>
-
-<?php /* the owner's setup checklist (#158): asked for after the page shows; nothing comes back for anyone else */ ?>
-<div id="rpos-home-checklist" hx-get="<?php echo rpos_e(rpos_url('home/checklist')); ?>" hx-trigger="load" hx-swap="outerHTML"></div>
-
-<div class="rpos-home-today" aria-label="<?php echo rpos_t('rpos_home_today'); ?>">
+<?php
+$rail ??= null;
+$rpos_grid = '';
+if ($rail !== null) {
+    // the rows above the band, each at least a figure tile tall; the band's own row as tall as its cards
+    $rpos_grid = ' style="--t-head: ' . ($rail['tablet'] - 1) . '; --d-head: ' . ($rail['wide'] - 1) . '"';
+}
+?>
+<div class="rpos-home-today<?php echo $rail !== null ? ' has-rail' : ''; ?>" aria-label="<?php echo rpos_t('rpos_home_today'); ?>"<?php echo $rpos_grid; ?>>
     <?php foreach ($panels as $rpos_panel) : ?>
     <?php
     $rpos_place = '';
@@ -81,6 +90,7 @@ $rpos_titles = [
         </div>
         <?php endif; ?>
     </section>
+    <?php if ($rpos_panel === 'notices' && $rail !== null) { require __DIR__ . '/foryou.php'; } /* the band, after the first band's panels (#179) */ ?>
     <?php endforeach; ?>
 </div>
 </div>

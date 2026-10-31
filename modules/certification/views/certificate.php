@@ -14,7 +14,7 @@ $rpos_day = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($ear
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-cert.css')); ?>">
 </head>
 <body class="rpos-cert-paper-body">
-    <p class="rpos-cert-paper-print"><button type="button" onclick="window.print()"><?php echo rpos_t('rpos_cert_print'); ?></button></p>
+    <p class="rpos-cert-paper-print"><button type="button" onclick="window.print()"><svg class="rpos-print-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align: -3px; margin-right: 6px"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg><?php echo rpos_t('rpos_cert_print'); ?></button></p>
     <main class="rpos-cert-paper">
         <div class="rpos-cert-paper-sun" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-cert-sinag', 'face' => 'success', 'size' => 96]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
         <p class="rpos-cert-paper-kicker"><?php echo rpos_t('rpos_cert_certificate_title'); ?></p>

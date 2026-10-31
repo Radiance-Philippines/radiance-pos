@@ -117,12 +117,12 @@ final class TableListTest extends TestCase
         $next = ['next' => '<a href="http://shop.test/demo/products/view">New Product</a>'];
         foreach ([$this->list($next)->body($this->fetched(['search' => 'zzz'], [], 0)), $this->list($next + ['filtered' => true])->body($this->fetched([], [], 0))] as $html) {
             $this->assertStringContainsString('Nothing matches your search or filters.', $html);
-            $this->assertStringContainsString('<a class="tw-btn tw-btn-default tw-btn-sm" href="http://shop.test/demo/products">Show everything</a>', $html, 'the page itself: no search, no filter');
+            $this->assertStringContainsString('<a class="tw-btn tw-btn-default tw-btn-sm" href="http://shop.test/demo/products"><span class="glyphicon glyphicon-remove rpos-icon" aria-hidden="true"></span>Show everything</a>', $html, 'the page itself: no search, no filter (its icon, #179)');
             $this->assertStringNotContainsString('No Products to display.', $html);
             $this->assertStringNotContainsString('New Product', $html);
         }
         $html = $this->list(['filtered' => true, 'clear_url' => 'http://shop.test/demo/sales/manage'])->body($this->fetched([], [], 0));
-        $this->assertStringContainsString('href="http://shop.test/demo/sales/manage">Show everything</a>', $html);
+        $this->assertStringContainsString('href="http://shop.test/demo/sales/manage"><span class="glyphicon glyphicon-remove rpos-icon" aria-hidden="true"></span>Show everything</a>', $html);
     }
 
     public function test_the_pagination_shows_under_rows(): void

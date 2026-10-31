@@ -12,7 +12,7 @@
             <h1 class="rpos-tutorials-title"><?php echo rpos_t('rpos_tutorials_title'); ?></h1>
             <p class="rpos-tutorials-lead"><?php echo rpos_t('rpos_tutorials_lead'); ?></p>
             <?php if (!empty($cert)) : /* Certified Radiance (#162): the badge these lead to */ ?>
-            <p class="rpos-tutorials-cert"><a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification')); ?>"><?php \Radiance\Lang::load('rpos_cert'); echo rpos_t('rpos_cert_get'); ?>: <?php echo rpos_t('rpos_cert_title'); ?> →</a></p>
+            <p class="rpos-tutorials-cert"><a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification')); ?>"><?php \Radiance\Lang::load('rpos_cert'); echo rpos_icon('award'); echo rpos_t('rpos_cert_get'); ?>: <?php echo rpos_t('rpos_cert_title'); ?> →</a></p>
             <?php endif; ?>
         </div>
     </header>
@@ -28,7 +28,7 @@
             <li class="rpos-tutorials-card" data-rpos-tutorial-card="<?php echo rpos_e($rpos_id); ?>">
                 <?php echo Tutorials::link($rpos_id,
                     '<span class="rpos-tutorials-poster">' . ($rpos_poster !== null ? '<img src="' . rpos_e(rpos_asset($rpos_poster)) . '" alt="" loading="lazy" decoding="async" width="480" height="270">' : '')
-                    . '<span class="rpos-tutorials-play" aria-hidden="true">▶</span></span>'
+                    . '<span class="rpos-tutorials-play" aria-hidden="true"><span class="glyphicon glyphicon-play"></span></span></span>'
                     . '<span class="rpos-tutorials-card-text"><strong>' . rpos_t($rpos_key . '_title') . '</strong><span>' . rpos_t($rpos_key . '_lead') . '</span></span>',
                     'modal-dlg rpos-tutorials-open'); ?>
             </li>

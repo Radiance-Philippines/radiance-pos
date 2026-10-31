@@ -39,7 +39,7 @@ $rpos_none = !in_array(true, $row['marks'], true);
     </td>
     <?php endforeach; ?>
     <td class="rpos-cover-actions">
-        <button type="button" class="tw-btn tw-btn-sm tw-btn-default"<?= $rpos_all ? ' disabled' : '' ?><?= $rpos_post(['all' => '1']) ?>><?= rpos_e($rpos_L('rpos_items_cover_all')) ?></button>
-        <button type="button" class="tw-btn tw-btn-sm tw-btn-default"<?= $rpos_none ? ' disabled' : '' ?><?= $rpos_post(['all' => '0']) ?>><?= rpos_e($rpos_L('rpos_items_cover_none')) ?></button>
+        <button type="button" class="tw-btn tw-btn-sm tw-btn-default"<?= $rpos_all ? ' disabled' : '' ?><?= $rpos_post(['all' => '1']) ?>><?= rpos_icon('ok') ?><?= rpos_e($rpos_L('rpos_items_cover_all')) ?></button>
+        <button type="button" class="tw-btn tw-btn-sm tw-btn-default"<?= $rpos_none ? ' disabled' : '' ?><?= $rpos_post(['all' => '0']) ?>><?= rpos_icon('remove') ?><?= rpos_e($rpos_L('rpos_items_cover_none')) ?></button>
     </td>
 </tr>

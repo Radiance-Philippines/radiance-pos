@@ -31,5 +31,5 @@ $note_typed = $inside ? '' : (string) ($typed ?? '');
     <textarea name="note" id="rpos-sale-note" rows="2" maxlength="<?php echo Sales_edit::NOTE_MAX; ?>" class="tw-input tw-input-sm" aria-describedby="rpos-sale-note-help"><?php echo rpos_e($note_typed); ?></textarea>
     <p class="rpos-void-help" id="rpos-sale-note-help"><?php echo rpos_t('rpos_void_note_help'); ?></p>
     <button type="button" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-sale-note-add" hx-post="<?php echo rpos_e(rpos_url('sales/note/' . $sale_id)); ?>"
-            hx-include="#rpos-sale-note" hx-target="#rpos-sale-notes" hx-swap="outerHTML" hx-disabled-elt="this"><?php echo rpos_t('rpos_void_note_add'); ?></button>
+            hx-include="#rpos-sale-note" hx-target="#rpos-sale-notes" hx-swap="outerHTML" hx-disabled-elt="this"><?php echo rpos_icon('plus'); ?><?php echo rpos_t('rpos_void_note_add'); ?></button>
 </section>

@@ -267,15 +267,15 @@ final class Form
             $link = '';
             if (isset($p['href'])) {
                 // a list in another module, already filtered (#101: Items' "Suggested VAT-exempt")
-                $link = ' <a href="' . rpos_e(rpos_url((string) $p['href'])) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
+                $link = ' <a href="' . rpos_e(rpos_url((string) $p['href'])) . '" class="rpos-check-go">' . rpos_icon('arrow-right') . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
             } elseif (in_array($field, ['taxes', 'customers'], true)) {
                 // the module where it is changed (Taxes' rates, a customer's discount)
-                $link = ' <a href="' . rpos_e(rpos_url($field)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
+                $link = ' <a href="' . rpos_e(rpos_url($field)) . '" class="rpos-check-go">' . rpos_icon('arrow-right') . rpos_t('rpos_setup_check_open_tab', Lang::line('module_' . $field)) . '</a>';
             } elseif ($field !== '' && in_array($field, $here, true)) {
                 $anchor = Sections::ANCHORS[$field] ?? $field;
-                $link = ' <a href="#' . rpos_e($anchor) . '" class="rpos-check-go" data-rpos-go="' . rpos_e($anchor) . '">' . rpos_t('rpos_setup_check_go') . '</a>';
+                $link = ' <a href="#' . rpos_e($anchor) . '" class="rpos-check-go" data-rpos-go="' . rpos_e($anchor) . '">' . rpos_icon('arrow-right') . rpos_t('rpos_setup_check_go') . '</a>';
             } elseif ($other !== null) {
-                $link = ' <a href="' . rpos_e(rpos_url('config/tab/' . $other)) . '" class="rpos-check-go">' . rpos_t('rpos_setup_check_open_tab', Lang::line(Sections::TAB_NAMES[$other] ?? 'module_config')) . '</a>';
+                $link = ' <a href="' . rpos_e(rpos_url('config/tab/' . $other)) . '" class="rpos-check-go">' . rpos_icon('arrow-right') . rpos_t('rpos_setup_check_open_tab', Lang::line(Sections::TAB_NAMES[$other] ?? 'module_config')) . '</a>';
             }
             $html .= '<li class="rpos-check rpos-check-' . ($refuse ? 'refuse' : 'warn') . '" data-rpos-check="' . rpos_e($p['id']) . '">'
                 . '<span class="glyphicon glyphicon-' . ($refuse ? 'exclamation-sign' : 'warning-sign') . '" aria-hidden="true"></span> '
@@ -324,7 +324,7 @@ final class Form
 
     public static function submit(string $name): string
     {
-        return '<input type="submit" name="' . rpos_e($name) . '" id="' . rpos_e($name) . '" value="' . rpos_t('common_submit') . '" class="tw-btn tw-btn-primary tw-btn-sm tw-float-right">';
+        return '<button type="submit" name="' . rpos_e($name) . '" id="' . rpos_e($name) . '" value="' . rpos_t('common_submit') . '" class="tw-btn tw-btn-primary tw-btn-sm tw-float-right">' . rpos_icon('save') . rpos_t('common_submit') . '</button>';
     }
 
     /**
@@ -342,7 +342,7 @@ final class Form
             'hx-post' => rpos_url('config/' . $action),
             'hx-swap' => 'none',
             'hx-encoding' => $multipart ? 'multipart/form-data' : null,
-            'hx-disabled-elt' => 'find input[type=submit]',
+            'hx-disabled-elt' => 'find button[type=submit]',
             'novalidate' => true,
             'data-rpos-config-form' => true,
         ]) . '>' . rpos_csrf_field();

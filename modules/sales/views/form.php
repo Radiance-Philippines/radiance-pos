@@ -71,7 +71,7 @@ $balance = $form['balance_due'];
                 <?php if (!empty($sale['invoice_number']) && $sale['customer_id'] !== null && $form['customer_email'] !== '' && $can_mail) : ?>
                     <div class="tw-col-8 rpos-send-invoice">
                         <button type="button" class="tw-btn tw-btn-link tw-btn-sm" id="send_invoice" hx-post="<?php echo rpos_e(rpos_url('sales/send_pdf/' . $sale_id . '/invoice')); ?>" hx-swap="none"
-                                hx-confirm="<?php echo rpos_e(\Radiance\Lang::line('sales_invoice_confirm') . ' ' . $form['customer_email']); ?>"><?php echo rpos_t('sales_send_invoice'); ?></button>
+                                hx-confirm="<?php echo rpos_e(\Radiance\Lang::line('sales_invoice_confirm') . ' ' . $form['customer_email']); ?>"><?php echo rpos_icon('envelope'); ?><?php echo rpos_t('sales_send_invoice'); ?></button>
                     </div>
                 <?php endif; ?>
             </div>

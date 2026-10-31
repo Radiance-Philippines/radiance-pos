@@ -19,7 +19,7 @@
             <form method="post" action="<?php echo rpos_e(rpos_url('sso/view_as/' . $rpos_id)); ?>" hx-post="<?php echo rpos_e(rpos_url('sso/view_as/' . $rpos_id)); ?>" hx-swap="none">
                 <input type="hidden" name="csrf_token" value="<?php echo rpos_e(rpos_csrf_token()); ?>">
                 <span class="rpos-viewas-who"><strong><?php echo rpos_e($rpos_person['name'] !== '' ? $rpos_person['name'] : $rpos_person['username']); ?></strong><span><?php echo rpos_e($rpos_person['username']); ?></span></span>
-                <button type="submit" class="tw-btn tw-btn-default" data-rpos-viewas-open="<?php echo (int) $rpos_id; ?>"><?php echo rpos_t('rpos_support_view_as_open'); ?></button>
+                <button type="submit" class="tw-btn tw-btn-default" data-rpos-viewas-open="<?php echo (int) $rpos_id; ?>"><?php echo rpos_icon('eye-open'); ?><?php echo rpos_t('rpos_support_view_as_open'); ?></button>
             </form>
         </li>
         <?php endforeach; ?>

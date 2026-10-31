@@ -26,14 +26,14 @@
                         <?= Table_list::dialog_link(
                             rpos_url('expenses/view') . '?schedule=' . (int) $rpos_s['schedule_id'] . '&due=' . rawurlencode($rpos_due['due_date']),
                             $rpos_text,
-                            rpos_t('rpos_expenses_due_record'),
+                            rpos_icon('wallet') . rpos_t('rpos_expenses_due_record'),
                             ['submit' => \Radiance\Lang::line('common_submit')],
                             'button',
                             'tw-btn tw-btn-primary tw-btn-sm modal-dlg'
                         ) ?>
                         <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('expenses/skip_due')) ?>"
                                 hx-vals='<?= rpos_e((string) json_encode(['schedule_id' => (int) $rpos_s['schedule_id'], 'due_date' => $rpos_due['due_date']])) ?>'
-                                hx-confirm="<?= rpos_e(\Radiance\Lang::line('rpos_expenses_due_skip_confirm', $rpos_text)) ?>" hx-target="#rpos-expense-due" hx-swap="outerHTML"><?= rpos_t('rpos_expenses_due_skip') ?></button>
+                                hx-confirm="<?= rpos_e(\Radiance\Lang::line('rpos_expenses_due_skip_confirm', $rpos_text)) ?>" hx-target="#rpos-expense-due" hx-swap="outerHTML"><?= rpos_icon('skip-forward') ?><?= rpos_t('rpos_expenses_due_skip') ?></button>
                     </span>
                 </li>
             <?php endforeach; ?>

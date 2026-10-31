@@ -48,3 +48,12 @@ function rpos_module_icon(string $module_id, string $label = '', string $class =
 {
     return \Radiance\ModuleIcons::tile($module_id, $label, $class);
 }
+
+/**
+ * A button's leading icon (#179: every button carries one): a glyphicon (radiance-base.css, public/css/rpos-icons.css),
+ * hidden from screen readers, as the words beside it say what the button does. rpos_icon('play') . rpos_t('...')
+ */
+function rpos_icon(string $name): string
+{
+    return '<span class="glyphicon glyphicon-' . rpos_e((string) preg_replace('/[^a-z0-9-]/', '', $name)) . ' rpos-icon" aria-hidden="true"></span>';
+}

@@ -24,6 +24,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/ospos.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/daterangepicker.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
@@ -226,7 +227,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 
         <?php $rpos_mode = \Radiance\ShopMode::current(); require __DIR__ . '/balance_bar.php'; /* an unpaid balance (core/ShopMode) */ ?>
         <?php if (!empty($rpos_check_banner)) { require dirname(__DIR__, 2) . '/setup/views/banner.php'; } /* the setup check (#95) */ ?>
-        <?php if (!empty($rpos_tutorials)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103) */ ?>
+        <?php if (!empty($rpos_tutorials) && empty($rpos_tutorials_here)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103); Home shows its own in its "For you" band (#179) */ ?>
         <?php if (!empty($rpos_linked)) : ?>
             <div class="tw-alert tw-alert-info tw-text-center radiance-linked-notice">
                 <?php echo rpos_t('rpos_radiance_linked_notice'); ?>

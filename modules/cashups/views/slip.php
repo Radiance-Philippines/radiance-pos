@@ -35,6 +35,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
     <meta name="robots" content="noindex">
     <title><?php echo rpos_e(($shop !== '' ? $shop . ' | ' : '') . \Radiance\Lang::line('rpos_cashups_slip_title') . ' #' . $rpos_id); ?></title>
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/radiance-base.css')); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-icons.css')); ?>">
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/tailwind.css')); ?>">
     <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-office.css')); ?>">
     <style>@page { size: <?php echo $paper === 'a4' ? 'A4 portrait; margin: 15mm' : '80mm auto; margin: 3mm'; ?>; }</style>
@@ -45,9 +46,9 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
             <span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_cashups_slip_print'); ?>
         </button>
         <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups/slip/' . $rpos_id) . ($rpos_other === 'a4' ? '?paper=a4' : '')); ?>">
-            <?php echo rpos_t($rpos_other === 'a4' ? 'rpos_cashups_slip_paper_a4' : 'rpos_cashups_slip_paper_80'); ?>
+            <?php echo rpos_icon('print'); ?><?php echo rpos_t($rpos_other === 'a4' ? 'rpos_cashups_slip_paper_a4' : 'rpos_cashups_slip_paper_80'); ?>
         </a>
-        <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups')); ?>"><?php echo rpos_t('rpos_cashups_slip_back'); ?></a>
+        <a class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('cashups')); ?>"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_cashups_slip_back'); ?></a>
     </div>
 
     <main class="rpos-cashup-slip" aria-labelledby="rpos-cashup-slip-title">

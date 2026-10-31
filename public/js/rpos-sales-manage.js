@@ -40,7 +40,9 @@
         b.className = 'btn btn-danger';
         b.id = 'void';
         b.setAttribute('data-rpos-dialog-action', 'void');
-        b.textContent = link.getAttribute('data-btn-void');
+        // its leading icon (#179), as the dialog's own footer buttons (rpos-dialog.js)
+        b.innerHTML = '<span class="glyphicon glyphicon-ban rpos-icon" aria-hidden="true"></span>';
+        b.appendChild(document.createTextNode(link.getAttribute('data-btn-void')));
         bar.appendChild(b);
     };
     var opener = null;

@@ -11,6 +11,7 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
 require_once dirname(__DIR__) . '/training/Training.php';
 require_once dirname(__DIR__) . '/refer/Refer.php';
 require_once __DIR__ . '/lib/Home_checklist.php';
+require_once __DIR__ . '/lib/Home_cards.php';
 
 /**
  * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
@@ -26,6 +27,8 @@ require_once __DIR__ . '/lib/Home_checklist.php';
  *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
  *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
  *   GET  home/remittance            My Remittance: the person's own figures for today
+ *   GET  home/checklist             Sinag's setup list (#158), the card in the "For you" band, asked for after the page shows
+ *   POST home/hide                  put a promo of the "For you" band away for a while, for this person (card=<name>, #179)
  *
  * Every signed-in employee may use them (RadOSPOS: Home has no module of its own to grant), and only for themselves
  * (C-102): a person id in the address that is not the signed-in one (RadOSPOS's home/notice/5) gets
@@ -46,23 +49,73 @@ class Home extends Trongate
     {
         $_SESSION['rpos_menu_group'] = 'home';
         \Radiance\Lang::load('rpos_home');
-        $panels = $this->panels((int) $_SESSION['rpos_person_id']);
+        $person_id = (int) $_SESSION['rpos_person_id'];
+        $db = $this->db();
+        $panels = $this->panels($person_id);
+        $bento = [
+            'wide' => Home_dashboard::bento($panels, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER),
+            'tablet' => Home_dashboard::bento($panels, 2, Home_dashboard::SHAPES),
+            'phone' => Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES),
+        ];
+        // the "For you" band under the dashboard's first band (#179): the promos a person has not put away (Home_cards),
+        // Sinag's setup list for who may set the shop up (the Settings grant, Home::checklist) and Home's tutorials
+        $hidden = Home_cards::hidden(\Radiance\AppConfig::get(Home_cards::key($person_id)), date('Y-m-d'));
+        // the free training's offer (#104): the shop's admin, until a training is done
+        $training = isset($hidden['training']) ? null : Training::offer($db, $person_id);
+        // Refer & earn's card (#171): anyone in the shop, until they open the page once
+        $refer = !isset($hidden['refer']) && Refer::offer($db, $person_id);
+        $checklist = \Radiance\Grants::has($db, $person_id, 'config');
+        $tutorials = \Radiance\Tutorials::on_page($db, $person_id, 'home');
+        $rail = null;
+        if ($checklist || $refer || $tutorials !== [] || ($training !== null && !($training['open'] === null && $training['done']))) {
+            $rail = [];
+            foreach ($bento as $size => $tiles) {
+                $placed = Home_dashboard::with_rail($tiles);
+                $bento[$size] = $placed['tiles'];
+                $rail[$size] = $placed['row'];
+            }
+        }
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_home'),
             'view_module' => 'home',
             'view_file' => 'home',
-            'modules' => \Radiance\Grants::menu($this->db(), (int) $_SESSION['rpos_person_id'], 'home'),
+            'modules' => \Radiance\Grants::menu($db, $person_id, 'home'),
             'panels' => $panels,
-            'bento' => [
-                'wide' => Home_dashboard::bento($panels, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER),
-                'tablet' => Home_dashboard::bento($panels, 2, Home_dashboard::SHAPES),
-                'phone' => Home_dashboard::bento($panels, 2, Home_dashboard::PHONE_SHAPES),
-            ],
-            // the free training's offer (#104): the shop's admin, until a training is done
-            'training' => Training::offer($this->db(), (int) $_SESSION['rpos_person_id']),
-            // Refer & earn's card (#171): anyone in the shop, until they open the page once
-            'refer' => Refer::offer($this->db(), (int) $_SESSION['rpos_person_id']),
+            'bento' => $bento,
+            'rail' => $rail,
+            'checklist' => $checklist,
+            'training' => $training,
+            'refer' => $refer,
+            'tutorials' => $tutorials,
+            // Home's tutorials are in its "For you" band, not in the strip under the top bar (modules/templates)
+            'rpos_tutorials_here' => $tutorials !== [],
         ]);
+    }
+
+    /**
+     * POST home/hide (card=training|refer): the promo is put away for Home_cards::DAYS days, for this person only, on
+     * every device (#179); the band's card goes (the empty answer takes its place) and Sinag says where it still is
+     */
+    public function hide(): void
+    {
+        $this->open(true);
+        $card = is_string($_POST['card'] ?? null) ? $_POST['card'] : '';
+        $key = Home_cards::key($this->person_id);
+        $said = ['training' => 'rpos_home_hidden_training', 'refer' => 'rpos_home_hidden_refer'];
+        try {
+            $value = Home_cards::hide((string) $this->db()->value('SELECT "value" FROM {app_config} WHERE "key" = :k', ['k' => $key]), $card, date('Y-m-d'));
+            if ($value === null || !isset($said[$card])) {
+                throw new InvalidArgumentException('no such card: ' . $card);
+            }
+            $this->db()->transaction(fn (Db $db) => $db->exec('INSERT INTO {app_config} ("key", "value") VALUES (:k, :v) ON CONFLICT ("key") DO UPDATE SET "value" = excluded."value"', ['k' => $key, 'v' => $value]));
+        } catch (Throwable $e) {
+            error_log('radiance-pos home/hide: ' . $e->getMessage());
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_home_hide_failed')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line($said[$card])]]);
     }
 
     // ------------------------------------------------------------------ the "Today" panels

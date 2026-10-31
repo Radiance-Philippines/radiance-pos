@@ -85,7 +85,11 @@
         again.type = 'button';
         again.className = 'rpos-update-refresh';
         again.hidden = true;
-        again.textContent = words.refresh || 'Refresh';
+        var againIcon = document.createElement('span');
+        againIcon.className = 'glyphicon glyphicon-refresh rpos-icon';
+        againIcon.setAttribute('aria-hidden', 'true');
+        again.appendChild(againIcon);
+        again.appendChild(document.createTextNode(words.refresh || 'Refresh'));
         again.addEventListener('click', function () { open(); });
         body.appendChild(sun);
         body.appendChild(title);

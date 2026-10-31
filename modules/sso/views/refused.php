@@ -9,7 +9,7 @@ $body = '<p class="nf-code">403</p>'
     . '<h1>This sign-in link did not work.</h1><p class="nf-tl" lang="tl">Hindi gumana ang link na ito.</p>'
     . '<p class="nf-text">Open the shop again from admin.radianceph.com for a new one.</p>'
     . '<p class="nf-text" lang="tl">Buksan ulit ang tindahan mula sa admin.radianceph.com para sa bago.</p>'
-    . '<div class="nf-actions"><a class="nf-btn nf-primary" href="' . rpos_e(rpos_url('login')) . '"><span>Go to the sign-in page<small lang="tl">Pumunta sa sign-in</small></span></a></div>';
+    . '<div class="nf-actions"><a class="nf-btn nf-primary" href="' . rpos_e(rpos_url('login')) . '"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 17 5-5-5-5"/><path d="M15 12H3"/><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/></svg><span>Go to the sign-in page<small lang="tl">Pumunta sa sign-in</small></span></a></div>';
 if ($page === '') {
     echo '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>' . $title . '</title>' . $body;
 
