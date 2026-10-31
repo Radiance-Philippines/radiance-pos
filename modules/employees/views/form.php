@@ -1,6 +1,6 @@
 <?php
 /*
- * The employee form (RadOSPOS views/employees/form.php): Information (the person fields), Login (username, password
+ * The employee form: Information (the person fields), Login (username, password
  * twice, language: the employee's own, "System Language" = follow the shop), Permissions (#177, Employee_rules::layout:
  * the job, the branch picked once, the switches in five groups; a switch that needs another is off while that one is).
  * The password is never sent to the page; blank keeps it. Boxes for permissions the editor does not hold are greyed

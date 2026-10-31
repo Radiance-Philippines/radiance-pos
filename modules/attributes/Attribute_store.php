@@ -1,6 +1,6 @@
 <?php
 /**
- * The Attributes screen's reads and writes (RadOSPOS models/Attribute.php) on the shop's file, in the shape the item
+ * The Attributes screen's reads and writes on the shop's file, in the shape the item
  * form (modules/items) reads: a definition in {attribute_definitions}; a dropdown's choices are {attribute_links}
  * rows with no item (item_id, sale_id and receiving_id NULL); an item's value is a link with its item_id; a value
  * itself is one {attribute_values} row (attribute_value / attribute_date / attribute_decimal), shared by every link
@@ -8,18 +8,18 @@
  *
  * Fixed on purpose (data integrity, DECISIONS.md "fixed outright"):
  * - removing a dropdown choice removes that dropdown's choice and the items' links to it, and the value row only when
- *   nothing links to it any more. OSPOS deleted the value row itself (Attribute::delete_value), which (ON DELETE
- *   CASCADE) also wiped the same text from every other attribute of every item and from past sales and receivings;
- * - a type change converts the item values only when EVERY one of them converts (OSPOS looked only at the last value,
- *   and a text that was not a date in the shop's format stopped the page with an error), and only the items' current
+ *   nothing links to it any more. Deleting the value row itself would (ON DELETE CASCADE) also wipe the same text from
+ *   every other attribute of every item and from past sales and receivings;
+ * - a type change converts the item values only when EVERY one of them converts (not only the last value: a text
+ *   that is not a date in the shop's format must not stop the page with an error), and only the items' current
  *   values (a sale's or receiving's own copy keeps what was sold); a value row is removed only when no link uses it
- *   (OSPOS's NOT IN missed them all as soon as one link had no value);
+ *   (a NOT IN would miss them all as soon as one link had no value);
  * - the checkbox conversion's test is written with OR (C-027: the 2024 reformat wrote "||", which SQLite reads as
  *   joining two strings).
  */
 final class Attribute_store
 {
-    /** RadOSPOS's answer to a change from DROPDOWN to TEXT: refused (Attribute::convert_definition_data returned false) */
+    /** A change from DROPDOWN to TEXT: refused */
     public const DROPDOWN_TO_TEXT_REFUSED = true;
 
     public function __construct(private object $db)
@@ -176,7 +176,7 @@ final class Attribute_store
      * Attribute::convert_definition_data(): what a type change does to the stored values.
      * TEXT -> DATE / DECIMAL: every item's value is read as a date in the shop's format / a decimal, and linked to that
      * value; TEXT or DROPDOWN -> CHECKBOX: "FALSE", "0", "" or no text become the value "0", anything else "1";
-     * TEXT -> DROPDOWN and changes from CHECKBOX keep the links; DROPDOWN -> TEXT is refused, as RadOSPOS refuses it.
+     * TEXT -> DROPDOWN and changes from CHECKBOX keep the links; DROPDOWN -> TEXT is refused.
      * A type other than DROPDOWN keeps no choices (links with no item); value rows nothing links to are removed.
      */
     private function convert(int $definition_id, string $from, string $to, string $date_format): bool

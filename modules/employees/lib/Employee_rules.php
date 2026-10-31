@@ -2,10 +2,10 @@
 require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
 
 /**
- * The employee form (RadOSPOS views/employees/form.php, Employees::save, Employee::save_employee), as plain PHP so the
+ * The employee form (Employees::save), as plain PHP so the
  * rules are unit-tested: the login (username, password, language) and the permissions editor.
  *
- * As RadOSPOS: username required, at least 5 characters, not used by another employee; a new employee needs a
+ * Username required, at least 5 characters, not used by another employee; a new employee needs a
  * password, a password has at least 8 characters and must be typed twice the same; a blank password keeps the saved
  * one; a typed one is stored bcrypt (password_hash, hash_version 2); the language is the employee's own ("System
  * Language" = blank: follow the shop, C-099); the permissions are the modules ticked (each with its menu group: home,
@@ -18,10 +18,10 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  *   such a box is shown greyed out and a posted one is refused; taking a permission away stays possible;
  * - nobody but super may change the username or password of an employee who holds a permission they do not hold
  *   (a password reset would let them sign in with those permissions);
- * - permissions the form does not list (no wording) keep what the employee had (OSPOS dropped them on every save),
- *   and a stock location whose name has a space or a dot keeps its grant (PHP renamed OSPOS's grant_<permission> field,
- *   so the grant was lost);
- * - the rules above are checked on the server too (OSPOS only in the browser); a password longer than bcrypt reads
+ * - permissions the form does not list (no wording) keep what the employee had (never dropped by a save),
+ *   and a stock location whose name has a space or a dot keeps its grant (PHP renames a grant_<permission> field with
+ *   a space or a dot, which would lose the grant);
+ * - the rules above are checked on the server too, not only in the browser; a password longer than bcrypt reads
  *   (72 bytes) is refused instead of being cut; the username is stored without surrounding spaces (sign-in trims it).
  *
  * Changed by the owner (2026-10-31, #177: "ang hirap intindihin ng permission page sa employees"; dialog: "Role first
@@ -86,7 +86,7 @@ final class Employee_rules
     ];
 
     /**
-     * Radiance's own permissions (OSPOS has no wording for them): permission => [its wording, the plain-words line
+     * Radiance's own permissions (the module files have no wording for them): permission => [its wording, the plain-words line
      * under it] in language/*\/rpos_people_lang.php. "See the whole shop's sales" (#96, core/Grants::SHOP_SALES) sits
      * under Reports, after Transactions; "Operations heatmap" (#112, migrations/0019) among the reports.
      */
@@ -338,7 +338,7 @@ final class Employee_rules
         return ['grants' => $grants, 'errors' => $errors];
     }
 
-    /** A module's switch wording (its own, else OSPOS's module name), a language key */
+    /** A module's switch wording (its own, else the module's name), a language key */
     public static function switch_label(string $permission_id): string
     {
         foreach (self::GROUPS as $ids) {
@@ -424,7 +424,7 @@ final class Employee_rules
             $part_rows[] = ['module_id' => $module['module_id'], 'label' => self::switch_label($module['module_id']), 'granted' => $module['granted'],
                 'subs' => array_map(static fn (array $sub): array => $sub + ['checked' => $sub['granted'] && $module['granted']], $own)];
         }
-        // everything else (a module radiance-pos has no switch for, a sub-permission of one): as OSPOS words it
+        // everything else (a module radiance-pos has no switch for, a sub-permission of one): its module wording
         $others = [];
         foreach ($tree as $module) {
             if (!isset($placed[$module['module_id']])) {

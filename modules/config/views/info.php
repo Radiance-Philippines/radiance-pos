@@ -1,5 +1,5 @@
 <?php
-/* Settings > Impormasyon (RadOSPOS views/configs/info_config.php) */
+/* Settings > Impormasyon */
 use RposConfig\Form;
 
 echo Form::open('save_info', 'info_config_form', true);

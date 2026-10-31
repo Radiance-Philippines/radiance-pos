@@ -1,9 +1,9 @@
 <?php
 /*
- * My Remittance (RadOSPOS views/home/remittance.php): the person's name, today's total per branch (Remittance), and
+ * My Remittance: the person's name, today's total per branch (Remittance), and
  * today's sales one payment row each (Recent Sales: the receipt link "POS 123", Amount Due, Amount Tendered, Change
- * Due). The same markup and classes; the two tables get ids of their own (RadOSPOS gave both id="table" inside
- * id="table_holder", which a list page behind the dialog also uses).
+ * Due). The two tables get ids of their own (never id="table" inside id="table_holder", which a list page behind the
+ * dialog also uses).
  * $person first/last name, $branches (Home_remittance::branches), $sales (Home_remittance::sales), amounts in centavos.
  */
 use Radiance\Money;

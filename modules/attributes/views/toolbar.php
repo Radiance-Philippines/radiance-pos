@@ -1,7 +1,6 @@
 <?php
 /*
- * The attributes list's toolbar (RadOSPOS views/attributes/manage.php #toolbar): Delete the ticked definitions, after
- * OSPOS's question
+ * The attributes list's toolbar (#toolbar): Delete the ticked definitions, after a question
  */
 ?>
 <div id="toolbar">

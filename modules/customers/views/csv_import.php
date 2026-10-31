@@ -1,7 +1,7 @@
 <?php
 /*
- * "Customer Import from CSV" (RadOSPOS views/customers/form_csv_import.php): the template to download, the file to
- * send. Without a file the dialog says so (OSPOS's "Full path to CSV file required"); the result is a toast.
+ * "Customer Import from CSV": the template to download, the file to
+ * send. Without a file the dialog says so ("Full path to CSV file required"); the result is a toast.
  */
 ?>
 <div id="csv_form_wrap" data-rpos-dialog-default="submit">

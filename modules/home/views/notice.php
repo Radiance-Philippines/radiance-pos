@@ -1,6 +1,6 @@
 <?php
 /*
- * The Notice board (RadOSPOS views/home/notice.php, release 15024df): a search box and a category filter above the
+ * The Notice board: a search box and a category filter above the
  * person's own notices, 20 at a time, newest first. The search (300 ms after typing stops: one request per typed
  * burst, paste included), the filter and "Show more" ask home/notice_list for cards; a new search or filter replaces
  * an older one still on its way (hx-sync). Under the filters: how long Update notices are kept (Settings > General,

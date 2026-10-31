@@ -1,9 +1,9 @@
 <?php
 /*
- * The barcode sheet (RadOSPOS views/barcodes/barcode_sheet.php + Barcode_lib::display_barcode): a page of its own, a
+ * The barcode sheet: a page of its own, a
  * table of Settings > Barcode's width (%) and cell spacing, "number in row" labels a row; each label a small table:
  * first text row, the barcode, second and third text rows, centred. The body takes the barcode font's class and size.
- * The barcode is inline SVG drawn pixel for pixel as RadOSPOS's PNG (modules/barcodes/lib/Symbology.php), so it prints
+ * The barcode is inline SVG drawn pixel for pixel as the reference PNG (modules/barcodes/lib/Symbology.php), so it prints
  * sharp. public/css/rpos-barcodes.css: the fonts and the print rules. The page stays white in dark mode: it is a
  * sheet of labels.
  *

@@ -2,13 +2,12 @@
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 
 /**
- * The cash-ups list (RadOSPOS Cashups::search, models/Cashup.php search() / get_found_rows(), tabular_helper
- * get_cash_up_data_row), for modules/table. Plain PHP, unit-tested.
+ * The cash-ups list (the search, the found rows, the data rows), for modules/table. Plain PHP, unit-tested.
  * - Rows: the cash-ups opened in the date range (DATE(open_date) between the two days, today by default), not
  *   deleted; the "Deleted" filter lists the deleted ones instead.
  * - Search: the open date, the first / last / "first last" names of who opened and who closed it, and the total
  *   (as MySQL writes it, "1250.00").
- * - Sorting by Opened By / Closed By sorts by the employee's id, as OSPOS's ORDER BY open_employee_id did.
+ * - Sorting by Opened By / Closed By sorts by the employee's id (ORDER BY open_employee_id).
  * - The default order is the cash-up id.
  */
 final class Cashups_list

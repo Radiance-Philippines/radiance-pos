@@ -4,12 +4,12 @@ namespace RposBarcodes;
 require_once __DIR__ . '/Symbology.php';
 
 /**
- * The barcode sheet's rules (RadOSPOS libraries/Barcode_lib.php: get_barcode_config, barcode_instance, barcode_seed,
- * display_barcode, manage_display_layout; CodeIgniter's character_limiter), with no database and no framework.
+ * The barcode sheet's rules (the configuration, which symbology and seed, the label layout, the text limiter), with no
+ * database and no framework.
  */
 final class Sheet
 {
-    /** Barcode_lib::get_barcode_config: the Settings > Barcode values the sheet reads */
+    /** The Settings > Barcode values the sheet reads */
     public const CONFIG_KEYS = [
         'company', 'barcode_content', 'barcode_type', 'barcode_font', 'barcode_font_size', 'barcode_height', 'barcode_width',
         'barcode_first_row', 'barcode_second_row', 'barcode_third_row', 'barcode_num_in_row', 'barcode_page_width',
@@ -27,7 +27,7 @@ final class Sheet
         return $config;
     }
 
-    /** PHP's empty() on a stored value: null, '' and '0' are empty (OSPOS's test for "no item number") */
+    /** PHP's empty() on a stored value: null, '' and '0' are empty (the test for "no item number") */
     public static function blank(mixed $value): bool
     {
         return $value === null || $value === '' || $value === '0' || $value === 0 || $value === false;
@@ -40,7 +40,7 @@ final class Sheet
     }
 
     /**
-     * Barcode_lib::barcode_instance + barcode_seed: the symbology that draws the item and what it encodes. The
+     * The symbology that draws the item and what it encodes. The
      * configured type when the item number validates for it (or there is none and generate-if-empty is on), else Code 128
      * (also for a type it does not know); the item number unless the content is "id" or there is none; else the
      * generated number (generate-if-empty) or the item id.
@@ -68,8 +68,8 @@ final class Sheet
     }
 
     /**
-     * Items::generate_barcodes, generate-if-empty: the item number RadOSPOS writes for an item that has none
-     * (Barcode_lib::barcode_instance(...)->getData()): Code 128 / Code 39 the item's id, EAN-13 "200" + the id padded
+     * Items::generate_barcodes, generate-if-empty: the item number written for an item that has none:
+     * Code 128 / Code 39 the item's id, EAN-13 "200" + the id padded
      * to 9 digits + its check digit, EAN-8 the id padded to 7 digits + its check digit. Null when nothing is written.
      */
     public static function generated_number(array $item, array $config): ?string
@@ -82,7 +82,7 @@ final class Sheet
     }
 
     /**
-     * Barcode_lib::manage_display_layout: one text row of a label, cut to 40 characters (character_limiter)
+     * One text row of a label, cut to 40 characters (character_limiter)
      * @param array{name?: string, category?: ?string, cost_price?: mixed, unit_price?: mixed, item_id: int|string, item_number?: ?string} $item
      * @param callable(string): string $line Lang::line
      * @param callable(mixed): string $money to_currency
@@ -109,7 +109,7 @@ final class Sheet
     }
 
     /**
-     * CodeIgniter's character_limiter($str, $n): under $n characters as it is; else white space folded and cut after
+     * The text limiter ($str, $n): under $n characters as it is; else white space folded and cut after
      * the word that reaches $n, with "…" when something was left out
      * @return array{0: string, 1: bool}
      */
@@ -142,7 +142,7 @@ final class Sheet
     }
 
     /**
-     * One label (Barcode_lib::display_barcode): its three text rows and its barcode, or why the barcode cannot be drawn
+     * One label: its three text rows and its barcode, or why the barcode cannot be drawn
      * @return array{rows: list<array{0: string, 1: bool}>, drawing: ?Drawing, seed: ?string, error: ?array{value: string, type: string}}
      */
     public static function label(array $item, array $config, callable $line, callable $money): array

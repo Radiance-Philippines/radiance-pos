@@ -2,15 +2,15 @@
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 
 /**
- * Expense categories (RadOSPOS controllers/Expenses_categories.php, models/Expense_category.php): the form's checks
+ * Expense categories: the form's checks
  * and the writes, each one Db::transaction().
  * - Category Name: required (category_name_required), at most 255 characters, and not a name another category has,
- *   deleted ones included (the unique key covers them, without regard to case; RadOSPOS failed on the key with
- *   "Error adding/updating Expense Category"). Category Description: optional, at most 255 characters.
- * - Delete marks the category deleted, as RadOSPOS does, also while expenses use it: the expenses keep pointing at it
+ *   deleted ones included (the unique key covers them, without regard to case; never a failure on the key
+ *   with "Error adding/updating Expense Category"). Category Description: optional, at most 255 characters.
+ * - Delete marks the category deleted, also while expenses use it: the expenses keep pointing at it
  *   (the key still holds), the expense list and reports still show its name, and the expense form keeps it as that
- *   expense's category (modules/expenses; RadOSPOS dropped it from the dropdown, so saving such an expense quietly
- *   moved it to the first category in the list).
+ *   expense's category (modules/expenses: dropped from the dropdown, saving such an expense would quietly move it
+ *   to the first category in the list).
  */
 final class Expense_category_store
 {

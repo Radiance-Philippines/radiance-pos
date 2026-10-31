@@ -1,6 +1,6 @@
 <?php
 /*
- * The expenses screen (RadOSPOS views/expenses/manage.php): Print and New Expense above the list, the list
+ * The expenses screen: Print and New Expense above the list, the list
  * (modules/table) with its toolbar (Delete, the date range, the "[Select]" filters), the payments summary under it,
  * the slide-over dialog the expense form opens in. rpos-office.js: Print, the Supplier box, the date picker.
  * Recurring expenses (#167): the "Expenses due" card above the list, the recurring ones under it, New recurring.

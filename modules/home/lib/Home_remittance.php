@@ -1,19 +1,18 @@
 <?php
 /**
- * "My Remittance" (C-050): the signed-in employee's figures for a day, exactly as RadOSPOS computes them
- * (models/reports/Summary_dashboards.php getEmployeeRemittanceData / getEmployeeSalesData, called by Home::remittance
- * with start = end = today). Money figures are RadOSPOS's own (owner: never changed without a decision; Q16 open):
+ * "My Remittance" (C-050): the signed-in employee's figures for a day (the dashboards' remittance and sales data,
+ * with start = end = today). The money figures are never changed without the owner's decision (Q16 open):
  *
  * - per branch: SUM(quantity_purchased * item_unit_price - quantity_purchased * item_unit_price * (discount / 100))
  *   over the employee's completed sales (sale_status 0) in the day, grouped by the line's stock location, from the
- *   item lines (no tax, no payments). The discount is taken as a PERCENT whatever the line's discount_type says, as
- *   RadOSPOS's SQL does (a fixed ₱20 discount comes off as 20%). MySQL computed it in exact DECIMAL and PHP printed it
+ *   item lines (no tax, no payments). The discount is taken as a PERCENT whatever the line's discount_type says
+ *   (a fixed ₱20 discount comes off as 20%). MySQL computed it in exact DECIMAL and PHP printed it
  *   with to_currency (ICU, half to even); here it is exact integer arithmetic (quantities in thousandths, prices in
  *   centavos, the discount in hundredths of a percent: one line is q * p * (10000 - d) / 10^7 centavos), rounded half
  *   to even once, to the shop's currency decimals.
  * - the sales list: one row per payment of those sales: Amount Due = payment_amount - cash_refund, Amount Tendered =
  *   payment_amount, Change Due = cash_refund, in MySQL's order (the sale, then its payments by payment type: the
- *   (sale_id, payment_type) index OSPOS's query ran on).
+ *   (sale_id, payment_type) index).
  * - the day: sale_time BETWEEN 'day 00:00:00' AND 'next day 00:00:00' (MySQL's BETWEEN ? AND DATE_ADD(?, INTERVAL 1
  *   DAY): both ends included, as there).
  * Unit-tested: tests/HomeRemittanceTest.php.

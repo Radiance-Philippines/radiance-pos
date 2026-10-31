@@ -6,8 +6,7 @@ require_once __DIR__ . '/lib/Cashup_settings.php';
 require_once __DIR__ . '/lib/Cashups_list.php';
 
 /**
- * Cash-ups / Cash count (RadOSPOS controllers/Cashups.php, models/Cashup.php, views/cashups/*, tabular_helper
- * get_cashups_manage_table_headers / get_cash_up_data_row). Everything needs the "cashups" grant; every write is a
+ * Cash-ups / Cash count. Everything needs the "cashups" grant; every write is a
  * POST (CSRF checked by modules/guard) and one transaction.
  *
  *   GET  cashups                     the list (modules/table) for a date range (today at first) and the Deleted
@@ -37,7 +36,7 @@ require_once __DIR__ . '/lib/Cashups_list.php';
  * (the cash counted), what the drawer should hold (Cashup_store::reconcile: closing()'s own arithmetic, the BIR
  * readings' SHORT/OVER), SHORT / OVER in colour and words, the shift's other payments, and an optional count by
  * denomination whose sum becomes Closed Cash (kept in rpos_cash_counts, migrations/0013). Closing needs the cash
- * counted (Closed Cash starts empty, not at the expected figure as OSPOS's did), and a drawer short or over needs a
+ * counted (Closed Cash starts empty, never at the expected figure), and a drawer short or over needs a
  * remark in Description. The list marks each count Open, SHORT, OVER or even, with its slip.
  *
  * Who may change a count (#153; found by the sweep #151, owner's dialog 2026-10-28: "Owner/admin only, locked after
@@ -623,8 +622,8 @@ class Cashups extends Office_screen
         $name = static fn (string $who): array => [
             'value' => static fn (array $r): string => rpos_e(($r[$who . '_first_name'] ?? '') . ' ' . ($r[$who . '_last_name'] ?? '')),
         ];
-        // a shift still open has no closing yet (#176): OSPOS keeps the opening's time and person in the closing's
-        // columns until then, so they read as if it had been closed
+        // a shift still open has no closing yet (#176): the closing's columns hold the opening's time and person until
+        // then, so they would read as if it had been closed
         $closing = static fn (array $column): array => ['value' => static fn (array $r): string => !empty($r['_open']) ? '&mdash;' : ($column['value'])($r)];
 
         return $this->table->define([
@@ -640,7 +639,7 @@ class Cashups extends Office_screen
             'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
             'columns' => [
                 'cashup_id' => ['title' => $L('cashups_id')],
-                // no "...name" column, so the phone card has no headline (RadOSPOS table_cards.js)
+                // no "...name" column, so the phone card has no headline
                 'open_date' => ['title' => $L('cashups_opened_date')] + $date('open_date'),
                 'open_employee_id' => ['title' => $L('cashups_open_employee')] + $name('open'),
                 'open_amount_cash' => ['title' => $L('cashups_open_amount_cash')] + $money('open_amount_cash'),

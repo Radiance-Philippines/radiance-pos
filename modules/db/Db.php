@@ -123,7 +123,7 @@ class Db
         return $mb >= 1 && $mb <= self::MMAP_MAX_MB ? $mb * 1048576 : 0;
     }
 
-    /** `sales` for "sales" (a SQLite shop file has no prefix; DB_PREFIX only for a shop still on OSPOS MySQL) */
+    /** `sales` for "sales" (a SQLite shop file has no prefix; DB_PREFIX only for a shop still on MySQL) */
     public static function table(string $name): string
     {
         if (!preg_match('/^[a-z0-9_]+$/', $name)) {

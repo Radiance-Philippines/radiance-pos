@@ -4,8 +4,7 @@ require_once dirname(__DIR__, 2) . '/table/Table_list.php';
 require_once __DIR__ . '/Office_rules.php';
 
 /**
- * What the four office screens share (RadOSPOS Secure_Controller.php and the manage/form pattern of Giftcards,
- * Expenses, Expenses_categories and Cashups): the list page, its rows (HTMX) and its CSV, and the plumbing every
+ * What the four office screens share (Giftcards, Expenses, Expenses_categories and Cashups: a list and a form): the list page, its rows (HTMX) and its CSV, and the plumbing every
  * handler runs first: the module's grant (a permission of the module itself, Office_rules::granted), POST for a write
  * (modules/guard has already checked its CSRF token). Not a module of its own (no Office_screen.php route):
  * modules/giftcards, expenses, expenses_categories and cashups extend it.
@@ -18,7 +17,7 @@ abstract class Office_screen extends Trongate
     /** giftcards | expenses | expenses_categories | cashups: the URL, the grant, the language prefix */
     abstract protected function module_id(): string;
 
-    /** The language files the screen reads, in OSPOS's load order (a later file's line wins) */
+    /** The language files the screen reads, in load order (a later file's line wins) */
     abstract protected function language_files(): array;
 
     /** The list for a request (modules/table) */
@@ -55,7 +54,7 @@ abstract class Office_screen extends Trongate
 
     // ------------------------------------------------------------------ plumbing
 
-    /** Every request: the module's grant (Secure_Controller), a POST for a write. Loads the wording. */
+    /** Every request: the module's grant, a POST for a write. Loads the wording. */
     protected function open(bool $write = false): void
     {
         foreach (array_merge(['common', 'error', 'bootstrap_tables', 'datepicker', 'rpos_table'], $this->language_files(), ['rpos_office']) as $file) {
@@ -201,7 +200,7 @@ abstract class Office_screen extends Trongate
         return strpos($pattern, '¤') !== false && strpos($pattern, '¤') > strpos($pattern, '#');
     }
 
-    /** dateformat . ' ' . timeformat (OSPOS to_datetime) */
+    /** dateformat . ' ' . timeformat */
     protected function datetime_format(): string
     {
         return \Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A');

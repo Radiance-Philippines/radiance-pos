@@ -1,7 +1,6 @@
 <?php
 /*
- * The expense categories list's toolbar (RadOSPOS views/expenses_categories/manage.php #toolbar): Delete the ticked
- * categories, after OSPOS's question.
+ * The expense categories list's toolbar (#toolbar): Delete the ticked categories, after a question.
  */
 ?>
 <div id="toolbar">

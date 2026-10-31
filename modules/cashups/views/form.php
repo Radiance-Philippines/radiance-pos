@@ -1,9 +1,9 @@
 <?php
 /*
- * The cash-up form (RadOSPOS views/cashups/form.php): Cashups Info (Id n), Open Date, Opened By, Open Cash, In/Out
+ * The cash-up form: Cashups Info (Id n), Open Date, Opened By, Open Cash, In/Out
  * Cash, Close Date, Closed By, Closed Cash, Notes, Dues, Cards, Checks, Total (read-only, worked out as the amounts are
- * typed: Cashups::ajax_cashup_total), Description, and Deleted on a saved cash-up. The same markup and classes;
- * rpos-float.js floats the labels as radiance-float.js does; the calendar picks the dates, as the datetimepicker did.
+ * typed: Cashups::ajax_cashup_total), Description, and Deleted on a saved cash-up. rpos-float.js floats the labels;
+ * the calendar picks the dates.
  * A saved count (#94) also has "Check the drawer" under Closed Cash (views/reconcile.php): Closed Cash is the cash
  * counted (empty while closing, the count by denomination's sum when one is typed), and what to fix about it or about
  * the remark (Description) is said under the field as well.

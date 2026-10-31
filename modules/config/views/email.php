@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Setup at settings > Email (RadOSPOS views/configs/email_config.php). The protocol enables the fields it
+ * Settings > Setup at settings > Email. The protocol enables the fields it
  * uses. The SMTP password is never sent to the page: leave it blank to keep the saved one.
  */
 use RposConfig\Form;

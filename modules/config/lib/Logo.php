@@ -6,7 +6,7 @@ use Radiance\Lang;
 /**
  * The company logo (Settings > Impormasyon), as Config::_handle_logo_upload takes it: a GIF, JPEG or PNG of at most
  * 1024 KB and 800 x 680 px, saved in the shop's uploads folder as company_logo.<ext> (company_logo1.<ext>, 2, ... when
- * that name is taken: CodeIgniter's upload never overwrites), and app_config company_logo holds the file name.
+ * that name is taken: an upload never overwrites), and app_config company_logo holds the file name.
  *
  * The shop's uploads folder: RPOS_UPLOADS_DIR when defined; on the host the "uploads" folder beside the shop's own
  * index.php in public_html (deploy/tenant.sh creates or links it; sign-in shows uploads/<logo> from there); otherwise

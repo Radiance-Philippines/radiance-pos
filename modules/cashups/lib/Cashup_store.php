@@ -3,7 +3,7 @@ require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 require_once __DIR__ . '/Cashup_rules.php';
 
 /**
- * The cash-up reads and writes (RadOSPOS models/Cashup.php) and the figures RadOSPOS fills in when a cash-up is closed
+ * The cash-up reads and writes and the figures filled in when a cash-up is closed
  * (Cashups::view), on the shop's file. Every write is one Db::transaction(); deleting marks the cash-up deleted.
  *
  * Closing (Cashups::view, an open cash-up: all four closed amounts 0): the close date becomes now, and
@@ -17,7 +17,7 @@ require_once __DIR__ . '/Cashup_rules.php';
  *   Total  = Closed Cash - Open Cash - In/Out Cash + Dues + Cards + Checks (Cashups::_calculate_total)
  * With the shop's date_or_time_format off (the usual), "since the open date" is whole days: DATE(sale_time) and
  * DATE(expense date) from the open DAY to today; with it on, sale_time / date between the open moment and now.
- * The sales' payments are summed as stored (centavos), so the figures equal RadOSPOS's for the same day. (core/Pos
+ * The sales' payments are summed as stored (centavos), so the figures equal the golden figures for the same day. (core/Pos
  * Takings works one sale at a time and the Daily Sales summary takes every completed sale; the cash-up takes only
  * the POS, invoice and return sales, as reports/Summary_payments does, so it has its own sum.)
  *
@@ -31,7 +31,7 @@ require_once __DIR__ . '/Cashup_rules.php';
  * (day_shifts: the first opened is Shift 1, the next Shift 2; no clock rules), and close_shift() verifies its closing
  * cash. A shift's drawer is worked out between its own opening and closing moments, whatever the shop's date setting,
  * so Shift 2 never counts Shift 1's sales (closing() / reconcile(), and so the BIR readings too); a cash count without
- * a shift row (OSPOS's own, from before) keeps OSPOS's arithmetic exactly.
+ * a shift row (one saved before shifts existed) keeps its whole-day arithmetic exactly.
  *
  * Branches (#165; found seeding the demo, #164; owner's dialog 2026-10-29: "One count per branch"): in a shop with two
  * branches or more (archived ones not counted) each branch's drawer has its own shifts. A shift keeps the branch it
@@ -344,7 +344,7 @@ final class Cashup_store
     }
 
     /**
-     * Whether a saved cash count is still open: OSPOS's rule (its four closed amounts all 0), and for a shift its
+     * Whether a saved cash count is still open: its four closed amounts all 0, and for a shift its
      * closing cash not verified yet (so a drawer closed at 0.00 is closed)
      */
     public function still_open(array $cashup): bool

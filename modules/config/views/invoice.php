@@ -1,8 +1,8 @@
 <?php
 /*
- * Settings > Invoice (RadOSPOS views/configs/invoice_config.php). Unticking "Enable Invoicing" disables the invoice
- * fields and unticks work orders; as on OSPOS they are enabled again just before saving, so their values are kept, and
- * the invoice type and line sequence (which OSPOS left disabled and so saved empty) keep theirs.
+ * Settings > Invoice. Unticking "Enable Invoicing" disables the invoice fields and unticks work orders; they are
+ * enabled again just before saving, so their values are kept, and the invoice type and line sequence keep theirs
+ * (never saved empty).
  */
 use RposConfig\Form;
 use RposConfig\Options;

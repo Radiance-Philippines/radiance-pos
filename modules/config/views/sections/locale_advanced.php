@@ -1,8 +1,8 @@
 <?php
 /*
- * "Advanced: number format and currency" (#90; Settings > Wika at rehiyon, collapsed): OSPOS's free-text number
- * locale (en_PH) with its link to OSPOS's wiki and the example beside it (changing the locale, the symbol, the code
- * or the separator asks config/check_number_locale, as OSPOS's ajax_check_number_locale), the currency symbol and
+ * "Advanced: number format and currency" (#90; Settings > Wika at rehiyon, collapsed): the free-text number
+ * locale (en_PH) with its help link and the example beside it (changing the locale, the symbol, the code
+ * or the separator asks config/check_number_locale), the currency symbol and
  * code, tax and quantity decimals, and the country codes. Unchanged in behaviour.
  */
 use RposConfig\Form;

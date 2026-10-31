@@ -1,6 +1,6 @@
 <?php
 /*
- * The cash-ups screen (RadOSPOS views/cashups/manage.php), made plain (#110; owner, 2026-10-25: "gawing madali at
+ * The cash-ups screen, made plain (#110; owner, 2026-10-25: "gawing madali at
  * straight forward ang pag gamit ng cash count. masyado itong kumplikado"): on top today's shifts with the one
  * button that is due (views/today.php: "I-verify ang opening cash - Shift 1" ... "I-verify ang closing cash - Shift
  * 2"), then the list (modules/table) as the history, with its toolbar (Delete, the date range, the Deleted filter)

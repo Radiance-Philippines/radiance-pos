@@ -6,7 +6,7 @@ require_once __DIR__ . '/Symbology.php';
 /**
  * Reads a barcode back from one row of its picture ("0" white, "1" black), as a scanner would: Code 128 (sets A, B, C
  * and their switches, check symbol), Code 39 (start / stop *), EAN-13 and EAN-8 (guards, parity, check digit).
- * Independent of the drawing code: it only knows the symbologies' tables. Used by the tests (RadOSPOS's pictures and
+ * Independent of the drawing code: it only knows the symbologies' tables. Used by the tests (the reference pictures and
  * radiance-pos's) and by proof/decode-png.php (a screenshot of the printed sheet).
  */
 final class Decoder

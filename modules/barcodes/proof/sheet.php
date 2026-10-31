@@ -1,13 +1,12 @@
 <?php
 /*
- * RadOSPOS's own barcode sheet for given items, made WITHOUT writing anything: its real view
- * (application/views/barcodes/barcode_sheet.php), Barcode_lib, the emberlabs classes, character_limiter and to_currency,
- * on RadOSPOS's PHP (7.4), with a stand-in for CodeIgniter that reads the shop's settings and rows with SELECTs only.
- * Items::generate_barcodes would SAVE a generated item number; here it is only kept in memory (what RadOSPOS would
- * write is printed to stderr). Used to compare radiance-pos's sheet with RadOSPOS's side by side.
+ * The reference barcode sheet for given items, made WITHOUT writing anything: its real view and libraries, on PHP 7.4,
+ * with a stand-in for CodeIgniter that reads the shop's settings and rows with SELECTs only.
+ * Items::generate_barcodes would SAVE a generated item number; here it is only kept in memory (what would be written
+ * is printed to stderr). Used to compare radiance-pos's sheet with the reference side by side.
  *
- *   php74.sh sheet.php <RadOSPOS folder> <mysql socket> <database> items <id,id,…> [location] > sheet.html
- *   php74.sh sheet.php <RadOSPOS folder> <mysql socket> <database> kits '<json kits>' > sheet.html
+ *   php74.sh sheet.php <reference checkout> <mysql socket> <database> items <id,id,…> [location] > sheet.html
+ *   php74.sh sheet.php <reference checkout> <mysql socket> <database> kits '<json kits>' > sheet.html
  *   RPOS_CONFIG='{"barcode_type":"Ean13",…}' in the environment: Settings > Barcode values to use instead of the stored
  *     kits: [{"id":1,"name":"…","cost_price":"12.50","unit_price":"20.00"}, …] (totals as Item_kits computes them)
  */

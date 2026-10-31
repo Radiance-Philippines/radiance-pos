@@ -4,26 +4,26 @@ namespace RposBarcodes;
 require_once __DIR__ . '/../../sales/Code128.php';
 
 /**
- * The four barcodes RadOSPOS offers (Barcode_lib + the emberlabs classes in application/views/barcodes/: Code39,
- * Code128, Ean8, Ean13), ported so a drawing has the SAME pixels as RadOSPOS's PNG: the same image size, the same
+ * The four barcodes the shop may choose (Code39, Code128, Ean8, Ean13), drawn so a picture has the SAME pixels as the
+ * reference PNG (proof/patterns.json): the same image size, the same
  * bar positions, the same rounding (GD's imagefilledrectangle paints x1..x2 inclusive, PHP truncates the float
  * positions, the next module paints over the extra pixel). modules/barcodes/proof/patterns.json holds what
- * RadOSPOS draws; tests/BarcodeEncoderTest.php compares every case.
+ * reference draws; tests/BarcodeEncoderTest.php compares every case.
  *
- * Where RadOSPOS's barcode would not read back as the value printed under it, the drawing differs ON PURPOSE and says
- * why in Drawing::$fix (the test then proves RadOSPOS's reads wrong and this one reads right):
- *   code128_odd_digits    an odd number of digits: RadOSPOS put a 0 in front ("123" scanned as "0123", which the
+ * Where the reference barcode would not read back as the value printed under it, the drawing differs ON PURPOSE and
+ * says why in Drawing::$fix (the test then proves the reference reads wrong and this one reads right):
+ *   code128_odd_digits    an odd number of digits: the reference put a 0 in front ("123" scanned as "0123", which the
  *                         register does not find), and its width sum left out half a symbol, so 5 digits at 250 px
  *                         lost the stop bars; here code set C for the pairs, then code A for the last digit
- *   code128_numeric_text  "1.5", "-12", " 12" (is_numeric, not digits): RadOSPOS drew them as digit pairs (garbage);
+ *   code128_numeric_text  "1.5", "-12", " 12" (is_numeric, not digits): the reference drew digit pairs (garbage);
  *                         here code set A or B, as for any other text
- *   code128_charset       a character the chosen set lacks ("~" with capitals): RadOSPOS drew a space; here the other set
- *   widened               too narrow a width: RadOSPOS printed "Caught exception: …" and a broken picture (Code 128 / 39)
+ *   code128_charset       a character the chosen set lacks ("~" with capitals): the reference drew a space; here the other set
+ *   widened               too narrow a width: the reference printed "Caught exception: …" and a broken picture (Code 128 / 39)
  *                         or cut the bars off (EAN under 204 / 134 px); here the picture is as wide as the barcode needs
- *   ean_fallback          an EAN asked to draw what is not one (RadOSPOS drew garbage): Code 128, as Barcode_lib does
+ *   ean_fallback          an EAN asked to draw what is not one (the reference drew garbage): Code 128, as
  *                         for an item number that does not validate
- * A value no set can hold (Code 39 without "#", Code 128 without "Ñ") is an Unencodable error: RadOSPOS stopped the
- * whole page (Code 39: fatal error) or drew spaces (Code 128); the sheet shows the reason in that label's place.
+ * A value no set can hold (Code 39 without "#", Code 128 without "Ñ") is an Unencodable error (the reference stopped the
+ * whole page (Code 39: fatal error) or drew spaces (Code 128)); the sheet shows the reason in that label's place.
  */
 final class Symbology
 {
@@ -71,8 +71,7 @@ final class Symbology
     private const STOP = 106;
 
     /**
-     * The barcode of $data as RadOSPOS draws it into an image $width x $height (Barcode_lib::generate_barcode:
-     * setDimensions(barcode_width, barcode_height), draw())
+     * The barcode of $data drawn into an image $width x $height (Settings > Barcode's width and height)
      * @throws Unencodable
      */
     public static function draw(string $type, string $data, int $width, int $height): Drawing
@@ -87,7 +86,7 @@ final class Symbology
 
     /**
      * BarcodeBase::validate (Code 39 / 128: anything), Ean13::validate, Ean8::validate. EAN-8 needs its 8 digits:
-     * RadOSPOS also passed "1234-567" or "12.34567" (it summed "" and "." as 0) and then drew garbage.
+     * Never passes "1234-567" or "12.34567" (summing "" and "." as 0 would draw garbage).
      */
     public static function validate(string $type, ?string $barcode): bool
     {
@@ -188,7 +187,7 @@ final class Symbology
             if ($data === '') {
                 throw new Unencodable('Code128', '');
             }
-            // PHP 7.4's is_numeric (RadOSPOS's): leading white space allowed, trailing not
+            // PHP 7.4's is_numeric: leading white space allowed, trailing not
             if (is_numeric($data) && rtrim($data, " \t\n\r\v\f") === $data) {
                 $fix ??= 'code128_numeric_text';
             }
@@ -261,7 +260,7 @@ final class Symbology
     {
         $text = strtoupper(ltrim(rtrim(trim($data), '*'), '*'));
         if ($text !== '' && preg_match('/[^ $%+\-.\/0-9A-Z]/', $text)) {
-            // "#", "_", "Ñ"… (RadOSPOS: fatal error), "|" (drawn as "-"), "*" inside (a stop in the middle)
+            // "#", "_", "Ñ"…, "|" (drawn as "-"), "*" inside (a stop in the middle)
             throw new Unencodable('Code39', $data);
         }
         $chars = str_split('*' . $text . '*');
@@ -391,7 +390,7 @@ final class Drawing
     ) {
     }
 
-    /** The row as runs, white first ("12,4,2,…"), as the proof fixture writes RadOSPOS's */
+    /** The row as runs, white first ("12,4,2,…"), as the proof fixture writes them */
     public function runs(): string
     {
         preg_match_all('/0+|1+/', $this->row, $m);
@@ -411,7 +410,7 @@ final class Drawing
         return array_map(static fn (array $bar): array => [$bar[1], strlen($bar[0])], $m[0]);
     }
 
-    /** Inline SVG, one rect per bar, pixel for pixel the PNG RadOSPOS drew (crispEdges: no smoothing at any zoom) */
+    /** Inline SVG, one rect per bar, pixel for pixel the reference PNG (crispEdges: no smoothing at any zoom) */
     public function svg(string $label): string
     {
         $rects = '';
@@ -425,7 +424,7 @@ final class Drawing
             . '" fill="#fff"/><g fill="#000">' . $rects . '</g></svg>';
     }
 
-    /** The same picture as PNG bytes (GD), for a check against RadOSPOS's own; null without GD */
+    /** The same picture as PNG bytes (GD), for a check against the reference; null without GD */
     public function png(): ?string
     {
         if (!function_exists('imagecreate')) {

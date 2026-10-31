@@ -32,14 +32,14 @@ use RposConfig\Store;
 use RposConfig\SystemInfo;
 
 /**
- * Settings (RadOSPOS controllers/Config.php and views/configs/*.php): the shop's app_config, its stock locations,
+ * Settings: the shop's app_config, its stock locations,
  * reward packages and tables, tab by tab.
  *   GET  config                    the page, on the Information tab
  *   GET  config/tab/<tab>          a tab (HTMX: just the tabs and the tab; otherwise the whole page on that tab)
  *   POST config/save_<tab>         save a tab: a toast (HX-Trigger rpos-toast) and the parts it changed, never a new page
  *   POST config/remove_logo        clear the company logo
  *   GET  config/logo               the stored logo (from the shop's uploads folder)
- *   POST config/check_number_locale, config/check_mailchimp_api_key   JSON, as OSPOS's ajax_* calls
+ *   POST config/check_number_locale, config/check_mailchimp_api_key   JSON, for the page's checks
  *   GET  config/backup_db          a consistent copy of the shop's database file (VACUUM INTO), downloaded
  *   GET  config/system_quick_check System Info's PRAGMA quick_check line (HTMX, once the tab shows)
  *   GET  config/machine/<id>       a BIR machine's form (0: a new one), in the slide-over (#86, Settings > Tax)
@@ -120,7 +120,7 @@ class Config extends Trongate
             }
         }
         $values = $result['values'];
-        // C-058: no new logo keeps the stored one (RadOSPOS cleared it); Remove Image is its own request
+        // C-058: no new logo keeps the stored one (never cleared by a save); Remove Image is its own request
         if ($logo !== null) {
             $values['company_logo'] = $logo;
         }
@@ -256,7 +256,7 @@ class Config extends Trongate
     public function save_locations(): void
     {
         $this->allow_post();
-        // RadOSPOS AV337IV11 (register C-033): only person 1 adds, renames or removes stock locations; person 1 is the
+        // C-033: only person 1 adds, renames or removes stock locations; person 1 is the
         // super user, Radiance support (core/Support, #124)
         if (!$this->radiance_support()) {
             $this->saved('stock', [], [], '', false);
@@ -604,7 +604,7 @@ class Config extends Trongate
         return ctype_digit($segment) ? (int) $segment : 0;
     }
 
-    /** Settings is for an employee with the "config" grant; anyone else sees OSPOS's no-access page (403) */
+    /** Settings is for an employee with the "config" grant; anyone else sees the no-access page (403) */
     private function allow(): void
     {
         if ($this->person_id() > 0 && Grants::has($this->db(), $this->person_id(), 'config')) {
@@ -689,7 +689,7 @@ class Config extends Trongate
                 $key = Crypt::key();
                 $data['mailchimp_api_key'] = Crypt::decrypt($config['mailchimp_api_key'] ?? '', $key) ?? '';
                 $data['mailchimp_list_id'] = Crypt::decrypt($config['mailchimp_list_id'] ?? '', $key) ?? '';
-                // the lists are asked of Mailchimp only when this tab opens (OSPOS asked on every Settings page)
+                // the lists are asked of Mailchimp only when this tab opens (never on every Settings page)
                 $data['mailchimp_lists'] = Mailchimp::lists($data['mailchimp_api_key']);
                 break;
             case 'system_info':
@@ -772,7 +772,7 @@ class Config extends Trongate
     }
 
     /**
-     * The answer to a save: the toast (OSPOS's $.notify: config_saved_successfully / _unsuccessfully, or a warning)
+     * The answer to a save: the toast (config_saved_successfully / _unsuccessfully, or a warning)
      * through HX-Trigger, the tab's error list (cleared on success) and $oob (rows / logo redrawn). Without HTMX (scripts
      * off) back to the tab.
      */

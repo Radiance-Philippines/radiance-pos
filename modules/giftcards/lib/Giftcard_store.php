@@ -1,8 +1,8 @@
 <?php
 /**
- * The gift card reads and writes (RadOSPOS models/Giftcard.php) on the shop's file. Every write is one
+ * The gift card reads and writes on the shop's file. Every write is one
  * Db::transaction(). Deleting marks the card deleted (deleted = 1); the row stays for the sales that were paid with
- * it, as in RadOSPOS. The register (modules/sales, core/Pos) reads and charges the cards as it always has.
+ * it. The register (modules/sales, core/Pos) reads and charges the cards as it always has.
  */
 final class Giftcard_store
 {

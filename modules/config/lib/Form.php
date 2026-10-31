@@ -6,8 +6,8 @@ require_once __DIR__ . '/Sections.php';
 use Radiance\Lang;
 
 /**
- * The Settings markup, the same structure and classes as RadOSPOS's views/configs/*.php (CodeIgniter form helpers),
- * so the built Radiance CSS and the floating labels (public/js/rpos-float.js) draw them as on OSPOS:
+ * The Settings markup, one structure and set of classes for every tab, so the built Radiance CSS and the floating
+ * labels (public/js/rpos-float.js) draw them:
  *   <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
  *       <label class="tw-form-label tw-col-2 [required]">…</label>
  *       <div class="tw-col-N">field</div>
@@ -48,7 +48,7 @@ final class Form
         return '<div class="' . rpos_e($class) . '">' . $html . '</div>';
     }
 
-    /** form_input() with the OSPOS classes */
+    /** A text input with the form classes */
     public static function input(string $name, string $value, array $attrs = []): string
     {
         $attrs += ['type' => 'text', 'name' => $name, 'id' => $name, 'class' => 'tw-input tw-input-sm'];
@@ -109,7 +109,7 @@ final class Form
         return '<label class="tw-radio-inline"><input type="radio" name="' . rpos_e($name) . '" value="' . rpos_e($value) . '"' . ($checked ? ' checked' : '') . '> ' . rpos_t($label_key) . '</label>';
     }
 
-    /** The (i) / (!) after a field, its text shown as a tooltip; $href: OSPOS's help link around it */
+    /** The (i) / (!) after a field, its text shown as a tooltip; $href: a help link around it */
     public static function tip(string $key, string $icon = 'info-sign', ?string $href = null): string
     {
         $span = '<span class="glyphicon glyphicon-' . $icon . '" data-toggle="tooltip" data-placement="right" tabindex="0" role="img" aria-label="' . rpos_t($key) . '" title="' . rpos_t($key) . '"></span>';
@@ -165,7 +165,7 @@ final class Form
         $id = (string) ($attrs['id'] ?? $name);
         $html = self::checkbox($name, $checked, self::described($attrs, $id, $help), $value);
         if ($tip_key !== null) {
-            $html .= "\n&nbsp;\n" . self::tip($tip_key, $tip_icon, $tip_href); // RadOSPOS: a space, &nbsp, a space, then the (i)
+            $html .= "\n&nbsp;\n" . self::tip($tip_key, $tip_icon, $tip_href); // a space, &nbsp, a space, then the (i)
         }
 
         return self::row(self::label($label_key, $id), self::col($col, $html . self::help($help, $id) . $after));
@@ -293,7 +293,7 @@ final class Form
     }
 
     /**
-     * The tab's error list (jQuery validate's errorLabelContainer in OSPOS); $oob: sent back by a save to replace it.
+     * The tab's error list; $oob: sent back by a save to replace it.
      * Each message names its field (data-field) so the page marks the row has-error.
      */
     public static function errors(string $tab, array $errors, bool $oob = false): string

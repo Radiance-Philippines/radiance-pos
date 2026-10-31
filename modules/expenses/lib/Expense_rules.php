@@ -2,16 +2,16 @@
 require_once __DIR__ . '/Office_rules.php';
 
 /**
- * The expense form (RadOSPOS views/expenses/form.php + Expenses::save), checked on the server. Plain PHP, unit-tested.
+ * The expense form (Expenses::save), checked on the server. Plain PHP, unit-tested.
  * - Date: required, in the shop's date and time format.
  * - Supplier: optional, picked from the suggestions (suppliers, as Suppliers::suggest lists them). Tax Code: optional.
  * - Amount: required; Tax: optional (blank is 0.00, what the form starts with); both amounts in the shop's number
  *   format, at most 2 decimals.
  * - Payment Type: one the form offers (get_payment_options: the locale's order, no Due / Check), or the type the
- *   expense already has (the dropdown keeps it, so saving never changes it: RadOSPOS fell back to the first option).
+ *   expense already has (the dropdown keeps it, so saving never changes it, never falls back to the first option).
  * - Category: a category not deleted, or the one the expense already has (deleted since). Created By: an employee,
- *   or the one the expense already has. RadOSPOS saved whatever id was posted.
- * - Description: optional. Every text at most its OSPOS column (255; the payment type 40), refused when longer.
+ *   or the one the expense already has, never just any id posted.
+ * - Description: optional. Every text at most its column (255; the payment type 40), refused when longer.
  * - Deleted (a saved expense only): ticked marks the expense deleted, unticked brings it back (Expenses::save).
  */
 final class Expense_rules

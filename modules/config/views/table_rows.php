@@ -1,5 +1,5 @@
 <?php
-/* The table rows: dinner_table[<id>], an added one dinner_table_new[]; at most 30 characters (OSPOS's varchar(30)) */
+/* The table rows: dinner_table[<id>], an added one dinner_table_new[]; at most 30 characters (the column's varchar(30)) */
 use RposConfig\Form;
 
 $rpos_rows = 'dinner_table';

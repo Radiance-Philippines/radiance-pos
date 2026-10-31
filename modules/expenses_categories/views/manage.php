@@ -1,6 +1,6 @@
 <?php
 /*
- * The expense categories screen (RadOSPOS views/expenses_categories/manage.php): the New Category button, the list
+ * The expense categories screen: the New Category button, the list
  * (modules/table) with its toolbar (Delete), the slide-over dialog the category form opens in.
  */
 ?>

@@ -5,7 +5,7 @@
  * "prices include VAT" and the SC/PWD VAT exemption (on by default, migrations/0008); a non-VAT shop is told plainly
  * that no VAT may be charged. The blocks follow the VAT registration chosen (rpos-config.js, data-rpos-vat-shows);
  * hidden fields are still posted, so they keep their values. With destination-based tax (Advanced) "prices include
- * VAT" is the tax jurisdiction's, so the box is disabled and not posted (as OSPOS's tax_config.php).
+ * VAT" is the tax jurisdiction's, so the box is disabled and not posted.
  */
 use RposConfig\Checks;
 use RposConfig\Form;

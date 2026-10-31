@@ -1,7 +1,6 @@
 <?php
 /*
- * The expense category form (RadOSPOS views/expenses_categories/form.php): Category (required), Category
- * Description. The same markup and classes; rpos-float.js floats the labels as radiance-float.js does.
+ * The expense category form: Category (required), Category Description. rpos-float.js floats the labels.
  * @var int|null $expense_category_id
  * @var array<string, string> $values
  * @var array<string, array{0: string, 1: list<string>}> $errors

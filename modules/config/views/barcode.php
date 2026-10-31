@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Barcode (RadOSPOS views/configs/barcode_config.php). The barcode formats (bootstrap-tagsinput there) are a
+ * Settings > Barcode. The barcode formats are a
  * list of tags: type one and press Enter, × removes it.
  */
 use RposConfig\Form;
@@ -45,7 +45,7 @@ echo Form::open('save_barcode', 'barcode_config_form');
                 </div>
             </div>
 
-            <?php /* a caption row, as bootstrap-tagsinput's box is on OSPOS (not a floating-label field) */ ?>
+            <?php /* a caption row (a tags box, not a floating-label field) */ ?>
             <div class="<?php echo Form::ROW; ?> rf-caption">
                 <?php echo Form::label('config_barcode_formats', 'barcode_formats_input', false, 'tw-col-2 rf-caption-label'); ?>
                 <div class="tw-col-4">

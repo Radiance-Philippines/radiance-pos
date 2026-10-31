@@ -1,8 +1,8 @@
 <?php
 /*
- * The company logo picker (jasny-bootstrap's fileinput in RadOSPOS info_config.php, same classes): the stored logo or an
+ * The company logo picker (jasny-bootstrap's fileinput classes): the stored logo or an
  * empty frame, Select / Change Image, and Remove Image. Remove Image clears a file just chosen; with a saved logo it
- * removes it from the shop (config/remove_logo; upstream OSPOS's remove_logo, which RadOSPOS had lost: register C-058).
+ * removes it from the shop (config/remove_logo; C-058).
  * Redrawn by a save ($oob) after a new logo is stored or removed. $logo_help: the id of the line explaining it (#91).
  */
 $rpos_has_logo = ($logo ?? '') !== '';

@@ -6,7 +6,7 @@
  * best sellers (charts), their notices, low stock and what expires soon, and Radiance's news; a person who sees only
  * their own sales (#96) has their own last 7 days in place of the shop's, and no best sellers; each panel only with
  * the grant of the screen it summarises (Home::panels). Each panel loads by itself (Home::panel) behind a skeleton, so
- * the page shows at once. The module tiles (RadOSPOS views/home/home.php: icon + name, the description as tooltip)
+ * the page shows at once. The module tiles (icon + name, the description as tooltip)
  * stay for phones only, where the menu hides behind ☰; on a wider screen the menu bar already has them.
  * The panels are a bento ("Pls bentofy"): tiles of one or two cells that meet edge to edge, placed per screen size by
  * Home_dashboard::bento for exactly this person's panels (four columns from 1200px, two on a tablet and on a phone).

@@ -108,13 +108,13 @@ final class Checks
                 $add($key . '_format', 'refuse', [$key], Lang::line('rpos_setup_check_other_tin_format', Lang::line($label), $get($key)));
             }
         }
-        // OSPOS's "Tax Id" on the standard receipts: another TIN than the BIR one is a warning (it is not the invoice)
+        // the "Tax Id" on the standard receipts: another TIN than the BIR one is a warning (it is not the invoice)
         $tax_id = $get('tax_id');
         if ($tax_id !== '' && (!self::tin_ok($tax_id) || ($tin !== '' && self::tin_ok($tin) && substr(self::digits($tax_id), 0, 9) !== substr(self::digits($tin), 0, 9)))) {
             $add('tax_id_differs', 'warn', ['tax_id'], Lang::line('rpos_setup_check_tax_id_differs', $tax_id));
         }
 
-        // ---- the seller's name and address (Settings > Impormasyon): OSPOS's placeholders are not a registered seller
+        // ---- the seller's name and address (Settings > Impormasyon): the default placeholders are not a registered seller
         foreach (['company' => ['Company Name', 'rpos_setup_check_placeholder_company'], 'address' => ['Company Address', 'rpos_setup_check_placeholder_address']] as $key => [$placeholder, $message]) {
             if (strcasecmp($get($key), $placeholder) === 0) {
                 $add('placeholder_' . $key, 'warn', [$key], Lang::line($message, $placeholder));
@@ -133,7 +133,7 @@ final class Checks
         }
         $destination = in_array($get('use_destination_based_tax'), ['1', 'use_destination_based_tax'], true);
         if ($status === \Bir_shop::NON_VAT) {
-            // the tab's own fields: the tax a new item gets (OSPOS's Tax 1 / Tax 2, the items' own taxes only)
+            // the tab's own fields: the tax a new item gets (Tax 1 / Tax 2, the items' own taxes only)
             if (!$destination) {
                 foreach (['1', '2'] as $n) {
                     $rate = $get('default_tax_' . $n . '_rate');

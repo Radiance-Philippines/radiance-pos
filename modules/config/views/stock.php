@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Lokasyon (RadOSPOS views/configs/stock_config.php + partial/stock_locations.php): one row per location,
+ * Settings > Lokasyon: one row per location,
  * + adds a row after it, − removes a row added here (− is hidden while only one is left). Only person 1 may save
  * (register C-033). A saved location is archived, never deleted (#123: stock_rows.php, stock_archived.php).
  */

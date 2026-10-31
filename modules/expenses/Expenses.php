@@ -6,8 +6,7 @@ require_once __DIR__ . '/lib/Expense_store.php';
 require_once __DIR__ . '/lib/Expense_schedules.php';
 
 /**
- * Expenses (RadOSPOS controllers/Expenses.php, models/Expense.php, views/expenses/*, tabular_helper
- * get_expenses_manage_table_headers / _data_row / _data_last_row / _manage_payments_summary). Everything needs the
+ * Expenses: the list, its Total row and payments summary, the form. Everything needs the
  * "expenses" grant; every write is a POST (CSRF checked by modules/guard) and one transaction.
  *
  *   GET  expenses                    the list (modules/table) for a date range (today at first) and the "[Select]"
@@ -16,8 +15,8 @@ require_once __DIR__ . '/lib/Expense_schedules.php';
  *   GET  expenses/view/{id}          the expense form (no id: a new expense), into the slide-over dialog
  *   POST expenses/save/{id}          save it
  *   POST expenses/delete             delete the ticked expenses (ids[])
- *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (suppliers/suggest in RadOSPOS: with the
- *                                    suppliers grant too, as there)
+ *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (with the
+ *                                    suppliers grant too)
  * Recurring expenses as due reminders (#167, lib/Expense_schedules):
  *   GET  expenses/due                the "Expenses due" card again (HTMX)
  *   GET  expenses/view?schedule=&due=   a new expense filled in from a due recurring expense; saved, the day is done
@@ -125,8 +124,8 @@ class Expenses extends Office_screen
     }
 
     /**
-     * The Supplier box's suggestions, as you type. Only for someone who may also open Suppliers: RadOSPOS asked
-     * suppliers/suggest, which refused anyone without that grant (the box then suggests nothing, as it did there)
+     * The Supplier box's suggestions, as you type. Only for someone who may also open Suppliers
+     * (anyone without that grant: the box suggests nothing)
      */
     public function suggest_supplier(): void
     {
@@ -313,7 +312,7 @@ class Expenses extends Office_screen
             // #156: other dates or a filter narrow it; none yet: New expense, the page's tutorial
             'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
             'next' => Table_list::next([[rpos_url('expenses/view'), $L('expenses_new'), $L('expenses_new')]], $this->db(), $this->person_id, 'expenses'),
-            // the page's Total row under the expenses (get_expenses_data_last_row); the export takes it too, as RadOSPOS's
+            // the page's Total row under the expenses (get_expenses_data_last_row); the export takes it too
             'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['expense_id' => '-', '_total' => true] + Expenses_list::page_totals($rows)]),
             'columns' => [
                 'expense_id' => ['title' => $L('expenses_expense_id'), 'value' => static fn (array $r): string => $total($r) ? '-' : (string) (int) $r['expense_id']],
@@ -344,7 +343,7 @@ class Expenses extends Office_screen
         ]);
     }
 
-    /** The Total row has no tick box (RadOSPOS emptied its first cell) */
+    /** The Total row has no tick box (its first cell is empty) */
     private function without_total_tick(string $html): string
     {
         return (string) preg_replace('#<label><input data-index="\d+" name="ids\[\]" value="-" type="checkbox" aria-label="-"><span></span></label>#', '', $html);
@@ -352,8 +351,7 @@ class Expenses extends Office_screen
 
     /**
      * The payments summary under the list (get_expenses_manage_payments_summary: "Cash: ₱100.00" per payment type),
-     * shown while the list has rows (RadOSPOS filled it only then, and left the last figures standing under an empty
-     * list: here it is emptied)
+     * shown while the list has rows (under an empty list it is emptied, never left with the last figures)
      */
     private function summary(array $filters, bool $oob, bool $rows): string
     {

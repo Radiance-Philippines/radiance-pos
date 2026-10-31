@@ -7,12 +7,11 @@ require_once dirname(__DIR__, 2) . '/config/lib/NumberLocale.php';
  * - the grant: a permission of the screen's own module;
  * - a typed amount is read in the shop's number format (Settings > Wika at rehiyon: number_locale and the thousands
  *   separator, modules/config NumberLocale) exactly, never through a float; more decimals than the column holds, or
- *   more digits than its DECIMAL(15,2) takes, is refused (OSPOS's parse_decimals() read "12abc" as 12 and MySQL
- *   rounded 1.005 to 1.01);
- * - text is stored as it was typed, and a value longer than its OSPOS column is refused, never cut;
- * - a date and time is read in the shop's own format (dateformat + timeformat), strictly: OSPOS's
- *   date_create_from_format() failed with a PHP error on anything else (an empty page), or rolled 13/45/2026 over
- *   into another date.
+ *   more digits than its DECIMAL(15,2) takes, is refused (never "12abc" read as 12, never 1.005
+ *   rounded to 1.01);
+ * - text is stored as it was typed, and a value longer than its column is refused, never cut;
+ * - a date and time is read in the shop's own format (dateformat + timeformat), strictly: anything else is
+ *   refused, never a PHP error (an empty page), never 13/45/2026 rolled over into another date.
  * An error is [language key, arguments] (the arguments already in the person's language).
  */
 final class Office_rules
@@ -28,9 +27,8 @@ final class Office_rules
 
     /**
      * The person holds a permission of this module ({permissions}.module_id). Not Grants::has_module's name prefix:
-     * "expenses_" would let the expenses_categories grant alone open Expenses. RadOSPOS's has_module_grant refused
-     * that, but it also refused someone holding only "expenses" (it took expenses_categories for a sub-permission
-     * of Expenses that must be held as well); here the Expenses grant opens Expenses.
+     * "expenses_" would let the expenses_categories grant alone open Expenses, and someone holding only "expenses"
+     * must not be refused (expenses_categories is not a sub-permission of Expenses); the Expenses grant opens Expenses.
      */
     public static function granted(object $db, int $person_id, string $module_id): bool
     {
@@ -136,7 +134,7 @@ final class Office_rules
         return $date->format('Y-m-d H:i:s');
     }
 
-    /** A stored timestamp shown in the shop's format (OSPOS to_datetime(strtotime(...))) */
+    /** A stored timestamp shown in the shop's format */
     public static function show_datetime(?string $stored, string $format): string
     {
         $time = strtotime((string) $stored);
@@ -145,7 +143,7 @@ final class Office_rules
     }
 
     /**
-     * jQuery validate's "number" rule, which RadOSPOS's gift card form applied to a series number:
+     * jQuery validate's "number" rule, as the gift card form applies it to a series number:
      * -12, 1,234, 1.5, .5 (but not 1e5, 12a or an empty text)
      */
     public static function jquery_number(string $text): bool
@@ -155,14 +153,14 @@ final class Office_rules
 
     /**
      * SQL text of a centavos column as MySQL writes its DECIMAL(15,2) ("150.00", "-0.50"), for LIKE searches
-     * (OSPOS searched expenses.amount and cash_up.closed_amount_total with LIKE '%text%')
+     * (expenses.amount and cash_up.closed_amount_total are searched with LIKE '%text%')
      */
     public static function decimal_sql(string $column): string
     {
         return "((CASE WHEN $column < 0 THEN '-' ELSE '' END) || (abs($column) / 100) || '.' || substr('0' || (abs($column) % 100), -2))";
     }
 
-    /** CodeIgniter's like(): '%text%' with %, _ and ! taken literally (ESCAPE '!') */
+    /** A LIKE '%text%' with %, _ and ! taken literally (ESCAPE '!') */
     public static function like(string $text): string
     {
         return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text) . '%';

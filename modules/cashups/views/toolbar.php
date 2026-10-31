@@ -1,6 +1,6 @@
 <?php
 /*
- * The cash-ups list's toolbar (RadOSPOS views/cashups/manage.php #toolbar): Delete the ticked cash-ups, the date range
+ * The cash-ups list's toolbar (#toolbar): Delete the ticked cash-ups, the date range
  * (today at first), the "[Select]" filter (Deleted). Drawn inside the list's form.
  * @var array{start_date: string, end_date: string, flags: array<string, bool>} $filters
  * @var array<string, array{0: string, 1: string}> $ranges
