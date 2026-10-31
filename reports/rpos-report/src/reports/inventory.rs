@@ -217,7 +217,7 @@ fn parse_plain(t: &str, scale: u32) -> Option<i64> {
 /// Item ratings: units sold per location and in the 7 days before today (completed sales), units sold in the 30
 /// days before today (any sale), rating = 7-day / 30-day x 100. "Today" is the "now" parameter's date; a window
 /// is [day 00:00:00, today 00:00:00]. An item with sales but none in the 7 days is not listed at all; an item
-/// never sold is listed with zeros (OSPOS's RIGHT JOIN). Location and item count inputs are ignored, as in OSPOS.
+/// never sold is listed with zeros (a RIGHT JOIN). Location and item count inputs are ignored.
 pub fn rating(ctx: &Ctx) -> Result<Report, String> {
     let now = ctx.p.req("now")?;
     if !(crate::db::valid_datetime_text(&now) || crate::db::valid_date_text(&now)) {

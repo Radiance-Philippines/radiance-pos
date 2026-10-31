@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  *   php tools/migrate.php <pos.sqlite> [--dry-run]
  *
- * migrations/0001 is the OSPOS schema the shop file was built from (tools/import-mysql.php records it); every later
+ * migrations/0001 is the schema the shop file was built from (tools/import-mysql.php records it); every later
  * file is additive (new tables, indexes, triggers; IF NOT EXISTS) and is applied once, in number order, each in its
  * own BEGIN IMMEDIATE transaction recorded in rpos_migrations, so a cashier's sale waits at most for one migration
  * and a failed one leaves nothing behind. deploy/activate.sh runs it for every shop when a release goes live.

@@ -1,8 +1,8 @@
 //! The report as JSON: typed columns, rows of scaled integers, the exact values behind them on request.
 //!
-//! Every money / quantity / percent cell is the figure OSPOS shows, as an integer at the column's scale (the shop's
+//! Every money / quantity / percent cell is the figure the page shows, as an integer at the column's scale (the shop's
 //! currency, tax or quantity decimals): ₱1,234.56 is 123456 at scale 2. PHP formats it (core/Money.php); no float
-//! ever leaves the engine. With "exact": true each row also carries "_exact": the value OSPOS's page received before
+//! ever leaves the engine. With "exact": true each row also carries "_exact": the value the page receives before
 //! formatting (MySQL's DECIMAL text, or PHP's float), for the golden-master comparison.
 
 use crate::dec::Dec;
@@ -14,7 +14,7 @@ pub struct Col {
     pub key: String,
     pub kind: &'static str,
     pub scale: Option<u32>,
-    /// how OSPOS prints it: currency, currency_tax, quantity, plain, percent, date, datetime, text, discount, count
+    /// how the page prints it: currency, currency_tax, quantity, plain, percent, date, datetime, text, discount, count
     pub format: &'static str,
 }
 
@@ -56,7 +56,7 @@ impl<'a> Cols<'a> {
     pub fn quantity(&self, key: &str) -> Col {
         Col { key: key.into(), kind: "quantity", scale: Some(self.cfg.quantity_decimals), format: "quantity" }
     }
-    /// a value OSPOS prints as MySQL's text (no symbol, no grouping): money at `scale`
+    /// a value the page prints as MySQL's text (no symbol, no grouping): money at `scale`
     pub fn plain_money(&self, key: &str, scale: u32) -> Col {
         Col { key: key.into(), kind: "money", scale: Some(scale), format: "plain" }
     }
@@ -109,7 +109,7 @@ pub fn push_str_json(buf: &mut String, s: &str) {
 pub struct Row {
     m: String,
     exact: Option<String>,
-    /// a summary: OSPOS passes it through xss_clean before to_currency, so a NULL figure shows as 0.00
+    /// a summary: it passes through xss_clean before to_currency, so a NULL figure shows as 0.00
     pub null_is_zero: bool,
 }
 
@@ -171,7 +171,7 @@ impl Row {
         }
     }
 
-    /// A MySQL DECIMAL value as OSPOS shows it (ICU, HALF EVEN) at `scale`
+    /// A MySQL DECIMAL value as the page shows it (ICU, HALF EVEN) at `scale`
     pub fn dec(&mut self, key: &str, v: Option<Dec>, scale: u32) {
         match v {
             None if self.null_is_zero => {
@@ -188,7 +188,7 @@ impl Row {
         }
     }
 
-    /// A value OSPOS prints as MySQL's text: the exact value at `scale` (no rounding happens)
+    /// A value the page prints as MySQL's text: the exact value at `scale` (no rounding happens)
     pub fn plain(&mut self, key: &str, v: Option<Dec>, scale: u32) {
         match v {
             None => self.null(key),
@@ -201,7 +201,7 @@ impl Row {
         }
     }
 
-    /// A PHP float as OSPOS shows it (to_currency of the float)
+    /// A PHP float as the page shows it (to_currency of the float)
     pub fn float(&mut self, key: &str, f: f64, scale: u32) {
         self.put_i64(key, big(php::shown(Num::Float(f), scale)));
         if self.exact.is_some() {
@@ -260,7 +260,7 @@ fn itoa(v: i64) -> String {
     v.to_string()
 }
 
-/// A raw value OSPOS's graphical controller reads from a model row (after xss_clean: MySQL's text or PHP's number)
+/// A raw value the graphical report reads from a model row (after xss_clean: MySQL's text or PHP's number)
 #[derive(Clone, Debug)]
 pub enum RawVal {
     Null,
@@ -280,7 +280,7 @@ impl RawVal {
         }
     }
 
-    /// The text OSPOS's page receives for it (json_encode of the string)
+    /// The text the page receives for it (json_encode of the string)
     pub fn text(&self) -> Option<String> {
         match self {
             RawVal::Null => None,

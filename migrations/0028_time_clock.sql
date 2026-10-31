@@ -1,6 +1,6 @@
 -- radiance-pos migration 0028: the time clock that can't be cheated (#173; owner, 2026-10-31: "find a secure ttamper
 -- proof and hindi ako maduduya ng mga empleyado time in time out mechanism."; dialog: the QR on the shop PC, the phone
--- locked to one person, GPS at the shop). Additive: new tables, IF NOT EXISTS; OSPOS never reads them.
+-- locked to one person, GPS at the shop). Additive: new tables, IF NOT EXISTS.
 -- docs/android/DESIGN.md section 6.
 --   rpos_clock_devices: the PC a branch's QR shows on (Settings > Time clock > Use this PC); its cookie holds the
 --     token, kept here hashed; another PC set for the branch ends the first one's

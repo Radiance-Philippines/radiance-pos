@@ -8,7 +8,7 @@
 - **Left out on purpose**: `setup` (anyone could reach it and it resets the admin accounts), `trongate_control`
   (Flo, a code generator that writes into `modules/` and runs SQL), `welcome`, `login`,
   `trongate_administrators`, `trongate_tokens`, `trongate_security` (Trongate's own users; radiance-pos signs in
-  with OSPOS's employees), `module_relations`, `image_uploader`.
+  with the shop's employees), `module_relations`, `image_uploader`.
 - **Replaced**: `modules/db/Db.php` (transactions, the table prefix, checked column names, no SHOW TABLES per
   call) and `modules/templates` (the Radiance layout).
 - **Engine patches: one.** `engine/Core.php` decides vendor/module assets on the URL's PATH only (not the query
@@ -40,18 +40,16 @@
   the .version file, run tests/ChatPreviewHttpTest.php and open each kind in the chat.
 
 ## bootstrap-select — public/css/lib/bootstrap-select.min.css
-- bootstrap-select **1.13.18** (SnapAppointments, MIT), `dist/css/bootstrap-select.min.css` exactly as RadOSPOS ships
-  it (`public/bower_components/bootstrap-select`, bundled into its `dist/opensourcepos.min.css`), sha256
-  `a58e1dc9c68f4888…`. Only the CSS: the register pages' pickers are drawn with the plugin's markup by
+- bootstrap-select **1.13.18** (SnapAppointments, MIT), `dist/css/bootstrap-select.min.css` exactly as the package
+  ships it, sha256 `a58e1dc9c68f4888…`. Only the CSS: the register pages' pickers are drawn with the plugin's markup by
   `core/Picker.php` and opened by `public/js/rpos-picker.js` (no jQuery).
 
-## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
-- From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
-  `tailwind.css` (its dark mode turned from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than
-  slate"), `widgets.css`, `login.min.css`), Sinag. Since #184 (owner, 2026-10-31: no OSPOS branding, "its a totally
-  different product") nothing of OSPOS is shipped: its English language lines were rewritten in Radiance's own words
-  and its stylesheet `ospos.css` replaced by our own `rpos-layout.css` (its licence kept in docs/credits/). Step 4 rebuilds the CSS with
-  Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
+## Radiance's own design — public/css, public/images, language/
+- Radiance's own work, not vendored: the built Radiance CSS (`radiance-base.css`, `tailwind.css` (its dark mode turned
+  from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than slate"), `widgets.css`,
+  `login.min.css`), the page frame `rpos-layout.css`, Sinag, and the language lines in Radiance's own words (#184,
+  owner, 2026-10-31: "its a totally different product"). Step 4 rebuilds the CSS with Tailwind 4 from radiance-pos's
+  own views and checks it screenshot by screenshot.
 
 ## Lucide — core/ModuleIcons.php
 - Lucide **1.59.0** (ISC, © Lucide Icons and Contributors; the icons taken from Feather are MIT, © Cole Bemis), the line
@@ -66,46 +64,46 @@
   `dist/esm/icons/*.mjs` (the package unpacked on ribs02 at /srv/build/lucide-1.59/x/package), never fetched at run time.
 
 ## NameCase — modules/people/lib/People_namecase.php
-- tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),
-  ported to PHP 8.5 as it is; its expected values on 63 names were generated with the original on PHP 7.4.
+- tamtamchik/namecase **1.0.6** (MIT), the name-casing for people's names, ported to PHP 8.5 as it is; its expected
+  values on 63 names were generated with the original library on PHP 7.4.
 
 ## Barcode encoders — modules/barcodes/lib/Symbology.php
 - A port of emberlabs Barcode Creator (MIT, © 2011 emberlabs.org; the Code 39 drawing is based on Charles J.
   Scheffold's public-domain generator) and PEAR Image_Barcode2's EAN (PHP License 3.0, © 2005 The PHP Group / Didier
-  Fournout), as RadOSPOS ships them; every pixel run checked against RadOSPOS's own classes (modules/barcodes/proof).
+  Fournout); every pixel run checked against the original classes (modules/barcodes/proof).
 
 ## Barcode fonts — public/fonts
 - SansationLight.ttf (Sansation 1.2, © 2008 Bernd Montag, "free to distribute, personal and commercial"),
   b-de-bonita-shadow.ttf (B de bonita 2.002, deFharo, SIL OFL 1.1, Reserved Font Name "B de bonita"),
-  fontawesome-webfont.ttf (FontAwesome 4.0.2, SIL OFL 1.1), from RadOSPOS. **Arial.ttf is left out on purpose**
+  fontawesome-webfont.ttf (FontAwesome 4.0.2, SIL OFL 1.1). **Arial.ttf is left out on purpose**
   (Monotype's licence does not allow passing it on); the sheet uses the device's own Arial.
 
 ## Licence texts — public/license
-- The texts shown on Settings > License (OSPOS MIT, Lucide, and the ones above). The old module icons (Elegant Themes'
+- The texts shown on Settings > License (Radiance POS V3's own notice, Lucide, and the ones above). The old module icons (Elegant Themes'
   Beautiful Flat Icons, GPL-2.0) and their licence were removed on 2026-10-26 (owner: "delete them"); Lucide draws them (#115).
 
 ## daterangepicker — public/css/lib/daterangepicker.css
-- bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as RadOSPOS loads it from
-  public/bower_components. Only the stylesheet: public/js/rpos-table.js draws the plugin's markup (presets, Apply / Cancel,
+- bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as the package ships it.
+  Only the stylesheet: public/js/rpos-table.js draws the plugin's markup (presets, Apply / Cancel,
   the start and end boxes, two linked calendars, the time selects) without jQuery or moment (owner, 2026-10-23:
   "bakit nawala yung date picker???").
 
 ## Chartist — public/js/lib/chartist*
 - Chartist.js 0.9.8 (MIT / WTFPL, Gion Kunz) with chartist-plugin-axistitle 0.0.7, -barlabels 0.0.5,
-  -pointlabels 0.0.4 and -tooltip 0.0.17 (MIT / WTFPL): the .min.js files RadOSPOS ships in public/bower_components.
-  chartist.min.css holds the Chartist and tooltip rules taken from RadOSPOS's dist/opensourcepos.min.css (labels 1.2rem).
+  -pointlabels 0.0.4 and -tooltip 0.0.17 (MIT / WTFPL): the packages' own .min.js files.
+  chartist.min.css holds Chartist's and the tooltip plugin's own rules (labels 1.2rem).
 
 
 ## jsPDF and jsPDF-AutoTable — public/js/lib/jspdf.min.js, public/js/lib/jspdf.plugin.autotable.js
 - jsPDF 1.3.5 (MIT, © 2010-2016 James Hall; dist/jspdf.min.js, sha256 `60777f13c397e68e…`) and jsPDF-AutoTable 2.0.17
-  (MIT, © 2014 Simon Bengtsson; dist/jspdf.plugin.autotable.js, sha256 `1c8380c4d64b8615…`): byte for byte the files
-  RadOSPOS ships in public/bower_components. public/js/rpos-export.js loads them the first time a list's PDF is asked
+  (MIT, © 2014 Simon Bengtsson; dist/jspdf.plugin.autotable.js, sha256 `1c8380c4d64b8615…`): byte for byte the packages'
+  own files. public/js/rpos-export.js loads them the first time a list's PDF is asked
   for (the layout names them: data-jspdf, data-autotable). Licence texts in public/license.
 
 ## tableExport.jquery.plugin — ported in public/js/rpos-export.js and modules/reports/Report_export.php
 - tableExport.jquery.plugin 1.10.22 (MIT, © 2015-2021 hhurz), with bootstrap-table 1.18.3's export extension menu: not
   shipped. Its algorithm for JSON, XML, CSV, TXT, SQL, MS-Excel and PDF is ported without jQuery (the lists, in the
-  browser) and to PHP (the reports, on the server), so the files come out as RadOSPOS's do. Licence text in public/license.
+  browser) and to PHP (the reports, on the server), so the files come out as the plugin makes them. Licence text in public/license.
 
 ## The DR reader — public/js/lib/ocr/rpos-ocr.min.js and the site's /rpos-ocr/v6-tiny/ (#144)
 - Loaded only in the supplier paper form (modules/supplier_papers, public/js/rpos-papers-ocr.js), when a DR / invoice

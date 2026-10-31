@@ -1,5 +1,5 @@
 -- radiance-pos migration 0005: people mentioned in staff chat (owner, 2026-10-25: "add people mentions"; #69).
--- Additive: one new table, IF NOT EXISTS; OSPOS never reads it.
+-- Additive: one new table, IF NOT EXISTS.
 -- A message's "@Name" of a co-worker of the conversation (modules/chat/lib/Chat_store::send checks that they are one
 -- of its people and that the message says "@Name"); they are told (the live event's "mentioned", a toast) and the
 -- name shows marked in the message. The name is kept as it was sent. Goes with its message (ON DELETE CASCADE, and

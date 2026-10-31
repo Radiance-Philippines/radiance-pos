@@ -1,6 +1,6 @@
 //! radiance-pos #114: a report's figures per location, for the branches side by side (modules/reports/Report_branches.php).
 //!
-//! OSPOS has no figure per location for these reports (Summary_taxes and Summary_sales_taxes read every location,
+//! These reports have no figure per location of their own (Summary_taxes and Summary_sales_taxes read every location,
 //! Summary_payments cannot run for one), so with `"by_location": true` (and every location) the answer also holds
 //! `by_location`: `{"<location id>": {"rows": [...], "summary": {...}}}`, one for every location a line of the range's
 //! sales is at, each worked out by the report's own code over that location's part of the sales:

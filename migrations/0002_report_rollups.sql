@@ -1,6 +1,6 @@
 -- radiance-pos migration 0002: report roll-ups for rpos-report (owner, 2026-10-22: "daily + monthly roll up", #18).
 -- Additive and safe on a shop file that already has data: new tables and triggers only, every statement
--- IF NOT EXISTS, nothing in the OSPOS tables changes. The roll-ups start empty; `rpos-report rollup --db <file>`
+-- IF NOT EXISTS, nothing in 0001's tables changes. The roll-ups start empty; `rpos-report rollup --db <file>`
 -- builds them (closed days, then their months). A report uses a roll-up only where it is built and clean, and reads
 -- everything else live, so applying this migration never changes a figure.
 --
@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS "rollup_lines" (
     "adj_n" INTEGER NOT NULL,          -- 1 if a line's sale has a payment row (else NULL)
     "cost" INTEGER NOT NULL,           -- cost x quantity, scale 5
     "qty" INTEGER NOT NULL,            -- scale 3
-    "first_sale" INTEGER NOT NULL,     -- the first line in OSPOS's reading order (sale, item, line)
+    "first_sale" INTEGER NOT NULL,     -- the first line in the reports' reading order (sale, item, line)
     "first_item" INTEGER NOT NULL,
     "first_line" INTEGER NOT NULL
 ) STRICT;

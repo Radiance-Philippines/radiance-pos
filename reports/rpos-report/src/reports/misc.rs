@@ -12,7 +12,7 @@ use crate::FxMap as HashMap;
 use std::collections::BTreeMap;
 
 /// Per discount value (lines with a discount above 0 of the chosen type): the count of lines and the total, which
-/// is SUM(discount) for fixed discounts and SUM(unit price) x discount / 100 for percent discounts (OSPOS ignores
+/// is SUM(discount) for fixed discounts and SUM(unit price) x discount / 100 for percent discounts (the report ignores
 /// the quantity there).
 pub fn summary_discounts(ctx: &Ctx) -> Result<Report, String> {
     let b = summary::base_kinds(ctx, Kinds { lines: true, discounts: true, coarse: true, ..Kinds::default() }, false, &Where::Common)?;

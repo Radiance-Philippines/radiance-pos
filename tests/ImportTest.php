@@ -3,8 +3,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * The OSPOS -> SQLite copy (tools/import-mysql.php, tools/schema-from-mysql.php): DECIMAL text <-> scaled INTEGER is
- * exact string arithmetic, and the MySQL type map. No database is opened.
+ * The MySQL -> SQLite copy (tools/import-mysql.php, tools/schema-from-mysql.php): DECIMAL text <-> scaled INTEGER is
+ * exact string arithmetic, the MySQL type map, and the table prefix read from the database. No database is opened.
  */
 require_once __DIR__ . '/../tools/import-mysql.php';
 
@@ -289,9 +289,28 @@ final class ImportTest extends TestCase
 
     public function test_names_lose_the_prefix(): void
     {
-        $this->assertSame('sales_ibfk_1', rpos_strip_prefix('ospos_sales_ibfk_1', 'ospos_'));
-        $this->assertSame('fk_attribute_definitions_ibfk_1', rpos_strip_prefix('fk_ospos_attribute_definitions_ibfk_1', 'ospos_'));
-        $this->assertSame('fk_author_id', rpos_strip_prefix('fk_author_id', 'ospos_'));
+        $this->assertSame('sales_ibfk_1', rpos_strip_prefix('shop_sales_ibfk_1', 'shop_'));
+        $this->assertSame('fk_attribute_definitions_ibfk_1', rpos_strip_prefix('fk_shop_attribute_definitions_ibfk_1', 'shop_'));
+        $this->assertSame('fk_author_id', rpos_strip_prefix('fk_author_id', 'shop_'));
+    }
+
+    public function test_the_prefix_comes_from_the_settings_table(): void
+    {
+        $this->assertSame('shop_', rpos_prefix_from_tables('db', ['shop_items', 'shop_app_config', 'shop_sales']));
+        $this->assertSame('', rpos_prefix_from_tables('db', ['items', 'app_config']));
+        $this->assertSame('a_b_', rpos_prefix_from_tables('db', ['a_b_app_config']));
+    }
+
+    public function test_no_settings_table_or_two_is_refused(): void
+    {
+        foreach ([['items', 'sales'], ['x_app_config', 'y_app_config']] as $names) {
+            try {
+                rpos_prefix_from_tables('db', $names);
+                $this->fail('accepted ' . implode(', ', $names));
+            } catch (DomainException $e) {
+                $this->assertStringContainsString('give --prefix', $e->getMessage());
+            }
+        }
     }
 
     public function test_tables_come_after_the_tables_they_point_to(): void
@@ -301,7 +320,7 @@ final class ImportTest extends TestCase
         $this->assertSame(['items', 'people', 'sales', 'sales_items'], $order);
     }
 
-    public function test_host_with_port_from_an_ospos_env(): void
+    public function test_host_with_port_from_a_shop_env(): void
     {
         $this->assertSame(['127.0.0.1', '3307'], rpos_split_host('127.0.0.1:3307'));
         $this->assertSame(['localhost', null], rpos_split_host('localhost'));

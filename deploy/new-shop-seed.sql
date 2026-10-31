@@ -1,5 +1,5 @@
--- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), OSPOS's own install
--- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by
+-- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), the starting install
+-- (database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by
 -- tools/new-shop-seed.php from seed.sqlite; do not edit by hand, make it again (see that tool).
 
 -- app_config: 128 row(s)
@@ -327,7 +327,7 @@ INSERT INTO "tax_jurisdictions" ("jurisdiction_id", "jurisdiction_name", "tax_gr
 -- tax_rates: 1 row(s)
 INSERT INTO "tax_rates" ("tax_rate_id", "rate_tax_code_id", "rate_tax_category_id", "rate_jurisdiction_id", "tax_rate", "tax_rounding_code") VALUES (1, 1, 1, 1, 120000, 1);
 
--- the AUTOINCREMENT counters, as OSPOS's AUTO_INCREMENT left them
+-- the AUTOINCREMENT counters, as the install's AUTO_INCREMENT left them
 DELETE FROM sqlite_sequence;
 INSERT INTO sqlite_sequence (name, seq) VALUES ('attribute_definitions', 4);
 INSERT INTO sqlite_sequence (name, seq) VALUES ('attribute_values', 3);

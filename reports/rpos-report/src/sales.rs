@@ -1,6 +1,6 @@
-//! The sale lines the sales reports read, and OSPOS's per-line figures (its temporary tables, rebuilt in memory).
+//! The sale lines the sales reports read, and their per-line figures (the temporary tables, rebuilt in memory).
 //!
-//! OSPOS (models/reports/Summary_report.php, models/Sale.php create_temp_table) first builds MEMORY temporary tables
+//! The report queries first build MEMORY temporary tables
 //! for the report's date range:
 //! - `sales_items_taxes_temp`: per (sale, item, line) the sum of ROUND(item_tax_amount, currency decimals), split
 //!   into included (tax_type 0) and added (tax_type 1) taxes. Its rows come from sales_items_taxes joined to
@@ -14,7 +14,7 @@
 //!
 //! Reading: the sales of the range come from the sale_time index; their lines, taxes and payments are then read by
 //! sale id range (sale ids grow with time, so these are sequential scans of the tables' keys) and kept for the
-//! sales of the range only. Every join OSPOS makes (items, people, suppliers) is a lookup in memory.
+//! sales of the range only. Every join the queries make (items, people, suppliers) is a lookup in memory.
 
 use crate::db::Config;
 use crate::dec::Dec;
@@ -272,7 +272,7 @@ pub fn tax_rows(conn: &Connection, data: &Data, names: bool) -> Result<HashMap<(
 }
 
 /// sales_items_taxes_temp: per (sale, item, line) of the tax rows, ROUND(amount) summed once per sale line with the
-/// same (sale, line) (OSPOS's join leaves out the item)
+/// same (sale, line) (the join leaves out the item)
 pub fn line_taxes(rows: &HashMap<(i64, i64, i64), Vec<TaxRow>>, data: &Data, decimals: u32) -> HashMap<(i64, i64, i64), LineTax> {
     let mut per_line: HashMap<(i64, i64), i64> = HashMap::default();
     for l in &data.lines {
@@ -501,7 +501,7 @@ fn add_opt(a: &mut Option<Dec>, v: Dec) {
     });
 }
 
-/// The five figures of a summary row: subtotal, tax, total, cost, profit (NULL as OSPOS gives them)
+/// The five figures of a summary row: subtotal, tax, total, cost, profit (NULL as the queries give them)
 pub struct Figures {
     pub subtotal: Option<Dec>,
     pub tax: Dec,
@@ -545,7 +545,7 @@ impl Acc {
     /// Summary_report::__common_select: with prices including tax the total is the sale price and the subtotal
     /// is the total less tax; otherwise (Radiance, C-042) the subtotal is the sale price and the total is the
     /// sale price LESS tax; both plus the cash adjustments (summed once per line). The profit is what the items sold
-    /// for less cost, never less tax (RadOSPOS 4fa2c5f, owner 2026-10-22: "TAX IS JUST SUGGESTIVE"):
+    /// for less cost, never less tax (owner 2026-10-22: "TAX IS JUST SUGGESTIVE"):
     /// ROUND(SUM(sale price)) + cash adjustments - cost, whatever tax_included says.
     pub fn figures(&self, cfg: &Config) -> Figures {
         let d = cfg.currency_decimals;
@@ -660,7 +660,7 @@ pub fn temp_rows(src: &Source, cfg: &Config, range: &Range, extra: &str) -> Resu
             (r_sp.sub(internal).add(adj), r_sp.add(added).add(adj))
         };
         let cost = l.cost();
-        // RadOSPOS 4fa2c5f (owner, 2026-10-22: the tax is never deducted from the profit): total - cost
+        // owner, 2026-10-22: the tax is never deducted from the profit: total - cost
         let profit = total.sub(cost);
         let head = data.heads.get(&l.sale_id);
         out.push(TempRow {

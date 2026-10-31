@@ -1,6 +1,6 @@
 -- radiance-pos migration 0011: indexes for the screens that read the most rows on a big shop (owner, 2026-10-25: "hire an
 -- senior dba primarily focused on indexing and optimizing sqlite database / queries / tables", "pls optimize all tables
--- not just roll ups"). Additive only: new indexes, every one IF NOT EXISTS; no table, column, trigger or OSPOS index
+-- not just roll ups"). Additive only: new indexes, every one IF NOT EXISTS; no table, column, trigger or 0001 index
 -- changes, so tools/export-mysql.php copies back exactly as before. No ANALYZE: the shops have no sqlite_stat1 and keep
 -- SQLite's default plans (statistics changed other plans for the worse, and PRAGMA optimize would write them).
 -- Measured on a copy scaled to the biggest shop (161 MiB, 2 years, 133,080 sales, 318,680 stock moves, 11,473 items,

@@ -1,10 +1,10 @@
 -- radiance-pos migration 0010: the shop's BIR machines and their counters (owner, 2026-10-25: "do all that" to "Build
 -- per-machine invoice numbers, persistent counters and a Z that closes the day?"; #86). Additive and safe on a shop file
--- that already has data: new tables only, every statement IF NOT EXISTS, nothing in the OSPOS tables changes. OSPOS
--- never reads these tables, and tools/export-mysql.php leaves them out (it copies core/schema_map.php's tables only).
+-- that already has data: new tables only, every statement IF NOT EXISTS, nothing in 0001's tables changes, and
+-- tools/export-mysql.php leaves these out (it copies core/schema_map.php's tables only).
 -- A machine is one registered terminal (one MIN, one PTU). A shop without a machine works exactly as before: its
 -- sales take no machine number and the BIR forms are worked out from the sales history (modules/reports/bir).
--- Money is in centavos, as in the OSPOS tables (0001's scales). Times are the shop's own, Y-m-d H:i:s.
+-- Money is in centavos, as in 0001's tables (its scales). Times are the shop's own, Y-m-d H:i:s.
 
 CREATE TABLE IF NOT EXISTS "rpos_machines" (
     "machine_id" INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -26,7 +26,7 @@ fn keep(ctx: &Ctx, report: &str, r: &TempRow, filter: &Filter) -> bool {
                 "all" => true,
                 "invoices" => r.sale_type == 1,
                 other => {
-                    // like('payment_type', lang('sales_' . type)): a type OSPOS has no label for matches '%%'
+                    // like('payment_type', lang('sales_' . type)): a type without a label matches '%%'
                     let needle = ctx.labels.line(&format!("sales_{}", other)).unwrap_or("");
                     r.payment_type.as_deref().map(|p| collate::contains(p, needle)).unwrap_or(false)
                 }
@@ -425,7 +425,7 @@ pub fn run(ctx: &Ctx, report: &str) -> Result<Report, String> {
     Ok(rep)
 }
 
-/// A line discount as OSPOS shows it: "10.00%" (the stored value) for a percent, to_currency for a fixed amount
+/// A line discount as the page shows it: "10.00%" (the stored value) for a percent, to_currency for a fixed amount
 fn put_discount(row: &mut Row, disc: Dec, dtype: i64, d: u32) {
     if dtype == 0 {
         row.plain("discount", Some(disc), 2);

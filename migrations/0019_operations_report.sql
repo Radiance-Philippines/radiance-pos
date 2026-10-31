@@ -7,8 +7,7 @@
 -- also needs "See the whole shop's sales" (reports_sales_all, 0012: it is the whole shop's trade). It is given to every
 -- employee who holds both Reports > Transactions (reports_sales) and reports_sales_all: the people who already read
 -- the shop's sales reports. A new shop runs it after 0012 (tools/new-shop.php), so its admin and super are given it.
--- The permission belongs to the Reports module (everyone given it holds a Reports grant already); OSPOS has no wording
--- for it, so OSPOS's Reports page lists nothing for it.
+-- The permission belongs to the Reports module (everyone given it holds a Reports grant already).
 
 INSERT INTO "permissions" ("permission_id", "module_id", "location_id")
 SELECT 'reports_operations', 'reports', NULL

@@ -6,10 +6,10 @@
 -- Additive: one permission row (if it is not there yet) and grants added, never one changed or taken away. It is given
 -- to every employee who holds Reports > Transactions (reports_sales) AND manages the shop (holds a permission of the
 -- Settings or the Employees module, as core/Grants::has_module reads it: permissions.module_id), so nothing changes for
--- the shop's managers; everyone else sees only their own sales from this release on. A new shop runs it after OSPOS's
--- install rows (tools/new-shop.php), so its admin and super are given it the same way.
+-- the shop's managers; everyone else sees only their own sales from this release on. A new shop runs it after the install's
+-- rows (tools/new-shop.php), so its admin and super are given it the same way.
 -- The permission belongs to the Reports module: everyone given it already holds a Reports grant, so it opens no module
--- for anyone. OSPOS reads the row as it is (no wording there, so its Reports page lists nothing for it).
+-- for anyone.
 
 INSERT INTO "permissions" ("permission_id", "module_id", "location_id")
 SELECT 'reports_sales_all', 'reports', NULL

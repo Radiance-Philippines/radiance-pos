@@ -33,9 +33,9 @@ pub fn run(ctx: &Ctx, forced: bool) -> Result<Report, String> {
     };
     let ctx = &sub;
     if location(&ctx.p)?.is_some() {
-        // OSPOS's query filters on sales_items.item_location without joining sales_items: MySQL refuses it and the
+        // the report's query filters on sales_items.item_location without joining sales_items: MySQL refuses it and the
         // page fails (graphical payments report with a location)
-        return Err("OSPOS cannot run the payments report for one location: its query names sales_items.item_location without joining sales_items (Unknown column)".into());
+        return Err("the payments report cannot be run for one location: it covers every location at once (choose all locations)".into());
     }
     let kinds = Kinds { lines: true, payments: true, coarse: true, ..Kinds::default() };
     let b = summary::base_kinds(ctx, kinds, false, &Where::Common)?;

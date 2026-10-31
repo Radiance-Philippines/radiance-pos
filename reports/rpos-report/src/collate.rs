@@ -1,4 +1,4 @@
-//! Text order and equality as OSPOS's MySQL tables compare it: utf8mb3_general_ci (every OSPOS table).
+//! Text order and equality as the shops' MySQL tables compared it: utf8mb3_general_ci (every table).
 //!
 //! Each character weighs a 16-bit value (mostly the upper-case letter without its accent: a, A, á all weigh 0x41);
 //! the table holds the 1,108 characters whose weight is not their own code point, read from MariaDB itself. The
@@ -94,7 +94,7 @@ pub fn max_text(current: &mut Option<String>, candidate: Option<&str>) {
     }
 }
 
-/// `haystack LIKE '%needle%'` under the collation (CodeIgniter's like() escapes %, _ and !, so needle is literal)
+/// `haystack LIKE '%needle%'` under the collation (the query escapes %, _ and !, so needle is literal)
 pub fn contains(haystack: &str, needle: &str) -> bool {
     let h: Vec<u32> = haystack.chars().map(weight).collect();
     let n: Vec<u32> = needle.chars().map(weight).collect();

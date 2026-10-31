@@ -336,7 +336,7 @@ pub fn attribute_definitions(ctx: &Ctx, flag: i64) -> Result<Vec<(i64, String, S
 }
 
 /// The attribute values of the detail lines, keyed (sale or receiving, item): definition id -> value text, as
-/// expand_attribute_values() reads OSPOS's GROUP_CONCAT (only the text before a value's first '_' survives)
+/// expand_attribute_values() reads the GROUP_CONCAT (only the text before a value's first '_' survives)
 pub fn attribute_values(
     ctx: &Ctx,
     defs: &[(i64, String, String)],
@@ -400,7 +400,7 @@ pub fn attribute_values(
     Ok(out)
 }
 
-/// dateformat_mysql(): the shop's PHP date format as a MySQL DATE_FORMAT pattern (only the parts OSPOS maps)
+/// dateformat_mysql(): the shop's PHP date format as a MySQL DATE_FORMAT pattern (only the parts the report maps)
 fn date_format_mysql(php: &str) -> Vec<char> {
     php.chars().collect()
 }

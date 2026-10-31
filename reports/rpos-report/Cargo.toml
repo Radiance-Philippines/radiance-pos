@@ -1,7 +1,7 @@
 [package]
 name = "rpos-report"
 version = "0.1.0"
-description = "radiance-pos report engine: OSPOS's reports, figure for figure, from a shop's SQLite file (read-only)"
+description = "radiance-pos report engine: every report, figure for figure, from a shop's SQLite file (read-only)"
 edition.workspace = true
 license.workspace = true
 publish = false

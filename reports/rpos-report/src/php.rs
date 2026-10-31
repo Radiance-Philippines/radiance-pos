@@ -1,4 +1,4 @@
-//! What OSPOS's PHP 7.4 does to a figure before the page shows it, on integers where it can.
+//! What PHP 7.4 does to a figure before the page shows it, on integers where it can.
 //!
 //! - `to_currency()` / `to_quantity_decimals()` (helpers/locale_helper.php) hand the value to ICU's NumberFormatter.
 //!   A MySQL text such as "18.525" becomes a PHP float first (an integer text such as "12" stays an integer); ICU

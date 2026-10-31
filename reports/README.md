@@ -1,16 +1,15 @@
 # rpos-report: the radiance-pos report engine
 
-Every report of RadOSPOS's Reports controller (OpenSourcePOS 3.5.1, PHP 7.4, MariaDB), computed in Rust from a shop's
-SQLite file with OSPOS's own figures, figure for figure (DECISIONS.md: "The report engine is written in Rust, called
-from PHP"). radiance-pos calls it through `core/Reports.php`; the proof against the real OSPOS is
-`tests/reports-golden/` (results below).
+Every report of the Reports page, computed in Rust from a shop's SQLite file, figure for figure the same as the
+reference recordings (PHP 7.4, MariaDB; DECISIONS.md: "The report engine is written in Rust, called from PHP").
+radiance-pos calls it through `core/Reports.php`; the proof is `tests/reports-golden/` (results below).
 
 ## Build
 
     cd reports
     nice -n 19 cargo build --release -j 3          # local: x86_64-unknown-linux-gnu, target/release/rpos-report
     nice -n 19 cargo test --release -j 3 -- --test-threads=2
-    RPOS_PHP74=~/.local/share/ospos-dev/php74.sh cargo test --release --test php74_floats   # against PHP 7.4
+    RPOS_PHP74=<path to php 7.4> cargo test --release --test php74_floats   # against PHP 7.4
 
 The workspace builds into its own `reports/target/` (never a shared CARGO_TARGET_DIR). Dependencies: rusqlite with
 `bundled` (SQLite 3.51 compiled in, statically) and serde_json; no network, no `unsafe`.
@@ -60,9 +59,9 @@ Params (as the Reports controller's URL segments):
 
 | param | reports | values |
 |---|---|---|
-| `start_date`, `end_date` | every dated report | `YYYY-MM-DD` (OSPOS: `DATE(sale_time) BETWEEN`); with the shop setting `date_or_time_format`: `YYYY-MM-DD HH:MM:SS` |
-| `sale_type` | sales reports | `complete`, `sales`, `quotes`, `work_orders`, `canceled`, `returns`; anything else: every sale (as OSPOS) |
-| `location_id` | sales, discounts, receivings, inventory | `all` or a location id (OSPOS filters the sale *lines*) |
+| `start_date`, `end_date` | every dated report | `YYYY-MM-DD` (`DATE(sale_time) BETWEEN`); with the shop setting `date_or_time_format`: `YYYY-MM-DD HH:MM:SS` |
+| `sale_type` | sales reports | `complete`, `sales`, `quotes`, `work_orders`, `canceled`, `returns`; anything else: every sale |
+| `location_id` | sales, discounts, receivings, inventory | `all` or a location id (the sale *lines* are filtered) |
 | `discount_type` | `summary_discounts`, `specific_discount` | `0` percent, `1` fixed |
 | `customer_id` / `employee_id` / `supplier_id` | specific reports | an id |
 | `discount` | `specific_discount` | `0`..`100` (lines with discount >= it) |
@@ -70,9 +69,9 @@ Params (as the Reports controller's URL segments):
 | `receiving_type` | `detailed_receivings` | `all`, `receiving`, `returns`, `requisitions` |
 | `item_count` | `inventory_summary` | `all`, `zero_and_less`, `more_than_zero` |
 | `now` | `inventory_rating` | `YYYY-MM-DD HH:MM:SS`: "today" for the 7- and 30-day windows (reproducible runs) |
-| `labels` | all | OSPOS's wording that ends up inside figures (type codes, payment groups, the gift card name); the bridge passes the shop's language, en-US otherwise |
+| `labels` | all | the wording that ends up inside figures (type codes, payment groups, the gift card name); the bridge passes the shop's language, en-US otherwise |
 | `config` | all | test only: shop settings to use instead of app_config (`tax_included`, `currency_decimals`, ...) |
-| `exact` | all | `true`: each row also carries `_exact` (the value OSPOS's model gave, MySQL's DECIMAL text or PHP's float) and `_order` (its sort key), for the golden master |
+| `exact` | all | `true`: each row also carries `_exact` (the value the reference model gave, MySQL's DECIMAL text or PHP's float) and `_order` (its sort key), for the golden master |
 | `by_location` | `graphical_summary_taxes`, `graphical_summary_sales_taxes`, `graphical_summary_payments` | radiance-pos #114, `true` with every location: the answer also holds `by_location`, `{"<location id>": {"rows": [...], "summary": {...}}}`, the report worked out by its own code over each location's part of the sales (`src/reports/branches.rs`): a line's figures and taxes are its `item_location`'s; a sale's payments and sales taxes its location's, a sale with lines at two or more by each location's share of its sale prices, every part cut to the amount's decimals and what is left to the largest share. Read live; the answer's own figures are unchanged |
 
 Answer:
@@ -90,33 +89,33 @@ Answer:
 
 - `kind`: `text`, `money`, `quantity`, `percent`, `date` (`format` `date` or `datetime`), `int`. Money, quantities
   and percents are **integers at the column's `scale`** (the shop's currency / tax / quantity decimals), never floats:
-  ₱1,234.56 is `123456` at scale 2. The integer is the figure OSPOS **shows**, so PHP only formats it (core/Money.php).
-- `format` says how OSPOS prints it: `currency` (to_currency), `currency_tax` (to_currency_tax), `quantity`
+  ₱1,234.56 is `123456` at scale 2. The integer is the figure the page **shows**, so PHP only formats it (core/Money.php).
+- `format` says how the page prints it: `currency` (to_currency), `currency_tax` (to_currency_tax), `quantity`
   (to_quantity_decimals), `plain` (MySQL's text, e.g. `12.0000`; `total_quantity` of inventory_summary: PHP's text of
   the float, trailing zeros dropped), `percent` (value and `%`), `discount` (percent discount `10.00%` when the row's
   `discount_type` is 0, else to_currency), `text`.
-- A summary NULL (a report with no rows) is `0` (OSPOS shows ₱0.00); a row NULL is `null` (OSPOS shows nothing).
+- A summary NULL (a report with no rows) is `0` (the page shows ₱0.00); a row NULL is `null` (the page shows nothing).
 - Every summary with a profit and a tax (all the sales summaries, detailed sales, the specific reports) also has
-  `profit_after_tax`: the smaller "After tax" figure RadOSPOS 17ace1a prints under the Profit total, exactly as it
+  `profit_after_tax`: the smaller "After tax" figure printed under the Profit total, exactly as the page
   prints it (`to_currency(bcsub(profit, tax, 4))`: the exact profit less the exact tax, cut after 4 decimals, then
   rounded half even), or `null` where the page prints none (a report without rows). Draw that value; do not
   subtract the two shown figures, which can be a centavo off on a half (profit 10.005, tax 0.01: the page says
-  10.00, 10.00 - 0.01 = 9.99). My Dashboard's summary has no tax, so no After tax line, as in RadOSPOS.
+  10.00, 10.00 - 0.01 = 9.99). My Dashboard's summary has no tax, so no After tax line.
 - Dates are ISO (`2025-03-01`, `2025-03-01 13:18:24`, the shop's stored local time); PHP formats them with the shop's
   date and time formats.
-- Rows come in OSPOS's order; where OSPOS's ORDER BY has equal keys (two customers with the same last name, items with
+- Rows come in the reports' order; where the ORDER BY has equal keys (two customers with the same last name, items with
   the same name, sales at the same second) MariaDB orders them its own way and the engine orders them by id.
 
 ## How the figures are made
 
 - **MariaDB's DECIMAL arithmetic on integers** (`src/dec.rs`): `+ - *` exact with MySQL's scales; division cut (not
   rounded) after the fraction digits MariaDB keeps (9-digit words plus `div_precision_increment` 4: `100 / 112.0000`
-  = 0.892857142, `1/3*3` = 1.0000); `ROUND` half away from zero; a value sent to OSPOS rounded to its expression's
+  = 0.892857142, `1/3*3` = 1.0000); `ROUND` half away from zero; a value sent back rounded to its expression's
   scale. Checked against MariaDB 11.4.
-- **OSPOS's temporary tables** rebuilt in memory (`src/sales.rs`): `sales_items_taxes_temp` (SUM(ROUND(tax)) per line,
+- **The report queries' temporary tables** rebuilt in memory (`src/sales.rs`): `sales_items_taxes_temp` (SUM(ROUND(tax)) per line,
   joined on sale and line only, so a tax row counts once per line with that number), `sales_payments_temp` (payments,
   cash adjustments counted once per line, the payment list), `sales_items_temp`, the receivings and payments temps.
-- **Profit never deducts the tax** (RadOSPOS 4fa2c5f, the owner, 2026-10-22: "TAX IS JUST SUGGESTIVE"): a summary
+- **Profit never deducts the tax** (the owner, 2026-10-22: "TAX IS JUST SUGGESTIVE"): a summary
   row's profit is `ROUND(SUM(sale price)) + cash adjustments - cost`, whatever `tax_included` says; a detailed or
   specific line's is its `total - cost`.
 - **What the page shows** (`src/php.rs`): `to_currency()` hands MySQL's text to ICU as a PHP float, which rounds the
@@ -155,62 +154,62 @@ the next `rollup`).
 
 ## The golden master (tests/reports-golden)
 
-The OSPOS side is the real RadOSPOS code under PHP 7.4, as tests/golden does for the cashier:
+The reference side is the reference code under PHP 7.4, as tests/golden does for the cashier:
 
-    tests/reports-golden/setup.sh        # scratch copy of RadOSPOS (/tmp/claude-1000/rg/ospos), its own .env, and a
-                                         # MariaDB account with SELECT + CREATE TEMPORARY TABLES only (OSPOS's report
+    tests/reports-golden/setup.sh        # scratch copy of the <reference checkout>, its own .env, and a MariaDB
+                                         # account with SELECT + CREATE TEMPORARY TABLES only (the reference report
                                          # models build MEMORY temp tables; MariaDB refuses them in a READ ONLY
                                          # transaction, so the account is what guarantees no shop row can change)
-    ~/.local/share/ospos-dev/php74.sh tests/reports-golden/matrix.php --dataset=pgt --db=ospos_rpt_pgt
-    ~/.local/share/ospos-dev/php74.sh tests/reports-golden/matrix.php --dataset=hss --db=ospos_hss_bench --heavy
-    ~/.local/share/ospos-dev/php74.sh tests/reports-golden/record.php --dataset=pgt --workers=2
-    RG_MEMORY=4G ~/.local/share/ospos-dev/php74.sh tests/reports-golden/record.php --dataset=hss2y --workers=1
-    # after a RadOSPOS change: setup.sh again, then record the reports whose code changed again, e.g.
-    ~/.local/share/ospos-dev/php74.sh tests/reports-golden/record.php --dataset=hss --force \
+    $RPOS_PHP74 tests/reports-golden/matrix.php --dataset=pgt --db=<pgt database>
+    $RPOS_PHP74 tests/reports-golden/matrix.php --dataset=hss --db=<hss database> --heavy
+    $RPOS_PHP74 tests/reports-golden/record.php --dataset=pgt --workers=2
+    RG_MEMORY=4G $RPOS_PHP74 tests/reports-golden/record.php --dataset=hss2y --workers=1
+    # after a change in the reference code: setup.sh again, then record the reports whose code changed again, e.g.
+    $RPOS_PHP74 tests/reports-golden/record.php --dataset=hss --force \
         --skip=detailed_receivings,inventory_ --workers=2
     php tests/reports-golden/compare.php --dataset=pgt --results      # every figure, exact, writes RESULTS-pgt.md
     php tests/reports-golden/threads.php --dataset=hss --extra=two_years   # --threads 1 vs 2 vs 3, byte for byte
     php tests/reports-golden/rollup.php --dataset=hss                 # roll-ups vs live, before and after edits
     php tests/reports-golden/timing.php --dataset=hss --ids=... --markdown [--rollup-db=<copy>]
 
-- `record.php` runs each input as one PHP 7.4 process (a fresh CodeIgniter and connection, as one browser request):
+- `record.php` runs each input as one PHP 7.4 process (a fresh framework and connection, as one browser request):
   the harness controller extends the real Reports controller, the report's model is wrapped (every value it returned
   and its time), the report templates are recorders (the data, the summary as printed, and the After tax figure as
-  RadOSPOS's own `report_profit_after_tax_html` prints it). Fixtures hold client data
+  the reference's `report_profit_after_tax_html` prints it). Fixtures hold client data
   and are written **outside git** (`~/.local/share/radiance-pos-bench/report-fixtures/<dataset>/`); the matrices
   (ids and dates only) and the RESULTS files (counts only) are committed.
 - `compare.php` runs rpos-report through `core/Reports.php` on the SQLite copy of the same shop and checks every
   displayed figure (read back at the column's scale: equal or different, nothing in between), every model value
   exactly (bcmath at 40 digits), every text and date, and the order (equal sort keys may be in MariaDB's order).
-- Datasets: **pgt** = MySQL `ospos_rpt_pgt` (a frozen copy of `ospos_pgt`, which other agents write) and its SQLite
-  copy by tools/import-mysql.php; **hss** = `ospos_hss_bench` (300k sales, 2023-08 to 2026-09) and
+- Datasets: **pgt** = a frozen MySQL copy of pgt's database (the live copy is written by other agents) and its SQLite
+  copy by tools/import-mysql.php; **hss** = a MySQL benchmark copy of hss (300k sales, 2023-08 to 2026-09) and
   `~/.local/share/radiance-pos-bench/hss/pos.sqlite`; **hss2y** = the owner's headline case, sales over 2 years.
 - Inputs: the busiest day, the last day, the busiest month, the last full year and all time; every sale type; all
   locations and each location; both discount types; the 3 customers / employees / suppliers with the most sales;
   discounts 0/10/20; every payment type; every receiving type and item count; two "now"s; and the other branch of
   the settings on the same rows (prices with tax included, reports by date and time). `--heavy` (hss) leaves out the
-  per-sale reports over all time (OSPOS runs one query per sale and needs GBs of PHP memory).
+  per-sale reports over all time (the reference runs one query per sale and needs GBs of PHP memory).
 
 ## Results
 
 Measured 2026-10-22 on the owner's laptop (i5-8265U held at about 800 MHz by power saving: about 5 times slower than
-the same CPU at full speed, so every time below, OSPOS's and the engine's, is slow by about that factor; both ran on
-the same machine, which other agents were also using). RadOSPOS: the `rel` checkout at 17ace1a (the owner's profit =
-total - cost, 4fa2c5f, and the After tax figure under it) for every report that reads `Sale::create_temp_table` or
+the same CPU at full speed, so every time below, the reference's and the engine's, is slow by about that factor; both ran on
+the same machine, which other agents were also using). The reference: its checkout at 17ace1a (the owner's profit =
+total - cost, and the After tax figure under it) for every report that reads `Sale::create_temp_table` or
 `Summary_report`; detailed receivings and the inventory reports, whose code did not change, keep their recordings
 from 15024df (pgt) and 850e450 (hss). PHP 7.4.33 / ICU 67.1, MariaDB 11.4.13. Per report:
 `tests/reports-golden/RESULTS-<dataset>.md`.
 
-**Figures: identical to OSPOS everywhere OSPOS answers.**
+**Figures: identical to the reference everywhere the reference answers.**
 
-| dataset | runs | equal | figures compared | exact model values | texts and dates | OSPOS failed, engine answered | both refuse | different |
+| dataset | runs | equal | figures compared | exact model values | texts and dates | reference failed, engine answered | both refuse | different |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| pgt (`ospos_rpt_pgt`, 3,333 sales, 2025-01 to 2026-10) | 1,133 | 1,132 | 1,437,607 | 1,384,128 | 941,897 | 0 | 1 | **0** |
-| hss (`ospos_hss_bench`, 299,911 sales, 441,597 lines, 2023-08 to 2026-09) | 1,257 | 1,102 | 5,377,026 | 5,361,004 | 3,859,971 | 154 | 1 | **0** |
+| pgt (3,333 sales, 2025-01 to 2026-10) | 1,133 | 1,132 | 1,437,607 | 1,384,128 | 941,897 | 0 | 1 | **0** |
+| hss (299,911 sales, 441,597 lines, 2023-08 to 2026-09) | 1,257 | 1,102 | 5,377,026 | 5,361,004 | 3,859,971 | 154 | 1 | **0** |
 | hss2y (sales over 2 full years) | 3 | 2 | 3,878,327 | 3,655,549 | 2,659,554 | 1 | 0 | **0** |
 
-- "OSPOS failed": the 154 hss runs over all time (and the 2-year summary with MariaDB's default settings) end in
-  OSPOS's "table ... is full" (see below); the third hss2y run is the same 2-year summary sales recorded with
+- "Reference failed": the 154 hss runs over all time (and the 2-year summary with MariaDB's default settings) end in
+  "table ... is full" (see below); the third hss2y run is the same 2-year summary sales recorded with
   `max_heap_table_size` raised to 1 GB, and it is equal. "Both refuse": the payments chart for one location.
 - Every displayed figure is read back at its column's scale and must be equal (".27 must be .27"), the After tax
   figure included (537 shown on pgt, 458 on hss; where the page shows none the engine gives null), every value the
@@ -225,7 +224,7 @@ on copies of the shop files): every run of the matrix with the roll-ups built an
 edits (a sale moved to another day, a payment changed, a sale deleted) while the 4 days are dirty, then after the
 rebuild: pgt 1,135 / 548 / 548 runs, hss 1,259 / 698 / 698 runs, all identical byte for byte.
 
-**Speed.** OSPOS: the Reports controller method as recorded (all its queries, its PHP loops, the page data) / its
+**Speed.** The reference: the Reports controller method as recorded (all its queries, its PHP loops, the page data) / its
 model calls alone. rpos-report: the engine's own `timing_ms` (in brackets the whole process as PHP's `exec()` sees
 it), best of 2 (hss) or 3 (pgt) runs, `--no-rollup` for "live"; "rolled up" is the same run on a copy whose roll-ups
 are built (detailed, specific and inventory reports are always live, so that column only repeats them). The month
@@ -235,18 +234,18 @@ shop one thread is as fast (the extra connections cost a few ms).
 The owner's headline, **a sales report for 2 years** (hss, 2024-01-01 to 2025-12-31, completed sales, all
 locations: 222,776 sales, 330,543 lines):
 
-| run | OSPOS (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
+| run | reference (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
 |---|---:|---:|---:|---:|---:|---:|
 | summary_sales.two_years.complete.all | 62.2 s / 60.5 s | 4984 ms (5057 ms) | 3688 ms (3796 ms) | 3330 ms (3430 ms) | 84 ms (91 ms) | 0.1 MB |
 | detailed_sales.two_years.complete.all | 2614.9 s / 900.4 s | 12.1 s (13.3 s) | 11.4 s (12.4 s) | 10.9 s (11.8 s) | 11.4 s (12.2 s) | 132.9 MB |
 
-(OSPOS's 2-year summary only runs with `max_heap_table_size` raised to 1 GB; with MariaDB's default it fails. Its
+(The reference's 2-year summary only runs with `max_heap_table_size` raised to 1 GB; with MariaDB's default it fails. Its
 2-year detailed sales needed 1.6 GB of PHP memory; an earlier recording of the same two runs, on a quieter machine,
 took 43.1 s and 1,545 s.)
 
 hss, the last full year (2025: 79,167 completed sales), one run per report:
 
-| run | OSPOS (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
+| run | reference (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
 |---|---:|---:|---:|---:|---:|---:|
 | summary_sales.year.complete.all | 36.0 s / 34.8 s | 1794 ms (1833 ms) | 1338 ms (1382 ms) | 1287 ms (1327 ms) | 41 ms (47 ms) | 0.0 MB |
 | summary_categories.year.complete.all | 29.8 s / 29.8 s | 1786 ms (1826 ms) | 1372 ms (1419 ms) | 1234 ms (1283 ms) | 221 ms (229 ms) | 0.0 MB |
@@ -273,7 +272,7 @@ hss, the last full year (2025: 79,167 completed sales), one run per report:
 
 pgt, the last full year (2025):
 
-| run | OSPOS (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
+| run | reference (controller / model) | live, 1 thread | 2 threads | 3 threads | rolled up, 2 threads | answer |
 |---|---:|---:|---:|---:|---:|---:|
 | summary_sales.year.complete.all | 1097 ms / 567 ms | 66 ms (76 ms) | 78 ms (87 ms) | 84 ms (93 ms) | 28 ms (38 ms) | 0.0 MB |
 | summary_categories.year.complete.all | 698 ms / 668 ms | 72 ms (82 ms) | 84 ms (93 ms) | 67 ms (75 ms) | 24 ms (31 ms) | 0.0 MB |
@@ -301,15 +300,15 @@ pgt, the last full year (2025):
 The roll-ups: built from nothing in 87 s for hss (1,135 days, 37 months: three years of sales, with the 20 ms
 pauses) and 19 s for pgt (660 days, 21 months); a nightly build with nothing changed takes 0.05 s; rebuilding the 4 days and 4 months the edits dirtied takes 0.3 s (pgt) and 3.5 s (hss).
 
-## Where OSPOS looks wrong (reproduced exactly, for the owner)
+## Where the reference looks wrong (reproduced exactly, for the owner)
 
-The engine gives OSPOS's figures even here (that is what the golden master proves); each one is a question for the
+The engine gives the reference's figures even here (that is what the golden master proves); each one is a question for the
 owner before radiance-pos changes it. Counts are from the two shops (no names).
 
 1. **Long ranges fail on a big shop.** Every summary/graphical report over all time on hss, and summary sales over 2
-   years, die with `The table 'ospos_sales_items_taxes_temp' is full` (OSPOS's MEMORY temp tables hit MariaDB's
+   years, die with `The table '<prefix>sales_items_taxes_temp' is full` (the MEMORY temp tables hit MariaDB's
    default `max_heap_table_size` of 16 MB): 154 of the 1,257 hss runs. The engine answers them (the 2-year summary
-   was checked against OSPOS with the limit raised to 1 GB: equal).
+   was checked against the reference with the limit raised to 1 GB: equal).
 2. **Payments chart for one location** (`graphical_summary_payments` with a location; the tabular one always uses
    every location): the query names `sales_items.item_location` without joining `sales_items`, MySQL says "Unknown
    column" and the page dies. The engine refuses it with that reason.

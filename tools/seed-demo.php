@@ -67,15 +67,15 @@ const RPOS_DEMO_START = '2026-08-01';
 const RPOS_DEMO_SEEDED_TO = 'rpos_demo_seeded_to';
 const RPOS_DEMO_MARKER = 'rpos_demo_seed';
 /**
- * Tables a shop running for months still has empty, and why (--check): never written by OSPOS or radiance-pos, a
+ * Tables a shop running for months still has empty, and why (--check): never written by radiance-pos, a
  * queue that empties itself, or a setting the demo does not use
  */
 const RPOS_DEMO_EMPTY_BY_DESIGN = [
-    'customers_points' => 'OSPOS leftover: no screen of OSPOS or radiance-pos ever writes it (reward points are in sales_reward_points and customers.points)',
+    'customers_points' => 'an unused table of the schema: no screen of radiance-pos ever writes it (reward points are in sales_reward_points and customers.points)',
     'items_taxes' => 'per-item taxes are for shops without destination-based tax; the demo uses destination-based VAT (tax categories)',
     'rollup_dirty' => 'a queue: the days to roll up again; emptied by bin/rpos-report rollup',
     'rpos_bir_dirty' => "a queue: the BIR days to count again; emptied when a BIR page is read (today's marks stay until tomorrow)",
-    'sessions' => 'OSPOS kept sign-ins here; radiance-pos keeps them in files',
+    'sessions' => 'an unused table of the schema: radiance-pos keeps sign-ins in files',
     'radiance_nonces' => 'Radiance Store bridge (radiance_sync) one-time numbers: written only when Radiance Store pulls the shop',
     'rpos_phone_sigs' => "a queue: a linked phone's signatures from the last 5 minutes, so none is accepted twice (#172)",
     'rpos_push_queue' => 'a queue: the phone alerts of this moment, written out to run/push/out/ after the request and gone from here (#175)',
