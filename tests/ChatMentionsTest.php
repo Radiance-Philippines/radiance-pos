@@ -162,6 +162,30 @@ final class ChatMentionsTest extends TestCase
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_chat_people}'));
     }
 
+    public function testAPhoneAlertGoesToTheOtherOfADirectOneAndToTheMentionedInABranch(): void
+    {
+        // #175 (owner, 2026-10-31): a message or @mention to them, the name and the first line
+        foreach ([3, 4] as $person) {
+            $this->db->exec("INSERT INTO {rpos_phones} (person_id, public_key, linked_at, push_token) VALUES ($person, 'k', '2026-10-25 08:00:00', 'fcm-$person:" . str_repeat('A', 40) . "')");
+        }
+        $sender = (string) $this->db->value("SELECT TRIM(first_name || ' ' || last_name) FROM {people} WHERE person_id = 1");
+        $chat = new Chat_store($this->db);
+        $thread = $chat->branch(1, 1, '2026-10-25 08:00:00');
+        $branch = (string) $this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = 1');
+        $chat->send($thread, 1, 'Bilang tayo mamaya', '2026-10-25 08:01:00');
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_push_queue}'), 'a branch\'s message without a mention: no alert');
+        $chat->send($thread, 1, "@Johanna Maquirang paki-check\nang Biogesic", '2026-10-25 08:02:00', [], [], [4]);
+        $row = $this->db->row('SELECT person_id, kind, title, body, tag FROM {rpos_push_queue} ORDER BY push_id DESC LIMIT 1');
+        $this->assertSame([4, 'chat', '@Johanna Maquirang paki-check', 'chat-' . (int) $thread['thread_id']], [(int) $row['person_id'], $row['kind'], $row['body'], $row['tag']]);
+        $this->assertStringStartsWith($sender . ' ', $row['title']);
+        $this->assertStringEndsWith(' ' . $branch, $row['title']);
+        $direct = $chat->direct(1, 3, '2026-10-25 08:00:00');
+        $chat->send($direct, 1, "Wala na tayong Biogesic sa Lacson\nPaki-order", '2026-10-25 08:03:00');
+        $row = $this->db->row('SELECT person_id, title, body FROM {rpos_push_queue} ORDER BY push_id DESC LIMIT 1');
+        $this->assertSame([3, $sender, 'Wala na tayong Biogesic sa Lacson'], [(int) $row['person_id'], $row['title'], $row['body']]);
+        $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_push_queue}'), 'never to the writer');
+    }
+
     public function testEveryoneInABranchChannelMentionsAllItsPeople(): void
     {
         // owner, 2026-10-25: "wheres the mention to everyone???": "@everyone" picked in a branch's channel names all

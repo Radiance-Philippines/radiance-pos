@@ -336,9 +336,31 @@ final class Sales_edit
                 throw new Sales_locked('radiance-pos: sale ' . $sale_id . ' was voided meanwhile');
             }
             (new SaveRows($this->shop, $this->store, $now))->delete_sale($sale_id, $by, true, null, ['code' => $code, 'text' => $text]);
+            $this->void_alert($sale_id, $by, $now, (string) $code, (string) $text);
         });
 
         return ['errors' => [], 'void' => Voids::latest($this->db, $sale_id)];
+    }
+
+    /**
+     * The phone alert of a void (#175, core/Push): "Sale voided · ₱540.00", "POS 1234, by Mark · Wrong price", to the
+     * people with Reports, not the one who voided it; in the void's own transaction
+     */
+    private function void_alert(int $sale_id, int $by, string $now, string $code, string $text): void
+    {
+        $to = \Radiance\Push::with_grant($this->db, 'reports', [$by]);
+        if ($to === []) {
+            return;
+        }
+        $amount = (int) round((float) $this->db->value('SELECT SUM(CASE WHEN discount_type = 0 THEN quantity_purchased * item_unit_price * (10000 - discount) / 10000000.0'
+            . ' ELSE quantity_purchased * (item_unit_price - discount) / 1000.0 END) FROM {sales_items} WHERE sale_id = :id', ['id' => $sale_id]));
+        $who = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $by]);
+        $name = trim((string) ($who['first_name'] ?? '') . ' ' . (string) ($who['last_name'] ?? ''));
+        \Radiance\Push::add($this->db, $to, 'sale_voided', static function (string $l) use ($sale_id, $amount, $name, $code, $text): array {
+            $reason = $code === 'other' && $text !== '' ? $text : \Radiance\Lang::in($l, 'rpos_void', 'rpos_void_reason_' . $code) . ($text !== '' ? ': ' . $text : '');
+
+            return [\Radiance\Lang::in($l, 'rpos_push', 'rpos_push_void_title', \Radiance\Money::format($amount)), \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_void_body', (string) $sale_id, $name, $reason)];
+        }, 'sales/receipt/' . $sale_id, 'sale_voided-' . $sale_id, $now);
     }
 
     /**

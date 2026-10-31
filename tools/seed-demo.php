@@ -78,6 +78,7 @@ const RPOS_DEMO_EMPTY_BY_DESIGN = [
     'sessions' => 'OSPOS kept sign-ins here; radiance-pos keeps them in files',
     'radiance_nonces' => 'Radiance Store bridge (radiance_sync) one-time numbers: written only when Radiance Store pulls the shop',
     'rpos_phone_sigs' => "a queue: a linked phone's signatures from the last 5 minutes, so none is accepted twice (#172)",
+    'rpos_push_queue' => 'a queue: the phone alerts of this moment, written out to run/push/out/ after the request and gone from here (#175)',
 ];
 /** Tables whose time the app takes from the clock: the rows an event writes get the moment being lived */
 const RPOS_DEMO_CLOCKED = ['rpos_events', 'inventory', 'notices', 'notice_persons', 'rpos_notice_seen', 'rpos_vat_exempt_items',

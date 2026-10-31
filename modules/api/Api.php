@@ -86,6 +86,7 @@ class Api extends Trongate
             'GET clock' => $this->clock(),
             'POST punch' => $this->punch($json),
             'POST clock_spot' => $this->clock_spot($json),
+            'POST push' => $this->push($json),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -306,6 +307,7 @@ class Api extends Trongate
         }
         $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key);
         if (!$r['ok']) {
+            $this->cheat_alert((string) $r['error'], (int) ($r['location_id'] ?? 0), isset($r['distance']) ? (int) $r['distance'] : null);
             $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [(string) $r['distance']] : []);
         }
         \Radiance\Activity::log($this->db, $r['kind'] === 'in' ? 'clock.punch_in' : 'clock.punch_out', 'rpos_punches', (string) $r['punch_id'], $this->person($this->person_id)['name'] . ' · ' . $r['at'], null, null, $this->person_id);
@@ -317,6 +319,55 @@ class Api extends Trongate
             'branch' => $branch,
             'message' => Lang::line($r['kind'] === 'in' ? 'rpos_api_punched_in' : 'rpos_api_punched_out', date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])), $branch),
         ]);
+    }
+
+    /**
+     * The phone's Firebase token for the alerts (#175, core/Push; "" stops them); {"test": true} also sends this phone
+     * a test alert
+     */
+    private function push(array $json): void
+    {
+        $token = is_string($json['token'] ?? null) ? $json['token'] : null;
+        if ($token === null || !\Radiance\Push::token($this->db, (int) $this->phone['phone_id'], $token)) {
+            $this->refuse(400, 'push_token');
+        }
+        $queued = 0;
+        if ($token !== '' && !empty($json['test'])) {
+            $queued = \Radiance\Push::add($this->db, [$this->person_id], 'test', static fn (string $l): array => [Lang::in($l, 'rpos_push', 'rpos_push_test_title'), Lang::in($l, 'rpos_push', 'rpos_push_test_body')], '', 'test', date('Y-m-d H:i:s'));
+        }
+        $this->answer(['alerts' => $token !== '', 'test' => $queued > 0]);
+    }
+
+    /**
+     * The phone alert of a refused punch that looks like cheating (#175; owner, 2026-10-31: "Time-clock cheating
+     * tries"): far from the shop, an old or forged QR, a fake location, a phone that can't prove its key; not a weak
+     * or late GPS fix. To the people with Employees (the timesheet's), once per person per 10 minutes.
+     */
+    private function cheat_alert(string $error, int $location_id, ?int $distance): void
+    {
+        $cheats = ['far', 'qr_expired', 'qr', 'mock', 'not_proven'];
+        if (!in_array($error, $cheats, true)) {
+            return;
+        }
+        $args = ['p' => $this->person_id, 'since' => date('Y-m-d H:i:s', time() - 600)];
+        foreach ($cheats as $i => $c) {
+            $args['c' . $i] = $c;
+        }
+        // this refusal is in the table already: one more in the 10 minutes means an alert went out for it
+        if ((int) $this->db->value('SELECT COUNT(*) FROM {rpos_punch_refusals} WHERE person_id = :p AND at >= :since AND reason IN (:c0, :c1, :c2, :c3, :c4)', $args) > 1) {
+            return;
+        }
+        $to = \Radiance\Push::with_grant($this->db, 'employees', [$this->person_id]);
+        if ($to === []) {
+            return;
+        }
+        $name = $this->person($this->person_id)['name'];
+        $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $location_id]) ?? '');
+        $far = $distance === null ? '' : ($distance < 1000 ? $distance . ' m' : number_format($distance / 1000, 1) . ' km');
+        \Radiance\Push::add($this->db, $to, 'clock_cheat', static fn (string $l): array => [
+            Lang::in($l, 'rpos_push', 'rpos_push_clock_title', $name),
+            Lang::in($l, 'rpos_push', 'rpos_push_clock_' . $error, ...($error === 'far' ? [$far, $branch] : [$branch])),
+        ], 'timesheet', 'clock_cheat-' . $this->person_id, date('Y-m-d H:i:s'));
     }
 
     /** The branch's spot, set from the phone of the owner or an admin standing there (a fix within 50 m) */

@@ -26,6 +26,7 @@ $lang["rpos_api_error_no_item"] = "Walang item na may barcode na iyan.";
 $lang["rpos_api_error_not_sent"] = "Hindi maipadala sa PC mo. Subukan ulit.";
 $lang["rpos_api_error_unknown"] = "May hiniling ang app na wala sa shop na ito. I-update ang POS v3 o ang app.";
 $lang["rpos_api_error_other"] = "May nagkamali. Subukan ulit.";
+$lang["rpos_api_error_push_token"] = "Hindi mabasa ang alert code ng phone. Buksan ulit ang app.";
 $lang["rpos_api_punched_in"] = "Naka-time in nang %1 · %2.";
 $lang["rpos_api_punched_out"] = "Naka-time out nang %1 · %2.";
 $lang["rpos_api_error_no_clock"] = "Hindi pa maaaring magka-time clock ang shop na ito. Magtanong sa Radiance.";

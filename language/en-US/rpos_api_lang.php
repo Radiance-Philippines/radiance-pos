@@ -26,6 +26,7 @@ $lang["rpos_api_error_no_item"] = "No item has that barcode.";
 $lang["rpos_api_error_not_sent"] = "It couldn't be sent to your PC. Try again.";
 $lang["rpos_api_error_unknown"] = "The app asked for something this shop doesn't have. Update POS v3 or the app.";
 $lang["rpos_api_error_other"] = "Something went wrong. Try again.";
+$lang["rpos_api_error_push_token"] = "This phone's alert code couldn't be read. Open the app again.";
 $lang["rpos_api_punched_in"] = "Timed in at %1 · %2.";
 $lang["rpos_api_punched_out"] = "Timed out at %1 · %2.";
 $lang["rpos_api_error_no_clock"] = "This shop can't have a time clock yet. Ask Radiance.";

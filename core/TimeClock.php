@@ -155,7 +155,7 @@ final class TimeClock
             $db->exec('INSERT INTO {rpos_punch_refusals} (person_id, phone_id, location_id, at, reason, distance, accuracy) VALUES (:p, :ph, :l, :at, :r, :d, :a)',
                 ['p' => $person_id, 'ph' => (int) $phone['phone_id'], 'l' => $location_id, 'at' => date('Y-m-d H:i:s', $now), 'r' => $error, 'd' => $distance, 'a' => $accuracy]);
 
-            return ['ok' => false, 'error' => $error] + ($distance !== null ? ['distance' => $distance] : []);
+            return ['ok' => false, 'error' => $error, 'location_id' => $location_id] + ($distance !== null ? ['distance' => $distance] : []);
         };
         if (!in_array($phone['attested'] ?? '', ['tee', 'strongbox'], true)) {
             return $refuse('not_proven');

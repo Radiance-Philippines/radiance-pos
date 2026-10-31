@@ -62,3 +62,6 @@
     #ospos .rpos-timesheet-void { display: inline-flex; }
 }
 #ospos p.rpos-phones-chip { display: inline-block; margin: 0 0 4px; }
+
+/* a test alert's answer (#175), in the person's panel */
+#ospos p.rpos-phones-note { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-radius); background: var(--r-brand-wash); color: var(--r-brand-ink); font-size: 14px; }

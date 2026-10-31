@@ -205,6 +205,13 @@ final class TimeClockHttpTest extends TestCase
         $this->assertSame([403, 'grant'], [$status, $r['error']]);
         self::$db->exec('INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, ' . self::SPOT[0] . ', ' . self::SPOT[1] . ", 100, 2, '2026-10-31 08:00:00')");
 
+        // the owner's phone takes alerts (#175): the cheating tries reach it, once per person per 10 minutes
+        $run = dirname(__DIR__) . '/dev/run';
+        $made = !is_dir($run) && mkdir($run, 0700, true);
+        $out = $run . '/push/out/' . self::$slug;
+        $manager = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
+        self::$db->exec("INSERT INTO rpos_phones (person_id, public_key, linked_at, push_token) VALUES ($manager, 'k', '2026-10-31 08:00:00', 'fcm-manager:" . str_repeat('C', 140) . "')");
+
         [$status, $clock] = self::phone($key, $id, 'GET', 'api/v1/clock');
         $this->assertSame(200, $status);
         $this->assertTrue($clock['proven']);
@@ -229,6 +236,24 @@ final class TimeClockHttpTest extends TestCase
         [$key2, $id2] = self::proven_phone('');
         [$status, $r] = self::phone($key2, $id2, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
         $this->assertSame([403, 'not_proven'], [$status, $r['error']]);
+        // far, then a fake location, an old QR and an unproven phone in the same minutes: one alert, the first
+        $messages = [];
+        foreach (glob($out . '/*.json') ?: [] as $f) {
+            $messages = array_merge($messages, json_decode((string) file_get_contents($f), true)['messages']);
+            unlink($f);
+        }
+        @rmdir($out);
+        if ($made) {
+            foreach ([$run . '/push/out', $run . '/push/tokens/' . self::$slug . '.json', $run . '/push/tokens', $run . '/push', $run] as $d) {
+                is_dir($d) ? @rmdir($d) : @unlink($d);
+            }
+        } else {
+            @unlink($run . '/push/tokens/' . self::$slug . '.json');
+        }
+        $this->assertCount(1, $messages);
+        $this->assertSame(['clock_cheat', 'Time clock: Carla Cruz was refused'], [$messages[0]['kind'], $messages[0]['title']]);
+        $this->assertMatchesRegularExpression('/^Tried [\d.]+ k?m from \S/', $messages[0]['body']);
+        $this->assertStringEndsWith('/timesheet', $messages[0]['url']);
 
         // the owner's timesheet: Carla's day, the refusals; a fix; the CSV
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');

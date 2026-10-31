@@ -1152,9 +1152,29 @@ final class Bir_page
             $id = $this->store()->store_z($open, $by, $this->now(), $figures);
             \Radiance\Activity::log($this->db, 'z.closed', 'rpos_z_readings', $id, $open['machine']['name'] . ' · Z ' . $open['z'] . ' · ' . $open['from'] . ' – ' . $this->now(), null,
                 ['machine_id' => (int) $open['machine']['machine_id'], 'z_counter' => $open['z'], 'end_invoice' => $open['end_invoice'], 'end_void' => $open['end_void'], 'end_return' => $open['end_return'], 'end_total' => $open['end_total']], $by);
+            $this->z_alert($open, $by);
 
             return $id;
         });
+    }
+
+    /**
+     * The phone alert of a day closed (#175, core/Push): "Lacson closed the day", "Sales ₱18,450.00 · Z-Reading 12 ·
+     * PC 1" (the machine's grand total since its last Z), to the people with Reports, not the one who closed it
+     */
+    private function z_alert(array $open, int $by): void
+    {
+        $to = \Radiance\Push::with_grant($this->db, 'reports', [$by]);
+        if ($to === []) {
+            return;
+        }
+        $machine = (string) $open['machine']['name'];
+        $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => (int) ($open['machine']['location_id'] ?? 0)]) ?? '') ?: $machine;
+        $sales = \Radiance\Money::format((int) $open['end_total'] - (int) $open['beg_total']);
+        $z = (string) $open['z'];
+        \Radiance\Push::add($this->db, $to, 'day_closed', static fn (string $l): array => [
+            Lang::in($l, 'rpos_push', 'rpos_push_z_title', $branch), Lang::in($l, 'rpos_push', 'rpos_push_z_body', $sales, $z, $machine),
+        ], 'reports', 'day_closed-' . (int) $open['machine']['machine_id'], $this->now());
     }
 
     private function x_screen(array $in): string

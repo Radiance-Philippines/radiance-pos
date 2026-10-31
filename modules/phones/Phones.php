@@ -11,6 +11,7 @@ use Radiance\Lang;
  *   GET  phones                   the list
  *   POST phones/link/<person_id>  a new one-time QR for that person (an HTMX panel under them)
  *   POST phones/unlink/<phone_id> the phone is unlinked; the list again
+ *   POST phones/test/<phone_id>   a test alert to that phone (#175, core/Push), when its app takes alerts
  * For whoever has the Employees grant (the shop's owner or admin), as people are made there. Not Radiance support's
  * own person. Linking and unlinking are in the activity log.
  */
@@ -59,8 +60,22 @@ class Phones extends Trongate
             exit;
         }
         \Radiance\Activity::log($this->db, 'phone.unlinked', 'rpos_phones', (string) $phone_id, $this->person((int) $phone['person_id'])['name'] . ' · ' . (string) $phone['model']);
+        \Radiance\Push::soon($this->db);
         header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_phones_unlinked')]], JSON_HEX_TAG | JSON_HEX_AMP));
         echo $this->render('list', ['people' => $this->people()]);
+    }
+
+    public function test(): void
+    {
+        $this->open(true);
+        $phone_id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $phone = $this->db->row("SELECT phone_id, person_id FROM {rpos_phones} WHERE phone_id = :id AND revoked_at IS NULL AND push_token <> ''", ['id' => $phone_id]);
+        if ($phone === null || $this->person((int) $phone['person_id']) === null) {
+            http_response_code(404);
+            exit;
+        }
+        $sent = \Radiance\Push::add($this->db, [(int) $phone['person_id']], 'test', static fn (string $l): array => [Lang::in($l, 'rpos_push', 'rpos_push_test_title'), Lang::in($l, 'rpos_push', 'rpos_push_test_body')], '', 'test', date('Y-m-d H:i:s'));
+        echo '<p class="rpos-phones-note">' . rpos_t($sent > 0 ? 'rpos_phones_test_sent' : 'rpos_phones_test_failed') . '</p>';
     }
 
     /** Whoever may link the shop's phones: the Employees grant */

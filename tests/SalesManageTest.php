@@ -486,6 +486,33 @@ final class SalesManageTest extends TestCase
 
     // ------------------------------------------------------------------------------------------------ Void (#97)
 
+    public function test_a_void_alerts_the_reports_people_on_their_phones_never_the_one_who_voided(): void
+    {
+        // #175 (owner, 2026-10-31: "Voided sale + short/over cash"): Olivia has Reports and a phone for alerts; the
+        // voider (person 1) has a phone too
+        foreach (['0027_phones.sql', '0029_push.sql'] as $m) {
+            $this->db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
+        }
+        $this->db->exec("INSERT INTO {people} (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (902, 'Olivia', 'Owner', '', '', '', '', '', '', '', '', '')");
+        $this->db->exec("INSERT INTO {employees} (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('olivia', 'x', 902, 0, 2, '', 'en-US')");
+        $this->db->exec("INSERT OR IGNORE INTO {modules} (name_lang_key, desc_lang_key, sort, module_id) VALUES ('module_reports', 'module_reports_desc', 50, 'reports')");
+        $this->db->exec("INSERT OR IGNORE INTO {permissions} (permission_id, module_id) VALUES ('reports', 'reports')");
+        $this->db->exec("INSERT INTO {grants} (permission_id, person_id, menu_group) VALUES ('reports', 902, 'home'), ('reports', 1, 'home')");
+        foreach ([902, 1] as $person) {
+            $this->db->exec("INSERT INTO {rpos_phones} (person_id, public_key, linked_at, push_token) VALUES ($person, 'k', '2026-10-22 08:00:00', 'fcm-$person:" . str_repeat('A', 40) . "')");
+        }
+        \Radiance\Support::forget();
+        $id = $this->ring(['1', '1'], [['Cash', '300']]);
+        $this->assertSame([], $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'wrong_price', '')['errors']);
+        $rows = $this->db->select('SELECT person_id, kind, title, body, path, tag FROM {rpos_push_queue}');
+        $this->assertCount(1, $rows);
+        $this->assertSame([902, 'sale_voided', 'sales/receipt/' . $id, 'sale_voided-' . $id], [(int) $rows[0]['person_id'], $rows[0]['kind'], $rows[0]['path'], $rows[0]['tag']]);
+        $this->assertStringStartsWith('POS ' . $id . ', by', $rows[0]['body']);
+        $this->assertStringEndsWith(' · Wrong price', $rows[0]['body']);
+        $this->assertMatchesRegularExpression('/^Sale voided · \D*\d/', $rows[0]['title']);
+        \Radiance\Support::forget();
+    }
+
     public function test_a_void_needs_a_reason_gives_the_stock_back_once_and_is_final(): void
     {
         $id = $this->ring(['1', '1'], [['Cash', '300']]);

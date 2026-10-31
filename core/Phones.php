@@ -160,7 +160,7 @@ final class Phones
      */
     public static function of(object $db, int $person_id): ?array
     {
-        return $db->row('SELECT phone_id, model, android, app_version, attested, linked_at, last_seen_at FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL ORDER BY phone_id DESC LIMIT 1', ['p' => $person_id]);
+        return $db->row("SELECT phone_id, model, android, app_version, attested, linked_at, last_seen_at, push_token <> '' AS alerts FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL ORDER BY phone_id DESC LIMIT 1", ['p' => $person_id]);
     }
 
     /** A public key (DER SubjectPublicKeyInfo) as PEM, if it is an EC P-256 key */

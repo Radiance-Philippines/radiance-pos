@@ -79,6 +79,24 @@ final class CashShiftsTest extends TestCase
         return [$first, $second, $one, $two];
     }
 
+    public function test_a_drawer_closed_short_alerts_the_reports_people_not_the_one_who_counted(): void
+    {
+        // #175: Olivia (Reports) has a phone for alerts; Shift 1 balances (no alert), Shift 2 is 10.00 short
+        $this->db->insert('people', ['person_id' => 2, 'first_name' => 'Olivia', 'last_name' => 'Owner', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $this->db->insert('employees', ['username' => 'olivia', 'password' => 'x', 'person_id' => 2, 'deleted' => 0, 'hash_version' => 2, 'language_code' => 'en-US']);
+        $this->db->exec("INSERT OR IGNORE INTO {modules} (name_lang_key, desc_lang_key, sort, module_id) VALUES ('module_reports', 'module_reports_desc', 50, 'reports')");
+        $this->db->exec("INSERT OR IGNORE INTO {permissions} (permission_id, module_id) VALUES ('reports', 'reports')");
+        $this->db->insert('grants', ['permission_id' => 'reports', 'person_id' => 2, 'menu_group' => 'home']);
+        $this->db->exec("INSERT INTO {rpos_phones} (person_id, public_key, linked_at, push_token) VALUES (2, 'k', '2026-10-22 07:00:00', 'fcm-olivia:" . str_repeat('A', 40) . "')");
+        \Radiance\Support::forget();
+        $this->two_shifts();
+        $rows = $this->db->select('SELECT person_id, kind, title, body, path FROM {rpos_push_queue}');
+        $this->assertCount(1, $rows);
+        $this->assertSame([2, 'cash_short', 'Shift 2, counted by Test Cashier · Kulang ng 10, sukli', 'cashups'], [(int) $rows[0]['person_id'], $rows[0]['kind'], $rows[0]['body'], $rows[0]['path']]);
+        $this->assertMatchesRegularExpression('/closing: short \D*10\.00$/', $rows[0]['title']);
+        \Radiance\Support::forget();
+    }
+
     public function test_shifts_are_numbered_by_order_in_the_day_one_open_at_a_time(): void
     {
         $this->assertSame([], $this->store->day_shifts('2026-10-22'));

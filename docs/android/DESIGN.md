@@ -26,8 +26,8 @@ Android app (Kotlin, Compose)          POS v3 (this repo)                       
   Today ────────────────────────────▶  api/today (Home's panels, the person's own grants)
   punch (QR on the PC + GPS) ───────▶  api/punch ──▶ rpos_punches (append-only, chained)
   Refer & earn ─────────────────────▶  api/refer (core/Referrals)                    Referrals (#171)
-  push token ───────────────────────▶  api/push ──▶ run/push/<slug>.json ──────────▶ FCM sender (one place for
-                                                                                      the service account key)
+  push token ───────────────────────▶  api/push ──▶ run/push/out/<slug>/*.json ─────▶ push:send (the owner's
+                                                                                      Firebase key, uploaded)
 ```
 
 ## 2. Linking a phone to a person (once, by the owner)
@@ -66,11 +66,38 @@ Android app (Kotlin, Compose)          POS v3 (this repo)                       
 
 - `GET /api/v1/today` → Home_dashboard's panels for this person (their own grants; a cashier sees their own sales
   only, as on Home).
-- Push: the app registers its FCM token (`POST /api/v1/push {token}`), kept per device. POS v3 never holds the
-  Firebase key: it writes what to send to `run/push/<slug>/<id>.json`; the admin (one place, the owner's
-  service-account key in its shared/.env, put there by the owner) sends it and deletes nothing it wasn't given.
-  First alerts (owner to confirm): a new notice for them, a chat message to them, the day closed (Z-Reading), a
-  short or over cash count, a sale voided.
+- Push (#175; owner's dialogs 2026-10-31): the app registers its FCM token (`POST /api/v1/push {"token": "…"}`, ""
+  clears it), kept on its row of rpos_phones. POS v3 never holds the Firebase key: the owner uploads the service
+  account's JSON himself on admin.radianceph.com > POS v3 > Push (kept encrypted; Radiance support never sees it), and
+  the admin's `push:send` sends (radianceph#34).
+- The alerts (owner: all four):
+  - a sale voided, a cash count closed short or over: to the people with the Reports grant (not the one who did it);
+  - the day closed (Z-Reading), the branch and the day's sales: the same people;
+  - a chat message or @mention to them, a new notice for them (anyone with a linked phone), and Radiance's own
+    notices (the admin's News editor, "Send to POS v3 phones");
+  - a refused punch that looks like cheating (far, an old or forged QR, a fake location, a phone that can't prove its
+    key): to the people with the Employees grant (the timesheet's), once per person per 10 minutes.
+  - Chat shows the name and the first line ("Ana: Wala na tayong Biogesic sa Lacson…").
+- Each alert is a row of rpos_push_queue written in the change's own transaction (so it exists exactly when the change
+  does), with its title and body already in the recipient's language. After the request (and on the next one, if a
+  process died) the queue is written out and emptied. The files, all under `~/radiance-pos/run/push/`, each written
+  whole then renamed into place, 0600; each side writes only its own and the admin deletes only what it was given:
+
+  | File | Written by | What |
+  |---|---|---|
+  | `out/<slug>/<YYYYmmddTHHMMSS>-<8 hex>.json` | POS v3 | `{"v":1,"shop":"<slug>","made":"<ISO 8601>","messages":[{"id":<push_id>,"token":"…","kind":"…","title":"…","body":"…","url":"https://…","tag":"…"}]}`; the admin sends each message, then deletes the file |
+  | `dead/<slug>.json` | admin | `{"at":"<ISO 8601>","tokens":["…"]}` the tokens Firebase said are gone (UNREGISTERED, or not a token), the last 500; POS v3 clears them from rpos_phones |
+  | `tokens/<slug>.json` | POS v3 | `{"v":1,"shop":"<slug>","at":"<ISO 8601>","phones":[{"token":"…","lang":"en-US"\|"tl-PH"}]}` every linked phone with a token, for Radiance's own notices |
+
+  - kind: `sale_voided` `cash_short` `cash_over` `day_closed` `chat` `notice` `clock_cheat` `test`; title ≤ 100
+    characters, body ≤ 240, url an https address of the shop (tapping the alert opens it in the browser), tag ≤ 64
+    (a newer alert with the same tag replaces the older one on the phone).
+  - The admin's FCM HTTP v1 message: `notification {title, body}`, `android {priority: HIGH, ttl: 86400s,
+    notification {channel_id: "alerts", tag}}`, `data {kind, url}`. A 404 UNREGISTERED or a 400 about the token: the
+    token goes to dead/. A 401/403: the file stays, the Push page says the key was refused. A 429 / 5xx / no answer:
+    the file stays and is tried again; a file older than an hour is dropped (and counted as failed).
+  - The admin checks what it reads: the slug is a shop's, the file name and sizes as above, the kind one of the list,
+    the url on the shop's own address.
 
 ## 6. Time in / time out that can't be cheated (#173)
 
@@ -127,5 +154,5 @@ attempts.
 2. Scanner to the PC (api/scan + rpos-scan.js); price check; count.
 3. The time clock: migration, the PC's QR page, Settings > Branches spot and radius, api/punch, the timesheet.
 4. The app: link, scan, price check, count, clock, Today, Refer & earn.
-5. Push (after the owner's Firebase project), customer points, employee rewards (after the owner's rules).
+5. Push (#175, radianceph#34), customer points, employee rewards (after the owner's rules).
 6. The download page and self-update; demo first, then the shops, each in a dialog.

@@ -262,6 +262,66 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertSame(['phone.link_shown', 'phone.linked', 'phone.unlinked'], array_values(array_unique(self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'phone.%' ORDER BY activity_id")->fetchAll(PDO::FETCH_COLUMN))));
     }
 
+    public function test_the_app_turns_alerts_on_the_owner_sends_a_test_and_the_admins_file_is_written(): void
+    {
+        // #175: the token (api/v1/push), the test alert, run/push/out/<slug>/ and run/push/tokens/<slug>.json
+        $run = dirname(__DIR__) . '/dev/run';
+        $made = !is_dir($run) && mkdir($run, 0700, true);
+        $out = $run . '/push/out/' . self::$slug;
+        $files = static function () use ($out): array {
+            for ($i = 0; $i < 20 && glob($out . '/*.json') === []; $i++) {
+                usleep(50000);
+            }
+
+            return glob($out . '/*.json') ?: [];
+        };
+        try {
+            [$key, $phone_id, , , $jar] = $this->link_carla();
+            [$status, $r] = self::phone($key, $phone_id, 'POST', 'api/v1/push', ['token' => 'not a token']);
+            $this->assertSame([400, 'push_token'], [$status, $r['error']]);
+            $token = 'fcm-carla:' . str_repeat('B', 140);
+            [$status, $r] = self::phone($key, $phone_id, 'POST', 'api/v1/push', ['token' => $token, 'test' => true]);
+            $this->assertSame(200, $status, json_encode($r));
+            $this->assertSame([true, true], [$r['alerts'], $r['test']]);
+            $written = $files();
+            $this->assertCount(1, $written);
+            $this->assertMatchesRegularExpression('/^\d{8}T\d{6}-[0-9a-f]{8}\.json$/D', basename($written[0]));
+            $message = json_decode((string) file_get_contents($written[0]), true)['messages'][0];
+            $this->assertSame([$token, 'test', 'Alerts are on', 'http://127.0.0.1:' . self::$port . '/' . self::$slug . '/'], [$message['token'], $message['kind'], $message['title'], $message['url']]);
+            $listed = json_decode((string) file_get_contents($run . '/push/tokens/' . self::$slug . '.json'), true);
+            $this->assertSame([['token' => $token, 'lang' => 'en-US']], $listed['phones']);
+            // the owner's Phones page: alerts on, and a test from there
+            [, , $page] = self::request($jar, 'GET', 'phones');
+            $this->assertStringContainsString('gets alerts', $page);
+            $this->assertStringContainsString('phones/test/' . $phone_id, $page);
+            preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+            [$status, , $html] = self::request($jar, 'POST', 'phones/test/' . $phone_id, '', ['X-CSRF-Token: ' . $m[1], 'HX-Request: true']);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('Test alert sent', $html);
+            for ($i = 0; $i < 20 && count(glob($out . '/*.json') ?: []) < 2; $i++) {
+                usleep(50000);
+            }
+            $this->assertCount(2, glob($out . '/*.json'));
+            // the app turns them off: off the list too
+            [$status, $r] = self::phone($key, $phone_id, 'POST', 'api/v1/push', ['token' => '']);
+            $this->assertSame([200, false], [$status, $r['alerts']]);
+            for ($i = 0; $i < 20 && (json_decode((string) file_get_contents($run . '/push/tokens/' . self::$slug . '.json'), true)['phones'] ?? null) !== []; $i++) {
+                usleep(50000);
+            }
+            $this->assertSame([], json_decode((string) file_get_contents($run . '/push/tokens/' . self::$slug . '.json'), true)['phones']);
+        } finally {
+            foreach (array_merge(glob($out . '/*') ?: [], [$run . '/push/tokens/' . self::$slug . '.json']) as $f) {
+                @unlink($f);
+            }
+            @rmdir($out);
+            if ($made) {
+                foreach ([$run . '/push/out', $run . '/push/tokens', $run . '/push', $run] as $d) {
+                    @rmdir($d);
+                }
+            }
+        }
+    }
+
     public function test_the_phones_page_is_the_owners_and_the_browser_still_needs_its_token(): void
     {
         [$jar, $csrf] = self::sign_in('carla', 'cashier-password');
