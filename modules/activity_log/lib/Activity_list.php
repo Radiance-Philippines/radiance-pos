@@ -93,6 +93,8 @@ final class Activity_list
         'expense.recurring_skipped' => 'rpos_activity_action_expense_recurring_skipped',
         'papers.added' => 'rpos_activity_action_papers_added',
         'papers.removed' => 'rpos_activity_action_papers_removed',
+        // where a person's Refer & earn ₱500 goes (#171, modules/refer)
+        'person.referral_gcash' => 'rpos_activity_action_person_referral_gcash',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
         'activity.printed' => 'rpos_activity_action_activity_printed',

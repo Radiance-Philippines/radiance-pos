@@ -163,6 +163,11 @@ class Employees extends Persons
         $prepare = function (array $rows): array {
             $db = $this->db();
             $now = date('Y-m-d H:i:s');
+            // the Referrer badges (#171), the whole shop's at once
+            $referrers = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') ? \Radiance\Referrals::levels(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT) : [];
+            if ($referrers !== []) {
+                \Radiance\Lang::load('rpos_refer');
+            }
             foreach ($rows as &$r) {
                 $html = '';
                 foreach (array_keys(\Radiance\Certification::roles($db, (int) $r['person_id'])) as $role) {
@@ -176,6 +181,13 @@ class Employees extends Persons
                     } elseif ($status['done'] > 0) {
                         $html .= '<span class="rpos-cert-progress-chip">' . rpos_e(\Radiance\Lang::line('rpos_cert_role_' . $role)) . ' ' . (int) $status['done'] . '/' . (int) $status['total'] . '</span>';
                     }
+                }
+                if (isset($referrers[(int) $r['person_id']])) {
+                    ob_start();
+                    $rpos_badge_level = $referrers[(int) $r['person_id']];
+                    $rpos_badge_small = true;
+                    require dirname(__DIR__) . '/refer/views/badge.php';
+                    $html .= (string) ob_get_clean();
                 }
                 $r['_cert'] = $html === '' ? '' : '<span class="rpos-cert-badges">' . $html . '</span>';
             }

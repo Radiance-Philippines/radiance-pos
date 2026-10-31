@@ -141,6 +141,8 @@ $lang["rpos_help_tell_everyone_q"] = "Paano sabihan ang lahat?";
 $lang["rpos_help_tell_everyone_a"] = "Sa Chat, buksan ang branch mo sa Mga branch: mababasa ito ng lahat sa branch. I-type ang @everyone (o @lahat) para tawagin silang lahat, o ang @ at isang pangalan para tawagin ang isang tao.|Para sa dapat makita ng lahat sa itaas ng screen nila, ipo-post ito ng may hawak ng Mga anunsyo doon.";
 $lang["rpos_help_certified_q"] = "Paano maging Certified Radiance na Kahera, Imbentaryo o manager?";
 $lang["rpos_help_certified_a"] = "Panoorin hanggang dulo ang mga tutorial ng iyong role, saka sagutan ang exam nito: 10 tanong, 8 para pumasa. Makikita ang badge mo sa profile, sa card mo at sa chat.";
+$lang["rpos_help_refer_q"] = "Paano kumita ng ₱500 sa pag-refer ng shop?";
+$lang["rpos_help_refer_a"] = "Buksan ang Refer & earn sa profile mo (o sa card sa Home) at i-share ang sarili mong link o QR sa may-ari ng shop na kailangan ng POS. Kapag nagsimula ang shop na iyon sa Radiance POS V3 at nabayaran ang unang buwan, padadalhan ka ng Radiance ng ₱500 sa GCash.|Ilagay doon ang pangalan at number ng GCash mo para alam ng Radiance kung saan ipapadala. Makikita mo kung nasaan na ang bawat referral, at lalaki ang Referrer badge mo: Bronze sa 1 shop, Silver sa 3, Gold sa 5.";
 $lang["rpos_help_updating_q"] = "Sabi ng screen, ina-update ang Radiance POS.";
 $lang["rpos_help_updating_a"] = "Maghintay nang mga isang minuto: ligtas ang lahat ng naitala na. Huwag munang mag-scan o mag-type; kusang babalik ang page pagkatapos.|Pagkatapos ng oras ng tindahan nag-a-update ang Radiance, kaya bihira itong lumabas habang nagbebenta ka.";
 // ang mga tanong sa sign-in page (core/Help::SIGNIN)

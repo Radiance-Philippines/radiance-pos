@@ -9,6 +9,7 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
 require_once dirname(__DIR__) . '/training/Training.php';
+require_once dirname(__DIR__) . '/refer/Refer.php';
 require_once __DIR__ . '/lib/Home_checklist.php';
 
 /**
@@ -59,6 +60,8 @@ class Home extends Trongate
             ],
             // the free training's offer (#104): the shop's admin, until a training is done
             'training' => Training::offer($this->db(), (int) $_SESSION['rpos_person_id']),
+            // Refer & earn's card (#171): anyone in the shop, until they open the page once
+            'refer' => Refer::offer($this->db(), (int) $_SESSION['rpos_person_id']),
         ]);
     }
 
@@ -266,6 +269,9 @@ class Home extends Trongate
             // Certified Radiance (#162): the badges earned, and whether there is one to work for
             'certified' => \Radiance\Certification::certificates($this->db(), $this->person_id),
             'cert_roles' => array_keys(\Radiance\Certification::roles($this->db(), $this->person_id)),
+            // Refer & earn (#171): the Referrer badge, and the way to the page for a person of the shop's
+            'referrer' => \Radiance\Referrals::level_of($this->person_id),
+            'refer' => Refer::may($this->db(), $this->person_id),
         ]);
     }
 
