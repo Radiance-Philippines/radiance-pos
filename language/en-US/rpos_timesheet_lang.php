@@ -1,0 +1,44 @@
+<?php
+
+// The timesheet (#173, modules/timesheet). Same keys, same order as tl-PH/rpos_timesheet_lang.php.
+$lang["rpos_timesheet_title"] = "Time clock";
+$lang["rpos_timesheet_lead"] = "Each person's time in and out, as their own phone made it at the shop. A punch is never changed: a fix is a new line with its reason and who made it.";
+$lang["rpos_timesheet_done_voided"] = "That punch no longer counts. It stays in the list, crossed out, with your reason.";
+$lang["rpos_timesheet_done_added"] = "The missed punch is added, with your reason.";
+$lang["rpos_timesheet_done_nothing"] = "Nothing changed: something was missing (the reason, the time) or it was done already.";
+$lang["rpos_timesheet_broken"] = "A punch was changed outside the POS (number %1). Ask Radiance: the punches from there on can't be trusted.";
+$lang["rpos_timesheet_whole"] = "Every punch is as it was made";
+$lang["rpos_timesheet_from"] = "From";
+$lang["rpos_timesheet_to"] = "To";
+$lang["rpos_timesheet_all_branches"] = "All branches";
+$lang["rpos_timesheet_show"] = "Show";
+$lang["rpos_timesheet_clock_pc"] = "Time clock PC";
+$lang["rpos_timesheet_none"] = "No one timed in on these days.";
+$lang["rpos_timesheet_total"] = "%1 hours in all";
+$lang["rpos_timesheet_in"] = "In";
+$lang["rpos_timesheet_out"] = "Out";
+$lang["rpos_timesheet_open"] = "no out yet";
+$lang["rpos_timesheet_why_void"] = "Why it doesn't count";
+$lang["rpos_timesheet_void"] = "Doesn't count";
+$lang["rpos_timesheet_add"] = "Add a missed punch";
+$lang["rpos_timesheet_person"] = "Person";
+$lang["rpos_timesheet_kind"] = "In or out";
+$lang["rpos_timesheet_day"] = "Day";
+$lang["rpos_timesheet_time"] = "Time";
+$lang["rpos_timesheet_why_add"] = "Why it was missed";
+$lang["rpos_timesheet_add_save"] = "Add it";
+$lang["rpos_timesheet_refused_title"] = "Punches refused";
+$lang["rpos_timesheet_refused_not_proven"] = "from a phone that couldn't prove itself";
+$lang["rpos_timesheet_refused_qr"] = "not this shop's QR";
+$lang["rpos_timesheet_refused_qr_expired"] = "an old QR (a photo of it?)";
+$lang["rpos_timesheet_refused_mock"] = "a fake location";
+$lang["rpos_timesheet_refused_no_location"] = "location off";
+$lang["rpos_timesheet_refused_stale_location"] = "an old location";
+$lang["rpos_timesheet_refused_weak_location"] = "location too rough";
+$lang["rpos_timesheet_refused_no_spot"] = "the branch's spot isn't set";
+$lang["rpos_timesheet_refused_far"] = "%1 m from the shop";
+$lang["rpos_timesheet_hours"] = "Hours";
+$lang["rpos_timesheet_notes"] = "Notes";
+$lang["rpos_timesheet_fixed"] = "%1 added: %2";
+$lang["rpos_timesheet_voided"] = "%1 doesn't count: %2";
+$lang["rpos_timesheet_refused"] = "The timesheet is for the shop's owner or admin (the Employees permission).";

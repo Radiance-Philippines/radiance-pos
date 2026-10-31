@@ -410,6 +410,14 @@ final class Chat_store
             $branch = $thread['kind'] === 'location' ? $this->title($thread, $me) : '';
             Radiance\Events::emit_with_badges($db, $this->members($thread), 'chat', ['thread_id' => (int) $thread['thread_id'], 'message_id' => $id,
                 'from' => $me, 'name' => $name, 'body' => $preview, 'kind' => $thread['kind'], 'branch' => $branch, 'files' => count($files), 'mentioned' => array_values(array_filter(array_keys($named)))], $now);
+            // the phone alert (#175): a branch's channel only to the people @mentioned (@everyone: all of them), a
+            // conversation to everyone in it; the name and the first line (owner, 2026-10-31)
+            $to = $thread['kind'] === 'location' ? array_values(array_filter(array_keys($named))) : $this->members($thread);
+            $line = trim((string) strtok($body, "\n"));
+            \Radiance\Push::add($db, array_diff($to, [$me]), 'chat', static fn (string $l): array => [
+                $branch !== '' ? \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_chat_title_branch', $name, $branch) : $name,
+                $line !== '' ? $line : ($files !== [] ? \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_chat_files') : $preview),
+            ], '', 'chat-' . (int) $thread['thread_id'], $now);
 
             return ['message_id' => $id];
         });

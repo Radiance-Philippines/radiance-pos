@@ -319,7 +319,7 @@ final class Bir_page
             $html .= $field('<label for="rpos-bir-location">' . rpos_t('rpos_bir_location') . '</label>',
                 $this->select('location', 'rpos-bir-location', ['all' => Lang::line('rpos_bir_all_locations')] + $this->locations(), $in['location'] === null ? 'all' : (string) $in['location']));
         }
-        $html .= '<button type="submit" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-show">' . rpos_t('rpos_bir_show') . '</button></form>';
+        $html .= '<button type="submit" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-show">' . rpos_icon('filter') . rpos_t('rpos_bir_show') . '</button></form>';
         $actions = '';
         if ($print) {
             $actions .= '<a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in, ['format' => 'print'])) . '" target="_blank" rel="noopener" data-rpos-bir-print><span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</a>';
@@ -1152,9 +1152,29 @@ final class Bir_page
             $id = $this->store()->store_z($open, $by, $this->now(), $figures);
             \Radiance\Activity::log($this->db, 'z.closed', 'rpos_z_readings', $id, $open['machine']['name'] . ' · Z ' . $open['z'] . ' · ' . $open['from'] . ' – ' . $this->now(), null,
                 ['machine_id' => (int) $open['machine']['machine_id'], 'z_counter' => $open['z'], 'end_invoice' => $open['end_invoice'], 'end_void' => $open['end_void'], 'end_return' => $open['end_return'], 'end_total' => $open['end_total']], $by);
+            $this->z_alert($open, $by);
 
             return $id;
         });
+    }
+
+    /**
+     * The phone alert of a day closed (#175, core/Push): "Lacson closed the day", "Sales ₱18,450.00 · Z-Reading 12 ·
+     * PC 1" (the machine's grand total since its last Z), to the people with Reports, not the one who closed it
+     */
+    private function z_alert(array $open, int $by): void
+    {
+        $to = \Radiance\Push::with_grant($this->db, 'reports', [$by]);
+        if ($to === []) {
+            return;
+        }
+        $machine = (string) $open['machine']['name'];
+        $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => (int) ($open['machine']['location_id'] ?? 0)]) ?? '') ?: $machine;
+        $sales = \Radiance\Money::format((int) $open['end_total'] - (int) $open['beg_total']);
+        $z = (string) $open['z'];
+        \Radiance\Push::add($this->db, $to, 'day_closed', static fn (string $l): array => [
+            Lang::in($l, 'rpos_push', 'rpos_push_z_title', $branch), Lang::in($l, 'rpos_push', 'rpos_push_z_body', $sales, $z, $machine),
+        ], 'reports', 'day_closed-' . (int) $open['machine']['machine_id'], $this->now());
     }
 
     private function x_screen(array $in): string
@@ -1851,11 +1871,12 @@ final class Bir_page
             . '<meta name="viewport" content="width=device-width, initial-scale=1.0">' . $theme
             . '<title>' . rpos_e($this->shop->get('company') . ' | ' . $this->title($in)) . '</title>'
             . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '">'
+            . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-icons.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-bir.css') . '">'
             . '<style>@page { size: A4 ' . ($landscape ? 'landscape' : 'portrait') . '; margin: 10mm; }</style>'
             . '</head><body class="rpos-bir-print' . ($landscape ? ' rpos-bir-print-wide' : '') . '" data-rpos-bir-print="' . rpos_e($this->page) . '">'
-            . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_t('rpos_bir_back') . '</a>'
+            . '<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="' . rpos_e($this->url($in)) . '">' . rpos_icon('arrow-left') . rpos_t('rpos_bir_back') . '</a>'
             . '<button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="window.print()">'
             . '<span class="glyphicon glyphicon-print" aria-hidden="true"></span> ' . rpos_t('rpos_bir_print') . '</button></div>'
             . '<main class="rpos-bir-paper">' . $body . '</main></body></html>';

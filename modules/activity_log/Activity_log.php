@@ -129,7 +129,7 @@ class Activity_log extends Trongate
     {
         $build = is_file(APPPATH . 'public/build.txt') ? trim((string) strtok((string) file_get_contents(APPPATH . 'public/build.txt', false, null, 0, 200), "\n")) : '';
 
-        return (AppConfig::get('application_name') ?: 'Radiance POS') . ' ' . (defined('RPOS_VERSION') ? RPOS_VERSION : '') . ($build !== '' ? ' (release ' . $build . ')' : '');
+        return rpos_product() . ' ' . (defined('RPOS_VERSION') ? RPOS_VERSION : '') . ($build !== '' ? ' (release ' . $build . ')' : '');
     }
 
     private function filters(array $get): array

@@ -1,0 +1,14 @@
+{
+  "note": "The signing certificates of Radiance POS V3 for Android (#172), as SHA-256 of the certificate (lower-case hex): a phone proves with its key attestation that the app on it is ours (core/KeyAttestation, core/Phones). The release key's is filled in when the key is made on ribs02; a \"debug\": true one is accepted off the live shops only (the demo, the test shop).",
+  "signers": [
+    {
+      "name": "release (ribs02 /srv/build/android-pos/keys/radiance-pos.jks, made 2026-10-31)",
+      "sha256": "035b0e042f8938ac63a70f392d743526861d837a8c2bcdeb79a926c09240db53"
+    },
+    {
+      "name": "debug (ribs02 root debug.keystore: the .debug test app)",
+      "sha256": "68aabf241ecb1532c1b9853ceb70266e343192a586e1c5a25d391173e34dcc39",
+      "debug": true
+    }
+  ]
+}

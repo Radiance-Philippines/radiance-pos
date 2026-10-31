@@ -175,6 +175,10 @@ final class Receivings_store
                 }
                 // live: the board and the Notice badge of these people update at once (core/Events, #31)
                 \Radiance\Events::emit_with_badges($db, $people, 'notice', ['notice_id' => $notice_id, 'title' => \Radiance\Events::plain($notice['title']), 'new' => true], $now);
+                // the phone alert (#175): the branch's people, not the one who received; one per receiving on a phone
+                $title = \Radiance\Events::plain($notice['title']);
+                \Radiance\Push::add($db, array_diff($people, [(int) ($_SESSION['rpos_person_id'] ?? 0)]), 'notice', static fn (string $l): array => [\Radiance\Lang::in($l, 'rpos_push', 'rpos_push_notice_title'), $title],
+                    '', 'notice-recv-' . $receiving_id, $now);
             }
             // the activity log (#97): what came in, and the costs and SRPs it changed
             \Radiance\Activity::log($db, 'receiving.completed', 'receivings', $receiving_id, 'RECV ' . $receiving_id . ' · ' . count($saved) . (count($saved) === 1 ? ' line' : ' lines'), null, ['lines' => array_map(static fn (array $l): array => array_map(static fn ($v) => $v instanceof \Radiance\Pos\Num ? $v->text() : $v, $l), $saved)]);

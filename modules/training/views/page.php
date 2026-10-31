@@ -81,7 +81,7 @@ $rpos_details = static function (array $r) use ($rpos_when): string {
         <?php if ($open['status'] === 'new') : ?>
         <form method="post" action="<?php echo rpos_e(rpos_url('training/cancel/' . $open['id'])); ?>" class="rpos-training-actions" data-rpos-training-confirm="<?php echo rpos_t('rpos_training_cancel_confirm'); ?>">
             <?php echo rpos_csrf_field(); ?>
-            <button type="submit" class="tw-btn tw-btn-default"><?php echo rpos_t('rpos_training_cancel'); ?></button>
+            <button type="submit" class="tw-btn tw-btn-default"><?php echo rpos_icon('remove'); ?><?php echo rpos_t('rpos_training_cancel'); ?></button>
         </form>
         <?php endif; ?>
     </section>
@@ -126,7 +126,7 @@ $rpos_details = static function (array $r) use ($rpos_when): string {
             . Form::textarea_row('rpos_training_notes', 'notes', $rpos_value('notes'), 'tw-col-6', false, ['rows' => '3', 'maxlength' => '1000'], 'rpos_training_help_notes', $rpos_error('notes')));
         ?>
         <div class="rpos-training-actions">
-            <button type="submit" class="tw-btn tw-btn-primary"><?php echo rpos_t('rpos_training_send'); ?></button>
+            <button type="submit" class="tw-btn tw-btn-primary"><?php echo rpos_icon('send'); ?><?php echo rpos_t('rpos_training_send'); ?></button>
         </div>
     </form>
     <?php endif; ?>

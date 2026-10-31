@@ -14,10 +14,10 @@ $rpos_has_logo = ($logo ?? '') !== '';
     </div>
     <div class="rpos-fileinput-buttons">
         <span class="tw-btn tw-btn-sm btn-file">
-            <span class="fileinput-new"><?php echo rpos_t('config_company_select_image'); ?></span>
-            <span class="fileinput-exists"><?php echo rpos_t('config_company_change_image'); ?></span>
+            <span class="fileinput-new"><?php echo rpos_icon('image'); ?><?php echo rpos_t('config_company_select_image'); ?></span>
+            <span class="fileinput-exists"><?php echo rpos_icon('image'); ?><?php echo rpos_t('config_company_change_image'); ?></span>
             <input type="file" name="company_logo" id="company_logo" accept="image/gif,image/jpeg,image/png" aria-label="<?php echo rpos_t('config_company_logo'); ?>"<?php echo !empty($logo_help) ? ' aria-describedby="' . rpos_e($logo_help) . '"' : ''; ?>>
         </span>
-        <button type="button" class="tw-btn tw-btn-sm fileinput-exists" data-dismiss="fileinput" hx-post="<?php echo rpos_e(rpos_url('config/remove_logo')); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"><?php echo rpos_t('config_company_remove_image'); ?></button>
+        <button type="button" class="tw-btn tw-btn-sm fileinput-exists" data-dismiss="fileinput" hx-post="<?php echo rpos_e(rpos_url('config/remove_logo')); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"><?php echo rpos_icon('image-off'); ?><?php echo rpos_t('config_company_remove_image'); ?></button>
     </div>
 </div>

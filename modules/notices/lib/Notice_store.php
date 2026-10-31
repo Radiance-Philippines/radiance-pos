@@ -215,6 +215,12 @@ final class Notice_store
             \Radiance\Events::emit_with_badges($db, array_diff($now_for, $had), 'notice', ['notice_id' => $notice_id, 'title' => $title, 'new' => true], $now);
             \Radiance\Events::emit_with_badges($db, array_intersect($now_for, $had), 'notice', ['notice_id' => $notice_id, 'title' => $title, 'new' => false], $now);
             \Radiance\Events::emit_with_badges($db, array_diff($had, $now_for), 'notice', ['notice_id' => $notice_id, 'removed' => true], $now);
+            // the phone alert (#175): the new recipients, not the author
+            $author = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $author_id]);
+            $from = trim((string) ($author['first_name'] ?? '') . ' ' . (string) ($author['last_name'] ?? ''));
+            \Radiance\Push::add($db, array_diff($now_for, $had, [$author_id]), 'notice', static fn (string $l): array => [
+                $from !== '' ? \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_notice_from', $from) : \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_notice_title'), $title,
+            ], '', 'notice-' . $notice_id, $now);
 
             return $notice_id;
         });

@@ -22,6 +22,8 @@ final class Lang
     private static array $lines = [];
     /** @var array<string, bool> */
     private static array $loaded = [];
+    /** @var array<string, array<string, string>> in()'s lines, per "<code>/<file>" */
+    private static array $other = [];
     private static string $code = 'en-US';
 
     public static function use(string $code): void
@@ -59,7 +61,37 @@ final class Lang
      */
     public static function line(string $key, string ...$args): string
     {
-        $line = self::$lines[$key] ?? $key;
+        return self::fill(self::$lines[$key] ?? $key, $args);
+    }
+
+    /**
+     * A line in a language other than the page's, the page's own left as it is (a phone alert in its person's language,
+     * core/Push): language/<code>/<file>_lang.php over en-US's, filled as line() does
+     */
+    public static function in(string $code, string $file, string $key, string ...$args): string
+    {
+        $code = (string) preg_replace('/[^A-Za-z-]/', '', $code);
+        $code = $code !== '' && is_dir(self::dir($code)) ? $code : 'en-US';
+        $file = (string) preg_replace('/[^a-z_]/', '', $file);
+        $id = $code . '/' . $file;
+        if (!isset(self::$other[$id])) {
+            self::$other[$id] = [];
+            foreach (array_unique(['en-US', $code]) as $c) {
+                $path = self::dir($c) . '/' . $file . '_lang.php';
+                if (is_file($path)) {
+                    $lang = [];
+                    include $path;
+                    self::$other[$id] = array_merge(self::$other[$id], array_filter($lang, static fn ($v) => $v !== ''));
+                }
+            }
+        }
+
+        return self::fill(self::$other[$id][$key] ?? $key, $args);
+    }
+
+    /** @param list<string> $args */
+    private static function fill(string $line, array $args): string
+    {
         if ($args === []) {
             return $line;
         }

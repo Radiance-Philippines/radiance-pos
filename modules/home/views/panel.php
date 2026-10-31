@@ -6,7 +6,8 @@
  * low_stock / expiring ($stock), top_items ($items, $report_url, $failed?), operations (#112: $ops: Report_operations_page::figures,
  * $busiest, $report_url, $failed?), news ($news)
  * The two charts are plain HTML bars (one series each, so no legend: the title names it), each bar's figures in a tip
- * on hover or tap (focus) and in its accessible name; the report the link opens is the table view.
+ * on hover or tap (focus) and in its accessible name; the report the link opens is the table view. Each panel's links
+ * at its foot carry their icon (#179), as buttons do.
  */
 use Radiance\AppConfig;
 use Radiance\Lang;
@@ -43,7 +44,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <?php endforeach; ?>
     </ul>
     <?php endif; ?>
-    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/remittance'), Lang::line('radiance_my_remittance_title', $rpos_now), rpos_t('rpos_home_open_remittance') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
+    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/remittance'), Lang::line('radiance_my_remittance_title', $rpos_now), rpos_icon('piggy-bank') . rpos_t('rpos_home_open_remittance'), [], 'a', 'modal-dlg'); ?></p>
 
 <?php elseif ($panel === 'shop_today') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_shop_today'); ?></h2>
@@ -54,7 +55,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <p class="rpos-home-figure"><?php echo rpos_e(Money::format((int) $days[0]['amount'])); ?></p>
     <p class="rpos-home-sub"><?php echo $rpos_count === 0 ? rpos_t('rpos_home_shop_no_sales') : ($rpos_count === 1 ? rpos_t('rpos_home_sales_count_one') : rpos_e(Lang::line('rpos_home_sales_count', (string) $rpos_count))); ?></p>
     <?php endif; ?>
-    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_icon('stats'); ?><?php echo rpos_t('rpos_home_see_report'); ?></a></p>
 
 <?php elseif ($panel === 'sales_week' || $panel === 'my_week') : ?>
     <?php
@@ -104,7 +105,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     </div>
     <?php endif; ?>
     <?php if ($report_url !== null) : ?>
-    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_icon('stats'); ?><?php echo rpos_t('rpos_home_see_report'); ?></a></p>
     <?php endif; ?>
 
 <?php elseif ($panel === 'top_items') : ?>
@@ -132,7 +133,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <?php endforeach; ?>
     </ol>
     <?php endif; ?>
-    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_icon('stats'); ?><?php echo rpos_t('rpos_home_see_report'); ?></a></p>
 
 <?php elseif ($panel === 'notices') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('rpos_home_notices'); ?><?php if ($total > 0) : ?> <span class="rpos-home-count"><?php echo (int) $total; ?></span><?php endif; ?></h2>
@@ -149,7 +150,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <?php endforeach; ?>
     </ul>
     <?php endif; ?>
-    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/notice'), Lang::line('rpos_notice_board_title'), rpos_t('rpos_home_open_board') . ' &rarr;', [], 'a', 'modal-dlg'); ?></p>
+    <p class="rpos-home-more"><?php echo Table_list::dialog_link(rpos_url('home/notice'), Lang::line('rpos_notice_board_title'), rpos_icon('bell') . rpos_t('rpos_home_open_board'), [], 'a', 'modal-dlg'); ?></p>
 
 <?php elseif ($panel === 'low_stock' || $panel === 'expiring') : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t($panel === 'low_stock' ? 'rpos_home_low_stock' : 'rpos_home_expiring'); ?><?php if ($stock['count'] > 0) : ?> <span class="rpos-home-count rpos-home-count-warn"><?php echo (int) $stock['count']; ?></span><?php endif; ?></h2>
@@ -173,7 +174,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
     <?php endif; ?>
     <?php endif; ?>
     <?php if ($panel === 'low_stock') : ?>
-    <p class="rpos-home-more"><?php if (!empty($can_order) && $stock['count'] > 0) : ?><a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>"><?php echo rpos_t('rpos_home_start_order'); ?> &rarr;</a> · <?php endif; ?><a href="<?php echo rpos_e(rpos_url('reports/inventory_low')); ?>"><?php echo rpos_t('rpos_home_see_report'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><?php if (!empty($can_order) && $stock['count'] > 0) : ?><a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>"><?php echo rpos_icon('package-plus'); ?><?php echo rpos_t('rpos_home_start_order'); ?></a><?php endif; ?><a href="<?php echo rpos_e(rpos_url('reports/inventory_low')); ?>"><?php echo rpos_icon('stats'); ?><?php echo rpos_t('rpos_home_see_report'); ?></a></p>
     <?php endif; ?>
 
 <?php elseif ($panel === 'operations') : ?>
@@ -237,7 +238,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         </div>
     </div>
     <?php endif; ?>
-    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_t('rpos_home_operations_open'); ?> &rarr;</a></p>
+    <p class="rpos-home-more"><a href="<?php echo rpos_e($report_url); ?>"><?php echo rpos_icon('layout-grid'); ?><?php echo rpos_t('rpos_home_operations_open'); ?></a></p>
 
 <?php else : ?>
     <h2 class="rpos-home-panel-title"><?php echo rpos_t('radiance_news_heading'); ?></h2>

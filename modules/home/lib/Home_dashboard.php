@@ -179,6 +179,41 @@ final class Home_dashboard
     }
 
     /**
+     * Home's "For you" band (#179; owner, 2026-10-31: "pasikip na ng pasikip ang dashboard"): the promos, the tutorials and
+     * Sinag's setup list go under the dashboard's first band, never above it. The band takes the first row boundary at or
+     * after the row the notices end on that no tile reaches across, so no tile is cut; the tiles under it move down a row.
+     * @param array<string, array{col: int, row: int, w: int, h: int}> $tiles one size's bento (Home_dashboard::bento)
+     * @return array{tiles: array<string, array{col: int, row: int, w: int, h: int}>, row: int} the tiles, the band's row
+     */
+    public static function with_rail(array $tiles, string $after = 'notices'): array
+    {
+        $last = 0;
+        foreach ($tiles as $t) {
+            $last = max($last, $t['row'] + $t['h'] - 1);
+        }
+        $row = isset($tiles[$after]) ? $tiles[$after]['row'] + $tiles[$after]['h'] - 1 : $last;
+        for (; $row < $last; $row++) {
+            $crossed = false;
+            foreach ($tiles as $t) {
+                if ($t['row'] <= $row && $t['row'] + $t['h'] - 1 > $row) {
+                    $crossed = true;
+                    break;
+                }
+            }
+            if (!$crossed) {
+                break;
+            }
+        }
+        foreach ($tiles as $name => $t) {
+            if ($t['row'] > $row) {
+                $tiles[$name]['row']++;
+            }
+        }
+
+        return ['tiles' => $tiles, 'row' => $row + 1];
+    }
+
+    /**
      * @return array{count: int, rows: list<array{item_id: int, name: string, quantity: int, reorder_level: int, location_name: string}>}
      *   quantities in thousandths (DECIMAL(15,3))
      */

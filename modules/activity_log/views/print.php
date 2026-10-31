@@ -13,12 +13,13 @@ $period = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y'), strtotime($filte
 <meta name="viewport" content="width=device-width, initial-scale=1.0"><?php echo $theme; ?>
 <title><?php echo rpos_e($shop->get('company') . ' | ' . \Radiance\Lang::line('rpos_activity_title')); ?></title>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-bir.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-activity.css'); ?>">
 <style>@page { size: A4 landscape; margin: 10mm; }</style>
 </head><body class="rpos-bir-print rpos-bir-print-wide rpos-activity-print">
-<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="<?php echo rpos_e(rpos_url('activity_log') . '?' . http_build_query(array_filter(['start_date' => $filters['start_date'], 'end_date' => $filters['end_date'], 'person' => $filters['person'], 'group' => $filters['group'], 'search' => $filters['search']], static fn ($v): bool => $v !== null && $v !== ''))); ?>"><?php echo rpos_t('rpos_activity_back'); ?></a>
+<div class="rpos-bir-print-bar print_hide"><a class="btn btn-default btn-sm" href="<?php echo rpos_e(rpos_url('activity_log') . '?' . http_build_query(array_filter(['start_date' => $filters['start_date'], 'end_date' => $filters['end_date'], 'person' => $filters['person'], 'group' => $filters['group'], 'search' => $filters['search']], static fn ($v): bool => $v !== null && $v !== ''))); ?>"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_activity_back'); ?></a>
 <button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-bir-print-now" onclick="window.print()"><span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_activity_print'); ?></button></div>
 <main class="rpos-bir-paper">
     <header class="rpos-bir-print-head">

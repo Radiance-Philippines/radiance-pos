@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
-<div id="rpos-register" class="rpos-register rpos-recv tw-clearfix" hx-target="this" hx-swap="innerHTML" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>">
+<div id="rpos-register" data-rpos-now="<?php echo time(); ?>" class="rpos-register rpos-recv tw-clearfix" hx-target="this" hx-swap="innerHTML" data-receivings-url="<?php echo rpos_e(rpos_url('receivings')); ?>">
     <?php echo $register_html; ?>
 </div>
 

@@ -17,5 +17,5 @@
 <div class="rpos-setup-banner" role="region" aria-label="<?php echo rpos_t('rpos_setup_title_check'); ?>">
     <span class="rpos-setup-banner-icon" aria-hidden="true">✓</span>
     <span class="rpos-setup-banner-text"><strong><?php echo rpos_t('rpos_setup_banner_title'); ?></strong> <?php echo rpos_t('rpos_setup_banner_text'); ?></span>
-    <a class="rpos-setup-banner-go" href="<?php echo rpos_e(rpos_url('setup')); ?>"><?php echo rpos_t('rpos_setup_banner_open'); ?></a>
+    <a class="rpos-setup-banner-go" href="<?php echo rpos_e(rpos_url('setup')); ?>"><?php echo rpos_icon('list-checks'); ?><?php echo rpos_t('rpos_setup_banner_open'); ?></a>
 </div>

@@ -62,6 +62,12 @@ class Templates extends Trongate
         // links to all of the person's; none while a new shop's setup shows
         $data['rpos_tutorials'] = $person_id > 0 && empty($data['rpos_bare']) ? \Radiance\Tutorials::on_page($db, $person_id, $data['rpos_current']) : [];
         $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
+        // the page's own name for Sinag's offer, "Watch how to use <page>" (#179; owner, 2026-10-31, of "Want to see how it
+        // is done?": "ang alin???"): the page's title, else its module's name on the menu
+        $data['rpos_page_name'] = trim(html_entity_decode(strip_tags((string) ($data['title'] ?? '')), ENT_QUOTES, 'UTF-8'));
+        if ($data['rpos_page_name'] === '') {
+            $data['rpos_page_name'] = \Radiance\Lang::line('module_' . $data['rpos_current']);
+        }
         // Sinag's update notice (#129, public/js/rpos-update.js): this page's release, where its line's release state is
         // read, and her words in the person's language
         $data['rpos_update'] = self::update_meta();

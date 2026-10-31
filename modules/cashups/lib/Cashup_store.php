@@ -256,6 +256,7 @@ final class Cashup_store
             // the activity log (#97): the shift's closing cash verified
             [$was, $now_is] = \Radiance\Activity::changed($cashup, $row, array_keys($row));
             \Radiance\Activity::log($db, 'cashup.closed', 'cash_up', $cashup_id, 'Shift ' . $shift . ' · ' . \Radiance\Money::format($counted), $was, $now_is, $person_id);
+            $this->short_over_alert($cashup_id, $shift, $counted - (int) $closing['closed_amount_cash'], $person_id, $remark, $now);
             if ($this->shift($cashup_id) !== null) {
                 $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by, gcash_counted = :gcash WHERE cashup_id = :id', ['at' => $now, 'by' => $person_id, 'gcash' => $gcash, 'id' => $cashup_id]);
                 unset($this->shifts[$cashup_id]);
@@ -273,6 +274,31 @@ final class Cashup_store
 
             return ['ok' => true, 'error' => null, 'shift' => $shift];
         });
+    }
+
+    /**
+     * The phone alert of a drawer closed short or over (#175, core/Push): "Lacson closing: short ₱120.00", "Shift 2,
+     * counted by Rose · remark", to the people with Reports, not the one who counted; in the close's own transaction
+     */
+    private function short_over_alert(int $cashup_id, int $shift, int $difference, int $person_id, string $remark, string $now): void
+    {
+        if ($difference === 0) {
+            return;
+        }
+        $to = \Radiance\Push::with_grant($this->db, 'reports', [$person_id]);
+        if ($to === []) {
+            return;
+        }
+        $location = (int) ($this->shift($cashup_id)['location_id'] ?? 0);
+        // a shift from before cash counts had branches (#165): the shop's name
+        $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $location]) ?? '') ?: \Radiance\AppConfig::get('company', '');
+        $who = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $person_id]);
+        $name = trim((string) ($who['first_name'] ?? '') . ' ' . (string) ($who['last_name'] ?? ''));
+        $kind = $difference < 0 ? 'cash_short' : 'cash_over';
+        \Radiance\Push::add($this->db, $to, $kind, static fn (string $l): array => [
+            \Radiance\Lang::in($l, 'rpos_push', $difference < 0 ? 'rpos_push_short_title' : 'rpos_push_over_title', $branch, \Radiance\Money::format(abs($difference))),
+            $remark !== '' ? \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_cash_body_remark', (string) $shift, $name, $remark) : \Radiance\Lang::in($l, 'rpos_push', 'rpos_push_cash_body', (string) $shift, $name),
+        ], 'cashups', $kind . '-' . $cashup_id, $now);
     }
 
     /**

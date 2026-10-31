@@ -30,9 +30,13 @@ php -S 127.0.0.1:8097 dev/router.php     # PHP_CLI_SERVER_WORKERS=2 at most on t
 The English videos are recorded the same way on English shops: `tutorial-en` and `tutorial-en2`, made as above
 with `'en-US'` for the language, so the screens in them are English too.
 
-The cash count clip needs a day with no shift yet (two shifts a day): record it on a second shop made the same
-way (`TUTORIAL_BASE=http://127.0.0.1:8097/tutorial2/`, `TUTORIAL_DB=…/dev/tenants/tutorial2/pos.sqlite`), and
-the supplier order on a shop with no order yet.
+The cash count clips (#176; owner: on the seeded data, so the closing is seen matched against the shift's sales) are
+recorded on a copy of the seeded demo built to 6 AM today (`php tools/seed-demo.php --build <dir> --until
+'<today> 06:00:00' --yes` on ribs02: yesterday's shifts done at both branches, none yet today), the English one with
+the shop and its people set to en-US: `cash-count` as the cashier (`TUTORIAL_USER=ana TUTORIAL_MACHINE_USER=admin`:
+the owner makes the PC a BIR machine first; Benjie takes Shift 2 in the clip), then `cash-check` as the owner
+(`TUTORIAL_USER=admin`) on the same file right after. Put the clean copy back before each take. The supplier order
+needs a shop with no order yet.
 
 ## 2. Record (the laptop: a headless Chrome, no build)
 
@@ -84,6 +88,10 @@ rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/encod
 ssh ribs 'cd /srv/build/tutorials && VOICE=voice bash encode.sh raw out'   # VOICE: lay in Sinag's voice
 rsync -a --include='*.mp4' --include='*.jpg' --exclude='*' ribs:/srv/build/tutorials/out/ public/images/tutorials/
 ```
+
+A clip over about 2 minutes would pass the 3 MB a shop's line allows (tests/TutorialsTest): encode it alone with
+`FPS=12 VIDEO_KBPS=110 AUDIO_KBPS=32` (the cash count of Shift 1 and Shift 2, #176: 208 s in 2.7 MB, the text still
+sharp).
 
 H.264 MP4 (Fedora's ffmpeg-free on ribs02 has OpenH264; x264 where the ffmpeg has it), 1280 × 720, no sound,
 about 1–1.6 MB a clip, and a poster of the title card. The videos live in `public/images/tutorials` because every

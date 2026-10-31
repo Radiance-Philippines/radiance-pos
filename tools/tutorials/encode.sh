@@ -11,10 +11,14 @@ set -euo pipefail
 FFMPEG=${FFMPEG:-ffmpeg}
 FFPROBE=${FFPROBE:-ffprobe}
 # H.264 by x264 where the ffmpeg has it; Fedora's ffmpeg-free (ribs02) has Cisco's OpenH264 instead, by bitrate
+# A long clip (#176: Shift 1 and Shift 2, 3+ minutes) still has to stay under 3 MB for a shop's line
+# (tests/TutorialsTest): FPS (25), VIDEO_KBPS (650, OpenH264's bitrate) and AUDIO_KBPS (64) can be lowered for it.
+FPS=${FPS:-25}
+AUDIO_KBPS=${AUDIO_KBPS:-64}
 if "$FFMPEG" -hide_banner -encoders 2>/dev/null | grep -q ' libx264 '; then
-	codec=(-c:v libx264 -preset slow -crf 28 -profile:v main)
+	codec=(-c:v libx264 -preset slow -crf "${CRF:-28}" -profile:v main)
 else
-	codec=(-c:v libopenh264 -b:v 650k -maxrate 1200k -profile:v main -rc_mode bitrate)
+	codec=(-c:v libopenh264 -b:v "${VIDEO_KBPS:-650}k" -maxrate 1200k -profile:v main -rc_mode bitrate)
 fi
 raw=${1:?raw dir}
 out=${2:?out dir}
@@ -65,11 +69,11 @@ PY
 		fi
 		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" "${audio_in[@]}" \
 			-filter_complex "${filters}${mix}amix=inputs=$n:normalize=0:dropout_transition=0,apad=whole_dur=${dur},loudnorm=I=-16:TP=-1.5:LRA=11[voice]" \
-			-map 0:v -map "[voice]" -t "$dur" "${codec[@]}" -pix_fmt yuv420p -c:a aac -b:a 64k -ac 1 -ar 24000 \
-			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
+			-map 0:v -map "[voice]" -t "$dur" "${codec[@]}" -pix_fmt yuv420p -c:a aac -b:a "${AUDIO_KBPS}k" -ac 1 -ar 24000 \
+			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=${FPS}" "$out/$name.mp4"
 	else
 		nice -n 10 "$FFMPEG" -v error -y "${cut[@]}" -i "$webm" -an "${codec[@]}" -pix_fmt yuv420p \
-			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=25" "$out/$name.mp4"
+			-movflags +faststart -vf "scale=1280:720:flags=lanczos,fps=${FPS}" "$out/$name.mp4"
 	fi
 	nice -n 10 "$FFMPEG" -v error -y -ss 1.2 -i "$out/$name.mp4" -frames:v 1 -q:v 4 -vf "scale=960:-2" "$out/$name.jpg"
 	nice -n 10 "$FFMPEG" -v error -y -i "$out/$name.mp4" -vf "fps=1/2,scale=480:-1,tile=5x6" -frames:v 1 "$out/$name.sheet.png"

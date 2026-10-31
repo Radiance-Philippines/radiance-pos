@@ -19,5 +19,5 @@ if ($mark === null) {
     <?php if ($mark['reason'] !== null) : ?>
         <div><?php echo rpos_e($mark['reason']); ?></div>
     <?php endif; ?>
-    <div class="print_hide"><a href="<?php echo rpos_e($mark['slip']); ?>"><?php echo rpos_t('rpos_void_slip_print'); ?></a></div>
+    <div class="print_hide"><a href="<?php echo rpos_e($mark['slip']); ?>"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_void_slip_print'); ?></a></div>
 </div>

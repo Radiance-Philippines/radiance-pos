@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 
-<div id="rpos-register" class="rpos-register tw-clearfix" hx-target="this" hx-swap="innerHTML" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
+<div id="rpos-register" data-rpos-now="<?php echo time(); ?>" class="rpos-register tw-clearfix" hx-target="this" hx-swap="innerHTML" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <?php echo $register_html; ?>
 </div>
 

@@ -51,10 +51,10 @@ final class News
         $posts = is_file($file) ? self::parse((string) @file_get_contents($file)) : [];
         if ($posts === []) {
             $posts = [[
-                'title' => 'Our hosted OSPOS retires after December 31, 2026',
-                'summary' => 'Radiance Innovation Centers in the Philippines is retiring the Open Source Point of Sale we host for our clients. It runs as usual until December 31, 2026, and starting January 2027 every client moves to Radiance Store.',
-                'date' => 'October 20, 2026',
-                'url' => 'https://radianceph.com/news/ospos-retires-december-2026/',
+                'title' => 'News from Radiance',
+                'summary' => 'What is new in Radiance POS V3, tips for the shop, and notices from Radiance Innovation Centers in the Philippines.',
+                'date' => 'October 31, 2026',
+                'url' => 'https://radianceph.com/news/',
             ]];
         }
 
@@ -109,6 +109,11 @@ final class News
         $posts = [];
         foreach ($data['posts'] as $post) {
             if (!is_array($post) || empty($post['title']) || !is_string($post['url'] ?? null) || strpos($post['url'], 'https://radianceph.com/') !== 0) {
+                continue;
+            }
+            // Radiance POS V3 is its own product (#184; owner, 2026-10-31: "its a totally different product"): the
+            // posts about the old OSPOS (its retirement) are for its shops, not shown here
+            if (preg_match('/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i', (string) $post['title'] . ' ' . (string) ($post['summary'] ?? '') . ' ' . $post['url']) === 1) {
                 continue;
             }
             $date = isset($post['date']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $post['date']) ? date('F j, Y', strtotime($post['date'])) : '';

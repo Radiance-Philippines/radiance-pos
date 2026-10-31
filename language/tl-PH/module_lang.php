@@ -8,7 +8,7 @@ $lang["module_both"] = "Pareho";
 $lang["module_cashups"] = "Cash count";
 $lang["module_cashups_desc"] = "Magdagdag, mag-update, magbura, at maghanap ng cash count.";
 $lang["module_config"] = "Mga setting";
-$lang["module_config_desc"] = "Baguhin ang mga setting ng OSPOS.";
+$lang["module_config_desc"] = "Baguhin ang mga setting ng tindahan.";
 $lang["module_customers"] = "Mga customer";
 $lang["module_customers_desc"] = "Magdagdag, mag-update, magbura, at maghanap ng customer.";
 $lang["module_employees"] = "Mga tauhan";
@@ -28,7 +28,7 @@ $lang["module_items_desc"] = "Magdagdag, mag-update, magbura, at maghanap ng ite
 $lang["module_messages"] = "Mga mensahe";
 $lang["module_messages_desc"] = "Magpadala ng mensahe sa mga customer, supplier at tauhan.";
 $lang["module_migrate"] = "I-migrate";
-$lang["module_migrate_desc"] = "I-update ang database ng OSPOS.";
+$lang["module_migrate_desc"] = "I-update ang data ng shop.";
 
 // CUSTOM CODE 10.25.2024
 $lang["module_notices"] = "Mga anunsyo";

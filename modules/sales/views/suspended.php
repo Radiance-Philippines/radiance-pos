@@ -46,7 +46,7 @@
             <td>
                 <button type="button" class="tw-btn tw-btn-primary tw-btn-xs tw-float-right" data-dialog-close-after
                         hx-post="<?php echo rpos_url('sales/unsuspend'); ?>" hx-vals='<?php echo rpos_e(json_encode(['suspended_sale_id' => (string) $sale['sale_id']])); ?>'
-                        hx-target="#rpos-register" hx-swap="innerHTML"><?php echo rpos_t('sales_unsuspend'); ?></button>
+                        hx-target="#rpos-register" hx-swap="innerHTML"><?php echo rpos_icon('play'); ?><?php echo rpos_t('sales_unsuspend'); ?></button>
             </td>
         </tr>
         <?php endforeach; ?>

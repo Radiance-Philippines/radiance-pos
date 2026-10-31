@@ -537,11 +537,12 @@ final class Report_operations_page
             . '<meta name="viewport" content="width=device-width, initial-scale=1.0">'
             . '<title>' . rpos_e($company . ' | ' . $this->title()) . '</title>'
             . '<link rel="stylesheet" href="' . rpos_asset('css/radiance-base.css') . '">'
+            . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-icons.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/tailwind.css') . '">'
             . '<link rel="stylesheet" href="' . rpos_asset('css/rpos-reports.css') . '">'
             . '<style>@page { size: A4 landscape; margin: 10mm; }</style>'
             . '</head><body class="rpos-report-print rpos-ops-print" data-rpos-ops-print="' . rpos_e($values['measure']) . '"><div class="wrapper"><div class="tw-container rpos-report-page">' . $body
-            . '<p class="print_hide rpos-report-print-actions"><button type="button" class="tw-btn tw-btn-info tw-btn-sm" onclick="window.print()">' . rpos_t('common_print') . '</button></p>'
+            . '<p class="print_hide rpos-report-print-actions"><button type="button" class="tw-btn tw-btn-info tw-btn-sm" onclick="window.print()">' . rpos_icon('print') . rpos_t('common_print') . '</button></p>'
             . '</div></div><script>window.addEventListener(\'load\', function () { window.print(); });</script></body></html>';
     }
 

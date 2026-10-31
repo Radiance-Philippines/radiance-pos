@@ -64,7 +64,7 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
                 <label for="rpos-nte-ground"><span><?php echo rpos_t('rpos_nte_ground'); ?></span></label>
                 <p class="rpos-nte-help"><?php echo rpos_t('rpos_nte_ground_help'); ?></p>
                 <p class="rpos-nte-chips">
-                    <?php foreach (['rules', 'a', 'b', 'c'] as $rpos_g) : ?><button type="button" class="rpos-nte-chip" data-rpos-nte-ground="<?php echo rpos_t('rpos_nte_ground_' . $rpos_g); ?>"><?php echo rpos_t('rpos_nte_ground_' . $rpos_g); ?></button><?php endforeach; ?>
+                    <?php foreach (['rules', 'a', 'b', 'c'] as $rpos_g) : ?><button type="button" class="rpos-nte-chip" data-rpos-nte-ground="<?php echo rpos_t('rpos_nte_ground_' . $rpos_g); ?>"><?php echo rpos_icon('plus'); ?><?php echo rpos_t('rpos_nte_ground_' . $rpos_g); ?></button><?php endforeach; ?>
                 </p>
                 <textarea id="rpos-nte-ground" name="ground" rows="3" maxlength="1000" class="tw-input"><?php echo rpos_e($in['ground']); ?></textarea>
                 <?php echo $rpos_err('ground'); ?>
@@ -92,8 +92,8 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
         </section>
 
         <p class="rpos-nte-actions">
-            <button type="submit" name="as" value="print" class="tw-btn tw-btn-primary" data-rpos-nte-print><?php echo rpos_t('rpos_nte_print'); ?></button>
-            <button type="submit" name="as" value="word" class="tw-btn tw-btn-default" data-rpos-nte-word><?php echo rpos_t('rpos_nte_word'); ?></button>
+            <button type="submit" name="as" value="print" class="tw-btn tw-btn-primary" data-rpos-nte-print><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_nte_print'); ?></button>
+            <button type="submit" name="as" value="word" class="tw-btn tw-btn-default" data-rpos-nte-word><?php echo rpos_icon('file-text'); ?><?php echo rpos_t('rpos_nte_word'); ?></button>
         </p>
     </form>
 </div>

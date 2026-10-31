@@ -40,13 +40,13 @@ $rpos_time = static fn (string $at): string => date('g:i A', strtotime($at) ?: t
             <div class="rpos-cert-foot">
                 <?php if ($s['certified'] !== null) : ?>
                     <span class="rpos-cert-earned"><?php echo rpos_t('rpos_cert_earned', $rpos_date($s['certified']['earned_at'])); ?></span>
-                    <a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/certificate/' . (int) $person_id . '/' . $rpos_role)); ?>" target="_blank" rel="noopener"><?php echo rpos_t('rpos_cert_print'); ?></a>
+                    <a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/certificate/' . (int) $person_id . '/' . $rpos_role)); ?>" target="_blank" rel="noopener"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_cert_print'); ?></a>
                 <?php elseif ($s['open_attempt'] !== null) : ?>
-                    <a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/exam/' . $rpos_role)); ?>"><?php echo rpos_t('rpos_cert_continue'); ?></a>
+                    <a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/exam/' . $rpos_role)); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_cert_continue'); ?></a>
                 <?php elseif ($s['next_try'] !== null) : ?>
                     <span class="rpos-cert-wait"><?php echo rpos_t('rpos_cert_try_at', $rpos_time($s['next_try'])); ?></span>
                 <?php elseif ($s['can_take'] && !$viewing) : ?>
-                    <a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/exam/' . $rpos_role)); ?>"><?php echo rpos_t('rpos_cert_take'); ?></a>
+                    <a class="tw-btn tw-btn-primary tw-btn-sm" href="<?php echo rpos_e(rpos_url('certification/exam/' . $rpos_role)); ?>"><?php echo rpos_icon('play'); ?><?php echo rpos_t('rpos_cert_take'); ?></a>
                 <?php else : ?>
                     <span class="rpos-cert-wait"><?php echo rpos_t('rpos_cert_watch_all', (string) $s['total']); ?></span>
                 <?php endif; ?>

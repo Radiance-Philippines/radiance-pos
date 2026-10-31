@@ -45,7 +45,7 @@ $button = 'tw-btn tw-btn-sm';
         <div class="tw-alert tw-alert-<?php echo rpos_e($flash[0]); ?> rpos-orders-flash print_hide" role="status"><?php echo rpos_e($flash[1]); ?>
             <?php if ($can_receive && $flash[0] === 'success') : /* the next step (#159): when it comes, receive it */ ?>
             <button type="button" class="tw-btn tw-btn-success tw-btn-sm rpos-orders-flash-next" hx-post="<?php echo rpos_url('receivings/from_order/' . (int) $o['order_id']); ?>" hx-swap="none" hx-disabled-elt="this"
-                    <?php echo $replaces ? 'hx-confirm="' . rpos_t('rpos_orders_confirm_replace') . '"' : ''; ?>><?php echo rpos_t('rpos_orders_next_receive'); ?></button>
+                    <?php echo $replaces ? 'hx-confirm="' . rpos_t('rpos_orders_confirm_replace') . '"' : ''; ?>><?php echo rpos_icon('package-check'); ?><?php echo rpos_t('rpos_orders_next_receive'); ?></button>
             <?php endif; ?>
         </div>
     <?php endif; ?>

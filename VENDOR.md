@@ -48,8 +48,9 @@
 ## Radiance OSPOS (RadOSPOS) — public/css, public/images, language/
 - From Radiance-Philippines/RadOSPOS `release` (d5ae905 and later): the built Radiance CSS (`radiance-base.css`,
   `tailwind.css` (its dark mode turned from slate to Tailwind's stone grays on 2026-10-24, owner: "i want stone better than
-  slate"), `widgets.css`, `ospos.css`, `login.min.css`), Sinag, and OSPOS's language files (`language/en-US`, `tl-PH`;
-  Open Source Point of Sale, MIT). Same look and same wording as the shops know. Step 4 rebuilds the CSS with
+  slate"), `widgets.css`, `login.min.css`), Sinag. Since #184 (owner, 2026-10-31: no OSPOS branding, "its a totally
+  different product") nothing of OSPOS is shipped: its English language lines were rewritten in Radiance's own words
+  and its stylesheet `ospos.css` replaced by our own `rpos-layout.css` (its licence kept in docs/credits/). Step 4 rebuilds the CSS with
   Tailwind 4 from radiance-pos's own views and checks it screenshot by screenshot.
 
 ## Lucide — core/ModuleIcons.php
@@ -60,6 +61,9 @@
   `dist/esm/icons`, checked equal element by element; drawn inline in each module's squircle tile
   (public/css/rpos-module-icons.css; #115, owner 2026-10-25: "palitan na ang mga icon. squircle. react icons."). The
   glyphicons in radiance-base.css are Lucide icons too. No CDN, no React. Licence text: `public/license/lucide.license`.
+  Since #179 also `list-checks` (the setup list's tile), and `public/css/rpos-icons.css`: 120 more line icons as glyphicon
+  classes for the buttons' leading icons (`rpos_icon()`), made by `tools/glyphs.mjs` from lucide-react 1.59.0's own
+  `dist/esm/icons/*.mjs` (the package unpacked on ribs02 at /srv/build/lucide-1.59/x/package), never fetched at run time.
 
 ## NameCase — modules/people/lib/People_namecase.php
 - tamtamchik/namecase **1.0.6** (MIT), the name-casing RadOSPOS uses for people's names (`libraries/NameCase` there),

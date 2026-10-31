@@ -19,12 +19,13 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php if (!empty($rpos_update)) : ?><meta name="rpos-update" content="<?php echo rpos_e(json_encode($rpos_update, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (RadOSPOS partial/header.php, C-059), never the page's name ?>
-    <title><?php echo rpos_e($rpos_company . ' | ' . (\Radiance\AppConfig::get('application_name') ?: 'Radiance POS') . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
+    <title><?php echo rpos_e($rpos_company . ' | ' . rpos_product() . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
-    <link rel="stylesheet" href="<?php echo rpos_asset('css/ospos.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-layout.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/daterangepicker.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/widgets.css'); ?>">
@@ -41,6 +42,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-dark.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-topbar.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
@@ -226,7 +228,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
 
         <?php $rpos_mode = \Radiance\ShopMode::current(); require __DIR__ . '/balance_bar.php'; /* an unpaid balance (core/ShopMode) */ ?>
         <?php if (!empty($rpos_check_banner)) { require dirname(__DIR__, 2) . '/setup/views/banner.php'; } /* the setup check (#95) */ ?>
-        <?php if (!empty($rpos_tutorials)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103) */ ?>
+        <?php if (!empty($rpos_tutorials) && empty($rpos_tutorials_here)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103); Home shows its own in its "For you" band (#179) */ ?>
         <?php if (!empty($rpos_linked)) : ?>
             <div class="tw-alert tw-alert-info tw-text-center radiance-linked-notice">
                 <?php echo rpos_t('rpos_radiance_linked_notice'); ?>

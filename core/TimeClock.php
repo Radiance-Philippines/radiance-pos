@@ -1,0 +1,326 @@
+<?php
+namespace Radiance;
+
+/**
+ * The time clock that can't be cheated (#173; owner, 2026-10-31: "hindi ako maduduya ng mga empleyado"; dialog: the QR
+ * on the shop PC, the phone locked to one person, GPS at the shop; docs/android/DESIGN.md section 6; migration 0028).
+ * A punch is true when all of these hold:
+ *   1. the QR on the branch's time-clock PC, which changes every WINDOW seconds: HMAC of the shop, the branch and the
+ *      window, with a key derived from the shop's ENCRYPTION_KEY (as Bir_device's); the PC asks the server for each
+ *      one, so its own clock doesn't matter, and a photo of it is good for at most two windows;
+ *   2. the phone linked to that person, whose key proved it lives in the phone's hardware (core/Phones "attested"),
+ *      signing the request (modules/api);
+ *   3. the phone at the branch's spot: within its radius, plus the fix's accuracy (at most MAX_ACCURACY), the fix
+ *      fresh (MAX_FIX_AGE) and not a mock location;
+ *   4. the time is the server's.
+ * The PC is the one the owner set (a signed cookie, its token kept hashed), so the QR can't be opened at home. Punches
+ * and fixes are chained (each holds the previous one's hash) and never changed or deleted (triggers); a refusal is
+ * kept with its reason. Unit-tested: tests/TimeClockTest.php.
+ */
+final class TimeClock
+{
+    public const WINDOW = 30;
+    public const RADIUS = 100;
+    public const MAX_ACCURACY = 100;
+    public const MAX_FIX_AGE = 60;
+    private const LABEL = 'radiance-pos time clock';
+    private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
+
+    /** The QR key from the shop's ENCRYPTION_KEY ('' when the shop has none: no time clock then) */
+    public static function key(?string $encryption_key = null): string
+    {
+        if ($encryption_key === null) {
+            require_once dirname(__DIR__) . '/modules/config/lib/Crypt.php';
+            $encryption_key = \RposConfig\Crypt::key();
+        }
+
+        return $encryption_key === '' ? '' : hash_hkdf('sha256', $encryption_key, 32, self::LABEL);
+    }
+
+    public static function window(int $now): int
+    {
+        return intdiv($now, self::WINDOW);
+    }
+
+    /** What the branch's QR holds in a window: "rposclock:1:<shop>:<branch>:<window>:<mac>" */
+    public static function qr(string $slug, int $location_id, int $window, string $key): string
+    {
+        return 'rposclock:1:' . $slug . ':' . $location_id . ':' . $window . ':' . self::mac($slug, $location_id, $window, $key);
+    }
+
+    private static function mac(string $slug, int $location_id, int $window, string $key): string
+    {
+        return rtrim(strtr(base64_encode(substr(hash_hmac('sha256', $slug . '|' . $location_id . '|' . $window, $key, true), 0, 16)), '+/', '-_'), '=');
+    }
+
+    /**
+     * A scanned QR: the branch, if it is this shop's and of this window or the one before
+     * @return array{ok: bool, error?: string, location_id?: int, window?: int}
+     */
+    public static function check_qr(string $text, string $slug, int $now, string $key): array
+    {
+        if ($key === '' || preg_match('/^rposclock:1:([a-z0-9_-]+):(\d{1,9}):(\d{1,12}):([A-Za-z0-9_-]{22})$/D', $text, $m) !== 1 || $m[1] !== $slug) {
+            return ['ok' => false, 'error' => 'qr'];
+        }
+        $location_id = (int) $m[2];
+        $window = (int) $m[3];
+        $current = self::window($now);
+        if (!hash_equals(self::mac($slug, $location_id, $window, $key), $m[4])) {
+            return ['ok' => false, 'error' => 'qr'];
+        }
+        if ($window !== $current && $window !== $current - 1) {
+            return ['ok' => false, 'error' => 'qr_expired'];
+        }
+
+        return ['ok' => true, 'location_id' => $location_id, 'window' => $window];
+    }
+
+    // ---- the PC that shows a branch's QR ----
+
+    /** @return string the cookie's value for the PC set as the branch's time clock: "<device_id>.<token>" */
+    public static function set_device(object $db, int $location_id, string $name, int $by, string $at): string
+    {
+        $token = bin2hex(random_bytes(24));
+        $db->transaction(static function (object $db) use ($location_id, $name, $by, $at, $token, &$id): void {
+            $db->exec('UPDATE {rpos_clock_devices} SET revoked_at = :at WHERE location_id = :l AND revoked_at IS NULL', ['at' => $at, 'l' => $location_id]);
+            $db->exec('INSERT INTO {rpos_clock_devices} (location_id, token_hash, name, set_by, set_at) VALUES (:l, :h, :n, :by, :at)', ['l' => $location_id, 'h' => hash('sha256', $token), 'n' => mb_substr($name, 0, 80), 'by' => $by, 'at' => $at]);
+            $id = (int) $db->value('SELECT MAX(device_id) FROM {rpos_clock_devices} WHERE location_id = :l', ['l' => $location_id]);
+        });
+
+        return $id . '.' . $token;
+    }
+
+    /**
+     * The PC a cookie names, if it is still the branch's time clock
+     * @return array{device_id: int, location_id: int, name: string}|null
+     */
+    public static function device(object $db, string $cookie): ?array
+    {
+        if (preg_match('/^(\d{1,9})\.([0-9a-f]{48})$/D', $cookie, $m) !== 1) {
+            return null;
+        }
+        $row = $db->row('SELECT device_id, location_id, name, token_hash FROM {rpos_clock_devices} WHERE device_id = :id AND revoked_at IS NULL', ['id' => (int) $m[1]]);
+        if ($row === null || !hash_equals((string) $row['token_hash'], hash('sha256', $m[2]))) {
+            return null;
+        }
+
+        return ['device_id' => (int) $row['device_id'], 'location_id' => (int) $row['location_id'], 'name' => (string) $row['name']];
+    }
+
+    public static function end_device(object $db, int $location_id, string $at): void
+    {
+        $db->exec('UPDATE {rpos_clock_devices} SET revoked_at = :at WHERE location_id = :l AND revoked_at IS NULL', ['at' => $at, 'l' => $location_id]);
+    }
+
+    // ---- the branch's spot ----
+
+    /** @return array{lat: float, lng: float, radius: int}|null */
+    public static function spot(object $db, int $location_id): ?array
+    {
+        $row = $db->row('SELECT lat, lng, radius FROM {rpos_clock_spots} WHERE location_id = :l', ['l' => $location_id]);
+
+        return $row === null ? null : ['lat' => (float) $row['lat'], 'lng' => (float) $row['lng'], 'radius' => (int) $row['radius']];
+    }
+
+    public static function set_spot(object $db, int $location_id, float $lat, float $lng, int $radius, int $by, string $at): void
+    {
+        $db->exec('INSERT INTO {rpos_clock_spots} (location_id, lat, lng, radius, set_by, set_at) VALUES (:l, :lat, :lng, :r, :by, :at)'
+            . ' ON CONFLICT (location_id) DO UPDATE SET lat = excluded.lat, lng = excluded.lng, radius = excluded.radius, set_by = excluded.set_by, set_at = excluded.set_at',
+            ['l' => $location_id, 'lat' => $lat, 'lng' => $lng, 'r' => max(30, min(1000, $radius)), 'by' => $by, 'at' => $at]);
+    }
+
+    /** Metres between two points (haversine) */
+    public static function distance(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $r = 6371000.0;
+        $dlat = deg2rad($lat2 - $lat1);
+        $dlng = deg2rad($lng2 - $lng1);
+        $a = sin($dlat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dlng / 2) ** 2;
+
+        return 2 * $r * asin(min(1.0, sqrt($a)));
+    }
+
+    // ---- a punch ----
+
+    /**
+     * A time in or out from a person's phone (modules/api punch). Refusals are kept (rpos_punch_refusals) with the reason.
+     * @param array<string, mixed> $phone the phone's row (core/Phones::verify)
+     * @param array<string, mixed> $body qr, kind (in|out), lat, lng, accuracy (m), age (s since the fix), mock
+     * @return array{ok: bool, error?: string, punch_id?: int, kind?: string, at?: string, location_id?: int, distance?: int}
+     */
+    public static function punch(object $db, string $slug, array $phone, array $body, int $now, string $key): array
+    {
+        $person_id = (int) $phone['person_id'];
+        $refuse = static function (string $error, int $location_id = 0, ?int $distance = null, ?float $accuracy = null) use ($db, $person_id, $phone, $now): array {
+            $db->exec('INSERT INTO {rpos_punch_refusals} (person_id, phone_id, location_id, at, reason, distance, accuracy) VALUES (:p, :ph, :l, :at, :r, :d, :a)',
+                ['p' => $person_id, 'ph' => (int) $phone['phone_id'], 'l' => $location_id, 'at' => date('Y-m-d H:i:s', $now), 'r' => $error, 'd' => $distance, 'a' => $accuracy]);
+
+            return ['ok' => false, 'error' => $error, 'location_id' => $location_id] + ($distance !== null ? ['distance' => $distance] : []);
+        };
+        if (!in_array($phone['attested'] ?? '', ['tee', 'strongbox'], true)) {
+            return $refuse('not_proven');
+        }
+        $qr = self::check_qr(is_string($body['qr'] ?? null) ? $body['qr'] : '', $slug, $now, $key);
+        if (!$qr['ok']) {
+            return $refuse($qr['error']);
+        }
+        $location_id = $qr['location_id'];
+        if ((int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) === 0) {
+            return $refuse('qr', $location_id);
+        }
+        if (!empty($body['mock'])) {
+            return $refuse('mock', $location_id);
+        }
+        $lat = is_numeric($body['lat'] ?? null) ? (float) $body['lat'] : null;
+        $lng = is_numeric($body['lng'] ?? null) ? (float) $body['lng'] : null;
+        $accuracy = is_numeric($body['accuracy'] ?? null) ? (float) $body['accuracy'] : null;
+        $age = is_numeric($body['age'] ?? null) ? (float) $body['age'] : null;
+        if ($lat === null || $lng === null || $accuracy === null || $age === null || abs($lat) > 90 || abs($lng) > 180) {
+            return $refuse('no_location', $location_id);
+        }
+        if ($age > self::MAX_FIX_AGE || $age < -5) {
+            return $refuse('stale_location', $location_id, null, $accuracy);
+        }
+        if ($accuracy > self::MAX_ACCURACY) {
+            return $refuse('weak_location', $location_id, null, $accuracy);
+        }
+        $spot = self::spot($db, $location_id);
+        if ($spot === null) {
+            return $refuse('no_spot', $location_id);
+        }
+        $distance = (int) round(self::distance($lat, $lng, $spot['lat'], $spot['lng']));
+        if ($distance > $spot['radius'] + $accuracy) {
+            return $refuse('far', $location_id, $distance, $accuracy);
+        }
+        $kind = in_array($body['kind'] ?? null, ['in', 'out'], true) ? (string) $body['kind'] : self::next_kind($db, $person_id, $now);
+        $at = date('Y-m-d H:i:s', $now);
+        $punch_id = 0;
+        $db->transaction(static function (object $db) use ($person_id, $location_id, $kind, $at, $phone, $lat, $lng, $accuracy, $distance, $qr, &$punch_id): void {
+            $prev = (string) ($db->value('SELECT hash FROM {rpos_punches} ORDER BY punch_id DESC LIMIT 1') ?? self::GENESIS);
+            $fields = [$person_id, $location_id, $kind, $at, (int) $phone['phone_id'], self::coord($lat), self::coord($lng), (string) round($accuracy, 1), $distance, $qr['window']];
+            $db->exec('INSERT INTO {rpos_punches} (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, "window", prev_hash, hash)'
+                . ' VALUES (:p, :l, :k, :at, :ph, :lat, :lng, :acc, :d, :w, :prev, :hash)', [
+                    'p' => $person_id, 'l' => $location_id, 'k' => $kind, 'at' => $at, 'ph' => (int) $phone['phone_id'], 'lat' => (float) self::coord($lat), 'lng' => (float) self::coord($lng),
+                    'acc' => round($accuracy, 1), 'd' => $distance, 'w' => $qr['window'], 'prev' => $prev, 'hash' => self::hash($prev, $fields),
+                ]);
+            $punch_id = (int) $db->value('SELECT MAX(punch_id) FROM {rpos_punches}');
+        });
+
+        return ['ok' => true, 'punch_id' => $punch_id, 'kind' => $kind, 'at' => $at, 'location_id' => $location_id, 'distance' => $distance];
+    }
+
+    /** The punch the person makes next: out after an in today, else in */
+    public static function next_kind(object $db, int $person_id, int $now): string
+    {
+        $last = $db->value('SELECT kind FROM {rpos_punches} WHERE person_id = :p AND at >= :day ORDER BY punch_id DESC LIMIT 1', ['p' => $person_id, 'day' => date('Y-m-d 00:00:00', $now)]);
+
+        return $last === 'in' ? 'out' : 'in';
+    }
+
+    /** A fix by the owner or an admin: a punch that doesn't count (void), or a missed one (in/out at a time) */
+    public static function fix(object $db, ?int $punch_id, int $person_id, int $location_id, string $kind, string $at, string $reason, int $by, string $made_at): ?int
+    {
+        if (!in_array($kind, ['in', 'out', 'void'], true) || trim($reason) === '' || ($kind === 'void') !== ($punch_id !== null)) {
+            return null;
+        }
+        $id = null;
+        $db->transaction(static function (object $db) use ($punch_id, $person_id, $location_id, $kind, $at, $reason, $by, $made_at, &$id): void {
+            $prev = (string) ($db->value('SELECT hash FROM {rpos_punch_fixes} ORDER BY fix_id DESC LIMIT 1') ?? self::GENESIS);
+            $reason = mb_substr(trim($reason), 0, 300);
+            $fields = [$punch_id ?? '', $person_id, $location_id, $kind, $at, $reason, $by, $made_at];
+            $db->exec('INSERT INTO {rpos_punch_fixes} (punch_id, person_id, location_id, kind, at, reason, made_by, made_at, prev_hash, hash) VALUES (:pid, :p, :l, :k, :at, :r, :by, :made, :prev, :hash)', [
+                'pid' => $punch_id, 'p' => $person_id, 'l' => $location_id, 'k' => $kind, 'at' => $at, 'r' => $reason, 'by' => $by, 'made' => $made_at, 'prev' => $prev, 'hash' => self::hash($prev, $fields),
+            ]);
+            $id = (int) $db->value('SELECT MAX(fix_id) FROM {rpos_punch_fixes}');
+        });
+
+        return $id;
+    }
+
+    /**
+     * The chains checked from the first row: null when whole, else where it breaks
+     * @return array{table: string, id: int}|null
+     */
+    public static function broken(object $db): ?array
+    {
+        $prev = self::GENESIS;
+        foreach ($db->select('SELECT * FROM {rpos_punches} ORDER BY punch_id') as $r) {
+            $fields = [(int) $r['person_id'], (int) $r['location_id'], (string) $r['kind'], (string) $r['at'], (int) $r['phone_id'], self::coord((float) $r['lat']), self::coord((float) $r['lng']), (string) round((float) $r['accuracy'], 1), (int) $r['distance'], (int) $r['window']];
+            if ($r['prev_hash'] !== $prev || $r['hash'] !== self::hash($prev, $fields)) {
+                return ['table' => 'punches', 'id' => (int) $r['punch_id']];
+            }
+            $prev = (string) $r['hash'];
+        }
+        $prev = self::GENESIS;
+        foreach ($db->select('SELECT * FROM {rpos_punch_fixes} ORDER BY fix_id') as $r) {
+            $fields = [$r['punch_id'] === null ? '' : (int) $r['punch_id'], (int) $r['person_id'], (int) $r['location_id'], (string) $r['kind'], (string) $r['at'], (string) $r['reason'], (int) $r['made_by'], (string) $r['made_at']];
+            if ($r['prev_hash'] !== $prev || $r['hash'] !== self::hash($prev, $fields)) {
+                return ['table' => 'fixes', 'id' => (int) $r['fix_id']];
+            }
+            $prev = (string) $r['hash'];
+        }
+
+        return null;
+    }
+
+    /**
+     * The timesheet: person_id => day (Y-m-d) => [the day's punches as they count (fixes applied, in time order),
+     * minutes worked (in → out pairs), whether an in is still open]
+     * @return array<int, array<string, array{punches: list<array<string, mixed>>, minutes: int, open: bool}>>
+     */
+    public static function timesheet(object $db, string $from, string $to, ?int $location_id = null): array
+    {
+        $where = ' WHERE at >= :from AND at < :to' . ($location_id !== null ? ' AND location_id = :l' : '');
+        $args = ['from' => $from . ' 00:00:00', 'to' => date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00'] + ($location_id !== null ? ['l' => $location_id] : []);
+        $voided = [];
+        $rows = [];
+        // a punch that doesn't count, whenever it was fixed; a missed punch added, in the range
+        foreach ($db->select("SELECT punch_id, reason FROM {rpos_punch_fixes} WHERE kind = 'void'") as $f) {
+            $voided[(int) $f['punch_id']] = (string) $f['reason'];
+        }
+        foreach ($db->select("SELECT fix_id, person_id, kind, at, reason FROM {rpos_punch_fixes}" . $where . " AND kind <> 'void'", $args) as $f) {
+            $rows[] = ['person_id' => (int) $f['person_id'], 'kind' => (string) $f['kind'], 'at' => (string) $f['at'], 'fix' => (string) $f['reason'], 'fix_id' => (int) $f['fix_id']];
+        }
+        foreach ($db->select('SELECT punch_id, person_id, location_id, kind, at, distance FROM {rpos_punches}' . $where, $args) as $p) {
+            $rows[] = ['person_id' => (int) $p['person_id'], 'kind' => (string) $p['kind'], 'at' => (string) $p['at'], 'punch_id' => (int) $p['punch_id'], 'distance' => (int) $p['distance'],
+                'void' => $voided[(int) $p['punch_id']] ?? null];
+        }
+        usort($rows, static fn (array $a, array $b): int => [$a['person_id'], $a['at']] <=> [$b['person_id'], $b['at']]);
+        $out = [];
+        foreach ($rows as $r) {
+            $out[$r['person_id']][substr($r['at'], 0, 10)]['punches'][] = $r;
+        }
+        foreach ($out as $person => $days) {
+            foreach ($days as $day => $d) {
+                $minutes = 0;
+                $in = null;
+                foreach ($d['punches'] as $r) {
+                    if (($r['void'] ?? null) !== null) {
+                        continue;
+                    }
+                    if ($r['kind'] === 'in') {
+                        $in ??= strtotime($r['at']);
+                    } elseif ($in !== null) {
+                        $minutes += intdiv(strtotime($r['at']) - $in, 60);
+                        $in = null;
+                    }
+                }
+                $out[$person][$day]['minutes'] = $minutes;
+                $out[$person][$day]['open'] = $in !== null;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function coord(float $v): string
+    {
+        return number_format($v, 6, '.', '');
+    }
+
+    /** @param list<int|string> $fields */
+    private static function hash(string $prev, array $fields): string
+    {
+        return hash('sha256', $prev . '|' . implode('|', array_map('strval', $fields)));
+    }
+}

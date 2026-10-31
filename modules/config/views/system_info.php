@@ -89,5 +89,5 @@ $rpos_section = 'style="font-weight: 700; margin: 0 0 6px"';
     </div>
 </div>
 <div align="center" class="rpos-sysinfo-actions">
-    <a href="#issuetemplate" role="button" data-rpos-copy="#issuetemplate"><?php echo rpos_t('rpos_sysinfo_copy'); ?></a> | <a href="https://github.com/opensourcepos/opensourcepos/issues/new" target="_blank" rel="noopener"> <?php echo rpos_t('config_report_an_issue'); ?></a>
+    <a href="#issuetemplate" role="button" data-rpos-copy="#issuetemplate"><?php echo rpos_icon('copy'); ?><?php echo rpos_t('rpos_sysinfo_copy'); ?></a> | <a href="mailto:hello@radianceph.com?subject=Radiance%20POS%20V3" target="_blank" rel="noopener"><?php echo rpos_icon('new-window'); ?><?php echo rpos_t('config_report_an_issue'); ?></a>
 </div>

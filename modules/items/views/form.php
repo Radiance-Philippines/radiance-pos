@@ -181,11 +181,11 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
                     </div>
                     <div>
                         <span class="tw-btn tw-btn-sm btn-file">
-                            <span class="fileinput-new"><?= rpos_t('items_select_image') ?></span>
-                            <span class="fileinput-exists"><?= rpos_t('items_change_image') ?></span>
+                            <span class="fileinput-new"><?= rpos_icon('image') ?><?= rpos_t('items_select_image') ?></span>
+                            <span class="fileinput-exists"><?= rpos_icon('image') ?><?= rpos_t('items_change_image') ?></span>
                             <input type="file" name="item_image" id="items_image" accept="image/*">
                         </span>
-                        <a href="#" class="tw-btn tw-btn-sm fileinput-exists" data-dismiss="fileinput"><?= rpos_t('items_remove_image') ?></a>
+                        <a href="#" class="tw-btn tw-btn-sm fileinput-exists" data-dismiss="fileinput"><?= rpos_icon('image-off') ?><?= rpos_t('items_remove_image') ?></a>
                         <input type="hidden" name="remove_image" value="1" disabled data-rpos-remove-image>
                     </div>
                 </div>

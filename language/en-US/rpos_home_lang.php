@@ -84,8 +84,8 @@ $lang["rpos_home_operations_grid"] = "Transactions by day of the week and hour, 
 $lang["rpos_home_operations_cell"] = "%1 %2: %3 transactions a day on average";
 $lang["rpos_home_operations_open"] = "See the heatmap";
 // the owner's setup checklist on Home (#158, Home_checklist)
-$lang["rpos_home_check_title"] = "Sinag's setup list:";
-$lang["rpos_home_check_lead"] = "a few things the shop still needs. Each one goes away once it is done.";
+$lang["rpos_home_check_title"] = "Sinag's setup list";
+$lang["rpos_home_check_lead"] = "A few things the shop still needs. Each one goes away once it is done.";
 $lang["rpos_home_check_items_supplier"] = "Items with no supplier: %1. Orders to suppliers and the late stock-in check need one.";
 $lang["rpos_home_check_items_supplier_go"] = "Open Items";
 $lang["rpos_home_check_suppliers_email"] = "Suppliers with no email: %1. An order can't be emailed to them.";
@@ -100,3 +100,14 @@ $lang["rpos_home_check_expenses_due"] = "Recurring expenses are due: record each
 $lang["rpos_home_check_expenses_due_go"] = "Open Expenses";
 $lang["rpos_home_check_no_branch"] = "People who may sell but have no branch: %1. The register won't open for them.";
 $lang["rpos_home_check_no_branch_go"] = "Open Employees";
+// Home's "For you" band (#179): Sinag's setup list as a small card, the promos one may put away for a while
+$lang["rpos_home_for_you"] = "For you";
+$lang["rpos_home_check_left_one"] = "1 thing left";
+$lang["rpos_home_check_left"] = "%1 things left";
+$lang["rpos_home_check_show"] = "See what's left";
+$lang["rpos_home_check_close"] = "Close";
+$lang["rpos_home_hide"] = "Hide for now";
+$lang["rpos_home_hide_title"] = "Hide this for 30 days, only for you";
+$lang["rpos_home_hidden_training"] = "Hidden for 30 days. The free training is still in Office.";
+$lang["rpos_home_hidden_refer"] = "Hidden for 30 days. Refer & earn is still in your profile (your name at the top) and in Help.";
+$lang["rpos_home_hide_failed"] = "It could not be hidden. Please try again.";

@@ -623,6 +623,9 @@ class Cashups extends Office_screen
         $name = static fn (string $who): array => [
             'value' => static fn (array $r): string => rpos_e(($r[$who . '_first_name'] ?? '') . ' ' . ($r[$who . '_last_name'] ?? '')),
         ];
+        // a shift still open has no closing yet (#176): OSPOS keeps the opening's time and person in the closing's
+        // columns until then, so they read as if it had been closed
+        $closing = static fn (array $column): array => ['value' => static fn (array $r): string => !empty($r['_open']) ? '&mdash;' : ($column['value'])($r)];
 
         return $this->table->define([
             'id' => 'cashups',
@@ -642,9 +645,9 @@ class Cashups extends Office_screen
                 'open_employee_id' => ['title' => $L('cashups_open_employee')] + $name('open'),
                 'open_amount_cash' => ['title' => $L('cashups_open_amount_cash')] + $money('open_amount_cash'),
                 'transfer_amount_cash' => ['title' => $L('cashups_transfer_amount_cash')] + $money('transfer_amount_cash'),
-                'close_date' => ['title' => $L('cashups_closed_date')] + $date('close_date'),
-                'close_employee_id' => ['title' => $L('cashups_close_employee')] + $name('close'),
-                'closed_amount_cash' => ['title' => $L('cashups_closed_amount_cash')] + $money('closed_amount_cash'),
+                'close_date' => ['title' => $L('cashups_closed_date')] + $closing($date('close_date')),
+                'close_employee_id' => ['title' => $L('cashups_close_employee')] + $closing($name('close')),
+                'closed_amount_cash' => ['title' => $L('cashups_closed_amount_cash')] + $closing($money('closed_amount_cash')),
                 // how the drawer came out (#94): Open, SHORT, OVER or even, in colour and words, beside the cash counted
                 'short_over' => ['title' => $L('rpos_cashups_short_over'), 'value' => fn (array $r): string => $this->mark($r)],
                 'note' => [
@@ -679,6 +682,7 @@ class Cashups extends Office_screen
                 $corrects = $this->corrects();
                 foreach ($rows as &$r) {
                     $open = $store->still_open($r);
+                    $r['_open'] = $open;
                     $r['_short_over'] = $open ? null
                         : (int) $r['closed_amount_cash'] - $store->closing($r, (string) $r['close_date'], $with_time)['closed_amount_cash'];
                     $r['_change'] = $open ? 'yes' : (!$corrects ? 'owner' : ($this->z_locked($r) ? 'z' : 'yes'));

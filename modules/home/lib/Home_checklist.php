@@ -20,7 +20,7 @@ final class Home_checklist
     /** app_config: the owner said the special discounts' categories are right as they are (items/categories) */
     public const COVER_REVIEWED = 'rpos_cover_reviewed';
 
-    /** @return list<array{line: string, count: int, url: string, button: string}> language keys, each line's count */
+    /** @return list<array{line: string, count: int, url: string, button: string, icon: string}> language keys, each line's count, its button's icon (#179) */
     public static function lines(object $db): array
     {
         $lines = [];
@@ -33,25 +33,25 @@ final class Home_checklist
         };
         $items = $count('SELECT COUNT(*) FROM {items} WHERE deleted = 0 AND stock_type = 0 AND supplier_id IS NULL');
         if ($items > 0) {
-            $lines[] = ['line' => 'rpos_home_check_items_supplier', 'count' => $items, 'url' => rpos_url('items'), 'button' => 'rpos_home_check_items_supplier_go'];
+            $lines[] = ['line' => 'rpos_home_check_items_supplier', 'count' => $items, 'url' => rpos_url('items'), 'button' => 'rpos_home_check_items_supplier_go', 'icon' => 'tag'];
         }
         $suppliers = $count("SELECT COUNT(*) FROM {suppliers} s JOIN {people} p ON p.person_id = s.person_id WHERE s.deleted = 0 AND COALESCE(TRIM(p.email), '') = ''");
         if ($suppliers > 0) {
-            $lines[] = ['line' => 'rpos_home_check_suppliers_email', 'count' => $suppliers, 'url' => rpos_url('suppliers'), 'button' => 'rpos_home_check_suppliers_email_go'];
+            $lines[] = ['line' => 'rpos_home_check_suppliers_email', 'count' => $suppliers, 'url' => rpos_url('suppliers'), 'button' => 'rpos_home_check_suppliers_email_go', 'icon' => 'truck'];
         }
         if (Bir_machines::ready($db) && $count('SELECT COUNT(*) FROM {rpos_machines} WHERE deleted = 0') > 0 && Bir_device::machine($db) === null) {
-            $lines[] = ['line' => 'rpos_home_check_bir_device', 'count' => 1, 'url' => rpos_url('config/tab/tax'), 'button' => 'rpos_home_check_bir_device_go'];
+            $lines[] = ['line' => 'rpos_home_check_bir_device', 'count' => 1, 'url' => rpos_url('config/tab/tax'), 'button' => 'rpos_home_check_bir_device_go', 'icon' => 'monitor-check'];
         }
         $marked = $count('SELECT (SELECT COUNT(*) FROM {rpos_category_coverage}) + (SELECT COUNT(*) FROM {rpos_item_coverage})');
         if ($marked === 0 && !\Radiance\AppConfig::enabled(self::COVER_REVIEWED)) {
-            $lines[] = ['line' => 'rpos_home_check_special_discounts', 'count' => 1, 'url' => rpos_url('items/categories'), 'button' => 'rpos_home_check_special_discounts_go'];
+            $lines[] = ['line' => 'rpos_home_check_special_discounts', 'count' => 1, 'url' => rpos_url('items/categories'), 'button' => 'rpos_home_check_special_discounts_go', 'icon' => 'badge-percent'];
         }
         if ($count('SELECT COUNT(*) FROM {expense_categories} WHERE deleted = 0') === 0) {
-            $lines[] = ['line' => 'rpos_home_check_expense_category', 'count' => 1, 'url' => rpos_url('expenses_categories'), 'button' => 'rpos_home_check_expense_category_go'];
+            $lines[] = ['line' => 'rpos_home_check_expense_category', 'count' => 1, 'url' => rpos_url('expenses_categories'), 'button' => 'rpos_home_check_expense_category_go', 'icon' => 'folder-plus'];
         }
         $due = count((new Expense_schedules($db))->due(date('Y-m-d')));
         if ($due > 0) {
-            $lines[] = ['line' => 'rpos_home_check_expenses_due', 'count' => $due, 'url' => rpos_url('expenses'), 'button' => 'rpos_home_check_expenses_due_go'];
+            $lines[] = ['line' => 'rpos_home_check_expenses_due', 'count' => $due, 'url' => rpos_url('expenses'), 'button' => 'rpos_home_check_expenses_due_go', 'icon' => 'wallet'];
         }
         $no_branch = $count("SELECT COUNT(*) FROM {employees} e WHERE e.deleted = 0" . \Radiance\Support::not_sql($db, 'e.person_id') . "
             AND EXISTS (SELECT 1 FROM {grants} g WHERE g.person_id = e.person_id AND g.permission_id = 'sales')
@@ -59,7 +59,7 @@ final class Home_checklist
                             JOIN {stock_locations} s ON s.location_id = p.location_id AND s.deleted = 0
                             WHERE g.person_id = e.person_id AND p.module_id = 'sales' AND p.location_id IS NOT NULL)");
         if ($no_branch > 0) {
-            $lines[] = ['line' => 'rpos_home_check_no_branch', 'count' => $no_branch, 'url' => rpos_url('employees'), 'button' => 'rpos_home_check_no_branch_go'];
+            $lines[] = ['line' => 'rpos_home_check_no_branch', 'count' => $no_branch, 'url' => rpos_url('employees'), 'button' => 'rpos_home_check_no_branch_go', 'icon' => 'id-card'];
         }
 
         return $lines;

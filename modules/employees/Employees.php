@@ -216,16 +216,24 @@ class Employees extends Persons
         }
 
         $own = Employee_rules::OWN_PERMISSIONS;
+        // a module radiance-pos no longer has (the SMS texting, Guard::RETIRED) is not on the form: whoever holds it keeps it
+        $modules = array_values(array_filter($store->modules(), static fn (array $m): bool => !in_array((string) $m['module_id'], \Guard::RETIRED, true)));
+        $locations = $store->locations();
+        $branches = $store->branches();
 
-        return Employee_rules::tree($store->modules(), $permissions, $target, $editor, \Radiance\Support::is($this->db(), $this->person_id), static function (string $permission_id) use ($modules_of, $own): ?string {
+        return Employee_rules::tree($modules, $permissions, $target, $editor, \Radiance\Support::is($this->db(), $this->person_id), static function (string $permission_id) use ($modules_of, $own, $locations, $branches): ?string {
             if (isset($own[$permission_id])) {
                 return \Radiance\Lang::line($own[$permission_id][0]);
+            }
+            // a branch's permission: the branch's own name
+            if (isset($locations[$permission_id], $branches[$locations[$permission_id]])) {
+                return $branches[$locations[$permission_id]];
             }
             [$key, $fallback] = Employee_rules::label_key((string) ($modules_of[$permission_id] ?? ''), $permission_id);
             $line = \Radiance\Lang::line($key);
 
             return $line === $key ? $fallback : $line;
-        }, static fn (string $permission_id): ?string => isset($own[$permission_id]) ? \Radiance\Lang::line($own[$permission_id][1]) : null);
+        }, static fn (string $permission_id): ?string => isset($own[$permission_id]) ? \Radiance\Lang::line($own[$permission_id][1]) : null, $locations);
     }
 
     /**
@@ -257,14 +265,10 @@ class Employees extends Persons
             if (is_string($posted['language'] ?? null)) {
                 $language = $posted['language'];
             }
-            // the boxes as they were sent
-            $ticked = array_flip(array_filter(is_array($posted['grants'] ?? null) ? $posted['grants'] : [], 'is_string'));
-            $groups = is_array($posted['menu_group'] ?? null) ? $posted['menu_group'] : [];
+            // the boxes as they were sent (the branches picked once given to every part that is on, Employee_rules::ticked)
+            $ticked = Employee_rules::ticked($posted, $tree);
             foreach ($tree as &$module) {
                 $module['granted'] = isset($ticked[$module['module_id']]);
-                if (is_string($groups[$module['module_id']] ?? null) && isset(Employee_rules::MENU_GROUPS[$groups[$module['module_id']]])) {
-                    $module['menu_group'] = $groups[$module['module_id']];
-                }
                 foreach ($module['subs'] as &$sub) {
                     $sub['granted'] = isset($ticked[$sub['permission_id']]);
                 }
@@ -274,8 +278,12 @@ class Employees extends Persons
         }
         $not_held = false;
         foreach ($tree as $module) {
+            if (in_array($module['module_id'], Employee_rules::AUTOMATIC, true)) {
+                continue;
+            }
             $not_held = $not_held || !$module['can_grant'] || in_array(false, array_column($module['subs'], 'can_grant'), true);
         }
+        $layout = Employee_rules::layout($tree, $store->branches(), $posted !== null && ($posted['branches_mode'] ?? null) === 'parts', $id === null);
 
         return $this->render('form', [
             'person_id' => $id,
@@ -286,7 +294,8 @@ class Employees extends Persons
             'language' => $language,
             'locked' => $locked,
             'support' => $id !== null && \Radiance\Support::is($this->db(), $id),
-            'tree' => $tree,
+            'layout' => $layout,
+            'first_name' => trim((string) ($person['first_name'] ?? '')),
             'not_held' => $not_held,
         ]);
     }

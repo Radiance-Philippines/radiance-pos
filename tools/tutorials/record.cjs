@@ -28,14 +28,24 @@ const lang = process.env.TUTORIAL_LANG === 'en' ? 'en' : 'tl';
     const browser = await playwright.chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await ctx.newPage();
-    await page.goto(base + 'login');
-    await page.fill('input[name=username]', user);
-    await page.fill('input[name=password]', pass);
-    await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
-    await page.goto(base + 'home');
-    const token = await page.locator('meta[name="csrf-token"]').getAttribute('content');
+    const signIn = async (who) => {
+        await page.goto(base + 'login');
+        await page.fill('input[name=username]', who);
+        await page.fill('input[name=password]', pass);
+        await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
+        await page.goto(base + 'home');
+        return page.locator('meta[name="csrf-token"]').getAttribute('content');
+    };
+    // the device's BIR machine needs Settings: a clip recorded as a cashier (TUTORIAL_USER=ana) has it set by the
+    // owner first (TUTORIAL_MACHINE_USER=admin), who then signs out (the machine is the device's, not the person's)
+    const setter = process.env.TUTORIAL_MACHINE_USER || user;
+    let token = await signIn(setter);
     const machine = await page.request.post(base + 'config/use_machine/1', { headers: { 'X-CSRF-Token': token, 'HX-Request': 'true' } });
     console.log('device -> machine 1:', machine.status());
+    if (setter !== user) {
+        await page.request.post(base + 'login/logout', { headers: { 'X-CSRF-Token': token }, form: { csrf_token: token } });
+        token = await signIn(user);
+    }
     await ctx.storageState({ path: state });
     await browser.close();
 

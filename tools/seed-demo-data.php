@@ -29,6 +29,10 @@ const RPOS_DEMO_PEOPLE = [
 ];
 
 /** Who opens which shift at each branch: [Shift 1, Shift 2]; Joy relieves on each regular's day off (weekday 1 = Monday) */
+/** Where each branch is (the time clock's spot, #173): Lacson Street and Mandalagan, Bacolod */
+const RPOS_DEMO_SPOTS = [1 => [10.67652, 122.95093], 2 => [10.69301, 122.95602]];
+/** The demo's own key for the time clock's QR (the demo keeps no secret: its sign-ins are public) */
+const RPOS_DEMO_CLOCK_KEY = 'radiance-pos demo time clock';
 const RPOS_DEMO_SHIFTS = [
     1 => ['ana', 'benjie'],
     2 => ['carla', 'dennis'],
