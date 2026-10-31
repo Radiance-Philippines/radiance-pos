@@ -68,3 +68,10 @@ $lang["rpos_config_phone_invalid"] = "Type a Philippine number, e.g. 0917 123 45
 // item attributes (#155): hidden unless Radiance support turns them on (Settings > General, support only)
 $lang["rpos_config_attributes_shown"] = "Item attributes";
 $lang["rpos_config_attributes_shown_tip"] = "Shows the item attributes (the Attributes screen, the fields on the item form, the import's attribute columns) for this shop. Off: hidden, and the values already saved stay on their items, old sales and reports. Only Radiance support sees this.";
+// the Sales register's view (#188; owner, 2026-10-31: "an owner / admin can set default view. a person can set its own view.")
+$lang["rpos_config_register_heading"] = "Sales register";
+$lang["rpos_config_register_help"] = "How the register shows the items to the people who sell. Each person can pick their own view in their Profile (their name at the top); their pick comes first.";
+$lang["rpos_config_register_view"] = "Register view";
+$lang["rpos_config_register_list"] = "List";
+$lang["rpos_config_register_tiles"] = "Tiles";
+$lang["rpos_config_register_view_help"] = "List: find or scan each item; its lines show in a table under the box, as before. Tiles: tap the items, Best sellers first, then each category; the sale shows beside them, and finding or scanning still works.";

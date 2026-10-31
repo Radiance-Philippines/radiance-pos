@@ -70,6 +70,29 @@
     #ospos .rpos-perms-group { padding: 10px 12px 4px; }
 }
 
+/* a choice of a few as a segmented pill (#188, Configuration > General > Sales register: List / Tiles): radios drawn as
+   the .tw-tabs track, the chosen one a raised chip; 48 px to tap on a touch screen */
+#ospos .rpos-seg { display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%; padding: 4px; background: var(--r-wash-2); border-radius: var(--r-radius); }
+#ospos .rpos-seg-option { position: relative; display: block; flex: 1 1 auto; margin: 0; font-weight: 600; cursor: pointer; }
+#ospos .rpos-seg-option input { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#ospos .rpos-seg-face { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 18px; white-space: nowrap; color: var(--r-soft); border-radius: var(--r-radius-sm); transition: background-color .15s, color .15s, box-shadow .15s; }
+#ospos .rpos-seg-face .rpos-icon { margin: 0; opacity: .6; }
+#ospos .rpos-seg-option:hover .rpos-seg-face { color: var(--r-ink); }
+#ospos .rpos-seg-option input:checked + .rpos-seg-face { color: var(--r-ink); background: var(--ospos-bg); box-shadow: 0 1px 3px rgba(15,23,42,.1), 0 0 0 1px rgba(15,23,42,.04); }
+#ospos .rpos-seg-option input:checked + .rpos-seg-face .rpos-icon { opacity: 1; color: var(--r-brand); }
+#ospos .rpos-seg-option input:focus-visible + .rpos-seg-face { box-shadow: var(--r-ring); }
+@media (pointer: coarse), (max-width: 767px) {
+    #ospos .rpos-seg-face { min-height: 48px; }
+}
+
+/* Profile's Sales register view (#188): the three choices always in sight; on a phone the shop's default on its own
+   row, List and Tiles side by side under it (the track does not slide) */
+#ospos .rpos-profile-views > li > a { display: flex; align-items: center; justify-content: center; }
+@media screen and (max-width: 767px) {
+    #ospos .rpos-profile-views { display: grid; grid-template-columns: 1fr 1fr; overflow: visible; }
+    #ospos .rpos-profile-views > li:first-child { grid-column: 1 / -1; }
+}
+
 /* the login fields an editor may not change (an employee holding permissions the editor lacks) */
 #ospos #employee_login_info .rpos-locked-note { margin: 0 0 10px; font-size: 13px; font-style: italic; color: var(--r-muted); }
 

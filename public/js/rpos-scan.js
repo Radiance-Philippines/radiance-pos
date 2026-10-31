@@ -54,6 +54,15 @@
         pump();
     }, true);
 
+    // a tile tapped in the register's Tiles view (#188, rpos-tiles.js): its value (an item id, "KIT 3") joins the same
+    // queue as a scan, so it is added exactly as a picked suggestion is, in order with the scans around it
+    document.addEventListener('rpos:add-item', function (event) {
+        var code = event.detail && typeof event.detail.code === 'string' ? event.detail.code.trim() : '';
+        if (code === '' || !form() || !window.htmx) { return; }
+        queue.push(code);
+        pump();
+    });
+
     // the queued code is the one sent, whatever the box holds by then (the next scan, half typed)
     document.addEventListener('htmx:configRequest', function (event) {
         var elt = event.detail.elt;

@@ -71,8 +71,11 @@ final class Sync_export
         'tax_rates' => null,
     ];
 
-    /** Columns that never leave the server */
-    public const REDACTED_COLUMNS = ['employees' => ['password', 'hash_version']];
+    /**
+     * Columns that never leave the server: the password hashes, and radiance-pos's own column on OSPOS's employees (a
+     * person's Sales register view, migrations/0030, #188), so the table goes out in OSPOS's own shape
+     */
+    public const REDACTED_COLUMNS = ['employees' => ['password', 'hash_version', 'register_view']];
 
     /** app_config rows that hold credentials */
     public const SECRET_CONFIG_KEYS = [

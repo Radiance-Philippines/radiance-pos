@@ -24,6 +24,8 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   GET  home/profile               Profile (the name in the top bar): the quick language switch, change password
  *   POST home/language              the signed-in person's own language (language=<code>:<folder>)
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
+ *   POST home/register_view         the signed-in person's own Sales register view (view=list|tiles|'' the shop's
+ *                                   default, #188, core/RegisterView); answers Profile's switch drawn again
  *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
  *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
  *   GET  home/remittance            My Remittance: the person's own figures for today
@@ -262,6 +264,58 @@ class Home extends Trongate
         header('HX-Refresh: true');
     }
 
+    /**
+     * POST: the signed-in person's own Sales register view (#188; owner: "the list / tiles is on the user profile"): List,
+     * Tiles, or '' (follow the shop's default, Configuration > General). Only for a person who may sell. Answers the
+     * switch drawn again with a toast; on the register itself the page then opens again in that view (rpos-tiles.js).
+     */
+    public function register_view(): void
+    {
+        $this->open(true);
+        $choice = \Radiance\RegisterView::person_choice($_POST['view'] ?? null);
+        $saved = false;
+        if ($choice !== null && $this->register_view_shown()) {
+            try {
+                $this->db()->transaction(fn (Db $db): int => $db->update('employees', [\Radiance\RegisterView::COLUMN => $choice], 'person_id = :id AND deleted = 0', ['id' => $this->person_id]));
+                $saved = true;
+            } catch (Throwable $e) {
+                error_log('radiance-pos home/register_view: ' . $e->getMessage());
+            }
+        }
+        if (!$saved) {
+            http_response_code($choice === null ? 422 : 403);
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_home_register_failed')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $data = $this->register_view_data();
+        $this->trigger([
+            'rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_home_register_saved', $data['labels'][$choice])],
+            'rpos-register-view' => ['view' => \Radiance\RegisterView::resolve($choice, $data['shop'])],
+        ]);
+        echo $this->render('profile_register', $data);
+    }
+
+    /** Whether Profile offers the register view: a person who may sell, on a shop file that keeps it (SQLite) */
+    private function register_view_shown(): bool
+    {
+        return $this->db()->driver() === 'sqlite' && \Radiance\Grants::has_module($this->db(), $this->person_id, 'sales');
+    }
+
+    /** What Profile's register view switch shows: the person's own choice, the shop's default, the choices' names */
+    private function register_view_data(): array
+    {
+        $shop = \Radiance\RegisterView::shop_default(\Radiance\AppConfig::get(\Radiance\RegisterView::SHOP_KEY));
+        $names = [\Radiance\RegisterView::LIST => \Radiance\Lang::line('rpos_home_register_list'), \Radiance\RegisterView::TILES => \Radiance\Lang::line('rpos_home_register_tiles')];
+
+        return [
+            'own' => \Radiance\RegisterView::stored($this->db(), $this->person_id),
+            'shop' => $shop,
+            'labels' => [\Radiance\RegisterView::SHOP => \Radiance\Lang::line('rpos_home_register_shop', $names[$shop])] + $names,
+        ];
+    }
+
     /** POST: change the signed-in person's own password (Home::save) */
     public function save_password(): void
     {
@@ -325,6 +379,8 @@ class Home extends Trongate
             // Refer & earn (#171): the Referrer badge, and the way to the page for a person of the shop's
             'referrer' => \Radiance\Referrals::level_of($this->person_id),
             'refer' => Refer::may($this->db(), $this->person_id),
+            // the Sales register's view, only for whoever may sell (#188)
+            'register_view' => $this->register_view_shown() ? $this->register_view_data() : null,
         ]);
     }
 

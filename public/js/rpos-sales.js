@@ -64,7 +64,8 @@
         if (missing && !anyDialogOpen()) {
             missing.focus();
         } else if ($('item') && !anyDialogOpen()) {
-            $('item').focus();
+            // Tiles (#188): the box takes the focus where it is, the page stays at the tile just tapped
+            $('item').focus($('item').hasAttribute('data-rpos-tiles-search') ? { preventScroll: true } : undefined);
         }
         // "Open the cash count first" (#94): the opening cash is ready to type (or to confirm with Enter)
         var opening = $('rpos-cash-open-amount');

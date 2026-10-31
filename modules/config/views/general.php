@@ -154,6 +154,30 @@ echo Form::open('save_general', 'general_config_form');
                 </div>
             </div>
 
+            <?php
+            // the Sales register's view (#188, core/RegisterView): List or Tiles for everyone who has not picked their own
+            // in their Profile; a segmented pair of radios, saved with the tab
+            $rpos_view = \Radiance\RegisterView::shop_default($v(\Radiance\RegisterView::SHOP_KEY));
+            ?>
+            <div class="rpos-config-cash rpos-config-register" id="rpos-config-register">
+                <h4 class="rpos-config-cash-title"><?php echo rpos_t('rpos_config_register_heading'); ?></h4>
+                <p class="rpos-config-cash-help"><?php echo rpos_t('rpos_config_register_help'); ?></p>
+                <div class="<?php echo Form::ROW; ?>">
+                    <?php echo Form::label('rpos_config_register_view', 'rpos_register_view_list', false, 'tw-col-2', ['id' => 'rpos_register_view_label']); ?>
+                    <div class="tw-col-8">
+                        <div class="rpos-seg" role="radiogroup" aria-labelledby="rpos_register_view_label" aria-describedby="rpos_register_view_help">
+                            <?php foreach ([\Radiance\RegisterView::LIST => ['list', 'rpos_config_register_list'], \Radiance\RegisterView::TILES => ['layout-grid', 'rpos_config_register_tiles']] as $rpos_value => [$rpos_icon_name, $rpos_label]) : ?>
+                                <label class="rpos-seg-option">
+                                    <input type="radio" name="<?php echo \Radiance\RegisterView::SHOP_KEY; ?>" id="rpos_register_view_<?php echo $rpos_value; ?>" value="<?php echo $rpos_value; ?>"<?php echo $rpos_view === $rpos_value ? ' checked' : ''; ?>>
+                                    <span class="rpos-seg-face"><?php echo rpos_icon($rpos_icon_name); ?><?php echo rpos_t($rpos_label); ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                        <p class="rpos-config-cash-note" id="rpos_register_view_help"><?php echo rpos_t('rpos_config_register_view_help'); ?></p>
+                    </div>
+                </div>
+            </div>
+
             <?php // the opening cash before selling (#94): the same block as the new-shop setup wizard's (Cashup_settings) ?>
             <?php require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_settings.php'; ?>
             <?php echo Cashup_settings::render(['required' => $v(Cashup_settings::REQUIRED), 'default' => $v(Cashup_settings::DEFAULT)]); ?>
