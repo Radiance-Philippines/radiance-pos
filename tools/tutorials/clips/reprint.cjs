@@ -17,7 +17,7 @@ module.exports = {
         await t.type('input[name="search"]', sale, { delay: 110, after: 0 });
         await t.page.waitForFunction((n) => document.querySelectorAll('a[href$="sales/receipt/' + n + '"]').length > 0 && document.querySelectorAll('a[href*="sales/receipt/"]').length <= 2, id, { timeout: 15000 }).catch(() => {});
         await t.wait(900);
-        await t.say(l('Pindutin ang <b>₱</b> sa hilera ng benta: ang resibo nito.', 'Press the <b>₱</b> on the sale\'s line: its receipt.'), 'info', { side: 'right' });
+        await t.say(l('Pindutin ang <b>Ipakita ang resibo</b> sa hilera ng benta.', 'Press <b>Show the receipt</b> on the sale\'s line.'), 'info', { side: 'right' });
         await t.click('a[href$="sales/receipt/' + id + '"]', { after: 0 });
         await t.page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
         await t.page.waitForSelector('#rpos-tut-print', { timeout: 8000 }).catch(() => {});

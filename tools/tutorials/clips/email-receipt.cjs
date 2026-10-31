@@ -37,7 +37,7 @@ module.exports = {
         await t.type('input[name="search"]', sale, { delay: 110, after: 0 });
         await page.waitForFunction((n) => document.querySelectorAll('a[href$="sales/receipt/' + n + '"]').length > 0, id, { timeout: 15000 }).catch(() => {});
         await t.wait(800);
-        await t.say(l('Buksan ang resibo nito: ang <b>₱</b>.', 'Open its receipt: the <b>₱</b>.'), 'info', { side: 'right' });
+        await t.say(l('Pindutin ang <b>Ipakita ang resibo</b> sa hilera nito.', 'Press <b>Show the receipt</b> on its line.'), 'info', { side: 'right' });
         await t.click('a[href$="sales/receipt/' + id + '"]', { after: 0 });
         await page.waitForURL(/sales\/receipt\//, { timeout: 15000 });
         await page.waitForSelector('#show_email_button', { timeout: 8000 });

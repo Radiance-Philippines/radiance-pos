@@ -17,7 +17,9 @@ module.exports = {
         await t.page.waitForSelector('#rpos-dialog button[hx-post$="sales/unsuspend"]', { timeout: 10000 });
         await t.wait(900);
         await t.say(l('Hanapin ang benta sa listahan, saka pindutin ang <b>Ituloy</b>.', 'Find the sale in the list, then press <b>Resume</b>.'), 'info', { side: 'left' });
-        await t.click('#rpos-dialog button[hx-post$="sales/unsuspend"]', { after: 1400 });
+        // the seeded shop has other sales on hold: resume the one just held (the newest)
+        const held = String(t.value("SELECT MAX(sale_id) AS id FROM sales WHERE sale_status = 1"));
+        await t.click('#rpos-dialog button[hx-post$="sales/unsuspend"][hx-vals*=\'"' + held + '"\']', { after: 1400 });
         await t.say(l('Balik na ang mga item. Tanggapin ang bayad gaya ng dati.', 'The items are back. Take the payment as usual.'), 'info', { side: 'left' });
         const cash = await t.point('#amount_tendered', { ms: 300 });
         await cash.fill('');

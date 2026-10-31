@@ -5,6 +5,13 @@ module.exports = {
     async run(t) {
         const l = t.l;
         await t.go('reports/detailed_receivings');
+        // the report opens on today; the seeded shop's receivings are in the days before: the last 7 days (before the title)
+        const parts = new URL(t.page.url()).pathname.split('/');
+        const at = parts.findIndex((p) => /^\d{4}-\d{2}-\d{2}$/.test(p));
+        if (at > 0) {
+            parts[at] = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+            await t.go(parts.slice(2).join('/'));
+        }
         await t.page.waitForSelector('a.modal-dlg[hx-get*="receivings/edit/"]', { timeout: 15000 });
         await t.wait(800);
         await t.title(l('Itama ang receiving', 'Correcting a receiving'), l('Mga report · Detalyadong report ng receiving', 'Reports · Receivings in detail'));

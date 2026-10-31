@@ -14,7 +14,7 @@ module.exports = {
         await t.point('[name="cash_rounding_code"]', { ms: 1600 });
         await t.unbox();
         await t.say(l('Kapag may binago, pindutin ang <b>I-submit</b>.', 'After a change, press <b>Save</b>.'), 'success', { side: 'right' });
-        await t.point(t.page.locator('#locale_tab input[type="submit"]').first(), { ms: 1400 });
+        await t.point(t.page.locator('#locale_tab [type="submit"]').first(), { ms: 1400 });
         await t.unbox();
         await t.end(l('Tama na ang bayad sa Kahera!', 'The register takes the right payments!'));
     },

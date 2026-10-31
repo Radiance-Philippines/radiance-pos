@@ -6,12 +6,12 @@ module.exports = {
         await t.go('items');
         await t.title(l('I-update ang imbentaryo', 'Updating the inventory'), l('Mga item · nabasag, nag-expire, o kulang sa bilang', 'Items · damaged, expired, or a count that differs'));
         await t.say(l('Buksan ang <b>Mga item</b> at hanapin ang item.', 'Open <b>Items</b> and find the item.'), 'info', { side: 'left' });
-        await t.type('input[name="search"]', 'Vitamin', { delay: 110, after: 300 });
+        await t.type('input[name="search"]', 'Vitamin B1', { delay: 110, after: 300 });
         // the list redrawn for the search: one row left
         await t.page.waitForFunction(() => document.querySelectorAll('a[href*="items/inventory/"]').length === 1, null, { timeout: 15000 });
         await t.wait(900);
         await t.say(l('Pindutin ang <b>I-update ang imbentaryo</b> sa hilera ng item.', 'Press <b>Update stock</b> on the item\'s line.'));
-        await t.click('a[href*="items/inventory/2"]', { after: 1400 });
+        await t.click(t.page.locator('a[href*="items/inventory/"]').first(), { after: 1400 });
         await t.say(l('Makikita ang kasalukuyang dami sa stock.', 'The quantity in stock shows.'), 'info', { side: 'left' });
         await t.point('#rpos-dialog #quantity', { ms: 1300 });
         await t.say(l('Ibawas ang nasira: pindutin ang <b>−</b> o i-type ang <b>-2</b>.', 'Take off what was damaged: press <b>−</b> or type <b>-2</b>.'), 'info', { side: 'left' });

@@ -19,7 +19,7 @@ module.exports = {
         await amount.pressSequentially('1000', { delay: 150 });
         await t.unbox();
         await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'info', { side: 'right' });
-        await t.click(t.page.locator('#general_tab input[type="submit"]').first(), { after: 1800 });
+        await t.click(t.page.locator('#general_tab [type="submit"]').first(), { after: 1800 });
         await t.say(l('Ngayon, sa simula ng bawat shift, hihingin muna ng Kahera ang panimulang cash bago ang unang benta.', 'Now, at the start of every shift, the register asks for the opening cash before the first sale.'), 'success', { side: 'left', ms: 2000 });
         await t.go('sales');
         await t.wait(1600);
@@ -27,6 +27,6 @@ module.exports = {
         // after the end card (not in the video): the tutorial shop back as it was, for the other clips
         await t.go('config/tab/general');
         const again = t.page.locator('input[type="checkbox"][name="rpos_cash_open_required"]').first();
-        if (await again.isChecked()) { await again.click(); await t.page.locator('#general_tab input[type="submit"]').first().click(); await t.wait(1500); }
+        if (await again.isChecked()) { await again.click(); await t.page.locator('#general_tab [type="submit"]').first().click(); await t.wait(1500); }
     },
 };
