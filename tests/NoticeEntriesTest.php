@@ -5,7 +5,7 @@ use Radiance\Lang;
 
 /*
  * The notice board's inventory, SRP and receiving cards (#61): the stored text (Item_rules::inventory_notice,
- * srp_notice, Receivings_rules::notices, and OSPOS's own over the years) is read when the board is shown; nothing is
+ * srp_notice, Receivings_rules::notices, and the ones stored over the years) is read when the board is shown; nothing is
  * changed. A message with any line that is not one of these shapes is shown as before.
  */
 require_once __DIR__ . '/../modules/notices/lib/Notice_entries.php';
@@ -40,9 +40,9 @@ final class NoticeEntriesTest extends TestCase
         $this->assertSame([['kind' => 'srp', 'item_id' => 7, 'name' => 'BIOGESIC', 'from' => '₱5.00', 'to' => '₱6.50']], Notice_entries::parse($srp['message'])['entries']);
     }
 
-    public function testOsposOwnTextAndAReceiving(): void
+    public function testStoredTextAndAReceiving(): void
     {
-        // as OSPOS stored them on the shops (CRLF, the name raw, an old comment on its own line)
+        // as stored on the shops (CRLF, the name raw, an old comment on its own line)
         $old = "1493 | <b>AMOXICILLIN 500MG</b> | Current quantity [3.000] | Update quantity [1] | New total quantity [4] on [stock]\r\n\r\nComments: Manual edit of quantity\r\n";
         $this->assertSame(['3', '1', '4', 'stock', 'Manual edit of quantity'], [...array_values(array_intersect_key(Notice_entries::parse($old)['entries'][0], array_flip(['before', 'change', 'after', 'location']))), Notice_entries::parse($old)['comment']]);
         $recv = "12 | <b>BIOGESIC</b> | Received quantity [20] on [Lipa]\n\n13 | <b>NEOZEP</b> | Updated SRP from ₱7.00 to ₱7.50 | Received quantity [5] on [Lipa]\n";
@@ -50,7 +50,7 @@ final class NoticeEntriesTest extends TestCase
             ['kind' => 'received', 'item_id' => 12, 'name' => 'BIOGESIC', 'received' => '20', 'location' => 'Lipa'],
             ['kind' => 'received', 'item_id' => 13, 'name' => 'NEOZEP', 'from' => '₱7.00', 'to' => '₱7.50', 'received' => '5', 'location' => 'Lipa'],
         ], Notice_entries::parse($recv)['entries']);
-        // acknowledged (Notice_store::acknowledge, and OSPOS before it): who did it, under the lines
+        // acknowledged (Notice_store::acknowledge): who did it, under the lines
         $acked = Notice_entries::parse($recv . "\n\n<b>Acknowledged by:</b> <span class='badge'>Admin, Company</span>");
         $this->assertSame([2, 'Admin, Company'], [count($acked['entries']), $acked['acknowledged_by']]);
         $title = '<a href="https://pos.radianceph.com/pgt/public/receivings/receipt/88" target="_blank" rel="noopener noreferrer" data-receiving-id="88">RECV 88 INVENTORY UPDATES</a>';

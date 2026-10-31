@@ -10,18 +10,18 @@ final class ModuleIconsTest extends TestCase
 {
     private const CSS = __DIR__ . '/../public/css/rpos-module-icons.css';
 
-    /** A new shop's modules, permissions and grants exactly as deploy/new-shop-seed.sql writes them (OSPOS's install) */
+    /** A new shop's modules, permissions and grants exactly as deploy/new-shop-seed.sql writes them (the install) */
     private static function seeded_shop(): array
     {
         $file = sys_get_temp_dir() . '/rpos-module-icons-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('module_icons', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
+        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         // the seed is in table order; written here parents first (the grants' keys)
         $inserts = array_fill_keys(['modules', 'people', 'employees', 'stock_locations', 'permissions', 'grants'], []);
         foreach (file(__DIR__ . '/../deploy/new-shop-seed.sql', FILE_IGNORE_NEW_LINES) ?: [] as $line) {
             if (preg_match('/^INSERT INTO "(modules|permissions|grants|people|employees|stock_locations)" /', $line, $m)) {
-                $inserts[$m[1]][] = 'INSERT INTO "ospos_' . $m[1] . '" ' . substr($line, strlen('INSERT INTO "' . $m[1] . '" '));
+                $inserts[$m[1]][] = 'INSERT INTO "shop_' . $m[1] . '" ' . substr($line, strlen('INSERT INTO "' . $m[1] . '" '));
             }
         }
         $rows = 0;
@@ -64,7 +64,7 @@ final class ModuleIconsTest extends TestCase
         [$db, $file] = self::seeded_shop();
         try {
             $all = array_column($db->select('SELECT module_id FROM {modules}'), 'module_id');
-            $this->assertCount(19, $all, 'OSPOS\'s 19 modules');
+            $this->assertCount(19, $all, 'the install\'s 19 modules');
             $shown = [];
             foreach (array_column($db->select('SELECT person_id FROM {employees}'), 'person_id') as $person) {
                 foreach (['home', 'office'] as $group) {
@@ -120,7 +120,7 @@ final class ModuleIconsTest extends TestCase
             $this->assertArrayHasKey('dark', $colours[$id] ?? [], "$id: a dark colour");
         }
         $this->assertSame([], array_diff(array_keys($colours), array_merge(array_keys(Radiance\ModuleIcons::ICONS), ['other'])), 'no colour for a module without an icon');
-        // the modules a shop's menus can show (all but the retired ones; OSPOS's migrate is on no shop's menu): each its own
+        // the modules a shop's menus can show (all but the retired ones; migrate is on no shop's menu): each its own
         $seen = [];
         foreach (array_diff(array_keys(Radiance\ModuleIcons::ICONS), self::retired(), ['migrate']) as $id) {
             foreach (['light', 'dark'] as $mode) {
@@ -141,7 +141,7 @@ final class ModuleIconsTest extends TestCase
         $named = Radiance\ModuleIcons::tile('items', 'Mga "item" <b>');
         $this->assertStringContainsString(' role="img" aria-label="Mga &quot;item&quot; &lt;b&gt;">', $named);
         $this->assertStringNotContainsString('<span class="rpos-module-tile rpos-module-tile-items" aria-hidden', $named);
-        // a module radiance-pos does not know (another OSPOS row), or an odd id: the stone grid, never broken markup
+        // a module radiance-pos does not know (another stored row), or an odd id: the stone grid, never broken markup
         foreach (['timeclocks', 'Sales"><script>', ''] as $odd) {
             $tile = Radiance\ModuleIcons::tile($odd);
             $this->assertStringStartsWith('<span class="rpos-module-tile rpos-module-tile-other" aria-hidden="true">', $tile, $odd);

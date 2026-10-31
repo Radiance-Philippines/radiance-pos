@@ -1,6 +1,6 @@
 {
   "family": "quantity",
-  "title": "An amount-entry item: the cashier types the line total (257.50) and OSPOS derives the quantity",
+  "title": "An amount-entry item: the cashier types the line total (257.50) and the quantity is derived from it",
   "config": {
     "quantity_decimals": "2"
   },

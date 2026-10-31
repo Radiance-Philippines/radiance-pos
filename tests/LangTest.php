@@ -11,7 +11,7 @@ final class LangTest extends TestCase
         Lang::load('rpos_items');
     }
 
-    public function test_ospos_numbered_placeholders(): void
+    public function test_numbered_placeholders(): void
     {
         $this->assertSame('Gift card 123 has ₱5.00 left!', Lang::line('giftcards_remaining_balance', '123', '₱5.00'));
         $this->assertSame('Gift card %1 has %2 left!', Lang::line('giftcards_remaining_balance'));

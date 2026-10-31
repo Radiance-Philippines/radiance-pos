@@ -1,6 +1,6 @@
 <?php
 /*
- * Report golden master, the OSPOS side: loaded by boot.php into the scratch RadOSPOS process (PHP 7.4) before
+ * Report golden master, the reference side: loaded by boot.php into the scratch reference app process (PHP 7.4) before
  * CodeIgniter starts. The harness controller (Rg_reports) runs the real Reports controller method; this file only
  * watches:
  *   - Rg_model_proxy stands in for the report model the method loads and records what each call returned (exactly
@@ -10,7 +10,7 @@
  * Must stay PHP 7.4 compatible and lint on PHP 8.5.
  */
 
-/** Every report template the controller loaded, with the data it passed (OSPOS's own variables). */
+/** Every report template the controller loaded, with the data it passed (the reference app's own variables). */
 function rg_capture($view, $vars)
 {
     $keep = array('title', 'subtitle', 'headers', 'data', 'summary_data', 'details_data', 'details_data_rewards',
@@ -25,7 +25,7 @@ function rg_capture($view, $vars)
     $GLOBALS['rg']['views'][] = array('view' => $view, 'vars' => $out);
 }
 
-/** Records PHP notices and warnings (CodeIgniter's production mode hides them); OSPOS's own handler still runs. */
+/** Records PHP notices and warnings (CodeIgniter's production mode hides them); the reference app's own handler still runs. */
 function rg_error_handler($severity, $message, $file, $line)
 {
     $root = defined('FCPATH') ? dirname(rtrim(FCPATH, '/')) . '/' : '';
@@ -39,7 +39,7 @@ function rg_error_handler($severity, $message, $file, $line)
     return false;
 }
 
-/** Called by the harness controller's constructor, after OSPOS's own constructor ran. */
+/** Called by the harness controller's constructor, after the reference app's own constructor ran. */
 function rg_attach($controller)
 {
     $controller->load->add_package_path($GLOBALS['rg']['harness'] . '/');

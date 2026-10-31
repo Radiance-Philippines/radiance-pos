@@ -1,7 +1,7 @@
 {
     "dataset": "hss2y",
-    "db": "ospos_hss_bench",
-    "generated_from": "by hand: the owner's headline case, a sales report for 2 years (2024 and 2025 of hss); OSPOS's MEMORY temporary tables need MariaDB's heap limit raised for it (with the default 16 MB the report fails: the default_heap run)",
+    "db": "hss_bench",
+    "generated_from": "by hand: the owner's headline case, a sales report for 2 years (2024 and 2025 of hss); the reference app's MEMORY temporary tables need MariaDB's heap limit raised for it (with the default 16 MB the report fails: the default_heap run)",
     "now": "2026-09-09 12:00:00",
     "ranges": {
         "two_years": ["2024-01-01", "2025-12-31"]

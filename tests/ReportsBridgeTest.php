@@ -5,7 +5,7 @@ use Radiance\Reports;
 /**
  * core/Reports.php, the bridge to the Rust report engine: runs the real binary on a tiny shop file made from
  * migrations/0001_schema.sql. Skips when the engine is not built (RPOS_REPORT_BIN, bin/rpos-report or
- * reports/target/{release,debug}/rpos-report) or pdo_sqlite is missing. The figures against OSPOS itself are proven
+ * reports/target/{release,debug}/rpos-report) or pdo_sqlite is missing. The figures against the reference are proven
  * by tests/reports-golden (real shops, outside git).
  */
 final class ReportsBridgeTest extends TestCase
@@ -101,7 +101,7 @@ final class ReportsBridgeTest extends TestCase
         $this->assertSame(21808, $row['total']); // Radiance: subtotal less tax when prices exclude tax (C-042)
         $this->assertSame(17500, $row['cost']);
         $this->assertSame(6925, $row['profit']);
-        // profit never deducts the tax (RadOSPOS 4fa2c5f); the "After tax" figure under it (17ace1a) is profit - tax
+        // profit never deducts the tax (4fa2c5f); the "After tax" figure under it (17ace1a) is profit - tax
         $this->assertSame(['subtotal' => 24425, 'tax' => 2617, 'total' => 21808, 'cost' => 17500, 'profit' => 6925,
             'profit_after_tax' => 4308], $r['summary']);
         $columns = array_column($r['columns'], null, 'key');
@@ -122,7 +122,7 @@ final class ReportsBridgeTest extends TestCase
         $this->assertSame('Vitamin C', $line['name']);
         $this->assertSame(1000, $line['discount']); // 10.00 (%), discount_type 0
         $this->assertSame(0, $line['discount_type']);
-        // OSPOS filters the payment list with LIKE '%Cash%': a GCash payment is also "cash"
+        // the payment list is filtered with LIKE '%Cash%': a GCash payment is also "cash"
         $cash = Reports::run('specific_customer', ['start_date' => '2025-03-01', 'end_date' => '2025-03-31', 'customer_id' => 2,
             'sale_type' => 'complete', 'payment_type' => 'cash'], self::$db, $bin);
         $this->assertSame([2], array_column($cash['rows'], 'id'));
@@ -130,7 +130,7 @@ final class ReportsBridgeTest extends TestCase
         $none = Reports::run('specific_customer', ['start_date' => '2025-03-01', 'end_date' => '2025-03-31', 'customer_id' => 2,
             'sale_type' => 'complete', 'payment_type' => 'debit'], self::$db, $bin);
         $this->assertSame([], $none['rows']);
-        $this->assertSame(0, $none['summary']['total']); // OSPOS shows an empty summary as 0.00
+        $this->assertSame(0, $none['summary']['total']); // an empty summary shows as 0.00
     }
 
     public function test_inventory_low_and_labels_from_the_shop_language(): void

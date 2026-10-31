@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/home's Profile dialog (Home_profile: RadOSPOS Home::language and Home::save at release 8281262) and the
+ * modules/home's Profile dialog (Home_profile: Home::language and Home::save) and the
  * employee's own language on every page (modules/guard Guard::language_code, C-099), on the people test shop.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
@@ -59,7 +59,7 @@ final class HomeProfileTest extends TestCase
         $this->assertNull(Home_profile::language_columns('tl-PH:talong', 'en-US', static fn (string $c): bool => $c === 'en-US'));
     }
 
-    public function testPasswordRulesInRadosposOrder(): void
+    public function testPasswordRulesInOrder(): void
     {
         $right = static fn (string $current): bool => $current === 'old-secret-1';
         $post = static fn (array $p): array => $p + ['current_password' => 'old-secret-1', 'password' => 'new-secret-1', 'repeat_password' => 'new-secret-1'];
@@ -69,12 +69,12 @@ final class HomeProfileTest extends TestCase
         $this->assertSame(['current_password', 'employees_current_password_invalid', []], Home_profile::password_problem($post(['current_password' => 'wrong', 'password' => 'x']), $right));
         $this->assertSame(['password', 'employees_password_minlength', []], Home_profile::password_problem($post(['password' => '1234567', 'repeat_password' => '1234567']), $right));
         $this->assertNull(Home_profile::password_problem($post(['password' => '12345678', 'repeat_password' => '12345678']), $right));
-        // bytes, as RadOSPOS's strlen: 72 bytes pass, 73 do not (bcrypt reads only 72)
+        // bytes, as strlen counts them: 72 bytes pass, 73 do not (bcrypt reads only 72)
         $this->assertNull(Home_profile::password_problem($post(['password' => str_repeat('a', 72), 'repeat_password' => str_repeat('a', 72)]), $right));
         $this->assertSame(['password', 'rpos_people_password_too_long', ['72']], Home_profile::password_problem($post(['password' => str_repeat('a', 73), 'repeat_password' => str_repeat('a', 73)]), $right));
         $this->assertSame(['password', 'rpos_people_password_too_long', ['72']], Home_profile::password_problem($post(['password' => str_repeat('ñ', 37), 'repeat_password' => str_repeat('ñ', 37)]), $right));
         $this->assertSame(['repeat_password', 'employees_password_must_match', []], Home_profile::password_problem($post(['repeat_password' => 'new-secret-2']), $right));
-        // RadOSPOS checks the repeat only when it is sent
+        // the repeat is checked only when it is sent
         $only = $post([]);
         unset($only['repeat_password']);
         $this->assertNull(Home_profile::password_problem($only, $right));

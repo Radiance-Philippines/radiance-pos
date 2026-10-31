@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 /*
  * language/*\/rpos_void_lang.php and rpos_activity_lang.php (#97: a completed sale is never changed, Void with a
  * reason, the activity log): the same keys in the same order (sorted) in en-US and tl-PH, the same placeholders, every
- * line used by the code and every line the code uses there, none of the words RadOSPOS's Taglish checker bans (Kahera,
+ * line used by the code and every line the code uses there, none of the words the Taglish checker bans (Kahera,
  * not cashier; Sumatotal, not total; Imbentaryo, not inventory; Tauhan, not staff), and Tagalog wherever the English is
  * not a word kept as it is.
  */

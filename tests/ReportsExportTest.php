@@ -3,10 +3,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/reports/Report_export.php: the Export menu's files byte for byte as RadOSPOS's own tableExport.jquery.plugin
+ * modules/reports/Report_export.php: the Export menu's files byte for byte as tableExport.jquery.plugin
  * wrote them for the same report table (tests/fixtures/report_export_tableexport.json: its output in Chrome for
  * tables of awkward cells: & < quotes, tabs, line breaks, figures, formula-like cells, an empty report); the CSV
- * (no BOM, as RadOSPOS; owner 2026-10-23). And modules/reports/Report_snapshot.php: a report kept for its page.
+ * (no BOM; owner 2026-10-23). And modules/reports/Report_snapshot.php: a report kept for its page.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -55,7 +55,7 @@ final class ReportsExportTest extends TestCase
         $case = ['titles' => ['Date', 'Total', 'Sold To'], 'rows' => [['03/29/2025', '-₱3.00', 'O\'Neil & "Sons" <b>'], ['-6', '1,234', "5\"\t"]], 'message' => null];
         $this->assertSame("Date,Total,\"Sold To\"\n03/29/2025,'-₱3.00,\"O'Neil & \"\"Sons\"\" <b>\"\n'-6,\"1,234\",5\"\"\n", self::file('csv', $case),
             'quoted only for a comma, a space or a line break; = + - @ guarded, a negative figure too; each line trimmed');
-        $this->assertStringContainsString('<column-3>O\'Neil & "Sons" <b></column-3>', self::file('xml', $case), 'nothing escaped, as RadOSPOS');
+        $this->assertStringContainsString('<column-3>O\'Neil & "Sons" <b></column-3>', self::file('xml', $case), 'nothing escaped');
         $this->assertStringContainsString('<td>\'-₱3.00</td><td>O\'Neil & "Sons" <b></td>', self::file('excel', $case));
         $this->assertStringContainsString('{"Date":-6,"Total":1234,"Sold To":"5\""}', self::file('json', $case));
         $empty = ['titles' => ['Date', 'Total'], 'rows' => [], 'message' => 'No Items to display.'];
@@ -87,7 +87,7 @@ final class ReportsExportTest extends TestCase
 
     public function test_the_files_names_and_types(): void
     {
-        $this->assertSame('tableExport', Report_export::FILE_NAME, 'RadOSPOS\'s report tables give tableExport no fileName');
+        $this->assertSame('tableExport', Report_export::FILE_NAME, 'the report tables give tableExport no fileName');
         $this->assertSame(['application/vnd.ms-excel; charset=utf-8', 'tableExport.xls'], Report_export::headers('excel', Report_export::FILE_NAME));
         $this->assertSame(['text/csv; charset=utf-8', 'tableExport.csv'], Report_export::headers('csv', Report_export::FILE_NAME));
         $this->assertSame('x.csv', Report_export::headers('csv', '../x')[1]);

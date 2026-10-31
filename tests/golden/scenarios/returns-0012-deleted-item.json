@@ -1,6 +1,6 @@
 {
   "family": "returns",
-  "title": "Return of an item that was deleted from the catalogue (OSPOS undeletes it)",
+  "title": "Return of an item that was deleted from the catalogue (the item is undeleted)",
   "items": [
     {
       "key": "A",

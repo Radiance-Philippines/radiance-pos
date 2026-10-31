@@ -12,11 +12,11 @@ final class DbSqliteTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-dbtest-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('test', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $pdo = $this->db->pdo();
-        $pdo->exec('CREATE TABLE ospos_people (person_id INTEGER PRIMARY KEY, first_name TEXT NOT NULL)');
-        $pdo->exec('CREATE TABLE ospos_grants (permission_id TEXT NOT NULL, person_id INTEGER NOT NULL REFERENCES ospos_people (person_id), menu_group TEXT, PRIMARY KEY (permission_id, person_id))');
-        $pdo->exec('CREATE TABLE ospos_items (item_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_price INTEGER NOT NULL)');
-        $pdo->exec('CREATE TABLE ospos_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT NOT NULL, location_id INTEGER)');
-        $pdo->exec('CREATE TABLE ospos_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
+        $pdo->exec('CREATE TABLE shop_people (person_id INTEGER PRIMARY KEY, first_name TEXT NOT NULL)');
+        $pdo->exec('CREATE TABLE shop_grants (permission_id TEXT NOT NULL, person_id INTEGER NOT NULL REFERENCES shop_people (person_id), menu_group TEXT, PRIMARY KEY (permission_id, person_id))');
+        $pdo->exec('CREATE TABLE shop_items (item_id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, unit_price INTEGER NOT NULL)');
+        $pdo->exec('CREATE TABLE shop_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT NOT NULL, location_id INTEGER)');
+        $pdo->exec('CREATE TABLE shop_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
     }
 
     protected function tearDown(): void

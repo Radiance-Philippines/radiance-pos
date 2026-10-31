@@ -1,47 +1,48 @@
-# Golden master: what the old OSPOS computes
+# Golden master: what the reference app computes
 
-radiance-pos must reproduce the money behaviour of RadOSPOS (OpenSourcePOS 3.5.1 on CodeIgniter 3, PHP 7.4) to the
+radiance-pos must reproduce the money behaviour of the reference app (CodeIgniter 3, PHP 7.4) to the
 centavo. This folder holds that behaviour as recorded facts: **scenarios** (what a cashier does) and **fixtures**
-(what RadOSPOS showed and saved, every amount as the string RadOSPOS made of it). Nothing here is fixed or judged:
-where RadOSPOS looks wrong it is recorded as it is and listed at the end for the owner to decide.
+(what the reference app showed and saved, every amount as the string the reference app made of it). Nothing here is fixed or judged:
+where the reference app looks wrong it is recorded as it is and listed at the end for the owner to decide.
 
 | Folder | What |
 |---|---|
 | `scenarios/*.json` | the inputs: shop settings, catalogue, customers, gift cards, and the cashier's steps |
 | `fixtures/*.json` | the recorded outputs, one per scenario (same file name) |
-| `harness/` | the recorder (PHP 7.4, runs the real RadOSPOS code; not part of the release) |
+| `harness/` | the recorder (PHP 7.4, runs the real reference app code; not part of the release) |
 
-Recorded from RadOSPOS `release` at commit `00b29ea` (application files hash `158470e3402989e9`), PHP 7.4.33 with
+Recorded from the reference app's `release` at commit `00b29ea` (application files hash `158470e3402989e9`), PHP 7.4.33 with
 ICU 67.1, MariaDB 11.4.13; each fixture names its source in `recorded_from`.
 
 ## How the recording works
 
-The harness does not reimplement or stub OSPOS's money code. It runs RadOSPOS itself:
+The harness does not reimplement or stub the reference app's money code. It runs the reference app itself:
 
-- `harness/setup.sh` copies RadOSPOS (`application/`, `public/index.php`, `vendor/`) into a scratch folder
-  (`/tmp/claude-1000/gm/ospos`, never a repository), gives it its own `.env`, and builds throwaway databases:
-  `ospos_gm_base` from the **structure** of a real shop copy (`ospos_pgt`, read only) plus its reference rows
+- `harness/setup.sh` copies the reference app (`application/`, `public/index.php`, `vendor/`) into a scratch folder
+  (`/tmp/claude-1000/gm/app`, never a repository), gives it its own `.env`, and builds throwaway databases:
+  `golden_base` from the **structure** of a real shop copy (`$SOURCE_DB`, read only; its table prefix is read from the
+  copy) plus its reference rows
   (modules, permissions, stock location, tax tables, reward packages, app_config with secrets blanked) and one
-  synthetic cashier holding every grant; then `ospos_gm_w1..N`, one per parallel runner. Only `ospos_gm_*`
+  synthetic cashier holding every grant; then `golden_w1..N`, one per parallel runner. Only `golden_*`
   databases are ever written or dropped.
 - Every cashier action is **one request in its own PHP 7.4 process** (`harness/boot.php`), exactly as the browser
-  drives OSPOS: fresh CodeIgniter, fresh database connection, fresh form validation, and the session carried
-  between requests in a file (PHP `serialize`, so floats stay floats and strings stay strings, as in OSPOS's session
+  drives the reference app: fresh CodeIgniter, fresh database connection, fresh form validation, and the session carried
+  between requests in a file (PHP `serialize`, so floats stay floats and strings stay strings, as in the reference app's session
   table). The route names a harness controller (`harness/reference/Golden_sales.php`, `Golden_receivings.php`) that
   extends the real `Sales` / `Receivings` controller and only adds `_remap`, so `golden_sales/edit_item/2` runs
-  `Sales::edit_item(2)` unchanged, with OSPOS's hooks (`load_config`, which sets `bcscale`), language, helpers,
+  `Sales::edit_item(2)` unchanged, with the reference app's hooks (`load_config`, which sets `bcscale`), language, helpers,
   `xss_clean` and MySQL in strict mode, as in production.
 - The page templates are replaced by recorders (`harness/views/`, added as a CodeIgniter package path): instead of
-  rendering, they hand the data OSPOS passed to the page to `harness/lib/golden.php`, which keeps it (as text: OSPOS
+  rendering, they hand the data the reference app passed to the page to `harness/lib/golden.php`, which keeps it (as text: the reference app
   passes page data through `xss_clean`, which turns every number into the string PHP makes of it) and adds what the
-  page would display, formatted by OSPOS's own `to_currency()` family.
+  page would display, formatted by the reference app's own `to_currency()` family.
 - The browser is emulated where it matters to money: editing a cart line posts **every field of the line form as
   the page shows it** (price `to_currency_no_money`, quantity `to_quantity_decimals`, discount as shown), with only
   the step's changes typed in; the discount type is posted only when the toggle is flipped; a payment posts what the
   cashier types; Complete is only pressed if the register offers it (`ui_blocked` otherwise, unless the step says
   `"force": true`). After each saved sale the harness also reads it back: the reprinted receipt (`Sales::receipt`)
   and the takings row (`Sale::get_info`, the sales list), with throwaway copies of the session.
-- At the end of the scenario every row OSPOS wrote is read from the database.
+- At the end of the scenario every row the reference app wrote is read from the database.
 
 Datetimes are replaced by `{NOW}` and today's date by `{TODAY}`. Number formats with `%y`/`%Y` use the recording
 date (`clock.recorded`); only `documents-*` scenarios use them.
@@ -51,15 +52,16 @@ date (`clock.recorded`); only `documents-*` scenarios use them.
 ```
 tests/golden/harness/setup.sh                                  # scratch copy + databases (WORKERS=6 for 6 runners)
 php tests/golden/harness/generate.php                          # rewrite the generated scenarios (deterministic)
-~/.local/share/ospos-dev/php74.sh tests/golden/harness/run.php            # record every fixture
-~/.local/share/ospos-dev/php74.sh tests/golden/harness/run.php --check    # replay and compare, exit 1 on a difference
+$PHP74 tests/golden/harness/run.php            # record every fixture
+$PHP74 tests/golden/harness/run.php --check    # replay and compare, exit 1 on a difference
 ```
 
 Options of `run.php`: `--filter=text` (scenario ids containing it), `--workers=N`, `--out=dir`,
-`--scenarios=dir`. Settings come from the environment: `OSPOS_SRC` (default `~/Github/RadOSPOS-rel`), `GM_ROOT`
-(`/tmp/claude-1000/gm`), `SOURCE_DB` (`ospos_pgt`), `WORKERS` (4), `PHP74`, `MYSQL_BIN`, `GM_SOCKET` (the local
-MariaDB socket). A full run (390 scenarios, about 3,200 requests) takes about 5 minutes with 6 runners. After a
-change to RadOSPOS, `--check` shows which recorded behaviour moved. The per-request files of the last run (request,
+`--scenarios=dir`. Settings come from the environment: `REF_SRC` (the reference checkout), `GM_ROOT`
+(`/tmp/claude-1000/gm`), `SOURCE_DB` (the shop copy), `WORKERS` (4), `PHP74`, `MYSQL_BIN`, `GM_SOCKET` (the local
+MariaDB socket), `REF_ENV_EXTRA` (extra `.env` lines the reference app needs to run as a paid, open shop); all but
+`GM_ROOT` and `WORKERS` are required. A full run (390 scenarios, about 3,200 requests) takes about 5 minutes with 6 runners. After a
+change to the reference app, `--check` shows which recorded behaviour moved. The per-request files of the last run (request,
 result, session) stay in `$GM_ROOT/runs/` for debugging.
 
 `generate.php` writes every family except `edge-*`; the `edge-*` scenarios are written by hand.
@@ -95,7 +97,7 @@ result, session) stay in `$GM_ROOT/runs/` for debugging.
 - Steps (sales register): `mode` (`sale`, `return`, `sale_quote`, `sale_work_order`, `sale_invoice`), `customer`,
   `remove_customer`, `add` (`item`, `kit`, `receipt` such as `"POS 1"`, or a raw `scan`; `times` repeats the scan),
   `edit` (`line`, and any of `price`, `quantity`, `discount`, `discount_type`, `discounted_total`, typed as text),
-  `delete_item`, `pay` (`type` as OSPOS names it: `Cash`, `GCash`, `Gift Card` with `giftcard`, `Reward Points`,
+  `delete_item`, `pay` (`type` as the reference app names it: `Cash`, `GCash`, `Gift Card` with `giftcard`, `Reward Points`,
   `Debit Card`, `Credit Card`, `Cash Deposit`; `amount` typed), `delete_payment`, `comment`, `invoice_number`,
   `price_work_orders`, `payment_type`, `complete` (`force`), `suspend`, `unsuspend` (`sale`), `cancel`,
   `delete_sale` (`sale`). Receivings: `recv_mode`, `recv_supplier`, `recv_add`, `recv_edit` (`quantity`, `cost`,
@@ -109,15 +111,15 @@ result, session) stay in `$GM_ROOT/runs/` for debugging.
 
 | Field | Meaning |
 |---|---|
-| `recorded_from` | the RadOSPOS commit and application hash, PHP / ICU and database versions |
+| `recorded_from` | the reference app commit and application hash, PHP / ICU and database versions |
 | `effective` | the money settings, tax tables and reward packages in force, as stored |
 | `ids` | the database ids the scenario's keys became |
-| `steps[]` | one entry per scenario step: `input` (the step), `request` (`route` and `post`, exactly what was sent; `requests` when a step is several scans), `page` (what OSPOS produced, below), and when present `ui_blocked`, `php_messages` (PHP notices and warnings OSPOS hides in production), `db_errors` (failed queries OSPOS hides), `session` (the PHP type OSPOS keeps each cart amount and payment in), and after a saved sale `reprint` (the receipt printed again from the database) and `takings` |
+| `steps[]` | one entry per scenario step: `input` (the step), `request` (`route` and `post`, exactly what was sent; `requests` when a step is several scans), `page` (what the reference app produced, below), and when present `ui_blocked`, `php_messages` (PHP notices and warnings the reference app hides in production), `db_errors` (failed queries the reference app hides), `session` (the PHP type the reference app keeps each cart amount and payment in), and after a saved sale `reprint` (the receipt printed again from the database) and `takings` |
 | `db` | every row written to `sales`, `sales_items`, `sales_items_taxes`, `sales_taxes`, `sales_payments`, `sales_reward_points`, `inventory`, `item_quantities`, `receivings`, `receivings_items`, and the changed columns of `items` (cost, price, deleted), `giftcards` (value), `customers` (points), `app_config` (last used invoice / quote / work order numbers) |
 
-`page` (register, receipt, quote, work order, invoice; `page: null` means OSPOS rendered nothing):
+`page` (register, receipt, quote, work order, invoice; `page: null` means the reference app rendered nothing):
 
-| Field | Meaning (OSPOS's own variable) |
+| Field | Meaning (the reference app's own variable) |
 |---|---|
 | `lines[]` | each cart line: `line`, `item_id`, `quantity`, `price`, `discount`, `discount_type` (0 percent, 1 fixed per unit), `total` (quantity × price), `discounted_total` (after the discount), `discount_amount` (the rounded line discount `Sale_lib::get_item_discount` uses), `print_option`, `stock_type`, `item_type`, `tax_category_id`, `taxed_flag` |
 | `taxes[]` | the tax groups shown and saved (`sales_taxes`): `tax_group`, `tax_type` (0 included, 1 added), `tax_rate`, `sale_tax_basis`, `sale_tax_amount` (after `Tax_lib::round_taxes`), `rounding_code`, `print_sequence` |
@@ -127,14 +129,14 @@ result, session) stay in `$GM_ROOT/runs/` for debugging.
 | `amount_due`, `non_cash_amount_due`, `cash_amount_due`, `amount_change` | what the register shows as due / change (see behaviour 14) |
 | `payments[]`, `payments_total`, `payments_cover_total` | payments as kept (`payment_amount`, `cash_refund`, `cash_adjustment` flag), their total without cash adjustments, and whether they cover the sale |
 | `cash_rounding`, `cash_mode` | the shop rounds cash at all / this sale is being rounded (all payments cash) |
-| `item_count`, `total_units`, `invoice_number`, `quote_number`, `work_order_number`, `sale_id_num`, `sale_status`, `cur_giftcard_value`, `customer_*`, `error`, `warning` | as OSPOS passed them |
+| `item_count`, `total_units`, `invoice_number`, `quote_number`, `work_order_number`, `sale_id_num`, `sale_status`, `cur_giftcard_value`, `customer_*`, `error`, `warning` | as the reference app passed them |
 | `display` | the amounts as the page prints them: `to_currency()` of the totals, each tax line as printed, each cart line (price, quantity, total, discounted total), each payment |
 | `ui` | register only: `complete_offered` (the register shows Complete), the default of the amount-tendered field |
 
 `takings`: the sales-list row of the saved sale (`amount_due`, `amount_tendered`, `change_due`, `cash_refund`,
 `cash_adjustment`, `payment_type`), computed by MySQL from the stored rows.
 
-All amounts are the exact text OSPOS produced: bcmath results keep their scale (`"112.0000"`), floats print with
+All amounts are the exact text the reference app produced: bcmath results keep their scale (`"112.0000"`), floats print with
 PHP 7.4's 14 significant digits (`"0.030000000000001"`), stored DECIMAL columns read back as stored (`"12.00"`).
 
 ## Scenario families
@@ -162,13 +164,13 @@ PHP 7.4's 14 significant digits (`"0.030000000000001"`), stored DECIMAL columns 
 | `edge` | 26 | hand-written cases, mostly the behaviours listed below |
 | **total** | **390** | |
 
-## OSPOS behaviour that looks surprising or wrong (recorded, not fixed: the owner decides)
+## Behaviour of the reference app that looks surprising or wrong (recorded, not fixed: the owner decides)
 
 Each item names a fixture where it shows.
 
 **The shops' tax setup (destination tax, VAT jurisdiction type 0 "included", `tax_included` off)**
 
-1. **Fixed in RadOSPOS fb1918e (2026-10-21; still in upstream 3.4.2).** `Sale_lib::get_total()` adds every tax to the total whenever `tax_included` is off, also taxes of type 0 that are
+1. **Fixed in the reference app at fb1918e (2026-10-21; still in upstream 3.4.2).** `Sale_lib::get_total()` adds every tax to the total whenever `tax_included` is off, also taxes of type 0 that are
    already inside the price. The register's own total is right (`get_totals()` handles the type), but
    `get_total()` decides the amount taken from a **gift card** or **reward points** (`min(amount due, balance)`)
    and the **cash rounding adjustment**. A card or points balance larger than the sale is charged the sale plus its
@@ -176,7 +178,7 @@ Each item names a fixture where it shows.
    `rewards-0004-spend-all`; a card worth less than that is fine (`giftcards-0005`, `edge-0023`). With cash rounding
    on this setup the adjustment is computed on total + VAT (132.44 shown as 132 cash, adjustment +0.37 instead of
    -0.44): `cash_rounding-*-ph-vat`.
-2. **Fixed in RadOSPOS fb1918e (upstream fixed it in 3.3.9, lost again in the CI4 rewrite).** **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
+2. **Fixed in the reference app at fb1918e (upstream fixed it in 3.3.9, lost again in the CI4 rewrite).** **Overpaying with no Cash payment fails the sale.** `complete()` adds a Cash row for the change without its
    `cash_adjustment` value; the INSERT of NULL into that NOT NULL column fails, the whole sale is rolled back and
    `complete()` shows a blank page with the cart still open (`db_errors` in the fixture). GCash 200 for 157.45:
    `payments-0005-gcash-over`; also 1 above. (`zero_large-0009-max-price` fails the same way, there because the
@@ -208,7 +210,7 @@ Each item names a fixture where it shows.
 
 **Totals, display and stored values**
 
-10. **Fixed in RadOSPOS fb1918e (still in upstream 3.4.2): totals are rounded half up to the currency.** Totals are never rounded to the currency: 1.25 × 12.34 = 15.425 is the sale total. The screen shows ₱15.42
+10. **Fixed in the reference app at fb1918e (still in upstream 3.4.2): totals are rounded half up to the currency.** Totals are never rounded to the currency: 1.25 × 12.34 = 15.425 is the sale total. The screen shows ₱15.42
     (ICU formats half to even), the takings show 15.43 (MySQL ROUND, half away from zero), and paying the 15.42
     shown leaves 0.005 due, which is not below the 0.005 threshold, so Complete is not offered. `quantity-0002`,
     `decimals-0008` (60.45 shown as 60.4 with one currency decimal, stored and listed as 60.50), `decimals-0001`.
@@ -233,10 +235,10 @@ Each item names a fixture where it shows.
     (`cash_rounding-0026`, `-0028`). Adjustments are kept as floats (0.030000000000001) until stored.
 16. The takings row adds the cash adjustment once per sale line (its SUM runs over the items × payments join):
     1257.87 + 2 × 2.13 = 1262.13 for a 1260.00 sale. `cash_rounding-0015..0017`, `cash_rounding-*-ph-vat`.
-17. **Fixed in RadOSPOS fb1918e: points are earned on payments less change, without points spent (upstream fixed the change part in 3.3.8). The INT column stays.** Reward points are earned on the sum of all payments, so on the change handed back and on the points spent
+17. **Fixed in the reference app at fb1918e: points are earned on payments less change, without points spent (upstream fixed the change part in 3.3.8). The INT column stays.** Reward points are earned on the sum of all payments, so on the change handed back and on the points spent
     (400 tendered for 333.33 earns 40), and stored in an INT column (66.666 → 67, 1.234 → 1) while
     `sales_reward_points` keeps the float. `rewards-0001`, `-0002`, `-0003`, `-0008`.
-18. **Fixed in RadOSPOS fb1918e (still in upstream 3.4.2): re-saving a suspended sale gives back what it took first.** Suspending a sale saves its payments, and saving deducts gift cards: a card used before suspending is charged
+18. **Fixed in the reference app at fb1918e (still in upstream 3.4.2): re-saving a suspended sale gives back what it took first.** Suspending a sale saves its payments, and saving deducts gift cards: a card used before suspending is charged
     at suspend and again at completion (its value goes to -50.00). `edge-0002-suspend-giftcard-twice`.
 19. An unknown gift card number is refused as "cannot be used for this sale: invalid Customer" (the card lookup
     returns customer 0). `giftcards-0010-unknown`. On a return, the gift card is credited (`giftcards-0012`).

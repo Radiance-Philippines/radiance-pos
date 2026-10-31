@@ -8,7 +8,7 @@ use Radiance\Lang;
  * pag verify ng closing cash - shift 1. ganun den para sa shift 2.") on a real shop file: shifts numbered by order in
  * the day, one open at a time, the closing verified with the count (SHORT / OVER worked out, never typed), each
  * shift's drawer over its own times (so Shift 2 never counts Shift 1's sales) while a cash count from before keeps
- * OSPOS's whole days, the BIR Z-Reading adding the two shifts up once, and the page's buttons shown only when due.
+ * a count's whole days (no shift), the BIR Z-Reading adding the two shifts up once, and the page's buttons shown only when due.
  */
 require_once __DIR__ . '/TaxesStoreTest.php';
 require_once __DIR__ . '/../modules/table/Table_query.php';
@@ -140,16 +140,16 @@ final class CashShiftsTest extends TestCase
         $this->assertNull($this->store->open_count());
     }
 
-    public function test_a_cash_count_from_before_keeps_ospos_whole_days(): void
+    public function test_a_cash_count_from_before_keeps_whole_days(): void
     {
         $this->sale('2026-10-21 07:00:00', 0, [['Cash', 10000]]);
         $this->sale('2026-10-21 22:00:00', 0, [['Cash', 20000]]);
-        // OSPOS's New Cashup: no shift row
+        // a count from before shifts: no shift row
         $old = (int) $this->db->insert('cash_up', Cashup_store::opening_row(1, 100000, '2026-10-21 08:00:00'));
         $row = $this->store->cashup($old);
         $this->assertNull($this->store->shift($old));
-        $this->assertSame(100000 + 30000, $this->store->closing($row, '2026-10-21 21:00:00', false)['closed_amount_cash'], 'whole days, as OSPOS');
-        $this->assertSame(100000, $this->store->closing($row, '2026-10-21 21:00:00', true)['closed_amount_cash'], 'date and time on: its own times, as OSPOS');
+        $this->assertSame(100000 + 30000, $this->store->closing($row, '2026-10-21 21:00:00', false)['closed_amount_cash'], 'whole days');
+        $this->assertSame(100000, $this->store->closing($row, '2026-10-21 21:00:00', true)['closed_amount_cash'], 'date and time on: its own times');
         // the same opening as a shift: its own times whatever the setting
         $shift = $this->store->open_for(1, 100000, '2026-10-21 08:00:01');
         $this->assertSame($old, $shift, 'the old count is still open: nothing new');
@@ -164,7 +164,7 @@ final class CashShiftsTest extends TestCase
         $this->sale('2026-10-22 09:00:00', 0, [['GCash', 20000]]);
         $this->assertTrue($this->store->close_shift($id, 1, 0, [], '', '2026-10-22 12:00:00', false)['ok']);
         $row = $this->store->cashup($id);
-        $this->assertTrue(Cashup_store::is_open($row), "OSPOS's all-zero rule alone would call it open");
+        $this->assertTrue(Cashup_store::is_open($row), "the all-zero rule alone would call it open");
         $this->assertFalse($this->store->still_open($row));
         $this->assertNull($this->store->open_count(), 'the next shift can open');
     }

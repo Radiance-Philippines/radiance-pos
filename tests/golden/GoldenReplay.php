@@ -1,17 +1,17 @@
 <?php
 /*
- * Golden master replay: plays a recorded OSPOS scenario (tests/golden/scenarios/<id>.json) through the money engine
- * (core/Pos) and compares what the engine shows and saves with what RadOSPOS showed and saved
+ * Golden master replay: plays a recorded the reference app scenario (tests/golden/scenarios/<id>.json) through the money engine
+ * (core/Pos) and compares what the engine shows and saves with what the reference app showed and saved
  * (tests/golden/fixtures/<id>.json, README.md there).
  *
  * The shop is rebuilt as the harness built it (harness/baseline.json under the scenario's config, the fixture's
  * "effective" settings and tax tables, the scenario's items, kits, customers, gift cards and suppliers with the ids
  * the fixture names). Every step is played with what the browser actually sent (the fixture's request: typed
- * amounts, the line form as shown). Numbers are compared by value: page amounts at 4 decimals (OSPOS's working
+ * amounts, the line form as shown). Numbers are compared by value: page amounts at 4 decimals (the reference app's working
  * scale; a float such as 0.030000000000001 is 0.03), saved columns at their column's scale, what the page prints
  * ('display', the form's amount) as text.
  *
- * Not compared (UI only, or OSPOS internals that no amount depends on): the PHP types OSPOS kept in its session
+ * Not compared (UI only, or the reference app internals that no amount depends on): the PHP types the reference app kept in its session
  * ('session'), PHP notices ('php_messages'), failed queries ('db_errors': the engine refuses the same rows, the
  * fixture's db shows the result), the success message of a suspend.
  */
@@ -62,8 +62,8 @@ final class GoldenReplay
     }
 
     /**
-     * RadOSPOS asked for no ID: an SC / PWD customer's sale now completes only with the buyer's ID number typed (#85),
-     * so the replay types one as a cashier must. It changes no amount, page figure or OSPOS row compared here.
+     * The reference app asked for no ID: an SC / PWD customer's sale now completes only with the buyer's ID number typed (#85),
+     * so the replay types one as a cashier must. It changes no amount, page figure or the reference app row compared here.
      */
     public static function type_buyer_id(Register $register): void
     {
@@ -488,9 +488,9 @@ final class GoldenReplay
     }
 
     /**
-     * A message key (OSPOS language line) in OSPOS's wording, as the fixtures recorded it: %1, %2 replaced, then a
+     * A message key (the reference app language line) in the reference app's wording, as the fixtures recorded it: %1, %2 replaced, then a
      * suffix. Radiance POS V3 words them its own way (#184): the replay checks the same message with the same values
-     * came out, from OSPOS's English kept for the tests only (retired-wording.json); a line of radiance-pos's own from
+     * came out, from the reference app's English kept for the tests only (retired-wording.json); a line of radiance-pos's own from
      * language/en-US.
      */
     private static function message(array $message): string

@@ -96,7 +96,7 @@ final class ChatPresenceTest extends TestCase
         $sale = new PDO('sqlite:' . $this->file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $sale->exec('PRAGMA busy_timeout = 0');
         $sale->exec('BEGIN IMMEDIATE');
-        $sale->exec("INSERT INTO ospos_stock_locations (location_id, location_name, deleted) VALUES (5, 'during the sale', 0)");
+        $sale->exec("INSERT INTO shop_stock_locations (location_id, location_name, deleted) VALUES (5, 'during the sale', 0)");
         $this->db->pdo()->exec('PRAGMA busy_timeout = 0');
         // inside the minute it only reads: no lock wanted, no wait
         $t = microtime(true);
@@ -259,7 +259,7 @@ final class ChatPresenceTest extends TestCase
         foreach ($mine as $key) {
             $this->assertArrayHasKey($key, $en);
             $this->assertNotSame('', $tl[$key], $key);
-            // RadOSPOS's Taglish checker's words never; "online" is kept as it is (as the shops say it)
+            // the Taglish checker's words never; "online" is kept as it is (as the shops say it)
             $this->assertDoesNotMatchRegularExpression('/\b(staff|cashier|kawani|datos|puwede|total)\b/iu', $tl[$key], $key);
             if ($en[$key] === $tl[$key]) {
                 $this->assertContains($en[$key], ['Online', '%1 online'], $key . ' is still English');

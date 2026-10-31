@@ -568,7 +568,7 @@ function family_quantity()
         'steps' => array_merge(gm_cart_steps($items, array(2, 3)), gm_pay(array(array('Cash', '@total')))),
     ));
     $items = gm_items(array('1.00'), array('*' => array('item_type' => 2)));
-    gm_add('quantity', 'amount-entry', 'An amount-entry item: the cashier types the line total (257.50) and OSPOS derives the quantity', array(
+    gm_add('quantity', 'amount-entry', 'An amount-entry item: the cashier types the line total (257.50) and the quantity is derived from it', array(
         'config' => array('quantity_decimals' => '2'),
         'items' => $items,
         'steps' => array_merge(array(array('op' => 'add', 'item' => 'A'), array('op' => 'edit', 'line' => 1, 'discounted_total' => '257.50')), gm_pay(array(array('Cash', '@total')))),
@@ -658,7 +658,7 @@ function family_returns()
         'steps' => array_merge(array(array('op' => 'mode', 'mode' => 'return')), gm_cart_steps($items, array('-2')), gm_pay(array(array('Cash', '@total')))),
     ));
     $items = gm_items(array('500.00'), array('*' => array('deleted' => 1)));
-    gm_add('returns', 'deleted-item', 'Return of an item that was deleted from the catalogue (OSPOS undeletes it)', array(
+    gm_add('returns', 'deleted-item', 'Return of an item that was deleted from the catalogue (the item is undeleted)', array(
         'items' => $items,
         'steps' => array_merge(array(array('op' => 'mode', 'mode' => 'return'), array('op' => 'add', 'item' => 'A')), gm_pay(array(array('Cash', '@total')))),
     ));
@@ -706,7 +706,7 @@ function family_payments()
         'items' => $items,
         'steps' => array_merge(gm_cart_steps($items), array(array('op' => 'pay', 'type' => 'Cash', 'amount' => '100'), array('op' => 'complete')), gm_pay(array(array('Cash', '@remaining')))),
     ));
-    gm_add('payments', 'edit-after-pay', 'Payments: paid exactly, then a quantity changed (OSPOS drops the payments), then paid again', array(
+    gm_add('payments', 'edit-after-pay', 'Payments: paid exactly, then a quantity changed (the payments are dropped), then paid again', array(
         'items' => $items,
         'steps' => array_merge(gm_cart_steps($items), array(array('op' => 'pay', 'type' => 'Cash', 'amount' => '@total'), array('op' => 'edit', 'line' => 2, 'quantity' => '2')), gm_pay(array(array('Cash', '@total')))),
     ));

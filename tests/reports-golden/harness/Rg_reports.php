@@ -1,7 +1,7 @@
 <?php
 /*
- * Report golden master: the real Reports controller, watched. Copied into the scratch RadOSPOS by
- * tests/reports-golden/setup.sh; never part of radiance-pos or RadOSPOS. The route rg_reports/run runs ONE report
+ * Report golden master: the real Reports controller, watched. Copied into the scratch reference app by
+ * tests/reports-golden/setup.sh; never part of radiance-pos or the reference app. The route rg_reports/run runs ONE report
  * method of Reports (summary_sales, detailed_sales, ...) unchanged with the request's arguments:
  *   - the report's model is loaded first and replaced by Rg_model_proxy, so every value the model handed the
  *     controller is recorded with its timing;
@@ -58,7 +58,7 @@ class Rg_reports extends Reports
         if (!empty($req['now'])) {
             $this->db->query('SET TIMESTAMP = UNIX_TIMESTAMP(' . $this->db->escape($req['now']) . ')');
         }
-        // a run may raise MariaDB's session limits for OSPOS's MEMORY temporary tables (16 MB by default: a long
+        // a run may raise MariaDB's session limits for the reference app's MEMORY temporary tables (16 MB by default: a long
         // range on a big shop fails with "The table ... is full"); recorded in the fixture's config
         foreach (isset($req['mysql_session']) ? $req['mysql_session'] : array() as $var => $value) {
             if (in_array($var, array('max_heap_table_size', 'tmp_table_size', 'tmp_memory_table_size'), true)) {

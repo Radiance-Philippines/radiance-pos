@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Picker;
 
 /**
- * The register pickers (core/Picker.php): the markup bootstrap-select 1.13.18 makes of RadOSPOS's
+ * The register pickers (core/Picker.php): the markup bootstrap-select 1.13.18 makes of the register's
  * "selectpicker show-menu-arrow" selects, so its CSS and the Radiance rules draw it the same, with the select kept
  * inside to carry the value the register's forms post.
  */

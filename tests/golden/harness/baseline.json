@@ -1,5 +1,5 @@
 {
-    "about": "The shop every scenario starts from: the money settings of the Radiance shops (ospos_pgt, ospos_rpmtrece_copy and ospos_demo_copy agree on all of them), applied over the copied app_config before the scenario's own config. Destination-based tax with a 12% VAT jurisdiction of type 0 (included in the price), as the shops run it. Quote and work order formats here have no date token so fixtures do not depend on the year; the tokens family uses the shops' real formats.",
+    "about": "The shop every scenario starts from: the money settings of the Radiance shops (the pgt, rpm-trece and demo copies agree on all of them), applied over the copied app_config before the scenario's own config. Destination-based tax with a 12% VAT jurisdiction of type 0 (included in the price), as the shops run it. Quote and work order formats here have no date token so fixtures do not depend on the year; the tokens family uses the shops' real formats.",
     "config": {
         "tax_included": "0",
         "use_destination_based_tax": "1",

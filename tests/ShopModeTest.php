@@ -81,7 +81,7 @@ final class ShopModeTest extends TestCase
         ShopMode::given(['mode' => 'balance', 'balance' => ['due' => date('Y-m-d', strtotime('+3 days'))]]);
         $this->assertSame([Auth::OK, 4], Auth::attempt($db, 'johanna', 'pw'), 'before the due date: working as usual');
         ShopMode::given(['mode' => 'balance', 'balance' => ['due' => date('Y-m-d', strtotime('-1 day'))]]);
-        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'johanna', 'pw'), 'past it: OSPOS\'s subscription switch');
+        $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'johanna', 'pw'), 'past it: the subscription switch');
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'super', 'pw'), 'answered as anyone');
         ShopMode::given(['mode' => 'normal']);
         $this->assertSame([Auth::OK, 4], Auth::attempt($db, 'johanna', 'pw'));

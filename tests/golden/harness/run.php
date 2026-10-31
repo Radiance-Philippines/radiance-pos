@@ -1,20 +1,21 @@
 <?php
 /*
- * Golden master runner: plays every scenario against the scratch RadOSPOS (setup.sh) and records what it produced.
+ * Golden master runner: plays every scenario against the scratch reference app (setup.sh) and records what it produced.
  *
  *   php7.4 tests/golden/harness/run.php [--filter=text] [--workers=4] [--check] [--out=dir]
  *
  *   --filter   only scenarios whose id contains the text
- *   --workers  parallel runners (one throwaway database each, ospos_gm_w1..N, made by setup.sh)
+ *   --workers  parallel runners (one throwaway database each, golden_w1..N, made by setup.sh)
  *   --check    replay and compare with the committed fixtures instead of writing them (exit 1 on a difference)
  *   --out      write fixtures elsewhere (default tests/golden/fixtures)
  *   --scenarios read scenarios from another folder (default tests/golden/scenarios)
  *
- * For each scenario: the runner database is reset from ospos_gm_base, the baseline shop settings and the scenario's
+ * For each scenario: the runner database is reset from golden_base, the baseline shop settings and the scenario's
  * own data are written to it, then every step is sent as one request (boot.php, a fresh PHP 7.4 process) to the
- * harness controllers, which run OSPOS's own Sales / Receivings actions. The fixture holds, per step, the request
- * the browser would have sent and the page data OSPOS produced; at the end, every row OSPOS wrote.
- * Environment: GM_ROOT (default /tmp/claude-1000/gm), PHP74, GM_SOCKET.
+ * harness controllers, which run the reference app's own Sales / Receivings actions. The fixture holds, per step, the
+ * request the browser would have sent and the page data the reference app produced; at the end, every row it wrote.
+ * Environment: GM_ROOT (default /tmp/claude-1000/gm), PHP74 and GM_SOCKET (required); the shop copy's table prefix
+ * comes from setup.sh (GM_ROOT/PREFIX).
  */
 error_reporting(E_ALL);
 ini_set('display_errors', 'stderr');
@@ -22,9 +23,15 @@ ini_set('display_errors', 'stderr');
 define('HARNESS', __DIR__);
 define('GOLDEN', dirname(__DIR__));
 define('GM_ROOT', getenv('GM_ROOT') ?: '/tmp/claude-1000/gm');
-define('PHP74', getenv('PHP74') ?: '/home/bassi/.local/share/ospos-dev/php74.sh');
-define('GM_SOCKET', getenv('GM_SOCKET') ?: '/home/bassi/.local/share/ospos-dev/run/mysql.sock');
-define('BASE_DB', 'ospos_gm_base');
+foreach (array('PHP74', 'GM_SOCKET') as $setting) {
+    if ((string) getenv($setting) === '') {
+        fwrite(STDERR, "set $setting (as for setup.sh)\n");
+        exit(2);
+    }
+    define($setting, getenv($setting));
+}
+define('BASE_DB', 'golden_base');
+define('GM_PREFIX', trim((string) @file_get_contents(GM_ROOT . '/PREFIX')));
 
 require HARNESS . '/lib/runner.php';
 
@@ -40,8 +47,8 @@ foreach (array_slice($argv, 1) as $arg) {
     }
 }
 
-if (!is_file(GM_ROOT . '/ospos/GOLDEN_SOURCE.json')) {
-    fwrite(STDERR, 'No scratch OSPOS in ' . GM_ROOT . ": run tests/golden/harness/setup.sh first\n");
+if (!is_file(GM_ROOT . '/app/GOLDEN_SOURCE.json') || GM_PREFIX === '') {
+    fwrite(STDERR, 'No scratch reference app in ' . GM_ROOT . ": run tests/golden/harness/setup.sh first\n");
     exit(2);
 }
 

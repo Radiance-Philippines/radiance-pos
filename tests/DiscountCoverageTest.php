@@ -245,7 +245,7 @@ final class DiscountCoverageTest extends TestCase
         $register->add('2');
         $page = $register->select_customer('101');
         $this->assertSame([1 => ['100.00', '20.00', '80.00'], 2 => ['112.00', '0.00', '112.00']], self::lines($page));
-        // another customer without a code: OSPOS's own rule again (a line with a discount keeps it, the others take the
+        // another customer without a code: the plain rule again (a line with a discount keeps it, the others take the
         // customer's) and no special marks
         $page = $register->select_customer('105');
         $this->assertSame([1 => ['112.00', '20.00', '89.60'], 2 => ['112.00', '5.00', '106.40']], self::lines($page));

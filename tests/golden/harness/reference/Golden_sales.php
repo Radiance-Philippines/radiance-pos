@@ -1,7 +1,7 @@
 <?php
 /*
- * Golden master: the real Sales controller, watched. Copied into the scratch RadOSPOS by harness/setup.sh; never
- * part of radiance-pos or RadOSPOS. A route such as golden_sales/edit_item/2 runs Sales::edit_item(2) unchanged;
+ * Golden master: the real Sales controller, watched. Copied into the scratch reference app by harness/setup.sh; never
+ * part of radiance-pos or the reference app. A route such as golden_sales/edit_item/2 runs Sales::edit_item(2) unchanged;
  * _remap only lets the harness record what the action produced (lib/golden.php).
  */
 if (!defined('BASEPATH')) {

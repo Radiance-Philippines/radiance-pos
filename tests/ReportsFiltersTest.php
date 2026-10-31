@@ -3,7 +3,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/reports/Report_filters.php: RadOSPOS's report inputs (helpers/report_helper.php report_filter_*): the URL
+ * modules/reports/Report_filters.php: the report inputs (report_filter_*): the URL
  * shape, the defaults a bare link opens with, what a URL may carry, the engine's params per report.
  */
 require_once __DIR__ . '/../modules/reports/Report_filters.php';
@@ -57,7 +57,7 @@ final class ReportsFiltersTest extends TestCase
         $this->assertSame('0', Report_filters::defaults('customer', [], $today, 0)['entity'], 'no customer: 0, as report_filter_defaults');
     }
 
-    public function testUrlsAsRadOsposBuiltThem(): void
+    public function testUrlsAsBuilt(): void
     {
         $values = Report_filters::defaults('sales', [], ['2025-03-01', '2025-03-31'], 0);
         $this->assertSame('reports/summary_sales/2025-03-01/2025-03-31/complete/all/0', Report_filters::path('summary_sales', 'sales', $values));
@@ -73,11 +73,11 @@ final class ReportsFiltersTest extends TestCase
     {
         return [
             'full sales URL' => ['sales', ['2025-03-01', '2025-03-31', 'sales', '1', '0'], null, ['start' => '2025-03-01', 'end' => '2025-03-31', 'type' => 'sales', 'location' => '1']],
-            'RadOSPOS method without the location' => ['sales', ['2025-03-01', '2025-03-31', 'complete'], null, ['location' => 'all', 'discount_type' => '0']],
+            'the method without the location' => ['sales', ['2025-03-01', '2025-03-31', 'complete'], null, ['location' => 'all', 'discount_type' => '0']],
             'a date that is not a date' => ['sales', ['2025-02-30', '2025-03-31', 'complete', 'all', '0'], 'rpos_reports_bad_date', []],
             'text as a date' => ['sales', ['yesterday', '2025-03-31', 'complete', 'all', '0'], 'rpos_reports_bad_date', []],
             'another person\'s location' => ['sales', ['2025-03-01', '2025-03-31', 'complete', '2', '0'], 'rpos_reports_location_refused', []],
-            'an odd sale type goes to the engine as OSPOS passed it' => ['sales', ['2025-03-01', '2025-03-31', 'everything', 'all', '0'], null, ['type' => 'everything']],
+            'an odd sale type goes to the engine as passed' => ['sales', ['2025-03-01', '2025-03-31', 'everything', 'all', '0'], null, ['type' => 'everything']],
             'a sale type with markup falls back' => ['sales', ['2025-03-01', '2025-03-31', '<b>', 'all', '0'], null, ['type' => 'complete']],
             'discount type other than 1 is 0' => ['discounts', ['2025-03-01', '2025-03-31', 'complete', 'all', '7'], null, ['discount_type' => '0']],
             'customer and payment type' => ['customer', ['2025-03-01', '2025-03-31', '7', 'complete', 'cash'], null, ['entity' => '7', 'payment_type' => 'cash']],

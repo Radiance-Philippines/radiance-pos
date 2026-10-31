@@ -337,7 +337,7 @@ final class ActivityLogTest extends TestCase
         $db = Db::connect('old_voids' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         try {
             $tables = array_keys(require dirname(__DIR__) . '/core/schema_map.php');
-            $prefixed = static fn (string $sql): string => (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], str_replace('"rpos_', '"ospos_rpos_', $sql));
+            $prefixed = static fn (string $sql): string => (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], str_replace('"rpos_', '"shop_rpos_', $sql));
             $db->pdo()->exec($prefixed((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql')));
             foreach (['0009_discount_buyers.sql', '0010_machines.sql'] as $migration) {
                 $db->pdo()->exec($prefixed((string) file_get_contents(dirname(__DIR__) . '/migrations/' . $migration)));

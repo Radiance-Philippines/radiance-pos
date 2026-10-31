@@ -7,7 +7,7 @@ require_once __DIR__ . '/../modules/items/Vat_exempt.php';
  * language/*\/rpos_vat_exempt_lang.php, the wording of the VAT-exempt suggestions (#101: the chip, the item dialog's
  * notice and question, the bulk dialog, the setup check's line): the same keys in the same order (by key) in en-US and
  * tl-PH, the same placeholders, every line used by the code and every line the code uses there, none of the words
- * RadOSPOS's Taglish checker bans (Kategorya, not category; Sumatotal, not total), Tagalog wherever the English is not
+ * the Taglish checker bans (Kategorya, not category; Sumatotal, not total), Tagalog wherever the English is not
  * a word kept as it is.
  */
 final class VatExemptLanguageTest extends TestCase

@@ -224,7 +224,7 @@ final class ChatMentionsTest extends TestCase
 
     public function testTheTextingModuleIsOffEveryMenu(): void
     {
-        $this->assertContains('messages', array_column(Radiance\Grants::menu($this->db, 1, 'home'), 'module_id'), 'the grant is still there (OSPOS data unchanged)');
+        $this->assertContains('messages', array_column(Radiance\Grants::menu($this->db, 1, 'home'), 'module_id'), 'the grant is still there (the shop data unchanged)');
         $this->assertNotContains('messages', array_column(Guard::menu_without_locked(Radiance\Grants::menu_with_home($this->db, 1, 'home'), []), 'module_id'));
         $this->assertContains('messages', Guard::RETIRED);
     }

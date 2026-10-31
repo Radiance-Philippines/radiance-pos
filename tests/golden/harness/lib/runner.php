@@ -4,7 +4,7 @@
  * scenario step becomes, with the values the page's form would post), and the fixture writer. PHP 7.4.
  */
 
-/** Tables OSPOS writes during the flows covered here: their rows (or the listed columns) end every fixture. */
+/** Tables the reference app writes during the flows covered here: their rows (or the listed columns) end every fixture. */
 const GM_DB_SNAPSHOT = array(
     'sales' => null,
     'sales_items' => null,
@@ -61,7 +61,7 @@ function gm_insert($db, $table, $row)
         $cols[] = "`$k`";
         $vals[] = gm_esc($db, $v);
     }
-    gm_q($db, "INSERT INTO `ospos_$table` (" . implode(', ', $cols) . ') VALUES (' . implode(', ', $vals) . ')');
+    gm_q($db, "INSERT INTO `" . GM_PREFIX . "$table` (" . implode(', ', $cols) . ') VALUES (' . implode(', ', $vals) . ')');
 }
 
 /** The base tables, which hold rows, and which have an AUTO_INCREMENT column (read once per runner). */
@@ -82,10 +82,10 @@ function gm_base_layout($db)
     return $layout;
 }
 
-/** Runner database = ospos_gm_base again (same rows, AUTO_INCREMENT back to 1). Only ospos_gm_ databases. */
+/** Runner database = golden_base again (same rows, AUTO_INCREMENT back to 1). Only golden_ databases. */
 function gm_reset($db, $target, $layout)
 {
-    if (strpos($target, 'ospos_gm_') !== 0 || $target === BASE_DB) {
+    if (strpos($target, 'golden_') !== 0 || $target === BASE_DB) {
         throw new RuntimeException("refusing to reset $target");
     }
     $db->select_db($target);
@@ -113,13 +113,13 @@ function gm_seed($db, $baseline, $scenario)
         }
     }
     foreach ($config as $k => $v) {
-        gm_q($db, 'REPLACE INTO ospos_app_config (`key`, value) VALUES (' . gm_esc($db, $k) . ', ' . gm_esc($db, $v) . ')');
+        gm_q($db, 'REPLACE INTO ' . GM_PREFIX . 'app_config (`key`, value) VALUES (' . gm_esc($db, $k) . ', ' . gm_esc($db, $v) . ')');
     }
 
     $tax = isset($scenario['tax_setup']) ? $scenario['tax_setup'] : $baseline['tax_setup'];
     gm_q($db, 'SET FOREIGN_KEY_CHECKS = 0');
     foreach (array('tax_rates', 'tax_codes', 'tax_categories', 'tax_jurisdictions') as $t) {
-        gm_q($db, "DELETE FROM ospos_$t");
+        gm_q($db, "DELETE FROM " . GM_PREFIX . $t);
     }
     foreach ($tax['codes'] as $c) {
         gm_insert($db, 'tax_codes', array('tax_code_id' => $c['id'], 'tax_code' => $c['code'], 'tax_code_name' => isset($c['name']) ? $c['name'] : $c['code'], 'city' => isset($c['city']) ? $c['city'] : '', 'state' => isset($c['state']) ? $c['state'] : '', 'deleted' => 0));
@@ -133,7 +133,7 @@ function gm_seed($db, $baseline, $scenario)
     foreach ($tax['rates'] as $i => $r) {
         gm_insert($db, 'tax_rates', array('tax_rate_id' => isset($r['id']) ? $r['id'] : $i + 1, 'rate_tax_code_id' => $r['code'], 'rate_tax_category_id' => $r['category'], 'rate_jurisdiction_id' => $r['jurisdiction'], 'tax_rate' => $r['rate'], 'tax_rounding_code' => $r['rounding']));
     }
-    gm_q($db, 'DELETE FROM ospos_customers_packages');
+    gm_q($db, 'DELETE FROM ' . GM_PREFIX . 'customers_packages');
     foreach (isset($scenario['reward_packages']) ? $scenario['reward_packages'] : $baseline['reward_packages'] as $p) {
         gm_insert($db, 'customers_packages', array('package_id' => $p['id'], 'package_name' => $p['name'], 'points_percent' => $p['points_percent'], 'deleted' => 0));
     }
@@ -218,7 +218,7 @@ function gm_person($db, $id, $first, $last, $extra)
         'zip' => '', 'country' => '', 'comments' => '', 'person_id' => $id));
 }
 
-/** The settings and tax tables in force for the scenario, as stored (what OSPOS read). */
+/** The settings and tax tables in force for the scenario, as stored (what the reference app read). */
 function gm_effective($db, $baseline)
 {
     $config = array();
@@ -226,15 +226,15 @@ function gm_effective($db, $baseline)
     foreach ($baseline['money_config_keys'] as $k) {
         $keys[] = gm_esc($db, $k);
     }
-    $res = gm_q($db, 'SELECT `key`, value FROM ospos_app_config WHERE `key` IN (' . implode(', ', $keys) . ') ORDER BY `key`');
+    $res = gm_q($db, 'SELECT `key`, value FROM ' . GM_PREFIX . 'app_config WHERE `key` IN (' . implode(', ', $keys) . ') ORDER BY `key`');
     while ($r = $res->fetch_assoc()) {
         $config[$r['key']] = $r['value'];
     }
     $tax = array();
     foreach (array('tax_codes' => 'tax_code_id', 'tax_categories' => 'tax_category_id', 'tax_jurisdictions' => 'jurisdiction_id', 'tax_rates' => 'tax_rate_id') as $t => $order) {
-        $tax[$t] = gm_rows($db, "SELECT * FROM ospos_$t ORDER BY $order");
+        $tax[$t] = gm_rows($db, "SELECT * FROM " . GM_PREFIX . "$t ORDER BY $order");
     }
-    $packages = gm_rows($db, 'SELECT package_id, package_name, points_percent FROM ospos_customers_packages ORDER BY package_id');
+    $packages = gm_rows($db, 'SELECT package_id, package_name, points_percent FROM ' . GM_PREFIX . 'customers_packages ORDER BY package_id');
     return array('config' => $config, 'tax_tables' => $tax, 'reward_packages' => $packages);
 }
 
@@ -254,12 +254,12 @@ function gm_db_snapshot($db)
     $out = array();
     foreach (GM_DB_SNAPSHOT as $table => $cols) {
         $select = $cols === null ? '*' : implode(', ', $cols);
-        $rows = gm_rows($db, "SELECT $select FROM ospos_$table ORDER BY " . GM_ORDER[$table]);
+        $rows = gm_rows($db, "SELECT $select FROM " . GM_PREFIX . "$table ORDER BY " . GM_ORDER[$table]);
         if ($rows) {
             $out[$table] = $rows;
         }
     }
-    $out['app_config'] = gm_rows($db, "SELECT `key`, value FROM ospos_app_config WHERE `key` IN ('last_used_invoice_number', 'last_used_quote_number', 'last_used_work_order_number') ORDER BY `key`");
+    $out['app_config'] = gm_rows($db, "SELECT `key`, value FROM " . GM_PREFIX . "app_config WHERE `key` IN ('last_used_invoice_number', 'last_used_quote_number', 'last_used_work_order_number') ORDER BY `key`");
     return $out;
 }
 
@@ -269,7 +269,7 @@ function gm_request($ctx, $route, $method, $post, $persist_session = true)
     $dir = $ctx->dir;
     $n = ++$ctx->seq;
     $req = array(
-        'app' => GM_ROOT . '/ospos',
+        'app' => GM_ROOT . '/app',
         'db' => $ctx->dbname,
         'route' => $route,
         'method' => $method,
@@ -282,7 +282,7 @@ function gm_request($ctx, $route, $method, $post, $persist_session = true)
     @unlink($req['out']);
     $env = getenv();
     $env['GM_REQ'] = "$dir/req-$n.json";
-    $proc = proc_open(array(PHP74, HARNESS . '/boot.php'), array(1 => array('file', "$dir/stdout-$n.txt", 'w'), 2 => array('file', "$dir/stderr-$n.txt", 'w')), $pipes, GM_ROOT . '/ospos/public', $env);
+    $proc = proc_open(array(PHP74, HARNESS . '/boot.php'), array(1 => array('file', "$dir/stdout-$n.txt", 'w'), 2 => array('file', "$dir/stderr-$n.txt", 'w')), $pipes, GM_ROOT . '/app/public', $env);
     $code = proc_close($proc);
     $result = is_file($req['out']) ? json_decode(file_get_contents($req['out']), true) : null;
     if (!is_array($result)) {
@@ -492,7 +492,7 @@ function gm_play($ctx, $scenario)
             if (count($requests) > 1 && $ri < count($requests) - 1) {
                 continue;
             }
-            // null: OSPOS rendered no page (complete() shows nothing when the sale could not be saved)
+            // null: the reference app rendered no page (complete() shows nothing when the sale could not be saved)
             $entry['page'] = gm_strip_form($page);
             if (count($r['pages']) > 1) {
                 $entry['pages_before'] = array_map('gm_strip_form', array_slice($r['pages'], 0, -1));
@@ -617,8 +617,8 @@ function gm_worker($k, $of, $files, $opts)
     $db = gm_db();
     $layout = gm_base_layout($db);
     $baseline = json_decode(file_get_contents(HARNESS . '/baseline.json'), true);
-    $source = json_decode(file_get_contents(GM_ROOT . '/ospos/GOLDEN_SOURCE.json'), true);
-    $dbname = "ospos_gm_w$k";
+    $source = json_decode(file_get_contents(GM_ROOT . '/app/GOLDEN_SOURCE.json'), true);
+    $dbname = "golden_w$k";
     $failures = 0;
     foreach ($files as $i => $file) {
         if ($i % $of !== $k - 1) {

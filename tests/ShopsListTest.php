@@ -34,8 +34,8 @@ final class ShopsListTest extends TestCase
                 file_put_contents($site . '/' . $slug . '/index.php', "<?php\ndefine('RPOS_TENANT', '$slug');\ndefine('RPOS_TENANT_DIR', '$root/tenants/$slug');\nrequire '$root/core/$line/public/boot.php';\n");
             }
         }
-        mkdir($site . '/oldospos', 0755, true);
-        file_put_contents($site . '/oldospos/index.php', "<?php // an OSPOS folder\n");
+        mkdir($site . '/otherapp', 0755, true);
+        file_put_contents($site . '/otherapp/index.php', "<?php // another app's folder\n");
 
         $shops = rpos_shops_list($root, $root . '/domains/*/public_html');
         $this->assertSame(['demo', 'lr', 'orphan'], array_column($shops, 'slug'));

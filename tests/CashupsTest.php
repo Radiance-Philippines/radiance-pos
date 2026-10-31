@@ -3,9 +3,9 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/cashups on a real SQLite shop file (tests/TaxesStoreTest.php's shop): the figures a cash-up is closed with
- * (RadOSPOS Cashups::view: reports/Summary_payments' payments of the completed sales, returns and invoices, less the
+ * (Cashups::view: reports/Summary_payments' payments of the completed sales, returns and invoices, less the
  * expenses whose type contains "Cash"), in date mode and in date-and-time mode; the Total's arithmetic; the form's
- * checks; saving, deleting and the list. tools comparison: every day of two shops matched RadOSPOS's own SQL.
+ * checks; saving, deleting and the list. tools comparison: every day of two shops matched the reference SQL.
  * Reconciling at close (#94): what the drawer should hold line by line (closing()'s own arithmetic), SHORT / OVER, the
  * shift's other payments, the count by denomination, the checks of a close, the BIR readings reading the same cash-up,
  * the figures, the slip and the list in words.

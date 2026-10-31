@@ -1,6 +1,6 @@
 {
     "dataset": "hss",
-    "db": "ospos_hss_bench",
+    "db": "hss_bench",
     "generated_from": "tests/reports-golden/matrix.php --heavy",
     "now": "2026-09-09 12:00:00",
     "ranges": {

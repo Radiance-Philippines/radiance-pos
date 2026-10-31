@@ -2,7 +2,7 @@
   "id": "edge-0028-pwd-vat-exempt-on-customer-after",
   "family": "edge",
   "title": "SC/PWD VAT exemption ON: item first, then the PWD customer: repriced to 100.00, 80.00",
-  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "860e970927db8fe2", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "recorded_from": {"reference_source": "<reference checkout>", "reference_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "860e970927db8fe2", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "pgt"},
   "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
   "ids": {"item": {"A": 1}, "kit": [], "customer": {"P": 101}, "supplier": [], "giftcard": []},
   "effective": {

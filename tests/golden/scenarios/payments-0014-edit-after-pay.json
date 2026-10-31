@@ -1,6 +1,6 @@
 {
   "family": "payments",
-  "title": "Payments: paid exactly, then a quantity changed (OSPOS drops the payments), then paid again",
+  "title": "Payments: paid exactly, then a quantity changed (the payments are dropped), then paid again",
   "items": [
     {
       "key": "A",

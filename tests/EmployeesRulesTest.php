@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * The employee form's rules (modules/employees/lib/Employee_rules.php): the login tab, the permissions tree as
- * RadOSPOS lists it, what a posted permissions tab grants, and the rules that stop an employee from giving what they do
+ * the page lists it, what a posted permissions tab grants, and the rules that stop an employee from giving what they do
  * not hold or taking over a stronger account.
  */
 require_once __DIR__ . '/../modules/employees/lib/Employee_rules.php';
@@ -70,7 +70,7 @@ final class EmployeesRulesTest extends TestCase
         $this->assertSame(['rpos_people_login_locked', []], self::login(['password' => 'takeover-123'], ['username' => 'admin'], true)['errors']['username']);
     }
 
-    public function testTheTreeAsRadOsposListsIt(): void
+    public function testTheTreeAsListed(): void
     {
         $tree = self::tree(['home' => 'both', 'reports' => 'office', 'reports_sales' => '--'], ['home' => 'both', 'reports' => 'home', 'reports_sales' => '--', 'sales' => 'home']);
         $this->assertSame(['home', 'items', 'reports', 'sales', 'employees', 'config'], array_column($tree, 'module_id'));
@@ -285,7 +285,7 @@ final class EmployeesRulesTest extends TestCase
         $this->assertSame(['sales', true], [$layout['groups']['selling'][2]['needs'], $layout['groups']['selling'][2]['needs_on']]);
         $this->assertSame(['reports_inventory', 'reports_items', 'reports_receivings', 'reports_sales', 'reports_suppliers'], array_column($layout['reports'], 'permission_id'));
         $this->assertSame(['reports', false], [array_column($layout['groups']['money'], null, 'permission_id')['reports_sales_all']['needs'], array_column($layout['groups']['money'], null, 'permission_id')['reports_sales_all']['needs_on']]);
-        // a module radiance-pos has no switch for, and its sub-permission: Other, as OSPOS words them
+        // a module radiance-pos has no switch for, and its sub-permission: Other, as the shops word them
         $this->assertSame(['mystery', 'mystery_extra'], array_column($layout['others'], 'permission_id'));
         // never Home or Office as a switch
         $all = array_merge(...array_values(array_map(static fn (array $rows): array => array_column($rows, 'permission_id'), $layout['groups'])));

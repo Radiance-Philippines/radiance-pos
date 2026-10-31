@@ -46,7 +46,7 @@ final class MoneyTest extends TestCase
         $this->assertSame('₱0.00', Money::format(0));
         AppConfig::set_all(['currency_symbol' => '₱', 'currency_decimals' => '0', 'thousands_separator' => '0']);
         $this->assertSame('₱89', Money::format(8888));
-        // display rounds half to even, as OSPOS's ICU formatting: 1234.50 -> 1234, 1235.50 -> 1236, -0.50 -> -0
+        // display rounds half to even, as ICU formatting does: 1234.50 -> 1234, 1235.50 -> 1236, -0.50 -> -0
         $this->assertSame('₱1234', Money::format(123450));
         $this->assertSame('₱1236', Money::format(123550));
         $this->assertSame('₱1', Money::format(51));
@@ -55,7 +55,7 @@ final class MoneyTest extends TestCase
     public function test_quantities(): void
     {
         $this->assertSame('2', Money::format_quantity(1500));
-        $this->assertSame('8', Money::format_quantity(8500)); // half to even, as OSPOS shows it
+        $this->assertSame('8', Money::format_quantity(8500)); // half to even
         $this->assertSame('10', Money::format_quantity(9500));
         $this->assertSame('-8', Money::format_quantity(-8500));
         AppConfig::set_all(['quantity_decimals' => '2']);

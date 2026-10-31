@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
  * language/*\/rpos_admin_lang.php, what radiance-pos tells admin.radianceph.com about a shop's Settings and server file
  * (#98: tools/shop-config.php, modules/config/lib/Fields.php, core/ServerFile.php): the same keys in the same (sorted)
  * order in en-US and tl-PH, the same placeholders, every line used and every used line there, none of the words
- * RadOSPOS's Taglish checker bans, and Tagalog wherever the English is not a word kept as it is.
+ * the Taglish checker bans, and Tagalog wherever the English is not a word kept as it is.
  */
 final class AdminLanguageTest extends TestCase
 {

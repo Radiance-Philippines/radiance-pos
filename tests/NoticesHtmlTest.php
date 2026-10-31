@@ -2,8 +2,8 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/notices/lib/Notice_html.php: notices as safe HTML, ported from RadOSPOS helpers/radiance_html_helper.php
- * (release 850e450, C-112). The expected values were produced by RadOSPOS's own helper on PHP 8.4; on the pgt copy
+ * modules/notices/lib/Notice_html.php: notices as safe HTML (C-112). The expected values were produced by the
+ * reference helper on PHP 8.4; on the pgt copy
  * all 1,934 stored titles and messages also came out byte for byte the same (2026-10-22).
  */
 require_once __DIR__ . '/../modules/notices/lib/Notice_html.php';
@@ -11,7 +11,7 @@ require_once __DIR__ . '/../modules/notices/lib/Notice_html.php';
 final class NoticesHtmlTest extends TestCase
 {
     /** @return array<string, array{0: string, 1: string}> */
-    public static function radospos(): array
+    public static function reference(): array
     {
         return [
             'formatting kept' => ['<b>Radiance POS:</b> Update Version 3.4.3', '<b>Radiance POS:</b> Update Version 3.4.3'],
@@ -28,7 +28,7 @@ final class NoticesHtmlTest extends TestCase
             'other span attributes dropped' => ['<span class="badge evil" style="x">y</span>', '<span>y</span>'],
             'open tags closed' => ['<b>open <i>nested</b> after', '<b>open <i>nested</i></b> after'],
             'stray close dropped' => ['</p>stray close', 'stray close'],
-            'entities as RadOSPOS' => ['a < b and c > d &amp; &lt;b&gt; &#128240;', 'a &lt; b and c &gt; d &amp; <b> &#128240;</b>'],
+            'entities' => ['a < b and c > d &amp; &lt;b&gt; &#128240;', 'a &lt; b and c &gt; d &amp; <b> &#128240;</b>'],
             'void tags' => ['<br/><br><hr /><BR>', '<br><br><hr><br>'],
             'lists' => ['<h3 class="x">T</h3><ul><li>one<li>two</ul>', '<h3>T</h3><ul><li>one<li>two</li></li></ul>'],
             'a space in the href' => ['<a href="https://x.test/a b">sp</a>', '<a>sp</a>'],
@@ -39,8 +39,8 @@ final class NoticesHtmlTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('radospos')]
-    public function testSameAsRadospos(string $input, string $expected): void
+    #[\PHPUnit\Framework\Attributes\DataProvider('reference')]
+    public function testSameAsTheReference(string $input, string $expected): void
     {
         $this->assertSame($expected, Notice_html::html($input));
     }

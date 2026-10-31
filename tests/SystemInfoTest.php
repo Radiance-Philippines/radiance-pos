@@ -4,7 +4,7 @@ use RposConfig\Licenses;
 use RposConfig\SystemInfo;
 
 /*
- * Settings > System Info and License (modules/config/lib/SystemInfo.php, Licenses.php): RadOSPOS's browser names, the
+ * Settings > System Info and License (modules/config/lib/SystemInfo.php, Licenses.php): the browser names, the
  * C-068 permission rules on real folders, the shop file's settings and quick check, the licence list.
  */
 require_once __DIR__ . '/../modules/config/lib/SystemInfo.php';
@@ -44,13 +44,13 @@ final class SystemInfoTest extends TestCase
         $remove($this->dir);
     }
 
-    public function testBrowserNamesAsRadosposView(): void
+    public function testBrowserNames(): void
     {
         $this->assertSame('Chrome', SystemInfo::browser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/109.0.0.0 Safari/537.36'));
         $this->assertSame('Safari', SystemInfo::browser('Mozilla/5.0 (iPad; CPU OS 15_8 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/15.6 Mobile/15E148 Safari/604.1'));
         $this->assertSame('Opera', SystemInfo::browser('Mozilla/5.0 AppleWebKit/537.36 Chrome/120 Safari/537.36 OPR/106.0'));
         $this->assertSame('Edge', SystemInfo::browser('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/70 Safari/537.36 Edge/18.19041'));
-        $this->assertSame('Chrome', SystemInfo::browser('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120 Safari/537.36 Edg/120.0'), 'new Edge says Edg/: Chrome, as RadOSPOS');
+        $this->assertSame('Chrome', SystemInfo::browser('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120 Safari/537.36 Edg/120.0'), 'new Edge says Edg/: Chrome');
         $this->assertSame('Firefox', SystemInfo::browser('Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0'));
         $this->assertSame('Internet Explorer', SystemInfo::browser('Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko'));
         $this->assertSame('Other', SystemInfo::browser(''));
@@ -58,7 +58,7 @@ final class SystemInfoTest extends TestCase
 
     public function testPermissionRules(): void
     {
-        // uploads: the web server reads it, nobody else writes (RadOSPOS d909607)
+        // uploads: the web server reads it, nobody else writes (d909607)
         $this->assertTrue(SystemInfo::safe('web', 0755));
         $this->assertFalse(SystemInfo::safe('web', 0775));
         $this->assertFalse(SystemInfo::safe('web', 0750));
@@ -153,7 +153,7 @@ final class SystemInfoTest extends TestCase
             $this->assertStringNotContainsString('file is missing', $license['text'], $license['title']);
         }
 
-        // a pair without its text, and no LICENSE: RadOSPOS's two messages
+        // a pair without its text, and no LICENSE: the two messages
         file_put_contents($this->dir . '/zz.version', 'Something 1.0');
         $licenses = Licenses::all($this->dir, 'Radiance POS 3.5.1', null);
         $this->assertSame(['Radiance POS 3.5.1', 'Something 1.0'], array_column($licenses, 'title'));

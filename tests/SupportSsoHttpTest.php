@@ -314,7 +314,7 @@ final class SupportSsoHttpTest extends TestCase
     public function test_super_is_not_one_of_the_shops_people(): void
     {
         [$manager] = self::sign_in('manager', 'manager-password');
-        // the Employees list and its look-up (person 1 is "Bassan Jr. Saba" in OSPOS's install)
+        // the Employees list and its look-up (person 1 is "Bassan Jr. Saba" in the install)
         [, , $page] = self::request($manager, 'GET', 'employees');
         $this->assertStringContainsString('Company', $page);
         $this->assertStringNotContainsString('Bassan Jr.', $page);

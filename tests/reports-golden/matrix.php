@@ -2,14 +2,14 @@
 /*
  * Report golden master: writes the input matrix of one dataset (tests/reports-golden/matrix/<dataset>.json).
  *
- *   php matrix.php --dataset=pgt --db=ospos_pgt [--heavy]
+ *   php matrix.php --dataset=pgt --db=<the shop copy> [--socket=<mariadb socket>] [--heavy]
  *
  * Reads the shop's MySQL copy through the read-only account made by setup.sh (SELECT only) to pick inputs that have
  * data: the busiest day, the last day, the busiest calendar month, the last full calendar year and all time
- * (2010-01-01, OSPOS's "All Time", to the day before "now"); every sale type; all locations and each location that
+ * (2010-01-01, the reference app's "All Time", to the day before "now"); every sale type; all locations and each location that
  * has sales; both discount types; the 3 customers / employees / suppliers with the most sales; discounts 0/10/20.
  * "now" is the day after the last sale, at noon (a second "now" mid-data for Item ratings). The matrix holds ids
- * and dates only, no names. --heavy (the 300k-sale shop) leaves out the runs OSPOS cannot finish in reasonable
+ * and dates only, no names. --heavy (the 300k-sale shop) leaves out the runs the reference app cannot finish in reasonable
  * time: the per-sale loop reports (detailed sales, specific customer/employee/discount) over all time, and over a
  * year for every sale type but "complete" (detailed sales: all locations only; specific employee: the first one).
  * Runs under PHP 7.4 or 8.x (mysqli). Deterministic: the same database gives the same file.
@@ -18,12 +18,12 @@ $opts = getopt('', array('dataset:', 'db:', 'heavy', 'out:', 'socket:', 'user:',
 $dataset = isset($opts['dataset']) ? $opts['dataset'] : null;
 $db = isset($opts['db']) ? $opts['db'] : null;
 if (!$dataset || !$db || !preg_match('/^[a-z0-9_]+$/', $dataset) || !preg_match('/^[a-z0-9_]+$/', $db)) {
-    fwrite(STDERR, "usage: php matrix.php --dataset=pgt --db=ospos_pgt [--heavy]\n");
+    fwrite(STDERR, "usage: php matrix.php --dataset=pgt --db=<the shop copy> [--socket=<mariadb socket>] [--heavy]\n");
     exit(2);
 }
 $heavy = isset($opts['heavy']);
 $home = getenv('HOME');
-$socket = isset($opts['socket']) ? $opts['socket'] : $home . '/.local/share/ospos-dev/run/mysql.sock';
+$socket = isset($opts['socket']) ? $opts['socket'] : (string) getenv('RG_SOCKET');
 $user = isset($opts['user']) ? $opts['user'] : 'rpos_report_ro';
 $pass_file = isset($opts['password-file']) ? $opts['password-file'] : $home . '/.local/share/radiance-pos-bench/report-fixtures/.ro-password';
 $out = isset($opts['out']) ? $opts['out'] : __DIR__ . '/matrix/' . $dataset . '.json';
@@ -35,6 +35,8 @@ if ($m->connect_errno) {
 }
 $m->set_charset('utf8');
 $m->query('SET SESSION TRANSACTION READ ONLY');
+// the copy's table prefix: the name of its app_config table, less "app_config"
+$p = (string) one($m, "SELECT LEFT(table_name, LENGTH(table_name) - 10) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name LIKE '%app\\\\_config' ORDER BY LENGTH(table_name) LIMIT 1");
 
 function rows($m, $sql)
 {
@@ -51,10 +53,10 @@ function one($m, $sql)
     return $r ? reset($r[0]) : null;
 }
 
-$last_day = one($m, 'SELECT DATE(MAX(sale_time)) FROM ospos_sales');
-$busy_day = one($m, 'SELECT DATE(sale_time) d FROM ospos_sales WHERE sale_status = 0 GROUP BY d ORDER BY COUNT(*) DESC, d DESC LIMIT 1');
-$busy_month = one($m, "SELECT DATE_FORMAT(sale_time, '%Y-%m') mo FROM ospos_sales WHERE sale_status = 0 GROUP BY mo ORDER BY COUNT(*) DESC, mo DESC LIMIT 1");
-$years = rows($m, 'SELECT YEAR(sale_time) y, MIN(sale_time) lo, MAX(sale_time) hi FROM ospos_sales GROUP BY y ORDER BY y');
+$last_day = one($m, 'SELECT DATE(MAX(sale_time)) FROM ' . $p . 'sales');
+$busy_day = one($m, 'SELECT DATE(sale_time) d FROM ' . $p . 'sales WHERE sale_status = 0 GROUP BY d ORDER BY COUNT(*) DESC, d DESC LIMIT 1');
+$busy_month = one($m, "SELECT DATE_FORMAT(sale_time, '%Y-%m') mo FROM {$p}sales WHERE sale_status = 0 GROUP BY mo ORDER BY COUNT(*) DESC, mo DESC LIMIT 1");
+$years = rows($m, 'SELECT YEAR(sale_time) y, MIN(sale_time) lo, MAX(sale_time) hi FROM ' . $p . 'sales GROUP BY y ORDER BY y');
 $now_day = date('Y-m-d', strtotime($last_day . ' +1 day'));
 $year = null;
 foreach ($years as $y) {
@@ -66,7 +68,7 @@ if ($year === null) {
     $year = end($years)['y'] - (count($years) > 1 ? 1 : 0);
 }
 $now = $now_day . ' 12:00:00';
-$mid_day = one($m, 'SELECT DATE(sale_time) FROM ospos_sales ORDER BY sale_id LIMIT 1 OFFSET ' . (int) floor(one($m, 'SELECT COUNT(*) FROM ospos_sales') / 2));
+$mid_day = one($m, 'SELECT DATE(sale_time) FROM ' . $p . 'sales ORDER BY sale_id LIMIT 1 OFFSET ' . (int) floor(one($m, 'SELECT COUNT(*) FROM ' . $p . 'sales') / 2));
 $now_mid = date('Y-m-d', strtotime($mid_day . ' +1 day')) . ' 12:00:00';
 
 $ranges = array(
@@ -77,12 +79,12 @@ $ranges = array(
     'all' => array('2010-01-01', $last_day),
 );
 $sale_types = array('complete', 'sales', 'quotes', 'work_orders', 'canceled', 'returns', 'all');
-$sale_locations = array_map('intval', array_column(rows($m, 'SELECT DISTINCT item_location l FROM ospos_sales_items ORDER BY l'), 'l'));
-$recv_locations = array_map('intval', array_column(rows($m, 'SELECT DISTINCT item_location l FROM ospos_receivings_items ORDER BY l'), 'l'));
-$all_locations = array_map('intval', array_column(rows($m, 'SELECT location_id l FROM ospos_stock_locations ORDER BY l'), 'l'));
-$customers = array_map('intval', array_column(rows($m, 'SELECT customer_id c FROM ospos_sales WHERE customer_id IS NOT NULL GROUP BY customer_id ORDER BY COUNT(*) DESC, customer_id LIMIT 3'), 'c'));
-$employees = array_map('intval', array_column(rows($m, 'SELECT employee_id e FROM ospos_sales GROUP BY employee_id ORDER BY COUNT(*) DESC, employee_id LIMIT 3'), 'e'));
-$suppliers = array_map('intval', array_column(rows($m, 'SELECT i.supplier_id s FROM ospos_sales_items si JOIN ospos_items i ON i.item_id = si.item_id WHERE i.supplier_id IS NOT NULL GROUP BY i.supplier_id ORDER BY COUNT(*) DESC, i.supplier_id LIMIT 3'), 's'));
+$sale_locations = array_map('intval', array_column(rows($m, 'SELECT DISTINCT item_location l FROM ' . $p . 'sales_items ORDER BY l'), 'l'));
+$recv_locations = array_map('intval', array_column(rows($m, 'SELECT DISTINCT item_location l FROM ' . $p . 'receivings_items ORDER BY l'), 'l'));
+$all_locations = array_map('intval', array_column(rows($m, 'SELECT location_id l FROM ' . $p . 'stock_locations ORDER BY l'), 'l'));
+$customers = array_map('intval', array_column(rows($m, 'SELECT customer_id c FROM ' . $p . 'sales WHERE customer_id IS NOT NULL GROUP BY customer_id ORDER BY COUNT(*) DESC, customer_id LIMIT 3'), 'c'));
+$employees = array_map('intval', array_column(rows($m, 'SELECT employee_id e FROM ' . $p . 'sales GROUP BY employee_id ORDER BY COUNT(*) DESC, employee_id LIMIT 3'), 'e'));
+$suppliers = array_map('intval', array_column(rows($m, 'SELECT i.supplier_id s FROM ' . $p . 'sales_items si JOIN ' . $p . 'items i ON i.item_id = si.item_id WHERE i.supplier_id IS NOT NULL GROUP BY i.supplier_id ORDER BY COUNT(*) DESC, i.supplier_id LIMIT 3'), 's'));
 
 $runs = array();
 $add = function ($report, $tag, $params) use (&$runs, $now) {
@@ -149,7 +151,7 @@ foreach ($ranges as $range => $_) {
         $add('graphical_summary_expenses_categories', "$range.$type", $dates($range) + array('sale_type' => $type));
     }
 }
-// OSPOS's graphical payments report with a location (its query names a table it does not join)
+// The reference app's graphical payments report with a location (its query names a table it does not join)
 $add('graphical_summary_payments', 'month.complete.loc' . $sale_locations[0], $dates('month') + array('sale_type' => 'complete', 'location_id' => $sale_locations[0]));
 
 $payment_types = array('cash', 'due', 'check', 'credit', 'debit', 'invoices');

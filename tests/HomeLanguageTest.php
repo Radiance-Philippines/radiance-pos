@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * language/*\/rpos_home_lang.php, the wording of modules/home, notices and messages: the same keys in the same order in
- * en-US and tl-PH, the same placeholders, every line used by the code, and none of the words RadOSPOS's Taglish
+ * en-US and tl-PH, the same placeholders, every line used by the code, and none of the words the Taglish
  * checker (scripts/i18n-check.php there, docs/i18n/pos-glossary.md) bans.
  */
 final class HomeLanguageTest extends TestCase

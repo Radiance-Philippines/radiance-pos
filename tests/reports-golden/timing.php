@@ -1,6 +1,6 @@
 <?php
 /*
- * OSPOS's time against rpos-report's for the same report and inputs: OSPOS's from the recorded fixture (the
+ * The reference app's time against rpos-report's for the same report and inputs: the reference app's from the recorded fixture (the
  * Reports controller method, and its model calls), rpos-report's measured here with 1, 2 and 3 threads (best of
  * --repeat runs, the engine's own timing_ms and the wall time of the process).
  *
@@ -53,9 +53,9 @@ foreach ($matrix['runs'] as $run) {
     }
     $file = $fix_root . '/' . $dataset . '/' . $run['id'] . '.json.gz';
     $fx = is_file($file) ? json_decode(gzdecode((string) file_get_contents($file)), true) : null;
-    $ospos_failed = $fx === null || !empty($fx['db_errors']) || empty($fx['views']);
-    $r = array('id' => $run['id'], 'ospos' => $ospos_failed ? null : ($fx['timing']['controller_ms'] ?? null),
-        'ospos_model' => $ospos_failed ? null : ($fx['timing']['model_ms'] ?? null), 'rows' => null);
+    $ref_failed = $fx === null || !empty($fx['db_errors']) || empty($fx['views']);
+    $r = array('id' => $run['id'], 'ref' => $ref_failed ? null : ($fx['timing']['controller_ms'] ?? null),
+        'ref_model' => $ref_failed ? null : ($fx['timing']['model_ms'] ?? null), 'rows' => null);
     foreach (array(1, 2, 3) as $t) {
         [$best, $best_wall, $out] = $time_one($db, $run, $t, ' --no-rollup');
         $r["t$t"] = $best;
@@ -71,15 +71,15 @@ foreach ($matrix['runs'] as $run) {
 }
 $fmt = fn ($v) => $v === null ? 'failed' : ($v >= 10000 ? sprintf('%.1f s', $v / 1000) : sprintf('%.0f ms', $v));
 if (isset($opts['markdown'])) {
-    echo "| run | OSPOS (controller / model) | live, 1 thread | 2 threads | 3 threads |" . ($rollup_db !== null ? ' rolled up, 2 threads |' : '') . " answer |\n";
+    echo "| run | the reference app (controller / model) | live, 1 thread | 2 threads | 3 threads |" . ($rollup_db !== null ? ' rolled up, 2 threads |' : '') . " answer |\n";
     echo "|---|---:|---:|---:|---:|" . ($rollup_db !== null ? '---:|' : '') . "---:|\n";
     foreach ($rows as $r) {
-        printf("| %s | %s / %s | %s (%s) | %s (%s) | %s (%s) |%s %.1f MB |\n", $r['id'], $fmt($r['ospos']), $fmt($r['ospos_model']),
+        printf("| %s | %s / %s | %s (%s) | %s (%s) | %s (%s) |%s %.1f MB |\n", $r['id'], $fmt($r['ref']), $fmt($r['ref_model']),
             $fmt($r['t1']), $fmt($r['w1']), $fmt($r['t2']), $fmt($r['w2']), $fmt($r['t3']), $fmt($r['w3']),
             $rollup_db !== null ? sprintf(' %s (%s) |', $fmt($r['tr']), $fmt($r['wr'])) : '', ($r['bytes'] ?? 0) / 1e6);
     }
 } else {
     foreach ($rows as $r) {
-        printf("%-52s OSPOS %10s  rust 1t %9s  2t %9s  3t %9s\n", $r['id'], $fmt($r['ospos']), $fmt($r['t1']), $fmt($r['t2']), $fmt($r['t3']));
+        printf("%-52s the reference app %10s  rust 1t %9s  2t %9s  3t %9s\n", $r['id'], $fmt($r['ref']), $fmt($r['t1']), $fmt($r['t2']), $fmt($r['t3']));
     }
 }

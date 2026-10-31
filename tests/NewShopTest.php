@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * tools/new-shop.php (owner, 2026-10-24: "i should be able to setup a new pos v3 instance easily via the
- * admin/radianceph.com"): a request from the admin becomes a shop: OSPOS's own install rows, every migration, the
+ * admin/radianceph.com"): a request from the admin becomes a shop: the install rows, every migration, the
  * shop's details and the owner's rulings, its .env and its website folder. Bad requests and existing shops are refused
  * and left alone; a failure leaves nothing in the way (the half-made folder is moved aside, never deleted).
  */
@@ -96,15 +96,15 @@ final class NewShopTest extends TestCase
         $config = $db->query('SELECT key, value FROM app_config')->fetchAll(PDO::FETCH_KEY_PAIR);
         $this->assertSame(['Bagong Botika', '12 Rizal St., Lipa City', '0917 000 0000', 'owner@example.com', 'tl-PH', 'talong', '10'],
             [$config['company'], $config['address'], $config['phone'], $config['email'], $config['language_code'], $config['language'], $config['lines_per_page']]);
-        // the rest is OSPOS's install as it is (C-060: Philippine defaults)
+        // the rest is the install as it is (C-060: Philippine defaults)
         $this->assertSame(['₱', 'en_PH', '0', 'Radiance POS'], [$config['currency_symbol'], $config['number_locale'], $config['gcaptcha_enable'], $config['application_name']]);
         $this->assertSame('Lipa', $db->query('SELECT location_name FROM stock_locations WHERE location_id = 1')->fetchColumn());
         $counts = [];
         foreach (['modules', 'permissions', 'grants', 'people', 'employees', 'tax_rates', 'sessions', 'notices', 'notice_persons'] as $t) {
             $counts[$t] = (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
-        // no notices: OSPOS's install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
-        // OSPOS's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012) and the Operations
+        // no notices: the install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
+        // the install's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012) and the Operations
         // heatmap (#112, migrations/0019) for super and the admin
         $this->assertSame(['modules' => 19, 'permissions' => 41, 'grants' => 82, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
         $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_sales_all' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
@@ -118,7 +118,7 @@ final class NewShopTest extends TestCase
         $this->assertSame(['owner1', 2, 0], [$admin['username'], (int) $admin['hash_version'], (int) $admin['deleted']]);
         $this->assertTrue(password_verify('a good password', $admin['password']));
         // super (Radiance support, #124) has no usable password: it signs in from admin.radianceph.com, never here; the
-        // seed carries none either (not OSPOS's install hash)
+        // seed carries none either (not the install's hash)
         $this->assertSame(['super', \Radiance\Support::NO_PASSWORD], $db->query('SELECT username, password FROM employees WHERE person_id = 1')->fetch(PDO::FETCH_NUM));
         $seed = (string) file_get_contents($this->repo . '/deploy/new-shop-seed.sql');
         $this->assertStringContainsString("VALUES ('super', '" . \Radiance\Support::NO_PASSWORD . "', 1,", $seed);
@@ -129,7 +129,7 @@ final class NewShopTest extends TestCase
         $this->assertSame(1, (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE name = 'rpos_chat_messages'")->fetchColumn());
         $this->assertSame([], $db->query('PRAGMA foreign_key_check')->fetchAll());
         $this->assertSame('wal', $db->query('PRAGMA journal_mode')->fetchColumn());
-        // ids go on from OSPOS's counters
+        // ids go on from the install's counters
         $this->assertSame(2, (int) $db->query("SELECT seq FROM sqlite_sequence WHERE name = 'people'")->fetchColumn());
         // a new shop is fresh (no sale, no receiving, its setup not over) and its setup switch is off: the setup (#91)
         // shows only where Radiance turns rpos_setup_wizard on by hand (owner, 2026-10-25: the "test" shop only)

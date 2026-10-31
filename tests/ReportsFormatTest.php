@@ -3,7 +3,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/reports/Report_format.php: the engine's whole numbers written as RadOSPOS prints them (to_currency,
+ * modules/reports/Report_format.php: the engine's whole numbers written as the shops' reports print them (to_currency,
  * to_currency_tax, to_quantity_decimals, MySQL's text, percents, line discounts, the shop's date formats).
  */
 require_once __DIR__ . '/../modules/reports/Report_format.php';

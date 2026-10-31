@@ -14,7 +14,7 @@ require_once __DIR__ . '/golden/GoldenReplay.php';
  * on a fresh SQLite file built from migrations/0001_schema.sql and the scenario's shop (the same seed the
  * golden replay builds, plus the cashier as an employee, which the file's foreign keys require). What every page
  * showed, the reprints, the takings and, at the end, every saved row of every table the fixture lists (each column
- * at its own scale) must match what RadOSPOS saved. The register's sale is also carried between the steps the way
+ * at its own scale) must match what the recording saved. The register's sale is also carried between the steps the way
  * the web register carries it (RegisterState, through text), and the writes run in the store's transaction as the
  * controller runs them.
  *
@@ -49,10 +49,10 @@ final class SqliteStoreTest extends TestCase
     }
 
     #[DataProvider('scenarios')]
-    public function test_the_shop_file_saves_what_ospos_saved(string $id): void
+    public function test_the_shop_file_saves_what_was_recorded(string $id): void
     {
         $diffs = SqliteGoldenReplay::run($id);
-        $this->assertSame([], $diffs, "$id on SQLite differs from RadOSPOS:\n  " . implode("\n  ", array_slice($diffs, 0, 12)));
+        $this->assertSame([], $diffs, "$id on SQLite differs from the recording:\n  " . implode("\n  ", array_slice($diffs, 0, 12)));
     }
 
     public function test_two_registers_never_share_an_invoice_number(): void

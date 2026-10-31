@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/reports/Report_catalog.php: every report of the engine has its page; the grants, inputs and columns are
- * RadOSPOS's (Reports controller, report models' getDataColumns, views/reports/listing.php).
+ * the shops' (Reports controller, report models' getDataColumns, views/reports/listing.php).
  */
 require_once __DIR__ . '/../modules/reports/Report_catalog.php';
 
@@ -75,7 +75,7 @@ final class ReportsCatalogTest extends TestCase
         $this->assertTrue($by['comment']['sortable']);
         $this->assertSame(['discount', 'count', 'total'], array_column(Report_catalog::get('summary_discounts')['columns'], 'key'), 'the page\'s order, not the engine\'s');
         $this->assertFalse(array_column(Report_catalog::get('detailed_receivings')['columns'], null, 'key')['comment']['visible']);
-        $this->assertNotContains('profit', array_column(Report_catalog::get('detailed_receivings')['columns'], 'key'), 'RadOSPOS shows no profit column there');
+        $this->assertNotContains('profit', array_column(Report_catalog::get('detailed_receivings')['columns'], 'key'), 'no profit column there');
         $this->assertSame('reports_dashboards_branch', Report_catalog::get('summary_dashboards')['columns'][0]['title']);
         $this->assertSame('hbar', Report_catalog::get('graphical_summary_items')['chart']['type']);
         $this->assertFalse(Report_catalog::get('graphical_summary_discounts')['chart']['currency']);
@@ -116,7 +116,7 @@ final class ReportsCatalogTest extends TestCase
 
     public function testWhoSeesOnlyTheirOwnSalesOpensOnlyThem(): void
     {
-        // the jvmpharmacy cashiers' grants (OSPOS: Reports > Transactions, Customers), and a manager's
+        // the jvmpharmacy cashiers' grants (Reports > Transactions, Customers), and a manager's
         $cashier = ['home', 'reports', 'reports_customers', 'reports_sales', 'sales', 'sales_stock'];
         $all = ['reports', 'reports_categories', 'reports_customers', 'reports_dashboards', 'reports_discounts', 'reports_employees', 'reports_expenses_categories',
             'reports_inventory', 'reports_items', 'reports_payments', 'reports_receivings', 'reports_sales', 'reports_sales_taxes', 'reports_suppliers', 'reports_taxes'];
@@ -146,7 +146,7 @@ final class ReportsCatalogTest extends TestCase
         };
         // the cashier's Reports page: My sales only (no Transactions, no Customers' charts, summaries or specific report)
         $this->assertSame(['graphical' => [], 'summary' => [], 'detailed' => [['specific_employee', 'My sales']], 'inventory' => null], Report_catalog::listing($cashier, $line, false));
-        // the same grants with the shop's sales: OSPOS's page, as before
+        // the same grants with the shop's sales: the page as before
         $this->assertSame(Report_catalog::listing($cashier, $line), Report_catalog::listing($cashier, $line, true));
         $this->assertSame([['detailed_sales', 'Transactions'], ['specific_customer', 'Customers']], Report_catalog::listing($cashier, $line, true)['detailed']);
         // a manager limited to their own: My sales once, then receivings; expenses and inventory stay

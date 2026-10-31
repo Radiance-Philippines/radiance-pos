@@ -21,7 +21,7 @@ final class TimeClockTest extends TestCase
     {
         $this->file = sys_get_temp_dir() . '/rpos-clock-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('clocktest', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
-        $this->db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0028_time_clock.sql')));
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0028_time_clock.sql')));
         TimeClock::set_spot($this->db, 1, self::SPOT[0], self::SPOT[1], 100, 2, '2026-10-31 08:00:00');
         TimeClock::set_device($this->db, 1, 'Front counter PC', 2, '2026-10-31 08:00:00');
     }
@@ -122,7 +122,7 @@ final class TimeClockTest extends TestCase
         $now = strtotime('2026-10-31 08:58:10');
         TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY);
         TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now + 3600), $now + 3600, self::KEY);
-        foreach (['UPDATE ospos_rpos_punches SET at = \'2026-10-31 08:00:00\'', 'DELETE FROM ospos_rpos_punches'] as $sql) {
+        foreach (['UPDATE shop_rpos_punches SET at = \'2026-10-31 08:00:00\'', 'DELETE FROM shop_rpos_punches'] as $sql) {
             try {
                 $this->db->pdo()->exec($sql);
                 $this->fail('allowed: ' . $sql);
@@ -132,8 +132,8 @@ final class TimeClockTest extends TestCase
         }
         // someone who drops the trigger and edits the file: the chain shows where
         $pdo = $this->db->pdo();
-        $pdo->exec('DROP TRIGGER ospos_rpos_punches__no_update');
-        $pdo->exec("UPDATE ospos_rpos_punches SET at = '2026-10-31 07:30:00' WHERE punch_id = 1");
+        $pdo->exec('DROP TRIGGER shop_rpos_punches__no_update');
+        $pdo->exec("UPDATE shop_rpos_punches SET at = '2026-10-31 07:30:00' WHERE punch_id = 1");
         $this->assertSame(['table' => 'punches', 'id' => 1], TimeClock::broken($this->db));
     }
 

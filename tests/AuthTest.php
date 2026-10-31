@@ -79,7 +79,7 @@ final class AuthTest extends TestCase
         }
     }
 
-    public function test_md5_password_is_upgraded_to_bcrypt_as_ospos_does(): void
+    public function test_md5_password_is_upgraded_to_bcrypt(): void
     {
         $db = $this->db();
         $this->assertSame([Auth::OK, 7], Auth::attempt($db, 'old', 'legacy'));

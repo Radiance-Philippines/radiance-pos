@@ -67,7 +67,7 @@ final class NewsTest extends TestCase
 
     public function testNoCopyAndNoFeedShowsRadiancesNewsPage(): void
     {
-        // #184: Radiance POS V3's own (the old OSPOS retirement post is for OSPOS's shops)
+        // #184: Radiance POS V3's own
         $posts = News::posts($this->dir, 3, fn () => null);
         $this->assertSame(['News from Radiance', 'https://radianceph.com/news/'], [$posts[0]['title'], $posts[0]['url']]);
     }

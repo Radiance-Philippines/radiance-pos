@@ -1,34 +1,34 @@
 <?php
 /*
- * Report golden master, step 2: records what the real RadOSPOS report code returns for every run of a matrix.
+ * Report golden master, step 2: records what the real reference app report code returns for every run of a matrix.
  *
- *   ~/.local/share/ospos-dev/php74.sh tests/reports-golden/record.php --dataset=pgt [--filter=text] [--skip=a,b]
+ *   $PHP74 tests/reports-golden/record.php --dataset=pgt [--db=<the shop copy>] [--filter=text] [--skip=a,b]
  *       [--workers=N] [--force]
  *
  * Each run is one PHP 7.4 process (harness/boot.php): a fresh CodeIgniter and a fresh connection, as one browser
  * request; the shop is read through the SELECT-only account made by setup.sh. Fixtures (REAL CLIENT DATA: names,
  * amounts) are written OUTSIDE git, to $FIXTURES/<dataset>/<run id>.json.gz, with an index.json of every run's
- * status and OSPOS's time. A run whose fixture exists is skipped unless --force.
+ * status and the reference app's time. A run whose fixture exists is skipped unless --force.
  * Settings (environment): RG_ROOT (/tmp/claude-1000/rg), FIXTURES (~/.local/share/radiance-pos-bench/report-fixtures),
- * PHP74, RG_PERSON (the employee the reports run as, default 1; must hold every report grant), RG_MEMORY (PHP
- * memory_limit per run, 1G).
+ * PHP74 (required), RG_PERSON (the employee the reports run as, default 1; must hold every report grant), RG_MEMORY (PHP
+ * memory_limit per run, 1G). --db reads another database than the one the matrix was made from.
  */
-$opts = getopt('', array('dataset:', 'filter:', 'skip:', 'workers:', 'force', 'matrix:'));
+$opts = getopt('', array('dataset:', 'db:', 'filter:', 'skip:', 'workers:', 'force', 'matrix:'));
 $dataset = isset($opts['dataset']) ? $opts['dataset'] : '';
-if (!preg_match('/^[a-z0-9_]+$/', $dataset)) {
-    fwrite(STDERR, "usage: record.php --dataset=pgt [--filter=text] [--workers=N] [--force]\n");
+if (!preg_match('/^[a-z0-9_]+$/', $dataset) || (isset($opts['db']) && !preg_match('/^[a-z0-9_]+$/', (string) $opts['db']))) {
+    fwrite(STDERR, "usage: record.php --dataset=pgt [--db=<the shop copy>] [--filter=text] [--workers=N] [--force]\n");
     exit(2);
 }
 $home = getenv('HOME');
 $rg_root = getenv('RG_ROOT') ?: '/tmp/claude-1000/rg';
 $fixtures = (getenv('FIXTURES') ?: $home . '/.local/share/radiance-pos-bench/report-fixtures') . '/' . $dataset;
-$php74 = getenv('PHP74') ?: $home . '/.local/share/ospos-dev/php74.sh';
+$php74 = (string) getenv('PHP74');
 $person = (int) (getenv('RG_PERSON') ?: 1);
 $workers = isset($opts['workers']) ? max(1, (int) $opts['workers']) : 3;
 $matrix_file = isset($opts['matrix']) ? $opts['matrix'] : __DIR__ . '/matrix/' . $dataset . '.json';
 $matrix = json_decode(file_get_contents($matrix_file), true);
-if (!is_array($matrix) || !is_dir($rg_root . '/ospos')) {
-    fwrite(STDERR, "record.php: no matrix ($matrix_file) or no scratch OSPOS ($rg_root/ospos): run setup.sh\n");
+if (!is_array($matrix) || !is_dir($rg_root . '/app') || $php74 === '') {
+    fwrite(STDERR, "record.php: no matrix ($matrix_file), no scratch reference app ($rg_root/app) or no PHP74: run setup.sh, set PHP74\n");
     exit(2);
 }
 @mkdir($fixtures, 0700, true);
@@ -91,8 +91,8 @@ foreach ($matrix['runs'] as $run) {
         continue;
     }
     $req = array(
-        'app' => $rg_root . '/ospos',
-        'db' => $matrix['db'],
+        'app' => $rg_root . '/app',
+        'db' => isset($opts['db']) ? (string) $opts['db'] : $matrix['db'],
         'person_id' => $person,
         'dataset' => $dataset,
         'id' => $run['id'],
@@ -143,7 +143,7 @@ while ($queue || $running) {
     usleep(20000);
 }
 
-// index of every fixture of the dataset: status and OSPOS's time (a year of detailed sales is a big fixture)
+// index of every fixture of the dataset: status and the reference app's time (a year of detailed sales is a big fixture)
 ini_set('memory_limit', '4G');
 $index = array();
 foreach ($matrix['runs'] as $run) {

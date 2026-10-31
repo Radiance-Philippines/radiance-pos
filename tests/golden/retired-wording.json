@@ -347,8 +347,8 @@
   "config_number_locale_invalid": "The entered locale is invalid. Check the link in the tooltip to find a valid locale.",
   "config_number_locale_required": "Number Locale is a required field.",
   "config_number_locale_tooltip": "Find a suitable locale through this link.",
-  "config_os_timezone": "OSPOS Timezone:",
-  "config_data_version": "OSPOS Installation Info",
+  "config_os_timezone": "App Timezone:",
+  "config_data_version": "Installation Info",
   "config_payment_options_order": "Payment Options Order",
   "config_perm_risk": "Incorrect permissions leaves this software at risk.",
   "config_phone": "Company Phone",
@@ -449,7 +449,7 @@
   "config_theme_preview": "Preview Theme:",
   "config_thousands_separator": "Thousands Separator",
   "config_timezone": "Timezone",
-  "config_timezone_error": "OSPOS Timezone is Different from your Local Timezone.",
+  "config_timezone_error": "App Timezone is Different from your Local Timezone.",
   "config_top": "Top",
   "config_use_destination_based_tax": "Use Destination Based Tax",
   "config_user_timezone": "Local Timezone:",
@@ -899,7 +899,7 @@
   "module_messages": "Messages",
   "module_messages_desc": "Send Messages to Customers, Suppliers and Employees.",
   "module_migrate": "Migrate",
-  "module_migrate_desc": "Update the OSPOS Database.",
+  "module_migrate_desc": "Update the Database.",
   "module_notices": "Notice Board",
   "module_notices_desc": "Add, Update, Delete, and Search Notices in the Notice Board.",
   "module_office": "Office",
@@ -1481,5 +1481,5 @@
   "taxes_update": "Update Tax Rate",
   "taxes_vat_tax": "VAT Tax"
  },
- "note": "Test-only (#184): the English wording OSPOS showed, as the golden master recorded it (tests/golden/fixtures), so the replay checks the same message and values come out; Radiance POS V3 shows its own wording (language/en-US). Never shipped to a shop."
+ "note": "Test-only (#184): the English wording the reference app showed, as the golden master recorded it (tests/golden/fixtures), so the replay checks the same message and values come out; Radiance POS V3 shows its own wording (language/en-US). Never shipped to a shop."
 }

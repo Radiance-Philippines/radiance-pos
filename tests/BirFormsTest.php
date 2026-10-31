@@ -78,7 +78,7 @@ final class BirFormsTest extends TestCase
         $this->ids['sc'] = $this->ring('2026-07-01 12:00:00', [['12', '1']], '30', false, ['id_number' => 'OSCA-1001']);
         // a sale from before #85 kept no buyer record: made here by taking the record away, which the shop file itself
         // refuses since #97 (migrations/0014's lock), so the lock is lifted on this test file for that one change
-        $db->exec('DROP TRIGGER "ospos_rpos_discount_buyers__locked_delete"');
+        $db->exec('DROP TRIGGER "shop_rpos_discount_buyers__locked_delete"');
         $db->exec('DELETE FROM {rpos_discount_buyers} WHERE sale_id = :id', ['id' => $this->ids['sc']]);
         $this->setting('sc_pwd_vat_exempt', '1');
         $this->ids['pwd'] = $this->ring('2026-07-01 13:00:00', [['12', '1']], '31', false, ['id_number' => 'PWD-0042']);

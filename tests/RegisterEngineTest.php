@@ -9,7 +9,7 @@ use Radiance\Pos\Shop;
 /**
  * The register end to end on an in-memory shop with the shops' own tax setup (destination tax, a 12% VAT
  * jurisdiction included in the price): totals, payments, the rows a completed sale writes (as the shop's file
- * stores them: centavos, thousandths, ten-thousandths) and the money fixes of RadOSPOS fb1918e.
+ * stores them: centavos, thousandths, ten-thousandths) and the money fixes of fb1918e.
  */
 final class RegisterEngineTest extends TestCase
 {
@@ -90,7 +90,7 @@ final class RegisterEngineTest extends TestCase
 
     public function test_a_gift_card_is_charged_the_real_total_not_total_plus_vat(): void
     {
-        // RadOSPOS fb1918e fix 1: the 12% VAT inside 300.00 is not added again (it charged 332.14)
+        // fb1918e fix 1: the 12% VAT inside 300.00 is not added again (never 332.14)
         $register = $this->register();
         $register->add('2');
         $page = $register->add_payment('Gift Card', '1001');
@@ -170,7 +170,7 @@ final class RegisterEngineTest extends TestCase
         $this->assertSame(38800, $this->store->rows('giftcards')[0]['value']);
     }
 
-    public function test_tax_group_keys_are_ospos_keys(): void
+    public function test_tax_group_keys(): void
     {
         $this->assertSame('X12-VAT', Tax::group_key(Num::of('12.0000'), 'VAT'));
         $this->assertSame('X825-Sales', Tax::group_key(Num::of('8.250'), 'Sales'));

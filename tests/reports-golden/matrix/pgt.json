@@ -1,6 +1,6 @@
 {
     "dataset": "pgt",
-    "db": "ospos_rpt_pgt",
+    "db": "rpt_pgt",
     "generated_from": "tests/reports-golden/matrix.php",
     "now": "2026-10-23 12:00:00",
     "ranges": {

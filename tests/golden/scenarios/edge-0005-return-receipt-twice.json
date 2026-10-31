@@ -1,6 +1,6 @@
 {
   "family": "edge",
-  "title": "The same receipt returned twice: OSPOS accepts the second return too (stock and money come back twice)",
+  "title": "The same receipt returned twice: the second return is accepted too (stock and money come back twice)",
   "items": [
     {
       "key": "A",

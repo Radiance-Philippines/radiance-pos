@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
  * A completed sale is never changed, a mistake is voided with a reason (#97), over HTTP end to end through Trongate,
  * modules/guard and the Sales controller: a throwaway shop under dev/tenants (made as tools/new-shop.php makes one,
  * removed afterwards) served by `php -S` with dev/router.php. Every edit path of a completed sale is refused by a
- * direct POST too (409, said plainly): the Update dialog's fields, OSPOS's Delete and Restore (from the dialog and from
+ * direct POST too (409, said plainly): the Update dialog's fields, Delete and Restore (from the dialog and from
  * the toolbar). Void needs the sales_delete grant and a reason, records it, gives the stock back once, numbers its slip
  * (REPRINT after the first print) and marks the receipt VOID; a note changes nothing of the sale. The activity log
  * holds each of it, and only a manager opens it.

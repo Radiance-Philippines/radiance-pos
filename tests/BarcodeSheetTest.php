@@ -10,7 +10,7 @@ use RposBarcodes\Store;
 
 /*
  * The barcode sheet (modules/barcodes) on a real SQLite shop file (tests/TaxesStoreTest.php's shop): which items and
- * kits it shows, the item numbers generate-if-empty writes (as RadOSPOS: the id for Code 128 / 39, "200" + id + check
+ * kits it shows, the item numbers generate-if-empty writes (the id for Code 128 / 39, "200" + id + check
  * digit for EAN-13, id + check digit for EAN-8), never a number another item has, in batches; the text rows; the page.
  */
 require_once __DIR__ . '/TaxesStoreTest.php';
@@ -113,7 +113,7 @@ final class BarcodeSheetTest extends TestCase
         $this->db->exec("UPDATE {items} SET item_number = '2', deleted = 1 WHERE item_id = 3"); // a deleted item's barcode counts too
         [$rows, $not_saved] = $this->generate([1, 2], self::config());
         $this->assertSame([['Biogesic', '1'], ['Neozep', '2']], $not_saved);
-        $this->assertSame(['1', '2'], array_column($rows, 'item_number'), 'the label still shows what RadOSPOS shows');
+        $this->assertSame(['1', '2'], array_column($rows, 'item_number'), 'the label still shows what it showed');
         $this->assertSame([1 => null, 2 => null, 3 => '2', 4 => '1'], $this->numbers());
 
         AppConfig::set_all(['allow_duplicate_barcodes' => '1'] + ['currency_symbol' => '₱']);
@@ -170,7 +170,7 @@ final class BarcodeSheetTest extends TestCase
         // content "number" with a valid EAN-13 number and type EAN-13: the number, as an EAN-13
         $label = Sheet::label($item, ['barcode_type' => 'Ean13', 'barcode_content' => 'number'] + $config, $line, $money);
         $this->assertSame(['Ean13', '4800016644795'], [$label['drawing']->type, Decoder::ean13($label['drawing']->row)]);
-        // Code 39 cannot hold "#": the label says so instead of a barcode (RadOSPOS stopped the whole page)
+        // Code 39 cannot hold "#": the label says so instead of a barcode (never the whole page stopped)
         $label = Sheet::label(['item_number' => 'A#1'] + $item, ['barcode_type' => 'Code39', 'barcode_content' => 'number'] + $config, $line, $money);
         $this->assertNull($label['drawing']);
         $this->assertSame(['value' => 'A#1', 'type' => 'Code39'], $label['error']);

@@ -1,16 +1,16 @@
 <?php
 /*
- * Golden master: one browser request to the scratch RadOSPOS, run from the command line under PHP 7.4.
+ * Golden master: one browser request to the scratch reference app, run from the command line under PHP 7.4.
  *
  *   GM_REQ=/path/request.json php7.4 boot.php
  *
- * request.json: {"app": "<scratch ospos>", "db": "ospos_gm_w1", "route": "golden_sales/edit_item/1",
+ * request.json: {"app": "<scratch app>", "db": "golden_w1", "route": "golden_sales/edit_item/1",
  *                "method": "POST", "post": {...}, "session_in": "<file>|null", "session_out": "<file>|null",
  *                "out": "<result file>"}
  *
- * The session is carried between requests in a file (PHP serialize keeps types, as OSPOS's session store does), so
+ * The session is carried between requests in a file (PHP serialize keeps types, as the reference app's session store does), so
  * every cashier action is its own process with a fresh CodeIgniter, database connection and form validation, the
- * way the browser drives OSPOS. Nothing here changes OSPOS: the route names a harness controller that extends the
+ * way the browser drives the reference app. Nothing here changes the reference app: the route names a harness controller that extends the
  * real one (harness/reference/), the page templates are replaced by recorders (harness/views/).
  */
 $req = json_decode(file_get_contents(getenv('GM_REQ')), true);
@@ -26,7 +26,7 @@ register_shutdown_function('golden_shutdown');
 
 /*
  * CodeIgniter's log_message() (system/core/Common.php, declared only if missing): the same, plus the harness keeps
- * the database errors OSPOS hides (db_debug is off, so a failed query only reaches the log).
+ * the database errors the reference app hides (db_debug is off, so a failed query only reaches the log).
  */
 function log_message($level, $message)
 {

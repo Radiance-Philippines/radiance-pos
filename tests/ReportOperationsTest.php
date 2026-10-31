@@ -151,8 +151,8 @@ final class ReportOperationsTest extends TestCase
     public function testAPeriodIsKeptForTheDayUntilAPastSaleChanges(): void
     {
         $this->cache = sys_get_temp_dir() . '/rpos-ops-test-' . bin2hex(random_bytes(4));
-        $this->db->pdo()->exec('CREATE TABLE "ospos_rollup_dirty" ("day" TEXT NOT NULL PRIMARY KEY, "n" INTEGER NOT NULL DEFAULT 1)');
-        $this->db->pdo()->exec('CREATE TABLE "ospos_rollup_days" ("day" TEXT NOT NULL PRIMARY KEY, "seq" INTEGER NOT NULL, "built_at" TEXT NOT NULL)');
+        $this->db->pdo()->exec('CREATE TABLE "shop_rollup_dirty" ("day" TEXT NOT NULL PRIMARY KEY, "n" INTEGER NOT NULL DEFAULT 1)');
+        $this->db->pdo()->exec('CREATE TABLE "shop_rollup_days" ("day" TEXT NOT NULL PRIMARY KEY, "seq" INTEGER NOT NULL, "built_at" TEXT NOT NULL)');
         $this->sale(1, '2026-10-19 08:15:00', [[1000, 10000]]);
         $ops = new Report_operations($this->db, $this->cache);
         $this->assertFalse($ops->read('2026-07-28', '2026-10-25', null)['cached']);
@@ -174,7 +174,7 @@ final class ReportOperationsTest extends TestCase
         $this->assertFalse($ops->read('2026-07-28', '2026-10-25', null)['cached']);
         $this->assertTrue($ops->read('2026-07-28', '2026-10-25', null)['cached']);
         // a shop file without the roll-ups keeps nothing (the tests' other shops)
-        $this->db->pdo()->exec('DROP TABLE "ospos_rollup_days"');
+        $this->db->pdo()->exec('DROP TABLE "shop_rollup_days"');
         $this->assertFalse($ops->read('2026-07-28', '2026-10-25', null)['cached']);
         $this->assertFalse($ops->read('2026-07-28', '2026-10-25', null)['cached']);
     }

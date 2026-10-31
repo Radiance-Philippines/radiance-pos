@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * A refusal says who to ask (#157, core/Refusal; the read-only sweep #151 found every "you may not" stopping at OSPOS's
+ * A refusal says who to ask (#157, core/Refusal; the read-only sweep #151 found every "you may not" stopping at
  * "You do not have permission to access the module named Items"): then the owner gives it (Office > Employees > your
  * name > Permissions), or someone who may open Employees gives it to themselves. Both languages, same keys, Taglish in
  * the shop's own words.

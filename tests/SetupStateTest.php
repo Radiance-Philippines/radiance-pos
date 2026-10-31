@@ -48,8 +48,8 @@ final class SetupStateTest extends TestCase
         $this->db->pdo()->exec(preg_replace_callback('/"(' . implode('|', array_map('preg_quote', $tables)) . ')"/', static fn (array $m): string => '"' . DB_PREFIX . $m[1] . '"', $sql));
         $pdo = $this->db->pdo();
         foreach ([1 => 'super', 2 => 'owner1'] as $id => $user) {
-            $pdo->exec("INSERT INTO ospos_people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ($id, '$user', '', '', '', '', '', '', '', '', '', '')");
-            $pdo->exec("INSERT INTO ospos_employees (username, password, person_id, deleted) VALUES ('$user', 'x', $id, 0)");
+            $pdo->exec("INSERT INTO shop_people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ($id, '$user', '', '', '', '', '', '', '', '', '', '')");
+            $pdo->exec("INSERT INTO shop_employees (username, password, person_id, deleted) VALUES ('$user', 'x', $id, 0)");
         }
     }
 
@@ -75,10 +75,10 @@ final class SetupStateTest extends TestCase
     {
         $this->assertTrue(Setup_state::fresh($this->db));
         // one sale of any kind (here a suspended one) and the shop is no longer fresh, for good
-        $this->db->pdo()->exec("INSERT INTO ospos_sales (sale_time, customer_id, employee_id, comment, invoice_number, quote_number, sale_status, dinner_table_id, work_order_number, sale_type) VALUES ('2026-10-25 09:00:00', NULL, 2, '', NULL, NULL, 1, NULL, NULL, 0)");
+        $this->db->pdo()->exec("INSERT INTO shop_sales (sale_time, customer_id, employee_id, comment, invoice_number, quote_number, sale_status, dinner_table_id, work_order_number, sale_type) VALUES ('2026-10-25 09:00:00', NULL, 2, '', NULL, NULL, 1, NULL, NULL, 0)");
         $this->assertFalse(Setup_state::fresh($this->db));
-        $this->db->pdo()->exec('DELETE FROM ospos_sales');
-        $this->db->pdo()->exec("INSERT INTO ospos_receivings (receiving_time, supplier_id, employee_id, comment, payment_type, reference) VALUES ('2026-10-25 09:00:00', NULL, 2, '', 'Cash', NULL)");
+        $this->db->pdo()->exec('DELETE FROM shop_sales');
+        $this->db->pdo()->exec("INSERT INTO shop_receivings (receiving_time, supplier_id, employee_id, comment, payment_type, reference) VALUES ('2026-10-25 09:00:00', NULL, 2, '', 'Cash', NULL)");
         $this->assertFalse(Setup_state::fresh($this->db), 'a receiving is enough');
     }
 
@@ -94,7 +94,7 @@ final class SetupStateTest extends TestCase
 
     public function test_a_shop_that_sells_is_never_sent_to_the_setup(): void
     {
-        $this->db->pdo()->exec("INSERT INTO ospos_sales (sale_time, customer_id, employee_id, comment, invoice_number, quote_number, sale_status, dinner_table_id, work_order_number, sale_type) VALUES ('2026-10-25 09:00:00', NULL, 2, '', NULL, NULL, 0, NULL, NULL, 0)");
+        $this->db->pdo()->exec("INSERT INTO shop_sales (sale_time, customer_id, employee_id, comment, invoice_number, quote_number, sale_status, dinner_table_id, work_order_number, sale_type) VALUES ('2026-10-25 09:00:00', NULL, 2, '', NULL, NULL, 0, NULL, NULL, 0)");
         $db = $this->db;
         $this->assertFalse(Setup_state::sends(self::ON, self::PAGE, self::ADMIN, 'sales', static fn (): bool => true, static fn (): bool => Setup_state::fresh($db)));
         $this->assertSame('check', Setup_state::mode(self::ON, Setup_state::fresh($db)));
@@ -196,13 +196,13 @@ final class SetupStateTest extends TestCase
     {
         $pdo = $this->db->pdo();
         foreach ([[10, 'Ana', 'Cruz', 'SC', 1, 2000], [11, 'Ben', 'Reyes', 'PWD', 0, 2000], [12, 'Cora', 'Diaz', 'pwd', 1, 1500], [13, 'Dan', 'Uy', '', 1, 500], [14, 'Eve', 'Lim', 'SC', 1, 2000]] as [$id, $first, $last, $code, $type, $discount]) {
-            $pdo->exec("INSERT INTO ospos_people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ($id, '$first', '$last', '', '', '', '', '', '', '', '', '')");
-            $pdo->exec("INSERT INTO ospos_customers (person_id, discount, discount_type, discount_code, taxable, consent, deleted, date, employee_id, tax_id) VALUES ($id, $discount, $type, '$code', 1, 1, " . ($id === 14 ? 1 : 0) . ", '2026-01-01 00:00:00', 1, '')");
+            $pdo->exec("INSERT INTO shop_people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ($id, '$first', '$last', '', '', '', '', '', '', '', '', '')");
+            $pdo->exec("INSERT INTO shop_customers (person_id, discount, discount_type, discount_code, taxable, consent, deleted, date, employee_id, tax_id) VALUES ($id, $discount, $type, '$code', 1, 1, " . ($id === 14 ? 1 : 0) . ", '2026-01-01 00:00:00', 1, '')");
         }
-        $before = $pdo->query('SELECT person_id, discount, discount_type, discount_code FROM ospos_customers ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC);
+        $before = $pdo->query('SELECT person_id, discount, discount_type, discount_code FROM shop_customers ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC);
         $fixed = Store::fixed_sc_pwd($this->db);
         $this->assertSame([['person_id' => 10, 'name' => 'Ana Cruz', 'discount' => '20.00', 'code' => 'SC'], ['person_id' => 12, 'name' => 'Cora Diaz', 'discount' => '15.00', 'code' => 'PWD']], $fixed);
-        $this->assertSame($before, $pdo->query('SELECT person_id, discount, discount_type, discount_code FROM ospos_customers ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC), 'nothing changed');
+        $this->assertSame($before, $pdo->query('SELECT person_id, discount, discount_type, discount_code FROM shop_customers ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC), 'nothing changed');
         $this->assertContains('sc_pwd_fixed', array_column(Checks::shop(['rpos_cash_open_required' => '1'], $fixed), 'id'));
     }
 }

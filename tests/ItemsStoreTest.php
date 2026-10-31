@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/items on a real SQLite shop file built from migrations/0001_schema.sql (with the tests' ospos_
+ * modules/items on a real SQLite shop file built from migrations/0001_schema.sql (with the tests' shop_
  * prefix): saving an item writes its quantity rows and inventory rows as Items::save does, the inventory dialog's
  * arithmetic in thousandths, deleting, the notices, the attributes. And the list query (Items_list) on the same data.
  */
@@ -13,7 +13,7 @@ require_once __DIR__ . '/../modules/items/Item_store.php';
 
 if (!function_exists('rpos_items_test_shop')) {
     /**
-     * A shop file with OSPOS's tables (prefixed ospos_, as tests/bootstrap.php sets DB_PREFIX), two stock locations,
+     * A shop file with the shop's tables (prefixed shop_, as tests/bootstrap.php sets DB_PREFIX), two stock locations,
      * a manager (1) on both, a cashier (2) on the first only, two suppliers, one tax category
      * @return array{0: Db, 1: string}
      */
@@ -22,7 +22,7 @@ if (!function_exists('rpos_items_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-items-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group, ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
         rpos_test_live_tables($db);
         $person = static fn (string $first): array => ['first_name' => $first, 'last_name' => 'Test', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
@@ -147,7 +147,7 @@ final class ItemsStoreTest extends TestCase
     }
 
     /**
-     * LR Pharmacy, 2026-10-24 ("cannot update quantity", #56): the shop's grants name people gone from people (old OSPOS
+     * LR Pharmacy, 2026-10-24 ("cannot update quantity", #56): the shop's grants name people gone from people (old
      * orphans, carried over as they are). The adjust's notice skips them instead of failing the whole save.
      */
     public function test_an_adjust_still_saves_when_a_grant_names_a_person_who_is_gone(): void
@@ -180,7 +180,7 @@ final class ItemsStoreTest extends TestCase
             $this->assertSame([1 => 0, 2 => 0], $this->store->quantities($id));
         }
         $sums = $this->db->select('SELECT trans_items, trans_location, SUM(trans_inventory) AS total FROM {inventory} GROUP BY trans_items, trans_location ORDER BY trans_items, trans_location');
-        $this->assertSame([[$a, 1, 0], [$a, 2, 0], [$b, 1, 0], [$b, 2, 0]], array_map(static fn (array $r): array => [(int) $r['trans_items'], (int) $r['trans_location'], (int) $r['total']], $sums), 'every location is reset, a negative ledger too (OSPOS: only the first location with positive stock)');
+        $this->assertSame([[$a, 1, 0], [$a, 2, 0], [$b, 1, 0], [$b, 2, 0]], array_map(static fn (array $r): array => [(int) $r['trans_items'], (int) $r['trans_location'], (int) $r['total']], $sums), 'every location is reset, a negative ledger too (not only the first location with positive stock)');
         $this->assertSame('Deleted', $this->db->value('SELECT trans_comment FROM {inventory} WHERE trans_inventory = -5000'));
     }
 
@@ -306,7 +306,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(['total' => 1, 'names' => ['BIOGESIC']], $this->listed(['search' => 'mercury']), 'the supplier company is searched');
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['search' => 'g_t']), '_ is a letter, not a wildcard');
         $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed(['search' => '48']), 'the barcode is searched');
-        $this->assertSame(['total' => 0, 'names' => []], $this->listed(['search' => 'paracetamol']), 'OSPOS does not search the description');
+        $this->assertSame(['total' => 0, 'names' => []], $this->listed(['search' => 'paracetamol']), 'the description is not searched');
         $this->assertSame(['CETIRIZINE 10MG_TAB', 'BIOGESIC'], $this->listed(['sort' => 'name', 'order' => 'desc'])['names']);
         $this->assertSame(['CETIRIZINE 10MG_TAB', 'BIOGESIC'], $this->listed(['sort' => 'quantity'])['names'], 'quantities sort as numbers (-1 before 12)');
         $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed(['stock_location' => '2']), 'the other location');
@@ -331,7 +331,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(['empty_upc' => false, 'low_inventory' => true, 'is_serialized' => false, 'no_description' => false, 'search_custom' => false, 'is_deleted' => false, 'temporary' => false], $f['flags']);
     }
 
-    public function test_date_ranges_are_osposs(): void
+    public function test_date_ranges(): void
     {
         $r = Items_list::date_ranges(new DateTimeImmutable('2026-10-21'), 1);
         $this->assertSame(['2026-10-21', '2026-10-21'], $r['datepicker_today']);
@@ -339,7 +339,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(['2026-09-01', '2026-09-30'], $r['datepicker_last_month']);
         $this->assertSame(['2025-10-01', '2025-10-21'], $r['datepicker_same_month_to_same_day_last_year']);
         $this->assertSame(['2010-01-01', '2026-10-21'], $r['datepicker_all_time']);
-        $this->assertSame(['2026-01-01', '2027-09-30'], $r['datepicker_this_year'], 'OSPOS: to the end of this month next year');
+        $this->assertSame(['2026-01-01', '2027-09-30'], $r['datepicker_this_year'], 'to the end of this month next year');
         $this->assertSame(['2025-01-01', '2025-12-31'], $r['datepicker_last_year']);
         $this->assertCount(14, $r);
     }

@@ -90,7 +90,7 @@ final class HomeDashboardTest extends TestCase
     public function testOnlyWhoSeesTheShopsSalesHasTheShopsPanels(): void
     {
         // #96 (owner, 2026-10-25, of jvmpharmacy's cashiers: "WHY DO THEY HAVE THE PERMISSION TO SEE THIS???"): a cashier
-        // holding the Transactions, Items and Low Inventory reports from OSPOS, without "See the whole shop's sales"
+        // holding the Transactions, Items and Low Inventory reports, without "See the whole shop's sales"
         foreach (['reports_inventory', 'reports_items'] as $permission) {
             $this->db->insert('permissions', ['permission_id' => $permission, 'module_id' => 'reports', 'location_id' => null]);
         }

@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 /*
  * language/*\/rpos_orders_lang.php, the wording of orders to suppliers (modules/orders and the Receivings screen's Order
  * mode, #77, #78): the same keys in the same order in en-US and tl-PH, the same placeholders, every line used by the
- * code and every line the code uses there, and none of the words RadOSPOS's Taglish checker (scripts/i18n-check.php
+ * code and every line the code uses there, and none of the words the Taglish checker (scripts/i18n-check.php
  * there, docs/i18n/pos-glossary.md) bans. The status names are read by status (Order_rules::STATUSES).
  */
 require_once __DIR__ . '/../modules/orders/lib/Order_rules.php';

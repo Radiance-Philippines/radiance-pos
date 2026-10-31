@@ -176,7 +176,7 @@ final class TableQueryTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-tablequery-' . bin2hex(random_bytes(4)) . '.sqlite';
         try {
             $db = Db::connect('tablequery', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
-            $db->pdo()->exec('CREATE TABLE ospos_products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT, price INTEGER NOT NULL, cost INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
+            $db->pdo()->exec('CREATE TABLE shop_products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, code TEXT, price INTEGER NOT NULL, cost INTEGER NOT NULL, deleted INTEGER NOT NULL DEFAULT 0)');
             foreach ([['ALCOHOL 70%', 'A70', 6000, 4000], ['ALCOHOL 700ML', 'A700', 9000, 7000], ['MG_TAB 5', 'M5', 500, 300], ['MGXTAB 5', 'MX5', 500, 250], ['VITAMIN C', null, 300, 100]] as [$name, $code, $price, $cost]) {
                 $db->insert('products', ['name' => $name, 'code' => $code, 'price' => $price, 'cost' => $cost]);
             }
@@ -191,7 +191,7 @@ final class TableQueryTest extends TestCase
             $this->assertSame(['MG_TAB 5'], $find('g_t'));
             $this->assertSame(['ALCOHOL 70%', 'ALCOHOL 700ML'], $find('alcohol'), 'case-insensitive, as MySQL');
             $this->assertSame(['ALCOHOL 700ML'], $find('a700'), 'the second search column');
-            $this->assertSame([], $find("'; DROP TABLE ospos_products; --"));
+            $this->assertSame([], $find("'; DROP TABLE shop_products; --"));
             $state = Table_query::clamp($q->state(['sort' => 'margin', 'order' => 'desc'], 25), 5);
             [$sql, $params] = $q->rows_sql($state);
             $this->assertSame(['ALCOHOL 70%', 'ALCOHOL 700ML', 'MGXTAB 5', 'MG_TAB 5', 'VITAMIN C'], array_column($db->select($sql, $params), 'name'), 'integer money sorts as numbers; equal margins by id');

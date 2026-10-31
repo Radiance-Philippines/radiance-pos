@@ -5,7 +5,7 @@ use Radiance\Pos\Num;
 use Radiance\Pos\Rounding;
 use Radiance\Pos\Shop;
 
-/** OSPOS's rounding modes with the behaviours the golden master recorded (tests/golden/README.md 4, 5, 10, 13) */
+/** The rounding modes with the behaviours the golden master recorded (tests/golden/README.md 4, 5, 10, 13) */
 final class RoundingEngineTest extends TestCase
 {
     public function test_line_tax_round_up_and_down_run_in_floating_point(): void
@@ -40,7 +40,7 @@ final class RoundingEngineTest extends TestCase
         $this->assertSame('10', Rounding::round_group(Rounding::HALF_FIVE, Num::of('7.6'), 2)->text());
     }
 
-    public function test_display_rounds_half_even_and_reads_typed_amounts_like_ospos(): void
+    public function test_display_rounds_half_even_and_reads_typed_amounts(): void
     {
         $display = new Display(new Shop(['currency_decimals' => '2', 'currency_symbol' => '₱', 'thousands_separator' => '1', 'quantity_decimals' => '0']));
         $this->assertSame('₱15.42', $display->currency(Num::of('15.425')));
