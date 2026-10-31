@@ -2,9 +2,9 @@
 namespace Radiance\Pos;
 
 /**
- * Amounts as the register shows them and typed amounts as the register reads them, the way OSPOS's locale helpers
- * did with ICU (number_locale en_PH): to_currency() rounds half to EVEN to currency decimals (15.425 shows 15.42),
- * groups thousands unless the shop switched the separator off, and writes negatives as "-₱32.14"; parse_decimals()
+ * Amounts as the register shows them and typed amounts as the register reads them, with ICU's rules (number_locale
+ * en_PH): currency() rounds half to EVEN to currency decimals (15.425 shows 15.42),
+ * groups thousands unless the shop switched the separator off, and writes negatives as "-₱32.14"; parse()
  * reads "1,234.50" as 1234.5, or as 1 when the thousands separator is off (behaviour 13).
  */
 final class Display
@@ -13,7 +13,7 @@ final class Display
     {
     }
 
-    /** to_currency(); $negative_zero: the value is OSPOS's -0.0 (decimal text "0.00" times -1), shown "-₱0.00" */
+    /** An amount as money; $negative_zero: the value is a -0.0 (decimal text "0.00" times -1), shown "-₱0.00" */
     public function currency(Num $value, bool $negative_zero = false): string
     {
         $text = $this->format($value, $this->shop->currency_decimals, $this->shop->get('currency_symbol', '₱'));
@@ -48,8 +48,8 @@ final class Display
     }
 
     /**
-     * parse_decimals(): a typed amount, or null when nothing usable was typed (OSPOS: false, which fails the form);
-     * "" stays "" in OSPOS (returned as an empty Num here with $empty set)
+     * A typed amount, or null when nothing usable was typed (the form then fails); "" is returned as an empty Num with
+     * $empty set
      */
     public function parse(?string $text): ?Num
     {

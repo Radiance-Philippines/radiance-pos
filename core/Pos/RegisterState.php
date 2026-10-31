@@ -2,8 +2,8 @@
 namespace Radiance\Pos;
 
 /**
- * The register's sale between two requests (OSPOS kept it in the session): the cart lines, the payments with
- * their cash rounding flags, the customer, mode, document numbers and remainders, the special-discount buyer typed. Saved as text for $_SESSION
+ * The register's sale between two requests: the cart lines, the payments with their cash rounding flags, the
+ * customer, mode, document numbers and remainders, the special-discount buyer typed. Saved as text for $_SESSION
  * (the session starts before the autoloader, so objects are never stored as such) and read back with only the
  * engine's own value classes allowed; anything else, or a damaged value, starts a fresh sale.
  *

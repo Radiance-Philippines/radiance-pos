@@ -1,6 +1,6 @@
 /*
  * The register pickers (core/Picker.php draws bootstrap-select 1.13.18's markup), opened the way the plugin opens
- * them on RadOSPOS, without jQuery: a click (or Enter, Space, the arrows) opens the menu below the button, or above it
+ * them, without jQuery: a click (or Enter, Space, the arrows) opens the menu below the button, or above it
  * when there is not room below (the plugin's dropupAuto, its size "auto" heights); the arrows, Home / End and typed
  * letters move through the options, Enter or a click picks one, Escape or a click elsewhere closes it. A pick sets the
  * hidden select and sends its change event, so the register's forms post it (HTMX) as before. Everything listens on

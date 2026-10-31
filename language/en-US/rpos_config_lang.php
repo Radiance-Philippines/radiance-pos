@@ -1,7 +1,7 @@
 <?php
 
-// radiance-pos Settings (modules/config). The first 13 are RadOSPOS's own config_ keys (its config_lang.php, newer than
-// the copy in language/), the rest are radiance-pos's. Same keys, same order as tl-PH/rpos_config_lang.php.
+// radiance-pos Settings (modules/config). The first 13 are config_ keys newer than config_lang.php, the rest are
+// radiance-pos's. Same keys, same order as tl-PH/rpos_config_lang.php.
 $lang["config_sc_pwd_vat_exempt"] = "SC/PWD/Solo Parent Sales VAT-exempt";
 $lang["config_sc_pwd_vat_exempt_tooltip"] = "When ticked, a sale to a customer marked SC, PWD or SP (Solo Parent) charges no VAT: each price loses the VAT inside it (P112.00 becomes P100.00) before the discount (20%, Solo Parent 10%), as the BIR rules for VAT-registered sellers. A sale to an NAAC customer keeps its VAT (RR 13-2020). Off: VAT is charged as before.";
 $lang["config_business_min"] = "MIN (Machine Identification No.)";

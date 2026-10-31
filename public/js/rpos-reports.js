@@ -1,9 +1,7 @@
 /*
- * The report pages (modules/reports), what RadOSPOS's report views did in the browser with jQuery, bootstrap-table,
- * the daterangepicker and Chartist (views/reports/filters.php, tabular.php, tabular_details.php, graphical.php,
- * graphs/*.php, public/js/manage_tables.js there). No framework; HTMX fetches the table's pages and sorts.
- * - the inputs above a report: changing one opens the report with it (the URL RadOSPOS built: the report's segments
- *   in its layout's order);
+ * The report pages (modules/reports), their browser part: the inputs, the table, the daterangepicker and Chartist. No
+ * framework; HTMX fetches the table's pages and sorts.
+ * - the inputs above a report: changing one opens the report with it (the report's segments in its layout's order);
  * - the table scrolls inside its own box, as tall as the window leaves under its inputs with the totals still showing
  *   (radiance_report_height, 768 px and wider); its head stays under the page's sticky menu while the page scrolls;
  * - a detailed report's + / - opens a row's lines; the lines sort with a click on their head;
@@ -26,7 +24,7 @@
     var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
     var $ = function (id) { return document.getElementById(id); };
 
-    // manage_tables.js radiance_report_height(): from the top of $top to the bottom of the window, less what is under
+    // radiance_report_height(): from the top of $top to the bottom of the window, less what is under
     // it ($below) and 16 px; at least $min; none on phones (the page scrolls there)
     var reportHeight = function (top, below, min) {
         if (!top || window.innerWidth < 768) { return null; }

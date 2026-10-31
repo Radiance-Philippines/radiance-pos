@@ -1,11 +1,11 @@
 /*
  * modules/table: the list tables, their dialog and toasts.
- * 1. bootstrap-table's own base rules, which RadOSPOS loaded from dist/opensourcepos.min.css (bootstrap-table 1.x,
- *    MIT) and radiance-pos does not vendor: the toolbar floats, the scrolling body, the loading veil, the sortable
- *    header, the card view, the pagination row. The Radiance look on top (public/css/tailwind.css) is unchanged.
+ * 1. bootstrap-table's own base rules (bootstrap-table 1.x, MIT), which radiance-pos does not vendor: the toolbar
+ *    floats, the scrolling body, the loading veil, the sortable header, the card view, the pagination row. The
+ *    Radiance look on top (public/css/tailwind.css) is unchanged.
  * 2. radiance-pos's own: the sticky header at the table's full width, the date range and "[Select]" menus, the row
- *    highlight, the wait for the phone cards (RadOSPOS's widgets.css draws them), the native <dialog> dressed as
- *    RadOSPOS's slide-over (the top-centre toasts: rpos-toast.css).
+ *    highlight, the wait for the phone cards (widgets.css draws them), the native <dialog> dressed as a slide-over (the
+ *    top-centre toasts: rpos-toast.css).
  * Served by Trongate as table_module/css/rpos-table.css (to move into public/css when Step 4 rebuilds the CSS).
  */
 
@@ -83,7 +83,7 @@
 #rpos .bootstrap-table.rpos-table .sticky-header-container .table thead th { white-space: nowrap; }
 #rpos[data-mode=dark] .fix-sticky table thead { background: var(--r-wash); }
 
-/* a saved or counted item lights up for a moment (OSPOS's highlight_row) */
+/* a saved or counted item lights up for a moment */
 @keyframes rpos-highlight { 0%, 40% { background-color: #e1ffdd; } 100% { background-color: transparent; } }
 @keyframes rpos-highlight-dark { 0%, 40% { background-color: rgba(52, 211, 153, .22); } 100% { background-color: transparent; } }
 #rpos .rpos-table tbody tr.rpos-highlight > td { animation: rpos-highlight 5s ease-out; }
@@ -110,11 +110,11 @@
 #rpos .rpos-multiselect .rpos-option .check-mark { display: none; }
 #rpos .rpos-multiselect li.selected .rpos-option .check-mark { display: block; flex: none; }
 
-/* the date range: RadOSPOS's daterangepicker (public/css/lib/daterangepicker.css, the Radiance rules in tailwind.css),
+/* the date range: the daterangepicker (public/css/lib/daterangepicker.css, the Radiance rules in tailwind.css),
    opened under its field instead of placed by the plugin's script; rpos-table.js keeps it inside the window */
 #rpos .rpos-daterange { position: relative; display: inline-block; vertical-align: middle; }
-/* readonly here (only the picker fills it), a plain field on RadOSPOS: its text keeps the field's colour, not
-   tailwind.css's grey for a readonly field */
+/* readonly (only the picker fills it), yet its text keeps the field's colour, not tailwind.css's grey for a readonly
+   field */
 #rpos .rpos-daterange > input[readonly] { cursor: pointer; color: var(--rpos-input-text); background-color: var(--rpos-input-bg, var(--rpos-bg)); }
 /* as wide as the range it shows (a touch screen's larger text no longer cuts it) */
 @supports (field-sizing: content) { #rpos .rpos-daterange > input[readonly] { width: auto !important; min-width: 180px; field-sizing: content; } }
@@ -133,13 +133,12 @@
 #rpos .rpos-location { width: auto; display: inline-block; }
 
 /* ------------------------------------------------------------------ phones */
-/* each row is bootstrap-table's card view (rpos-table.js builds it), drawn by RadOSPOS's own rules: widgets.css (the
-   card, label over value two per line, the action strip) and tailwind.css (the empty list's dashed box). The column
-   chooser stays: it picks the fields the cards show, as on RadOSPOS. */
+/* each row is bootstrap-table's card view (rpos-table.js builds it), drawn by widgets.css (the card, label over value
+   two per line, the action strip) and tailwind.css (the empty list's dashed box). The column chooser stays: it picks
+   the fields the cards show. */
 @media screen and (max-width: 767px) {
-    /* RadOSPOS never shows a phone the rows as a table (bootstrap-table draws them as cards from the start); here the
-       deferred rpos-table.js makes the cards after the page is parsed, so until then the table is not painted. Should
-       the script not run, the table shows after a moment as it is. */
+    /* a phone never sees the rows as a table: the deferred rpos-table.js makes the cards after the page is parsed, so
+       until then the table is not painted. Should the script not run, the table shows after a moment as it is. */
     #rpos .rpos-table .fixed-table-container:not(.has-card-view) > .fixed-table-body > [data-rpos-grid] { animation: rpos-cards-wait 0s 1.5s backwards; }
     /* the date range and the location take the whole row, as the other toolbar fields (widgets.css bento) */
     #rpos #toolbar > div > .rpos-daterange { flex: 0 0 100%; width: 100%; margin: 0 !important; }
@@ -186,7 +185,7 @@
 #rpos .rpos-skeleton-field .rpos-skeleton-bar { height: 9px; }
 #rpos .rpos-skeleton-box { height: 38px; width: 100%; border-radius: 8px; }
 #rpos .rpos-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* OSPOS's .modal-backdrop (radiance-base.css there): the slate ink (#0f172a; black in dark mode) at 55%, the page blurred 3 px */
+/* the backdrop: the slate ink (#0f172a; black in dark mode) at 55%, the page blurred 3 px */
 #rpos dialog.rpos-dialog::backdrop { background-color: rgb(15 23 42); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); opacity: 0; transition: opacity .15s linear; }
 #rpos[data-mode=dark] dialog.rpos-dialog::backdrop { background-color: #000; }
 #rpos dialog.rpos-dialog.in::backdrop { opacity: .55; }
@@ -198,19 +197,19 @@
 #rpos dialog.rpos-dialog.htmx-request .bootstrap-dialog-footer-buttons .btn { opacity: .5; pointer-events: none; }
 #rpos dialog.rpos-dialog #required_fields_message { margin: 0 0 12px; text-align: center; font-style: italic; }
 #rpos dialog.rpos-dialog .error_message_box { margin: 0 0 10px 20px; padding: 0; color: var(--r-danger); font-weight: 700; }
-#rpos dialog.rpos-dialog .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, it keeps OSPOS's 7 px (.error_message_box margin-bottom) */
+#rpos dialog.rpos-dialog .error_message_box[hidden] { display: block; margin-bottom: 7px; } /* empty, it keeps its 7 px */
 #rpos dialog.rpos-dialog .error_message_box label { margin: 0; font-weight: 700; color: inherit; }
 #rpos dialog.rpos-dialog .rf input:disabled,
 #rpos dialog.rpos-dialog .rf textarea:disabled { color: var(--r-muted); cursor: default; }
 #rpos dialog.rpos-dialog .rf-group:has(> input:disabled) { background: var(--r-wash); }
 #rpos dialog.rpos-dialog .rf-host > input:disabled { background: var(--r-wash); }
 #rpos dialog.rpos-dialog .remove_attribute_btn { display: flex; align-items: center; cursor: pointer; }
-/* OSPOS's own dialog tables (dist/opensourcepos.min.css there): the stock card, a kit's items, tax rates */
+/* the dialogs' own tables: the stock card, a kit's items, tax rates */
 #rpos #item_kit_items, #rpos #items_count_details, #rpos #tax_rates { width: 100%; font-size: 80%; }
 #rpos #item_kit_items th, #rpos #items_count_details th, #rpos #tax_rates th { text-align: center; font-weight: 700; }
 #rpos #item_kit_items td, #rpos #items_count_details td, #rpos #tax_rates td { text-align: center; }
 
-/* the picture field (jasny-bootstrap's fileinput, which RadOSPOS loaded from its dist CSS) */
+/* the picture field (jasny-bootstrap's fileinput markup) */
 #rpos .fileinput-exists .fileinput-new,
 #rpos .fileinput-new .fileinput-exists { display: none; }
 #rpos :where(.fileinput) { display: inline-block; margin-bottom: 9px; } #rpos .fileinput :where(.thumbnail) { display: inline-block; overflow: hidden; text-align: center; vertical-align: middle; } /* jasny's base, below tailwind.css's dashed box and the hidden state above */

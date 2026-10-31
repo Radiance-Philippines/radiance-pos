@@ -2,12 +2,12 @@
 namespace Radiance\Pos;
 
 /**
- * The payments of the sale being rung up (OSPOS Sale_lib's "multiple payments"), keyed by payment type, with the
- * two cash rounding flags OSPOS keeps beside them:
- *   cash_rounding  the shop rounds cash at all (set again on every page, Sale_lib::reset_cash_rounding);
+ * The payments of the sale being rung up ("multiple payments"), keyed by payment type, with the two cash rounding
+ * flags kept beside them:
+ *   cash_rounding  the shop rounds cash at all (set again on every page, reset_cash_rounding());
  *   cash_mode      this sale is rounded: it turns on whenever every payment so far is Cash (also with no payment
  *                  at all) and off as soon as another type is paid (behaviour 15).
- * The flags persist between the cashier's actions as OSPOS's session did, and their order of change matters (a
+ * The flags persist between the cashier's actions, and their order of change matters (a
  * Cash payment reads the flag the previous page left).
  */
 final class Payments
@@ -26,7 +26,7 @@ final class Payments
         $this->shop = $shop;
     }
 
-    /** Sale_lib::add_payment(): a second payment of the same type adds to the first */
+    /** A payment added: a second payment of the same type adds to the first */
     public function add(string $type, Num $amount, int $cash_adjustment = 0, bool $decimal_text = false): void
     {
         if (isset($this->list[$type])) {
@@ -41,7 +41,7 @@ final class Payments
         }
     }
 
-    /** Sale_lib::delete_payment(): with cash rounding, Cash and its Cash Adjustment go together */
+    /** A payment removed: with cash rounding, Cash and its Cash Adjustment go together */
     public function delete(string $type): void
     {
         unset($this->list[$type]);
@@ -55,7 +55,7 @@ final class Payments
         }
     }
 
-    /** Sale_lib::reset_cash_rounding(): whether the shop rounds cash; the sale's cash mode starts off again */
+    /** Whether the shop rounds cash; the sale's cash mode starts off again */
     public function reset_cash_rounding(): int
     {
         $this->cash_rounding = $this->shop->cash_rounding() ? 1 : 0;
@@ -64,7 +64,7 @@ final class Payments
         return $this->cash_rounding;
     }
 
-    /** Sale_lib::get_payments_total(): what was paid, without cash adjustments; all-cash payments turn cash mode on */
+    /** What was paid, without cash adjustments; all-cash payments turn cash mode on */
     public function total(): Num
     {
         $total = Num::zero();
@@ -89,7 +89,7 @@ final class Payments
         return $this->list[$type] ?? null;
     }
 
-    /** Sale_lib::empty_payments() */
+    /** Every payment removed */
     public function clear(): void
     {
         $this->list = [];

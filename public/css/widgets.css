@@ -197,7 +197,7 @@
 	}
 
 	/*
-	 * Manage screens on a phone (table_cards.js turns on bootstrap-table's card view at 767px and below):
+	 * Manage screens on a phone (public/js/rpos-table.js turns on bootstrap-table's card view at 767px and below):
 	 * each row is a card, label above value in two columns, the row's actions in a footer strip,
 	 * the select box in the corner. Pattern: stacked label/value cards with record actions in the
 	 * card footer (Filament responsive tables, store-loco's DataTable phone cards).
@@ -254,7 +254,7 @@
 		display: none !important;
 	}
 
-	/* the record's name (table_cards.js marks it) leads the card, full width */
+	/* the record's name (public/js/rpos-table.js marks it) leads the card, full width */
 	.has-card-view .card-view.card-view-headline
 	{
 		flex-basis: 100%;

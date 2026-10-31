@@ -1,5 +1,5 @@
 <?php
-/* radiance-pos's own wording for modules/customers, suppliers, employees (OSPOS's own stays in customers_lang.php,
+/* radiance-pos's own wording for modules/customers, suppliers, employees (the base lines are in customers_lang.php,
  * suppliers_lang.php, employees_lang.php and common_lang.php). Same keys, same order in tl-PH. */
 
 $lang["rpos_people_too_long"] = "%s is too long (%s characters at most).";

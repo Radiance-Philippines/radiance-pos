@@ -4,9 +4,8 @@ namespace Radiance;
 /**
  * A shop's settings file (tenants/<slug>/.env), read without Composer.
  *
- * The keys and quoting are the ones the OSPOS shared core already uses (phpdotenv style: KEY=value,
- * 'literal', "escaped \" \\ \$"), so a shop moving to radiance-pos keeps its .env: MYSQL_HOST_NAME,
- * MYSQL_USERNAME, MYSQL_PASSWORD, MYSQL_DB_NAME, ENCRYPTION_KEY, plus BASE_URL and DB_PREFIX.
+ * phpdotenv style keys and quoting (KEY=value, 'literal', "escaped \" \\ \$"), so a shop's .env reads as it is:
+ * MYSQL_HOST_NAME, MYSQL_USERNAME, MYSQL_PASSWORD, MYSQL_DB_NAME, ENCRYPTION_KEY, plus BASE_URL and DB_PREFIX.
  */
 final class Env
 {

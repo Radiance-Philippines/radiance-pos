@@ -2,7 +2,7 @@
 namespace Radiance\Pos;
 
 /**
- * The taxes of a cart (OSPOS Tax_lib), both systems:
+ * The taxes of a cart, both systems:
  *   - base system (use_destination_based_tax off): each item's own taxes (items_taxes), all included in the price
  *     when tax_included is on, all added on top otherwise; always rounded half up (behaviour 7);
  *   - destination tax: the rates of the sale's tax code for the item's tax category, each jurisdiction included
@@ -24,7 +24,7 @@ final class Tax
     }
 
     /**
-     * Tax_lib::get_taxes(): ['taxes' => groups keyed like OSPOS ("X12-VAT"), sorted by print sequence,
+     * The cart's taxes: ['taxes' => groups keyed by rate and name ("X12-VAT"), sorted by print sequence,
      * 'item_taxes' => per line rows (sales_items_taxes), 'flags' => line => "T" / " " (the receipt's taxed mark)].
      * Nothing is taxed for a customer marked not taxable or an SC/PWD VAT-exempt sale; in an exempt sale whose special
      * discount covers only some lines (#99, Coverage), $exempt_lines are those lines (cart keys): they go untaxed, the
@@ -63,7 +63,7 @@ final class Tax
     }
 
     /**
-     * Tax_lib::get_included_tax_per_unit(): the VAT inside one unit of a line's price (quantity 1, no discount), as
+     * The VAT inside one unit of a line's price (quantity 1, no discount), as
      * the shop taxes it; 0 for taxes added on top. SC/PWD VAT exemption takes it off the price (112.00 -> 100.00).
      */
     public function included_tax_per_unit(Line $line, ?array $customer, string $mode): Num
@@ -96,7 +96,7 @@ final class Tax
         return $included;
     }
 
-    /** Tax_lib::get_included_tax(): the tax inside the discounted line total, at the working scale */
+    /** The tax inside the discounted line total, at the working scale */
     public function included_tax(Num $quantity, Num $price, Num $discount, int $discount_type, Num $rate): Num
     {
         $w = $this->shop->scale;
@@ -107,7 +107,7 @@ final class Tax
         return Num::bc_sub($item_total, $excl, $w);
     }
 
-    /** Tax_lib::get_tax_for_amount(): basis x rate%, rounded per line with the rounding code */
+    /** basis x rate%, rounded per line with the rounding code */
     public function tax_for_amount(Num $basis, Num $rate, int $rounding_code, int $decimals): Num
     {
         $w = $this->shop->scale;
@@ -152,7 +152,7 @@ final class Tax
         return $taxed;
     }
 
-    /** Tax_lib::apply_destination_tax() */
+    /** A line's destination taxes, added to the groups; false when its tax code has no rates */
     private function destination_line(Line $line, ?array $customer, string $mode, array &$taxes, array &$item_taxes): bool
     {
         $taxed = false;
@@ -168,7 +168,7 @@ final class Tax
             $cascade = (int) $tax['cascade_sequence'];
             if ($cascade !== $last_cascade) {
                 $last_cascade = $cascade;
-                $basis = $basis->add($cascade_amount); // a float sum in OSPOS
+                $basis = $basis->add($cascade_amount); // a float sum (Num::add)
             }
             $rate = $tax['tax_rate'];
             $rounding = (int) $tax['tax_rounding_code'];
@@ -195,7 +195,7 @@ final class Tax
     }
 
     /**
-     * Tax_lib::get_applicable_tax_code(): a sale always uses the shop's default code; other modes use the
+     * The tax code that applies: a sale always uses the shop's default code; other modes use the
      * customer's own code, else the code for the customer's city and state, else the default
      */
     public function applicable_tax_code(string $mode, string $city, string $state, int|string|null $customer_code): int
@@ -212,7 +212,7 @@ final class Tax
         return (int) $customer_code;
     }
 
-    /** Tax_lib::update_taxes(): add a line's tax to its group; the first line's amounts are kept as they are */
+    /** Add a line's tax to its group; the first line's amounts are kept as they are */
     private function update_taxes(array &$taxes, int $type, string $group, Num $rate, Num $basis, Num $amount, ?int $sequence, int $rounding, string $name, ?int $code, ?int $jurisdiction, ?int $category): void
     {
         $key = self::group_key($rate, $group);
@@ -237,7 +237,7 @@ final class Tax
         return (string) preg_replace('/[^A-Za-z0-9\-]/', '', $text);
     }
 
-    /** Two tax group arrays compared as PHP 7.4 compares arrays (field by field, in OSPOS's field order) */
+    /** Two tax group arrays compared as PHP 7.4 compares arrays (field by field, in the groups' field order) */
     private static function compare_groups(array $a, array $b): int
     {
         foreach (['tax_type', 'tax_group', 'sale_tax_basis', 'sale_tax_amount', 'print_sequence', 'name', 'tax_rate', 'sales_tax_code_id', 'jurisdiction_id', 'tax_category_id', 'rounding_code'] as $field) {
@@ -271,7 +271,7 @@ final class Tax
         return strcmp((string) $a, (string) $b) <=> 0;
     }
 
-    /** Tax_lib::round_taxes(): groups in print sequence order, each total rounded with its code */
+    /** Groups in print sequence order, each total rounded with its code */
     private function round_taxes(array $taxes): array
     {
         $decimals = $this->shop->tax_included ? $this->shop->tax_decimals : $this->shop->currency_decimals;

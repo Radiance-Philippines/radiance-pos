@@ -2,8 +2,8 @@
 namespace Radiance;
 
 /**
- * OSPOS's own wording: language/<code>/<file>_lang.php are RadOSPOS's language files as they are
- * ($lang['key'] = '...'), so every label reads the way the shops know it. en-US is the fallback.
+ * The wording: language/<code>/<file>_lang.php ($lang['key'] = '...'), so every label reads the way the shops know
+ * it. en-US is the fallback.
  */
 final class Lang
 {
@@ -56,8 +56,8 @@ final class Lang
     }
 
     /**
-     * A line with its placeholders filled: OSPOS's numbered %1, %2 (most OSPOS lines) or printf's %s (radiance-pos's
-     * own). A line whose placeholders do not fit the arguments comes back unfilled rather than failing the page.
+     * A line with its placeholders filled: bare numbered %1, %2 (most lines) or printf's %s (the newer lines). A line
+     * whose placeholders do not fit the arguments comes back unfilled rather than failing the page.
      */
     public static function line(string $key, string ...$args): string
     {
@@ -95,7 +95,7 @@ final class Lang
         if ($args === []) {
             return $line;
         }
-        // printf's own numbered form (%1$s) goes to vsprintf; OSPOS's bare %1, %2 are filled here
+        // printf's own numbered form (%1$s) goes to vsprintf; bare %1, %2 are filled here
         if (preg_match('/%[1-9][0-9]?(?!\$)/', $line) && !preg_match('/%[1-9][0-9]?\$/', $line)) {
             return (string) preg_replace_callback('/%([1-9][0-9]?)/', static fn (array $m): string => $args[(int) $m[1] - 1] ?? $m[0], $line);
         }

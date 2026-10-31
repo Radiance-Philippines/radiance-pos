@@ -1,6 +1,6 @@
 /*
- * radiance-pos copy of RadOSPOS public/js/radiance-float.js (same author, same behaviour), loaded by the Settings
- * module's views (modules/config) only. Rows that HTMX swaps in are picked up by the MutationObserver below.
+ * Loaded by the Settings module's views (modules/config) only. Rows that HTMX swaps in are picked up by the
+ * MutationObserver below.
  *
  * Floating labels for every form field (owner, 2026-10-21: "for all input fields. move label as placeholder",
  * pointing at the sign-in page's fields). The views keep their Bootstrap-style rows

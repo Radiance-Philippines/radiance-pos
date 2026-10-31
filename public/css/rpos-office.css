@@ -17,7 +17,7 @@
 #rpos .rpos-office-form input[data-rpos-office-datetime][readonly] { cursor: pointer; }
 .rpos-office-native-date { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 
-/* the Supplier row: the box and RadOSPOS's red X on one line */
+/* the Supplier row: the box and its red X on one line */
 #rpos .rpos-office-form #remove_supplier_button { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; }
 
 /* the expenses payments summary prints under the list */

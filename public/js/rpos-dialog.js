@@ -1,11 +1,10 @@
 /*
- * The record dialog and the toasts (modules/table/views/dialog.php), RadOSPOS's dialog_support (manage_tables.js)
- * with HTMX doing the loading:
+ * The record dialog and the toasts (modules/table/views/dialog.php), with HTMX doing the loading:
  * - a [data-rpos-dialog] link or button GETs its form into #rpos-dialog-message; the dialog then slides in from the
  *   right (CSS: .modal-dlg.in), titled with the link's title, its footer buttons from the link's data-btn-* attributes
  *   (submit, new; none = Close), as bootstrap3-dialog drew them;
  * - Submit / New post the form in the dialog (New saves and keeps the dialog open for the next item); Enter in a
- *   field presses the default button (New in a "New ..." dialog, else Submit), as OSPOS's hotkey;
+ *   field presses the default button (New in a "New ..." dialog, else Submit);
  * - the server answers "rpos-dialog-close" (HX-Trigger) to close it, "rpos-toast" to show a message at the top centre
  *   (Sinag says it: public/js/rpos-toast.js, the one toast system, #108);
  * - Esc, the x, or a click beside the panel close it; focus goes back to what opened it;
@@ -19,8 +18,8 @@
  *   2026-10-24: "when a url for example notice i refresh it the modal doesn't open", "modal doesn't feel modal");
  * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity.
  * The dialog is moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the page's .wrapper,
- * so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the form inside, as on
- * OSPOS (the toasts move themselves, rpos-toast.js).
+ * so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the form inside (the
+ * toasts move themselves, rpos-toast.js).
  */
 (function () {
     'use strict';
@@ -89,7 +88,7 @@
             // a toast already showing stays above the dialog, beside its panel (rpos-toast.js)
             if (window.rposToast && window.rposToast.raise) { window.rposToast.raise(); }
         }
-        // as OSPOS: no field is focused; the title (tabindex -1, autofocus) holds the focus
+        // no field is focused; the title (tabindex -1, autofocus) holds the focus
         var title = document.getElementById('rpos-dialog-title');
         if (title && d.contains(document.activeElement) === false) { title.focus({ preventScroll: true }); }
     };
@@ -315,7 +314,7 @@
         if (event.key !== 'Enter' || event.isComposing) { return; }
         var t = event.target;
         if (!t || !t.closest) { return; }
-        // the focus still on the title, where the dialog put it: Enter presses the default button, as OSPOS's hotkey
+        // the focus still on the title, where the dialog put it: Enter presses the default button
         var onTitle = t.id === 'rpos-dialog-title' && dialog() && dialog().open && !!document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
         if (!onTitle && !t.closest('#rpos-dialog-message')) { return; }
         if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.type === 'file' || t.type === 'checkbox' || t.type === 'radio') { return; }
@@ -334,7 +333,7 @@
 
     // ---------------------------------------------------------------- form helpers
 
-    // a type-ahead text field over a hidden id (the item's Tax Category, RadOSPOS's autocomplete fill_value): a name
+    // a type-ahead text field over a hidden id (the item's Tax Category): a name
     // picked from its list puts that option's id in the hidden field; anything else leaves the id as it was
     var datalistId = function (t) {
         var name = t && t.getAttribute && t.getAttribute('data-rpos-datalist-id');
@@ -347,8 +346,8 @@
     };
     document.addEventListener('input', function (event) { datalistId(event.target); });
 
-    // a field that opens once others have something, checked when one of them is left (bulk edit's Tax 2 after Tax 1,
-    // RadOSPOS form_bulk.php's blur handler); emptied again, it closes again
+    // a field that opens once others have something, checked when one of them is left (bulk edit's Tax 2 after Tax 1);
+    // emptied again, it closes again
     document.addEventListener('focusout', function (event) {
         var t = event.target;
         if (!t || !t.form || !t.matches) { return; }

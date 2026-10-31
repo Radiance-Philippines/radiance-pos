@@ -6,19 +6,19 @@ namespace Radiance;
  * Reports::run('summary_sales', ['start_date' => '2025-01-01', 'end_date' => '2025-01-31', 'sale_type' => 'complete',
  * 'location_id' => 'all']) runs <app root>/bin/rpos-report on the shop's pos.sqlite with exec() and returns the
  * decoded answer: columns (key, kind, scale, format), rows, summary, details. Money and quantities come back as
- * whole numbers at their column's scale, exactly the figures OSPOS shows (format them with Money).
+ * whole numbers at their column's scale (format them with Money).
  *
  * The engine opens the file read-only (a report never blocks a cashier: WAL). It stops itself after the timeout
  * (exit 124), and timeout(1) stops it too when the host has it. Every failure is a RuntimeException: exec disabled
  * on the host (hPanel), the binary missing, the engine's own error ({"error": ...} on stderr), unreadable output.
- * The shop's language is passed as "labels": OSPOS's wording that ends up inside figures (type codes, payment
- * groups, the gift card name the payments report merges on).
+ * The shop's language is passed as "labels": the wording that ends up inside figures (type codes, payment groups,
+ * the gift card name the payments report merges on).
  */
 final class Reports
 {
     public const TIMEOUT_SECONDS = 30;
 
-    /** OSPOS's language lines the engine puts inside report rows */
+    /** The language lines the engine puts inside report rows */
     private const LABELS = [
         'reports' => ['reports_code_pos', 'reports_code_invoice', 'reports_code_work_order', 'reports_code_quote',
             'reports_code_return', 'reports_code_canceled', 'reports_trans_sales', 'reports_trans_payments',

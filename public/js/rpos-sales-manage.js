@@ -1,9 +1,9 @@
 /*
- * Daily Sales (modules/sales/views/manage.php), what RadOSPOS's views/sales/manage.php and form.php did with jQuery:
+ * Daily Sales (modules/sales/views/manage.php), the list's and the sale dialog's browser part:
  * - Print (printdoc): the list on paper;
  * - a completed sale's dialog is read-only (#97); its footer gets a red Void button (data-btn-void on the row's link)
  *   while the sale may be voided: it asks for a reason first, then asks once, then posts the form with rpos_action void
- *   (public/js/rpos-dialog.js sends any footer action that way). RadOSPOS's Delete / Restore are gone;
+ *   (public/js/rpos-dialog.js sends any footer action that way). There is no Delete / Restore;
  * - the dialog's Customer and Employee boxes: HTMX fetches the suggestions as you type (300 ms); a pick puts the name
  *   in the box and the id in the hidden field; an emptied box clears it; arrows + Enter pick, Esc closes the list.
  * The shared list (public/js/rpos-table.js) and dialog (public/js/rpos-dialog.js) do the rest.

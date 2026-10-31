@@ -1,8 +1,7 @@
 /*
- * Generate Barcodes (RadOSPOS views/items/manage.php and item_kits/manage.php: window.open(…/generate_barcodes/1:2:3,
- * '_blank')): the toolbar button posts the ticked rows' ids to the barcode sheet in a new tab. A POST with the shop's
- * CSRF token (making the sheet can write item numbers), sent from a form built here, so the list's own form and its
- * filters stay as they are.
+ * Generate Barcodes (the Items and Item Kits lists): the toolbar button posts the ticked rows' ids to the barcode sheet
+ * in a new tab. A POST with the shop's CSRF token (making the sheet can write item numbers), sent from a form built
+ * here, so the list's own form and its filters stay as they are.
  *
  *   <button data-rpos-barcodes="<sheet address>" data-rpos-barcodes-rows="#items-body"> …
  *

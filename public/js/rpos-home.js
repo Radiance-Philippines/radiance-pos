@@ -1,11 +1,11 @@
 /*
  * The top bar's dialogs (modules/home: Profile, My Remittance, the Notice board), on every page; HTMX does the
- * requests, this only keeps the small browser behaviour RadOSPOS's views had:
+ * requests, this only keeps the small browser behaviour:
  * - Profile: a tap on the language already in use does nothing (it is a "#" link);
  * - the Notice board: Enter in its search box only searches (the dialog would otherwise press its Close button);
- * - the notice form (modules/notices): the Employee / Location rows follow the category, as views/notices/form.php
- *   did (EMPLOYEE: pick employees; SYSTEM: "All", fixed; MEMO / UPDATE / WARNING: a location; none: neither), and
- *   its employee picker opens, closes and names what is picked inside the dialog;
+ * - the notice form (modules/notices): the Employee / Location rows follow the category (EMPLOYEE: pick employees;
+ *   SYSTEM: "All", fixed; MEMO / UPDATE / WARNING: a location; none: neither), and its employee picker opens, closes
+ *   and names what is picked inside the dialog;
  * - Home's "For you" band (#179) goes when nothing is left in it.
  */
 (function () {
@@ -31,7 +31,7 @@
     }, true);
 
     // ------------------------------------------------------------------ the notice form
-    // views/notices/form.php handleCategoryChange: which rows show, and the location they hold
+    // the category decides which rows show, and the location they hold
     var follow = function (form) {
         var category = form.querySelector('#category');
         if (!category) { return; }

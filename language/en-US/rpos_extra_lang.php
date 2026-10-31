@@ -1,7 +1,7 @@
 <?php
 
-// radiance-pos: the barcode sheet (modules/barcodes), Settings > System Info and License (modules/config). RadOSPOS
-// wrote most of the System Info lines in English in the view itself (Q21: translated). Same keys, same order as
+// radiance-pos: the barcode sheet (modules/barcodes), Settings > System Info and License (modules/config). The
+// System Info lines follow the language (Q21). Same keys, same order as
 // tl-PH/rpos_extra_lang.php.
 $lang["rpos_barcodes_cannot_encode"] = "%1 cannot be shown as a %2 barcode.";
 $lang["rpos_barcodes_number_taken"] = "%1 did not get the item number %2: another item already has it.";

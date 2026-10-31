@@ -3,7 +3,7 @@ namespace Radiance\Pos;
 
 /**
  * The money engine's Store over the shop's own SQLite file (modules/db Db): the same reads, with the same quirks,
- * as MemoryStore (which the golden master proves against RadOSPOS), and the writes as one transaction.
+ * as MemoryStore (which the golden master proves), and the writes as one transaction.
  *
  * Rows come back as the file stores them (core/schema_map.php): decimals are scaled integers (centavos,
  * thousandths, ten-thousandths), and are written the same way through Schema::store(), which rounds to the
@@ -17,7 +17,7 @@ namespace Radiance\Pos;
  * fails half-way on a lock upgrade, and two cashiers' document numbers are taken one after the other); one inside
  * it is a SAVEPOINT, so an inner part that fails (SaveRows refusing a value) is undone on its own, as MemoryStore
  * undoes it, while the outer work goes on. A constraint the file refuses (a duplicate invoice number, a foreign
- * key) becomes a StoreError, which SaveRows turns into "not saved" (-1), as OSPOS did with a failed query.
+ * key) becomes a StoreError, which SaveRows turns into "not saved" (-1).
  */
 final class SqliteStore implements Store
 {

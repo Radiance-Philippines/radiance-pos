@@ -1,13 +1,12 @@
 /*
- * The cashier's own CSS (linked from the register and receipt pages, modules/sales/views). RadOSPOS draws the register
- * with register.css + receipt.css + ospos_print.css (bundled in dist/opensourcepos.min.css) under the Radiance
- * Tailwind layer (public/css/tailwind.css, rules prefixed #rpos, so they still win over the plain rules here).
- * Also here: what replaces RadOSPOS's jQuery plugins, drawn the Radiance way: the bootstrap-toggle %/₱ switch, the
- * jQuery UI suggestions and the bootstrap3-dialog. The bootstrap-select pickers are the plugin's own markup
+ * The cashier's own CSS (linked from the register and receipt pages, modules/sales/views): the register layout, the
+ * receipt and its print rules, under the Radiance Tailwind layer (public/css/tailwind.css, rules prefixed #rpos, so
+ * they still win over the plain rules here). Also here, drawn the Radiance way: the %/₱ switch, the suggestions under
+ * the item box and the dialogs. The bootstrap-select pickers are the plugin's own markup
  * (core/Picker.php) under its own CSS (public/css/lib/bootstrap-select.min.css) and the Radiance rules in tailwind.css.
  */
 
-/* ---------------------------------------------------------------- register.css (OSPOS layout) */
+/* ---------------------------------------------------------------- the register layout */
 #register_wrapper { float: left; width: 70%; font-size: 13px; }
 #mode_form, #add_item_form { margin: 0; }
 #mode_form ul, #add_item_form ul { list-style: none; padding: 0; margin: 0; }
@@ -40,7 +39,7 @@ input#amount_tendered:disabled { display: none; }
 #rpos .rpos-buyer-field label { display: block; margin: 0 0 2px; font-size: 12px; font-weight: 700; }
 #rpos .rpos-buyer-field.has-error input { border-color: var(--r-danger, #dc2626); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
 
-/* the payments list: RadOSPOS gives it id="register" too (a duplicate id), so it is drawn like the cart table */
+/* the payments list, drawn like the cart table */
 #rpos #payment_list { margin-top: 8px; border-collapse: separate; border-spacing: 0; background: var(--rpos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); }
 #rpos #payment_list th { height: 40px; padding: 10px 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-align: center; color: var(--r-muted); background: var(--r-wash); border-bottom: 1px solid var(--r-line); }
 #rpos #payment_list th:first-child { border-top-left-radius: calc(var(--r-radius-lg) - 1px); }
@@ -48,17 +47,17 @@ input#amount_tendered:disabled { display: none; }
 #rpos #payment_list td { padding: 8px 6px; text-align: center; background: transparent; border-top: 1px solid var(--r-line-soft); }
 #rpos #payment_list > tbody > tr:first-child > td { border-top: 0; }
 
-/* each cart line is its own <tbody> (one HTMX form per line). RadOSPOS's per-line <form> lands as the first child of its
-   tbody, so tailwind.css's "tbody > tr:first-child > td { border-top: 0 }" misses every line row: each keeps its line
-   (the cards below 992px have none) */
+/* each cart line is its own <tbody> (one HTMX form per line), its <form> the first child of the tbody, so
+   tailwind.css's "tbody > tr:first-child > td { border-top: 0 }" misses every line row: each keeps its line (the cards
+   below 992px have none) */
 #rpos #register > tbody.cart-line-group > tr:first-child > td { border-top: 1px solid var(--r-line-soft); }
 @media screen and (max-width: 991px) {
     #rpos #register > tbody.cart-line-group > tr:first-child > td { border-top: 0; }
 }
 
-/* the delete / refresh icons were a span and a link in RadOSPOS: buttons here, drawn the same */
-/* the font, line height and padding reset at no specificity: a line card's mobile:tw-text-lg (RadOSPOS's 18px icons on
-   the cards) and its other size classes win over it */
+/* the delete / refresh icons are buttons, drawn as plain icons */
+/* the font, line height and padding reset at no specificity: a line card's mobile:tw-text-lg (18px icons on the cards)
+   and its other size classes win over it */
 :where(#rpos .rpos-icon-btn) { padding: 0; font: inherit; line-height: 1; }
 #rpos .rpos-icon-btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; border: 0; cursor: pointer; }
 #rpos .rpos-icon-btn:focus-visible { outline: 2px solid var(--r-brand, #0284c7); outline-offset: 2px; border-radius: 6px; }
@@ -136,13 +135,13 @@ input#amount_tendered:disabled { display: none; }
 }
 
 
-/* phones, the fixed total bar: the room under the page is widgets.css's (body:has(.mobile-pay-bar) { padding-bottom: 64px },
-   as on RadOSPOS); the bar steps aside while suggestions are open, as widgets.css has it for RadOSPOS's jQuery UI list */
+/* phones, the fixed total bar: the room under the page is widgets.css's (body:has(.mobile-pay-bar) { padding-bottom:
+   64px }); the bar steps aside while suggestions are open */
 @media screen and (max-width: 767px) {
     body:has(.rpos-suggest .rpos-suggest-item) .mobile-pay-bar { display: none !important; }
 }
 
-/* ---------------------------------------------------------------- receipt.css */
+/* ---------------------------------------------------------------- the receipt */
 #receipt_wrapper { width: 100%; }
 #receipt_header { text-align: center; }
 #company_name { font-size: 150%; font-weight: bold; }
@@ -150,25 +149,24 @@ input#amount_tendered:disabled { display: none; }
 #company_phone { margin-bottom: 15px; }
 #sale_time { margin-bottom: 5px; }
 #receipt_items { position: relative; border-collapse: collapse; margin-top: 15px; margin-bottom: 15px; width: 100%; }
-/* the cells as RadOSPOS's served bundle draws them (dist/opensourcepos.min.css: 3px; receipt.css's 1px is overridden there), on screen and on paper */
+/* the cells take 3px, on screen and on paper */
 #receipt_items td { position: relative; padding: 3px; margin-bottom: 5px; }
 #receipt_items tr { margin-bottom: 5px; }
 #sale_return_policy { width: 80%; margin: 0 auto; text-align: center; }
 #receipt_wrapper #barcode { margin-top: 10px; text-align: center; }
-/* the barcode stands where RadOSPOS has an <img>, which radiance-base.css aligns to the middle (no baseline gap under it) */
+/* the barcode is aligned to the middle, as radiance-base.css aligns an <img> (no baseline gap under it) */
 #receipt_wrapper .rpos-barcode { max-width: 100%; height: auto; vertical-align: middle; }
 .total-value { text-align: right; }
 .discount { font-weight: bold; text-align: right; }
 #rpos .rpos-receipt-page #control_buttons > a { text-decoration: none; }
 
-/* ---------------------------------------------------------------- ospos_print.css: only the receipt on paper */
+/* ---------------------------------------------------------------- print: only the receipt on paper */
 @media print {
     .print_hide, .no-print, .no-print * { display: none !important; }
     .print_show { display: block !important; }
     #rpos .radiance-topbar, #rpos .radiance-nav, #rpos #footer, #rpos .rpos-dialog, #rpos #control_buttons { display: none !important; }
     #receipt_wrapper, #table { font-size: 75%; }
-    /* (no "#sale_return_policy { width: 100% }" here: RadOSPOS's bundle puts ospos_print.css before receipt.css, so the
-       receipt's 80% wins on paper too) */
+    /* (no "#sale_return_policy { width: 100% }" here: the receipt's 80% holds on paper too) */
     #rpos .radiance-printer { max-width: none; margin: 0; }
     #rpos .radiance-printer-feed { margin: 0; padding: 0; overflow: visible; }
     #rpos #receipt_wrapper { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; box-shadow: none; animation: none !important; }
@@ -232,8 +230,8 @@ input#amount_tendered:disabled { display: none; }
     #rpos #toolbar .rpos-own-sales { flex: 0 0 100%; justify-content: center; min-height: 44px; margin: 0; }
     #rpos .rpos-takings-bar { display: flex; gap: 8px; margin: 0 8px 8px; }
     #rpos .rpos-takings-bar > .tw-btn { flex: 1 1 0; float: none !important; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
-    /* the Total row draws no card: RadOSPOS's views/sales/manage.php empties the last row's first cell after each load
-       (the total row's select box), and in the card view that cell is the whole card */
+    /* the Total row draws no card: the last row's first cell (the total row's select box) is emptied after each load,
+       and in the card view that cell is the whole card */
     #rpos .rpos-takings .has-card-view tr[data-uniqueid="-"] .card-views { display: none; }
     #rpos #payment_summary .radiance-report-stats { margin: 12px 8px 8px; }
 }

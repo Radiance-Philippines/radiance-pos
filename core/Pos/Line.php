@@ -2,9 +2,9 @@
 namespace Radiance\Pos;
 
 /**
- * One cart line (OSPOS keeps it in the session as an array): the item, how many, at what price and discount, and
- * the totals OSPOS keeps on the line (total = quantity x price, discounted_total = after the line discount; both at
- * the working scale). Amounts are Num; a line typed with more decimals than the currency keeps them (behaviour 11).
+ * One cart line: the item, how many, at what price and discount, and the totals kept on the line (total = quantity
+ * x price, discounted_total = after the line discount; both at the working scale). Amounts are Num; a line typed with
+ * more decimals than the currency keeps them (behaviour 11).
  */
 final class Line
 {
@@ -56,7 +56,7 @@ final class Line
         $this->discounted_total = Num::zero();
     }
 
-    /** The SC/PWD exemption marks a line (OSPOS: the price_with_vat key) */
+    /** The SC/PWD exemption marks a line (its price_with_vat key) */
     public function vat_marked(): bool
     {
         return $this->price_with_vat !== null || $this->vat_loaded;

@@ -9,7 +9,7 @@ function rpos_e(?string $value): string
     return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** OSPOS's wording (language/<code>/*_lang.php), escaped */
+/** A language line (language/<code>/*_lang.php), escaped */
 function rpos_t(string $key, string ...$args): string
 {
     return rpos_e(\Radiance\Lang::line($key, ...$args));
@@ -60,8 +60,8 @@ function rpos_icon(string $name): string
 
 /**
  * The product's name on pages, reports and the licence (#184; owner, 2026-10-31: "its a totally different product"):
- * the shop's app_config application_name, but never OSPOS's own ("Open Source Point of Sale", "OSPOS"), which old shop
- * files may still hold (their data is left as it is): then, and when empty, "Radiance POS"
+ * the shop's app_config application_name, but never another product's name (the pattern below), which old shop files
+ * may still hold (their data is left as it is): then, and when empty, "Radiance POS"
  */
 function rpos_product(): string
 {

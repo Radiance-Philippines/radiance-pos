@@ -2,7 +2,7 @@
 namespace Radiance\Pos;
 
 /**
- * The cashier's cart (OSPOS Sale_lib): its lines keyed by line number, and the line arithmetic every total is built
+ * The cashier's cart: its lines keyed by line number, and the line arithmetic every total is built
  * from, at the shop's working scale (bcmath truncation, Num::bc_*):
  *   total            = quantity x price
  *   discount amount  = percent: total x (discount / 100), fixed: quantity x discount; rounded half up to currency
@@ -38,7 +38,7 @@ final class Cart
 
     // ---- line arithmetic ----
 
-    /** Sale_lib::get_item_total() */
+    /** A line's total: quantity x price, less its discount when $include_discount */
     public static function item_total(Shop $shop, Num $quantity, Num $price, Num $discount, int $discount_type, bool $include_discount = false): Num
     {
         $total = Num::bc_mul($quantity, $price, $shop->scale);
@@ -49,7 +49,7 @@ final class Cart
         return $total;
     }
 
-    /** Sale_lib::get_item_discount(): rounded half up to currency decimals (a float in OSPOS) */
+    /** A line's discount amount: rounded half up to currency decimals (as a float rounds it) */
     public static function item_discount(Shop $shop, Num $quantity, Num $price, Num $discount, int $discount_type): Num
     {
         $w = $shop->scale;
@@ -63,13 +63,13 @@ final class Cart
         return $amount->round($shop->currency_decimals, Num::HALF_UP)->float14();
     }
 
-    /** Sale_lib::get_extended_amount() */
+    /** A line's total less a discount amount already worked out */
     public static function extended_amount(Shop $shop, Num $quantity, Num $price, Num $discount_amount): Num
     {
         return Num::bc_sub(Num::bc_mul($quantity, $price, $shop->scale), $discount_amount, $shop->scale);
     }
 
-    /** Sale_lib::get_item_tax(): the base-system tax of a line (included or added, per tax_included) */
+    /** The base-system tax of a line (included or added, per tax_included) */
     public function item_tax(Line $line, Num $percent): Num
     {
         $w = $this->shop->scale;
@@ -83,7 +83,7 @@ final class Cart
         return Num::bc_mul($item_total, Num::bc_div($percent, 100, $w), $w);
     }
 
-    /** Recompute a line's own totals (OSPOS does this whenever it edits a line) */
+    /** Recompute a line's own totals (done whenever a line is edited) */
     public function retotal(Line $line, ?Num $discount = null, ?int $discount_type = null): void
     {
         $discount ??= $line->discount;
@@ -92,7 +92,7 @@ final class Cart
         $line->discounted_total = self::item_total($this->shop, $line->quantity, $line->price, $discount, $discount_type, true);
     }
 
-    /** Sale_lib::calculate_subtotal($include_discount, $exclude_tax) */
+    /** The cart's subtotal: with or without the discounts, with or without the included taxes */
     public function subtotal(bool $include_discount = false, bool $exclude_tax = false): Num
     {
         $w = $this->shop->scale;
@@ -111,7 +111,7 @@ final class Cart
         return $subtotal;
     }
 
-    /** Sale_lib::get_discount(): the sum of the line discounts (lines with a discount above 0) */
+    /** The sum of the line discounts (lines with a discount above 0) */
     public function discount(): Num
     {
         $sum = Num::zero();
@@ -127,7 +127,7 @@ final class Cart
     // ---- cart operations ----
 
     /**
-     * Sale_lib::add_item(). $discount is passed by reference as in OSPOS: a kit's fixed discount is used up
+     * Adds an item or a kit's items. $discount is passed by reference: a kit's fixed discount is used up
      * component by component. Returns false when no item matches (deleted items only with $include_deleted).
      */
     public function add_item(string $item_key, Num $quantity, int $location, Num &$discount, int $discount_type = Line::PERCENT, int $price_mode = self::PRICE_MODE_STANDARD, ?int $kit_price_option = null, ?int $kit_print_option = null, ?Num $price_override = null, ?string $description = null, ?string $serialnumber = null, bool $include_deleted = false, ?int $print_option = null): bool
@@ -231,7 +231,7 @@ final class Cart
     }
 
     /**
-     * Sale_lib::edit_item(): the line form posts every field as the page shows it. A typed discounted total (amount
+     * A line edited: the line form posts every field as the page shows it. A typed discounted total (amount
      * entry items) sets the quantity: total / price at quantity decimals.
      */
     public function edit_item(int $key, string $description, string $serialnumber, Num $quantity, Num $discount, ?int $discount_type, Num $price, ?Num $discounted_total = null): void
@@ -260,9 +260,9 @@ final class Cart
     }
 
     /**
-     * Sale_lib::apply_customer_discount(): lines without a discount take the customer's; their totals use the
-     * customer's discount type but the line keeps its own type (behaviour 22). $applies: only the lines it accepts (a
-     * special-discount customer's discount goes only on the lines its code covers, #99); null: every line, as OSPOS.
+     * The customer's discount: lines without a discount take the customer's; their totals use the customer's discount
+     * type but the line keeps its own type (behaviour 22). $applies: only the lines it accepts (a special-discount
+     * customer's discount goes only on the lines its code covers, #99); null: every line.
      */
     public function apply_customer_discount(Num $discount, int $discount_type, ?callable $applies = null): void
     {
@@ -275,7 +275,7 @@ final class Cart
         }
     }
 
-    /** Sale_lib::get_quantity_already_added() (a float sum in OSPOS) */
+    /** How many of an item the cart already holds at a location (summed as floats sum it) */
     public function quantity_added(int $item_id, int $location): Num
     {
         $sum = Num::zero();
@@ -289,7 +289,7 @@ final class Cart
     }
 
     /**
-     * Sale_lib::sort_and_filter_cart(): the lines a receipt prints (print option "yes"), a zero-price line without its
+     * The lines a receipt prints (print option "yes"), a zero-price line without its
      * discount (behaviour 24), in line order, except receipt order "group by category" (stock type, description,
      * name). "Group by type" never sorts: its array_multisort call is broken (behaviour 26).
      *

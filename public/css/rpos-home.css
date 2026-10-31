@@ -1,11 +1,11 @@
 /*
  * radiance-pos rules for the top bar's dialogs (modules/home) and the Notices / Messages modules. The look itself
- * is RadOSPOS's built CSS (tailwind.css, widgets.css: the top bar pills, .radiance-profile-*, .tw-card, .tw-badge,
+ * is the built CSS (tailwind.css, widgets.css: the top bar pills, .radiance-profile-*, .tw-card, .tw-badge,
  * .tw-data-table); this only covers what HTMX and the server-drawn widgets add.
  */
 
 /* the notice form's employee picker: bootstrap-select's own rules for a picker that fills its input group
-   (.bootstrap-select.form-control, bootstrap-select 1.13: RadOSPOS loaded them from its unvendored bundle) */
+   (.bootstrap-select.form-control, bootstrap-select 1.13) */
 .rpos-notice-form .bootstrap-select.form-control {
     flex: 1 1 auto;
     width: 100%;
@@ -58,7 +58,7 @@
     opacity: .6;
 }
 
-/* Logout is a real POST (a button in a form; RadOSPOS drew a link with $.post): without the browser's own button
+/* Logout is a real POST (a button in a form, never a link): without the browser's own button
    border, so it is the same pill as Profile, My Remittance and Notice */
 #rpos button.radiance-topbar-btn {
     border: 0;

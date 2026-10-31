@@ -1,7 +1,7 @@
 <?php
 /*
- * radiance-pos's own receivings wording (keys RadOSPOS's receivings_lang.php does not have, or had hard-coded in
- * English: the "[29 in stock]" under an item). Same keys, same order, in language/tl-PH/rpos_receivings_lang.php.
+ * radiance-pos's own receivings wording (keys receivings_lang.php does not have, such as the "[29 in stock]" under
+ * an item). Same keys, same order, in language/tl-PH/rpos_receivings_lang.php.
  */
 
 $lang["rpos_receivings_stock_in"] = "[%1 in %2]";

@@ -1,14 +1,13 @@
 /*
- * The receiving screen's own CSS (linked from modules/receivings/views). RadOSPOS draws views/receivings/receiving.php
- * with the cashier's register.css + receipt.css + ospos_print.css (bundled in dist/opensourcepos.min.css) under the
- * Radiance Tailwind layer (public/css/tailwind.css, rules prefixed #rpos). Here: the bundle's register.css rules (as
- * the cashier's public/css/rpos-sales.css has them, kept here so each screen keeps its own), the suggestions that
- * replace RadOSPOS's jQuery UI autocomplete, and the line separators of the per-line HTMX forms. The pickers are
+ * The receiving screen's own CSS (linked from modules/receivings/views), under the Radiance Tailwind layer
+ * (public/css/tailwind.css, rules prefixed #rpos). Here: the register layout (as the cashier's
+ * public/css/rpos-sales.css has it, kept here so each screen keeps its own), the receipt and its print rules, the
+ * suggestions under the item box, and the line separators of the per-line HTMX forms. The pickers are
  * bootstrap-select's markup (core/Picker.php) under its own CSS (public/css/lib/bootstrap-select.min.css). The lines
- * stay a table at every width (a phone scrolls it inside its box), as on RadOSPOS.
+ * stay a table at every width (a phone scrolls it inside its box).
  */
 
-/* ---------------------------------------------------------------- register.css (OSPOS layout) */
+/* ---------------------------------------------------------------- the register layout */
 #register_wrapper { float: left; width: 70%; font-size: 13px; }
 #mode_form, #add_item_form { margin: 0; }
 #mode_form ul, #add_item_form ul { list-style: none; padding: 0; margin: 0; }
@@ -20,7 +19,7 @@
 #register td { padding: 3px; text-align: center; }
 #overall_sale { width: 29%; float: left; margin-left: 0.1em; padding-bottom: 1em; padding-top: 1em; font-size: 13px; text-align: center; }
 #overall_sale .form-group { margin: 0; }
-/* RadOSPOS loads tailwind.css after the bundle, so its "#rpos .rf-caption { margin-bottom: 12px }" wins over the line above */
+/* tailwind.css's "#rpos .rf-caption { margin-bottom: 12px }" wins over the line above */
 #rpos #overall_sale .form-group.rf-caption { margin-bottom: 12px; }
 #overall_sale .btn { margin-top: 0.5em; margin-bottom: 0.5em; }
 #payment_details, .sales_table_100 { width: 100%; }
@@ -28,11 +27,11 @@
 #payment_details { float: left; margin-top: 0.2em; padding: 0.5em; text-align: left; clear: both; }
 #mode_form .tw-card-body::after, #add_item_form .tw-card-body::after { content: ""; display: table; clear: both; }
 #rpos .rpos-recv #payment_details label { margin: 0; font-weight: 400; }
-/* each line is its own <tbody> (one HTMX form per line). RadOSPOS's per-line <form> lands as the first child of its
-   tbody, so tailwind.css's "tbody > tr:first-child > td { border-top: 0 }" misses every line row: each keeps its line */
+/* each line is its own <tbody> (one HTMX form per line), its <form> the first child of the tbody, so tailwind.css's
+   "tbody > tr:first-child > td { border-top: 0 }" misses every line row: each keeps its line */
 #rpos #register > tbody.cart-line-group > tr:first-child > td { border-top: 1px solid var(--r-line-soft); }
 
-/* the delete / refresh icons were a span and a link in RadOSPOS: buttons here, drawn the same */
+/* the delete / refresh icons are buttons, drawn as plain icons */
 #rpos .rpos-icon-btn { display: inline-flex; align-items: center; justify-content: center; margin: 0; padding: 4px; font: inherit; color: inherit; background: transparent; border: 0; cursor: pointer; line-height: 1; }
 #rpos .rpos-icon-btn.rpos-refresh { color: var(--rpos-link, #0284c7); }
 #rpos .rpos-icon-btn.rpos-refresh:hover { color: var(--rpos-link-hover, #0369a1); }
@@ -54,7 +53,7 @@
     #rpos #add_item_form .rpos-suggest-list { width: 100%; }
 }
 
-/* ---------------------------------------------------------------- receipt.css */
+/* ---------------------------------------------------------------- the receipt */
 #receipt_wrapper { width: 100%; }
 #receipt_header { text-align: center; }
 #company_name { font-size: 150%; font-weight: bold; }
@@ -66,22 +65,21 @@
 #receipt_items tr { margin-bottom: 5px; }
 #sale_return_policy { width: 80%; margin: 0 auto; text-align: center; }
 #receipt_wrapper #barcode { margin-top: 10px; text-align: center; }
-/* the barcode stands where RadOSPOS has an <img>, which radiance-base.css aligns to the middle (no baseline gap under it) */
+/* the barcode is aligned to the middle, as radiance-base.css aligns an <img> (no baseline gap under it) */
 #receipt_wrapper #barcode svg { max-width: 100%; height: auto; vertical-align: middle; }
 .total-value { text-align: right; }
 .discount { font-weight: bold; text-align: right; }
 #rpos .rpos-receipt-page #control_buttons > a { text-decoration: none; }
-/* RadOSPOS's page draws the receipt's cells with 3px (its bundled CSS); the card itself comes from tailwind.css */
+/* the receipt's cells take 3px; the card itself comes from tailwind.css */
 #rpos .rpos-recv-receipt #receipt_items td { padding: 3px; }
 #rpos .rpos-recv-receipt .rpos-recv-pack { white-space: nowrap; }
 
-/* ---------------------------------------------------------------- ospos_print.css: only the receipt on paper */
+/* ---------------------------------------------------------------- print: only the receipt on paper */
 @media print {
     .print_hide, .no-print, .no-print * { display: none !important; }
     #rpos .radiance-topbar, #rpos .radiance-nav, #rpos #footer, #rpos .rpos-dialog, #rpos #control_buttons { display: none !important; }
     #receipt_wrapper { font-size: 75%; }
-    /* (no "#sale_return_policy { width: 100% }" here: RadOSPOS's bundle puts ospos_print.css before receipt.css, so the
-       receipt's 80% wins on paper too) */
+    /* (no "#sale_return_policy { width: 100% }" here: the receipt's 80% holds on paper too) */
 }
 
 /* the supplier block as the Sales register's customer block (#71): the caption above the box, New Supplier full width under it */

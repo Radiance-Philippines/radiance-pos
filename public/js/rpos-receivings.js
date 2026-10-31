@@ -1,9 +1,8 @@
 /*
- * The receiving screen's behaviour (RadOSPOS views/receivings/receiving.php's inline jQuery, without jQuery), as the
- * cashier's public/js/rpos-sales.js does it: the item and supplier suggestions (HTMX fetches them 300 ms after
- * typing; arrows + Enter pick one, a scan's Enter adds the item), the item box focused after every draw and its hint
- * written into the box when it is left (RadOSPOS has no placeholder there), a new item
- * or supplier saved in the slide-over goes into the receiving (table_support.handle_submit), the receipt's print
+ * The receiving screen's behaviour (no jQuery), as the cashier's public/js/rpos-sales.js does it: the item and supplier
+ * suggestions (HTMX fetches them 300 ms after typing; arrows + Enter pick one, a scan's Enter adds the item), the item
+ * box focused after every draw and its hint written into the box when it is left (no placeholder there), a new item
+ * or supplier saved in the slide-over goes into the receiving, the receipt's print
  * (and "Print After Sale": print, then back to the receiving screen), and the Edit dialog: its supplier box and its
  * red Delete button, asked first. HTMX redraws #rpos-register after every action; this file only listens on
  * document, so it keeps working across the swaps.
@@ -20,7 +19,7 @@
         return !!(slide && slide.open);
     };
 
-    // RadOSPOS receiving.php: $('#item').focus() on every load, whatever the screen (a touch screen too)
+    // the item box takes the focus on every draw, whatever the screen (a touch screen too)
     var drawn = function () {
         if ($('item') && !anyDialogOpen()) {
             $('item').focus();
@@ -29,9 +28,8 @@
 
     // ---------------------------------------------------------------- the hint in the item and supplier boxes
 
-    // RadOSPOS receiving.php: $('#item').blur() / $('#supplier').blur() set the value attribute to the hint and
-    // $('#item,#supplier').click() sets it to '' (jQuery attr('value')): the box shows the hint, or nothing, only while
-    // nothing has been typed into it; typed text stays
+    // leaving the item or supplier box sets its value attribute to the hint, a click sets it to '': the box shows the
+    // hint, or nothing, only while nothing has been typed into it; typed text stays
     var hintBox = function (input) {
         return input && input.matches && input.matches('#rpos-register #item[data-rpos-hint], #rpos-register #supplier[data-rpos-hint]');
     };
@@ -188,7 +186,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // ---------------------------------------------------------------- New Item / New Supplier (table_support.handle_submit)
+    // ---------------------------------------------------------------- New Item / New Supplier
 
     // a form of the slide-over was saved (public/js/rpos-dialog.js sends rpos-table-refresh): a new item goes into the
     // receiving, a new supplier becomes its supplier
@@ -207,7 +205,7 @@
 
     // ---------------------------------------------------------------- the Edit dialog (views/form.php)
 
-    // its footer gets RadOSPOS's red Delete button (data-btn-delete on the link that opened it)
+    // its footer gets the red Delete button (data-btn-delete on the link that opened it)
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
@@ -227,7 +225,7 @@
         bar.appendChild(b);
     });
 
-    // asked first (table_support.do_delete confirmed); runs before the dialog's own click handler
+    // asked first (a confirm); runs before the dialog's own click handler
     document.addEventListener('click', function (event) {
         var button = event.target.closest ? event.target.closest('#rpos-dialog-buttons [data-rpos-dialog-action="delete"]') : null;
         if (!button) { return; }
@@ -324,7 +322,7 @@
         if (!page || page.dataset.printAfterSale !== '1') { return; }
         window.addEventListener('load', function () {
             window.print();
-            // after the print, back to the receiving screen (print_delay_autoreturn seconds; RadOSPOS went to Sales)
+            // after the print, back to the receiving screen (print_delay_autoreturn seconds)
             setTimeout(function () { window.location.href = page.dataset.receivingsUrl; }, (parseInt(page.dataset.autoreturn, 10) || 0) * 1000);
         });
     };

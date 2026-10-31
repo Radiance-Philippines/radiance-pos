@@ -2,11 +2,11 @@
 namespace Radiance\Pos;
 
 /**
- * OSPOS's rounding modes (models/enums/Rounding_mode.php) and the two places that apply them, kept with their odd
+ * The shop's rounding modes (codes 1 to 7) and the two places that apply them, kept with their odd
  * behaviours on purpose (tests/golden/README.md, behaviours 4 and 5; recorded, not fixed):
  *   - round_number(): one line's tax and the cash total. Round up / round down run in floating point, so an exact
  *     0.07 becomes 0.08 (ceil(100 x 0.07) = 8) and an exact 0.29 rounded down becomes 0.28.
- *   - round_group(): a tax group's total (Tax_lib::round_taxes). Round up / down scale by 10^(decimals - 1) (one
+ *   - round_group(): a tax group's total. Round up / down scale by 10^(decimals - 1) (one
  *     decimal less than asked), half odd rounds half up, half five rounds the tax to a multiple of 5.
  */
 final class Rounding
@@ -19,7 +19,7 @@ final class Rounding
     public const ROUND_DOWN = 6;
     public const HALF_FIVE = 7;
 
-    /** Rounding_mode::round_number($mode, $amount, $decimals); the result is the float OSPOS gets, as text */
+    /** One amount rounded by a mode to $decimals; the result is the float the shops' figures hold, as text */
     public static function round_number(int $mode, Num $amount, int $decimals): Num
     {
         if ($mode === self::ROUND_UP || $mode === self::ROUND_DOWN) {
@@ -40,7 +40,7 @@ final class Rounding
         return $amount->round($decimals, self::php_mode($mode))->float14();
     }
 
-    /** Tax_lib::round_taxes for one group total ($decimals: tax decimals if tax_included, else currency decimals) */
+    /** One tax group's total rounded ($decimals: tax decimals if tax_included, else currency decimals) */
     public static function round_group(int $mode, Num $amount, int $decimals): Num
     {
         switch ($mode) {
@@ -64,7 +64,7 @@ final class Rounding
         }
     }
 
-    /** PHP's round() mode for a Rounding_mode code (codes 1-4 are PHP_ROUND_HALF_*) */
+    /** PHP's round() mode for a rounding code (codes 1-4 are PHP_ROUND_HALF_*) */
     private static function php_mode(int $mode): int
     {
         return match ($mode) {

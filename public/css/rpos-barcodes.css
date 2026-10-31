@@ -1,13 +1,12 @@
 /*
- * The barcode sheet (modules/barcodes/views/sheet.php): RadOSPOS public/css/barcode_font.css (the barcode fonts, by the
- * body's "font_<file name>" class) and print rules. Nothing else: the sheet keeps the browser's own table layout,
- * as RadOSPOS's page does.
+ * The barcode sheet (modules/barcodes/views/sheet.php): the barcode fonts (by the body's "font_<file name>" class) and
+ * the print rules. Nothing else: the sheet keeps the browser's own table layout.
  *
- * Fonts (public/fonts, copied from RadOSPOS): SansationLight.ttf (Bernd Montag, free to use and distribute),
+ * Fonts (public/fonts): SansationLight.ttf (Bernd Montag, free to use and distribute),
  * b-de-bonita-shadow.ttf (SIL Open Font License 1.1). Arial.ttf is NOT copied: Monotype's licence does not allow
  * passing it on; "Arial" is the device's own (every Windows PC, Mac, iPhone and iPad has it), then the
- * metric-compatible Liberation Sans / Arimo. RadOSPOS's JUNEBUG has no file (its own CSS named one that was never
- * shipped), so it is the device's own too.
+ * metric-compatible Liberation Sans / Arimo. JUNEBUG has no file (none was ever shipped), so it is the device's own
+ * too.
  */
 @font-face {
     font-family: 'SansationLight';
@@ -36,7 +35,7 @@
 /* a sheet of labels: white paper, black ink, also when the device is in dark mode */
 html { color-scheme: light; background: #fff; color: #000; }
 
-/* a label whose value the barcode type cannot hold (RadOSPOS stopped the page, or drew spaces) */
+/* a label whose value the barcode type cannot hold: said on the label, the rest of the sheet still drawn */
 .rpos-barcode-error { display: inline-block; max-width: 250px; padding: 4px 6px; color: #b91c1c; border: 1px dashed #b91c1c; }
 
 /* screen only: an item whose new item number another item already has */

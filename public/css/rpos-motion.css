@@ -9,7 +9,7 @@
  * - motion is 150-220 ms, ease-out, opacity and transform only, and never in the way: nothing waits for an animation
  *   (focus, typing, a scan's Enter go on at once); all of it is off under prefers-reduced-motion: reduce, where the
  *   shimmer stands still too (rpos-table.css);
- * - the Radiance look is RadOSPOS's (tailwind.css, radiance-base.css): nothing here restyles it.
+ * - the Radiance look is tailwind.css's and radiance-base.css's: nothing here restyles it.
  */
 #rpos { --rpos-ease: cubic-bezier(.2, .8, .2, 1); }
 

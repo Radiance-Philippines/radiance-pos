@@ -1,7 +1,7 @@
 /*
- * The page frame of Radiance POS V3 (#184: in place of the old POS's stylesheet, our own rules for what the pages still
- * use): the page as a column with the footer pushed to the bottom of a short page, the page heads, the Home and Office
- * tiles, the settings' blocks, the pickers and the dialog sizes.
+ * The page frame of Radiance POS V3 (#184: our own rules for what the pages use): the page as a column with the footer
+ * pushed to the bottom of a short page, the page heads, the Home and Office tiles, the settings' blocks, the pickers
+ * and the dialog sizes.
  */
 html, body { height: 100%; }
 body { display: flex; flex-direction: column; height: auto; min-height: 100%; }

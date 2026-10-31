@@ -108,7 +108,7 @@ $lang["rpos_setup_help_income_tax"] = "Para sa sole proprietor: ang income tax n
 $lang["rpos_setup_choice_income_graduated"] = "Buwis sa net na kita, 0% hanggang 35%; nagbabayad din ng 3% percentage tax ang non-VAT na shop.";
 $lang["rpos_setup_choice_income_eight_percent"] = "8% ng gross na benta na lampas sa ₱250,000, kapalit ng graduated na income tax at ng 3% percentage tax. Para lang sa non-VAT na may benta na ₱3,000,000 pababa.";
 $lang["rpos_setup_choice_income_not_set"] = "Blangko ito sa mga form.";
-// Advanced: OSPOS's tax engine
+// Advanced: the tax engine
 $lang["rpos_setup_help_default_tax_1"] = "Buwis 1: ang buwis ng bagong item habang may sariling buwis ang mga item (naka-off ang buwis ayon sa destinasyon). VAT-registered: VAT, 12. Non-VAT: blangko.";
 $lang["rpos_setup_help_default_tax_2"] = "Pangalawang buwis ng bagong item. Blangko sa mga shop sa Pilipinas.";
 $lang["rpos_setup_help_destination_tax"] = "Naka-on: bawat benta ay gumagamit ng tax code sa ibaba at ng mga rate sa Buwis, ayon sa kategorya ng buwis ng item; hindi ginagamit ang sariling buwis ng mga item. Naka-off: ang sariling Buwis 1 / Buwis 2 ng bawat item.";

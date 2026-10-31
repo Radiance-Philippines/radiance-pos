@@ -1,6 +1,5 @@
 /*
- * Settings > Setup & Conf > System Info (modules/config/views/system_info.php; RadOSPOS views/configs/system_info.php
- * with clipboard.js):
+ * Settings > Setup & Conf > System Info (modules/config/views/system_info.php):
  * - "Copy Info" copies the details (every [data-rpos-copy-part] of the target, blank line between), as clipboard.js
  *   copied #issuetemplate; on an http address without the Clipboard API, through a selection and execCommand;
  * - the browser's time zone (Intl) under the details, and the red "time zone differs" block when it is not the shop's.

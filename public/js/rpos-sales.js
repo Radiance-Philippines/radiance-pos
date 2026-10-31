@@ -1,7 +1,7 @@
 /*
- * The cashier's page behaviour (RadOSPOS register.php's inline jQuery, without jQuery): the item / customer /
+ * The cashier's page behaviour (no jQuery): the item / customer /
  * gift card suggestions (HTMX fetches them, 300 ms after typing; arrows + Enter pick one, a scan's Enter adds the
- * item), the payment type switch (check_payment_type), the Alt+1..9 / Esc shortcuts, the new customer / item going
+ * item), the payment type switch, the Alt+1..9 / Esc shortcuts, the new customer / item going
  * into the sale once its form in the slide-over (public/js/rpos-dialog.js: Suspended, Shortcuts, New Customer, New
  * Item) is saved, and the receipt's print. HTMX redraws #rpos-register after every action; this file only listens
  * on document, so it keeps working across the swaps.
@@ -21,7 +21,7 @@
         try { return JSON.parse(box.dataset.payment); } catch (e) { return null; }
     };
 
-    // RadOSPOS check_payment_type(): the total, the change and the tendered box follow the payment type
+    // the total, the change and the tendered box follow the payment type
     var checkPaymentType = function () {
         var state = paymentState();
         var select = $('payment_types');
@@ -56,7 +56,7 @@
         return !!(slide && slide.open);
     };
 
-    // RadOSPOS register.php: $('#item').focus() on every load, whatever the screen (a touch screen too); a sale refused
+    // the item box takes the focus on every draw, whatever the screen (a touch screen too); a sale refused
     // for the special-discount buyer's missing ID number puts the cashier in that field instead (#85)
     var drawn = function () {
         checkPaymentType();
@@ -82,8 +82,8 @@
 
     // ---------------------------------------------------------------- the hint in the item and customer boxes
 
-    // RadOSPOS register.php: leaving #item or #customer writes its hint into the box ($(this).val(hint)), and a click
-    // empties a box that holds a hint (clear_fields: the value matched against "item hint|customer hint")
+    // leaving #item or #customer writes its hint into the box, and a click empties a box that holds a hint (the value
+    // matched against the item or customer hint)
     var hinted = function (input) {
         return input && input.matches && input.matches('#rpos-register #item[data-rpos-hint], #rpos-register #customer[data-rpos-hint]');
     };
@@ -264,7 +264,7 @@
         if (dialog && dialog.open) { document.dispatchEvent(new CustomEvent('rpos-dialog-close')); }
     };
 
-    // Unsuspend (in the Suspended list) redraws the register, then the list closes (RadOSPOS posted it and reloaded)
+    // Unsuspend (in the Suspended list) redraws the register, then the list closes
     document.addEventListener('htmx:afterRequest', function (event) {
         var elt = event.detail.elt;
         if (elt && elt.hasAttribute && elt.hasAttribute('data-dialog-close-after') && event.detail.successful) { closeDialog(); }
@@ -277,7 +277,7 @@
     }, true);
 
     // closed: the focus goes back to the button that opened it; when that button is gone (the register was redrawn:
-    // a new customer chosen, a sale unsuspended) the register takes it again, as RadOSPOS's reloaded page did
+    // a new customer chosen, a sale unsuspended) the register takes it again
     document.addEventListener('close', function (event) {
         if (!event.target || event.target.id !== 'rpos-dialog' || !$('rpos-register')) { return; }
         setTimeout(function () {
@@ -305,7 +305,7 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    // ---------------------------------------------------------------- keyboard shortcuts (RadOSPOS register.php)
+    // ---------------------------------------------------------------- keyboard shortcuts
 
     var click = function (id) { var el = $(id); if (el && !el.disabled) { el.click(); } };
     var focusSelect = function (id) { var el = $(id); if (el && !el.disabled) { el.focus(); if (el.select) { el.select(); } } };
@@ -337,7 +337,7 @@
         }
     });
 
-    // ---------------------------------------------------- New Item, New Customer (RadOSPOS table_support.handle_submit)
+    // ---------------------------------------------------- New Item, New Customer
 
     // the item form of the New Item dialog was saved (Submit closes the dialog, New keeps it open for the next
     // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location.
@@ -369,7 +369,7 @@
         if (!page || page.dataset.printAfterSale !== '1') { return; }
         window.addEventListener('load', function () {
             window.print();
-            // RadOSPOS: after the print, back to the register (print_delay_autoreturn seconds)
+            // after the print, back to the register (print_delay_autoreturn seconds)
             setTimeout(function () { window.location.href = page.dataset.salesUrl; }, (parseInt(page.dataset.autoreturn, 10) || 0) * 1000);
         });
     };
