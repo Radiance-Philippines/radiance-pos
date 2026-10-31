@@ -1,6 +1,6 @@
 <?php
 /*
- * The receipt page (RadOSPOS views/sales/receipt.php): Print, Send Receipt (the customer has an email and the shop
+ * The receipt page: Print, Send Receipt (the customer has an email and the shop
  * sends mail), back to the register, Daily Sales (reports_sales); print_hide keeps them off the paper. The receipt
  * comes out of a printer on screen (owner, 2026-10-21; still with reduced motion, never printed), in the shop's
  * template (Settings > Resibo: default, short, BIR, tablet short / long). With "print after sale" the browser

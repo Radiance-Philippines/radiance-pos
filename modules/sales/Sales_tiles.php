@@ -256,7 +256,7 @@ final class Sales_tiles
     }
 
     /**
-     * The item's picture in the shop's folder (Items::picture_file: as saved, or an old OSPOS name without its
+     * The item's picture in the shop's folder (Items::picture_file: as saved, or an old name without its
      * extension), never the list's own thumbnail; null when there is none
      */
     public static function picture(string $dir, string $file): ?string

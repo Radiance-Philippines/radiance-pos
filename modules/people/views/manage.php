@@ -1,8 +1,8 @@
 <?php
 /*
- * A people list (RadOSPOS views/people/manage.php): the New <person> button (and CSV Import for customers), the list
+ * A people list: the New <person> button (and CSV Import for customers), the list
  * (modules/table) with the Delete / Email toolbar, the slide-over dialog the forms open in. The floating labels
- * (rpos-float.js, RadOSPOS's radiance-float.js) and the people helpers (rpos-people.js) are this page's own scripts.
+ * (rpos-float.js) and the people helpers (rpos-people.js) are this page's own scripts.
  */
 ?>
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>

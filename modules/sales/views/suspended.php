@@ -1,9 +1,9 @@
 <?php
 /*
- * The suspended sales (RadOSPOS views/sales/suspended.php), in the slide-over with its Close button: the document,
+ * The suspended sales, in the slide-over with its Close button: the document,
  * date, (table,) customer, employee and comment of each, with Unsuspend, which puts the sale back on the register.
- * The same markup: the table always shows its headers, an empty one says "No records to display." (RadOSPOS
- * radiance_no_records), and the dialog is 750 px wide from 768 px up (RadOSPOS's own <style> here).
+ * The table always shows its headers, an empty one says "No records to display.", and the dialog
+ * is 750 px wide from 768 px up (the <style> here).
  */
 ?>
 <style>

@@ -1,9 +1,9 @@
 <?php
 /**
- * Signing in and out with the shop's OSPOS employees (core/Auth.php has the rules).
- *   GET  login          the sign-in page (RadOSPOS views/login.php: radianceph.com's news beside one portrait card)
+ * Signing in and out with the shop's employees (core/Auth.php has the rules).
+ *   GET  login          the sign-in page (radianceph.com's news beside one portrait card)
  *   POST login/submit   username + password (+ reCAPTCHA when the shop turned it on); refused, it goes back to the
- *                       sign-in page with the message once and both fields empty, as OSPOS's page after a failed
+ *                       sign-in page with the message once and both fields empty, as after any failed
  *                       sign-in (its form posts to login itself). "super" is always refused (#124): Radiance support
  *                       signs in from admin.radianceph.com (modules/sso)
  *   POST login/logout   signs out (a POST with the CSRF token, never a link)
@@ -89,7 +89,7 @@ class Login extends Trongate
         exit;
     }
 
-    /** reCAPTCHA v2 (Login::gcaptcha_check in RadOSPOS); private, so no URL reaches it */
+    /** reCAPTCHA v2; private, so no URL reaches it */
     private function recaptcha(string $response): bool
     {
         if ($response === '' || !function_exists('curl_init')) {

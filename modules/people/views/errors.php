@@ -1,6 +1,6 @@
 <?php
 /*
- * A form's #error_message_box (jQuery validate's errorLabelContainer in RadOSPOS): one line per field that needs
+ * A form's #error_message_box (as jQuery validate's errorLabelContainer): one line per field that needs
  * fixing, its label pointing at the field. $errors: field => [language key, arguments]; '_' is the whole form.
  */
 $rpos_shown = [];

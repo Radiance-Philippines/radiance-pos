@@ -9,11 +9,11 @@ use Radiance\Pos\Store;
 use Radiance\Pos\Tax;
 
 /**
- * What the printouts work out beyond the engine's page (RadOSPOS views/sales/receipt_bir.php, receipt_tablet_*.php,
- * invoice.php): no framework, unit-tested.
+ * What the printouts work out beyond the engine's page (the BIR receipt, the tablet receipts, the
+ * invoice): no framework, unit-tested.
  *
  * The BIR receipt's VAT block (C-011) follows the provisional answer to Q5 (DECISIONS.md): VAT from the sale's own
- * tax rows, never a fixed 12% of the subtotal as RadOSPOS's view worked it out:
+ * tax rows, never a fixed 12% of the subtotal:
  *   VAT Sales         each VAT tax group (rate above 0) of the sale: its basis less its VAT when the VAT is inside
  *                     the price, its basis when the VAT is added on top
  *   Non-VAT Sales     the lines with no tax at all (a customer not taxable, an item with no tax), and every line of

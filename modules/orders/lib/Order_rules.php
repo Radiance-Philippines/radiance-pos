@@ -38,7 +38,7 @@ final class Order_rules
     /** The most Low stock lines one "Create the orders" takes (every page's ticks, #119) */
     public const MAX_TICKED = 20000;
 
-    /** The note to the supplier: as long as a receiving's comment may be in practice (OSPOS text column) */
+    /** The note to the supplier: as long as a receiving's comment may be in practice (a text column) */
     public const MAX_COMMENT = 1000;
 
     /** "PO 12", as a receiving is "RECV 12" and a sale "POS 12" */
@@ -194,7 +194,7 @@ final class Order_rules
     /**
      * Why the orders are refused to this person, as a language key, or null: linked mode (Radiance Store then manages
      * the receivings, so their orders too: modules/guard refuses first, this is the same rule kept where it is used),
-     * then the Receivings module grant (Secure_Controller('receivings'), checked on every request)
+     * then the Receivings module grant (checked on every request)
      */
     public static function refusal(object $db, int $person_id, bool $linked): ?string
     {

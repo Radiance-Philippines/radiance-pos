@@ -1,6 +1,6 @@
 <?php
 /*
- * The register (RadOSPOS views/sales/register.php, same structure and classes): drawn from the money engine's
+ * The register: drawn from the money engine's
  * page ($page) and redrawn by HTMX after every action into #rpos-register (views/register_page.php).
  * Desktop: cart 70% / sale 29%; tablet (mobile:, < 992px) cart lines as cards beside the sale; phone (< 768px)
  * everything stacked with the fixed total bar. touch: = coarse pointer or phone (44px targets, 16px inputs).
@@ -86,7 +86,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 <?php endif; ?>
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
-                    <?php // RadOSPOS: a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
+                    <?php // a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" data-rpos-dialog-width="750" id="show_suspended_sales_button"', Table_list::dialog_link(
                         rpos_url('sales/suspended'),
                         \Radiance\Lang::line('sales_suspended_sales'),
@@ -135,7 +135,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 </li>
 <?php if (!empty($can_new_item)) : ?>
                 <li class="tw-float-right <?php echo $li; ?>">
-                    <?php // RadOSPOS: the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
+                    <?php // the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
                         \Radiance\Lang::line('sales_new_item'),
@@ -189,7 +189,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 $line_no = (int) $item['line'];
                 $edit_url = rpos_url('sales/edit_item/' . $line_no);
                 $fixed = (int) $item['discount_type'] === Line::FIXED;
-                // the discount as RadOSPOS shows it: fixed in currency, percent at 2 decimals
+                // the discount as shown: fixed in currency, percent at 2 decimals
                 $discount_value = $fixed ? $display->currency_no_money($item['discount']) : $display->decimals($item['discount']);
                 $number = $item['item_number'] !== null && $item['item_number'] !== '' ? $item['item_number'] : (string) $item['item_id']; // DECISIONS Q3
                 ?>
@@ -389,7 +389,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 <div class="tw-clearfix" id="select_customer">
                     <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
                     <div class="rpos-suggest-host">
-                        <?php // RadOSPOS: the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
+                        <?php // the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
                         <input type="text" name="customer" id="customer" value="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
                                data-rpos-hint="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customer_suggestions"
@@ -399,7 +399,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
 
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
-                        <?php // RadOSPOS: the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
+                        <?php // the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
 <?php if (!empty($can_new_customer)) : ?>
                         <?php echo str_replace('<button type="button"', '<button type="button" id="new_customer_button"', Table_list::dialog_link(
                             rpos_url('customers/view'),
@@ -477,7 +477,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
             </table>
 
             <?php
-            // what check_payment_type() switches to as the payment type changes (RadOSPOS register.php)
+            // what check_payment_type() switches to as the payment type changes
             $payment_state = [
                 'cash_mode' => (string) ($page['cash_mode'] ?? ''),
                 'total' => $shown['total'],

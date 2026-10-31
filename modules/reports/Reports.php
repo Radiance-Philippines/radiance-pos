@@ -19,8 +19,8 @@ use Radiance\Grants;
 use Radiance\Lang;
 
 /**
- * Reports (RadOSPOS controllers/Reports.php + views/reports/*): the Reports page and every report, drawn from the
- * report engine's answers (core/Reports.php runs bin/rpos-report; the figures are proven against RadOSPOS by
+ * Reports: the Reports page and every report, drawn from the
+ * report engine's answers (core/Reports.php runs bin/rpos-report; the figures are proven by
  * tests/reports-golden).
  *
  *   GET  reports                                   the Reports page by subject (listing.php, #187): each report once,
@@ -28,7 +28,7 @@ use Radiance\Lang;
  *   GET  reports/<report>                           opens the report for today (ae31a81, C-044): a redirect to its URL
  *   GET  reports/<report>/<inputs...>               the report: summary_*, graphical_summary_*, detailed_sales,
  *                                                   detailed_receivings, specific_*, inventory_*, summary_dashboards;
- *                                                   the URLs are RadOSPOS's (Report_filters)
+ *                                                   the URLs the shops know (Report_filters)
  *   GET  reports/rows?snapshot=&path=&sort=&order=&limit=&offset=   a page of a report's table (HTMX)
  *   GET  reports/export/<json|xml|csv|txt|sql|excel>?...             the table's Export menu
  *   GET  reports/printable?...                     the table to print (and the menu's PDF)
@@ -43,7 +43,7 @@ use Radiance\Lang;
  *                                                   (#86) the readings and the E-1 are a machine's (&machine=)
  *   POST reports/close_z                            "Close the day" on a machine's Z-Reading (reports_sales + cashups)
  *
- * Grants as RadOSPOS: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
+ * Grants: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
  * report's stock location list holds the person's own locations and a URL naming another one is refused. A person
  * without "See the whole shop's sales" (#96, core/Grants::shop_sales) sees only their own sales: the reports of the
  * shop's sales and the BIR forms of them are neither listed nor opened (403, saying why), "My sales" (the employee
@@ -169,7 +169,7 @@ class Reports extends Trongate
     /**
      * POST reports/close_z (machine, z): "Close the day" on a BIR machine's Z-Reading (#86). It needs the Z-Reading's
      * own grant (reports_sales) and the cash-up's ("cashups"): closing the day's reading is the BIR side of the shop's
-     * day close, which OSPOS gives to whoever may count the drawer. Then back to the closed Z (HTMX: HX-Redirect).
+     * day close, given to whoever may count the drawer. Then back to the closed Z (HTMX: HX-Redirect).
      */
     public function close_z(): void
     {
@@ -427,7 +427,7 @@ class Reports extends Trongate
         return ['report' => $parts[1], 'segments' => array_slice($parts, 2)];
     }
 
-    /** The Reports module grant (Secure_Controller('reports')) and the wording; the menu group stays as it was (only Home and Office set it) */
+    /** The Reports module grant and the wording; the menu group stays as it was (only Home and Office set it) */
     private function open(): void
     {
         $this->db = new Db();

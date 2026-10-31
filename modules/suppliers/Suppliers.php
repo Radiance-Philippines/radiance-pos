@@ -4,7 +4,7 @@ require_once __DIR__ . '/lib/Supplier_rules.php';
 require_once __DIR__ . '/lib/Supplier_store.php';
 
 /**
- * Suppliers (RadOSPOS controllers/Suppliers.php, models/Supplier.php, views/suppliers/form.php): the list, the supplier
+ * Suppliers: the list, the supplier
  * form, deleting. Everything needs the "suppliers" grant; every write is a POST (CSRF checked by modules/guard).
  *
  *   GET  suppliers                the list (modules/table): ID, company, agency, category, names, email, phone
@@ -119,7 +119,7 @@ class Suppliers extends Persons
             ],
             // Supplier::search: names, company, agency, email, phone, account number, "first last"
             'search' => ['people.first_name', 'people.last_name', 'suppliers.company_name', 'suppliers.agency_name', 'people.email', 'people.phone_number', 'suppliers.account_number', "people.first_name || ' ' || people.last_name"],
-            // OSPOS sends no sort at first, and MySQL returns the rows in key order
+            // no sort asked at first: the rows in key order
             'default_sort' => ['people.person_id', 'asc'],
             'tiebreak' => 'people.person_id',
         ]);

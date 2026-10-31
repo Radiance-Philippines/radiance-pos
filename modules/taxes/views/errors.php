@@ -1,6 +1,6 @@
 <?php
 /*
- * A tab's error list (jQuery validate's errorLabelContainer in OSPOS), sent back by a save to replace the empty one
+ * A tab's error list (as jQuery validate's errorLabelContainer), sent back by a save to replace the empty one
  * @var string $id
  * @var list<array{row: int, field: string, key: string, args: list<string>}> $errors
  */

@@ -2,7 +2,7 @@
 require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
 
 /**
- * The supplier writes (RadOSPOS models/Supplier.php): the person and the supplier row in one Db::transaction(), and the
+ * The supplier writes: the person and the supplier row in one Db::transaction(), and the
  * soft delete (deleted = 1; the row stays for the items, receivings and expenses that point at it). The supplier's BIR
  * details (#74) are radiance-pos's own table (rpos_bir_suppliers, migrations/0006), written in the same transaction
  * and read with the supplier as bir_* fields.

@@ -1,17 +1,17 @@
 <?php
 /*
- * The receivings receipt (RadOSPOS views/receivings/receipt.php): Print and back to the receiving screen, as there
+ * The receivings receipt: Print and back to the receiving screen
  * (the Edit dialog is opened from Detailed Receivings); print_hide keeps them off the paper. The shop, "Receivings
  * Receipt", the time, the supplier, RECV n, the reference, the employee, then each line at its SRP with "qty [location]
  * x pack" and its total, the receiving's total, and the payment (not for a requisition). Every line is printed: a
- * return's or a requisition's negative lines too (DECISIONS Q6; RadOSPOS left them out but counted them in the
+ * return's or a requisition's negative lines too (DECISIONS Q6: none left out while counted in the
  * total). With "Print After Sale" the browser prints at once, then goes back to the receiving screen.
  */
 use Radiance\Pos\Line;
 
 $r = $receipt;
 $d = $r['display'];
-$receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; // RadOSPOS receivings/receipt.php's classes
+$receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; // the receipt's buttons
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 

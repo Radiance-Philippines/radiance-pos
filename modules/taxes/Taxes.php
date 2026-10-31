@@ -6,7 +6,7 @@ require_once __DIR__ . '/Tax_rules.php';
 require_once __DIR__ . '/Tax_store.php';
 
 /**
- * Taxes (RadOSPOS controllers/Taxes.php, models/Tax*.php, views/taxes/* and partial/tax_*.php): one page with the
+ * Taxes: one page with the
  * Tax Codes, Tax Jurisdictions and Tax Categories tabs (repeating rows with + / −, saved per tab) and the Tax Rates
  * list with its form. Everything needs the "taxes" grant (Employee::has_module_grant); every write is a POST
  * (modules/guard checks its CSRF token) and one transaction.
@@ -18,16 +18,14 @@ require_once __DIR__ . '/Tax_store.php';
  *   POST taxes/delete                   delete the ticked rates (ids[])
  *   POST taxes/save_tax_codes, taxes/save_tax_jurisdictions, taxes/save_tax_categories   one tab's rows
  *
- * The old separate screens (controllers Tax_codes, Tax_categories, Tax_jurisdictions, and Taxes::view_tax_codes /
- * view_tax_categories / view_tax_jurisdictions) are not ported: no module or menu reached them and their views no
- * longer exist in RadOSPOS.
+ * There are no separate tax code, category or jurisdiction screens: no module or menu needs them.
  */
 class Taxes extends Trongate
 {
     private ?Db $db = null;
     private int $person_id = 0;
 
-    /** The tabs, in OSPOS's order: pane id => [name, title] */
+    /** The tabs, in their order: pane id => [name, title] */
     public const TABS = [
         'tax_codes_tab' => ['taxes_tax_codes', 'taxes_tax_codes_configuration'],
         'tax_jurisdictions_tab' => ['taxes_tax_jurisdictions', 'taxes_tax_jurisdictions_configuration'],
@@ -165,7 +163,7 @@ class Taxes extends Trongate
 
     /**
      * One tab's save and its answer: a toast ("… changes saved" / "not saved", or "Please correct identified errors"
-     * when a field is wrong, as OSPOS's invalidHandler), the tab's error list and its rows again (out of band): the
+     * when a field is wrong, as an invalidHandler), the tab's error list and its rows again (out of band): the
      * stored rows after a save; when it was refused, the posted rows with what to fix marked, plus the rows that are
      * in use and so were not removed (put back, so saving again keeps them)
      * @param array{rows: list<array<string, mixed>>, errors: list<array{row: int, field: string, key: string, args: list<string>}>} $parsed
@@ -250,8 +248,8 @@ class Taxes extends Trongate
     /** The tax rates list (Tax::search, tax_helper get_tax_rates_manage_table_headers / get_tax_rates_data_row) */
     private function list(array $get): Table_list
     {
-        // OSPOS searched rate_tax_code, a column that does not exist (the search failed); and sorted "Rounding Code" by
-        // a column it had not selected (failed too): the code and its name are searched, the rounding code sorts
+        // the code and its name are searched (never a column that does not exist), the rounding code sorts (by a
+        // column the query selects)
         $query = $this->table->query([
             'select' => 'r.tax_rate_id, c.tax_code, c.tax_code_name, j.jurisdiction_name, cat.tax_category, r.tax_rate, r.tax_rounding_code',
             'from' => '{tax_rates} r
@@ -268,7 +266,7 @@ class Taxes extends Trongate
                 'rounding_code_name' => 'r.tax_rounding_code',
             ],
             'search' => ['c.tax_code', 'c.tax_code_name'],
-            'default_sort' => ['tax_rate_id', 'asc'], // OSPOS sent no sort: the rows in id order
+            'default_sort' => ['tax_rate_id', 'asc'], // no sort asked: the rows in id order
             'tiebreak' => 'r.tax_rate_id',
         ]);
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
@@ -376,7 +374,7 @@ class Taxes extends Trongate
 
     // ------------------------------------------------------------------ plumbing
 
-    /** Every request: the "taxes" grant (Secure_Controller with module_id taxes), and a POST for a write */
+    /** Every request: the "taxes" grant (module_id taxes), and a POST for a write */
     private function open(bool $write = false): void
     {
         foreach (['taxes', 'enum', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue'] as $file) {

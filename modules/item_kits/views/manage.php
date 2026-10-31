@@ -1,8 +1,8 @@
 <?php
 /*
- * The item kits screen (RadOSPOS views/item_kits/manage.php): the New Item Kit button, the list (modules/table) with
- * its toolbar, the slide-over dialog the kit form opens in. rpos-float.js puts the form's labels into its fields as
- * RadOSPOS's radiance-float.js does; rpos-catalogue.js runs the form (suggestions, item rows).
+ * The item kits screen: the New Item Kit button, the list (modules/table) with
+ * its toolbar, the slide-over dialog the kit form opens in. rpos-float.js puts the form's labels into its fields;
+ * rpos-catalogue.js runs the form (suggestions, item rows).
  */
 ?>
 <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-item-kits.css')) ?>">

@@ -1,8 +1,7 @@
 <?php
 /*
- * The printed invoice / tax invoice / quote / work order (#page-wrap of RadOSPOS views/sales/invoice.php,
- * tax_invoice.php, quote.php, work_order.php), shared by the page and the email. $r: Sales::receipt_data() + kind.
- * An invoice line shows its typed description when the item allows one (RadOSPOS also added the item's attribute
+ * The printed invoice / tax invoice / quote / work order (#page-wrap), shared by the page and the email. $r: Sales::receipt_data() + kind.
+ * An invoice line shows its typed description when the item allows one (not the item's attribute
  * values, which the register does not carry here). A work order prints prices only when "Include prices" was ticked.
  * An invoice always has the "Less: Withholding Tax" line under its total (RR 6-2026, 0.00 when the buyer withheld
  * nothing; #84); the Withholding Tax payment is that line, not one of the payments under it.

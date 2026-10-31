@@ -1,9 +1,9 @@
 <?php
 /*
- * The kit form (RadOSPOS views/item_kits/form.php): Barcode, Item Kit Name, Kit Item (suggestions of kit-type items),
+ * The kit form: Barcode, Item Kit Name, Kit Item (suggestions of kit-type items),
  * Discount Type, Discount, Price Option, Print Option, Description, Add Item (suggestions of items) and the kit's
- * items (Delete, Sequence, Item, Quantity). The same markup and classes; rpos-float.js floats the labels as
- * radiance-float.js does. Posted with HTMX into the dialog; a problem comes back as this form again, with the messages
+ * items (Delete, Sequence, Item, Quantity). rpos-float.js floats the labels into the
+ * fields. Posted with HTMX into the dialog; a problem comes back as this form again, with the messages
  * in #error_message_box and the fields marked .has-error.
  * @var int|null $item_kit_id
  * @var array<string, string> $values

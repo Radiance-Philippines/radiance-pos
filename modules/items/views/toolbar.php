@@ -1,6 +1,6 @@
 <?php
 /*
- * The items list's toolbar (RadOSPOS views/items/manage.php #toolbar): Delete the ticked items, the date range
+ * The items list's toolbar (#toolbar): Delete the ticked items, the date range
  * (items with stock moves in it), the "[Select]" filters, the stock location (only when the person has more than one).
  * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes opens the ticked items'
  * barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).

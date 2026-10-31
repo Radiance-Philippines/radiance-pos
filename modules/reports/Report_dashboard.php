@@ -799,7 +799,7 @@ final class Report_dashboard
         return $this->format->cell($this->columns['tax'] ?? ['key' => 'tax', 'kind' => 'money', 'scale' => 2, 'format' => 'currency_tax'], $value);
     }
 
-    /** A word the engine writes into rows (core/Reports::labels), in the shop's language; OSPOS's English when it has none */
+    /** A word the engine writes into rows (core/Reports::labels), in the shop's language; the English when it has none */
     private function label_of(string $key, string $english): string
     {
         $line = Lang::line($key);

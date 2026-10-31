@@ -1,6 +1,6 @@
 <?php
 /**
- * A report's Export menu (RadOSPOS: bootstrap-table's export with exportDataType 'all', made in the browser by
+ * A report's Export menu (bootstrap-table's export with exportDataType 'all', as made in the browser by
  * tableExport.jquery.plugin 1.10.22 with the extension's default exportOptions): every row of the report in its
  * current order, the columns the person shows, each figure as the page prints it, saved as tableExport.<type>. Here
  * the server writes the file, with the plugin's own rules (checked against its output: tests/ReportsExportTest.php):
@@ -9,15 +9,15 @@
  *   JSON   {"header": [[titles]], "data": [{title: value}]}; a value that reads as a number once its commas go is a
  *          number, written as JavaScript writes it (a cell of only spaces is 0)
  *   XML    <tabledata><fields><field>…</field></fields><data><row id="1"><column-1>…</column-1></row></data></tabledata>,
- *          nothing escaped (as RadOSPOS: a & or < in a cell is written as it is)
+ *          nothing escaped (a & or < in a cell is written as it is)
  *   CSV    comma; quoted when the cell has a comma, a space or a line break; quotes doubled; a cell starting with
- *          = + - @ prefixed with ' (a negative figure too); UTF-8 with no BOM, as RadOSPOS's and the lists' (owner,
- *          2026-10-23: drop it to match OSPOS)
+ *          = + - @ prefixed with ' (a negative figure too); UTF-8 with no BOM, as the lists' (owner,
+ *          2026-10-23: drop the BOM)
  *   TXT    the same lines as CSV, plain text
  *   SQL    INSERT INTO `Table` (`title`, …) VALUES ('…', …), (…);
  *   MS-Excel  the Excel 2000 HTML workbook (.xls) tableExport made, nothing escaped, cells guarded as in CSV
  *   PDF    the print view (the browser saves it as a PDF; tableExport's jsPDF had no ₱ in its fonts: DECISIONS.md)
- * A detailed report exports its rows, not their lines, as RadOSPOS did. Plain PHP, unit-tested.
+ * A detailed report exports its rows, not their lines. Plain PHP, unit-tested.
  * The rules are ported from tableExport.jquery.plugin 1.10.22, MIT, Copyright (c) 2015-2021 hhurz
  * (public/license/tableexport.license).
  */
@@ -25,7 +25,7 @@ final class Report_export
 {
     public const TYPES = ['json' => 'JSON', 'xml' => 'XML', 'csv' => 'CSV', 'txt' => 'TXT', 'sql' => 'SQL', 'excel' => 'MS-Excel', 'pdf' => 'PDF'];
 
-    /** The files' name: RadOSPOS's report tables give tableExport no fileName, so every report saves as its default */
+    /** The files' name: tableExport's default, the same for every report */
     public const FILE_NAME = 'tableExport';
 
     /** The message row's mark: how many columns its one cell spans (MS-Excel writes it as a colspan) */

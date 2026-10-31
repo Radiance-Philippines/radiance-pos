@@ -1,13 +1,13 @@
 <?php
 /**
- * The item rules of RadOSPOS's Items::save / Items::save_inventory / Item::delete_list, as plain PHP (no framework,
+ * The item rules (saving an item, its stock, deleting), as plain PHP (no framework,
  * no connection) so they are unit-tested: what a posted item form saves, the stock arithmetic, the notice wording.
  * Amounts are whole numbers: money in centavos, quantities and tax percents in thousandths (core/schema_map.php),
  * parsed exactly with Radiance\Money::parse (never floats).
  *
  * Fixed on purpose (data integrity, DECISIONS.md "fixed outright"):
- * - the barcode is checked for duplicates on the server too (OSPOS only asked from the browser);
- * - a kit edited by someone who may not choose the item type keeps its type (OSPOS saved it as Standard, because
+ * - the barcode is checked for duplicates on the server too, not only from the browser;
+ * - a kit edited by someone who may not choose the item type keeps its type (never Standard because
  *   both radios were disabled and nothing was posted);
  * - a receiving quantity of 0 becomes 1, as Items::save means to (its `=== 0` never matched a posted string);
  * - more decimals than the column holds are refused, not rounded by the database.
@@ -21,10 +21,10 @@ final class Item_rules
     public const ITEM_AMOUNT_ENTRY = 2;
     public const ITEM_TEMP = 3;
 
-    /** RadOSPOS constants.php */
+    /** Between the parts of an item's name */
     public const NAME_SEPARATOR = ' | ';
 
-    /** The longest text the OSPOS columns hold (varchar(255)) */
+    /** The longest text the shop's text columns hold (varchar(255)) */
     public const TEXT_MAX = 255;
 
     /**
@@ -186,8 +186,8 @@ final class Item_rules
 
     /**
      * The bulk edit form (Items::bulk_update): only the fields typed or chosen change, on every selected item.
-     * Fixed on purpose: OSPOS copied every posted field into the UPDATE (any column could be set, deleted included)
-     * and read the taxes by the percent's value instead of its position, so a bulk tax change was lost.
+     * Fixed on purpose: only the form's own fields reach the UPDATE (never any posted column, deleted included),
+     * and the taxes are read by their position, never by the percent's value, so a bulk tax change is kept.
      * @param array<string, mixed> $post
      * @param array{supplier_ids: list<int>, destination_tax: bool} $context
      * @return array{changes: array<string, mixed>, taxes: list<array{name: string, percent: int}>|null, errors: array<string, string>}
@@ -307,9 +307,8 @@ final class Item_rules
 
     /**
      * Deleting an item puts each location's ledger back to zero (Inventory::reset_quantity): one row of minus the sum
-     * for every location whose rows do not add up to zero. OSPOS stopped after the first location with a positive sum
-     * and never reset a negative one, while it zeroed every quantity, so those ledgers no longer matched the stock
-     * (data integrity, going forward; DECISIONS.md: Fixed on purpose).
+     * for every location whose rows do not add up to zero, a negative one too, as every quantity is zeroed, so each
+     * ledger matches the stock (data integrity, going forward; DECISIONS.md: Fixed on purpose).
      * @param array<int, int> $sums location => SUM(trans_inventory) in thousandths
      * @return array<int, int> location => the row to add
      */
@@ -325,7 +324,7 @@ final class Item_rules
         return $resets;
     }
 
-    /** A quantity as PHP printed OSPOS's float arithmetic in a notice ("15", "-2", "1.5") */
+    /** A quantity as a notice prints it ("15", "-2", "1.5") */
     public static function plain_quantity(int $thousandths): string
     {
         $text = \Radiance\Money::to_decimal($thousandths, 3);
@@ -335,8 +334,8 @@ final class Item_rules
     }
 
     /**
-     * The notices Items::save / save_inventory post (CUSTOMIZATIONS C-025, C-026), worded as OSPOS words them. The item
-     * name is escaped inside the <b> (OSPOS wrote it raw into HTML shown on the Notice board).
+     * The notices Items::save / save_inventory post (CUSTOMIZATIONS C-025, C-026), worded as the shops know them. The
+     * item name is escaped inside the <b> (never raw HTML on the Notice board).
      * @return array{title: string, message: string}
      */
     public static function srp_notice(int $item_id, string $name, string $old_price, string $new_price): array
@@ -376,8 +375,8 @@ final class Item_rules
 
     /**
      * A stored amount as the form shows it for editing (to_currency_no_money / to_quantity_decimals): the shop's
-     * decimals and thousands separator, but never fewer decimals than the value has (OSPOS showed a stock of 1.5 as
-     * "2" when quantity decimals were 0, and saving the form then changed the stock)
+     * decimals and thousands separator, but never fewer decimals than the value has (a stock of 1.5 never shows as
+     * "2" when quantity decimals are 0, so saving the form never changes the stock)
      */
     public static function input_amount(int $value, int $scale, int $decimals, bool $grouping): string
     {
@@ -396,7 +395,7 @@ final class Item_rules
     }
 
     /**
-     * A file name for an uploaded item picture: its own name, kept to letters, digits, - _ . (OSPOS kept the original
+     * A file name for an uploaded item picture: its own name, kept to letters, digits, - _ . (never the raw
      * name), made unique in the folder, with the extension the image really is
      */
     public static function picture_name(string $original, string $extension, callable $exists): string

@@ -63,7 +63,7 @@ final class Bir_format
 
     /**
      * A CSV file's bytes (RFC 4180: commas, quotes doubled, CRLF), UTF-8 without a BOM as the reports' CSV export
-     * (DECISIONS: report CSVs lost their BOM, owner: match OSPOS). A text cell a spreadsheet would run as a formula
+     * (DECISIONS: report CSVs have no BOM, the owner's choice). A text cell a spreadsheet would run as a formula
      * (= + - @ first) gets a ' in front, as the reports' export does; a plain number ("-6.02") stays a number.
      * @param list<list<string>> $rows
      */

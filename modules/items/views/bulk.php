@@ -1,11 +1,11 @@
 <?php
 /*
- * Bulk edit (RadOSPOS views/items/form_bulk.php): every field starts blank and only what is typed or chosen changes,
- * on every ticked item. Taxes: Tax 1 and Tax 2 on every shop, as RadOSPOS; typing Tax 1 replaces all their taxes, after
+ * Bulk edit: every field starts blank and only what is typed or chosen changes,
+ * on every ticked item. Taxes: Tax 1 and Tax 2 on every shop; typing Tax 1 replaces all their taxes, after
  * a confirm (the base tax system only: on a destination-tax shop the save leaves items_taxes alone).
  */
 $L = static fn (string $key): string => \Radiance\Lang::line($key);
-// RadOSPOS disables Tax 2 when the form opens and opens it once Tax 1 has something; a form sent back keeps it open
+// Tax 2 starts closed and opens once Tax 1 has something; a form sent back keeps it open
 $tax_2_closed = $errors === [] || trim($taxes[0]['name'] . $taxes[0]['percent']) === '';
 $err = static fn (string $field): string => isset($errors[$field]) ? ' has-error' : '';
 $money_addon = '<span class="tw-input-group-addon tw-input-group-addon-sm"><b>' . rpos_e($currency_symbol) . '</b></span>';
@@ -54,7 +54,7 @@ $choice = static function (string $name, string $label, array $options, string $
         <?= $choice('supplier_id', $L('items_supplier'), ['' => $L('items_none')] + $suppliers, $values['supplier_id']) ?>
         <?= $text_field('cost_price', $L('items_cost_price'), $values['cost_price'], 'tw-col-4', $currency_after ? '' : $money_addon, $currency_after ? '15px' : '23px', ' inputmode="decimal"') ?>
         <?= $text_field('unit_price', $L('items_unit_price'), $values['unit_price'], 'tw-col-4', $currency_after ? '' : $money_addon, $currency_after ? '15px' : '23px', ' inputmode="decimal"') ?>
-        <?php // RadOSPOS shows Tax 1 and Tax 2 on every shop; Tax 2 opens once Tax 1 has something (on leaving it). A destination-tax shop's save leaves the items' taxes alone (Item_rules::parse_bulk) ?>
+        <?php // Tax 1 and Tax 2 on every shop; Tax 2 opens once Tax 1 has something (on leaving it). A destination-tax shop's save leaves the items' taxes alone (Item_rules::parse_bulk) ?>
         <?php foreach ([0, 1] as $i) : ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption<?= $err('tax_percent_' . $i) ?>">
             <label for="tax_percent_<?= $i + 1 ?>" class="tw-form-label tw-col-3 rf-caption-label"><?= rpos_t('items_tax_' . ($i + 1)) ?></label>

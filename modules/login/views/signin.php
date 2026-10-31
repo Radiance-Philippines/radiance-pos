@@ -1,6 +1,6 @@
 <?php
 /*
- * The sign-in page, as on OSPOS (RadOSPOS views/login.php, owner 2026-10-21): radianceph.com's news on the white
+ * The sign-in page (owner 2026-10-21): radianceph.com's news on the white
  * half (plain text on desktop, a frosted wash when stacked), one portrait card: the shop's own logo above its name,
  * or Radiance's R mark when the shop has no logo; floating-label fields; reCAPTCHA when the shop turned it on;
  * the subscription notice while it is unpaid.
@@ -15,7 +15,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
-    <?php // "<shop> | POS | Login", joined by no-break spaces as RadOSPOS views/login.php writes it ?>
+    <?php // "<shop> | POS | Login", joined by no-break spaces ?>
     <title><?php echo rpos_e($company) . '&nbsp;|&nbsp;' . rpos_t('common_software_short') . '&nbsp;|&nbsp;' . rpos_t('login_login'); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">

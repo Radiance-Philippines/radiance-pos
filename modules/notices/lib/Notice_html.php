@@ -1,6 +1,6 @@
 <?php
 /**
- * Notices as safe HTML: RadOSPOS helpers/radiance_html_helper.php (release 850e450, C-112), ported as it is.
+ * Notices as safe HTML (C-112).
  * A notice's title and message were printed as they were saved, so anyone who can write a notice (or an item name,
  * which receiving notices copy) could put a script on every employee's notice board. Everything is escaped first
  * and only the formatting the notices on the 23 client databases actually use is given back, rebuilt without

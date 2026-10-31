@@ -1,13 +1,13 @@
 <?php
 /*
- * The slide-over record dialog (RadOSPOS's bootstrap3-dialog with class modal-dlg: the same markup and classes, so the
+ * The slide-over record dialog (bootstrap3-dialog's markup and classes with class modal-dlg, so the
  * Radiance CSS slides it in from the right, 560 px, full width on a phone), as a native <dialog> (focus stays inside,
  * Esc closes it). public/js/rpos-dialog.js opens it when a [data-rpos-dialog] link has loaded its form into
  * #rpos-dialog-message, sets the title and the footer buttons, and closes it on "rpos-dialog-close".
  * The toasts (top centre, C-091), said by Sinag in a speech bubble (#108, public/js/rpos-toast.js): one Sinag for them
  * all and the bubbles beside it, in a popover so they show above an open dialog.
  */
-// its "Loading, please wait..." while a form loads (bootstrap-table's wording, as OSPOS's lists show it)
+// its "Loading, please wait..." while a form loads (bootstrap-table's wording, as the lists show it)
 \Radiance\Lang::load('bootstrap_tables');
 // and "Unexpected error" for a request that failed without saying why (it showed as "error_unknown", #108)
 \Radiance\Lang::load('error');

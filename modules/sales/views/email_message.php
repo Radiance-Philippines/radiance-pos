@@ -7,7 +7,7 @@
  * - The headline: what it is, the amount, the number and the time; a greeting, or the shop's own invoice message.
  * - The items, the totals with VAT, how it was paid, the change.
  * - The footer: the shop's footer line (Return Policy, the shops' own tagline) on a receipt or an invoice only, as
- *   they print (OSPOS's quote and work order have none: its "SERVES AS A SALES INVOICE" is never on a quote, #76), its
+ *   they print (a quote or a work order has none: "SERVES AS A SALES INVOICE" is never on a quote, #76), its
  *   address and phone.
  * Made for mail programs: tables, inline styles, 600 px at most, web-safe fonts, no pictures in the mail itself.
  * $r: Sales::receipt_data() (+ kind for a document), $kind: receipt | invoice | tax_invoice | quote | work_order,
@@ -39,7 +39,7 @@ $logo = Sales_mail::logo_src((string) $r['logo']);
 $change = $r['amount_change'];
 $row = static fn (string $label, string $value, string $style = ''): string => '<tr><td style="' . $font . 'padding:4px 0;font-size:14px;color:#334155;' . $style . '">' . rpos_e($label) . '</td>'
     . '<td align="right" style="' . $font . 'padding:4px 0;font-size:14px;color:' . $ink . ';white-space:nowrap;' . $style . '">' . rpos_e($value) . '</td></tr>';
-// OSPOS's own placeholders are not the shop's words
+// the stock placeholders are not the shop's words
 $placeholders = ['this is a default comment', 'this is a default quote comment'];
 $note = trim((string) ($r['comments'] ?? ''));
 // the shop's footer line, without the rows typed to divide a paper receipt (the stored text is not changed)

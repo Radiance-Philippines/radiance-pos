@@ -1,6 +1,6 @@
 <?php
 /*
- * The item form (RadOSPOS views/items/form.php), drawn as RadOSPOS draws it once radiance-float.js has run: floating
+ * The item form, drawn as it looks once rpos-float.js has run: floating
  * labels inside the fields (.rf, .rf-host / .rf-group, .rf-label), captions above radios and checkboxes
  * (.rf-caption), so the Radiance CSS draws it the same. Posted with HTMX into the dialog; a problem comes back as
  * this form again, with the messages in #error_message_box and the fields marked .has-error.
@@ -109,7 +109,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?= $text('unit_price', $L('items_unit_price'), $v('unit_price'), $money_opts(['required' => true, 'attrs' => ' inputmode="decimal" onclick="this.select();"'])) ?>
 
         <?php if ($destination_tax) : ?>
-        <?php // RadOSPOS: a type-ahead text field (the shop's tax categories) over the hidden id that is saved; as there, a name typed that is not on the list, or an emptied field, leaves the id as it was (public/js/rpos-dialog.js) ?>
+        <?php // a type-ahead text field (the shop's tax categories) over the hidden id that is saved; a name typed that is not on the list, or an emptied field, leaves the id as it was (public/js/rpos-dialog.js) ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf<?= $has_error('tax_category_id') ?>">
             <div class="tw-col-8">
                 <div class="input-group tw-input-group tw-input-group-sm rf-group">

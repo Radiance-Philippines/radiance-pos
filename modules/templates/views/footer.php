@@ -1,4 +1,4 @@
-<?php /* The aurora footer with the brand once (RadOSPOS partial/footer.php, owner 2026-10-21); the brand at the bottom left with a bigger sun that looks at the mouse (owner, 2026-10-24). */ ?>
+<?php /* The aurora footer with the brand once (owner 2026-10-21); the brand at the bottom left with a bigger sun that looks at the mouse (owner, 2026-10-24). */ ?>
 <div id="footer" class="radiance-footer">
     <div class="radiance-aurora" aria-hidden="true">
         <span class="radiance-aurora-blob radiance-aurora-blob-1"></span>

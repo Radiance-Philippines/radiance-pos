@@ -6,7 +6,7 @@ use Radiance\Pos\SqliteStore;
  * Which goods the special discounts cover, as the Items screens set it (#99; core/Pos/Coverage, migrations/0015): each
  * category's mark per code (Items > Categories, a whole category at once) and an item's own marks over its category's
  * (the item form, Bulk Edit). No mark: covered, as every item was before #99. Every save is stamped with who and when;
- * nothing here touches an OSPOS table. Also the setup check's list of categories a manager should look at (review()).
+ * nothing here touches a table the shop's data came in. Also the setup check's list of categories a manager should look at (review()).
  */
 final class Item_coverage
 {

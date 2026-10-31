@@ -3,10 +3,10 @@ require_once __DIR__ . '/Sync_auth.php';
 require_once __DIR__ . '/Sync_export.php';
 
 /**
- * The Radiance Store bridge (RadOSPOS controllers/Radiance_sync.php; C-077, C-107): a signed, read-only export of this
- * shop, so Radiance Store imports it over HTTPS (store-loco crates/http/src/ospos.rs pages it into a phpMyAdmin-shaped
- * zip; crates/import reads that unchanged). Off unless the shop's .env has RADIANCE_SYNC_ENABLED=true and a
- * RADIANCE_SYNC_SECRET of 32+ characters (404 otherwise, as RadOSPOS). Who may call it: Sync_auth. What it sends:
+ * The Radiance Store bridge (C-077, C-107): a signed, read-only export of this
+ * shop, so Radiance Store imports it over HTTPS (Radiance Store's importer pages it into a phpMyAdmin-shaped
+ * zip and reads that unchanged). Off unless the shop's .env has RADIANCE_SYNC_ENABLED=true and a
+ * RADIANCE_SYNC_SECRET of 32+ characters (404 otherwise). Who may call it: Sync_auth. What it sends:
  * Sync_export. modules/guard lets it through before CSRF, sign-in and the shop's settings: the signature is its only
  * key, and an unsigned caller is refused before any database work.
  *
@@ -18,7 +18,7 @@ require_once __DIR__ . '/Sync_export.php';
  */
 class Radiance_sync extends Trongate
 {
-    /** GET radiance_sync: nothing here (404 once signed, as RadOSPOS index()) */
+    /** GET radiance_sync: nothing here (404 once signed) */
     public function index(): void
     {
         $this->open();
@@ -60,7 +60,7 @@ class Radiance_sync extends Trongate
     }
 
     /**
-     * Before any endpoint, in RadOSPOS's order: the checks that need no database (Sync_auth::check), then the database
+     * Before any endpoint, in the order Radiance Store's importer expects: the checks that need no database (Sync_auth::check), then the database
      * (a shop still on MySQL is tried three times: Hostinger refuses a new connection for a moment now and then), then
      * the nonce, after which the connection can only read
      */
@@ -108,7 +108,7 @@ class Radiance_sync extends Trongate
         return $db;
     }
 
-    /** The shop's slug (RadOSPOS: OSPOS_TENANT, else the first folder of the script's path) */
+    /** The shop's slug (the tenant constant, else the first folder of the script's path) */
     private static function tenant(): string
     {
         if (defined('RPOS_TENANT')) {
@@ -119,7 +119,7 @@ class Radiance_sync extends Trongate
         return $first === false ? '' : $first;
     }
 
-    /** The shop's OSPOS database name, which its .env keeps after the move (MYSQL_DB_NAME); else the shop file's name */
+    /** The shop's MySQL database name, which its .env keeps after the move (MYSQL_DB_NAME); else the shop file's name */
     private static function database_name(): string
     {
         $env = $GLOBALS['rpos_env'] ?? [];
@@ -136,7 +136,7 @@ class Radiance_sync extends Trongate
 
     /**
      * A machine endpoint: no session file is kept and no cookie goes out. ignition.php already started the session; a
-     * new one is destroyed, a browser's existing one is left as it was (RadOSPOS's sess_destroy signed that browser out)
+     * new one is destroyed, a browser's existing one is left as it was (never signed out by a bridge call)
      */
     private static function no_session(): void
     {

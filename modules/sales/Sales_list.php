@@ -1,31 +1,29 @@
 <?php
 /**
- * Daily Sales / Arawang benta (RadOSPOS Sales::manage + search, models/Sale.php search(), get_found_rows(),
- * get_payments_summary(), helpers/tabular_helper.php get_sale_data_row / _last_row / payments summary), for
+ * Daily Sales / Arawang benta (the search, the found rows, the rows, the Total row and the payments summary), for
  * modules/table. Plain PHP (no framework, no connection), unit-tested.
  *
- * The figures are OSPOS's SQL, in the shop file's whole numbers (prices in centavos, quantities in thousandths, tax
+ * The figures are the list's SQL, in the shop file's whole numbers (prices in centavos, quantities in thousandths, tax
  * amounts in ten-thousandths), so they sort and add up exactly:
  *   amount_due      = ROUND(SUM(line price less its rounded percent discount), currency decimals)
  *                     + the added taxes (tax type 1, unrounded, as Sale::search sums them)
- *                     + the cash adjustment once per sale LINE (OSPOS joins the payments to every line, behaviour 16)
+ *                     + the cash adjustment once per sale LINE (the payments are joined to every line, behaviour 16)
  *   amount_tendered = the payments without cash adjustments (empty when the sale has no payment)
  *   change_due      = amount_tendered - amount_due
- *   payment_type    = "Cash 112.00, Cash Adjustment -0.90": each payment less its refund, in the order of OSPOS's
+ *   payment_type    = "Cash 112.00, Cash Adjustment -0.90": each payment less its refund, in the order of the
  *                     (sale_id, payment_type) index
  * Rows: completed sales with at least one line, in the date range (DATE(sale_time), today by default). Search:
  * "POS 12" (or an invoice number, when invoices are on) finds that sale; anything else the customer's last name,
  * first name, "first last" or company. Filters (the "[Select]" list): Cash (also matches GCash and sales without
- * payments, as OSPOS's LIKE does), Due, Check, Credit Card, Invoices (a ticked filter applies even with invoices
+ * payments, as its LIKE does), Due, Check, Credit Card, Invoices (a ticked filter applies even with invoices
  * off: Sales::search merges the ticked names over its own invoice_enable check). radiance-pos adds
- * "Deleted": the deleted sales instead of the completed ones, so a deleted sale can be restored (OSPOS had a
- * restore action but no way to reach it). A person who may not see the whole shop's sales (#96, core/Grants::shop_sales)
+ * "Deleted": the deleted sales instead of the completed ones, so a deleted sale can be found and restored. A person who may not see the whole shop's sales (#96, core/Grants::shop_sales)
  * has every row, total and payment of the summary from their own sales only (filters' employee: sales.employee_id).
- * The default order is the sale id (OSPOS sent no ORDER BY; MariaDB's GROUP BY gave the id order).
+ * The default order is the sale id.
  */
 final class Sales_list
 {
-    /** The "[Select]" filters, in RadOSPOS's order (Sales::manage), with their language keys */
+    /** The "[Select]" filters, in the menu's order, with their language keys */
     public const FILTERS = [
         'only_cash' => 'sales_cash_filter',
         'only_due' => 'sales_due_filter',
@@ -35,7 +33,7 @@ final class Sales_list
         'only_deleted' => 'rpos_sales_deleted_filter',
     ];
 
-    /** What each payment filter looks for in the payment types (OSPOS: like(payment_type, lang line), LOCKED English) */
+    /** What each payment filter looks for in the payment types (like(payment_type, lang line), LOCKED English) */
     public const PAYMENT_FILTERS = [
         'only_cash' => 'Cash',
         'only_due' => 'Due',
@@ -43,7 +41,7 @@ final class Sales_list
         'only_creditcard' => 'Credit Card',
     ];
 
-    /** Request key (OSPOS's column field) => SQL; text in OSPOS's case-insensitive order */
+    /** Request key (the column's field) => SQL; text in case-insensitive order */
     public const SORTABLE = [
         'sale_id' => 'sales_list.sale_id',
         'sale_time' => 'sales_list.sale_time',
@@ -226,7 +224,7 @@ final class Sales_list
 
     /**
      * Sale::get_payments_summary(): per payment type, what was paid less the refunds, for the sales of the filter
-     * (not only those with lines, as OSPOS); every "Gift Card:<number>" counted as one "Gift Card", last
+     * (not only those with lines); every "Gift Card:<number>" counted as one "Gift Card", last
      * @return array{0: string, 1: array<string, mixed>}
      */
     public static function summary_sql(array $filters): array
@@ -275,7 +273,7 @@ final class Sales_list
     }
 
     /**
-     * The summary rows, gift cards merged (tabular_helper's loop): list of [label, centavos], then the total
+     * The summary rows, gift cards merged (one loop): list of [label, centavos], then the total
      * @param list<array<string, mixed>> $rows
      * @return array{rows: list<array{0: string, 1: int}>, total: int}
      */

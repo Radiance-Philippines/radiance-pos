@@ -1,7 +1,7 @@
 <?php
 /*
- * The notice form (RadOSPOS views/notices/form.php): Author (who saves it, read only), Title, Category, Employee/s
- * (EMPLOYEE only: a multiple picker, as bootstrap-select's there; drawn only for a notice already sent as EMPLOYEE,
+ * The notice form: Author (who saves it, read only), Title, Category, Employee/s
+ * (EMPLOYEE only: a multiple picker, bootstrap-select's look; drawn only for a notice already sent as EMPLOYEE,
  * which is no longer offered for a new one, #107: a line under Category points to the chat instead), Location
  * (MEMO, UPDATE, WARNING: "All" or one of the author's locations; SYSTEM: "All", fixed), Message. The same markup and
  * classes; rpos-float.js floats the labels; rpos-home.js shows the rows the category needs, as the form's script did.
@@ -21,9 +21,8 @@ foreach ($locations as $rpos_id => $rpos_name) {
     $rpos_locations[(string) $rpos_id] = $rpos_name;
 }
 $rpos_location = $rpos_category === 'SYSTEM' ? (string) Notice_store::ALL : ($rpos_category === 'EMPLOYEE' || $rpos_category === '' ? '' : $values['stock_location']);
-// the employee picker: the shared "[Select]" multi-select (modules/table); RadOSPOS's bootstrap-select showed its
-// own "Nothing selected" (its live search and Select All were lost when the page rebuilt the picker)
-// drawn as RadOSPOS's form drew it: the picker fills the input group (input-group-btn form-control, not fit-width);
+// the employee picker: the shared "[Select]" multi-select (modules/table), its live search and Select All kept
+// the picker fills the input group (input-group-btn form-control, not fit-width);
 // only for a notice already sent as EMPLOYEE (#107)
 $rpos_with_picker = in_array('EMPLOYEE', $categories, true);
 $rpos_picker = $rpos_with_picker ? str_replace(

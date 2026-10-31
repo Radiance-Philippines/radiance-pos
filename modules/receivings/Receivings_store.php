@@ -7,8 +7,8 @@ require_once dirname(__DIR__) . '/orders/lib/Order_store.php';
 /**
  * The receivings module's reads and writes besides the money engine (core/Pos Receiving saves the receiving, its
  * lines, the stock and the item prices): who may receive where, the cart's item and supplier details, the notices
- * and attribute links a save adds (in the save's own transaction), and the Edit dialog's update and delete
- * (RadOSPOS Receivings::save / delete, Receiving::update / delete_list). Times are written in the shop's time zone.
+ * and attribute links a save adds (in the save's own transaction), and the Edit dialog's update and delete. Times
+ * are written in the shop's time zone.
  */
 final class Receivings_store
 {
@@ -82,7 +82,7 @@ final class Receivings_store
 
     /**
      * The Edit dialog's employees (Employee::get_all: not deleted, by last name), plus the receiving's own employee if
-     * that one was deleted since (RadOSPOS left it out, so the dialog quietly put the first employee in its place)
+     * that one was deleted since (so the dialog never quietly puts the first employee in its place)
      * @return array<int, string>
      */
     public function employees(int $keep): array
@@ -142,8 +142,8 @@ final class Receivings_store
     /**
      * What Receiving::save() writes besides the engine's rows, inside the same transaction: the item's attribute links
      * copied onto the receiving for each line (Attribute::copy_attribute_links), and the notices with the people who
-     * get them (Notice::save + sync_persons_with_notice). RadOSPOS wrote the notices after its transaction, so a
-     * failed receiving still sent its notices: here they are all or nothing with the receiving.
+     * get them (Notice::save + sync_persons_with_notice), in the same transaction, so a
+     * failed receiving never sends its notices: they are all or nothing with the receiving.
      * @param list<array{item_id: int}> $saved the engine's $saved
      * @param list<array{stock_location: int, title: string, message: string, acknowledgeable: int, acknowledgement_type: string}> $notices
      */
@@ -193,7 +193,7 @@ final class Receivings_store
     public function people_at(int $location_id): array
     {
         $rows = $this->db->select(
-            // only people who are there: a shop's grants can name a person gone from people (an old OSPOS orphan),
+            // only people who are there: a shop's grants can name a person gone from people (an orphan in old records),
             // and a notice for them breaks the receiving's transaction (notice_persons -> people, #56)
             'SELECT g.person_id FROM {grants} g JOIN {permissions} perm ON g.permission_id = perm.permission_id'
             . ' JOIN {stock_locations} sl ON perm.location_id = sl.location_id'
@@ -225,9 +225,9 @@ final class Receivings_store
     /**
      * Receiving::delete_list (update_inventory): each line's stock goes back out with a "Deleting receiving n" movement,
      * then the lines and the receiving are removed (their attribute links go with them), all in one transaction. What
-     * goes back out is what came in (packs x pack size, or the quantity with no pack: RadOSPOS multiplied by the pack
-     * even when it was 0, so such a line's stock stayed). RadOSPOS's "keep the stock" switch in the address is not
-     * offered. The item prices the receiving set stay, as in RadOSPOS. A receiving filled from an order to a supplier
+     * goes back out is what came in (packs x pack size, or the quantity with no pack, never times a pack
+     * of 0, so such a line's stock goes back too). No "keep the stock" switch in the address is
+     * offered. The item prices the receiving set stay. A receiving filled from an order to a supplier
      * (modules/orders) no longer counts as received there: the order is partly received, or open / sent, again.
      * @param list<int> $receiving_ids
      * @return int receivings deleted

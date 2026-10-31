@@ -1,8 +1,8 @@
 <?php
 /**
- * Every report of RadOSPOS's Reports controller, as its page draws it: the grant it needs, its inputs (the filter
- * kind of helpers/report_helper.php), how it is drawn (views/reports/tabular.php, tabular_details.php, graphical.php)
- * and its columns as the report models' getDataColumns() list them (title, 'sorter' => date_sorter / number_sorter,
+ * Every report, as its page draws it: the grant it needs, its inputs (the filter
+ * kind), how it is drawn (tabular, tabular with details, graphical)
+ * and its columns as the report models list them (title, 'sorter' => date_sorter / number_sorter,
  * 'sortable' => false, 'visible' => false). The figures themselves come from the engine (bin/rpos-report,
  * reports/README.md); this file only says which of its columns a page shows, in which order, under which title.
  * Plain PHP (no framework, no connection), unit-tested.
@@ -55,10 +55,9 @@ final class Report_catalog
     }
 
     /**
-     * The grant a report needs (Reports::__construct's reports_<submodule>). RadOSPOS took the submodule from the
-     * last word of the method name, so Sales Taxes and Expenses opened with reports_taxes and reports_categories while
-     * the Reports page lists them by reports_sales_taxes and reports_expenses_categories: here a report needs the
-     * grant its link is listed by.
+     * The grant a report needs (reports_<submodule>): a report needs the grant its link is listed by, so
+     * Sales Taxes and Expenses need reports_sales_taxes and reports_expenses_categories (never the last word of the
+     * method name: reports_taxes and reports_categories).
      */
     public static function permission(string $report): ?string
     {
@@ -373,7 +372,7 @@ final class Report_catalog
             $all['summary_' . $name] = ['perm' => 'reports_' . $name, 'kind' => $kind, 'view' => 'tabular', 'title' => $title, 'columns' => self::columns($columns)];
             $all['graphical_summary_' . $name] = ['perm' => 'reports_' . $name, 'kind' => $name === 'payments' ? 'sales' : $kind, 'view' => 'graphical', 'title' => $title, 'chart' => $chart];
         }
-        // My Dashboard (C-038): its link is in the Detailed list; RadOSPOS's filter kind for it is "sales" (its name
+        // My Dashboard (C-038): its link is in the Detailed list; its filter kind is "sales" (its name
         // matches summary_*), the method reads the dates only
         $all['summary_dashboards'] = ['perm' => 'reports_dashboards', 'kind' => 'sales', 'view' => 'tabular', 'title' => 'reports_dashboards',
             'columns' => self::columns([['stock_location', 'reports_dashboards_branch'], ['base_price', 'reports_dashboards_base_price'],

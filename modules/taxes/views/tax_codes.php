@@ -1,6 +1,6 @@
 <?php
 /*
- * The Tax Codes tab (RadOSPOS views/taxes/tax_codes.php): its rows (partial/tax_codes.php), + adds a row after the
+ * The Tax Codes tab: its rows (tax_code_rows.php), + adds a row after the
  * one clicked, − removes one; Submit saves them all (Taxes::save_tax_codes) and the answer redraws the rows.
  */
 ?>

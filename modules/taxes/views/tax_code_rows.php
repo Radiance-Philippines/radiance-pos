@@ -1,6 +1,6 @@
 <?php
 /*
- * The tax code rows (RadOSPOS partial/tax_codes.php): "Tax Code n", then code, name, city, state, + and −, and the
+ * The tax code rows: "Tax Code n", then code, name, city, state, + and −, and the
  * row's id (-1 for a row added on the page). Redrawn after a save ($oob): the stored rows, or the posted ones with
  * what to fix marked (.has-error).
  * @var list<array{id: int|null, tax_code: string, tax_code_name: string, city: string, state: string}> $rows

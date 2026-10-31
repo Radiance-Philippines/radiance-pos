@@ -1,6 +1,6 @@
 <?php
 /**
- * The receipt's barcode (OSPOS Barcode_lib::generate_receipt_barcode: Code 128 of "POS 123"), drawn as an inline
+ * The receipt's barcode (Code 128 of "POS 123"), drawn as an inline
  * SVG so it prints sharp and needs no image library. Code set B (printable ASCII), the mod-103 check symbol, the
  * stop pattern and a 10-module quiet zone on both sides. A scanner reads it back as "POS 123", which the register
  * takes in return mode (DECISIONS.md Q4).

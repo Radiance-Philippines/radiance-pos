@@ -1,6 +1,6 @@
 <?php
 /*
- * The Tax Categories tab (RadOSPOS views/taxes/tax_categories.php + partial/tax_categories.php)
+ * The Tax Categories tab
  */
 ?>
 <form action="<?= rpos_e(rpos_url('taxes/save_tax_categories')) ?>" id="tax_categories_form" method="post" accept-charset="utf-8" novalidate

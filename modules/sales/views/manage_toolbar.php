@@ -1,6 +1,6 @@
 <?php
 /*
- * Daily Sales' toolbar (RadOSPOS views/sales/manage.php #toolbar): Delete the ticked sales (Restore while the
+ * Daily Sales' toolbar (#toolbar): Delete the ticked sales (Restore while the
  * Deleted filter is on), the date range (today at first), the "[Select]" filters. Drawn inside the list's form, so
  * each of them goes with every request. A person who sees only their own sales (#96) has the employee fixed to them,
  * said at the end ($own_name: their name, null for who sees the shop's); nothing in the request can change it.

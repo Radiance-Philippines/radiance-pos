@@ -1,6 +1,6 @@
 <?php
 /**
- * The {people} row behind a customer, supplier or employee (RadOSPOS models/Person.php): written inside the caller's
+ * The {people} row behind a customer, supplier or employee: written inside the caller's
  * Db::transaction(), so the person and the customer / supplier / employee row are saved together or not at all.
  */
 final class People_store
