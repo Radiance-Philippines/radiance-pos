@@ -392,6 +392,33 @@ final class InvestigationHttpTest extends TestCase
         $this->assertStringNotContainsString('data-rpos-rca-person="1"', $short, 'never super');
     }
 
+    /**
+     * #185 (owner, 2026-10-31: "again long form sabe ko dapat na next next ito"): the sections are steps, the story
+     * first: a rail of every one to jump to (the old #rpos-rca-... links), Back / Next with their icons, "1 of N", and a
+     * check asked for only when its step is shown (a hidden one would count as "revealed")
+     */
+    public function test_the_sections_are_steps_with_back_and_next(): void
+    {
+        [$jar] = self::support();
+        [, , $page] = self::request($jar, 'GET', 'investigation');
+        $steps = substr_count($page, ' data-rpos-rca-step tabindex="-1"');
+        $this->assertGreaterThanOrEqual(2 + count(Investigation_checks_list::CHECKS), $steps, 'the story, the scorecard, every check');
+        $this->assertStringContainsString('data-rpos-rca-steps data-rpos-rca-of="%1 of %2"', $page);
+        $this->assertStringContainsString('<a href="#rpos-rca-story" data-rpos-rca-nav="story"><span class="rpos-rca-nav-n" aria-hidden="true">1</span>', $page);
+        $this->assertStringContainsString('<a href="#rpos-rca-scorecard" data-rpos-rca-nav="scorecard"><span class="rpos-rca-nav-n" aria-hidden="true">2</span>', $page);
+        $this->assertSame($steps, substr_count($page, ' data-rpos-rca-nav="'), 'every step on the rail');
+        $this->assertStringContainsString('>1 of ' . $steps . '<', $page);
+        $this->assertStringContainsString('<span class="glyphicon glyphicon-arrow-left rpos-icon" aria-hidden="true"></span>Back', $page);
+        $this->assertStringContainsString('<span class="glyphicon glyphicon-arrow-right rpos-icon" aria-hidden="true"></span>Next', $page);
+        foreach (Investigation_checks_list::CHECKS as $check) {
+            $this->assertMatchesRegularExpression('#id="rpos-rca-' . $check . '" data-rpos-rca-check="' . $check . '" hx-get="[^"]+" hx-trigger="rpos-rca-show once" hx-swap="innerHTML" data-rpos-rca-step#', $page, $check);
+        }
+        $this->assertStringNotContainsString('hx-trigger="revealed"', $page);
+        $this->assertStringContainsString('js/rpos-investigation.js', $page);
+        // the range and the person stay above the steps
+        $this->assertLessThan(strpos($page, 'data-rpos-rca-steps'), strpos($page, 'data-rpos-rca-filters'));
+    }
+
     public function test_sinag_explains_each_check_and_one_person_can_be_asked(): void
     {
         // #147 (owner, 2026-10-28: "per section kekwento ni sinag ano yung issue, pano nangyare yon, known bug ba sya,

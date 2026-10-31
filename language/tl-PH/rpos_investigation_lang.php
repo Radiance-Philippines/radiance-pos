@@ -234,3 +234,7 @@ $lang["rpos_investigation_suspended_fix"] = "Buksan ang Suspended sa Kahera at t
 $lang["rpos_investigation_sensitive_how"] = "Mga pagbura, pagbabago sa mga tao at sa kanilang pahintulot, sa settings at sa mga pagtatama ng pera.";
 $lang["rpos_investigation_sensitive_bug"] = "Hindi bug. Itinatala ito ng talaan ng gawain ng radiance-pos mula Oktubre 2026; walang itinala ang OSPOS.";
 $lang["rpos_investigation_sensitive_fix"] = "Basahin ang bawat isa: pasya ba ito ng may-ari? Itanong ang anumang pagbabagong walang nag-utos.";
+// one section at a time, Back / Next (#185)
+$lang["rpos_investigation_step_of"] = "%1 sa %2";
+$lang["rpos_investigation_back"] = "Bumalik";
+$lang["rpos_investigation_next"] = "Susunod";
