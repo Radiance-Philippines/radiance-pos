@@ -12,7 +12,7 @@ final class BrandNameTest extends TestCase
     /** another product's names, and the English and Taglish words that point at it (character codes: see the header) */
     private const NAMES = '/\x6f\x73\x70\x6f\x73|\x6f\x70\x65\x6e\s*\x73\x6f\x75\x72\x63\x65\s*\x70\x6f\x69\x6e\x74|\x6f\x70\x65\x6e\x73\x6f\x75\x72\x63\x65\x70\x6f\x73|\b\x6f\x6c\x64\s+\x50\x4f\x53\b|\b(\x6c\x75\x6d\x61\x6e\x67|\x64\x61\x74\x69\x6e\x67)\s+\x50\x4f\x53\b/i';
     /** what is never read: the shops' own files, built and binary things */
-    private const SKIP_DIRS = ['.git', '.claude', 'node_modules', 'target', 'tenants', 'run', 'vendor-src'];
+    private const SKIP_DIRS = ['.git', '.claude', 'node_modules', 'target', 'tenants', 'run', 'vendor-src', '.phpunit.cache'];
     private const SKIP_TYPES = '/\.(png|jpe?g|gif|webp|ico|svgz|webm|mp4|m4a|mp3|ogg|opus|wav|woff2?|ttf|eot|otf|pdf|zip|gz|tgz|br|sqlite|db|phar|wasm|onnx|bin)$/i';
 
     public function test_no_file_names_another_product(): void
@@ -29,7 +29,7 @@ final class BrandNameTest extends TestCase
             if (preg_match(self::NAMES, $path) === 1) {
                 $found[] = $path . ' (its name)';
             }
-            if (!$file->isFile() || preg_match(self::SKIP_TYPES, $path) === 1 || $file->getSize() > 20_000_000 || str_starts_with($path, 'bin/')) {
+            if (!$file->isFile() || preg_match(self::SKIP_TYPES, $path) === 1 || $file->getSize() > 20_000_000 || str_starts_with($path, 'bin/') || $path === '.phpunit.result.cache') {
                 continue;
             }
             $text = (string) file_get_contents($file->getPathname());

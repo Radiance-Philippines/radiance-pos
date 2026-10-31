@@ -363,7 +363,7 @@ final class ReportsPageTest extends TestCase
         $this->assertStringContainsString('This report could not be made. radiance-pos reports: cannot make the report cache folder', $cache);
         $refused = $this->page('graphical_summary_payments')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']);
         $this->assertStringContainsString('The report engine says: ', $refused, 'the engine refuses it (reports/README.md)');
-        $this->assertStringContainsString('payments report for one location', $refused);
+        $this->assertStringContainsString('payments report cannot be run for one location', $refused);
     }
 
     public function testEngineFailuresInThePersonsWords(): void
