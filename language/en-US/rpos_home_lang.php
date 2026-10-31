@@ -115,6 +115,6 @@ $lang["rpos_home_register_view"] = "Sales register view";
 $lang["rpos_home_register_shop"] = "Shop's default (%1)";
 $lang["rpos_home_register_list"] = "List";
 $lang["rpos_home_register_tiles"] = "Tiles";
-$lang["rpos_home_register_hint"] = "Only for you. Tiles: tap the items. List: find or scan them. The shop's default is set in Configuration.";
+$lang["rpos_home_register_hint"] = "Only for you. Tiles: tap the items. List: find or scan them. The shop's default is set in Settings.";
 $lang["rpos_home_register_saved"] = "Saved. Your Sales register view: %1.";
 $lang["rpos_home_register_failed"] = "Your view couldn't be saved. Please try again.";
