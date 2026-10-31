@@ -12,6 +12,10 @@
  * - the graphical reports: dashboards drawn on the server (Report_dashboard, Report_charts); here only the tip of a
  *   hovered or tapped mark; on the operations heatmap (#112) the Transactions / Sales amount toggle, and a grid wider
  *   than a phone opening at the first hour with sales.
+ * - the Reports page by subject (#187, modules/reports/views/listing.php): "Find a report" hides, 300 ms after the last
+ *   key, the rows without every typed word (accents and case ignored) in their names, this language's or English, or
+ *   their subject's, and the tiles and parts left empty; nothing left: "No report called …" with the way back to all of
+ *   them; Escape or the clear button shows them all again.
  * modules/table (public/js/rpos-table.js) gives the dropdowns, the column chooser, the date range and the CSV-style
  * export links.
  */
@@ -360,9 +364,90 @@
         heatStart();
     });
 
+    // ---------------------------------------------------------------- the Reports page: Find a report (#187)
+    var SEARCH_DEBOUNCE_MS = 300;
+    var fold = function (text) {
+        return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    };
+    var finder = function () {
+        var root = document.querySelector('[data-rpos-rx]');
+        var find = root ? root.querySelector('[data-rpos-rx-find]') : null;
+        if (!find) { return; }
+        var grid = root.querySelector('[data-rpos-rx-grid]');
+        var nothing = root.querySelector('[data-rpos-rx-nomatch]');
+        var nothingTitle = root.querySelector('[data-rpos-rx-nomatch-title]');
+        var said = root.querySelector('[data-rpos-rx-found]');
+        var clear = find.parentNode.querySelector('[data-rpos-rx-clear]');
+        var tiles = Array.prototype.map.call(root.querySelectorAll('[data-rpos-rx-tile]'), function (tile) {
+            return {
+                el: tile,
+                text: fold(tile.getAttribute('data-find')),
+                parts: tile.querySelectorAll('[data-rpos-rx-part]'),
+                rows: Array.prototype.map.call(tile.querySelectorAll('[data-rpos-rx-row]'), function (row) {
+                    return { el: row, text: fold(row.getAttribute('data-find')) };
+                })
+            };
+        });
+        var timer = null;
+        var filter = function () {
+            clearTimeout(timer);
+            var query = find.value.trim();
+            var words = fold(query).split(/\s+/).filter(function (word) { return word !== ''; });
+            var shown = 0;
+            tiles.forEach(function (tile) {
+                var any = false;
+                tile.rows.forEach(function (row) {
+                    var text = row.text + ' | ' + tile.text;
+                    var hit = words.every(function (word) { return text.indexOf(word) !== -1; });
+                    row.el.hidden = !hit;
+                    if (hit) { any = true; shown++; }
+                });
+                each(tile.parts, function (part) { part.hidden = part.querySelector('[data-rpos-rx-row]:not([hidden])') === null; });
+                tile.el.hidden = !any;
+            });
+            if (grid) { grid.classList.toggle('is-finding', words.length > 0); }
+            if (nothing) { nothing.hidden = shown > 0; }
+            if (nothingTitle && shown === 0) { nothingTitle.textContent = (nothingTitle.getAttribute('data-line') || '%s').replace('%s', query); }
+            if (said) {
+                said.textContent = words.length === 0 ? '' : (shown === 1 ? said.getAttribute('data-one') : (said.getAttribute('data-many') || '').replace('%n', String(shown)));
+            }
+        };
+        var reset = function () {
+            find.value = '';
+            if (clear) { clear.hidden = true; }
+            filter();
+        };
+        find.addEventListener('input', function () {
+            if (clear) { clear.hidden = find.value === ''; }
+            clearTimeout(timer);
+            timer = setTimeout(filter, SEARCH_DEBOUNCE_MS);
+        });
+        find.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && find.value !== '') {
+                event.preventDefault();
+                reset();
+            } else if (event.key === 'Enter') {
+                event.preventDefault();
+                filter();
+            }
+        });
+        each(root.querySelectorAll('[data-rpos-rx-clear]'), function (button) {
+            button.addEventListener('click', function () {
+                reset();
+                find.focus();
+            });
+        });
+        // back to the page with the words still in the box (the browser keeps them): the same rows as before
+        if (find.value !== '') {
+            if (clear) { clear.hidden = false; }
+            filter();
+        }
+    };
+
     var init = function () {
         fit();
         heatStart();
+        finder();
     };
     window.addEventListener('resize', fit);
     if (PHONE.addEventListener) { PHONE.addEventListener('change', fit); }

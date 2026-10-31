@@ -772,10 +772,71 @@ final class Report_page
         $paper_only = in_array('dates', Report_filters::visible($this->kind), true) ? ' radiance-print-only' : '';
 
         // the way back to the Reports page above every report's title, as the BIR forms have it (owner, 2026-10-25:
-        // "pls add back to report to all reports."; #88); not on paper
+        // "pls add back to report to all reports."; #88); not on paper. Beside the title, the report's other views (#187)
         return '<p class="rpos-report-back print_hide phone:tw-px-[15px]"><a href="' . rpos_e(rpos_url('reports')) . '"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> ' . rpos_t('module_reports') . '</a></p>'
-            . '<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+            . '<div class="rpos-report-titlebar"><div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">' . rpos_e($this->title($values)) . '</div>'
+            . $this->views_html($values) . '</div>'
             . '<div id="page_subtitle" class="phone:tw-px-[15px] phone:tw-leading-tight' . $paper_only . '">' . rpos_e($this->subtitle($values)) . '</div>';
+    }
+
+    /**
+     * The Graph / Table / Detail toggle (#187): this report's other views this person opens (Report_catalog::views), each
+     * opening with the same dates, branch and inputs where it has them (else its own defaults: the first customer of a
+     * Detail, as a bare link opens it); this one marked as the one shown. Nothing when the report has one view.
+     */
+    public function views_html(array $values): string
+    {
+        $views = Report_catalog::views($this->report, $this->grants(), $this->own === null);
+        if (count($views) < 2 || !in_array($this->report, $views, true)) {
+            return '';
+        }
+        $icons = ['graph' => 'chart-column', 'table' => 'th', 'detail' => 'list'];
+        $html = '<nav class="rpos-rx-views print_hide" aria-label="' . rpos_t('rpos_reports_views') . '">';
+        foreach ($views as $view => $report) {
+            $face = rpos_icon($icons[$view]) . '<span>' . rpos_t('rpos_reports_view_' . $view) . '</span>';
+            $html .= $report === $this->report
+                ? '<span class="rpos-rx-view is-on" aria-current="page">' . $face . '</span>'
+                : '<a class="rpos-rx-view" href="' . rpos_e(rpos_url($this->view_path($report, $values))) . '">' . $face . '</a>';
+        }
+
+        return $html . '</nav>';
+    }
+
+    /**
+     * Another view's address with this one's inputs (#187): the dates, the branch, the kind of sale and the rest that both
+     * show (Report_filters::visible); what only the other shows takes its own default (its first customer, employee,
+     * supplier or discount, today's dates where this one has none)
+     */
+    public function view_path(string $report, array $values): string
+    {
+        $def = Report_catalog::get($report);
+        if ($def === null) {
+            return 'reports/' . $report;
+        }
+        $kind = (string) $def['kind'];
+        $fields = static function (string $kind): array {
+            $out = [];
+            foreach (Report_filters::visible($kind) as $field) {
+                array_push($out, ...($field === 'dates' ? ['start', 'end'] : [$field]));
+            }
+
+            return $out;
+        };
+        $next = (new self($report, $this->db, $this->person_id, $this->engine, $this->own))->defaults();
+        foreach (array_intersect($fields($this->kind), $fields($kind)) as $field) {
+            if (isset($values[$field])) {
+                $next[$field] = (string) $values[$field];
+            }
+        }
+
+        return Report_filters::path($report, $kind, $next);
+    }
+
+    /** @return list<string> the person's permission ids (Report_catalog::may_open) */
+    private function grants(): array
+    {
+        return array_map(static fn (array $r): string => (string) $r['permission_id'],
+            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
     }
 
     /** The page's stylesheets and scripts around its content (the dialogs' own scripts where the report edits) */

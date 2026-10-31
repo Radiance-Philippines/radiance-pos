@@ -238,8 +238,8 @@ final class ReportsPageTest extends TestCase
     {
         $html = $this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('<div id="page_title" class="phone:tw-px-[15px] phone:tw-leading-tight">Transactions by day</div>', $html);
-        // #88: the way back to the Reports page, right above the title, not on paper
-        $this->assertMatchesRegularExpression('#<p class="rpos-report-back print_hide[^"]*"><a href="[^"]*/reports"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> Reports</a></p><div id="page_title"#', $html);
+        // #88: the way back to the Reports page, right above the title (on its line, #187: the report's other views), not on paper
+        $this->assertMatchesRegularExpression('#<p class="rpos-report-back print_hide[^"]*"><a href="[^"]*/reports"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span> Reports</a></p><div class="rpos-report-titlebar"><div id="page_title"#', $html);
         $this->assertStringContainsString('>03/01/2025 - 03/02/2025</div>', $html);
         // the inputs: the date range, the sale types, the person's two locations, All first then reversed
         $this->assertStringContainsString('<label for="daterangepicker">Days</label>', $html);
@@ -253,6 +253,37 @@ final class ReportsPageTest extends TestCase
         $this->assertStringNotContainsString('Profit After Tax', $html, 'After tax is the line under Profit, not a total of its own');
         $this->assertStringContainsString('rpos-reports.js', $html);
         $this->assertStringNotContainsString('chartist', $html);
+    }
+
+    public function testTheGraphTableDetailToggle(): void
+    {
+        // #187: beside the title, the report's other views, with the same dates, branch and kind of sale; this one marked
+        $html = $this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'sales', '2', '0']);
+        preg_match('#<nav class="rpos-rx-views print_hide" aria-label="See this report as">(.*?)</nav>#', $html, $m);
+        $this->assertNotEmpty($m, 'the toggle');
+        preg_match_all('#<span>([^<]+)</span>#', $m[1], $words);
+        $this->assertSame(['Graph', 'Table', 'Detail'], $words[1]);
+        $this->assertStringContainsString('<a class="rpos-rx-view" href="' . rpos_url('reports/graphical_summary_sales/2025-03-01/2025-03-02/sales/2/0') . '">', $m[1]);
+        $this->assertStringContainsString('<span class="rpos-rx-view is-on" aria-current="page"><span class="glyphicon glyphicon-th rpos-icon" aria-hidden="true"></span><span>Table</span></span>', $m[1]);
+        $this->assertStringContainsString('href="' . rpos_url('reports/detailed_sales/2025-03-01/2025-03-02/sales/2/0') . '"', $m[1]);
+        $this->assertLessThan(strpos($html, 'id="page_subtitle"'), strpos($html, 'rpos-rx-views'), 'on the title\'s line');
+        // the chart's toggle back to the table; a failed report keeps it (the way to another view)
+        $chart = $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
+        $this->assertStringContainsString('<a class="rpos-rx-view" href="' . rpos_url('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0') . '">', $chart);
+        $this->assertStringContainsString('<span class="rpos-rx-view is-on" aria-current="page"><span class="glyphicon glyphicon-chart-column', $chart);
+        $this->assertStringContainsString('rpos-rx-views', $this->page('detailed_sales')->html(['2025-02-30', '2025-03-02', 'complete', 'all', '0']));
+        http_response_code(200);
+        // one view, or only one this person opens: no toggle (Carla: Items' graph and table, no Transactions)
+        $this->assertStringNotContainsString('rpos-rx-views', $this->page('inventory_low')->html([]));
+        $this->assertStringContainsString('reports/summary_items/2025-03-01/2025-03-02/complete/all/0', $this->page('graphical_summary_items', 3)->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']));
+        $this->assertStringNotContainsString('rpos-rx-views', $this->page('specific_employee', 3, [], 3)->html(['2025-03-01', '2025-03-02', '3', 'complete', '0']), '#96: My sales alone');
+        // what only the other view has takes its own default: a Detail's first customer, a graph's kind of sale
+        $values = ['start' => '2025-03-01', 'end' => '2025-03-02', 'type' => 'sales', 'location' => '1', 'discount_type' => '0', 'entity' => '0', 'payment_type' => 'all', 'item_count' => 'all'];
+        $this->assertSame('reports/specific_customer/2025-03-01/2025-03-02/2/sales/all', $this->page('summary_customers')->view_path('specific_customer', $values));
+        $this->assertSame('reports/summary_customers/2025-03-01/2025-03-02/sales/all/0', $this->page('specific_customer')->view_path('summary_customers', ['entity' => '2'] + $values),
+            'the customer list has no branch: All');
+        $this->assertSame('reports/graphical_summary_payments/2025-03-01/2025-03-02/complete/all/0', $this->page('summary_payments')->view_path('graphical_summary_payments', ['type' => '0'] + $values),
+            'Payments\' table shows the dates only');
     }
 
     public function testDetailedSalesWithLinesAndEditLinks(): void
