@@ -148,7 +148,7 @@ final class ReportsListingHttpTest extends TestCase
         }
         // a row with one view is the link itself; with more, a chip per view, words beside the icons
         $this->assertMatchesRegularExpression('#<li class="rpos-rx-row is-link"[^>]*><a class="rpos-rx-link" href="[^"]*/reports/inventory_low"><span class="rpos-rx-name"><span class="rpos-rx-label">Low stock</span>#', $page);
-        $this->assertMatchesRegularExpression('#<a class="rpos-rx-chip rpos-rx-chip-graph rpos-rx-at-1" href="[^"]*/reports/graphical_summary_sales"><span class="tw-sr-only">Transactions: </span><span class="glyphicon glyphicon-chart-column rpos-icon" aria-hidden="true"></span><span class="rpos-rx-chip-word">Graph</span></a>#', $page);
+        $this->assertMatchesRegularExpression('#<a class="rpos-rx-chip rpos-rx-chip-graph rpos-rx-at-1" href="[^"]*/reports/graphical_summary_sales"><span class="tw-sr-only">Sales: </span><span class="glyphicon glyphicon-chart-column rpos-icon" aria-hidden="true"></span><span class="rpos-rx-chip-word">Graph</span></a>#', $page);
         $this->assertStringContainsString('<span class="rpos-rx-label">Busy hours</span>', $page);
         $this->assertStringContainsString('<span class="rpos-rx-label">Branches</span>', $page);
         $this->assertMatchesRegularExpression('#data-find="Busy hours \| Operations heatmap[^"]*"#', $page, 'found by its old name');

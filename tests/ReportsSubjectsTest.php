@@ -134,7 +134,7 @@ final class ReportsSubjectsTest extends TestCase
             $this->assertFalse($tile['records']);
         }
         // the row's name: the grant's own line (what the old page showed), the hint saying what it answers
-        $this->assertSame(['row' => 'transactions', 'label' => 'reports_sales', 'hint' => 'rpos_reports_hint_transactions', 'aliases' => [], 'text' => 'Transactions',
+        $this->assertSame(['row' => 'transactions', 'label' => 'reports_sales', 'hint' => 'rpos_reports_hint_transactions', 'aliases' => [], 'text' => 'Sales',
             'views' => ['graph' => 'graphical_summary_sales', 'table' => 'summary_sales', 'detail' => 'detailed_sales']], $subjects[0]['rows'][0]);
         $this->assertSame(['reports_operations'], $subjects[0]['rows'][3]['aliases'], 'found by its old name too');
     }

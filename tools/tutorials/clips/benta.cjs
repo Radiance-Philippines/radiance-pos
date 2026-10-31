@@ -1,4 +1,4 @@
-// Paano magbenta: an item, its quantity, the cash, Complete, the receipt (Taglish, or English: t.l, #142)
+// Paano magbenta: an item, its quantity, the cash, Finish sale, the receipt (Taglish, or English: t.l, #142)
 module.exports = {
     async run(t) {
         const l = t.l;
