@@ -5,6 +5,7 @@
  * modules, as OSPOS's Secure_Controller does with menu_group 'office'; Home switches it back.
  */
 require_once dirname(__DIR__) . '/training/Training.php';
+require_once dirname(__DIR__) . '/phones/Phones.php';
 
 class Office extends Trongate
 {
@@ -25,6 +26,7 @@ class Office extends Trongate
         $_SESSION['rpos_menu_group'] = 'office';
         \Radiance\Lang::load('rpos_activity');
         \Radiance\Lang::load('rpos_training');
+        \Radiance\Lang::load('rpos_phones');
         $this->templates->radiance([
             'title' => \Radiance\Lang::line('module_office'),
             'view_module' => 'office',
@@ -34,6 +36,8 @@ class Office extends Trongate
             'activity_log' => \Radiance\Grants::has_module($db, $person_id, 'config') || \Radiance\Support::is($db, $person_id),
             // the free training (#104): the same people
             'training' => Training::may($db, $person_id),
+            // the shop's phones (#172): who has the Employees grant
+            'phones' => Phones::may($db, $person_id),
         ]);
     }
 }

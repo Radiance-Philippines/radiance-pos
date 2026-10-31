@@ -95,6 +95,10 @@ final class Activity_list
         'papers.removed' => 'rpos_activity_action_papers_removed',
         // where a person's Refer & earn ₱500 goes (#171, modules/refer)
         'person.referral_gcash' => 'rpos_activity_action_person_referral_gcash',
+        // the shop's phones (#172, modules/phones, modules/api)
+        'phone.link_shown' => 'rpos_activity_action_phone_link_shown',
+        'phone.linked' => 'rpos_activity_action_phone_linked',
+        'phone.unlinked' => 'rpos_activity_action_phone_unlinked',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
         'activity.printed' => 'rpos_activity_action_activity_printed',

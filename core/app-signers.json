@@ -1,0 +1,4 @@
+{
+  "note": "The signing certificates of Radiance POS V3 for Android (#172), as SHA-256 of the certificate (lower-case hex): a phone proves with its key attestation that the app on it is ours (core/KeyAttestation, core/Phones). The release key's is filled in when the key is made on ribs02; a \"debug\": true one is accepted off the live shops only (the demo, the test shop).",
+  "signers": []
+}

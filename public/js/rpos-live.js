@@ -22,7 +22,7 @@
     try { cfg = JSON.parse(meta.getAttribute('content') || ''); } catch (e) { return; }
     if (!cfg || !cfg.url || !cfg.key) { return; }
 
-    var TYPES = ['notice', 'chat', 'chat_read'];
+    var TYPES = ['notice', 'chat', 'chat_read', 'scan'];
     var HIDDEN_GRACE_MS = 60000;
     var name = 'rpos-live:' + cfg.key;
     var last = parseInt(cfg.after, 10) || 0;

@@ -344,3 +344,7 @@ input#amount_tendered:disabled { display: none; }
 #ospos .rpos-void-slip-lines dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
 #ospos .rpos-void-slip-final { margin: 8px 0; text-align: center; font-size: 11px; }
 #ospos .rpos-void-slip-phrase { margin: 8px 0 0; text-align: center; }
+
+/* a scan that came from the person's phone (#172, public/js/rpos-scan.js): the item box glows a moment, soft and round */
+#ospos #rpos-register #item.is-phone-scan { box-shadow: 0 0 0 4px rgba(99, 102, 241, .35); transition: box-shadow .2s ease; }
+@media (prefers-reduced-motion: reduce) { #ospos #rpos-register #item.is-phone-scan { transition: none; } }

@@ -2,8 +2,8 @@
 /*
  * Refer & earn (#171, modules/refer): Sinag and what it is, then the person's link (Copy, Share, its QR to show a
  * phone), the Referrer badge with the next level, where the ₱500 goes (GCash name and number), their referrals as
- * Radiance has them with the pesos earned and sent, and how it works. rpos-refer.css; rpos-refer.js copies, shares
- * and draws the QR (public/js/lib/qrcode.js).
+ * Radiance has them with the pesos earned and sent, and how it works. rpos-refer.css; rpos-refer.js copies and shares,
+ * rpos-qr.js draws the QR.
  * $person (core/Referrals, or null while support views someone without a link), $link, $referrals, $counted, $level,
  * $next (Referrals::next_level), $totals (earned, sent, waiting), $demo, $viewing, $post / $errors (the GCash form
  * sent back), $done (saved | null)
@@ -23,6 +23,7 @@ $rpos_date = static function (?string $at): string {
 ?>
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-refer.css')); ?>">
 <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-refer.js'); ?>" defer></script>
 <div class="rpos-refer" data-rpos-refer>
     <header class="rpos-refer-head">
@@ -61,7 +62,7 @@ $rpos_date = static function (?string $at): string {
                 <a class="tw-btn tw-btn-default" href="https://www.facebook.com/sharer/sharer.php?u=<?php echo rawurlencode($link); ?>" target="_blank" rel="noopener"><span class="glyphicon glyphicon-new-window" aria-hidden="true"></span> <?php echo rpos_t('rpos_refer_facebook'); ?></a>
             </div>
             <figure class="rpos-refer-qr">
-                <div class="rpos-refer-qr-box" data-rpos-refer-qr="<?php echo rpos_e($link); ?>" role="img" aria-label="<?php echo rpos_t('rpos_refer_qr_label'); ?>"></div>
+                <div class="rpos-refer-qr-box" data-rpos-qr="<?php echo rpos_e($link); ?>" role="img" aria-label="<?php echo rpos_t('rpos_refer_qr_label'); ?>"></div>
                 <figcaption><?php echo rpos_t('rpos_refer_qr_help'); ?></figcaption>
             </figure>
             <?php endif; ?>

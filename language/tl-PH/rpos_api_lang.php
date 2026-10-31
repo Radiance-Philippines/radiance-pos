@@ -1,0 +1,28 @@
+<?php
+
+// Radiance POS V3 para sa Android (#172, modules/api): ang mga sagot ng API. Parehong keys, parehong ayos ng
+// en-US/rpos_api_lang.php.
+$lang["rpos_api_link_title"] = "Radiance POS V3 para sa Android";
+$lang["rpos_api_link_page"] = "Ang code na ito ay nagli-link ng phone sa isang tao ng shop. Buksan ito sa Radiance POS app: sa app, i-tap ang I-link ang phone na ito at i-scan ang code sa PC.";
+$lang["rpos_api_count_comment"] = "Binilang sa phone (%1)";
+$lang["rpos_api_error_code"] = "Hindi link ng shop na ito ang code. Ipakita ulit sa may-ari ang bago.";
+$lang["rpos_api_error_code_used"] = "Nagamit na ang code. Ipakita ulit sa may-ari ang bago.";
+$lang["rpos_api_error_code_expired"] = "Lampas 10 minuto na ang code. Ipakita ulit sa may-ari ang bago.";
+$lang["rpos_api_error_chain"] = "Hindi mabasa ang key ng phone. Subukang i-link ulit.";
+$lang["rpos_api_error_public_key"] = "Hindi mabasa ang key ng phone. Subukang i-link ulit.";
+$lang["rpos_api_error_body"] = "Hindi mabasa ang hiling. I-update ang app at subukan ulit.";
+$lang["rpos_api_error_unsigned"] = "Hindi naka-link ang phone na ito. I-link ulit gamit ang code ng may-ari.";
+$lang["rpos_api_error_clock"] = "Mali ang oras ng phone. Gawing automatic ang petsa at oras, saka subukan ulit.";
+$lang["rpos_api_error_unlinked"] = "Na-unlink ng may-ari ang phone na ito. I-link ulit gamit ang code ng may-ari.";
+$lang["rpos_api_error_signature"] = "Hindi mapatunayan ng phone na ito ang naka-link. I-link ulit gamit ang code ng may-ari.";
+$lang["rpos_api_error_replay"] = "Dalawang beses itong naipadala. Isang beses lang itong ginawa.";
+$lang["rpos_api_error_shop_maintenance"] = "Nasa maintenance ang shop. Subukan ulit pagkalipas ng ilang minuto.";
+$lang["rpos_api_error_shop_ban"] = "Sarado ang shop. Magtanong sa may-ari.";
+$lang["rpos_api_error_grant"] = "Wala ito sa mga permission mo. Magtanong sa may-ari.";
+$lang["rpos_api_error_location"] = "Hindi mo mababago ang stock ng branch na iyon. Magtanong sa may-ari.";
+$lang["rpos_api_error_lines"] = "Walang nabilang na ise-save.";
+$lang["rpos_api_error_linked"] = "Sa Radiance Store nakatala ang stock ng shop na ito. Doon ito bilangin.";
+$lang["rpos_api_error_no_item"] = "Walang item na may barcode na iyan.";
+$lang["rpos_api_error_not_sent"] = "Hindi maipadala sa PC mo. Subukan ulit.";
+$lang["rpos_api_error_unknown"] = "May hiniling ang app na wala sa shop na ito. I-update ang POS v3 o ang app.";
+$lang["rpos_api_error_other"] = "May nagkamali. Subukan ulit.";

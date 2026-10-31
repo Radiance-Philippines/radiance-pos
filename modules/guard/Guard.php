@@ -42,6 +42,13 @@ class Guard extends Trongate
     private const BRIDGE = 'radiance_sync';
 
     /**
+     * Radiance POS V3 for Android (#172, modules/api): no session, no CSRF, no sign-in here; every request but linking is
+     * signed by the phone's own key and checked there first (core/Phones), and the shop's mode and linked mode are
+     * applied there as here
+     */
+    private const API = 'api';
+
+    /**
      * RadOSPOS radiance_locked_actions(): module => '*' (every action) or its refused actions. remove_logo (the
      * item picture) is part of items/save in radiance-pos; kept so the list reads as RadOSPOS's. The orders to
      * suppliers (modules/orders, #77) are part of receiving, so Radiance Store has them too while linked.
@@ -75,6 +82,9 @@ class Guard extends Trongate
         }
         $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
         if ($module === self::BRIDGE && !$post) {
+            return;
+        }
+        if ($module === self::API) {
             return;
         }
 

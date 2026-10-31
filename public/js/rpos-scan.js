@@ -68,6 +68,46 @@
         }
     });
 
+    // a scan from the person's own phone (#172, modules/api scan): a live "scan" event for them, taken by the screen it
+    // is for (the register: to "register"; receiving: to "receiving") into the same queue as a scanner's Enter. Only a
+    // visible tab takes it, and only one (a Web Lock named for the event, held a while: two open registers never both
+    // add it), and only while it is fresh: one sent more than a minute ago (a tab catching up after it was hidden) is
+    // dropped. The age is the server's: the page says the server's time when it was drawn (data-rpos-now).
+    var offset = null;
+    var skew = function () {
+        if (offset === null) {
+            var reg = document.getElementById('rpos-register');
+            var now = reg ? parseInt(reg.getAttribute('data-rpos-now'), 10) : NaN;
+            offset = isNaN(now) ? 0 : now - Date.now() / 1000;
+        }
+
+        return offset;
+    };
+    var glow = function () {
+        var box = document.querySelector('#rpos-register #item');
+        if (!box) { return; }
+        box.classList.add('is-phone-scan');
+        setTimeout(function () { box.classList.remove('is-phone-scan'); }, 700);
+    };
+    document.addEventListener('rpos:live:scan', function (e) {
+        var ev = e.detail || {};
+        var data = ev.data || {};
+        var reg = document.getElementById('rpos-register');
+        if (!reg || !form() || typeof data.code !== 'string' || data.code === '' || document.visibilityState !== 'visible') { return; }
+        if (data.to !== (reg.hasAttribute('data-receivings-url') ? 'receiving' : 'register')) { return; }
+        if (typeof data.at === 'number' && Date.now() / 1000 + skew() - data.at > 60) { return; }
+        var take = function () { queue.push(data.code); pump(); glow(); };
+        if (navigator.locks && navigator.locks.request) {
+            navigator.locks.request('rpos-phone-scan-' + ev.id, { ifAvailable: true }, function (lock) {
+                if (!lock) { return undefined; }
+                take();
+                return new Promise(function (done) { setTimeout(done, 15000); });
+            });
+        } else {
+            take();
+        }
+    });
+
     // what is typed while the cart redraws stays in the box, with its cursor
     var kept = null;
     document.addEventListener('htmx:beforeSwap', function (event) {

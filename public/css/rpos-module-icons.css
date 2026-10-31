@@ -75,6 +75,7 @@
 #ospos .rpos-module-tile-investigation { --mt-a: #fb7185; --mt-b: #be123c; --mt-glow: #be123c59; }        /* rose: Radiance support's Investigation (#131) */
 #ospos .rpos-module-tile-training { --mt-a: #fbbf24; --mt-b: #ea580c; --mt-glow: #ea580c59; }             /* sunrise: amber to orange, Radiance's (#104) */
 #ospos .rpos-module-tile-refer { --mt-a: #34d399; --mt-b: #0d9488; --mt-glow: #0d948859; }                /* emerald to teal: what a referral earns (#171) */
+#ospos .rpos-module-tile-phones { --mt-a: #38bdf8; --mt-b: #4f46e5; --mt-glow: #4f46e559; }               /* sky to indigo: the shop's phones (#172) */
 #ospos .rpos-module-tile-messages { --mt-a: #94a3b8; --mt-b: #475569; --mt-glow: #47556959; }             /* slate (retired) */
 #ospos .rpos-module-tile-migrate { --mt-a: #94a3b8; --mt-b: #475569; --mt-glow: #47556959; }              /* slate */
 #ospos .rpos-module-tile-other { --mt-a: #a8a29e; --mt-b: #57534e; --mt-glow: #57534e59; }                /* stone */
@@ -101,6 +102,7 @@
 #ospos[data-mode=dark] .rpos-module-tile-investigation { --mt-a: #fda4af; --mt-b: #fecdd3; }
 #ospos[data-mode=dark] .rpos-module-tile-training { --mt-a: #fbbf24; --mt-b: #fdba74; }
 #ospos[data-mode=dark] .rpos-module-tile-refer { --mt-a: #34d399; --mt-b: #5eead4; }
+#ospos[data-mode=dark] .rpos-module-tile-phones { --mt-a: #38bdf8; --mt-b: #a5b4fc; }
 #ospos[data-mode=dark] .rpos-module-tile-messages { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }
 #ospos[data-mode=dark] .rpos-module-tile-migrate { --mt-a: #cbd5e1; --mt-b: #e2e8f0; }
 #ospos[data-mode=dark] .rpos-module-tile-other { --mt-a: #d6d3d1; --mt-b: #e7e5e4; }

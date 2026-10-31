@@ -150,8 +150,9 @@ final class ReferHttpTest extends TestCase
         preg_match('#data-rpos-refer-code>([A-Z0-9]{7})<#', $page, $m);
         $code = $m[1] ?? '';
         $this->assertMatchesRegularExpression(\Radiance\Referrals::CODE, $code);
-        $this->assertStringContainsString('data-rpos-refer-qr="https://radianceph.com/refer/?c=' . $code . '"', $page);
+        $this->assertStringContainsString('data-rpos-qr="https://radianceph.com/refer/?c=' . $code . '"', $page);
         $this->assertStringContainsString('js/lib/qrcode.js', $page);
+        $this->assertStringContainsString('js/rpos-qr.js', $page);
         $this->assertStringContainsString('data-rpos-refer-none', $page, 'no referrals yet');
         $this->assertStringContainsString('Your first shop that pays its first month gives you the Bronze badge.', $page);
         $file = self::people_dir() . '/' . self::$cashier . '.json';

@@ -77,6 +77,7 @@ const RPOS_DEMO_EMPTY_BY_DESIGN = [
     'rpos_bir_dirty' => "a queue: the BIR days to count again; emptied when a BIR page is read (today's marks stay until tomorrow)",
     'sessions' => 'OSPOS kept sign-ins here; radiance-pos keeps them in files',
     'radiance_nonces' => 'Radiance Store bridge (radiance_sync) one-time numbers: written only when Radiance Store pulls the shop',
+    'rpos_phone_sigs' => "a queue: a linked phone's signatures from the last 5 minutes, so none is accepted twice (#172)",
 ];
 /** Tables whose time the app takes from the clock: the rows an event writes get the moment being lived */
 const RPOS_DEMO_CLOCKED = ['rpos_events', 'inventory', 'notices', 'notice_persons', 'rpos_notice_seen', 'rpos_vat_exempt_items',
@@ -889,6 +890,10 @@ function rpos_demo_story(): array
         [20, '16:20:00', 'temporary_item', ['branch' => 1, 'cashier' => 'benjie', 'name' => 'Ice Bag (no barcode yet)', 'price' => '95.00']],
         [57, '19:40:00', 'temporary_item', ['branch' => 2, 'cashier' => 'dennis', 'name' => 'Assorted Reading Glasses', 'price' => '150.00']],
         [70, '14:00:00', 'giftcards', ['cards' => [[26, 50000], [28, 50000], [33, 100000], [null, 100000]]]],
+        // phones linked by the owner (#172, modules/phones): the manager's, the inventory man's, a cashier's
+        [64, '09:00:00', 'phone', ['who' => 'rose', 'model' => 'Samsung Galaxy A35', 'android' => '15']],
+        [64, '09:10:00', 'phone', ['who' => 'mark', 'model' => 'Xiaomi Redmi Note 13', 'android' => '14']],
+        [66, '08:20:00', 'phone', ['who' => 'ana', 'model' => 'realme C67', 'android' => '14']],
     ];
     // the certification: who watched what when, who took the exam (score) when
     foreach ([
@@ -1085,8 +1090,36 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
             return rpos_demo_watch($db, $at, $d);
         case 'exam':
             return rpos_demo_exam($db, $at, $d);
+        case 'phone':
+            return rpos_demo_phone($db, $at, $d);
     }
     throw new RuntimeException("unknown event $kind");
+}
+
+/**
+ * A person's phone linked (#172), the way the owner and the app link one (modules/phones, modules/api): the owner's
+ * one-time code, then the phone's own key with it (made here; nothing on the demo is ever signed with it). Not proven
+ * (no attestation), as a phone without the app's release key would be.
+ */
+function rpos_demo_phone(object $db, string $at, array $d): int
+{
+    $who = rpos_demo_person($db, $d['who']);
+    if (\Radiance\Phones::of($db, $who) !== null) {
+        return 0;
+    }
+    $owner = rpos_demo_person($db, 'owner');
+    $now = new DateTimeImmutable($at);
+    $code = \Radiance\Phones::make_link($db, $who, $owner, $now);
+    \Radiance\Activity::log($db, 'phone.link_shown', 'employees', (string) $who, $d['who'], null, null, $owner);
+    $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+    $public = (string) preg_replace('/-----[^-]+-----|\s/', '', (string) openssl_pkey_get_details($key)['key']);
+    $r = \Radiance\Phones::link($db, ['code' => $code, 'public_key' => $public, 'model' => $d['model'], 'android' => $d['android'], 'app_version' => '0.1.0'], [], $now->modify('+1 minute'));
+    if (!$r['ok']) {
+        throw new RuntimeException('demo phone not linked: ' . ($r['error'] ?? ''));
+    }
+    \Radiance\Activity::log($db, 'phone.linked', 'rpos_phones', (string) $r['phone_id'], $d['who'] . ' · ' . $d['model'] . ' · not proven: ' . $r['reason'], null, null, $who);
+
+    return 1;
 }
 
 /** How far a shift's drawer is off when counted: mostly right, a few pesos now and then, Dennis's two short days */
