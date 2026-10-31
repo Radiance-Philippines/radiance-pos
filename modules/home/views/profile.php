@@ -1,9 +1,9 @@
 <?php
 /*
- * The Profile dialog (RadOSPOS views/home/form_change_password.php): the person's own language, one tap (English /
+ * The Profile dialog: the person's own language, one tap (English /
  * Taglish; a tap reloads the page in that language), their Sales register view (List / Tiles / the shop's default,
  * #188, views/profile_register.php), then their password: the username (read only), the current
- * password, the new one twice. The rows are drawn the way radiance-float.js leaves them there (the label inside its
+ * password, the new one twice. The rows are drawn floated already (the label inside its
  * field, after the icon), because this dialog opens on every page, also where the page has no rpos-float.js.
  * Posted with HTMX into the dialog; a problem comes back as this form again with its message, a success closes the
  * dialog with a toast. Passwords are never sent back to the page.

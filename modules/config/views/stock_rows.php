@@ -1,6 +1,6 @@
 <?php
 /*
- * The stock location rows (RadOSPOS partial/stock_locations.php); redrawn after a save ($oob). With no location at all
+ * The stock location rows; redrawn after a save ($oob). With no location at all
  * an empty new row is shown, so + is always there.
  * A saved location is not removed with − any more but archived (#123; owner, 2026-10-26: "branch archive only not
  * deleted. contact radiance support to return."): its Archive button opens the confirm (stock_archived.php), for the

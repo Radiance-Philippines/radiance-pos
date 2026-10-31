@@ -1,6 +1,6 @@
 <?php
 /**
- * The Profile dialog's rules (RadOSPOS Home::language and Home::save at release 8281262), as plain PHP so they are
+ * The Profile dialog's rules (the language and the password), as plain PHP so they are
  * unit-tested (tests/HomeProfileTest.php):
  *
  * The quick language switch: only a language of get_languages() whose folder exists; the shop's own language is
@@ -8,13 +8,13 @@
  * "default language for employees is system"); English is shown as "English", Tagalog as "Taglish".
  *
  * Changing the password: only the signed-in person's own account (the handler never takes a person from the
- * request), checked in RadOSPOS's order: the current password must be the account's (bcrypt, hash_version 2, as
- * Employee::check_password); the new one 8 to 72 bytes (strlen, as RadOSPOS; bcrypt reads only 72); the repeat, when
+ * request), checked in this order: the current password must be the account's (bcrypt, hash_version 2); the new
+ * one 8 to 72 bytes (strlen; bcrypt reads only 72); the repeat, when
  * it is sent, the same; the new one different from the current one. Stored with password_hash (hash_version 2).
  */
 final class Home_profile
 {
-    /** get_languages() (locale_helper.php): the value saved is "<code>:<CodeIgniter folder>"; the one list (core/Lang, #90) */
+    /** The languages: the value saved is "<code>:<language folder>"; the one list (core/Lang, #90) */
     public const LANGUAGES = \Radiance\Lang::SUPPORTED;
 
     public const PASSWORD_MIN_BYTES = 8;

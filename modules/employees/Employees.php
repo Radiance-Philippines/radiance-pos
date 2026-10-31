@@ -4,7 +4,7 @@ require_once __DIR__ . '/lib/Employee_rules.php';
 require_once __DIR__ . '/lib/Employee_store.php';
 
 /**
- * Employees (RadOSPOS controllers/Employees.php, models/Employee.php, views/employees/form.php): the list, the
+ * Employees: the list, the
  * employee form (Information / Login / Permissions), deleting. Everything needs the "employees" grant; every write
  * is a POST (CSRF checked by modules/guard) in one transaction. The super user's rules (C-031, C-032, C-103), super
  * being Radiance support (core/Support, #124): only super opens or saves super; super and the person signed in cannot
@@ -148,7 +148,7 @@ class Employees extends Persons
             ],
             // Employee::search: names, email, phone, username, "first last"
             'search' => ['people.first_name', 'people.last_name', 'people.email', 'people.phone_number', 'employees.username', "people.first_name || ' ' || people.last_name"],
-            // OSPOS sends no sort at first, and MySQL returns the rows in key order
+            // no sort asked at first: the rows in key order
             'default_sort' => ['people.person_id', 'asc'],
             'tiebreak' => 'people.person_id',
         ]);
@@ -204,7 +204,7 @@ class Employees extends Persons
     /** The permissions editor's rows for this employee, as this editor may change them */
     private function tree(array $target, array $editor): array
     {
-        // the wording of every module and sub-permission (OSPOS loads all its language files)
+        // the wording of every module and sub-permission (all these language files)
         foreach (['module', 'reports', 'sales', 'items', 'receivings', 'item_kits', 'giftcards', 'expenses', 'expenses_categories', 'cashups', 'taxes', 'attributes', 'notices', 'config'] as $file) {
             \Radiance\Lang::load($file);
         }

@@ -2,10 +2,10 @@
 require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
 
 /**
- * The customer form (RadOSPOS views/customers/form.php, Customers::save), as plain PHP so the rules are unit-tested.
+ * The customer form (Customers::save), as plain PHP so the rules are unit-tested.
  * Money is whole centavos (customers.discount is decimal(15,2): core/schema_map.php).
  *
- * As RadOSPOS: registration consent is required; first and last name are required and name-cased; the email and the
+ * Registration consent is required; first and last name are required and name-cased; the email and the
  * account number may not belong to another customer; a blank account number or company is stored as NULL; the
  * discount code (C-028: "(PWD) - Person with Disabilities", "(SC) - Senior Citizen"; #85 adds "(NAAC) - National
  * Athletes and Coaches" and "(SP) - Solo Parent") puts its discount in the read-only discount box (20.00, Solo Parent
@@ -15,11 +15,11 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  *
  * Fixed on purpose (security / data integrity):
  * - the server checks what the browser checked (required fields, duplicates) and refuses a discount the form cannot
- *   produce (only the stored one, or the one the discount code gives): OSPOS saved any posted discount;
- * - the creation date and the employee who added the customer are kept from the stored row (OSPOS re-read both from
- *   the posted form, so a crafted post could change them, and an unparsable date was a fatal error);
+ *   produce (only the stored one, or the one the discount code gives), never any posted discount;
+ * - the creation date and the employee who added the customer are kept from the stored row (never re-read from
+ *   the posted form, where a crafted post could change them and an unparsable date would be a fatal error);
  * - a rewards package or tax code the form did not show (rewards off, destination tax off) keeps its stored value
- *   (OSPOS saved NULL over it); a posted package or tax code must exist;
+ *   (never NULL over it); a posted package or tax code must exist;
  * - a value longer than its column is refused (MySQL cut it).
  */
 final class Customer_rules

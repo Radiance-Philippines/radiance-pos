@@ -2,16 +2,16 @@
 require_once dirname(__DIR__, 2) . '/config/lib/Crypt.php';
 
 /**
- * A shop's MailChimp audience for its customers (RadOSPOS libraries/Mailchimp_lib.php as Customers uses it):
+ * A shop's MailChimp audience for its customers:
  * the member and their e-mail activity for the form's MailChimp tab, add-or-update on save and on CSV import, remove
  * on delete. On only when Settings > Integrations holds an API key and a list (stored encrypted, RposConfig\Crypt).
  * Calls are made after the database work has been saved, never inside a transaction.
  *
  * Fixed on purpose: the key's data centre must look like one ("us21") and the list id like an id, so a crafted key
- * cannot send the request (key included) to another host (OSPOS put whatever followed the "-" into the address);
+ * cannot send the request (key included) to another host (never whatever follows the "-" put into the address);
  * a customer without an email is not sent; the form sends the status and VIP flag only when its MailChimp tab showed
- * them (OSPOS sent status null and VIP false otherwise, clearing VIP); the CSV import sends the last name as the last
- * name (OSPOS passed it as the status, with an empty last name) and keeps an existing member's status.
+ * them (else status null and VIP false would clear VIP); the CSV import sends the last name as the last
+ * name (never as the status) and keeps an existing member's status.
  */
 final class Customer_mailchimp
 {

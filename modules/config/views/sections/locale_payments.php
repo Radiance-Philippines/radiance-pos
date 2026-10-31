@@ -1,7 +1,7 @@
 <?php
 /*
- * "Payments at the register" (#90; Settings > Wika at rehiyon): OSPOS's payment_options_order, the stored keys kept
- * (cashgcash: RadOSPOS's Cash / GCash, register C-001). It decides WHICH payment types the register offers, not only
+ * "Payments at the register" (#90; Settings > Wika at rehiyon): payment_options_order, the stored keys kept
+ * (cashgcash: Cash / GCash, C-001). It decides WHICH payment types the register offers, not only
  * their order (Sales::payment_options): Cash / GCash offers no cards; the others offer Cash, Debit Card and Credit
  * Card, no GCash. Gift Card, Withholding Tax (#84) and Reward Points follow on their own rules.
  */

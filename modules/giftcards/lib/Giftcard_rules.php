@@ -2,16 +2,16 @@
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 
 /**
- * The gift card form (RadOSPOS views/giftcards/form.php + Giftcards::save), checked on the server. Plain PHP, unit-tested.
+ * The gift card form (Giftcards::save), checked on the server. Plain PHP, unit-tested.
  * - Customer: optional; the customer picked from the suggestions (Customers::suggest). The box emptied unlinks the
- *   card (RadOSPOS left the hidden person_id in place, so an emptied box still saved the old customer: fixed).
+ *   card (the hidden person_id is cleared, so an emptied box never saves the old customer).
  * - Gift Card Number, by Settings > Pangkalahatan > giftcard_number:
  *     series: required and a number (jQuery validate's rules there, now checked on the server too);
  *     random: blank on a NEW card makes one (Giftcard::generate_unique_giftcard_name: 6 hex digits, "-", the value
- *     with "." written "DE", in capitals); blank on a saved card is refused (RadOSPOS saved the card without a
- *     number, so it could no longer be used).
+ *     with "." written "DE", in capitals); blank on a saved card is refused (a card without a
+ *     number could no longer be used).
  *   A number another card already has (deleted cards too: the unique key covers them) is refused with a message
- *   (RadOSPOS failed on the key: "Gift Card add or update failed.").
+ *   (never a failure on the key: "Gift Card add or update failed.").
  * - Value: required, an amount in the shop's number format (Gift Card Value must be a number.).
  */
 final class Giftcard_rules
@@ -80,8 +80,8 @@ final class Giftcard_rules
 
     /**
      * Giftcard::generate_unique_giftcard_name($value): "A1B2C3-100DE00" for 100.00; $value is the amount as the form
-     * showed it. Tries again while the number is taken (RadOSPOS's retry dropped its own result and returned the
-     * taken number).
+     * showed it. Tries again while the number is taken, and returns the retry's own result (never the taken
+     * number).
      * @param callable(string): bool $taken
      * @param callable(): string $random 6 hex digits
      */

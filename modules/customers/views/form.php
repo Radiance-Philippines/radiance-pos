@@ -1,6 +1,6 @@
 <?php
 /*
- * The customer form (RadOSPOS views/customers/form.php): the Information tab (consent, the person fields, discount
+ * The customer form: the Information tab (consent, the person fields, discount
  * type, the discount code (SC, PWD, NAAC, Solo Parent) with its read-only discount, company, account #, tax id, the rewards package and
  * points when rewards are on, taxable, the tax code with destination-based tax, the date and the employee who added
  * the customer), the Stats tab when the customer has completed sales, the MailChimp tab when the shop's list knows them.

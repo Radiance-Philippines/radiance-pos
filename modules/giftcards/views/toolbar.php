@@ -1,7 +1,6 @@
 <?php
 /*
- * The gift cards list's toolbar (RadOSPOS views/giftcards/manage.php #toolbar): Delete the ticked cards, after
- * OSPOS's question.
+ * The gift cards list's toolbar (#toolbar): Delete the ticked cards, after a question.
  */
 ?>
 <div id="toolbar">

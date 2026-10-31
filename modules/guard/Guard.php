@@ -3,15 +3,14 @@
  * Runs before every request (config INTERCEPTORS), ahead of Trongate's dispatch:
  * - security headers;
  * - the Radiance Store bridge (modules/radiance_sync) goes straight through: its signature is its only key, checked
- *   before any database work, and it keeps no session (RadOSPOS: a CI_Controller outside Secure_Controller, open even
- *   on a read-only OSPOS). A POST to it still needs the CSRF token first, as CodeIgniter's CSRF check came first there;
+ *   before any database work, and it keeps no session (open even on a read-only shop). A POST to it still needs the CSRF token first;
  * - CSRF: every POST/PUT/PATCH/DELETE must carry this session's token, as the csrf_token field or the
  *   X-CSRF-Token header (HTMX sends it from the <meta name="csrf-token"> in the layout). Trongate only checks
  *   CSRF inside validation->run(), so a handler that forgot it would be open; here nothing is.
- * - linked mode (C-076, RadOSPOS hooks/radiance_link.php): while the shop's .env says RADIANCE_LINKED=true, Radiance
+ * - linked mode (C-076): while the shop's .env says RADIANCE_LINKED=true, Radiance
  *   Store manages the catalogue and the receivings, so every receivings action and the item / item kit writes are
  *   refused (403) before the module runs; selling continues. modules/templates hides Receivings and shows the banner;
- * - sign-in: everything except the sign-in page needs a signed-in OSPOS employee; an HTMX request gets
+ * - sign-in: everything except the sign-in page needs a signed-in employee; an HTMX request gets
  *   HX-Redirect instead of a page;
  * - the shop's settings (AppConfig) and the language (Lang: the signed-in employee's own, else the shop's, C-099) are
  *   loaded once for the request.
@@ -21,7 +20,7 @@
  * - the shop's mode from admin.radianceph.com (core/ShopMode): maintenance and a ban close every page but for Radiance
  *   support; a balance shows its bar (modules/templates) and, past its due date, refuses new sign-ins (core/Auth).
  * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 nobody signs in
- * with a password; Radiance support still gets in with its pass): as in RadOSPOS it closes nothing else, so a signed-in
+ * with a password; Radiance support still gets in with its pass): it closes nothing else, so a signed-in
  * employee keeps working and the bridge stays open.
  * End of life (C-073..C-075): radiance-pos is the staying shops' app, never read-only and without the banner (Q20).
  */
@@ -34,10 +33,10 @@ class Guard extends Trongate
     private const OPEN = ['login', 'sso', 'clock'];
 
     /**
-     * OSPOS modules radiance-pos no longer has: off every menu, their addresses answer 404. The shops' modules,
-     * permissions and grants rows stay as they are (a copy back to OSPOS is unchanged).
-     * - messages (OSPOS's SMS texting): owner, 2026-10-24: "pls delete the mga mensahe ayun na nga yung chat eh",
-     *   "remove the texting module" (it never sent anything: RadOSPOS's Sms_lib has both gateways commented out)
+     * Modules radiance-pos does not have: off every menu, their addresses answer 404. The shops' modules,
+     * permissions and grants rows stay as they are (a copy back to MySQL is unchanged).
+     * - messages (SMS texting): owner, 2026-10-24: "pls delete the mga mensahe ayun na nga yung chat eh",
+     *   "remove the texting module" (it never sent anything: both gateways were switched off)
      */
     public const RETIRED = ['messages'];
 
@@ -52,8 +51,8 @@ class Guard extends Trongate
     private const API = 'api';
 
     /**
-     * RadOSPOS radiance_locked_actions(): module => '*' (every action) or its refused actions. remove_logo (the
-     * item picture) is part of items/save in radiance-pos; kept so the list reads as RadOSPOS's. The orders to
+     * Linked mode's locked actions: module => '*' (every action) or its refused actions. remove_logo (the
+     * item picture) is part of items/save in radiance-pos; kept in the list all the same. The orders to
      * suppliers (modules/orders, #77) are part of receiving, so Radiance Store has them too while linked.
      */
     public const LINKED_LOCKS = [
@@ -104,7 +103,7 @@ class Guard extends Trongate
                 exit;
             }
         }
-        // a POST reaches the bridge only with this session's token, as CodeIgniter's CSRF check let it through in RadOSPOS
+        // a POST reaches the bridge only with this session's token
         if ($module === self::BRIDGE) {
             return;
         }
@@ -155,7 +154,7 @@ class Guard extends Trongate
             }
         }
 
-        // linked mode comes before sign-in, as RadOSPOS's pre_controller hook ran before Secure_Controller
+        // linked mode comes before sign-in
         $refusal = self::linked_refusal($GLOBALS['rpos_env'] ?? [], $module, $method);
         if ($refusal !== null) {
             self::refuse_linked($refusal);
@@ -224,7 +223,7 @@ class Guard extends Trongate
     }
 
     /**
-     * The language of this request (RadOSPOS current_language_code + hooks/load_config.php, C-099): the signed-in
+     * The language of this request (C-099): the signed-in
      * employee's own (employees.language_code, read on every request, so a change in Profile or in the employee
      * form applies on the next page), blank = the shop's (app_config language_code); Lang::use() then falls back to
      * en-US when that language has no folder (C-098). Signing in is a request like any other: the page after it is
@@ -243,7 +242,7 @@ class Guard extends Trongate
 
     // ------------------------------------------------------------------ linked mode (C-076)
 
-    /** RadOSPOS radiance_linked(): the shop's .env says RADIANCE_LINKED=true (exactly) */
+    /** Linked mode: the shop's .env says RADIANCE_LINKED=true (exactly) */
     public static function linked(?array $env = null): bool
     {
         $env ??= $GLOBALS['rpos_env'] ?? [];
@@ -251,7 +250,7 @@ class Guard extends Trongate
         return ($env['RADIANCE_LINKED'] ?? null) === 'true';
     }
 
-    /** RadOSPOS radiance_locked_module(): a whole module managed in Radiance Store, so it leaves the menu */
+    /** A whole module managed in Radiance Store, so it leaves the menu */
     public static function locked_module(string $module_id, ?array $env = null): bool
     {
         return self::linked($env) && (self::LINKED_LOCKS[strtolower($module_id)] ?? null) === '*';
@@ -273,7 +272,7 @@ class Guard extends Trongate
     }
 
     /**
-     * The refusal's language key when linked mode refuses $module/$method (RadOSPOS radiance_link_guard), else null:
+     * The refusal's language key when linked mode refuses $module/$method, else null:
      * receivings for any receivings or orders action, products for the item and item kit writes
      */
     public static function linked_refusal(array $env, string $module, string $method): ?string
@@ -292,7 +291,7 @@ class Guard extends Trongate
     }
 
     /**
-     * The 403 linked mode answers (RadOSPOS radiance_link_guard): JSON {"success":false,"message":...} to an HTMX, AJAX
+     * The 403 linked mode answers: JSON {"success":false,"message":...} to an HTMX, AJAX
      * or POST request (an HTMX one also gets the message as a toast and keeps its page), a short page otherwise
      * @return array{status: int, headers: array<int, string>, body: string}
      */

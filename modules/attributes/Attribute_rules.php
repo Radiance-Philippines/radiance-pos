@@ -1,17 +1,17 @@
 <?php
 /**
- * The rules of RadOSPOS's Attributes screen (controllers/Attributes.php, models/Attribute.php, views/attributes/*), as
+ * The rules of the Attributes screen, as
  * plain PHP (no framework, no connection) so they are unit-tested: what the definition form saves, which type changes
  * it allows (the choices views/attributes/form.php leaves in the list), dropdown values, and the list's visibility
  * column. Errors are language keys with their arguments ("lang:<key>" a label, "text:<value>" what was typed).
  *
- * Every check runs on the server (DECISIONS.md "fixed outright"); OSPOS checked only in the browser:
+ * Every check runs on the server (DECISIONS.md "fixed outright"), never only in the browser:
  * - the type changes only as the form offers it: DATE, DECIMAL and GROUP never change, DROPDOWN and CHECKBOX change
  *   to DROPDOWN, TEXT or CHECKBOX, TEXT to anything but GROUP; the category dropdown (definition -1, Settings >
  *   "Category dropdown") keeps its name and type (its fields are disabled there);
  * - the group is a group the form offers; the name, the unit and every value fit their columns (refused, never cut);
  * - a value never holds "_" or "|" (Attribute's separators in the items list), and the same value is not added twice
- *   to one dropdown (OSPOS added it again, and the item form then offered it twice).
+ *   to one dropdown (added again, the item form would offer it twice).
  */
 final class Attribute_rules
 {
@@ -89,8 +89,8 @@ final class Attribute_rules
                 $type = $from ?? 'GROUP';
             }
         } elseif (!in_array($type, self::allowed_types($from, $category), true) || ($from === 'DROPDOWN' && $type === 'TEXT')) {
-            // DROPDOWN -> TEXT is in OSPOS's list, but RadOSPOS refuses it (Attribute::convert_definition_data returns
-            // false and nothing is saved): said here before anything is written
+            // DROPDOWN -> TEXT is in the type list, but it is refused (nothing is saved): said here before anything is
+            // written
             $errors['definition_type'] = self::error('rpos_catalogue_attribute_type_fixed', 'text:' . $type);
         }
 
@@ -123,7 +123,7 @@ final class Attribute_rules
             $errors['definition_unit'] = self::error('rpos_catalogue_too_long', 'lang:attributes_definition_unit', 'text:' . self::UNIT_MAX);
         }
 
-        // a new dropdown's values, added on the page before the first save (OSPOS posted them as JSON)
+        // a new dropdown's values, added on the page before the first save (posted as JSON)
         $values = [];
         if ($existing === null && $type === 'DROPDOWN') {
             $posted = is_array($post['definition_values'] ?? null) ? $post['definition_values'] : [];

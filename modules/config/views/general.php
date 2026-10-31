@@ -1,6 +1,6 @@
 <?php
 /*
- * Settings > Pangkalahatan (RadOSPOS views/configs/general_config.php). Application status and its notice are shown to
+ * Settings > Pangkalahatan. Application status and its notice are shown to
  * person 1 only, and only person 1's save writes them (register C-034 / C-052). The bootstrap-toggle (% / ₱), the
  * bootstrap-select of file types and the Backup button are drawn natively.
  */
@@ -96,7 +96,7 @@ echo Form::open('save_general', 'general_config_form');
                                 <span class="tw-input-group-addon tw-input-group-addon-sm"><?php echo rpos_t('config_image_allowed_file_types'); ?></span>
                                 <input type="hidden" name="image_allowed_types_shown" value="1">
                                 <?php
-                                // RadOSPOS's selectpicker (multiple, data-selected-text-format "count > 1", data-width 100%): one
+                                // a selectpicker (multiple, data-selected-text-format "count > 1", data-width 100%): one
                                 // column of ticks; closed it names the one type chosen, or says "3 items selected"
                                 $rpos_chosen = array_values(array_intersect(Options::IMAGE_TYPES, $rpos_allowed));
                                 $rpos_count = \Radiance\Lang::line('rpos_config_items_selected');

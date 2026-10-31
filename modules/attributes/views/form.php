@@ -1,10 +1,10 @@
 <?php
 /*
- * The definition form (RadOSPOS views/attributes/form.php): Add Attribute (the name), Attribute Type, Group, Attribute
- * Visibility, Measurement Unit (DECIMAL), Attribute Values (DROPDOWN). The same markup and classes; rpos-float.js
- * floats the labels as radiance-float.js does; public/js/rpos-catalogue.js shows each type's fields and runs the
- * values (+ / trash: saved at once on a saved dropdown, as in OSPOS; kept on the page until Submit on a new one).
- * The type list as OSPOS's script left it: a new definition starts on GROUP (its own option hidden); DATE, DECIMAL and
+ * The definition form: Add Attribute (the name), Attribute Type, Group, Attribute
+ * Visibility, Measurement Unit (DECIMAL), Attribute Values (DROPDOWN). rpos-float.js floats the labels;
+ * public/js/rpos-catalogue.js shows each type's fields and runs the
+ * values (+ / trash: saved at once on a saved dropdown; kept on the page until Submit on a new one).
+ * The type list: a new definition starts on GROUP (its own option hidden); DATE, DECIMAL and
  * a saved GROUP cannot change (the list is disabled); DROPDOWN and CHECKBOX hide GROUP, DATE and DECIMAL; TEXT hides
  * GROUP. The category dropdown (-1) keeps its name and type, and has no group or visibility.
  * @var int $definition_id

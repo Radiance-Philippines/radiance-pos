@@ -3,7 +3,7 @@
  * Settings > Wika at rehiyon (#90, owner 2026-10-25: "wika at rehiyon is outdated. we only support 3 languages right
  * now."): the Philippine shop's, in sections (modules/config/views/sections, Sections::TABS): the language (only the
  * ones radiance-pos speaks), peso and rounding, date and time (Asia/Manila first, AM/PM), the payments the register
- * offers, then OSPOS's number locale, currency symbol / code, decimals and country codes under Advanced. Every field
+ * offers, then the number locale, currency symbol / code, decimals and country codes under Advanced. Every field
  * says what it does. At the top: a clock that is not Philippine time or an amount not in pesos (Checks::locale).
  * Reads $c / $v (the settings), $example (the number format's example), $problems.
  */

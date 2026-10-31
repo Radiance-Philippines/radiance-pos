@@ -6,7 +6,7 @@ require_once __DIR__ . '/lib/Customer_import.php';
 require_once __DIR__ . '/lib/Customer_mailchimp.php';
 
 /**
- * Customers (RadOSPOS controllers/Customers.php, models/Customer.php, views/customers/*): the list with Total Spent,
+ * Customers: the list with Total Spent,
  * the customer form with its Stats (and MailChimp) tab, the SC/PWD discount code (C-028), deleting, the CSV import.
  * Everything needs the "customers" grant; every write is a POST (CSRF checked by modules/guard) in one transaction.
  *
@@ -104,7 +104,7 @@ class Customers extends Persons
         echo $this->render('csv_import', ['errors' => []]);
     }
 
-    /** GET customers/csv: import_customers.csv, as RadOSPOS ships it */
+    /** GET customers/csv: the import_customers.csv template */
     public function csv(): void
     {
         $this->open();
@@ -206,7 +206,7 @@ class Customers extends Persons
             ],
             // Customer::search: names, email, phone, account number, company, "first last"
             'search' => ['people.first_name', 'people.last_name', 'people.email', 'people.phone_number', 'customers.account_number', 'customers.company_name', "people.first_name || ' ' || people.last_name"],
-            // OSPOS sends no sort at first, and MySQL returns the rows in key order
+            // no sort asked at first: the rows in key order
             'default_sort' => ['people.person_id', 'asc'],
             'tiebreak' => 'people.person_id',
         ]);
@@ -324,7 +324,7 @@ class Customers extends Persons
         ]);
     }
 
-    /** to_currency_no_money: the shop's decimals and grouping, no symbol, rounded half to even (ICU, as OSPOS shows it) */
+    /** to_currency_no_money: the shop's decimals and grouping, no symbol, rounded half to even (ICU) */
     private static function amount_text(int $value, int $scale): string
     {
         $decimals = max(0, min(2, (int) \Radiance\AppConfig::get('currency_decimals', '2')));
@@ -345,7 +345,7 @@ class Customers extends Persons
         return ($q < 0 ? '-' : '') . $text;
     }
 
-    /** OSPOS's currency_side(): the symbol after the amount for the shop's number locale */
+    /** Whether the symbol goes after the amount for the shop's number locale */
     private static function currency_after(): bool
     {
         if (!class_exists('NumberFormatter')) {

@@ -4,13 +4,12 @@ namespace RposConfig;
 use Radiance\Lang;
 
 /**
- * The fixed choices on the Settings tabs, as RadOSPOS offers them (helpers/locale_helper.php, libraries/Sale_lib.php,
- * libraries/Barcode_lib.php, models/enums/Rounding_mode.php, views/configs/*.php). Saving checks a posted choice
+ * The fixed choices on the Settings tabs (locale, the register, barcodes, rounding). Saving checks a posted choice
  * against these lists, so a value no option has is never stored.
  */
 final class Options
 {
-    /** get_languages(): "code:CodeIgniter language" => name; the one list of the languages radiance-pos speaks (core/Lang, #90) */
+    /** get_languages(): "code:language folder" => name; the one list of the languages radiance-pos speaks (core/Lang, #90) */
     public const LANGUAGES = Lang::SUPPORTED;
 
     /** get_dateformats() */
@@ -24,7 +23,7 @@ final class Options
         'y/m/d' => 'yy/mm/dd',
     ];
 
-    /** get_timeformats(): every shop shows AM/PM (owner, 2026-10-21; RadOSPOS register C-054) */
+    /** get_timeformats(): every shop shows AM/PM (owner, 2026-10-21; C-054) */
     public const TIMEFORMATS = [
         'h:i:s a' => 'hh:mm:ss am/pm',
         'h:i:s A' => 'hh:mm:ss AM/PM',
@@ -41,10 +40,10 @@ final class Options
         7 => 'enum_half_five',
     ];
 
-    /** Barcode_lib::$supported_barcodes */
+    /** The barcode types */
     public const BARCODES = ['Code39' => 'Code 39', 'Code128' => 'Code 128', 'Ean8' => 'EAN 8', 'Ean13' => 'EAN 13'];
 
-    /** The fonts in RadOSPOS public/fonts (Barcode_lib::listfonts reads that folder; radiance-pos has none yet) */
+    /** The barcode label fonts a shop may have chosen (radiance-pos ships none yet) */
     public const BARCODE_FONTS = ['Arial.ttf', 'SansationLight.ttf', 'b-de-bonita-shadow.ttf', 'fontawesome-webfont.ttf'];
 
     /** Config::index image_allowed_types */
@@ -86,13 +85,13 @@ final class Options
         return self::translated(self::RECEIPT_TEMPLATES);
     }
 
-    /** Sale_lib::get_line_sequence_options */
+    /** The invoice line sequence choices */
     public static function line_sequences(): array
     {
         return ['0' => Lang::line('sales_entry'), '1' => Lang::line('sales_group_by_type'), '2' => Lang::line('sales_group_by_category')];
     }
 
-    /** Sale_lib::get_invoice_type_options */
+    /** The invoice type choices */
     public static function invoice_types(): array
     {
         return [
@@ -103,7 +102,7 @@ final class Options
         ];
     }
 
-    /** views/configs/locale_config.php payment_options_order (cashgcash: RadOSPOS register C-001) */
+    /** payment_options_order (cashgcash: C-001) */
     public static function payment_orders(): array
     {
         $cash = Lang::line('sales_cash');
@@ -131,7 +130,7 @@ final class Options
         return $years;
     }
 
-    /** views/configs/general_config.php search suggestion columns ($with_none: columns 2 and 3) */
+    /** The search suggestion columns ($with_none: columns 2 and 3) */
     public static function suggestion_columns(bool $with_none): array
     {
         $columns = $with_none ? ['' => Lang::line('config_none')] : [];
@@ -144,7 +143,7 @@ final class Options
         ];
     }
 
-    /** views/configs/barcode_config.php label rows (rows 2 and 3 also offer the item number) */
+    /** The barcode label rows (rows 2 and 3 also offer the item number) */
     public static function barcode_rows(bool $with_item_code): array
     {
         $rows = [
@@ -162,7 +161,7 @@ final class Options
         return $rows;
     }
 
-    /** Barcode_lib::listfonts: key 0 is "none" (array_unshift), then the .ttf files by name */
+    /** The label fonts: key 0 is "none" (array_unshift), then the .ttf files by name */
     public static function barcode_fonts(?string $folder = null): array
     {
         $fonts = [];
@@ -176,7 +175,7 @@ final class Options
         if ($fonts === []) {
             $fonts = array_combine(self::BARCODE_FONTS, self::BARCODE_FONTS);
         }
-        // Arial.ttf is not shipped (Monotype's licence does not allow it) but stays a choice, as on RadOSPOS: the barcode
+        // Arial.ttf is not shipped (Monotype's licence does not allow it) but stays a choice: the barcode
         // sheet draws it with the device's own Arial
         $fonts += ['Arial.ttf' => 'Arial.ttf'];
         ksort($fonts, SORT_FLAG_CASE | SORT_STRING);
@@ -285,7 +284,7 @@ final class Options
     }
 
     /**
-     * The Locale tab's language choice for the stored setting (RadOSPOS register C-057): the option whose code is the
+     * The Locale tab's language choice for the stored setting (C-057): the option whose code is the
      * shop's language_code, so a Taglish shop shows Tagalog even when an old save left "tl-PH:english"
      */
     public static function language_choice(string $language_code, string $language): string

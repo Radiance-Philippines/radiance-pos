@@ -3,8 +3,7 @@ require_once dirname(__DIR__) . '/expenses/lib/Office_screen.php';
 require_once __DIR__ . '/lib/Expense_category_store.php';
 
 /**
- * Expense Categories (RadOSPOS controllers/Expenses_categories.php, models/Expense_category.php,
- * views/expenses_categories/*, tabular_helper get_expense_category_manage_table_headers / _data_row). Everything needs
+ * Expense Categories: the list and the form. Everything needs
  * the "expenses_categories" grant; every write is a POST (CSRF checked by modules/guard) and one transaction.
  *
  *   GET  expenses_categories                 the list (modules/table): Id, Category, Category Description
@@ -13,8 +12,7 @@ require_once __DIR__ . '/lib/Expense_category_store.php';
  *   POST expenses_categories/save/{id}       save it
  *   POST expenses_categories/delete          delete the ticked categories (ids[])
  *
- * OSPOS loads expenses_lang.php after expenses_categories_lang.php, so "Category Name" reads "Category" there; the
- * same order here.
+ * expenses_lang.php loads after expenses_categories_lang.php, so "Category Name" reads "Category".
  */
 class Expenses_categories extends Office_screen
 {
@@ -107,7 +105,7 @@ class Expenses_categories extends Office_screen
                 'category_description' => 'category_description',
             ],
             'search' => ['category_name', 'category_description'],
-            // RadOSPOS sends no sort at first: the categories in id order
+            // no sort asked at first: the categories in id order
             'default_sort' => ['expense_category_id', 'asc'],
             'tiebreak' => 'expense_category_id',
         ]);

@@ -2,7 +2,7 @@
 require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
 
 /**
- * The customer reads and writes (RadOSPOS models/Customer.php): the person and the customer row in one
+ * The customer reads and writes: the person and the customer row in one
  * Db::transaction(), the soft delete (or, with "enforce privacy", the scrambled delete), the CSV import through
  * Db::in_batches(), and the figures the list and the Stats tab show (Customer::get_stats), on integers.
  */
@@ -76,7 +76,7 @@ final class Customer_store
 
     /**
      * Customer::delete for each ticked customer, in one transaction: deleted = 1, or with enforce_privacy the person's
-     * details wiped and the customer's reset (the name becomes the id), as OSPOS
+     * details wiped and the customer's reset (the name becomes the id)
      * @param list<int> $person_ids
      * @return list<array{person_id: int, email: string}> the customers deleted, with the email they had (for MailChimp)
      */

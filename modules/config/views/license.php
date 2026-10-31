@@ -1,7 +1,7 @@
 <?php
 /*
- * Settings > Setup & Conf > License (RadOSPOS views/configs/license_config.php): each licence in a read-only text box,
- * its title as the box's label (floated by rpos-float.js, as RadOSPOS's radiance-float.js does). Nothing to save.
+ * Settings > Setup & Conf > License: each licence in a read-only text box,
+ * its title as the box's label (floated by rpos-float.js). Nothing to save.
  *
  * $licenses  RposConfig\Licenses::all()
  */

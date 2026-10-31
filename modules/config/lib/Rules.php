@@ -10,18 +10,17 @@ require_once dirname(__DIR__, 2) . '/cashups/lib/Cashup_settings.php';
 use Radiance\Lang;
 
 /**
- * What each Settings tab saves, from what was posted: the same app_config keys, values and checks as RadOSPOS
- * (controllers/Config.php save_* and the jQuery validate rules of views/configs/*.php), with its bugs fixed
- * (RadOSPOS register C-052, C-056, C-057, C-058):
+ * What each Settings tab saves, from what was posted: the shop's app_config keys, values and checks, with these rules
+ * (C-052, C-056, C-057, C-058):
  *
  * - a key that was not posted at all is not written: the stored value stays. That is how a field the page disabled
- *   (destination-based tax, jsPrintSetup's margins, a disabled invoice type) keeps its value; OSPOS saved it empty.
+ *   (destination-based tax, jsPrintSetup's margins, a disabled invoice type) keeps its value, never saved empty.
  * - a checkbox posts a hidden '' first and its own value when ticked (a disabled checkbox posts neither), so an
- *   unticked box saves its "off" value: '0' where OSPOS saved a boolean, '' where it saved the raw post (never NULL);
+ *   unticked box saves its "off" value: '0' for a boolean setting, '' for a raw-value one (never NULL);
  * - Application status and its notice are written only for person 1, the super user (Radiance support, core/Support;
  *   C-052: everyone else kept switching the shop off);
  * - every choice must be one the tab offers; text is stored exactly as typed (escaped only when shown), up to the 500
- *   characters OSPOS's column holds: a longer value is refused with a message (OSPOS cut it silently).
+ *   characters its column holds: a longer value is refused with a message, never cut silently.
  *
  * Each method returns ['values' => key => text to write, 'errors' => field => message, 'warnings' => [message]].
  */
@@ -41,7 +40,7 @@ final class Rules
         return $r->result();
     }
 
-    /** The message at the bottom of every receipt (OSPOS's return policy): required when posted */
+    /** The message at the bottom of every receipt (the return policy): required when posted */
     private static function return_policy(Batch $r): void
     {
         $r->text('return_policy', 'config_return_policy_required');
@@ -55,7 +54,7 @@ final class Rules
 
     /**
      * Settings > Pangkalahatan (save_general). Also returns 'office_group' (Show office icon: modules.sort of
-     * "office") and 'category_dropdown' (the ospos_category attribute), each null when not posted.
+     * "office") and 'category_dropdown' (the category dropdown attribute, definition -1), each null when not posted.
      */
     public static function general(array $post, bool $super, string $number_locale = 'en_PH', bool $grouping = true): array
     {
@@ -253,7 +252,7 @@ final class Rules
                 $r->choice('bir_income_tax_option', \Bir_shop::INCOME_TAX, 'rpos_bir_setting_income_tax');
                 break;
             case 'tax_advanced':
-                // OSPOS's own tax engine, as it was (destination-based tax disables the rates, enabling code / category /
+                // the generic tax engine, unchanged (destination-based tax disables the rates, enabling code / category /
                 // jurisdiction: a disabled field is not posted and keeps its value)
                 foreach (['1', '2'] as $n) {
                     $r->text('default_tax_' . $n . '_name');
@@ -305,12 +304,12 @@ final class Rules
                     $r->choice('timezone', Options::timezones(), 'config_timezone');
                 }
                 $r->choice('dateformat', Options::DATEFORMATS, 'config_datetimeformat');
-                // OSPOS: anything but a listed format saves as 'h:i:s A' (register C-054)
+                // anything but a listed format saves as 'h:i:s A' (C-054)
                 $time = $r->raw('timeformat');
                 if ($time !== null) {
                     $r->set('timeformat', isset(Options::TIMEFORMATS[$time]) ? $time : 'h:i:s A');
                 }
-                // a raw checkbox: OSPOS saves the posted value, '' when unticked (C-056: never NULL)
+                // a raw checkbox: the posted value, '' when unticked (C-056: never NULL)
                 $r->raw_flag('date_or_time_format');
                 $r->choice('financial_year', Options::financial_years(), 'config_financial_year');
                 break;
@@ -358,7 +357,7 @@ final class Rules
         $r->flag('barcode_generate_if_empty');
         $r->flag('allow_duplicate_barcodes');
         $r->choice('barcode_content', Options::BARCODE_CONTENT, 'config_barcode_content');
-        // json_encode of the posted list, as OSPOS (no formats: "null", json_encode(NULL))
+        // json_encode of the posted list (no formats: "null", json_encode(NULL))
         $r->list_of('barcode_formats', static fn (array $formats): string => json_encode($formats === [] ? null : array_values($formats)));
 
         return $r->result();
@@ -412,7 +411,7 @@ final class Rules
 
     /**
      * Settings > Setup at settings > Email (save_email). The SMTP password is never shown again: a blank one keeps the
-     * stored password (OSPOS printed the stored, encrypted value in the field, so each save encrypted it once more).
+     * stored password (the stored, encrypted value is never printed in the field, or each save would encrypt it once more).
      */
     public static function email(array $post, string $key): array
     {
@@ -439,8 +438,8 @@ final class Rules
 
     /**
      * Settings > Lokasyon (save_locations): stock_location[<id>] for a saved location, stock_location_new[] for an added
-     * one. Every name is required, has no "_" (OSPOS builds the permission ids items_<name>, sales_<name>,
-     * receivings_<name> from it) and differs from the others, case aside.
+     * one. Every name is required, has no "_" (the permission ids items_<name>, sales_<name>,
+     * receivings_<name> are built from it) and differs from the others, case aside.
      * @param array<int, string> $existing location_id => name of the locations not deleted
      * @return array{rows: array<int, array{id: int|null, name: string}>, errors: array<string, string>}
      */
@@ -449,7 +448,7 @@ final class Rules
         return self::named_rows($post, 'stock_location', $existing, 'config_stock_location_required', 'config_stock_location_duplicate', 'config_stock_location_invalid_chars', null);
     }
 
-    /** Settings > Mesa (save_tables): dinner_table[<id>] / dinner_table_new[]; names fit OSPOS's varchar(30) */
+    /** Settings > Mesa (save_tables): dinner_table[<id>] / dinner_table_new[]; names fit the column's varchar(30) */
     public static function tables(array $post, array $existing): array
     {
         return self::named_rows($post, 'dinner_table', $existing, 'config_dinner_table_required', 'config_dinner_table_duplicate', 'config_dinner_table_invalid_chars', 30);
@@ -545,7 +544,7 @@ final class Batch
     {
     }
 
-    /** app_config.value is varchar(500) in OSPOS: a longer value would be cut on the way back (tools/export-mysql.php) */
+    /** app_config.value is varchar(500) in MySQL: a longer value would be cut on the way back (tools/export-mysql.php) */
     public const MAX_VALUE = 500;
 
     public function result(): array
@@ -609,7 +608,7 @@ final class Batch
         return $value !== '' ? '1' : '0';
     }
 
-    /** A checkbox OSPOS saved as a boolean (post != null): '1' / '0' */
+    /** A boolean checkbox (post != null): '1' / '0' */
     public function flag(string $key): ?string
     {
         $value = self::flag_value($this->post, $key);
@@ -620,7 +619,7 @@ final class Batch
         return $value;
     }
 
-    /** A checkbox OSPOS saved as the raw post: its value when ticked, '' when not (never NULL) */
+    /** A raw-value checkbox: its value when ticked, '' when not (never NULL) */
     public function raw_flag(string $key): ?string
     {
         $value = $this->raw($key);
@@ -650,7 +649,7 @@ final class Batch
     }
 
     /**
-     * A number (OSPOS check_numeric / jQuery validate's number, required, min and max), stored as typed
+     * A number (numeric, required, min and max), stored as typed
      */
     public function number(string $key, string $label_key, bool $required, int|float|null $min, int|float|null $max, ?string $required_key = null, ?string $number_key = null): ?string
     {
@@ -741,7 +740,7 @@ final class Batch
 
     /**
      * A secret stored encrypted (Crypt). $blank_keeps: a blank field keeps the stored secret (passwords); otherwise a
-     * blank value is stored encrypted like any other (Mailchimp, as OSPOS). Without the shop's key nothing can be
+     * blank value is stored encrypted like any other (Mailchimp too). Without the shop's key nothing can be
      * stored: a blank value is stored blank, anything else is left unsaved with a warning.
      */
     public function secret(string $key, string $encryption_key, bool $blank_keeps): void

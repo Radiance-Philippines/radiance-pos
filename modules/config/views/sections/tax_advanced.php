@@ -1,8 +1,8 @@
 <?php
 /*
- * "Advanced: OSPOS's tax engine" (#89; Settings > Buwis, collapsed): RadOSPOS tax_config.php's generic fields, unchanged
+ * "Advanced: the generic tax engine" (#89; Settings > Buwis, collapsed): its fields, unchanged
  * in behaviour: Tax 1 / Tax 2 (a new item's own taxes), destination-based tax and its default tax code / category /
- * jurisdiction. As on OSPOS, destination-based tax disables the rates and "prices include VAT", and enables the
+ * jurisdiction. Destination-based tax disables the rates and "prices include VAT", and enables the
  * default code / category / jurisdiction (rpos-config.js); a disabled field is not posted, so it keeps its value.
  * Reads $lists (tax_codes, tax_categories, jurisdictions: Store::tax_*_options).
  */
@@ -30,7 +30,7 @@ $rpos_rate = static function (string $rate) use ($v): string {
     return number_format((float) $rate, $decimals, '.', $grouping ? ',' : '');
 };
 $rpos_tax_row = static function (string $n) use ($v, $rpos_rate): string {
-    // OSPOS: config->item() is NULL (not false) for a missing key, so its items_sales_tax_n fallback never shows
+    // a missing key reads as NULL (not false), so the items_sales_tax_n fallback never shows
     $name = $v('default_tax_' . $n . '_name');
     $help = 'default_tax_' . $n . '_rate_help';
 

@@ -14,7 +14,7 @@ require_once __DIR__ . '/lib/Home_checklist.php';
 require_once __DIR__ . '/lib/Home_cards.php';
 
 /**
- * The home page and the top bar's dialogs (RadOSPOS controllers/Home.php at release 8281262, views/home/*):
+ * The home page and the top bar's dialogs:
  *
  *   GET  home                       the home page: "Today" (owner, 2026-10-24: My sales today, notices, low stock,
  *                                   expiring soon, Radiance news), and on phones first a tile for every module the
@@ -32,14 +32,13 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   GET  home/checklist             Sinag's setup list (#158), the card in the "For you" band, asked for after the page shows
  *   POST home/hide                  put a promo of the "For you" band away for a while, for this person (card=<name>, #179)
  *
- * Every signed-in employee may use them (RadOSPOS: Home has no module of its own to grant), and only for themselves
- * (C-102): a person id in the address that is not the signed-in one (RadOSPOS's home/notice/5) gets
+ * Every signed-in employee may use them (Home has no module of its own to grant), and only for themselves
+ * (C-102): a person id in the address that is not the signed-in one (home/notice/5) gets
  * employees_mismatch_error, and nothing reads a person from the request. Writes are POSTs (modules/guard has already
  * checked their CSRF token) in one Db::transaction().
  *
- * Fixed on purpose (security), as RadOSPOS release did on 2026-10-22 (8281262): the password change works on the
- * signed-in account only (RadOSPOS checked the password of the POSTED username, then changed the account in the
- * URL) and its rules are checked on the server (the 8-character minimum was checked in the browser only); a
+ * On purpose (security, since 2026-10-22): the password change works on the signed-in account only (never the
+ * password of a POSTED username checked, then the account in the URL changed) and its rules are checked on the server (the 8-character minimum was checked in the browser only); a
  * password over 72 bytes is refused (bcrypt would cut it).
  */
 class Home extends Trongate
@@ -229,7 +228,7 @@ class Home extends Trongate
 
     // ------------------------------------------------------------------ Profile
 
-    /** GET: the Profile dialog (RadOSPOS change_password: views/home/form_change_password.php) */
+    /** GET: the Profile dialog */
     public function profile(): void
     {
         $this->open();
@@ -260,7 +259,7 @@ class Home extends Trongate
 
             return;
         }
-        // RadOSPOS reloads the page (window.location.reload()) so every word follows the new language
+        // the page reloads so every word follows the new language
         header('HX-Refresh: true');
     }
 

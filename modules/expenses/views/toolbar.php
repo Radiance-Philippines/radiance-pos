@@ -1,6 +1,6 @@
 <?php
 /*
- * The expenses list's toolbar (RadOSPOS views/expenses/manage.php #toolbar): Delete the ticked expenses, the date range
+ * The expenses list's toolbar (#toolbar): Delete the ticked expenses, the date range
  * (today at first), the "[Select]" filters (Cash, Due, Check, Credit Card, Debit Card, Deleted). Drawn inside the
  * list's form, so each of them goes with every request.
  * @var array{start_date: string, end_date: string, flags: array<string, bool>} $filters

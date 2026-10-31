@@ -1,15 +1,14 @@
 <?php
 /*
- * The expected output for tests/BarcodeEncoderTest.php, made by RadOSPOS's OWN barcode code (application/libraries/
- * Barcode_lib.php and the emberlabs classes in application/views/barcodes/, CodeIgniter's character_limiter) on the
- * PHP RadOSPOS runs on (7.4). Nothing here is radiance-pos code; it only draws, reads the pictures back and writes JSON.
+ * The expected output for tests/BarcodeEncoderTest.php, made by the reference barcode code (a checkout given as the
+ * first argument) on PHP 7.4. Nothing here is radiance-pos code; it only draws, reads the pictures back and writes JSON.
  *
- *   ~/.local/share/ospos-dev/php74.sh modules/barcodes/proof/reference.php /home/bassi/Github/RadOSPOS-rel \
+ *   <php 7.4> modules/barcodes/proof/reference.php <reference checkout> \
  *       > modules/barcodes/proof/patterns.json
  *
- * For every (type, value, width, height): the PNG RadOSPOS would put on the sheet, read back pixel by pixel: its size,
+ * For every (type, value, width, height): the PNG the reference would put on the sheet, read back pixel by pixel: its size,
  * row 0 as runs of white/black pixels ("w,b,w,b,...", starting with white), whether every row equals row 0, or the
- * exception / error RadOSPOS stops with. Plus Barcode_lib::barcode_instance (which symbology and which seed) for item
+ * exception / error it stops with. Plus barcode_instance (which symbology and which seed) for item
  * rows x settings, generate() and validate() per type, and character_limiter(…, 40).
  */
 if (PHP_MAJOR_VERSION !== 7) {
@@ -105,7 +104,7 @@ $digits = static function (int $n): string {
 $code128 = [
     // even-length digits (code set C)
     '00', '10', '99', '1234', '1465', '1466', '3103', '0123', '123456', '000001', '48001234', '480011122233', '12345678901234', '20000000146572',
-    // odd-length digits (RadOSPOS puts a 0 in front)
+    // odd-length digits (the reference puts a 0 in front)
     '5', '7', '000', '123', '999', '12345', '1234567', '4800016644795', '2000000014658',
     // "numeric" strings that are not digits (is_numeric)
     '1.5', '-12', '12.50', '1e5', ' 12',
@@ -126,7 +125,7 @@ $code39 = [
     'ABC', 'A', 'Z', 'KIT 5', 'POS 123', 'A-B', 'A.B', 'A B', '$1', '100%', 'A+B', 'A/B', 'PARA', 'X1Y2', 'Q9', 'HELLO', 'MED-01', 'SKU.9', 'AB CD',
     '*ABC*', '*12*', ' 12 ', 'abc', 'Hello', 'kit 5', 'HELLO WORLD',
     'ABCDEFGHIJKL', 'ABCDEFGHIJKLMNOPQRS', '1234567890123',
-    // not in Code 39 (RadOSPOS: fatal error) / drawn as another character
+    // not in Code 39 (a fatal error there) / drawn as another character
     'A#B', 'A_B', 'A,B', 'A|B', 'A*B', "\xC3\x91", 'A&B', 'A:B',
     'M', 'N', 'O', 'P', 'R', 'S', 'T', 'U', 'V', 'W',
     'LOT 7A', 'X-RAY', 'BOX 10', 'RX-1', '9X', '12AB', '00A', 'Q-1', 'CAP 5', 'B.12', 'TAB 2', 'MED/2', 'Z9', 'K+1', '50%', 'A1B2C3', 'E', 'F', 'G', 'H',

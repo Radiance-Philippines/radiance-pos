@@ -2,7 +2,7 @@
 namespace RposConfig;
 
 /**
- * The shop's number format (Settings > Wika at rehiyon > number_locale, e.g. en_PH), as OSPOS uses it through PHP's
+ * The shop's number format (Settings > Wika at rehiyon > number_locale, e.g. en_PH), used through PHP's
  * intl NumberFormatter: the example under the field, reading a typed number (parse_decimals) and the currency a
  * locale implies (Config::ajax_check_number_locale). Without intl the plain format (1,234.56) is used.
  */

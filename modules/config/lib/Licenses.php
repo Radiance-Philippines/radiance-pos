@@ -4,15 +4,14 @@ namespace RposConfig;
 use Radiance\Lang;
 
 /**
- * Settings > Setup & Conf > License (RadOSPOS Config::_licenses, views/configs/license_config.php): first the
+ * Settings > Setup & Conf > License: first the
  * application (app_config application_name + application_version) with license/LICENSE (Radiance POS V3's own notice;
- * #184: OSPOS's licence is kept for the record in docs/credits, as nothing of OSPOS is shipped now), then every <name>.version (the title) + <name>.license (the text)
+ * #184), then every <name>.version (the title) + <name>.license (the text)
  * pair in public/license, then radiance-pos's own list of third-party code, VENDOR.md.
  *
- * Unlike RadOSPOS: the texts are shown whole (RadOSPOS cut each one at 2000 bytes, mid-sentence in OSPOS's own
- * licence), and the pairs come in name order (RadOSPOS: in the order the file system lists them). RadOSPOS's
- * composer.LICENSES and bower.LICENSES describe RadOSPOS's own PHP and JavaScript libraries (CodeIgniter, jQuery…),
- * which radiance-pos does not ship, so there are none.
+ * The texts are shown whole (never cut at 2000 bytes, mid-sentence), and the pairs come in name order (never in the
+ * order the file system lists them). There are no composer.LICENSES or bower.LICENSES: radiance-pos ships no
+ * Composer or Bower libraries.
  */
 final class Licenses
 {

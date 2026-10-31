@@ -2,8 +2,8 @@
 require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
 
 /**
- * The employee writes (RadOSPOS models/Employee.php): the person, the employee and the grants in one Db::transaction()
- * (Employee::save_employee: the grants are replaced by the form's), and the delete (the grants removed, the employee
+ * The employee writes: the person, the employee and the grants in one Db::transaction()
+ * (the grants are replaced by the form's), and the delete (the grants removed, the employee
  * marked deleted). Password hashes are written here and never read back to a page.
  */
 final class Employee_store
@@ -70,7 +70,7 @@ final class Employee_store
 
     /**
      * A branch's permission => its branch (#177: the tab's "Which branch?" names the branch, not the permission: the
-     * first branch's permissions are sales_stock / items_stock, so OSPOS showed it as "Stock" whatever its name)
+     * first branch's permissions are sales_stock / items_stock, so it would read "Stock" whatever its name)
      * @return array<string, int>
      */
     public function locations(): array

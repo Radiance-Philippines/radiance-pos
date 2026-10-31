@@ -1,9 +1,8 @@
 <?php
 /*
- * The expense form (RadOSPOS views/expenses/form.php): Expense Info (Id n), Date (required; the calendar picks it, as
- * the datetimepicker did), Supplier (type to search, "Start Typing Supplier's name...", the red X removes the chosen
+ * The expense form: Expense Info (Id n), Date (required; the calendar picks it), Supplier (type to search, "Start Typing Supplier's name...", the red X removes the chosen
  * one), Tax Code, Amount (required), Tax, Payment Type, Category, Created By, Description, and Deleted on a saved
- * expense. The same markup and classes; rpos-float.js floats the labels as radiance-float.js does. Posted with HTMX
+ * expense. rpos-float.js floats the labels. Posted with HTMX
  * into the dialog; a problem comes back as this form again, with the messages in #error_message_box.
  * @var int|null $expense_id
  * @var array<string, mixed> $values
