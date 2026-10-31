@@ -38,11 +38,23 @@
 
     var buttonSpecs = function (link) {
         var specs = [];
-        if (link.hasAttribute('data-btn-submit')) { specs.push({ id: 'submit', label: link.getAttribute('data-btn-submit'), css: 'btn btn-primary' }); }
-        if (link.hasAttribute('data-btn-new')) { specs.push({ id: 'new', label: link.getAttribute('data-btn-new'), css: 'btn btn-default' }); }
-        if (specs.length === 0) { specs.push({ id: 'close', label: dialog().getAttribute('data-close-label') || 'Close', css: 'btn btn-primary' }); }
+        if (link.hasAttribute('data-btn-submit')) { specs.push({ id: 'submit', label: link.getAttribute('data-btn-submit'), css: 'btn btn-primary', icon: 'ok' }); }
+        if (link.hasAttribute('data-btn-new')) { specs.push({ id: 'new', label: link.getAttribute('data-btn-new'), css: 'btn btn-default', icon: 'plus' }); }
+        if (specs.length === 0) { specs.push({ id: 'close', label: dialog().getAttribute('data-close-label') || 'Close', css: 'btn btn-primary', icon: 'remove' }); }
         return specs;
     };
+
+    // a footer button: its leading icon (#179: every button carries one, public/css/rpos-icons.css), then its words
+    var labelled = function (button, icon, label) {
+        var glyph = document.createElement('span');
+        glyph.className = 'glyphicon glyphicon-' + icon + ' rpos-icon';
+        glyph.setAttribute('aria-hidden', 'true');
+        button.textContent = '';
+        button.appendChild(glyph);
+        button.appendChild(document.createTextNode(label));
+        return button;
+    };
+    window.rpos_button_label = labelled;
 
     var setup = function (link) {
         var d = dialog();
@@ -55,7 +67,7 @@
             b.className = spec.css;
             b.id = spec.id;
             b.setAttribute('data-rpos-dialog-action', spec.id);
-            b.textContent = spec.label;
+            labelled(b, spec.icon, spec.label);
             bar.appendChild(b);
         });
         d.classList.toggle('modal-dlg-wide', link.classList.contains('modal-dlg-wide'));

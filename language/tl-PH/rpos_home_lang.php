@@ -84,8 +84,8 @@ $lang["rpos_home_operations_grid"] = "Mga transaksyon ayon sa araw ng linggo at 
 $lang["rpos_home_operations_cell"] = "%1 %2: %3 transaksyon kada araw sa karaniwan";
 $lang["rpos_home_operations_open"] = "Tingnan ang heatmap";
 // the owner's setup checklist on Home (#158, Home_checklist)
-$lang["rpos_home_check_title"] = "Listahan ni Sinag sa pag-setup:";
-$lang["rpos_home_check_lead"] = "ilang bagay na kailangan pa ng shop. Mawawala ang bawat isa kapag tapos na.";
+$lang["rpos_home_check_title"] = "Listahan ni Sinag sa pag-setup";
+$lang["rpos_home_check_lead"] = "Ilang bagay na kailangan pa ng shop. Mawawala ang bawat isa kapag tapos na.";
 $lang["rpos_home_check_items_supplier"] = "Mga item na walang supplier: %1. Kailangan ito ng mga order sa supplier at ng pagsuri sa huling pag-stock-in.";
 $lang["rpos_home_check_items_supplier_go"] = "Buksan ang Mga item";
 $lang["rpos_home_check_suppliers_email"] = "Mga supplier na walang email: %1. Hindi maipapadala sa kanila ang order sa email.";
@@ -100,3 +100,14 @@ $lang["rpos_home_check_expenses_due"] = "May mga paulit-ulit na gastos na dapat 
 $lang["rpos_home_check_expenses_due_go"] = "Buksan ang Mga gastos";
 $lang["rpos_home_check_no_branch"] = "Mga taong may pahintulot magbenta pero walang branch: %1. Hindi magbubukas ang Kahera para sa kanila.";
 $lang["rpos_home_check_no_branch_go"] = "Buksan ang Mga tauhan";
+// Home's "For you" band (#179): Sinag's setup list as a small card, the promos one may put away for a while
+$lang["rpos_home_for_you"] = "Para sa iyo";
+$lang["rpos_home_check_left_one"] = "1 na lang ang kulang";
+$lang["rpos_home_check_left"] = "%1 pa ang kulang";
+$lang["rpos_home_check_show"] = "Tingnan ang kulang";
+$lang["rpos_home_check_close"] = "Isara";
+$lang["rpos_home_hide"] = "Itago muna";
+$lang["rpos_home_hide_title"] = "Itago ito ng 30 araw, sa iyo lang";
+$lang["rpos_home_hidden_training"] = "Itinago ng 30 araw. Nasa Opisina pa rin ang Libreng training.";
+$lang["rpos_home_hidden_refer"] = "Itinago ng 30 araw. Nasa profile mo (ang pangalan mo sa itaas) at sa Tulong pa rin ang Refer & earn.";
+$lang["rpos_home_hide_failed"] = "Hindi ito naitago. Subukan ulit.";

@@ -214,7 +214,11 @@
             if (!step || !step.label || !(step.href || step.dialog || step.post || step.barcodes)) { return; }
             var go = document.createElement(step.post || step.barcodes ? 'button' : 'a');
             go.className = 'rpos-toast-next';
-            go.textContent = step.label;
+            var goIcon = document.createElement('span');
+            goIcon.className = 'glyphicon glyphicon-' + (step.barcodes ? 'barcode' : 'arrow-right') + ' rpos-icon';
+            goIcon.setAttribute('aria-hidden', 'true');
+            go.appendChild(goIcon);
+            go.appendChild(document.createTextNode(step.label));
             if (step.barcodes) {
                 // the label sheet in a new tab (rpos-barcodes.js), for the items it names
                 go.type = 'button';

@@ -11,7 +11,7 @@ $rpos_role_name = \Radiance\Lang::line('rpos_cert_role_' . $role);
     <h1><?php echo rpos_t('rpos_cert_score', (string) $score, (string) $asked); ?></h1>
     <?php if ($passed) : ?>
         <p class="rpos-cert-result-words"><?php echo rpos_t('rpos_cert_passed', $rpos_role_name); ?></p>
-        <p><a class="tw-btn tw-btn-primary" href="<?php echo rpos_e(rpos_url('certification/certificate/' . (int) $person_id . '/' . $role)); ?>" target="_blank" rel="noopener"><?php echo rpos_t('rpos_cert_print'); ?></a></p>
+        <p><a class="tw-btn tw-btn-primary" href="<?php echo rpos_e(rpos_url('certification/certificate/' . (int) $person_id . '/' . $role)); ?>" target="_blank" rel="noopener"><?php echo rpos_icon('print'); ?><?php echo rpos_t('rpos_cert_print'); ?></a></p>
     <?php else : ?>
         <p class="rpos-cert-result-words"><?php echo rpos_t('rpos_cert_failed', date('g:i A', strtotime($next_try) ?: time())); ?></p>
         <?php if ($again !== []) : ?>

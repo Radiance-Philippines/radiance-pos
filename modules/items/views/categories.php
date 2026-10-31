@@ -43,7 +43,7 @@ $rpos_law = [
         <span class="rpos-cover-count"><?= rpos_e($rpos_L('rpos_items_cover_count', number_format($count))) ?></span>
         <?php /* #158: the owner checked and every category is right as it is: Home's setup list stops asking */ ?>
         <?php if (($reviewed ?? '') === '') : ?>
-        <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('items/cover_reviewed')) ?>" hx-swap="outerHTML"><?= rpos_e($rpos_L('rpos_items_cover_reviewed')) ?></button>
+        <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('items/cover_reviewed')) ?>" hx-swap="outerHTML"><?= rpos_icon('check-check') ?><?= rpos_e($rpos_L('rpos_items_cover_reviewed')) ?></button>
         <?php endif; ?>
     </div>
 

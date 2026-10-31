@@ -72,6 +72,7 @@
 #ospos .rpos-refer-offer-text strong { display: block; font-size: 15px; color: var(--r-ink); }
 #ospos .rpos-refer-offer-go { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; font-weight: 700; color: var(--r-success-dark); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; }
 #ospos .rpos-refer-offer-go:hover { color: var(--r-success-ink); text-decoration: none; background: var(--r-success-wash); }
+#ospos .rpos-refer-offer-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media screen and (max-width: 767px) {
     #ospos .rpos-refer-grid { grid-template-columns: minmax(0, 1fr); }
@@ -82,6 +83,7 @@
     #ospos .rpos-refer-qr-box { width: 180px; height: 180px; }
     #ospos .rpos-refer-totals dd { font-size: 17px; }
     #ospos .rpos-refer-offer-go { width: 100%; justify-content: center; }
+    #ospos .rpos-refer-offer-actions { width: 100%; }
 }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
     #ospos .rpos-refer-actions .tw-btn, #ospos .rpos-refer-form .tw-btn, #ospos .rpos-refer-offer-go { min-height: 44px; }

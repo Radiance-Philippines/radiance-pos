@@ -2,7 +2,8 @@
 /*
  * The free training's offer (#104), on Home and in the setup check, for the shop's admin (Training::offer): what it is
  * and "Request it", or, with a request open, where it is and "See your request". Gone once a training is done and none
- * is open. $training: Training::offer (null: not shown).
+ * is open. $training: Training::offer (null: not shown). Its button carries its icon (#179); on Home the card sits in the
+ * "For you" band and $rpos_offer_after adds Home's "Hide for now" beside the button.
  */
 if ($training === null || ($training['open'] === null && $training['done'])) {
     return;
@@ -23,5 +24,8 @@ $rpos_open = $training['open'];
             <?php echo rpos_t('rpos_training_status_new'); ?> · <?php echo rpos_t('rpos_training_status_new_text', (string) $rpos_open['contact_name']); ?>
         <?php endif; ?>
     </p>
-    <a class="rpos-training-offer-go" href="<?php echo rpos_e(rpos_url('training')); ?>"><?php echo rpos_t($rpos_open === null ? 'rpos_training_card_go' : 'rpos_training_card_open'); ?></a>
+    <span class="rpos-training-offer-actions">
+        <a class="rpos-training-offer-go" href="<?php echo rpos_e(rpos_url('training')); ?>"><?php echo rpos_icon($rpos_open === null ? 'send' : 'clipboard-list'); ?><?php echo rpos_t($rpos_open === null ? 'rpos_training_card_go' : 'rpos_training_card_open'); ?></a>
+        <?php echo $rpos_offer_after ?? ''; /* Home's "Hide for now" (#179, modules/home/views/foryou.php) */ ?>
+    </span>
 </aside>

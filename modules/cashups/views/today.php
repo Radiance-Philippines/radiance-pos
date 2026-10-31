@@ -30,14 +30,14 @@ if ($stale === null) {
         if (!isset($shifts[$rpos_k]) && $next === $rpos_k && $rpos_k <= 2) {
             $rpos_label = \Radiance\Lang::line('rpos_cashups_verify_opening', (string) $rpos_k);
             $rpos_buttons[] = str_replace('<button type="button"', '<button type="button" id="rpos-cashup-open-' . $rpos_k . '" data-rpos-dialog-width="520"', Table_list::dialog_link(
-                rpos_url('cashups/opening'), $rpos_label, '<span>' . rpos_e($rpos_label) . '</span>',
+                rpos_url('cashups/opening'), $rpos_label, '<span>' . rpos_icon('lock-open') . rpos_e($rpos_label) . '</span>',
                 ['submit' => \Radiance\Lang::line('rpos_cashups_verify')], 'button', $rpos_big . ' rpos-cashup-big-open'
             ));
         }
         if (isset($shifts[$rpos_k]) && $shifts[$rpos_k]['open']) {
             $rpos_label = \Radiance\Lang::line('rpos_cashups_verify_closing', (string) $rpos_k);
             $rpos_buttons[] = str_replace('<button type="button"', '<button type="button" id="rpos-cashup-close-' . $rpos_k . '" data-rpos-dialog-width="560"', Table_list::dialog_link(
-                rpos_url('cashups/closing/' . (int) $shifts[$rpos_k]['cashup_id']), $rpos_label, '<span>' . rpos_e($rpos_label) . '</span>',
+                rpos_url('cashups/closing/' . (int) $shifts[$rpos_k]['cashup_id']), $rpos_label, '<span>' . rpos_icon('lock') . rpos_e($rpos_label) . '</span>',
                 ['submit' => \Radiance\Lang::line('rpos_cashups_verify')], 'button', $rpos_big . ' rpos-cashup-big-close'
             ));
         }
@@ -70,7 +70,7 @@ if ($stale === null) {
         <div class="rpos-cashup-stale" role="alert">
             <p><?php echo rpos_t('rpos_cashups_stale', (string) $stale['shift'], $stale_day, $money((int) $stale['open_amount_cash']), $rpos_name($stale, 'open')); ?></p>
             <?php echo str_replace('<button type="button"', '<button type="button" id="rpos-cashup-close-stale" data-rpos-dialog-width="560"', Table_list::dialog_link(
-                rpos_url('cashups/closing/' . (int) $stale['cashup_id']), $rpos_label, '<span>' . rpos_e($rpos_label) . '</span>',
+                rpos_url('cashups/closing/' . (int) $stale['cashup_id']), $rpos_label, '<span>' . rpos_icon('lock') . rpos_e($rpos_label) . '</span>',
                 ['submit' => \Radiance\Lang::line('rpos_cashups_verify')], 'button', $rpos_big . ' rpos-cashup-big-close'
             )); ?>
         </div>

@@ -51,6 +51,7 @@
 #ospos .rpos-training-offer-text strong { display: block; font-size: 15px; color: var(--r-ink); }
 #ospos .rpos-training-offer-go { display: inline-flex; align-items: center; min-height: 38px; padding: 0 16px; font-weight: 700; color: var(--r-brand); text-decoration: none; border: 1px solid currentColor; border-radius: 999px; }
 #ospos .rpos-training-offer-go:hover { color: var(--r-brand-dark); text-decoration: none; background: var(--r-brand-wash); }
+#ospos .rpos-training-offer-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media screen and (max-width: 767px) {
 	#ospos .rpos-training { padding: 0 10px; }
@@ -62,6 +63,7 @@
 	#ospos .rpos-training-slot-fields .tw-input { height: 44px; }
 	#ospos .rpos-training-details dd { margin-bottom: 8px; }
 	#ospos .rpos-training-actions .tw-btn, #ospos .rpos-training-offer-go { width: 100%; justify-content: center; }
+	#ospos .rpos-training-offer-actions { width: 100%; }
 }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
 	#ospos .rpos-training-actions .tw-btn, #ospos .rpos-training-offer-go, #ospos .rpos-training-track { min-height: 44px; }

@@ -188,7 +188,7 @@ final class Table_list
     {
         if ($this->filtered || trim((string) ($state['search'] ?? '')) !== '') {
             return '<div class="rpos-table-empty"><span>' . rpos_t('rpos_table_nothing_matches') . '</span>'
-                . ($this->clear_url !== '' ? '<a class="tw-btn tw-btn-default tw-btn-sm" href="' . rpos_e($this->clear_url) . '">' . rpos_t('rpos_table_clear') . '</a>' : '') . '</div>';
+                . ($this->clear_url !== '' ? '<a class="tw-btn tw-btn-default tw-btn-sm" href="' . rpos_e($this->clear_url) . '">' . rpos_icon('remove') . rpos_t('rpos_table_clear') . '</a>' : '') . '</div>';
         }
 
         return '<div class="rpos-table-empty"><span>' . rpos_e($this->no_rows) . '</span>' . $this->next . '</div>';
@@ -203,14 +203,15 @@ final class Table_list
     {
         $html = '';
         foreach ($actions as [$url, $label, $dialog]) {
+            $icon = rpos_icon(str_contains($url, 'import') ? 'import' : ($dialog === null ? 'arrow-right' : 'plus'));
             $html .= $dialog !== null
-                ? self::dialog_link($url, $dialog, rpos_e($label), ['submit' => \Radiance\Lang::line('common_submit')], 'a', 'modal-dlg tw-btn tw-btn-primary tw-btn-sm')
-                : '<a class="tw-btn tw-btn-primary tw-btn-sm" href="' . rpos_e($url) . '">' . rpos_e($label) . '</a>';
+                ? self::dialog_link($url, $dialog, $icon . rpos_e($label), ['submit' => \Radiance\Lang::line('common_submit')], 'a', 'modal-dlg tw-btn tw-btn-primary tw-btn-sm')
+                : '<a class="tw-btn tw-btn-primary tw-btn-sm" href="' . rpos_e($url) . '">' . $icon . rpos_e($label) . '</a>';
         }
         foreach (\Radiance\Tutorials::on_page($db, $person_id, $module) as $id) {
             \Radiance\Lang::load('rpos_tutorials');
             $title = \Radiance\Lang::line(\Radiance\Tutorials::key($id) . '_title');
-            $html .= self::dialog_link(rpos_url('tutorials/show/' . $id), $title, '<span aria-hidden="true">▶</span> ' . rpos_e($title), [], 'a', 'modal-dlg tw-btn tw-btn-default tw-btn-sm');
+            $html .= self::dialog_link(rpos_url('tutorials/show/' . $id), $title, rpos_icon('play') . rpos_e($title), [], 'a', 'modal-dlg tw-btn tw-btn-default tw-btn-sm');
             break;
         }
 
@@ -296,8 +297,8 @@ final class Table_list
             $html .= '<li' . $active . '><button type="button" data-start="' . rpos_e($from) . '" data-end="' . rpos_e($to) . '" data-label="' . rpos_e($show($from) . ' - ' . $show($to)) . '">' . rpos_e($label) . '</button></li>';
         }
         $html .= '<li><button type="button" data-rpos-custom>' . rpos_t('datepicker_custom') . '</button></li></ul>'
-            . '<div class="range_inputs"><button type="button" class="applyBtn btn tw-btn tw-btn-sm tw-btn-success" disabled data-rpos-apply>' . rpos_t('datepicker_apply') . '</button> '
-            . '<button type="button" class="cancelBtn btn tw-btn tw-btn-sm tw-btn-default" data-rpos-cancel>' . rpos_t('datepicker_cancel') . '</button></div></div>';
+            . '<div class="range_inputs"><button type="button" class="applyBtn btn tw-btn tw-btn-sm tw-btn-success" disabled data-rpos-apply>' . rpos_icon('ok') . rpos_t('datepicker_apply') . '</button> '
+            . '<button type="button" class="cancelBtn btn tw-btn tw-btn-sm tw-btn-default" data-rpos-cancel>' . rpos_icon('remove') . rpos_t('datepicker_cancel') . '</button></div></div>';
         foreach (['left' => 'datepicker_from', 'right' => 'datepicker_to'] as $side => $label) {
             $html .= '<div class="calendar ' . $side . '" data-rpos-side="' . $side . '"><div class="daterangepicker_input">'
                 . '<input class="input-mini form-control tw-input" type="text" value="" autocomplete="off" data-rpos-local="1" data-rpos-box="' . $side . '" aria-label="' . rpos_t($label) . '">'

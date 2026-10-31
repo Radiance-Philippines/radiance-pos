@@ -150,7 +150,7 @@ echo Form::open('save_general', 'general_config_form');
             <div class="<?php echo Form::ROW; ?>">
                 <?php echo Form::label('config_backup_database', 'backup_db'); ?>
                 <div class="tw-col-2">
-                    <a id="backup_db" class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/backup_db')); ?>" download><?php echo rpos_t('config_backup_button'); ?></a>
+                    <a id="backup_db" class="tw-btn tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/backup_db')); ?>" download><?php echo rpos_icon('download-alt'); ?><?php echo rpos_t('config_backup_button'); ?></a>
                 </div>
             </div>
 

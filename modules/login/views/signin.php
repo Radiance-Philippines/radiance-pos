@@ -19,6 +19,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <title><?php echo rpos_e($company) . '&nbsp;|&nbsp;' . rpos_t('common_software_short') . '&nbsp;|&nbsp;' . rpos_t('login_login'); ?></title>
     <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/login.min.css'); ?>">
@@ -88,7 +89,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <?php if ($rpos_dev_user !== '') : ?>
               <div class="tw-alert tw-mb-0 tw-mt-4 tw-rounded-xl tw-p-3 tw-alert-info tw-text-sm" role="note">
                 Local test copy: <b><?php echo rpos_e($rpos_dev_user); ?></b> / <b><?php echo rpos_e($rpos_dev_pass); ?></b>
-                <button type="button" class="tw-btn tw-btn-info tw-btn-sm tw-ml-2" onclick="var f=this.form;f.username.value=<?php echo rpos_e(json_encode($rpos_dev_user)); ?>;f.password.value=<?php echo rpos_e(json_encode($rpos_dev_pass)); ?>;f.submit();">Sign in</button>
+                <button type="button" class="tw-btn tw-btn-info tw-btn-sm tw-ml-2" onclick="var f=this.form;f.username.value=<?php echo rpos_e(json_encode($rpos_dev_user)); ?>;f.password.value=<?php echo rpos_e(json_encode($rpos_dev_pass)); ?>;f.submit();"><?php echo rpos_icon('log-in'); ?>Sign in</button>
               </div>
             <?php endif; ?>
 
@@ -104,7 +105,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
                 <div class="rpos-demo-signin-list">
                   <?php foreach ($rpos_demo as $rpos_s) : ?>
                     <button type="button" class="rpos-demo-signin-btn" data-rpos-demo-user="<?php echo rpos_e($rpos_s['username']); ?>">
-                      <b><?php echo rpos_e(\Radiance\Demo::line(\Radiance\Demo::ROLES[$rpos_s['role']])); ?></b>
+                      <b><?php echo rpos_icon('log-in'); ?><?php echo rpos_e(\Radiance\Demo::line(\Radiance\Demo::ROLES[$rpos_s['role']])); ?></b>
                       <small><?php echo rpos_e($rpos_s['username']); ?></small>
                     </button>
                   <?php endforeach; ?>
@@ -142,7 +143,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <?php endif; ?>
 
             <div class="tw-grid">
-              <button class="tw-btn tw-btn-primary tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold tw-shadow-[0_8px_20px_-8px_rgba(2,132,199,.6)] touch:tw-min-h-touch" name="login-button" type="submit"><?php echo rpos_t('login_go'); ?></button>
+              <button class="tw-btn tw-btn-primary tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold tw-shadow-[0_8px_20px_-8px_rgba(2,132,199,.6)] touch:tw-min-h-touch" name="login-button" type="submit"><?php echo rpos_icon('log-in'); ?><?php echo rpos_t('login_go'); ?></button>
             </div>
 
             <?php if (\Radiance\AppConfig::get('application_status', '1') == '0' && \Radiance\AppConfig::get('application_notice') !== '') : ?>

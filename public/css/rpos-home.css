@@ -76,7 +76,7 @@
 /* the bento (owner: "Pls bentofy"): tiles of one or two cells meeting edge to edge, each placed by
    Home_dashboard::bento for this person's panels (--d-* four columns from 1200px, --t-* two on a tablet, --p-* two on a
    phone); a row is at least a figure tile tall and grows with what is in it, the tiles of a row as tall as each other */
-#ospos .rpos-home-today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 16px; margin: 20px 0 32px; }
+#ospos .rpos-home-today { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: auto; gap: 16px; margin: 0 0 32px; }
 #ospos .rpos-home-panel { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px 20px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: var(--r-shadow-xs, 0 1px 2px rgb(15 23 42 / .06)); animation: rpos-home-in .22s ease-out both;
     grid-column: var(--p-c) / span var(--p-w); grid-row: var(--p-r) / span var(--p-h); }
 @media screen and (min-width: 768px) {
@@ -104,8 +104,11 @@
 #ospos .rpos-home-meta { font-size: 12px; font-weight: 500; color: var(--r-muted); }
 #ospos .rpos-home-expired { color: var(--r-danger, #dc2626); }
 #ospos .rpos-home-and-more { margin: 0; }
-#ospos .rpos-home-more { margin: auto 0 0; padding-top: 6px; font-size: 14px; font-weight: 600; }
-#ospos .rpos-home-more a { color: var(--r-brand-dark, #0369a1); }
+/* a panel's links at its foot (#179: each with its icon, as a button): soft pills that light up under the pointer */
+#ospos .rpos-home-more { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: auto 0 0 -10px; padding-top: 6px; font-size: 14px; font-weight: 600; }
+#ospos .rpos-home-more a { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; color: var(--r-brand-dark, #0369a1); text-decoration: none; border-radius: 999px; transition: background-color .15s, color .15s; }
+#ospos .rpos-home-more a:hover, #ospos .rpos-home-more a:focus-visible { color: var(--r-brand-ink, #075985); text-decoration: none; background: var(--r-brand-wash, #f0f9ff); }
+@media screen and (max-width: 767px), screen and (pointer: coarse) { #ospos .rpos-home-more a { min-height: 44px; } }
 #ospos .rpos-home-news { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px 18px; margin: 0; padding: 0; list-style: none; }
 #ospos .rpos-home-news > li { display: grid; align-content: start; gap: 4px; }
 #ospos .rpos-home-news a { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--r-ink); }
@@ -215,14 +218,92 @@
     #ospos .rpos-home-figure { font-size: 28px; }
 }
 
-/* the owner's setup checklist (#158): Sinag's short list above the Today panels, each line with its button */
-#ospos .rpos-home-checklist { margin: 0 0 14px; padding: 14px 16px; background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); border-radius: var(--r-radius-lg, 16px); box-shadow: var(--r-shadow-xs); }
-#ospos .rpos-home-checklist-head { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--r-muted); }
-#ospos .rpos-home-checklist-head strong { color: var(--r-ink); }
-#ospos .rpos-home-checklist-lines { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-#ospos .rpos-home-checklist-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 14px; line-height: 1.4; color: var(--r-text); }
-#ospos .rpos-home-checklist-lines li > span { flex: 1 1 260px; min-width: 0; }
-@media screen and (max-width: 767px) {
-    #ospos .rpos-home-checklist { margin: 0 8px 14px; }
-    #ospos .rpos-home-checklist-lines li .tw-btn { min-height: 40px; }
+/* ---------------------------------------------------------------- Home's "For you" band (#179)
+   Owner, 2026-10-31: "pasikip na ng pasikip ang dashboard" (the promos, the tutorials and the setup list stood as
+   full-width bars above it). The dashboard's first band comes first; this band sits under it as one grid item across
+   the width (its row: Home_dashboard::with_rail, the rows above it each at least a figure tile tall, its own as tall as
+   its cards), its small cards side by side (one column on a phone), then Home's tutorials as one slim row. Design
+   tokens only, so dark mode follows; soft and rounded (no sharp shapes); Chrome 99 (no :has, no container queries). */
+@media screen and (min-width: 768px) {
+    #ospos .rpos-home-today.has-rail { grid-template-rows: repeat(var(--t-head, 1), minmax(176px, auto)) auto; }
 }
+@media screen and (min-width: 1200px) {
+    #ospos .rpos-home-today.has-rail { grid-template-rows: repeat(var(--d-head, 1), minmax(176px, auto)) auto; }
+}
+#ospos .rpos-home-foryou { grid-column: 1 / -1; grid-row: var(--p-r); min-width: 0; margin: 2px 0; animation: rpos-home-in .22s ease-out both; }
+@media screen and (min-width: 768px) { #ospos .rpos-home-foryou { grid-row: var(--t-r); } }
+@media screen and (min-width: 1200px) { #ospos .rpos-home-foryou { grid-row: var(--d-r); } }
+#ospos .rpos-home-foryou[hidden] { display: none; }
+#ospos .rpos-home-foryou-title { margin: 0 0 8px 4px; font-size: 13px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-muted); }
+/* side by side as many as fit (each at least 300 px), a row's cards sharing its width, so an odd one out fills its own row */
+#ospos .rpos-home-foryou-cards { display: flex; flex-wrap: wrap; align-items: stretch; gap: 12px; }
+#ospos .rpos-home-foryou-cards > * { flex: 1 1 300px; }
+#ospos .rpos-home-foryou-cards[hidden] { display: none; }
+#ospos .rpos-home-foryou-cards[hidden] ~ .rpos-tutorials-offer { margin-top: 0 !important; }
+
+/* a card: the squircle, its words, its buttons under them; the same for the setup list, the training and the referral */
+#ospos .rpos-home-card,
+#ospos .rpos-home-promo > aside { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 8px 12px; min-width: 0; margin: 0; padding: 14px 16px; background: var(--ospos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-xl, 16px); box-shadow: var(--r-shadow-xs, 0 1px 2px rgb(15 23 42 / .06)); }
+#ospos .rpos-home-promo { display: flex; min-width: 0; }
+#ospos .rpos-home-promo > aside { flex: 1 1 auto; }
+#ospos .rpos-home-promo-training > aside { background: linear-gradient(160deg, var(--r-brand-wash, #f0f9ff), var(--ospos-bg) 60%); border-color: var(--r-brand-line, #bae6fd); }
+#ospos .rpos-home-promo-refer > aside { background: linear-gradient(160deg, var(--r-success-wash, #ecfdf5), var(--ospos-bg) 60%); border-color: var(--r-success-line, #a7f3d0); }
+#ospos .rpos-home-checklist { background: linear-gradient(160deg, var(--r-warning-wash, #fffbeb), var(--ospos-bg) 60%); border-color: var(--r-warning-line, #fde68a); }
+#ospos[data-mode=dark] .rpos-home-promo-training > aside, #ospos[data-mode=dark] .rpos-home-promo-refer > aside, #ospos[data-mode=dark] .rpos-home-checklist { background: var(--ospos-bg); }
+#ospos .rpos-home-foryou .rpos-home-card-tile,
+#ospos .rpos-home-promo > aside > .rpos-module-tile { grid-row: 1 / span 2; align-self: start; width: 36px; height: 36px; }
+#ospos .rpos-home-promo > aside > p { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--r-muted); display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+#ospos .rpos-home-promo > aside > p strong, #ospos .rpos-home-card-title { display: block; font-size: 15px; line-height: 1.35; color: var(--r-ink); }
+#ospos .rpos-home-card-text { display: grid; gap: 2px; min-width: 0; font-size: 13.5px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-home-promo .rpos-training-offer-actions, #ospos .rpos-home-promo .rpos-refer-offer-actions { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+#ospos .rpos-home-promo .rpos-training-offer-go, #ospos .rpos-home-promo .rpos-refer-offer-go { min-height: 36px; padding: 0 14px; }
+/* "Hide for now": quiet until the pointer is on it */
+#ospos .rpos-home-promo-hide { display: inline-flex; align-items: center; min-height: 32px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 600; color: var(--r-soft); background: transparent; border: 0; border-radius: 999px; cursor: pointer; transition: background-color .15s, color .15s; }
+#ospos .rpos-home-promo-hide:hover, #ospos .rpos-home-promo-hide:focus-visible { color: var(--r-ink); background: var(--r-wash-2); }
+#ospos .rpos-home-promo-hide.htmx-request { opacity: .6; }
+
+/* Sinag's setup list (#158): closed, the count and "See what's left"; open, across the band with each line's button */
+#ospos .rpos-home-checklist { display: block; padding: 0; }
+#ospos .rpos-home-checklist > summary { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 8px 12px; padding: 14px 16px; list-style: none; cursor: pointer; border-radius: var(--r-radius-xl, 16px); outline: 0; }
+#ospos .rpos-home-checklist > summary::-webkit-details-marker { display: none; }
+#ospos .rpos-home-checklist > summary::marker { content: ""; }
+#ospos .rpos-home-checklist > summary:focus-visible { box-shadow: 0 0 0 3px var(--r-brand-line, #bae6fd); }
+#ospos .rpos-home-checklist-left { display: inline-flex; align-items: center; min-height: 22px; padding: 0 9px; font-size: 12.5px; font-weight: 700; color: #92400e; background: #fef3c7; border-radius: 999px; }
+#ospos[data-mode=dark] .rpos-home-checklist-left { color: #fde68a; background: #451a03; }
+#ospos .rpos-home-checklist .rpos-home-card-sub { display: block; margin-top: 2px; }
+#ospos .rpos-home-checklist-toggle { grid-column: 2; justify-self: start; display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; font-size: 14px; font-weight: 700; color: #b45309; border: 1px solid currentColor; border-radius: 999px; transition: background-color .15s; }
+#ospos[data-mode=dark] .rpos-home-checklist-toggle { color: #fcd34d; }
+#ospos .rpos-home-checklist > summary:hover .rpos-home-checklist-toggle { background: var(--r-warning-wash, #fffbeb); }
+#ospos[data-mode=dark] .rpos-home-checklist > summary:hover .rpos-home-checklist-toggle { background: #451a0399; }
+#ospos .rpos-home-checklist[open] .rpos-home-checklist-when-closed, #ospos .rpos-home-checklist:not([open]) .rpos-home-checklist-when-open { display: none; }
+#ospos .rpos-home-foryou-cards > .rpos-home-checklist[open] { flex-basis: 100%; }
+#ospos .rpos-home-checklist-body { padding: 0 16px 16px 64px; }
+#ospos .rpos-home-checklist-head { margin: 0 0 8px; font-size: 13.5px; line-height: 1.45; color: var(--r-muted); }
+#ospos .rpos-home-checklist-lines { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-home-checklist-lines li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 8px 0; font-size: 14px; line-height: 1.4; color: var(--r-text); border-top: 1px solid var(--r-line-soft); }
+#ospos .rpos-home-checklist-lines li > span { flex: 1 1 260px; min-width: 0; }
+#ospos .rpos-home-checklist-lines .tw-btn { margin: 0; border-radius: 999px; }
+/* the card while the list is asked for: the same size, a skeleton */
+#ospos .rpos-home-card-loading { min-height: 112px; }
+#ospos .rpos-home-card-loading .rpos-home-card-text { align-content: start; gap: 10px; padding-top: 4px; }
+#ospos .rpos-home-card-loading .rpos-skeleton-box { border-radius: 30%; }
+
+/* Home's tutorials in the band (modules/tutorials/views/offer.php, .is-card): one slim, rounded row */
+#ospos .rpos-home-foryou .rpos-tutorials-offer { margin: 12px 0 0; }
+
+@media screen and (max-width: 767px) {
+    #ospos .rpos-home-foryou-cards { gap: 10px; }
+    #ospos .rpos-home-foryou-cards > * { flex-basis: 100%; }
+    #ospos .rpos-home-checklist-body { padding: 0 14px 14px; }
+    /* a phone: the card's button and "Hide for now" share their row */
+    #ospos .rpos-home-promo .rpos-training-offer-actions, #ospos .rpos-home-promo .rpos-refer-offer-actions { flex-wrap: nowrap; width: auto; }
+    #ospos .rpos-home-promo .rpos-training-offer-go, #ospos .rpos-home-promo .rpos-refer-offer-go { flex: 1 1 auto; width: auto; justify-content: center; }
+    #ospos .rpos-home-promo-hide { flex: none; }
+    #ospos .rpos-home-promo > aside > p { -webkit-line-clamp: 5; }
+}
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #ospos .rpos-home-promo-hide, #ospos .rpos-home-checklist-toggle, #ospos .rpos-home-checklist-lines .tw-btn,
+    #ospos .rpos-home-promo .rpos-training-offer-go, #ospos .rpos-home-promo .rpos-refer-offer-go { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { #ospos .rpos-home-foryou { animation: none; } }
+@media print { #ospos .rpos-home-foryou { display: none; } }

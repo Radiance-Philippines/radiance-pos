@@ -608,7 +608,7 @@ final class Report_page
         </tbody>
     </table>
     <?= $this->summary_html($snapshot, 'report_summary', false) ?>
-    <p class="print_hide rpos-report-print-actions"><button type="button" class="tw-btn tw-btn-info tw-btn-sm" onclick="window.print()"><?= rpos_t('common_print') ?></button></p>
+    <p class="print_hide rpos-report-print-actions"><button type="button" class="tw-btn tw-btn-info tw-btn-sm" onclick="window.print()"><?= rpos_icon('print') ?><?= rpos_t('common_print') ?></button></p>
     </div></div>
     <script>window.addEventListener('load', function () { window.print(); });</script>
 </body>

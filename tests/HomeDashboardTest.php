@@ -215,6 +215,55 @@ final class HomeDashboardTest extends TestCase
         }
     }
 
+    /** #179: the "For you" band under the first band, at a row no tile reaches across; the tiles under it a row lower */
+    public function testTheForYouBandGoesUnderTheFirstBandWithoutCuttingATile(): void
+    {
+        $placed = static function (array $panels, int $columns, array $shapes, array $order = []): array {
+            $rail = Home_dashboard::with_rail(Home_dashboard::bento($panels, $columns, $shapes, $order));
+
+            return [self::drawn($rail['tiles'], $columns), $rail['row']];
+        };
+        $all = ['today', 'shop_today', 'sales_week', 'notices', 'low_stock', 'expiring', 'top_items', 'news'];
+        // the owner's laptop: the figures, the week and the notices, then the band, then the rest
+        $this->assertSame([['TWWN', 'SWWN', '....', 'LEBR', 'LEBR'], 3], $placed($all, 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER));
+        // the owner's tablet: the notices share their rows with low stock, so the band comes after both
+        $this->assertSame([['TS', 'WW', 'WW', 'NL', 'NL', '..', 'EB', 'EB', 'RR'], 6], $placed($all, 2, Home_dashboard::SHAPES));
+        // the owner's phone: the figures, the week, the notices, the band
+        $this->assertSame([['TS', 'WW', 'NN', '..', 'LL', 'EE', 'BB', 'RR'], 4], $placed($all, 2, Home_dashboard::PHONE_SHAPES));
+        // the cashier's: nothing below their short dashboard, the band last
+        $this->assertSame([['TNRR', 'TNRR'], 3], $placed(['today', 'notices', 'news'], 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER));
+        $this->assertSame([['TMMN', 'RMMN', 'RMMN'], 4], $placed(['today', 'my_week', 'notices', 'news'], 4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER));
+        // a tile reaching across the row the notices end on: the band waits for its end
+        $tiles = ['notices' => ['col' => 1, 'row' => 1, 'w' => 1, 'h' => 1], 'news' => ['col' => 2, 'row' => 1, 'w' => 1, 'h' => 2], 'low_stock' => ['col' => 1, 'row' => 2, 'w' => 1, 'h' => 2]];
+        $rail = Home_dashboard::with_rail($tiles);
+        $this->assertSame(4, $rail['row'], 'news ends on row 2, low stock on row 3');
+        $this->assertSame($tiles, $rail['tiles'], 'nothing under the band to move');
+        // every mix of grants: no tile crosses the band's row, and the rows above it keep their tiles
+        $optional = [['today'], ['shop_today', 'sales_week'], ['low_stock', 'expiring'], ['top_items'], ['my_week'], ['operations']];
+        $order = ['today', 'shop_today', 'sales_week', 'my_week', 'notices', 'low_stock', 'expiring', 'top_items', 'operations', 'news'];
+        for ($mask = 0; $mask < 64; $mask++) {
+            if (($mask & 2) && ($mask & 16)) {
+                continue;
+            }
+            $panels = [];
+            foreach ($optional as $bit => $names) {
+                if ($mask & (1 << $bit)) {
+                    array_push($panels, ...$names);
+                }
+            }
+            $panels = array_values(array_intersect($order, array_merge($panels, ['notices', 'news'])));
+            foreach ([[4, Home_dashboard::SHAPES, Home_dashboard::WIDE_ORDER], [2, Home_dashboard::SHAPES, []], [2, Home_dashboard::PHONE_SHAPES, []]] as [$columns, $shapes, $sizes]) {
+                $before = Home_dashboard::bento($panels, $columns, $shapes, $sizes);
+                $rail = Home_dashboard::with_rail($before);
+                foreach ($rail['tiles'] as $name => $t) {
+                    $this->assertFalse($t['row'] <= $rail['row'] && $t['row'] + $t['h'] - 1 >= $rail['row'], "$name crosses the band in " . implode(',', $panels));
+                    $this->assertSame($before[$name]['row'] + ($before[$name]['row'] >= $rail['row'] ? 1 : 0), $t['row'], $name);
+                }
+                $this->assertGreaterThan($before['notices']['row'] + $before['notices']['h'] - 1, $rail['row'], 'under the notices');
+            }
+        }
+    }
+
     public function testTheWeekAsAWaveStaysWithinItsDays(): void
     {
         // #75: one point per day, centred in its column; a monotone curve never dips below 0 nor rises past the top

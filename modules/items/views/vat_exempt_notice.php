@@ -57,8 +57,8 @@ $rpos_source = $list['source'] ?? [];
     <p class="rpos-vatx-hint"><?= rpos_t('rpos_vat_exempt_hint') ?></p>
     <?php if ($can_change) : ?>
     <div class="rpos-vatx-actions">
-        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-vatx-go" hx-get="<?= rpos_e(rpos_url('items/vat_exempt/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML" hx-indicator="this"><?= rpos_t('rpos_vat_exempt_cta') ?></button>
-        <button type="button" class="tw-btn tw-btn-default tw-btn-sm rpos-vatx-no" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_dismiss/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML" hx-indicator="this"><?= rpos_t('rpos_vat_exempt_dismiss') ?></button>
+        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-vatx-go" hx-get="<?= rpos_e(rpos_url('items/vat_exempt/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML" hx-indicator="this"><?= rpos_icon('percent') ?><?= rpos_t('rpos_vat_exempt_cta') ?></button>
+        <button type="button" class="tw-btn tw-btn-default tw-btn-sm rpos-vatx-no" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_dismiss/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML" hx-indicator="this"><?= rpos_icon('remove') ?><?= rpos_t('rpos_vat_exempt_dismiss') ?></button>
     </div>
     <?php else : ?>
     <p class="rpos-vatx-muted"><?= rpos_t('rpos_vat_exempt_linked') ?></p>
@@ -85,14 +85,14 @@ $rpos_source = $list['source'] ?? [];
     <?php endif; ?>
     <p class="rpos-vatx-hint"><?= $destination ? rpos_t('rpos_vat_exempt_does_category', $category) : rpos_t('rpos_vat_exempt_does_taxes') ?> <?= rpos_t('rpos_vat_exempt_unsaved') ?></p>
     <div class="rpos-vatx-actions">
-        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-vatx-go" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_save/' . $rpos_id)) ?>" hx-include="#rpos_vat_exempt" hx-target="#item_form_wrap" hx-swap="outerHTML" hx-indicator="this"><?= rpos_t('rpos_vat_exempt_cta') ?></button>
-        <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-get="<?= rpos_e(rpos_url('items/vat_exempt_notice/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML"><?= rpos_t('rpos_vat_exempt_cancel') ?></button>
+        <button type="button" class="tw-btn tw-btn-primary tw-btn-sm rpos-vatx-go" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_save/' . $rpos_id)) ?>" hx-include="#rpos_vat_exempt" hx-target="#item_form_wrap" hx-swap="outerHTML" hx-indicator="this"><?= rpos_icon('percent') ?><?= rpos_t('rpos_vat_exempt_cta') ?></button>
+        <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-get="<?= rpos_e(rpos_url('items/vat_exempt_notice/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML"><?= rpos_icon('remove') ?><?= rpos_t('rpos_vat_exempt_cancel') ?></button>
     </div>
     <?php endif; ?>
 <?php elseif ($mode === 'dismissed') : ?>
     <p class="rpos-vatx-quiet" id="rpos_vat_exempt_title"><?= rpos_t('rpos_vat_exempt_dismissed', $who, (string) ($state['changed_at'] ?? '')) ?>
         <?php if ($can_change) : ?>
-        <button type="button" class="tw-btn tw-btn-link tw-btn-sm" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_restore/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML"><?= rpos_t('rpos_vat_exempt_restore') ?></button>
+        <button type="button" class="tw-btn tw-btn-link tw-btn-sm" hx-post="<?= rpos_e(rpos_url('items/vat_exempt_restore/' . $rpos_id)) ?>" hx-target="#rpos_vat_exempt" hx-swap="outerHTML"><?= rpos_icon('archive-restore') ?><?= rpos_t('rpos_vat_exempt_restore') ?></button>
         <?php endif; ?>
     </p>
 <?php elseif ($mode === 'exempted') : ?>

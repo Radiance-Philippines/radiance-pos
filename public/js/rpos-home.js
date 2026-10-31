@@ -5,7 +5,8 @@
  * - the Notice board: Enter in its search box only searches (the dialog would otherwise press its Close button);
  * - the notice form (modules/notices): the Employee / Location rows follow the category, as views/notices/form.php
  *   did (EMPLOYEE: pick employees; SYSTEM: "All", fixed; MEMO / UPDATE / WARNING: a location; none: neither), and
- *   its employee picker opens, closes and names what is picked inside the dialog.
+ *   its employee picker opens, closes and names what is picked inside the dialog;
+ * - Home's "For you" band (#179) goes when nothing is left in it.
  */
 (function () {
     'use strict';
@@ -131,4 +132,28 @@
     });
     document.addEventListener('htmx:load', function (event) { prepare(event.detail && event.detail.elt); });
     document.addEventListener('DOMContentLoaded', function () { prepare(document.body); });
+
+    // ------------------------------------------------------------------ Home's "For you" band (#179)
+    // It goes when nothing is left in it: the setup list came back empty (all set up), the promos were put away
+    // ("Hide for now" swaps the card for nothing), Home's tutorials were hidden on this device (rpos-tutorials.js)
+    var band = function () {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-home-foryou]'), function (rail) {
+            var cards = rail.querySelector('.rpos-home-foryou-cards');
+            var tutorials = rail.querySelector('[data-rpos-tutorials-offer]');
+            var some = !!cards && cards.children.length > 0;
+            if (cards) { cards.hidden = !some; }
+            rail.hidden = !some && (!tutorials || tutorials.hidden);
+        });
+    };
+    var watch = function () {
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-home-foryou] .rpos-home-foryou-cards'), function (cards) {
+            if ('MutationObserver' in window) { new MutationObserver(band).observe(cards, { childList: true }); }
+        });
+        // after rpos-tutorials.js has shown or kept hidden the tutorials (its own DOMContentLoaded comes after this one)
+        setTimeout(band, 0);
+    };
+    document.addEventListener('click', function (event) {
+        if (event.target && event.target.closest && event.target.closest('[data-rpos-home-foryou] [data-rpos-tutorials-hide]')) { setTimeout(band, 0); }
+    });
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', watch); } else { watch(); }
 })();

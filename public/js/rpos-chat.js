@@ -20,6 +20,14 @@
     var deferredFetch = false;
 
     var $ = function (sel, root) { return (root || document).querySelector(sel); };
+    // a button's leading icon, then its words (public/css/rpos-icons.css)
+    var iconLabel = function (el, name, text) {
+        var i = document.createElement('span');
+        i.className = 'glyphicon glyphicon-' + name + ' rpos-icon';
+        i.setAttribute('aria-hidden', 'true');
+        el.appendChild(i);
+        el.appendChild(document.createTextNode(text));
+    };
     var dialog = function () { return document.getElementById('rpos-dialog'); };
     var chat = function () { var d = dialog(); return d && d.open ? $('[data-rpos-chat]', d) : null; };
     var pane = function () { return $('#rpos-chat-messages'); };
@@ -574,7 +582,7 @@
         open.href = pic.getAttribute('href');
         open.target = '_blank';
         open.rel = 'noopener';
-        open.textContent = c.getAttribute('data-download') || 'Download';
+        iconLabel(open, 'download-alt', c.getAttribute('data-download') || 'Download');
         viewer.appendChild(img);
         viewer.appendChild(x);
         viewer.appendChild(open);
@@ -620,12 +628,12 @@
         open.href = file;
         open.target = '_blank';
         open.rel = 'noopener';
-        open.textContent = c.getAttribute('data-download') || 'Download';
+        iconLabel(open, 'download-alt', c.getAttribute('data-download') || 'Download');
         // Print (owner, 2026-10-27: "allow print."): the frame prints its own document, once it is drawn
         var print = document.createElement('button');
         print.type = 'button';
         print.className = 'rpos-chat-viewer-get';
-        print.textContent = c.getAttribute('data-print') || 'Print';
+        iconLabel(print, 'print', c.getAttribute('data-print') || 'Print');
         print.disabled = true;
         var x = document.createElement('button');
         x.type = 'button';

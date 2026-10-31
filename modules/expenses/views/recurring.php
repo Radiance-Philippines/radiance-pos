@@ -24,11 +24,11 @@ $rpos_days = static fn (string $days): string => implode(', ', array_map(static 
                     </div>
                     <span class="rpos-expense-due-amount"><?= (int) $rpos_s['amount'] > 0 ? rpos_e($money((int) $rpos_s['amount'])) : rpos_t('rpos_expenses_due_amount_typed') ?></span>
                     <span class="rpos-expense-due-actions">
-                        <?= Table_list::dialog_link(rpos_url('expenses/recurring_form/' . (int) $rpos_s['schedule_id']), (string) $rpos_s['description'], rpos_t('rpos_expenses_recurring_edit'),
+                        <?= Table_list::dialog_link(rpos_url('expenses/recurring_form/' . (int) $rpos_s['schedule_id']), (string) $rpos_s['description'], rpos_icon('pencil') . rpos_t('rpos_expenses_recurring_edit'),
                             ['submit' => \Radiance\Lang::line('common_submit')], 'button', 'tw-btn tw-btn-default tw-btn-sm modal-dlg') ?>
                         <?php if ((int) $rpos_s['active'] === 1) : ?>
                             <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('expenses/recurring_stop/' . (int) $rpos_s['schedule_id'])) ?>"
-                                    hx-confirm="<?= rpos_e(\Radiance\Lang::line('rpos_expenses_recurring_stop_confirm', (string) $rpos_s['description'])) ?>" hx-target="#rpos-expense-recurring" hx-swap="outerHTML"><?= rpos_t('rpos_expenses_recurring_stop') ?></button>
+                                    hx-confirm="<?= rpos_e(\Radiance\Lang::line('rpos_expenses_recurring_stop_confirm', (string) $rpos_s['description'])) ?>" hx-target="#rpos-expense-recurring" hx-swap="outerHTML"><?= rpos_icon('pause') ?><?= rpos_t('rpos_expenses_recurring_stop') ?></button>
                         <?php endif; ?>
                     </span>
                 </li>

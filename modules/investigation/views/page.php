@@ -45,7 +45,7 @@ $rpos_section = static fn (string $check): string => rpos_url('investigation/sec
             </select>
         </label>
         <?php endif; ?>
-        <button type="submit" class="tw-btn tw-btn-primary tw-btn-sm"><?php echo rpos_t('rpos_investigation_apply'); ?></button>
+        <button type="submit" class="tw-btn tw-btn-primary tw-btn-sm"><?php echo rpos_icon('filter'); ?><?php echo rpos_t('rpos_investigation_apply'); ?></button>
     </form>
 
     <?php // the sections, to jump to one: the page is long (owner, 2026-10-28: "assess mo ba kung ma gegets ko to kung mag iiscroll ako sa isang napaka habang page", #147) ?>

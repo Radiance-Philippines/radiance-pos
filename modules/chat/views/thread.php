@@ -44,7 +44,7 @@ $previous = null;
 <div class="rpos-chat-messages" id="rpos-chat-messages" data-thread="<?php echo $rpos_id; ?>" data-key="<?php echo rpos_e($key); ?>" data-last="<?php echo (int) $rpos_last; ?>"
      data-messages="<?php echo rpos_e(rpos_url('chat/messages/' . $rpos_id)); ?>" data-read="<?php echo rpos_e(rpos_url('chat/read_thread/' . $rpos_id)); ?>" role="log" aria-live="polite">
     <?php if ($more) : ?>
-    <button type="button" class="rpos-chat-earlier" hx-get="<?php echo rpos_e(rpos_url('chat/earlier/' . $rpos_id) . '?before=' . $messages[0]['message_id']); ?>" hx-target="this" hx-swap="outerHTML"><?php echo rpos_t('rpos_chat_earlier'); ?></button>
+    <button type="button" class="rpos-chat-earlier" hx-get="<?php echo rpos_e(rpos_url('chat/earlier/' . $rpos_id) . '?before=' . $messages[0]['message_id']); ?>" hx-target="this" hx-swap="outerHTML"><?php echo rpos_icon('arrow-up'); ?><?php echo rpos_t('rpos_chat_earlier'); ?></button>
     <?php endif; ?>
     <?php if ($messages === []) : ?>
     <p class="rpos-chat-empty" data-rpos-chat-empty><?php echo rpos_t('rpos_chat_empty_thread'); ?></p>

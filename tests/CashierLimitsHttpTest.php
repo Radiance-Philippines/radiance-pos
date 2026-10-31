@@ -273,11 +273,12 @@ final class CashierLimitsHttpTest extends TestCase
         [, , $home] = self::request($owner, 'GET', 'home');
         $this->assertStringContainsString('hx-get="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/home/checklist"', $home, 'asked for after the page shows');
         [, , $html] = self::request($owner, 'GET', 'home/checklist', [], true);
-        $this->assertStringContainsString("Sinag's setup list:", htmlspecialchars_decode($html, ENT_QUOTES));
+        $this->assertStringContainsString("Sinag's setup list", htmlspecialchars_decode($html, ENT_QUOTES));
+        $this->assertMatchesRegularExpression('/>(\d+ things|1 thing) left</', $html, 'the closed card says how many (#179)');
         $this->assertStringContainsString(htmlspecialchars("This PC isn't one of the shop's BIR machines", ENT_QUOTES), $html, 'the shop has a machine, this browser is not it');
         $this->assertStringContainsString('Check which categories the SC, PWD, NAAC and Solo Parent discounts cover', $html);
         $this->assertStringContainsString('People who may sell but have no branch: 1.', $html, 'nora');
-        $this->assertStringContainsString('/employees">Open Employees</a>', $html);
+        $this->assertStringContainsString('/employees"><span class="glyphicon glyphicon-id-card rpos-icon" aria-hidden="true"></span>Open Employees</a>', $html, 'each button its icon (#179)');
         $categories = (int) self::$db->query('SELECT COUNT(*) FROM expense_categories WHERE deleted = 0')->fetchColumn();
         $this->assertSame($categories === 0, str_contains($html, 'There is no expense category yet'));
 

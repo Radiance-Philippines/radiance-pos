@@ -18,7 +18,7 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
     <?php if (\Radiance\Tutorials::voiced($id)) : ?>
     <video class="rpos-tutorial-video" src="<?php echo rpos_e(rpos_asset($rpos_video)); ?>"<?php echo $rpos_poster !== null ? ' poster="' . rpos_e(rpos_asset($rpos_poster)) . '"' : ''; ?>
            controls playsinline preload="auto" data-rpos-tutorial-play aria-label="<?php echo rpos_t($rpos_key . '_title'); ?>"></video>
-    <button type="button" class="rpos-tutorial-unmute" hidden data-rpos-tutorial-unmute><?php echo rpos_t('rpos_tutorials_unmute'); ?></button>
+    <button type="button" class="rpos-tutorial-unmute" hidden data-rpos-tutorial-unmute><?php echo rpos_icon('volume-2'); ?><?php echo rpos_t('rpos_tutorials_unmute'); ?></button>
     <script>
     // Sinag's voice (#145; owner, 2026-10-28: "make sinag speak???", dialog: voice on when opened, plays once): the
     // tutorial was opened by a tap, so it starts with its sound; a browser that still refuses sound plays it muted
@@ -60,5 +60,5 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
         <li><?php echo rpos_e($rpos_step); ?></li>
         <?php endforeach; ?>
     </ol>
-    <p class="rpos-tutorial-all"><a href="<?php echo rpos_e(rpos_url('tutorials')); ?>"><?php echo rpos_t('rpos_tutorials_all'); ?> →</a></p>
+    <p class="rpos-tutorial-all"><a href="<?php echo rpos_e(rpos_url('tutorials')); ?>"><?php echo rpos_icon('list-video'); ?><?php echo rpos_t('rpos_tutorials_all'); ?></a></p>
 </div>

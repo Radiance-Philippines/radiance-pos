@@ -27,5 +27,5 @@
         </li>
         <?php endforeach; ?>
     </ol>
-    <p class="rpos-cert-submit"><button type="submit" class="tw-btn tw-btn-primary"><?php echo rpos_t('rpos_cert_exam_submit'); ?></button></p>
+    <p class="rpos-cert-submit"><button type="submit" class="tw-btn tw-btn-primary"><?php echo rpos_icon('ok'); ?><?php echo rpos_t('rpos_cert_exam_submit'); ?></button></p>
 </form>
