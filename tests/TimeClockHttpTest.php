@@ -266,7 +266,8 @@ final class TimeClockHttpTest extends TestCase
         $punch = (int) self::$db->query("SELECT MIN(punch_id) FROM rpos_punches")->fetchColumn();
         [$status] = self::request($jar, 'POST', 'timesheet/void/' . $punch, http_build_query(['csrf_token' => $csrf, 'reason' => 'Tapped by mistake']));
         $this->assertSame(302, $status);
-        [$status] = self::request($jar, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d'), 'time' => '00:01', 'reason' => 'Phone was charging']));
+        // yesterday's 00:01: today's is still ahead of the clock in the first minute after midnight (a punch never in the future)
+        [$status] = self::request($jar, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d', strtotime('-1 day')), 'time' => '00:01', 'reason' => 'Phone was charging']));
         $this->assertSame(302, $status);
         $this->assertSame(['void', 'in'], self::$db->query('SELECT kind FROM rpos_punch_fixes ORDER BY fix_id')->fetchAll(PDO::FETCH_COLUMN));
         [, $headers, $csv] = self::request($jar, 'GET', 'timesheet/csv');
