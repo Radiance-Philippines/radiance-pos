@@ -1,7 +1,7 @@
 <?php
 /*
  * Golden master, the OSPOS side: loaded by boot.php into the scratch RadOSPOS process (PHP 7.4) before CodeIgniter
- * starts. One process is one browser request. The harness controllers (harness/ospos/Golden_*.php) extend the real
+ * starts. One process is one browser request. The harness controllers (harness/reference/Golden_*.php) extend the real
  * controllers, so every action runs OSPOS's own code; this file only watches:
  *   - the stub views in harness/views/ replace the page templates and hand the data OSPOS passed to them to
  *     golden_capture() (nothing is rendered);

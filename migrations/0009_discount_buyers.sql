@@ -1,6 +1,6 @@
 -- radiance-pos migration 0009: who a special-discount sale was given to (owner, 2026-10-25: "do all that" to "Record
 -- each SC/PWD buyer's ID number, name and TIN per sale? Add NAAC and Solo Parent discount codes?"; #85). Additive: new
--- tables only, IF NOT EXISTS, nothing in the OSPOS tables changes. OSPOS never reads them, and tools/export-ospos.php
+-- tables only, IF NOT EXISTS, nothing in the OSPOS tables changes. OSPOS never reads them, and tools/export-mysql.php
 -- leaves them out (it copies only core/schema_map.php's tables), so a copy back to OSPOS is unchanged.
 -- BIR asks for the buyer's name and ID number on the invoice and in the SC / PWD / NAAC / Solo Parent sales books (RMO
 -- 24-2023 Annexes E-2 to E-5; RR 7-2024 Sec. 6(B)(18)); without them the discount is not allowed as a deduction.

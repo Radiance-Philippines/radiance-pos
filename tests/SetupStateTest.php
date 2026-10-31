@@ -41,7 +41,7 @@ final class SetupStateTest extends TestCase
     {
         $this->file = sys_get_temp_dir() . '/rpos-setuptest-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('setuptest', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
-        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql');
+        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql');
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
         $tables[] = 'rpos_migrations';
         usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));

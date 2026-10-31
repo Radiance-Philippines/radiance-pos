@@ -72,7 +72,7 @@ class Templates extends Trongate
         // read, and her words in the person's language
         $data['rpos_update'] = self::update_meta();
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
-        $data['rpos_now'] = date($this->ospos_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
+        $data['rpos_now'] = date($this->date_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
         // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
         $data['rpos_badges'] = \Radiance\Badges::counts($db, $person_id);
         // a co-worker's card on hovering their name (chat/person, #73): for people with Employees or Reports
@@ -173,7 +173,7 @@ class Templates extends Trongate
     }
 
     /** OSPOS keeps PHP date() formats already; this only guards an empty value */
-    private function ospos_format(string $format): string
+    private function date_format(string $format): string
     {
         return trim($format) === '' ? 'm/d/Y h:i:s A' : $format;
     }

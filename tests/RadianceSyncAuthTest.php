@@ -164,7 +164,7 @@ final class RadianceSyncAuthTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-sync-nonce-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('sync_nonce', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         try {
             $this->assertTrue(Sync_auth::remember_nonce($db, '00112233445566778899aabbccddeeff', self::NOW));
             $this->assertFalse(Sync_auth::remember_nonce($db, '00112233445566778899aabbccddeeff', self::NOW + 5), 'a replay is refused');
@@ -187,7 +187,7 @@ final class RadianceSyncAuthTest extends TestCase
 
     public function test_the_shop_file_has_the_nonce_table_already(): void
     {
-        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql');
+        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql');
         $this->assertStringContainsString('CREATE TABLE "radiance_nonces"', $sql);
         $this->assertStringContainsString('"nonce" TEXT COLLATE NOCASE NOT NULL', $sql);
     }

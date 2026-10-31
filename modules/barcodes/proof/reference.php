@@ -4,8 +4,8 @@
  * Barcode_lib.php and the emberlabs classes in application/views/barcodes/, CodeIgniter's character_limiter) on the
  * PHP RadOSPOS runs on (7.4). Nothing here is radiance-pos code; it only draws, reads the pictures back and writes JSON.
  *
- *   ~/.local/share/ospos-dev/php74.sh modules/barcodes/proof/ospos-reference.php /home/bassi/Github/RadOSPOS-rel \
- *       > modules/barcodes/proof/ospos-patterns.json
+ *   ~/.local/share/ospos-dev/php74.sh modules/barcodes/proof/reference.php /home/bassi/Github/RadOSPOS-rel \
+ *       > modules/barcodes/proof/patterns.json
  *
  * For every (type, value, width, height): the PNG RadOSPOS would put on the sheet, read back pixel by pixel: its size,
  * row 0 as runs of white/black pixels ("w,b,w,b,...", starting with white), whether every row equals row 0, or the
@@ -18,7 +18,7 @@ if (PHP_MAJOR_VERSION !== 7) {
 }
 $rel = rtrim($argv[1] ?? '', '/');
 if ($rel === '' || !is_file($rel . '/application/libraries/Barcode_lib.php')) {
-    fwrite(STDERR, "usage: php74.sh ospos-reference.php <RadOSPOS folder>\n");
+    fwrite(STDERR, "usage: php74.sh reference.php <RadOSPOS folder>\n");
     exit(1);
 }
 define('BASEPATH', $rel . '/vendor/codeigniter/framework/system/');

@@ -5,7 +5,7 @@ use Radiance\Pos\Receiving;
 use Radiance\Pos\SqliteStore;
 
 /*
- * modules/receivings with the money engine on a real SQLite shop file (migrations/0001_ospos_schema.sql, the tests'
+ * modules/receivings with the money engine on a real SQLite shop file (migrations/0001_schema.sql, the tests'
  * ospos_ prefix): Finish writes the receiving, its lines, the stock and the item prices (core/Pos Receiving), then the
  * attribute links and the notices in the same transaction (Receivings_store); a requisition moves the stock; the
  * reprint shows the saved prices; the Edit dialog's update and delete; who may receive where; the session state.
@@ -27,7 +27,7 @@ final class ReceivingsStoreTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-recv-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('receivings_store', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $person = static fn (string $first, string $last = 'Test'): array => ['first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach (['Manager', 'Clerk', 'Unilab', 'Mercury', 'Former'] as $first) {

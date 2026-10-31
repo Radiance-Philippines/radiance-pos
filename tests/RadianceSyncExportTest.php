@@ -20,7 +20,7 @@ final class RadianceSyncExportTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-sync-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('sync_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $this->db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $this->db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         $this->seed();
     }
 

@@ -4,7 +4,7 @@ use Radiance\Reports;
 
 /**
  * core/Reports.php, the bridge to the Rust report engine: runs the real binary on a tiny shop file made from
- * migrations/0001_ospos_schema.sql. Skips when the engine is not built (RPOS_REPORT_BIN, bin/rpos-report or
+ * migrations/0001_schema.sql. Skips when the engine is not built (RPOS_REPORT_BIN, bin/rpos-report or
  * reports/target/{release,debug}/rpos-report) or pdo_sqlite is missing. The figures against OSPOS itself are proven
  * by tests/reports-golden (real shops, outside git).
  */
@@ -37,7 +37,7 @@ final class ReportsBridgeTest extends TestCase
         $pdo = new PDO('sqlite:' . self::$db);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('PRAGMA journal_mode = WAL');
-        $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql'));
+        $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql'));
         foreach (['currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'tax_included' => '0',
             'currency_symbol' => '₱', 'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'date_or_time_format' => '',
             'multi_pack_enabled' => '0'] as $k => $v) {

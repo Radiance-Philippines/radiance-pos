@@ -33,7 +33,7 @@ if (!function_exists('rpos_orders_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-orders-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group, ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $person = static fn (string $first, string $email = ''): array => ['first_name' => $first, 'last_name' => 'Test', 'phone_number' => '', 'email' => $email, 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach ([['Manager', ''], ['Clerk', ''], ['Juan', 'orders@unilab.test'], ['Maria', ''], ['Cashier', '']] as [$first, $email]) {

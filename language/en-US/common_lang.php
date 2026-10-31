@@ -84,5 +84,4 @@ $lang["common_website"] = "N/A";
 $lang["common_welcome"] = "Welcome";
 $lang["common_welcome_message"] = "Welcome to Radiance POS. Choose what to open below.";
 $lang["common_yes"] = "";
-$lang["common_you_are_using_ospos"] = "";
 $lang["common_zip"] = "ZIP code";

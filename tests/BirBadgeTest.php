@@ -146,7 +146,7 @@ final class BirBadgeTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-badge-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('badgetest', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         try {
-            $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql');
+            $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql');
             $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
             $tables[] = 'rpos_migrations';
             usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
@@ -177,7 +177,7 @@ final class BirBadgeTest extends TestCase
         mkdir($home . '/tenants/shop1', 0700, true);
         file_put_contents($home . '/tenants/shop1/.env', "BASE_URL=https://posv3.radianceph.com/shop1/\nENV=live\nDB_DRIVER=sqlite\n");
         $pdo = new PDO('sqlite:' . $home . '/tenants/shop1/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $pdo->exec((string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
+        $pdo->exec((string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $pdo->exec((string) file_get_contents(__DIR__ . '/../migrations/0010_machines.sql'));
         $insert = $pdo->prepare('INSERT INTO app_config (key, value) VALUES (?, ?)');
         foreach (['business_min' => '', 'business_sn' => '', 'provider_ptu_no' => '', 'use_destination_based_tax' => '0', 'tax_included' => '1', 'bir_vat_status' => 'non_vat', 'timezone' => 'Asia/Manila'] + self::SHOP as $key => $value) {

@@ -183,7 +183,7 @@ The OSPOS side is the real RadOSPOS code under PHP 7.4, as tests/golden does for
   displayed figure (read back at the column's scale: equal or different, nothing in between), every model value
   exactly (bcmath at 40 digits), every text and date, and the order (equal sort keys may be in MariaDB's order).
 - Datasets: **pgt** = MySQL `ospos_rpt_pgt` (a frozen copy of `ospos_pgt`, which other agents write) and its SQLite
-  copy by tools/import-ospos.php; **hss** = `ospos_hss_bench` (300k sales, 2023-08 to 2026-09) and
+  copy by tools/import-mysql.php; **hss** = `ospos_hss_bench` (300k sales, 2023-08 to 2026-09) and
   `~/.local/share/radiance-pos-bench/hss/pos.sqlite`; **hss2y** = the owner's headline case, sales over 2 years.
 - Inputs: the busiest day, the last day, the busiest month, the last full year and all time; every sale type; all
   locations and each location; both discount types; the 3 customers / employees / suppliers with the most sales;

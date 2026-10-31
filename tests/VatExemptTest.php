@@ -250,7 +250,7 @@ final class VatExemptTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-vatx-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('vatx_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $this->db->pdo()->exec($sql);
         rpos_test_live_tables($this->db);
         $this->db->insert('people', ['first_name' => 'Ana', 'last_name' => 'Manager', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);

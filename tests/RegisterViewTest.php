@@ -49,7 +49,7 @@ final class RegisterViewTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-register-view-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('register_view' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_merge(array_keys(require __DIR__ . '/../core/schema_map.php'), ['rpos_migrations']);
-        $db->pdo()->exec((string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $db->pdo()->exec((string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         foreach ([1 => 'kim', 2 => 'ivan'] as $id => $name) {
             $db->insert('people', ['person_id' => $id, 'first_name' => $name, 'last_name' => 'Test', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
             $db->insert('employees', ['username' => $name, 'password' => 'x', 'person_id' => $id, 'deleted' => 0, 'hash_version' => 2]);

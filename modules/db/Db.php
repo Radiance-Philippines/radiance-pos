@@ -4,7 +4,7 @@
  *
  * Each shop is one SQLite file (DECISIONS.md: SQLite), opened with the owner's settings on every connection:
  * journal_mode = WAL, synchronous = FULL, busy_timeout = 5000, foreign_keys = ON, wal_autocheckpoint = 1000.
- * MySQL remains only for a shop not yet copied over (DB_DRIVER=mysql) and as the source of tools/import-ospos.php.
+ * MySQL remains only for a shop not yet copied over (DB_DRIVER=mysql) and as the source of tools/import-mysql.php.
  *
  * Why a fork (VENDOR.md): Trongate's Db has no transactions, runs a SHOW TABLES before every call, and builds
  * INSERT column lists straight from array keys. Here:

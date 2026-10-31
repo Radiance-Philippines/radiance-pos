@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
  * placeholders. Code names stay (the database's ospos_ tables, the #rpos page hook, --rpos-* tokens),
  * and so do the parity notes in comments and the repo's own docs.
  */
-final class NoOsposBrandingTest extends TestCase
+final class BrandNameTest extends TestCase
 {
     private const BRAND = '/\bR?A?D?OSPOS\b|open\s*source\s*point\s*of\s*sale|opensourcepos/i';
     /** code names, never shown: the page hook, its stylesheet, its tokens, getElementById('rpos') */

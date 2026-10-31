@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  *   php tools/migrate.php <pos.sqlite> [--dry-run]
  *
- * migrations/0001 is the OSPOS schema the shop file was built from (tools/import-ospos.php records it); every later
+ * migrations/0001 is the OSPOS schema the shop file was built from (tools/import-mysql.php records it); every later
  * file is additive (new tables, indexes, triggers; IF NOT EXISTS) and is applied once, in number order, each in its
  * own BEGIN IMMEDIATE transaction recorded in rpos_migrations, so a cashier's sale waits at most for one migration
  * and a failed one leaves nothing behind. deploy/activate.sh runs it for every shop when a release goes live.
@@ -35,7 +35,7 @@ function rpos_migrate(PDO $db, string $dir, bool $dry_run = false): array
 {
     $has_ledger = (int) $db->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rpos_migrations'")->fetchColumn() === 1;
     if (!$has_ledger) {
-        throw new DomainException('no rpos_migrations table: not a radiance-pos shop file (build it with tools/import-ospos.php)');
+        throw new DomainException('no rpos_migrations table: not a radiance-pos shop file (build it with tools/import-mysql.php)');
     }
     $applied = array_map('intval', $db->query('SELECT version FROM rpos_migrations')->fetchAll(PDO::FETCH_COLUMN));
     if (!in_array(1, $applied, true)) {

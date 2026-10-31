@@ -714,7 +714,7 @@ class Config extends Trongate
         }
 
         return [
-            'ospos_version' => AppConfig::get('application_version'),
+            'data_version' => AppConfig::get('application_version'),
             'version' => RPOS_VERSION,
             'build' => SystemInfo::build(APPPATH . 'public'),
             'language_code' => Lang::code(),

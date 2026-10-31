@@ -11,7 +11,7 @@ require_once __DIR__ . '/golden/GoldenReplay.php';
 
 /**
  * The money engine on the shop's real file: golden scenarios (tests/golden) played through Register + SqliteStore
- * on a fresh SQLite file built from migrations/0001_ospos_schema.sql and the scenario's shop (the same seed the
+ * on a fresh SQLite file built from migrations/0001_schema.sql and the scenario's shop (the same seed the
  * golden replay builds, plus the cashier as an employee, which the file's foreign keys require). What every page
  * showed, the reprints, the takings and, at the end, every saved row of every table the fixture lists (each column
  * at its own scale) must match what RadOSPOS saved. The register's sale is also carried between the steps the way
@@ -319,7 +319,7 @@ final class SqliteGoldenReplay
     public static function connect(string $file, string $group): Db
     {
         $db = Db::connect($group . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
-        $sql = (string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql');
+        $sql = (string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql');
         $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
         if ($prefix !== '') {
             $tables = array_merge(array_keys(require dirname(__DIR__) . '/core/schema_map.php'), ['rpos_migrations']);

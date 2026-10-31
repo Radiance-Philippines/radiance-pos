@@ -52,7 +52,7 @@ final class Investigation_explain
         if ($check === 'voids') {
             $old = count(array_filter($rows, static fn (array $r): bool => !empty($r['no_record'])));
             if ($old > 0) {
-                $bug .= ' ' . Lang::line('rpos_investigation_voids_bug_ospos', (string) $old);
+                $bug .= ' ' . Lang::line('rpos_investigation_voids_unrecorded', (string) $old);
             }
         } elseif ($check === 'below_cost' && (int) ($result['counts']['suspect'] ?? 0) > 0) {
             $bug .= ' ' . Lang::line('rpos_investigation_below_cost_bug_suspect', (string) (int) $result['counts']['suspect']);

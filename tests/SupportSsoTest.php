@@ -301,8 +301,8 @@ final class SupportSsoTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-0021-' . bin2hex(random_bytes(4)) . '.sqlite';
         try {
             $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-            $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql'));
-            $pdo->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+            $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql'));
+            $pdo->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_schema', gmdate('Y-m-d H:i:s')]);
             foreach ([1 => 'super', 2 => 'admin'] as $id => $name) {
                 $pdo->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES ($id, 'P', '$id', '', '', '', '', '', '', '', '', '')");
                 $pdo->prepare('INSERT INTO employees (username, password, person_id, deleted, hash_version) VALUES (?, ?, ?, 0, 2)')->execute([$name, password_hash('the-old-one', PASSWORD_BCRYPT, ['cost' => 4]), $id]);

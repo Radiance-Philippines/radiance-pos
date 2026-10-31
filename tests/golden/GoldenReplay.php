@@ -490,13 +490,13 @@ final class GoldenReplay
     /**
      * A message key (OSPOS language line) in OSPOS's wording, as the fixtures recorded it: %1, %2 replaced, then a
      * suffix. Radiance POS V3 words them its own way (#184): the replay checks the same message with the same values
-     * came out, from OSPOS's English kept for the tests only (ospos-wording.json); a line of radiance-pos's own from
+     * came out, from OSPOS's English kept for the tests only (retired-wording.json); a line of radiance-pos's own from
      * language/en-US.
      */
     private static function message(array $message): string
     {
         if (self::$lang === null) {
-            self::$lang = (array) (json_decode((string) file_get_contents(__DIR__ . '/ospos-wording.json'), true)['lines'] ?? []);
+            self::$lang = (array) (json_decode((string) file_get_contents(__DIR__ . '/retired-wording.json'), true)['lines'] ?? []);
             foreach (glob(dirname(__DIR__, 2) . '/language/en-US/*_lang.php') as $file) {
                 $lang = [];
                 include $file;

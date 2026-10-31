@@ -3,10 +3,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * The OSPOS -> SQLite copy (tools/import-ospos.php, tools/schema-from-ospos.php): DECIMAL text <-> scaled INTEGER is
+ * The OSPOS -> SQLite copy (tools/import-mysql.php, tools/schema-from-mysql.php): DECIMAL text <-> scaled INTEGER is
  * exact string arithmetic, and the MySQL type map. No database is opened.
  */
-require_once __DIR__ . '/../tools/import-ospos.php';
+require_once __DIR__ . '/../tools/import-mysql.php';
 
 final class ImportTest extends TestCase
 {

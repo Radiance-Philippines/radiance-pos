@@ -6,7 +6,7 @@
 -- 11(s) "Database record modification is logged"; RMO 24-2023 IV(5)(b) tamper-free, IV(5)(c) the activity log.
 -- Additive: two columns on radiance-pos's own rpos_voids, one new table, indexes and triggers; no row of any table is
 -- written or changed, so every sale, figure and void already saved stays exactly as it is. OSPOS never reads any of
--- this, and tools/export-ospos.php copies table rows only (the triggers stay here).
+-- this, and tools/export-mysql.php copies table rows only (the triggers stay here).
 
 -- 1. The reason of a void (Daily Sales > the sale > Void). NULL: a void recorded before this migration, or the cancel of
 --    something that was no invoice yet (a suspended sale, a quote, a work order discarded at the register).

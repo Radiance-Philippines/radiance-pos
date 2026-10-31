@@ -1,5 +1,5 @@
 -- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), OSPOS's own install
--- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-ospos.php). Made by
+-- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by
 -- tools/new-shop-seed.php from seed.sqlite; do not edit by hand, make it again (see that tool).
 
 -- app_config: 128 row(s)

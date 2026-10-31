@@ -32,7 +32,7 @@ final class RadianceSyncHttpTest extends TestCase
         self::write_env(true);
 
         $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-        $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql'));
+        $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql'));
         $db->exec("INSERT INTO app_config (key, value) VALUES ('company', 'Bridge Test'), ('smtp_pass', 'hunter2')");
         $db->exec("INSERT INTO stock_locations (location_id, location_name, deleted) VALUES (1, 'stock', 0)");
         $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (1, 'A', 'B', '', '', '', '', '', '', '', '', '')");

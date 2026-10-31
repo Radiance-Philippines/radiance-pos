@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/items on a real SQLite shop file built from migrations/0001_ospos_schema.sql (with the tests' ospos_
+ * modules/items on a real SQLite shop file built from migrations/0001_schema.sql (with the tests' ospos_
  * prefix): saving an item writes its quantity rows and inventory rows as Items::save does, the inventory dialog's
  * arithmetic in thousandths, deleting, the notices, the attributes. And the list query (Items_list) on the same data.
  */
@@ -22,7 +22,7 @@ if (!function_exists('rpos_items_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-items-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group, ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
         rpos_test_live_tables($db);
         $person = static fn (string $first): array => ['first_name' => $first, 'last_name' => 'Test', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];

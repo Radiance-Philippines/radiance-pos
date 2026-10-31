@@ -6,8 +6,8 @@ use RposBarcodes\Symbology;
 use RposBarcodes\Unencodable;
 
 /*
- * modules/barcodes against RadOSPOS's own barcode code: modules/barcodes/proof/ospos-patterns.json was made by
- * RadOSPOS's Barcode_lib + emberlabs classes on PHP 7.4 (proof/ospos-reference.php). Every drawing is either the SAME
+ * modules/barcodes against RadOSPOS's own barcode code: modules/barcodes/proof/patterns.json was made by
+ * RadOSPOS's Barcode_lib + emberlabs classes on PHP 7.4 (proof/reference.php). Every drawing is either the SAME
  * picture (size, every bar's pixels) or differs on purpose (Drawing::$fix), and then RadOSPOS's picture reads back
  * wrong (or RadOSPOS failed) while radiance-pos's reads back the value. Each picture is read with an independent
  * reader (lib/Decoder.php), as a scanner would.
@@ -24,7 +24,7 @@ final class BarcodeEncoderTest extends TestCase
 
     public static function setUpBeforeClass(): void
     {
-        self::$fixture = json_decode((string) file_get_contents(__DIR__ . '/../modules/barcodes/proof/ospos-patterns.json'), true, 512, JSON_THROW_ON_ERROR);
+        self::$fixture = json_decode((string) file_get_contents(__DIR__ . '/../modules/barcodes/proof/patterns.json'), true, 512, JSON_THROW_ON_ERROR);
     }
 
     private static function row(string $runs): string

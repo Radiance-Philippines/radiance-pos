@@ -348,7 +348,7 @@
   "config_number_locale_required": "Number Locale is a required field.",
   "config_number_locale_tooltip": "Find a suitable locale through this link.",
   "config_os_timezone": "OSPOS Timezone:",
-  "config_ospos_info": "OSPOS Installation Info",
+  "config_data_version": "OSPOS Installation Info",
   "config_payment_options_order": "Payment Options Order",
   "config_perm_risk": "Incorrect permissions leaves this software at risk.",
   "config_phone": "Company Phone",

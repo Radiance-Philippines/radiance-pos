@@ -8,7 +8,7 @@ declare(strict_types=1);
  *
  *   1. a new MySQL database with RadOSPOS's install in its order (RadOSPOS README "Add a new client"):
  *      database/master.sql, database/3.4.3.sql, database/3.5.1.sql;
- *   2. php tools/import-ospos.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
+ *   2. php tools/import-mysql.php --socket <sock> --user root --db <that database> --to <seed.sqlite>
  *   3. php tools/new-shop-seed.php <seed.sqlite> > deploy/new-shop-seed.sql
  *
  * Every table's rows in rowid order, then the AUTOINCREMENT counters. Left out:
@@ -44,7 +44,7 @@ function rpos_seed_value(mixed $v): string
 function rpos_seed_sql(PDO $db, string $source): string
 {
     $out = ["-- deploy/new-shop-seed.sql: the rows a new shop starts with (tools/new-shop.php), OSPOS's own install",
-        "-- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-ospos.php). Made by",
+        "-- (RadOSPOS database/master.sql + 3.4.3.sql + 3.5.1.sql through tools/import-mysql.php). Made by",
         "-- tools/new-shop-seed.php from $source; do not edit by hand, make it again (see that tool).", ''];
     $tables = $db->query("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
     foreach ($tables as $table) {

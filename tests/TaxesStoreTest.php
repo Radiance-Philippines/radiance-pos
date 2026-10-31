@@ -5,7 +5,7 @@ use Radiance\Pos\Schema;
 use Radiance\Pos\SqliteStore;
 
 /*
- * modules/taxes Tax_store on a real SQLite shop file built from migrations/0001_ospos_schema.sql (with the tests'
+ * modules/taxes Tax_store on a real SQLite shop file built from migrations/0001_schema.sql (with the tests'
  * ospos_ prefix): the three tabs' saves (by id, a removed code brought back, what is in use is never removed), the tax
  * rates, and the proof that a tax rate saved by this screen charges at the register (core/Pos Register on SqliteStore)
  * exactly what the same rate written the way OSPOS writes it charges.
@@ -27,7 +27,7 @@ if (!function_exists('rpos_catalogue_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-catalogue-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_merge(array_keys(require __DIR__ . '/../core/schema_map.php'), ['rpos_migrations']);
-        $sql = preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
         $config = [
             'tax_included' => '0', 'use_destination_based_tax' => '1', 'default_tax_code' => '1', 'default_tax_category' => '1',

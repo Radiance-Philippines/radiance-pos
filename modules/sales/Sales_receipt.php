@@ -246,7 +246,7 @@ final class Sales_receipt
             $subject = Lang::line('rpos_sales_email_document_subject', $title, $number, (string) $data['company'], $total);
             // the shop's own message, unless it is still OSPOS's (it speaks of an attachment there is none of)
             $message = (string) AppConfig::get('invoice_email_message');
-            $intro = Sales_mail::is_ospos_message($message)
+            $intro = Sales_mail::is_default_message($message)
                 ? Lang::line('rpos_sales_email_document_hello', $first !== '' ? $first : (string) ($data['customer'] ?? ''), mb_strtolower($title), (string) $data['company'])
                 : Sales_mail::invoice_text($message, $data['invoice_number'], $sale_id, (string) ($data['customer'] ?? ''));
         }

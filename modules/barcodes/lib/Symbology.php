@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../sales/Code128.php';
  * The four barcodes RadOSPOS offers (Barcode_lib + the emberlabs classes in application/views/barcodes/: Code39,
  * Code128, Ean8, Ean13), ported so a drawing has the SAME pixels as RadOSPOS's PNG: the same image size, the same
  * bar positions, the same rounding (GD's imagefilledrectangle paints x1..x2 inclusive, PHP truncates the float
- * positions, the next module paints over the extra pixel). modules/barcodes/proof/ospos-patterns.json holds what
+ * positions, the next module paints over the extra pixel). modules/barcodes/proof/patterns.json holds what
  * RadOSPOS draws; tests/BarcodeEncoderTest.php compares every case.
  *
  * Where RadOSPOS's barcode would not read back as the value printed under it, the drawing differs ON PURPOSE and says

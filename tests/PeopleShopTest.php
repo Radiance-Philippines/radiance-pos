@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * The people modules' test shop: a real SQLite file built from migrations/0001_ospos_schema.sql (with the tests' ospos_
+ * The people modules' test shop: a real SQLite file built from migrations/0001_schema.sql (with the tests' ospos_
  * prefix, tests/bootstrap.php), holding what RadOSPOS's pgt copy has for people: the super user (1), an admin (2) with
  * every grant on the office menu, a manager (3) with some grants, a cashier (4), two customers, two suppliers, one stock
  * location, the modules and permissions with their sub-permissions. The other People / Customers / Suppliers /
@@ -18,7 +18,7 @@ if (!function_exists('rpos_people_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-people-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group, ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
         rpos_test_live_tables($db);
         $person = static fn (int $id, string $first, string $last, string $email = ''): array => ['person_id' => $id, 'first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => $email, 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];

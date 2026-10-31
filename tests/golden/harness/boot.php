@@ -11,7 +11,7 @@
  * The session is carried between requests in a file (PHP serialize keeps types, as OSPOS's session store does), so
  * every cashier action is its own process with a fresh CodeIgniter, database connection and form validation, the
  * way the browser drives OSPOS. Nothing here changes OSPOS: the route names a harness controller that extends the
- * real one (harness/ospos/), the page templates are replaced by recorders (harness/views/).
+ * real one (harness/reference/), the page templates are replaced by recorders (harness/views/).
  */
 $req = json_decode(file_get_contents(getenv('GM_REQ')), true);
 if (!is_array($req)) {

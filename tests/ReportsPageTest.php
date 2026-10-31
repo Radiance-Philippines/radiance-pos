@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/reports/Report_page.php with the real engine (bin/rpos-report) on a tiny shop file made from
- * migrations/0001_ospos_schema.sql: the page RadOSPOS draws for a report (title, dates, inputs with the person's own
+ * migrations/0001_schema.sql: the page RadOSPOS draws for a report (title, dates, inputs with the person's own
  * locations, the table newest first, the totals with After tax under Profit, a detailed report's lines and edit
  * links, the chart's data), the URLs a bare link opens, what a wrong URL or a missing engine shows, a big answer
  * that runs PHP out of memory. Skips without the engine or pdo_sqlite (as tests/ReportsBridgeTest.php).
@@ -88,7 +88,7 @@ final class ReportsPageTest extends TestCase
         $pdo = new PDO('sqlite:' . self::$file);
         $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $pdo->exec('PRAGMA journal_mode = WAL');
-        $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_ospos_schema.sql'));
+        $pdo->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql'));
         foreach (self::config() as $k => $v) {
             $pdo->prepare('INSERT INTO app_config (key, value) VALUES (?, ?)')->execute([$k, $v]);
         }

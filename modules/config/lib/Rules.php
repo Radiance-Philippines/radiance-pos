@@ -545,7 +545,7 @@ final class Batch
     {
     }
 
-    /** app_config.value is varchar(500) in OSPOS: a longer value would be cut on the way back (tools/export-ospos.php) */
+    /** app_config.value is varchar(500) in OSPOS: a longer value would be cut on the way back (tools/export-mysql.php) */
     public const MAX_VALUE = 500;
 
     public function result(): array

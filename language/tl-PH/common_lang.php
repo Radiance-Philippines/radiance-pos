@@ -84,5 +84,4 @@ $lang["common_website"] = "N/A";
 $lang["common_welcome"] = "Maligayang pagdating";
 $lang["common_welcome_message"] = "Maligayang pagdating sa POS. Pumili ng module sa ibaba para makapagsimula.";
 $lang["common_yes"] = "";
-$lang["common_you_are_using_ospos"] = "";
 $lang["common_zip"] = "ZIP code";

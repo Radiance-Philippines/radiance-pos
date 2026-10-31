@@ -325,7 +325,7 @@ final class InvestigationHttpTest extends TestCase
         $this->assertSame(4, substr_count($voids, '>same person<'));
         $this->assertSame(1, substr_count($voids, '>late<'));
         $this->assertSame(1, substr_count($voids, '>rung again cheaper<'), 'only the one with the same item');
-        $this->assertSame(1, substr_count($voids, '>no record of who or when (the old POS)<'));
+        $this->assertSame(1, substr_count($voids, '>no record of who or when<'));
 
         $returns = self::section($jar, 'returns');
         $this->assertStringContainsString('Never sold syrup', $returns);
@@ -435,7 +435,7 @@ final class InvestigationHttpTest extends TestCase
             $this->assertStringContainsString('<dt>' . $part . '</dt>', $voids);
         }
         $this->assertMatchesRegularExpression('#<dd>I found \d+ here\.#', $voids);
-        $this->assertStringContainsString('were cancelled in the old POS, which kept no record of who or when: a limit of the old POS', $voids, 'the known limit said plainly');
+        $this->assertStringContainsString('have no record of who cancelled them or when: they were cancelled before Radiance POS V3 kept that record', $voids, 'the known limit said plainly');
         $this->assertStringContainsString('Give the right to void only to a supervisor', $voids);
         $this->assertMatchesRegularExpression('#<details class="rpos-rca-records"( open)?>\s*<summary>Show the records \(\d+\)</summary>#', $voids, 'the records folded under it');
         $below = self::section($jar, 'below_cost');

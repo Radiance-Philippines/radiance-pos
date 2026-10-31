@@ -638,9 +638,9 @@ final class SalesManageTest extends TestCase
         $this->assertSame("Katuwang Sa'yong Kalusugan", Sales_mail::footer_text("Katuwang Sa'yong Kalusugan"));
         $this->assertSame('', Sales_mail::footer_text('-'));
         // OSPOS's own message (it speaks of an attachment) is replaced; the shop's own is kept
-        $this->assertTrue(Sales_mail::is_ospos_message('Dear {CU}, In attachment the receipt for sale {ISEQ}'));
-        $this->assertTrue(Sales_mail::is_ospos_message(''));
-        $this->assertFalse(Sales_mail::is_ospos_message('Salamat po, {CU}! Narito ang invoice.'));
+        $this->assertTrue(Sales_mail::is_default_message('Dear {CU}, In attachment the receipt for sale {ISEQ}'));
+        $this->assertTrue(Sales_mail::is_default_message(''));
+        $this->assertFalse(Sales_mail::is_default_message('Salamat po, {CU}! Narito ang invoice.'));
     }
 
     public function test_the_email_preview_sends_nothing(): void

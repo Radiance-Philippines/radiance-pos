@@ -98,10 +98,10 @@ function rpos_new_shop_build(string $file, array $spec, string $repo): void
     foreach (['journal_mode = WAL', 'synchronous = FULL', 'busy_timeout = 5000', 'foreign_keys = OFF', 'wal_autocheckpoint = 1000'] as $pragma) {
         $db->exec("PRAGMA $pragma");
     }
-    $db->exec((string) file_get_contents($repo . '/migrations/0001_ospos_schema.sql'));
+    $db->exec((string) file_get_contents($repo . '/migrations/0001_schema.sql'));
     $db->exec('BEGIN IMMEDIATE');
     $db->exec((string) file_get_contents($repo . '/deploy/new-shop-seed.sql'));
-    $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_ospos_schema', gmdate('Y-m-d H:i:s')]);
+    $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_schema', gmdate('Y-m-d H:i:s')]);
     $db->exec('COMMIT');
     $db->exec('PRAGMA foreign_keys = ON');
     if ($db->query('PRAGMA foreign_key_check')->fetchAll() !== []) {

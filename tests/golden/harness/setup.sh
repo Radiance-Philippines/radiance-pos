@@ -5,7 +5,7 @@
 #
 # What it does (nothing outside GM_ROOT and the ospos_gm_* databases is written):
 #   1. copies RadOSPOS (application/, public/index.php, vendor/) into $GM_ROOT/ospos, gives it its own .env, and adds
-#      the harness controllers (harness/ospos/*.php) to its application/controllers/;
+#      the harness controllers (harness/reference/*.php) to its application/controllers/;
 #   2. dumps the STRUCTURE of $SOURCE_DB (read only, a real shop copy) and builds ospos_gm_base from it: the shop's
 #      reference rows (app_config, modules, permissions, stock locations, tax tables, reward packages, dinner tables)
 #      with secrets blanked, plus one synthetic employee (person 1) holding every grant;

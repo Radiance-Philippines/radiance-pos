@@ -4,19 +4,19 @@ Two tools, plain PHP 8.1+ with PDO (pdo_mysql + pdo_sqlite), no Composer. MySQL 
 
 | Tool | What |
 |---|---|
-| `tools/schema-from-ospos.php` | reads OSPOS's schema (information_schema) and writes `migrations/0001_ospos_schema.sql` + `core/schema_map.php` |
-| `tools/import-ospos.php` | copies one shop's database into a new SQLite file, then proves the copy is exact |
+| `tools/schema-from-mysql.php` | reads OSPOS's schema (information_schema) and writes `migrations/0001_schema.sql` + `core/schema_map.php` |
+| `tools/import-mysql.php` | copies one shop's database into a new SQLite file, then proves the copy is exact |
 
 ## Regenerate the schema
 Only when OSPOS's schema changes. Several `--db` give the union of their tables and columns (the first is the
 reference); a column defined differently in two of them stops the run for the owner to decide.
 
-    php tools/schema-from-ospos.php --socket ~/.local/share/ospos-dev/run/mysql.sock --user root \
+    php tools/schema-from-mysql.php --socket ~/.local/share/ospos-dev/run/mysql.sock --user root \
         --db ospos_pgt,ospos_rpmtrece_copy,ospos_demo_copy
 
 ## Copy a shop
 
-    php tools/import-ospos.php --env ~/radiance-pos/tenants/<slug>/.env --to ~/radiance-pos/tenants/<slug>/pos.sqlite
+    php tools/import-mysql.php --env ~/radiance-pos/tenants/<slug>/.env --to ~/radiance-pos/tenants/<slug>/pos.sqlite
 
 or `--socket PATH | --host HOST[:PORT]`, `--user`, `--password`, `--db`. Rehearse with `--preflight-only` first.
 The file is built as `<to>.partial` and renamed only when every check passed; an existing target is refused
@@ -56,12 +56,12 @@ DECIMAL(p,s) is an INTEGER = value x 10^s (centavos, thousandths...), converted 
 float, never rounded (more decimals than the scale is refused). FLOAT stays REAL. Dates and times are TEXT
 exactly as MySQL shows them in its own time zone (OSPOS never sets one), zero dates included. Tables are STRICT.
 
-## The way back: tools/export-ospos.php
+## The way back: tools/export-mysql.php
 Copies a shop's pos.sqlite into an EMPTY MySQL database that has the shop's OSPOS structure, so old OSPOS can open it
 again (DECISIONS.md: SQLite, "Going back"). Make the target from the shop's frozen OSPOS database, then export:
 
     mysqldump --no-data --skip-triggers <frozen OSPOS db> | mysql <new empty db>
-    php tools/export-ospos.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <the new db's .env>
+    php tools/export-mysql.php --from ~/radiance-pos/tenants/<slug>/pos.sqlite --env <the new db's .env>
 
 It refuses a target that has any row, and any text longer than its OSPOS column (`varchar(N)`: MySQL would refuse or cut it). It copies in foreign-key order, turns scaled integers back into DECIMAL text by
 exact string arithmetic, and sets each AUTO_INCREMENT past the SQLite counter. Then it runs the import's verification:

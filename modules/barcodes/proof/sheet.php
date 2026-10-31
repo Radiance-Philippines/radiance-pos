@@ -6,8 +6,8 @@
  * Items::generate_barcodes would SAVE a generated item number; here it is only kept in memory (what RadOSPOS would
  * write is printed to stderr). Used to compare radiance-pos's sheet with RadOSPOS's side by side.
  *
- *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> items <id,id,…> [location] > sheet.html
- *   php74.sh ospos-sheet.php <RadOSPOS folder> <mysql socket> <database> kits '<json kits>' > sheet.html
+ *   php74.sh sheet.php <RadOSPOS folder> <mysql socket> <database> items <id,id,…> [location] > sheet.html
+ *   php74.sh sheet.php <RadOSPOS folder> <mysql socket> <database> kits '<json kits>' > sheet.html
  *   RPOS_CONFIG='{"barcode_type":"Ean13",…}' in the environment: Settings > Barcode values to use instead of the stored
  *     kits: [{"id":1,"name":"…","cost_price":"12.50","unit_price":"20.00"}, …] (totals as Item_kits computes them)
  */

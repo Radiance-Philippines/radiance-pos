@@ -5,7 +5,7 @@ use RposConfig\Rules;
 use RposConfig\Store;
 
 /*
- * Settings writes on a real shop schema (migrations/0001_ospos_schema.sql, in a temporary SQLite file): app_config rows,
+ * Settings writes on a real shop schema (migrations/0001_schema.sql, in a temporary SQLite file): app_config rows,
  * the office icon, the category dropdown, stock locations with the permissions / grants / quantities OSPOS gives them,
  * reward packages and tables. The test bootstrap names tables ospos_<name>, so the schema is loaded with that prefix.
  */
@@ -68,10 +68,10 @@ final class ConfigStoreTest extends TestCase
         }
     }
 
-    /** migrations/0001_ospos_schema.sql with every table named <prefix><table> */
+    /** migrations/0001_schema.sql with every table named <prefix><table> */
     private static function schema(string $prefix): string
     {
-        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql');
+        $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql');
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
         $tables[] = 'rpos_migrations';
         usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));

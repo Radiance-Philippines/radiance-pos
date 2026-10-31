@@ -24,7 +24,7 @@ final class Sync_export
     public const SINGLE_PAGE_MAX = 50000;
 
     /** RadOSPOS application/config/config.php; the shop's app_config application_version row wins, as in OSPOS */
-    public const OSPOS_APPLICATION_VERSION = '3.3.6';
+    public const STORE_APPLICATION_VERSION = '3.3.6';
 
     /**
      * Exportable tables => the integer column a page is cut on (null = the whole table in one page), RadOSPOS's list
@@ -149,7 +149,7 @@ final class Sync_export
             'source' => 'ospos',
             'tenant' => $tenant,
             'database' => $database,
-            'application_version' => $config['application_version'] ?? self::OSPOS_APPLICATION_VERSION,
+            'application_version' => $config['application_version'] ?? self::STORE_APPLICATION_VERSION,
             'schema_version' => $schema_version,
             'company' => $config['company'] ?? null,
             'server_time' => $now,

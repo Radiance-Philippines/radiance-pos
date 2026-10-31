@@ -16,7 +16,7 @@ final class ModuleIconsTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-module-icons-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('module_icons', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql')));
+        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         // the seed is in table order; written here parents first (the grants' keys)
         $inserts = array_fill_keys(['modules', 'people', 'employees', 'stock_locations', 'permissions', 'grants'], []);
         foreach (file(__DIR__ . '/../deploy/new-shop-seed.sql', FILE_IGNORE_NEW_LINES) ?: [] as $line) {

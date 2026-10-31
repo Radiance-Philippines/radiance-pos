@@ -281,7 +281,7 @@ final class ConfigSectionsTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-sections-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('sectionstest', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         try {
-            $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_ospos_schema.sql');
+            $sql = (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql');
             $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
             $tables[] = 'rpos_migrations';
             usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));

@@ -27,7 +27,7 @@ The harness does not reimplement or stub OSPOS's money code. It runs RadOSPOS it
 - Every cashier action is **one request in its own PHP 7.4 process** (`harness/boot.php`), exactly as the browser
   drives OSPOS: fresh CodeIgniter, fresh database connection, fresh form validation, and the session carried
   between requests in a file (PHP `serialize`, so floats stay floats and strings stay strings, as in OSPOS's session
-  table). The route names a harness controller (`harness/ospos/Golden_sales.php`, `Golden_receivings.php`) that
+  table). The route names a harness controller (`harness/reference/Golden_sales.php`, `Golden_receivings.php`) that
   extends the real `Sales` / `Receivings` controller and only adds `_remap`, so `golden_sales/edit_item/2` runs
   `Sales::edit_item(2)` unchanged, with OSPOS's hooks (`load_config`, which sets `bcscale`), language, helpers,
   `xss_clean` and MySQL in strict mode, as in production.

@@ -2,7 +2,7 @@
 -- in Receivings", "Start from Low stock", "just like store. pls use historical data in-order to help our clients
 -- generate smart order no overstock no understock."; #77, #78). Additive and safe on a shop file that already has
 -- data: new tables only, every statement IF NOT EXISTS, nothing in the OSPOS tables changes. OSPOS never reads these
--- tables, and tools/export-ospos.php leaves them out.
+-- tables, and tools/export-mysql.php leaves them out.
 -- An order ("PO n") is what the shop asks one supplier to deliver to one stock location. Saving it changes no stock,
 -- no cost, no SRP and writes no notice: only receiving it (the Receivings screen, filled from the order) does, exactly
 -- as any receiving. Quantities are in thousandths and money in centavos, as in the OSPOS tables (0001's scales).
