@@ -2,9 +2,9 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * The customer CSV import (modules/customers/lib/Customer_import.php): RadOSPOS's template and rules
+ * The customer CSV import (modules/customers/lib/Customer_import.php): the template and rules
  * (Customers::do_csv_import), every line checked before anything is written, the good lines imported and the failed
- * ones listed in OSPOS's words.
+ * ones listed in the shops' words.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
 require_once __DIR__ . '/../modules/customers/lib/Customer_import.php';
@@ -40,7 +40,7 @@ final class CustomersImportTest extends TestCase
         ];
     }
 
-    public function testTheTemplateIsRadOsposOwn(): void
+    public function testTheTemplate(): void
     {
         $this->assertSame(file_get_contents(__DIR__ . '/../modules/customers/import_customers.csv'), Customer_import::template());
         $header = str_getcsv(strtok(Customer_import::template(), "\n"), ',', '"', '');
@@ -56,7 +56,7 @@ final class CustomersImportTest extends TestCase
         $this->assertArrayNotHasKey('discount_code', $row['customer']); // C-029
     }
 
-    public function testEachLineIsCheckedAsOspos(): void
+    public function testEachLineIsChecked(): void
     {
         $head = implode(',', Customer_import::COLUMNS) . "\n";
         $line = static fn (array $over): string => implode(',', array_replace(['ana', 'cruz', '0', 'y', '', '', '', '', '', '', '', '', '', '', '', '0', '0', ''], $over)) . "\n";
@@ -75,7 +75,7 @@ final class CustomersImportTest extends TestCase
             . $line([15 => '12.345'])                      // 12 discount: 2 decimals at most
             . $line([15 => 'abc'])                         // 13 not a number
             . $line([16 => '2'])                           // 14 discount type 0 or 1
-            . $line([4 => 'new@x.ph', 14 => 'ACC-7'])      // 15 a new email, a taken account: fails (OSPOS let it in)
+            . $line([4 => 'new@x.ph', 14 => 'ACC-7'])      // 15 a new email, a taken account: fails
             . ",,,,,,,,,,,,,,,,,\n"                        // 16 an empty line: skipped
             . "\n"                                         // 17 a blank line: skipped
             . $line([0 => str_repeat('x', 256)])           // 18 too long

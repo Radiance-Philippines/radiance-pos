@@ -67,7 +67,7 @@ final class AttributesRulesTest extends TestCase
         $this->assertSame([], Attribute_rules::definition(['definition_name' => 'Expiry', 'definition_type' => '4'], ['existing' => self::stored(3, 'TEXT')] + $groups)['errors']);
         $refused = Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '2'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
         $this->assertSame('This attribute cannot be changed to DECIMAL.', Attribute_rules::message($refused['errors']['definition_type']));
-        // DROPDOWN -> TEXT is offered, but RadOSPOS refuses it: refused before anything is written
+        // DROPDOWN -> TEXT is offered, but refused before anything is written
         $text = Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '3'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups);
         $this->assertSame('This attribute cannot be changed to TEXT.', Attribute_rules::message($text['errors']['definition_type']));
         $this->assertSame([], Attribute_rules::definition(['definition_name' => 'Kind', 'definition_type' => '5'], ['existing' => self::stored(2, 'DROPDOWN')] + $groups)['errors']);
@@ -86,7 +86,7 @@ final class AttributesRulesTest extends TestCase
         $this->assertSame(['definition_name' => 'ospos_category', 'definition_type' => 'DROPDOWN', 'definition_unit' => null, 'definition_flags' => 0, 'definition_fk' => null], $result['definition']);
     }
 
-    public function test_the_list_shows_visibility_as_ospos(): void
+    public function test_the_list_shows_visibility(): void
     {
         $this->assertSame('Items', Attribute_rules::visibility('TEXT', 1));
         $this->assertSame('Items, Sales, Receivings', Attribute_rules::visibility('DROPDOWN', 7));

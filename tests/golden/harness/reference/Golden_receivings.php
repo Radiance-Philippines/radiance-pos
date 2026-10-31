@@ -1,6 +1,6 @@
 <?php
 /*
- * Golden master: the real Receivings controller, watched (see Golden_sales.php). Copied into the scratch RadOSPOS
+ * Golden master: the real Receivings controller, watched (see Golden_sales.php). Copied into the scratch reference app
  * by harness/setup.sh.
  */
 if (!defined('BASEPATH')) {

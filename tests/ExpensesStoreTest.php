@@ -90,7 +90,7 @@ final class ExpensesStoreTest extends TestCase
         $this->assertFalse(\Radiance\Grants::has_module($this->db, 2, 'expenses'));
         $this->assertFalse(Office_rules::granted($this->db, 2, 'expenses'));
         $this->assertTrue(Office_rules::granted($this->db, 2, 'expenses_categories'));
-        // the Expenses grant alone opens Expenses (RadOSPOS refused it), not the categories
+        // the Expenses grant alone opens Expenses, not the categories
         $this->assertTrue(Office_rules::granted($this->db, 1, 'expenses'));
         $this->assertFalse(Office_rules::granted($this->db, 1, 'expenses_categories'));
         $this->assertFalse(Office_rules::granted($this->db, 1, 'giftcards'));
@@ -165,7 +165,7 @@ final class ExpensesStoreTest extends TestCase
 
         // the Deleted filter lists the deleted ones instead
         $this->assertSame([$d], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['is_deleted'])), 'expense_id')));
-        // Cash also finds GCash (OSPOS's LIKE); Credit Card only the card
+        // Cash also finds GCash (a LIKE); Credit Card only the card
         $this->assertSame([$a, $b], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['only_cash'])), 'expense_id')));
         $this->assertSame([$c], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['only_credit'])), 'expense_id')));
         $this->assertSame([], $this->rows([], self::filters('2026-10-22', '2026-10-22', ['only_cash', 'only_credit'])), 'ticks together must all match');
@@ -173,7 +173,7 @@ final class ExpensesStoreTest extends TestCase
         $this->assertSame([$a], array_map('intval', array_column($this->rows(['search' => '1250.5'], $day), 'expense_id')));
         $this->assertSame([$b], array_map('intval', array_column($this->rows(['search' => 'gcash'], $day), 'expense_id')));
         $this->assertCount(3, $this->rows(['search' => 'Test Cashier'], $day));
-        // sorting by Created By works (OSPOS ordered by a column its query did not have)
+        // sorting by Created By works (by a column the query has)
         $this->assertCount(3, $this->rows(['sort' => 'created_by', 'order' => 'desc'], $day));
         $this->assertSame([$a, $c, $b], array_map('intval', array_column($this->rows(['sort' => 'amount', 'order' => 'desc'], $day), 'expense_id')));
 

@@ -112,7 +112,7 @@ final class GiftcardsTest extends TestCase
     {
         $post = ['person_name' => 'Rosemarie Saba [PGT] [0917]', 'person_id' => '7', 'giftcard_number' => '5', 'giftcard_amount' => '266'];
         $this->assertSame(7, Giftcard_rules::parse($post, $this->ctx())['card']['person_id']);
-        // an emptied box unlinks the card even with the old id still in the hidden field (RadOSPOS kept it)
+        // an emptied box unlinks the card even with the old id still in the hidden field
         $this->assertNull(Giftcard_rules::parse(['person_name' => ''] + $post, $this->ctx())['card']['person_id']);
         // a deleted customer, or a person who is no customer, cannot be given a card ...
         $this->assertSame(['rpos_office_choose', ['Customer']], Giftcard_rules::parse(['person_id' => '8'] + $post, $this->ctx())['errors']['person_name']);
@@ -134,7 +134,7 @@ final class GiftcardsTest extends TestCase
         $saved = $this->store->save(null, ['giftcard_number' => '1', 'value' => 50000, 'person_id' => 7], '2026-10-22 08:00:00');
         $this->assertSame(['2026-10-22 08:00:00', 1, '1', 50000, 0, 7], array_values($this->db->row('SELECT * FROM {giftcards}')));
         $this->store->save($saved['giftcard_id'], ['giftcard_number' => '1', 'value' => 45000, 'person_id' => null], '2026-10-22 09:30:00');
-        $this->assertSame(['2026-10-22 09:30:00', 1, '1', 45000, 0, null], array_values($this->db->row('SELECT * FROM {giftcards}')), 'record_time is the time of the save, as RadOSPOS sets it');
+        $this->assertSame(['2026-10-22 09:30:00', 1, '1', 45000, 0, null], array_values($this->db->row('SELECT * FROM {giftcards}')), 'record_time is the time of the save');
         $this->assertSame('', trim(($this->store->card(1)['first_name'] ?? '') . ' ' . ($this->store->card(1)['last_name'] ?? '')));
         $this->assertSame(1, $this->store->delete([1]));
         $this->assertSame(0, $this->store->delete([1]), 'already deleted');

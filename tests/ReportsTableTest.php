@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/reports/Report_table.php: a report's table as RadOSPOS's bootstrap-table showed it (client side): the date
+ * modules/reports/Report_table.php: a report's table as bootstrap-table showed it (client side): the date
  * column newest first, each sort keeping the order of the one before for equal values (it sorted in place), the
  * sorters (date_sorter, number_sorter, text in the locale's order), pages, the rows' lines, the markup.
  */
@@ -122,7 +122,7 @@ final class ReportsTableTest extends TestCase
         $this->assertSame([1, 4, 2, 3], self::ids(self::table(), ['sort' => 'total', 'order' => 'desc']));
         // number_sorter on a text figure: its digits ("12.00%" is 1200)
         $this->assertSame([3, 2, 4, 1], self::ids(self::table(), ['sort' => 'tax_percent', 'order' => 'asc']));
-        // a quantity is sorted by its value (RadOSPOS compared the text "1,000" before "3")
+        // a quantity is sorted by its value (never the text "1,000" before "3")
         $this->assertSame([3, 4, 1, 2], self::ids(self::table(), ['sort' => 'quantity', 'order' => 'desc']));
         $ids = self::ids(self::table(), ['sort' => 'comment', 'order' => 'asc']);
         $this->assertSame(1, end($ids), 'empty comments first, "x" last');
@@ -169,7 +169,7 @@ final class ReportsTableTest extends TestCase
             $this->assertStringContainsString('<li role="menuitem" data-type="' . $type . '"><a href="http://shop.test/demo/reports/export/' . $type . '" data-rpos-export="http://shop.test/demo/reports/export/' . $type . '">' . $label . '</a></li>', $html);
         }
         $this->assertStringContainsString('data-rpos-report-print="http://shop.test/demo/reports/export/pdf">PDF</a>', $html);
-        $this->assertStringContainsString('aria-label="Export" data-toggle="dropdown" type="button" title="Export data"', $html, 'bootstrap-table export\'s own English, as RadOSPOS shows it in every language');
+        $this->assertStringContainsString('aria-label="Export" data-toggle="dropdown" type="button" title="Export data"', $html, 'bootstrap-table export\'s own English, in every language');
         $this->assertStringContainsString('<input type="hidden" name="sorts" id="report_test-sorts" value="sale_time:desc">', $html);
         $this->assertMatchesRegularExpression('#<th class="" data-field="sale_time" data-col="sale_time" aria-sort="descending"><div class="th-inner sortable both desc" role="button"#', $html);
         $this->assertStringContainsString('<div class="th-inner">Paid by</div>', $html, 'not sortable');
@@ -210,7 +210,7 @@ final class ReportsTableTest extends TestCase
         $rows = [self::rows()[0], self::rows()[1]];
         $page = ['state' => self::table()->state([], 2), 'rows' => $rows, 'total' => 2,
             'details' => ['1' => [[['name' => 'A']], [['used' => '0', 'earned' => '1.5']]], '2' => [[['name' => 'B']], null]]];
-        // the shop gives points and the report has some: every row's lines get the points table (RadOSPOS appended it to each)
+        // the shop gives points and the report has some: every row's lines get the points table
         $html = self::table(['details' => $line_columns, 'rewards' => true, 'any_rewards' => true])->body($page);
         $this->assertStringContainsString('<th data-field="0" data-numeric="1"><div class="th-inner sortable both" role="button" tabindex="0">Points used</div>', $html);
         $this->assertStringContainsString('<td data-sort="0">0</td><td data-sort="1.5">1.5</td>', $html);

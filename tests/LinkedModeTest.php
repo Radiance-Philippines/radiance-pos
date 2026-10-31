@@ -2,9 +2,9 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * Linked mode (C-076; RadOSPOS hooks/radiance_link.php, Secure_Controller, views/partial/header.php) in modules/guard:
+ * Linked mode (C-076) in modules/guard:
  * while the shop's .env says RADIANCE_LINKED=true, Radiance Store manages the catalogue and the receivings. Every
- * receivings action and the item / item kit writes are refused with RadOSPOS's message and a 403 (JSON for HTMX, AJAX
+ * receivings action and the item / item kit writes are refused with the linked message and a 403 (JSON for HTMX, AJAX
  * and POST; a page otherwise); Receivings leaves the menu; everything else, selling first, carries on. The banner and
  * the menu were checked on the running dev shop (home page at laptop, tablet and phone widths).
  */
@@ -118,7 +118,7 @@ final class LinkedModeTest extends TestCase
         $this->assertSame('{"success":false,"message":"Receivings are now done in Radiance Store."}', $get['body']);
     }
 
-    public function test_ajax_and_post_get_json_as_radospos(): void
+    public function test_ajax_and_post_get_json(): void
     {
         foreach ([['REQUEST_METHOD' => 'GET', 'HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest'], ['REQUEST_METHOD' => 'POST']] as $server) {
             $response = Guard::linked_response('rpos_radiance_linked_receivings', $server);
@@ -148,16 +148,16 @@ final class LinkedModeTest extends TestCase
         $en = $read('en-US');
         $tl = $read('tl-PH');
         $this->assertSame(array_keys($en), array_keys($tl), 'same keys, same order');
-        $this->assertSame('Receivings are now done in Radiance Store.', $en['rpos_radiance_linked_receivings'], 'RadOSPOS hooks/radiance_link.php');
+        $this->assertSame('Receivings are now done in Radiance Store.', $en['rpos_radiance_linked_receivings'], 'the receivings line');
         $this->assertSame('Products are now added and edited in Radiance Store.', $en['rpos_radiance_linked_products']);
-        $this->assertSame('Products and receivings are now managed in Radiance Store. Selling continues here as usual.', $en['rpos_radiance_linked_notice'], 'RadOSPOS views/partial/header.php');
+        $this->assertSame('Products and receivings are now managed in Radiance Store. Selling continues here as usual.', $en['rpos_radiance_linked_notice'], 'the notice line');
         foreach ($tl as $key => $line) {
             $this->assertNotSame('', $line, $key);
             $this->assertNotSame($en[$key], $line, "$key is translated");
         }
     }
 
-    public function test_the_layout_hides_and_shows_as_radospos(): void
+    public function test_the_layout_hides_and_shows(): void
     {
         $templates = (string) file_get_contents(__DIR__ . '/../modules/templates/Templates.php');
         $this->assertStringContainsString("Guard::menu_without_locked(\\Radiance\\Grants::menu_with_home(", $templates);

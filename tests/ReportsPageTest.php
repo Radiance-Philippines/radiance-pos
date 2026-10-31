@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * modules/reports/Report_page.php with the real engine (bin/rpos-report) on a tiny shop file made from
- * migrations/0001_schema.sql: the page RadOSPOS draws for a report (title, dates, inputs with the person's own
+ * migrations/0001_schema.sql: the page drawn for a report (title, dates, inputs with the person's own
  * locations, the table newest first, the totals with After tax under Profit, a detailed report's lines and edit
  * links, the chart's data), the URLs a bare link opens, what a wrong URL or a missing engine shows, a big answer
  * that runs PHP out of memory. Skips without the engine or pdo_sqlite (as tests/ReportsBridgeTest.php).
@@ -225,7 +225,7 @@ final class ReportsPageTest extends TestCase
         $this->assertStringContainsString('Items running low', $this->page('inventory_low', 3, [], 3)->html([]));
     }
 
-    public function testABareLinkOpensTodayInRadOsposUrl(): void
+    public function testABareLinkOpensTodayInTheReportUrl(): void
     {
         $this->assertSame('reports/summary_sales/2025-03-02/2025-03-02/complete/all/0', $this->page('summary_sales')->default_path());
         $this->assertSame('reports/summary_payments/2025-03-02/2025-03-02/0/all/0', $this->page('summary_payments')->default_path());
@@ -342,7 +342,7 @@ final class ReportsPageTest extends TestCase
         $html = $this->page('inventory_summary')->html(['all', 'all']);
         $this->assertStringContainsString('The stock and its value', $html);
         $this->assertStringContainsString('<span class="radiance-stat-label">Qty in all</span>', $html);
-        $this->assertStringNotContainsString('id="report_filter_location"', $html, 'one items location: no list, as RadOSPOS');
+        $this->assertStringNotContainsString('id="report_filter_location"', $html, 'one items location: no list');
         $carla = $this->page('summary_items', 3);
         $this->assertStringNotContainsString('id="report_filter_location"', $carla->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']));
         $this->assertStringContainsString('You do not have access to this stock location.', $carla->html(['2025-03-01', '2025-03-02', 'complete', '2', '0']));
@@ -362,7 +362,8 @@ final class ReportsPageTest extends TestCase
         $cache = $this->page('summary_sales', 1, ['snapshots' => self::$dir . '/not-a-folder/reports'])->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']);
         $this->assertStringContainsString('This report could not be made. radiance-pos reports: cannot make the report cache folder', $cache);
         $refused = $this->page('graphical_summary_payments')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']);
-        $this->assertStringContainsString('The report engine says: OSPOS cannot run the payments report for one location', $refused, 'OSPOS fails there too (reports/README.md)');
+        $this->assertStringContainsString('The report engine says: ', $refused, 'the engine refuses it (reports/README.md)');
+        $this->assertStringContainsString('payments report for one location', $refused);
     }
 
     public function testEngineFailuresInThePersonsWords(): void

@@ -15,7 +15,7 @@ require_once __DIR__ . '/../modules/sales/Sales_mail.php';
 
 /**
  * Daily Sales (modules/sales Sales_list, Sales_edit, Sales_print, Sales_mail) on a real shop file: the list's
- * figures as OSPOS's SQL works them out, its filters, search and payments summary; a completed sale never changed (#97)
+ * figures as the SQL works them out, its filters, search and payments summary; a completed sale never changed (#97)
  * and the Update dialog's rules and integrity fixes on a suspended sale; Void with a reason and the stock; the BIR
  * receipt's VAT block from the sale's own tax rows; the mail (a capture transport: no mail is ever sent).
  */
@@ -121,7 +121,7 @@ final class SalesManageTest extends TestCase
         }
     }
 
-    public function test_the_amount_due_rounds_as_ospos_sql_does(): void
+    public function test_the_amount_due_rounds_as_the_sql_does(): void
     {
         // 3 x 10.99 less 12.5% (4.12125 -> 4.12) + 2 x (5.00 - 0.75) = 28.85 + 8.50; added tax 2.0412 + 1.0200 (summed
         // unrounded); a 0.04 cash adjustment counted once per line (behaviour 16): 40.4112 + 0.08
@@ -147,7 +147,7 @@ final class SalesManageTest extends TestCase
         $row = $this->rows()[$id];
         $this->assertNull($row['paid']);
         $this->assertNull($row['change_due_e4']);
-        $this->assertArrayHasKey($id, $this->rows(['filters' => ['only_cash']]), 'OSPOS: Cash also takes the sales with no payment');
+        $this->assertArrayHasKey($id, $this->rows(['filters' => ['only_cash']]), 'Cash also takes the sales with no payment');
     }
 
     public function test_filters_search_and_receipt_number(): void
@@ -388,7 +388,7 @@ final class SalesManageTest extends TestCase
         $this->assertSame([], $plan['errors']);
         $this->assertSame([], $plan['payments'], 'nothing to change in the payments');
         $this->edit()->apply($id, $plan, 1, '2026-10-22 12:00:00');
-        $this->assertSame([[0, 10000], [40000, 0]], array_map(static fn (array $p): array => [(int) $p['payment_amount'], (int) $p['cash_refund']], $this->edit()->payments($id)), 'OSPOS deleted the Cash 0.00 / refund 100.00 row');
+        $this->assertSame([[0, 10000], [40000, 0]], array_map(static fn (array $p): array => [(int) $p['payment_amount'], (int) $p['cash_refund']], $this->edit()->payments($id)), 'never deleted: the Cash 0.00 / refund 100.00 row');
         $this->assertSame('checked', $this->store->rows('sales', ['sale_id' => $id])[0]['comment']);
         $this->assertSame(['sale.edited'], array_column($this->db->select("SELECT action FROM {rpos_activity} WHERE what_table = 'sales' AND what_id = :id", ['id' => (string) $id]), 'action'), 'logged');
     }
@@ -435,7 +435,7 @@ final class SalesManageTest extends TestCase
         $this->assertSame('Credit Card', $plan['payments'][0][2]['payment_type']);
         $this->assertSame('-100.00', $plan['payments'][0][2]['payment_amount']->text(2));
         $this->assertTrue($plan['payments'][0][2]['cash_refund']->is_zero());
-        // as OSPOS: a refund type with "Cash" in its name counts as cash (strstr), so GCash changes nothing
+        // a refund type with "Cash" in its name counts as cash (strstr), so GCash changes nothing
         $post['refund_type_' . $change_row] = 'GCash';
         $this->assertSame([], $this->edit()->plan($id, $post, $options, $parse, 'm/d/Y h:i:s A', false)['payments']);
     }
@@ -464,7 +464,7 @@ final class SalesManageTest extends TestCase
         $other = $this->suspended([[1, 1000, 11200, 0, 0]], [['Cash', 15000, 3800, 0]]);
         $this->db->exec("UPDATE {sales} SET invoice_number = 'INV7' WHERE sale_id = :id", ['id' => $other]);
         $this->assertSame([['sales_invoice_number_duplicate', 'INV7']], $this->plan($id, $this->post($id, ['invoice_number' => 'INV7']), true)['errors']);
-        // invoices off: the form has no invoice box, the stored number stays (OSPOS saved NULL)
+        // invoices off: the form has no invoice box, the stored number stays (never NULL)
         $plan = $this->plan($other, $this->post($other));
         $this->assertSame('INV7', $plan['sale']['invoice_number']);
     }
@@ -491,7 +491,7 @@ final class SalesManageTest extends TestCase
         // #175 (owner, 2026-10-31: "Voided sale + short/over cash"): Olivia has Reports and a phone for alerts; the
         // voider (person 1) has a phone too
         foreach (['0027_phones.sql', '0029_push.sql'] as $m) {
-            $this->db->pdo()->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
+            $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
         }
         $this->db->exec("INSERT INTO {people} (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (902, 'Olivia', 'Owner', '', '', '', '', '', '', '', '', '')");
         $this->db->exec("INSERT INTO {employees} (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('olivia', 'x', 902, 0, 2, '', 'en-US')");
@@ -552,7 +552,7 @@ final class SalesManageTest extends TestCase
         $value = fn (): int => (int) $this->db->value("SELECT value FROM {giftcards} WHERE giftcard_number = 'GC1'");
         $this->assertSame(50000 - 11200, $value());
         $this->edit()->void($id, 1, '2026-10-22 12:00:00', 'customer_cancelled', '');
-        $this->assertSame(50000 - 11200, $value(), 'as OSPOS: a voided (deleted) sale keeps its gift card payment');
+        $this->assertSame(50000 - 11200, $value(), 'a voided (deleted) sale keeps its gift card payment');
     }
 
     // ------------------------------------------------------------------------------------------------ BIR
@@ -637,7 +637,7 @@ final class SalesManageTest extends TestCase
         $this->assertSame("THIS RECEIPT SERVES AS A SALES INVOICE.\nBULONG NGA BARATO KAG SIGURADO! SALAMAT KAAYO!", Sales_mail::footer_text($pgt));
         $this->assertSame("Katuwang Sa'yong Kalusugan", Sales_mail::footer_text("Katuwang Sa'yong Kalusugan"));
         $this->assertSame('', Sales_mail::footer_text('-'));
-        // OSPOS's own message (it speaks of an attachment) is replaced; the shop's own is kept
+        // the default message (it speaks of an attachment) is replaced; the shop's own is kept
         $this->assertTrue(Sales_mail::is_default_message('Dear {CU}, In attachment the receipt for sale {ISEQ}'));
         $this->assertTrue(Sales_mail::is_default_message(''));
         $this->assertFalse(Sales_mail::is_default_message('Salamat po, {CU}! Narito ang invoice.'));

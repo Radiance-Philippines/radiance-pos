@@ -2,9 +2,9 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/radiance_sync Sync_auth: who may call the Radiance Store bridge, as RadOSPOS controllers/Radiance_sync.php
+ * modules/radiance_sync Sync_auth: who may call the Radiance Store bridge, as controllers/Radiance_sync.php
  * authenticate() decides it (C-077, C-107): off = 404, HTTPS only, the allow-list, the signed headers, the clock window,
- * the signature (Store's own test vector from store-loco crates/http/src/ospos.rs), and single-use nonces in the shop
+ * the signature (Store's own test vector from store-loco crates/http, the shop importer), and single-use nonces in the shop
  * file's radiance_nonces table.
  */
 require_once __DIR__ . '/../modules/radiance_sync/Sync_auth.php';
@@ -44,7 +44,7 @@ final class RadianceSyncAuthTest extends TestCase
 
     public function test_the_signature_is_the_one_store_computes(): void
     {
-        // store-loco ospos.rs the_signature_matches_the_php_side
+        // store-loco's importer test the_signature_matches_the_php_side
         $this->assertSame(
             'c2fd0a2524fa64d6c7aa6bf39af9dd92faed97d943e2723a4d8046873f92b5ba',
             Sync_auth::sign(str_repeat('s', 32), 'GET', '/demo/public/radiance_sync/manifest', '1700000000', '00112233445566778899aabbccddeeff')
@@ -146,7 +146,7 @@ final class RadianceSyncAuthTest extends TestCase
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), $signed, 'a body', self::NOW)));
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(['RADIANCE_SYNC_SECRET' => self::SECRET . 'x']), $signed, '', self::NOW)));
         $this->assertSame($bad, self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['HTTP_X_RADIANCE_SIGNATURE' => str_repeat('0', 64)]), '', self::NOW)));
-        // the method is compared in upper case, as RadOSPOS strtoupper()s it; a signed body passes with that body
+        // the method is compared in upper case (strtoupper); a signed body passes with that body
         $this->assertSame('ok', self::outcome(Sync_auth::check(self::env(), array_merge($signed, ['REQUEST_METHOD' => 'get']), '', self::NOW)));
         $with_body = self::server([], null, null, '/pgt/radiance_sync/manifest', 'POST', '{"x":1}');
         $this->assertSame('ok', self::outcome(Sync_auth::check(self::env(), $with_body, '{"x":1}', self::NOW)));
@@ -164,7 +164,7 @@ final class RadianceSyncAuthTest extends TestCase
         $file = sys_get_temp_dir() . '/rpos-sync-nonce-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('sync_nonce', ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
+        $db->pdo()->exec((string) preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         try {
             $this->assertTrue(Sync_auth::remember_nonce($db, '00112233445566778899aabbccddeeff', self::NOW));
             $this->assertFalse(Sync_auth::remember_nonce($db, '00112233445566778899aabbccddeeff', self::NOW + 5), 'a replay is refused');

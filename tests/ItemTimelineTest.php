@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * The stock card's timeline (#72): moves by day, newest first; OSPOS's own remarks for a sale (POS n) and a receiving
+ * The stock card's timeline (#72): moves by day, newest first; the stored remarks for a sale (POS n) and a receiving
  * (RECV n) become links with a preview, only for who may open them; any other remark stays as it is.
  */
 require_once __DIR__ . '/../modules/items/Item_timeline.php';
@@ -12,7 +12,7 @@ final class ItemTimelineTest extends TestCase
     private static function rows(): array
     {
         return [
-            ['trans_date' => '2025-11-04 08:11:54', 'trans_inventory' => 1000, 'trans_comment' => 'RECV 117', 'trans_user' => 3, 'first_name' => 'Ospos', 'last_name' => 'Admin'],
+            ['trans_date' => '2025-11-04 08:11:54', 'trans_inventory' => 1000, 'trans_comment' => 'RECV 117', 'trans_user' => 3, 'first_name' => 'Shop', 'last_name' => 'Admin'],
             ['trans_date' => '2025-11-04 08:07:52', 'trans_inventory' => 5000, 'trans_comment' => '', 'trans_user' => 9, 'first_name' => 'Emmanuela', 'last_name' => 'Cristobal'],
             ['trans_date' => '2025-01-19 16:41:23', 'trans_inventory' => -2000, 'trans_comment' => 'POS 7473', 'trans_user' => 12, 'first_name' => 'Rowena', 'last_name' => 'Novio'],
             ['trans_date' => '2024-11-14 20:42:52', 'trans_inventory' => -1000, 'trans_comment' => 'Manual Edit of Quantity', 'trans_user' => 15, 'first_name' => null, 'last_name' => null],

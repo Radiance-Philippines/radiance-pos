@@ -246,7 +246,7 @@ final class ReportsSubjectsTest extends TestCase
         $tl = self::pairs('tl-PH');
         $this->assertGreaterThan(30, count($en));
         $this->assertSame(array_column($en, 0), array_column($tl, 0), 'the same keys in the same order');
-        // RadOSPOS's Taglish checker's banned words (tests/HomeLanguageTest)
+        // the Taglish checker's banned words (tests/HomeLanguageTest)
         $banned = ['/\binventor(y|ies)\b/iu', '/\bcashier\b/iu', '/\bstaff\b/iu', '/\btotal\b/iu', '/\bcategor(y|ies)\b/iu', '/kustomer/iu', '/\brows?\b/iu'];
         foreach ($en as $i => [$key, $value]) {
             preg_match_all('/%\d/', $value, $a);

@@ -96,12 +96,12 @@ final class NoticesStoreTest extends TestCase
         $row = $this->store->notice($id);
         $this->assertSame(['MEMO', 'T', 'M', 1, 3, '2026-10-22 09:00:00', '2026-10-22 09:00:00', 'stock'], [$row['category'], $row['title'], $row['message'], $row['stock_location'], $row['author_id'], $row['created_at'], $row['updated_at'], $row['location_name']]);
         $this->assertSame([1, 2, 3, 4], $this->store->recipients($id));
-        // edited by someone else: the author follows (as RadOSPOS), the recipients become exactly the new ones
+        // edited by someone else: the author follows, the recipients become exactly the new ones
         $this->store->save($id, ['category' => 'WARNING', 'title' => 'T2', 'message' => 'M2', 'stock_location' => 2], [2], 2, '2026-10-22 10:00:00');
         $row = $this->store->notice($id);
         $this->assertSame(['WARNING', 2, 2, '2026-10-22 09:00:00', '2026-10-22 10:00:00'], [$row['category'], $row['stock_location'], $row['author_id'], $row['created_at'], $row['updated_at']]);
         $this->assertSame([2], $this->store->recipients($id));
-        // and none at all when there is nobody (RadOSPOS kept the old ones)
+        // and none at all when there is nobody (the old ones are not kept)
         $this->store->save($id, ['category' => 'WARNING', 'title' => 'T2', 'message' => 'M2', 'stock_location' => 9], [], 2, '2026-10-22 11:00:00');
         $this->assertSame([], $this->store->recipients($id));
         // an id that is no notice adds one
@@ -164,7 +164,7 @@ final class NoticesStoreTest extends TestCase
         // the receiving is the one the title links to (7), not any other
         $this->assertSame("From Trigeia\nAcknowledged by: Rosemarie, Saba", $this->db->value('SELECT comment FROM {receivings} WHERE receiving_id = 7'));
         $this->assertSame('', $this->db->value('SELECT comment FROM {receivings} WHERE receiving_id = 8'));
-        // once only (RadOSPOS added a second line)
+        // once only (never a second line)
         $this->assertSame('not_possible', $this->store->acknowledge($id, 4, '2026-10-22 15:00:00'));
         $this->assertSame("From Trigeia\nAcknowledged by: Rosemarie, Saba", $this->db->value('SELECT comment FROM {receivings} WHERE receiving_id = 7'));
         // a notice that is no receiving notice, and one that does not exist
@@ -289,7 +289,7 @@ final class NoticesStoreTest extends TestCase
         $this->assertNotNull($this->store->notice($memo));
         // a failed chunk leaves its notices as they were (one transaction: all of it or nothing)
         $again = $this->store->save(null, ['category' => 'UPDATE', 'title' => 'again', 'message' => 'm', 'stock_location' => 1], [3], 1, '2026-01-09 08:00:00');
-        $this->db->pdo()->exec("CREATE TEMP TRIGGER rpos_test_no_delete BEFORE DELETE ON ospos_notices BEGIN SELECT RAISE(ABORT, 'refused'); END");
+        $this->db->pdo()->exec("CREATE TEMP TRIGGER rpos_test_no_delete BEFORE DELETE ON shop_notices BEGIN SELECT RAISE(ABORT, 'refused'); END");
         try {
             $this->store->expire_chunk('2026-04-01 00:00:00');
             $this->fail('the chunk should have failed');
@@ -322,7 +322,7 @@ final class NoticesStoreTest extends TestCase
         return (string) ob_get_clean();
     }
 
-    /** A notice shaped as RadOSPOS's Receiving::save writes it (C-048), for everyone at location 1 */
+    /** A notice shaped as Receiving::save writes it (C-048), for everyone at location 1 */
     private function receiving_notice(int $receiving_id): int
     {
         $id = $this->db->insert('notices', [

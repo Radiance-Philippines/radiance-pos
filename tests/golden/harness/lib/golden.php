@@ -1,22 +1,22 @@
 <?php
 /*
- * Golden master, the OSPOS side: loaded by boot.php into the scratch RadOSPOS process (PHP 7.4) before CodeIgniter
+ * Golden master, the reference side: loaded by boot.php into the scratch reference app process (PHP 7.4) before CodeIgniter
  * starts. One process is one browser request. The harness controllers (harness/reference/Golden_*.php) extend the real
- * controllers, so every action runs OSPOS's own code; this file only watches:
- *   - the stub views in harness/views/ replace the page templates and hand the data OSPOS passed to them to
+ * controllers, so every action runs the reference app's own code; this file only watches:
+ *   - the stub views in harness/views/ replace the page templates and hand the data the reference app passed to them to
  *     golden_capture() (nothing is rendered);
- *   - golden_after() turns that data into a snapshot: every amount OSPOS computed, as the string OSPOS made of it,
+ *   - golden_after() turns that data into a snapshot: every amount the reference app computed, as the string the reference app made of it,
  *     plus what the page would show (to_currency() and friends) and the values the page's form fields would post.
  * Must stay PHP 7.4 compatible and lint on PHP 8.5.
  */
 
-/** Every view OSPOS loaded during this request, in order. */
+/** Every view the reference app loaded during this request, in order. */
 function golden_capture($view, $vars)
 {
     $GLOBALS['golden']['views'][] = array('view' => $view, 'vars' => $vars);
 }
 
-/** A value as OSPOS turns it into text (string cast, PHP 7.4 precision 14); arrays recursively; null stays null. */
+/** A value as the reference app turns it into text (string cast, PHP 7.4 precision 14); arrays recursively; null stays null. */
 function golden_str($value)
 {
     if (is_array($value)) {
@@ -49,7 +49,7 @@ function golden_pick($array, $keys)
     return $out;
 }
 
-/** Records PHP notices and warnings (CodeIgniter's production mode hides them); OSPOS's own handler still runs. */
+/** Records PHP notices and warnings (CodeIgniter's production mode hides them); the reference app's own handler still runs. */
 function golden_error_handler($severity, $message, $file, $line)
 {
     $root = defined('FCPATH') ? dirname(rtrim(FCPATH, '/')) . '/' : '';
@@ -63,7 +63,7 @@ function golden_error_handler($severity, $message, $file, $line)
     return false;
 }
 
-/** Called by the harness controllers' constructor, after OSPOS's own constructor ran. */
+/** Called by the harness controllers' constructor, after the reference app's own constructor ran. */
 function golden_attach($controller)
 {
     $controller->load->add_package_path($GLOBALS['golden']['harness'] . '/');
@@ -89,8 +89,8 @@ const GOLDEN_SALE_KEYS = array('mode', 'subtotal', 'tax_exclusive_subtotal', 'di
     'print_price_info', 'error', 'warning', 'error_message', 'pos_mode');
 
 /**
- * The snapshot of one sales page (register, receipt, quote, work order, invoice): the data OSPOS handed the page.
- * $ci is the controller; $vars the page data (already through OSPOS's xss_clean, so every value is text).
+ * The snapshot of one sales page (register, receipt, quote, work order, invoice): the data the reference app handed the page.
+ * $ci is the controller; $vars the page data (already through the reference app's xss_clean, so every value is text).
  */
 function golden_sale_snapshot($ci, $view, $vars)
 {
@@ -127,7 +127,7 @@ function golden_sale_snapshot($ci, $view, $vars)
     }
     $snap['payments'] = $payments;
 
-    // What the page shows, formatted by OSPOS's own helpers (ICU NumberFormatter, the shop's locale).
+    // What the page shows, formatted by the reference app's own helpers (ICU NumberFormatter, the shop's locale).
     $display = array();
     foreach (array('subtotal', 'total', 'non_cash_total', 'cash_total', 'prediscount_subtotal', 'payments_total', 'amount_due', 'cash_amount_due', 'amount_change') as $k) {
         if (isset($vars[$k]) && $vars[$k] !== '') {
@@ -254,7 +254,7 @@ function golden_receiving_snapshot($ci, $view, $vars)
     return $snap;
 }
 
-/** Called by the harness controllers once the OSPOS action returned. */
+/** Called by the harness controllers once the reference app action returned. */
 function golden_after($ci, $method, $params)
 {
     $pages = array();
@@ -267,7 +267,7 @@ function golden_after($ci, $method, $params)
     }
     $GLOBALS['golden']['result']['pages'] = $pages;
 
-    // What PHP type OSPOS keeps each amount in, in the session after the request (a typed price becomes a float,
+    // What PHP type the reference app keeps each amount in, in the session after the request (a typed price becomes a float,
     // bcmath results are strings): "quantity integer, price double, ..." per cart line and per payment.
     $session = array();
     $describe = function ($values, $keys) {

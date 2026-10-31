@@ -99,7 +99,7 @@ final class AttributesStoreTest extends TestCase
         $this->assertSame($id, $this->store->save($id, $definition, [], 'm/d/Y'));
         $this->assertSame([[1, null, '2026-10-22'], [2, null, '2027-12-01']], $this->links($id));
 
-        // one value that is no date in the shop's format: nothing changes (OSPOS looked only at the last value)
+        // one value that is no date in the shop's format: nothing changes (not only the last value is looked at)
         $other = $this->definition('Batch date', 'TEXT');
         $this->item_value(1, $other, 'attribute_value', 'soon');
         $this->item_value(2, $other, 'attribute_value', '01/05/2027');
@@ -112,7 +112,7 @@ final class AttributesStoreTest extends TestCase
         $this->assertSame([[1, null, 'soon'], [2, null, '01/05/2027']], $this->links($other));
     }
 
-    public function test_text_to_decimal_and_dropdown_to_text_as_radospos(): void
+    public function test_text_to_decimal_and_dropdown_to_text(): void
     {
         $id = $this->definition('Strength', 'TEXT');
         $this->item_value(1, $id, 'attribute_value', '500');
@@ -120,7 +120,7 @@ final class AttributesStoreTest extends TestCase
         $this->assertSame($id, $this->store->save($id, ['definition_name' => 'Strength', 'definition_type' => 'DECIMAL', 'definition_unit' => 'mg', 'definition_flags' => 1, 'definition_fk' => null], [], 'm/d/Y'));
         $this->assertSame([[1, null, 500000], [2, null, 12500]], $this->links($id));
 
-        // RadOSPOS refuses DROPDOWN -> TEXT (convert_definition_data returned false): nothing is saved
+        // DROPDOWN -> TEXT is refused (convert_definition_data returns false): nothing is saved
         $dropdown = $this->definition('Type', 'DROPDOWN', ['Generic']);
         $this->expectException(Attribute_not_converted::class);
         $this->store->save($dropdown, ['definition_name' => 'Type', 'definition_type' => 'TEXT', 'definition_unit' => null, 'definition_flags' => 1, 'definition_fk' => null], [], 'm/d/Y');

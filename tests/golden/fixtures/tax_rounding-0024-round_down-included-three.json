@@ -2,7 +2,7 @@
   "id": "tax_rounding-0024-round_down-included-three",
   "family": "tax_rounding",
   "title": "Tax rounding code 6 (round_down), 10% tax included, tax decimals 2: 10.25, 0.15 x3, 3.35; paid Cash total",
-  "recorded_from": {"ospos_source": "/home/bassi/Github/RadOSPOS-rel", "ospos_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "02a8dd0b37daa9c9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "ospos_pgt"},
+  "recorded_from": {"reference_source": "<reference checkout>", "reference_commit": "fb1918e8643ec7ad597a4f2e8f4b3b3600207a18", "application_sha256_16": "02a8dd0b37daa9c9", "php": "7.4.33 ICU 67.1", "database": "MariaDB 11.4.13-MariaDB", "source_db_structure": "pgt"},
   "clock": {"date": "{TODAY}", "note": "sale_time and other datetimes are {NOW}, today is {TODAY}; tokens such as %y in a number format use the recording date 2026-10-21", "recorded": "2026-10-21"},
   "ids": {"item": {"A": 1, "B": 2, "C": 3}, "kit": [], "customer": [], "supplier": [], "giftcard": []},
   "effective": {

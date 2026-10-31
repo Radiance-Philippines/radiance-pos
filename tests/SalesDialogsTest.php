@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Lang;
 
 /*
- * The register's dialogs, drawn as RadOSPOS draws them in its slide-over (bootstrap3-dialog): Suspended keeps its table
+ * The register's dialogs, drawn in the slide-over (bootstrap3-dialog): Suspended keeps its table
  * headers when empty and says "No records to display."; Shortcuts has the System / Helpful tabs; New Customer is the
  * customers module's own form (customers/view), no quick form of the register's own.
  */
@@ -28,7 +28,7 @@ final class SalesDialogsTest extends TestCase
         }
         $this->assertStringNotContainsString('<th>' . Lang::line('sales_table') . '</th>', $html);
         $this->assertStringContainsString('<tr class="radiance-empty-row"><td colspan="6">' . Lang::line('radiance_no_records') . '</td></tr>', $html);
-        $this->assertStringContainsString('width: 750px !important;', $html, "RadOSPOS's own style: 750 px from 768 px up");
+        $this->assertStringContainsString('width: 750px !important;', $html, "the dialog's own style: 750 px from 768 px up");
     }
 
     public function test_a_suspended_sale_unsuspends_into_the_register_and_a_table_shop_shows_its_table(): void
@@ -44,7 +44,7 @@ final class SalesDialogsTest extends TestCase
         $this->assertMatchesRegularExpression('#data-dialog-close-after\s+hx-post="[^"]*sales/unsuspend" hx-vals=\'\{&quot;suspended_sale_id&quot;:&quot;41&quot;\}\'\s+hx-target="\#rpos-register"#', $html);
     }
 
-    public function test_the_shortcuts_have_ospos_system_and_helpful_tabs(): void
+    public function test_the_shortcuts_have_system_and_helpful_tabs(): void
     {
         $html = $this->render('help', []);
         $this->assertStringContainsString('<ul class="tw-tabs" id="SCTabs" data-toggle="tab">', $html);

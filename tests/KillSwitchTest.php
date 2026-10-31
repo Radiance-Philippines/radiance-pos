@@ -4,8 +4,8 @@ use Radiance\AppConfig;
 use Radiance\Auth;
 
 /*
- * The subscription kill switch (C-051, C-115, Q17), as RadOSPOS Login::login_check has it: while app_config
- * application_status is not 1 nobody signs in with a password (RadOSPOS let the username "super" in; since #124 Radiance
+ * The subscription kill switch (C-051, C-115, Q17), as Login::login_check has it: while app_config
+ * application_status is not 1 nobody signs in with a password (the username "super" was let in before; since #124 Radiance
  * support signs in only with its pass from the admin, modules/sso, which the switch never stops); everyone gets "Please
  * pay your subscription to continue using POS!" (in the employee's language here, Q17), and the switch is checked before
  * the password and the reCAPTCHA. It is a sign-in rule only: a signed-in employee keeps working and the Radiance Store
@@ -85,9 +85,9 @@ final class KillSwitchTest extends TestCase
         $this->assertSame([Auth::UNPAID, 0], Auth::attempt($db, 'nobody', 'x'), 'an unknown name gets the same message');
     }
 
-    public function test_what_counts_as_paid_is_radospos_loose_1(): void
+    public function test_what_counts_as_paid_is_a_loose_1(): void
     {
-        // RadOSPOS: Appconfig->get('application_status') != 1, PHP's loose comparison
+        // Appconfig->get('application_status') != 1, PHP's loose comparison
         foreach (['1', '1.0', ' 1', '01'] as $paid) {
             self::subscription($paid);
             $this->assertSame([Auth::OK, 2], Auth::attempt($this->db(), 'admin', 'secret'), "'$paid'");
@@ -100,7 +100,7 @@ final class KillSwitchTest extends TestCase
 
     public function test_a_shop_without_the_setting_is_not_blocked(): void
     {
-        // radiance-pos (core/Auth) reads a missing application_status as 1. RadOSPOS's Appconfig->get() returns '' for
+        // radiance-pos (core/Auth) reads a missing application_status as 1. Appconfig->get() returned '' for
         // a missing row, and '' != 1 blocks everyone but super: every shop has the row (database/master.sql), so the two
         // only part on a shop whose row was deleted. Reported for the owner; core/Auth.php is outside this change.
         self::subscription(null);
@@ -127,7 +127,7 @@ final class KillSwitchTest extends TestCase
 
             return $lang;
         };
-        $this->assertSame('Please pay your subscription to continue using POS!', $read('en-US')['rpos_radiance_unpaid'], 'RadOSPOS Login.php word for word');
+        $this->assertSame('Please pay your subscription to continue using POS!', $read('en-US')['rpos_radiance_unpaid'], 'Login.php word for word');
         $this->assertSame('Pakibayaran ang subscription para magamit ulit ang POS!', $read('tl-PH')['rpos_radiance_unpaid']);
         $guard = (string) file_get_contents(__DIR__ . '/../modules/guard/Guard.php');
         $this->assertStringContainsString("'rpos_radiance']", $guard, 'the guard loads the wording on every request, the sign-in page included');
@@ -135,7 +135,7 @@ final class KillSwitchTest extends TestCase
 
     public function test_it_closes_nothing_but_signing_in(): void
     {
-        // the guard never looks at application_status: a signed-in employee keeps working, as in RadOSPOS
+        // the guard never looks at application_status: a signed-in employee keeps working
         $code = '';
         foreach (token_get_all((string) file_get_contents(__DIR__ . '/../modules/guard/Guard.php')) as $token) {
             if (!is_array($token) || !in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {

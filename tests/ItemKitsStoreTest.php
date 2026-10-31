@@ -6,7 +6,7 @@ use Radiance\Pos\Schema;
  * modules/item_kits Item_kit_store on a real SQLite shop file (tests/TaxesStoreTest.php's shop): a kit and its items
  * saved in one transaction, the kit number check, deleting, the list's totals, the item suggestions, and the proof
  * that a kit saved by this screen rings up at the register (core/Pos Register on SqliteStore) exactly as the same kit
- * written the way OSPOS writes it.
+ * written the way the shops' data has it.
  */
 require_once __DIR__ . '/TaxesStoreTest.php';
 require_once __DIR__ . '/../modules/item_kits/Item_kit_rules.php';
@@ -114,15 +114,15 @@ final class ItemKitsStoreTest extends TestCase
     }
 
     /**
-     * The proof: kits saved through the kit form's rules and store (shop A) and written the way OSPOS writes them
+     * The proof: kits saved through the kit form's rules and store (shop A) and written the way the shops' data has them
      * (shop B: Item_kit::save inserts the posted fields as typed, Item_kit_items::save the posted quantities and
      * sequences; MySQL keeps them in their columns) hold the same rows and ring the same sale to the centavo, for each
      * price option, print option and discount type.
      */
-    public function test_a_kit_saved_here_rings_up_as_the_same_ospos_kit(): void
+    public function test_a_kit_saved_here_rings_up_as_the_same_stored_kit(): void
     {
-        [$ospos, $ospos_file] = rpos_catalogue_test_shop('kits_ospos');
-        $ospos_store = new Item_kit_store($ospos);
+        [$stored, $stored_file] = rpos_catalogue_test_shop('kits_stored');
+        $stored_store = new Item_kit_store($stored);
         try {
             $cases = [
                 ['0', '0', '0', '10'], ['0', '1', '1', '12.5'], ['1', '0', '1', '5'],
@@ -137,32 +137,32 @@ final class ItemKitsStoreTest extends TestCase
                 $id = $this->save_through_screen($id, $post);
 
                 // shop B: Item_kits::save's own data, through the column conversion MySQL did
-                $ospos->exec('DELETE FROM {item_kits}');
+                $stored->exec('DELETE FROM {item_kits}');
                 $kit = ['item_kit_id' => 1, 'name' => $post['name'], 'item_kit_number' => $post['item_kit_number'], 'item_id' => Schema::store('item_kits', 'item_id', $post['kit_item_id']),
                     'kit_discount' => Schema::store('item_kits', 'kit_discount', $post['kit_discount']), 'kit_discount_type' => Schema::store('item_kits', 'kit_discount_type', $post['kit_discount_type']),
                     'price_option' => Schema::store('item_kits', 'price_option', $post['price_option']), 'print_option' => Schema::store('item_kits', 'print_option', $post['print_option']), 'description' => $post['description']];
-                $ospos->insert('item_kits', $kit);
+                $stored->insert('item_kits', $kit);
                 foreach ($post['item_kit_qty'] as $item_id => $quantity) {
-                    $ospos->insert('item_kit_items', ['item_kit_id' => 1, 'item_id' => (int) $item_id, 'quantity' => Schema::store('item_kit_items', 'quantity', $quantity), 'kit_sequence' => Schema::store('item_kit_items', 'kit_sequence', $post['item_kit_seq'][$item_id])]);
+                    $stored->insert('item_kit_items', ['item_kit_id' => 1, 'item_id' => (int) $item_id, 'quantity' => Schema::store('item_kit_items', 'quantity', $quantity), 'kit_sequence' => Schema::store('item_kit_items', 'kit_sequence', $post['item_kit_seq'][$item_id])]);
                 }
 
                 foreach (['item_kits', 'item_kit_items'] as $table) {
-                    $this->assertSame($ospos->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), $this->db->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), "$table, case $n");
+                    $this->assertSame($stored->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), $this->db->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), "$table, case $n");
                 }
                 $here = rpos_catalogue_ring($this->db, [['KIT 1', '1'], ['1', '1']]);
-                $there = rpos_catalogue_ring($ospos, [['KIT 1', '1'], ['1', '1']]);
+                $there = rpos_catalogue_ring($stored, [['KIT 1', '1'], ['1', '1']]);
                 $this->assertTrue($here['complete'], "case $n completes");
                 $this->assertNotEmpty($here['lines']);
                 $this->assertSame($there['display'], $here['display'], "the page, case $n");
                 $this->assertSame($there['saved'], $here['saved'], "the saved sale, case $n");
                 // and the list's totals agree too
                 $this->assertEquals(
-                    $ospos_store->with_totals($ospos->select('SELECT * FROM {item_kits}'), 2, 4),
+                    $stored_store->with_totals($stored->select('SELECT * FROM {item_kits}'), 2, 4),
                     $this->store->with_totals($this->db->select('SELECT * FROM {item_kits}'), 2, 4)
                 );
             }
         } finally {
-            rpos_catalogue_test_remove($ospos_file);
+            rpos_catalogue_test_remove($stored_file);
         }
     }
 }

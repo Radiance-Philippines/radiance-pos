@@ -24,7 +24,7 @@ final class RegisterTilesTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-register-tiles-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('register_tiles' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_merge(array_keys(require __DIR__ . '/../core/schema_map.php'), ['rpos_migrations']);
-        $this->db->pdo()->exec((string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
+        $this->db->pdo()->exec((string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         $this->db->transaction(function (Db $db): void {
             $db->insert('people', ['person_id' => 1, 'first_name' => 'Kim', 'last_name' => 'Cruz', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
             $db->insert('employees', ['username' => 'kim', 'password' => 'x', 'person_id' => 1, 'deleted' => 0, 'hash_version' => 2]);
@@ -241,7 +241,7 @@ final class RegisterTilesTest extends TestCase
                 imagepng($image, $dir . '/12.png');
                 touch($dir . '/12_thumb.png');
                 $this->assertSame('12.png', Sales_tiles::picture($dir, '12.png'));
-                $this->assertSame('12.png', Sales_tiles::picture($dir, '12'), 'an old OSPOS name without its extension');
+                $this->assertSame('12.png', Sales_tiles::picture($dir, '12'), 'an old name without its extension');
                 $tile = Sales_tiles::tile_file($dir, '12.png');
                 $this->assertSame($dir . '/12_tile.png', $tile);
                 [$w, $h] = getimagesize($tile);

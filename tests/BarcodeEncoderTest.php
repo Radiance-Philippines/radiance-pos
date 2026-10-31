@@ -6,10 +6,10 @@ use RposBarcodes\Symbology;
 use RposBarcodes\Unencodable;
 
 /*
- * modules/barcodes against RadOSPOS's own barcode code: modules/barcodes/proof/patterns.json was made by
- * RadOSPOS's Barcode_lib + emberlabs classes on PHP 7.4 (proof/reference.php). Every drawing is either the SAME
- * picture (size, every bar's pixels) or differs on purpose (Drawing::$fix), and then RadOSPOS's picture reads back
- * wrong (or RadOSPOS failed) while radiance-pos's reads back the value. Each picture is read with an independent
+ * modules/barcodes against the reference barcode code: modules/barcodes/proof/patterns.json was made by the
+ * reference Barcode_lib + emberlabs classes on PHP 7.4 (proof/reference.php). Every drawing is either the SAME
+ * picture (size, every bar's pixels) or differs on purpose (Drawing::$fix), and then the reference picture reads back
+ * wrong (or the reference failed) while radiance-pos's reads back the value. Each picture is read with an independent
  * reader (lib/Decoder.php), as a scanner would.
  */
 require_once __DIR__ . '/../modules/barcodes/lib/Decoder.php';
@@ -19,7 +19,7 @@ final class BarcodeEncoderTest extends TestCase
 {
     private static array $fixture;
 
-    /** RadOSPOS answers radiance-pos changes on purpose: EAN-8 validate() of 8 characters that are not 8 digits */
+    /** Reference answers radiance-pos changes on purpose: EAN-8 validate() of 8 characters that are not 8 digits */
     private const VALIDATE_FIXED = ['1234-567', '1234 567', '12.34567', ' 1234567'];
 
     public static function setUpBeforeClass(): void
@@ -43,13 +43,13 @@ final class BarcodeEncoderTest extends TestCase
         return array_map('strval', array_keys($values));
     }
 
-    /** What RadOSPOS's picture reads as (null: unreadable, or RadOSPOS stopped with an error) */
-    private static function ospos_reads(array $case): ?string
+    /** What the reference picture reads as (null: unreadable, or the reference stopped with an error) */
+    private static function reference_reads(array $case): ?string
     {
         return isset($case['runs']) ? (Decoder::read(self::row($case['runs']))['text'] ?? null) : null;
     }
 
-    public function testEveryDrawingIsRadosposPixelForPixelOrFixedOnPurpose(): void
+    public function testEveryDrawingIsTheReferencePixelForPixelOrFixedOnPurpose(): void
     {
         $same = [];
         foreach (self::$fixture['draw'] as $case) {
@@ -57,45 +57,45 @@ final class BarcodeEncoderTest extends TestCase
             try {
                 $drawing = Symbology::draw($case['type'], $case['value'], $case['width'], $case['height']);
             } catch (Unencodable $e) {
-                // RadOSPOS: a fatal error (Code 39), or a barcode that reads as something else (spaces in Code 128)
-                $this->assertTrue(isset($case['error']) || self::ospos_reads($case) !== $case['value'], $label . ': RadOSPOS drew it right, so it must be drawn');
+                // the reference: a fatal error (Code 39), or a barcode that reads as something else (spaces in Code 128)
+                $this->assertTrue(isset($case['error']) || self::reference_reads($case) !== $case['value'], $label . ': the reference drew it right, so it must be drawn');
                 continue;
             }
             $this->assertSame($drawing->data, Decoder::read($drawing->row)['text'] ?? null, $label . ': radiance-pos reads back');
             if ($drawing->fix === null) {
                 $this->assertArrayNotHasKey('error', $case, $label);
                 $this->assertSame([$case['image_width'], $case['image_height']], [$drawing->width, $drawing->height], $label . ': picture size');
-                $this->assertTrue($case['rows_equal'], $label . ': RadOSPOS draws every row alike');
+                $this->assertTrue($case['rows_equal'], $label . ': the reference draws every row alike');
                 $this->assertSame($case['runs'], $drawing->runs(), $label . ': every pixel');
                 $same[$case['type']][$case['value']] = true;
                 continue;
             }
-            $ospos = self::ospos_reads($case);
+            $reference = self::reference_reads($case);
             switch ($drawing->fix) {
                 case 'code128_odd_digits':
-                    // RadOSPOS: "0" put in front, or the stop bars cut off at the picture's edge
-                    $this->assertTrue($ospos === null || $ospos === '0' . $case['value'], $label . ': RadOSPOS reads ' . json_encode($ospos));
+                    // the reference: "0" put in front, or the stop bars cut off at the picture's edge
+                    $this->assertTrue($reference === null || $reference === '0' . $case['value'], $label . ': the reference reads ' . json_encode($reference));
                     $this->assertSame($case['value'], $drawing->data);
                     break;
                 case 'code128_numeric_text':
                 case 'code128_charset':
-                    $this->assertNotSame($case['value'], $ospos, $label . ': RadOSPOS reads it right, nothing to fix');
+                    $this->assertNotSame($case['value'], $reference, $label . ': the reference reads it right, nothing to fix');
                     break;
                 case 'widened':
-                    $this->assertTrue(isset($case['error']) || $ospos === null, $label . ': RadOSPOS drew it whole');
+                    $this->assertTrue(isset($case['error']) || $reference === null, $label . ': the reference drew it whole');
                     $this->assertGreaterThan($case['width'], $drawing->width, $label);
                     break;
                 case 'ean_fallback':
                     $this->assertFalse(Symbology::validate($case['type'], $case['value']), $label);
                     $this->assertSame('Code128', $drawing->type, $label);
-                    $this->assertNull($ospos, $label . ': RadOSPOS drew a readable EAN');
+                    $this->assertNull($reference, $label . ': the reference drew a readable EAN');
                     break;
                 default:
                     $this->fail($label . ': unknown fix ' . $drawing->fix);
             }
         }
         foreach (Symbology::TYPES as $type) {
-            $this->assertGreaterThanOrEqual(50, count($same[$type] ?? []), $type . ': at least 50 values pixel for pixel as RadOSPOS');
+            $this->assertGreaterThanOrEqual(50, count($same[$type] ?? []), $type . ': at least 50 values pixel for pixel as the reference');
         }
     }
 
@@ -120,18 +120,18 @@ final class BarcodeEncoderTest extends TestCase
         $this->assertSame(['1465', '12', 'KIT 5'], self::keys($fixed['Ean13 ean_fallback']));
     }
 
-    public function testPgtSettingsDrawTheItemIdAsRadosposDoes(): void
+    public function testPgtSettingsDrawTheItemId(): void
     {
         // every pgt / rpm-trece / hss / amaris / lr copy: Code 128, width 250, height 50, the item id
         $drawing = Symbology::draw('Code128', '1465', 250, 50);
         $this->assertNull($drawing->fix);
         $this->assertSame(250, $drawing->width);
         $this->assertSame('1465', Decoder::code128($drawing->row));
-        // a 3-digit id: RadOSPOS's label read "0123", which the register does not find (a leading 0 is never an id)
+        // a 3-digit id: the reference label read "0123", which the register does not find (a leading 0 is never an id)
         $this->assertSame('123', Decoder::code128(Symbology::draw('Code128', '123', 250, 50)->row));
     }
 
-    public function testBarcodeInstanceChoosesTheSameSymbologyAndSeedAsRadospos(): void
+    public function testBarcodeInstanceChoosesTheSameSymbologyAndSeed(): void
     {
         $checked = 0;
         foreach (self::$fixture['instances'] as $case) {
@@ -148,7 +148,7 @@ final class BarcodeEncoderTest extends TestCase
         $this->assertGreaterThan(300, $checked);
     }
 
-    public function testGenerateAndValidateAsRadospos(): void
+    public function testGenerateAndValidate(): void
     {
         foreach (self::$fixture['generate'] as $case) {
             $this->assertSame($case['result'], Symbology::generate($case['type'], $case['seed']), $case['type'] . ' generate ' . $case['seed']);

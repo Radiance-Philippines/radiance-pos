@@ -3,8 +3,8 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * The bridge over HTTP, end to end through Trongate and modules/guard: a throwaway shop under dev/tenants (removed
- * afterwards) served by `php -S` with dev/router.php. Off = 404 {"error":"not_found"} as RadOSPOS; unsigned, stale and
- * replayed requests 401; plain HTTP 403; a signed manifest and page answer with RadOSPOS's JSON / CSV and headers; the
+ * afterwards) served by `php -S` with dev/router.php. Off = 404 {"error":"not_found"}; unsigned, stale and
+ * replayed requests 401; plain HTTP 403; a signed manifest and page answer with the bridge's JSON / CSV and headers; the
  * bridge sends no cookie and keeps no session; signing in and CSRF do not stand in its way.
  */
 require_once __DIR__ . '/../modules/radiance_sync/Sync_auth.php';
@@ -170,7 +170,7 @@ final class RadianceSyncHttpTest extends TestCase
         $this->assertSame([401, '{"error":"unauthorized"}'], [$status, $body]);
     }
 
-    public function test_off_is_404_as_radospos(): void
+    public function test_off_is_404(): void
     {
         self::write_env(false);
         try {

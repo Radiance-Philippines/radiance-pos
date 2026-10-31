@@ -1,21 +1,21 @@
 <?php
 /*
  * Report golden master, step 3: runs rpos-report (through core/Reports.php) on the SQLite copy of a shop for every
- * recorded OSPOS run and compares every figure.
+ * recorded the reference app run and compares every figure.
  *
  *   php tests/reports-golden/compare.php --dataset=pgt [--db=pos.sqlite] [--bin=rpos-report] [--filter=text]
  *       [--verbose] [--results]
  *
- * For each fixture (FIXTURES/<dataset>/<run>.json.gz, recorded by record.php from the real RadOSPOS):
- *   - DISPLAY: every cell and summary figure the OSPOS page shows ("₱1,234.56", "12", "10.00%", "02/17/2026 01:18 PM")
+ * For each fixture (FIXTURES/<dataset>/<run>.json.gz, recorded by record.php from the real reference app):
+ *   - DISPLAY: every cell and summary figure the reference app's page shows ("₱1,234.56", "12", "10.00%", "02/17/2026 01:18 PM")
  *     is read back as a number at the column's scale and must EQUAL the engine's integer (the owner: "if .27 then it
- *     must be .27"); texts must be equal (OSPOS's NULL shows as "");
- *   - EXACT: the value the OSPOS model handed the controller (MySQL's DECIMAL text, or PHP's float) must equal the
+ *     must be .27"); texts must be equal (the reference app's NULL shows as "");
+ *   - EXACT: the value the reference app model handed the controller (MySQL's DECIMAL text, or PHP's float) must equal the
  *     engine's exact value ("_exact") numerically (bcmath at 40 digits; floats as floats);
- *   - ORDER: rows in the same order; where OSPOS's ORDER BY has equal keys (MariaDB orders those its own way) the
- *     rows are matched by content and the engine's sort keys ("_order") must be in order along OSPOS's rows.
- * A run where OSPOS itself failed (a database error, no page) passes when the engine refuses it too; when the engine
- * answers it is listed as "OSPOS failed".
+ *   - ORDER: rows in the same order; where the reference app's ORDER BY has equal keys (MariaDB orders those its own way) the
+ *     rows are matched by content and the engine's sort keys ("_order") must be in order along the reference app's rows.
+ * A run where the reference app itself failed (a database error, no page) passes when the engine refuses it too; when the engine
+ * answers it is listed as "the reference app failed".
  * Prints a table per report; --results writes tests/reports-golden/RESULTS-<dataset>.md (counts only, no names).
  * The detailed differences (which may contain names) go to FIXTURES/<dataset>/compare-report.json, outside git.
  */
@@ -83,15 +83,15 @@ function int_text($v): ?string
 }
 
 /** Numeric equality of two exact values: decimal texts with bcmath, floats as floats */
-function exact_equal($ospos, $engine): bool
+function exact_equal($ref, $engine): bool
 {
-    if ($ospos === null || $engine === null) {
-        return $ospos === $engine || ($ospos === '' && $engine === null);
+    if ($ref === null || $engine === null) {
+        return $ref === $engine || ($ref === '' && $engine === null);
     }
-    if (is_float($ospos) || is_int($ospos)) {
-        return (float) $ospos == (float) $engine;
+    if (is_float($ref) || is_int($ref)) {
+        return (float) $ref == (float) $engine;
     }
-    $a = trim((string) $ospos);
+    $a = trim((string) $ref);
     $b = trim((string) $engine);
     $num = '/^-?\d+(\.\d+)?$/';
     if (preg_match($num, $a) && preg_match($num, $b)) {
@@ -113,7 +113,7 @@ final class Cmp
     public int $texts = 0;
     public array $diffs = array();
     public int $tie_reorders = 0;
-    /** texts OSPOS's page shows altered by xss_clean (tabs, "% 1"...) where the model's own text equals the engine's */
+    /** texts the reference app's page shows altered by xss_clean (tabs, "% 1"...) where the model's own text equals the engine's */
     public int $xss = 0;
     /** payment lists with the same payments in MariaDB's own order */
     public int $pay_order = 0;
@@ -124,14 +124,14 @@ final class Cmp
         $this->symbol = (string) ($config['currency_symbol'] ?? '');
     }
 
-    public function diff(string $where, $ospos, $engine): void
+    public function diff(string $where, $ref, $engine): void
     {
         if (count($this->diffs) < 200) {
-            $this->diffs[] = array('where' => $where, 'ospos' => $ospos, 'engine' => $engine);
+            $this->diffs[] = array('where' => $where, 'ref' => $ref, 'engine' => $engine);
         }
     }
 
-    /** the PHP date() text of an engine date or datetime, as OSPOS's to_date / to_datetime print it */
+    /** the PHP date() text of an engine date or datetime, as the reference app's to_date / to_datetime print it */
     public function date_text(?string $iso, bool $time): ?string
     {
         if ($iso === null) {
@@ -205,11 +205,11 @@ final class Cmp
         return true;
     }
 
-    public function exact_cell(string $where, $ospos, $engine): bool
+    public function exact_cell(string $where, $ref, $engine): bool
     {
         $this->exact++;
-        if (!exact_equal($ospos, $engine)) {
-            $this->diff($where . ' (exact)', $ospos, $engine);
+        if (!exact_equal($ref, $engine)) {
+            $this->diff($where . ' (exact)', $ref, $engine);
             return false;
         }
         return true;
@@ -294,7 +294,7 @@ function col_map(array $cols): array
 
 /**
  * Compares the displayed rows (list of key => shown) with the engine rows; matches by position, or by content where
- * OSPOS's order has ties. Returns the pairs (ospos index => engine index) or null on a difference.
+ * The reference app's order has ties. Returns the pairs (reference index => engine index) or null on a difference.
  */
 function match_rows(Cmp $c, string $label, array $shown, array $engine, array $cols, array $skip, array $raws = array()): ?array
 {
@@ -347,8 +347,8 @@ function match_rows(Cmp $c, string $label, array $shown, array $engine, array $c
         }
         return $pairs;
     }
-    // ties: match each OSPOS row to an unused engine row with the same content (searching outwards from the same
-    // position), then check that the engine's sort keys are in order along OSPOS's rows
+    // ties: match each the reference app row to an unused engine row with the same content (searching outwards from the same
+    // position), then check that the engine's sort keys are in order along the reference app's rows
     $used = array();
     $n = count($engine);
     foreach ($shown as $i => $s) {
@@ -374,7 +374,7 @@ function match_rows(Cmp $c, string $label, array $shown, array $engine, array $c
     foreach ($pairs as $i => $j) {
         $key = $engine[$j]['_order'] ?? null;
         if ($key === null || ($prev !== null && strcmp($prev, $key) > 0)) {
-            $c->diff("{$label}[$i].order", array('ospos_row' => $i, 'engine_row' => $j, 'key' => $key, 'previous' => $prev), null);
+            $c->diff("{$label}[$i].order", array('ref_row' => $i, 'engine_row' => $j, 'key' => $key, 'previous' => $prev), null);
             return null;
         }
         $prev = $key;
@@ -391,8 +391,8 @@ function compare_summary(Cmp $c, array $display, ?array $engine, array $cols, ?a
 {
     $ok = true;
     $colmap = col_map($cols);
-    // RadOSPOS 17ace1a: the "After tax" figure under the Profit total (html '' = not shown); a fixture recorded by a
-    // RadOSPOS without it has null here and nothing to compare
+    // The reference app at 17ace1a: the "After tax" figure under the Profit total (html '' = not shown); a fixture recorded by a
+    // The reference app without it has null here and nothing to compare
     if ($after !== null) {
         $e = $engine['profit_after_tax'] ?? null;
         $html = (string) ($after['html'] ?? '');
@@ -479,16 +479,16 @@ foreach ($runs as $n => $run) {
     $file = $fix_dir . '/' . $run['id'] . '.json.gz';
     $report = $run['report'];
     $stat = &$per_report[$report];
-    $stat = $stat ?? array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
+    $stat = $stat ?? array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ref_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
     $stat['runs']++;
     if (!is_file($file)) {
         $stat['missing']++;
         continue;
     }
     $fx = json_decode(gzdecode((string) file_get_contents($file)), true);
-    // which RadOSPOS recorded it (a report whose OSPOS code changed is recorded again; the others keep theirs)
+    // which the reference app recorded it (a report whose the reference app code changed is recorded again; the others keep theirs)
     $src = $fx['recorded_from'] ?? array();
-    $recorded_with[substr((string) ($src['ospos_commit'] ?? '?'), 0, 7)][$report] = true;
+    $recorded_with[substr((string) ($src['reference_commit'] ?? '?'), 0, 7)][$report] = true;
     $recorded_env = 'PHP ' . ($src['php'] ?? '?') . ', ' . ($src['database'] ?? '?');
     $config = $fx['config'] ?? array();
     date_default_timezone_set($config['timezone'] ?: 'UTC');
@@ -505,13 +505,13 @@ foreach ($runs as $n => $run) {
     }
     $wall = (microtime(true) - $t0) * 1000;
     $view = $fx['views'][0] ?? null;
-    $ospos_failed = !empty($fx['fatal']) || !empty($fx['db_errors']) || $view === null;
+    $ref_failed = !empty($fx['fatal']) || !empty($fx['db_errors']) || $view === null;
     $status = 'equal';
-    if ($ospos_failed) {
-        $status = $error !== null ? 'both_refused' : 'ospos_failed';
+    if ($ref_failed) {
+        $status = $error !== null ? 'both_refused' : 'ref_failed';
     } elseif ($error !== null) {
         $status = 'different';
-        $c->diff('engine', 'OSPOS answered', $error);
+        $c->diff('engine', 'the reference app answered', $error);
     } else {
         $vars = $view['vars'];
         $cols = $engine['columns'];
@@ -739,12 +739,12 @@ foreach ($runs as $n => $run) {
         if ($verbose) {
             echo "  $status {$run['id']}" . ($error ? " ($error)" : '') . "\n";
             foreach (array_slice($c->diffs, 0, 5) as $d) {
-                echo '      ' . $d['where'] . ': OSPOS ' . json_encode($d['ospos'], JSON_UNESCAPED_UNICODE) . ' engine ' . json_encode($d['engine'], JSON_UNESCAPED_UNICODE) . "\n";
+                echo '      ' . $d['where'] . ': the reference app ' . json_encode($d['ref'], JSON_UNESCAPED_UNICODE) . ' engine ' . json_encode($d['engine'], JSON_UNESCAPED_UNICODE) . "\n";
             }
         }
     }
-    $timing[$run['id']] = array('report' => $report, 'ospos_ms' => $fx['timing']['controller_ms'] ?? null,
-        'ospos_model_ms' => $fx['timing']['model_ms'] ?? null, 'engine_ms' => $engine['timing_ms'] ?? null, 'engine_wall_ms' => round($wall, 1),
+    $timing[$run['id']] = array('report' => $report, 'ref_ms' => $fx['timing']['controller_ms'] ?? null,
+        'ref_model_ms' => $fx['timing']['model_ms'] ?? null, 'engine_ms' => $engine['timing_ms'] ?? null, 'engine_wall_ms' => round($wall, 1),
         'rows' => $engine !== null ? count($engine['rows']) : null);
     unset($stat);
     if (($n + 1) % 100 === 0) {
@@ -753,20 +753,20 @@ foreach ($runs as $n => $run) {
 }
 
 ksort($per_report);
-$tot = array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ospos_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
+$tot = array('runs' => 0, 'equal' => 0, 'figures' => 0, 'exact' => 0, 'texts' => 0, 'xss' => 0, 'pay_order' => 0, 'ties' => 0, 'ref_failed' => 0, 'both_refused' => 0, 'different' => 0, 'missing' => 0);
 $lines = array();
-$lines[] = sprintf('| %-38s | %5s | %5s | %9s | %9s | %7s | %5s | %5s | %5s | %6s | %5s | %5s |', 'report', 'runs', 'equal', 'figures', 'exact', 'texts', 'xss', 'pays', 'ties', 'OSPOS!', 'both!', 'DIFF');
+$lines[] = sprintf('| %-38s | %5s | %5s | %9s | %9s | %7s | %5s | %5s | %5s | %6s | %5s | %5s |', 'report', 'runs', 'equal', 'figures', 'exact', 'texts', 'xss', 'pays', 'ties', 'REF!', 'both!', 'DIFF');
 $lines[] = '|' . str_repeat('-', 40) . '|------:|------:|----------:|----------:|--------:|------:|------:|------:|-------:|------:|------:|';
 foreach ($per_report as $r => $s) {
     foreach ($tot as $k => $_) {
         $tot[$k] += $s[$k];
     }
-    $lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', $r, $s['runs'], $s['equal'], $s['figures'], $s['exact'], $s['texts'], $s['xss'], $s['pay_order'], $s['ties'], $s['ospos_failed'], $s['both_refused'], $s['different'] + $s['missing']);
+    $lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', $r, $s['runs'], $s['equal'], $s['figures'], $s['exact'], $s['texts'], $s['xss'], $s['pay_order'], $s['ties'], $s['ref_failed'], $s['both_refused'], $s['different'] + $s['missing']);
 }
-$lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', '**total**', $tot['runs'], $tot['equal'], $tot['figures'], $tot['exact'], $tot['texts'], $tot['xss'], $tot['pay_order'], $tot['ties'], $tot['ospos_failed'], $tot['both_refused'], $tot['different'] + $tot['missing']);
+$lines[] = sprintf('| %-38s | %5d | %5d | %9d | %9d | %7d | %5d | %5d | %5d | %6d | %5d | %5d |', '**total**', $tot['runs'], $tot['equal'], $tot['figures'], $tot['exact'], $tot['texts'], $tot['xss'], $tot['pay_order'], $tot['ties'], $tot['ref_failed'], $tot['both_refused'], $tot['different'] + $tot['missing']);
 echo implode("\n", $lines), "\n";
-printf("%s: %d runs, %d equal, %d different, %d OSPOS failed (engine answered), %d refused by both, %d without fixture; %.1f s\n",
-    $dataset, $tot['runs'], $tot['equal'], $tot['different'], $tot['ospos_failed'], $tot['both_refused'], $tot['missing'], microtime(true) - $started);
+printf("%s: %d runs, %d equal, %d different, %d the reference app failed (engine answered), %d refused by both, %d without fixture; %.1f s\n",
+    $dataset, $tot['runs'], $tot['equal'], $tot['different'], $tot['ref_failed'], $tot['both_refused'], $tot['missing'], microtime(true) - $started);
 file_put_contents($fix_dir . '/compare-report.json', json_encode(array('per_report' => $per_report, 'runs' => $report_out, 'timing' => $timing),
     JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
 echo "details: $fix_dir/compare-report.json\n";
@@ -778,8 +778,8 @@ if (isset($opts['results'])) {
     foreach ($recorded_with as $commit => $reports) {
         $with[] = "$commit (" . count($reports) . ' reports: ' . implode(', ', array_keys($reports)) . ')';
     }
-    $md .= "rpos-report against RadOSPOS " . implode('; ', $with) . ", $recorded_env, on the same shop, " . date('Y-m-d') . ".\n";
-    $md .= "Counts only (the fixtures hold client data and stay outside git). figures = displayed numbers compared, exact = model values compared, texts = displayed texts and dates, xss = texts the OSPOS page shows altered by its xss_clean (a tab as a space, a percent sign cut) where the model text equals the engine text, pays = payment lists of multi-payment sales with the same payments in another order (MariaDB concatenates them in the order of its unstable filesort), ties = runs where OSPOS ordered equal sort keys its own way (rows matched by content), OSPOS! = OSPOS failed and the engine answered, both! = both refused, DIFF = differences.\n\n";
+    $md .= "rpos-report against the reference app " . implode('; ', $with) . ", $recorded_env, on the same shop, " . date('Y-m-d') . ".\n";
+    $md .= "Counts only (the fixtures hold client data and stay outside git). figures = displayed numbers compared, exact = model values compared, texts = displayed texts and dates, xss = texts the reference app's page shows altered by its xss_clean (a tab as a space, a percent sign cut) where the model text equals the engine text, pays = payment lists of multi-payment sales with the same payments in another order (MariaDB concatenates them in the order of its unstable filesort), ties = runs where the reference app ordered equal sort keys its own way (rows matched by content), REF! = the reference app failed and the engine answered, both! = both refused, DIFF = differences.\n\n";
     $md .= implode("\n", $lines) . "\n";
     file_put_contents(__DIR__ . "/RESULTS-$dataset.md", $md);
     echo "written: tests/reports-golden/RESULTS-$dataset.md\n";

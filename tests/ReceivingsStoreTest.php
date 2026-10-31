@@ -6,7 +6,7 @@ use Radiance\Pos\SqliteStore;
 
 /*
  * modules/receivings with the money engine on a real SQLite shop file (migrations/0001_schema.sql, the tests'
- * ospos_ prefix): Finish writes the receiving, its lines, the stock and the item prices (core/Pos Receiving), then the
+ * shop_ prefix): Finish writes the receiving, its lines, the stock and the item prices (core/Pos Receiving), then the
  * attribute links and the notices in the same transaction (Receivings_store); a requisition moves the stock; the
  * reprint shows the saved prices; the Edit dialog's update and delete; who may receive where; the session state.
  */
@@ -27,7 +27,7 @@ final class ReceivingsStoreTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-recv-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect('receivings_store', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
+        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $person = static fn (string $first, string $last = 'Test'): array => ['first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach (['Manager', 'Clerk', 'Unilab', 'Mercury', 'Former'] as $first) {
@@ -125,7 +125,7 @@ final class ReceivingsStoreTest extends TestCase
         $notices = $this->db->select('SELECT n.stock_location, n.message, n.acknowledgeable, n.acknowledgement_type, n.author_id, (SELECT group_concat(person_id) FROM {notice_persons} p WHERE p.notice_id = n.notice_id) AS people FROM {notices} n ORDER BY n.notice_id');
         $this->assertSame([1, "1 | <b>BIOGESIC</b> | Updated SRP from ₱7.00 to ₱8.00 | Received quantity [20] on [stock]\n", 1, 'RECEIVING', null, '1,2'], array_values($notices[0]));
         $this->assertSame([-1, "1 | <b>BIOGESIC</b> | Updated SRP from ₱7.00 to ₱8.00\n", 0, 'NONE', null, '1,2'], array_values($notices[1]));
-        $this->assertCount(2, $notices, 'ADVIL changed only its cost: in no notice, as OSPOS');
+        $this->assertCount(2, $notices, 'ADVIL changed only its cost: in no notice');
         $this->assertSame([], $r->cart);
     }
 
@@ -154,7 +154,7 @@ final class ReceivingsStoreTest extends TestCase
         $page = $this->finish($r, true);
         $this->assertSame('RECV 1', $page['receiving_id']);
         $this->assertSame([[1, 2, 3000, 1000, 500, 700], [2, 1, -3000, 1000, 500, 700]], array_map('array_values', $this->db->select('SELECT line, item_location, quantity_purchased, receiving_quantity, item_cost_price, item_unit_price FROM {receivings_items} ORDER BY line')),
-            'the line became 1 (destination) and 2 (source), as Receivings::requisition_complete numbers them; the x1 pack kept (RadOSPOS took the item pack of 10 again)');
+            'the line became 1 (destination) and 2 (source), as Receivings::requisition_complete numbers them; the x1 pack kept (not the item pack of 10 again)');
         $this->assertSame([1 => 0, 2 => 3000], $this->quantities(1));
         $this->assertSame([500, 700], array_map('intval', array_values($this->db->row('SELECT cost_price, unit_price FROM {items} WHERE item_id = 1'))));
         $this->assertNull($this->db->value('SELECT payment_type FROM {receivings} WHERE receiving_id = 1'));
@@ -185,7 +185,7 @@ final class ReceivingsStoreTest extends TestCase
         $cart = $this->engine();
         $cart->add('1');
         $page = $cart->receipt(1);
-        $this->assertSame('₱44.00', $page['display']['total'], 'C-022: RadOSPOS reprinted at the current ₱15.00');
+        $this->assertSame('₱44.00', $page['display']['total'], 'C-022: never reprinted at the current ₱15.00');
         $this->assertSame('RECV 1', $page['receiving_id']);
         $this->assertCount(1, $cart->cart, 'the cart in progress is left alone');
         $this->assertNull($cart->receipt(99));
@@ -198,7 +198,7 @@ final class ReceivingsStoreTest extends TestCase
         $r->add('2');
         $page = $this->finish($r);
         $this->assertSame('₱9.90', $page['display']['total']);
-        $this->assertSame([1000, 0], array_map('intval', array_values($this->db->row('SELECT discount, discount_type FROM {receivings_items}'))), 'DECISIONS Q7: 10%, as the cart applied it (RadOSPOS saved 0)');
+        $this->assertSame([1000, 0], array_map('intval', array_values($this->db->row('SELECT discount, discount_type FROM {receivings_items}'))), 'DECISIONS Q7: 10%, as the cart applied it (never 0)');
     }
 
     public function test_delete_puts_back_what_came_in_and_removes_the_receiving(): void
@@ -208,18 +208,18 @@ final class ReceivingsStoreTest extends TestCase
         $r->edit_item(1, ['cost' => '5.00', 'srp' => '7.00', 'quantity' => '2', 'receiving_quantity' => '10', 'description' => '', 'serialnumber' => '', 'exp_date' => '']);
         $r->add('2');
         $this->finish($r);
-        $this->db->exec('UPDATE {receivings_items} SET receiving_quantity = 0 WHERE item_id = 2'); // an OSPOS row with no pack
+        $this->db->exec('UPDATE {receivings_items} SET receiving_quantity = 0 WHERE item_id = 2'); // a stored row with no pack
         $this->assertSame([1 => 23000], $this->quantities(1));
         $this->assertSame([1 => 1000], $this->quantities(2));
         $this->assertSame(1, $this->data->delete([1, 77], 1, '2026-10-22 11:00:00'));
         $this->assertSame([1 => 3000], $this->quantities(1));
-        $this->assertSame([1 => 0], $this->quantities(2), 'no pack: the quantity goes back (RadOSPOS multiplied by 0 and kept it)');
+        $this->assertSame([1 => 0], $this->quantities(2), 'no pack: the quantity goes back (never multiplied by 0)');
         $this->assertSame([[1, -20000], [2, -1000]], array_map('array_values', $this->db->select("SELECT trans_items, trans_inventory FROM {inventory} WHERE trans_comment = 'Deleting receiving 1' ORDER BY trans_id")));
         foreach (['receivings', 'receivings_items'] as $table) {
             $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {' . $table . '}'), $table);
         }
         $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {attribute_links} WHERE receiving_id IS NOT NULL'), 'the links go with it');
-        $this->assertSame([500, 700], array_map('intval', array_values($this->db->row('SELECT cost_price, unit_price FROM {items} WHERE item_id = 1'))), 'prices stay, as OSPOS');
+        $this->assertSame([500, 700], array_map('intval', array_values($this->db->row('SELECT cost_price, unit_price FROM {items} WHERE item_id = 1'))), 'prices stay');
     }
 
     public function test_update_changes_the_receiving_and_the_date_of_its_stock_movements(): void
@@ -240,7 +240,7 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame([1, 2], $this->data->people_at(1));
         $this->assertSame([1], $this->data->people_at(2));
         $this->assertSame([1, 2], $this->data->people_at(-1));
-        // a grant naming a person gone from people (an old OSPOS orphan, LR Pharmacy, #56) is left out
+        // a grant naming a person gone from people (an old orphan, LR Pharmacy, #56) is left out
         $this->db->pdo()->exec('PRAGMA foreign_keys = OFF');
         $this->db->insert('grants', ['permission_id' => 'items_stock', 'person_id' => 77, 'menu_group' => '--']);
         $this->db->pdo()->exec('PRAGMA foreign_keys = ON');

@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * core/Grants::menu_with_home: the menu bar always starts with Home (the dashboard) for a person who may open it,
- * also when their Home grant sits on the Office menu, OSPOS's own default for an admin (owner, 2026-10-24: "pls do not
+ * also when their Home grant sits on the Office menu, the install's default for an admin (owner, 2026-10-24: "pls do not
  * remove the home icon"). core/Grants::shop_sales / sees_sales_of: who sees the whole shop's sales (#96).
  */
 require_once __DIR__ . '/PeopleShopTest.php';

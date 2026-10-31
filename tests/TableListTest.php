@@ -3,7 +3,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/table/Table_list.php: bootstrap-table's page links, the markup RadOSPOS's CSS draws (classes, sort arrows,
+ * modules/table/Table_list.php: bootstrap-table's page links, the markup the CSS draws (classes, sort arrows,
  * "Showing 1 to 25 of N rows"), escaping and the export menu.
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
@@ -30,7 +30,7 @@ final class TableListTest extends TestCase
             'one page' => [1, 1, [1]],
             'three pages' => [2, 3, [1, 2, 3]],
             'six pages' => [1, 6, [1, 2, 3, 4, 5, 6]],
-            'first of 58 (RadOSPOS shows 1 2 3 4 5 ... 58)' => [1, 58, [1, 2, 3, 4, 5, '...', 58]],
+            'first of 58 (1 2 3 4 5 ... 58)' => [1, 58, [1, 2, 3, 4, 5, '...', 58]],
             'third of 58' => [3, 58, [1, 2, 3, 4, 5, '...', 58]],
             'fourth of 58' => [4, 58, [1, 2, 3, 4, 5, '...', 58]],
             'fifth of 58' => [5, 58, [1, '...', 4, 5, 6, '...', 58]],
@@ -128,8 +128,8 @@ final class TableListTest extends TestCase
     public function test_the_pagination_shows_under_rows(): void
     {
         $html = $this->list()->body($this->fetched([], [['id' => 1, 'name' => 'A', 'price' => 1]], 4));
-        $this->assertStringContainsString('<div class="fixed-table-pagination">', $html, 'no display of its own: the CSS stacks it on a phone, as on RadOSPOS');
-        $this->assertStringContainsString('page-list', $html, 'the page-size button shows even with fewer rows than a page, as on RadOSPOS');
+        $this->assertStringContainsString('<div class="fixed-table-pagination">', $html, 'no display of its own: the CSS stacks it on a phone');
+        $this->assertStringContainsString('page-list', $html, 'the page-size button shows even with fewer rows than a page');
         $this->assertStringContainsString('<span class="page-size">25</span>', $html);
         $this->assertSame(1, preg_match_all('/<li role="menuitem"[^>]*><a[^>]*>(\d+)<\/a>/', $html, $m));
         $this->assertSame(['10'], $m[1], '4 rows: the menu offers only 10');
@@ -140,11 +140,11 @@ final class TableListTest extends TestCase
     {
         return [
             'no rows' => [25, 0, [10]],
-            '4 rows (RadOSPOS customers)' => [25, 4, [10]],
+            '4 rows (a customers list)' => [25, 4, [10]],
             '10 rows' => [25, 10, [10]],
             '11 rows' => [25, 11, [10, 25]],
             '25 rows' => [25, 25, [10, 25]],
-            '34 rows (RadOSPOS Daily Sales)' => [25, 34, [10, 25, 50]],
+            '34 rows (a Daily Sales list)' => [25, 34, [10, 25, 50]],
             '51 rows' => [25, 51, [10, 25, 50, 100]],
             '1444 rows' => [25, 1444, [10, 25, 50, 100]],
             "the shop's own size, 20, 15 rows" => [20, 15, [10, 20]],
@@ -178,7 +178,7 @@ final class TableListTest extends TestCase
         $this->assertStringContainsString('<div class="export btn-group" data-rpos-export-name="products">', $html);
     }
 
-    public function test_the_export_menu_is_bootstrap_table_exports_as_radospos_sets_it(): void
+    public function test_the_export_menu_is_bootstrap_table_exports(): void
     {
         $html = $this->list()->render('', $this->fetched([], [], 0));
         $this->assertMatchesRegularExpression('#<div class="export btn-group" data-rpos-export-name="products">\s*<button class="btn btn-default btn-sm dropdown-toggle" aria-label="Export" data-toggle="dropdown" type="button" title="Export data"#', $html);
@@ -191,7 +191,7 @@ final class TableListTest extends TestCase
 
     public function test_the_export_wording_is_the_same_english_in_both_languages(): void
     {
-        // RadOSPOS shows bootstrap-table export's own "Export data" / "Export": its locale has no formatExport
+        // bootstrap-table export's own "Export data" / "Export": its locale has no formatExport
         foreach (['en-US', 'tl-PH'] as $code) {
             $lang = [];
             include __DIR__ . '/../language/' . $code . '/rpos_table_lang.php';
@@ -202,7 +202,7 @@ final class TableListTest extends TestCase
 
     public function test_a_heading_of_a_no_break_space_is_an_action_column(): void
     {
-        // Daily Sales' invoice and receipt columns: RadOSPOS's '&nbsp' titles, which the export reads (JSON: 0)
+        // Daily Sales' invoice and receipt columns: their '&nbsp' titles, which the export reads (JSON: 0)
         $list = new Table_list([
             'id' => 'sales',
             'query' => new Table_query(['from' => '{sales} s', 'sortable' => ['id' => 's.id'], 'default_sort' => ['id', 'asc']]),
@@ -219,7 +219,7 @@ final class TableListTest extends TestCase
         $layout = (string) file_get_contents(__DIR__ . '/../modules/templates/views/radiance.php');
         $this->assertStringContainsString('<script src="<?php echo rpos_asset(\'js/rpos-export.js\'); ?>" defer data-jspdf="<?php echo rpos_asset(\'js/lib/jspdf.min.js\'); ?>" data-autotable="<?php echo rpos_asset(\'js/lib/jspdf.plugin.autotable.js\'); ?>"></script>', $layout);
         $this->assertFileExists(__DIR__ . '/../public/js/rpos-export.js');
-        // RadOSPOS's own files, byte for byte (bower_components: jspdf 1.3.5 dist/jspdf.min.js, jspdf-autotable 2.0.17)
+        // the plugins' own files, byte for byte (bower_components: jspdf 1.3.5 dist/jspdf.min.js, jspdf-autotable 2.0.17)
         $this->assertSame('60777f13c397e68e4672ac871dab37c47de2eda3fccfc2a632b2f758b3097c86', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.min.js'));
         $this->assertSame('1c8380c4d64b8615ca952d0241ef49a1d215f08343008cd4e100c6c13bedb1b4', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.plugin.autotable.js'));
     }
@@ -262,7 +262,7 @@ final class TableListTest extends TestCase
 
     public function test_the_date_range_has_the_daterangepickers_two_calendars(): void
     {
-        // owner, 2026-10-23: "bakit nawala yung date picker???" (RadOSPOS shows the presets beside two calendars)
+        // owner, 2026-10-23: "bakit nawala yung date picker???" (the presets beside two calendars)
         $html = Table_list::date_range('2026-10-01', '2026-10-21', ['Today' => ['2026-10-21', '2026-10-21']], 'm/d/Y');
         $this->assertStringContainsString('<div class="dropdown-menu daterangepicker rpos-daterange-menu ltr show-calendar opensright">', $html);
         $this->assertStringContainsString('<div class="calendar left" data-rpos-side="left"><div class="daterangepicker_input">', $html);

@@ -250,7 +250,7 @@ final class VatExemptTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-vatx-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('vatx_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
-        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $this->db->pdo()->exec($sql);
         rpos_test_live_tables($this->db);
         $this->db->insert('people', ['first_name' => 'Ana', 'last_name' => 'Manager', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
@@ -474,7 +474,7 @@ final class VatExemptTest extends TestCase
         $f = Items_list::filters(['filters' => ['vat_exempt', 'low_inventory']], [1], 1, '2026-10-25');
         $this->assertTrue($f['vat_exempt']);
         $this->assertTrue($f['flags']['low_inventory']);
-        $this->assertArrayNotHasKey('vat_exempt', $f['flags'], 'OSPOS\'s own filters stay as they are');
+        $this->assertArrayNotHasKey('vat_exempt', $f['flags'], 'the other filters stay as they are');
         $this->assertContains('items.item_id IN (3, 9)', Items_list::spec($f, [], '%m/%d/%Y', [3, 9])['where']);
         $this->assertContains('0 = 1', Items_list::spec($f, [], '%m/%d/%Y', [])['where'], 'no suggestion: no row');
         $this->assertNotContains('0 = 1', Items_list::spec(Items_list::filters([], [1], 1, '2026-10-25'), [], '%m/%d/%Y', [])['where']);

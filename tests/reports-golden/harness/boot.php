@@ -1,14 +1,14 @@
 <?php
 /*
- * Report golden master: one report request to the scratch RadOSPOS, run from the command line under PHP 7.4.
+ * Report golden master: one report request to the scratch reference app, run from the command line under PHP 7.4.
  *
  *   RG_REQ=/path/request.json php7.4 boot.php
  *
- * request.json: {"app": "<scratch ospos>", "db": "ospos_pgt", "person_id": 1, "report": "summary_sales",
+ * request.json: {"app": "<scratch app>", "db": "<the shop copy>", "person_id": 1, "report": "summary_sales",
  *                "args": ["2025-01-01", "2025-01-31", "complete", "all"], "now": "2026-10-21 12:00:00",
  *                "out": "<fixture file .json.gz>", "id": "...", "dataset": "pgt"}
  *
- * One request is one process: a fresh CodeIgniter and a fresh database connection (so OSPOS's temporary tables start
+ * One request is one process: a fresh CodeIgniter and a fresh database connection (so the reference app's temporary tables start
  * empty, as in a browser request). The route names the harness controller (Rg_reports, which extends the real
  * Reports controller); the report templates are replaced by recorders (views/). Under the command line CodeIgniter
  * keeps no session store, so the signed-in employee is only $_SESSION['person_id'] (read, never written).
@@ -27,7 +27,7 @@ register_shutdown_function('rg_shutdown');
 
 /*
  * CodeIgniter's log_message() (system/core/Common.php, declared only if missing): the same, plus the harness keeps
- * the database errors OSPOS hides (db_debug is off, so a failed query only reaches the log).
+ * the database errors the reference app hides (db_debug is off, so a failed query only reaches the log).
  */
 function log_message($level, $message)
 {

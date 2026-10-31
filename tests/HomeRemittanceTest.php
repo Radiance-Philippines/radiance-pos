@@ -2,9 +2,9 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * modules/home/lib/Home_remittance.php: My Remittance as RadOSPOS computes it (Summary_dashboards::
+ * modules/home/lib/Home_remittance.php: My Remittance as the shops have it computed (Summary_dashboards::
  * getEmployeeRemittanceData / getEmployeeSalesData, C-050). On the pgt copy (2026-10-22) all 390 employee-days with
- * completed sales gave the same branch amounts and the same 3,328 payment rows, in the same order, as RadOSPOS's own
+ * completed sales gave the same branch amounts and the same 3,328 payment rows, in the same order, as the reference's own
  * SQL on the MySQL database; 3,000 random sums matched MySQL's DECIMAL arithmetic printed by to_currency.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
@@ -72,7 +72,7 @@ final class HomeRemittanceTest extends TestCase
         $this->assertSame(1250, Home_remittance::round_half_even(1249, 5000000, 1)); // 12.495 -> 12.5
     }
 
-    public function testTheDayAsRadosposCountsIt(): void
+    public function testTheDayAsCounted(): void
     {
         $this->assertSame(['2026-10-22 00:00:00', '2026-10-23 00:00:00'], Home_remittance::bounds('2026-10-22', '2026-10-22'));
         $this->assertSame(['2026-12-31 00:00:00', '2027-01-01 00:00:00'], Home_remittance::bounds('2026-12-31', '2026-12-31'));
@@ -83,7 +83,7 @@ final class HomeRemittanceTest extends TestCase
     public function testTheBranchesAndTheSalesList(): void
     {
         // the cashier (4) today: two sales at "stock", one at the warehouse; a line with a FIXED 20.00 discount comes
-        // off as 20% (RadOSPOS's SQL reads every discount as a percent)
+        // off as 20% (the SQL reads every discount as a percent)
         $this->sale(10, '2026-10-22 08:00:00', 4, 0, [[2000, 1000, 0, 1], [1000, 5000, 2000, 1, 1]], [['Cash', 10000, 4000]]);
         $this->sale(11, '2026-10-22 09:30:00', 4, 0, [[1500, 333, 1250, 1]], [['GCash', 20000, 0], ['Cash', 0, 15629]]);
         $this->sale(12, '2026-10-22 23:59:59', 4, 0, [[1000, 1250, 0, 2]], [['Cash', 1250, 0]]);

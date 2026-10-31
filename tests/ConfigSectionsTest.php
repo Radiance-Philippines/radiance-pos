@@ -138,7 +138,7 @@ final class ConfigSectionsTest extends TestCase
         $this->assertContains('branch_missing', self::ids(Checks::tax(['business_tin' => '123-456-789'], null)));
     }
 
-    public function test_ospos_tax_id_on_the_standard_receipts_only_warns(): void
+    public function test_the_tax_id_on_the_standard_receipts_only_warns(): void
     {
         $r = self::tax(['tax_id' => '999-999-999']);
         $this->assertSame([], $r['errors']);
@@ -287,15 +287,15 @@ final class ConfigSectionsTest extends TestCase
             usort($tables, static fn (string $a, string $b): int => strlen($b) <=> strlen($a));
             $db->pdo()->exec(preg_replace_callback('/"(' . implode('|', array_map('preg_quote', $tables)) . ')"/', static fn (array $m): string => '"' . DB_PREFIX . $m[1] . '"', $sql));
             $pdo = $db->pdo();
-            $pdo->exec("INSERT INTO ospos_tax_codes (tax_code_id, tax_code, tax_code_name, city, state, deleted) VALUES (1, 'DEFAULT', 'default', '', '', 0)");
-            $pdo->exec("INSERT INTO ospos_tax_categories (tax_category_id, tax_category, tax_group_sequence, deleted) VALUES (1, 'VAT', 10, 0), (2, 'EXEMPT', 20, 0)");
-            $pdo->exec("INSERT INTO ospos_tax_jurisdictions (jurisdiction_id, jurisdiction_name, tax_group, tax_type, reporting_authority, tax_group_sequence, cascade_sequence, deleted) VALUES (1, 'Philippines', 'VAT', 0, 'BIR', 10, 1, 0)");
-            $pdo->exec('INSERT INTO ospos_tax_rates (tax_rate_id, rate_tax_code_id, rate_tax_category_id, rate_jurisdiction_id, tax_rate, tax_rounding_code) VALUES (1, 1, 1, 1, 120000, 1), (2, 1, 2, 1, 0, 1)');
+            $pdo->exec("INSERT INTO shop_tax_codes (tax_code_id, tax_code, tax_code_name, city, state, deleted) VALUES (1, 'DEFAULT', 'default', '', '', 0)");
+            $pdo->exec("INSERT INTO shop_tax_categories (tax_category_id, tax_category, tax_group_sequence, deleted) VALUES (1, 'VAT', 10, 0), (2, 'EXEMPT', 20, 0)");
+            $pdo->exec("INSERT INTO shop_tax_jurisdictions (jurisdiction_id, jurisdiction_name, tax_group, tax_type, reporting_authority, tax_group_sequence, cascade_sequence, deleted) VALUES (1, 'Philippines', 'VAT', 0, 'BIR', 10, 1, 0)");
+            $pdo->exec('INSERT INTO shop_tax_rates (tax_rate_id, rate_tax_code_id, rate_tax_category_id, rate_jurisdiction_id, tax_rate, tax_rounding_code) VALUES (1, 1, 1, 1, 120000, 1), (2, 1, 2, 1, 0, 1)');
             // 3 items in no category (the default, VAT), 1 in VAT, 2 exempt, 1 deleted
             foreach ([null, null, null, 1, 2, 2] as $i => $cat) {
-                $pdo->exec("INSERT INTO ospos_items (name, category, description, cost_price, unit_price, allow_alt_description, is_serialized, deleted, tax_category_id) VALUES ('Item $i', 'Meds', '', 100, 150, 0, 0, 0, " . ($cat === null ? 'NULL' : $cat) . ')');
+                $pdo->exec("INSERT INTO shop_items (name, category, description, cost_price, unit_price, allow_alt_description, is_serialized, deleted, tax_category_id) VALUES ('Item $i', 'Meds', '', 100, 150, 0, 0, 0, " . ($cat === null ? 'NULL' : $cat) . ')');
             }
-            $pdo->exec("INSERT INTO ospos_items (name, category, description, cost_price, unit_price, allow_alt_description, is_serialized, deleted, tax_category_id) VALUES ('Gone', 'Meds', '', 100, 150, 0, 0, 1, 1)");
+            $pdo->exec("INSERT INTO shop_items (name, category, description, cost_price, unit_price, allow_alt_description, is_serialized, deleted, tax_category_id) VALUES ('Gone', 'Meds', '', 100, 150, 0, 0, 1, 1)");
             $facts = Store::vat_facts($db, ['use_destination_based_tax' => '1', 'default_tax_code' => '1', 'default_tax_category' => '1']);
             $this->assertSame(['destination', 6, 2, 'DEFAULT', 'VAT'], [$facts['system'], $facts['items'], $facts['untaxed'], $facts['code'], $facts['category']]);
             $this->assertSame([['name' => 'VAT', 'rate' => '12', 'included' => true, 'items' => 4, 'code' => 'DEFAULT', 'category' => 'VAT', 'new' => false]], $facts['rates']);
@@ -303,14 +303,14 @@ final class ConfigSectionsTest extends TestCase
             $this->assertSame(Lang::line('rpos_setup_summary_rate_inside', '12', 'VAT', '4', '6', ' ' . Lang::line('rpos_setup_summary_in_category', 'VAT')), Checks::summary($facts)[1]);
 
             // the items' own taxes (destination tax off): 12% on two items, added on top (tax_included off), Tax 1 for new ones
-            $pdo->exec('INSERT INTO ospos_items_taxes (item_id, name, percent) VALUES (1, \'VAT\', 12000), (2, \'VAT\', 12000), (3, \'VAT\', 0)');
+            $pdo->exec('INSERT INTO shop_items_taxes (item_id, name, percent) VALUES (1, \'VAT\', 12000), (2, \'VAT\', 12000), (3, \'VAT\', 0)');
             $own = Store::vat_facts($db, ['use_destination_based_tax' => '0', 'tax_included' => '0', 'default_tax_1_name' => 'VAT', 'default_tax_1_rate' => '12']);
             $this->assertSame(['items', 4], [$own['system'], $own['untaxed']]);
             $this->assertSame([['name' => 'VAT', 'rate' => '12', 'included' => false, 'items' => 2, 'code' => '', 'category' => '', 'new' => false]], $own['rates']);
             $this->assertSame('12', $own['new_items'][0]['rate']);
             $this->assertTrue(Checks::charges($own));
             // no Tax 1 for new items and the items' taxes gone: nothing charged
-            $pdo->exec('DELETE FROM ospos_items_taxes');
+            $pdo->exec('DELETE FROM shop_items_taxes');
             $this->assertFalse(Checks::charges(Store::vat_facts($db, ['use_destination_based_tax' => '0'])));
         } finally {
             foreach (['', '-wal', '-shm'] as $suffix) {

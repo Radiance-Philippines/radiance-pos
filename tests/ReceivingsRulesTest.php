@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Pos\Num;
 
 /*
- * modules/receivings' plain rules: the notices a saved receiving posts (RadOSPOS models/Receiving.php save(), byte
+ * modules/receivings' plain rules: the notices a saved receiving posts (Receiving save(), byte
  * for byte where nothing is escaped), the ship-pack choices, the cart's boxes, the Edit dialog's date.
  */
 require_once __DIR__ . '/../modules/receivings/Receivings_rules.php';
@@ -21,12 +21,12 @@ final class ReceivingsRulesTest extends TestCase
         return '₱' . $n->round(2)->text(2);
     }
 
-    public function test_a_receiving_posts_one_notice_per_location_then_the_srp_notice_as_ospos_words_them(): void
+    public function test_a_receiving_posts_one_notice_per_location_then_the_srp_notice(): void
     {
         $saved = [
             self::line(2758, 'NATURES SPRING- 1L', '20', '15', '15', false),
             self::line(3057, 'WILKINS 1.5 ML', '6', '45', '47', true),
-            // a cost-only change is in no notice (OSPOS: the price branch writes a line only when the SRP changed)
+            // a cost-only change is in no notice (the price branch writes a line only when the SRP changed)
             self::line(1474, 'ADVIL', '10', '11', '11', true),
         ];
         $notices = Receivings_rules::notices($saved, 364, 'https://pos.radianceph.com/pgt/receivings/receipt/364', self::peso(...), [1 => 'stock']);
@@ -78,7 +78,7 @@ final class ReceivingsRulesTest extends TestCase
 
     public function test_a_box_never_shows_fewer_decimals_than_its_value(): void
     {
-        $this->assertSame('1.5', Receivings_rules::input_amount(Num::of('1.5'), 0, true), 'OSPOS showed "2" and the next edit received 2');
+        $this->assertSame('1.5', Receivings_rules::input_amount(Num::of('1.5'), 0, true), 'never shown as "2", so the next edit never receives 2');
         $this->assertSame('10', Receivings_rules::input_amount(Num::of('10'), 0, true));
         $this->assertSame('1,234.50', Receivings_rules::input_amount(Num::of('1234.5'), 2, true));
         $this->assertSame('1234.50', Receivings_rules::input_amount(Num::of('1234.5'), 2, false));

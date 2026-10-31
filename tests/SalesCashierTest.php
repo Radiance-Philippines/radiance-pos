@@ -6,7 +6,7 @@ require_once __DIR__ . '/../modules/sales/Code128.php';
 /**
  * The cashier's pieces that need no browser: the receipt barcode (Code 128, which the register reads back as
  * "POS 123" in return mode) and the cashier's own wording (language/*\/rpos_sales_lang.php) held to the Taglish
- * pack's rules (RadOSPOS scripts/i18n-check.php: same keys in the same order, same placeholders, no value left in
+ * pack's rules (the i18n check: same keys in the same order, same placeholders, no value left in
  * English unless it is a KEEP-EN word, no banned word).
  */
 final class SalesCashierTest extends TestCase

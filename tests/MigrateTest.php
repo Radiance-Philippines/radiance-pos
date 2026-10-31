@@ -120,7 +120,7 @@ final class MigrateTest extends TestCase
             1 => ['home', 'config', 'employees', 'reports', 'reports_sales', 'sales'],   // super
             2 => ['home', 'config', 'reports_sales'],                                    // Settings + Transactions
             3 => ['home', 'employees', 'reports', 'reports_sales', 'sales'],             // Employees + Transactions
-            4 => ['home', 'reports', 'reports_sales', 'reports_items', 'sales', 'sales_delete'], // a cashier with OSPOS's reports
+            4 => ['home', 'reports', 'reports_sales', 'reports_items', 'sales', 'sales_delete'], // a cashier with the install's reports
             5 => ['home', 'config', 'employees', 'reports', 'reports_items'],            // manages, no Transactions
             6 => ['home', 'sales'],                                                      // a cashier
         ];
@@ -139,7 +139,7 @@ final class MigrateTest extends TestCase
         $this->assertSame([['reports_sales_all', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_NUM));
         $this->assertSame(['--'], array_values(array_unique($db->query("SELECT menu_group FROM grants WHERE permission_id = 'reports_sales_all'")->fetchAll(PDO::FETCH_COLUMN))));
         // #112 (migrations/0019): the Operations heatmap to who holds Transactions and the whole shop's sales (not the
-        // cashier with OSPOS's reports, person 4)
+        // cashier with the install's reports, person 4)
         $operations = static fn (PDO $db): array => array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_operations' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN));
         $this->assertSame([1, 2, 3], $operations($db));
         $this->assertSame([['reports_operations', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_operations'")->fetchAll(PDO::FETCH_NUM));

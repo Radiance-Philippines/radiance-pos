@@ -5,7 +5,7 @@
  * test's other copy of this script does the same. The test then checks that no two sales share a number.
  *   php tests/fixtures/machine_ring.php <file> <machine id> <count>
  */
-define('DB_PREFIX', 'ospos_');
+define('DB_PREFIX', 'shop_');
 require __DIR__ . '/../../core/autoload.php';
 require __DIR__ . '/../../modules/db/Db.php';
 require __DIR__ . '/../../modules/reports/bir/Bir_machines.php';

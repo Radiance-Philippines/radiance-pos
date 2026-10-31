@@ -18,12 +18,12 @@ final class PhonesTest extends TestCase
         $this->file = sys_get_temp_dir() . '/rpos-phones-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('phonestest', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $pdo = $this->db->pdo();
-        // the two OSPOS tables a phone's checks read, then migration 0027 itself, prefixed as the tests' shop is
-        $pdo->exec('CREATE TABLE ospos_people (person_id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT, last_name TEXT)');
-        $pdo->exec('CREATE TABLE ospos_employees (person_id INTEGER PRIMARY KEY, username TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
-        $pdo->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0027_phones.sql')));
-        $pdo->exec("INSERT INTO ospos_people (first_name, last_name) VALUES ('Carla', 'Cruz')");
-        $pdo->exec("INSERT INTO ospos_employees (person_id, username) VALUES (" . (int) $pdo->lastInsertId() . ", 'carla')");
+        // the two shop tables a phone's checks read, then migration 0027 itself, prefixed as the tests' shop is
+        $pdo->exec('CREATE TABLE shop_people (person_id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT, last_name TEXT)');
+        $pdo->exec('CREATE TABLE shop_employees (person_id INTEGER PRIMARY KEY, username TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
+        $pdo->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0027_phones.sql')));
+        $pdo->exec("INSERT INTO shop_people (first_name, last_name) VALUES ('Carla', 'Cruz')");
+        $pdo->exec("INSERT INTO shop_employees (person_id, username) VALUES (" . (int) $pdo->lastInsertId() . ", 'carla')");
     }
 
     protected function tearDown(): void
@@ -124,9 +124,9 @@ final class PhonesTest extends TestCase
         [$r, $key] = $this->linked();
         $now = 1793430000;
         $h = fn (int $t): array => ['phone' => (string) $r['phone_id'], 'time' => (string) $t, 'sig' => self::sign($key, 'GET', '/pgt/api/v1/me', $t, '')];
-        $this->db->pdo()->exec("UPDATE ospos_employees SET deleted = 1 WHERE username = 'carla'");
+        $this->db->pdo()->exec("UPDATE shop_employees SET deleted = 1 WHERE username = 'carla'");
         $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now), $now)['error']);
-        $this->db->pdo()->exec("UPDATE ospos_employees SET deleted = 0 WHERE username = 'carla'");
+        $this->db->pdo()->exec("UPDATE shop_employees SET deleted = 0 WHERE username = 'carla'");
         $this->assertTrue(Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 1), $now)['ok']);
         $this->assertTrue(Phones::revoke($this->db, $r['phone_id'], 1, new DateTimeImmutable('now')));
         $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 2), $now)['error']);

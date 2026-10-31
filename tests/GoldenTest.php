@@ -5,8 +5,8 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/golden/GoldenReplay.php';
 
 /**
- * The golden master: every recorded RadOSPOS scenario (tests/golden) played through the money engine (core/Pos)
- * must show and save what RadOSPOS showed and saved. A failure lists the first paths that differ, e.g.
+ * The golden master: every recorded the reference app scenario (tests/golden) played through the money engine (core/Pos)
+ * must show and save what the reference app showed and saved. A failure lists the first paths that differ, e.g.
  * "steps/3(complete)/reprint/display/payments/0: expected "Cash -₱0.00", got "Cash ₱0.00"".
  */
 final class GoldenTest extends TestCase
@@ -23,9 +23,9 @@ final class GoldenTest extends TestCase
     }
 
     #[DataProvider('scenarios')]
-    public function test_the_engine_matches_ospos(string $id): void
+    public function test_the_engine_matches_the_recording(string $id): void
     {
         $diffs = GoldenReplay::run($id);
-        $this->assertSame([], $diffs, "$id differs from RadOSPOS:\n  " . implode("\n  ", array_slice($diffs, 0, 12)));
+        $this->assertSame([], $diffs, "$id differs from the reference app:\n  " . implode("\n  ", array_slice($diffs, 0, 12)));
     }
 }

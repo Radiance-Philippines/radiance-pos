@@ -6,9 +6,9 @@ use Radiance\Pos\SqliteStore;
 
 /*
  * modules/taxes Tax_store on a real SQLite shop file built from migrations/0001_schema.sql (with the tests'
- * ospos_ prefix): the three tabs' saves (by id, a removed code brought back, what is in use is never removed), the tax
+ * shop_ prefix): the three tabs' saves (by id, a removed code brought back, what is in use is never removed), the tax
  * rates, and the proof that a tax rate saved by this screen charges at the register (core/Pos Register on SqliteStore)
- * exactly what the same rate written the way OSPOS writes it charges.
+ * exactly what the same rate written the way the shops' data has it charges.
  */
 require_once __DIR__ . '/../modules/config/lib/NumberLocale.php';
 require_once __DIR__ . '/../modules/taxes/Tax_rules.php';
@@ -16,7 +16,7 @@ require_once __DIR__ . '/../modules/taxes/Tax_store.php';
 
 if (!function_exists('rpos_catalogue_test_shop')) {
     /**
-     * A shop file with OSPOS's tables (prefixed ospos_), the shop's money settings (destination-based VAT 12%, prices
+     * A shop file with the shop's tables (prefixed shop_), the shop's money settings (destination-based VAT 12%, prices
      * without tax), the cashier (person 1), one stock location, three items (two standard with VAT, one kit-type item)
      * with stock, and the tax rows a copied shop has: code 1 DEFAULT, category 1 VAT, jurisdiction 1 Philippines,
      * rate 1 (12%, Half Up)
@@ -27,7 +27,7 @@ if (!function_exists('rpos_catalogue_test_shop')) {
         $file = sys_get_temp_dir() . '/rpos-catalogue-' . bin2hex(random_bytes(4)) . '.sqlite';
         $db = Db::connect($group . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_merge(array_keys(require __DIR__ . '/../core/schema_map.php'), ['rpos_migrations']);
-        $sql = preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
+        $sql = preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
         $config = [
             'tax_included' => '0', 'use_destination_based_tax' => '1', 'default_tax_code' => '1', 'default_tax_category' => '1',
@@ -223,13 +223,13 @@ final class TaxesStoreTest extends TestCase
     }
 
     /**
-     * The proof: the same rates saved through the Taxes screen's rules and store (shop A) and written the way OSPOS
-     * writes them (shop B: Tax::save inserts the posted fields and parse_tax()'s float, MySQL keeps DECIMAL(15,4);
+     * The proof: the same rates saved through the Taxes screen's rules and store (shop A) and
+     * written the way the shops' data has them (shop B: Tax::save inserts the posted fields and parse_tax()'s float, MySQL keeps DECIMAL(15,4);
      * Tax_jurisdiction::save the posted text) hold the same rows and ring the same sale to the centavo.
      */
-    public function test_a_rate_saved_here_charges_what_the_same_ospos_rate_charges(): void
+    public function test_a_rate_saved_here_charges_what_the_same_stored_rate_charges(): void
     {
-        [$ospos, $ospos_file] = rpos_catalogue_test_shop('taxes_ospos');
+        [$stored, $stored_file] = rpos_catalogue_test_shop('taxes_stored');
         try {
             foreach ([['12.5', '3', '2.75', '5'], ['12', '1', '1.5', '6'], ['7.25', '7', '0.5', '2']] as [$vat, $vat_rounding, $lgu, $lgu_rounding]) {
                 // shop A: the screens
@@ -245,28 +245,28 @@ final class TaxesStoreTest extends TestCase
                 $second = $this->db->value('SELECT tax_rate_id FROM {tax_rates} WHERE rate_jurisdiction_id = 2');
                 $this->assertNotNull($this->store->save_rate($second !== null ? (int) $second : null, $two['rate']));
 
-                // shop B: OSPOS's own writes, through the column conversion MySQL did (strict mode)
-                $ospos->exec('DELETE FROM {tax_rates} WHERE tax_rate_id > 1');
-                $ospos->exec('DELETE FROM {tax_jurisdictions} WHERE jurisdiction_id > 1');
+                // shop B: the stored writes, through the column conversion MySQL did (strict mode)
+                $stored->exec('DELETE FROM {tax_rates} WHERE tax_rate_id > 1');
+                $stored->exec('DELETE FROM {tax_jurisdictions} WHERE jurisdiction_id > 1');
                 $f = new NumberFormatter('en_PH', NumberFormatter::DECIMAL);
-                $ospos->insert('tax_jurisdictions', ['jurisdiction_id' => 2, 'jurisdiction_name' => 'Manila', 'tax_group' => 'LGU', 'tax_type' => Schema::store('tax_jurisdictions', 'tax_type', '1'),
+                $stored->insert('tax_jurisdictions', ['jurisdiction_id' => 2, 'jurisdiction_name' => 'Manila', 'tax_group' => 'LGU', 'tax_type' => Schema::store('tax_jurisdictions', 'tax_type', '1'),
                     'reporting_authority' => 'City', 'tax_group_sequence' => Schema::store('tax_jurisdictions', 'tax_group_sequence', '20'), 'cascade_sequence' => Schema::store('tax_jurisdictions', 'cascade_sequence', '2'), 'deleted' => 0]);
-                $ospos->update('tax_rates', ['tax_rate' => Schema::store('tax_rates', 'tax_rate', $f->parse($vat)), 'tax_rounding_code' => Schema::store('tax_rates', 'tax_rounding_code', $vat_rounding)], 'tax_rate_id = 1');
-                $ospos->insert('tax_rates', ['tax_rate_id' => (int) ($second ?? 2), 'rate_tax_code_id' => 1, 'rate_tax_category_id' => 1, 'rate_jurisdiction_id' => 2, 'tax_rate' => Schema::store('tax_rates', 'tax_rate', $f->parse($lgu)), 'tax_rounding_code' => Schema::store('tax_rates', 'tax_rounding_code', $lgu_rounding)]);
+                $stored->update('tax_rates', ['tax_rate' => Schema::store('tax_rates', 'tax_rate', $f->parse($vat)), 'tax_rounding_code' => Schema::store('tax_rates', 'tax_rounding_code', $vat_rounding)], 'tax_rate_id = 1');
+                $stored->insert('tax_rates', ['tax_rate_id' => (int) ($second ?? 2), 'rate_tax_code_id' => 1, 'rate_tax_category_id' => 1, 'rate_jurisdiction_id' => 2, 'tax_rate' => Schema::store('tax_rates', 'tax_rate', $f->parse($lgu)), 'tax_rounding_code' => Schema::store('tax_rates', 'tax_rounding_code', $lgu_rounding)]);
 
                 foreach (['tax_rates', 'tax_jurisdictions'] as $table) {
-                    $this->assertSame($ospos->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), $this->db->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), "$table, VAT $vat / LGU $lgu");
+                    $this->assertSame($stored->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), $this->db->select('SELECT * FROM {' . $table . '} ORDER BY rowid'), "$table, VAT $vat / LGU $lgu");
                 }
                 $lines = [['1', '3'], ['2', '7'], ['4', '1']];
                 $here = rpos_catalogue_ring($this->db, $lines);
-                $there = rpos_catalogue_ring($ospos, $lines);
+                $there = rpos_catalogue_ring($stored, $lines);
                 $this->assertTrue($here['complete']);
                 $this->assertCount(2, $here['taxes'], 'both tax groups charged');
                 $this->assertSame($there['display'], $here['display'], "the page, VAT $vat / LGU $lgu");
                 $this->assertSame($there['saved'], $here['saved'], "the saved sale, VAT $vat / LGU $lgu");
             }
         } finally {
-            rpos_catalogue_test_remove($ospos_file);
+            rpos_catalogue_test_remove($stored_file);
         }
     }
 }

@@ -9,7 +9,7 @@ use RposConfig\Options;
 use RposConfig\Rules;
 
 /*
- * Settings (modules/config): what each tab writes for what was posted, no database. The RadOSPOS bugs that must not come
+ * Settings (modules/config): what each tab writes for what was posted, no database. The earlier bugs that must not come
  * back: an unticked box saved as NULL (C-056), anyone but person 1 switching the shop off (C-052), the Taglish shop's
  * language list showing English (C-057), the logo cleared by a save without a new one (C-058), values altered on the way.
  */
@@ -23,7 +23,7 @@ require_once __DIR__ . '/../modules/config/lib/Mailchimp.php';
 
 final class ConfigRulesTest extends TestCase
 {
-    /** CodeIgniter 3's Encryption (RadOSPOS vendor copy) encrypted "smtp-pässword" with this key */
+    /** CodeIgniter 3's Encryption encrypted "smtp-pässword" with this key */
     private const CI3_KEY = 'rpos-test-key-0123456789abcdef0123456789abcdef0123456789abcdef';
     private const CI3_SECRET = '3f01576a9a703bfa47b9df766fa1b30791288a0bfb43418b7b5ea7da9e30c4ad41c2fdb5fe00a93b570b94b12de170c6d889f75ffc3ed7e4bad87d923736f5f2mkJPMeU8cR4xyIbNwXQWLimkdGH8/rI2SV2BSCRb6ng=';
 
@@ -42,13 +42,13 @@ final class ConfigRulesTest extends TestCase
 
     public function test_an_unticked_box_saves_its_off_value_never_null(): void
     {
-        // the hidden '' twin alone = unticked; OSPOS saved post() != null as a boolean: '0'
+        // the hidden '' twin alone = unticked: '0'
         $tax = Rules::tax(['tax_included' => '', 'sc_pwd_vat_exempt' => '', 'use_destination_based_tax' => 'use_destination_based_tax'], [], [], []);
         $this->assertSame('0', $tax['values']['tax_included']);
         $this->assertSame('0', $tax['values']['sc_pwd_vat_exempt']);
         $this->assertSame('1', $tax['values']['use_destination_based_tax']);
 
-        // Locale's "Date or time filter" was saved as the raw post: '' unticked (RadOSPOS saved NULL and the tab failed)
+        // Locale's "Date or time filter" was saved as the raw post: '' unticked (never NULL, which failed the tab)
         $locale = Rules::locale(['date_or_time_format' => '']);
         $this->assertSame('', $locale['values']['date_or_time_format']);
         $this->assertSame('date_or_time_format', Rules::locale(['date_or_time_format' => 'date_or_time_format'])['values']['date_or_time_format']);
@@ -90,7 +90,7 @@ final class ConfigRulesTest extends TestCase
 
         $super = Rules::general($post, true);
         $this->assertSame('0', $super['values']['application_status']);
-        $this->assertSame('Pay &lt;b&gt;now&lt;/b&gt;', $super['values']['application_notice'], 'stored as OSPOS does (htmlspecialchars), shown decoded');
+        $this->assertSame('Pay &lt;b&gt;now&lt;/b&gt;', $super['values']['application_notice'], 'stored with htmlspecialchars, shown decoded');
         $this->assertSame('1', Rules::general(['application_status' => 'application_status'], true)['values']['application_status']);
     }
 
@@ -182,7 +182,7 @@ final class ConfigRulesTest extends TestCase
     }
 
     #[DataProvider('bad_numbers')]
-    public function test_numbers_are_checked_as_on_ospos(array $post, string $field): void
+    public function test_numbers_are_checked(array $post, string $field): void
     {
         $r = Rules::general($post, false);
         $this->assertArrayHasKey($field, $r['errors']);
@@ -194,7 +194,7 @@ final class ConfigRulesTest extends TestCase
         $this->assertArrayHasKey('login_form', Rules::general(['login_form' => 'evil'], true)['errors']);
         $this->assertArrayHasKey('barcode_type', Rules::barcode(['barcode_type' => 'QR'], ['0' => 'none'])['errors']);
         $this->assertArrayHasKey('protocol', Rules::email(['protocol' => 'ftp'], '')['errors']);
-        $this->assertSame('h:i:s A', Rules::locale(['timeformat' => 'H:i:s'])['values']['timeformat'], 'OSPOS: no 24-hour time (C-054)');
+        $this->assertSame('h:i:s A', Rules::locale(['timeformat' => 'H:i:s'])['values']['timeformat'], 'no 24-hour time (C-054)');
         $this->assertSame('Asia/Manila', Rules::locale(['timezone' => 'Asia/Manila'])['values']['timezone']);
         $this->assertArrayHasKey('timezone', Rules::locale(['timezone' => 'Mars/Olympus'])['errors']);
     }
@@ -204,7 +204,7 @@ final class ConfigRulesTest extends TestCase
     public function test_the_language_list_preselects_the_stored_language(): void
     {
         $this->assertSame('tl-PH:talong', Options::language_choice('tl-PH', 'talong'));
-        // what RadOSPOS saved after f303b0c: the code is Taglish, the name CodeIgniter's English fallback
+        // what the shops saved after f303b0c: the code is Taglish, the name CodeIgniter's English fallback
         $this->assertSame('tl-PH:talong', Options::language_choice('tl-PH', 'english'));
         $this->assertSame('en-US:english', Options::language_choice('en-US', 'english'));
         $this->assertSame('en-US:english', Options::language_choice('', ''));
@@ -225,7 +225,7 @@ final class ConfigRulesTest extends TestCase
     public function test_the_file_types_picker_is_one_column_of_ticks_that_counts_its_choice(): void
     {
         $html = $this->render('general', ['c' => ['image_allowed_types' => 'jpg|gif|png', 'currency_symbol' => '₱'], 'office_group' => false]);
-        // RadOSPOS's selectpicker, data-selected-text-format "count > 1": closed, it counts the three types
+        // the selectpicker, data-selected-text-format "count > 1": closed, it counts the three types
         $this->assertStringContainsString('data-id="image_allowed_types" title="3 items selected"><div class="filter-option"><div class="filter-option-inner"><div class="filter-option-inner-inner">3 items selected</div>', $html);
         $this->assertStringContainsString('<li class="selected"><label class="rpos-option"><input type="checkbox" name="image_allowed_types[]" value="gif" checked><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">gif</span></label></li>', $html);
         $this->assertStringContainsString('<li class=""><label class="rpos-option"><input type="checkbox" name="image_allowed_types[]" value="webp"><span class="glyphicon glyphicon-ok check-mark" aria-hidden="true"></span><span class="text">webp</span></label></li>', $html);
@@ -235,7 +235,7 @@ final class ConfigRulesTest extends TestCase
         $this->assertStringContainsString('<div class="filter-option-inner-inner">' . Lang::line('common_none_selected_text') . '</div>', $this->render('general', ['c' => ['image_allowed_types' => ''], 'office_group' => false]));
     }
 
-    public function test_an_info_tip_follows_its_box_after_a_space_as_on_ospos(): void
+    public function test_an_info_tip_follows_its_box_after_a_space(): void
     {
         $html = \RposConfig\Form::checkbox_row('config_enforce_privacy', 'enforce_privacy', false, 'config_enforce_privacy_tooltip');
         $this->assertMatchesRegularExpression('#id="enforce_privacy" value="enforce_privacy">\n&nbsp;\n<label class="tw-form-label rpos-tip"><span class="glyphicon glyphicon-info-sign"#', $html);
@@ -312,7 +312,7 @@ final class ConfigRulesTest extends TestCase
         $r = Rules::info(['company' => "O'Brien & \"Sons\"", 'address' => 'Bago City', 'phone' => '', 'return_policy' => $policy]);
         $this->assertSame($policy, $r['values']['return_policy'], 'stored exactly as typed: no trimming, all 500 characters');
 
-        // one character more than OSPOS's varchar(500) holds is refused, never cut
+        // one character more than the shops' varchar(500) holds is refused, never cut
         $long = Rules::info(['company' => 'Co', 'address' => 'Bago City', 'phone' => '', 'return_policy' => $policy . 'x']);
         $this->assertSame([], $long['values']);
         $this->assertArrayHasKey('return_policy', $long['errors']);
@@ -340,7 +340,7 @@ final class ConfigRulesTest extends TestCase
         $this->assertArrayHasKey('default_tax_1_rate', Rules::tax(['default_tax_1_rate' => 'twelve'], [], [], [])['errors']);
     }
 
-    public function test_barcode_formats_are_json_as_ospos_writes_them(): void
+    public function test_barcode_formats_are_json(): void
     {
         $fonts = ['0' => 'none', 'Arial.ttf' => 'Arial.ttf'];
         $this->assertSame('null', Rules::barcode(['barcode_formats_shown' => '1'], $fonts)['values']['barcode_formats']);
@@ -353,7 +353,7 @@ final class ConfigRulesTest extends TestCase
 
     public function test_secrets_are_stored_the_way_codeigniter_3_encrypts_them(): void
     {
-        $this->assertSame('smtp-pässword', Crypt::decrypt(self::CI3_SECRET, self::CI3_KEY), 'a value OSPOS stored reads');
+        $this->assertSame('smtp-pässword', Crypt::decrypt(self::CI3_SECRET, self::CI3_KEY), 'a value stored before reads');
         $this->assertNull(Crypt::decrypt(self::CI3_SECRET, self::CI3_KEY . 'x'), 'another key: refused by the HMAC');
         $this->assertNull(Crypt::decrypt(substr(self::CI3_SECRET, 0, -4) . 'AAA=', self::CI3_KEY), 'tampered: refused');
         $this->assertSame('', Crypt::decrypt(Crypt::encrypt('', self::CI3_KEY), self::CI3_KEY));
@@ -368,7 +368,7 @@ final class ConfigRulesTest extends TestCase
         $this->assertSame('s3cret', Crypt::decrypt($typed['values']['smtp_pass'], self::CI3_KEY));
 
         $no_key = Rules::email(['smtp_pass' => 's3cret'], '');
-        $this->assertArrayNotHasKey('smtp_pass', $no_key['values'], 'without the shop key the password is not stored (OSPOS stored it empty)');
+        $this->assertArrayNotHasKey('smtp_pass', $no_key['values'], 'without the shop key the password is not stored (never stored empty)');
         $this->assertSame([Lang::line('rpos_config_no_encryption_key')], $no_key['warnings']);
 
     }
@@ -419,7 +419,7 @@ final class ConfigRulesTest extends TestCase
         $this->assertSame([0.0, 30.5, 50.0], array_column($r['rows'], 'points'));
         $bad = Rules::rewards(['customer_reward' => [1 => 'Default'], 'reward_points' => [1 => 'ten']], [1 => []]);
         $this->assertArrayHasKey('customer_reward_1_points', $bad['errors']);
-        $this->assertArrayHasKey('dinner_table_new_0', Rules::tables(['dinner_table_new' => [str_repeat('T', 31)]], [])['errors'], 'OSPOS keeps 30 characters');
+        $this->assertArrayHasKey('dinner_table_new_0', Rules::tables(['dinner_table_new' => [str_repeat('T', 31)]], [])['errors'], '30 characters at most');
     }
 
     private function render(string $view, array $data): string

@@ -4,7 +4,7 @@ use Radiance\Pos\Num;
 
 /*
  * modules/item_kits Item_kit_rules: what the kit form saves and refuses, and the list's wholesale / retail totals
- * worked out with OSPOS's own arithmetic (Item_kits::_add_totals_to_item_kit).
+ * worked out with the shops' own arithmetic (Item_kits::_add_totals_to_item_kit).
  */
 require_once __DIR__ . '/../modules/item_kits/Item_kit_rules.php';
 
@@ -48,7 +48,7 @@ final class ItemKitsRulesTest extends TestCase
         ];
     }
 
-    public function test_the_form_is_saved_as_ospos_saves_it(): void
+    public function test_the_form_is_saved(): void
     {
         $result = Item_kit_rules::parse(self::post(), self::context());
         $this->assertSame([], $result['errors']);
@@ -66,7 +66,7 @@ final class ItemKitsRulesTest extends TestCase
         $result = Item_kit_rules::parse($post, self::context());
         $this->assertSame([], $result['errors']);
         $this->assertSame(0, $result['kit']['kit_discount_type']);
-        // OSPOS posted '' when "Item in the kit" was cleared and MySQL refused it: the kit item can be removed now
+        // '' is posted when "Item in the kit" is cleared (MySQL refused it): the kit item can be removed now
         $this->assertSame(0, $result['kit']['item_id']);
         // no items posted: a kit with none (Item_kit_items::save deleted them all)
         unset($post['item_kit_qty'], $post['item_kit_seq']);
@@ -132,7 +132,7 @@ final class ItemKitsRulesTest extends TestCase
         $this->assertSame(['136.00', '15.00'], $text(Item_kit_rules::totals($kit_item, $components, ['kit_discount' => 500, 'kit_discount_type' => 1, 'price_option' => 1], 2, 4)));
         // Kit and Stock: the stocked component only (155), less 12.5% = 19.375 -> 19.38 (round half up)
         $this->assertSame(['136.00', '135.62'], $text(Item_kit_rules::totals($kit_item, $components, ['kit_discount' => 1250, 'kit_discount_type' => 0, 'price_option' => 2], 2, 4)));
-        // no Kit Item (OSPOS read an empty item: 0)
+        // no Kit Item (an empty item is never read as 0)
         $this->assertSame(['136.00', '157.00'], $text(Item_kit_rules::totals(null, $components, ['kit_discount' => 0, 'kit_discount_type' => 0, 'price_option' => 0], 2, 4)));
     }
 }

@@ -72,13 +72,13 @@ final class LocationsArchiveTest extends TestCase
     {
         $this->assertSame([1, 2, 3, 4, 20], $this->grants_of('sales_Branch_3'));
         $this->assertSame('Branch 3', Store::archive_location($this->db, 3));
-        $this->assertSame(1, (int) $this->db->value('SELECT deleted FROM {stock_locations} WHERE location_id = 3'), 'OSPOS\'s own soft delete: a copy back to OSPOS still works');
+        $this->assertSame(1, (int) $this->db->value('SELECT deleted FROM {stock_locations} WHERE location_id = 3'), 'a soft delete: a copy back to MySQL still works');
         $this->assertSame([1, 2, 3, 4, 20], $this->grants_of('sales_Branch_3'), 'who held it keeps holding it, for its reports');
         $this->assertSame(3, (int) $this->db->value("SELECT COUNT(*) FROM {permissions} WHERE location_id = 3"));
         $this->assertSame([1 => 'stock', 2 => 'Branch 2'], Store::locations($this->db));
         $this->assertSame([3 => 'Branch 3'], Store::archived_locations($this->db));
         $this->assertSame([['summary' => 'Branch 3', 'row_id' => '3']], array_map(static fn (array $r): array => ['summary' => (string) $r['summary'], 'row_id' => (string) $r['row_id']], $this->activity('settings.location_archived')));
-        // a location left out of a save is archived the same way (OSPOS deleted its grants)
+        // a location left out of a save is archived the same way (its grants are kept)
         Store::save_locations($this->db, [['id' => 1, 'name' => 'stock']]);
         $this->assertSame([1, 2, 3, 4], $this->grants_of('sales_Branch_2'));
         $this->assertSame(1, (int) $this->db->value('SELECT deleted FROM {stock_locations} WHERE location_id = 2'));
@@ -109,7 +109,7 @@ final class LocationsArchiveTest extends TestCase
         $this->assertSame([1 => 'stock', 2 => 'Branch 2', 3 => 'Branch 3'], Store::locations($this->db));
         $this->assertSame([1, 2, 3, 4, 20], $this->grants_of('sales_Branch_3'), 'the same people as before');
         $this->assertCount(1, $this->activity('settings.location_restored'));
-        // a location deleted before #123 lost its permissions (OSPOS's delete): they are made again, granted to no one;
+        // a location deleted before #123 lost its permissions (a hard delete): they are made again, granted to no one;
         // an item added since gets its 0 there
         $this->db->insert('stock_locations', ['location_id' => 9, 'location_name' => 'Old shop', 'deleted' => 1]);
         $this->db->insert('items', ['item_id' => 2, 'name' => 'COTTON', 'category' => 'MED', 'description' => '', 'cost_price' => 10, 'unit_price' => 25,

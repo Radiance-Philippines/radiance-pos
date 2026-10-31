@@ -48,7 +48,7 @@ final class TaxesRulesTest extends TestCase
             // MySQL's collation: case and trailing spaces do not count
             '3:tax_code:taxes_tax_code_duplicate',
             '4:tax_code:rpos_catalogue_too_long',
-            // a row added on the page needs its name (OSPOS's browser check on new rows)
+            // a row added on the page needs its name (the browser check on new rows)
             '5:tax_code_name:rpos_catalogue_required',
         ], self::keys($result['errors']));
         $this->assertSame('Tax code is too long (32 characters at most).', Tax_rules::message($result['errors'][3]));
@@ -117,8 +117,8 @@ final class TaxesRulesTest extends TestCase
             'spaces around' => ['  7.25 ', 'en_PH', true, 72500],
             'more decimals than DECIMAL(15,4): refused, not rounded' => ['12.12345', 'en_PH', true, 'rpos_catalogue_tax_rate_decimals'],
             'blank' => ['', 'en_PH', true, 'taxes_tax_rate_required'],
-            'not a number (OSPOS saved 0)' => ['abc', 'en_PH', true, 'taxes_tax_rate_numeric'],
-            'a separator out of place (OSPOS saved 0)' => ['1,2', 'en_PH', true, 'taxes_tax_rate_numeric'],
+            'not a number (never saved as 0)' => ['abc', 'en_PH', true, 'taxes_tax_rate_numeric'],
+            'a separator out of place (never saved as 0)' => ['1,2', 'en_PH', true, 'taxes_tax_rate_numeric'],
             'grouping switched off' => ['1,234', 'en_PH', false, 'taxes_tax_rate_numeric'],
             'too large for DECIMAL(15,4)' => ['123456789012', 'en_PH', true, 'taxes_tax_rate_numeric'],
             'exponent' => ['1e3', 'en_PH', true, 'taxes_tax_rate_numeric'],
@@ -147,7 +147,7 @@ final class TaxesRulesTest extends TestCase
         $this->assertSame([], $ok['errors']);
         $this->assertSame(['rate_tax_code_id' => 1, 'rate_tax_category_id' => 1, 'rate_jurisdiction_id' => 2, 'tax_rate' => 27500, 'tax_rounding_code' => 3], $ok['rate']);
 
-        // the empty first choice (OSPOS: '' or 0, which MySQL refused), a removed or unknown one, a rounding code that is none
+        // the empty first choice ('' or 0, which MySQL refused), a removed or unknown one, a rounding code that is none
         $bad = Tax_rules::rate(['rate_tax_code_id' => '', 'rate_tax_category_id' => '0', 'rate_jurisdiction_id' => '9', 'tax_rate' => '12', 'tax_rounding_code' => '0'], $context);
         $this->assertSame(['rate_tax_code_id', 'rate_tax_category_id', 'rate_jurisdiction_id', 'tax_rounding_code'], array_keys($bad['errors']));
         $this->assertSame('Choose the tax code.', Tax_rules::message($bad['errors']['rate_tax_code_id']));
@@ -176,7 +176,7 @@ final class TaxesRulesTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\b(category|row)\b/i', implode(' ', $tl));
     }
 
-    public function test_the_list_shows_rates_and_rounding_codes_as_ospos(): void
+    public function test_the_list_shows_rates_and_rounding_codes(): void
     {
         $this->assertSame('12.0000', Tax_rules::rate_text(120000));
         $this->assertSame('Nearest, halves up', Tax_rules::rounding_name(1));

@@ -36,7 +36,7 @@ final class ExpensesRulesTest extends TestCase
         $this->assertNull(Office_rules::amount('  ', true), 'blank and required: missing');
         $this->assertSame('decimals', Office_rules::amount('1.005', true), 'never rounded');
         $this->assertSame(100, Office_rules::amount('1.000', true), 'trailing zeros are not decimals');
-        $this->assertSame('number', Office_rules::amount('12abc', true), 'OSPOS read this as 12');
+        $this->assertSame('number', Office_rules::amount('12abc', true), 'never read as 12');
         $this->assertSame('number', Office_rules::amount('₱12', true));
         $this->assertSame('number', Office_rules::amount('1.2.3', true));
         $this->assertSame(999999999999999, Office_rules::amount('9999999999999.99', true), 'DECIMAL(15,2) holds 13 digits before the point');

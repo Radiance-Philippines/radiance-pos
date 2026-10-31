@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
  * language/*\/rpos_cashups_lang.php, the wording of the opening cash before selling and of reconciling the drawer at
  * close (#94: modules/cashups, the register's card in modules/sales, the Settings block in modules/config): the same
  * keys in the same order in en-US and tl-PH, the same placeholders, every line used by the code and every line the
- * code uses there, none of the words RadOSPOS's Taglish checker bans (Kahera, not cashier; Sumatotal, not total), and
+ * code uses there, none of the words the Taglish checker bans (Kahera, not cashier; Sumatotal, not total), and
  * Tagalog wherever the English is not a word kept as it is (BIR's SHORT / OVER, the paper sizes, the menu's name).
  */
 final class CashupsLanguageTest extends TestCase

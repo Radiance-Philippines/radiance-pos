@@ -1,5 +1,5 @@
 {
- "_source": "RadOSPOS public/bower_components: jquery 2.1.4, tableExport.jquery.plugin 1.10.22, run in Chrome on the report table these headings and cells make (scratch tool report-fixture.mjs); CSV as the plugin writes it, without the BOM radiance-pos adds",
+ "_source": "bower_components: jquery 2.1.4, tableExport.jquery.plugin 1.10.22, run in Chrome on the report table these headings and cells make (scratch tool report-fixture.mjs); CSV as the plugin writes it, without the BOM radiance-pos adds",
  "cases": {
   "cells": {
    "titles": [

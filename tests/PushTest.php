@@ -27,24 +27,24 @@ final class PushTest extends TestCase
         mkdir($this->home . '/run', 0700, true);
         $this->db = Db::connect('pushtest', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $pdo = $this->db->pdo();
-        $pdo->exec('CREATE TABLE ospos_people (person_id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT, last_name TEXT)');
-        $pdo->exec("CREATE TABLE ospos_employees (person_id INTEGER PRIMARY KEY, username TEXT, deleted INTEGER NOT NULL DEFAULT 0, language_code TEXT NOT NULL DEFAULT '')");
-        $pdo->exec('CREATE TABLE ospos_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT, location_id INTEGER)');
-        $pdo->exec('CREATE TABLE ospos_grants (permission_id TEXT, person_id INTEGER, menu_group TEXT)');
-        $pdo->exec('CREATE TABLE ospos_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
+        $pdo->exec('CREATE TABLE shop_people (person_id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT, last_name TEXT)');
+        $pdo->exec("CREATE TABLE shop_employees (person_id INTEGER PRIMARY KEY, username TEXT, deleted INTEGER NOT NULL DEFAULT 0, language_code TEXT NOT NULL DEFAULT '')");
+        $pdo->exec('CREATE TABLE shop_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT, location_id INTEGER)');
+        $pdo->exec('CREATE TABLE shop_grants (permission_id TEXT, person_id INTEGER, menu_group TEXT)');
+        $pdo->exec('CREATE TABLE shop_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
         foreach (['0027_phones.sql', '0029_push.sql'] as $m) {
-            $pdo->exec(str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
+            $pdo->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
         }
-        $pdo->exec("INSERT INTO ospos_permissions VALUES ('reports', 'reports', NULL), ('employees', 'employees', NULL), ('sales', 'sales', NULL)");
+        $pdo->exec("INSERT INTO shop_permissions VALUES ('reports', 'reports', NULL), ('employees', 'employees', NULL), ('sales', 'sales', NULL)");
         // the owner (Reports, Taglish), the manager (Reports), a cashier (Sales), Radiance support (every grant)
         foreach ([['Olivia', 'owner', 'tl-PH', ['reports', 'employees']], ['Mark', 'mark', '', ['reports']], ['Ana', 'ana', '', ['sales']], ['Super', 'super', '', ['reports', 'employees', 'sales']]] as [$name, $user, $lang, $grants]) {
-            $pdo->exec("INSERT INTO ospos_people (first_name, last_name) VALUES ('" . $name . "', '')");
+            $pdo->exec("INSERT INTO shop_people (first_name, last_name) VALUES ('" . $name . "', '')");
             $id = (int) $pdo->lastInsertId();
-            $pdo->exec("INSERT INTO ospos_employees (person_id, username, language_code) VALUES ($id, '$user', '$lang')");
+            $pdo->exec("INSERT INTO shop_employees (person_id, username, language_code) VALUES ($id, '$user', '$lang')");
             foreach ($grants as $g) {
-                $pdo->exec("INSERT INTO ospos_grants VALUES ('$g', $id, 'home')");
+                $pdo->exec("INSERT INTO shop_grants VALUES ('$g', $id, 'home')");
             }
-            $pdo->exec("INSERT INTO ospos_rpos_phones (person_id, public_key, linked_at, push_token) VALUES ($id, 'k', '" . self::NOW . "', '" . self::token($user) . "')");
+            $pdo->exec("INSERT INTO shop_rpos_phones (person_id, public_key, linked_at, push_token) VALUES ($id, 'k', '" . self::NOW . "', '" . self::token($user) . "')");
         }
         \Radiance\Support::forget();
         \Radiance\AppConfig::set_all(['language_code' => 'en-US', 'currency_symbol' => '₱']);

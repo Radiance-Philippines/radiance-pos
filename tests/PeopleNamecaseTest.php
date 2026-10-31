@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * Persons::nameize (str_name_case, tamtamchik/namecase 1.0.6): the port in modules/people/lib/People_namecase.php
- * gives what RadOSPOS's own library gives. Each expected value below was produced by RadOSPOS's vendor/ copy run on
+ * gives what the reference library gives. Each expected value below was produced by the reference copy run on
  * PHP 7.4 (the shops' PHP).
  */
 require_once __DIR__ . '/../modules/people/lib/People_namecase.php';
@@ -86,7 +86,7 @@ final class PeopleNamecaseTest extends TestCase
     }
 
     #[\PHPUnit\Framework\Attributes\DataProvider('names')]
-    public function testNameCaseAsRadOspos(string $in, string $out): void
+    public function testNameCaseAsTheReference(string $in, string $out): void
     {
         $this->assertSame($out, People_namecase::name_case($in));
     }

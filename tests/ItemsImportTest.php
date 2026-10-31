@@ -34,7 +34,7 @@ final class ItemsImportTest extends TestCase
         return $cells + array_fill_keys(Item_import::COLUMNS, '') + ['location_stock' => '', 'location_branch' => ''];
     }
 
-    public function test_the_template_has_osposs_columns_then_locations_and_attributes(): void
+    public function test_the_template_has_the_columns_then_locations_and_attributes(): void
     {
         $csv = Item_import::template(['stock', 'branch'], ['Brand']);
         $this->assertStringStartsWith("\xEF\xBB\xBF", $csv);
@@ -122,7 +122,7 @@ final class ItemsImportTest extends TestCase
 
     public function test_bulk_edit_taxes_are_read_by_position(): void
     {
-        // OSPOS read $tax_names[$tax_percent]: "12" looked up name number 12 and the change was lost
+        // never $tax_names[$tax_percent]: "12" would look up name number 12 and the change would be lost
         $r = Item_rules::parse_bulk(['tax_names' => ['VAT', 'Local'], 'tax_percents' => ['12', '1.5']], ['supplier_ids' => [], 'destination_tax' => false]);
         $this->assertSame([['name' => 'VAT', 'percent' => 12000], ['name' => 'Local', 'percent' => 1500]], $r['taxes']);
         $r = Item_rules::parse_bulk(['tax_names' => ['VAT'], 'tax_percents' => ['12']], ['supplier_ids' => [], 'destination_tax' => true]);

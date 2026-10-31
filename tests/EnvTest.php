@@ -4,7 +4,7 @@ use Radiance\Env;
 
 final class EnvTest extends TestCase
 {
-    public function test_reads_the_keys_the_ospos_tenant_files_use(): void
+    public function test_reads_the_keys_the_tenant_files_use(): void
     {
         $env = Env::parse("CI_ENV=production\nMYSQL_HOST_NAME=localhost\n# a comment\nMYSQL_PASSWORD='p@ss#word\$x'\nDB_PERSISTENT=true\n");
         $this->assertSame('production', $env['CI_ENV']);

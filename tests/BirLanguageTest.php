@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 /*
  * language/*\/rpos_bir_lang.php, the BIR forms' wording (#74): the same keys in the same order in en-US and tl-PH, the
  * same placeholders, no quote the English lacks, every line used by the code (modules/reports/bir, the Reports page,
- * the supplier form, Configuration > Tax and its sections, the BIR setup checks, its BIR machines) and every used line there, and none of the words RadOSPOS's Taglish checker
+ * the supplier form, Configuration > Tax and its sections, the BIR setup checks, its BIR machines) and every used line there, and none of the words the Taglish checker
  * (scripts/i18n-check.php there, docs/i18n/pos-glossary.md) bans.
  */
 final class BirLanguageTest extends TestCase

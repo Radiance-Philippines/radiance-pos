@@ -1,6 +1,6 @@
 <?php
 /* Unit tests run without a shop: core/ only, plus modules/db for its SQL helpers (no connection is opened). */
-define('DB_PREFIX', 'ospos_');
+define('DB_PREFIX', 'shop_');
 require __DIR__ . '/../core/autoload.php';
 require __DIR__ . '/../modules/db/Db.php';
 
@@ -9,23 +9,23 @@ require __DIR__ . '/../modules/db/Db.php';
  * mentioned, the suppliers' BIR details, orders to suppliers, the special-discount buyers, the BIR machines, the cash
  * counted by denomination, the void reasons, the activity log and the locks of a completed sale, which goods the special
  * discounts cover, the VAT-exempt suggestions answered, who is online in the chat, the cash count's shifts, the BIR
- * history kept per closed day) on a test shop file, with the tests' ospos_ prefix (also on the OSPOS tables a migration
+ * history kept per closed day) on a test shop file, with the tests' shop_ prefix (also on the shop tables a migration
  * refers to: a key, a trigger)
  */
 /**
- * migrations/0012 ("See the whole shop's sales", #96) on a test shop file with the tests' ospos_ prefix, once its
+ * migrations/0012 ("See the whole shop's sales", #96) on a test shop file with the tests' shop_ prefix, once its
  * employees and grants are in (as tools/migrate.php meets a shop that has them): the shop's managers are given it
  */
 function rpos_test_shop_sales_migration(object $db): void
 {
     $tables = ['"permissions"', '"grants"', '"modules"', '"employees"'];
-    $sql = str_replace($tables, array_map(static fn (string $t): string => '"ospos_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0012_sales_all.sql'));
+    $sql = str_replace($tables, array_map(static fn (string $t): string => '"shop_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0012_sales_all.sql'));
     $db->pdo()->exec($sql);
 }
 
 /**
  * A test's fixture written into a completed sale as if it had been rung so (another cashier, an invoice number from
- * OSPOS): the sale locks of migrations/0014 (#97) are lifted for $change only, then put back as they were
+ * before): the sale locks of migrations/0014 (#97) are lifted for $change only, then put back as they were
  */
 function rpos_test_unlocked(object $db, callable $change): void
 {
@@ -44,13 +44,13 @@ function rpos_test_unlocked(object $db, callable $change): void
 }
 
 /**
- * migrations/0019 (the Operations heatmap's grant, #112) on a test shop file with the tests' ospos_ prefix, after 0012:
+ * migrations/0019 (the Operations heatmap's grant, #112) on a test shop file with the tests' shop_ prefix, after 0012:
  * whoever holds Transactions and "See the whole shop's sales" is given it
  */
 function rpos_test_operations_migration(object $db): void
 {
     $tables = ['"permissions"', '"grants"', '"modules"', '"employees"'];
-    $sql = str_replace($tables, array_map(static fn (string $t): string => '"ospos_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0019_operations_report.sql'));
+    $sql = str_replace($tables, array_map(static fn (string $t): string => '"shop_' . substr($t, 1), $tables), (string) file_get_contents(__DIR__ . '/../migrations/0019_operations_report.sql'));
     $db->pdo()->exec($sql);
 }
 
@@ -58,8 +58,8 @@ function rpos_test_live_tables(object $db): void
 {
     $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
     foreach (['0003_live_messaging.sql', '0004_chat_files_mentions.sql', '0005_chat_people.sql', '0006_bir_suppliers.sql', '0007_supplier_orders.sql', '0009_discount_buyers.sql', '0010_machines.sql', '0013_cash_counts.sql', '0014_void_reasons.sql', '0015_discount_coverage.sql', '0016_vat_exempt_suggestions.sql', '0017_presence.sql', '0018_cash_shifts.sql', '0020_bir_days.sql', '0022_supplier_papers.sql', '0023_certification.sql', '0024_cash_count_branch.sql', '0025_cash_count_gcash.sql', '0026_recurring_expenses.sql', '0027_phones.sql', '0029_push.sql', '0030_register_view.sql'] as $file) {
-        $sql = str_replace('"rpos_', '"ospos_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
-        $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"ospos_' . $m[1] . '"' : $m[0], $sql);
+        $sql = str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $file));
+        $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], $sql);
         $db->pdo()->exec($sql);
     }
 }
