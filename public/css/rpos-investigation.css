@@ -3,7 +3,8 @@
  * its records; a marked row or cell stands out in amber (a thing to review, never red: nothing here is a verdict).
  * Design tokens only (var(--r-*)), so dark mode follows; the tables scroll sideways on a phone; 44 px targets there.
  */
-#ospos .rpos-rca { max-width: 1280px; margin: 8px auto 32px; padding: 0 15px; }
+/* the whole width of the screen (#185: "full width, not a centred column") */
+#ospos .rpos-rca { max-width: none; margin: 8px 0 32px; padding: 0 15px; }
 #ospos .rpos-rca-head { display: flex; align-items: center; gap: 14px; margin: 8px 0 14px; }
 #ospos .rpos-rca-icon { flex: none; width: 52px; height: 52px; }
 #ospos .rpos-rca-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--r-ink); }
@@ -64,12 +65,63 @@
 #ospos .rpos-rca-caution { margin-top: 10px !important; font-size: 12px; color: var(--r-soft); }
 #ospos .rpos-rca-idle { display: block; font-size: 11px; font-weight: 400; color: var(--r-soft); }
 
-/* the sections to jump to (#147): a wrapping row of soft chips under the filters */
-#ospos .rpos-rca-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
-#ospos .rpos-rca-nav-label { margin-right: 4px; font-size: 12px; font-weight: 600; color: var(--r-soft); }
-#ospos .rpos-rca-nav a { padding: 4px 11px; font-size: 12px; font-weight: 600; color: var(--r-muted); text-decoration: none; background: var(--r-wash-2); border-radius: 999px; transition: background-color .15s ease, color .15s ease; }
+/* the sections to jump to (#147): soft chips under the filters, each with its step's number */
+#ospos .rpos-rca-nav { margin: 0 0 14px; }
+#ospos .rpos-rca-nav-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 8px; }
+#ospos .rpos-rca-nav-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--r-soft); }
+#ospos .rpos-rca-nav-count { font-size: 13px; font-weight: 700; color: var(--r-ink); font-variant-numeric: tabular-nums; }
+#ospos .rpos-rca-nav-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+#ospos .rpos-rca-nav a { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 3px 12px 3px 4px; font-size: 13px; font-weight: 600; line-height: 1.3; color: var(--r-muted); text-decoration: none; background: var(--r-wash-2); border-radius: 999px; transition: background-color .15s ease, color .15s ease; }
 #ospos .rpos-rca-nav a:hover, #ospos .rpos-rca-nav a:focus-visible { color: var(--r-ink); background: var(--r-line); }
+#ospos .rpos-rca-nav-n { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px; font-size: 12px; font-weight: 700; color: var(--r-soft); background: var(--ospos-bg, #fff); border: 1px solid var(--r-line); border-radius: 999px; font-variant-numeric: tabular-nums; }
+#ospos .rpos-rca-nav a.is-seen .rpos-rca-nav-n { color: var(--r-brand-dark); border-color: var(--r-brand-line); }
+/* a section that found something: its number in amber (a thing to review, never red) */
+#ospos .rpos-rca-nav a.has-findings .rpos-rca-nav-n { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+#ospos[data-mode=dark] .rpos-rca-nav a.has-findings .rpos-rca-nav-n { color: #fde68a; background: #451a03; border-color: #92400e; }
+/* the step one is on */
+#ospos .rpos-rca-nav a[aria-current=step] { color: #fff; background: var(--r-brand); }
+#ospos .rpos-rca-nav a[aria-current=step] .rpos-rca-nav-n { color: var(--r-brand-dark); background: #fff; border-color: #fff; }
+#ospos[data-mode=dark] .rpos-rca-nav a[aria-current=step] { color: #1c1917; }
 #ospos .rpos-rca-card { scroll-margin-top: 90px; }
+#ospos .rpos-rca-card:focus { outline: 0; }
+
+/* one section at a time (#185; owner, 2026-10-31: "again long form sabe ko dapat na next next ito"), once
+   public/js/rpos-investigation.js runs (without it every section stands one under another): the rail of steps,
+   the section shown, Back / Next above it and under it */
+#ospos .rpos-rca-steps.is-stepped [data-rpos-rca-step]:not(.is-current) { display: none; }
+#ospos .rpos-rca-stage { min-width: 0; }
+#ospos .rpos-rca-pager[hidden] { display: none; }
+#ospos .rpos-rca-pager { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#ospos .rpos-rca-pager .tw-btn { display: inline-flex; align-items: center; margin: 0; border-radius: 999px; }
+#ospos .rpos-rca-pager .tw-btn[disabled] { opacity: .45; cursor: default; }
+#ospos .rpos-rca-pager-count { font-size: 13px; font-weight: 700; color: var(--r-soft); font-variant-numeric: tabular-nums; }
+#ospos .rpos-rca-pager-top { justify-content: flex-end; margin: 0 0 10px; }
+#ospos .rpos-rca-pager-top .rpos-rca-pager-count { margin-right: auto; }
+#ospos .rpos-rca-pager-bottom { justify-content: space-between; margin: 4px 0 0; padding: 12px 0 0; }
+#ospos .rpos-rca-pager-bottom .tw-btn { min-height: 48px; padding: 6px 18px 6px 14px; text-align: left; white-space: normal; }
+#ospos .rpos-rca-pager-words { display: grid; gap: 1px; line-height: 1.25; }
+#ospos .rpos-rca-pager-words small { max-width: 260px; overflow: hidden; font-size: 12px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; opacity: .8; }
+#ospos .rpos-rca-pager-words small:empty { display: none; }
+/* a laptop: the steps in a column beside the section, staying in view while it scrolls */
+@media screen and (min-width: 1200px) {
+	#ospos .rpos-rca-steps.is-stepped { display: grid; grid-template-columns: 280px minmax(0, 1fr); align-items: start; gap: 20px; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav { position: sticky; top: calc(var(--radiance-sticky-h, 0px) + 12px); margin: 0; padding: 12px; background: var(--r-page); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-list { flex-direction: column; flex-wrap: nowrap; gap: 2px; max-height: calc(100vh - var(--radiance-sticky-h, 0px) - 90px); overflow-y: auto; overscroll-behavior: contain; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav a { min-height: 36px; padding: 4px 10px 4px 6px; background: transparent; border-radius: 12px; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav a:hover, #ospos .rpos-rca-steps.is-stepped .rpos-rca-nav a:focus-visible { background: var(--r-wash-2); }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav a[aria-current=step] { background: var(--r-brand); }
+	/* "3 of 19" once at the top: on the rail */
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-pager-top .rpos-rca-pager-count { visibility: hidden; }
+}
+/* narrower: the steps in one row above the section that slides sideways (a soft fade says there is more) */
+@media screen and (max-width: 1199px) {
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-list { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; padding: 2px 28px 4px 0; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-list::-webkit-scrollbar { display: none; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav li { flex: none; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	/* "3 of 19" once at the top: beside Back / Next */
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-count { display: none; }
+}
 
 /* Sinag's word over each check (#147): Sinag beside four short parts; the records folded under it */
 #ospos .rpos-rca-sinag { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 10px; padding: 12px 14px; background: rgba(245, 158, 11, .07); border: 1px solid rgba(245, 158, 11, .28); border-radius: 14px; }
@@ -87,8 +139,18 @@
 #ospos .rpos-rca-records[open] > summary::before { transform: rotate(90deg); }
 #ospos .rpos-rca-scorecard tbody tr.is-focus th, #ospos .rpos-rca-scorecard tbody tr.is-focus td { background: rgba(59, 130, 246, .10); box-shadow: inset 0 1px 0 rgba(59, 130, 246, .35), inset 0 -1px 0 rgba(59, 130, 246, .35); }
 @media (prefers-reduced-motion: reduce) { #ospos .rpos-rca-records > summary::before, #ospos .rpos-rca-nav a { transition: none; } }
+@media screen and (max-width: 767px) {
+	/* a phone: the compact rail (each step its number and a short name), Back / Next a thumb's reach apart */
+	#ospos .rpos-rca { padding: 0 8px; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav-name { max-width: 120px; }
+	#ospos .rpos-rca-pager-top .tw-btn { min-width: 44px; justify-content: center; }
+	#ospos .rpos-rca-pager-bottom .tw-btn { flex: 1 1 0; min-width: 0; }
+	#ospos .rpos-rca-pager-bottom .rpos-rca-pager-count { order: -1; flex-basis: 100%; text-align: center; }
+	#ospos .rpos-rca-pager-words small { max-width: 100%; }
+}
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
 	#ospos .rpos-rca-nav a, #ospos .rpos-rca-records > summary { min-height: 40px; display: inline-flex; align-items: center; }
+	#ospos .rpos-rca-steps.is-stepped .rpos-rca-nav a, #ospos .rpos-rca-pager .tw-btn { min-height: 44px; }
 	#ospos .rpos-rca-sinag { padding: 10px 12px; }
 	#ospos .rpos-rca-sinag-face { width: 36px; height: 36px; }
 }

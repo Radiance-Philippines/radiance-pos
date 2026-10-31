@@ -12,7 +12,8 @@ use Radiance\Money;
  * Investigation. this check suspicious activities of cashiers and suspicious sales ... pls check historically"):
  *
  *   GET investigation                    the page: the range (the shop's whole history by default) and the branch, then
- *                                        each person against the shop and every check, each drawn when it comes near
+ *                                        the story, each person against the shop and every check as steps, one at a
+ *                                        time with Back / Next (#185), each drawn when it is shown
  *   GET investigation/section/<check>    one of them (Investigation_checks), as the page's part; "story" (#135): the
  *                                        records told in order, in plain words, with what to check next
  *

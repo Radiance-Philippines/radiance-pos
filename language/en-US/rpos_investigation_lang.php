@@ -234,3 +234,7 @@ $lang["rpos_investigation_suspended_fix"] = "Open Suspended at the register and 
 $lang["rpos_investigation_sensitive_how"] = "Deletions, changes to people and their permissions, settings and money corrections.";
 $lang["rpos_investigation_sensitive_bug"] = "Not a bug. radiance-pos's activity log keeps these since October 2026; OSPOS kept none.";
 $lang["rpos_investigation_sensitive_fix"] = "Read each one: was it the owner's decision? Ask about any change nobody asked for.";
+// one section at a time, Back / Next (#185)
+$lang["rpos_investigation_step_of"] = "%1 of %2";
+$lang["rpos_investigation_back"] = "Back";
+$lang["rpos_investigation_next"] = "Next";
