@@ -1,0 +1,44 @@
+<?php
+
+// Ang timesheet (#173, modules/timesheet). Parehong keys, parehong ayos ng en-US/rpos_timesheet_lang.php.
+$lang["rpos_timesheet_title"] = "Time clock";
+$lang["rpos_timesheet_lead"] = "Ang time in at out ng bawat tao, gaya ng pagkagawa ng sarili nilang phone sa shop. Hindi kailanman binabago ang punch: bagong linya ang ayos, kasama ang dahilan at kung sino ang gumawa.";
+$lang["rpos_timesheet_done_voided"] = "Hindi na bilang ang punch na iyon. Nasa listahan pa rin ito, may guhit, kasama ang dahilan mo.";
+$lang["rpos_timesheet_done_added"] = "Naidagdag ang nakalimutang punch, kasama ang dahilan mo.";
+$lang["rpos_timesheet_done_nothing"] = "Walang nabago: may kulang (ang dahilan, ang oras) o nagawa na ito.";
+$lang["rpos_timesheet_broken"] = "May punch na binago sa labas ng POS (numero %1). Magtanong sa Radiance: hindi mapagkakatiwalaan ang mga punch mula roon.";
+$lang["rpos_timesheet_whole"] = "Ang bawat punch ay gaya ng pagkagawa";
+$lang["rpos_timesheet_from"] = "Mula";
+$lang["rpos_timesheet_to"] = "Hanggang";
+$lang["rpos_timesheet_all_branches"] = "Lahat ng branch";
+$lang["rpos_timesheet_show"] = "Ipakita";
+$lang["rpos_timesheet_clock_pc"] = "PC ng time clock";
+$lang["rpos_timesheet_none"] = "Walang nag-time in sa mga araw na ito.";
+$lang["rpos_timesheet_total"] = "%1 oras lahat";
+$lang["rpos_timesheet_in"] = "In";
+$lang["rpos_timesheet_out"] = "Out";
+$lang["rpos_timesheet_open"] = "wala pang out";
+$lang["rpos_timesheet_why_void"] = "Bakit hindi ito bilang";
+$lang["rpos_timesheet_void"] = "Hindi bilang";
+$lang["rpos_timesheet_add"] = "Magdagdag ng nakalimutang punch";
+$lang["rpos_timesheet_person"] = "Tao";
+$lang["rpos_timesheet_kind"] = "In o out";
+$lang["rpos_timesheet_day"] = "Araw";
+$lang["rpos_timesheet_time"] = "Oras";
+$lang["rpos_timesheet_why_add"] = "Bakit ito nakalimutan";
+$lang["rpos_timesheet_add_save"] = "Idagdag";
+$lang["rpos_timesheet_refused_title"] = "Mga punch na hindi tinanggap";
+$lang["rpos_timesheet_refused_not_proven"] = "mula sa phone na hindi napatunayan ang sarili";
+$lang["rpos_timesheet_refused_qr"] = "hindi QR ng shop na ito";
+$lang["rpos_timesheet_refused_qr_expired"] = "lumang QR (litrato nito?)";
+$lang["rpos_timesheet_refused_mock"] = "pekeng lokasyon";
+$lang["rpos_timesheet_refused_no_location"] = "nakapatay ang lokasyon";
+$lang["rpos_timesheet_refused_stale_location"] = "lumang lokasyon";
+$lang["rpos_timesheet_refused_weak_location"] = "hindi tiyak ang lokasyon";
+$lang["rpos_timesheet_refused_no_spot"] = "hindi pa naitatakda ang lugar ng branch";
+$lang["rpos_timesheet_refused_far"] = "%1 m mula sa shop";
+$lang["rpos_timesheet_hours"] = "Oras";
+$lang["rpos_timesheet_notes"] = "Mga tala";
+$lang["rpos_timesheet_fixed"] = "%1 idinagdag: %2";
+$lang["rpos_timesheet_voided"] = "%1 hindi bilang: %2";
+$lang["rpos_timesheet_refused"] = "Para sa may-ari o admin ng shop ang timesheet (ang permission sa Mga tauhan).";

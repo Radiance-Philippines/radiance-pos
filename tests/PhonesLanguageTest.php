@@ -27,7 +27,7 @@ final class PhonesLanguageTest extends TestCase
 
     public function test_same_keys_same_order_same_placeholders(): void
     {
-        foreach (['rpos_phones', 'rpos_api'] as $file) {
+        foreach (['rpos_phones', 'rpos_api', 'rpos_clock', 'rpos_timesheet'] as $file) {
             $en = self::pairs('en-US', $file);
             $tl = self::pairs('tl-PH', $file);
             $this->assertNotEmpty($en);
@@ -47,15 +47,21 @@ final class PhonesLanguageTest extends TestCase
     public function test_every_line_is_used(): void
     {
         $code = '';
-        foreach (['modules/phones', 'modules/api', 'core/Phones.php'] as $path) {
+        foreach (['modules/phones', 'modules/api', 'modules/clock', 'modules/timesheet', 'core/Phones.php', 'core/TimeClock.php'] as $path) {
             $path = __DIR__ . '/../' . $path;
             $files = is_dir($path) ? iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS))) : [$path];
             foreach ($files as $file) {
                 $code .= file_get_contents((string) $file);
             }
         }
-        foreach (['rpos_phones', 'rpos_api'] as $file) {
+        // the lines a view names by a value: a refusal's reason, in or out, what was done
+        foreach (['rpos_phones', 'rpos_api', 'rpos_clock', 'rpos_timesheet'] as $file) {
             foreach (array_column(self::pairs('en-US', $file), 0) as $key) {
+                if (preg_match('/^rpos_timesheet_(refused_(?!title$)[a-z_]+|done_[a-z]+|in|out)$/', $key) === 1) {
+                    $prefix = preg_replace('/(refused_|done_)?[a-z_]+$/', '$1', substr($key, strlen('rpos_timesheet_')));
+                    $this->assertStringContainsString("'rpos_timesheet_" . $prefix . "' . ", $code, $key . ': named by a value');
+                    continue;
+                }
                 if (str_starts_with($key, 'rpos_api_error_')) {
                     $word = substr($key, strlen('rpos_api_error_'));
                     $this->assertMatchesRegularExpression('/\'' . preg_quote(str_replace('shop_', '', $word), '/') . '\'|refuse\(\d+, \'' . preg_quote($word, '/') . '\'\)|\'shop_\' \. \$stop/', $code, $key . ' is not used');

@@ -99,6 +99,13 @@ final class Activity_list
         'phone.link_shown' => 'rpos_activity_action_phone_link_shown',
         'phone.linked' => 'rpos_activity_action_phone_linked',
         'phone.unlinked' => 'rpos_activity_action_phone_unlinked',
+        // the time clock (#173, modules/clock, modules/api)
+        'clock.device_set' => 'rpos_activity_action_clock_device_set',
+        'clock.device_ended' => 'rpos_activity_action_clock_device_ended',
+        'clock.spot_set' => 'rpos_activity_action_clock_spot_set',
+        'clock.punch_in' => 'rpos_activity_action_clock_punch_in',
+        'clock.punch_out' => 'rpos_activity_action_clock_punch_out',
+        'clock.fix' => 'rpos_activity_action_clock_fix',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
         'activity.printed' => 'rpos_activity_action_activity_printed',

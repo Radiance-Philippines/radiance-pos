@@ -180,6 +180,7 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertSame(200, $status, json_encode($me));
         $this->assertSame(['scan_register' => true, 'scan_receiving' => false, 'price_check' => true, 'count' => false], $me['can']);
         $this->assertSame([['location_id' => 1, 'name' => 'stock']], $me['branches']);
+        $this->assertSame([], $me['count_branches'], 'no Items grant: nothing to count');
 
         // unsigned, out of time, or another key: refused
         [$status, $no] = self::phone(openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']), $phone_id, 'GET', 'api/v1/me');
@@ -189,6 +190,15 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertStringContainsString('clock', $no['message']);
         [$status] = self::request(null, 'GET', 'api/v1/me');
         $this->assertSame(401, $status);
+
+        // Today, as Home has it for a cashier: her own sales, the unread counts
+        [$status, $today] = self::phone($key, $phone_id, 'GET', 'api/v1/today');
+        $this->assertSame(200, $status, json_encode($today));
+        $this->assertContains('today', $today['panels']);
+        $this->assertNotContains('shop_today', $today['panels'], 'a cashier sees her own sales only');
+        $this->assertSame(0, $today['mine']['sales']);
+        $this->assertArrayNotHasKey('shop', $today);
+        $this->assertSame(['notice', 'chat'], array_keys($today['unread']));
 
         // the Phones page shows it
         [, , $page] = self::request($jar, 'GET', 'phones');

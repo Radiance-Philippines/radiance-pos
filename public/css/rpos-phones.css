@@ -33,3 +33,32 @@
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
     #ospos .rpos-phones-actions .tw-btn { min-height: 44px; }
 }
+
+/* the timesheet (#173, modules/timesheet) */
+#ospos .rpos-timesheet-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 10px; margin: 12px 0 14px; }
+#ospos .rpos-timesheet-filter label { display: grid; gap: 2px; font-size: 13px; color: var(--r-muted); }
+#ospos .rpos-timesheet-filter .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#ospos .rpos-timesheet-person { grid-template-columns: minmax(140px, 1fr) minmax(0, 4fr); align-items: start; }
+#ospos .rpos-timesheet-days { width: 100%; border-collapse: collapse; font-size: 14px; }
+#ospos .rpos-timesheet-days th { width: 9em; padding: 6px 8px 6px 0; font-weight: 600; text-align: left; vertical-align: top; color: var(--r-ink); }
+#ospos .rpos-timesheet-days td { padding: 6px 8px 6px 0; vertical-align: top; border-top: 1px solid var(--r-line-soft); }
+#ospos .rpos-timesheet-hours { width: 8em; font-weight: 700; text-align: right; white-space: nowrap; }
+#ospos .rpos-timesheet-punch { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 6px 4px 0; padding: 2px 10px; background: var(--r-wash-2); border-radius: 999px; }
+#ospos .rpos-timesheet-punch.is-in { background: var(--r-success-wash); color: var(--r-success-ink); }
+#ospos .rpos-timesheet-punch.is-out { background: var(--r-brand-wash); color: var(--r-brand-ink); }
+#ospos .rpos-timesheet-punch.is-fix { outline: 1px dashed currentColor; }
+#ospos .rpos-timesheet-punch.is-void { text-decoration: line-through; opacity: .6; }
+#ospos .rpos-timesheet-void { display: none; gap: 4px; }
+#ospos .rpos-timesheet-punch:hover .rpos-timesheet-void, #ospos .rpos-timesheet-punch:focus-within .rpos-timesheet-void { display: inline-flex; }
+#ospos .rpos-timesheet-void .tw-input { width: 14em; height: 28px; font-size: 13px; }
+#ospos .rpos-timesheet-add { margin: 16px 0; }
+#ospos .rpos-timesheet-add summary { cursor: pointer; font-weight: 600; color: var(--r-brand); }
+#ospos .rpos-timesheet-refusals h2 { margin: 20px 0 6px; font-size: 16px; }
+#ospos .rpos-timesheet-refusals ul { margin: 0; padding-left: 18px; font-size: 14px; color: var(--r-text); }
+#ospos .rpos-note.is-danger { color: var(--r-danger-ink); background: var(--r-danger-wash); border-color: var(--r-danger-line); }
+@media screen and (max-width: 767px) {
+    #ospos .rpos-timesheet-person { grid-template-columns: minmax(0, 1fr); }
+    #ospos .rpos-timesheet-days th { width: auto; }
+    #ospos .rpos-timesheet-void { display: inline-flex; }
+}
+#ospos p.rpos-phones-chip { display: inline-block; margin: 0 0 4px; }

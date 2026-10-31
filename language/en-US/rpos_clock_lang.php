@@ -1,0 +1,22 @@
+<?php
+
+// The time clock (#173, modules/clock): the PC's QR and setting a PC up. Same keys, same order as tl-PH/rpos_clock_lang.php.
+$lang["rpos_clock_title"] = "Time clock";
+$lang["rpos_clock_lead"] = "The QR people scan with their own linked phone to time in and out. It changes every 30 seconds and shows only on the PC you set here, so no one can time in from home.";
+$lang["rpos_clock_how_1"] = "On the PC at the branch's door or counter, choose the branch and tap Use this PC.";
+$lang["rpos_clock_how_2"] = "With your phone at the branch, open the app's Time clock and set the branch's spot, once.";
+$lang["rpos_clock_how_3"] = "Link each person's phone on Office > Phones. They time in by scanning the QR on this PC.";
+$lang["rpos_clock_no_key"] = "This shop can't have a time clock yet: its server file has no encryption key. Radiance sets it; ask us.";
+$lang["rpos_clock_this_pc"] = "This PC is the time clock of %1";
+$lang["rpos_clock_open"] = "Open the time clock";
+$lang["rpos_clock_stop"] = "Stop using this PC";
+$lang["rpos_clock_branch"] = "Branch";
+$lang["rpos_clock_name"] = "Which PC (optional)";
+$lang["rpos_clock_name_example"] = "Front counter";
+$lang["rpos_clock_use"] = "Use this PC as the time clock";
+$lang["rpos_clock_not_here"] = "This PC isn't a time clock. The shop's owner or an admin sets one up here.";
+$lang["rpos_clock_sign_in"] = "Sign in to set it up";
+$lang["rpos_clock_kiosk_title"] = "Time in · Time out";
+$lang["rpos_clock_kiosk_how"] = "Open Radiance POS on your phone, tap Time clock, and scan this QR.";
+$lang["rpos_clock_kiosk_off"] = "No connection to the shop. Trying again…";
+$lang["rpos_clock_qr_label"] = "The time clock QR";

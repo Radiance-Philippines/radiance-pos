@@ -744,6 +744,21 @@ function rpos_demo_plan(string $day): array
         $events[] = [rpos_demo_time($day, $mid + 5, 0), 'open_shift', $b, ['cashier' => $c2, 'shift' => 2]];
         $events[] = [rpos_demo_time($day, $close + 5, 0), 'close_shift', $b, ['cashier' => $c2, 'shift' => 2]];
         $events[] = [rpos_demo_time($day, $close + 15, 0), 'z', $b, ['cashier' => $c2]];
+        // the time clock (#173): the shift's two time in and out (only who has a linked phone does: rpos_demo_punch)
+        $events[] = [rpos_demo_time($day, $open - 18 + $dice->roll(9), 10), 'punch', $b, ['who' => $c1, 'kind' => 'in']];
+        $events[] = [rpos_demo_time($day, $mid + 2 + $dice->roll(6), 20), 'punch', $b, ['who' => $c1, 'kind' => 'out']];
+        $events[] = [rpos_demo_time($day, $mid - 6 + $dice->roll(4), 30), 'punch', $b, ['who' => $c2, 'kind' => 'in']];
+        $events[] = [rpos_demo_time($day, $close + 18 + $dice->roll(8), 40), 'punch', $b, ['who' => $c2, 'kind' => 'out']];
+        if ($b === 1 && $weekday !== 7) {
+            // the manager and the inventory man, office hours at Lacson
+            foreach (['rose' => [470, 1030], 'mark' => [475, 1025]] as $who => [$in, $out]) {
+                if ($who === 'rose' && in_array('rose', array_merge(rpos_demo_cashiers($day, 1), rpos_demo_cashiers($day, 2)), true)) {
+                    continue; // relieving a cashier that day: her shift's punches
+                }
+                $events[] = [rpos_demo_time($day, $in + $dice->roll(14), 50), 'punch', 1, ['who' => $who, 'kind' => 'in']];
+                $events[] = [rpos_demo_time($day, $out + $dice->roll(20), 50), 'punch', 1, ['who' => $who, 'kind' => 'out']];
+            }
+        }
 
         // the sales: how many, spread over the hours as the shop's own day goes
         $factor = $branch['busy'] * ($weekday === 6 ? 1.25 : ($weekday === 7 ? 0.75 : 1.0)) * (in_array($dom, [15, 16, $last_dom, 1], true) ? 1.25 : 1.0)
@@ -894,6 +909,15 @@ function rpos_demo_story(): array
         [64, '09:00:00', 'phone', ['who' => 'rose', 'model' => 'Samsung Galaxy A35', 'android' => '15']],
         [64, '09:10:00', 'phone', ['who' => 'mark', 'model' => 'Xiaomi Redmi Note 13', 'android' => '14']],
         [66, '08:20:00', 'phone', ['who' => 'ana', 'model' => 'realme C67', 'android' => '14']],
+        // the time clock (#173): a PC at each branch's counter, each branch's spot set from the manager's phone there
+        [64, '09:30:00', 'clock_setup', ['branch' => 1, 'pc' => 'Lacson Counter 1']],
+        [64, '11:30:00', 'clock_setup', ['branch' => 2, 'pc' => 'Mandalagan Counter 1']],
+        // tried from home (1.2 km off), and a photo of the QR from the day before: both refused, both on the timesheet
+        [70, '06:40:00', 'clock_cheat', ['who' => 'mark', 'branch' => 1, 'how' => 'far']],
+        [75, '06:45:00', 'clock_cheat', ['who' => 'ana', 'branch' => 1, 'how' => 'old_qr']],
+        // Mark timed in twice, Ana forgot to time out: the owner's fixes the next morning
+        [78, '09:00:00', 'clock_fix', ['who' => 'mark', 'void' => 'second_in', 'reason' => 'Timed in twice; the second one was a mistake']],
+        [73, '08:30:00', 'clock_fix', ['who' => 'ana', 'add' => 'out', 'day' => 72, 'time' => '14:35', 'reason' => 'Forgot to time out (the phone was charging)']],
     ];
     // the certification: who watched what when, who took the exam (score) when
     foreach ([
@@ -1092,6 +1116,14 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
             return rpos_demo_exam($db, $at, $d);
         case 'phone':
             return rpos_demo_phone($db, $at, $d);
+        case 'clock_setup':
+            return rpos_demo_clock_setup($db, $at, $d);
+        case 'punch':
+            return rpos_demo_punch($db, $at, $branch, $d);
+        case 'clock_cheat':
+            return rpos_demo_clock_cheat($db, $at, $d);
+        case 'clock_fix':
+            return rpos_demo_clock_fix($db, $at, $d);
     }
     throw new RuntimeException("unknown event $kind");
 }
@@ -1117,7 +1149,108 @@ function rpos_demo_phone(object $db, string $at, array $d): int
     if (!$r['ok']) {
         throw new RuntimeException('demo phone not linked: ' . ($r['error'] ?? ''));
     }
-    \Radiance\Activity::log($db, 'phone.linked', 'rpos_phones', (string) $r['phone_id'], $d['who'] . ' · ' . $d['model'] . ' · not proven: ' . $r['reason'], null, null, $who);
+    \Radiance\Activity::log($db, 'phone.linked', 'rpos_phones', (string) $r['phone_id'], $d['who'] . ' · ' . $d['model'] . ' · tee', null, null, $who);
+    // the demo has no real phone to prove itself with Google's attestation: its phones are shown as proven, so the time
+    // clock has something to show (a real shop's phone proves it when it links: core/KeyAttestation)
+    $db->exec("UPDATE {rpos_phones} SET attested = 'tee' WHERE phone_id = :id", ['id' => (int) $r['phone_id']]);
+
+    return 1;
+}
+
+/** A branch's time clock (#173): its counter PC set (modules/clock), its spot set from the manager's phone there */
+function rpos_demo_clock_setup(object $db, string $at, array $d): int
+{
+    $owner = rpos_demo_person($db, 'owner');
+    $location = rpos_demo_locations($db)[$d['branch']];
+    \Radiance\TimeClock::set_device($db, $location, $d['pc'], $owner, $at);
+    \Radiance\Activity::log($db, 'clock.device_set', 'stock_locations', (string) $location, RPOS_DEMO_BRANCHES[$d['branch']]['name'] . ' · ' . $d['pc'], null, null, $owner);
+    [$lat, $lng] = RPOS_DEMO_SPOTS[$d['branch']];
+    \Radiance\TimeClock::set_spot($db, $location, $lat, $lng, \Radiance\TimeClock::RADIUS, rpos_demo_person($db, 'rose'), $at);
+    \Radiance\Activity::log($db, 'clock.spot_set', 'stock_locations', (string) $location, $lat . ', ' . $lng . ' · ' . \Radiance\TimeClock::RADIUS . ' m', null, null, rpos_demo_person($db, 'rose'));
+
+    return 1;
+}
+
+/** The phone a person has linked (with what TimeClock::punch reads), or null */
+function rpos_demo_phone_of(object $db, string $who): ?array
+{
+    $id = rpos_demo_person($db, $who);
+    $phone = \Radiance\Phones::of($db, $id);
+
+    return $phone === null ? null : ['phone_id' => (int) $phone['phone_id'], 'person_id' => $id, 'attested' => (string) $phone['attested']];
+}
+
+/**
+ * A time in or out on the branch's time clock (#173), as the phone makes it: the QR on the counter PC now, the phone a
+ * few metres from the spot with a fair fix. Nothing before the person has a phone, or before the branch has a clock.
+ */
+function rpos_demo_punch(object $db, string $at, int $branch, array $d, array $over = []): int
+{
+    $phone = rpos_demo_phone_of($db, $d['who']);
+    $location = rpos_demo_locations($db)[$branch];
+    if ($phone === null || \Radiance\TimeClock::spot($db, $location) === null) {
+        return 0;
+    }
+    // Ana forgot to time out on day 72 (the owner adds it the next morning: rpos_demo_clock_fix)
+    if ($d['who'] === 'ana' && $d['kind'] === 'out' && rpos_demo_day_index(substr($at, 0, 10)) === 72 && $over === []) {
+        return 0;
+    }
+    $now = strtotime($at);
+    $dice = rpos_demo_dice("punch|$at|{$d['who']}");
+    [$lat, $lng] = RPOS_DEMO_SPOTS[$branch];
+    $body = $over + [
+        'qr' => \Radiance\TimeClock::qr('demo', $location, \Radiance\TimeClock::window($now), RPOS_DEMO_CLOCK_KEY),
+        'kind' => $d['kind'],
+        'lat' => $lat + ($dice->roll(41) - 21) / 200000, 'lng' => $lng + ($dice->roll(41) - 21) / 200000,
+        'accuracy' => 6 + $dice->roll(18), 'age' => 1 + $dice->roll(4), 'mock' => false,
+    ];
+    $r = \Radiance\TimeClock::punch($db, 'demo', $phone, $body, $now, RPOS_DEMO_CLOCK_KEY);
+    if ($r['ok']) {
+        \Radiance\Activity::log($db, $r['kind'] === 'in' ? 'clock.punch_in' : 'clock.punch_out', 'rpos_punches', (string) $r['punch_id'], $d['who'] . ' · ' . $r['at'], null, null, $phone['person_id']);
+    }
+
+    return $r['ok'] ? 1 : 0;
+}
+
+/** A punch tried the wrong way (#173): from home, or with an old QR; refused, and kept for the owner to see */
+function rpos_demo_clock_cheat(object $db, string $at, array $d): int
+{
+    $now = strtotime($at);
+    $location = rpos_demo_locations($db)[$d['branch']];
+    $over = $d['how'] === 'far'
+        ? ['lat' => RPOS_DEMO_SPOTS[$d['branch']][0] + 0.011, 'lng' => RPOS_DEMO_SPOTS[$d['branch']][1]]
+        : ['qr' => \Radiance\TimeClock::qr('demo', $location, \Radiance\TimeClock::window($now - 86400), RPOS_DEMO_CLOCK_KEY)];
+    rpos_demo_punch($db, $at, $d['branch'], ['who' => $d['who'], 'kind' => 'in'], $over);
+
+    return 1;
+}
+
+/** The owner's fix the next morning (#173, modules/timesheet): a second in that doesn't count, or a missed out added */
+function rpos_demo_clock_fix(object $db, string $at, array $d): int
+{
+    $who = rpos_demo_person($db, $d['who']);
+    $owner = rpos_demo_person($db, 'owner');
+    if (isset($d['void'])) {
+        // the day before: a second "in" right after the first
+        $day = date('Y-m-d', strtotime($at . ' -1 day'));
+        $first = $db->row("SELECT punch_id, location_id, at FROM {rpos_punches} WHERE person_id = :p AND kind = 'in' AND at >= :day AND at < :next ORDER BY punch_id LIMIT 1", ['p' => $who, 'day' => $day . ' 00:00:00', 'next' => $day . ' 23:59:59']);
+        if ($first === null) {
+            return 0;
+        }
+        $phone = rpos_demo_phone_of($db, $d['who']);
+        $second = strtotime((string) $first['at']) + 40;
+        $r = rpos_demo_punch($db, date('Y-m-d H:i:s', $second), $first['location_id'] === rpos_demo_locations($db)[2] ? 2 : 1, ['who' => $d['who'], 'kind' => 'in']);
+        $id = $r === 1 ? (int) $db->value('SELECT MAX(punch_id) FROM {rpos_punches} WHERE person_id = :p', ['p' => $who]) : 0;
+        if ($id === 0 || $phone === null) {
+            return 0;
+        }
+        \Radiance\TimeClock::fix($db, $id, $who, (int) $first['location_id'], 'void', date('Y-m-d H:i:s', $second), $d['reason'], $owner, $at);
+    } else {
+        $day = (new DateTimeImmutable(RPOS_DEMO_START))->modify('+' . (int) $d['day'] . ' days')->format('Y-m-d');
+        $location = rpos_demo_locations($db)[1];
+        \Radiance\TimeClock::fix($db, null, $who, $location, $d['add'], $day . ' ' . $d['time'] . ':00', $d['reason'], $owner, $at);
+    }
+    \Radiance\Activity::log($db, 'clock.fix', 'employees', (string) $who, $d['who'] . ' · ' . $d['reason'], null, null, $owner);
 
     return 1;
 }
@@ -2373,6 +2506,9 @@ function rpos_demo_reset(string $shop_dir, string $until): array
     if (!rpos_demo_is_seeded($db)) {
         throw new Rpos_demo_refusal("$pristine was not made by tools/seed-demo.php");
     }
+    // the seeded copy up to this release's migrations first (a release migrates the visitors' file, not this one):
+    // else the reset would put back a file without the newer tables, and the newer events could not be lived
+    rpos_migrate($db->pdo(), dirname(__DIR__) . '/migrations');
     rpos_demo_boot($db);
     $made = rpos_demo_live($db, $until);
     $signins = rpos_demo_public_signins($db, $env);

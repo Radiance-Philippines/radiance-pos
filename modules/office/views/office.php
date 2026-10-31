@@ -25,6 +25,14 @@
             <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('training'); ?>"><?php echo rpos_t('rpos_training_title'); ?></a>
         </div>
     <?php endif; ?>
+    <?php if (!empty($timesheet)) : /* the time clock (#173): who has the Employees grant */ ?>
+        <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('rpos_timesheet_lead'); ?>">
+            <a class="tw-block" href="<?php echo rpos_url('timesheet'); ?>">
+                <?php echo rpos_module_icon('clock', \Radiance\Lang::line('rpos_timesheet_title')); ?>
+            </a>
+            <a class="tw-block phone:tw-break-words phone:tw-leading-tight" href="<?php echo rpos_url('timesheet'); ?>"><?php echo rpos_t('rpos_timesheet_title'); ?></a>
+        </div>
+    <?php endif; ?>
     <?php if (!empty($phones)) : /* the shop's phones (#172): who has the Employees grant */ ?>
         <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('rpos_phones_lead'); ?>">
             <a class="tw-block" href="<?php echo rpos_url('phones'); ?>">

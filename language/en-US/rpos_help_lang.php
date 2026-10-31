@@ -121,6 +121,8 @@ $lang["rpos_help_backup_q"] = "Is my shop's data backed up?";
 $lang["rpos_help_backup_a"] = "Yes: Radiance backs up every shop every night.|Want a copy of your own? In Configuration, the General tab, press Backup: the whole shop downloads as one file. Keep it somewhere safe.";
 $lang["rpos_help_nte_q"] = "How do I give a Notice to Explain (NTE)?";
 $lang["rpos_help_nte_a"] = "In Employees, press NTE on the person's line. Tick the records to include, write the subject and the rule broken, and give at least five days to answer. Print it or download it in Word.|An NTE is a chance to explain, never a verdict.";
+$lang["rpos_help_link_phone_q"] = "How do I link a person's phone, and what is it for?";
+$lang["rpos_help_link_phone_a"] = "Office > Phones: tap Link a phone beside the person, then in the Radiance POS app on their phone tap Link this phone and scan the QR. It works for 10 minutes, once.|Their phone then scans barcodes into the sale on their PC, checks prices, counts stock (with their own permissions) and times them in and out. One phone per person; Unlink stops it at once.";
 $lang["rpos_help_training_q"] = "Can Radiance teach my people?";
 $lang["rpos_help_training_a"] = "Yes, for free. Open Free training (Home's card or the Office), pick up to three dates, say how many will join and for whom, and press Request the training. Radiance calls to confirm.";
 $lang["rpos_help_bir_forms_q"] = "Where are the BIR forms?";
@@ -143,6 +145,8 @@ $lang["rpos_help_certified_q"] = "How do I become a Certified Radiance cashier, 
 $lang["rpos_help_certified_a"] = "Watch your role's tutorials to the end, then take its exam: 10 questions, 8 to pass. Your badge shows on your profile, your card and in the chat.";
 $lang["rpos_help_refer_q"] = "How do I earn ₱500 by referring a shop?";
 $lang["rpos_help_refer_a"] = "Open Refer & earn from your profile (or Home's card) and share your own link or QR with a shop owner who needs a POS. When that shop starts Radiance POS V3 and pays its first month, Radiance sends you ₱500 by GCash.|Put your GCash name and number there so Radiance knows where to send it. Each referral shows where it is, and your Referrer badge grows: Bronze at 1 shop, Silver at 3, Gold at 5.";
+$lang["rpos_help_time_clock_q"] = "How do I time in and out?";
+$lang["rpos_help_time_clock_a"] = "On your linked phone, open Radiance POS, tap Time clock, then Time in (or Time out) and scan the QR on the shop's time-clock PC. Your phone must be at the shop with its Location on.|It's refused from anywhere else, with an old photo of the QR, or with a fake location; the owner sees each try. A mistake is fixed by the owner on the timesheet, never by changing a punch.";
 $lang["rpos_help_updating_q"] = "The screen says Radiance POS is updating.";
 $lang["rpos_help_updating_a"] = "Wait about a minute: everything already saved is safe. Don't scan or type yet; the page comes back by itself when it's done.|Radiance updates after closing time, so this rarely shows while you sell.";
 // the sign-in page's questions (core/Help::SIGNIN)

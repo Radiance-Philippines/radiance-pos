@@ -27,8 +27,11 @@
  */
 class Guard extends Trongate
 {
-    /** Modules reachable without signing in: the sign-in page, and Radiance support's pass (modules/sso, #124) */
-    private const OPEN = ['login', 'sso'];
+    /**
+     * Modules reachable without signing in: the sign-in page, Radiance support's pass (modules/sso, #124), and the time
+     * clock's page (modules/clock, #173), which shows its QR only on the PC the owner set and asks for a sign-in to set one
+     */
+    private const OPEN = ['login', 'sso', 'clock'];
 
     /**
      * OSPOS modules radiance-pos no longer has: off every menu, their addresses answer 404. The shops' modules,

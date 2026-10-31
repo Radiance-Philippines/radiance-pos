@@ -1,0 +1,255 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+/*
+ * The time clock through the web server (#173, modules/clock, modules/api punch, modules/timesheet): the owner sets a
+ * PC as the branch's time clock; that PC shows the QR with no one signed in, and only that PC; a proven phone at the
+ * shop times in and out with the QR; a phone that can't prove itself, an old QR or a phone away from the shop is
+ * refused and the owner sees it; the timesheet, its fixes and its CSV.
+ */
+require_once __DIR__ . '/../tools/new-shop.php';
+
+final class TimeClockHttpTest extends TestCase
+{
+    private const SPOT = [13.9411, 121.1631];
+
+    private static ?array $server = null;
+    private static string $slug = '';
+    private static string $dir = '';
+    private static int $port = 0;
+    private static ?PDO $db = null;
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!function_exists('proc_open') || !function_exists('curl_init')) {
+            return;
+        }
+        self::$slug = 'rpos-clock-test-' . bin2hex(random_bytes(3));
+        self::$dir = dirname(__DIR__) . '/dev/tenants/' . self::$slug;
+        mkdir(self::$dir, 0700, true);
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        self::$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+        fclose($socket);
+        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . bin2hex(random_bytes(32)) . "\n");
+        rpos_new_shop_build(self::$dir . '/pos.sqlite', ['company' => 'Clock Test', 'address' => 'Lipa', 'phone' => '', 'email' => '', 'location' => '',
+            'admin_username' => 'manager', 'admin_password_hash' => password_hash('manager-password', PASSWORD_BCRYPT, ['cost' => 4])], dirname(__DIR__));
+        $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
+        $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
+        $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (3, 'Carla', 'Cruz', '', '', '', '', '', '', '', '', '')");
+        $db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('carla', ?, 3, 0, 2, '', '')")->execute([password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4])]);
+        foreach (['home', 'sales', 'sales_stock'] as $permission) {
+            $db->prepare("INSERT INTO grants (permission_id, person_id, menu_group) SELECT permission_id, 3, 'home' FROM permissions WHERE permission_id = ?")->execute([$permission]);
+        }
+        self::$db = $db;
+        self::$server = [proc_open(
+            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
+            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes
+        ), $pipes];
+        for ($i = 0; $i < 100; $i++) {
+            $probe = @fsockopen('127.0.0.1', self::$port, $errno, $errstr, 0.1);
+            if ($probe) {
+                fclose($probe);
+                break;
+            }
+            usleep(50000);
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        self::$db = null;
+        if (self::$server !== null) {
+            proc_terminate(self::$server[0]);
+            proc_close(self::$server[0]);
+        }
+        if (self::$dir !== '' && is_dir(self::$dir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::$dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            }
+            rmdir(self::$dir);
+        }
+        foreach (glob(sys_get_temp_dir() . '/rpos-clock-jar-*') ?: [] as $jar) {
+            @unlink($jar);
+        }
+    }
+
+    protected function setUp(): void
+    {
+        if (self::$server === null) {
+            $this->markTestSkipped('needs proc_open and curl');
+        }
+    }
+
+    private static function request(?string $jar, string $method, string $path, string $body = '', array $headers = []): array
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);
+        $got = [];
+        $opts = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 20, CURLOPT_HTTPHEADER => $headers, CURLOPT_CUSTOMREQUEST => $method,
+            CURLOPT_HEADERFUNCTION => function ($ch, $h) use (&$got) {
+                $p = strpos($h, ':');
+                if ($p !== false) {
+                    $got[strtolower(trim(substr($h, 0, $p)))][] = trim(substr($h, $p + 1));
+                }
+
+                return strlen($h);
+            }];
+        if ($jar !== null) {
+            $opts[CURLOPT_COOKIEJAR] = $jar;
+            $opts[CURLOPT_COOKIEFILE] = $jar;
+        }
+        if ($method === 'POST') {
+            $opts[CURLOPT_POSTFIELDS] = $body;
+        }
+        curl_setopt_array($ch, $opts);
+        $out = (string) curl_exec($ch);
+
+        return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $got, $out];
+    }
+
+    private static function sign_in(string $username, string $password): array
+    {
+        $jar = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+        [, , $page] = self::request($jar, 'GET', 'login');
+        preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $page, $m);
+        [$status] = self::request($jar, 'POST', 'login/submit', http_build_query(['username' => $username, 'password' => $password, 'csrf_token' => $m[1] ?? '']));
+        TestCase::assertSame(302, $status);
+        [, , $page] = self::request($jar, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+
+        return [$jar, $m[1] ?? ''];
+    }
+
+    /** A phone linked for Carla through the real link, then marked proven (a test phone has no Google attestation) */
+    private static function proven_phone(string $attested = 'tee'): array
+    {
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
+        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        [, , $panel] = self::request($jar, 'POST', 'phones/link/3', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        preg_match('#link\?code=([A-Za-z0-9_-]{24})#', $panel, $m);
+        [, , $out] = self::request(null, 'POST', 'api/v1/link', json_encode(['code' => $m[1], 'public_key' => $public, 'model' => 'Pixel 9']), ['Content-Type: application/json']);
+        $id = (int) json_decode($out, true)['phone_id'];
+        self::$db->prepare('UPDATE rpos_phones SET attested = ? WHERE phone_id = ?')->execute([$attested, $id]);
+
+        return [$key, $id];
+    }
+
+    private static function phone(\OpenSSLAsymmetricKey $key, int $phone_id, string $method, string $path, array $json = []): array
+    {
+        $body = $method === 'GET' ? '' : json_encode($json);
+        $time = time();
+        openssl_sign(strtoupper($method) . "\n/" . self::$slug . '/' . $path . "\n" . $time . "\n" . hash('sha256', $body), $sig, $key, OPENSSL_ALGO_SHA256);
+        [$status, , $out] = self::request(null, $method, $path, $body, ['Content-Type: application/json', 'X-Rpos-Phone: ' . $phone_id, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)]);
+
+        return [$status, json_decode($out, true) ?? ['raw' => $out]];
+    }
+
+    /** The owner sets a PC (a cookie jar standing for it) as branch 1's time clock: [the PC's jar] */
+    private static function clock_pc(): string
+    {
+        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        [$status] = self::request($jar, 'POST', 'clock/use', http_build_query(['csrf_token' => $csrf, 'location_id' => 1, 'name' => 'Front counter']));
+        TestCase::assertSame(302, $status);
+
+        return $jar;
+    }
+
+    public function test_only_the_pc_the_owner_set_shows_the_qr_and_it_needs_no_sign_in(): void
+    {
+        // a PC that isn't one, signed out: a short page; the QR: refused
+        $stranger = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+        [$status, , $page] = self::request($stranger, 'GET', 'clock');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-clock-not-here', $page);
+        $this->assertSame(403, self::request($stranger, 'GET', 'clock/qr')[0]);
+        // a cashier may not set one up
+        [$cashier, $csrf] = self::sign_in('carla', 'cashier-password');
+        [$status] = self::request($cashier, 'POST', 'clock/use', http_build_query(['csrf_token' => $csrf, 'location_id' => 1]));
+        $this->assertSame(403, $status);
+
+        $pc = self::clock_pc();
+        [$status, $headers, $kiosk] = self::request($pc, 'GET', 'clock');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-clock="', $kiosk);
+        $this->assertStringContainsString('Front counter', $kiosk);
+        // the PC's cookie: HttpOnly, the shop's path, about 400 days
+        $set = (string) (self::$db->query("SELECT COUNT(*) FROM rpos_clock_devices WHERE revoked_at IS NULL")->fetchColumn());
+        $this->assertSame('1', $set);
+        // signed out, the same PC still shows it
+        [, , $home] = self::request($pc, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
+        self::request($pc, 'POST', 'login/logout', http_build_query(['csrf_token' => $m[1] ?? '']));
+        [$status, , $out] = self::request($pc, 'GET', 'clock/qr');
+        $this->assertSame(200, $status);
+        $qr = json_decode($out, true);
+        $this->assertMatchesRegularExpression('/^rposclock:1:' . preg_quote(self::$slug, '/') . ':1:\d+:[A-Za-z0-9_-]{22}$/', $qr['qr']);
+        $this->assertGreaterThan(0, $qr['left']);
+        $this->assertLessThanOrEqual(30, $qr['left']);
+    }
+
+    public function test_a_proven_phone_at_the_shop_times_in_and_out_and_the_cheats_are_refused(): void
+    {
+        $pc = self::clock_pc();
+        self::$db->exec('DELETE FROM rpos_clock_spots');
+        $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
+        [$key, $id] = self::proven_phone();
+        $at = ['lat' => self::SPOT[0] + 0.0001, 'lng' => self::SPOT[1], 'accuracy' => 15, 'age' => 2, 'mock' => false];
+        // the branch's spot not set yet
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
+        $this->assertSame([403, 'no_spot'], [$status, $r['error']]);
+        // Carla may not set it (no Settings grant)
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/clock_spot', ['location_id' => 1, 'lat' => self::SPOT[0], 'lng' => self::SPOT[1], 'accuracy' => 8]);
+        $this->assertSame([403, 'grant'], [$status, $r['error']]);
+        self::$db->exec('INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, ' . self::SPOT[0] . ', ' . self::SPOT[1] . ", 100, 2, '2026-10-31 08:00:00')");
+
+        [$status, $clock] = self::phone($key, $id, 'GET', 'api/v1/clock');
+        $this->assertSame(200, $status);
+        $this->assertTrue($clock['proven']);
+        $this->assertSame('in', $clock['next']);
+        $this->assertTrue($clock['branches'][0]['clock'] && $clock['branches'][0]['spot']);
+
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame('in', $r['kind']);
+        $this->assertStringStartsWith('Timed in at ', $r['message']);
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr, 'lat' => self::SPOT[0] + 0.02] + $at);
+        $this->assertSame([403, 'far'], [$status, $r['error']]);
+        $this->assertMatchesRegularExpression('/^You\'re \d+ m from the shop/', $r['message']);
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr, 'mock' => true] + $at);
+        $this->assertSame([403, 'mock'], [$status, $r['error']]);
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => preg_replace('/:\d+:([^:]+)$/', ':1:$1', $qr)] + $at);
+        $this->assertSame(403, $status, 'an old window');
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
+        $this->assertSame([200, 'out'], [$status, $r['kind']]);
+
+        // a phone that can't prove itself
+        [$key2, $id2] = self::proven_phone('');
+        [$status, $r] = self::phone($key2, $id2, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
+        $this->assertSame([403, 'not_proven'], [$status, $r['error']]);
+
+        // the owner's timesheet: Carla's day, the refusals; a fix; the CSV
+        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        [$status, , $page] = self::request($jar, 'GET', 'timesheet');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-timesheet-person="3"', $page);
+        $this->assertStringContainsString('data-rpos-timesheet-whole', $page);
+        $this->assertStringContainsString('data-rpos-timesheet-refusals', $page);
+        $this->assertStringContainsString('a fake location', $page);
+        $punch = (int) self::$db->query("SELECT MIN(punch_id) FROM rpos_punches")->fetchColumn();
+        [$status] = self::request($jar, 'POST', 'timesheet/void/' . $punch, http_build_query(['csrf_token' => $csrf, 'reason' => 'Tapped by mistake']));
+        $this->assertSame(302, $status);
+        [$status] = self::request($jar, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d'), 'time' => '00:01', 'reason' => 'Phone was charging']));
+        $this->assertSame(302, $status);
+        $this->assertSame(['void', 'in'], self::$db->query('SELECT kind FROM rpos_punch_fixes ORDER BY fix_id')->fetchAll(PDO::FETCH_COLUMN));
+        [, $headers, $csv] = self::request($jar, 'GET', 'timesheet/csv');
+        $this->assertStringContainsString('text/csv', $headers['content-type'][0] ?? '');
+        $this->assertStringContainsString('Carla Cruz', $csv);
+        $this->assertStringContainsString('Phone was charging', $csv);
+        // a cashier: no timesheet
+        [$cashier] = self::sign_in('carla', 'cashier-password');
+        $this->assertSame(403, self::request($cashier, 'GET', 'timesheet')[0]);
+    }
+}

@@ -20,6 +20,12 @@ require_once dirname(__DIR__) . '/items/Item_rules.php';
  *   POST api/v1/scan         {code, to: register|receiving} → the code goes to that screen on their PC (#47's queue)
  *   GET  api/v1/item?code=   the item of a barcode: name, price, stock in their branches
  *   POST api/v1/count        {location_id, lines: [{item_id, counted}], note} → Update stock's own change for each line
+ *   GET  api/v1/today        Home's Today for this person, as Home shows it (their own sales, or the shop's; the week;
+ *                            low stock; unread notices and chat), from Home's own figures (modules/home)
+ *   GET  api/v1/clock        the time clock (#173): what the next punch is, today's punches, the branches with a clock
+ *   POST api/v1/punch        {qr, kind?, lat, lng, accuracy, age, mock} → a time in or out (core/TimeClock checks it all)
+ *   POST api/v1/clock_spot   {location_id, lat, lng, accuracy, radius?} → the branch's spot, from a phone standing there
+ *                            (the Settings grant)
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400,
  * 401 (not linked or not signed), 403 (a grant), 404, 409, 423 (linked mode), 503 (maintenance).
  */
@@ -76,6 +82,10 @@ class Api extends Trongate
             'POST scan' => $this->scan($json),
             'GET item' => $this->item(),
             'POST count' => $this->count($json),
+            'GET today' => $this->today(),
+            'GET clock' => $this->clock(),
+            'POST punch' => $this->punch($json),
+            'POST clock_spot' => $this->clock_spot($json),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -123,6 +133,8 @@ class Api extends Trongate
                 'price_check' => Grants::has_module($this->db, $this->person_id, 'sales') || Grants::has_module($this->db, $this->person_id, 'items'),
                 'count' => Grants::has_module($this->db, $this->person_id, 'items') && $this->count_locations() !== [],
             ],
+            // the branches whose stock they may count (Items' own rule)
+            'count_branches' => array_map(static fn (int|string $id, string $name): array => ['location_id' => (int) $id, 'name' => $name], array_keys($this->count_locations()), array_values($this->count_locations())),
             'phone' => ['phone_id' => (int) $this->phone['phone_id'], 'attested' => (string) $this->phone['attested']],
         ]);
     }
@@ -230,6 +242,108 @@ class Api extends Trongate
         $this->answer(['lines' => $done]);
     }
 
+    /** Home's Today for this person, the panels they have there (Home_dashboard::panels), figures as Home makes them */
+    private function today(): void
+    {
+        require_once dirname(__DIR__) . '/home/lib/Home_dashboard.php';
+        require_once dirname(__DIR__) . '/home/lib/Home_remittance.php';
+        $today = date('Y-m-d');
+        $decimals = (int) AppConfig::get('currency_decimals', '2');
+        $peso = static fn (int $centavos): string => \Radiance\Money::format($centavos);
+        $panels = Home_dashboard::panels($this->db, $this->person_id);
+        $out = ['date' => $today, 'panels' => $panels];
+        if (in_array('today', $panels, true)) {
+            $remittance = new Home_remittance($this->db);
+            $total = (int) array_sum(array_column($remittance->branches($this->person_id, $today, $today, $decimals), 'sale_price'));
+            $out['mine'] = ['amount' => $total, 'text' => $peso($total), 'sales' => count(array_unique(array_column($remittance->sales($this->person_id, $today, $today), 'sale_id')))];
+        }
+        if (in_array('shop_today', $panels, true) || in_array('sales_week', $panels, true)) {
+            try {
+                $week = Home_dashboard::week_sales(\Radiance\Reports::run('summary_sales', ['start_date' => Home_dashboard::first_day($today), 'end_date' => $today, 'sale_type' => 'complete', 'location_id' => 'all']), $today);
+                $last = end($week) ?: ['amount' => 0, 'sales' => 0];
+                $out['shop'] = ['amount' => (int) $last['amount'], 'text' => $peso((int) $last['amount']), 'sales' => (int) $last['sales']];
+                $out['week'] = array_map(static fn (array $d): array => $d + ['text' => $peso((int) $d['amount'])], $week);
+            } catch (\RuntimeException $e) {
+                $out['shop'] = null;
+            }
+        } elseif (in_array('my_week', $panels, true)) {
+            $out['week'] = array_map(static fn (array $d): array => $d + ['text' => $peso((int) $d['amount'])], Home_dashboard::my_week(new Home_remittance($this->db), $this->person_id, $today, $decimals));
+        }
+        if (in_array('low_stock', $panels, true)) {
+            $low = (new Home_dashboard($this->db))->low_stock();
+            $out['low_stock'] = ['count' => $low['count'], 'items' => array_map(static fn (array $r): array => ['name' => $r['name'], 'quantity' => \Radiance\Money::format_quantity($r['quantity']), 'branch' => $r['location_name']], array_slice($low['rows'], 0, 5))];
+        }
+        $out['unread'] = \Radiance\Badges::counts($this->db, $this->person_id);
+        $this->answer($out);
+    }
+
+    /** The time clock for this person: the next punch, today's, and the branches that have a clock */
+    private function clock(): void
+    {
+        $now = time();
+        $today = [];
+        foreach ($this->db->select('SELECT p.kind, p.at, l.location_name FROM {rpos_punches} p LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.person_id = :p AND p.at >= :day ORDER BY p.punch_id', ['p' => $this->person_id, 'day' => date('Y-m-d 00:00:00', $now)]) as $r) {
+            $today[] = ['kind' => (string) $r['kind'], 'at' => (string) $r['at'], 'time' => date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime((string) $r['at'])), 'branch' => (string) $r['location_name']];
+        }
+        $branches = [];
+        foreach ($this->db->select('SELECT l.location_id, l.location_name, (SELECT COUNT(*) FROM {rpos_clock_devices} d WHERE d.location_id = l.location_id AND d.revoked_at IS NULL) AS pcs, s.radius FROM {stock_locations} l LEFT JOIN {rpos_clock_spots} s ON s.location_id = l.location_id WHERE l.deleted = 0 ORDER BY l.location_id') as $r) {
+            $branches[] = ['location_id' => (int) $r['location_id'], 'name' => (string) $r['location_name'], 'clock' => (int) $r['pcs'] > 0, 'spot' => $r['radius'] !== null];
+        }
+        $this->answer([
+            'proven' => in_array($this->phone['attested'], ['tee', 'strongbox'], true),
+            'next' => \Radiance\TimeClock::next_kind($this->db, $this->person_id, $now),
+            'today' => $today,
+            'branches' => $branches,
+            'can_set_spot' => Grants::has_module($this->db, $this->person_id, 'config'),
+        ]);
+    }
+
+    private function punch(array $json): void
+    {
+        $key = \Radiance\TimeClock::key();
+        if ($key === '') {
+            $this->refuse(409, 'no_clock');
+        }
+        $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key);
+        if (!$r['ok']) {
+            $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [(string) $r['distance']] : []);
+        }
+        \Radiance\Activity::log($this->db, $r['kind'] === 'in' ? 'clock.punch_in' : 'clock.punch_out', 'rpos_punches', (string) $r['punch_id'], $this->person($this->person_id)['name'] . ' · ' . $r['at'], null, null, $this->person_id);
+        $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $r['location_id']]) ?? '');
+        $this->answer([
+            'kind' => $r['kind'],
+            'at' => $r['at'],
+            'time' => date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])),
+            'branch' => $branch,
+            'message' => Lang::line($r['kind'] === 'in' ? 'rpos_api_punched_in' : 'rpos_api_punched_out', date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])), $branch),
+        ]);
+    }
+
+    /** The branch's spot, set from the phone of the owner or an admin standing there (a fix within 50 m) */
+    private function clock_spot(array $json): void
+    {
+        if (!Grants::has_module($this->db, $this->person_id, 'config')) {
+            $this->refuse(403, 'grant');
+        }
+        $location_id = (int) ($json['location_id'] ?? 0);
+        if ((int) $this->db->value('SELECT COUNT(*) FROM {stock_locations} WHERE location_id = :l AND deleted = 0', ['l' => $location_id]) === 0) {
+            $this->refuse(404, 'location');
+        }
+        $lat = is_numeric($json['lat'] ?? null) ? (float) $json['lat'] : null;
+        $lng = is_numeric($json['lng'] ?? null) ? (float) $json['lng'] : null;
+        $accuracy = is_numeric($json['accuracy'] ?? null) ? (float) $json['accuracy'] : 999.0;
+        if ($lat === null || $lng === null || abs($lat) > 90 || abs($lng) > 180 || !empty($json['mock'])) {
+            $this->refuse(400, 'no_location');
+        }
+        if ($accuracy > 50) {
+            $this->refuse(409, 'weak_location');
+        }
+        $radius = (int) ($json['radius'] ?? \Radiance\TimeClock::RADIUS);
+        \Radiance\TimeClock::set_spot($this->db, $location_id, $lat, $lng, $radius, $this->person_id, date('Y-m-d H:i:s'));
+        \Radiance\Activity::log($this->db, 'clock.spot_set', 'stock_locations', (string) $location_id, round($lat, 5) . ', ' . round($lng, 5) . ' · ' . max(30, min(1000, $radius)) . ' m', null, null, $this->person_id);
+        $this->answer(['location_id' => $location_id, 'radius' => max(30, min(1000, $radius))]);
+    }
+
     /** @return array{id: int, name: string, first_name: string} */
     private function person(int $id): array
     {
@@ -282,12 +396,12 @@ class Api extends Trongate
         echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    private function refuse(int $status, string $error): never
+    private function refuse(int $status, string $error, array $args = []): never
     {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         $key = 'rpos_api_error_' . $error;
-        $text = Lang::line($key);
+        $text = Lang::line($key, ...$args);
         echo json_encode(['ok' => false, 'error' => $error, 'message' => $text === $key ? Lang::line('rpos_api_error_other') : $text], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }

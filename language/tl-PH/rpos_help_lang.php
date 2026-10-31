@@ -121,6 +121,8 @@ $lang["rpos_help_backup_q"] = "May backup ba ang data ng tindahan ko?";
 $lang["rpos_help_backup_a"] = "Oo: gabi-gabing bina-backup ng Radiance ang bawat tindahan.|Gusto mo ng sariling kopya? Sa Mga setting, tab na Pangkalahatan, pindutin ang Backup: magda-download ang buong tindahan bilang isang file. Itago ito sa ligtas na lugar.";
 $lang["rpos_help_nte_q"] = "Paano magbigay ng Notice to Explain (NTE)?";
 $lang["rpos_help_nte_a"] = "Sa Mga tauhan, pindutin ang NTE sa hilera ng tao. Lagyan ng tsek ang mga record na isasama, isulat ang paksa at ang patakarang nalabag, at magbigay ng hindi bababa sa limang araw para sumagot. I-print o i-download sa Word.|Ang NTE ay pagkakataong magpaliwanag, hindi hatol.";
+$lang["rpos_help_link_phone_q"] = "Paano i-link ang phone ng isang tao, at para saan ito?";
+$lang["rpos_help_link_phone_a"] = "Opisina > Mga phone: i-tap ang I-link ang phone katabi ng tao, saka sa Radiance POS app sa phone nila i-tap ang I-link ang phone na ito at i-scan ang QR. Gagana ito nang 10 minuto, isang beses.|Ang phone na iyon ang magsa-scan ng barcode papunta sa benta sa PC nila, titingin ng presyo, bibilang ng stock (ayon sa sarili nilang mga permission) at magta-time in at out sa kanila. Isang phone bawat tao; titigil agad kapag ni-unlink.";
 $lang["rpos_help_training_q"] = "Maaari bang turuan ng Radiance ang team ko?";
 $lang["rpos_help_training_a"] = "Oo, libre. Buksan ang Libreng training (ang card sa Home o sa Opisina), pumili ng hanggang tatlong petsa, sabihin kung ilan ang sasali at para kanino, at pindutin ang Humiling ng training. Tatawag ang Radiance para kumpirmahin.";
 $lang["rpos_help_bir_forms_q"] = "Nasaan ang mga BIR form?";
@@ -143,6 +145,8 @@ $lang["rpos_help_certified_q"] = "Paano maging Certified Radiance na Kahera, Imb
 $lang["rpos_help_certified_a"] = "Panoorin hanggang dulo ang mga tutorial ng iyong role, saka sagutan ang exam nito: 10 tanong, 8 para pumasa. Makikita ang badge mo sa profile, sa card mo at sa chat.";
 $lang["rpos_help_refer_q"] = "Paano kumita ng ₱500 sa pag-refer ng shop?";
 $lang["rpos_help_refer_a"] = "Buksan ang Refer & earn sa profile mo (o sa card sa Home) at i-share ang sarili mong link o QR sa may-ari ng shop na kailangan ng POS. Kapag nagsimula ang shop na iyon sa Radiance POS V3 at nabayaran ang unang buwan, padadalhan ka ng Radiance ng ₱500 sa GCash.|Ilagay doon ang pangalan at number ng GCash mo para alam ng Radiance kung saan ipapadala. Makikita mo kung nasaan na ang bawat referral, at lalaki ang Referrer badge mo: Bronze sa 1 shop, Silver sa 3, Gold sa 5.";
+$lang["rpos_help_time_clock_q"] = "Paano mag-time in at out?";
+$lang["rpos_help_time_clock_a"] = "Sa naka-link mong phone, buksan ang Radiance POS, i-tap ang Time clock, saka Time in (o Time out) at i-scan ang QR sa PC ng time clock ng shop. Dapat nasa shop ang phone mo at nakabukas ang Location.|Hindi ito tatanggapin mula sa ibang lugar, gamit ang lumang litrato ng QR, o pekeng lokasyon; nakikita ng may-ari ang bawat subok. Ang may-ari ang nag-aayos ng mali sa timesheet; hindi kailanman binabago ang punch.";
 $lang["rpos_help_updating_q"] = "Sabi ng screen, ina-update ang Radiance POS.";
 $lang["rpos_help_updating_a"] = "Maghintay nang mga isang minuto: ligtas ang lahat ng naitala na. Huwag munang mag-scan o mag-type; kusang babalik ang page pagkatapos.|Pagkatapos ng oras ng tindahan nag-a-update ang Radiance, kaya bihira itong lumabas habang nagbebenta ka.";
 // ang mga tanong sa sign-in page (core/Help::SIGNIN)
