@@ -47,9 +47,10 @@ final class Phones
      * @param array<string, mixed> $body code, public_key (base64 DER), chain (base64 DER list, the key first), model,
      *                                   android, app_version
      * @param list<string> $signers our app's signing certificates' SHA-256
+     * @param list<string> $packages the app's package names it may come from (the test build's too, off the live shops)
      * @return array{ok: bool, error?: string, phone_id?: int, person_id?: int, attested?: string, reason?: string}
      */
-    public static function link(object $db, array $body, array $signers, \DateTimeImmutable $now, ?array $roots = null, ?array $status = null): array
+    public static function link(object $db, array $body, array $signers, \DateTimeImmutable $now, ?array $roots = null, ?array $status = null, array $packages = [self::PACKAGE]): array
     {
         $code = is_string($body['code'] ?? null) ? $body['code'] : '';
         if (preg_match(self::CODE, $code) !== 1) {
@@ -72,7 +73,13 @@ final class Phones
         $reason = 'no attestation';
         $public = null;
         if ($chain !== []) {
-            $check = KeyAttestation::check($chain, $code, self::PACKAGE, $signers, $roots, $status, $now->getTimestamp());
+            // our app, or (off the live shops) its test build beside it
+            foreach ($packages as $package) {
+                $check = KeyAttestation::check($chain, $code, $package, $signers, $roots, $status, $now->getTimestamp());
+                if ($check['ok'] || $check['reason'] !== 'not our app') {
+                    break;
+                }
+            }
             $reason = $check['reason'];
             if ($check['ok']) {
                 $attested = $check['level'];

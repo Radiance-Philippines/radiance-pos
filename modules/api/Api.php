@@ -105,7 +105,7 @@ class Api extends Trongate
             $this->refuse(400, 'body');
         }
         $live = defined('ENV') && ENV === 'live' && !\Radiance\Demo::on() && (!defined('RPOS_TENANT') || RPOS_TENANT !== 'test');
-        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'));
+        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'), null, null, $live ? [Phones::PACKAGE] : [Phones::PACKAGE, Phones::PACKAGE . '.debug']);
         if (!$r['ok']) {
             $this->refuse(in_array($r['error'], ['code_used', 'code_expired'], true) ? 409 : 400, (string) $r['error']);
         }
