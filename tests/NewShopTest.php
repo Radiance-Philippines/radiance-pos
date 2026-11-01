@@ -104,9 +104,9 @@ final class NewShopTest extends TestCase
             $counts[$t] = (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
         // no notices: the install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
-        // the install's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012) and the Operations
-        // heatmap (#112, migrations/0019) for super and the admin
-        $this->assertSame(['modules' => 19, 'permissions' => 41, 'grants' => 82, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
+        // the install's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012), the Operations
+        // heatmap (#112, migrations/0019) and "Approve receivings" (#195, migrations/0031) for super and the admin
+        $this->assertSame(['modules' => 19, 'permissions' => 42, 'grants' => 84, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
         $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_sales_all' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
             'a new shop\'s admin sees the whole shop\'s sales');
         $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_operations' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
