@@ -2,9 +2,11 @@
 /*
  * The receiving screen: the mode and the stock
  * source / destination, the item box, the lines, then the supplier, the total and the finish form. Redrawn by HTMX
- * after every action into #rpos-register (views/register_page.php). The lines stay a table at every width: on a phone
- * it scrolls sideways inside its own box (the cashier's register turns its lines into cards and has a
- * fixed total bar; the receiving screen has neither).
+ * after every action into #rpos-register (views/register_page.php). Desktop: lines 70% / supplier and total 29%, the
+ * lines a table. Below 992 px each line is a card, as the cashier's register draws it (owner, 2026-11-01: "panget na
+ * mobile view", #206). The order of a card: the name and stock, with Delete on the right; the item no.; Cost and SRP;
+ * Qty and Pieces per pack; then the Total. The mode bar's buttons share one even grid, and Add item sits beside the
+ * box. A tablet has 60% / 39%; a phone stacks everything (public/css/rpos-receivings.css).
  *
  * Cost (Wholesale) and SRP (Retail) columns show with receivings_change_price; they can be typed with the items module
  * too, outside a requisition (C-017). There is no discount box (C-018). The line total is the engine's (C-020: never
@@ -43,35 +45,31 @@ $tabindex = 0;
     <?php // Top register controls ?>
     <form id="mode_form" class="tw-card" hx-post="<?php echo rpos_url('receivings/change_mode'); ?>" hx-trigger="change">
         <div class="tw-card-body form-group tw-m-0 tw-p-[.7em]">
-            <ul>
-                <li class="tw-float-left first_li">
+            <ul class="rpos-recv-modebar">
+                <?php // each caption with its box (a phone and a tablet put the caption above it, #206) ?>
+                <li class="tw-float-left first_li rpos-recv-field">
                     <label for="rpos-mode" class="tw-form-label"><?php echo rpos_t('receivings_mode'); ?></label>
-                </li>
-                <li class="tw-float-left">
                     <?php echo \Radiance\Picker::select('mode', (string) $mode, $modes, ['id' => 'rpos-mode']); ?>
                 </li>
 
                 <?php if ($show_locations) : ?>
-                    <li class="tw-float-left">
+                    <li class="tw-float-left rpos-recv-field">
                         <label for="rpos-stock-source" class="tw-form-label"><?php echo rpos_t('receivings_stock_source'); ?></label>
-                    </li>
-                    <li class="tw-float-left">
                         <?php echo \Radiance\Picker::select('stock_source', (string) $source, $locations, ['id' => 'rpos-stock-source']); ?>
                     </li>
 
                     <?php if ($requisition) : ?>
-                        <li class="tw-float-left">
+                        <li class="tw-float-left rpos-recv-field">
                             <label for="rpos-stock-destination" class="tw-form-label"><?php echo rpos_t('receivings_stock_destination'); ?></label>
-                        </li>
-                        <li class="tw-float-left">
                             <?php echo \Radiance\Picker::select('stock_destination', (string) $destination, $locations, ['id' => 'rpos-stock-destination']); ?>
                         </li>
                     <?php endif; ?>
                 <?php endif; ?>
                 <?php // orders to suppliers (#77, #78): the list and the smart order, beside the mode ?>
                 <li class="tw-float-right rpos-recv-order-links">
-                    <?php // Upload DR (#196) and the DRs waiting for approval (#195): modules/receiving_drafts answers its own buttons ?>
-                    <span id="rpos-recv-drafts" hx-get="<?php echo rpos_e(rpos_url('receiving_drafts/badge')); ?>" hx-trigger="load" hx-target="this" hx-swap="innerHTML"><a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm"><span class="glyphicon glyphicon-camera">&nbsp;</span><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_t('rpos_drafts_upload'); ?></a></span>
+                    <?php // Upload DR (#196) and the DRs waiting for approval (#195): modules/receiving_drafts answers its own
+                    // buttons, put in this button's place (outerHTML), so every button here is one of the same grid (#206) ?>
+                    <a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm" id="rpos-upload-dr" hx-get="<?php echo rpos_e(rpos_url('receiving_drafts/badge')); ?>" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_icon('camera') . rpos_t('rpos_drafts_upload'); ?></a>
                     <a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-low-stock-order"><span class="glyphicon glyphicon-stats">&nbsp;</span><?php echo rpos_t('rpos_orders_start_low_stock'); ?></a>
                     <a href="<?php echo rpos_e(rpos_url('orders')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-orders-list"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('rpos_orders_title'); ?></a>
                     <?php if (!empty($can_papers)) : ?>
@@ -84,11 +82,11 @@ $tabindex = 0;
 
     <form id="add_item_form" class="tw-card" hx-post="<?php echo rpos_url('receivings/add'); ?>" autocomplete="off">
         <div class="tw-card-body form-group tw-m-0 tw-p-[.7em]">
-            <ul>
-                <li class="tw-float-left first_li">
+            <ul class="rpos-recv-itembar">
+                <li class="tw-float-left first_li rpos-recv-item-label">
                     <label for="item" class="tw-form-label"><?php echo rpos_t($mode === 'return' ? 'receivings_find_or_scan_item_or_receipt' : 'receivings_find_or_scan_item'); ?></label>
                 </li>
-                <li class="rpos-suggest-host tw-float-left">
+                <li class="rpos-suggest-host tw-float-left rpos-recv-item-box">
                     <?php // no placeholder; the hint is written into the box when it is left (public/js/rpos-receivings.js) ?>
                     <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>" class="tw-input tw-input-sm"
                            data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
@@ -97,7 +95,7 @@ $tabindex = 0;
                            hx-get="<?php echo rpos_url('receivings/stock_item_search'); ?>" hx-trigger="keyup changed delay:300ms" hx-target="#item_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                 </li>
-                <li class="tw-float-right">
+                <li class="tw-float-right rpos-recv-new-item">
                     <?php // the items module's form in the slide-over; saved, the item goes into the receiving (public/js/rpos-receivings.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
@@ -112,8 +110,9 @@ $tabindex = 0;
         </div>
     </form>
 
-    <?php // Receiving Items List; phones: the table scrolls inside its own box ?>
-    <div class="register-scroll phone:tw-overflow-x-auto phone:tw-rounded-2xl phone:tw-border phone:tw-border-solid phone:tw-border-slate-200 phone:tw-bg-white phone:tw-shadow-sm">
+    <?php // Receiving Items List; below 992 px one card per line, newest first (#206); a cell's caption shows only on a card ?>
+    <?php $cell_label = static fn (string $key): string => '<span class="rpos-recv-cell-label">' . rpos_t($key) . '</span>'; ?>
+    <div class="rpos-recv-lines">
     <table class="sales_table_100" id="register">
         <thead>
             <tr>
@@ -136,7 +135,7 @@ $tabindex = 0;
             <tbody id="cart_contents">
                 <tr>
                     <td colspan="8">
-                        <div class="tw-alert tw-alert-dismissible tw-alert-info"><?php echo rpos_t('sales_no_items_in_cart'); ?></div>
+                        <div class="tw-alert tw-alert-info"><?php echo rpos_t('receivings_no_items_yet'); ?></div>
                     </td>
                 </tr>
             </tbody>
@@ -149,34 +148,35 @@ $tabindex = 0;
                 ?>
                 <tbody class="cart-line-group" id="cart_<?php echo $line_no; ?>" data-line="<?php echo $line_no; ?>"
                        hx-post="<?php echo $edit_url; ?>" hx-trigger="change, keydown[key=='Enter'&&target.tagName=='INPUT']" hx-include="this" hx-sync="this:queue last">
-                    <tr>
-                        <td>
+                    <tr class="cart-line">
+                        <td class="cart-del">
                             <button type="button" class="delete_item_button rpos-icon-btn"
                                     hx-post="<?php echo rpos_url('receivings/delete_item/' . $line_no); ?>" hx-sync="this:drop" title="<?php echo rpos_t('common_delete'); ?>" aria-label="<?php echo rpos_t('common_delete'); ?>">
                                 <span class="glyphicon glyphicon-trash"></span>
                             </button>
                         </td>
-                        <td><?php echo rpos_e($item['number']); ?></td>
-                        <td style="text-align:center;">
-                            <?php echo rpos_e($item['name']); ?><br /> <?php echo rpos_e($item['in_stock']); ?>
+                        <td class="cart-num"><?php echo $cell_label('sales_item_number'); ?><?php echo rpos_e($item['number']); ?></td>
+                        <td class="cart-name" style="text-align:center;">
+                            <span class="cart-name-text"><?php echo rpos_e($item['name']); ?></span><br /> <span class="cart-stock"><?php echo rpos_e($item['in_stock']); ?></span>
                             <?php if ($item['on_order'] !== '') : ?><br /><span class="rpos-recv-on-order"><?php echo rpos_e($item['on_order']); ?></span><?php endif; ?>
                         </td>
 
                         <?php if ($show_prices) : ?>
                             <?php if ($can_change_price) : ?>
-                                <td><input type="text" name="cost" autocomplete="off" value="<?php echo rpos_e($item['cost_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_cost'); ?>"></td>
+                                <td class="cart-cost"><?php echo $cell_label('receivings_cost'); ?><input type="text" name="cost" autocomplete="off" value="<?php echo rpos_e($item['cost_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_cost'); ?>"></td>
                                 <?php if (!$order_mode) : ?>
-                                    <td><input type="text" name="srp" autocomplete="off" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
+                                    <td class="cart-srp"><?php echo $cell_label('receivings_srp'); ?><input type="text" name="srp" autocomplete="off" value="<?php echo rpos_e($item['srp_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="decimal" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_srp'); ?>"></td>
                                 <?php endif; ?>
                             <?php else : ?>
-                                <td><?php echo rpos_e($display->currency($item['cost'])); ?></td>
+                                <td class="cart-cost"><?php echo $cell_label('receivings_cost'); ?><?php echo rpos_e($display->currency($item['cost'])); ?></td>
                                 <?php if (!$order_mode) : ?>
-                                    <td><?php echo rpos_e($display->currency($item['srp'])); ?></td>
+                                    <td class="cart-srp"><?php echo $cell_label('receivings_srp'); ?><?php echo rpos_e($display->currency($item['srp'])); ?></td>
                                 <?php endif; ?>
                             <?php endif; ?>
                         <?php endif; ?>
 
-                        <td>
+                        <td class="cart-qty">
+                            <?php echo $cell_label('receivings_quantity'); ?>
                             <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; public/js/rpos.js), out of the Tab path ?>
                             <div class="rpos-stepper">
                                 <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" tabindex="-1" aria-label="<?php echo rpos_t('rpos_receivings_qty_less'); ?>">&minus;</button>
@@ -184,7 +184,8 @@ $tabindex = 0;
                                 <button type="button" class="rpos-stepper-btn" data-rpos-step="1" tabindex="-1" aria-label="<?php echo rpos_t('rpos_receivings_qty_more'); ?>">+</button>
                             </div>
                         </td>
-                        <td>
+                        <td class="cart-pack">
+                            <?php echo $cell_label('receivings_ship_pack'); ?>
                             <select name="receiving_quantity" class="tw-input tw-input-sm" aria-label="<?php echo rpos_t('receivings_ship_pack'); ?>">
                                 <?php foreach ($item['packs'] as $value => $label) : ?>
                                     <option value="<?php echo rpos_e((string) $value); ?>"<?php echo (string) $value === $item['pack'] ? ' selected' : ''; ?>><?php echo rpos_e($label); ?></option>
@@ -192,16 +193,16 @@ $tabindex = 0;
                             </select>
                         </td>
 
-                        <td style="text-decoration: underline; text-decoration-style: double; font-weight: bold;"><?php echo $order_mode && !$show_prices ? '' : rpos_e($item['total']); ?></td>
+                        <td class="cart-total"<?php echo $order_mode && !$show_prices ? ' data-empty' : ''; ?>><?php echo $cell_label('receivings_total'); ?><span class="cart-total-value"><?php echo $order_mode && !$show_prices ? '' : rpos_e($item['total']); ?></span></td>
 
                         <?php // no Update button (owner, 2026-10-24: "i don't think the update button per row is necessary"): a line updates as a field is left, on Enter, and on − / + ?>
                     </tr>
                     <?php if (!$order_mode) : // an order asks for items: no description, serial or expiry until they are received ?>
-                    <tr>
+                    <tr class="cart-line-extra">
                         <?php if ($item['allow_alt_description']) : ?>
-                            <td><label for="description_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('sales_description_abbrv') . ':'); ?></label></td>
+                            <td class="cart-extra-label"><label for="description_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('sales_description_abbrv') . ':'); ?></label></td>
                         <?php endif; ?>
-                        <td colspan="2" style="text-align: center;">
+                        <td colspan="2" style="text-align: center;" class="cart-desc">
                             <?php if ($item['allow_alt_description']) : ?>
                                 <input type="text" name="description" id="description_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['description']); ?>" class="<?php echo $cart_input; ?>" maxlength="<?php echo Receivings_rules::MAX_DESCRIPTION; ?>">
                             <?php elseif ($item['description'] !== '') : ?>
@@ -211,9 +212,9 @@ $tabindex = 0;
                             <?php endif; ?>
                         </td>
                         <?php if ($item['is_serialized']) : ?>
-                            <td><label for="serial_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('receivings_serial_abbrv') . ':'); ?></label></td>
+                            <td class="cart-extra-label"><label for="serial_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('receivings_serial_abbrv') . ':'); ?></label></td>
                         <?php endif; ?>
-                        <td colspan="2" style="text-align: center;">
+                        <td colspan="2" style="text-align: center;" class="cart-serial">
                             <?php if ($item['is_serialized']) : ?>
                                 <input type="text" name="serialnumber" id="serial_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['serialnumber']); ?>" class="<?php echo $cart_input; ?>" maxlength="<?php echo Receivings_rules::MAX_SERIAL; ?>">
                             <?php else : ?>
@@ -221,14 +222,14 @@ $tabindex = 0;
                             <?php endif; ?>
                         </td>
                         <?php if ($item['is_serialized']) : ?>
-                            <td><label for="exp_date_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('receivings_expiration_date_abbrv') . ':'); ?></label></td>
+                            <td class="cart-extra-label"><label for="exp_date_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('receivings_expiration_date_abbrv') . ':'); ?></label></td>
                         <?php endif; ?>
-                        <td colspan="1" style="text-align: center;">
+                        <td colspan="1" style="text-align: center;" class="cart-exp"<?php echo $item['is_serialized'] ? '' : ' data-empty'; ?>>
                             <?php if ($item['is_serialized']) : ?>
                                 <input type="date" name="exp_date" id="exp_date_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['exp_date']); ?>" min="<?php echo rpos_e($today); ?>" class="<?php echo $cart_input; ?>">
                             <?php endif; ?>
                         </td>
-                        <td colspan="4"></td>
+                        <td colspan="4" class="cart-pad"></td>
                     </tr>
                     <?php endif; ?>
                 </tbody>

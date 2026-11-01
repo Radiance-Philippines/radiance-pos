@@ -33,6 +33,8 @@ $lang["receivings_mode"] = "Kind";
 $lang["receivings_new_supplier"] = "Add supplier";
 // CUSTOM CODE 11.09.2024 - added language for Serial
 $lang["receivings_no_serial"] = "No serial no.";
+// the empty list of the receiving screen (#206: it said the cashier's "No items in the sale yet.")
+$lang["receivings_no_items_yet"] = "No items yet. Find or scan an item above to add it.";
 $lang["receivings_one_or_multiple"] = "receiving(s)";
 $lang["receivings_print_after_sale"] = "Print when done";
 $lang["receivings_quantity"] = "Qty.";
