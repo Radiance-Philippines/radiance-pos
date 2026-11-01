@@ -52,6 +52,12 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
+    <?php if (!empty($rpos_clock)) : /* the time clock on this PC (#202): the top bar's Time clock dialog */ ?>
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-clock.css'); ?>">
+    <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-clock.js'); ?>" defer></script>
+    <?php endif; ?>
     <script src="<?php echo rpos_asset('js/rpos-live.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-chat.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-presence.js'); ?>" defer></script>
@@ -64,10 +70,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         <div class="radiance-header" id="radiance_header">
         <div class="radiance-topbar print:tw-hidden">
             <div class="tw-container radiance-topbar-inner">
-                <div class="radiance-topbar-clock">
-                    <span class="glyphicon glyphicon-time" aria-hidden="true"></span>
-                    <span id="liveclock" data-format="<?php echo rpos_e(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')); ?>"><?php echo rpos_e($rpos_now); ?></span>
-                </div>
+                <?php require APPPATH . 'modules/clock/views/topbar.php'; /* the top bar's clock; the Time clock on a branch's PC (#202) */ ?>
 
                 <button type="button" class="radiance-topbar-btn radiance-topbar-theme" data-theme-toggle aria-pressed="false" title="<?php echo rpos_t('radiance_dark_mode'); ?>" aria-label="<?php echo rpos_t('radiance_dark_mode'); ?>">
                     <svg class="radiance-theme-icon radiance-theme-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
@@ -273,6 +276,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         });
     })();
     </script>
+    <?php if (!empty($rpos_clock)) : require APPPATH . 'modules/clock/views/dialog.php'; endif; /* the top bar's Time clock (#202) */ ?>
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
     <?php // Sinag for the update notice (#129, public/js/rpos-update.js): drawn only when a release runs ?>

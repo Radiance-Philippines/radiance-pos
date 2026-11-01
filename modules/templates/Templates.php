@@ -71,6 +71,11 @@ class Templates extends Trongate
         // the tutorials (#103): Sinag offers the page's under the top bar (modules/tutorials/views/offer.php), the footer
         // links to all of the person's; none while a new shop's setup shows
         $data['rpos_tutorials'] = $person_id > 0 && empty($data['rpos_bare']) ? \Radiance\Tutorials::on_page($db, $person_id, $data['rpos_current']) : [];
+        // the time clock on this PC (#202): the top bar's Time clock opens its QR for a minute
+        $data['rpos_clock'] = $person_id > 0 && empty($data['rpos_bare']) ? \Radiance\TimeClock::this_pc($db, $_COOKIE) : null;
+        if ($data['rpos_clock'] !== null) {
+            \Radiance\Lang::load('rpos_clock');
+        }
         $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
         // the page's own name for Sinag's offer, "Watch how to use <page>" (#179; owner, 2026-10-31, of "Want to see how it
         // is done?": "ang alin???"): the page's title, else its module's name on the menu

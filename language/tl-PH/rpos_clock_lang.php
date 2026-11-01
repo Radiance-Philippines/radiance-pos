@@ -21,3 +21,7 @@ $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
 $lang["rpos_clock_kiosk_how"] = "Buksan ang Radiance POS sa phone mo, i-tap ang Time clock, at i-scan ang QR na ito.";
 $lang["rpos_clock_kiosk_off"] = "Walang koneksyon sa shop. Sinusubukan ulit…";
 $lang["rpos_clock_qr_label"] = "Ang QR ng time clock";
+// sa POS mismo (#202): ang Time clock sa itaas at ang isang minutong dialog nito
+$lang["rpos_clock_button"] = "Time clock";
+$lang["rpos_clock_dialog_left"] = "Kusang magsasara sa loob ng %1 s";
+$lang["rpos_clock_close"] = "Isara";

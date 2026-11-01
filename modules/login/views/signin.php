@@ -3,7 +3,8 @@
  * The sign-in page (owner 2026-10-21): radianceph.com's news on the white
  * half (plain text on desktop, a frosted wash when stacked), one portrait card: the shop's own logo above its name,
  * or Radiance's R mark when the shop has no logo; floating-label fields; reCAPTCHA when the shop turned it on;
- * the subscription notice while it is unpaid.
+ * the subscription notice while it is unpaid. On a branch's PC (#202: the register was opened there) the time clock's
+ * QR card stands beside the form in the news' place, under it on a phone: staff scan it as they arrive.
  */
 $company = \Radiance\AppConfig::get('company');
 $field_input = 'tw-peer tw-block tw-w-full tw-h-[58px] tw-px-3.5 tw-pt-[26px] tw-pb-[10px] tw-text-base tw-leading-tight tw-text-slate-900 tw-bg-white tw-border tw-border-solid tw-border-slate-300 tw-rounded-xl tw-shadow-sm tw-transition placeholder:tw-text-transparent placeholder-shown:tw-py-4 autofill:tw-pt-[26px] autofill:tw-pb-[10px] hover:tw-border-slate-400 focus:tw-pt-[26px] focus:tw-pb-[10px] focus:tw-border-sky-600 focus:tw-outline-none focus:tw-ring-4 focus:tw-ring-sky-100';
@@ -33,6 +34,12 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
     <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
+    <?php if (!empty($clock)) : ?>
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-clock.css'); ?>">
+    <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-clock.js'); ?>" defer></script>
+    <?php endif; ?>
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
@@ -40,7 +47,12 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
   <div class="tw-alert tw-alert-warning tw-m-0 tw-rounded-none tw-text-center" role="status"><?php echo rpos_t('rpos_mode_signin_note'); ?></div>
   <?php endif; ?>
   <main class="tw-flex tw-grow tw-items-center tw-justify-around">
-    <div class="radiance-login-layout">
+    <div class="radiance-login-layout<?php echo !empty($clock) ? ' has-clock' : ''; ?>">
+      <?php if (!empty($clock)) : $rpos_clock = $clock; ?>
+      <aside class="rpos-clock-aside" aria-label="<?php echo rpos_t('rpos_clock_title'); ?>" data-rpos-signin-clock>
+        <?php require APPPATH . 'modules/clock/views/card.php'; ?>
+      </aside>
+      <?php else : ?>
       <aside class="radiance-news" aria-labelledby="radiance-news-title">
         <p class="radiance-news-eyebrow"><?php echo rpos_t('radiance_news_from'); ?></p>
         <h2 id="radiance-news-title" class="radiance-news-heading"><?php echo rpos_t('radiance_news_heading'); ?></h2>
@@ -55,6 +67,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
           <?php endforeach; ?>
         </ul>
       </aside>
+      <?php endif; ?>
 
       <div class="container-login radiance-login-card tw-m-4 tw-flex tw-w-full tw-flex-col tw-overflow-hidden tw-rounded-[28px] tw-bg-white tw-shadow-[0_24px_64px_-16px_rgba(15,23,42,.35)] tw-ring-1 tw-ring-slate-900/5">
         <section class="box-login tw-flex tw-flex-col tw-items-center tw-justify-center tw-px-6 tw-py-8 sm:tw-px-10 sm:tw-py-10">

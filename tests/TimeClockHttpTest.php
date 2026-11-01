@@ -18,6 +18,8 @@ final class TimeClockHttpTest extends TestCase
     private static string $dir = '';
     private static int $port = 0;
     private static ?PDO $db = null;
+    /** the shop's ENCRYPTION_KEY (the time clock's key is made from it) */
+    private static string $enc = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -30,7 +32,8 @@ final class TimeClockHttpTest extends TestCase
         $socket = stream_socket_server('tcp://127.0.0.1:0');
         self::$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
         fclose($socket);
-        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . bin2hex(random_bytes(32)) . "\n");
+        self::$enc = bin2hex(random_bytes(32));
+        file_put_contents(self::$dir . '/.env', 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nENCRYPTION_KEY=" . self::$enc . "\n");
         rpos_new_shop_build(self::$dir . '/pos.sqlite', ['company' => 'Clock Test', 'address' => 'Lipa', 'phone' => '', 'email' => '', 'location' => '',
             'admin_username' => 'manager', 'admin_password_hash' => password_hash('manager-password', PASSWORD_BCRYPT, ['cost' => 4])], dirname(__DIR__));
         $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -192,6 +195,53 @@ final class TimeClockHttpTest extends TestCase
         $this->assertMatchesRegularExpression('/^rposclock:1:' . preg_quote(self::$slug, '/') . ':1:\d+:[A-Za-z0-9_-]{22}$/', $qr['qr']);
         $this->assertGreaterThan(0, $qr['left']);
         $this->assertLessThanOrEqual(30, $qr['left']);
+    }
+
+    public function test_the_register_s_branch_puts_the_time_clock_on_the_sign_in_page_and_the_top_bar(): void
+    {
+        // #202 (owner, 2026-11-01: the time clock unattended, on the POS itself; his dialog: "On the POS sign-in page",
+        // "From who signs in there")
+        $key = \Radiance\TimeClock::key(self::$enc);
+        $cookie = 'rpos_clockpc_' . preg_replace('/[^a-z0-9]/', '', self::$slug);
+        // a PC where no register was opened yet: no Time clock in the top bar
+        [$jar] = self::sign_in('carla', 'cashier-password');
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertStringNotContainsString('data-rpos-clock-open', $home);
+        // the register opened at the branch: the PC keeps it, signed, set once
+        [$status, $headers] = self::request($jar, 'GET', 'sales');
+        $this->assertSame(200, $status);
+        $set = implode("\n", $headers['set-cookie'] ?? []);
+        $this->assertStringContainsString($cookie . '=' . \Radiance\TimeClock::pc_value(self::$slug, 1, $key), $set);
+        $this->assertStringContainsString('HttpOnly', $set);
+        [, $again] = self::request($jar, 'GET', 'sales');
+        $this->assertStringNotContainsString($cookie . '=', implode("\n", $again['set-cookie'] ?? []), 'set only when it changes');
+        // signed in: the top bar's clock is the Time clock, with its one-minute dialog
+        [, , $home] = self::request($jar, 'GET', 'home');
+        $this->assertStringContainsString('data-rpos-clock-open="rpos-clock-dialog"', $home);
+        $this->assertStringContainsString('<dialog id="rpos-clock-dialog"', $home);
+        // signed out: the sign-in page shows the branch's QR card in the news' place; the QR answers this PC
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
+        self::request($jar, 'POST', 'login/logout', http_build_query(['csrf_token' => $m[1] ?? '']));
+        [$status, , $login] = self::request($jar, 'GET', 'login');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-signin-clock', $login);
+        $this->assertStringContainsString('data-rpos-clock="', $login);
+        $this->assertStringNotContainsString('radiance-news-list', $login);
+        $this->assertStringNotContainsString('Radiance support', $login);
+        [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
+        $this->assertSame(200, $status);
+        $this->assertMatchesRegularExpression('/^rposclock:1:' . preg_quote(self::$slug, '/') . ':1:\d+:/', (string) (json_decode($out, true)['qr'] ?? ''));
+        // a forged branch, another shop's signature, another key's: the sign-in page as before, no QR
+        $forged = ['1.1.' . str_repeat('A', 22), \Radiance\TimeClock::pc_value('another-shop', 1, $key), \Radiance\TimeClock::pc_value(self::$slug, 1, \Radiance\TimeClock::key('another key'))];
+        foreach ($forged as $value) {
+            $other = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+            file_put_contents($other, "127.0.0.1\tFALSE\t/\tFALSE\t0\t" . $cookie . "\t" . $value . "\n");
+            [, , $login] = self::request($other, 'GET', 'login');
+            $this->assertStringNotContainsString('data-rpos-signin-clock', $login, $value);
+            $this->assertStringContainsString('radiance-news-list', $login);
+            $this->assertSame(403, self::request($other, 'GET', 'clock/qr')[0], $value);
+            @unlink($other);
+        }
     }
 
     public function test_a_proven_phone_at_the_shop_times_in_and_out_and_the_cheats_are_refused(): void
