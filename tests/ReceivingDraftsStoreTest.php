@@ -294,4 +294,22 @@ final class ReceivingDraftsStoreTest extends TestCase
         $this->assertSame(3, (int) $this->store->alias(self::SUPPLIER, 'SAMPLE SYRUP 60ML')['item_id']);
         $this->assertContains('receiving.aliases.seeded', $this->actions());
     }
+
+    public function test_the_seed_tool_reads_its_csv_and_adds_what_is_new(): void
+    {
+        require_once __DIR__ . '/../tools/seed-dr-aliases.php';
+        $csv = sys_get_temp_dir() . '/rpos-aliases-' . bin2hex(random_bytes(4)) . '.csv';
+        file_put_contents($csv, "dr_description,item_id,pack_factor\nSAMPLE BALM 10G,2,1000\n\"SAMPLEGESIC 500MG TAB\",1,\nNO ITEM,abc,1000\nGONE ITEM,99,1000\n");
+        try {
+            $this->assertSame(['read' => 3, 'bad' => 1, 'added' => 2, 'kept' => 1], rpos_seed_aliases($this->db, $csv, self::SUPPLIER, self::OWNER, true), 'a dry run writes nothing');
+            $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_supplier_item_aliases}'));
+            $this->assertSame(['read' => 3, 'bad' => 1, 'added' => 2, 'kept' => 1], rpos_seed_aliases($this->db, $csv, self::SUPPLIER, self::OWNER, false));
+            $this->assertSame(1000, (int) $this->store->alias(self::SUPPLIER, 'SAMPLEGESIC 500MG TAB')['pack_factor'], 'no factor: 1 shop unit a piece');
+            $this->assertSame(0, rpos_seed_aliases($this->db, $csv, self::SUPPLIER, self::OWNER, false)['added'], 'again: nothing new');
+            $this->expectException(RuntimeException::class);
+            rpos_seed_aliases($this->db, $csv, 77, self::OWNER, false);
+        } finally {
+            @unlink($csv);
+        }
+    }
 }
