@@ -1,0 +1,297 @@
+<?php
+use PHPUnit\Framework\TestCase;
+use Radiance\Lang;
+
+/*
+ * Receiving drafts on a real SQLite shop file (migrations/0001 + 0031 + 0032, the tests' shop_ prefix;
+ * modules/receiving_drafts/lib/Draft_store): a DR read off its text, checked, submitted and approved by someone else;
+ * no stock moves before the approval, and then only through the receiving engine (core/Pos/Receiving) with the
+ * supplier, the DR number as the reference and a comment naming the uploader and the approver; self-approval is
+ * refused (the uploader, the last editor, the submitter); a rejected draft moves nothing; the activity rows; the
+ * supplier's wording learned and used on the next DR; a historical DR; the owner told of a draft waiting too long.
+ * A made-up supplier, made-up items, made-up figures.
+ */
+require_once __DIR__ . '/../modules/receiving_drafts/lib/Draft_store.php';
+
+final class ReceivingDraftsStoreTest extends TestCase
+{
+    private const DR = [
+        'SAMPLE DISTRIBUTION INC', 'Order No.: 1068780', 'Date: 03/18/2026', 'Instruction: PO 3 - SEPARATE', 'Page 1 of 1',
+        'QTY DESCRIPTION LOT EXPIRE PRICE AMOUNT', 'Fourth Floor',
+        '100 TAB SAMPLEGESIC 500MG TAB L0001 2027/11 4.50 450.00',
+        '2 X 6 SAMPLE BALM 10G B0002 2027/09 216.00 432.00',
+        '3 BOT SAMPLE SYRUP 60ML - / 10.00 30.00',
+        'Page Total: 912.00', 'VAT Inclusive Running Total (PhP): 912.00',
+    ];
+    private const OWNER = 1;
+    private const CLERK = 2;
+    private const ADMIN = 3;
+    private const SUPPLIER = 4;
+    private const NOW = '2026-03-18 15:00:00';
+
+    private Db $db;
+    private string $file;
+    private Draft_store $store;
+
+    protected function setUp(): void
+    {
+        date_default_timezone_set('Asia/Manila');
+        Lang::use('en-US');
+        $this->file = sys_get_temp_dir() . '/rpos-drafts-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $db = Db::connect('receiving_drafts', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
+        $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
+        $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
+        rpos_test_live_tables($db);
+        $person = static fn (string $first, string $last): array => ['first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
+        foreach ([['Olivia', 'Owner'], ['Carlo', 'Clerk'], ['Ana', 'Admin'], ['Sample', 'Distribution']] as [$first, $last]) {
+            $db->insert('people', $person($first, $last));
+        }
+        foreach ([self::OWNER => 'owner', self::CLERK => 'clerk', self::ADMIN => 'admin'] as $id => $user) {
+            $db->insert('employees', ['username' => $user, 'password' => 'x', 'person_id' => $id]);
+        }
+        $db->insert('suppliers', ['person_id' => self::SUPPLIER, 'company_name' => 'SAMPLE DISTRIBUTION INC', 'agency_name' => '', 'category' => 0]);
+        $db->insert('stock_locations', ['location_name' => 'main', 'deleted' => 0]);
+        foreach (['receivings', 'config'] as $sort => $module) {
+            $db->insert('modules', ['name_lang_key' => 'module_' . $module, 'desc_lang_key' => 'module_' . $module . '_desc', 'sort' => $sort + 1, 'module_id' => $module]);
+            $db->insert('permissions', ['permission_id' => $module, 'module_id' => $module]);
+        }
+        $db->insert('permissions', ['permission_id' => 'receivings_main', 'module_id' => 'receivings', 'location_id' => 1]);
+        $db->insert('permissions', ['permission_id' => 'receivings_approve', 'module_id' => 'receivings']);
+        foreach ([[self::OWNER, 'config'], [self::OWNER, 'receivings'], [self::OWNER, 'receivings_main'], [self::OWNER, 'receivings_approve'],
+                  [self::CLERK, 'receivings'], [self::CLERK, 'receivings_main'], [self::ADMIN, 'receivings_approve'], [self::ADMIN, 'receivings']] as [$id, $permission]) {
+            $db->insert('grants', ['permission_id' => $permission, 'person_id' => $id, 'menu_group' => 'home']);
+        }
+        $item = static fn (string $name, int $cost, int $srp): array => ['name' => $name, 'description' => '', 'category' => 'MEDICINE', 'item_type' => 0, 'stock_type' => 0,
+            'supplier_id' => self::SUPPLIER, 'item_number' => null, 'cost_price' => $cost, 'unit_price' => $srp, 'reorder_level' => 0, 'receiving_quantity' => 1000,
+            'allow_alt_description' => 0, 'is_serialized' => 0, 'deleted' => 0, 'hsn_code' => '', 'qty_per_pack' => 1000, 'pack_name' => 'Each', 'low_sell_item_id' => 0];
+        $db->insert('items', $item('SAMPLEGESIC 500MG TABLET', 450, 600));
+        $db->insert('items', $item('SAMPLE BALM 10G', 3600, 4500));
+        $db->insert('items', $item('SAMPLE SYRUP 60ML', 1000, 1400));
+        $db->insert('item_quantities', ['item_id' => 1, 'location_id' => 1, 'quantity' => 5000]);
+        foreach (['currency_symbol' => '₱', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'thousands_separator' => '1',
+                  'dateformat' => 'm/d/Y', 'timeformat' => 'h:i:s A', 'default_receivings_discount' => '0', 'default_receivings_discount_type' => '0'] as $key => $value) {
+            $db->insert('app_config', ['key' => $key, 'value' => $value]);
+        }
+        \Radiance\AppConfig::set_all(['currency_symbol' => '₱', 'currency_decimals' => '2', 'quantity_decimals' => '0', 'thousands_separator' => '1']);
+        $this->db = $db;
+        $this->store = new Draft_store($db);
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (['', '-wal', '-shm'] as $suffix) {
+            @unlink($this->file . $suffix);
+        }
+    }
+
+    /** the clerk uploads the DR, reads it, picks each line's item (unless remembered) and $submitter submits it */
+    private function submitted(int $submitter = self::CLERK, array $text = self::DR): int
+    {
+        $id = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW);
+        $this->store->add_page($id, null, self::CLERK, self::NOW);
+        $read = $this->store->read_page($id, 1, $text, self::CLERK, self::NOW);
+        $this->assertSame(3, $read['lines']);
+        $this->pick($id, self::CLERK);
+        $this->assertNull($this->store->submit($id, $submitter, self::NOW));
+
+        return $id;
+    }
+
+    /** each line's item picked as the check step posts it */
+    private function pick(int $id, int $who): void
+    {
+        $items = ['SAMPLEGESIC 500MG TAB' => 1, 'SAMPLE BALM 10G' => 2, 'SAMPLE SYRUP 60ML' => 3];
+        $posted = [];
+        foreach ($this->store->lines($id) as $l) {
+            $posted[(int) $l['line_id']] = ['dr_qty_text' => (string) $l['dr_qty_text'], 'dr_text' => (string) $l['dr_text'], 'lot' => (string) $l['lot'], 'expiry' => (string) $l['expiry'],
+                'price' => (int) $l['price'], 'amount' => (int) $l['amount'], 'item_id' => (int) $l['item_id'] ?: $items[(string) $l['dr_text']], 'factor' => 1000, 'qty_here' => null, 'qty_other' => null];
+        }
+        $this->store->save_lines($id, $posted, [1 => ['page_total' => 91200, 'running_total' => 91200]], $who, self::NOW);
+    }
+
+    private function stock(int $item): int
+    {
+        return (int) $this->db->value('SELECT quantity FROM {item_quantities} WHERE item_id = :i AND location_id = 1', ['i' => $item]);
+    }
+
+    private function actions(): array
+    {
+        return array_column($this->db->select('SELECT action FROM {rpos_activity} ORDER BY activity_id'), 'action');
+    }
+
+    private function approve(int $id, int $who): array
+    {
+        return $this->store->approve($id, $who, '2026-03-18 16:00:00', static fn (int $r): string => 'http://shop/receivings/receipt/' . $r);
+    }
+
+    public function test_the_dr_is_read_into_the_draft_with_its_header_and_page_totals(): void
+    {
+        $id = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW);
+        $this->store->add_page($id, null, self::CLERK, self::NOW);
+        $this->store->read_page($id, 1, self::DR, self::CLERK, self::NOW);
+        $d = $this->store->draft($id);
+        $this->assertSame(['1068780', '1068780', '2026-03-18', 'PO 3 - SEPARATE', 'draft'], [$d['dr_no'], $d['ref_key'], $d['dr_date'], $d['instruction'], $d['status']]);
+        $page = $this->store->pages($id)[0];
+        $this->assertSame([91200, 91200], [(int) $page['page_total'], (int) $page['running_total']]);
+        $balm = $this->db->row("SELECT * FROM {rpos_receiving_draft_lines} WHERE dr_text = 'SAMPLE BALM 10G'");
+        $this->assertSame(['2 X 6', 2000, 'X6', 6000, 2000, 0, '2027-09-30', 'B0002', 'Fourth Floor', 3600, 'no_item'],
+            [$balm['dr_qty_text'], (int) $balm['dr_qty'], $balm['dr_unit'], (int) $balm['pack_factor'], (int) $balm['qty_here'], (int) $balm['qty_other'], $balm['expiry'], $balm['lot'], $balm['section'], (int) $balm['cost'], $balm['flag']]);
+        $w = $this->store->worked_out($d);
+        $this->assertSame(91200, $w['checks']['total']);
+        $this->assertSame(['rpos_drafts_problem_no_item', 'rpos_drafts_problem_no_item', 'rpos_drafts_problem_no_item'], array_column($w['checks']['problems'], 'key'));
+        // the suggestions offered for a line not matched yet (same brand, the same size)
+        $balm_line = array_values(array_filter($w['lines'], static fn (array $l): bool => $l['dr_text'] === 'SAMPLE BALM 10G'))[0];
+        $this->assertSame([2], array_column($this->store->suggestions($balm_line), 'item_id'));
+    }
+
+    public function test_no_stock_moves_until_someone_else_approves_then_the_engine_receives_it(): void
+    {
+        $id = $this->submitted();
+        $this->assertSame('submitted', $this->store->draft($id)['status']);
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'), 'a submitted draft is no receiving');
+        $this->assertSame([5000, 0, 0], [$this->stock(1), $this->stock(2), $this->stock(3)]);
+
+        $done = $this->approve($id, self::OWNER);
+        $this->assertArrayHasKey('receiving_id', $done);
+        $r = $this->db->row('SELECT * FROM {receivings} WHERE receiving_id = :id', ['id' => $done['receiving_id']]);
+        $this->assertSame([self::SUPPLIER, '1068780', self::CLERK, 'Due'], [(int) $r['supplier_id'], $r['reference'], (int) $r['employee_id'], $r['payment_type']]);
+        $this->assertSame('Upload DR 1068780 (draft ' . $id . '): received by Carlo Clerk, approved by Olivia Owner', $r['comment']);
+        // 100 tablets, 2 boxes of 6, 3 bottles, each at its DR cost per shop unit
+        $this->assertSame([105000, 12000, 3000], [$this->stock(1), $this->stock(2), $this->stock(3)]);
+        $lines = $this->db->select('SELECT item_id, quantity_purchased, receiving_quantity, item_cost_price, expiration FROM {receivings_items} WHERE receiving_id = :id ORDER BY item_id', ['id' => $done['receiving_id']]);
+        $this->assertSame([[1, 100000, 1000, 450, '2027-11-30'], [2, 2000, 6000, 3600, '2027-09-30'], [3, 3000, 1000, 1000, null]],
+            array_map(static fn (array $l): array => [(int) $l['item_id'], (int) $l['quantity_purchased'], (int) $l['receiving_quantity'], (int) $l['item_cost_price'], $l['expiration']], $lines));
+        $d = $this->store->draft($id);
+        $this->assertSame(['approved', self::OWNER, (int) $done['receiving_id'], 91200], [$d['status'], (int) $d['approved_by'], (int) $d['receiving_id'], (int) $d['total']]);
+        // the receiving module's own rows came with it (its inventory movements, its notice, its activity row)
+        $this->assertSame(3, (int) $this->db->value("SELECT COUNT(*) FROM {inventory} WHERE trans_comment = :c", ['c' => 'RECV ' . $done['receiving_id']]));
+        $actions = $this->actions();
+        foreach (['receiving.draft.created', 'receiving.draft.edited', 'receiving.draft.submitted', 'receiving.completed', 'receiving.draft.approved'] as $action) {
+            $this->assertContains($action, $actions, $action);
+        }
+        // approved twice: refused, nothing more moves
+        $this->assertSame(['refused' => 'rpos_drafts_refused_not_submitted'], $this->approve($id, self::ADMIN));
+        $this->assertSame(105000, $this->stock(1));
+    }
+
+    public function test_the_uploader_the_last_editor_and_the_submitter_never_approve(): void
+    {
+        // the clerk uploads and submits: the clerk is refused
+        $id = $this->submitted();
+        $this->assertSame(['refused' => 'rpos_drafts_refused_self'], $this->approve($id, self::CLERK));
+        // the owner changed it (took it back, picked the items again) and the clerk submitted it: the owner is refused too
+        $this->assertTrue($this->store->reopen($id, self::OWNER, self::NOW));
+        $this->pick($id, self::OWNER);
+        $this->assertNull($this->store->submit($id, self::CLERK, self::NOW));
+        $this->assertSame(['refused' => 'rpos_drafts_refused_self'], $this->approve($id, self::OWNER));
+        $this->assertSame('rpos_drafts_refused_self', $this->store->reject($id, self::OWNER, 'no', self::NOW));
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+        // the admin did none of it: approved
+        $this->assertArrayHasKey('receiving_id', $this->approve($id, self::ADMIN));
+        // the submitter of another DR (the owner) cannot approve it either
+        $other = $this->submitted(self::OWNER);
+        $this->assertSame(['refused' => 'rpos_drafts_refused_self'], $this->approve($other, self::OWNER));
+    }
+
+    public function test_a_rejected_draft_moves_nothing(): void
+    {
+        $id = $this->submitted();
+        $this->assertNull($this->store->reject($id, self::OWNER, 'Line 2 is 1 box on the photo', '2026-03-18 16:00:00'));
+        $d = $this->store->draft($id);
+        $this->assertSame(['rejected', 'Line 2 is 1 box on the photo', self::OWNER, 0], [$d['status'], $d['reason'], (int) $d['approved_by'], (int) $d['receiving_id']]);
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+        $this->assertSame([5000, 0, 0], [$this->stock(1), $this->stock(2), $this->stock(3)]);
+        $this->assertSame(['refused' => 'rpos_drafts_refused_not_submitted'], $this->approve($id, self::ADMIN), 'a rejected draft is never approved as it is');
+        $this->assertContains('receiving.draft.rejected', $this->actions());
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_supplier_item_aliases}'), 'nothing learned from a rejected DR');
+        // opened again, it is a draft to correct
+        $this->assertTrue($this->store->reopen($id, self::CLERK, self::NOW));
+        $this->assertSame('draft', $this->store->draft($id)['status']);
+    }
+
+    public function test_a_draft_that_does_not_add_up_cannot_be_submitted(): void
+    {
+        $text = self::DR;
+        $text[8] = '2 X 6 SAMPLE BALM 10G B0002 2027/09 216.00 423.00';
+        $id = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW);
+        $this->store->add_page($id, null, self::CLERK, self::NOW);
+        $this->store->read_page($id, 1, $text, self::CLERK, self::NOW);
+        $this->pick($id, self::CLERK);
+        $problems = $this->store->submit($id, self::CLERK, self::NOW);
+        $this->assertSame(['rpos_drafts_problem_arith', 'rpos_drafts_problem_page_sum'], array_column((array) $problems, 'key'));
+        $this->assertSame('draft', $this->store->draft($id)['status']);
+        // no supplier: not submitted either
+        $text[8] = self::DR[8];
+        $plain = $this->store->create(1, 0, self::CLERK, self::NOW);
+        $this->store->add_page($plain, null, self::CLERK, self::NOW);
+        $this->store->read_page($plain, 1, $text, self::CLERK, self::NOW);
+        $this->pick($plain, self::CLERK);
+        $this->assertContains('rpos_drafts_problem_supplier', array_column((array) $this->store->submit($plain, self::CLERK, self::NOW), 'key'));
+    }
+
+    public function test_the_suppliers_wording_is_learned_on_approval_and_used_on_the_next_dr(): void
+    {
+        $this->approve($this->submitted(), self::OWNER);
+        $aliases = $this->db->select('SELECT supplier_id, dr_key, item_id, pack_factor, uses FROM {rpos_supplier_item_aliases} ORDER BY item_id');
+        $this->assertSame([[self::SUPPLIER, 'SAMPLEGESIC 500MG TAB', 1, 1000, 1], [self::SUPPLIER, 'SAMPLE BALM 10G', 2, 1000, 1], [self::SUPPLIER, 'SAMPLE SYRUP 60ML', 3, 1000, 1]],
+            array_map(static fn (array $a): array => [(int) $a['supplier_id'], $a['dr_key'], (int) $a['item_id'], (int) $a['pack_factor'], (int) $a['uses']], $aliases));
+        // the next DR from the supplier: each line comes matched (the balm now as single pieces: the factor is per piece)
+        $next = self::DR;
+        $next[8] = '12 PCS SAMPLE BALM 10G B0003 2027/12 36.00 432.00';
+        $id = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW);
+        $this->store->add_page($id, null, self::CLERK, self::NOW);
+        $this->store->read_page($id, 1, $next, self::CLERK, self::NOW);
+        $lines = $this->store->lines($id);
+        $this->assertSame([1, 2, 3], array_map('intval', array_column($lines, 'item_id')));
+        $this->assertSame(['alias', 'alias', 'alias'], array_column($lines, 'matched'));
+        $this->assertSame(12000, (int) $lines[1]['qty_here'] * (int) $lines[1]['pack_factor'] / 1000);
+        $this->assertNull($this->store->submit($id, self::CLERK, self::NOW));
+        $this->approve($id, self::ADMIN);
+        $this->assertSame([2, 2, 2], array_map('intval', array_column($this->db->select('SELECT uses FROM {rpos_supplier_item_aliases} ORDER BY item_id'), 'uses')));
+        $this->assertSame(24000, $this->stock(2));
+        // another supplier's same wording is not this one's
+        $this->assertNull($this->store->alias(99, 'SAMPLE BALM 10G'));
+    }
+
+    public function test_a_historical_dr_never_moves_stock_and_is_never_approved(): void
+    {
+        $id = $this->store->create(1, self::SUPPLIER, self::OWNER, self::NOW);
+        $this->store->add_page($id, null, self::OWNER, self::NOW);
+        $this->store->read_page($id, 1, self::DR, self::OWNER, self::NOW);
+        // its items may stay unmatched
+        $this->assertNull($this->store->historical($id, self::OWNER, self::NOW));
+        $d = $this->store->draft($id);
+        $this->assertSame(['historical', 91200], [$d['status'], (int) $d['total']]);
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'));
+        $this->assertSame(['refused' => 'rpos_drafts_refused_not_submitted'], $this->approve($id, self::ADMIN));
+        $this->assertContains('receiving.draft.historical', $this->actions());
+    }
+
+    public function test_a_draft_still_waiting_a_day_after_its_dr_tells_the_owner_and_admin_once(): void
+    {
+        $id = $this->submitted();
+        $url = static fn (int $d): string => 'http://shop/receiving_drafts/show/' . $d;
+        $this->assertSame(0, $this->store->notify_overdue('2026-03-19 20:00:00', $url), 'not yet: the DR\'s day and 24 hours after it');
+        $this->assertSame(1, $this->store->notify_overdue('2026-03-20 08:00:00', $url));
+        $notice = $this->db->row('SELECT * FROM {notices} ORDER BY notice_id DESC LIMIT 1');
+        $this->assertSame('WARNING', $notice['category']);
+        $this->assertStringContainsString('DR 1068780 (SAMPLE DISTRIBUTION INC) still waits for approval', html_entity_decode((string) $notice['title']));
+        $this->assertStringContainsString('receiving_drafts/show/' . $id, (string) $notice['title']);
+        $this->assertSame([self::OWNER, self::ADMIN], array_map('intval', array_column($this->db->select('SELECT person_id FROM {notice_persons} WHERE notice_id = :n ORDER BY person_id', ['n' => (int) $notice['notice_id']]), 'person_id')));
+        $this->assertSame(0, $this->store->notify_overdue('2026-03-21 08:00:00', $url), 'once');
+        $this->assertSame('2026-03-20 08:00:00', $this->store->draft($id)['notified_at']);
+        // an approved one is never told about
+        $this->approve($this->submitted(), self::OWNER);
+        $this->assertSame(0, $this->store->notify_overdue('2026-04-30 08:00:00', $url));
+    }
+
+    public function test_the_alias_seed_is_additive(): void
+    {
+        $rows = [['dr_text' => 'SAMPLE BALM 10G', 'item_id' => 2, 'pack_factor' => 1000], ['dr_text' => 'SAMPLE SYRUP  60ML', 'item_id' => 3, 'pack_factor' => 1000], ['dr_text' => 'NO SUCH', 'item_id' => 99, 'pack_factor' => 1000]];
+        $this->assertSame(2, $this->store->seed_aliases(self::SUPPLIER, $rows, self::OWNER, self::NOW));
+        $this->assertSame(0, $this->store->seed_aliases(self::SUPPLIER, [['dr_text' => 'sample balm 10g', 'item_id' => 1, 'pack_factor' => 5000]], self::OWNER, self::NOW), 'a wording the shop has stays');
+        $this->assertSame(2, (int) $this->store->alias(self::SUPPLIER, 'sample balm 10g')['item_id']);
+        $this->assertSame(3, (int) $this->store->alias(self::SUPPLIER, 'SAMPLE SYRUP 60ML')['item_id']);
+        $this->assertContains('receiving.aliases.seeded', $this->actions());
+    }
+}
