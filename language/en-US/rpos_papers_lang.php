@@ -4,7 +4,7 @@
 // same order as tl-PH/rpos_papers_lang.php.
 $lang["rpos_papers_title"] = "Supplier papers";
 $lang["rpos_papers_one"] = "Supplier paper";
-$lang["rpos_papers_lead"] = "File what each supplier hands over: the DR or invoice of a delivery, and the monthly statement. Each is matched to the receivings by its number, else by its amount near its date, so a delivery that never reached the stock, and stock with no paper behind it, show here. Patterns to look at, never proof.";
+$lang["rpos_papers_lead"] = "File each supplier's monthly statement here (a delivery's DR goes on its receiving: Attach its DR). Each DR the statement lists, and each DR filed here before, is matched to the receivings by its number, else by its amount near its date, so a delivery that never reached the stock, and stock with no paper behind it, show here. Patterns to look at, never proof.";
 $lang["rpos_papers_add"] = "Add a paper";
 $lang["rpos_papers_save"] = "Save the paper";
 $lang["rpos_papers_months"] = "Months";
@@ -18,7 +18,7 @@ $lang["rpos_papers_stat_papers"] = "papers filed";
 $lang["rpos_papers_stat_missing"] = "with no receiving";
 $lang["rpos_papers_stat_no_paper"] = "receivings with no paper (%1)";
 $lang["rpos_papers_list"] = "The papers";
-$lang["rpos_papers_none_yet"] = "No papers filed in these months yet. Add the DRs and statements the suppliers handed over.";
+$lang["rpos_papers_none_yet"] = "No papers filed in these months yet. Add the monthly statements the suppliers handed over.";
 $lang["rpos_papers_none_shown"] = "No papers like that in these months.";
 $lang["rpos_papers_date"] = "Date on the paper";
 $lang["rpos_papers_kind"] = "Paper";
@@ -72,7 +72,7 @@ $lang["rpos_papers_remove_confirm"] = "Remove this paper? It stays in the shop's
 $lang["rpos_papers_saved"] = "The paper is filed.";
 $lang["rpos_papers_removed"] = "The paper is removed.";
 $lang["rpos_papers_error_again"] = "Please check the marked fields, and choose the file again.";
-$lang["rpos_papers_error_kind"] = "Choose DR / invoice or Statement.";
+$lang["rpos_papers_error_kind"] = "Choose Statement.";
 $lang["rpos_papers_error_date"] = "Type the date on the paper.";
 $lang["rpos_papers_error_period"] = "The end of the period is before its start.";
 $lang["rpos_papers_error_total"] = "Type the total as a number, like 12,500.00.";
@@ -83,3 +83,7 @@ $lang["rpos_papers_error_file"] = "Choose the paper's photo or PDF.";
 $lang["rpos_papers_error_type"] = "That file cannot be kept: a photo (JPG, PNG, WebP), a PDF, an Excel or a CSV only.";
 $lang["rpos_papers_error_big"] = "That file is over 10 MB.";
 $lang["rpos_papers_open"] = "Supplier papers";
+// #205: a DR goes on its receiving, not here
+$lang["rpos_papers_error_dr_moved"] = "A DR is no longer filed here: it goes on its receiving. Open the receiving's receipt and use Attach its DR.";
+$lang["rpos_papers_dr_moved"] = "A delivery's DR goes on its receiving now: open the receiving's receipt and use Attach its DR. The DRs filed here before stay here.";
+$lang["rpos_papers_dr_moved_link"] = "Open Detailed Receivings";

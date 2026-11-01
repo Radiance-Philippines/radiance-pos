@@ -7,7 +7,13 @@ use Radiance\Papers;
  */
 final class Paper_store
 {
+    /** the kinds a paper kept can be (a DR filed before #205 stays readable and matched) */
     public const KINDS = ['dr', 'statement'];
+    /**
+     * the kinds a NEW paper can be (#205; owner, 2026-11-01: the DR belongs to its receiving, not to the supplier): the
+     * supplier's monthly statement. A DR is attached to its receiving (receiving_drafts/attach).
+     */
+    public const NEW_KINDS = ['statement'];
 
     public function __construct(private Db $db)
     {
@@ -109,11 +115,34 @@ final class Paper_store
         }
         $match = Papers::match($items, array_values($receivings));
         $months = Papers::months($papers);
+        // a receiving carrying its own DR (#205, rpos_receiving_dr_links) has its paper behind it
+        $with_dr = $this->with_dr(array_keys($receivings));
         // a receiving with no paper counts only in a month the papers cover and inside the days asked for
         $unmatched = array_values(array_filter($match['unmatched'], static fn (int $id): bool => isset($months[substr($receivings[$id]['date'], 0, 7)])
-            && $receivings[$id]['date'] >= $from && $receivings[$id]['date'] <= $to));
+            && $receivings[$id]['date'] >= $from && $receivings[$id]['date'] <= $to && !isset($with_dr[$id])));
 
         return ['papers' => $papers, 'lines' => $lines, 'items' => $match['items'], 'receivings' => $receivings, 'unmatched' => $unmatched, 'months' => $months];
+    }
+
+    /**
+     * The receivings (of those given) that carry a DR of their own (#205, migrations/0035); none on a shop without the
+     * links yet
+     * @param list<int> $ids
+     * @return array<int, true>
+     */
+    private function with_dr(array $ids): array
+    {
+        if ($ids === [] || (int) $this->db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = :t", ['t' => trim(Db::table('rpos_receiving_dr_links'), '`')]) !== 1) {
+            return [];
+        }
+        $out = [];
+        foreach (array_chunk(array_map('intval', $ids), 500) as $chunk) {
+            foreach ($this->db->select('SELECT DISTINCT receiving_id FROM {rpos_receiving_dr_links} WHERE receiving_id IN (' . implode(',', $chunk) . ')') as $r) {
+                $out[(int) $r['receiving_id']] = true;
+            }
+        }
+
+        return $out;
     }
 
     /**

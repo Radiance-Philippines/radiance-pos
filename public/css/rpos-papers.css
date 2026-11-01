@@ -79,6 +79,9 @@
 @keyframes rpos-papers-spin { to { transform: rotate(360deg); } }
 #rpos .rpos-papers-error { margin: 2px 0 0; font-size: 12px; font-weight: 600; color: #b91c1c; }
 #rpos[data-mode=dark] .rpos-papers-error { color: #fca5a5; }
+/* #205: a DR goes on its receiving now; the note says where, its link a 44 px target on a phone */
+#rpos .rpos-papers-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 12px; padding: 8px 10px; font-size: 13px; line-height: 1.45; color: var(--r-muted); background: var(--r-wash); border: 1px solid var(--r-line); border-radius: 10px; }
+@media (max-width: 767px) { #rpos .rpos-papers-note .tw-btn { min-height: 44px; } }
 
 @media screen and (max-width: 767px) {
 	#rpos .rpos-papers-stats { grid-template-columns: minmax(0, 1fr); }

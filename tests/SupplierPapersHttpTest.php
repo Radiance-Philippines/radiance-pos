@@ -4,10 +4,12 @@ use Radiance\SupportPass;
 
 /*
  * The suppliers' papers (#140, modules/supplier_papers) through the web server: the owner or an admin only (a person
- * without Settings gets a 404); a DR filed with its photo and matched by its number, one matched by its amount to one
- * person's split receivings, one no receiving answers (the delivery never stocked in), a statement with a line that
- * does not read refused and then kept; the receivings no paper shows; the file served as it was checked; the
- * Investigation check saying the same; a paper removed (kept, marked). The shop's last month, so the dates are real.
+ * without Settings gets a 404); a new paper is a monthly statement only (#205: a DR goes on its receiving, the form says
+ * where and refuses a DR); the DRs filed before (written here as a shop has them) stay matched: one by its number, one
+ * by its amount to one person's split receivings, one no receiving answers (the delivery never stocked in); a
+ * statement with a line that does not read refused and then kept; the receivings no paper shows; the file served as it
+ * was checked; the Investigation check saying the same; a paper removed (kept, marked). The shop's last month, so the
+ * dates are real.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -115,22 +117,25 @@ final class SupplierPapersHttpTest extends TestCase
         $recv(5, '20', null, '', 18, 500);
     }
 
-    /** #159: a receiving's receipt offers to file its DR, the form filled from the receiving */
-    public function testAReceivingsReceiptOffersToFileItsDrFilledFromIt(): void
+    /**
+     * #205 (was #159's File its DR): a receiving's receipt offers to attach its DR to the receiving itself, never to
+     * file it in Supplier papers; an old page's link to the papers' form opens Attach its DR instead
+     */
+    public function testAReceivingsReceiptOffersToAttachItsDrNotToFileItInSupplierPapers(): void
     {
         [$owner] = self::sign_in('manager', 'manager-password');
         [$status, , $receipt] = self::request($owner, 'GET', 'receivings/receipt/1');
         $this->assertSame(200, $status);
-        $this->assertStringContainsString('supplier_papers/add?receiving=1', $receipt);
-        $this->assertStringContainsString('File its DR', $receipt);
-        [, , $form] = self::request($owner, 'GET', 'supplier_papers/add?receiving=1', [], true);
-        $this->assertMatchesRegularExpression('/name="reference"[^>]*value="10457"/', $form);
-        $this->assertMatchesRegularExpression('/<option value="20" selected/', $form);
-        $this->assertStringContainsString('value="' . self::$m . '-05"', $form, 'the day it came');
+        $this->assertStringContainsString('receiving_drafts/attach/1', $receipt);
+        $this->assertStringContainsString('Attach its DR', $receipt);
+        $this->assertStringNotContainsString('supplier_papers/add', $receipt);
+        [$status, $headers] = self::request($owner, 'GET', 'supplier_papers/add?receiving=1', [], true);
+        $this->assertSame(204, $status);
+        $this->assertStringEndsWith('receiving_drafts/attach/1', $headers['hx-redirect'] ?? '');
         // a person without Settings gets no such button
         [$kim] = self::sign_in('kim', 'kim-password');
         [, , $receipt] = self::request($kim, 'GET', 'receivings/receipt/1');
-        $this->assertStringNotContainsString('supplier_papers/add', $receipt);
+        $this->assertStringNotContainsString('receiving_drafts/attach', $receipt);
     }
 
     private static function request(string $jar, string $method, string $path, array $post = [], bool $htmx = false): array
@@ -225,6 +230,11 @@ final class SupplierPapersHttpTest extends TestCase
         [, , $form] = self::request($jar, 'GET', 'supplier_papers/add', [], true);
         $this->assertMatchesRegularExpression('#data-src="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=\d+" data-base="/rpos-ocr/v6-tiny/"#', $form);
         $this->assertStringContainsString('js/rpos-papers-ocr.js', $form);
+        // #205: a new paper is a monthly statement; the form says where a DR goes now
+        $this->assertStringContainsString('name="kind" value="statement" checked', $form);
+        $this->assertStringNotContainsString('value="dr"', $form);
+        $this->assertStringContainsString('id="rpos-papers-dr-moved"', $form);
+        $this->assertStringContainsString('Attach its DR', html_entity_decode($form, ENT_QUOTES));
         [$status, $headers, $json] = self::request($jar, 'POST', 'supplier_papers/read', ['csrf_token' => $csrf, 'lines' => ['SAMPLE PHARMA', 'DELIVERY RECEIPT DR No. 0055021', 'Date: ' . date('m/d/Y', strtotime("$m-04")), 'TOTAL 50.00']], true);
         $this->assertSame(200, $status);
         $this->assertStringStartsWith('application/json', $headers['content-type'] ?? '');
@@ -236,19 +246,28 @@ final class SupplierPapersHttpTest extends TestCase
         // a file that is not a paper's is refused, the form back with the words kept
         $txt = tempnam(sys_get_temp_dir(), 'rpos-txt-') . '.txt';
         file_put_contents($txt, 'hello');
-        [$status, , $form] = self::save($jar, $csrf, ['kind' => 'dr', 'supplier_id' => '20', 'reference' => 'DR# 010457', 'paper_date' => "$m-04", 'total' => '50.00'], new CURLFile($txt, 'text/plain', 'notes.txt'));
+        [$status, , $form] = self::save($jar, $csrf, ['kind' => 'statement', 'supplier_id' => '20', 'reference' => 'DR# 010457', 'paper_date' => "$m-04", 'total' => '50.00'], new CURLFile($txt, 'text/plain', 'notes.txt'));
         $this->assertSame(200, $status);
         $this->assertStringContainsString('a photo (JPG, PNG, WebP), a PDF, an Excel or a CSV only', html_entity_decode($form, ENT_QUOTES));
         $this->assertStringContainsString('value="DR# 010457"', $form);
+        // #205: a DR posted (an old form) is refused, saying where it goes; nothing kept
+        [$status, , $form] = self::save($jar, $csrf, ['kind' => 'dr', 'supplier_id' => '20', 'reference' => 'DR# 010457', 'paper_date' => "$m-04", 'total' => '50.00'], self::photo());
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('A DR is no longer filed here: it goes on its receiving.', html_entity_decode($form, ENT_QUOTES));
+        $this->assertSame(0, (int) self::$db->query('SELECT COUNT(*) FROM rpos_supplier_papers')->fetchColumn());
 
+        // the DRs filed before #205, as the shop keeps them (with the first one's photo): still read and matched
+        mkdir(self::$dir . '/supplier_papers/old', 0700, true);
+        $png = imagecreatetruecolor(40, 30);
+        imagefill($png, 0, 0, (int) imagecolorallocate($png, 240, 240, 230));
+        imagepng($png, self::$dir . '/supplier_papers/old/dr-1.png');
+        $old = self::$db->prepare("INSERT INTO rpos_supplier_papers (kind, supplier_id, reference, ref_key, paper_date, total, file, file_name, file_type, file_size, added_by, added_at) VALUES ('dr', ?, ?, ?, ?, ?, ?, ?, ?, ?, 2, ?)");
         // by its number: DR# 010457 is receiving 1's 10457
-        [$status, $headers] = self::save($jar, $csrf, ['kind' => 'dr', 'supplier_id' => '20', 'reference' => 'DR# 010457', 'paper_date' => "$m-04", 'total' => '50.00'], self::photo());
-        $this->assertSame(204, $status);
-        $this->assertStringEndsWith('supplier_papers/show/1', $headers['hx-redirect'] ?? '');
+        $old->execute([20, 'DR# 010457', '10457', "$m-04", 5000, 'old/dr-1.png', 'DR photo.png', 'image/png', (int) filesize(self::$dir . '/supplier_papers/old/dr-1.png'), "$m-04 12:00:00"]);
         // by its amount: 48.00, received in three parts by ivan
-        $this->assertSame(204, self::save($jar, $csrf, ['kind' => 'dr', 'supplier_id' => '0', 'reference' => '', 'paper_date' => "$m-10", 'total' => '48.00'], self::photo())[0]);
+        $old->execute([0, '', '', "$m-10", 4800, '', '', '', 0, "$m-10 12:00:00"]);
         // no receiving answers it
-        $this->assertSame(204, self::save($jar, $csrf, ['kind' => 'dr', 'supplier_id' => '20', 'reference' => 'DR-9999', 'paper_date' => "$m-25", 'total' => '70.00'], self::photo())[0]);
+        $old->execute([20, 'DR-9999', '9999', "$m-25", 7000, '', '', '', 0, "$m-25 12:00:00"]);
         // a statement: a line that does not read is refused, then its lines kept
         [$status, , $form] = self::save($jar, $csrf, ['kind' => 'statement', 'supplier_id' => '20', 'reference' => 'SOA-10', 'paper_date' => "$m-01", 'period_to' => date('Y-m-t', strtotime("$m-01")),
             'lines' => "DR-7781, $m-15, 30.00\nnot a line"], self::photo());
@@ -300,6 +319,6 @@ final class SupplierPapersHttpTest extends TestCase
         [, , $page] = self::request($jar, 'GET', 'supplier_papers?months=3');
         $this->assertStringNotContainsString('DR-9999', $page);
         $this->assertSame(404, self::request($jar, 'GET', 'supplier_papers/show/3')[0]);
-        $this->assertSame(['papers.added' => 4, 'papers.removed' => 1], array_map('intval', self::$db->query("SELECT action, COUNT(*) FROM rpos_activity WHERE action LIKE 'papers.%' GROUP BY action")->fetchAll(PDO::FETCH_KEY_PAIR)));
+        $this->assertSame(['papers.added' => 1, 'papers.removed' => 1], array_map('intval', self::$db->query("SELECT action, COUNT(*) FROM rpos_activity WHERE action LIKE 'papers.%' GROUP BY action")->fetchAll(PDO::FETCH_KEY_PAIR)), 'the statement and the removal');
     }
 }

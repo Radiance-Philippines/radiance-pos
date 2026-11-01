@@ -1,8 +1,9 @@
 <?php
 /*
- * Add a supplier's paper (#140, Supplier_papers::add / save), in the dialog: a DR / invoice or a monthly statement, its
- * photo or PDF, the supplier, number, date and total; a statement's period and its lines pasted one per line. Errors
- * come back in the form, with the file to choose again (a browser never keeps it). $in, $errors, $suppliers, $bad
+ * Add a supplier's paper (#140, Supplier_papers::add / save), in the dialog: the monthly statement (#205: a DR goes on
+ * its receiving now, Attach its DR; the note says where), its photo or PDF, the supplier, number, date and total; its
+ * period and its lines pasted one per line. Errors come back in the form, with the file to choose again (a browser
+ * never keeps it). $in, $errors, $suppliers, $bad
  */
 use Radiance\Lang;
 
@@ -19,10 +20,13 @@ $rpos_statement = $in['kind'] === 'statement';
 
     <fieldset class="rpos-papers-kind">
         <legend><?php echo rpos_t('rpos_papers_kind'); ?></legend>
-        <?php foreach (Paper_store::KINDS as $rpos_k) : ?>
+        <?php foreach (Paper_store::NEW_KINDS as $rpos_k) : ?>
         <label><input type="radio" name="kind" value="<?php echo $rpos_k; ?>"<?php echo $in['kind'] === $rpos_k ? ' checked' : ''; ?> data-rpos-papers-kind> <span><strong><?php echo rpos_t('rpos_papers_kind_' . $rpos_k); ?></strong> <small><?php echo rpos_t('rpos_papers_kind_' . $rpos_k . '_help'); ?></small></span></label>
         <?php endforeach; ?>
+        <?php echo $rpos_err('kind'); ?>
     </fieldset>
+    <p class="rpos-papers-note" id="rpos-papers-dr-moved"><span class="glyphicon glyphicon-paperclip" aria-hidden="true"></span> <?php echo rpos_t('rpos_papers_dr_moved'); ?>
+        <a href="<?php echo rpos_e(rpos_url('reports/detailed_receivings')); ?>" class="tw-btn tw-btn-default tw-btn-sm"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span> <?php echo rpos_t('rpos_papers_dr_moved_link'); ?></a></p>
 
     <label class="rpos-papers-field"><span><?php echo rpos_t('rpos_papers_file'); ?></span>
         <input type="file" name="paper_file" class="tw-input" accept=".jpg,.jpeg,.png,.webp,.pdf,.xlsx,.csv,image/*,application/pdf">
