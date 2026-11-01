@@ -130,7 +130,8 @@ class Login extends Trongate
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         $data['bir_compliant'] = self::bir_compliant();
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR
-        // beside the form while no one is signed in; nothing when it cannot be worked out
+        // under the form, its own card, the news kept (#208), while no one is signed in; nothing when it cannot be worked
+        // out
         try {
             $data['clock'] = \Radiance\TimeClock::this_pc(new Db(), $_COOKIE);
         } catch (\Throwable $e) {

@@ -219,14 +219,26 @@ final class TimeClockHttpTest extends TestCase
         [, , $home] = self::request($jar, 'GET', 'home');
         $this->assertStringContainsString('data-rpos-clock-open="rpos-clock-dialog"', $home);
         $this->assertStringContainsString('<dialog id="rpos-clock-dialog"', $home);
-        // signed out: the sign-in page shows the branch's QR card in the news' place; the QR answers this PC
+        // signed out: the sign-in page shows the branch's QR as its own card, and Radiance's news stays (#208, owner
+        // 2026-11-01: "sino nag sabe na tatanggalin yung news???"); the QR answers this PC
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
         self::request($jar, 'POST', 'login/logout', http_build_query(['csrf_token' => $m[1] ?? '']));
         [$status, , $login] = self::request($jar, 'GET', 'login');
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-signin-clock', $login);
         $this->assertStringContainsString('data-rpos-clock="', $login);
-        $this->assertStringNotContainsString('radiance-news-list', $login);
+        $this->assertStringContainsString('radiance-login-layout has-clock', $login);
+        $this->assertStringContainsString('radiance-news-list', $login);
+        // the stack (shown reversed on a phone or tablet: sign-in card, QR, news): the news, the QR's own aside, then the
+        // sign-in card; the QR is never inside the sign-in card
+        $news = strpos($login, '<aside class="radiance-news"');
+        $qr = strpos($login, '<aside class="rpos-clock-aside"');
+        $card = strpos($login, '<div class="container-login');
+        $this->assertNotFalse($news);
+        $this->assertNotFalse($qr);
+        $this->assertNotFalse($card);
+        $this->assertLessThan($qr, $news);
+        $this->assertLessThan($card, $qr);
         $this->assertStringNotContainsString('Radiance support', $login);
         [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
         $this->assertSame(200, $status);
@@ -238,6 +250,7 @@ final class TimeClockHttpTest extends TestCase
             file_put_contents($other, "127.0.0.1\tFALSE\t/\tFALSE\t0\t" . $cookie . "\t" . $value . "\n");
             [, , $login] = self::request($other, 'GET', 'login');
             $this->assertStringNotContainsString('data-rpos-signin-clock', $login, $value);
+            $this->assertStringNotContainsString('has-clock', $login, $value);
             $this->assertStringContainsString('radiance-news-list', $login);
             $this->assertSame(403, self::request($other, 'GET', 'clock/qr')[0], $value);
             @unlink($other);
