@@ -7,8 +7,9 @@ use Radiance\TimeClock;
 /**
  * The time clock on a branch's PC (#173; docs/android/DESIGN.md section 6): a full-screen page with the branch's QR,
  * new every 30 seconds, that each person scans with their own linked phone (Radiance POS for Android) to time in and
- * out. The QR shows only on the PC the owner set as that branch's time clock (a signed cookie, HttpOnly, 400 days; its
- * token kept hashed), so it can't be opened at home; that PC needs no one signed in.
+ * out. The QR shows on the PC the owner set as that branch's time clock (a cookie, HttpOnly, 400 days; its token kept
+ * hashed), and on a PC where the register was opened at a branch (#202: core/TimeClock::remember_pc, a signed cookie;
+ * its sign-in page and its top bar show the same QR); that PC needs no one signed in.
  *
  *   GET  clock          on the time-clock PC: the QR page; else, for the owner or an admin: which branch this PC
  *                       is for, and Use this PC; else: what this page is, and who sets it up
@@ -56,7 +57,8 @@ class Clock extends Trongate
             'view_file' => 'setup',
             'menu_module' => 'office',
             'branches' => $this->branches(),
-            'device' => $device,
+            // the PC the owner set (a register opened here doesn't make it one to stop: #202)
+            'device' => $device !== null && $device['device_id'] > 0 ? $device : null,
             'key_ok' => TimeClock::key() !== '',
         ]);
     }
@@ -123,15 +125,17 @@ class Clock extends Trongate
 
     public static function cookie_name(): string
     {
-        return 'rpos_clock_' . preg_replace('/[^a-z0-9]/', '', defined('RPOS_TENANT') ? (string) RPOS_TENANT : '');
+        return TimeClock::cookie_name();
     }
 
-    /** @return array{device_id: int, location_id: int, name: string}|null this PC, if it is a branch's time clock */
+    /**
+     * This PC, if it is a branch's time clock: the one the owner set (device_id > 0), else the branch the register was
+     * opened at here (#202, device_id 0)
+     * @return array{device_id: int, location_id: int, name: string, branch: string}|null
+     */
     private function device(): ?array
     {
-        $cookie = $_COOKIE[self::cookie_name()] ?? null;
-
-        return is_string($cookie) ? TimeClock::device($this->db, $cookie) : null;
+        return TimeClock::this_pc($this->db, $_COOKIE);
     }
 
     private function setup_person(): int

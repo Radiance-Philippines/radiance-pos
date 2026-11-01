@@ -2,7 +2,8 @@
 /*
  * The time clock on the branch's PC (#173, modules/clock): the branch, the time, the QR (new every 30 seconds, asked
  * from the server: clock/qr), how long it has left, and what to do. A page of its own, full screen, no one signed in;
- * dark or light as the PC is; soft and round. $device (core/TimeClock::device)
+ * dark or light as the PC is; soft and round. The QR's asking and drawing: public/js/rpos-clock.js (#202) and rpos-qr.js.
+ * $device (core/TimeClock::this_pc)
  */
 $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $device['location_id']]) ?? '');
 ?><!doctype html>
@@ -30,9 +31,10 @@ $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_loca
 </style>
 <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-clock.js'); ?>" defer></script>
 </head>
 <body>
-<main data-rpos-clock="<?php echo rpos_e(rpos_url('clock/qr')); ?>">
+<main data-rpos-clock="<?php echo rpos_e(rpos_url('clock/qr')); ?>" data-rpos-clock-reload>
     <h1><?php echo rpos_t('rpos_clock_kiosk_title'); ?></h1>
     <p class="branch"><?php echo rpos_e($rpos_branch); ?><?php echo $device['name'] !== '' ? ' · ' . rpos_e($device['name']) : ''; ?></p>
     <div class="time" data-rpos-clock-time>&nbsp;</div>
@@ -41,36 +43,5 @@ $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_loca
     <p class="how"><?php echo rpos_t('rpos_clock_kiosk_how'); ?></p>
     <p class="how off" data-rpos-clock-off hidden><?php echo rpos_t('rpos_clock_kiosk_off'); ?></p>
 </main>
-<script>
-/* the QR from the server, again before its window ends (the PC's own clock doesn't count); ES5 for old PCs */
-(function () {
-    'use strict';
-    var root = document.querySelector('[data-rpos-clock]');
-    var box = root.querySelector('[data-rpos-qr]');
-    var bar = root.querySelector('[data-rpos-clock-bar]');
-    var time = root.querySelector('[data-rpos-clock-time]');
-    var off = root.querySelector('[data-rpos-clock-off]');
-    var left = 0;
-    var ask = function () {
-        var x = new XMLHttpRequest();
-        x.open('GET', root.getAttribute('data-rpos-clock'), true);
-        x.onload = function () {
-            var r = null;
-            try { r = JSON.parse(x.responseText); } catch (e) {}
-            if (x.status !== 200 || !r || !r.ok) { off.hidden = false; if (x.status === 403) { location.reload(); } setTimeout(ask, 10000); return; }
-            off.hidden = true;
-            box.setAttribute('data-rpos-qr', r.qr);
-            time.textContent = r.time;
-            left = r.left;
-            bar.style.width = (100 * left / 30) + '%';
-            setTimeout(ask, Math.max(1, left) * 1000 + 300);
-        };
-        x.onerror = function () { off.hidden = false; setTimeout(ask, 10000); };
-        x.send();
-    };
-    setInterval(function () { if (left > 0) { left -= 1; bar.style.width = (100 * left / 30) + '%'; } }, 1000);
-    ask();
-}());
-</script>
 </body>
 </html>

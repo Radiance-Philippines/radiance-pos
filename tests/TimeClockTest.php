@@ -176,4 +176,18 @@ final class TimeClockTest extends TestCase
         $this->assertSame(['85 m', '999 m', '1.0 km', '2.2 km', '99.9 km', '486 km', '1,250 km'],
             array_map([\Radiance\TimeClock::class, 'far'], [85, 999, 1000, 2224, 99940, 485543, 1250000]));
     }
+
+    public function test_a_pc_keeps_its_branch_signed_for_its_own_shop_only(): void
+    {
+        // #202: the branch the register was opened at, in a cookie only this shop's key signs
+        $key = TimeClock::key('x');
+        $value = TimeClock::pc_value('pgt', 2, $key);
+        $this->assertMatchesRegularExpression('/^1\.2\.[A-Za-z0-9_-]{22}$/', $value);
+        $this->assertSame(2, TimeClock::pc_location($value, 'pgt', $key));
+        $this->assertNull(TimeClock::pc_location($value, 'lmt', $key), 'another shop');
+        $this->assertNull(TimeClock::pc_location($value, 'pgt', TimeClock::key('y')), 'another key');
+        $this->assertNull(TimeClock::pc_location(str_replace('1.2.', '1.3.', $value), 'pgt', $key), 'another branch');
+        $this->assertNull(TimeClock::pc_location($value, 'pgt', ''), 'no key: no time clock');
+        $this->assertNull(TimeClock::pc_location('garbage', 'pgt', $key));
+    }
 }
