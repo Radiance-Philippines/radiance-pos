@@ -7,7 +7,8 @@ use PHPUnit\Framework\TestCase;
  * the window (2 days before, 90 after), the branch, an add-back by hand that names the delivery's day (in English or
  * Filipino), one that names none, a line with no item, a draft not approved; who keyed what, its value at the DR's
  * price and how late; one person's lines. Then the split receivings told apart (one sitting, over the day, over days
- * in a row), and the Notice to Explain's sentences of the new checks in both languages.
+ * in a row), and the Notice to Explain's sentences of the new checks in both languages. #205: a receiving linked to
+ * its DR answers that DR first and no other.
  */
 require_once __DIR__ . '/../modules/investigation/lib/Investigation_checks.php';
 require_once __DIR__ . '/../modules/nte/lib/Nte_document.php';
@@ -170,6 +171,38 @@ final class InvestigationDrLinesTest extends TestCase
         $this->assertSame(['DR-9002/10'], array_keys(self::by_item($may5['rows'])));
         $this->assertSame(20, $may5['rows'][0]['days'], 'still late: the older DR took the receiving of the 5th');
         $this->assertSame(0, (new Investigation_checks($this->db, '2025-01-01 00:00:00', '2025-02-01 00:00:00'))->dr_lines()['lines']);
+    }
+
+    /**
+     * #205: a receiving linked to its DR (rpos_receiving_dr_links) answers that DR first, whatever the window, and never
+     * another DR's line; a DR attached to a receiving made by hand is read like a historical one
+     */
+    public function test_a_receiving_linked_to_its_dr_answers_that_dr_first_and_no_other(): void
+    {
+        foreach (['rpos_receiving_dr_links', 'rpos_receiving_draft_lines', 'rpos_receiving_drafts', 'receivings_items', 'receivings', 'inventory'] as $table) {
+            $this->pdo->exec('DELETE FROM shop_' . $table);
+        }
+        $this->dr(50, 'historical', 'DR-A', '2026-06-01', [[18, 2, 1, 1000]]);
+        $this->dr(51, 'attached', 'DR-B', '2026-06-03', [[18, 2, 1, 1000]]);
+        $this->receive(600, '2026-06-04 10:00:00', 3, 18, 2);
+        $classes = function (): array {
+            $r = $this->checks()->dr_lines();
+            $out = array_column($r['rows'], 'class', 'dr_no');
+            ksort($out);
+
+            return [$out, $r['counts']['on_time']];
+        };
+        // no link: the older DR takes the receiving (late), the newer one never came
+        $this->assertSame([['DR-A' => 'late', 'DR-B' => 'never'], 0], $classes());
+        // the receiving carries DR-B: it answers DR-B (on time), never DR-A
+        $this->row('rpos_receiving_dr_links', ['receiving_id' => 600, 'draft_id' => 51, 'how' => 'attached', 'linked_by' => 2, 'linked_at' => '2026-06-04 11:00:00']);
+        $this->assertSame([['DR-A' => 'never'], 1], $classes());
+        // one keyed months later, linked to DR-A: it answers DR-A, outside the window
+        $this->receive(601, '2026-10-15 09:00:00', 4, 18, 2);
+        $this->assertSame([['DR-A' => 'never'], 1], $classes(), 'not linked: too late to be its');
+        $this->row('rpos_receiving_dr_links', ['receiving_id' => 601, 'draft_id' => 50, 'how' => 'historical', 'linked_by' => 2, 'linked_at' => '2026-11-01 08:00:00']);
+        $rows = $this->checks()->dr_lines()['rows'];
+        $this->assertSame([['DR-A', 'late', 136, '601', 'Lea Reyes']], array_map(static fn (array $r): array => [$r['dr_no'], $r['class'], $r['days'], $r['receivings'], $r['who']], $rows));
     }
 
     public function test_split_runs_one_sitting_over_the_day_or_over_days(): void

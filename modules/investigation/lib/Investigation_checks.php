@@ -292,7 +292,9 @@ final class Investigation_checks
      * the receivings: their lines, the value at the DR's price, how many late, days after the DR. The DRs before the range
      * are read too (two windows back), for what they took; a line whose item is not matched yet is counted apart. One
      * person asked: the lines they keyed a receiving for. The lines to review (not on time), the largest not stocked in
-     * first, then the latest.
+     * first, then the latest. A receiving linked to a DR (#205, rpos_receiving_dr_links: made by approving it, attached
+     * to it afterwards, or a past DR loaded with its receivings) answers that DR first, whatever the window, and never
+     * another DR's line; a DR attached to a receiving made by hand is read like a historical one.
      * @return array{rows: list<array>, total: int, lines: int, counts: array<string, int>, missing: int, people: list<array>, by_person: array<int, int>}
      */
     public function dr_lines(): array
@@ -305,7 +307,7 @@ final class Investigation_checks
         $first = substr($this->from, 0, 10);
         $last = substr($this->to, 0, 10);
         $lead = date('Y-m-d', (int) strtotime($first . ' -' . 2 * (self::DR_BEFORE + self::DR_AFTER) . ' days'));
-        $drafts = "d.status IN ('approved', 'historical') AND d.dr_date <> '' AND d.dr_date >= :lead AND d.dr_date < :last" . ($this->location !== null ? ' AND d.location_id = :loc' : '');
+        $drafts = "d.status IN ('approved', 'historical', 'attached') AND d.dr_date <> '' AND d.dr_date >= :lead AND d.dr_date < :last" . ($this->location !== null ? ' AND d.location_id = :loc' : '');
         $params = ['lead' => $lead, 'last' => $last] + ($this->location !== null ? ['loc' => $this->location] : []);
         $lines = $this->db->select(
             'SELECT d.draft_id, d.dr_no, d.dr_date, d.location_id, l.line_id, l.item_id, l.dr_text, l.dr_qty, l.pack_factor, l.qty_here, l.price, l.amount,'
@@ -316,6 +318,15 @@ final class Investigation_checks
         );
         if ($lines === []) {
             return $none;
+        }
+        // the DRs' own receivings (#205): draft => its receivings; a receiving linked to any DR answers only those DRs
+        $linked = [];
+        $owned = [];
+        if ($this->has_table('rpos_receiving_dr_links')) {
+            foreach ($this->db->select("SELECT k.draft_id, k.receiving_id FROM {rpos_receiving_dr_links} k JOIN {rpos_receiving_drafts} d ON d.draft_id = k.draft_id WHERE $drafts", $params) as $k) {
+                $linked[(int) $k['draft_id']][(int) $k['receiving_id']] = true;
+                $owned[(int) $k['receiving_id']] = true;
+            }
         }
         // the receivings and the add-backs of the DRs' items, over every DR's window: one list each, in time order
         $items = "SELECT l.item_id FROM {rpos_receiving_draft_lines} l JOIN {rpos_receiving_drafts} d ON d.draft_id = l.draft_id WHERE $drafts AND l.item_id > 0 AND l.qty_here > 0";
@@ -328,7 +339,8 @@ final class Investigation_checks
             'SELECT rc.receiving_id, rc.receiving_time, rc.employee_id, ri.item_id, ri.item_location,'
             . ' CASE WHEN ri.receiving_quantity = 0 THEN ri.quantity_purchased ELSE ri.quantity_purchased * ri.receiving_quantity / 1000.0 END AS qty'
             . ' FROM {receivings_items} ri JOIN {receivings} rc ON rc.receiving_id = ri.receiving_id'
-            . " WHERE ri.item_id IN ($items) AND ri.quantity_purchased > 0 AND rc.receiving_time >= :lo AND rc.receiving_time <= :hi ORDER BY rc.receiving_time, rc.receiving_id, ri.line",
+            . " WHERE ri.item_id IN ($items) AND ri.quantity_purchased > 0 AND ((rc.receiving_time >= :lo AND rc.receiving_time <= :hi)"
+            . ($owned !== [] ? ' OR rc.receiving_id IN (' . implode(',', array_map('intval', array_keys($owned))) . ')' : '') . ') ORDER BY rc.receiving_time, rc.receiving_id, ri.line',
             $params + ['lo' => date('Y-m-d', (int) strtotime($min . ' -' . self::DR_BEFORE . ' days')) . ' 00:00:00', 'hi' => date('Y-m-d', (int) strtotime($max . ' +' . self::DR_AFTER . ' days')) . ' 00:00:00']
         ) as $r) {
             if ((float) $r['qty'] <= 0) {
@@ -381,8 +393,14 @@ final class Investigation_checks
             $word = preg_match('/[\p{L}]{4,}/u', (string) $l['supplier'], $w) === 1 ? mb_strtolower($w[0]) : '';
             $names = static fn (array $a): bool => $a['words'] || ($word !== '' && str_contains(mb_strtolower($a['comment']), $word));
             $cand = [];
+            $mine = $linked[(int) $l['draft_id']] ?? [];
             foreach ($at > 0 ? [$at] : array_keys($recv[$item] ?? []) as $loc) {
-                array_push($cand, ...($recv[$item][$loc] ?? []));
+                foreach ($recv[$item][$loc] ?? [] as $i) {
+                    // another DR's own receiving is never this line's
+                    if (!isset($owned[$pool[$i]['receiving_id']]) || isset($mine[$pool[$i]['receiving_id']])) {
+                        $cand[] = $i;
+                    }
+                }
             }
             foreach ($at > 0 ? [$at] : array_keys($adds[$item] ?? []) as $loc) {
                 foreach ($adds[$item][$loc] ?? [] as $i) {
@@ -391,18 +409,20 @@ final class Investigation_checks
                     }
                 }
             }
-            // in time order; at the same moment a receiving first (the pool's order)
-            usort($cand, static fn (int $x, int $y): int => $pool[$x]['t'] <=> $pool[$y]['t'] ?: $x <=> $y);
+            // this DR's own receivings first (#205), then in time order; at the same moment a receiving first (the pool's order)
+            $own = static fn (int $i): int => $pool[$i]['kind'] === 'recv' && isset($mine[$pool[$i]['receiving_id']]) ? 0 : 1;
+            usort($cand, static fn (int $x, int $y): int => $own($x) <=> $own($y) ?: $pool[$x]['t'] <=> $pool[$y]['t'] ?: $x <=> $y);
             $need = $due;
             $used = [];
             foreach ($cand as $i) {
                 if ($need <= 1e-6) {
                     break;
                 }
-                if ($pool[$i]['t'] > $hi) {
+                // its own receiving answers it whatever the window; any other only inside it
+                if ($own($i) === 1 && $pool[$i]['t'] > $hi) {
                     break;
                 }
-                if ($pool[$i]['t'] < $lo || $pool[$i]['left'] <= 1e-6) {
+                if (($own($i) === 1 && $pool[$i]['t'] < $lo) || $pool[$i]['left'] <= 1e-6) {
                     continue;
                 }
                 $take = min($pool[$i]['left'], $need);
