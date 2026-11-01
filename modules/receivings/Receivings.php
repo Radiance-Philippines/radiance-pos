@@ -29,7 +29,8 @@ use Radiance\Pos\SqliteStore;
  *                                          prices, the attribute links, the notices); the receipt opens by HX-Redirect
  *   POST receivings/requisition_complete   Finish in a requisition: the stock moves from source to destination
  *   GET  receivings/receipt/<id>           the receipt (just finished: print after sale; later: a reprint)
- *   GET  receivings/edit/<id>, POST receivings/save/<id>, POST receivings/delete   the Edit dialog (reports_receivings)
+ *   GET  receivings/edit/<id>, POST receivings/save/<id>, POST receivings/delete   the Edit dialog (receivings_edit,
+ *                                          #199: the owner and admins; its date locked after 24 hours)
  *   Orders to suppliers (modules/orders, #77): the "Order" mode makes one (the cart, its supplier and location,
  *   saved by POST receivings/save_order as an order: no stock, cost, SRP or notice changes);
  *   POST receivings/from_order/<id>        the order's still-to-come quantities into Receive mode: Finish receives as
@@ -376,8 +377,7 @@ class Receivings extends Trongate
     }
 
     // =========================================================================================================
-    // The Edit dialog (opened from Detailed Receivings and from the
-    // receipt): reports_receivings
+    // The Edit dialog (opened from Detailed Receivings): receivings_edit (#199)
     // =========================================================================================================
 
     public function edit(): void
@@ -522,7 +522,11 @@ class Receivings extends Trongate
         }
     }
 
-    /** The Edit dialog needs reports_receivings (Detailed Receivings opens it; never anyone with Receivings changing or deleting any receiving) */
+    /**
+     * The Edit dialog needs "Change or delete receivings" (receivings_edit, #199, migrations/0033: the owner and admins;
+     * until 2026-11-01 the receivings report's grant opened it, which the Inventory job holds). Never anyone with
+     * Receivings changing or deleting any receiving.
+     */
     private function open_editor(): void
     {
         $this->open(false);
@@ -531,7 +535,8 @@ class Receivings extends Trongate
         }
         if (!$this->can_edit_receivings()) {
             http_response_code(403);
-            $message = \Radiance\Refusal::no_permission(Lang::line('reports_detailed_receivings_report'), $this->db, $this->person_id);
+            Lang::load('rpos_people');
+            $message = \Radiance\Refusal::no_permission(Lang::line('rpos_people_perm_receivings_edit'), $this->db, $this->person_id);
             if ($this->htmx()) {
                 $this->toast('danger', $message);
                 header('HX-Reswap: none');
@@ -1096,9 +1101,10 @@ class Receivings extends Trongate
             && Grants::has($this->db, $this->person_id, 'items');
     }
 
+    /** "Change or delete receivings" (#199): the Edit dialog, its Submit and Delete */
     private function can_edit_receivings(): bool
     {
-        return Grants::has($this->db, $this->person_id, 'reports_receivings');
+        return Grants::has($this->db, $this->person_id, 'receivings_edit');
     }
 
     /** Receiving_lib::is_print_after_sale() */

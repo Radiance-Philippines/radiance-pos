@@ -3,7 +3,9 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * A saved receiving's Edit dialog through the real app (#199, the JVM investigation, 2026-11-01): on a new shop, a
- * receiving made three days ago and one made an hour ago. Past 24 hours the date is read-only for anyone but the owner
+ * receiving made three days ago and one made an hour ago. The dialog, its Submit and Delete need "Change or delete
+ * receivings" (receivings_edit, migrations/0033: given to the owner and admins); the Inventory job reads the report and
+ * no longer sees Edit or opens it. Past 24 hours the date is read-only for anyone but the owner
  * or an admin (the Settings grant), and a changed date posted anyway is refused with nothing saved; the other fields
  * still save. Within 24 hours, and for the owner or an admin at any time, the date changes; the activity log says the
  * dates before and after, and the stock keeps the time it came in.
@@ -83,8 +85,9 @@ final class ReceivingsEditHttpTest extends TestCase
     }
 
     /**
-     * clerk (3): receives at Lacson and may open the Edit dialog, without Settings; RECV 1 made three days ago, RECV 2
-     * an hour ago, each one line of item 1
+     * clerk (3): receives at Lacson and was given "Change or delete receivings" by hand, without Settings; ivy (4): the
+     * Inventory job at Lacson (the receivings report, no Edit); RECV 1 made three days ago, RECV 2 an hour ago, each one
+     * line of item 1
      */
     private static function seed(PDO $db): void
     {
@@ -95,6 +98,11 @@ final class ReceivingsEditHttpTest extends TestCase
         $row('employees', ['username' => 'clerk', 'password' => password_hash('clerk-password', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => 3, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
         foreach (self::clerk_grants() as $permission) {
             $row('grants', ['permission_id' => $permission, 'person_id' => 3, 'menu_group' => str_contains($permission, '_') ? '--' : 'home']);
+        }
+        $row('people', ['person_id' => 4, 'first_name' => 'Ivy', 'last_name' => 'Stock', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $row('employees', ['username' => 'inventory', 'password' => password_hash('ivy-password', PASSWORD_BCRYPT, ['cost' => 4]), 'person_id' => 4, 'deleted' => 0, 'hash_version' => 2, 'language' => '', 'language_code' => '']);
+        foreach (['home', 'office', 'items', 'items_stock', 'item_kits', 'receivings', 'receivings_stock', 'receivings_change_price', 'suppliers', 'notices', 'reports', 'reports_inventory', 'reports_items', 'reports_receivings', 'reports_suppliers'] as $permission) {
+            $row('grants', ['permission_id' => $permission, 'person_id' => 4, 'menu_group' => str_contains($permission, '_') ? '--' : 'home']);
         }
         $row('items', ['item_id' => 1, 'name' => 'Gauze', 'category' => 'MED', 'description' => '', 'cost_price' => 500, 'unit_price' => 900, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => 0, 'deleted' => 0]);
         $row('item_quantities', ['item_id' => 1, 'location_id' => 1, 'quantity' => 20000]);
@@ -112,7 +120,7 @@ final class ReceivingsEditHttpTest extends TestCase
     /** @return list<string> */
     private static function clerk_grants(): array
     {
-        return ['home', 'receivings', 'receivings_stock', 'reports', 'reports_receivings'];
+        return ['home', 'receivings', 'receivings_stock', 'receivings_edit', 'reports', 'reports_receivings'];
     }
 
     /** @return array{0: int, 1: string, 2: array<string, string>} */
@@ -177,6 +185,54 @@ final class ReceivingsEditHttpTest extends TestCase
     private static function stock_time(int $id): string
     {
         return (string) self::$db->query("SELECT trans_date FROM inventory WHERE trans_comment = 'RECV $id'")->fetchColumn();
+    }
+
+    public function test_the_owner_and_admins_are_given_it_and_the_inventory_job_never_edits_or_deletes(): void
+    {
+        date_default_timezone_set('Asia/Manila');
+        // migrations/0033 on the new shop: a Receivings permission, given to those holding Settings (super 1, the admin 2)
+        $this->assertSame([['receivings_edit', 'receivings', null]], self::$db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'receivings_edit'")->fetchAll(PDO::FETCH_NUM));
+        $this->assertSame([1, 2, 3], array_map('intval', self::$db->query("SELECT person_id FROM grants WHERE permission_id = 'receivings_edit' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)), 'the owner and admin, and the clerk given it by hand');
+        $this->assertSame([2], array_map('intval', self::$db->query("SELECT g.person_id FROM grants g WHERE g.permission_id = 'config' AND g.person_id > 1 ORDER BY g.person_id")->fetchAll(PDO::FETCH_COLUMN)));
+
+        [$jar, $csrf] = self::sign_in('inventory', 'ivy-password');
+        // the dialog, its Submit, its Delete and the list's Delete: refused, with what to ask for; nothing changes
+        [$status, $out, $headers] = self::request($jar, 'GET', 'receivings/edit/1');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('Change or delete receivings', json_decode($headers['hx-trigger'] ?? '{}', true)['rpos-toast']['message'] ?? '', $out);
+        $this->assertStringNotContainsString('receivings_edit_form', $out);
+        $before = self::receiving(1);
+        [$status] = self::request($jar, 'POST', 'receivings/save/1', ['csrf_token' => $csrf, 'rpos_action' => 'submit', 'date' => self::shown(self::$old), 'supplier_id' => '', 'employee_id' => '4', 'comment' => 'mine now', 'reference' => 'DR-1']);
+        $this->assertSame(403, $status);
+        [$status] = self::request($jar, 'POST', 'receivings/save/2', ['csrf_token' => $csrf, 'rpos_action' => 'delete']);
+        $this->assertSame(403, $status);
+        [$status] = self::request($jar, 'POST', 'receivings/delete', ['csrf_token' => $csrf, 'ids' => ['1', '2']]);
+        $this->assertSame(403, $status);
+        $this->assertSame($before, self::receiving(1));
+        $this->assertSame(2, (int) self::$db->query('SELECT COUNT(*) FROM receivings WHERE receiving_id IN (1, 2)')->fetchColumn(), 'nothing deleted');
+        $this->assertSame(0, (int) self::$db->query("SELECT COUNT(*) FROM inventory WHERE trans_comment LIKE 'Deleting receiving %'")->fetchColumn(), 'no stock went back out');
+        // and the Receivings screen itself still opens for receiving
+        [$status] = self::request($jar, 'GET', 'receivings');
+        $this->assertSame(200, $status);
+    }
+
+    public function test_the_receivings_report_shows_edit_only_with_the_grant(): void
+    {
+        if (!is_executable(dirname(__DIR__) . '/bin/rpos-report')) {
+            $this->markTestSkipped('no report engine at bin/rpos-report');
+        }
+        date_default_timezone_set('Asia/Manila');
+        // Detailed Receivings opens for the Inventory job, without the Edit link; the admin's has it
+        $report = 'reports/detailed_receivings/' . date('Y-m-d', strtotime('-10 days')) . '/' . date('Y-m-d', strtotime('+1 day')) . '/all/all/0';
+        [$jar] = self::sign_in('inventory', 'ivy-password');
+        [$status, $page] = self::request($jar, 'GET', $report);
+        $this->assertSame(200, $status, $page);
+        $this->assertStringContainsString('DR-1', $page, 'the report lists the receivings');
+        $this->assertStringNotContainsString('receivings/edit/', $page);
+        [$admin] = self::sign_in('manager', 'manager-password');
+        [$status, $page] = self::request($admin, 'GET', $report);
+        $this->assertSame(200, $status, $page);
+        $this->assertStringContainsString('receivings/edit/1', $page);
     }
 
     public function test_past_24_hours_only_the_owner_or_an_admin_changes_the_date(): void

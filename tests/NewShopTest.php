@@ -104,13 +104,16 @@ final class NewShopTest extends TestCase
             $counts[$t] = (int) $db->query("SELECT COUNT(*) FROM $t")->fetchColumn();
         }
         // no notices: the install carries a 2024 "Update Version 3.4.3" one (owner, 2026-10-25: "leave it out on new shops.", #63)
-        // the install's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012) and the Operations
-        // heatmap (#112, migrations/0019) for super and the admin
-        $this->assertSame(['modules' => 19, 'permissions' => 41, 'grants' => 82, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
+        // the install's 39 permissions and 78 grants, "See the whole shop's sales" (#96, migrations/0012), the Operations
+        // heatmap (#112, migrations/0019), Approve receivings (#195, migrations/0031) and Change or delete receivings
+        // (#199, migrations/0033) for super and the admin
+        $this->assertSame(['modules' => 19, 'permissions' => 43, 'grants' => 86, 'people' => 2, 'employees' => 2, 'tax_rates' => 1, 'sessions' => 0, 'notices' => 0, 'notice_persons' => 0], $counts);
         $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_sales_all' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
             'a new shop\'s admin sees the whole shop\'s sales');
         $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'reports_operations' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
             'and its Operations heatmap');
+        $this->assertSame([1, 2], array_map('intval', $db->query("SELECT person_id FROM grants WHERE permission_id = 'receivings_edit' ORDER BY person_id")->fetchAll(PDO::FETCH_COLUMN)),
+            'and a saved receiving\'s Edit and Delete');
         $this->assertSame('reports', $db->query("SELECT module_id FROM permissions WHERE permission_id = 'reports_sales_all'")->fetchColumn());
         $this->assertSame(0, (int) $db->query("SELECT COUNT(*) FROM sqlite_sequence WHERE name IN ('notices', 'notice_persons')")->fetchColumn(), 'the first notice is number 1');
         // the admin signs in with the password typed in the admin (Auth: hash_version 2 = password_verify)
