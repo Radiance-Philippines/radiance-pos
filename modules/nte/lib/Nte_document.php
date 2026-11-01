@@ -11,7 +11,8 @@
  * to the shop's property or people.
  *
  * The wording is the document's own, in Tagalog or English whatever the screen's language; facts() writes one sentence
- * per record from the Investigation checks (modules/investigation/lib/Investigation_checks.php).
+ * per record from the Investigation checks (modules/investigation/lib/Investigation_checks.php): rows() says which of a
+ * check's records are the person's (#198: the receivings no supplier's paper shows, for supplier_papers).
  */
 final class Nte_document
 {
@@ -19,7 +20,7 @@ final class Nte_document
     public const MIN_DAYS = 5;
     public const MAX_SUSPENSION_DAYS = 30;
     /** the checks a fact can come from, in the order the NTE lists them */
-    public const CHECKS = ['below_cost', 'late_receivings', 'voids', 'returns', 'split_receivings', 'stock_adjustments', 'cash_shifts', 'price_changes', 'temporary_items', 'suspended', 'scpwd_ids', 'off_hours', 'sensitive'];
+    public const CHECKS = ['below_cost', 'late_receivings', 'dr_lines', 'supplier_papers', 'unpapered_receivings', 'voids', 'returns', 'split_receivings', 'stock_adjustments', 'cash_shifts', 'price_changes', 'temporary_items', 'suspended', 'scpwd_ids', 'off_hours', 'sensitive'];
 
     public const TEXT = [
         'tl' => [
@@ -45,7 +46,21 @@ final class Nte_document
             'voids_no_record' => ' (walang tala kung sino ang nagkansela o kailan)',
             'returns' => 'Noong %1, sa benta %2, nag-return ka ng %3 na nagkakahalaga ng %4, ibinalik sa %5%6.',
             'returns_unsold' => ', gayong walang benta ng item na ito sa shop sa 30 araw bago nito',
-            'split_receivings' => 'Noong %1, gumawa ka ng %2 magkakahiwalay na receiving na tig-iisang item (%3: %4) mula sa iisang supplier, na may kabuuang cost na %5.',
+            'split_receivings' => 'Noong %1, gumawa ka ng %2 magkakahiwalay na receiving na tig-iisang item (%3: %4) mula sa iisang supplier, na may kabuuang cost na %5%6.',
+            'split_one' => ', sa isang upuan (mula una hanggang huli: %1 min)',
+            'split_hours' => ', kalat sa %1 oras ng araw na iyon',
+            'split_days' => '; ganito ka nag-receive mula sa supplier na iyon nang %1 magkakasunod na araw',
+            'dr_lines' => 'Nakalista sa DR %1 ng %2, na may petsang %3, ang %4 (%5) para sa branch; %6 nito ang na-stock-in mo sa %7, %8%9.',
+            'dr_days' => '%1 araw matapos ang petsa ng DR', 'dr_one_day' => '1 araw matapos ang petsa ng DR', 'dr_same_day' => 'pagsapit ng petsa ng DR',
+            'dr_no_number' => '(walang numero)', 'dr_supplier' => 'supplier',
+            'dr_rest_added' => ', at ang natitira (%1) ay idinagdag ng may-ari nang mano-mano kalaunan, na binabanggit ang delivery na iyon',
+            'dr_missing' => '; ang %1 nito (%2 sa presyo ng DR) ay hindi kailanman na-stock-in',
+            'supplier_papers' => 'Noong %1, nag-save ka ng %2 na nagkakahalaga ng %3 sa cost, %4%5; walang papel ng supplier na na-file ng may-ari (DR o statement) ang nagpapakita ng delivery na ito.',
+            'papers_from' => 'mula sa %1', 'papers_no_supplier' => 'nang walang nakapangalang supplier',
+            'papers_reference' => ', DR / invoice no. %1', 'papers_no_reference' => ', nang walang numero ng DR / invoice',
+            'unpapered_receivings' => 'Noong %1, sa %2 mong receiving, %3.',
+            'unpapered_supplier' => '%1 ang walang nakapangalang supplier', 'unpapered_reference' => '%1 ang walang numero ng DR / invoice', 'unpapered_and' => ' at ',
+            'months' => ['Enero', 'Pebrero', 'Marso', 'Abril', 'Mayo', 'Hunyo', 'Hulyo', 'Agosto', 'Setyembre', 'Oktubre', 'Nobyembre', 'Disyembre'],
             'stock_adjustments' => 'Noong %1, binawasan mo nang mano-mano ang stock ng %2 nang %3, na nagkakahalaga ng %4 sa cost%5.',
             'stock_reason' => ', na may dahilang "%1"',
             'stock_no_reason' => ', nang walang isinulat na dahilan',
@@ -80,7 +95,21 @@ final class Nte_document
             'voids_no_record' => ' (no record of who cancelled it or when)',
             'returns' => 'On %1, in sale %2, you returned %3 in the amount of %4, paid back in %5%6.',
             'returns_unsold' => ', although the shop had not sold this item in the 30 days before',
-            'split_receivings' => 'On %1, you made %2 separate receivings of one item each (%3: %4) from one supplier, with a total cost of %5.',
+            'split_receivings' => 'On %1, you made %2 separate receivings of one item each (%3: %4) from one supplier, with a total cost of %5%6.',
+            'split_one' => ', in one sitting (from the first to the last: %1 min)',
+            'split_hours' => ', spread over %1 hours of that day',
+            'split_days' => '; you received from that supplier this way on %1 days in a row',
+            'dr_lines' => 'DR %1 of %2, dated %3, lists %4 (%5) for the branch; you stocked in %6 of it in %7, %8%9.',
+            'dr_days' => '%1 days after the DR date', 'dr_one_day' => '1 day after the DR date', 'dr_same_day' => 'by the DR date',
+            'dr_no_number' => '(no number)', 'dr_supplier' => 'the supplier',
+            'dr_rest_added' => ', and the owner later added the rest (%1) back by hand, naming that delivery',
+            'dr_missing' => '; %1 of it (%2 at the DR price) was never stocked in',
+            'supplier_papers' => 'On %1, you saved %2, worth %3 at cost, %4%5; no supplier paper the owner filed (DR or statement) shows this delivery.',
+            'papers_from' => 'from %1', 'papers_no_supplier' => 'with no supplier named',
+            'papers_reference' => ', DR / invoice no. %1', 'papers_no_reference' => ', with no DR / invoice number',
+            'unpapered_receivings' => 'In %1, of your %2 receivings, %3.',
+            'unpapered_supplier' => '%1 named no supplier', 'unpapered_reference' => '%1 had no DR / invoice number', 'unpapered_and' => ' and ',
+            'months' => ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
             'stock_adjustments' => 'On %1, you took %3 of %2 off the stock by hand, worth %4 at cost%5.',
             'stock_reason' => ', with the reason "%1"',
             'stock_no_reason' => ', without writing a reason',
@@ -123,6 +152,9 @@ final class Nte_document
             'temporary_items' => $row['sale_id'] . '-' . md5((string) $row['item']),
             'split_receivings' => (string) $row['day'],
             'stock_adjustments', 'late_receivings' => (string) $row['trans_id'],
+            'dr_lines' => (string) $row['line_id'],
+            'supplier_papers' => (string) $row['receiving_id'],
+            'unpapered_receivings' => (string) $row['m'],
             'cash_shifts' => (string) $row['cashup_id'],
             'price_changes' => $row['item_id'] . '-' . strtotime((string) $row['lowered_at']),
             'scpwd_ids' => (string) $row['id'],
@@ -152,7 +184,19 @@ final class Nte_document
             'voids' => $t('voids', $when((string) $row['at']), $sale($row['sale_id']), $money((int) $row['amount']),
                 (!empty($row['late']) ? $t('voids_late', (string) $row['minutes']) : '') . (!empty($row['self']) ? $t('voids_self') : '') . (($row['rerung'] ?? null) !== null ? $t('voids_rerung', $sale($row['rerung'])) : '') . (!empty($row['no_record']) ? $t('voids_no_record') : '')),
             'returns' => $t('returns', $when((string) $row['sale_time']), $sale($row['sale_id']), (string) $row['items'], $money((int) $row['amount']), (string) $row['payments'], !empty($row['unsold']) ? $t('returns_unsold') : ''),
-            'split_receivings' => $t('split_receivings', $day((string) $row['day']), (string) $row['receivings'], implode(', ', array_map(static fn (string $id): string => 'RECV ' . (int) $id, explode(',', (string) $row['ids']))), (string) $row['items'], $money((int) $row['cost'])),
+            'split_receivings' => $t('split_receivings', $day((string) $row['day']), (string) $row['receivings'], implode(', ', array_map(static fn (string $id): string => 'RECV ' . (int) $id, explode(',', (string) $row['ids']))), (string) $row['items'], $money((int) $row['cost']),
+                match ((string) ($row['sitting'] ?? '')) {
+                    'one' => $t('split_one', (string) (int) $row['span_minutes']),
+                    'hours' => $t('split_hours', (string) max(1, (int) round((int) $row['span_minutes'] / 60))),
+                    'days' => $t('split_days', (string) (int) $row['run_days']),
+                    default => '',
+                }),
+            'dr_lines' => self::dr_line($lang, $row, $day, $money, $qty),
+            'supplier_papers' => $t('supplier_papers', $when((string) $row['receiving_time']), 'RECV ' . (int) $row['receiving_id'], $money((int) $row['total']),
+                (string) $row['supplier'] !== '' ? $t('papers_from', (string) $row['supplier']) : $t('papers_no_supplier'),
+                (string) $row['reference'] !== '' ? $t('papers_reference', (string) $row['reference']) : $t('papers_no_reference')),
+            'unpapered_receivings' => $t('unpapered_receivings', self::month_words($lang, (string) $row['m']), (string) (int) $row['n'], implode($t('unpapered_and'), array_filter([
+                (int) $row['no_supplier'] > 0 ? $t('unpapered_supplier', (string) (int) $row['no_supplier']) : '', (int) $row['no_reference'] > 0 ? $t('unpapered_reference', (string) (int) $row['no_reference']) : '']))),
             'stock_adjustments' => $t('stock_adjustments', $when((string) $row['trans_date']), (string) $row['item'], $qty((int) $row['qty']), $money((int) $row['value']),
                 trim((string) $row['trans_comment']) !== '' ? $t('stock_reason', trim((string) $row['trans_comment'])) : $t('stock_no_reason')),
             'cash_shifts' => $t('cash_shifts', $when((string) $row['close_date']), $money((int) $row['counted']), $money((int) $row['expected']), $t((int) $row['diff'] < 0 ? 'short' : 'over'), $money(abs((int) $row['diff']))),
@@ -164,6 +208,40 @@ final class Nte_document
             'sensitive' => $t('sensitive', $when((string) $row['at']), $action((string) $row['action']), (string) $row['summary']),
             default => '',
         };
+    }
+
+    /**
+     * A check's records that can be facts of one person's notice: its rows; the suppliers' papers (#198): the person's
+     * receivings that no paper shows (its rows are the papers with no receiving, the owner's, no one's act)
+     * @return list<array>
+     */
+    public static function rows(string $check, array $result): array
+    {
+        return $check === 'supplier_papers' ? ($result['receivings'] ?? []) : ($result['rows'] ?? []);
+    }
+
+    /** a DR line (#198): what the DR lists, what this person stocked in of it and when, and what became of the rest */
+    private static function dr_line(string $lang, array $row, callable $day, callable $money, callable $qty): string
+    {
+        $mine = $row['mine'] ?? (is_array($row['by'] ?? null) && $row['by'] !== [] ? reset($row['by']) : ['qty' => 0, 'ids' => [], 'days' => 0]);
+        $rest = match ((string) $row['class']) {
+            'late_added_back' => self::text($lang, 'dr_rest_added', $qty((int) $row['added_back'])),
+            'partial' => self::text($lang, 'dr_missing', $qty((int) $row['missing']), $money((int) $row['value_missing'])),
+            default => '',
+        };
+
+        return self::text($lang, 'dr_lines', trim((string) $row['dr_no']) !== '' ? trim((string) $row['dr_no']) : self::text($lang, 'dr_no_number'),
+            trim((string) $row['supplier']) !== '' ? trim((string) $row['supplier']) : self::text($lang, 'dr_supplier'), $day((string) $row['dr_date']), (string) $row['item'],
+            $qty((int) $row['due']), $qty((int) $mine['qty']), implode(', ', array_map(static fn (mixed $id): string => 'RECV ' . (int) $id, (array) $mine['ids'])),
+            self::text($lang, (int) $mine['days'] > 1 ? 'dr_days' : ((int) $mine['days'] === 1 ? 'dr_one_day' : 'dr_same_day'), (string) (int) $mine['days']), $rest);
+    }
+
+    /** "Oktubre 2026" / "October 2026": a 'Y-m' month in the document's language */
+    public static function month_words(string $lang, string $month): string
+    {
+        $n = (int) substr($month, 5, 2);
+
+        return $n >= 1 && $n <= 12 ? self::TEXT[$lang]['months'][$n - 1] . ' ' . substr($month, 0, 4) : $month;
     }
 
     // ================================================================================================ the Word file

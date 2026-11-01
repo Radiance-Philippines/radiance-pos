@@ -255,7 +255,7 @@ class Nte extends Trongate
         $checks = new Investigation_checks($this->db, $from_day . ' 00:00:00', date('Y-m-d', strtotime($to_day . ' +1 day')) . ' 00:00:00', null, $person_id);
         $out = [];
         foreach (Nte_document::CHECKS as $check) {
-            $rows = $checks->$check()['rows'] ?? [];
+            $rows = Nte_document::rows($check, $checks->$check());
             if ($rows !== []) {
                 $out[$check] = $rows;
             }

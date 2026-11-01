@@ -21,6 +21,8 @@ final class Investigation_checks
     public const MIN_EVENTS = 3;
     /** receivings of one line each by one person from one supplier on one day */
     public const SPLIT_MIN = 3;
+    /** ...all within this many minutes of the first: one sitting (#198) */
+    public const SITTING_MINUTES = 120;
     /** the SC/PWD 20% as stored (percent x 100) */
     public const SC_RATE = 2000;
     /** a cost this many times the price: a pack or unit mistake in the cost, listed apart */
@@ -35,7 +37,7 @@ final class Investigation_checks
     public const OFF_HOURS_SHARE = 0.01;
     /** SC/PWD ID numbers: more than this many sales in one week, or more than one name, or two branches in a day */
     public const ID_WEEK_MAX = 5;
-    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'supplier_papers', 'selling_gaps', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+    public const CHECKS = ['below_cost', 'split_receivings', 'late_receivings', 'unpapered_receivings', 'supplier_papers', 'dr_lines', 'selling_gaps', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
     /** activity rows worth a look: deletions, people and their permissions, settings, money corrections */
     public const SENSITIVE = ['item.deleted', 'item.bulk', 'item.import', 'employee.saved', 'employee.deleted', 'settings.saved', 'settings.locations', 'settings.location_archived',
         'receiving.deleted', 'receiving.changed', 'cashup.changed', 'cashup.deleted', 'sale.edited', 'customer.discount', 'machine.removed', 'machine.device_set', 'machine.device_cleared'];
@@ -138,16 +140,20 @@ final class Investigation_checks
      * Split receivings (the owner's own example): one person, one supplier, one day, SPLIT_MIN or more receivings of
      * one line each, where one receiving of many lines was the way. It can stay under a limit, cover a shrink with
      * receipts, or rewrite costs and prices one item at a time; or be a delivery that came in pieces.
+     * Each run is told apart (#198): "one sitting" (all within SITTING_MINUTES), "spread over the day", or "spread over N
+     * days" (the same person kept receiving one item at a time from that supplier on the days around it, N days in a
+     * row): a keying habit, against goods that came in pieces.
      * @return array{rows: list<array>, total: int, by_person: array<int, int>}
      */
     public function split_receivings(): array
     {
         $loc = $this->location !== null ? ' AND ri.item_location = :loc' : '';
-        $rows = $this->db->select(
-            'WITH r AS (SELECT rc.receiving_id, rc.employee_id, rc.supplier_id, date(rc.receiving_time) AS day, MIN(rc.receiving_time) AS at,'
+        $cte = 'WITH r AS (SELECT rc.receiving_id, rc.employee_id, rc.supplier_id, date(rc.receiving_time) AS day, MIN(rc.receiving_time) AS at,'
             . ' COUNT(*) AS lines, MIN(ri.item_id) AS item_id, SUM(ri.quantity_purchased) AS qty, SUM(ri.quantity_purchased * ri.item_cost_price / 1000.0) AS cost'
             . ' FROM {receivings} rc JOIN {receivings_items} ri ON ri.receiving_id = rc.receiving_id'
-            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc" . $this->by('rc.employee_id') . ' GROUP BY rc.receiving_id)'
+            . " WHERE rc.receiving_time >= :from AND rc.receiving_time < :to$loc" . $this->by('rc.employee_id') . ' GROUP BY rc.receiving_id)';
+        $rows = $this->db->select(
+            $cte
             . ' SELECT r.day, r.employee_id, r.supplier_id, COUNT(*) AS receivings, MIN(r.at) AS first_at, MAX(r.at) AS last_at, SUM(r.qty) AS qty, SUM(r.cost) AS cost,'
             . " GROUP_CONCAT(COALESCE(NULLIF(i.name, ''), '#' || r.item_id), ' · ') AS items, GROUP_CONCAT(r.receiving_id) AS ids,"
             . " (SELECT COALESCE(NULLIF(sp.company_name, ''), '') FROM {suppliers} sp WHERE sp.person_id = r.supplier_id) AS supplier"
@@ -156,14 +162,34 @@ final class Investigation_checks
             . ' ORDER BY receivings DESC, r.day DESC LIMIT ' . self::LIMIT,
             $this->range()
         );
+        // the days each person received one item at a time from each supplier: a run's neighbours
+        $days = [];
+        if ($rows !== []) {
+            foreach ($this->db->select($cte . ' SELECT DISTINCT r.employee_id, COALESCE(r.supplier_id, 0) AS supplier_id, r.day FROM r WHERE r.lines = 1', $this->range()) as $d) {
+                $days[(int) $d['employee_id'] . '|' . (int) $d['supplier_id']][(string) $d['day']] = true;
+            }
+        }
         $by_person = [];
+        $sittings = ['one' => 0, 'hours' => 0, 'days' => 0];
         foreach ($rows as &$row) {
             $row['who'] = $this->name((int) $row['employee_id']);
             $row['cost'] = (int) round((float) $row['cost']);
             $by_person[(int) $row['employee_id']] = ($by_person[(int) $row['employee_id']] ?? 0) + 1;
+            $run = $days[(int) $row['employee_id'] . '|' . (int) ($row['supplier_id'] ?? 0)] ?? [];
+            $n = 1;
+            foreach (['-1', '+1'] as $step) {
+                for ($d = date('Y-m-d', (int) strtotime($row['day'] . ' ' . $step . ' day')); isset($run[$d]); $d = date('Y-m-d', (int) strtotime($d . ' ' . $step . ' day'))) {
+                    $n++;
+                }
+            }
+            $row['span_minutes'] = (int) round((strtotime((string) $row['last_at']) - strtotime((string) $row['first_at'])) / 60);
+            $row['run_days'] = $n;
+            $row['sitting'] = $n > 1 ? 'days' : ($row['span_minutes'] <= self::SITTING_MINUTES ? 'one' : 'hours');
+            $sittings[$row['sitting']]++;
         }
+        unset($row);
 
-        return ['rows' => $rows, 'total' => count($rows), 'by_person' => $by_person];
+        return ['rows' => $rows, 'total' => count($rows), 'by_person' => $by_person, 'sittings' => $sittings];
     }
 
     /**
@@ -233,6 +259,271 @@ final class Investigation_checks
         return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'people' => $out, 'by_person' => $by_person, 'rate_by_person' => $rate];
     }
 
+    /** DR lines (#198): a line is matched to receivings from DR_BEFORE days before its DR's date to DR_AFTER after */
+    public const DR_BEFORE = 2;
+    public const DR_AFTER = 90;
+    /** received within this many days of the DR's date: on time */
+    public const DR_ON_TIME = 2;
+    /** a line never received: the owner's add-backs of its item (no date named) looked for this long after its DR */
+    public const DR_LATER = 150;
+    /** what is left of a line under this (thousandths: 0.05 of a piece) is a split box's rounding, not a piece missing */
+    public const DR_ROUNDING = 50;
+    /** received in full: within this (thousandths: 0.01 of a piece) */
+    public const DR_FULL = 10;
+    /** a line's classes, in the order the card counts them */
+    public const DR_CLASSES = ['on_time', 'late', 'late_added_back', 'added_back', 'partial', 'never'];
+    /** a hand stock move that adds back a delivery not stocked in ("Not yet stockin from ... delivered on March 18") */
+    private const ADDBACK_WORDS = '/not\s*yet|not\s*stock|deliver|stock\s*-?\s*in|hindi\s+pa|dumating/i';
+    /** a day named in it: a month (English, short or long, or Filipino) and its day; the year is the DR's */
+    private const CITED_DAY = '/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?'
+        . '|enero|pebrero|marso|abril|mayo|hunyo|hulyo|agosto|setyembre|oktubre|nobyembre|disyembre)\.?\s*(\d{1,2})(?!\d)/i';
+    private const MONTH_OF = ['jan' => 1, 'ene' => 1, 'feb' => 2, 'peb' => 2, 'mar' => 3, 'apr' => 4, 'abr' => 4, 'may' => 5, 'jun' => 6, 'hun' => 6, 'jul' => 7, 'hul' => 7,
+        'aug' => 8, 'ago' => 8, 'sep' => 9, 'set' => 9, 'oct' => 10, 'okt' => 10, 'nov' => 11, 'nob' => 11, 'dec' => 12, 'dis' => 12];
+
+    /**
+     * DR lines not stocked in, or stocked in late (#198; the JVM investigation, 2026-11-01): each line of a supplier's DR
+     * (a draft approved, or a past DR loaded as historical: rpos_receiving_drafts, its quantity for the DR's branch) is
+     * matched with the shop's receivings of its item at that branch from DR_BEFORE days before the DR's date to DR_AFTER
+     * after, oldest first and cumulative: the DRs in date order, a receiving answering one line once. An add-back by hand
+     * whose comment names the delivery's day (within a day of the DR's date: "Not yet stockin from Norte delivered on
+     * March 18") counts as received too. Each line comes out on time (its last receiving within DR_ON_TIME days), late
+     * (N days), late with the rest added back, never received but added back, partly received, or never received
+     * (marked when the owner added the item later without naming the DR). Valued at the DR's price; each person who keyed
+     * the receivings: their lines, the value at the DR's price, how many late, days after the DR. The DRs before the range
+     * are read too (two windows back), for what they took; a line whose item is not matched yet is counted apart. One
+     * person asked: the lines they keyed a receiving for. The lines to review (not on time), the largest not stocked in
+     * first, then the latest.
+     * @return array{rows: list<array>, total: int, lines: int, counts: array<string, int>, missing: int, people: list<array>, by_person: array<int, int>}
+     */
+    public function dr_lines(): array
+    {
+        $counts = array_fill_keys(self::DR_CLASSES, 0) + ['unmatched' => 0];
+        $none = ['rows' => [], 'total' => 0, 'lines' => 0, 'counts' => $counts, 'missing' => 0, 'people' => [], 'by_person' => []];
+        if (!$this->has_table('rpos_receiving_drafts') || !$this->has_table('rpos_receiving_draft_lines')) {
+            return $none;
+        }
+        $first = substr($this->from, 0, 10);
+        $last = substr($this->to, 0, 10);
+        $lead = date('Y-m-d', (int) strtotime($first . ' -' . 2 * (self::DR_BEFORE + self::DR_AFTER) . ' days'));
+        $drafts = "d.status IN ('approved', 'historical') AND d.dr_date <> '' AND d.dr_date >= :lead AND d.dr_date < :last" . ($this->location !== null ? ' AND d.location_id = :loc' : '');
+        $params = ['lead' => $lead, 'last' => $last] + ($this->location !== null ? ['loc' => $this->location] : []);
+        $lines = $this->db->select(
+            'SELECT d.draft_id, d.dr_no, d.dr_date, d.location_id, l.line_id, l.item_id, l.dr_text, l.dr_qty, l.pack_factor, l.qty_here, l.price, l.amount,'
+            . " COALESCE(NULLIF(i.name, ''), l.dr_text) AS item, COALESCE((SELECT NULLIF(TRIM(sp.company_name), '') FROM {suppliers} sp WHERE sp.person_id = d.supplier_id), '') AS supplier"
+            . ' FROM {rpos_receiving_drafts} d JOIN {rpos_receiving_draft_lines} l ON l.draft_id = d.draft_id LEFT JOIN {items} i ON i.item_id = l.item_id'
+            . " WHERE $drafts AND l.qty_here > 0 ORDER BY d.dr_date, d.dr_no, d.draft_id, l.page, l.line, l.line_id",
+            $params
+        );
+        if ($lines === []) {
+            return $none;
+        }
+        // the receivings and the add-backs of the DRs' items, over every DR's window: one list each, in time order
+        $items = "SELECT l.item_id FROM {rpos_receiving_draft_lines} l JOIN {rpos_receiving_drafts} d ON d.draft_id = l.draft_id WHERE $drafts AND l.item_id > 0 AND l.qty_here > 0";
+        $min = (string) $lines[0]['dr_date'];
+        $max = (string) $lines[count($lines) - 1]['dr_date'];
+        $pool = [];
+        $recv = [];
+        $adds = [];
+        foreach ($this->db->select(
+            'SELECT rc.receiving_id, rc.receiving_time, rc.employee_id, ri.item_id, ri.item_location,'
+            . ' CASE WHEN ri.receiving_quantity = 0 THEN ri.quantity_purchased ELSE ri.quantity_purchased * ri.receiving_quantity / 1000.0 END AS qty'
+            . ' FROM {receivings_items} ri JOIN {receivings} rc ON rc.receiving_id = ri.receiving_id'
+            . " WHERE ri.item_id IN ($items) AND ri.quantity_purchased > 0 AND rc.receiving_time >= :lo AND rc.receiving_time <= :hi ORDER BY rc.receiving_time, rc.receiving_id, ri.line",
+            $params + ['lo' => date('Y-m-d', (int) strtotime($min . ' -' . self::DR_BEFORE . ' days')) . ' 00:00:00', 'hi' => date('Y-m-d', (int) strtotime($max . ' +' . self::DR_AFTER . ' days')) . ' 00:00:00']
+        ) as $r) {
+            if ((float) $r['qty'] <= 0) {
+                continue;
+            }
+            $recv[(int) $r['item_id']][(int) $r['item_location']][] = count($pool);
+            $pool[] = ['kind' => 'recv', 't' => (int) strtotime((string) $r['receiving_time']), 'day' => substr((string) $r['receiving_time'], 0, 10), 'left' => (float) $r['qty'], 'qty' => (float) $r['qty'],
+                'receiving_id' => (int) $r['receiving_id'], 'employee_id' => (int) $r['employee_id']];
+        }
+        foreach ($this->db->select(
+            'SELECT inv.trans_id, inv.trans_date, inv.trans_items, inv.trans_location, inv.trans_inventory, inv.trans_comment FROM {inventory} inv'
+            . " WHERE inv.trans_items IN ($items) AND inv.trans_inventory > 0 AND inv.trans_comment NOT LIKE 'POS %' AND inv.trans_comment NOT LIKE 'RECV %' AND inv.trans_comment NOT LIKE 'Deleting %'"
+            . ' AND inv.trans_date >= :lo AND inv.trans_date <= :hi ORDER BY inv.trans_date, inv.trans_id',
+            $params + ['lo' => $min . ' 00:00:00', 'hi' => date('Y-m-d', (int) strtotime($max . ' +' . self::DR_LATER . ' days')) . ' 23:59:59']
+        ) as $a) {
+            $comment = trim((string) $a['trans_comment']);
+            $cited = [];
+            if (preg_match_all(self::CITED_DAY, $comment, $m, PREG_SET_ORDER) > 0) {
+                foreach ($m as $c) {
+                    $cited[] = [self::MONTH_OF[strtolower(substr($c[1], 0, 3))], (int) $c[2]];
+                }
+            }
+            $adds[(int) $a['trans_items']][(int) $a['trans_location']][] = count($pool);
+            $pool[] = ['kind' => 'add', 't' => (int) strtotime((string) $a['trans_date']), 'day' => substr((string) $a['trans_date'], 0, 10), 'left' => (float) $a['trans_inventory'], 'qty' => (float) $a['trans_inventory'],
+                'trans_id' => (int) $a['trans_id'], 'comment' => $comment, 'words' => preg_match(self::ADDBACK_WORDS, $comment) === 1, 'cited' => $cited];
+        }
+
+        $rows = [];
+        $people = [];
+        $checked = 0;
+        $missing = 0;
+        foreach ($lines as $l) {
+            $item = (int) $l['item_id'];
+            $listed = (string) $l['dr_date'] >= $first;
+            if ($item <= 0) {
+                $counts['unmatched'] += $listed && $this->person === null ? 1 : 0;
+                continue;
+            }
+            $pf = (int) $l['pack_factor'] > 0 ? (int) $l['pack_factor'] : 1000;
+            $due = (int) $l['qty_here'] * $pf / 1000;
+            // the DR's price per DR unit; a line's value: its shop units at it
+            $price = (int) $l['price'] > 0 ? (float) $l['price'] : ((int) $l['dr_qty'] > 0 ? (int) $l['amount'] * 1000 / (int) $l['dr_qty'] : 0.0);
+            $value = static fn (float $q): int => (int) round($q * $price / $pf);
+            $day = (string) $l['dr_date'];
+            $dr = (int) strtotime($day . ' 00:00:00');
+            $lo = (int) strtotime($day . ' 00:00:00 -' . self::DR_BEFORE . ' days');
+            $hi = (int) strtotime($day . ' 00:00:00 +' . self::DR_AFTER . ' days');
+            $at = (int) $l['location_id'];
+            // the supplier's own name in a comment says which delivery it is, like the words do
+            $word = preg_match('/[\p{L}]{4,}/u', (string) $l['supplier'], $w) === 1 ? mb_strtolower($w[0]) : '';
+            $names = static fn (array $a): bool => $a['words'] || ($word !== '' && str_contains(mb_strtolower($a['comment']), $word));
+            $cand = [];
+            foreach ($at > 0 ? [$at] : array_keys($recv[$item] ?? []) as $loc) {
+                array_push($cand, ...($recv[$item][$loc] ?? []));
+            }
+            foreach ($at > 0 ? [$at] : array_keys($adds[$item] ?? []) as $loc) {
+                foreach ($adds[$item][$loc] ?? [] as $i) {
+                    if ($pool[$i]['t'] >= $dr && $names($pool[$i]) && self::cites($pool[$i]['cited'], $day)) {
+                        $cand[] = $i;
+                    }
+                }
+            }
+            // in time order; at the same moment a receiving first (the pool's order)
+            usort($cand, static fn (int $x, int $y): int => $pool[$x]['t'] <=> $pool[$y]['t'] ?: $x <=> $y);
+            $need = $due;
+            $used = [];
+            foreach ($cand as $i) {
+                if ($need <= 1e-6) {
+                    break;
+                }
+                if ($pool[$i]['t'] > $hi) {
+                    break;
+                }
+                if ($pool[$i]['t'] < $lo || $pool[$i]['left'] <= 1e-6) {
+                    continue;
+                }
+                $take = min($pool[$i]['left'], $need);
+                $pool[$i]['left'] -= $take;
+                $need -= $take;
+                $used[] = [$i, $take];
+            }
+            if ($need < self::DR_ROUNDING) {
+                $need = 0.0;
+            }
+            $added = 0.0;
+            $by = [];
+            $ids = [];
+            $last_day = null;
+            foreach ($used as [$i, $take]) {
+                $u = $pool[$i];
+                if ($u['kind'] === 'add') {
+                    $added += $take;
+                    continue;
+                }
+                $last_day = $u['day'];
+                $ids[$u['receiving_id']] = true;
+                $days = self::days_between($day, $u['day']);
+                $p = &$by[$u['employee_id']];
+                $p ??= ['qty' => 0.0, 'ids' => [], 'days' => $days, 'value' => 0];
+                $p['qty'] += $take;
+                $p['ids'][$u['receiving_id']] = $u['receiving_id'];
+                $p['days'] = max($p['days'], $days);
+                $p['value'] += $value($take);
+                unset($p);
+            }
+            $got = $due - $need;
+            $received = $got - $added;
+            $late = $last_day !== null ? self::days_between($day, $last_day) : null;
+            $full = $got >= $due - self::DR_FULL;
+            $class = match (true) {
+                $full && $added <= 1e-6 => ($late ?? 0) <= self::DR_ON_TIME ? 'on_time' : 'late',
+                $full && $received > 1e-6 => 'late_added_back',
+                $full => 'added_back',
+                $got > 1e-6 => 'partial',
+                default => 'never',
+            };
+            if (!$listed || ($this->person !== null && !isset($by[$this->person]))) {
+                continue;
+            }
+            // never received: the owner's add-backs of the item in the DR_LATER days after that name no day (or this DR's,
+            // taken by another line already); one that names another day is another delivery's
+            $later = 0.0;
+            if ($class === 'never') {
+                $until = (int) strtotime($day . ' 00:00:00 +' . self::DR_LATER . ' days');
+                foreach ($at > 0 ? [$at] : array_keys($adds[$item] ?? []) as $loc) {
+                    foreach ($adds[$item][$loc] ?? [] as $i) {
+                        if ($pool[$i]['t'] >= $dr && $pool[$i]['t'] <= $until && $names($pool[$i]) && ($pool[$i]['cited'] === [] || self::cites($pool[$i]['cited'], $day))) {
+                            $later += $pool[$i]['qty'];
+                        }
+                    }
+                }
+            }
+            $checked++;
+            $counts[$class]++;
+            $line_missing = $value($need);
+            $missing += $line_missing;
+            foreach ($by as $who => $p) {
+                $q = &$people[$who];
+                $q ??= ['person_id' => $who, 'who' => $this->name($who), 'lines' => 0, 'late' => 0, 'value' => 0, 'late_value' => 0, 'days' => []];
+                $q['lines']++;
+                $q['value'] += $p['value'];
+                $q['days'][] = max(0, $p['days']);
+                if ($p['days'] > self::DR_ON_TIME) {
+                    $q['late']++;
+                    $q['late_value'] += $p['value'];
+                }
+                unset($q);
+            }
+            if ($class === 'on_time') {
+                continue;
+            }
+            uasort($by, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
+            $rows[] = ['line_id' => (int) $l['line_id'], 'draft_id' => (int) $l['draft_id'], 'dr_no' => (string) $l['dr_no'], 'dr_date' => $day, 'supplier' => (string) $l['supplier'],
+                'item_id' => $item, 'item' => (string) $l['item'], 'dr_text' => (string) $l['dr_text'], 'class' => $class, 'days' => $late,
+                'due' => (int) round($due), 'received' => (int) round($received), 'added_back' => (int) round($added), 'missing' => (int) round($need), 'later' => (int) round($later),
+                'value_due' => $value($due), 'value_missing' => $line_missing, 'receivings' => implode(',', array_keys($ids)),
+                'who' => implode(', ', array_map(fn (int $id): string => $this->name($id), array_keys($by))),
+                'by' => array_map(static fn (array $p): array => ['qty' => (int) round($p['qty']), 'ids' => array_values($p['ids']), 'days' => $p['days'], 'value' => $p['value']], $by),
+                'mine' => $this->person !== null ? ['qty' => (int) round($by[$this->person]['qty']), 'ids' => array_values($by[$this->person]['ids']), 'days' => $by[$this->person]['days'], 'value' => $by[$this->person]['value']] : null];
+        }
+        $out = [];
+        $by_person = [];
+        foreach ($people as $who => $p) {
+            $d = $p['days'];
+            $out[] = ['person_id' => $who, 'who' => $p['who'], 'lines' => $p['lines'], 'late' => $p['late'], 'value' => $p['value'], 'late_value' => $p['late_value'],
+                'median' => self::median($d), 'longest' => $d !== [] ? max($d) : 0];
+            $by_person[$who] = $p['late'];
+        }
+        usort($out, static fn (array $a, array $b): int => $b['late_value'] <=> $a['late_value'] ?: $b['value'] <=> $a['value']);
+        usort($rows, static fn (array $a, array $b): int => $b['value_missing'] <=> $a['value_missing'] ?: ($b['days'] ?? -1) <=> ($a['days'] ?? -1) ?: strcmp($b['dr_date'], $a['dr_date']));
+
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'lines' => $checked, 'counts' => $counts, 'missing' => $missing, 'people' => $out, 'by_person' => $by_person];
+    }
+
+    /** a comment's named days ([month, day]) include one within a day of $day (its year, or the one before or after) */
+    private static function cites(array $cited, string $day): bool
+    {
+        $year = (int) substr($day, 0, 4);
+        foreach ($cited as [$month, $d]) {
+            foreach ([$year - 1, $year, $year + 1] as $y) {
+                if (checkdate($month, $d, $y) && abs(self::days_between($day, sprintf('%04d-%02d-%02d', $y, $month, $d))) <= 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** whole days from one 'Y-m-d' to another */
+    private static function days_between(string $from, string $to): int
+    {
+        return (int) round((strtotime($to . ' 00:00:00') - strtotime($from . ' 00:00:00')) / 86400);
+    }
+
     /**
      * Receivings with no supplier or no DR/invoice number (#141; owner, 2026-10-28: optional, "but flagged"): each one
      * is a receiving that no supplier's paper can be matched to (#140). By person and month, the latest first.
@@ -261,12 +552,13 @@ final class Investigation_checks
      * The suppliers' papers (#140; owner, 2026-10-28: "dapat ba pag uploadin ko si owner ng mga receiving papers from
      * supplier???"): each DR, or statement line, the owner filed that no receiving answers (by its number, or its amount
      * near its date: core/Papers), the delivery that may never have reached the stock; and, in the months the papers
-     * cover, the receivings no paper shows, by who received them. One person asked: their receivings only.
-     * @return array{rows: list<array>, total: int, no_paper: int, no_paper_value: int, people: list<array>}
+     * cover, the receivings no paper shows, by who received them. One person asked: their receivings only. Those
+     * receivings themselves, the largest first, for a Notice to Explain (#198: modules/nte).
+     * @return array{rows: list<array>, total: int, no_paper: int, no_paper_value: int, people: list<array>, receivings: list<array>}
      */
     public function supplier_papers(): array
     {
-        $none = ['rows' => [], 'total' => 0, 'no_paper' => 0, 'no_paper_value' => 0, 'people' => []];
+        $none = ['rows' => [], 'total' => 0, 'no_paper' => 0, 'no_paper_value' => 0, 'people' => [], 'receivings' => []];
         if (!$this->has_table('rpos_supplier_papers')) {
             return $none;
         }
@@ -292,6 +584,7 @@ final class Investigation_checks
         $people = [];
         $value = 0;
         $count = 0;
+        $receivings = [];
         foreach ($m['unmatched'] as $id) {
             $r = $m['receivings'][$id];
             if ($this->person !== null && (int) $r['employee_id'] !== $this->person) {
@@ -303,10 +596,14 @@ final class Investigation_checks
             $people[$who]['value'] += (int) $r['total'];
             $value += (int) $r['total'];
             $count++;
+            $receivings[] = ['receiving_id' => (int) $r['receiving_id'], 'receiving_time' => (string) $r['receiving_time'], 'supplier' => trim((string) ($r['supplier_name'] ?? '')),
+                'reference' => trim((string) $r['reference']), 'total' => (int) $r['total'], 'employee_id' => $who, 'who' => $people[$who]['who']];
         }
         usort($people, static fn (array $a, array $b): int => $b['value'] <=> $a['value']);
+        usort($receivings, static fn (array $a, array $b): int => $b['total'] <=> $a['total'] ?: strcmp($b['receiving_time'], $a['receiving_time']));
 
-        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'no_paper' => $count, 'no_paper_value' => $value, 'people' => array_values($people)];
+        return ['rows' => array_slice($rows, 0, self::LIMIT), 'total' => count($rows), 'no_paper' => $count, 'no_paper_value' => $value, 'people' => array_values($people),
+            'receivings' => array_slice($receivings, 0, self::LIMIT)];
     }
 
     /** selling gaps (#139): a steady seller sold on this many days of the range, and a gap at least this long */
