@@ -51,7 +51,7 @@ class Timesheet extends Trongate
         header('Content-Type: text/csv; charset=utf-8');
         header('Content-Disposition: attachment; filename="timesheet-' . $from . '-' . $to . '.csv"');
         $out = fopen('php://output', 'w');
-        fputcsv($out, [Lang::line('rpos_timesheet_person'), Lang::line('rpos_timesheet_day'), Lang::line('rpos_timesheet_in'), Lang::line('rpos_timesheet_out'), Lang::line('rpos_timesheet_hours'), Lang::line('rpos_timesheet_notes')], ',', '"', '');
+        fputcsv($out, [Lang::line('rpos_timesheet_person'), Lang::line('rpos_timesheet_day'), Lang::line('rpos_timesheet_in'), Lang::line('rpos_timesheet_out'), Lang::line('rpos_timesheet_hours'), Lang::line('rpos_timesheet_proof'), Lang::line('rpos_timesheet_notes')], ',', '"', '');
         foreach (TimeClock::timesheet($this->db, $from, $to, $location) as $person_id => $days) {
             foreach ($days as $day => $d) {
                 $counted = array_values(array_filter($d['punches'], static fn (array $p): bool => ($p['void'] ?? null) === null));
@@ -62,7 +62,10 @@ class Timesheet extends Trongate
                     array_map(static fn (array $p): string => Lang::line('rpos_timesheet_voided', substr($p['at'], 11, 5), (string) $p['void']), array_filter($d['punches'], static fn (array $p): bool => ($p['void'] ?? null) !== null)),
                     $d['open'] ? [Lang::line('rpos_timesheet_open')] : [],
                 );
-                fputcsv($out, [$people[$person_id] ?? ('#' . $person_id), $day, $ins !== [] ? substr($ins[0]['at'], 11, 5) : '', $outs !== [] ? substr(end($outs)['at'], 11, 5) : '', number_format($d['minutes'] / 60, 2, '.', ''), implode(' · ', $notes)], ',', '"', '');
+                // how the day's counted punches were proven (#203): Location, Shop Wi-Fi, or both
+                $proofs = array_values(array_unique(array_map(static fn (array $p): string => Lang::line($p['proof'] === 'wifi' ? 'rpos_timesheet_proof_wifi' : 'rpos_timesheet_proof_location'),
+                    array_filter($d['punches'], static fn (array $p): bool => isset($p['proof']) && ($p['void'] ?? null) === null))));
+                fputcsv($out, [$people[$person_id] ?? ('#' . $person_id), $day, $ins !== [] ? substr($ins[0]['at'], 11, 5) : '', $outs !== [] ? substr(end($outs)['at'], 11, 5) : '', number_format($d['minutes'] / 60, 2, '.', ''), implode(', ', $proofs), implode(' · ', $notes)], ',', '"', '');
             }
         }
         fclose($out);

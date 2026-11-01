@@ -19,3 +19,4 @@ echo Form::open('save_locations', 'location_config_form');
     </div>
 </form>
 <?php require __DIR__ . '/stock_archived.php'; ?>
+<?php $oob = false; require __DIR__ . '/stock_spots.php'; ?>

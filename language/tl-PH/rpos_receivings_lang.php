@@ -20,4 +20,3 @@ $lang["rpos_receivings_date_locked_refused"] = "Walang na-save: lampas 24 oras n
 $lang["rpos_receivings_qty_less"] = "Bawasan ng isa";
 $lang["rpos_receivings_qty_more"] = "Dagdagan ng isa";
 // the next step after a receiving (#159): its DR into Supplier papers
-$lang["rpos_receivings_file_dr"] = "I-file ang DR nito";

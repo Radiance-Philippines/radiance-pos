@@ -107,6 +107,28 @@ final class Store
     }
 
     /**
+     * Each branch's time-clock spot (#204, core/TimeClock): where its people's phones must be to time in, set on the map
+     * here or from a phone standing at the branch (the app). Branches without one are left out. A shop file from before
+     * the time clock (no table) has none.
+     * @return array<int, array{lat: float, lng: float, radius: int, by: string, at: string}> location_id => spot
+     */
+    public static function clock_spots(object $db): array
+    {
+        if ($db->driver() !== 'sqlite' || (int) $db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = :t", ['t' => (defined('DB_PREFIX') ? DB_PREFIX : '') . 'rpos_clock_spots']) === 0) {
+            return [];
+        }
+        $spots = [];
+        foreach ($db->select('SELECT s.location_id, s.lat, s.lng, s.radius, s.set_at, TRIM(COALESCE(p.first_name, \'\') || \' \' || COALESCE(p.last_name, \'\')) AS by_name'
+            . ' FROM {rpos_clock_spots} s JOIN {stock_locations} l ON l.location_id = s.location_id AND l.deleted = 0'
+            . ' LEFT JOIN {people} p ON p.person_id = s.set_by ORDER BY s.location_id') as $row) {
+            $spots[(int) $row['location_id']] = ['lat' => (float) $row['lat'], 'lng' => (float) $row['lng'], 'radius' => (int) $row['radius'],
+                'by' => (string) $row['by_name'], 'at' => (string) $row['set_at']];
+        }
+
+        return $spots;
+    }
+
+    /**
      * Archive a stock location (#123): deleted = 1 and nothing else. It keeps its sales, stock history, reports and BIR
      * records, and its permissions and grants (who held it keeps holding it, for the reports); no operation offers it
      * any more (the register, receivings, item quantities, orders: every list of the person's own locations reads

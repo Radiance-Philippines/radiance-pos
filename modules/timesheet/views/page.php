@@ -72,8 +72,13 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
                         <?php foreach ($rpos_day_data['punches'] as $rpos_p) : ?>
                         <?php $rpos_class = 'rpos-timesheet-punch is-' . $rpos_p['kind'] . (($rpos_p['void'] ?? null) !== null ? ' is-void' : '') . (isset($rpos_p['fix']) ? ' is-fix' : ''); ?>
                         <?php $rpos_label = rpos_t('rpos_timesheet_' . $rpos_p['kind']) . ' ' . rpos_e($rpos_hm($rpos_p['at'])); ?>
+                        <?php // how the punch was proven (#203): the shop's Wi-Fi marked on the chip, either one in its tooltip ?>
+                        <?php $rpos_proof = isset($rpos_p['proof']) ? rpos_t('rpos_timesheet_proof') . ': ' . rpos_t($rpos_p['proof'] === 'wifi' ? 'rpos_timesheet_proof_wifi' : 'rpos_timesheet_proof_location') : ''; ?>
+                        <?php if (($rpos_p['proof'] ?? '') === 'wifi') : ?>
+                        <?php $rpos_label .= ' <span class="glyphicon glyphicon-wifi" data-rpos-proof="wifi" aria-hidden="true"></span><span class="tw-sr-only">' . rpos_t('rpos_timesheet_proof_wifi') . '</span>'; ?>
+                        <?php endif; ?>
                         <?php if (isset($rpos_p['punch_id']) && ($rpos_p['void'] ?? null) === null) : ?>
-                        <details class="<?php echo rpos_e($rpos_class); ?>" name="rpos-timesheet-punch" data-rpos-timesheet-punch title="<?php echo rpos_e((string) ($rpos_p['fix'] ?? '')); ?>">
+                        <details class="<?php echo rpos_e($rpos_class); ?>" name="rpos-timesheet-punch" data-rpos-timesheet-punch title="<?php echo rpos_e(trim((string) ($rpos_p['fix'] ?? '') . ' ' . $rpos_proof)); ?>">
                             <summary><?php echo $rpos_label; ?> <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></summary>
                             <form method="post" action="<?php echo rpos_e(rpos_url('timesheet/void/' . (int) $rpos_p['punch_id']) . '?' . ltrim($rpos_q, '&')); ?>" class="rpos-timesheet-void">
                                 <?php echo rpos_csrf_field(); ?>
@@ -82,7 +87,7 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
                             </form>
                         </details>
                         <?php else : ?>
-                        <span class="<?php echo rpos_e($rpos_class); ?>" title="<?php echo rpos_e((string) ($rpos_p['void'] ?? $rpos_p['fix'] ?? '')); ?>"><?php echo $rpos_label; ?></span>
+                        <span class="<?php echo rpos_e($rpos_class); ?>" title="<?php echo rpos_e(trim((string) ($rpos_p['void'] ?? $rpos_p['fix'] ?? '') . ' ' . $rpos_proof)); ?>"><?php echo $rpos_label; ?></span>
                         <?php endif; ?>
                         <?php endforeach; ?>
                     </td>

@@ -4,7 +4,7 @@
 // same order as en-US/rpos_papers_lang.php.
 $lang["rpos_papers_title"] = "Mga papel ng supplier";
 $lang["rpos_papers_one"] = "Papel ng supplier";
-$lang["rpos_papers_lead"] = "I-file ang ibinibigay ng bawat supplier: ang DR o invoice ng delivery, at ang monthly statement. Itinutugma ang bawat isa sa mga receiving ayon sa numero nito, o sa halaga malapit sa petsa nito, kaya makikita rito ang delivery na hindi naipasok sa stock, at ang stock na walang papel. Mga dapat tingnan ito, hindi patunay.";
+$lang["rpos_papers_lead"] = "I-file dito ang monthly statement ng bawat supplier (ang DR ng delivery ay sa receiving nito: I-attach ang DR nito). Ang bawat DR na nakalista sa statement, at ang bawat DR na na-file dito dati, ay itinutugma sa mga receiving ayon sa numero nito, o sa halaga malapit sa petsa nito, kaya makikita rito ang delivery na hindi naipasok sa stock, at ang stock na walang papel. Mga dapat tingnan ito, hindi patunay.";
 $lang["rpos_papers_add"] = "Magdagdag ng papel";
 $lang["rpos_papers_save"] = "I-save ang papel";
 $lang["rpos_papers_months"] = "Mga buwan";
@@ -18,7 +18,7 @@ $lang["rpos_papers_stat_papers"] = "papel na naka-file";
 $lang["rpos_papers_stat_missing"] = "walang receiving";
 $lang["rpos_papers_stat_no_paper"] = "receiving na walang papel (%1)";
 $lang["rpos_papers_list"] = "Ang mga papel";
-$lang["rpos_papers_none_yet"] = "Wala pang papel na naka-file sa mga buwang ito. Idagdag ang mga DR at statement na ibinigay ng mga supplier.";
+$lang["rpos_papers_none_yet"] = "Wala pang papel na naka-file sa mga buwang ito. Idagdag ang mga monthly statement na ibinigay ng mga supplier.";
 $lang["rpos_papers_none_shown"] = "Walang ganitong papel sa mga buwang ito.";
 $lang["rpos_papers_date"] = "Petsa sa papel";
 $lang["rpos_papers_kind"] = "Papel";
@@ -72,7 +72,7 @@ $lang["rpos_papers_remove_confirm"] = "Alisin ang papel na ito? Mananatili ito s
 $lang["rpos_papers_saved"] = "Naka-file na ang papel.";
 $lang["rpos_papers_removed"] = "Inalis na ang papel.";
 $lang["rpos_papers_error_again"] = "Pakitingnan ang mga minarkahan, at piliin ulit ang file.";
-$lang["rpos_papers_error_kind"] = "Piliin ang DR / invoice o Statement.";
+$lang["rpos_papers_error_kind"] = "Piliin ang Statement.";
 $lang["rpos_papers_error_date"] = "I-type ang petsa sa papel.";
 $lang["rpos_papers_error_period"] = "Nauna ang dulo ng period sa simula nito.";
 $lang["rpos_papers_error_total"] = "I-type ang kabuuan bilang numero, gaya ng 12,500.00.";
@@ -83,3 +83,7 @@ $lang["rpos_papers_error_file"] = "Piliin ang larawan o PDF ng papel.";
 $lang["rpos_papers_error_type"] = "Hindi maitatabi ang file na iyan: larawan (JPG, PNG, WebP), PDF, Excel o CSV lang.";
 $lang["rpos_papers_error_big"] = "Lampas 10 MB ang file na iyan.";
 $lang["rpos_papers_open"] = "Mga papel ng supplier";
+// #205: a DR goes on its receiving, not here
+$lang["rpos_papers_error_dr_moved"] = "Hindi na dito ina-file ang DR: sa receiving nito ito nakalagay. Buksan ang resibo ng receiving at gamitin ang I-attach ang DR nito.";
+$lang["rpos_papers_dr_moved"] = "Sa receiving na nakalagay ang DR ng delivery ngayon: buksan ang resibo ng receiving at gamitin ang I-attach ang DR nito. Nandito pa rin ang mga DR na na-file dati.";
+$lang["rpos_papers_dr_moved_link"] = "Buksan ang Detailed Receivings";

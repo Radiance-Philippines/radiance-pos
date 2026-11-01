@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-config.css')); ?>">
 <script src="<?php echo rpos_asset('js/rpos-float.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-config.js'); ?>" defer></script>
+<script src="<?php echo rpos_asset('js/rpos-spot.js'); ?>" defer></script>
 <div id="config_page" class="rpos-config"
      data-rpos-base="<?php echo rpos_e(rpos_url()); ?>"
      data-rpos-failed="<?php echo rpos_t('config_saved_unsuccessfully'); ?>"

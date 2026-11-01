@@ -4,6 +4,7 @@
  * browser: nothing leaves the device but the text), and the shop's DR parser turns the text into the DR's lines, its
  * number, date and totals (core/Pos/Dr_parser). The text read stays in the box under the photo: a line the reader got
  * wrong is corrected there and read again; a page with no photo (or a reader that cannot run here) is typed there.
+ * Attaching a DR to a receiving made by hand (#205, $attach), the lines are optional: Skip goes to its number and date.
  */
 ?>
 <section class="rpos-drafts-card">
@@ -59,6 +60,9 @@
     <?php endif; ?>
     <div class="rpos-drafts-pager">
         <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'photos')); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_drafts_back'); ?></a>
+        <?php if ($attach !== null) : /* #205: a DR attached afterwards may keep just its photos, number and date */ ?>
+        <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'submit')); ?>" class="tw-btn tw-btn-default" id="rpos-drafts-skip-lines"><?php echo rpos_icon('forward'); ?><?php echo rpos_t('rpos_drafts_attach_skip_lines'); ?></a>
+        <?php endif; ?>
         <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'check')); ?>" class="tw-btn tw-btn-primary" data-rpos-drafts-next><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_drafts_next_check'); ?></a>
     </div>
 </section>
