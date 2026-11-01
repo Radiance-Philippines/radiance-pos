@@ -3,6 +3,7 @@ use Radiance\Pos\Num;
 use Radiance\Pos\Schema;
 
 require_once dirname(__DIR__) . '/orders/lib/Order_store.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
 
 /**
  * The receivings module's reads and writes besides the money engine (core/Pos Receiving saves the receiving, its
@@ -159,6 +160,7 @@ final class Receivings_store
                 );
             }
             foreach ($notices as $notice) {
+                // with its place (#207, Notice_links): the receipt of this receiving
                 $notice_id = $db->insert('notices', [
                     'category' => 'UPDATE',
                     'title' => $notice['title'],
@@ -168,7 +170,7 @@ final class Receivings_store
                     'acknowledgement_type' => $notice['acknowledgement_type'],
                     'created_at' => $now,
                     'updated_at' => $now,
-                ]);
+                ] + Notice_links::target('receivings/receipt', $receiving_id));
                 $people = $this->people_at($notice['stock_location']);
                 foreach ($people as $person_id) {
                     $db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => $person_id]);

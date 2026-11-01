@@ -657,7 +657,9 @@ final class Draft_store
                     $label = self::label($d);
                     $title = '<a href="' . htmlspecialchars($draft_url((int) $d['draft_id']), ENT_QUOTES) . '">' . htmlspecialchars(Lang::line('rpos_drafts_notice_title', $label), ENT_QUOTES) . '</a>';
                     $message = htmlspecialchars(Lang::line($d['status'] === 'submitted' ? 'rpos_drafts_notice_submitted' : 'rpos_drafts_notice_draft', $label, $d['dr_date'] !== '' ? (string) $d['dr_date'] : substr((string) $d['created_at'], 0, 10)), ENT_QUOTES);
-                    (new Notice_store($db))->save(null, ['category' => 'WARNING', 'title' => $title, 'message' => $message, 'stock_location' => (int) $d['location_id']], $people, (int) $d['created_by'], $now);
+                    // with its place (#207, Notice_links): the button in its footer opens this DR
+                    (new Notice_store($db))->save(null, ['category' => 'WARNING', 'title' => $title, 'message' => $message, 'stock_location' => (int) $d['location_id']]
+                        + Notice_links::target('receiving_drafts/show', (int) $d['draft_id']), $people, (int) $d['created_by'], $now);
                 }
                 Activity::log($db, 'receiving.draft.overdue', 'rpos_receiving_drafts', (int) $d['draft_id'], self::label($d) . ' · still ' . $d['status'] . ' · ' . count($people) . ' told', null, null, (int) $d['created_by']);
                 $done++;

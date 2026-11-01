@@ -8,6 +8,7 @@ require_once dirname(__DIR__) . '/table/Table_list.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_html.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_entries.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
 require_once dirname(__DIR__) . '/training/Training.php';
 require_once dirname(__DIR__) . '/refer/Refer.php';
 require_once __DIR__ . '/lib/Home_checklist.php';
@@ -501,6 +502,13 @@ class Home extends Trongate
             foreach ($notices[$i]['rpos_entries']['entries'] ?? [] as $entry) {
                 $ids[] = $entry['item_id'];
             }
+        }
+
+        // a notice that says where to go: the button in its footer that opens it, or why this person may not (#207); a
+        // notice drawn as cards keeps the cards' own links
+        $go = Notice_links::buttons($db, $this->person_id, array_values(array_filter($notices, static fn (array $n): bool => $n['rpos_entries'] === null)), Guard::linked());
+        foreach ($notices as $i => $notice) {
+            $notices[$i]['rpos_go'] = $go[(int) $notice['notice_id']] ?? null;
         }
 
         return ['notices' => $notices, 'notice_total' => $total, 'notice_offset' => $offset, 'notice_shown' => $offset + count($notices),

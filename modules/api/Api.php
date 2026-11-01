@@ -6,6 +6,7 @@ use Radiance\Phones;
 
 require_once dirname(__DIR__) . '/items/Item_store.php';
 require_once dirname(__DIR__) . '/items/Item_rules.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
 
 /**
  * Radiance POS V3 for Android (#172; docs/android/DESIGN.md): the phone's JSON API, /api/v1/<what>. No session, no
@@ -141,7 +142,8 @@ class Api extends Trongate
     /**
      * A phone waits for approval (#194; the owner's dialog: "Notice + phone alert"): a notice to the people who may
      * approve it (the Employees permission, never the person themself or Radiance support), live on their board, and
-     * an alert on their own phones. One notice in the shop's language; each alert in its reader's own.
+     * an alert on their own phones. One notice in the shop's language; each alert in its reader's own. The notice
+     * carries its place (#207, Notice_links): its button opens Office > Phones with this phone's person ringed.
      */
     private function tell_approvers(int $phone_id, int $person_id, string $name, string $model): void
     {
@@ -157,7 +159,7 @@ class Api extends Trongate
             $notice_id = $db->insert('notices', [
                 'category' => 'SYSTEM', 'title' => mb_substr($title, 0, 255), 'message' => $message, 'stock_location' => -1,
                 'acknowledgeable' => 0, 'acknowledgement_type' => 'NONE', 'created_at' => $now, 'updated_at' => $now,
-            ]);
+            ] + Notice_links::target('phones', $phone_id));
             foreach ($approvers as $id) {
                 $db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => $id]);
             }
