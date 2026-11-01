@@ -60,6 +60,32 @@
     #rpos .rpos-nc-name { white-space: normal; }
 }
 
+/* ---------------------------------------------------------------- A notice that says where to go (#207; owner,
+   2026-11-01: "dapat yung mga gantong notice rekta may link na daretso eh"; Notice_links): a button in its footer that
+   opens that place, its icon first, beside the date; for someone who may not open it, why not (a lock and plain
+   words, never a button that goes nowhere), as the footer's first line. On a phone the button is that first line too,
+   the whole width. */
+#rpos .rpos-nc-foot { flex-wrap: wrap; gap: 8px 12px; }
+#rpos .rpos-nc-go { display: inline-flex; flex: none; align-items: center; gap: 6px; border-radius: 999px; white-space: nowrap; }
+#rpos .rpos-nc-go .rpos-icon { margin: 0; }
+#rpos .rpos-nc-go.is-denied { flex: 1 1 100%; order: -1; align-items: flex-start; gap: 8px; padding: 8px 12px; font-size: 13px; line-height: 1.45; color: var(--r-soft); white-space: normal; background: var(--r-wash-2); border-radius: var(--r-radius); }
+#rpos .rpos-nc-go.is-denied .rpos-icon { flex: none; margin-top: 2px; color: var(--r-muted); }
+#rpos[data-mode=dark] .rpos-nc-go.is-denied { color: #d6d3d1; background: rgba(255, 255, 255, .06); }
+@media (max-width: 480px) {
+    #rpos a.rpos-nc-go { flex: 1 1 100%; order: -1; justify-content: center; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+    #rpos a.rpos-nc-go { min-height: 44px; }
+}
+
+/* the record a notice's button opened (#207, data-rpos-focus: the phone's person on Phones): ringed in the brand
+   colour with a soft glow that breathes twice; public/js/rpos.js brings it to the middle of the screen. Over the
+   page's own card shadow (its stylesheet comes later): the attribute as well as the class */
+#rpos .rpos-focus[data-rpos-focus] { border-color: var(--r-brand) !important; box-shadow: 0 0 0 2px var(--r-brand), 0 0 0 7px var(--r-brand-soft); animation: rpos-focus-glow 1.4s ease-in-out 2; }
+#rpos .rpos-focus[data-rpos-focus]:focus { outline: none; }
+@keyframes rpos-focus-glow { 50% { box-shadow: 0 0 0 2px var(--r-brand), 0 0 0 11px var(--r-brand-soft), 0 0 28px var(--r-brand-line); } }
+@media (prefers-reduced-motion: reduce) { #rpos .rpos-focus[data-rpos-focus] { animation: none; } }
+
 /* ---------------------------------------------------------------- The stock card's timeline (#72; items/count_details)
    By day, newest first: a dot on a line (green in, red out), the amount with its sign, who made it (their card on
    hover, #73), the time; a sale's or a receiving's remark as the chat's card, linked to its receipt. */

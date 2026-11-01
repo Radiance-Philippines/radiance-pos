@@ -280,6 +280,7 @@ final class ReceivingDraftsStoreTest extends TestCase
         $this->assertSame('WARNING', $notice['category']);
         $this->assertStringContainsString('DR 1068780 (SAMPLE DISTRIBUTION INC) still waits for approval', html_entity_decode((string) $notice['title']));
         $this->assertStringContainsString('receiving_drafts/show/' . $id, (string) $notice['title']);
+        $this->assertSame(['receiving_drafts/show', $id], [$notice['target_route'], $notice['target_id']], 'its place (#207): the board\'s button opens this DR');
         $this->assertSame([self::OWNER, self::ADMIN], array_map('intval', array_column($this->db->select('SELECT person_id FROM {notice_persons} WHERE notice_id = :n ORDER BY person_id', ['n' => (int) $notice['notice_id']]), 'person_id')));
         $this->assertSame(0, $this->store->notify_overdue('2026-03-21 08:00:00', $url), 'once');
         $this->assertSame('2026-03-20 08:00:00', $this->store->draft($id)['notified_at']);

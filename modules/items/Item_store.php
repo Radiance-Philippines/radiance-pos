@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/Stock_reasons.php';
+require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
 
 /**
  * The item writes (the item, its stock, quantities, ledger, taxes, attributes and notices), each inside one Db::transaction() (the write lock first, all or nothing), and the
@@ -88,7 +89,7 @@ final class Item_store
             // C-025: a new retail price is announced to everyone with a stock location (before the save)
             if ($existing !== null && (int) $existing['unit_price'] !== (int) $item['unit_price']) {
                 $notice = Item_rules::srp_notice($item_id, $item['name'], \Radiance\Money::format((int) $existing['unit_price']), \Radiance\Money::format((int) $item['unit_price']));
-                $this->notice($notice, -1, $now);
+                $this->notice($item_id, $notice, -1, $now);
             }
 
             $new_item = $existing === null;
@@ -133,7 +134,7 @@ final class Item_store
                 ]);
                 // C-026
                 $notice = Item_rules::inventory_notice($item_id, $item['name'], $change['old'], $change['change'], $change['new'], $locations[$location_id] ?? (string) $location_id, $options['comment']);
-                $this->notice($notice, $location_id, $now);
+                $this->notice($item_id, $notice, $location_id, $now);
             }
 
             if ($attributes !== null) {
@@ -181,7 +182,7 @@ final class Item_store
                 'trans_inventory' => $adjust['change'],
             ]);
             $this->set_quantity($item_id, $location_id, $adjust['total']);
-            $this->notice(Item_rules::inventory_notice($item_id, (string) $item['name'], $old, $adjust['change'], $adjust['total'], null, $comment), $location_id, $now);
+            $this->notice($item_id, Item_rules::inventory_notice($item_id, (string) $item['name'], $old, $adjust['change'], $adjust['total'], null, $comment), $location_id, $now);
             \Radiance\Activity::log($db, 'item.stock', 'items', $item_id, (string) $item['name'] . ' · ' . \Radiance\Money::format_quantity($old) . ' → ' . \Radiance\Money::format_quantity($adjust['total']) . ($comment !== '' ? ' · ' . $comment : ''), ['quantity' => $old, 'location_id' => $location_id], ['quantity' => $adjust['total'], 'change' => $adjust['change'], 'comment' => $comment], $this->person_id);
 
             return ['old' => $old, 'change' => $adjust['change'], 'total' => $adjust['total']];
@@ -320,7 +321,7 @@ final class Item_store
      */
     public function announce_price(int $item_id, string $name, int $old_price, int $new_price, string $now): void
     {
-        $this->notice(Item_rules::srp_notice($item_id, $name, \Radiance\Money::format($old_price), \Radiance\Money::format($new_price)), -1, $now);
+        $this->notice($item_id, Item_rules::srp_notice($item_id, $name, \Radiance\Money::format($old_price), \Radiance\Money::format($new_price)), -1, $now);
     }
 
     /** Item_quantity::save: insert or update one location's quantity */
@@ -334,10 +335,10 @@ final class Item_store
 
     /**
      * Notice::save + sync_persons_with_notice for the people with that location (Employee::get_employees_with_access_to_location:
-     * a sales or items permission on it; -1 = any location)
+     * a sales or items permission on it; -1 = any location). The notice carries its item (#207, Notice_links).
      * @param array{title: string, message: string} $notice
      */
-    private function notice(array $notice, int $location_id, string $now): void
+    private function notice(int $item_id, array $notice, int $location_id, string $now): void
     {
         $notice_id = $this->db->insert('notices', [
             'category' => 'UPDATE',
@@ -347,7 +348,7 @@ final class Item_store
             'stock_location' => $location_id,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ] + Notice_links::target('items', $item_id));
         // only people who are there: a shop's grants can name a person gone from people (an orphan in old records), and a
         // notice for them broke the whole save (notice_persons -> people; LR Pharmacy, 2026-10-24: "cannot update quantity", #56)
         $people = $this->db->select(

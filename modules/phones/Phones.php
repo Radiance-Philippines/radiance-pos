@@ -9,7 +9,7 @@ use Radiance\Lang;
  * owner or admin approves or rejects a waiting phone here (never their own: another owner or admin does), and unlinks
  * anyone's. Unlinking ends it at once.
  *
- *   GET  phones                    the list
+ *   GET  phones                    the list; ?focus=<phone_id> (a notice's button, #207): that phone's person ringed
  *   POST phones/approve/<phone_id> a waiting phone works from now on (the person's earlier phone is unlinked); the list
  *   POST phones/reject/<phone_id>  a waiting phone is turned down; the list
  *   POST phones/unlink/<phone_id>  the phone is unlinked; the list again
@@ -32,7 +32,22 @@ class Phones extends Trongate
             'menu_module' => 'office',
             'people' => $this->people(),
             'me' => $this->me,
+            'focus' => $this->focus(),
         ]);
+    }
+
+    /**
+     * ?focus=<phone_id> (#207: "Phone waiting for approval" on the Notice Board opens it): the person whose phone it is,
+     * their card ringed and brought into view, whether the phone still waits, was approved or turned down; 0 for none
+     */
+    private function focus(): int
+    {
+        $id = $_GET['focus'] ?? null;
+        if (!is_string($id) || !ctype_digit($id)) {
+            return 0;
+        }
+
+        return (int) ($this->db->value('SELECT person_id FROM {rpos_phones} WHERE phone_id = :id', ['id' => (int) $id]) ?? 0);
     }
 
     /** A waiting phone approved (#194): by an owner or admin, never for their own phone */
