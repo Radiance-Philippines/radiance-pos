@@ -619,8 +619,8 @@ final class Investigation_checks
      * ito madedetect"): goods never received and never rung up leave no record, but an item that sells steadily (on
      * GAP_ITEM_DAYS days or more) going GAP_DAYS or more (and GAP_TIMES its usual interval) without a sale while the shop
      * is open is a sign. Each gap with the item's stock in the POS at its start (zero or less: never put in; above zero:
-     * on the books but nothing rung), the receiving that came during it, who received most for the shop then, and the
-     * sales the usual pace would have made (at cost). The largest first.
+     * on the books but nothing rung), the receiving that came during it, who received most for the shop then (both at
+     * the branch asked, when one is), and the sales the usual pace would have made (at cost). The largest first.
      * @return array{rows: list<array>, total: int, by_receiver: array<int, array{n: int, value: int}>}
      */
     public function selling_gaps(): array
@@ -673,13 +673,19 @@ final class Investigation_checks
                     'SELECT COALESCE(SUM(trans_inventory), 0) FROM {inventory} WHERE trans_items = :item AND trans_date < :at' . ($this->location !== null ? ' AND trans_location = :loc' : ''),
                     ['item' => $item, 'at' => $from . ' 23:59:59'] + ($this->location !== null ? ['loc' => $this->location] : [])
                 ) ?? 0);
+                // the receiving into the branch asked during the gap, and who received most there then (#199: every
+                // branch's, before 2026-11-01)
+                $at_loc = $this->location !== null ? ['loc' => $this->location] : [];
                 $in = $this->db->row(
-                    "SELECT trans_user, trans_date, trans_comment FROM {inventory} WHERE trans_items = :item AND trans_comment LIKE 'RECV %' AND trans_inventory > 0 AND trans_date > :a AND trans_date < :b ORDER BY trans_date LIMIT 1",
-                    ['item' => $item, 'a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00']
+                    "SELECT trans_user, trans_date, trans_comment FROM {inventory} WHERE trans_items = :item AND trans_comment LIKE 'RECV %' AND trans_inventory > 0 AND trans_date > :a AND trans_date < :b"
+                    . ($this->location !== null ? ' AND trans_location = :loc' : '') . ' ORDER BY trans_date LIMIT 1',
+                    ['item' => $item, 'a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00'] + $at_loc
                 );
                 $main = $this->db->row(
-                    'SELECT employee_id, COUNT(*) AS n FROM {receivings} WHERE receiving_time > :a AND receiving_time < :b GROUP BY employee_id ORDER BY n DESC LIMIT 1',
-                    ['a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00']
+                    'SELECT rc.employee_id, COUNT(*) AS n FROM {receivings} rc WHERE rc.receiving_time > :a AND rc.receiving_time < :b'
+                    . ($this->location !== null ? ' AND EXISTS (SELECT 1 FROM {receivings_items} ri WHERE ri.receiving_id = rc.receiving_id AND ri.item_location = :loc)' : '')
+                    . ' GROUP BY rc.employee_id ORDER BY n DESC LIMIT 1',
+                    ['a' => $from . ' 23:59:59', 'b' => $to . ' 00:00:00'] + $at_loc
                 );
                 $receiver = $main !== null ? (int) $main['employee_id'] : 0;
                 if ($this->person !== null && $receiver !== $this->person) {

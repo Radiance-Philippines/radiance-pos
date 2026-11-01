@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/Stock_reasons.php';
+
 /**
  * The item writes (the item, its stock, quantities, ledger, taxes, attributes and notices), each inside one Db::transaction() (the write lock first, all or nothing), and the
  * bulk delete through Db::in_batches(). Times are written explicitly in the shop's time zone (SQLite's
@@ -148,22 +150,27 @@ final class Item_store
     }
 
     /**
-     * The inventory dialog (Items::save_inventory): a row in {inventory} for the change, the location's quantity moved by
-     * it, and the notice to that location's people
-     * @return array{old: int, change: int, total: int}
+     * The inventory dialog (Items::save_inventory) and the phone's count: a row in {inventory} for the change, the
+     * location's quantity moved by it, and the notice to that location's people. Every change states its reason (#199,
+     * Stock_reasons): a code a person picks (with its remarks, needed for Other; a cut reason on a cut, Over on an add)
+     * or the phone count's COUNT; the move's comment is "<reason>: <remarks>". Null, and nothing written, for a change
+     * that is not a number or a reason that does not fit.
+     * @return array{old: int, change: int, total: int}|null
      */
-    public function adjust(int $item_id, int $location_id, string $change_text, string $comment): ?array
+    public function adjust(int $item_id, int $location_id, string $change_text, string $reason, string $note = ''): ?array
     {
-        return $this->db->transaction(function (object $db) use ($item_id, $location_id, $change_text, $comment): ?array {
+        return $this->db->transaction(function (object $db) use ($item_id, $location_id, $change_text, $reason, $note): ?array {
             $item = $this->item($item_id);
             if ($item === null) {
                 return null;
             }
             $old = (int) ($db->value('SELECT quantity FROM {item_quantities} WHERE item_id = :id AND location_id = :loc', ['id' => $item_id, 'loc' => $location_id]) ?? 0);
             $adjust = Item_rules::adjust($old, $change_text);
-            if ($adjust === null) {
+            if ($adjust === null || $reason === Stock_reasons::IMPORT || $reason === Stock_reasons::NEW_ITEM
+                || Stock_reasons::problem($reason, $note, $adjust['change'], true) !== null) {
                 return null;
             }
+            $comment = Stock_reasons::comment($reason, $note);
             $now = date('Y-m-d H:i:s');
             $db->insert('inventory', [
                 'trans_date' => $now,
@@ -244,13 +251,15 @@ final class Item_store
 
     /**
      * Write the rows Item_import::check() accepted (Items::import_csv_file's save, save_tax_data,
-     * save_inventory_quantities, save_attribute_data), in batches (Db::in_batches)
+     * save_inventory_quantities, save_attribute_data), in batches (Db::in_batches). Each stock move's comment is the
+     * reason Import with $comment as its remarks ("Import: Quantity Imported from CSV", #199)
      * @param list<array{item_id: int|null, item: array<string, mixed>, taxes: list<array{name: string, percent: int}>, quantities: array<int, int|null>, attributes: array<int, array{type: string, value: string|int, attribute_id: int|null}>}> $rows
      * @return int rows written
      */
     public function import(array $rows, string $comment): int
     {
         $now = date('Y-m-d H:i:s');
+        $comment = Stock_reasons::comment(Stock_reasons::IMPORT, $comment);
         \Radiance\Activity::log($this->db, 'item.import', 'items', '', count($rows) . ' · ' . $comment, null, ['new' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] === null)), 'updated' => count(array_filter($rows, static fn (array $r): bool => $r['item_id'] !== null))], $this->person_id);
 
         return $this->db->in_batches($rows, function (object $db, array $row) use ($comment, $now): void {

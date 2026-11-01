@@ -222,14 +222,29 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame([500, 700], array_map('intval', array_values($this->db->row('SELECT cost_price, unit_price FROM {items} WHERE item_id = 1'))), 'prices stay');
     }
 
-    public function test_update_changes_the_receiving_and_the_date_of_its_stock_movements(): void
+    public function test_update_changes_the_receiving_never_the_time_its_stock_came_in_and_logs_the_dates(): void
     {
         $r = $this->engine();
         $r->add('2');
         $this->finish($r);
+        $this->assertSame('2026-10-22 10:00:00', $this->data->made_at(1));
         $this->data->update(1, ['receiving_time' => '2026-10-01 08:00:00', 'supplier_id' => 4, 'employee_id' => 2, 'comment' => 'late', 'reference' => 'DR-1']);
         $this->assertSame(['2026-10-01 08:00:00', 4, 2, 'late', 'DR-1'], array_values($this->db->row('SELECT receiving_time, supplier_id, employee_id, comment, reference FROM {receivings}')));
-        $this->assertSame('2026-10-01 08:00:00', $this->db->value("SELECT trans_date FROM {inventory} WHERE trans_comment = 'RECV 1'"));
+        // #199: the stock keeps the time it came in (a new date backdated it, silently, until 2026-11-01)
+        $this->assertSame('2026-10-22 10:00:00', $this->db->value("SELECT trans_date FROM {inventory} WHERE trans_comment = 'RECV 1'"));
+        $this->assertSame('2026-10-22 10:00:00', $this->data->made_at(1), 'when it was made, whatever its date says now');
+        // the activity log says the dates in so many words, before and after
+        $log = $this->db->row("SELECT summary, before_json, after_json FROM {rpos_activity} WHERE action = 'receiving.changed'");
+        $this->assertSame('RECV 1 · date 2026-10-22 10:00:00 → 2026-10-01 08:00:00', $log['summary']);
+        $this->assertSame('2026-10-22 10:00:00', json_decode($log['before_json'], true)['receiving_time']);
+        $this->assertSame('2026-10-01 08:00:00', json_decode($log['after_json'], true)['receiving_time']);
+        // a save that leaves the date alone names no date
+        $this->data->update(1, ['receiving_time' => '2026-10-01 08:00:00', 'supplier_id' => 4, 'employee_id' => 2, 'comment' => 'late, checked', 'reference' => 'DR-1']);
+        $this->assertSame('RECV 1', $this->db->value("SELECT summary FROM {rpos_activity} WHERE action = 'receiving.changed' ORDER BY activity_id DESC LIMIT 1"));
+        // a receiving with no stock movement: its own date
+        $this->db->insert('receivings', ['receiving_id' => 9, 'receiving_time' => '2026-10-20 07:00:00', 'supplier_id' => null, 'employee_id' => 1, 'comment' => '', 'payment_type' => 'Cash', 'reference' => null]);
+        $this->assertSame('2026-10-20 07:00:00', $this->data->made_at(9));
+        $this->assertNull($this->data->made_at(77));
     }
 
     public function test_who_may_receive_where_and_who_is_listed(): void

@@ -2087,11 +2087,13 @@ function rpos_demo_count(object $db, string $at, int $branch, int $location, Rpo
     $keys = array_keys(RPOS_DEMO_ITEMS);
     $made = 0;
     $found = ['2 damaged boxes', 'expired, pulled from the shelf', 'count was higher than the system', 'broken bottle', 'found in the stockroom'];
+    // each one's reason (#199, Stock_reasons): what was found over is Over, the rest Expired / damaged
+    $reasons = ['2 damaged boxes' => 'expired', 'expired, pulled from the shelf' => 'expired', 'count was higher than the system' => 'over', 'broken bottle' => 'expired', 'found in the stockroom' => 'over'];
     for ($i = 0, $n = 3 + $dice->roll(4); $i < $n; $i++) {
         $key = $keys[$dice->roll(count($keys))];
         $what = $found[$dice->roll(count($found))];
         $change = str_contains($what, 'higher') || str_contains($what, 'found') ? '+' . (1 + $dice->roll(4)) : '-' . (1 + $dice->roll(3));
-        if ($store->adjust(rpos_demo_item_id($db, $key), $location, $change, 'Physical count ' . date('M j', strtotime($at)) . ': ' . $what) !== null) {
+        if ($store->adjust(rpos_demo_item_id($db, $key), $location, $change, $reasons[$what], 'Physical count ' . date('M j', strtotime($at)) . ': ' . $what) !== null) {
             $made++;
         }
     }

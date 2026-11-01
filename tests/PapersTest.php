@@ -4,8 +4,9 @@ use Radiance\Papers;
 
 /*
  * The suppliers' papers matched to the receivings (#140, core/Papers): the DR number read the same however it is typed,
- * a paper matched by its number, then by its amount near its date, then by one person's split receivings summed; each
- * receiving used once; a statement's pasted lines; the months the papers cover.
+ * a paper matched by its number, then by its amount near its date, then by one person's split receivings summed (one
+ * other receiving inside the run left out, #199); each receiving used once; a statement's pasted lines; the months the
+ * papers cover.
  */
 final class PapersTest extends TestCase
 {
@@ -58,6 +59,50 @@ final class PapersTest extends TestCase
         $this->assertSame(['how' => 'amount', 'receivings' => [5]], $m['items']['dr:3'], 'no receiving has its number: its amount near its date');
         $this->assertSame(['how' => 'none', 'receivings' => []], $m['items']['dr:4'], 'a delivery that never reached the stock');
         $this->assertSame([6], $m['unmatched']);
+    }
+
+    public function test_a_split_delivery_with_one_other_receiving_inside_it(): void
+    {
+        // #199: the clerk puts DR 480,000.00 in as 100,000 + 180,000 + 200,000, with another delivery's 55,000 put in
+        // between; no run adds up without it
+        $items = [self::item('dr:1', '', '2026-03-10', 48000000), self::item('dr:2', '', '2026-03-10', 48000000)];
+        $receivings = [
+            self::recv(2, '', '2026-03-12', 10000000),
+            self::recv(3, '', '2026-03-12', 5500000),
+            self::recv(4, '', '2026-03-12', 18000000),
+            self::recv(5, '', '2026-03-12', 20000000),
+            self::recv(6, '', '2026-03-12', 7000000, 11),   // someone else's, as ever: never in the run
+        ];
+        $m = Papers::match($items, $receivings);
+        $this->assertSame(['how' => 'sum', 'receivings' => [2, 4, 5]], $m['items']['dr:1'], 'the one inside is left out');
+        $this->assertSame('none', $m['items']['dr:2']['how'], 'never a receiving twice: the same amount again finds nothing');
+        $this->assertSame([3, 6], $m['unmatched'], 'the one left out is free, still without a paper');
+        // a run that adds up as it is comes first: nothing is left out of it
+        $m = Papers::match([self::item('dr:1', '', '2026-03-10', 33500000)], $receivings);
+        $this->assertSame([2, 3, 4], $m['items']['dr:1']['receivings']);
+
+        // two other receivings inside it: not the same delivery
+        $two = [self::recv(2, '', '2026-03-12', 10000000), self::recv(3, '', '2026-03-12', 5500000), self::recv(4, '', '2026-03-12', 18000000),
+            self::recv(7, '', '2026-03-12', 7000000), self::recv(8, '', '2026-03-13', 20000000)];
+        $this->assertSame(['how' => 'none', 'receivings' => []], Papers::match([self::item('dr:1', '', '2026-03-10', 48000000)], $two)['items']['dr:1']);
+
+        // at most MAX_PARTS summed with one left out: DR 400,000.00 as 100,000, then another delivery's 500,000, then
+        // small lines of 1,000 and the rest in one; in 40 parts it is found, in 41 it is not
+        $run = static function (int $smalls): array {
+            $list = [self::recv(1, '', '2026-04-02', 10000000), self::recv(2, '', '2026-04-02', 50000000)];
+            for ($i = 0; $i < $smalls; $i++) {
+                $list[] = self::recv(3 + $i, '', '2026-04-02', 100000);
+            }
+            $list[] = self::recv(3 + $smalls, '', '2026-04-02', 40000000 - 10000000 - $smalls * 100000);
+
+            return $list;
+        };
+        $found = Papers::match([self::item('dr:1', '', '2026-04-01', 40000000)], $run(Papers::MAX_PARTS - 2))['items']['dr:1'];
+        $this->assertSame('sum', $found['how']);
+        $this->assertCount(Papers::MAX_PARTS, $found['receivings']);
+        $this->assertNotContains(2, $found['receivings']);
+        $this->assertSame(Papers::MAX_PARTS, count(array_unique($found['receivings'])), 'none twice');
+        $this->assertSame('none', Papers::match([self::item('dr:1', '', '2026-04-01', 40000000)], $run(Papers::MAX_PARTS - 1))['items']['dr:1']['how'], 'MAX_PARTS + 1 parts: not summed');
     }
 
     public function test_the_window_the_supplier_and_each_receiving_once(): void
