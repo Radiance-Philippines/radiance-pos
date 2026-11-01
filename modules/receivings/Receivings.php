@@ -413,9 +413,12 @@ class Receivings extends Trongate
             return;
         }
         $errors = [];
-        $time = Receivings_rules::parse_datetime($this->post('date'), $this->dateformat() . ' ' . AppConfig::get('timeformat', 'h:i:s A'));
+        $time = Receivings_rules::posted_time($this->post('date'), (string) $row['receiving_time'], $this->dateformat() . ' ' . AppConfig::get('timeformat', 'h:i:s A'));
         if ($time === null) {
             $errors[] = Lang::line('receivings_date_required');
+        } elseif ($time !== (string) $row['receiving_time'] && $this->date_locked($row)) {
+            // #199: past 24 hours only the owner or an admin moves a receiving's date; nothing else is saved either
+            $errors[] = Lang::line('rpos_receivings_date_locked_refused');
         }
         $supplier_id = trim($this->post('supplier_id'));
         if ($supplier_id !== '' && (!ctype_digit($supplier_id) || !$this->data->supplier_exists((int) $supplier_id))) {
@@ -1012,6 +1015,7 @@ class Receivings extends Trongate
     private function edit_form(array $row, array $posted, array $errors): string
     {
         $supplier = $row['supplier_id'] !== null ? $this->data->supplier((int) $row['supplier_id']) : null;
+        $old = $this->older_than_a_day($row);
 
         return (string) $this->view('form', [
             'row' => $row,
@@ -1020,7 +1024,28 @@ class Receivings extends Trongate
             'supplier_name' => $supplier === null ? '' : (string) $supplier['company_name'],
             'employees' => $this->data->employees((int) $row['employee_id']),
             'date_format' => $this->dateformat() . ' ' . AppConfig::get('timeformat', 'h:i:s A'),
+            // #199: past 24 hours the date is read-only, except for the owner or an admin (who are told it is logged)
+            'date_locked' => $old && !$this->owner_or_admin(),
+            'date_late' => $old,
         ], true);
+    }
+
+    /** More than 24 hours since the receiving was made (#199: Receivings_store::made_at, Receivings_rules::date_locked) */
+    private function older_than_a_day(array $row): bool
+    {
+        return Receivings_rules::date_locked($this->data->made_at((int) $row['receiving_id']) ?? (string) $row['receiving_time'], new DateTimeImmutable('now'));
+    }
+
+    /** The owner or an admin: the Settings grant ("config"), or Radiance support's own session (core/Support) */
+    private function owner_or_admin(): bool
+    {
+        return Grants::has($this->db, $this->person_id, 'config') || \Radiance\Support::signed_in($this->db);
+    }
+
+    /** This person may not change the receiving's date (#199): it is more than 24 hours old and they are not owner/admin */
+    private function date_locked(array $row): bool
+    {
+        return $this->older_than_a_day($row) && !$this->owner_or_admin();
     }
 
     private function display(): Display
