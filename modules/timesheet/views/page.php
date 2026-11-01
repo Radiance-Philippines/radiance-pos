@@ -113,7 +113,7 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
         <h2><?php echo rpos_t('rpos_timesheet_refused_title'); ?></h2>
         <ul>
             <?php foreach ($refusals as $rpos_r) : ?>
-            <li><b><?php echo rpos_e($people[(int) $rpos_r['person_id']] ?? '#' . (int) $rpos_r['person_id']); ?></b> · <?php echo rpos_e($rpos_day(substr((string) $rpos_r['at'], 0, 10)) . ' ' . $rpos_hm((string) $rpos_r['at'])); ?> · <?php echo rpos_t('rpos_timesheet_refused_' . (string) $rpos_r['reason'], (string) (int) $rpos_r['distance']); ?></li>
+            <li><b><?php echo rpos_e($people[(int) $rpos_r['person_id']] ?? '#' . (int) $rpos_r['person_id']); ?></b> · <?php echo rpos_e($rpos_day(substr((string) $rpos_r['at'], 0, 10)) . ' ' . $rpos_hm((string) $rpos_r['at'])); ?> · <?php echo rpos_t('rpos_timesheet_refused_' . (string) $rpos_r['reason'], \Radiance\TimeClock::far((int) $rpos_r['distance'])); ?></li>
             <?php endforeach; ?>
         </ul>
     </section>

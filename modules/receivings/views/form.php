@@ -4,6 +4,8 @@
  * floating labels inside the fields): Receiving # (the receipt), the date, the supplier (type to search; an emptied
  * box means no supplier), the reference, the employee, the comments. Submit saves; Delete sits in the dialog's footer
  * (public/js/rpos-receivings.js asks first). A problem comes back as this form with the messages in #error_message_box.
+ * More than 24 hours after the receiving was made ($date_late, #199) its date is read-only ($date_locked) unless the
+ * person is the owner or an admin, and a line under it says so.
  */
 $receiving_id = (int) $row['receiving_id'];
 $action = rpos_url('receivings/save/' . $receiving_id);
@@ -32,8 +34,12 @@ $employee = (int) $sent('employee_id', (string) (int) $row['employee_id']);
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">
             <div class="tw-col-8 rf-host">
-                <input type="text" name="date" id="datetime" value="<?php echo rpos_e($sent('date', date($date_format, strtotime((string) $row['receiving_time']) ?: 0))); ?>" class="datetime tw-input tw-input-sm" placeholder=" " autocomplete="off" spellcheck="false">
+                <?php $stored_date = date($date_format, strtotime((string) $row['receiving_time']) ?: 0); ?>
+                <input type="text" name="date" id="datetime" value="<?php echo rpos_e($date_locked ? $stored_date : $sent('date', $stored_date)); ?>" class="datetime tw-input tw-input-sm" placeholder=" " autocomplete="off" spellcheck="false"<?php echo $date_locked ? ' readonly aria-describedby="rpos-recv-date-note" data-rpos-recv-date-locked' : ($date_late ? ' aria-describedby="rpos-recv-date-note"' : ''); ?>>
                 <label for="datetime" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?php echo rpos_t('receivings_date'); ?></label>
+                <?php if ($date_late) : /* #199: more than 24 hours since it was made */ ?>
+                <p id="rpos-recv-date-note" class="tw-text-sm tw-text-slate-600 tw-mt-1 tw-mb-0"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span> <?php echo rpos_t($date_locked ? 'rpos_receivings_date_locked' : 'rpos_receivings_date_late'); ?></p>
+                <?php endif; ?>
             </div>
         </div>
 

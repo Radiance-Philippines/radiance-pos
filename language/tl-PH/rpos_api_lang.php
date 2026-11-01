@@ -39,4 +39,4 @@ $lang["rpos_api_error_no_location"] = "Nakapatay ang lokasyon ng phone. Buksan a
 $lang["rpos_api_error_stale_location"] = "Luma na ang lokasyon ng phone. Maghintay sandali para sa bago, saka subukan ulit.";
 $lang["rpos_api_error_weak_location"] = "Hindi matiyak ng phone kung nasaan ito dito. Lumapit sa bintana o pinto, saka subukan ulit.";
 $lang["rpos_api_error_no_spot"] = "Hindi pa naitatakda ng may-ari kung nasaan ang branch na ito. Patakdaan ito sa may-ari mula sa app habang nasa shop.";
-$lang["rpos_api_error_far"] = "%1 m ka mula sa shop. Mag-time in sa shop.";
+$lang["rpos_api_error_far"] = "%1 ka mula sa shop. Mag-time in sa shop.";

@@ -467,7 +467,8 @@ final class Report_page
         if (($this->def['edit'] ?? null) === 'sales' && Grants::has($this->db, $this->person_id, 'reports_sales')) {
             $edit = static fn (array $row): string => Table_list::dialog_link(rpos_url('sales/edit/' . (int) $row['id']), Lang::line('sales_update'), '<span class="glyphicon glyphicon-edit"></span>',
                 ['submit' => Lang::line('common_submit')] + ((int) ($row['sale_status'] ?? 0) === 2 ? ['restore' => Lang::line('common_restore')] : ['delete' => Lang::line('common_delete')]), 'a', 'modal-dlg print_hide');
-        } elseif (($this->def['edit'] ?? null) === 'receivings' && Grants::has($this->db, $this->person_id, 'reports_receivings')) {
+        } elseif (($this->def['edit'] ?? null) === 'receivings' && Grants::has($this->db, $this->person_id, 'receivings_edit')) {
+            // a receiving's Edit / Delete: "Change or delete receivings" (#199), not the report's own grant
             $edit = static fn (array $row): string => Table_list::dialog_link(rpos_url('receivings/edit/' . (int) $row['id']), Lang::line('receivings_update'), '<span class="glyphicon glyphicon-edit"></span>',
                 ['submit' => Lang::line('common_submit'), 'delete' => Lang::line('common_delete')], 'a', 'modal-dlg print_hide');
         }

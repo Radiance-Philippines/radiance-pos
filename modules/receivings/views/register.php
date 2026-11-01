@@ -70,6 +70,8 @@ $tabindex = 0;
                 <?php endif; ?>
                 <?php // orders to suppliers (#77, #78): the list and the smart order, beside the mode ?>
                 <li class="tw-float-right rpos-recv-order-links">
+                    <?php // Upload DR (#196) and the DRs waiting for approval (#195): modules/receiving_drafts answers its own buttons ?>
+                    <span id="rpos-recv-drafts" hx-get="<?php echo rpos_e(rpos_url('receiving_drafts/badge')); ?>" hx-trigger="load" hx-target="this" hx-swap="innerHTML"><a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm"><span class="glyphicon glyphicon-camera">&nbsp;</span><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_t('rpos_drafts_upload'); ?></a></span>
                     <a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-low-stock-order"><span class="glyphicon glyphicon-stats">&nbsp;</span><?php echo rpos_t('rpos_orders_start_low_stock'); ?></a>
                     <a href="<?php echo rpos_e(rpos_url('orders')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-orders-list"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('rpos_orders_title'); ?></a>
                     <?php if (!empty($can_papers)) : ?>

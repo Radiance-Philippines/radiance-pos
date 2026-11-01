@@ -130,6 +130,12 @@ final class TimeClock
     }
 
     /** Metres between two points (haversine) */
+    /** A distance as a person reads it: "85 m", "1.2 km", "486 km" (owner, 2026-11-01: never "485543 m") */
+    public static function far(int $metres): string
+    {
+        return $metres < 1000 ? $metres . ' m' : ($metres < 100000 ? number_format($metres / 1000, 1) . ' km' : number_format((int) round($metres / 1000)) . ' km');
+    }
+
     public static function distance(float $lat1, float $lng1, float $lat2, float $lng2): float
     {
         $r = 6371000.0;

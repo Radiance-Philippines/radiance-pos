@@ -240,8 +240,9 @@ class Api extends Trongate
 
     /**
      * Counted on the phone: for each line, Update stock's own change (counted − on hand now) through Item_store::adjust,
-     * as the inventory dialog makes it (#57: stock changes only by receiving or Update stock); the Items grant and the
-     * branch's, as there; refused in linked mode, as there
+     * as the inventory dialog makes it (#57: stock changes only by receiving or Update stock), with the reason Count and
+     * the phone and its note as remarks ("Count: Counted on the phone (Pixel 9) · shelf A", #199); the Items grant and
+     * the branch's, as there; refused in linked mode, as there
      */
     private function count(array $json): void
     {
@@ -281,7 +282,7 @@ class Api extends Trongate
             }
             // the change exactly, in thousandths ("-3.000"), not the shop's display rounding
             $text = ($change < 0 ? '-' : '') . intdiv(abs($change), 1000) . '.' . str_pad((string) (abs($change) % 1000), 3, '0', STR_PAD_LEFT);
-            $result = $store->adjust($item_id, $location_id, $text, $comment);
+            $result = $store->adjust($item_id, $location_id, $text, Stock_reasons::COUNT, $comment);
             $done[] = $result === null
                 ? ['item_id' => $item_id, 'ok' => false, 'error' => 'line']
                 : ['item_id' => $item_id, 'ok' => true, 'before' => $result['old'] / 1000, 'after' => $result['total'] / 1000, 'change' => $result['change'] / 1000];
@@ -354,7 +355,7 @@ class Api extends Trongate
         $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key);
         if (!$r['ok']) {
             $this->cheat_alert((string) $r['error'], (int) ($r['location_id'] ?? 0), isset($r['distance']) ? (int) $r['distance'] : null);
-            $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [(string) $r['distance']] : []);
+            $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [\Radiance\TimeClock::far((int) $r['distance'])] : []);
         }
         \Radiance\Activity::log($this->db, $r['kind'] === 'in' ? 'clock.punch_in' : 'clock.punch_out', 'rpos_punches', (string) $r['punch_id'], $this->person($this->person_id)['name'] . ' · ' . $r['at'], null, null, $this->person_id);
         $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $r['location_id']]) ?? '');
@@ -409,7 +410,7 @@ class Api extends Trongate
         }
         $name = $this->person($this->person_id)['name'];
         $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $location_id]) ?? '');
-        $far = $distance === null ? '' : ($distance < 1000 ? $distance . ' m' : number_format($distance / 1000, 1) . ' km');
+        $far = $distance === null ? '' : \Radiance\TimeClock::far($distance);
         \Radiance\Push::add($this->db, $to, 'clock_cheat', static fn (string $l): array => [
             Lang::in($l, 'rpos_push', 'rpos_push_clock_title', $name),
             Lang::in($l, 'rpos_push', 'rpos_push_clock_' . $error, ...($error === 'far' ? [$far, $branch] : [$branch])),

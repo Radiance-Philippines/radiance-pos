@@ -4,7 +4,8 @@
 // WebAssembly build, one thread (no cross-origin isolation needed), on the owner's own phone or PC: the photo never
 // leaves the device. tools/ocr/build.sh bundles this into public/js/lib/ocr/rpos-ocr.min.js; the models and the
 // runtime are served once for every shop from the site's /rpos-ocr/<version>/ (tools/ocr/README.md).
-//   window.RposOcr.read(canvas, base) -> { text, lines: [string], confidence }
+//   window.RposOcr.read(canvas, base) -> { text, lines: [string], boxes: [[{ text, box: { x, y, width, height } }]], confidence }
+//   boxes: each line's words with where they sit on the canvas (#196: Upload DR puts a slanted DR row back together)
 import * as ort from 'onnxruntime-web';
 import { PaddleOcrService } from 'ppu-paddle-ocr/web';
 
@@ -37,8 +38,9 @@ async function read(canvas, base) {
     const ocr = await open(base);
     const result = await ocr.recognize(canvas);
     const lines = (result.lines || []).map((line) => line.map((item) => item.text).join(' ').trim()).filter((line) => line !== '');
+    const boxes = (result.lines || []).map((line) => line.map((item) => ({ text: item.text, box: item.box })));
 
-    return { text: result.text || lines.join('\n'), lines, confidence: result.confidence || 0 };
+    return { text: result.text || lines.join('\n'), lines, boxes, confidence: result.confidence || 0 };
 }
 
 window.RposOcr = { read };

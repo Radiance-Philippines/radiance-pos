@@ -58,14 +58,15 @@ final class Employee_rules
     /** The switches, one permission each, in the tab's five groups (a permission not here: the "Other" group) */
     public const GROUPS = [
         'selling' => ['sales', 'cashups', 'sales_delete', 'sales_change_price', 'giftcards'],
-        'stock' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'suppliers', 'attributes'],
+        // receivings_edit (#199, migrations/0033): a saved receiving's Edit and Delete, the owner's and admins' (not Inventory's)
+        'stock' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'receivings_edit', 'suppliers', 'attributes'],
         'people' => ['customers', 'employees', 'notices'],
         'money' => ['reports', \Radiance\Grants::SHOP_SALES, 'expenses', 'expenses_categories'],
         'settings' => ['config', 'taxes'],
     ];
 
     /** A switch that works only with another one on (its module) */
-    public const NEEDS = ['sales_delete' => 'sales', 'sales_change_price' => 'sales', 'receivings_change_price' => 'receivings', \Radiance\Grants::SHOP_SALES => 'reports'];
+    public const NEEDS = ['sales_delete' => 'sales', 'sales_change_price' => 'sales', 'receivings_change_price' => 'receivings', 'receivings_edit' => 'receivings', \Radiance\Grants::SHOP_SALES => 'reports'];
 
     /** The icon of each group's heading and of each job */
     public const ICONS = [
@@ -75,7 +76,9 @@ final class Employee_rules
 
     /**
      * The jobs (owner, 2026-10-31, the demo's own roles, tools/seed-demo.php): the switches and reports each ticks.
-     * "*" = every switch and report the shop has; "-x" leaves x out. A job never sets the branches.
+     * "*" = every switch and report the shop has; "-x" leaves x out. A job never sets the branches. Inventory receives
+     * and reads the receivings report but never changes or deletes a saved receiving (receivings_edit, #199): the owner's
+     * and the manager's "*" have it.
      */
     public const ROLES = [
         'cashier' => ['sales', 'cashups', 'giftcards', 'customers'],

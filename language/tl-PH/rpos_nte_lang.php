@@ -9,6 +9,7 @@ $lang["rpos_nte_findings"] = "Mga natuklasang isasama";
 $lang["rpos_nte_findings_help"] = "Lagyan ng tsek ang mga record na isasama; isinusulat ang bawat isa bilang pangungusap na may petsa, numero at halaga.";
 $lang["rpos_nte_select_all"] = "Piliin lahat ng natuklasan";
 $lang["rpos_nte_select_group"] = "Piliin lahat ng natuklasan sa %1";
+$lang["rpos_nte_group_supplier_papers"] = "Mga receiving na walang katugmang papel ng supplier";
 $lang["rpos_nte_no_findings"] = "Walang record na dapat suriin ang taong ito sa saklaw na ito. Maaari mo pa ring isulat ang mga detalye sa ibaba.";
 $lang["rpos_nte_extra"] = "Iba pang detalye (isa bawat linya)";
 $lang["rpos_nte_language"] = "Wika ng abiso";
