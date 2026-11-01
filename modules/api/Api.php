@@ -334,8 +334,8 @@ class Api extends Trongate
             $today[] = ['kind' => (string) $r['kind'], 'at' => (string) $r['at'], 'time' => date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime((string) $r['at'])), 'branch' => (string) $r['location_name']];
         }
         $branches = [];
-        foreach ($this->db->select('SELECT l.location_id, l.location_name, (SELECT COUNT(*) FROM {rpos_clock_devices} d WHERE d.location_id = l.location_id AND d.revoked_at IS NULL) AS pcs, s.radius FROM {stock_locations} l LEFT JOIN {rpos_clock_spots} s ON s.location_id = l.location_id WHERE l.deleted = 0 ORDER BY l.location_id') as $r) {
-            $branches[] = ['location_id' => (int) $r['location_id'], 'name' => (string) $r['location_name'], 'clock' => (int) $r['pcs'] > 0, 'spot' => $r['radius'] !== null];
+        foreach ($this->db->select('SELECT l.location_id, l.location_name, s.radius FROM {stock_locations} l LEFT JOIN {rpos_clock_spots} s ON s.location_id = l.location_id WHERE l.deleted = 0 ORDER BY l.location_id') as $r) {
+            $branches[] = ['location_id' => (int) $r['location_id'], 'name' => (string) $r['location_name'], 'clock' => \Radiance\TimeClock::has_pc($this->db, (int) $r['location_id'], $now), 'spot' => $r['radius'] !== null];
         }
         $this->answer([
             'proven' => in_array($this->phone['attested'], ['tee', 'strongbox'], true),
@@ -352,7 +352,8 @@ class Api extends Trongate
         if ($key === '') {
             $this->refuse(409, 'no_clock');
         }
-        $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key);
+        // the phone's public address: the Wi-Fi proof when it has no usable location (#203)
+        $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key, (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
         if (!$r['ok']) {
             $this->cheat_alert((string) $r['error'], (int) ($r['location_id'] ?? 0), isset($r['distance']) ? (int) $r['distance'] : null);
             $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [\Radiance\TimeClock::far((int) $r['distance'])] : []);
@@ -364,7 +365,9 @@ class Api extends Trongate
             'at' => $r['at'],
             'time' => date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])),
             'branch' => $branch,
-            'message' => Lang::line($r['kind'] === 'in' ? 'rpos_api_punched_in' : 'rpos_api_punched_out', date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])), $branch),
+            'proof' => $r['proof'] ?? 'location',
+            'message' => Lang::line($r['kind'] === 'in' ? 'rpos_api_punched_in' : 'rpos_api_punched_out', date(str_replace(':s', '', AppConfig::get('timeformat', 'h:i A')), strtotime($r['at'])), $branch)
+                . (($r['proof'] ?? 'location') === 'wifi' ? ' ' . Lang::line('rpos_api_punched_wifi') : ''),
         ]);
     }
 

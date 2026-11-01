@@ -251,7 +251,8 @@ final class TimeClockHttpTest extends TestCase
         $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
         [$key, $id] = self::proven_phone();
         $at = ['lat' => self::SPOT[0] + 0.0001, 'lng' => self::SPOT[1], 'accuracy' => 15, 'age' => 2, 'mock' => false];
-        // the branch's spot not set yet
+        // the branch's spot not set yet, the phone on another network than the PC (the PC's address forgotten, #203)
+        self::$db->exec('DELETE FROM rpos_clock_seen');
         [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
         $this->assertSame([403, 'no_spot'], [$status, $r['error']]);
         // Carla may not set it (no Settings grant)
@@ -349,5 +350,31 @@ final class TimeClockHttpTest extends TestCase
         // a cashier: no timesheet
         [$cashier] = self::sign_in('carla', 'cashier-password');
         $this->assertSame(403, self::request($cashier, 'GET', 'timesheet')[0]);
+    }
+
+    public function test_on_the_shop_wifi_a_phone_with_its_location_off_times_in_and_the_owner_sees_how(): void
+    {
+        // #203 (owner, 2026-11-01: "Location O shop Wi-Fi"): the PC and the phone on the same network (here, this
+        // machine); the phone sends no location
+        $pc = self::clock_pc();
+        self::$db->exec('DELETE FROM rpos_clock_seen');
+        $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
+        $this->assertSame(1, (int) self::$db->query('SELECT COUNT(*) FROM rpos_clock_seen WHERE location_id = 1')->fetchColumn(), 'the PC\'s address kept');
+        [$key, $id] = self::proven_phone();
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr, 'mock' => false]);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame('wifi', $r['proof']);
+        $this->assertStringEndsWith("Proven by the shop's Wi-Fi.", $r['message']);
+        $this->assertSame('wifi', (string) self::$db->query('SELECT proof FROM rpos_punches ORDER BY punch_id DESC LIMIT 1')->fetchColumn());
+        // the owner's timesheet and its CSV say how
+        [$jar] = self::sign_in('manager', 'manager-password');
+        [$status, , $page] = self::request($jar, 'GET', 'timesheet');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-proof="wifi"', $page);
+        $this->assertStringContainsString('Proven by: Shop Wi-Fi', $page);
+        $this->assertStringContainsString('data-rpos-timesheet-whole', $page, 'every punch is as it was made');
+        [, , $csv] = self::request($jar, 'GET', 'timesheet/csv');
+        $this->assertStringContainsString('Proven by', strtok($csv, "\n"));
+        $this->assertStringContainsString('Shop Wi-Fi', $csv);
     }
 }

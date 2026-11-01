@@ -77,6 +77,8 @@ class Clock extends Trongate
             return;
         }
         $now = time();
+        // where this PC asks from: a phone on the same network may time in without its location (#203)
+        TimeClock::seen($this->db, (int) $device['location_id'], (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $now);
         echo json_encode([
             'ok' => true,
             'qr' => TimeClock::qr(RPOS_TENANT, $device['location_id'], TimeClock::window($now), $key),

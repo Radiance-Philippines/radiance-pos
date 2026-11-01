@@ -21,7 +21,9 @@ final class TimeClockTest extends TestCase
     {
         $this->file = sys_get_temp_dir() . '/rpos-clock-' . bin2hex(random_bytes(4)) . '.sqlite';
         $this->db = Db::connect('clocktest', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
-        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0028_time_clock.sql')));
+        foreach (['0028_time_clock.sql', '0036_clock_wifi.sql'] as $migration) {
+            $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $migration)));
+        }
         TimeClock::set_spot($this->db, 1, self::SPOT[0], self::SPOT[1], 100, 2, '2026-10-31 08:00:00');
         TimeClock::set_device($this->db, 1, 'Front counter PC', 2, '2026-10-31 08:00:00');
     }
@@ -189,5 +191,126 @@ final class TimeClockTest extends TestCase
         $this->assertNull(TimeClock::pc_location(str_replace('1.2.', '1.3.', $value), 'pgt', $key), 'another branch');
         $this->assertNull(TimeClock::pc_location($value, 'pgt', ''), 'no key: no time clock');
         $this->assertNull(TimeClock::pc_location('garbage', 'pgt', $key));
+    }
+
+    // ---- the shop's Wi-Fi as the proof when the phone has no usable location (#203) ----
+
+    private const PC_NET = '203.0.113.7';
+
+    public function test_without_a_usable_location_the_shop_wifi_proves_it(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        foreach (['location off' => ['lat' => null, 'lng' => null, 'accuracy' => null, 'age' => null], 'an old fix' => ['age' => 600], 'too rough' => ['accuracy' => 800]] as $why => $over) {
+            TimeClock::seen($this->db, 1, self::PC_NET, $now - 40);
+            $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $over), $now, self::KEY, self::PC_NET);
+            $this->assertTrue($r['ok'], $why . ': ' . json_encode($r));
+            $this->assertSame(['wifi', -1], [$r['proof'], $r['distance']], $why);
+            $now += 3600;
+        }
+        $row = $this->db->row('SELECT proof, lat, lng, accuracy, distance FROM {rpos_punches} ORDER BY punch_id LIMIT 1');
+        $this->assertSame(['wifi', 0.0, 0.0, 0.0, -1], [$row['proof'], (float) $row['lat'], (float) $row['lng'], (float) $row['accuracy'], (int) $row['distance']], 'no location is kept for a Wi-Fi punch');
+        // a usable location at the branch is still the proof, on the shop's network or not
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY, self::PC_NET);
+        $this->assertSame('location', $r['proof']);
+        $this->assertNull(TimeClock::broken($this->db), 'Wi-Fi and location punches chain together');
+        $this->assertSame(['wifi', 'wifi', 'wifi', 'location'], array_column($this->db->select('SELECT proof FROM {rpos_punches} ORDER BY punch_id'), 'proof'));
+    }
+
+    public function test_the_wifi_proof_needs_the_pcs_own_network_lately(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        $off = ['lat' => null, 'lng' => null, 'accuracy' => null, 'age' => null];
+        TimeClock::seen($this->db, 1, self::PC_NET, $now - 40);
+        $this->assertSame('no_location', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $off), $now, self::KEY, '198.51.100.9')['error'], 'another network');
+        $this->assertSame('no_location', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $off), $now, self::KEY, '')['error'], 'no address');
+        $this->assertSame('weak_location', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['accuracy' => 800]), $now, self::KEY, '198.51.100.9')['error']);
+        $later = $now + TimeClock::SEEN + 60;
+        $this->assertSame('no_location', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($later, $off), $later, self::KEY, self::PC_NET)['error'], 'the PC not seen for over 5 minutes');
+        // another branch's PC on that network proves nothing for branch 1
+        TimeClock::seen($this->db, 2, '192.0.2.44', $now);
+        $this->assertSame('no_location', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $off), $now, self::KEY, '192.0.2.44')['error']);
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_punches}'));
+    }
+
+    public function test_a_location_that_says_far_or_fake_is_refused_on_the_shop_wifi_too(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        TimeClock::seen($this->db, 1, self::PC_NET, $now);
+        $far = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['lat' => self::SPOT[0] + 0.01]), $now, self::KEY, self::PC_NET);
+        $this->assertSame('far', $far['error'], 'a usable location decides');
+        $this->assertSame('mock', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['mock' => true, 'lat' => null]), $now, self::KEY, self::PC_NET)['error']);
+        $this->assertSame('not_proven', TimeClock::punch($this->db, self::SLUG, self::phone(''), self::body($now, ['lat' => null]), $now, self::KEY, self::PC_NET)['error']);
+        $old = TimeClock::qr(self::SLUG, 1, TimeClock::window($now) - 2, self::KEY);
+        $this->assertSame('qr_expired', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['qr' => $old, 'lat' => null]), $now, self::KEY, self::PC_NET)['error']);
+    }
+
+    public function test_a_branch_pc_that_asked_lately_counts_and_a_branch_with_no_spot_takes_the_wifi(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        // branch 3: no PC the owner set, no spot; its PC (the register's, #202) asked for the QR from the shop's network
+        $qr3 = TimeClock::qr(self::SLUG, 3, TimeClock::window($now), self::KEY);
+        $this->assertSame('qr', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['qr' => $qr3]), $now, self::KEY, self::PC_NET)['error'], 'no PC shows its QR');
+        TimeClock::seen($this->db, 3, self::PC_NET, $now - 10);
+        $this->assertTrue(TimeClock::has_pc($this->db, 3, $now));
+        $this->assertFalse(TimeClock::has_pc($this->db, 3, $now + TimeClock::SEEN + 1));
+        $this->assertSame('no_spot', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['qr' => $qr3]), $now, self::KEY, '198.51.100.9')['error'], 'no spot, another network');
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['qr' => $qr3]), $now, self::KEY, self::PC_NET);
+        $this->assertSame([true, 'wifi'], [$r['ok'], $r['proof']], 'no spot yet: the shop\'s Wi-Fi proves it');
+    }
+
+    public function test_the_pcs_address_is_written_at_most_once_a_minute(): void
+    {
+        $now = strtotime('2026-11-01 08:00:00');
+        TimeClock::seen($this->db, 1, self::PC_NET, $now);
+        TimeClock::seen($this->db, 1, self::PC_NET, $now + 30);
+        $this->assertSame($now, (int) $this->db->value('SELECT seen_at FROM {rpos_clock_seen} WHERE location_id = 1'));
+        TimeClock::seen($this->db, 1, self::PC_NET, $now + 61);
+        $this->assertSame($now + 61, (int) $this->db->value('SELECT seen_at FROM {rpos_clock_seen} WHERE location_id = 1'));
+        TimeClock::seen($this->db, 1, '', $now + 200);
+        TimeClock::seen($this->db, 0, self::PC_NET, $now + 200);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_clock_seen}'));
+    }
+
+    public function test_a_proof_changed_behind_the_apps_back_shows(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        TimeClock::seen($this->db, 1, self::PC_NET, $now);
+        TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['lat' => null]), $now, self::KEY, self::PC_NET);
+        TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now + 3600), $now + 3600, self::KEY, self::PC_NET);
+        $this->assertNull(TimeClock::broken($this->db));
+        $pdo = $this->db->pdo();
+        $pdo->exec('DROP TRIGGER shop_rpos_punches__no_update');
+        $pdo->exec("UPDATE shop_rpos_punches SET proof = 'location' WHERE punch_id = 1");
+        $this->assertSame(['table' => 'punches', 'id' => 1], TimeClock::broken($this->db), 'a Wi-Fi punch passed off as a location one');
+    }
+
+    public function test_ipv6_matches_by_its_64_ipv4_exactly_and_families_never_mix(): void
+    {
+        // the coordinator, 2026-11-01: on IPv6 each device on the shop's Wi-Fi has its own address, sharing the /64
+        $this->assertSame(['203.0.113.7', '203.0.113.7', '2405:8d40:4c81:d5cd::/64', '2405:8d40:4c81:d5cd::/64', '', ''], array_map([TimeClock::class, 'network'],
+            ['203.0.113.7', '::ffff:203.0.113.7', '2405:8d40:4c81:d5cd:e8c:6285:7739:770b', '2405:8D40:4C81:D5CD::1', 'nonsense', '']));
+        $now = strtotime('2026-11-01 08:58:10');
+        $off = ['lat' => null, 'lng' => null, 'accuracy' => null, 'age' => null];
+        $try = fn (string $phone): array => TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $off), $now, self::KEY, $phone);
+        // the PC seen over IPv6 only
+        TimeClock::seen($this->db, 1, '2405:8d40:4c81:d5cd:e8c:6285:7739:770b', $now - 20);
+        $this->assertSame('wifi', $try('2405:8d40:4c81:d5cd:1111:2222:3333:4444')['proof'] ?? null, 'another device in the same /64');
+        $this->assertSame('no_location', $try('2405:8d40:4c81:d5ce::1')['error'] ?? null, 'another /64');
+        $this->assertSame('no_location', $try('203.0.113.7')['error'] ?? null, 'an IPv4 phone, the PC seen only over IPv6');
+        // the PC seen over IPv4 too (as an IPv4-mapped address): a phone on either family matches
+        TimeClock::seen($this->db, 1, '::ffff:203.0.113.7', $now - 10);
+        $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = 1'), 'one row for each network');
+        $this->assertSame('wifi', $try('203.0.113.7')['proof'] ?? null, 'IPv4-mapped counts as IPv4');
+        $this->assertSame('wifi', $try('::ffff:203.0.113.7')['proof'] ?? null);
+        $this->assertSame('wifi', $try('2405:8d40:4c81:d5cd::99')['proof'] ?? null);
+        $this->assertSame('no_location', $try('203.0.113.8')['error'] ?? null, 'IPv4 exactly: a neighbour address is another network');
+    }
+
+    public function test_an_ipv6_phone_and_a_pc_seen_only_over_ipv4_dont_match(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        TimeClock::seen($this->db, 1, '203.0.113.7', $now - 20);
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['lat' => null]), $now, self::KEY, '2405:8d40:4c81:d5cd::5');
+        $this->assertSame('no_location', $r['error']);
     }
 }
