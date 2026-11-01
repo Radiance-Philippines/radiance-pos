@@ -228,7 +228,7 @@ final class TimeClockHttpTest extends TestCase
         $this->assertStringStartsWith('Timed in at ', $r['message']);
         [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr, 'lat' => self::SPOT[0] + 0.02] + $at);
         $this->assertSame([403, 'far'], [$status, $r['error']]);
-        $this->assertMatchesRegularExpression('/^You\'re \d+ m from the shop/', $r['message']);
+        $this->assertStringStartsWith("You're 2.2 km from the shop", $r['message'], 'km past 1,000 m (owner, 2026-11-01: never "485543 m")');
         [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr, 'mock' => true] + $at);
         $this->assertSame([403, 'mock'], [$status, $r['error']]);
         [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => preg_replace('/:\d+:([^:]+)$/', ':1:$1', $qr)] + $at);

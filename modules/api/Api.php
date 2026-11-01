@@ -354,7 +354,7 @@ class Api extends Trongate
         $r = \Radiance\TimeClock::punch($this->db, defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->phone, $json, time(), $key);
         if (!$r['ok']) {
             $this->cheat_alert((string) $r['error'], (int) ($r['location_id'] ?? 0), isset($r['distance']) ? (int) $r['distance'] : null);
-            $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [(string) $r['distance']] : []);
+            $this->refuse(403, (string) $r['error'], isset($r['distance']) ? [\Radiance\TimeClock::far((int) $r['distance'])] : []);
         }
         \Radiance\Activity::log($this->db, $r['kind'] === 'in' ? 'clock.punch_in' : 'clock.punch_out', 'rpos_punches', (string) $r['punch_id'], $this->person($this->person_id)['name'] . ' · ' . $r['at'], null, null, $this->person_id);
         $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $r['location_id']]) ?? '');
@@ -409,7 +409,7 @@ class Api extends Trongate
         }
         $name = $this->person($this->person_id)['name'];
         $branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $location_id]) ?? '');
-        $far = $distance === null ? '' : ($distance < 1000 ? $distance . ' m' : number_format($distance / 1000, 1) . ' km');
+        $far = $distance === null ? '' : \Radiance\TimeClock::far($distance);
         \Radiance\Push::add($this->db, $to, 'clock_cheat', static fn (string $l): array => [
             Lang::in($l, 'rpos_push', 'rpos_push_clock_title', $name),
             Lang::in($l, 'rpos_push', 'rpos_push_clock_' . $error, ...($error === 'far' ? [$far, $branch] : [$branch])),

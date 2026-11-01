@@ -169,4 +169,11 @@ final class TimeClockTest extends TestCase
         $this->assertEqualsWithDelta(111195, TimeClock::distance(0, 0, 1, 0), 50);
         $this->assertEqualsWithDelta(22, TimeClock::distance(self::SPOT[0], self::SPOT[1], self::SPOT[0] + 0.0002, self::SPOT[1]), 1);
     }
+
+    public function test_a_distance_reads_in_metres_up_close_and_km_farther(): void
+    {
+        // owner, 2026-11-01: the app said "485543 m from the shop"
+        $this->assertSame(['85 m', '999 m', '1.0 km', '2.2 km', '99.9 km', '486 km', '1,250 km'],
+            array_map([\Radiance\TimeClock::class, 'far'], [85, 999, 1000, 2224, 99940, 485543, 1250000]));
+    }
 }
