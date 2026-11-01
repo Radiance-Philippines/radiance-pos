@@ -129,6 +129,17 @@ class Login extends Trongate
         $data['news'] = \Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         $data['bir_compliant'] = self::bir_compliant();
+        // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR
+        // beside the form while no one is signed in; nothing when it cannot be worked out
+        try {
+            $data['clock'] = \Radiance\TimeClock::this_pc(new Db(), $_COOKIE);
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: the sign-in page\'s time clock: ' . $e->getMessage());
+            $data['clock'] = null;
+        }
+        if ($data['clock'] !== null) {
+            \Radiance\Lang::load('rpos_clock');
+        }
         // Sinag's update notice (#129) on this page too (modules/templates: Templates::update_meta)
         require_once dirname(__DIR__) . '/templates/Templates.php';
         extract($data, EXTR_SKIP);

@@ -20,3 +20,7 @@ $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
 $lang["rpos_clock_kiosk_how"] = "Open Radiance POS on your phone, tap Time clock, and scan this QR.";
 $lang["rpos_clock_kiosk_off"] = "No connection to the shop. Trying again…";
 $lang["rpos_clock_qr_label"] = "The time clock QR";
+// on the POS itself (#202): the top bar's Time clock and its one-minute dialog
+$lang["rpos_clock_button"] = "Time clock";
+$lang["rpos_clock_dialog_left"] = "Closes by itself in %1 s";
+$lang["rpos_clock_close"] = "Close";
