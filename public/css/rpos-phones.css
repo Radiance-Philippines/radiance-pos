@@ -48,9 +48,19 @@
 #rpos .rpos-timesheet-punch.is-out { background: var(--r-brand-wash); color: var(--r-brand-ink); }
 #rpos .rpos-timesheet-punch.is-fix { outline: 1px dashed currentColor; }
 #rpos .rpos-timesheet-punch.is-void { text-decoration: line-through; opacity: .6; }
-#rpos .rpos-timesheet-void { display: none; gap: 4px; }
-#rpos .rpos-timesheet-punch:hover .rpos-timesheet-void, #rpos .rpos-timesheet-punch:focus-within .rpos-timesheet-void { display: inline-flex; }
-#rpos .rpos-timesheet-void .tw-input { width: 14em; height: 28px; font-size: 13px; }
+/* a punch that can be set aside opens on a click (#192): its form is a small panel under it, over the rows below, so
+   nothing in the row moves; one open at a time (details name); a click on the punch closes it. On a phone it opens under the punch, in the row */
+#rpos details.rpos-timesheet-punch { position: relative; display: inline-block; padding: 0; }
+#rpos details.rpos-timesheet-punch > summary { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; list-style: none; cursor: pointer; border-radius: 999px; }
+#rpos details.rpos-timesheet-punch > summary::-webkit-details-marker { display: none; }
+#rpos details.rpos-timesheet-punch > summary .glyphicon { font-size: 10px; opacity: .7; transition: transform .15s; }
+#rpos details.rpos-timesheet-punch[open] > summary .glyphicon { transform: rotate(180deg); }
+#rpos details.rpos-timesheet-punch > summary:hover, #rpos details.rpos-timesheet-punch[open] > summary { box-shadow: inset 0 0 0 1px currentColor; }
+#rpos details.rpos-timesheet-punch > summary:focus-visible { outline: 2px solid var(--r-brand); outline-offset: 2px; }
+#rpos .rpos-timesheet-void { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; display: flex; gap: 6px; align-items: center; width: max-content; max-width: min(420px, calc(100vw - 48px)); padding: 8px; color: var(--r-text); background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius); box-shadow: 0 8px 24px rgba(15, 23, 42, .14); }
+#rpos .rpos-timesheet-void .tw-input { flex: 1 1 14em; min-width: 0; width: 14em; height: 34px; font-size: 14px; }
+#rpos .rpos-timesheet-void .tw-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#rpos .rpos-timesheet-done { margin: 0 0 8px; grid-column: 1 / -1; }
 #rpos .rpos-timesheet-add { margin: 16px 0; }
 #rpos .rpos-timesheet-add summary { cursor: pointer; font-weight: 600; color: var(--r-brand); }
 #rpos .rpos-timesheet-refusals h2 { margin: 20px 0 6px; font-size: 16px; }
@@ -59,7 +69,10 @@
 @media screen and (max-width: 767px) {
     #rpos .rpos-timesheet-person { grid-template-columns: minmax(0, 1fr); }
     #rpos .rpos-timesheet-days th { width: auto; }
-    #rpos .rpos-timesheet-void { display: inline-flex; }
+    #rpos details.rpos-timesheet-punch[open] { display: block; margin-right: 0; }
+    #rpos .rpos-timesheet-void { position: static; flex-wrap: wrap; width: auto; max-width: 100%; margin-top: 6px; box-shadow: none; }
+    #rpos .rpos-timesheet-void .tw-input { flex: 1 1 100%; width: auto; height: 44px; font-size: max(16px, 1em); }
+    #rpos .rpos-timesheet-void .tw-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
 }
 #rpos p.rpos-phones-chip { display: inline-block; margin: 0 0 4px; }
 

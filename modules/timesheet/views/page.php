@@ -25,8 +25,9 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
             <p><?php echo rpos_t('rpos_timesheet_lead'); ?></p>
         </div>
     </header>
-    <?php if ($done !== null && in_array($done, ['voided', 'added', 'nothing'], true)) : ?>
-    <p class="rpos-note" role="status"><?php echo rpos_t('rpos_timesheet_done_' . $done); ?></p>
+    <?php $rpos_done = $done !== null && in_array($done, ['voided', 'added', 'nothing'], true) ? rpos_t('rpos_timesheet_done_' . $done) : null; ?>
+    <?php if ($rpos_done !== null && !isset($sheet[(int) ($done_person ?? 0)])) : ?>
+    <p class="rpos-note" role="status"><?php echo $rpos_done; ?></p>
     <?php endif; ?>
     <?php if ($broken !== null) : ?>
     <p class="rpos-note is-danger" role="alert" data-rpos-timesheet-broken><?php echo rpos_t('rpos_timesheet_broken', (string) $broken['id']); ?></p>
@@ -57,7 +58,10 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
     <?php endif; ?>
     <ul class="rpos-phones-list">
         <?php foreach ($sheet as $rpos_person => $rpos_days) : ?>
-        <li class="rpos-phones-person rpos-timesheet-person" data-rpos-timesheet-person="<?php echo (int) $rpos_person; ?>">
+        <li class="rpos-phones-person rpos-timesheet-person" id="rpos-timesheet-person-<?php echo (int) $rpos_person; ?>" data-rpos-timesheet-person="<?php echo (int) $rpos_person; ?>">
+            <?php if ($rpos_done !== null && (int) ($done_person ?? 0) === (int) $rpos_person) : ?>
+            <p class="rpos-note rpos-timesheet-done" role="status"><?php echo $rpos_done; ?></p>
+            <?php endif; ?>
             <div class="rpos-phones-who"><b><?php echo rpos_e($people[$rpos_person] ?? ('#' . $rpos_person)); ?></b>
                 <small><?php echo rpos_t('rpos_timesheet_total', $rpos_hours(array_sum(array_column($rpos_days, 'minutes')))); ?></small></div>
             <table class="rpos-timesheet-days">
@@ -66,16 +70,20 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
                     <th scope="row"><?php echo rpos_e($rpos_day($rpos_d)); ?></th>
                     <td>
                         <?php foreach ($rpos_day_data['punches'] as $rpos_p) : ?>
-                        <span class="rpos-timesheet-punch is-<?php echo rpos_e($rpos_p['kind']); ?><?php echo ($rpos_p['void'] ?? null) !== null ? ' is-void' : ''; ?><?php echo isset($rpos_p['fix']) ? ' is-fix' : ''; ?>" title="<?php echo rpos_e((string) ($rpos_p['void'] ?? $rpos_p['fix'] ?? '')); ?>">
-                            <?php echo rpos_t('rpos_timesheet_' . $rpos_p['kind']); ?> <?php echo rpos_e($rpos_hm($rpos_p['at'])); ?>
-                            <?php if (isset($rpos_p['punch_id']) && ($rpos_p['void'] ?? null) === null) : ?>
+                        <?php $rpos_class = 'rpos-timesheet-punch is-' . $rpos_p['kind'] . (($rpos_p['void'] ?? null) !== null ? ' is-void' : '') . (isset($rpos_p['fix']) ? ' is-fix' : ''); ?>
+                        <?php $rpos_label = rpos_t('rpos_timesheet_' . $rpos_p['kind']) . ' ' . rpos_e($rpos_hm($rpos_p['at'])); ?>
+                        <?php if (isset($rpos_p['punch_id']) && ($rpos_p['void'] ?? null) === null) : ?>
+                        <details class="<?php echo rpos_e($rpos_class); ?>" name="rpos-timesheet-punch" data-rpos-timesheet-punch title="<?php echo rpos_e((string) ($rpos_p['fix'] ?? '')); ?>">
+                            <summary><?php echo $rpos_label; ?> <span class="glyphicon glyphicon-chevron-down" aria-hidden="true"></span></summary>
                             <form method="post" action="<?php echo rpos_e(rpos_url('timesheet/void/' . (int) $rpos_p['punch_id']) . '?' . ltrim($rpos_q, '&')); ?>" class="rpos-timesheet-void">
                                 <?php echo rpos_csrf_field(); ?>
                                 <input name="reason" required maxlength="300" class="tw-input" placeholder="<?php echo rpos_t('rpos_timesheet_why_void'); ?>" aria-label="<?php echo rpos_t('rpos_timesheet_why_void'); ?>">
-                                <button type="submit" class="tw-btn tw-btn-default tw-btn-xs"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span> <?php echo rpos_t('rpos_timesheet_void'); ?></button>
+                                <button type="submit" class="tw-btn tw-btn-default tw-btn-sm"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span> <?php echo rpos_t('rpos_timesheet_void'); ?></button>
                             </form>
-                            <?php endif; ?>
-                        </span>
+                        </details>
+                        <?php else : ?>
+                        <span class="<?php echo rpos_e($rpos_class); ?>" title="<?php echo rpos_e((string) ($rpos_p['void'] ?? $rpos_p['fix'] ?? '')); ?>"><?php echo $rpos_label; ?></span>
+                        <?php endif; ?>
                         <?php endforeach; ?>
                     </td>
                     <td class="rpos-timesheet-hours"><?php echo rpos_e($rpos_hours($rpos_day_data['minutes'])); ?><?php echo $rpos_day_data['open'] ? ' · ' . rpos_t('rpos_timesheet_open') : ''; ?></td>
