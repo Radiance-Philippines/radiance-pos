@@ -20,5 +20,7 @@ $lang["rpos_push_clock_qr_expired"] = "Used an old QR of %1\$s (a photo of the s
 $lang["rpos_push_clock_qr"] = "Used a QR that isn't this shop's time clock";
 $lang["rpos_push_clock_mock"] = "A fake-location app was on, at %1\$s";
 $lang["rpos_push_clock_not_proven"] = "From a phone that can't prove it is the linked one";
+$lang["rpos_push_phone_waiting_title"] = "A phone is waiting for your approval";
+$lang["rpos_push_phone_waiting_body"] = "%1\$s linked a phone. Approve or reject it in Phones.";
 $lang["rpos_push_test_title"] = "Alerts are on";
 $lang["rpos_push_test_body"] = "This phone gets the shop's alerts from Radiance POS V3.";

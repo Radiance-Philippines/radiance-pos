@@ -26,6 +26,9 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   POST home/save_password         the signed-in person's own password (current, new, repeat)
  *   POST home/register_view         the signed-in person's own Sales register view (view=list|tiles|'' the shop's
  *                                   default, #188, core/RegisterView); answers Profile's switch drawn again
+ *   POST home/phone_link            Profile's My phone (#194): a one-time QR to link the signed-in person's OWN phone
+ *                                   (core/Phones); the phone then waits for an owner's or admin's approval
+ *   POST home/phone_unlink          the signed-in person unlinks their own phone (and one still waiting)
  *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
  *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
  *   GET  home/remittance            My Remittance: the person's own figures for today
@@ -315,6 +318,61 @@ class Home extends Trongate
         ];
     }
 
+    /**
+     * POST: a one-time QR to link the signed-in person's own phone (#194; owner, 2026-11-01: "dapat sa sarili nilang
+     * account sila mag lilink phone"): never for anyone else (nothing reads a person from the request). Answers Profile's
+     * My phone drawn again with the QR; the phone then waits until an owner or admin approves it (modules/phones), unless
+     * this person is one and no one else can (core/Phones::needs_approval). Not for Radiance support.
+     */
+    public function phone_link(): void
+    {
+        $this->open(true);
+        if (!$this->my_phone_shown()) {
+            $this->refuse(\Radiance\Lang::line('rpos_phones_mine_failed'));
+        }
+        $code = \Radiance\Phones::make_link($this->db(), $this->person_id, $this->person_id, new DateTimeImmutable('now'));
+        \Radiance\Activity::log($this->db(), 'phone.link_shown', 'employees', (string) $this->person_id, (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]));
+        echo $this->render('profile_phone', $this->my_phone_data(\Radiance\Phones::link_url(BASE_URL, $code)));
+    }
+
+    /** POST: the signed-in person unlinks their own phone (#194, the owner's dialog: "Person + owner/admin"), and one waiting */
+    public function phone_unlink(): void
+    {
+        $this->open(true);
+        if (!$this->my_phone_shown()) {
+            $this->refuse(\Radiance\Lang::line('rpos_phones_mine_failed'));
+        }
+        $now = new DateTimeImmutable('now');
+        foreach ($this->db()->select('SELECT phone_id, model FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL', ['p' => $this->person_id]) as $phone) {
+            if (\Radiance\Phones::revoke($this->db(), (int) $phone['phone_id'], $this->person_id, $now)) {
+                \Radiance\Activity::log($this->db(), 'phone.unlinked', 'rpos_phones', (string) $phone['phone_id'], (string) $phone['model']);
+            }
+        }
+        \Radiance\Push::soon($this->db());
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_phones_mine_unlinked')]]);
+        echo $this->render('profile_phone', $this->my_phone_data(null));
+    }
+
+    /** Whether Profile offers My phone: a person of the shop (not Radiance support) on a shop file with phones (SQLite) */
+    private function my_phone_shown(): bool
+    {
+        return $this->db()->driver() === 'sqlite' && !\Radiance\Support::is($this->db(), $this->person_id);
+    }
+
+    /** What Profile's My phone shows: the approved phone, one waiting, the QR just made (or null), and whether it needs approval */
+    private function my_phone_data(?string $qr): array
+    {
+        \Radiance\Lang::load('rpos_phones');
+
+        return [
+            'phone' => \Radiance\Phones::of($this->db(), $this->person_id),
+            'waiting' => \Radiance\Phones::waiting_of($this->db(), $this->person_id),
+            'qr' => $qr,
+            'alone' => !\Radiance\Phones::needs_approval($this->db(), $this->person_id),
+            'minutes' => \Radiance\Phones::LINK_MINUTES,
+        ];
+    }
+
     /** POST: change the signed-in person's own password (Home::save) */
     public function save_password(): void
     {
@@ -380,6 +438,8 @@ class Home extends Trongate
             'refer' => Refer::may($this->db(), $this->person_id),
             // the Sales register's view, only for whoever may sell (#188)
             'register_view' => $this->register_view_shown() ? $this->register_view_data() : null,
+            // My phone: the person links their own phone here (#194)
+            'my_phone' => $this->my_phone_shown() ? $this->my_phone_data(null) : null,
         ]);
     }
 

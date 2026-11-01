@@ -2,7 +2,8 @@
 /*
  * The Profile dialog: the person's own language, one tap (English /
  * Taglish; a tap reloads the page in that language), their Sales register view (List / Tiles / the shop's default,
- * #188, views/profile_register.php), then their password: the username (read only), the current
+ * #188, views/profile_register.php), their own phone (My phone, #194, views/profile_phone.php), then their password:
+ * the username (read only), the current
  * password, the new one twice. The rows are drawn floated already (the label inside its
  * field, after the icon), because this dialog opens on every page, also where the page has no rpos-float.js.
  * Posted with HTMX into the dialog; a problem comes back as this form again with its message, a success closes the
@@ -55,7 +56,10 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
 <?php if (!empty($register_view)) : /* the Sales register's view, for whoever may sell (#188) */ ?>
 <?php extract($register_view, EXTR_SKIP); require __DIR__ . '/profile_register.php'; ?>
 <?php endif; ?>
-<?php if (count($languages) > 1 || !empty($register_view)) : ?>
+<?php if (!empty($my_phone)) : /* My phone: the person links their own phone (#194) */ ?>
+<?php (function (array $my_phone): void { extract($my_phone, EXTR_SKIP); require __DIR__ . '/profile_phone.php'; })($my_phone); ?>
+<?php endif; ?>
+<?php if (count($languages) > 1 || !empty($register_view) || !empty($my_phone)) : ?>
 <p class="radiance-profile-caption"><?= rpos_t('employees_change_password') ?></p>
 <?php endif; ?>
 

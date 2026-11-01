@@ -1,13 +1,12 @@
 <?php
 /*
- * Phones (#172, modules/phones): what a linked phone is for, then each of the shop's people with their phone (the
- * model, proven or not, linked and last seen) and Link a phone / Unlink. Link a phone puts the one-time QR under the
- * person (views/link.php). rpos-phones.css; rpos-qr.js draws the QR. $people (Phones::people).
+ * Phones (#172, #194, modules/phones): what a linked phone is for and how a person links their own (in their Profile),
+ * then each of the shop's people with their phone (the model, proven or not, linked and last seen), whoever has one
+ * waiting for approval first, with Approve / Reject, and Unlink. The whole width (owner, 2026-10-31: no narrow column).
+ * rpos-phones.css. $people (Phones::people), $me (the signed-in person).
  */
 ?>
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-phones.css')); ?>">
-<script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
-<script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
 <div class="rpos-phones" data-rpos-phones>
     <header class="rpos-phones-head">
         <?php echo rpos_module_icon('phones', ''); ?>
