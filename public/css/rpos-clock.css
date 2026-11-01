@@ -1,6 +1,6 @@
 /*
  * The time clock on the POS itself (#202; owner, 2026-11-01: unattended, on the branch's one PC): the QR card
- * (modules/clock/views/card.php) on the sign-in page beside the form, and the top bar's Time clock dialog. Soft and round
+ * (modules/clock/views/card.php) on the sign-in page under the form, and the top bar's Time clock dialog. Soft and round
  * (no sharp edges), light and dark; the QR's own box stays white for the cameras.
  */
 #rpos .rpos-clock-card { display: grid; gap: 8px; justify-items: center; width: 100%; max-width: 440px; margin: 0 auto; padding: 24px 24px 20px; text-align: center; color: #0f172a; background: #fff; border-radius: 28px; box-shadow: 0 24px 64px -16px rgba(15, 23, 42, .35), 0 0 0 1px rgba(15, 23, 42, .05); }
@@ -21,11 +21,18 @@
 #rpos[data-mode=dark] .rpos-clock-card-bar { background: #292524; }
 #rpos[data-mode=dark] .rpos-clock-card-title .glyphicon { color: #fbbf24; }
 
-/* the sign-in page: the card under the form on a phone or tablet, beside it (on its right) on a laptop */
-#rpos .rpos-clock-aside { width: 100%; max-width: 440px; margin: 0 0 24px; }
+/*
+ * the sign-in page (#208, owner 2026-11-01: under the form, "pero hindi same card"): the QR is its own card under the
+ * sign-in card and the news stays as it is. On a phone or tablet the stack (news, QR, sign-in in the page, shown
+ * reversed) reads sign-in card, QR, news. On a laptop the news keeps the white half and the sign-in card and the QR
+ * share the right-hand column, the QR under it; when the two cards are taller than the screen the page scrolls.
+ */
+#rpos .rpos-clock-aside { width: 100%; max-width: 440px; margin: 0; }
 @media screen and (min-width: 1200px) {
-    #rpos .radiance-login-layout.has-clock { flex-direction: row-reverse; justify-content: center; gap: 48px; }
-    #rpos .radiance-login-layout.has-clock > .rpos-clock-aside { flex: 0 0 400px; margin: 0; }
+    #rpos .radiance-login-layout.has-clock { display: grid; grid-template-columns: minmax(0, 380px) 440px; grid-template-rows: auto 1fr; grid-template-areas: "news card" "news clock"; justify-content: space-between; align-items: start; gap: 24px 64px; padding-top: 32px; padding-bottom: 32px; }
+    #rpos .radiance-login-layout.has-clock > .radiance-news { grid-area: news; }
+    #rpos .radiance-login-layout.has-clock > .container-login { grid-area: card; }
+    #rpos .radiance-login-layout.has-clock > .rpos-clock-aside { grid-area: clock; max-width: none; }
 }
 
 /* the top bar's clock as the Time clock on a branch's PC (#202): a soft pill; its label only where it fits */
