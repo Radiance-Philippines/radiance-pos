@@ -1,7 +1,8 @@
 /*
- * Phones (#172, modules/phones): the lead and how linking goes, then one soft card per person with their phone's state
- * (proven, scan only, none) and Link / Unlink; the one-time QR opens under the person. Design tokens only, so dark
- * mode follows; Chrome 99; 44 px targets on phones; rounded, nothing sharp.
+ * Phones (#172, #194, modules/phones): the lead and how a person links their own phone, then one soft card per person
+ * with their phone's state (proven, scan only, none), a phone waiting for approval first with Approve / Reject, and
+ * Unlink. The Profile's My phone (modules/home/views/profile_phone.php): the person's own phone, Link my phone and its
+ * one-time QR. Design tokens only, so dark mode follows; Chrome 99; 44 px targets on phones; rounded, nothing sharp.
  */
 #rpos .rpos-phones { max-width: 980px; margin: 8px auto 32px; padding: 0 15px; }
 #rpos .rpos-phones-head { display: flex; align-items: center; gap: 14px; margin: 8px 0 12px; }
@@ -26,12 +27,31 @@
 #rpos .rpos-phones-qr-box svg { display: block; width: 100%; height: 100%; }
 #rpos .rpos-phones-qr p { margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--r-text); }
 #rpos .rpos-phones-qr-note { color: var(--r-muted) !important; font-size: 13px !important; }
+/* Phones uses the whole width (owner, 2026-10-31: no narrow column in the middle) */
+#rpos .rpos-phones[data-rpos-phones] { max-width: none; margin: 8px 0 32px; padding: 0 20px; }
+#rpos .rpos-phones[data-rpos-phones] .rpos-phones-head p { max-width: 960px; }
+/* a phone waiting for approval (#194): its card first, warm, with its chip */
+#rpos .rpos-phones-person.is-waiting { background: var(--r-warning-wash); border-color: var(--r-warning-line, var(--r-line)); }
+#rpos .rpos-phones-chip.is-waiting { display: inline-flex; align-items: center; gap: 5px; color: var(--r-warning-ink); background: var(--rpos-bg, #fff); }
+#rpos .rpos-phones-chip .rpos-icon { margin: 0; font-size: 12px; }
+#rpos .rpos-phones-own { align-self: center; max-width: 22em; font-size: 12px; line-height: 1.4; color: var(--r-muted); text-align: right; }
+/* the Profile's My phone (#194) */
+#rpos .rpos-profile-phone { margin: 4px 0 14px; }
+#rpos .rpos-profile-phone-state { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 8px; font-size: 13px; color: var(--r-text); }
+#rpos .rpos-profile-phone-state small { color: var(--r-muted); }
+#rpos .rpos-profile-phone-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+#rpos .rpos-profile-phone-actions .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#rpos .rpos-profile-phone .rpos-phones-qr { margin-top: 10px; }
+#rpos .rpos-profile-phone .rpos-phones-qr-box { width: 180px; height: 180px; }
 @media screen and (max-width: 767px) {
     #rpos .rpos-phones-person { grid-template-columns: minmax(0, 1fr); }
     #rpos .rpos-phones-actions { justify-content: flex-start; }
+    #rpos .rpos-phones[data-rpos-phones] { padding: 0 12px; }
+    #rpos .rpos-phones-own { text-align: left; }
+    #rpos .rpos-profile-phone .rpos-phones-qr { justify-content: center; }
 }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
-    #rpos .rpos-phones-actions .tw-btn { min-height: 44px; }
+    #rpos .rpos-phones-actions .tw-btn, #rpos .rpos-profile-phone-actions .tw-btn { min-height: 44px; }
 }
 
 /* the timesheet (#173, modules/timesheet) */

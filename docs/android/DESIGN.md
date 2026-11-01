@@ -30,17 +30,25 @@ Android app (Kotlin, Compose)          POS v3 (this repo)                       
                                                                                       Firebase key, uploaded)
 ```
 
-## 2. Linking a phone to a person (once, by the owner)
+## 2. Linking a phone to a person (once, by the person; approved by an owner or admin)
 
-- Employees > a person > **Link a phone** (the Employees grant, or the person themself when the owner allows it):
-  POS v3 shows a QR for 10 minutes: `rposlink:1:<shop url>:<one-time code>` (code 128 bits, stored hashed, one use).
+- The person, signed in as themselves: Profile (their name at the top) > **My phone** > **Link my phone** (#194; owner,
+  2026-11-01: "dapat sa sarili nilang account sila mag lilink phone"). Nobody links a phone for someone else.
+  POS v3 shows a QR for 10 minutes: the shop's `.../api/v1/link?code=<one-time code>` (code 144 bits, stored hashed,
+  one use).
+- The phone then WAITS (`rpos_phones.waiting`, migration 0034) until an owner or admin (the Employees permission)
+  approves it in Office > Phones ("tas yung owner / admin mag aapprove"); they get a notice and a phone alert
+  (`phone_waiting`). A waiting phone is refused everything (403 `phone_waiting`); the person's approved phone keeps
+  working meanwhile. An owner's or admin's own phone is approved by another one; when the shop has no one else who
+  can, it is approved at once and noted in the activity log. Reject revokes the waiting phone; Unlink is the
+  person's (Profile) or any owner's or admin's (Phones).
 - The app scans it, makes a key pair in the phone's hardware (Android Keystore, EC P-256, not exportable, with
   key attestation: the attestation challenge is the one-time code), and sends `POST /api/v1/link`
   `{code, public_key, attestation_chain[], device: {model, android, app_version}}`.
 - The server checks the chain up to Google's attestation roots (hardware-backed, the challenge is the code, the
   package name and signing certificate are ours, verified boot), keeps the public key in `rpos_devices`
   `(device_id, person_id, public_key, attested_level, model, linked_at, linked_by, revoked_at)`, and answers
-  `{device_id, person, shop}`. One phone per person: linking a new one revokes the old one (the owner sees both).
+  `{phone_id, person, shop, attested, waiting}`. One phone per person: approving a new one revokes the old one.
 - Every later request is signed by that key: headers `X-Rpos-Device: <id>`, `X-Rpos-Time: <unix s>`,
   `X-Rpos-Sig: base64(ECDSA-SHA256(method \n path \n time \n sha256(body)))`; refused outside ±120 s or when the
   same signature was seen (a replay). No password is kept on the phone; signing out = the owner revokes the device.
@@ -150,7 +158,7 @@ attempts.
 
 ## 9. Order of work
 
-1. POS v3: `modules/api` with linking and signed requests; Employees > Link a phone; device list and revoke.
+1. POS v3: `modules/api` with linking and signed requests; Profile > My phone (the person's own) and Office > Phones (approve, reject, unlink).
 2. Scanner to the PC (api/scan + rpos-scan.js); price check; count.
 3. The time clock: migration, the PC's QR page, Settings > Branches spot and radius, api/punch, the timesheet.
 4. The app: link, scan, price check, count, clock, Today, Refer & earn.

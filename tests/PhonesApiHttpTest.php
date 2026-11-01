@@ -2,10 +2,12 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * Radiance POS V3 for Android through the web server (#172, modules/phones, modules/api): the owner shows a one-time
- * QR for a person; a phone (a key made here) links with it; every later request is signed, and the person's own
- * grants decide: me, a scan sent to their register (a live "scan" event for them only), price check, a count through
- * Update stock's own change. No session or cookie for the phone; the browser's CSRF rule untouched for everyone else.
+ * Radiance POS V3 for Android through the web server (#172, #194, modules/phones, modules/home, modules/api): a person
+ * shows a one-time QR for their own phone in their Profile; a phone (a key made here) links with it and waits; an owner
+ * or admin approves it (or rejects it); every later request is signed, and the person's own grants decide: me, a scan
+ * sent to their register (a live "scan" event for them only), price check, a count through Update stock's own change.
+ * A waiting phone does nothing; its approvers get a notice and an alert. No session or cookie for the phone; the
+ * browser's CSRF rule untouched for everyone else.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -141,25 +143,48 @@ final class PhonesApiHttpTest extends TestCase
         return [$status, json_decode($out, true) ?? ['raw' => $out], $headers];
     }
 
-    /** The owner shows Carla's QR; the phone links with it: [key, phone_id, link response] */
-    private function link_carla(): array
+    /**
+     * A person shows their own QR in their Profile (home/phone_link) and a phone links with it: [key, phone_id, link
+     * response, code]
+     */
+    private function self_link(string $username, string $password, string $model = 'Pixel 9'): array
     {
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
-        [$status, , $panel] = self::request($jar, 'POST', 'phones/link/3', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        [$jar, $csrf] = self::sign_in($username, $password);
+        [$status, , $panel] = self::request($jar, 'POST', 'home/phone_link', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
         $this->assertSame(200, $status);
         $this->assertMatchesRegularExpression('#data-rpos-qr="http://127\.0\.0\.1:\d+/' . preg_quote(self::$slug, '#') . '/api/v1/link\?code=[A-Za-z0-9_-]{24}"#', $panel);
         preg_match('#link\?code=([A-Za-z0-9_-]{24})#', $panel, $m);
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
-        [$status, $headers, $out] = self::request(null, 'POST', 'api/v1/link', json_encode(['code' => $m[1], 'public_key' => $public, 'model' => 'Pixel 9', 'android' => '16', 'app_version' => '0.1.0']), ['Content-Type: application/json']);
+        [$status, $headers, $out] = self::request(null, 'POST', 'api/v1/link', json_encode(['code' => $m[1], 'public_key' => $public, 'model' => $model, 'android' => '16', 'app_version' => '0.1.0']), ['Content-Type: application/json']);
         $this->assertSame(200, $status, $out);
         $this->assertArrayNotHasKey('set-cookie', $headers, 'no session for the phone');
-        $r = json_decode($out, true);
 
-        return [$key, (int) $r['phone_id'], $r, $m[1], $jar];
+        return [$key, (int) json_decode($out, true)['phone_id'], json_decode($out, true), $m[1]];
     }
 
-    public function test_the_owner_links_a_phone_and_the_phone_is_signed_from_then_on(): void
+    /** An owner or admin presses Approve or Reject on the Phones page: [status, the list's HTML] */
+    private static function decide(string $username, string $password, string $what, int $phone_id): array
+    {
+        [$jar, $csrf] = self::sign_in($username, $password);
+        [$status, , $html] = self::request($jar, 'POST', 'phones/' . $what . '/' . $phone_id, '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+
+        return [$status, $html];
+    }
+
+    /** Carla links her own phone and the owner approves it: [key, phone_id, link response, code, the owner's jar] */
+    private function link_carla(): array
+    {
+        [$key, $phone_id, $r, $code] = $this->self_link('carla', 'cashier-password');
+        $this->assertTrue($r['waiting'], 'it waits for the owner');
+        [$status] = self::decide('manager', 'manager-password', 'approve', $phone_id);
+        $this->assertSame(200, $status);
+        [$jar] = self::sign_in('manager', 'manager-password');
+
+        return [$key, $phone_id, $r, $code, $jar];
+    }
+
+    public function test_a_person_links_their_own_phone_the_owner_approves_it_and_it_is_signed_from_then_on(): void
     {
         [$key, $phone_id, $r, $code, $jar] = $this->link_carla();
         $this->assertTrue($r['ok']);
@@ -259,7 +284,7 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertSame(200, $status);
         [$status, $r] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
         $this->assertSame([401, 'unlinked'], [$status, $r['error']]);
-        $this->assertSame(['phone.link_shown', 'phone.linked', 'phone.unlinked'], array_values(array_unique(self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'phone.%' ORDER BY activity_id")->fetchAll(PDO::FETCH_COLUMN))));
+        $this->assertSame(['phone.link_shown', 'phone.linked', 'phone.approved', 'phone.unlinked'], array_values(array_unique(self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'phone.%' ORDER BY activity_id")->fetchAll(PDO::FETCH_COLUMN))));
     }
 
     public function test_the_app_turns_alerts_on_the_owner_sends_a_test_and_the_admins_file_is_written(): void
@@ -328,9 +353,163 @@ final class PhonesApiHttpTest extends TestCase
         [$status] = self::request($jar, 'GET', 'phones');
         $this->assertSame(403, $status);
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');
-        [$status] = self::request($jar, 'POST', 'phones/link/3', '', ['HX-Request: true']);
+        [$status] = self::request($jar, 'POST', 'home/phone_link', '', ['HX-Request: true']);
         $this->assertSame(403, $status, 'no CSRF token: the guard refuses as for any page');
         [, , $office] = self::request($jar, 'GET', 'office');
         $this->assertStringContainsString('rpos-module-tile-phones', $office);
+        // nobody links a phone for someone else any more (#194)
+        [$status] = self::request($jar, 'POST', 'phones/link/3', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        $this->assertSame(404, $status);
+        [, , $page] = self::request($jar, 'GET', 'phones');
+        $this->assertStringNotContainsString('phones/link/', $page);
+        $this->assertStringContainsString('My phone', $page, 'the page says where a person links their own');
+    }
+
+    public function test_a_waiting_phone_does_nothing_until_approved_and_its_approvers_are_told(): void
+    {
+        $run = dirname(__DIR__) . '/dev/run';
+        $made = !is_dir($run) && mkdir($run, 0700, true);
+        $out = $run . '/push/out/' . self::$slug;
+        $manager = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
+        self::$db->exec("DELETE FROM rpos_phones WHERE person_id = $manager");
+        self::$db->exec("INSERT INTO rpos_phones (person_id, public_key, linked_at, push_token) VALUES ($manager, 'k', '2026-10-31 08:00:00', 'fcm-manager:" . str_repeat('D', 140) . "')");
+        try {
+            // Carla's Profile offers her own phone, nobody else's
+            [$jar] = self::sign_in('carla', 'cashier-password');
+            [$status, , $profile] = self::request($jar, 'GET', 'home/profile', '', ['HX-Request: true']);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('data-rpos-my-phone', $profile);
+            $this->assertStringContainsString('home/phone_link', $profile);
+
+            $notices = (int) self::$db->query('SELECT COUNT(*) FROM notices')->fetchColumn();
+            [$key, $phone_id, $r] = $this->self_link('carla', 'cashier-password', 'Galaxy A15');
+            $this->assertTrue($r['waiting']);
+            // nothing until approved: no Today, no scans, no alert token
+            foreach ([['GET', 'api/v1/me', []], ['POST', 'api/v1/scan', ['code' => '4800016644115', 'to' => 'register']], ['POST', 'api/v1/push', ['token' => 'fcm-carla:' . str_repeat('E', 140)]], ['GET', 'api/v1/clock', []]] as [$method, $path, $json]) {
+                [$status, $no] = self::phone($key, $phone_id, $method, $path, $json);
+                $this->assertSame([403, 'phone_waiting'], [$status, $no['error']], $path);
+            }
+            $this->assertStringContainsString('approve', $no['message']);
+            // the notice: to the owner, never to Carla
+            $notice = self::$db->query('SELECT notice_id, category, title, message FROM notices ORDER BY notice_id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
+            $this->assertSame($notices + 1, (int) self::$db->query('SELECT COUNT(*) FROM notices')->fetchColumn());
+            $this->assertSame(['SYSTEM', 'Phone waiting for approval: Carla Cruz'], [$notice['category'], $notice['title']]);
+            $this->assertStringContainsString('Galaxy A15', $notice['message']);
+            $to = self::$db->query('SELECT person_id FROM notice_persons WHERE notice_id = ' . (int) $notice['notice_id'])->fetchAll(PDO::FETCH_COLUMN);
+            $this->assertSame([(string) $manager], array_map('strval', $to));
+            // the alert: to the owner's phone only
+            $messages = [];
+            for ($i = 0; $i < 20 && glob($out . '/*.json') === []; $i++) {
+                usleep(50000);
+            }
+            foreach (glob($out . '/*.json') ?: [] as $f) {
+                $messages = array_merge($messages, json_decode((string) file_get_contents($f), true)['messages']);
+                unlink($f);
+            }
+            $this->assertCount(1, $messages);
+            $this->assertSame(['phone_waiting', 'fcm-manager:' . str_repeat('D', 140), 'A phone is waiting for your approval'], [$messages[0]['kind'], $messages[0]['token'], $messages[0]['title']]);
+            $this->assertStringContainsString('Carla Cruz', $messages[0]['body']);
+
+            // the Phones page: Carla first, waiting, with Approve and Reject
+            [$owner] = self::sign_in('manager', 'manager-password');
+            [, , $page] = self::request($owner, 'GET', 'phones');
+            $this->assertStringContainsString('data-rpos-phones-waiting="' . $phone_id . '"', $page);
+            $this->assertStringContainsString('phones/approve/' . $phone_id, $page);
+            $this->assertStringContainsString('phones/reject/' . $phone_id, $page);
+            $this->assertLessThan(strpos($page, 'data-rpos-phones-person="' . $manager . '"'), strpos($page, 'data-rpos-phones-person="3"'), 'waiting first');
+            // Carla can't approve it herself
+            [$status] = self::decide('carla', 'cashier-password', 'approve', $phone_id);
+            $this->assertSame(403, $status);
+
+            [$status, $html] = self::decide('manager', 'manager-password', 'approve', $phone_id);
+            $this->assertSame(200, $status);
+            $this->assertStringNotContainsString('data-rpos-phones-waiting', $html);
+            [$status, $me] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+            $this->assertSame(200, $status, json_encode($me));
+            [$status] = self::decide('manager', 'manager-password', 'approve', $phone_id);
+            $this->assertSame(404, $status, 'approved once');
+        } finally {
+            foreach (glob($out . '/*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($out);
+            @unlink($run . '/push/tokens/' . self::$slug . '.json');
+            if ($made) {
+                foreach ([$run . '/push/out', $run . '/push/tokens', $run . '/push', $run] as $d) {
+                    @rmdir($d);
+                }
+            }
+            self::$db->exec("DELETE FROM rpos_phones WHERE person_id = $manager");
+        }
+    }
+
+    public function test_a_new_phone_waits_while_the_approved_one_works_and_a_rejected_one_never_does(): void
+    {
+        [$key, $phone_id] = $this->link_carla();
+        [$key2, $phone2, $r] = $this->self_link('carla', 'cashier-password', 'Redmi 13');
+        $this->assertTrue($r['waiting']);
+        [$status] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+        $this->assertSame(200, $status, 'the approved phone keeps working while the new one waits');
+        [$status] = self::decide('manager', 'manager-password', 'reject', $phone2);
+        $this->assertSame(200, $status);
+        [$status, $no] = self::phone($key2, $phone2, 'GET', 'api/v1/me');
+        $this->assertSame([401, 'unlinked'], [$status, $no['error']]);
+        $this->assertSame('1', (string) self::$db->query("SELECT rejected FROM rpos_phones WHERE phone_id = $phone2")->fetchColumn());
+        [$status] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+        $this->assertSame(200, $status, 'rejecting the new one leaves the approved one');
+
+        // a third one, approved: the first is unlinked (one phone per person)
+        [$key3, $phone3] = $this->self_link('carla', 'cashier-password', 'Pixel 9a');
+        [$status] = self::decide('manager', 'manager-password', 'approve', $phone3);
+        $this->assertSame(200, $status);
+        [$status, $no] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+        $this->assertSame([401, 'unlinked'], [$status, $no['error']]);
+        [$status] = self::phone($key3, $phone3, 'GET', 'api/v1/me');
+        $this->assertSame(200, $status);
+
+        // Carla unlinks her own phone in her Profile
+        [$jar, $csrf] = self::sign_in('carla', 'cashier-password');
+        [$status, $headers, $html] = self::request($jar, 'POST', 'home/phone_unlink', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('home/phone_link', $html);
+        [$status, $no] = self::phone($key3, $phone3, 'GET', 'api/v1/me');
+        $this->assertSame([401, 'unlinked'], [$status, $no['error']]);
+        $this->assertSame(['phone.rejected', 'phone.approved', 'phone.unlinked'], array_values(array_unique(self::$db->query("SELECT action FROM rpos_activity WHERE action IN ('phone.rejected', 'phone.approved', 'phone.unlinked') AND activity_id > (SELECT MAX(activity_id) FROM rpos_activity WHERE action = 'phone.linked' AND summary LIKE '%Redmi 13%') ORDER BY activity_id")->fetchAll(PDO::FETCH_COLUMN))));
+    }
+
+    public function test_an_owners_own_phone_is_approved_by_another_or_at_once_when_alone(): void
+    {
+        // the manager is the shop's only owner or admin: their phone works as soon as it's linked, noted in the log
+        [$key, $phone_id, $r] = $this->self_link('manager', 'manager-password', 'Pixel 8');
+        $this->assertFalse($r['waiting']);
+        [$status] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+        $this->assertSame(200, $status);
+        $this->assertSame(1, (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'phone.approved_alone' AND what_id = '$phone_id'")->fetchColumn());
+
+        // with a second admin, the manager's next phone waits for that admin, and the manager can't approve it
+        self::$db->exec("INSERT OR IGNORE INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (4, 'Olive', 'Reyes', '', '', '', '', '', '', '', '', '')");
+        self::$db->prepare("INSERT OR IGNORE INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('olive', ?, 4, 0, 2, '', '')")->execute([password_hash('admin-password', PASSWORD_BCRYPT, ['cost' => 4])]);
+        foreach (['home', 'employees', 'office'] as $permission) {
+            self::$db->prepare("INSERT OR IGNORE INTO grants (permission_id, person_id, menu_group) SELECT permission_id, 4, 'office' FROM permissions WHERE permission_id = ?")->execute([$permission]);
+        }
+        try {
+            [$key2, $phone2, $r] = $this->self_link('manager', 'manager-password', 'Pixel 9 Pro');
+            $this->assertTrue($r['waiting']);
+            [$jar] = self::sign_in('manager', 'manager-password');
+            [, , $page] = self::request($jar, 'GET', 'phones');
+            $this->assertStringNotContainsString('phones/approve/' . $phone2, $page, 'not their own');
+            $this->assertStringContainsString('another owner or admin approves it', $page);
+            [$status] = self::decide('manager', 'manager-password', 'approve', $phone2);
+            $this->assertSame(404, $status);
+            [$status] = self::decide('olive', 'admin-password', 'approve', $phone2);
+            $this->assertSame(200, $status);
+            [$status] = self::phone($key2, $phone2, 'GET', 'api/v1/me');
+            $this->assertSame(200, $status);
+            [$status, $no] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
+            $this->assertSame([401, 'unlinked'], [$status, $no['error']]);
+        } finally {
+            self::$db->exec('DELETE FROM grants WHERE person_id = 4');
+            self::$db->exec('UPDATE employees SET deleted = 1 WHERE person_id = 4');
+        }
     }
 }

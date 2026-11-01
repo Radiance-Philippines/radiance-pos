@@ -32,7 +32,7 @@ final class PushTest extends TestCase
         $pdo->exec('CREATE TABLE shop_permissions (permission_id TEXT PRIMARY KEY, module_id TEXT, location_id INTEGER)');
         $pdo->exec('CREATE TABLE shop_grants (permission_id TEXT, person_id INTEGER, menu_group TEXT)');
         $pdo->exec('CREATE TABLE shop_stock_locations (location_id INTEGER PRIMARY KEY, location_name TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
-        foreach (['0027_phones.sql', '0029_push.sql'] as $m) {
+        foreach (['0027_phones.sql', '0029_push.sql', '0034_phone_approval.sql'] as $m) {
             $pdo->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $m)));
         }
         $pdo->exec("INSERT INTO shop_permissions VALUES ('reports', 'reports', NULL), ('employees', 'employees', NULL), ('sales', 'sales', NULL)");

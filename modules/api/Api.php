@@ -9,13 +9,15 @@ require_once dirname(__DIR__) . '/items/Item_rules.php';
 
 /**
  * Radiance POS V3 for Android (#172; docs/android/DESIGN.md): the phone's JSON API, /api/v1/<what>. No session, no
- * CSRF token and no sign-in (modules/guard lets "api" through): the phone links once with a one-time code the owner
- * shows (core/Phones), and every later request is signed by the phone's own hardware key and checked here first. The
- * person's own grants decide everything, as on their pages; the shop's mode (maintenance, closed) and linked mode
- * apply as they do there.
+ * CSRF token and no sign-in (modules/guard lets "api" through): the phone links once with a one-time code its own
+ * person shows in their Profile (core/Phones, #194), an owner or admin approves it, and every later request is signed
+ * by the phone's own hardware key and checked here first. A phone still waiting for approval is refused everything
+ * (403 phone_waiting). The person's own grants decide everything, as on their pages; the shop's mode (maintenance,
+ * closed) and linked mode apply as they do there.
  *
  *   GET  api/v1/link?code=   a short page for a camera that opened the QR without the app
- *   POST api/v1/link         {code, public_key, chain[], model, android, app_version} → {phone_id, person, shop, attested}
+ *   POST api/v1/link         {code, public_key, chain[], model, android, app_version} → {phone_id, person, shop, attested,
+ *                            waiting}: while it waits, the owners and admins get a notice and a phone alert to approve it
  *   GET  api/v1/me           the person, the shop, their branches and what they may do here
  *   POST api/v1/scan         {code, to: register|receiving} → the code goes to that screen on their PC (#47's queue)
  *   GET  api/v1/item?code=   the item of a barcode: name, price, stock in their branches
@@ -73,6 +75,10 @@ class Api extends Trongate
         $this->person_id = (int) $this->phone['person_id'];
         Lang::use(\Guard::language_code($this->db, $this->person_id));
         Lang::load('rpos_api');
+        // a phone waiting for an owner's or admin's approval (#194) does nothing for the shop yet
+        if ((int) ($this->phone['waiting'] ?? 0) === 1) {
+            $this->refuse(403, 'phone_waiting');
+        }
         $json = $body === '' ? [] : json_decode($body, true);
         if (!is_array($json)) {
             $this->refuse(400, 'body');
@@ -106,20 +112,60 @@ class Api extends Trongate
             $this->refuse(400, 'body');
         }
         $live = defined('ENV') && ENV === 'live' && !\Radiance\Demo::on() && (!defined('RPOS_TENANT') || RPOS_TENANT !== 'test');
-        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'), null, null, $live ? [Phones::PACKAGE] : [Phones::PACKAGE, Phones::PACKAGE . '.debug']);
+        $db = $this->db;
+        $r = Phones::link($this->db, $json, Phones::signers($live), new DateTimeImmutable('now'), null, null, $live ? [Phones::PACKAGE] : [Phones::PACKAGE, Phones::PACKAGE . '.debug'],
+            static fn (int $person_id): bool => Phones::needs_approval($db, $person_id));
         if (!$r['ok']) {
             $this->refuse(in_array($r['error'], ['code_used', 'code_expired'], true) ? 409 : 400, (string) $r['error']);
         }
         $person = $this->person((int) $r['person_id']);
+        $model = mb_substr(trim((string) ($json['model'] ?? '')), 0, 80);
         \Radiance\Activity::log($this->db, 'phone.linked', 'rpos_phones', (string) $r['phone_id'],
-            trim($person['name'] . ' · ' . mb_substr(trim((string) ($json['model'] ?? '')), 0, 80) . ' · ' . ($r['attested'] !== '' ? $r['attested'] : 'not proven: ' . $r['reason'])), null, null, (int) $r['person_id']);
+            trim($person['name'] . ' · ' . $model . ' · ' . ($r['attested'] !== '' ? $r['attested'] : 'not proven: ' . $r['reason'])), null, null, (int) $r['person_id']);
+        if ($r['waiting']) {
+            $this->tell_approvers((int) $r['phone_id'], (int) $r['person_id'], $person['name'], $model);
+        } else {
+            // an owner or admin with no one else to approve it (the owner's dialog): approved at once, noted here
+            \Radiance\Activity::log($this->db, 'phone.approved_alone', 'rpos_phones', (string) $r['phone_id'], trim($person['name'] . ' · ' . $model, ' ·'), null, null, (int) $r['person_id']);
+        }
         $this->answer([
             'phone_id' => $r['phone_id'],
             'person' => $person,
             'shop' => $this->shop(),
             'attested' => $r['attested'],
             'attestation' => $r['attested'] === '' ? $r['reason'] : 'ok',
+            'waiting' => $r['waiting'],
         ]);
+    }
+
+    /**
+     * A phone waits for approval (#194; the owner's dialog: "Notice + phone alert"): a notice to the people who may
+     * approve it (the Employees permission, never the person themself or Radiance support), live on their board, and
+     * an alert on their own phones. One notice in the shop's language; each alert in its reader's own.
+     */
+    private function tell_approvers(int $phone_id, int $person_id, string $name, string $model): void
+    {
+        $approvers = Phones::approvers($this->db, $person_id);
+        if ($approvers === []) {
+            return;
+        }
+        $now = date('Y-m-d H:i:s');
+        $shop = AppConfig::get('language_code', 'en-US') ?: 'en-US';
+        $title = Lang::in($shop, 'rpos_phones', 'rpos_phones_notice_title', $name);
+        $message = Lang::in($shop, 'rpos_phones', 'rpos_phones_notice_message', $name, $model !== '' ? $model : '?');
+        $this->db->transaction(static function (object $db) use ($approvers, $phone_id, $name, $title, $message, $now): void {
+            $notice_id = $db->insert('notices', [
+                'category' => 'SYSTEM', 'title' => mb_substr($title, 0, 255), 'message' => $message, 'stock_location' => -1,
+                'acknowledgeable' => 0, 'acknowledgement_type' => 'NONE', 'created_at' => $now, 'updated_at' => $now,
+            ]);
+            foreach ($approvers as $id) {
+                $db->insert('notice_persons', ['notice_id' => $notice_id, 'person_id' => $id]);
+            }
+            \Radiance\Events::emit_with_badges($db, $approvers, 'notice', ['notice_id' => $notice_id, 'title' => \Radiance\Events::plain($title), 'new' => true], $now);
+            \Radiance\Push::add($db, $approvers, 'phone_waiting', static fn (string $l): array => [
+                Lang::in($l, 'rpos_push', 'rpos_push_phone_waiting_title'), Lang::in($l, 'rpos_push', 'rpos_push_phone_waiting_body', $name),
+            ], 'phones', 'phone-waiting-' . $phone_id, $now);
+        });
     }
 
     private function me(): void

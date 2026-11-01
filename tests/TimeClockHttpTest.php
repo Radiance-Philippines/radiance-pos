@@ -127,11 +127,15 @@ final class TimeClockHttpTest extends TestCase
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
-        [, , $panel] = self::request($jar, 'POST', 'phones/link/3', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        // Carla shows her own QR in her Profile (#194), her phone links with it, and the owner approves it
+        [$jar, $csrf] = self::sign_in('carla', 'cashier-password');
+        [, , $panel] = self::request($jar, 'POST', 'home/phone_link', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
         preg_match('#link\?code=([A-Za-z0-9_-]{24})#', $panel, $m);
         [, , $out] = self::request(null, 'POST', 'api/v1/link', json_encode(['code' => $m[1], 'public_key' => $public, 'model' => 'Pixel 9']), ['Content-Type: application/json']);
         $id = (int) json_decode($out, true)['phone_id'];
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        [$status] = self::request($owner, 'POST', 'phones/approve/' . $id, '', ['X-CSRF-Token: ' . $token, 'HX-Request: true']);
+        TestCase::assertSame(200, $status, 'the owner approves it');
         self::$db->prepare('UPDATE rpos_phones SET attested = ? WHERE phone_id = ?')->execute([$attested, $id]);
 
         return [$key, $id];
@@ -243,6 +247,12 @@ final class TimeClockHttpTest extends TestCase
             unlink($f);
         }
         @rmdir($out);
+        // Carla's second phone waited for approval: its alert went to the owner's phone (#194), not hers
+        $waiting = array_values(array_filter($messages, static fn (array $m): bool => $m['kind'] === 'phone_waiting'));
+        $this->assertCount(1, $waiting);
+        $this->assertSame('fcm-manager:' . str_repeat('C', 140), $waiting[0]['token']);
+        $this->assertStringEndsWith('/phones', $waiting[0]['url']);
+        $messages = array_values(array_filter($messages, static fn (array $m): bool => $m['kind'] !== 'phone_waiting'));
         if ($made) {
             foreach ([$run . '/push/out', $run . '/push/tokens/' . self::$slug . '.json', $run . '/push/tokens', $run . '/push', $run] as $d) {
                 is_dir($d) ? @rmdir($d) : @unlink($d);

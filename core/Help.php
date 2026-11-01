@@ -63,7 +63,6 @@ final class Help
         'ask-opening' => ['config', 'owner', ['settings-cash']],
         'backup' => ['config', 'owner', ['backup']],
         'nte' => ['employees', 'owner', ['nte']],
-        'link-phone' => ['employees', 'owner', []],
         'training' => ['config', 'owner', ['training']],
         'bir-forms' => ['reports', 'bir', ['bir-z', 'bir-books']],
         'z-reading' => ['reports', 'bir', ['bir-z']],
@@ -75,7 +74,8 @@ final class Help
         'tell-everyone' => ['', 'account', ['notices']],
         'certified' => ['', 'account', []],
         'refer' => ['', 'account', []],
-        // Radiance POS for Android (#172, #173)
+        // Radiance POS for Android (#172, #173); each person links their own phone (#194)
+        'link-phone' => ['', 'account', []],
         'time-clock' => ['', 'account', []],
         'updating' => ['', 'account', []],
     ];

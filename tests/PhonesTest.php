@@ -3,13 +3,16 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Phones;
 
 /*
- * The phones linked to the shop's people (#172, core/Phones, migration 0027): a one-time code good for 10 minutes and
- * once; linking with a key made here as a phone makes its own (EC P-256); one phone per person; every request signed,
- * within ±120 s, accepted once; a revoked phone, or a deleted employee's, refused. On a scratch file with migration 0027
- * (prefixed, as the tests' shop is).
+ * The phones linked to the shop's people (#172, #194, core/Phones, migrations 0027 and 0034): a one-time code good for
+ * 10 minutes and once; linking with a key made here as a phone makes its own (EC P-256); one phone per person; a phone
+ * that must wait for approval waits, an approved one works; every request signed, within ±120 s, accepted once; a
+ * revoked phone, or a deleted employee's, refused. On a scratch file with migrations 0027 and 0034 (prefixed, as the
+ * tests' shop is).
  */
 final class PhonesTest extends TestCase
 {
+    /** an owner or admin approving (core/Phones checks only that it is not the person themself) */
+    private const ADMIN = 9;
     private string $file = '';
     private ?Db $db = null;
 
@@ -21,7 +24,9 @@ final class PhonesTest extends TestCase
         // the two shop tables a phone's checks read, then migration 0027 itself, prefixed as the tests' shop is
         $pdo->exec('CREATE TABLE shop_people (person_id INTEGER PRIMARY KEY AUTOINCREMENT, first_name TEXT, last_name TEXT)');
         $pdo->exec('CREATE TABLE shop_employees (person_id INTEGER PRIMARY KEY, username TEXT, deleted INTEGER NOT NULL DEFAULT 0)');
-        $pdo->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0027_phones.sql')));
+        foreach (['0027_phones.sql', '0034_phone_approval.sql'] as $migration) {
+            $pdo->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $migration)));
+        }
         $pdo->exec("INSERT INTO shop_people (first_name, last_name) VALUES ('Carla', 'Cruz')");
         $pdo->exec("INSERT INTO shop_employees (person_id, username) VALUES (" . (int) $pdo->lastInsertId() . ", 'carla')");
     }
@@ -131,6 +136,38 @@ final class PhonesTest extends TestCase
         $this->assertTrue(Phones::revoke($this->db, $r['phone_id'], 1, new DateTimeImmutable('now')));
         $this->assertSame('unlinked', Phones::verify($this->db, 'GET', '/pgt/api/v1/me', '', $h($now + 2), $now)['error']);
         $this->assertNull(Phones::of($this->db, $this->carla()));
+    }
+
+    public function test_a_waiting_phone_is_approved_or_rejected_by_someone_else_and_the_approved_one_stays_meanwhile(): void
+    {
+        [$first] = $this->linked();
+        $this->assertFalse($first['waiting'], 'no rule asked to wait: approved at once (the demo seed, the tests)');
+        $now = new DateTimeImmutable('2026-10-31 11:00:00');
+        $waits = static fn (int $person): bool => true;
+        [, $public] = self::phone_key();
+        $second = Phones::link($this->db, ['code' => Phones::make_link($this->db, $this->carla(), $this->carla(), $now), 'public_key' => $public, 'model' => 'Redmi 13'], [], $now, null, null, [Phones::PACKAGE], $waits);
+        $this->assertTrue($second['ok'] && $second['waiting']);
+        $this->assertSame($first['phone_id'], (int) Phones::of($this->db, $this->carla())['phone_id'], 'the approved phone works while the new one waits');
+        $this->assertSame($second['phone_id'], (int) Phones::waiting_of($this->db, $this->carla())['phone_id']);
+        // a newer one waiting replaces the one waiting before
+        [, $public] = self::phone_key();
+        $third = Phones::link($this->db, ['code' => Phones::make_link($this->db, $this->carla(), $this->carla(), $now), 'public_key' => $public, 'model' => 'Pixel 9a'], [], $now->modify('+1 minute'), null, null, [Phones::PACKAGE], $waits);
+        $this->assertNotNull($this->db->value('SELECT revoked_at FROM {rpos_phones} WHERE phone_id = :id', ['id' => $second['phone_id']]));
+        $this->assertFalse(Phones::approve($this->db, $second['phone_id'], self::ADMIN, $now), 'replaced: nothing to approve');
+        $this->assertFalse(Phones::approve($this->db, $third['phone_id'], $this->carla(), $now), 'never by the person themself');
+        $this->assertTrue(Phones::approve($this->db, $third['phone_id'], self::ADMIN, $now->modify('+2 minutes')));
+        $this->assertSame($third['phone_id'], (int) Phones::of($this->db, $this->carla())['phone_id']);
+        $this->assertNull(Phones::waiting_of($this->db, $this->carla()));
+        $this->assertNotNull($this->db->value('SELECT revoked_at FROM {rpos_phones} WHERE phone_id = :id', ['id' => $first['phone_id']]), 'one phone per person');
+        $this->assertSame(['0', (string) self::ADMIN], array_map('strval', array_values($this->db->row('SELECT waiting, approved_by FROM {rpos_phones} WHERE phone_id = :id', ['id' => $third['phone_id']]))));
+        // rejected: revoked, marked; the approved one untouched
+        [, $public] = self::phone_key();
+        $fourth = Phones::link($this->db, ['code' => Phones::make_link($this->db, $this->carla(), $this->carla(), $now), 'public_key' => $public], [], $now->modify('+3 minutes'), null, null, [Phones::PACKAGE], $waits);
+        $this->assertTrue(Phones::reject($this->db, $fourth['phone_id'], self::ADMIN, $now->modify('+4 minutes')));
+        $this->assertFalse(Phones::reject($this->db, $fourth['phone_id'], self::ADMIN, $now->modify('+5 minutes')), 'once');
+        $this->assertSame('1', (string) $this->db->value('SELECT rejected FROM {rpos_phones} WHERE phone_id = :id', ['id' => $fourth['phone_id']]));
+        $this->assertSame($third['phone_id'], (int) Phones::of($this->db, $this->carla())['phone_id']);
+        $this->assertFalse(Phones::reject($this->db, $third['phone_id'], self::ADMIN, $now), 'an approved phone is unlinked, never rejected');
     }
 
     public function test_the_signers_file_keeps_the_debug_key_off_the_live_shops(): void

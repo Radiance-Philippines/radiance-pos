@@ -1,19 +1,21 @@
 <?php
-use Radiance\Grants;
 use Radiance\Lang;
 
 /**
- * Phones (#172; the owner's "Phone locked to one person": each person's phone is linked once by the owner): the shop's
- * people and the phone each has, how well it proved itself (a phone the time clock trusts, or one that may only scan),
- * and the way to link one: a QR for 10 minutes, scanned by the Radiance POS app on that person's phone
- * (core/Phones; docs/android/DESIGN.md section 2). Unlinking ends it at once.
+ * Phones (#172, #194; the owner's "Phone locked to one person"; 2026-11-01: "dapat sa sarili nilang account sila mag
+ * lilink phone", "tas yung owner / admin mag aapprove"): the shop's people and the phone each has, how well it proved
+ * itself (a phone the time clock trusts, or one that may only scan), and the phones waiting for approval, on top. Each
+ * person links their own phone in their Profile (modules/home, core/Phones); nobody links one for someone else. An
+ * owner or admin approves or rejects a waiting phone here (never their own: another owner or admin does), and unlinks
+ * anyone's. Unlinking ends it at once.
  *
- *   GET  phones                   the list
- *   POST phones/link/<person_id>  a new one-time QR for that person (an HTMX panel under them)
- *   POST phones/unlink/<phone_id> the phone is unlinked; the list again
- *   POST phones/test/<phone_id>   a test alert to that phone (#175, core/Push), when its app takes alerts
+ *   GET  phones                    the list
+ *   POST phones/approve/<phone_id> a waiting phone works from now on (the person's earlier phone is unlinked); the list
+ *   POST phones/reject/<phone_id>  a waiting phone is turned down; the list
+ *   POST phones/unlink/<phone_id>  the phone is unlinked; the list again
+ *   POST phones/test/<phone_id>    a test alert to that phone (#175, core/Push), when its app takes alerts
  * For whoever has the Employees grant (the shop's owner or admin), as people are made there. Not Radiance support's
- * own person. Linking and unlinking are in the activity log.
+ * own person. Approving, rejecting and unlinking are in the activity log.
  */
 class Phones extends Trongate
 {
@@ -29,25 +31,47 @@ class Phones extends Trongate
             'view_file' => 'page',
             'menu_module' => 'office',
             'people' => $this->people(),
+            'me' => $this->me,
         ]);
     }
 
-    public function link(): void
+    /** A waiting phone approved (#194): by an owner or admin, never for their own phone */
+    public function approve(): void
     {
         $this->open(true);
-        $person_id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
-        $person = $this->person($person_id);
-        if ($person === null) {
+        $phone = $this->waiting_phone();
+        if ($phone === null || (int) $phone['person_id'] === $this->me || !\Radiance\Phones::approve($this->db, (int) $phone['phone_id'], $this->me, new DateTimeImmutable('now'))) {
             http_response_code(404);
             exit;
         }
-        $code = \Radiance\Phones::make_link($this->db, $person_id, $this->me, new DateTimeImmutable('now'));
-        \Radiance\Activity::log($this->db, 'phone.link_shown', 'employees', (string) $person_id, $person['name']);
-        echo $this->render('link', [
-            'person' => $person,
-            'url' => \Radiance\Phones::link_url(BASE_URL, $code),
-            'minutes' => \Radiance\Phones::LINK_MINUTES,
-        ]);
+        $name = $this->person((int) $phone['person_id'])['name'];
+        \Radiance\Activity::log($this->db, 'phone.approved', 'rpos_phones', (string) $phone['phone_id'], $name . ' · ' . (string) $phone['model']);
+        \Radiance\Push::soon($this->db);
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_phones_approved', $name)]], JSON_HEX_TAG | JSON_HEX_AMP));
+        echo $this->render('list', ['people' => $this->people(), 'me' => $this->me]);
+    }
+
+    /** A waiting phone turned down (#194): it is revoked; the person's approved phone stays */
+    public function reject(): void
+    {
+        $this->open(true);
+        $phone = $this->waiting_phone();
+        if ($phone === null || !\Radiance\Phones::reject($this->db, (int) $phone['phone_id'], $this->me, new DateTimeImmutable('now'))) {
+            http_response_code(404);
+            exit;
+        }
+        \Radiance\Activity::log($this->db, 'phone.rejected', 'rpos_phones', (string) $phone['phone_id'], $this->person((int) $phone['person_id'])['name'] . ' · ' . (string) $phone['model']);
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_phones_rejected')]], JSON_HEX_TAG | JSON_HEX_AMP));
+        echo $this->render('list', ['people' => $this->people(), 'me' => $this->me]);
+    }
+
+    /** @return array<string, mixed>|null the waiting phone the address names, of one of the shop's people */
+    private function waiting_phone(): ?array
+    {
+        $phone_id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $phone = $this->db->row('SELECT phone_id, person_id, model FROM {rpos_phones} WHERE phone_id = :id AND waiting = 1 AND revoked_at IS NULL', ['id' => $phone_id]);
+
+        return $phone !== null && $this->person((int) $phone['person_id']) !== null ? $phone : null;
     }
 
     public function unlink(): void
@@ -62,7 +86,7 @@ class Phones extends Trongate
         \Radiance\Activity::log($this->db, 'phone.unlinked', 'rpos_phones', (string) $phone_id, $this->person((int) $phone['person_id'])['name'] . ' · ' . (string) $phone['model']);
         \Radiance\Push::soon($this->db);
         header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_phones_unlinked')]], JSON_HEX_TAG | JSON_HEX_AMP));
-        echo $this->render('list', ['people' => $this->people()]);
+        echo $this->render('list', ['people' => $this->people(), 'me' => $this->me]);
     }
 
     public function test(): void
@@ -78,15 +102,16 @@ class Phones extends Trongate
         echo '<p class="rpos-phones-note">' . rpos_t($sent > 0 ? 'rpos_phones_test_sent' : 'rpos_phones_test_failed') . '</p>';
     }
 
-    /** Whoever may link the shop's phones: the Employees grant */
+    /** Whoever may approve and unlink the shop's phones: the Employees grant (core/Phones::may_approve) */
     public static function may(object $db, int $person_id): bool
     {
-        return Grants::has_module($db, $person_id, 'employees') && !\Radiance\Support::is($db, $person_id);
+        return \Radiance\Phones::may_approve($db, $person_id);
     }
 
     /**
-     * The shop's people (not deleted, not Radiance support) with their phone now
-     * @return list<array{person_id: int, name: string, username: string, phone: ?array<string, mixed>}>
+     * The shop's people (not deleted, not Radiance support) with their phone now and their phone waiting for approval;
+     * whoever has one waiting first
+     * @return list<array{person_id: int, name: string, username: string, phone: ?array<string, mixed>, waiting: ?array<string, mixed>}>
      */
     private function people(): array
     {
@@ -99,8 +124,11 @@ class Phones extends Trongate
                 'name' => trim((string) $r['first_name'] . ' ' . (string) $r['last_name']),
                 'username' => (string) $r['username'],
                 'phone' => \Radiance\Phones::of($this->db, (int) $r['person_id']),
+                'waiting' => \Radiance\Phones::waiting_of($this->db, (int) $r['person_id']),
             ];
         }
+        // stable: the alphabetical order inside each group
+        usort($out, static fn (array $a, array $b): int => ($b['waiting'] !== null) <=> ($a['waiting'] !== null));
 
         return $out;
     }
