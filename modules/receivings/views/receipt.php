@@ -6,6 +6,8 @@
  * x pack" and its total, the receiving's total, and the payment (not for a requisition). Every line is printed: a
  * return's or a requisition's negative lines too (DECISIONS Q6: none left out while counted in the
  * total). With "Print After Sale" the browser prints at once, then goes back to the receiving screen.
+ * Below the receipt (never on the paper), the receiving's DR (#205, receiving_drafts/views/dr_panel.php): its pages,
+ * lines and draft, or Attach its DR. The button at the top is the next step after Finish when it has none yet.
  */
 use Radiance\Pos\Line;
 
@@ -21,9 +23,8 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
         <a href="#" data-print><div class="<?php echo $receipt_btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
         <?php \Radiance\Lang::load('rpos_chat'); /* Share in chat (#62): the card goes into a conversation the person chooses */ ?>
         <?php echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=receiving:' . (int) $r['receiving_id'], \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share">&nbsp;</span>' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', $receipt_btn); ?>
-        <?php if (!empty($can_papers)) : /* the next step (#159): its DR into Supplier papers, filled from this receiving */ ?>
-        <?php \Radiance\Lang::load('rpos_papers'); ?>
-        <?php echo Table_list::dialog_link(rpos_url('supplier_papers/add') . '?receiving=' . (int) $r['receiving_id'], \Radiance\Lang::line('rpos_papers_add'), '<span class="glyphicon glyphicon-file">&nbsp;</span>' . rpos_t('rpos_receivings_file_dr'), [], 'button', $receipt_btn . ' rpos-recv-file-dr'); ?>
+        <?php if (!empty($dr_panel['can_attach']) && $dr_panel['links'] === [] && empty($dr_panel['error'])) : /* the next step (#205): its DR on the receiving itself */ ?>
+        <a href="<?php echo rpos_e($dr_panel['attach_url']); ?>" class="<?php echo $receipt_btn; ?> rpos-recv-attach-dr" id="rpos-recv-attach-dr"><span class="glyphicon glyphicon-paperclip">&nbsp;</span><?php echo rpos_t('rpos_drafts_panel_attach'); ?></a>
         <?php endif; ?>
         <a href="<?php echo rpos_url('receivings'); ?>" class="<?php echo $receipt_btn; ?>" id="show_sales_button"><span class="glyphicon glyphicon-save">&nbsp;</span><?php echo rpos_t('receivings_register'); ?></a>
     </div>
@@ -117,6 +118,7 @@ $receipt_btn = 'tw-btn tw-btn-info tw-btn-sm phone:tw-block phone:tw-w-full'; //
     </div>
     </div>
     </div>
+    <?php if (isset($dr_panel)) { require dirname(__DIR__, 2) . '/receiving_drafts/views/dr_panel.php'; } ?>
 </div>
 
 <?php echo $dialog_html ?? ''; ?>

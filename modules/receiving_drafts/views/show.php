@@ -3,8 +3,10 @@
  * One receiving draft (#195, Receiving_drafts::show): its status, the DR's facts, who uploaded, changed, submitted
  * and approved or rejected it; for an approver who did not upload or change it, Approve (the stock moves, through the
  * receiving engine) and Reject (with the reason, nothing moves). Then its pages with their totals checked and every
- * line as it will be received. The whole width of the screen; the lines scroll sideways on a phone.
- * $draft, $pages, $lines, $checks, $can_approve, $refusal, $can_edit, $me, $flash
+ * line as it will be received. The whole width of the screen; the lines scroll sideways on a phone. The receivings it
+ * stands behind (#205, Dr_links: the one its approval made, the one it was attached to, the past ones it was loaded
+ * for) open from its head.
+ * $draft, $pages, $lines, $checks, $can_approve, $refusal, $can_edit, $me, $receivings, $flash
  */
 use Radiance\Lang;
 
@@ -26,9 +28,9 @@ $rpos_when = static fn (string $t): string => $t !== '' ? date('M j, Y g:i A', (
             <?php if ($rpos_status === 'draft' && $can_edit) : ?>
             <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'check')); ?>" class="tw-btn tw-btn-primary"><?php echo rpos_icon('pencil'); ?><?php echo rpos_t('rpos_drafts_continue'); ?></a>
             <?php endif; ?>
-            <?php if ((int) $draft['receiving_id'] > 0) : ?>
-            <a href="<?php echo rpos_e(rpos_url('receivings/receipt/' . (int) $draft['receiving_id'])); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('file'); ?>RECV <?php echo (int) $draft['receiving_id']; ?></a>
-            <?php endif; ?>
+            <?php foreach (array_values(array_unique(array_merge((int) $draft['receiving_id'] > 0 ? [(int) $draft['receiving_id']] : [], $receivings ?? []))) as $rpos_rid) : ?>
+            <a href="<?php echo rpos_e(rpos_url('receivings/receipt/' . $rpos_rid)); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('file'); ?>RECV <?php echo (int) $rpos_rid; ?></a>
+            <?php endforeach; ?>
         </div>
     </header>
 
@@ -44,7 +46,7 @@ $rpos_when = static fn (string $t): string => $t !== '' ? date('M j, Y g:i A', (
             <div><dt><?php echo rpos_t('rpos_drafts_total'); ?></dt><dd><strong><?php echo rpos_e(Draft_rules::money((int) $checks['total'])); ?></strong> · <?php echo rpos_t('rpos_drafts_lines_n', (string) count($lines)); ?></dd></div>
             <div><dt><?php echo rpos_t('rpos_drafts_uploaded_by'); ?></dt><dd><?php echo rpos_e((string) $draft['created_by_name']); ?> <span class="rpos-drafts-soft"><?php echo rpos_e($rpos_when((string) $draft['created_at'])); ?></span></dd></div>
             <?php if ((int) $draft['updated_by'] > 0 && (int) $draft['updated_by'] !== (int) $draft['created_by']) : ?><div><dt><?php echo rpos_t('rpos_drafts_changed_by'); ?></dt><dd><?php echo rpos_e((string) $draft['updated_by_name']); ?> <span class="rpos-drafts-soft"><?php echo rpos_e($rpos_when((string) $draft['updated_at'])); ?></span></dd></div><?php endif; ?>
-            <?php if ((int) $draft['submitted_by'] > 0) : ?><div><dt><?php echo rpos_t($rpos_status === 'historical' ? 'rpos_drafts_kept_by' : 'rpos_drafts_submitted_by'); ?></dt><dd><?php echo rpos_e((string) $draft['submitted_by_name']); ?> <span class="rpos-drafts-soft"><?php echo rpos_e($rpos_when((string) $draft['submitted_at'])); ?></span></dd></div><?php endif; ?>
+            <?php if ((int) $draft['submitted_by'] > 0) : ?><div><dt><?php echo rpos_t($rpos_status === 'historical' ? 'rpos_drafts_kept_by' : ($rpos_status === 'attached' ? 'rpos_drafts_attached_by' : 'rpos_drafts_submitted_by')); ?></dt><dd><?php echo rpos_e((string) $draft['submitted_by_name']); ?> <span class="rpos-drafts-soft"><?php echo rpos_e($rpos_when((string) $draft['submitted_at'])); ?></span></dd></div><?php endif; ?>
             <?php if ((int) $draft['approved_by'] > 0) : ?><div><dt><?php echo rpos_t($rpos_status === 'rejected' ? 'rpos_drafts_rejected_by' : 'rpos_drafts_approved_by'); ?></dt><dd><?php echo rpos_e((string) $draft['approved_by_name']); ?> <span class="rpos-drafts-soft"><?php echo rpos_e($rpos_when((string) $draft['approved_at'])); ?></span></dd></div><?php endif; ?>
             <?php if ($rpos_status === 'rejected' && trim((string) $draft['reason']) !== '') : ?><div class="rpos-drafts-facts-wide"><dt><?php echo rpos_t('rpos_drafts_reason'); ?></dt><dd><?php echo rpos_e((string) $draft['reason']); ?></dd></div><?php endif; ?>
         </dl>

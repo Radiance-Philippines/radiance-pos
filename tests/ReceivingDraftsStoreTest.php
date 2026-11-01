@@ -9,6 +9,8 @@ use Radiance\Lang;
  * supplier, the DR number as the reference and a comment naming the uploader and the approver; self-approval is
  * refused (the uploader, the last editor, the submitter); a rejected draft moves nothing; the activity rows; the
  * supplier's wording learned and used on the next DR; a historical DR; the owner told of a draft waiting too long.
+ * #205 (migrations/0035): the receiving an approval made is linked to its DR; a DR attached to a receiving made by hand
+ * is linked and moves no stock, never goes for approval, and who may attach one.
  * A made-up supplier, made-up items, made-up figures.
  */
 require_once __DIR__ . '/../modules/receiving_drafts/lib/Draft_store.php';
@@ -311,5 +313,117 @@ final class ReceivingDraftsStoreTest extends TestCase
         } finally {
             @unlink($csv);
         }
+    }
+
+    // =================================================================================================================
+    // #205: the DR belongs to its receiving
+    // =================================================================================================================
+
+    /** a receiving made by hand at the shop's branch: 10 tablets, its stock row by $who at $at */
+    private function hand_receiving(int $id, int $who, string $at, string $reference = '2045777'): void
+    {
+        $this->db->insert('receivings', ['receiving_id' => $id, 'receiving_time' => $at, 'supplier_id' => self::SUPPLIER, 'employee_id' => $who, 'comment' => '', 'payment_type' => 'Cash', 'reference' => $reference]);
+        $this->db->insert('receivings_items', ['receiving_id' => $id, 'item_id' => 1, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => 10000, 'item_cost_price' => 450,
+            'item_unit_price' => 600, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
+        $this->db->insert('inventory', ['trans_items' => 1, 'trans_user' => $who, 'trans_date' => $at, 'trans_comment' => 'RECV ' . $id, 'trans_location' => 1, 'trans_inventory' => 10000]);
+    }
+
+    /** @return list<array{0: int, 1: int, 2: string, 3: int}> the links: receiving, draft, how, by whom */
+    private function links(): array
+    {
+        return array_map(static fn (array $r): array => [(int) $r['receiving_id'], (int) $r['draft_id'], (string) $r['how'], (int) $r['linked_by']],
+            $this->db->select('SELECT * FROM {rpos_receiving_dr_links} ORDER BY link_id'));
+    }
+
+    public function test_approving_a_draft_links_the_receiving_it_made_to_its_dr(): void
+    {
+        $id = $this->submitted();
+        $this->assertSame([], $this->links(), 'no link before the approval');
+        $recv = (int) $this->approve($id, self::OWNER)['receiving_id'];
+        $this->assertGreaterThan(0, $recv);
+        $this->assertSame([[$recv, $id, 'approved', self::OWNER]], $this->links());
+        $this->assertSame('2026-03-18 16:00:00', (string) $this->db->value('SELECT linked_at FROM {rpos_receiving_dr_links}'));
+        $links = new Dr_links($this->db);
+        $panel = $links->for_receiving($recv);
+        $this->assertCount(1, $panel);
+        $this->assertSame(['1068780', 'approved', 'SAMPLE DISTRIBUTION INC', 3, 1, []], [$panel[0]['dr_no'], $panel[0]['how'], $panel[0]['supplier_name'], count($panel[0]['lines']), count($panel[0]['pages']), $panel[0]['others']]);
+        $this->assertSame([$recv], $links->receivings_of($id));
+        $this->assertSame([$recv => [['draft_id' => $id, 'dr_no' => '1068780']]], $links->numbers([$recv, 999]));
+        $this->assertSame([], $links->for_receiving(999), 'a receiving with no DR');
+        // the DR's pages are its receiving's now: nothing filed in Supplier papers
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_supplier_papers}'));
+        // a rejected draft links nothing
+        $other = $this->submitted();
+        $this->assertNull($this->store->reject($other, self::OWNER, 'wrong supplier', self::NOW));
+        $this->assertCount(1, $this->links());
+    }
+
+    public function test_a_dr_attached_to_a_receiving_made_by_hand_is_linked_and_moves_no_stock(): void
+    {
+        $this->hand_receiving(7, self::CLERK, self::NOW);
+        $links = new Dr_links($this->db);
+        $r = $links->receiving(7);
+        $this->assertSame([7, self::SUPPLIER, '2045777', 1, self::CLERK, self::NOW], [$r['receiving_id'], $r['supplier_id'], $r['reference'], $r['location_id'], $r['made_by'], $r['made_at']]);
+        $this->assertNull($links->receiving(70));
+        $before = [$this->stock(1), (int) $this->db->value('SELECT COUNT(*) FROM {inventory}'), (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'), (int) $this->db->value('SELECT COUNT(*) FROM {receivings_items}')];
+
+        // started from the receiving: its branch, supplier, reference and day
+        $id = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW, 7, ['dr_no' => '2045777', 'dr_date' => '2026-03-18']);
+        $d = $this->store->draft($id);
+        $this->assertSame(['draft', 7, '2045777', '2045777', '2026-03-18'], [$d['status'], (int) $d['attach_to'], $d['dr_no'], $d['ref_key'], $d['dr_date']]);
+        $this->assertSame($id, $this->store->attaching(7));
+        $this->assertNull($this->store->attaching(8));
+        $this->store->add_page($id, null, self::CLERK, self::NOW);
+        // it never goes for approval: that would receive its goods twice
+        $this->assertSame('rpos_drafts_refused_attach_mode', $this->store->submit($id, self::CLERK, self::NOW)[0]['key']);
+        $this->assertSame('rpos_drafts_refused_attach_mode', $this->store->historical($id, self::OWNER, self::NOW)[0]['key']);
+        // its number and date are needed (its lines are not)
+        $this->store->save_header($id, ['supplier_id' => self::SUPPLIER, 'location_id' => 1, 'dr_no' => '2045777', 'dr_date' => '', 'instruction' => ''], self::CLERK, self::NOW);
+        $this->assertSame(['rpos_drafts_problem_date'], array_column($this->store->attach($id, self::CLERK, self::NOW), 'key'));
+        $this->store->save_header($id, ['supplier_id' => self::SUPPLIER, 'location_id' => 1, 'dr_no' => '2045777', 'dr_date' => '2026-03-18', 'instruction' => ''], self::CLERK, self::NOW);
+        // its lines read off the photo: kept as the DR has them, their items may stay unmatched
+        $this->assertSame(3, $this->store->read_page($id, 1, self::DR, self::CLERK, self::NOW)['lines']);
+        $this->assertNull($this->store->attach($id, self::CLERK, '2026-03-18 15:30:00'));
+
+        $d = $this->store->draft($id);
+        $this->assertSame(['attached', self::CLERK, 0, 91200], [$d['status'], (int) $d['submitted_by'], (int) $d['receiving_id'], (int) $d['total']]);
+        $this->assertSame([[7, $id, 'attached', self::CLERK]], $this->links());
+        $this->assertSame($before, [$this->stock(1), (int) $this->db->value('SELECT COUNT(*) FROM {inventory}'), (int) $this->db->value('SELECT COUNT(*) FROM {receivings}'), (int) $this->db->value('SELECT COUNT(*) FROM {receivings_items}')], 'no stock moved, no receiving made');
+        $this->assertContains('receiving.draft.attached', $this->actions());
+        $panel = $links->for_receiving(7);
+        $this->assertSame(['2045777', 'attached', 3, 1], [$panel[0]['dr_no'], $panel[0]['how'], count($panel[0]['lines']), count($panel[0]['pages'])]);
+        $this->assertNull($this->store->attaching(7));
+        // done: attached again or approved, refused; nothing more moves
+        $this->assertSame('rpos_drafts_refused_not_draft', $this->store->attach($id, self::CLERK, self::NOW)[0]['key']);
+        $this->assertSame(['refused' => 'rpos_drafts_refused_not_submitted'], $this->approve($id, self::OWNER));
+        $this->assertSame($before[0], $this->stock(1));
+        // a DR being attached waits for no approval: the owner is never told it is overdue
+        $this->store->create(1, self::SUPPLIER, self::CLERK, '2026-03-01 08:00:00', 7);
+        $this->assertSame(0, $this->store->notify_overdue('2026-04-30 00:00:00', static fn (int $i): string => 'http://shop/receiving_drafts/show/' . $i));
+        // the receiving gone: nothing to attach to
+        $gone = $this->store->create(1, self::SUPPLIER, self::CLERK, self::NOW, 9, ['dr_no' => 'X1', 'dr_date' => '2026-03-18']);
+        $this->assertSame('rpos_drafts_attach_gone', $this->store->attach($gone, self::CLERK, self::NOW)[0]['key']);
+    }
+
+    public function test_who_may_attach_a_dr_to_a_receiving(): void
+    {
+        $this->hand_receiving(8, self::CLERK, '2026-03-18 09:00:00');
+        $this->db->insert('people', ['first_name' => 'Rita', 'last_name' => 'Receiver', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+        $this->db->insert('employees', ['username' => 'rita', 'password' => 'x', 'person_id' => 5]);
+        foreach (['receivings', 'receivings_main'] as $permission) {
+            $this->db->insert('grants', ['permission_id' => $permission, 'person_id' => 5, 'menu_group' => 'home']);
+        }
+        $links = new Dr_links($this->db);
+        $r = $links->receiving(8);
+        $at = static fn (string $t): DateTimeImmutable => new DateTimeImmutable($t);
+        $this->assertTrue($links->may_attach(self::CLERK, $r, $at('2026-03-19 08:59:00')), 'the one who made it, in its first 24 hours');
+        $this->assertFalse($links->may_attach(self::CLERK, $r, $at('2026-03-19 09:00:01')), 'not after');
+        $this->assertFalse($links->may_attach(5, $r, $at('2026-03-18 10:00:00')), 'another receiver never');
+        $this->assertTrue($links->may_attach(self::OWNER, $r, $at('2026-06-01 10:00:00')), 'the owner (Settings), any time');
+        $this->assertFalse($links->may_attach(self::ADMIN, $r, $at('2026-06-01 10:00:00')), 'Approve receivings alone is not changing receivings');
+        $this->db->insert('permissions', ['permission_id' => 'receivings_edit', 'module_id' => 'receivings']);
+        $this->db->insert('grants', ['permission_id' => 'receivings_edit', 'person_id' => self::ADMIN, 'menu_group' => '--']);
+        $this->assertTrue($links->may_attach(self::ADMIN, $r, $at('2026-06-01 10:00:00')), 'Change or delete receivings, any time');
+        $this->assertFalse($links->may_attach(0, $r, $at('2026-03-18 10:00:00')));
     }
 }

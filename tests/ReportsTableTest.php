@@ -156,6 +156,22 @@ final class ReportsTableTest extends TestCase
         $this->assertSame(2, $page['state']['limit'], 'only bootstrap-table\'s sizes or the shop\'s');
     }
 
+    /** #205: links drawn after one column's figure (Detailed Receivings: each receiving's DR after its reference) */
+    public function testLinksAfterAColumnsFigure(): void
+    {
+        $asked = [];
+        $table = self::table(['page_size' => 25, 'links' => ['employee_name', static function (array $rows) use (&$asked): array {
+            $asked = array_column($rows, 'id');
+
+            return ['1' => ' <a href="http://shop.test/demo/receiving_drafts/show/9" class="rpos-report-dr">DR 3001</a>'];
+        }]]);
+        $html = $table->body($table->page(self::rows(), []));
+        $this->assertStringContainsString('>Ana <a href="http://shop.test/demo/receiving_drafts/show/9" class="rpos-report-dr">DR 3001</a></td>', $html);
+        $this->assertSame(1, substr_count($html, 'rpos-report-dr'), 'only on the row it is for');
+        $this->assertEqualsCanonicalizing([1, 2, 3, 4], $asked, 'asked once, for the page\'s rows');
+        $this->assertStringNotContainsString('rpos-report-dr', self::table(['page_size' => 25])->body(self::table(['page_size' => 25])->page(self::rows(), [])), 'none without');
+    }
+
     public function testMarkup(): void
     {
         $table = self::table(['page_size' => 25]);

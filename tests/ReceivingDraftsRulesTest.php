@@ -5,7 +5,9 @@ use PHPUnit\Framework\TestCase;
  * The receiving drafts' plain rules (#195, #196, modules/receiving_drafts/lib/Draft_rules, Draft_match): a line's DR
  * unit, pack and shop units worked out from its printed quantity and the supplier's remembered factor; the shop's units
  * to the thousandth; the page and running-total checks; who may approve; the expiry as printed; the item suggestions
- * (the brand agrees, no variant or size conflicts, a cost far off is marked). Synthetic items and figures only.
+ * (the brand agrees, no variant or size conflicts, a cost far off is marked). #205: what an attached DR may leave
+ * open, who made a receiving attaching its DR in its first 24 hours, and the wording of the receiving's DR in both
+ * languages (the same keys, in the same order). Synthetic items and figures only.
  */
 require_once __DIR__ . '/../modules/receiving_drafts/lib/Draft_rules.php';
 require_once __DIR__ . '/../modules/receiving_drafts/lib/Draft_match.php';
@@ -125,5 +127,50 @@ final class ReceivingDraftsRulesTest extends TestCase
         $this->assertSame(['RITEMED', 'AMOXICILLIN', '500MG', 'CAPSULE'], Draft_match::tokens('RM AMOXICILLIN 500 MG CAP'));
         $this->assertTrue(Draft_match::price_ok(1300.0, 1000));
         $this->assertFalse(Draft_match::price_ok(1500.0, 1000));
+    }
+
+    public function test_an_attached_dr_needs_its_number_and_date_and_lines_that_add_up(): void
+    {
+        $checks = Draft_rules::checks(['supplier_id' => 0, 'location_id' => 0, 'dr_no' => '', 'dr_date' => ''], [], []);
+        $this->assertSame(['rpos_drafts_problem_dr_no', 'rpos_drafts_problem_date'], array_column(Draft_rules::attach_problems($checks['problems']), 'key'), 'no lines, no supplier, no branch: still fine');
+        $line = ['line_id' => 1, 'page' => 1, 'line' => 1, 'dr_text' => 'X', 'amount' => 1000, 'flags' => ['arith', 'no_item']];
+        $checks = Draft_rules::checks(['supplier_id' => 4, 'location_id' => 1, 'dr_no' => '3001', 'dr_date' => '2026-03-01'], [['page' => 1, 'page_total' => 2000, 'running_total' => 0]], [$line]);
+        $this->assertSame(['rpos_drafts_problem_arith', 'rpos_drafts_problem_page_sum'], array_column(Draft_rules::attach_problems($checks['problems']), 'key'), 'a line typed must read as the DR does');
+    }
+
+    public function test_the_person_who_made_a_receiving_attaches_its_dr_in_its_first_24_hours(): void
+    {
+        $now = new DateTimeImmutable('2026-03-19 09:00:00');
+        $this->assertTrue(Draft_rules::attach_own(3, '2026-03-18 09:00:00', 3, $now), 'exactly 24 hours');
+        $this->assertFalse(Draft_rules::attach_own(3, '2026-03-18 08:59:59', 3, $now));
+        $this->assertFalse(Draft_rules::attach_own(3, '2026-03-19 08:00:00', 4, $now), 'someone else');
+        $this->assertFalse(Draft_rules::attach_own(0, '2026-03-19 08:00:00', 0, $now), 'no one');
+        $this->assertFalse(Draft_rules::attach_own(3, 'not a time', 3, $now));
+    }
+
+    public function test_the_receivings_dr_is_worded_in_both_languages(): void
+    {
+        foreach (['rpos_drafts', 'rpos_papers', 'rpos_receivings'] as $file) {
+            $keys = [];
+            foreach (['en-US', 'tl-PH'] as $locale) {
+                $lang = [];
+                require __DIR__ . '/../language/' . $locale . '/' . $file . '_lang.php';
+                $keys[$locale] = array_keys($lang);
+                foreach ($lang as $key => $text) {
+                    $this->assertNotSame('', trim((string) $text), $locale . ' ' . $key);
+                }
+            }
+            $this->assertSame($keys['en-US'], $keys['tl-PH'], $file . ': the same keys in the same order');
+            if ($file === 'rpos_drafts') {
+                foreach (Draft_rules::STATUSES as $status) {
+                    foreach (['rpos_drafts_status_', 'rpos_drafts_status_help_', 'rpos_drafts_tab_'] as $prefix) {
+                        $this->assertContains($prefix . $status, $keys['en-US'], 'every status is worded');
+                    }
+                }
+                foreach (['approved', 'attached', 'historical'] as $how) {
+                    $this->assertContains('rpos_drafts_panel_how_' . $how, $keys['en-US']);
+                }
+            }
+        }
     }
 }

@@ -55,6 +55,8 @@
 #rpos[data-mode=dark] .rpos-drafts-chip.is-warn, #rpos[data-mode=dark] .rpos-drafts-chip.is-submitted { color: #fcd34d; }
 #rpos[data-mode=dark] .rpos-drafts-chip.is-bad, #rpos[data-mode=dark] .rpos-drafts-chip.is-rejected { color: #fda4af; }
 #rpos[data-mode=dark] .rpos-drafts-chip.is-historical { color: #93c5fd; }
+#rpos .rpos-drafts-chip.is-attached { color: #5b21b6; background: rgba(139, 92, 246, .14); }
+#rpos[data-mode=dark] .rpos-drafts-chip.is-attached { color: #c4b5fd; }
 #rpos .rpos-drafts-chip .rpos-icon { font-size: 10px; }
 
 /* the steps: the rail beside the step */
@@ -156,6 +158,23 @@
 #rpos .rpos-drafts-reopen { margin: 10px 0 0; }
 
 /* a tablet: the boxes of a line on two rows */
+/* a receiving's DR under its receipt (#205, views/dr_panel.php): the whole width, its pages as small photos that open
+   full size (a soft wash while one loads), its lines folded away */
+#rpos .rpos-drpanel { --rpos-drpanel-thumb: 150px; margin: 18px 0 32px; padding: 0 18px; }
+#rpos .rpos-drpanel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 8px; }
+#rpos .rpos-drpanel-head h2 { margin: 0; }
+#rpos .rpos-drpanel-dr { display: grid; gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--r-line); }
+#rpos .rpos-drpanel-dr + .rpos-drpanel-dr { margin-top: 12px; }
+#rpos .rpos-drpanel-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--rpos-drpanel-thumb), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+#rpos .rpos-drpanel-pages li { display: grid; gap: 4px; font-size: 12px; color: var(--r-soft); }
+#rpos .rpos-drpanel-pages a { display: block; border-radius: 10px; }
+#rpos .rpos-drpanel-pages img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; background: var(--r-wash-2); border: 1px solid var(--r-line); border-radius: 10px; }
+#rpos .rpos-drpanel-pages a:focus-visible img { outline: 2px solid var(--r-brand); outline-offset: 2px; }
+#rpos .rpos-drpanel-lines summary { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; font-size: 14px; font-weight: 600; color: var(--r-ink); cursor: pointer; }
+#rpos .rpos-drpanel-lines[open] summary { margin-bottom: 8px; }
+#rpos .rpos-drpanel-open { margin: 0; }
+#rpos .rpos-recv-dr-link { margin-left: 6px; white-space: nowrap; }
+
 @media (max-width: 1100px) {
     #rpos .rpos-drafts-line-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     #rpos .rpos-drafts-line-grid .is-desc { grid-column: span 2; }
@@ -177,6 +196,8 @@
     #rpos .rpos-drafts-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
     #rpos .rpos-drafts-stats strong { font-size: 16px; }
     #rpos .rpos-drafts .tw-btn { min-height: 44px; }
+    #rpos .rpos-drpanel { --rpos-drpanel-thumb: 120px; padding: 0 10px; }
+    #rpos .rpos-drpanel .tw-btn { min-height: 44px; }
     #rpos .rpos-drafts-pager .tw-btn { flex: 1 1 40%; justify-content: center; }
     #rpos .rpos-drafts-pager > :first-child { margin-right: 0; }
     #rpos .rpos-drafts-tabs { display: flex; border-radius: 14px; }

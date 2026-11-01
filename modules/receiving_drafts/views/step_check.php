@@ -33,6 +33,9 @@ $rpos_blocking = array_values(array_filter($checks['problems'], static fn (array
         <div class="rpos-drafts-empty">
             <p><?php echo rpos_t('rpos_drafts_no_lines'); ?></p>
             <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'lines')); ?>" class="tw-btn tw-btn-primary"><?php echo rpos_icon('eye-open'); ?><?php echo rpos_t('rpos_drafts_step_lines'); ?></a>
+            <?php if ($attach !== null) : ?>
+            <a href="<?php echo rpos_e(Receiving_drafts::step_link($rpos_id, 'submit')); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('forward'); ?><?php echo rpos_t('rpos_drafts_attach_skip_lines'); ?></a>
+            <?php endif; ?>
         </div>
     <?php else : ?>
     <form method="post" class="rpos-drafts-check" action="<?php echo rpos_e(rpos_url('receiving_drafts/save_lines/' . $rpos_id)); ?>" data-rpos-drafts-check>
@@ -119,7 +122,7 @@ $rpos_blocking = array_values(array_filter($checks['problems'], static fn (array
         <div class="rpos-drafts-pager">
             <button type="submit" name="go" value="back" class="tw-btn tw-btn-default"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_drafts_back'); ?></button>
             <button type="submit" name="go" value="" class="tw-btn tw-btn-default"><?php echo rpos_icon('refresh'); ?><?php echo rpos_t('rpos_drafts_check_again'); ?></button>
-            <button type="submit" name="go" value="next" class="tw-btn tw-btn-primary"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_drafts_next_submit'); ?></button>
+            <button type="submit" name="go" value="next" class="tw-btn tw-btn-primary"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t($attach !== null ? 'rpos_drafts_next_attach' : 'rpos_drafts_next_submit'); ?></button>
         </div>
     </form>
     <?php endif; ?>
