@@ -34,6 +34,24 @@
     #rpos .radiance-login-layout.has-clock > .container-login { grid-area: card; }
     #rpos .radiance-login-layout.has-clock > .rpos-clock-aside { grid-area: clock; max-width: none; }
 }
+/*
+ * a laptop's short screen (#209, owner 2026-11-01, his dialog: "Compact QR card"): the same card, shorter, still its
+ * own card under the sign-in card: the QR on its left (182px with its quiet zone, as easy to scan), the title, the
+ * branch, the time, the bar and what to do beside it. Up to 1100px of screen height: on a shop's sign-in page the
+ * card above ends 1103px down (its QR at 1018px), so at 1100px and under it would be cut; taller keeps it as it is.
+ */
+@media screen and (min-width: 1200px) and (max-height: 1100px) {
+    #rpos .radiance-login-layout.has-clock { padding-bottom: 16px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card { grid-template-columns: 204px minmax(0, 1fr); grid-template-rows: 1fr repeat(6, auto) 1fr; gap: 0 20px; justify-items: start; align-items: center; padding: 16px 20px 16px 16px; text-align: left; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card > * { grid-column: 2; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-title { grid-row: 2; gap: 6px; font-size: 18px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-branch { grid-row: 3; margin-top: 2px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-time { grid-row: 4; margin-top: 2px; font-size: 32px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-qr { grid-column: 1; grid-row: 1 / -1; width: 204px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-bar { grid-row: 5; width: 100%; margin-top: 10px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-how { grid-row: 6; margin-top: 10px; font-size: 13px; }
+    #rpos .radiance-login-layout.has-clock .rpos-clock-card-off { grid-row: 7; margin-top: 6px; font-size: 13px; }
+}
 
 /* the top bar's clock as the Time clock on a branch's PC (#202): a soft pill; its label only where it fits */
 #rpos button.radiance-topbar-clock.rpos-clock-link { min-height: 32px; margin: 0; padding: 4px 12px 4px 10px; font: inherit; line-height: 1.2; cursor: pointer; background: var(--r-brand-wash, #e0f2fe); border: 1px solid transparent; border-radius: 999px; }

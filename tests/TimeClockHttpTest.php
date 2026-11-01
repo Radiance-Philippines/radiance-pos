@@ -257,6 +257,29 @@ final class TimeClockHttpTest extends TestCase
         }
     }
 
+    public function test_a_short_laptop_screen_gets_the_compact_qr_card_on_the_sign_in_page_only(): void
+    {
+        // #209 (owner, 2026-11-01, his dialog: "Compact QR card"): on a laptop's short screen the QR card is shorter, the
+        // QR on its left; the same markup, the sign-in page's layout alone (the top bar's dialog and the kiosk as before),
+        // the QR still big enough for a phone: 182px with its quiet zone inside its 10px white padding and 1px border
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-clock.css');
+        $at = strpos($css, '@media screen and (min-width: 1200px) and (max-height: 1100px) {');
+        $this->assertNotFalse($at);
+        $end = strpos($css, "\n}\n", $at);
+        $this->assertNotFalse($end);
+        $block = substr($css, $at, $end - $at);
+        $this->assertSame(1, substr_count($css, 'max-height: 1100px'), 'one compact block');
+        preg_match_all('/^\s*([^{}\n]+)\{/m', substr($block, strpos($block, '{') + 1), $rules);
+        $this->assertGreaterThanOrEqual(8, count($rules[1]));
+        foreach ($rules[1] as $selector) {
+            $this->assertStringStartsWith('#rpos .radiance-login-layout.has-clock', trim($selector));
+        }
+        $this->assertMatchesRegularExpression('/\.rpos-clock-card-qr \{[^}]*grid-column: 1; grid-row: 1 \/ -1; width: (\d+)px;/', $block);
+        preg_match('/\.rpos-clock-card-qr \{[^}]*width: (\d+)px;/', $block, $width);
+        $this->assertStringContainsString('#rpos .rpos-clock-card-qr { width: min(280px, 66vw); aspect-ratio: 1 / 1; padding: 10px; background: #fff; border: 1px solid', $css);
+        $this->assertGreaterThanOrEqual(180, (int) $width[1] - 2 * 10 - 2 * 1, 'the QR with its quiet zone');
+    }
+
     public function test_a_proven_phone_at_the_shop_times_in_and_out_and_the_cheats_are_refused(): void
     {
         $pc = self::clock_pc();
