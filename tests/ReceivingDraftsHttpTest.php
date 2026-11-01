@@ -143,10 +143,12 @@ final class ReceivingDraftsHttpTest extends TestCase
         $this->assertMatchesRegularExpression('#data-bundle="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=\d+" data-base="/rpos-ocr/v6-tiny/"#', $lines_step);
 
         // the browser's reader sends the page's lines: the shop's parser makes them the draft's
-        [$status, $headers, $json] = self::request($ivan, 'POST', 'receiving_drafts/read/' . $id, ['csrf_token' => $ivan_csrf, 'page' => '1', 'lines' => self::DR], true);
+        // (boxes that do not read are left aside: the lines are read as they are)
+        [$status, $headers, $json] = self::request($ivan, 'POST', 'receiving_drafts/read/' . $id, ['csrf_token' => $ivan_csrf, 'page' => '1', 'lines' => self::DR, 'boxes' => '[[["x", "a"]]]'], true);
         $this->assertSame(200, $status);
         $this->assertStringStartsWith('application/json', $headers['content-type'] ?? '');
         $this->assertSame(2, json_decode($json, true)['lines']);
+        $this->assertStringContainsString('2 X 6 SAMPLE BALM 10G', json_decode($json, true)['text'], 'the text read, for the box under the photo');
         $this->assertSame(['2045001', '2026-03-18'], self::$db->query('SELECT dr_no, dr_date FROM rpos_receiving_drafts WHERE draft_id = ' . $id)->fetch(PDO::FETCH_NUM));
 
         // the check step: the suggestions offered, then each line's item picked

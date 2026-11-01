@@ -212,12 +212,19 @@ class Receiving_drafts extends Trongate
         $json = is_array($_POST['lines'] ?? null);
         $lines = $json ? array_values(array_filter($_POST['lines'], 'is_string')) : preg_split('/\R/u', is_string($_POST['text'] ?? null) ? $_POST['text'] : '');
         $lines = array_map(static fn (string $l): string => mb_substr($l, 0, 300), array_slice($lines ?: [], 0, 400));
+        // where each word sits on the photo, when the reader gives it: the DR's rows put back together from that
+        // (core/Pos/Dr_parser::lines_from_boxes), so a row read as two or three lines is one line again
+        $boxes = $json ? self::boxes(is_string($_POST['boxes'] ?? null) ? $_POST['boxes'] : '') : null;
+        $rebuilt = $boxes !== null ? \Radiance\Pos\Dr_parser::lines_from_boxes($boxes) : null;
+        if ($rebuilt !== null) {
+            $lines = array_slice($rebuilt, 0, 400);
+        }
         $guess = (int) \Radiance\Papers::read_dr($lines, array_map(static fn (int $id, string $name): array => ['person_id' => $id, 'name' => $name], array_keys($this->store->suppliers()), $this->store->suppliers()), date('Y-m-d'))['supplier_id'];
         $read = $this->store->read_page((int) $draft['draft_id'], $page, $lines, $this->me, $this->now(), $guess);
         if ($json) {
             header('Content-Type: application/json; charset=utf-8');
             header('Cache-Control: no-store');
-            echo json_encode(['lines' => $read['lines'], 'unread' => $read['unread'], 'next' => $this->step_url((int) $draft['draft_id'], 'check')], JSON_UNESCAPED_UNICODE);
+            echo json_encode(['lines' => $read['lines'], 'unread' => $read['unread'], 'text' => implode("\n", $lines), 'next' => $this->step_url((int) $draft['draft_id'], 'check')], JSON_UNESCAPED_UNICODE);
 
             return;
         }
@@ -431,6 +438,38 @@ class Receiving_drafts extends Trongate
     // =================================================================================================================
     // Plumbing
     // =================================================================================================================
+
+    /**
+     * The reader's boxes as the page's script sends them (JSON: per line, [text, x, y, width, height] per word), kept
+     * to what a DR page can have; null when they do not read
+     * @return list<list<array{0: string, 1: float, 2: float, 3: float, 4: float}>>|null
+     */
+    public static function boxes(string $json): ?array
+    {
+        if ($json === '' || strlen($json) > 400000) {
+            return null;
+        }
+        $in = json_decode($json, true);
+        if (!is_array($in) || $in === []) {
+            return null;
+        }
+        $out = [];
+        foreach (array_slice($in, 0, 400) as $line) {
+            if (!is_array($line)) {
+                return null;
+            }
+            $words = [];
+            foreach (array_slice($line, 0, 60) as $b) {
+                if (!is_array($b) || count($b) < 5 || !is_string($b[0]) || !is_numeric($b[1]) || !is_numeric($b[2]) || !is_numeric($b[3]) || !is_numeric($b[4])) {
+                    return null;
+                }
+                $words[] = [mb_substr($b[0], 0, 200), (float) $b[1], (float) $b[2], (float) $b[3], (float) $b[4]];
+            }
+            $out[] = $words;
+        }
+
+        return $out;
+    }
 
     /** submit or keep as historical; the problems listed on the submit step when there are any */
     private function finish(string $how): void

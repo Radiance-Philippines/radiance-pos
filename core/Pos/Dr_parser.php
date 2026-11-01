@@ -28,6 +28,11 @@ final class Dr_parser
         'SACHETS', 'TUBE', 'TUBES', 'JAR', 'JARS', 'AMP', 'AMPS', 'AMPULE', 'VIAL', 'VIALS', 'ROLL', 'ROLLS', 'BAG', 'BAGS', 'CAN', 'CANS', 'PAIR',
         'PAIRS', 'SET', 'SETS', 'DOZ', 'STRIP', 'STRIPS', 'BLISTER', 'TIN', 'TINS', 'GAL', 'LTR', 'REAM', 'UNIT', 'UNITS', 'EA', 'CTN', 'CASE'];
 
+    /** the words around the columns' heading that are no line ("DESCRIPTION OF ARTICLES", "LOT NO.", "Vol Sin.") */
+    private const COLUMN_NOISE = ['OF', 'ARTICLES', 'NO.', 'NO', 'VOL', 'SIN.', 'SIN', 'UNIT', 'ITEM', 'CODE', 'QTY.', 'U/M', ''];
+    /** a lot printed "-" as the reader may give it */
+    private const DASHES = ['-', '—', '–', '一', '_', '~', '--', '——'];
+
     /** money as a DR prints it: 1,234.56 or 1234.56 */
     private const MONEY = '/^(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}$/';
     /** the words of the lines' column heading */
@@ -52,10 +57,16 @@ final class Dr_parser
         $running_total = null;
         $section = '';
         $columns_seen = false;
+        $heading_above = '';
+        $last_was_line = false;
+        $first_date = '';
         $after_total = false;
         foreach ($lines as $i => $line) {
             $upper = mb_strtoupper($line, 'UTF-8');
             $next = $lines[$i + 1] ?? '';
+            // the line just above, when it was a heading's words (only the very line above counts)
+            $above = $heading_above;
+            $heading_above = '';
             // the footer's totals (their figure beside the words, else alone on the next line)
             $is_running = preg_match('/RUNNING\s*TOTAL/', $upper) === 1;
             $is_page = preg_match('/\bPAGE\s*TOTAL\b/', $upper) === 1;
@@ -94,30 +105,302 @@ final class Dr_parser
                 continue;
             }
             $words = explode(' ', $upper);
-            if (count(array_intersect($words, self::COLUMNS)) >= 3) {
+            $column_words = count(array_intersect($words, self::COLUMNS));
+            if ($column_words >= 3) {
                 $columns_seen = true;
                 continue;
+            }
+            // a piece of the columns' heading the reader put on a line of its own ("PRICE AMOUNT", "Vol Sin.")
+            if (array_diff($words, self::COLUMNS, self::COLUMN_NOISE) === [] && ($column_words > 0 || $columns_seen)) {
+                continue;
+            }
+            if (!$columns_seen && $out === []) {
+                // before the lines: a DR number alone on its line, a date with its label elsewhere
+                if ($header['dr_no'] === '' && preg_match('/^\d{5,10}$/', $line) === 1) {
+                    $header['dr_no'] = $line;
+                    continue;
+                }
+                if (preg_match('#\b(\d{1,2})/(\d{1,2})/(\d{4})\b#', $line, $m) === 1 && checkdate((int) $m[1], (int) $m[2], (int) $m[3])) {
+                    $first_date = $first_date === '' ? sprintf('%04d-%02d-%02d', (int) $m[3], (int) $m[1], (int) $m[2]) : $first_date;
+                }
             }
             if ($after_total) {
                 continue; // the signatures, the printed time, the page number
             }
             $read = self::article($line);
             if ($read !== null) {
+                // the columns' heading not read: the words right above the first line are its section's heading
+                if ($out === [] && $section === '' && $above !== '') {
+                    $section = $above;
+                }
                 $out[] = $read + ['line' => count($out) + 1, 'section' => $section, 'raw' => $line];
+                $last_was_line = true;
                 continue;
             }
+            // a description's own second line ("(GREY)") under its line: part of that line's description
+            if ($out !== [] && $last_was_line && preg_match('/^\([^()]{1,40}\)$/u', $line) === 1) {
+                $out[count($out) - 1]['description'] .= ' ' . $line;
+                $last_was_line = false;
+                continue;
+            }
+            $last_was_line = false;
+            $heading_above = self::is_heading($line) ? $line : '';
             // a line among the DR's lines that starts with a quantity but did not read: the person types it
             if (($columns_seen || $out !== []) && preg_match('/^\d+\s*(?:X\s*\d+|[A-Z]{2,})\b/', $upper) === 1 && mb_strlen($line, 'UTF-8') > 12) {
                 $unread[] = $line;
                 continue;
             }
             // a section heading: words only, short, among the lines (after the columns' heading when there is one)
-            if (($columns_seen || $out !== []) && preg_match('/\d/', $line) !== 1 && mb_strlen($line, 'UTF-8') <= 40 && preg_match('/^[\p{L} .,&\'()\/-]+$/u', $line) === 1) {
+            if (($columns_seen || $out !== []) && self::is_heading($line)) {
                 $section = $line;
             }
         }
 
+        if ($header['date'] === '') {
+            $header['date'] = $first_date;
+        }
+
         return ['header' => $header, 'lines' => $out, 'page_total' => $page_total, 'running_total' => $running_total, 'unread' => $unread];
+    }
+
+    /**
+     * The reader's boxes (each line's words with where they sit on the photo) -> the page's text lines, the DR's rows
+     * put back together. The reader groups a photo's words into lines by height, so on a page photographed at a
+     * slant or with a curl one DR row comes out as two or three lines ("—RDL FACIAL ... 2029/03 35.01", "175.05",
+     * "5BOT"). Here each amount (the rightmost money, under AMOUNT) starts a row; the page's slant is measured from its
+     * prices beside their amounts; every other word under the columns' heading joins the row it lies on, by its slant-
+     * corrected height; and the row is written in the columns' order, "-" and "/" put in for a lot or an expiry the
+     * reader did not see, the lot and expiry taken from their own columns (never a word of the description). Words that
+     * join no row (a section heading, a description's second line) stay lines of their own, in place. Null when the
+     * columns' heading is not found: the reader's own lines are read then.
+     * @param list<list<array{0: string, 1: float|int, 2: float|int, 3: float|int, 4: float|int}>> $boxes per line, each word
+     *   [text, x, y, width, height] in the photo's pixels
+     * @return list<string>|null
+     */
+    public static function lines_from_boxes(array $boxes): ?array
+    {
+        $all = [];
+        foreach ($boxes as $li => $line) {
+            foreach ((array) $line as $b) {
+                if (!is_array($b) || count($b) < 5 || !is_string($b[0]) || trim($b[0]) === '') {
+                    continue;
+                }
+                [$t, $x, $y, $w, $h] = [trim((string) preg_replace('/\s+/u', ' ', $b[0])), (float) $b[1], (float) $b[2], max(1.0, (float) $b[3]), max(1.0, (float) $b[4])];
+                $all[] = ['t' => $t, 'x' => $x, 'w' => $w, 'h' => $h, 'cx' => $x + $w / 2, 'cy' => $y + $h / 2, 'line' => (int) $li];
+            }
+        }
+        if (count($all) < 6) {
+            return null;
+        }
+        $heights = array_map(static fn (array $b): float => $b['h'], $all);
+        sort($heights);
+        $h = $heights[intdiv(count($heights), 2)];
+        // the columns' heading: AMOUNT first, then each other column's word on the same height, where it starts
+        $amount_head = null;
+        foreach ($all as $b) {
+            if (preg_match('/\bAMOUNT\b/i', $b['t']) === 1 && preg_match('/\d/', $b['t']) !== 1) {
+                $amount_head = $b;
+                break;
+            }
+        }
+        if ($amount_head === null) {
+            return null;
+        }
+        $head = ['amount' => $amount_head];
+        foreach (['qty' => '/\b(QTY|QUANTITY)\b/i', 'desc' => '/\bDESCRIPTION\b|\bARTICLES\b/i', 'lot' => '/\bLOT\b/i', 'exp' => '/\bEXPIR(E|Y)\b/i', 'price' => '/\bPRICE\b/i'] as $col => $rx) {
+            foreach ($all as $b) {
+                if (preg_match($rx, $b['t']) === 1 && preg_match('/\d/', $b['t']) !== 1 && abs($b['cy'] - $amount_head['cy']) <= 2.5 * $h
+                    && (!isset($head[$col]) || abs($b['cy'] - $amount_head['cy']) < abs($head[$col]['cy'] - $amount_head['cy']))) {
+                    $head[$col] = $b;
+                }
+            }
+        }
+        // the price and the amount read as one heading box, or too few columns: the reader's own lines are read
+        if (!isset($head['price']) || count($head) < 4 || $head['price']['x'] >= $head['amount']['x']) {
+            return null;
+        }
+        $top = max(array_map(static fn (array $b): float => $b['cy'], $head)) + 0.5 * $h;
+        $bottom = INF;
+        foreach ($all as $b) {
+            if ($b['cy'] > $top && preg_match('/PAGE\s*TOTAL|RUNNING\s*TOTAL/i', $b['t']) === 1) {
+                $bottom = min($bottom, $b['cy'] - 0.5 * $h);
+            }
+        }
+        $x_of = static fn (string $col): ?float => isset($head[$col]) ? $head[$col]['x'] : null;
+        $amount_from = $x_of('amount') - 0.3 * max(0.0, $x_of('amount') - $x_of('price'));
+        $exp_from = $x_of('exp') !== null ? $x_of('exp') - 0.3 * max(0.0, $x_of('exp') - ($x_of('lot') ?? $x_of('exp') - 100)) : null;
+        $lot_from = $x_of('lot') !== null ? $x_of('lot') - 0.15 * max(0.0, $x_of('lot') - ($x_of('desc') ?? $x_of('lot') - 200)) : null;
+        $region = [];
+        $anchors = [];
+        foreach ($all as $i => $b) {
+            if ($b['cy'] <= $top || $b['cy'] >= $bottom) {
+                continue;
+            }
+            // a box with two figures ("312.96 312.96"): the price and the amount, each its own
+            if (preg_match('/^(\S+)\s+(\S+)$/', $b['t'], $m) === 1 && preg_match(self::MONEY, $m[1]) === 1 && preg_match(self::MONEY, $m[2]) === 1) {
+                $half = $b['w'] / 2;
+                $region[] = ['t' => $m[1], 'w' => $half, 'x' => $b['x'], 'cx' => $b['x'] + $half / 2] + $b;
+                $b = ['t' => $m[2], 'x' => $b['x'] + $half, 'w' => $half, 'cx' => $b['x'] + 1.5 * $half] + $b;
+            }
+            $region[] = $b;
+        }
+        foreach ($region as $i => $b) {
+            if (preg_match(self::MONEY, $b['t']) === 1 && $b['x'] >= $amount_from) {
+                $anchors[$i] = $b;
+            }
+        }
+        if ($anchors === []) {
+            return null;
+        }
+        // the slant: a price beside its amount lies this much lower per pixel to the left
+        $slopes = [];
+        foreach ($region as $i => $b) {
+            if (isset($anchors[$i]) || preg_match(self::MONEY, $b['t']) !== 1) {
+                continue;
+            }
+            $best = null;
+            foreach ($anchors as $a) {
+                $dx = $a['cx'] - $b['cx'];
+                if ($dx > 0 && abs($b['cy'] - $a['cy']) < $h && ($best === null || abs($b['cy'] - $a['cy']) < abs($b['cy'] - $best['cy']))) {
+                    $best = $a;
+                }
+            }
+            if ($best !== null) {
+                $slopes[] = ($b['cy'] - $best['cy']) / ($best['cx'] - $b['cx']);
+            }
+        }
+        sort($slopes);
+        $slope = $slopes !== [] ? $slopes[intdiv(count($slopes), 2)] : 0.0;
+        $rows = [];
+        foreach ($anchors as $i => $a) {
+            $rows[$i] = ['y' => $a['cy'], 'boxes' => [$a], 'slope' => $slope];
+        }
+        $right_from = $lot_from ?? $exp_from ?? $x_of('price');
+        $nearest = static function (array $b, array $rows, array $anchors): array {
+            $best = null;
+            $gap = INF;
+            foreach ($anchors as $k => $a) {
+                $d = abs($b['cy'] - $rows[$k]['slope'] * ($a['cx'] - $b['cx']) - $a['cy']);
+                if ($d < $gap) {
+                    [$best, $gap] = [$k, $d];
+                }
+            }
+
+            return [$best, $gap];
+        };
+        // first the words near the amounts (lot, expiry, price), with the page's slant; each row's own slant from
+        // them, eased with its neighbours'; then the description and quantity, far to the left, with their row's
+        $loose = [];
+        $later = [];
+        foreach ($region as $i => $b) {
+            if (isset($anchors[$i])) {
+                continue;
+            }
+            if ($b['x'] < $right_from) {
+                $later[$i] = $b;
+                continue;
+            }
+            [$best, $gap] = $nearest($b, $rows, $anchors);
+            if ($best !== null && $gap <= 0.6 * $h) {
+                $rows[$best]['boxes'][] = $b;
+            } else {
+                $loose[] = $b + ['y' => $b['cy'] - $slope * (reset($anchors)['cx'] - $b['cx'])];
+            }
+        }
+        $keys = array_keys($rows);
+        usort($keys, static fn ($p, $q): int => $rows[$p]['y'] <=> $rows[$q]['y']);
+        $own = [];
+        foreach ($keys as $k) {
+            $far = null;
+            foreach ($rows[$k]['boxes'] as $b) {
+                if ($anchors[$k]['cx'] - $b['cx'] > 150 && ($far === null || $b['cx'] < $far['cx'])) {
+                    $far = $b;
+                }
+            }
+            $own[$k] = $far !== null ? ($far['cy'] - $anchors[$k]['cy']) / ($anchors[$k]['cx'] - $far['cx']) : null;
+        }
+        foreach ($keys as $n => $k) {
+            $near = array_values(array_filter(array_map(static fn ($j) => $own[$keys[$j]] ?? null, range(max(0, $n - 2), min(count($keys) - 1, $n + 2))), static fn ($v): bool => $v !== null));
+            sort($near);
+            $rows[$k]['slope'] = $near !== [] ? $near[intdiv(count($near), 2)] : $slope;
+        }
+        foreach ($later as $b) {
+            [$best, $gap] = $nearest($b, $rows, $anchors);
+            if ($best !== null && $gap <= 0.6 * $h) {
+                $rows[$best]['boxes'][] = $b;
+            } else {
+                $loose[] = $b + ['y' => $b['cy'] - $slope * (reset($anchors)['cx'] - $b['cx'])];
+            }
+        }
+        // each row in the columns' order
+        $items = [];
+        foreach ($rows as $r) {
+            usort($r['boxes'], static fn (array $p, array $q): int => $p['x'] <=> $q['x']);
+            $left = [];
+            $lot = [];
+            $exp = [];
+            $money = [];
+            $last_left = null;
+            foreach ($r['boxes'] as $b) {
+                if (preg_match(self::MONEY, $b['t']) === 1 && $b['x'] >= ($exp_from ?? $lot_from ?? 0) + 1) {
+                    $money[] = $b['t'];
+                } elseif ($exp_from !== null && $b['x'] >= $exp_from) {
+                    // the expiry and the price read as one ("2028/0430.69.")
+                    if (preg_match('#^(\d{4}/\d{1,2})(\d{1,3}(?:,\d{3})*\.\d{2})\.?$#', $b['t'], $m) === 1) {
+                        $exp[] = $m[1];
+                        $money[] = $m[2];
+                    } else {
+                        $exp[] = $b['t'];
+                    }
+                } elseif ($lot_from !== null && $b['x'] >= $lot_from) {
+                    $lot[] = $b['t'];
+                } else {
+                    $left[] = $b['t'];
+                    $last_left = $b;
+                }
+            }
+            // no lot in its column, but the last word of the description's side stands on its own between the
+            // description and the lot, with a figure in it: that is the lot, printed a little to the left
+            if ($lot === [] && $last_left !== null && count($left) > 1 && isset($head['desc'], $head['lot'])
+                && $last_left['x'] >= $head['desc']['x'] + 0.6 * ($head['lot']['x'] - $head['desc']['x'])
+                && preg_match('/^[A-Z0-9][A-Z0-9-]{3,}$/i', $last_left['t']) === 1 && preg_match('/\d/', $last_left['t']) === 1
+                && preg_match('/^\d+(?:\.\d+)?(?:ML|MG|G|GM|MCG|L|KG|IU|\'S|S)$/i', $last_left['t']) !== 1) {
+                $lot[] = array_pop($left);
+            }
+            $lot_text = trim(implode('', $lot));
+            $exp_text = trim(implode('', $exp));
+            if ($lot_text === '' || in_array($lot_text, self::DASHES, true)) {
+                $lot_text = '-';
+            }
+            // "/" printed for no expiry, read as a stroke
+            if ($exp_text === '' || preg_match('#^[/1lI|7]\.?$#', $exp_text) === 1) {
+                $exp_text = '/';
+            }
+            $items[] = ['y' => $r['y'], 'text' => trim(implode(' ', $left) . ' ' . $lot_text . ' ' . $exp_text . ' ' . implode(' ', array_slice($money, -2)))];
+        }
+        foreach ($loose as $b) {
+            $items[] = ['y' => $b['y'], 'text' => $b['t']];
+        }
+        usort($items, static fn (array $p, array $q): int => $p['y'] <=> $q['y']);
+        // the reader's own lines above the columns and from the totals down, around the rows put back together
+        $before = [];
+        $after = [];
+        foreach ($boxes as $li => $line) {
+            $words = array_values(array_filter($all, static fn (array $b): bool => $b['line'] === (int) $li));
+            if ($words === []) {
+                continue;
+            }
+            $text = implode(' ', array_map(static fn (array $b): string => $b['t'], $words));
+            if ($words[0]['cy'] <= $top) {
+                $before[] = $text;
+            } elseif ($words[0]['cy'] >= $bottom || array_filter($words, static fn (array $b): bool => $b['cy'] >= $bottom) !== []) {
+                $after[] = $text;
+            }
+        }
+        // the columns' heading once, as the parser knows it
+        $before[] = 'QTY DESCRIPTION LOT EXPIRE PRICE AMOUNT';
+
+        return array_merge($before, array_map(static fn (array $i): string => $i['text'], $items), $after);
     }
 
     /**
@@ -126,7 +409,16 @@ final class Dr_parser
      */
     public static function article(string $line): ?array
     {
-        $tokens = explode(' ', trim((string) preg_replace('/\s+/u', ' ', $line)));
+        // "一" (a CJK one) is the reader's stroke for a dash or a pen mark: a dash with spaces round it
+        $line = trim((string) preg_replace('/\s+/u', ' ', str_replace('一', ' - ', $line)));
+        // a tick or a stroke before the quantity ("/12 PACK", "∠6BOT", "-3BOT"), a figure written beside it ("6+ 2X 12")
+        $line = (string) preg_replace('/^[^\p{L}\p{N}(]+/u', '', $line);
+        $line = (string) preg_replace('/^\d{1,3}\+\s+(?=\d)/u', '', $line);
+        // the quantity's figure read as a letter ("SBOT" is 5 BOT, "lBOT" 1 BOT)
+        if (preg_match('/^([SOIl|])(\d*)\s*(' . implode('|', self::UNITS) . ')\b/iu', $line, $m) === 1) {
+            $line = strtr($m[1], ['S' => '5', 'O' => '0', 'I' => '1', 'l' => '1', '|' => '1']) . substr($line, 1);
+        }
+        $tokens = explode(' ', $line);
         $money = static fn (?string $t): bool => $t !== null && preg_match(self::MONEY, $t) === 1;
         if (count($tokens) < 3 || !$money(end($tokens))) {
             return null;
@@ -147,15 +439,19 @@ final class Dr_parser
                     $lot = $m[2];
                 }
             }
-        } elseif ($last === '-') {
+        } elseif (in_array($last, self::DASHES, true)) {
             $lot = (string) array_pop($tokens);
+        }
+        if (in_array($lot, self::DASHES, true)) {
+            $lot = '-';
         }
         $rest = implode(' ', $tokens);
         $qty = self::qty_prefix($rest);
         if ($qty === null) {
             return null;
         }
-        $description = trim(substr($rest, strlen($qty)));
+        // the description without the strokes the reader put around it ("— DR. WONG SOAP 80G—", "250ML一")
+        $description = trim((string) preg_replace(['/^[\s\-—–一_~.,:;]+/u', '/[\s\-—–一_~]+$/u'], '', substr($rest, strlen($qty))));
         if ($description === '') {
             return null;
         }
@@ -215,6 +511,7 @@ final class Dr_parser
         $q = str_replace(['—', '–', '一', '×', '+'], ' ', $q);
         $q = (string) preg_replace('/\s-\s|\s-(?=\d)|(?<=\d)-\s/', ' ', $q);
         $q = (string) preg_replace('/(?<=\d)\s*X\s*(?=\d)/', ' X ', $q);
+        $q = (string) preg_replace('/(?<=\d)(?=[A-WYZ])/', ' ', $q);
 
         return trim((string) preg_replace('/\s+/', ' ', $q));
     }
@@ -298,6 +595,12 @@ final class Dr_parser
         $t = trim(str_replace(['₱', 'PHP', 'Php', 'P '], '', $line));
 
         return preg_match(self::MONEY, $t) === 1 ? self::centavos($t) : null;
+    }
+
+    /** a section heading's shape: words only (no figure), short ("Fourth Floor", "Pharmacy Room") */
+    private static function is_heading(string $line): bool
+    {
+        return preg_match('/\d/', $line) !== 1 && mb_strlen($line, 'UTF-8') <= 40 && preg_match('/^[\p{L} .,&\'()\/-]+$/u', $line) === 1;
     }
 
     /** a header line (number, date) that is not also an article line */

@@ -29,10 +29,15 @@
         return loading;
     }
 
+    // signed out meanwhile: refused, or sent to the sign-in page (modules/guard)
+    function signedOut(r) {
+        return r.status === 401 || r.status === 403 || (r.redirected && /\/login(?:[/?#]|$)/.test(r.url));
+    }
+
     // the page's photo, as the shop kept it, upright and at most 1600 px on its long side (as the papers' reader)
     function canvasOf(url) {
         return fetch(url, { credentials: 'same-origin' }).then(function (r) {
-            if (r.status === 401 || r.status === 403) { throw new Error('expired'); }
+            if (signedOut(r)) { throw new Error('expired'); }
             if (!r.ok) { throw new Error('HTTP ' + r.status); }
             return r.blob();
         }).then(function (blob) {
@@ -84,15 +89,26 @@
                 var body = new FormData();
                 body.append('page', page.dataset.rposDraftsPage);
                 result.lines.slice(0, 400).forEach(function (line) { body.append('lines[]', line); });
+                // where each word sits, when the reader gives it: the shop puts a slanted row back together
+                if (result.boxes && result.boxes.length) {
+                    body.append('boxes', JSON.stringify(result.boxes.slice(0, 400).map(function (line) {
+                        return line.slice(0, 60).map(function (b) {
+                            var r = b.box || {};
+                            return [String(b.text || ''), Math.round(r.x || 0), Math.round(r.y || 0), Math.round(r.width || 0), Math.round(r.height || 0)];
+                        });
+                    })));
+                }
                 var token = document.querySelector('meta[name="csrf-token"]');
                 return fetch(box.dataset.read, { method: 'POST', body: body, credentials: 'same-origin', headers: { 'X-CSRF-Token': token ? token.content : '' } })
                     .then(function (r) {
-                        if (r.status === 401 || r.status === 403) { throw new Error('expired'); }
+                        if (signedOut(r)) { throw new Error('expired'); }
                         if (!r.ok) { throw new Error('HTTP ' + r.status); }
                         return r.json();
                     });
             })
             .then(function (read) {
+                // the text as the shop read it (the rows put back together), to correct and read again
+                if (text && typeof read.text === 'string' && read.text !== '') { text.value = read.text; }
                 var words = read.lines > 0 ? box.dataset.done.replace('%1', read.lines) : box.dataset.none;
                 if (read.unread && read.unread.length) { words += ' ' + box.dataset.unread.replace('%1', read.unread.length); }
                 say(status, words, read.lines > 0 ? 'done' : 'none');

@@ -67,6 +67,65 @@ final class DrParserTest extends TestCase
         $this->assertSame([1000, 121000], [$p['page_total'], $p['running_total']]);
     }
 
+    /**
+     * a page photographed at a slant: the reader groups its words by height, so a DR row comes out in pieces (the
+     * description with its expiry and price, the amount alone, the quantity on the next line); its boxes put it back
+     */
+    public function test_a_slanted_pages_rows_put_back_together_from_the_readers_boxes(): void
+    {
+        $slope = 0.022;
+        $box = static function (string $t, float $x, float $row_y, float $w) use ($slope): array {
+            $cx = $x + $w / 2;
+
+            return [$t, $x, $row_y + $slope * (1020 - $cx) - 12, $w, 24];
+        };
+        $rows = [
+            ['5BOT', '—SAMPLE CLEANSER 150ML', null, '2029/03', '35.01', '175.05'],
+            ['2X6', 'SAMPLE BALM 10G', 'A12345', '2027/09', '216.02', '432.04'],
+            ['1X12', 'SAMPLE POWDER 50G', null, '1', '298.92', '298.92'],
+        ];
+        $lines = [[['Order No.:', 761, 96, 84, 22], ['2045001', 968, 93, 71, 24]], [['Date:', 796, 124, 49, 22], ['03/18/2026', 953, 122, 86, 19]],
+            [['QUANTITY', 128, 221, 100, 24], ['DESCRIPTION OF ARTICLES', 307, 229, 229, 24], ['LOT NO.', 617, 222, 74, 24], ['EXPIRE', 720, 218, 66, 24], ['PRICE', 825, 216, 59, 23], ['AMOUNT', 932, 216, 89, 25]]];
+        $y = 270.0;
+        foreach ($rows as $n => [$qty, $desc, $lot, $exp, $price, $amount]) {
+            if ($n === 2) {
+                $lines[] = [$box('Fourth Floor', 105, $y, 137)];
+                $y += 26;
+            }
+            // the reader's lines: the description, its lot, expiry and price; the amount alone; the quantity alone
+            $lines[] = array_values(array_filter([$box($desc, 226, $y, 360), $lot !== null ? $box($lot, 600, $y, 80) : null, $box($exp, 707, $y, 68), $box($price, 863, $y, 52)]));
+            $lines[] = [$box($amount, 991, $y, 57)];
+            $lines[] = [$box($qty, 126, $y, 58)];
+            $y += 26;
+        }
+        $lines[] = [['Page Total: 906.01', 820, $y + 20, 200, 24]];
+        $lines[] = [['VAT Inclusive Running Total (PhP): 906.01', 700, $y + 46, 320, 24]];
+        $text = Dr_parser::lines_from_boxes($lines);
+        $this->assertNotNull($text);
+        $p = Dr_parser::parse($text);
+        $this->assertSame([['5BOT', 'SAMPLE CLEANSER 150ML', '-', '2029/03', 3501, 17505, ''], ['2X6', 'SAMPLE BALM 10G', 'A12345', '2027/09', 21602, 43204, ''], ['1X12', 'SAMPLE POWDER 50G', '-', '/', 29892, 29892, 'Fourth Floor']],
+            array_map(static fn (array $l): array => [$l['qty_text'], $l['description'], $l['lot'], $l['expiry'], $l['price'], $l['amount'], $l['section']], $p['lines']));
+        $this->assertSame(['2045001', '2026-03-18', 90601, 90601], [$p['header']['dr_no'], $p['header']['date'], $p['page_total'], $p['running_total']]);
+        foreach ($p['lines'] as $l) {
+            $this->assertTrue(Dr_parser::check($l['qty_text'], $l['price'], $l['amount'])['ok'], $l['qty_text']);
+        }
+        // no columns' heading among the boxes: the reader's own lines are read instead
+        $this->assertNull(Dr_parser::lines_from_boxes([[['30 KIT TEST 1 2027/11 12.96 388.80', 10, 10, 500, 24]]]));
+    }
+
+    public function test_the_marks_a_reader_leaves_around_a_line(): void
+    {
+        $l = Dr_parser::article('一 4BOT EYE DROPS 7.5ML 2541012 2028/10 90.25 361.00');
+        $this->assertSame(['4BOT', 'EYE DROPS 7.5ML', '2541012'], [$l['qty_text'], $l['description'], $l['lot']]);
+        $this->assertSame('5 BOT', Dr_parser::qty_norm(Dr_parser::article('SBOT一 SAMPLE ORAL 60ML 25BACS50 2028/09 117.73 588.65')['qty_text']), 'S read for 5');
+        $this->assertSame(['12 PACK', 'SAMPLE LYTE 250ML', 'X22T25C'], array_values(array_intersect_key(array_map('strval', (array) Dr_parser::article('/12 PACK SAMPLE LYTE 250ML一 X22T25C 2028/11 44.78 537.36')), array_flip(['qty_text', 'description', 'lot']))));
+        $this->assertSame('-', Dr_parser::article('12BOT SAMPLE OIL 25ML 一 / 21.99 263.88')['lot']);
+        $p = Dr_parser::parse(['1068780', 'Customer: SAMPLE Order No.: 03/18/2026', 'QUANTITY', 'Vol Sin. DESCRIPTION OF ARTICLES LOT NO. EXPIRE', 'PRICE AMOUNT',
+            '2X6 SAMPLE CLAY 4G 6\'S 804210925 2027/09 30.44 60.88', '(GREY)', 'Fourth Floor', '5 BOT SAMPLE FEMME 250ML EXK287 2030/11 44.30 221.50']);
+        $this->assertSame(['1068780', '2026-03-18'], [$p['header']['dr_no'], $p['header']['date']], 'the number alone on its line, the date with its label elsewhere');
+        $this->assertSame(["SAMPLE CLAY 4G 6'S (GREY)", 'Fourth Floor'], [$p['lines'][0]['description'], $p['lines'][1]['section']], 'a description\'s second line joins it; "PRICE AMOUNT" is no section');
+    }
+
     public function test_the_arithmetic_self_check(): void
     {
         $ok = static fn (string $q, int $price, int $amount): array => array_intersect_key(Dr_parser::check($q, $price, $amount), array_flip(['ok', 'why', 'per', 'units', 'pieces', 'unit_size']));
