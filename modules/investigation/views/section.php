@@ -5,7 +5,7 @@
  * $columns, $cell, $marks, $summary; Sinag's word over it, the records folded under it (#147): $explain
  */
 $rpos_rows = $result['rows'] ?? [];
-$rpos_with_marks = in_array($check, ['voids', 'returns', 'scpwd_ids', 'stock_adjustments', 'selling_gaps'], true);
+$rpos_with_marks = in_array($check, ['voids', 'returns', 'scpwd_ids', 'stock_adjustments', 'selling_gaps', 'dr_lines'], true);
 $rpos_why = $check === 'off_hours'
     ? rpos_t('rpos_investigation_off_hours_why', implode(', ', array_map(static fn (int $h): string => sprintf('%02d:00', $h), $result['hours'] ?? [])))
     : rpos_t('rpos_investigation_' . $check . '_why');
@@ -16,6 +16,10 @@ $rpos_why = $check === 'off_hours'
 </div>
 <?php if ($explain === null || $explain['found'] === 0) : ?>
     <p class="rpos-rca-none"><?php echo rpos_t('rpos_investigation_none'); ?></p>
+    <?php if ($check === 'dr_lines' && (int) ($result['lines'] ?? 0) === 0) : // no DR to check yet (#198): where they come from ?>
+    <p class="rpos-rca-why"><?php echo rpos_t('rpos_investigation_dr_lines_empty'); ?></p>
+    <p><a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm"><span class="glyphicon glyphicon-camera">&nbsp;</span><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_t('rpos_drafts_upload'); ?></a></p>
+    <?php endif; ?>
 <?php else : ?>
 <?php // Sinag's word over the check (#147): what was found, how it happens, a bug or not, how to fix it ?>
 <div class="rpos-rca-sinag">

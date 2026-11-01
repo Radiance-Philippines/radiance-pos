@@ -7,8 +7,8 @@ require_once dirname(__DIR__) . '/orders/lib/Order_store.php';
 /**
  * The receivings module's reads and writes besides the money engine (core/Pos Receiving saves the receiving, its
  * lines, the stock and the item prices): who may receive where, the cart's item and supplier details, the notices
- * and attribute links a save adds (in the save's own transaction), and the Edit dialog's update and delete. Times
- * are written in the shop's time zone.
+ * and attribute links a save adds (in the save's own transaction), and the Edit dialog's update, delete and the time a
+ * receiving was made (its date lock, #199). Times are written in the shop's time zone.
  */
 final class Receivings_store
 {
@@ -208,18 +208,40 @@ final class Receivings_store
     }
 
     /**
-     * The Edit dialog saved (Receivings::save): the receiving's date, supplier, employee, comment and reference, and
-     * the date of its stock movements ("RECV n"), in one transaction
+     * The Edit dialog saved (Receivings::save): the receiving's date, supplier, employee, comment and reference, in one
+     * transaction, with the activity log's row (the fields that changed, before and after; a new date also in its
+     * summary, "date <before> → <after>"). Its stock movements ("RECV n") keep the time the stock came in (#199): a new
+     * date never backdates the stock (until 2026-11-01 it moved their trans_date too, silently).
      * @param array{receiving_time: string, supplier_id: ?int, employee_id: int, comment: string, reference: ?string} $data
      */
     public function update(int $receiving_id, array $data): void
     {
         $this->db->transaction(function (object $db) use ($receiving_id, $data): void {
             $before = $this->receiving($receiving_id);
-            $db->exec('UPDATE {inventory} SET trans_date = :date WHERE trans_comment = :comment', ['date' => $data['receiving_time'], 'comment' => 'RECV ' . $receiving_id]);
             $db->update('receivings', $data, 'receiving_id = :id', ['id' => $receiving_id]);
-            \Radiance\Activity::log($db, 'receiving.changed', 'receivings', $receiving_id, 'RECV ' . $receiving_id, ...\Radiance\Activity::changed($before, $data, array_keys($data)));
+            [$was, $now_is] = \Radiance\Activity::changed($before, $data, array_keys($data));
+            $summary = 'RECV ' . $receiving_id . (array_key_exists('receiving_time', $was) ? ' · date ' . $was['receiving_time'] . ' → ' . $now_is['receiving_time'] : '');
+            \Radiance\Activity::log($db, 'receiving.changed', 'receivings', $receiving_id, $summary, $was, $now_is);
         });
+    }
+
+    /**
+     * When the receiving was made (#199, the date lock's start): its first stock movement ("RECV n", which no edit
+     * moves), else its own date; null when there is no such receiving
+     */
+    public function made_at(int $receiving_id): ?string
+    {
+        // by the receiving's items (the inventory's item index), never a scan of the whole stock history
+        $first = $this->db->value(
+            'SELECT MIN(trans_date) FROM {inventory} WHERE trans_items IN (SELECT item_id FROM {receivings_items} WHERE receiving_id = :id) AND trans_comment = :comment',
+            ['id' => $receiving_id, 'comment' => 'RECV ' . $receiving_id]
+        );
+        if ($first !== null && (string) $first !== '') {
+            return (string) $first;
+        }
+        $own = $this->db->value('SELECT receiving_time FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving_id]);
+
+        return $own === null ? null : (string) $own;
     }
 
     /**

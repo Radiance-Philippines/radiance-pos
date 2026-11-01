@@ -39,9 +39,12 @@ $rpos_action = rpos_url('nte/make/' . (int) $person['person_id']);
             <?php else : ?>
                 <label class="rpos-nte-all"><input type="checkbox" data-rpos-nte-all> <span><?php echo rpos_t('rpos_nte_select_all'); ?></span></label>
             <?php endif; ?>
-            <?php foreach ($lines as $rpos_check => $rpos_facts) : ?>
+            <?php foreach ($lines as $rpos_check => $rpos_facts) :
+                // the check's name; a check whose facts here are another side of it has its own (#198: supplier papers)
+                $rpos_group = \Radiance\Lang::line('rpos_nte_group_' . $rpos_check);
+                $rpos_group = $rpos_group !== 'rpos_nte_group_' . $rpos_check ? $rpos_group : \Radiance\Lang::line('rpos_investigation_' . $rpos_check); ?>
             <fieldset class="rpos-nte-group" data-rpos-nte-group>
-                <legend><label><input type="checkbox" data-rpos-nte-group-all aria-label="<?php echo rpos_t('rpos_nte_select_group', \Radiance\Lang::line('rpos_investigation_' . $rpos_check)); ?>"> <?php echo rpos_t('rpos_investigation_' . $rpos_check); ?> <span>(<?php echo count($rpos_facts); ?>)</span></label></legend>
+                <legend><label><input type="checkbox" data-rpos-nte-group-all aria-label="<?php echo rpos_t('rpos_nte_select_group', $rpos_group); ?>"> <?php echo rpos_e($rpos_group); ?> <span>(<?php echo count($rpos_facts); ?>)</span></label></legend>
                 <?php foreach ($rpos_facts as $rpos_f) : ?>
                 <label class="rpos-nte-fact"><input type="checkbox" name="facts[]" value="<?php echo rpos_e($rpos_f['key']); ?>"<?php echo in_array($rpos_f['key'], $in['facts'], true) ? ' checked' : ''; ?>> <span><?php echo rpos_e($rpos_f['text']); ?></span></label>
                 <?php endforeach; ?>

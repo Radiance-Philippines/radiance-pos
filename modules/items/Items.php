@@ -113,7 +113,8 @@ class Items extends Trongate
             $saved_id = $this->db()->transaction(function () use ($store, $item_id, $parsed, $locations, $attributes, $picture, $cover): int {
                 $saved_id = $store->save($item_id, $parsed, $locations, $attributes, [
                     'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),
-                    'comment' => \Radiance\Lang::line('items_manually_editing_of_quantity'),
+                    // a new item's first stock rows (0 at every location): their reason, no longer the old manual-edit text (#199)
+                    'comment' => Stock_reasons::comment(Stock_reasons::NEW_ITEM),
                     'picture' => $picture,
                     'remove_picture' => isset($_POST['remove_image']),
                 ]);
@@ -343,10 +344,18 @@ class Items extends Trongate
         if (!isset($locations[$location_id])) {
             $errors['stock_location'] = 'rpos_items_location_not_allowed';
         }
-        if (Item_rules::adjust(0, $change) === null) {
+        $amount = Item_rules::adjust(0, $change);
+        if ($amount === null) {
             $errors['newquantity'] = trim($change) === '' ? 'items_quantity_required' : 'items_quantity_number';
         }
-        $result = $errors === [] ? $this->store()->adjust((int) $item['item_id'], $location_id, $change, is_string($_POST['trans_comment'] ?? null) ? $_POST['trans_comment'] : '') : null;
+        // its reason (#199, Stock_reasons): picked from the list; the remarks optional, needed for Other
+        $reason = is_string($_POST['reason'] ?? null) ? $_POST['reason'] : '';
+        $note = is_string($_POST['trans_comment'] ?? null) ? $_POST['trans_comment'] : '';
+        $problem = Stock_reasons::problem($reason, $note, $amount['change'] ?? 0);
+        if ($problem !== null) {
+            $errors[in_array($problem, ['rpos_items_reason_note_required', 'rpos_items_reason_note_too_long'], true) ? 'trans_comment' : 'reason'] = $problem;
+        }
+        $result = $errors === [] ? $this->store()->adjust((int) $item['item_id'], $location_id, $change, $reason, $note) : null;
         if ($result === null) {
             echo $this->render('inventory', $this->stock_data($item, $location_id) + ['errors' => $errors ?: ['newquantity' => 'items_quantity_number'], 'posted' => $_POST]);
 

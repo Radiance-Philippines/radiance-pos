@@ -236,7 +236,7 @@ final class ActivityLogTest extends TestCase
     public function test_items_stock_cash_counts_machines_and_receivings_are_logged(): void
     {
         $items = new Item_store($this->db, 1);
-        $this->assertNotNull($items->adjust(1, 1, '+5', 'counted'));
+        $this->assertNotNull($items->adjust(1, 1, '+5', 'over', 'counted'));
         $item = $items->item(1);
         $parsed = ['item' => ['name' => $item['name'], 'unit_price' => (int) $item['unit_price'] + 500, 'cost_price' => (int) $item['cost_price']], 'quantities' => [], 'taxes' => []];
         $items->save(1, $parsed, [1 => 'stock'], [], ['destination_tax' => true, 'comment' => '', 'picture' => null, 'remove_picture' => false]);

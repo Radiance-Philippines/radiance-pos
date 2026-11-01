@@ -16,6 +16,9 @@ final class Receivings_rules
     /** Receiving::get_payment_options(): the payment types a receiving offers (stored as the English label) */
     public const PAYMENT_KEYS = ['sales_cash', 'sales_check', 'sales_debit', 'sales_credit', 'sales_due'];
 
+    /** A receiving's date is locked this long after it was made (#199): only the owner or an admin changes it then */
+    public const DATE_LOCK_SECONDS = 86400;
+
     /**
      * The notices of a saved receiving, as Receiving::save() builds them (C-048), in the order it creates them: one per
      * stock location in the order the lines reach it ("RECV n INVENTORY UPDATES", acknowledgeable, type RECEIVING),
@@ -123,6 +126,29 @@ final class Receivings_rules
         }
 
         return $date->format('Y-m-d H:i:s');
+    }
+
+    /**
+     * Whether a receiving's date is locked (#199; the JVM investigation, 2026-11-01: receivings were backdated weeks
+     * later): more than DATE_LOCK_SECONDS after it was made ($made_at, the shop's time: Receivings_store::made_at), only
+     * the owner or an admin may change it. A time that does not read is locked.
+     */
+    public static function date_locked(string $made_at, \DateTimeImmutable $now): bool
+    {
+        $made = strtotime($made_at);
+
+        return $made === false || $now->getTimestamp() - $made > self::DATE_LOCK_SECONDS;
+    }
+
+    /**
+     * The Edit dialog's posted date: the stored time when the box still shows it as the dialog drew it (a shop time
+     * format without seconds never moves the stored seconds), else the typed one read in the format, or null
+     */
+    public static function posted_time(string $text, string $stored, string $format): ?string
+    {
+        $shown = date($format, strtotime($stored) ?: 0);
+
+        return trim($text) === $shown ? $stored : self::parse_datetime($text, $format);
     }
 
     /** A date box's value (YYYY-MM-DD, the native date picker) in the shop's date format, as the engine reads it */

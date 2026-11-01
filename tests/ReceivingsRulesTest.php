@@ -95,6 +95,22 @@ final class ReceivingsRulesTest extends TestCase
         $this->assertNull(Receivings_rules::parse_datetime('', 'm/d/Y h:i:s A'));
     }
 
+    public function test_the_date_locks_24_hours_after_the_receiving_was_made_and_an_untouched_box_keeps_the_stored_time(): void
+    {
+        // #199: locked once more than 24 hours have passed since it was made
+        $now = new DateTimeImmutable('2026-11-01 10:00:00');
+        $this->assertFalse(Receivings_rules::date_locked('2026-11-01 09:00:00', $now), 'an hour old');
+        $this->assertFalse(Receivings_rules::date_locked('2026-10-31 10:00:00', $now), 'exactly 24 hours: not yet');
+        $this->assertTrue(Receivings_rules::date_locked('2026-10-31 09:59:59', $now), 'a second past 24 hours');
+        $this->assertTrue(Receivings_rules::date_locked('2026-09-01 08:00:00', $now));
+        $this->assertTrue(Receivings_rules::date_locked('not a time', $now), 'a time that does not read is locked');
+        // the box as the dialog drew it is the stored time, to the second, even in a format without seconds
+        $this->assertSame('2026-10-21 09:15:37', Receivings_rules::posted_time('10/21/2026 09:15 AM', '2026-10-21 09:15:37', 'm/d/Y h:i A'));
+        $this->assertSame('2026-10-21 09:15:37', Receivings_rules::posted_time(' 10/21/2026 09:15:37 AM ', '2026-10-21 09:15:37', 'm/d/Y h:i:s A'));
+        $this->assertSame('2026-10-20 09:15:00', Receivings_rules::posted_time('10/20/2026 09:15:00 AM', '2026-10-21 09:15:37', 'm/d/Y h:i:s A'), 'a typed date is read');
+        $this->assertNull(Receivings_rules::posted_time('', '2026-10-21 09:15:37', 'm/d/Y h:i:s A'));
+    }
+
     public function test_the_expiry_box_speaks_yyyy_mm_dd_and_the_engine_the_shops_format(): void
     {
         $this->assertSame('12/31/2027', Receivings_rules::picked_date('2027-12-31', 'm/d/Y'));

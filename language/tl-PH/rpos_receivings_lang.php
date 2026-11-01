@@ -13,6 +13,10 @@ $lang["rpos_receivings_busy"] = "May ibang receiving o benta na sine-save. Subuk
 $lang["rpos_receivings_not_found"] = "Walang receiving na may ganyang numero.";
 $lang["rpos_receivings_supplier_unknown"] = "Piliin ang supplier sa listahan, o iwanang blangko.";
 $lang["rpos_receivings_employee_unknown"] = "Piliin ang tauhan sa listahan.";
+// ang petsa sa Edit dialog, lampas 24 oras mula nang gawin ang receiving (#199)
+$lang["rpos_receivings_date_locked"] = "Naka-lock: lampas 24 oras na mula nang gawin ang receiving na ito, kaya ang may-ari o admin lang ang puwedeng magpalit ng petsa nito.";
+$lang["rpos_receivings_date_late"] = "Lampas 24 oras na mula nang gawin ang receiving na ito. Bilang may-ari o admin, puwede mo pa ring palitan ang petsa: nasa activity log ang petsa bago at pagkatapos. Hindi gagalaw ang oras ng pagpasok ng stock nito.";
+$lang["rpos_receivings_date_locked_refused"] = "Walang na-save: lampas 24 oras na mula nang gawin ang receiving na ito, kaya ang may-ari o admin lang ang puwedeng magpalit ng petsa nito. Ibalik ang petsa, o ipapalit sa kanila.";
 $lang["rpos_receivings_qty_less"] = "Bawasan ng isa";
 $lang["rpos_receivings_qty_more"] = "Dagdagan ng isa";
 // the next step after a receiving (#159): its DR into Supplier papers

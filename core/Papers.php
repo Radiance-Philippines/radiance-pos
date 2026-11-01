@@ -117,7 +117,10 @@ final class Papers
 
     /**
      * One person's receivings in date order whose running sum reaches the amount (within CLOSE), each starting point
-     * tried; [] when none does. A delivery split into many one-line receivings is found this way.
+     * tried; [] when none does. A delivery split into many one-line receivings is found this way. When no such run
+     * exists, a run with ONE other receiving of theirs inside it (another delivery put in between, #199) is tried, that
+     * one left out: it is not part of the paper and stays free for another. At most MAX_PARTS receivings are summed
+     * either way, and none twice.
      * @param list<array> $near
      * @return list<int>
      */
@@ -127,8 +130,22 @@ final class Papers
         foreach ($near as $r) {
             $by_person[(int) $r['employee_id']][] = $r;
         }
-        foreach ($by_person as $list) {
+        foreach ($by_person as &$list) {
             usort($list, static fn (array $a, array $b): int => [$a['date'], $a['receiving_id']] <=> [$b['date'], $b['receiving_id']]);
+        }
+        unset($list);
+
+        return self::run_summed($by_person, $amount) ?: self::run_summed_but_one($by_person, $amount);
+    }
+
+    /**
+     * summed()'s first try: consecutive receivings of one person (in date order), nothing left out
+     * @param array<int, list<array>> $by_person
+     * @return list<int>
+     */
+    private static function run_summed(array $by_person, int $amount): array
+    {
+        foreach ($by_person as $list) {
             $n = count($list);
             for ($start = 0; $start < $n; $start++) {
                 $sum = 0;
@@ -140,6 +157,55 @@ final class Papers
                         return $ids;
                     }
                     if ($sum > $amount * (1 + self::CLOSE)) {
+                        break;
+                    }
+                }
+            }
+        }
+
+        return [];
+    }
+
+    /**
+     * summed()'s second try (#199): a run of one person's receivings with one receiving inside it (never its first or
+     * last) left out, the one whose leaving out comes closest to the amount; at least two and at most MAX_PARTS summed
+     * @param array<int, list<array>> $by_person
+     * @return list<int>
+     */
+    private static function run_summed_but_one(array $by_person, int $amount): array
+    {
+        foreach ($by_person as $list) {
+            $n = count($list);
+            for ($start = 0; $start < $n; $start++) {
+                $sum = 0;
+                $largest_inside = 0;
+                for ($end = $start; $end < $n && $end - $start <= self::MAX_PARTS; $end++) {
+                    $sum += (int) $list[$end]['total'];
+                    if ($end - $start >= 2) {
+                        $out = null;
+                        for ($k = $start + 1; $k < $end; $k++) {
+                            $left = $sum - (int) $list[$k]['total'];
+                            if (self::close($left, $amount) && ($out === null || abs($left - $amount) < abs($sum - (int) $list[$out]['total'] - $amount))) {
+                                $out = $k;
+                            }
+                        }
+                        if ($out !== null) {
+                            $ids = [];
+                            for ($i = $start; $i <= $end; $i++) {
+                                if ($i !== $out) {
+                                    $ids[] = (int) $list[$i]['receiving_id'];
+                                }
+                            }
+
+                            return $ids;
+                        }
+                    }
+                    // this receiving is inside the run once it goes on; past the amount even without the largest one
+                    // inside, no longer run comes back to it
+                    if ($end > $start) {
+                        $largest_inside = max($largest_inside, (int) $list[$end]['total']);
+                    }
+                    if ($sum - $largest_inside > $amount * (1 + self::CLOSE)) {
                         break;
                     }
                 }

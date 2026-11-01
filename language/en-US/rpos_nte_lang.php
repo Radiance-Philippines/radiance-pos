@@ -9,6 +9,7 @@ $lang["rpos_nte_findings"] = "Findings to include";
 $lang["rpos_nte_findings_help"] = "Tick the records that go in the notice; each is written as a sentence with its date, number and amount.";
 $lang["rpos_nte_select_all"] = "Select all findings";
 $lang["rpos_nte_select_group"] = "Select every finding in %1";
+$lang["rpos_nte_group_supplier_papers"] = "Receivings no supplier paper shows";
 $lang["rpos_nte_no_findings"] = "This person has no records to review in this range. You can still write the facts below.";
 $lang["rpos_nte_extra"] = "Other facts (one per line)";
 $lang["rpos_nte_language"] = "Language of the notice";

@@ -27,10 +27,12 @@ class Investigation extends Trongate
     /** each check's columns: [language key after rpos_investigation_col_, field, how it is shown] */
     private const COLUMNS = [
         'below_cost' => [['when', 'sale_time', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['price', 'price', 'money'], ['net', 'net', 'money'], ['cost', 'cost', 'money'], ['loss', 'loss', 'money']],
-        'split_receivings' => [['when', 'day', 'day'], ['person', 'who', 'text'], ['supplier', 'supplier', 'text'], ['receiving', 'ids', 'receivings'], ['items', 'items', 'text'], ['cost', 'cost', 'money']],
+        'split_receivings' => [['when', 'day', 'day'], ['person', 'who', 'text'], ['supplier', 'supplier', 'text'], ['receiving', 'ids', 'receivings'], ['items', 'items', 'text'], ['sitting', 'sitting', 'sitting'], ['cost', 'cost', 'money']],
         'late_receivings' => [['when', 'trans_date', 'date'], ['receiving', 'receiving_id', 'receivings'], ['person', 'who', 'text'], ['item', 'item', 'text'], ['qty', 'qty', 'qty'], ['sold_first', 'units', 'qty'], ['value', 'value', 'money'], ['days_late', 'days', 'int']],
         'unpapered_receivings' => [['month', 'm', 'month'], ['person', 'who', 'text'], ['receivings_n', 'n', 'int'], ['no_supplier', 'no_supplier', 'int'], ['no_reference', 'no_reference', 'int']],
         'supplier_papers' => [['paper_date', 'day', 'day'], ['supplier', 'supplier', 'text'], ['dr_number', 'reference', 'text'], ['amount', 'amount', 'money'], ['filed_by', 'who', 'text'], ['paper', 'paper_id', 'paper']],
+        'dr_lines' => [['dr_date', 'dr_date', 'day'], ['dr_number', 'dr_no', 'text'], ['supplier', 'supplier', 'text'], ['item', 'item', 'text'], ['due', 'due', 'qty'], ['received', 'received', 'qty'],
+            ['added_back', 'added_back', 'qty'], ['value_missing', 'value_missing', 'money'], ['dr_class', 'class', 'dr_class'], ['receiving', 'receivings', 'receivings'], ['keyed_by', 'who', 'text']],
         'selling_gaps' => [['item', 'item', 'text'], ['gap_from', 'from', 'day'], ['gap_to', 'to', 'day'], ['gap_days', 'days', 'int'], ['per_week', 'per_week', 'text'], ['stock_start', 'stock', 'qty'],
             ['received_in_gap', 'receiving_id', 'receivings'], ['receiver', 'receiver', 'text'], ['expected', 'value', 'money']],
         'voids' => [['when', 'at', 'date'], ['sale', 'sale_id', 'sale'], ['person', 'who', 'text'], ['voided_by', 'by', 'text'], ['minutes', 'minutes', 'int'], ['amount', 'amount', 'money'], ['reason', 'reason', 'text']],
@@ -107,6 +109,7 @@ class Investigation extends Trongate
             'scpwd_ids' => $row['marks'] ?? [],
             'stock_adjustments' => !empty($row['no_reason']) ? ['no_reason'] : [],
             'selling_gaps' => [!empty($row['zero']) ? 'zero_stock' : 'on_hand'],
+            'dr_lines' => ($row['later'] ?? 0) > 0 ? ['later_addback'] : [],
             default => [],
         };
     }
@@ -133,6 +136,21 @@ class Investigation extends Trongate
                 if ($p['late'] > 0) {
                     $parts[] = $p['who'] . ': ' . Lang::line('rpos_investigation_people_late', (string) $p['late'], (string) $p['lines'], (string) $p['share'], (string) $p['median'], (string) $p['longest'], Money::format((int) $p['value']));
                 }
+            }
+        } elseif ($check === 'split_receivings' && $total > 0) {
+            $s = $result['sittings'];
+            $parts[] = Lang::line('rpos_investigation_split_sittings', (string) $s['one'], (string) $s['hours'], (string) $s['days']);
+        } elseif ($check === 'dr_lines' && (int) $result['lines'] > 0) {
+            $c = $result['counts'];
+            $parts[] = Lang::line('rpos_investigation_dr_lines_counts', (string) $result['lines'], (string) $c['on_time'], (string) $c['late'], (string) $c['late_added_back'], (string) $c['added_back'], (string) $c['partial'], (string) $c['never']);
+            if ((int) $result['missing'] > 0) {
+                $parts[] = Lang::line('rpos_investigation_dr_lines_missing', Money::format((int) $result['missing']));
+            }
+            if ((int) $c['unmatched'] > 0) {
+                $parts[] = Lang::line('rpos_investigation_dr_lines_unmatched', (string) $c['unmatched']);
+            }
+            foreach (array_slice($result['people'], 0, 5) as $p) {
+                $parts[] = $p['who'] . ': ' . Lang::line('rpos_investigation_dr_lines_person', (string) $p['lines'], Money::format((int) $p['value']), (string) $p['late'], Money::format((int) $p['late_value']), (string) $p['median'], (string) $p['longest']);
             }
         } elseif ($check === 'supplier_papers') {
             if ($result['no_paper'] > 0) {
@@ -173,6 +191,15 @@ class Investigation extends Trongate
             'paper' => '<a href="' . rpos_e(rpos_url('supplier_papers/show/' . (int) $value)) . '" target="_blank" rel="noopener">' . rpos_e(Lang::line('rpos_investigation_open_paper')) . '</a>',
             'receivings' => implode(' ', array_map(static fn (string $id): string => '<a href="' . rpos_e(rpos_url('receivings/receipt/' . (int) $id)) . '" target="_blank" rel="noopener">RECV ' . (int) $id . '</a>', explode(',', (string) $value))),
             'action' => rpos_e(Lang::line(\Activity_list::label_key((string) $value))),
+            // a split run (#198): one sitting, spread over the day, or over days in a row
+            'sitting' => rpos_e(match ((string) $value) {
+                'days' => Lang::line('rpos_investigation_sitting_days', (string) (int) ($row['run_days'] ?? 0)),
+                'hours' => Lang::line('rpos_investigation_sitting_hours', (string) max(1, (int) round((int) ($row['span_minutes'] ?? 0) / 60))),
+                default => Lang::line('rpos_investigation_sitting_one', (string) (int) ($row['span_minutes'] ?? 0)),
+            }),
+            // a DR line's class (#198), with its days after the DR
+            'dr_class' => rpos_e(Lang::line('rpos_investigation_dr_class_' . ((string) $value === 'late_added_back' && (int) ($row['days'] ?? 0) <= Investigation_checks::DR_ON_TIME ? 'part_added_back' : (string) $value),
+                (string) (int) ($row['days'] ?? 0))),
             default => rpos_e((string) $value),
         };
     }

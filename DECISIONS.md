@@ -586,3 +586,32 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   that minute. The visitors' copy is not kept.
 - Guarded on the demo: no mail leaves (it is captured), the shown sign-ins never change, no file is uploaded, no
   backup is downloaded.
+
+## Receiving: Upload DR, approval, and the safeguards (owner, 2026-11-01, JVM investigation; #195–#199)
+- **Upload DR → draft → approval (#195, #196).** Owner: "the one who uploads a DR never approves it".
+  - A DR is photographed and read in the browser (the existing OCR plus `core/Pos/Dr_parser`). It becomes a draft (`rpos_receiving_drafts`), and the stock moves only when a person with **Approve receivings** (`receivings_approve`, given to the owner/admin by 0031) approves it.
+  - The uploader, the last editor and the submitter can never approve their own draft.
+  - Approval goes through `core/Pos/Receiving` only:
+    - supplier set; reference = the DR number;
+    - payment type Due;
+    - the receiving's employee is the uploader (the person who received the goods); the approver is in the comment, the activity log and `approved_by`.
+  - Submit is blocked by:
+    - a line that fails qty × price = amount (per piece, per box, or "A X B + R");
+    - a page sum or running-total mismatch;
+    - a line with no item when some of it stays in this branch;
+    - no supplier, DR number or date.
+  - A cost far from the item's usual cost is only marked.
+  - **Pack factor:** the supplier's wording (`rpos_supplier_item_aliases`) holds shop units per DR PIECE. Each line's box size comes from its own quantity text, because the same wording is billed "1 X100" on one DR and "50 CAP" on another.
+  - A draft still waiting 24 h after its DR's day tells the owner/admin once (a notice; checked when receiving pages open, no cron).
+  - A **historical DR** (owner/admin only) is loaded for the Investigation checks and never moves stock.
+- **DR lines not stocked in (#198).**
+  - Each approved or historical DR line is matched to receivings of its item at its branch, from 2 days before to 90 days after the DR, oldest DR first; a receiving answers one line once.
+  - The owner's hand add-backs that name the delivery's date count as received.
+  - The check, `supplier_papers` and `unpapered_receivings` can now go into an NTE.
+  - Split receivings say whether they were keyed in one sitting or spread over days.
+- **Safeguards (#199).**
+  - A receiving's date is locked 24 h after it was made, except for the owner/admin. Editing it no longer moves the stock's own date.
+  - Changing or deleting a receiving needs **Change or delete receivings** (`receivings_edit`, 0033, owner/admin), no longer `reports_receivings`. So the Inventory job loses it without any grant being taken away.
+  - `selling_gaps` looks within one branch when one is picked.
+  - `Papers::summed` tolerates one other receiving inside a split delivery's run.
+  - Every hand stock change needs a reason code. "Manual Edit of Quantity" is no longer written.

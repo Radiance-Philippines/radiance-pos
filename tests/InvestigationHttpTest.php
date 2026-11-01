@@ -320,6 +320,10 @@ final class InvestigationHttpTest extends TestCase
         $this->assertSame(3, substr_count($lea_day[0], '>RECV '), "lea's three receivings, each a link");
         $this->assertSame(5, substr_count($split, '>Ivan Santos</td>'), "ivan's five days");
         $this->assertStringContainsString("Most are Ivan Santos's (5 of the 6 shown).", $split, 'Sinag says whose most (#147)');
+        // #198: lea's three within two hours, one sitting; ivan's one item at a time five days in a row
+        $this->assertStringContainsString('<td data-label="Sitting">one sitting (120 min)</td>', $lea_day[0]);
+        $this->assertSame(5, substr_count($split, '<td data-label="Sitting">spread over 5 days</td>'));
+        $this->assertStringContainsString('In one sitting: 1, spread over the day: 0, spread over days in a row: 5.', $split);
 
         $voids = self::section($jar, 'voids');
         $this->assertSame(4, substr_count($voids, '>same person<'));
@@ -493,6 +497,96 @@ final class InvestigationHttpTest extends TestCase
         }
     }
 
+    /**
+     * #198: the DR lines card (a DR seeded here, taken out after): a line stocked in late, one partly, one never; who
+     * keyed them and their value at the DR's price; Sinag's word; one person's; in Tagalog. Then an NTE takes its lines,
+     * the receivings no supplier's paper shows and the receivings with no DR number, in both languages.
+     */
+    public function test_dr_lines_and_the_nte_takes_the_new_checks(): void
+    {
+        [$jar, $csrf] = self::support();
+        $empty = self::section($jar, 'dr_lines');
+        $this->assertStringContainsString('Nothing to review here in this range.', $empty);
+        $this->assertStringContainsString('Load the suppliers\' DRs with Upload DR', $empty, 'no DR yet: where they come from');
+        $db = self::$db;
+        $row = static function (string $table, array $values) use ($db): void {
+            $db->prepare('INSERT INTO ' . $table . ' (' . implode(', ', array_keys($values)) . ') VALUES (' . implode(', ', array_fill(0, count($values), '?')) . ')')->execute(array_values($values));
+        };
+        try {
+            $row('people', ['person_id' => 30, 'first_name' => 'Norte', 'last_name' => 'Sales', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => '']);
+            $row('suppliers', ['person_id' => 30, 'company_name' => 'Norte Pharma Corp', 'agency_name' => '', 'account_number' => null, 'deleted' => 0, 'category' => 0]);
+            foreach ([20 => 'Cefalexin', 21 => 'Mefenamic acid', 22 => 'Salbutamol'] as $id => $name) {
+                $row('items', ['item_id' => $id, 'name' => $name, 'category' => 'MED', 'description' => '', 'cost_price' => 300, 'unit_price' => 600, 'allow_alt_description' => 0, 'is_serialized' => 0, 'stock_type' => 0, 'item_type' => 0, 'deleted' => 0]);
+            }
+            // DR 163001 of May 4: 1 box of 10 at 50.00, 2 boxes of 10 at 30.00, 1 box of 10 at 40.00
+            $row('rpos_receiving_drafts', ['draft_id' => 9001, 'status' => 'historical', 'location_id' => 1, 'supplier_id' => 30, 'dr_no' => '163001', 'ref_key' => '163001', 'dr_date' => '2026-05-04']);
+            foreach ([[900101, 20, 1000, 5000], [900102, 21, 2000, 3000], [900103, 22, 1000, 4000]] as $n => [$line, $item, $boxes, $price]) {
+                $row('rpos_receiving_draft_lines', ['line_id' => $line, 'draft_id' => 9001, 'page' => 1, 'line' => $n + 1, 'dr_text' => 'LINE ' . ($n + 1), 'dr_qty' => $boxes, 'item_id' => $item,
+                    'pack_factor' => 10000, 'qty_here' => $boxes, 'price' => $price, 'amount' => $boxes * $price / 1000]);
+            }
+            // kim: the Cefalexin 8 days after, 8 of the 20 Mefenamic the day after; nothing of the Salbutamol
+            foreach ([[720, '2026-05-12 10:00:00', 20, 10000, 400], [721, '2026-05-05 09:00:00', 21, 8000, 300]] as [$id, $at, $item, $qty, $cost]) {
+                $row('receivings', ['receiving_id' => $id, 'receiving_time' => $at, 'supplier_id' => 30, 'employee_id' => 3, 'comment' => '', 'payment_type' => 'Cash', 'reference' => '']);
+                $row('receivings_items', ['receiving_id' => $id, 'item_id' => $item, 'description' => '', 'serialnumber' => '', 'line' => 1, 'quantity_purchased' => $qty, 'item_cost_price' => $cost,
+                    'item_unit_price' => 600, 'discount' => 0, 'discount_type' => 0, 'item_location' => 1, 'receiving_quantity' => 1000]);
+            }
+            // the DR filed as a supplier's paper: May's receivings are checked against the papers
+            $row('rpos_supplier_papers', ['kind' => 'dr', 'supplier_id' => 30, 'reference' => '163001', 'ref_key' => '163001', 'paper_date' => '2026-05-04', 'total' => 99900, 'added_by' => 2, 'added_at' => '2026-05-04 12:00:00']);
+
+            $card = self::section($jar, 'dr_lines');
+            $this->assertStringContainsString('DR lines not stocked in / stocked late', $card);
+            $this->assertStringContainsString('3 DR lines checked: 0 on time, 1 late, 0 late with the rest added back, 0 never received but added back, 1 partly received, 1 never received', $card);
+            $this->assertStringContainsString("never stocked in: ₱76.00 at the DR's price", $card);
+            $this->assertStringContainsString("Kim Cruz: keyed 2 lines worth ₱74.00 at the DR's price, 1 of them late (₱50.00); 4.5 days after the DR at the median, 8 at most", $card);
+            $this->assertStringContainsString("<dd>I found 3 here. Most are Kim Cruz's (2 of the 3 shown).", $card, "Sinag's word");
+            $this->assertStringContainsString('Receive each delivery the day it comes', $card);
+            // the largest not stocked in first: never, partly, then late
+            $this->assertMatchesRegularExpression('#Salbutamol.*?<td data-label="What happened">never received</td>.*?Mefenamic acid.*?<td data-label="What happened">partly received</td>.*?Cefalexin.*?<td data-label="What happened">late \(8 days\)</td><td data-label="Receivings"><a [^>]*>RECV 720</a></td><td data-label="Keyed by">Kim Cruz</td>#s', $card);
+            $this->assertMatchesRegularExpression('#<td data-label="Item">Mefenamic acid</td><td[^>]*>20</td><td[^>]*>8</td><td[^>]*>0</td><td[^>]*>₱36.00</td>#', $card, 'on the DR, received, added back, not stocked in');
+            $this->assertStringContainsString('Nothing to review here in this range.', self::section($jar, 'dr_lines', 'range=all&person=4'), 'lea keyed none of them');
+            self::$db->exec("UPDATE app_config SET value = 'tl-PH' WHERE key = 'language_code'");
+            try {
+                [$tl] = self::support();
+                $kard = self::section($tl, 'dr_lines');
+                $this->assertStringContainsString('Mga linya ng DR na hindi na-stock-in / huling na-stock-in', $kard);
+                $this->assertStringContainsString('<td data-label="Nangyari">huli (8 araw)</td>', $kard);
+                $this->assertStringContainsString('<td data-label="Nangyari">hindi kailanman na-receive</td>', $kard);
+            } finally {
+                self::$db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
+            }
+
+            // kim's NTE: her two DR lines, her receivings with no paper, her month of receivings with no DR number
+            [$keys, $page] = self::nte_keys($jar, 3);
+            $this->assertSame(['dr_lines:900102', 'dr_lines:900101'], $keys['dr_lines'] ?? [], "the line never received is no one's act");
+            $this->assertEqualsCanonicalizing(['supplier_papers:720', 'supplier_papers:721'], $keys['supplier_papers'] ?? []);
+            $this->assertSame(['unpapered_receivings:2026-05'], $keys['unpapered_receivings'] ?? []);
+            $this->assertStringContainsString('Receivings no supplier paper shows <span>(2)</span>', $page);
+            $post = ['csrf_token' => $csrf, 'range' => 'all', 'lang' => 'en', 'notice_date' => '2026-06-01', 'to_name' => 'Kim Cruz', 'position' => 'Receiver', 'subject' => 'Deliveries not stocked in',
+                'ground' => 'Gross and habitual neglect of duties (Labor Code Art. 297 [b])', 'days' => '5', 'signer' => 'Ana Lim', 'signer_position' => 'Owner', 'extra' => '',
+                'facts' => ['dr_lines:900101', 'dr_lines:900102', 'supplier_papers:720', 'unpapered_receivings:2026-05'], 'as' => 'print'];
+            [$status, , $html] = self::request($jar, 'POST', 'nte/make/3', $post);
+            $html = html_entity_decode($html, ENT_QUOTES);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('DR 163001 of Norte Pharma Corp, dated May 4, 2026, lists Cefalexin (10) for the branch; you stocked in 10 of it in RECV 720, 8 days after the DR date.', $html);
+            $this->assertStringContainsString("lists Mefenamic acid (20) for the branch; you stocked in 8 of it in RECV 721, 1 day after the DR date; 12 of it (₱36.00 at the DR price) was never stocked in.", $html);
+            $this->assertStringContainsString('you saved RECV 720, worth ₱40.00 at cost, from Norte Pharma Corp, with no DR / invoice number; no supplier paper the owner filed (DR or statement) shows this delivery.', $html);
+            $this->assertStringContainsString('In May 2026, of your 2 receivings, 2 had no DR / invoice number.', $html);
+            $this->assertSame(4, substr_count($html, '<li>'), 'the four records');
+            [$status, , $html] = self::request($jar, 'POST', 'nte/make/3', ['lang' => 'tl'] + $post);
+            $html = html_entity_decode($html, ENT_QUOTES);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('Nakalista sa DR 163001 ng Norte Pharma Corp, na may petsang Mayo 4, 2026, ang Cefalexin (10) para sa branch; 10 nito ang na-stock-in mo sa RECV 720, 8 araw matapos ang petsa ng DR.', $html);
+            $this->assertStringContainsString('nag-save ka ng RECV 720 na nagkakahalaga ng ₱40.00 sa cost, mula sa Norte Pharma Corp, nang walang numero ng DR / invoice;', $html);
+            $this->assertStringContainsString('Noong Mayo 2026, sa 2 mong receiving, 2 ang walang numero ng DR / invoice.', $html);
+        } finally {
+            foreach (['DELETE FROM rpos_receiving_draft_lines WHERE draft_id = 9001', 'DELETE FROM rpos_receiving_drafts WHERE draft_id = 9001', 'DELETE FROM receivings_items WHERE receiving_id IN (720, 721)',
+                'DELETE FROM receivings WHERE receiving_id IN (720, 721)', "DELETE FROM rpos_supplier_papers WHERE reference = '163001'", 'DELETE FROM items WHERE item_id IN (20, 21, 22)',
+                'DELETE FROM suppliers WHERE person_id = 30', 'DELETE FROM people WHERE person_id = 30'] as $sql) {
+                $db->exec($sql);
+            }
+        }
+    }
+
     // ================================================================================================ the NTE (#132)
 
     /** kim's records' keys in her NTE form, by check */
@@ -613,5 +707,5 @@ final class InvestigationHttpTest extends TestCase
 /** the checks' names, as the page lists them (modules/investigation/lib/Investigation_checks.php) */
 final class Investigation_checks_list
 {
-    public const CHECKS = ['below_cost', 'split_receivings', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
+    public const CHECKS = ['below_cost', 'split_receivings', 'dr_lines', 'voids', 'returns', 'scpwd_ids', 'price_changes', 'stock_adjustments', 'cash_shifts', 'off_hours', 'temporary_items', 'suspended', 'sensitive'];
 }

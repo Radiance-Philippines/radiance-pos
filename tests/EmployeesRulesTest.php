@@ -165,7 +165,7 @@ final class EmployeesRulesTest extends TestCase
     private const SHOP_MODULES = ['home', 'customers', 'items', 'item_kits', 'suppliers', 'reports', 'receivings', 'sales', 'employees', 'giftcards', 'notices', 'taxes', 'expenses', 'expenses_categories', 'cashups', 'config', 'office', 'mystery'];
     private const SHOP_SUBS = [
         'items' => ['items_stock' => 1, 'items_Mandalagan' => 2],
-        'receivings' => ['receivings_change_price' => null, 'receivings_stock' => 1, 'receivings_Mandalagan' => 2],
+        'receivings' => ['receivings_change_price' => null, 'receivings_edit' => null, 'receivings_stock' => 1, 'receivings_Mandalagan' => 2],
         'sales' => ['sales_change_price' => null, 'sales_delete' => null, 'sales_stock' => 1, 'sales_Mandalagan' => 2],
         'reports' => ['reports_inventory' => null, 'reports_items' => null, 'reports_receivings' => null, 'reports_sales' => null, 'reports_sales_all' => null, 'reports_suppliers' => null],
         'mystery' => ['mystery_extra' => null],
@@ -264,6 +264,13 @@ final class EmployeesRulesTest extends TestCase
         $this->assertNotContains('employees', $layout['roles']['manager']);
         $this->assertContains('employees', $layout['roles']['owner']);
         $this->assertContains('reports_sales_all', $layout['roles']['manager']);
+        // #199: a saved receiving's Edit and Delete is the owner's and the manager's, never the Inventory job's
+        $this->assertContains('receivings_edit', $layout['roles']['owner']);
+        $this->assertContains('receivings_edit', $layout['roles']['manager']);
+        $this->assertNotContains('receivings_edit', $layout['roles']['inventory']);
+        $edit = array_column($layout['groups']['stock'], null, 'permission_id')['receivings_edit'];
+        $this->assertSame(['rpos_people_perm_receivings_edit', 'receivings'], [$edit['label'], $edit['needs']]);
+        $this->assertSame(['items', 'item_kits', 'receivings', 'receivings_change_price', 'receivings_edit', 'suppliers'], array_column($layout['groups']['stock'], 'permission_id'));
         // an employee opens as the job their grants are, else Other; home, office and branches do not count
         $cashier = ['home' => 'both', 'sales' => 'home', 'sales_Mandalagan' => '--', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home'];
         $this->assertSame('cashier', Employee_rules::layout(self::shop($cashier)[0], self::BRANCHES)['role']);
