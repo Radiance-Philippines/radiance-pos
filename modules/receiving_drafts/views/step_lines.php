@@ -48,7 +48,7 @@
                 </p>
                 <?php endif; ?>
                 <label class="rpos-drafts-field rpos-drafts-field-wide"><span><?php echo rpos_t('rpos_drafts_text'); ?></span>
-                    <textarea name="text" rows="8" class="tw-input rpos-drafts-text" spellcheck="false" autocapitalize="characters" placeholder="<?php echo rpos_t('rpos_drafts_text_example'); ?>" data-rpos-drafts-text><?php echo rpos_e((string) $rpos_p['ocr_text']); ?></textarea>
+                    <textarea name="text" rows="8" wrap="off" class="tw-input rpos-drafts-text" spellcheck="false" autocapitalize="characters" placeholder="<?php echo rpos_t('rpos_drafts_text_example'); ?>" data-rpos-drafts-text><?php echo rpos_e((string) $rpos_p['ocr_text']); ?></textarea>
                     <small><?php echo rpos_t('rpos_drafts_text_help'); ?></small>
                 </label>
                 <button type="submit" class="tw-btn tw-btn-default"><?php echo rpos_icon('refresh'); ?><?php echo rpos_t('rpos_drafts_read_text'); ?></button>

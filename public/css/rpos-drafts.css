@@ -75,7 +75,7 @@
 /* the forms */
 #rpos .rpos-drafts-form { display: grid; gap: 12px; }
 #rpos .rpos-drafts-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px 16px; }
-#rpos .rpos-drafts-field { display: grid; gap: 4px; margin: 0; font-size: 12px; font-weight: 600; color: var(--r-soft); }
+#rpos .rpos-drafts-field { display: grid; gap: 4px; align-content: start; margin: 0; font-size: 12px; font-weight: 600; color: var(--r-soft); }
 #rpos .rpos-drafts-field small { font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--r-soft); }
 #rpos .rpos-drafts-field-wide { grid-column: 1 / -1; }
 #rpos .rpos-drafts-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 16px; margin: 0; }
@@ -105,7 +105,7 @@
 #rpos .rpos-drafts-read-form { display: grid; gap: 8px; align-content: start; }
 #rpos .rpos-drafts-read-form h3 { margin: 0; }
 #rpos .rpos-drafts-read-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-#rpos .rpos-drafts-text { min-height: 160px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; }
+#rpos .rpos-drafts-text { min-height: 160px; white-space: pre; overflow-x: auto; overflow-wrap: normal; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; line-height: 1.45; }
 #rpos .rpos-drafts-ocr { font-size: 13px; color: var(--r-muted); }
 #rpos .rpos-drafts-ocr.is-busy { color: var(--r-brand); }
 #rpos .rpos-drafts-ocr.is-done { color: #166534; }
