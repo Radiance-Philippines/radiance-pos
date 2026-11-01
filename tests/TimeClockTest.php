@@ -283,4 +283,34 @@ final class TimeClockTest extends TestCase
         $pdo->exec("UPDATE shop_rpos_punches SET proof = 'location' WHERE punch_id = 1");
         $this->assertSame(['table' => 'punches', 'id' => 1], TimeClock::broken($this->db), 'a Wi-Fi punch passed off as a location one');
     }
+
+    public function test_ipv6_matches_by_its_64_ipv4_exactly_and_families_never_mix(): void
+    {
+        // the coordinator, 2026-11-01: on IPv6 each device on the shop's Wi-Fi has its own address, sharing the /64
+        $this->assertSame(['203.0.113.7', '203.0.113.7', '2405:8d40:4c81:d5cd::/64', '2405:8d40:4c81:d5cd::/64', '', ''], array_map([TimeClock::class, 'network'],
+            ['203.0.113.7', '::ffff:203.0.113.7', '2405:8d40:4c81:d5cd:e8c:6285:7739:770b', '2405:8D40:4C81:D5CD::1', 'nonsense', '']));
+        $now = strtotime('2026-11-01 08:58:10');
+        $off = ['lat' => null, 'lng' => null, 'accuracy' => null, 'age' => null];
+        $try = fn (string $phone): array => TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, $off), $now, self::KEY, $phone);
+        // the PC seen over IPv6 only
+        TimeClock::seen($this->db, 1, '2405:8d40:4c81:d5cd:e8c:6285:7739:770b', $now - 20);
+        $this->assertSame('wifi', $try('2405:8d40:4c81:d5cd:1111:2222:3333:4444')['proof'] ?? null, 'another device in the same /64');
+        $this->assertSame('no_location', $try('2405:8d40:4c81:d5ce::1')['error'] ?? null, 'another /64');
+        $this->assertSame('no_location', $try('203.0.113.7')['error'] ?? null, 'an IPv4 phone, the PC seen only over IPv6');
+        // the PC seen over IPv4 too (as an IPv4-mapped address): a phone on either family matches
+        TimeClock::seen($this->db, 1, '::ffff:203.0.113.7', $now - 10);
+        $this->assertSame(2, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = 1'), 'one row for each network');
+        $this->assertSame('wifi', $try('203.0.113.7')['proof'] ?? null, 'IPv4-mapped counts as IPv4');
+        $this->assertSame('wifi', $try('::ffff:203.0.113.7')['proof'] ?? null);
+        $this->assertSame('wifi', $try('2405:8d40:4c81:d5cd::99')['proof'] ?? null);
+        $this->assertSame('no_location', $try('203.0.113.8')['error'] ?? null, 'IPv4 exactly: a neighbour address is another network');
+    }
+
+    public function test_an_ipv6_phone_and_a_pc_seen_only_over_ipv4_dont_match(): void
+    {
+        $now = strtotime('2026-11-01 08:58:10');
+        TimeClock::seen($this->db, 1, '203.0.113.7', $now - 20);
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['lat' => null]), $now, self::KEY, '2405:8d40:4c81:d5cd::5');
+        $this->assertSame('no_location', $r['error']);
+    }
 }

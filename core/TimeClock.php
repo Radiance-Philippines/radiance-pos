@@ -200,22 +200,52 @@ final class TimeClock
 
     // ---- the branch PC's network (#203) ----
 
-    /** The branch's time-clock PC asked for a QR from this public address: kept, at most once a minute */
+    /**
+     * The network an address is on, as the Wi-Fi proof compares it: an IPv4 address itself (the shop's one shared
+     * address behind its router), an IPv4-mapped IPv6 one as that IPv4; an IPv6 address by its /64 (each device on the
+     * same Wi-Fi has its own address, sharing the network's /64; the coordinator, 2026-11-01). '' when not an address
+     */
+    public static function network(string $address): string
+    {
+        $bytes = @inet_pton(trim($address));
+        if (!is_string($bytes)) {
+            return '';
+        }
+        if (strlen($bytes) === 16 && substr($bytes, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+            $bytes = substr($bytes, 12);
+        }
+        if (strlen($bytes) === 4) {
+            return (string) inet_ntop($bytes);
+        }
+
+        return inet_ntop(substr($bytes, 0, 8) . str_repeat("\0", 8)) . '/64';
+    }
+
+    /**
+     * The branch's time-clock PC asked for a QR from this public address: its network kept (one row for each network
+     * the PC is seen on, so a PC on both IPv4 and IPv6 is matched on either), at most once a minute
+     */
     public static function seen(object $db, int $location_id, string $address, int $now): void
     {
-        if ($location_id <= 0 || $address === '') {
+        $network = self::network($address);
+        if ($location_id <= 0 || $network === '') {
             return;
         }
         $db->exec('INSERT INTO {rpos_clock_seen} (location_id, address, seen_at) VALUES (:l, :a, :t)'
             . ' ON CONFLICT (location_id, address) DO UPDATE SET seen_at = excluded.seen_at WHERE excluded.seen_at - seen_at >= 60',
-            ['l' => $location_id, 'a' => mb_substr($address, 0, 64), 't' => $now]);
+            ['l' => $location_id, 'a' => $network, 't' => $now]);
     }
 
-    /** Whether the branch's time-clock PC asked for a QR from this address within SEEN seconds */
+    /**
+     * Whether the phone's address is on a network the branch's time-clock PC asked for a QR from within SEEN seconds:
+     * the same IPv4, or the same IPv6 /64; an IPv4 phone and a PC seen only on IPv6 (or the other way round) don't match
+     */
     public static function on_pc_network(object $db, int $location_id, string $address, int $now): bool
     {
-        return $address !== '' && (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND address = :a AND seen_at >= :since',
-            ['l' => $location_id, 'a' => mb_substr($address, 0, 64), 'since' => $now - self::SEEN]) > 0;
+        $network = self::network($address);
+
+        return $network !== '' && (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND address = :a AND seen_at >= :since',
+            ['l' => $location_id, 'a' => $network, 'since' => $now - self::SEEN]) > 0;
     }
 
     /** Whether a PC shows the branch's QR: one the owner set, or one that asked for it within SEEN seconds (#202) */
