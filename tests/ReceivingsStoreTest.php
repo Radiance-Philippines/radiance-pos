@@ -126,6 +126,8 @@ final class ReceivingsStoreTest extends TestCase
         $this->assertSame([1, "1 | <b>BIOGESIC</b> | Updated SRP from ₱7.00 to ₱8.00 | Received quantity [20] on [stock]\n", 1, 'RECEIVING', null, '1,2'], array_values($notices[0]));
         $this->assertSame([-1, "1 | <b>BIOGESIC</b> | Updated SRP from ₱7.00 to ₱8.00\n", 0, 'NONE', null, '1,2'], array_values($notices[1]));
         $this->assertCount(2, $notices, 'ADVIL changed only its cost: in no notice');
+        // both with their place (#207): this receiving, which the board's button opens
+        $this->assertSame([['receivings/receipt', 1], ['receivings/receipt', 1]], array_map('array_values', $this->db->select('SELECT target_route, target_id FROM {notices} ORDER BY notice_id')));
         $this->assertSame([], $r->cart);
     }
 

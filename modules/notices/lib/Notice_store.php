@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/Notice_links.php';
+
 /**
  * The notices on the shop's file (save / delete / acknowledged, the people with access to a location, the allowed
  * locations): the board's pages, the
@@ -54,8 +56,9 @@ final class Notice_store
         return $this->db->select(
             // with who made it (the notice's author: for an inventory, SRP or receiving notice, the employee who made the
             // change; owner, 2026-10-25: "can you pls include actor?", #68)
+            // and the place it is about (#207, Notice_links: the button in its footer)
             'SELECT np.notice_id, n.title, n.message, n.category, n.created_at, n.acknowledgeable, n.isAcknowledged,'
-            . ' n.author_id, a.first_name AS author_first, a.last_name AS author_last'
+            . ' n.author_id, a.first_name AS author_first, a.last_name AS author_last, n.target_route, n.target_id'
             . ' FROM {notice_persons} np JOIN {notices} n ON np.notice_id = n.notice_id LEFT JOIN {people} a ON a.person_id = n.author_id' . $where
             . ' ORDER BY n.created_at DESC, n.notice_id DESC LIMIT ' . max(1, $limit) . ' OFFSET ' . max(0, $offset),
             $params
@@ -184,8 +187,9 @@ final class Notice_store
     /**
      * Notice::save + sync_persons_with_notice, in one transaction: a new notice (null) or the stored one updated
      * (category, title, message, location, author: the form's fields; an automatic notice keeps its acknowledgement
-     * fields), then its recipients made exactly $recipients
-     * @param array{category: string, title: string, message: string, stock_location: int} $notice
+     * fields), then its recipients made exactly $recipients. An automatic notice may name its place (#207:
+     * Notice_links::target, target_route and target_id); the form never does, so an edit keeps the stored one.
+     * @param array{category: string, title: string, message: string, stock_location: int, target_route?: string, target_id?: ?int} $notice
      * @param list<int> $recipients
      * @return int the notice id
      */
@@ -201,6 +205,9 @@ final class Notice_store
                 // MySQL's ON UPDATE CURRENT_TIMESTAMP, in the shop's own time (SQLite's CURRENT_TIMESTAMP is UTC)
                 'updated_at' => $now,
             ];
+            if (isset($notice['target_route'])) {
+                $row += Notice_links::target((string) $notice['target_route'], $notice['target_id'] ?? null);
+            }
             if ($notice_id !== null && $this->notice($notice_id) !== null) {
                 $db->update('notices', $row, 'notice_id = :id', ['id' => $notice_id]);
             } else {

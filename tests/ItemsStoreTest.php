@@ -107,6 +107,8 @@ final class ItemsStoreTest extends TestCase
         $notices = $this->db->select('SELECT n.notice_id, n.title, n.stock_location, n.category, (SELECT group_concat(person_id) FROM {notice_persons} p WHERE p.notice_id = n.notice_id) AS people FROM {notices} n ORDER BY n.notice_id');
         $this->assertSame(['ITEM BIOGESIC INVENTORY UPDATE', 1, 'UPDATE', '1,2'], [$notices[0]['title'], $notices[0]['stock_location'], $notices[0]['category'], $notices[0]['people']]);
         $this->assertSame([2, '1'], [$notices[1]['stock_location'], $notices[1]['people']]);
+        // each with its place (#207): the item, which the board's button opens
+        $this->assertSame([['items', $id], ['items', $id]], array_map(static fn (array $n): array => [$n['target_route'], $n['target_id']], $this->db->select('SELECT target_route, target_id FROM {notices} ORDER BY notice_id')));
     }
 
     public function test_editing_writes_only_the_moved_quantity_and_announces_a_new_price(): void
@@ -120,6 +122,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {inventory} WHERE trans_items = :id AND trans_location = 2', ['id' => $id]), 'the unmoved location gets no new row');
         $titles = array_column($this->db->select('SELECT title, message FROM {notices} ORDER BY notice_id'), 'message', 'title');
         $this->assertSame($id . ' | <b>BIOGESIC</b> | Updated SRP from ₱6.50 to ₱7.00', $titles['ITEM BIOGESIC SRP UPDATE']);
+        $this->assertSame(['items', $id], array_values($this->db->row("SELECT target_route, target_id FROM {notices} WHERE title = 'ITEM BIOGESIC SRP UPDATE'")));
         $this->assertStringContainsString('Current quantity [10.000] | Update quantity [2.5] | New total quantity [12.5] on [stock]', $titles['ITEM BIOGESIC INVENTORY UPDATE']);
         $this->assertSame($id, (int) $this->store->item($id)['low_sell_item_id']);
     }

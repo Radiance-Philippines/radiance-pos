@@ -417,6 +417,30 @@ final class PhonesApiHttpTest extends TestCase
             $this->assertStringContainsString('phones/approve/' . $phone_id, $page);
             $this->assertStringContainsString('phones/reject/' . $phone_id, $page);
             $this->assertLessThan(strpos($page, 'data-rpos-phones-person="' . $manager . '"'), strpos($page, 'data-rpos-phones-person="3"'), 'waiting first');
+            $this->assertStringNotContainsString('data-rpos-focus', $page, 'nobody ringed without a notice\'s button');
+
+            // the notice says where to go and goes there (#207): its place stored, its button on the owner's board
+            $this->assertSame(['phones', (string) $phone_id], array_map('strval', array_values(self::$db->query('SELECT target_route, target_id FROM notices WHERE notice_id = ' . (int) $notice['notice_id'])->fetch(PDO::FETCH_ASSOC))));
+            [$status, , $board] = self::request($owner, 'GET', 'home/notice_list', '', ['HX-Request: true']);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('href="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/phones?focus=' . $phone_id . '" data-rpos-notice-go="phones"><span class="glyphicon glyphicon-smartphone rpos-icon" aria-hidden="true"></span><span>Open Office &gt; Phones</span></a>', $board);
+            // it opens Phones with Carla's card ringed, the keyboard's place there
+            [, , $page] = self::request($owner, 'GET', 'phones?focus=' . $phone_id);
+            $this->assertMatchesRegularExpression('/<li class="rpos-phones-person is-waiting rpos-focus" data-rpos-phones-person="3" data-rpos-focus tabindex="-1">/', $page);
+            $this->assertSame(1, substr_count($page, 'data-rpos-focus'));
+            foreach (['phones?focus=999999', 'phones?focus=x', 'phones?focus[]=' . $phone_id] as $path) {
+                [$status, , $page] = self::request($owner, 'GET', $path);
+                $this->assertSame([200, 0], [$status, substr_count($page, 'data-rpos-focus')], $path);
+            }
+            // someone who may not open Phones and has the notice anyway (their Employees permission taken away since):
+            // why not, never a button
+            self::$db->exec('INSERT INTO notice_persons (notice_id, person_id) VALUES (' . (int) $notice['notice_id'] . ', 3)');
+            [$carla] = self::sign_in('carla', 'cashier-password');
+            [, , $board] = self::request($carla, 'GET', 'home/notice_list', '', ['HX-Request: true']);
+            $this->assertStringContainsString('<span class="rpos-nc-go is-denied" role="note" data-rpos-notice-go="phones"><span class="glyphicon glyphicon-lock rpos-icon" aria-hidden="true"></span><span>Only the owner or an admin (the Employees permission) can open Office &gt; Phones.</span></span>', $board);
+            $this->assertStringNotContainsString('phones?focus=', $board);
+            self::$db->exec('DELETE FROM notice_persons WHERE person_id = 3 AND notice_id = ' . (int) $notice['notice_id']);
+
             // Carla can't approve it herself
             [$status] = self::decide('carla', 'cashier-password', 'approve', $phone_id);
             $this->assertSame(403, $status);

@@ -3,7 +3,8 @@
  * The people and their phones (modules/phones): the page's list, and what Approve / Reject / Unlink answer with.
  * Whoever has a phone waiting for approval comes first (#194): the waiting phone, when it was asked, and Approve /
  * Reject (not for the signed-in person's own phone: another owner or admin approves it). Then the approved phone, with
- * Send a test alert and Unlink. Nobody links a phone here: each person does it in their own Profile. $people, $me
+ * Send a test alert and Unlink. Nobody links a phone here: each person does it in their own Profile. The person a
+ * notice's button opened the page for (#207, phones?focus=) is ringed (rpos-focus, data-rpos-focus). $people, $me, $focus
  */
 $rpos_when = static function (?string $at): string {
     $d = is_string($at) ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $at) : false;
@@ -11,11 +12,12 @@ $rpos_when = static function (?string $at): string {
     return $d === false ? '' : $d->format(str_replace(':s', '', \Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i A')));
 };
 $me = (int) ($me ?? 0);
+$focus = (int) ($focus ?? 0);
 ?>
 <ul class="rpos-phones-list">
     <?php foreach ($people as $rpos_p) : ?>
-    <?php $rpos_phone = $rpos_p['phone']; $rpos_wait = $rpos_p['waiting'] ?? null; ?>
-    <li class="rpos-phones-person<?php echo $rpos_wait !== null ? ' is-waiting' : ''; ?>" data-rpos-phones-person="<?php echo (int) $rpos_p['person_id']; ?>">
+    <?php $rpos_phone = $rpos_p['phone']; $rpos_wait = $rpos_p['waiting'] ?? null; $rpos_focus = $focus > 0 && $focus === (int) $rpos_p['person_id']; ?>
+    <li class="rpos-phones-person<?php echo $rpos_wait !== null ? ' is-waiting' : ''; ?><?php echo $rpos_focus ? ' rpos-focus' : ''; ?>" data-rpos-phones-person="<?php echo (int) $rpos_p['person_id']; ?>"<?php echo $rpos_focus ? ' data-rpos-focus tabindex="-1"' : ''; ?>>
         <div class="rpos-phones-who">
             <b><?php echo rpos_e($rpos_p['name']); ?></b>
             <small><?php echo rpos_e($rpos_p['username']); ?></small>

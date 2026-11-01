@@ -31,6 +31,14 @@
     settleAll(document);
     document.addEventListener('htmx:afterSettle', function (event) { settleAll(event.target); });
 
+    // the record a notice's button opened (#207: data-rpos-focus, ringed by rpos-notices.css): to the middle of the
+    // screen, and the keyboard's place there
+    var focused = document.querySelector('[data-rpos-focus]');
+    if (focused) {
+        focused.scrollIntoView({ block: 'center' });
+        if (focused.focus) { focused.focus({ preventScroll: true }); }
+    }
+
     var clock = document.getElementById('liveclock');
     if (clock && clock.getAttribute('data-format')) {
         setInterval(function () { clock.textContent = formatDate(clock.getAttribute('data-format'), new Date()); }, 1000);
