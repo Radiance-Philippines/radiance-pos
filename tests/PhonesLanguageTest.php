@@ -47,7 +47,7 @@ final class PhonesLanguageTest extends TestCase
     public function test_every_line_is_used(): void
     {
         $code = '';
-        foreach (['modules/phones', 'modules/api', 'modules/clock', 'modules/timesheet', 'core/Phones.php', 'core/TimeClock.php'] as $path) {
+        foreach (['modules/phones', 'modules/api', 'modules/clock', 'modules/timesheet', 'modules/home/Home.php', 'modules/home/views/profile_phone.php', 'core/Phones.php', 'core/TimeClock.php'] as $path) {
             $path = __DIR__ . '/../' . $path;
             $files = is_dir($path) ? iterator_to_array(new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS))) : [$path];
             foreach ($files as $file) {

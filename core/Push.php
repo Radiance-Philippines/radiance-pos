@@ -20,7 +20,7 @@ namespace Radiance;
  */
 final class Push
 {
-    public const KINDS = ['sale_voided', 'cash_short', 'cash_over', 'day_closed', 'chat', 'notice', 'clock_cheat', 'test'];
+    public const KINDS = ['sale_voided', 'cash_short', 'cash_over', 'day_closed', 'chat', 'notice', 'clock_cheat', 'phone_waiting', 'test'];
     public const TITLE_MAX = 100;
     public const BODY_MAX = 240;
     public const TAG_MAX = 64;
@@ -115,7 +115,7 @@ final class Push
             $db = $db->db();
         }
         try {
-            $rows = $db->select("SELECT DISTINCT p.person_id FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.revoked_at IS NULL AND p.push_token <> '' AND e.deleted = 0");
+            $rows = $db->select("SELECT DISTINCT p.person_id FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.revoked_at IS NULL AND p.waiting = 0 AND p.push_token <> '' AND e.deleted = 0");
         } catch (\Throwable $e) {
             return []; // a shop file without migration 0027 yet
         }
@@ -147,11 +147,11 @@ final class Push
         $old = date('Y-m-d H:i:s', strtotime($now) - self::KEEP_SECONDS);
         $sent = $db->transaction(static function (object $db) use ($dir, $slug, $base, $old, $now): int {
             $rows = $db->select("SELECT q.*, p.push_token FROM {rpos_push_queue} q JOIN {rpos_phones} p ON p.phone_id = q.phone_id
-                WHERE q.created_at >= :old AND p.revoked_at IS NULL AND p.push_token <> '' ORDER BY q.push_id LIMIT 200", ['old' => $old]);
+                WHERE q.created_at >= :old AND p.revoked_at IS NULL AND p.waiting = 0 AND p.push_token <> '' ORDER BY q.push_id LIMIT 200", ['old' => $old]);
             $last = $rows === [] ? 0 : (int) end($rows)['push_id'];
             // what is written out goes, and with it what can't be sent any more (too old, its phone unlinked)
             $db->exec("DELETE FROM {rpos_push_queue} WHERE push_id <= :last OR created_at < :old
-                OR phone_id NOT IN (SELECT phone_id FROM {rpos_phones} WHERE revoked_at IS NULL AND push_token <> '')", ['last' => $last, 'old' => $old]);
+                OR phone_id NOT IN (SELECT phone_id FROM {rpos_phones} WHERE revoked_at IS NULL AND waiting = 0 AND push_token <> '')", ['last' => $last, 'old' => $old]);
             if ($rows === []) {
                 return 0;
             }
@@ -202,7 +202,7 @@ final class Push
             $in = ' AND p.person_id IN (:' . implode(', :', array_keys($args)) . ')';
         }
         $rows = $db->select("SELECT p.phone_id, p.person_id, p.push_token, e.language_code FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id
-            WHERE p.revoked_at IS NULL AND p.push_token <> '' AND e.deleted = 0" . $in . Support::not_sql($db, 'p.person_id') . ' ORDER BY p.phone_id', $args);
+            WHERE p.revoked_at IS NULL AND p.waiting = 0 AND p.push_token <> '' AND e.deleted = 0" . $in . Support::not_sql($db, 'p.person_id') . ' ORDER BY p.phone_id', $args);
         $shop = AppConfig::get('language_code', 'en-US') ?: 'en-US';
 
         return array_map(static fn (array $r): array => [

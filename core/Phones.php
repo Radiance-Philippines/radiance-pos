@@ -3,17 +3,25 @@ namespace Radiance;
 
 /**
  * The phones linked to the shop's people (#172; the owner's "Phone locked to one person"; docs/android/DESIGN.md
- * section 2; migration 0027): the owner shows a one-time QR for a person, their phone makes a key in its hardware and
- * links with it, and every request it makes after that is signed by that key.
+ * section 2; migrations 0027, 0034): each person shows a one-time QR in their own Profile (#194; owner, 2026-11-01:
+ * "dapat sa sarili nilang account sila mag lilink phone"), their phone makes a key in its hardware and links with it,
+ * an owner or admin approves it ("tas yung owner / admin mag aapprove"), and every request it makes after that is
+ * signed by that key.
  *
  *   make_link()   a one-time code for a person: 10 minutes, once; kept hashed
- *   link()        the phone's first request: the code, its public key and the key's attestation chain; one phone per
- *                 person (linking another revokes the one before); "attested" says how well the phone proved itself
- *                 (core/KeyAttestation: "tee" / "strongbox", or "" when it could not), which the time clock needs
+ *   link()        the phone's first request: the code, its public key and the key's attestation chain; "attested" says
+ *                 how well the phone proved itself (core/KeyAttestation: "tee" / "strongbox", or "" when it could not),
+ *                 which the time clock needs. With $wait saying so the phone WAITS for approval (it can do nothing
+ *                 until then, and the person's approved phone keeps working); otherwise it is approved at once. One
+ *                 phone per person: an approved one revokes the one before, a new one waiting replaces one waiting
+ *   approve()     an owner or admin approves a waiting phone (never their own): the person's earlier phone is revoked
+ *   reject()      an owner or admin turns a waiting phone down: it is revoked
+ *   needs_approval()  a phone of this person waits, unless they are an owner or admin and no one else can approve it
  *   verify()      every later request: X-Rpos-Phone, X-Rpos-Time (±120 s of the server's clock) and X-Rpos-Sig, an
- *                 ECDSA-SHA256 signature of "METHOD\nURI\nTIME\nsha256(body)"; a signature is accepted once
- *   revoke()      the owner unlinks a phone
- * Unit-tested: tests/PhonesTest.php.
+ *                 ECDSA-SHA256 signature of "METHOD\nURI\nTIME\nsha256(body)"; a signature is accepted once. A phone
+ *                 still waiting is verified too (modules/api refuses it everything)
+ *   revoke()      a phone is unlinked (by its person, or an owner or admin)
+ * Unit-tested: tests/PhonesTest.php, tests/PhonesApprovalTest.php.
  */
 final class Phones
 {
@@ -50,7 +58,7 @@ final class Phones
      * @param list<string> $packages the app's package names it may come from (the test build's too, off the live shops)
      * @return array{ok: bool, error?: string, phone_id?: int, person_id?: int, attested?: string, reason?: string}
      */
-    public static function link(object $db, array $body, array $signers, \DateTimeImmutable $now, ?array $roots = null, ?array $status = null, array $packages = [self::PACKAGE]): array
+    public static function link(object $db, array $body, array $signers, \DateTimeImmutable $now, ?array $roots = null, ?array $status = null, array $packages = [self::PACKAGE], ?\Closure $wait = null): array
     {
         $code = is_string($body['code'] ?? null) ? $body['code'] : '';
         if (preg_match(self::CODE, $code) !== 1) {
@@ -97,18 +105,84 @@ final class Phones
         $text = static fn (string $k, int $max): string => mb_substr(trim((string) (is_scalar($body[$k] ?? null) ? $body[$k] : '')), 0, $max);
         $at = $now->format('Y-m-d H:i:s');
         $phone_id = 0;
-        $db->transaction(static function (object $db) use ($person_id, $public, $chain, $attested, $text, $at, $row, &$phone_id): void {
-            $db->exec('UPDATE {rpos_phones} SET revoked_at = :at, revoked_by = :by WHERE person_id = :p AND revoked_at IS NULL', ['at' => $at, 'by' => (int) $row['made_by'], 'p' => $person_id]);
-            $db->exec('INSERT INTO {rpos_phones} (person_id, public_key, attestation, attested, model, android, app_version, linked_at, linked_by)'
-                . ' VALUES (:p, :k, :att, :level, :model, :android, :v, :at, :by)', [
+        $waiting = $wait !== null && (bool) $wait($person_id);
+        $db->transaction(static function (object $db) use ($person_id, $public, $chain, $attested, $text, $at, $row, $waiting, &$phone_id): void {
+            // one waiting phone per person: an earlier one still waiting is replaced; an approved one stays until this
+            // one is approved (approve()), or goes now when this one needs no approval
+            $db->exec('UPDATE {rpos_phones} SET revoked_at = :at, revoked_by = :by WHERE person_id = :p AND revoked_at IS NULL' . ($waiting ? ' AND waiting = 1' : ''), ['at' => $at, 'by' => (int) $row['made_by'], 'p' => $person_id]);
+            $db->exec('INSERT INTO {rpos_phones} (person_id, public_key, attestation, attested, model, android, app_version, linked_at, linked_by, waiting, approved_at, approved_by)'
+                . ' VALUES (:p, :k, :att, :level, :model, :android, :v, :at, :by, :waiting, :approved_at, :approved_by)', [
                     'p' => $person_id, 'k' => $public, 'att' => implode('.', array_map('base64_encode', $chain)), 'level' => $attested,
                     'model' => $text('model', 80), 'android' => $text('android', 20), 'v' => $text('app_version', 20), 'at' => $at, 'by' => (int) $row['made_by'],
+                    'waiting' => $waiting ? 1 : 0, 'approved_at' => $waiting ? null : $at, 'approved_by' => $waiting ? null : (int) $row['made_by'],
                 ]);
             $phone_id = (int) $db->value('SELECT MAX(phone_id) FROM {rpos_phones} WHERE person_id = :p', ['p' => $person_id]);
             $db->exec('UPDATE {rpos_phone_links} SET used_at = :at, used_by_phone = :phone WHERE code_hash = :h', ['at' => $at, 'phone' => $phone_id, 'h' => $row['code_hash']]);
         });
 
-        return ['ok' => true, 'phone_id' => $phone_id, 'person_id' => $person_id, 'attested' => $attested, 'reason' => $attested === '' ? $reason : ''];
+        return ['ok' => true, 'phone_id' => $phone_id, 'person_id' => $person_id, 'attested' => $attested, 'reason' => $attested === '' ? $reason : '', 'waiting' => $waiting];
+    }
+
+    /** Whoever may approve the shop's phones: the Employees permission (the owner or an admin), never Radiance support */
+    public static function may_approve(object $db, int $person_id): bool
+    {
+        return Grants::has_module($db, $person_id, 'employees') && !Support::is($db, $person_id);
+    }
+
+    /**
+     * The people who may approve this person's phone: everyone with the Employees permission but the person themself
+     * (and never Radiance support)
+     * @return list<int>
+     */
+    public static function approvers(object $db, int $person_id): array
+    {
+        $out = [];
+        foreach ($db->select('SELECT person_id FROM {employees} WHERE deleted = 0 AND person_id <> :p ORDER BY person_id', ['p' => $person_id]) as $r) {
+            if (self::may_approve($db, (int) $r['person_id'])) {
+                $out[] = (int) $r['person_id'];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Whether this person's new phone waits for approval (#194, the owner's dialog): always, unless they are an owner
+     * or admin and the shop has no one else who can approve it (then it is approved at once, noted in the activity log)
+     */
+    public static function needs_approval(object $db, int $person_id): bool
+    {
+        return !(self::may_approve($db, $person_id) && self::approvers($db, $person_id) === []);
+    }
+
+    /**
+     * An owner or admin approves a waiting phone: it works from now on, and the person's earlier phone is revoked (one
+     * phone per person). Never their own phone (another owner or admin approves it).
+     */
+    public static function approve(object $db, int $phone_id, int $by, \DateTimeImmutable $now): bool
+    {
+        $phone = $db->row('SELECT phone_id, person_id FROM {rpos_phones} WHERE phone_id = :id AND waiting = 1 AND revoked_at IS NULL', ['id' => $phone_id]);
+        if ($phone === null || (int) $phone['person_id'] === $by) {
+            return false;
+        }
+        $at = $now->format('Y-m-d H:i:s');
+        $db->transaction(static function (object $db) use ($phone, $by, $at): void {
+            $db->exec('UPDATE {rpos_phones} SET revoked_at = :at, revoked_by = :by WHERE person_id = :p AND revoked_at IS NULL AND phone_id <> :id', ['at' => $at, 'by' => $by, 'p' => (int) $phone['person_id'], 'id' => (int) $phone['phone_id']]);
+            $db->exec('UPDATE {rpos_phones} SET waiting = 0, approved_at = :at, approved_by = :by WHERE phone_id = :id', ['at' => $at, 'by' => $by, 'id' => (int) $phone['phone_id']]);
+        });
+
+        return true;
+    }
+
+    /** An owner or admin turns a waiting phone down: revoked, marked rejected; the person's approved phone stays */
+    public static function reject(object $db, int $phone_id, int $by, \DateTimeImmutable $now): bool
+    {
+        if ($db->value('SELECT phone_id FROM {rpos_phones} WHERE phone_id = :id AND waiting = 1 AND revoked_at IS NULL', ['id' => $phone_id]) === null) {
+            return false;
+        }
+        $db->exec('UPDATE {rpos_phones} SET revoked_at = :at, revoked_by = :by, rejected = 1 WHERE phone_id = :id AND waiting = 1 AND revoked_at IS NULL', ['at' => $now->format('Y-m-d H:i:s'), 'by' => $by, 'id' => $phone_id]);
+
+        return true;
     }
 
     /**
@@ -155,12 +229,21 @@ final class Phones
     }
 
     /**
-     * The person's phone now (not revoked), or null
+     * The person's approved phone now (not revoked, not waiting), or null
      * @return array<string, mixed>|null
      */
     public static function of(object $db, int $person_id): ?array
     {
-        return $db->row("SELECT phone_id, model, android, app_version, attested, linked_at, last_seen_at, push_token <> '' AS alerts FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL ORDER BY phone_id DESC LIMIT 1", ['p' => $person_id]);
+        return $db->row("SELECT phone_id, model, android, app_version, attested, linked_at, last_seen_at, push_token <> '' AS alerts FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL AND waiting = 0 ORDER BY phone_id DESC LIMIT 1", ['p' => $person_id]);
+    }
+
+    /**
+     * The person's phone waiting for approval (#194), or null
+     * @return array<string, mixed>|null
+     */
+    public static function waiting_of(object $db, int $person_id): ?array
+    {
+        return $db->row('SELECT phone_id, model, android, app_version, attested, linked_at FROM {rpos_phones} WHERE person_id = :p AND revoked_at IS NULL AND waiting = 1 ORDER BY phone_id DESC LIMIT 1', ['p' => $person_id]);
     }
 
     /** A public key (DER SubjectPublicKeyInfo) as PEM, if it is an EC P-256 key */

@@ -39,6 +39,7 @@ class Timesheet extends Trongate
             'broken' => TimeClock::broken($this->db),
             'clock_setup' => Grants::has_module($this->db, $this->me, 'config'),
             'done' => is_string($_GET['done'] ?? null) ? (string) $_GET['done'] : null,
+            'done_person' => (int) ($_GET['p'] ?? 0), // the person the message is about: it shows in their card (#192)
         ]);
     }
 
@@ -74,13 +75,13 @@ class Timesheet extends Trongate
         $punch = $this->db->row('SELECT punch_id, person_id, location_id, kind, at FROM {rpos_punches} WHERE punch_id = :id', ['id' => $punch_id]);
         $reason = trim((string) ($_POST['reason'] ?? ''));
         if ($punch === null || $reason === '' || (int) $this->db->value("SELECT COUNT(*) FROM {rpos_punch_fixes} WHERE punch_id = :id AND kind = 'void'", ['id' => $punch_id]) > 0) {
-            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back());
+            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back() . $this->at($punch === null ? 0 : (int) $punch['person_id']));
 
             return;
         }
         TimeClock::fix($this->db, $punch_id, (int) $punch['person_id'], (int) $punch['location_id'], 'void', (string) $punch['at'], $reason, $this->me, date('Y-m-d H:i:s'));
         \Radiance\Activity::log($this->db, 'clock.fix', 'rpos_punches', (string) $punch_id, ($this->people()[(int) $punch['person_id']] ?? '') . ' · ' . $punch['kind'] . ' ' . $punch['at'] . ' · ' . $reason);
-        redirect(BASE_URL . 'timesheet?done=voided' . $this->back());
+        redirect(BASE_URL . 'timesheet?done=voided' . $this->back() . $this->at((int) $punch['person_id']));
     }
 
     public function add(): void
@@ -94,13 +95,13 @@ class Timesheet extends Trongate
         $reason = trim((string) ($_POST['reason'] ?? ''));
         $at = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $date . ' ' . $time);
         if (!isset($this->people()[$person_id]) || !isset($this->branches()[$location_id]) || $kind === '' || $at === false || $reason === '' || $at->getTimestamp() > time()) {
-            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back());
+            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back() . $this->at($person_id));
 
             return;
         }
         TimeClock::fix($this->db, null, $person_id, $location_id, $kind, $at->format('Y-m-d H:i:s'), $reason, $this->me, date('Y-m-d H:i:s'));
         \Radiance\Activity::log($this->db, 'clock.fix', 'employees', (string) $person_id, $this->people()[$person_id] . ' · + ' . $kind . ' ' . $at->format('Y-m-d H:i') . ' · ' . $reason);
-        redirect(BASE_URL . 'timesheet?done=added' . $this->back());
+        redirect(BASE_URL . 'timesheet?done=added' . $this->back() . $this->at($person_id));
     }
 
     public static function may(object $db, int $person_id): bool
@@ -120,6 +121,12 @@ class Timesheet extends Trongate
         $location = (int) ($_GET['location'] ?? $_POST['location'] ?? 0);
 
         return [$from, $to, isset($this->branches()[$location]) ? $location : null];
+    }
+
+    /** Back at the person the change was about (#192): their card, with the message in it */
+    private function at(int $person_id): string
+    {
+        return $person_id > 0 && isset($this->people()[$person_id]) ? '&p=' . $person_id . '#rpos-timesheet-person-' . $person_id : '';
     }
 
     private function back(): string

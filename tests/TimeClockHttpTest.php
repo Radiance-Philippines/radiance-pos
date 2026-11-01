@@ -127,11 +127,15 @@ final class TimeClockHttpTest extends TestCase
     {
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
-        [, , $panel] = self::request($jar, 'POST', 'phones/link/3', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+        // Carla shows her own QR in her Profile (#194), her phone links with it, and the owner approves it
+        [$jar, $csrf] = self::sign_in('carla', 'cashier-password');
+        [, , $panel] = self::request($jar, 'POST', 'home/phone_link', '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
         preg_match('#link\?code=([A-Za-z0-9_-]{24})#', $panel, $m);
         [, , $out] = self::request(null, 'POST', 'api/v1/link', json_encode(['code' => $m[1], 'public_key' => $public, 'model' => 'Pixel 9']), ['Content-Type: application/json']);
         $id = (int) json_decode($out, true)['phone_id'];
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        [$status] = self::request($owner, 'POST', 'phones/approve/' . $id, '', ['X-CSRF-Token: ' . $token, 'HX-Request: true']);
+        TestCase::assertSame(200, $status, 'the owner approves it');
         self::$db->prepare('UPDATE rpos_phones SET attested = ? WHERE phone_id = ?')->execute([$attested, $id]);
 
         return [$key, $id];
@@ -243,6 +247,12 @@ final class TimeClockHttpTest extends TestCase
             unlink($f);
         }
         @rmdir($out);
+        // Carla's second phone waited for approval: its alert went to the owner's phone (#194), not hers
+        $waiting = array_values(array_filter($messages, static fn (array $m): bool => $m['kind'] === 'phone_waiting'));
+        $this->assertCount(1, $waiting);
+        $this->assertSame('fcm-manager:' . str_repeat('C', 140), $waiting[0]['token']);
+        $this->assertStringEndsWith('/phones', $waiting[0]['url']);
+        $messages = array_values(array_filter($messages, static fn (array $m): bool => $m['kind'] !== 'phone_waiting'));
         if ($made) {
             foreach ([$run . '/push/out', $run . '/push/tokens/' . self::$slug . '.json', $run . '/push/tokens', $run . '/push', $run] as $d) {
                 is_dir($d) ? @rmdir($d) : @unlink($d);
@@ -259,13 +269,25 @@ final class TimeClockHttpTest extends TestCase
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');
         [$status, , $page] = self::request($jar, 'GET', 'timesheet');
         $this->assertSame(200, $status);
+        // one menu on every page (#193): the main menu (the Register in it), with Office lit on a page reached from Office
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/office" title="[^"]*" aria-current="page"#', $page);
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/sales" title=#', $page);
         $this->assertStringContainsString('data-rpos-timesheet-person="3"', $page);
         $this->assertStringContainsString('data-rpos-timesheet-whole', $page);
         $this->assertStringContainsString('data-rpos-timesheet-refusals', $page);
         $this->assertStringContainsString('a fake location', $page);
         $punch = (int) self::$db->query("SELECT MIN(punch_id) FROM rpos_punches")->fetchColumn();
-        [$status] = self::request($jar, 'POST', 'timesheet/void/' . $punch, http_build_query(['csrf_token' => $csrf, 'reason' => 'Tapped by mistake']));
+        // a punch opens its form on a click (#192): a details per punch that can be set aside, never a form shown on hover
+        $this->assertStringContainsString('<details class="rpos-timesheet-punch', $page);
+        $this->assertStringContainsString('data-rpos-timesheet-punch', $page);
+        [$status, $headers] = self::request($jar, 'POST', 'timesheet/void/' . $punch, http_build_query(['csrf_token' => $csrf, 'reason' => 'Tapped by mistake']));
         $this->assertSame(302, $status);
+        // back at the person it was about, with the message in their card (#192)
+        $location = (string) ($headers['location'][0] ?? '');
+        $this->assertStringContainsString('done=voided', $location);
+        $this->assertStringEndsWith('&p=3#rpos-timesheet-person-3', $location);
+        [, , $back] = self::request($jar, 'GET', (string) preg_replace('#^.*?/timesheet#', 'timesheet', (string) strstr($location, '#', true)));
+        $this->assertMatchesRegularExpression('#id="rpos-timesheet-person-3"[^>]*>\s*<p class="rpos-note rpos-timesheet-done" role="status">#', $back);
         // yesterday's 00:01: today's is still ahead of the clock in the first minute after midnight (a punch never in the future)
         [$status] = self::request($jar, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d', strtotime('-1 day')), 'time' => '00:01', 'reason' => 'Phone was charging']));
         $this->assertSame(302, $status);

@@ -99,6 +99,9 @@ final class Activity_list
         'phone.link_shown' => 'rpos_activity_action_phone_link_shown',
         'phone.linked' => 'rpos_activity_action_phone_linked',
         'phone.unlinked' => 'rpos_activity_action_phone_unlinked',
+        'phone.approved' => 'rpos_activity_action_phone_approved',
+        'phone.approved_alone' => 'rpos_activity_action_phone_approved_alone',
+        'phone.rejected' => 'rpos_activity_action_phone_rejected',
         // the time clock (#173, modules/clock, modules/api)
         'clock.device_set' => 'rpos_activity_action_clock_device_set',
         'clock.device_ended' => 'rpos_activity_action_clock_device_ended',
