@@ -18,6 +18,7 @@ $rpos_why = $check === 'off_hours'
     <p class="rpos-rca-none"><?php echo rpos_t('rpos_investigation_none'); ?></p>
     <?php if ($check === 'dr_lines' && (int) ($result['lines'] ?? 0) === 0) : // no DR to check yet (#198): where they come from ?>
     <p class="rpos-rca-why"><?php echo rpos_t('rpos_investigation_dr_lines_empty'); ?></p>
+    <p><a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm"><span class="glyphicon glyphicon-camera">&nbsp;</span><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_t('rpos_drafts_upload'); ?></a></p>
     <?php endif; ?>
 <?php else : ?>
 <?php // Sinag's word over the check (#147): what was found, how it happens, a bug or not, how to fix it ?>
