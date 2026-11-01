@@ -38,5 +38,5 @@ $lang["rpos_api_error_mock"] = "The phone is using a fake location. Turn it off,
 $lang["rpos_api_error_no_location"] = "The phone's location is off. Turn on Location, then try again.";
 $lang["rpos_api_error_stale_location"] = "The phone's location is old. Wait a moment for a new one, then try again.";
 $lang["rpos_api_error_weak_location"] = "The phone can't tell where it is well enough here. Step near a window or the door, then try again.";
-$lang["rpos_api_error_no_spot"] = "The owner hasn't set where this branch is yet. Ask the owner to set it from the app at the shop.";
+$lang["rpos_api_error_no_spot"] = "The owner hasn't set where this branch is yet. Ask the owner to set it on the map in Settings > Stock, or from the app at the shop.";
 $lang["rpos_api_error_far"] = "You're %1 from the shop. Time in at the shop.";

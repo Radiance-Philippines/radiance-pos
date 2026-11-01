@@ -45,6 +45,8 @@ use RposConfig\SystemInfo;
  *   GET  config/machine/<id>       a BIR machine's form (0: a new one), in the slide-over (#86, Settings > Tax)
  *   POST config/save_machine/<id>, config/remove_machine/<id>   save it, remove it (kept with its numbers)
  *   POST config/use_machine/<id>, config/stop_machine            this device is the machine / is no machine any more
+ *   GET  config/spot/<location id> a branch's time-clock spot on a map (#204), in the slide-over: find its address, drop
+ *                                  or drag the pin, how far (30–1000 m); POST config/save_spot/<location id> saves it
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction().
  */
@@ -342,13 +344,104 @@ class Config extends Trongate
     {
         $db = $this->db();
 
-        return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->radiance_support(), 'can_restore' => $this->radiance_support()];
+        return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->radiance_support(), 'can_restore' => $this->radiance_support(),
+            'spots' => Store::clock_spots($db), 'can_spot' => $this->may_spot()];
+    }
+
+    // ---------------------------------------------------------------- a branch's time-clock spot (#204)
+    // Owner, 2026-11-01: "sa address and location talaga tayo amg bebase???", his choice: the map here AND a phone at the
+    // branch (the app's Set the shop's spot here, modules/api clock_spot). The same TimeClock::set_spot and activity log.
+
+    /** config/spot/<location id>: the branch's spot on a map, in the slide-over */
+    public function spot(): void
+    {
+        $this->allow();
+        $location_id = $this->segment_id();
+        $locations = Store::locations($this->db());
+        if (!isset($locations[$location_id])) {
+            http_response_code(404);
+            echo rpos_t('rpos_config_stock_location_not_found');
+
+            return;
+        }
+        echo $this->view_html('spot_form', ['location_id' => $location_id, 'name' => $locations[$location_id], 'spot' => Store::clock_spots($this->db())[$location_id] ?? null,
+            'values' => [], 'errors' => [], 'can_spot' => $this->may_spot()]);
+    }
+
+    /** POST config/save_spot/<location id>: the form again with what to fix, or a toast and the spots again (it closes) */
+    public function save_spot(): void
+    {
+        $this->allow_post();
+        $db = $this->db();
+        $location_id = $this->segment_id();
+        $locations = Store::locations($db);
+        if (!isset($locations[$location_id])) {
+            $this->spot_answer('danger', Lang::line('rpos_config_stock_location_not_found'), 404);
+
+            return;
+        }
+        if (!$this->may_spot()) {
+            $this->spot_answer('danger', Lang::line('rpos_config_spot_refused'), 403);
+
+            return;
+        }
+        $values = ['lat' => trim((string) ($_POST['lat'] ?? '')), 'lng' => trim((string) ($_POST['lng'] ?? '')), 'radius' => trim((string) ($_POST['radius'] ?? (string) \Radiance\TimeClock::RADIUS))];
+        $lat = is_numeric($values['lat']) ? (float) $values['lat'] : null;
+        $lng = is_numeric($values['lng']) ? (float) $values['lng'] : null;
+        $errors = [];
+        if ($lat === null || $lng === null || !is_finite($lat) || !is_finite($lng) || abs($lat) > 90 || abs($lng) > 180) {
+            $errors['lat'] = 'rpos_config_spot_no_pin';
+        }
+        if (!preg_match('/^\d{1,6}$/', $values['radius'])) {
+            $errors['radius'] = 'rpos_config_spot_radius_bad';
+        }
+        if ($errors !== []) {
+            // the form again with what to fix (200: the slide-over swaps it in, as the machine's form)
+            echo $this->view_html('spot_form', ['location_id' => $location_id, 'name' => $locations[$location_id], 'spot' => Store::clock_spots($db)[$location_id] ?? null,
+                'values' => $values, 'errors' => $errors, 'can_spot' => true]);
+
+            return;
+        }
+        $radius = max(30, min(1000, (int) $values['radius']));
+        \Radiance\TimeClock::set_spot($db, $location_id, (float) $lat, (float) $lng, $radius, $this->person_id(), date('Y-m-d H:i:s'));
+        \Radiance\Activity::log($db, 'clock.spot_set', 'stock_locations', (string) $location_id, round((float) $lat, 5) . ', ' . round((float) $lng, 5) . ' · ' . $radius . ' m · ' . Lang::line('rpos_config_spot_by_map'));
+        $this->spot_answer('success', Lang::line('rpos_config_spot_saved', $locations[$location_id]), 200, true);
+    }
+
+    /** Who sets a spot here: the Settings grant (allow()), never someone seeing the shop as one of its people (#130) */
+    private function may_spot(): bool
+    {
+        return \Radiance\Support::viewing() === 0;
+    }
+
+    /** A spot's answer: a toast and the branches' spots again (out of band); $close: the dialog closes too */
+    private function spot_answer(string $type, string $message, int $status = 200, bool $close = false): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/stock'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + ($close ? ['rpos-dialog-close' => true] : []), JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            echo $this->view_html('stock_spots', $this->stock_data() + ['oob' => true]);
+        }
     }
 
     /** The rows and the archived list again, out of band */
     private function stock_html(bool $oob): string
     {
-        return $this->view_html('stock_rows', $this->stock_data() + ['oob' => $oob]) . $this->view_html('stock_archived', $this->stock_data() + ['oob' => $oob]);
+        return $this->view_html('stock_rows', $this->stock_data() + ['oob' => $oob]) . $this->view_html('stock_archived', $this->stock_data() + ['oob' => $oob])
+            . $this->view_html('stock_spots', $this->stock_data() + ['oob' => $oob]);
     }
 
     /** An archive's or a restore's answer: a toast and (HTMX) the rows and the archived list redrawn; else back to the tab */
@@ -636,6 +729,9 @@ class Config extends Trongate
     /** The whole Settings page on $tab, in the Radiance layout */
     private function page(string $tab): void
     {
+        // the time-clock spot's "Use this PC's location" (#204) asks this page's own browser where it is; every other page
+        // keeps it off (modules/guard)
+        header('Permissions-Policy: camera=(), microphone=(), geolocation=(self)');
         $this->templates->radiance([
             'title' => Lang::line('module_config'),
             'view_module' => 'config',
