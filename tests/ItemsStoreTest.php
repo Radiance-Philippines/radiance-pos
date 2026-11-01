@@ -87,7 +87,8 @@ final class ItemsStoreTest extends TestCase
 
     private function save(?int $id, array $parsed, ?array $attributes = [], bool $destination_tax = true): int
     {
-        return $this->store->save($id, $parsed, [1 => 'stock', 2 => 'branch'], $attributes, ['destination_tax' => $destination_tax, 'comment' => 'Manual Edit of Quantity', 'picture' => null, 'remove_picture' => false]);
+        // the comment Items::save gives a new item's first rows (#199: never "Manual Edit of Quantity" again)
+        return $this->store->save($id, $parsed, [1 => 'stock', 2 => 'branch'], $attributes, ['destination_tax' => $destination_tax, 'comment' => Stock_reasons::comment(Stock_reasons::NEW_ITEM), 'picture' => null, 'remove_picture' => false]);
     }
 
     public function test_a_new_item_gets_a_quantity_and_an_inventory_row_at_every_location(): void
@@ -98,8 +99,8 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame([1 => 10000, 2 => 0], $this->store->quantities($id));
         $rows = $this->db->select('SELECT trans_location, trans_inventory, trans_user, trans_comment FROM {inventory} WHERE trans_items = :id ORDER BY trans_location', ['id' => $id]);
         $this->assertSame([
-            ['trans_location' => 1, 'trans_inventory' => 10000, 'trans_user' => 1, 'trans_comment' => 'Manual Edit of Quantity'],
-            ['trans_location' => 2, 'trans_inventory' => 0, 'trans_user' => 1, 'trans_comment' => 'Manual Edit of Quantity'],
+            ['trans_location' => 1, 'trans_inventory' => 10000, 'trans_user' => 1, 'trans_comment' => 'New item'],
+            ['trans_location' => 2, 'trans_inventory' => 0, 'trans_user' => 1, 'trans_comment' => 'New item'],
         ], $rows, 'even a 0 has its row: it is what puts the item on the list');
         $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $this->db->value('SELECT trans_date FROM {inventory} LIMIT 1'));
         // C-026 notices: one per location, to the people with that location
@@ -133,17 +134,33 @@ final class ItemsStoreTest extends TestCase
     public function test_inventory_adjust_adds_a_row_and_moves_the_quantity_in_thousandths(): void
     {
         $id = $this->save(null, $this->parsed([], [1 => 1500, 2 => 0]));
-        $this->assertSame(['old' => 1500, 'change' => -250, 'total' => 1250], $this->store->adjust($id, 1, '-0.25', 'broken'));
-        $this->assertSame(['old' => 1250, 'change' => 200, 'total' => 1450], $this->store->adjust($id, 1, '0.2', ''));
-        $this->assertSame(['old' => 0, 'change' => 3000, 'total' => 3000], $this->store->adjust($id, 2, '3', 'delivery'));
+        $this->assertSame(['old' => 1500, 'change' => -250, 'total' => 1250], $this->store->adjust($id, 1, '-0.25', 'expired', 'broken'));
+        $this->assertSame(['old' => 1250, 'change' => 200, 'total' => 1450], $this->store->adjust($id, 1, '0.2', 'over'));
+        $this->assertSame(['old' => 0, 'change' => 3000, 'total' => 3000], $this->store->adjust($id, 2, '3', 'transfer', 'from Lacson'));
         $this->assertSame([1 => 1450, 2 => 3000], $this->store->quantities($id));
         $this->assertSame([1500, -250, 200], array_map('intval', array_column($this->db->select('SELECT trans_inventory FROM {inventory} WHERE trans_items = :id AND trans_location = 1 ORDER BY trans_id', ['id' => $id]), 'trans_inventory')));
         $this->assertSame(1450, (int) $this->db->value('SELECT SUM(trans_inventory) FROM {inventory} WHERE trans_items = :id AND trans_location = 1', ['id' => $id]), 'the ledger adds up to the quantity');
-        $this->assertSame('broken', $this->db->value("SELECT trans_comment FROM {inventory} WHERE trans_inventory = -250"));
-        $this->assertNull($this->store->adjust($id, 1, 'abc', ''), 'not a number: nothing written');
+        // #199: "<reason>: <remarks>", or the reason alone
+        $this->assertSame(['Expired / damaged: broken', 'Over', 'Transfer / pull-out: from Lacson'], array_column($this->db->select("SELECT trans_comment FROM {inventory} WHERE trans_items = :id AND trans_comment <> 'New item' ORDER BY trans_id", ['id' => $id]), 'trans_comment'));
+        $this->assertNull($this->store->adjust($id, 1, 'abc', 'lacking'), 'not a number: nothing written');
+        // no reason, Other without what happened, a cut reason on an add, Over on a cut, the import's own: nothing written
+        foreach ([['-1', '', ''], ['-1', 'broken', ''], ['-1', 'other', ' '], ['+1', 'lacking', ''], ['+1', 'staff', 'Ana'], ['-1', 'over', ''], ['-1', 'import', ''], ['-1', 'new_item', '']] as [$change, $reason, $note]) {
+            $this->assertNull($this->store->adjust($id, 1, $change, $reason, $note), $change . ' ' . $reason);
+        }
+        $this->assertSame(3, (int) $this->db->value('SELECT COUNT(*) FROM {inventory} WHERE trans_items = :id AND trans_location = 1', ['id' => $id]));
         $this->assertSame(1450, $this->store->quantities($id)[1]);
+        $this->assertNotNull($this->store->adjust($id, 1, '-1', 'other', 'eaten by rats'));
+        $this->assertNotNull($this->store->adjust($id, 1, '-0.2', 'count', 'Counted on the phone (Pixel 9)'), 'the phone count\'s own reason');
+        $this->assertSame(['Count: Counted on the phone (Pixel 9)', 'Other: eaten by rats'], array_column($this->db->select('SELECT trans_comment FROM {inventory} WHERE trans_items = :id ORDER BY trans_id DESC LIMIT 2', ['id' => $id]), 'trans_comment'));
         $notice = $this->db->value("SELECT message FROM {notices} WHERE message LIKE '%broken%'");
-        $this->assertSame($id . " | <b>BIOGESIC</b> | Current quantity [1.500] | Update quantity [-0.25] | New total quantity [1.25]\n\nComments: broken", $notice);
+        $this->assertSame($id . " | <b>BIOGESIC</b> | Current quantity [1.500] | Update quantity [-0.25] | New total quantity [1.25]\n\nComments: Expired / damaged: broken", $notice);
+        // the Investigation still reads every one as a stock change by hand, none of them without a reason
+        require_once __DIR__ . '/../modules/investigation/lib/Investigation_checks.php';
+        $cuts = (new Investigation_checks($this->db, '2000-01-01 00:00:00', '2100-01-01 00:00:00'))->stock_adjustments();
+        $comments = array_column($cuts['rows'], 'trans_comment');
+        sort($comments);
+        $this->assertSame(['Count: Counted on the phone (Pixel 9)', 'Expired / damaged: broken', 'Other: eaten by rats'], $comments);
+        $this->assertSame([false], array_values(array_unique(array_column($cuts['rows'], 'no_reason'))));
     }
 
     /**
@@ -156,7 +173,7 @@ final class ItemsStoreTest extends TestCase
         $this->db->pdo()->exec('PRAGMA foreign_keys = OFF');
         $this->db->insert('grants', ['permission_id' => 'items_stock', 'person_id' => 77, 'menu_group' => '--']);
         $this->db->pdo()->exec('PRAGMA foreign_keys = ON');
-        $this->assertSame(['old' => 1000, 'change' => 5000, 'total' => 6000], $this->store->adjust($id, 1, '5', 'counted'));
+        $this->assertSame(['old' => 1000, 'change' => 5000, 'total' => 6000], $this->store->adjust($id, 1, '5', 'over', 'counted'));
         $this->assertSame(6000, $this->store->quantities($id)[1]);
         $notice = (int) $this->db->value("SELECT notice_id FROM {notices} WHERE message LIKE '%counted%'");
         $this->assertSame([1, 2], array_map('intval', array_column($this->db->select('SELECT person_id FROM {notice_persons} WHERE notice_id = :id ORDER BY person_id', ['id' => $notice]), 'person_id')), 'the people who are there get it');
@@ -166,7 +183,7 @@ final class ItemsStoreTest extends TestCase
     {
         $id = $this->save(null, $this->parsed([], [1 => 0, 2 => 0]));
         $this->db->exec('DELETE FROM {item_quantities} WHERE item_id = :id AND location_id = 2', ['id' => $id]);
-        $this->store->adjust($id, 2, '4', '');
+        $this->store->adjust($id, 2, '4', 'over');
         $this->assertSame(4000, $this->store->quantities($id)[2]);
     }
 
@@ -265,7 +282,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(800, $this->store->item($old)['unit_price']);
         $this->assertSame(4000, $this->store->quantities($old)[1]);
         $this->assertSame(4000, (int) $this->db->value('SELECT SUM(trans_inventory) FROM {inventory} WHERE trans_items = :id AND trans_location = 1', ['id' => $old]), 'the update writes the difference (-6), so the ledger still adds up');
-        $this->assertSame('Quantity Imported from CSV', $this->db->value('SELECT trans_comment FROM {inventory} WHERE trans_items = :id ORDER BY trans_id DESC LIMIT 1', ['id' => $old]));
+        $this->assertSame('Import: Quantity Imported from CSV', $this->db->value('SELECT trans_comment FROM {inventory} WHERE trans_items = :id ORDER BY trans_id DESC LIMIT 1', ['id' => $old]), 'the reason Import (#199)');
         $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {inventory} WHERE trans_items = :id AND trans_location = 2', ['id' => $old]), 'a blank location is left alone');
         $this->assertSame('UNILAB', $this->db->value('SELECT v.attribute_value FROM {attribute_links} l JOIN {attribute_values} v ON v.attribute_id = l.attribute_id WHERE l.item_id = :id', ['id' => $new]));
     }

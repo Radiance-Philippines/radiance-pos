@@ -194,8 +194,9 @@ class Api extends Trongate
 
     /**
      * Counted on the phone: for each line, Update stock's own change (counted − on hand now) through Item_store::adjust,
-     * as the inventory dialog makes it (#57: stock changes only by receiving or Update stock); the Items grant and the
-     * branch's, as there; refused in linked mode, as there
+     * as the inventory dialog makes it (#57: stock changes only by receiving or Update stock), with the reason Count and
+     * the phone and its note as remarks ("Count: Counted on the phone (Pixel 9) · shelf A", #199); the Items grant and
+     * the branch's, as there; refused in linked mode, as there
      */
     private function count(array $json): void
     {
@@ -235,7 +236,7 @@ class Api extends Trongate
             }
             // the change exactly, in thousandths ("-3.000"), not the shop's display rounding
             $text = ($change < 0 ? '-' : '') . intdiv(abs($change), 1000) . '.' . str_pad((string) (abs($change) % 1000), 3, '0', STR_PAD_LEFT);
-            $result = $store->adjust($item_id, $location_id, $text, $comment);
+            $result = $store->adjust($item_id, $location_id, $text, Stock_reasons::COUNT, $comment);
             $done[] = $result === null
                 ? ['item_id' => $item_id, 'ok' => false, 'error' => 'line']
                 : ['item_id' => $item_id, 'ok' => true, 'before' => $result['old'] / 1000, 'after' => $result['total'] / 1000, 'change' => $result['change'] / 1000];

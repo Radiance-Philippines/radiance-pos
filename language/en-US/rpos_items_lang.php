@@ -13,6 +13,27 @@ $lang["rpos_items_stock_note"] = "Stock changes only through Receiving or %1 (th
 $lang["rpos_items_qty_less"] = "One fewer";
 $lang["rpos_items_qty_more"] = "One more";
 $lang["rpos_items_new_total"] = "New total quantity: %1";
+// why stock is cut or added by hand (#199): Update stock's reason; the stock move keeps the English label
+$lang["rpos_items_reason"] = "Reason";
+$lang["rpos_items_reason_pick"] = "Pick a reason";
+$lang["rpos_items_reason_help"] = "Kept with the change, for the owner's checks. Remarks are optional, except for Other.";
+$lang["rpos_items_reason_out"] = "Taking stock out (−)";
+$lang["rpos_items_reason_in"] = "Adding stock (+)";
+$lang["rpos_items_reason_either"] = "Either way";
+$lang["rpos_items_reason_lacking"] = "Lacking (count short)";
+$lang["rpos_items_reason_over"] = "Over (count surplus)";
+$lang["rpos_items_reason_expired"] = "Expired / damaged";
+$lang["rpos_items_reason_transfer"] = "Transfer / pull-out";
+$lang["rpos_items_reason_wrong_entry"] = "Wrong entry";
+$lang["rpos_items_reason_switch"] = "Switch (one item for another)";
+$lang["rpos_items_reason_staff"] = "Charged to staff";
+$lang["rpos_items_reason_supplier"] = "Returned to supplier";
+$lang["rpos_items_reason_other"] = "Other (write what happened)";
+$lang["rpos_items_reason_required"] = "Pick the reason for this change.";
+$lang["rpos_items_reason_note_required"] = "Other: write what happened in Remarks.";
+$lang["rpos_items_reason_note_too_long"] = "Remarks are too long (255 characters at most).";
+$lang["rpos_items_reason_cut_only"] = "That reason takes stock out: put a minus (−) before the amount, or pick another reason.";
+$lang["rpos_items_reason_add_only"] = "Over adds stock: take the minus (−) off the amount, or pick another reason.";
 
 // which goods the special discounts cover (#99): Items > Categories, the item form, Bulk Edit
 $lang["rpos_items_categories"] = "Categories";

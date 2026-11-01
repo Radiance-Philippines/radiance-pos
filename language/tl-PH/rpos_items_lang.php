@@ -13,6 +13,27 @@ $lang["rpos_items_stock_note"] = "Nagbabago lang ang stock sa Receiving o sa %1 
 $lang["rpos_items_qty_less"] = "Bawasan ng isa";
 $lang["rpos_items_qty_more"] = "Dagdagan ng isa";
 $lang["rpos_items_new_total"] = "Magiging kabuuang dami: %1";
+// kung bakit binawasan o dinagdagan ng kamay ang stock (#199): ang dahilan sa Update stock; Ingles ang label sa stock move
+$lang["rpos_items_reason"] = "Dahilan";
+$lang["rpos_items_reason_pick"] = "Pumili ng dahilan";
+$lang["rpos_items_reason_help"] = "Kasama ito ng pagbabago, para sa pagsusuri ng may-ari. Hindi kailangan ang komento, maliban sa Iba pa.";
+$lang["rpos_items_reason_out"] = "Pagbawas ng stock (−)";
+$lang["rpos_items_reason_in"] = "Pagdagdag ng stock (+)";
+$lang["rpos_items_reason_either"] = "Alinman";
+$lang["rpos_items_reason_lacking"] = "Kulang (kulang sa bilang)";
+$lang["rpos_items_reason_over"] = "Sobra (sobra sa bilang)";
+$lang["rpos_items_reason_expired"] = "Expired / sira";
+$lang["rpos_items_reason_transfer"] = "Transfer / pull-out";
+$lang["rpos_items_reason_wrong_entry"] = "Maling entry";
+$lang["rpos_items_reason_switch"] = "Switch (pinalit sa ibang item)";
+$lang["rpos_items_reason_staff"] = "Sinisingil sa staff";
+$lang["rpos_items_reason_supplier"] = "Ibinalik sa supplier";
+$lang["rpos_items_reason_other"] = "Iba pa (isulat ang nangyari)";
+$lang["rpos_items_reason_required"] = "Piliin ang dahilan ng pagbabagong ito.";
+$lang["rpos_items_reason_note_required"] = "Iba pa: isulat ang nangyari sa Mga komento.";
+$lang["rpos_items_reason_note_too_long"] = "Masyadong mahaba ang komento (hanggang 255 na character lang).";
+$lang["rpos_items_reason_cut_only"] = "Pagbawas ng stock ang dahilang iyan: lagyan ng minus (−) ang dami, o pumili ng ibang dahilan.";
+$lang["rpos_items_reason_add_only"] = "Pagdagdag ng stock ang Sobra: tanggalin ang minus (−) sa dami, o pumili ng ibang dahilan.";
 
 // kung aling paninda ang sakop ng special discount (#99): Mga Item > Mga Kategorya, ang form ng item, Bulk Edit
 $lang["rpos_items_categories"] = "Mga Kategorya";

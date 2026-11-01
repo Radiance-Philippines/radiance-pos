@@ -246,7 +246,7 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertSame(['item_id' => 99, 'ok' => false, 'error' => 'line'], $r['lines'][1]);
         $this->assertSame(37000, (int) self::$db->query('SELECT quantity FROM item_quantities WHERE item_id = 1 AND location_id = 1')->fetchColumn());
         $row = self::$db->query('SELECT trans_user, trans_comment, trans_inventory FROM inventory ORDER BY trans_id DESC LIMIT 1')->fetch(PDO::FETCH_ASSOC);
-        $this->assertSame(['3', 'Counted on the phone (Pixel 9) · shelf A', '-3000'], [(string) $row['trans_user'], $row['trans_comment'], (string) $row['trans_inventory']]);
+        $this->assertSame(['3', 'Count: Counted on the phone (Pixel 9) · shelf A', '-3000'], [(string) $row['trans_user'], $row['trans_comment'], (string) $row['trans_inventory']]);
         // another branch: refused
         [$status, $r] = self::phone($key, $phone_id, 'POST', 'api/v1/count', ['location_id' => 9, 'lines' => [['item_id' => 1, 'counted' => 1]]]);
         $this->assertSame([403, 'location'], [$status, $r['error']]);
