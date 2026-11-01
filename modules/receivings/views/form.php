@@ -5,7 +5,8 @@
  * box means no supplier), the reference, the employee, the comments. Submit saves; Delete sits in the dialog's footer
  * (public/js/rpos-receivings.js asks first). A problem comes back as this form with the messages in #error_message_box.
  * More than 24 hours after the receiving was made ($date_late, #199) its date is read-only ($date_locked) unless the
- * person is the owner or an admin, and a line under it says so.
+ * person is the owner or an admin, and a line under it says so. Under the receipt's number, its DRs (#205, $drs: each
+ * opens its draft), or Attach its DR when it has none.
  */
 $receiving_id = (int) $row['receiving_id'];
 $action = rpos_url('receivings/save/' . $receiving_id);
@@ -30,6 +31,20 @@ $employee = (int) $sent('employee_id', (string) (int) $row['employee_id']);
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption">
             <label for="receipt_number" class="tw-form-label tw-col-3 rf-caption-label"><?php echo rpos_t('receivings_receipt_number'); ?></label>
             <a href="<?php echo rpos_e(rpos_url('receivings/receipt/' . $receiving_id)); ?>" target="_blank" class="tw-form-label tw-col-8" id="receipt_number" style="text-align:left">RECV <?php echo $receiving_id; ?></a>
+        </div>
+
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption" id="receiving_dr">
+            <span class="tw-form-label tw-col-3 rf-caption-label"><?php echo rpos_t('rpos_drafts_panel_title'); ?></span>
+            <div class="tw-col-8" style="text-align:left">
+                <?php if (($drs ?? []) === []) : ?>
+                <span class="tw-text-sm tw-text-slate-600"><?php echo rpos_t('rpos_drafts_panel_none'); ?></span>
+                <a href="<?php echo rpos_e(rpos_url('receiving_drafts/attach/' . $receiving_id)); ?>" target="_blank" class="tw-btn tw-btn-default tw-btn-sm"><span class="glyphicon glyphicon-paperclip" aria-hidden="true"></span> <?php echo rpos_t('rpos_drafts_panel_attach'); ?></a>
+                <?php else : ?>
+                <?php foreach ($drs as $dr) : ?>
+                <a href="<?php echo rpos_e(rpos_url('receiving_drafts/show/' . (int) $dr['draft_id'])); ?>" target="_blank" class="rpos-recv-dr-link"><span class="glyphicon glyphicon-file" aria-hidden="true"></span> DR <?php echo rpos_e(trim((string) $dr['dr_no']) !== '' ? (string) $dr['dr_no'] : '#' . (int) $dr['draft_id']); ?></a>
+                <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
         </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf">

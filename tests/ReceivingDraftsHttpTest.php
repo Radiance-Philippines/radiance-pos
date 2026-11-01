@@ -3,11 +3,12 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * Upload DR and its approval (#195, #196, modules/receiving_drafts) through the web server: the receiving screen offers
- * it; a receiver uploads a DR photo (a draft and its page, the photo kept as the draft's supplier paper), the browser's
+ * it; a receiver uploads a DR photo (a draft and its page; #205: not filed in Supplier papers), the browser's
  * reader sends the page's lines (read by the shop's DR parser), the check step picks the items and the DR is submitted;
  * nothing is in the stock yet; the receiver cannot approve (no grant: 403) and someone without receivings cannot even
- * open it (403); the owner approves and the stock moves through a receiving with the DR's supplier and number. Synthetic
- * figures, a made-up supplier.
+ * open it (403); the owner approves and the stock moves through a receiving with the DR's supplier and number, and
+ * that receiving carries its DR (#205: linked; its number, page and draft under its receipt). Synthetic figures, a
+ * made-up supplier.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -123,7 +124,7 @@ final class ReceivingDraftsHttpTest extends TestCase
         $this->assertSame(200, $status);
         $this->assertStringContainsString('name="photos[]"', $upload);
 
-        // upload -> a draft with its page; the photo is the draft's supplier paper
+        // upload -> a draft with its page; the DR belongs to its receiving (#205), never filed in Supplier papers
         [$status, $headers] = self::request($ivan, 'POST', 'receiving_drafts/create', ['csrf_token' => $ivan_csrf, 'location_id' => '1', 'supplier_id' => '20', 'photos[0]' => self::photo()]);
         $this->assertSame(302, $status);
         $id = (int) self::$db->query('SELECT MAX(draft_id) FROM rpos_receiving_drafts')->fetchColumn();
@@ -131,8 +132,8 @@ final class ReceivingDraftsHttpTest extends TestCase
         $this->assertStringContainsString('receiving_drafts/edit/' . $id . '?step=lines', $headers['location'] ?? '');
         $draft = self::$db->query('SELECT * FROM rpos_receiving_drafts WHERE draft_id = ' . $id)->fetch(PDO::FETCH_ASSOC);
         $this->assertSame(['draft', 3, 20, 1], [$draft['status'], (int) $draft['created_by'], (int) $draft['supplier_id'], (int) $draft['location_id']]);
-        $this->assertGreaterThan(0, (int) $draft['paper_id']);
-        $this->assertSame('dr', self::$db->query('SELECT kind FROM rpos_supplier_papers WHERE paper_id = ' . (int) $draft['paper_id'])->fetchColumn());
+        $this->assertSame(0, (int) $draft['paper_id']);
+        $this->assertSame(0, (int) self::$db->query('SELECT COUNT(*) FROM rpos_supplier_papers')->fetchColumn());
         $page = (int) self::$db->query('SELECT page_id FROM rpos_receiving_draft_pages WHERE draft_id = ' . $id)->fetchColumn();
         [$status, $headers, $png] = self::request($ivan, 'GET', 'receiving_drafts/page_file/' . $page);
         $this->assertSame([200, 'image/png'], [$status, $headers['content-type'] ?? '']);
@@ -213,6 +214,21 @@ final class ReceivingDraftsHttpTest extends TestCase
         [, , $show] = self::request($owner, 'GET', 'receiving_drafts/show/' . $id);
         $this->assertStringContainsString('Approved: RECV ' . (int) $draft['receiving_id'] . ' was received.', html_entity_decode($show, ENT_QUOTES));
         $this->assertSame(2, (int) self::$db->query('SELECT COUNT(*) FROM rpos_supplier_item_aliases WHERE supplier_id = 20')->fetchColumn(), 'the wording remembered');
+        // #205: the receiving carries its DR: linked, and under its receipt its number, its page (small, opening full size)
+        $recv = (int) $draft['receiving_id'];
+        $links = self::$db->query('SELECT receiving_id, draft_id, how, linked_by FROM rpos_receiving_dr_links')->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame([[$recv, $id, 'approved', 2]], array_map(static fn (array $r): array => [(int) $r['receiving_id'], (int) $r['draft_id'], (string) $r['how'], (int) $r['linked_by']], $links));
+        [$status, , $receipt] = self::request($owner, 'GET', 'receivings/receipt/' . $recv);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('id="rpos-dr-panel"', $receipt);
+        $this->assertStringContainsString('<strong>2045001</strong>', $receipt);
+        $this->assertStringContainsString('Received from Upload DR', $receipt);
+        $this->assertStringContainsString('receiving_drafts/page_file/' . $page . '?thumb=1', $receipt);
+        $this->assertStringContainsString('receiving_drafts/show/' . $id, $receipt);
+        $this->assertStringNotContainsString('id="rpos-dr-panel-empty"', $receipt);
+        [$status, $headers, $thumb] = self::request($owner, 'GET', 'receiving_drafts/page_file/' . $page . '?thumb=1');
+        $this->assertSame([200, 'image/png'], [$status, $headers['content-type'] ?? '']);
+        $this->assertStringStartsWith("\x89PNG", $thumb);
     }
 
     private static function request(string $jar, string $method, string $path, array $post = [], bool $htmx = false): array

@@ -23,6 +23,10 @@ use Radiance\Papers;
  *
  * Only for the shop's owner or an admin (Settings, the config module) and Radiance support, never while viewing as an
  * employee; anyone else gets a 404, as the NTE. Every write is a POST (CSRF checked by modules/guard).
+ *
+ * #205 (owner, 2026-11-01: "dapat ang DR ay hindi per supplier or sa supplier i-attach, dapat per receiving sya"): a
+ * NEW paper is the supplier's monthly statement (Paper_store::NEW_KINDS). A DR goes on its receiving (Attach its DR,
+ * modules/receiving_drafts); the DRs filed here before stay, readable and matched, and nothing is deleted.
  */
 class Supplier_papers extends Trongate
 {
@@ -54,19 +58,20 @@ class Supplier_papers extends Trongate
         ]);
     }
 
-    /** GET supplier_papers/add[?receiving=<id>]: the form; from a receiving's receipt (#159), its supplier, DR and day */
+    /**
+     * GET supplier_papers/add: the form (a monthly statement). From a receiving (#159's ?receiving=<id>, an old page):
+     * its DR goes on the receiving itself now (#205), so Attach its DR opens instead.
+     */
     public function add(): void
     {
         $this->open();
-        $in = self::blank();
         $receiving = is_string($_GET['receiving'] ?? null) && ctype_digit($_GET['receiving']) ? (int) $_GET['receiving'] : 0;
-        $row = $receiving > 0 ? $this->db->row('SELECT supplier_id, reference, receiving_time FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving]) : null;
-        if ($row !== null) {
-            $in['supplier_id'] = (int) ($row['supplier_id'] ?? 0);
-            $in['reference'] = (string) ($row['reference'] ?? '');
-            $in['paper_date'] = substr((string) $row['receiving_time'], 0, 10);
+        if ($receiving > 0) {
+            $this->go(rpos_url('receiving_drafts/attach/' . $receiving));
+
+            return;
         }
-        $this->view('form', ['in' => $in, 'errors' => [], 'suppliers' => $this->store()->suppliers()]);
+        $this->view('form', ['in' => self::blank(), 'errors' => [], 'suppliers' => $this->store()->suppliers()]);
     }
 
     public function save(): void
@@ -75,7 +80,11 @@ class Supplier_papers extends Trongate
         $in = self::input($_POST);
         $errors = [];
         $parsed = ['lines' => [], 'bad' => []];
-        if (!in_array($in['kind'], Paper_store::KINDS, true)) {
+        if ($in['kind'] === 'dr') {
+            // #205: a DR is no longer filed here; it goes on its receiving
+            $errors['kind'] = 'rpos_papers_error_dr_moved';
+            $in['kind'] = 'statement';
+        } elseif (!in_array($in['kind'], Paper_store::NEW_KINDS, true)) {
             $errors['kind'] = 'rpos_papers_error_kind';
         }
         $date = Papers::date($in['paper_date']);
@@ -262,7 +271,7 @@ class Supplier_papers extends Trongate
 
     private static function blank(): array
     {
-        return ['kind' => 'dr', 'supplier_id' => 0, 'reference' => '', 'paper_date' => date('Y-m-d'), 'period_to' => '', 'total' => '', 'lines' => '', 'note' => ''];
+        return ['kind' => 'statement', 'supplier_id' => 0, 'reference' => '', 'paper_date' => date('Y-m-d'), 'period_to' => '', 'total' => '', 'lines' => '', 'note' => ''];
     }
 
     private function paper_or_404(): array

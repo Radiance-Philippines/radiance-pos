@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/Draft_rules.php';
 require_once __DIR__ . '/Draft_match.php';
+require_once __DIR__ . '/Dr_links.php';
 require_once dirname(__DIR__, 2) . '/receivings/Receivings_rules.php';
 require_once dirname(__DIR__, 2) . '/receivings/Receivings_store.php';
 require_once dirname(__DIR__, 2) . '/notices/lib/Notice_store.php';
@@ -25,7 +26,9 @@ use Radiance\Pos\SqliteStore;
  * (core/Pos/Receiving): the supplier, the DR number as the reference, a comment naming who uploaded it and who
  * approved it, each item's shop units at its cost; then the receiving module's own links, notices and activity row
  * (Receivings_store::after_save), the alias memory learned, the draft marked approved with its receiving, all in one
- * transaction. A rejected draft, a draft still waiting and a historical DR never move stock.
+ * transaction, with the receiving's link to its DR (#205, Dr_links: 'approved'). A rejected draft, a draft still
+ * waiting, a historical DR and a DR attached to a receiving made by hand (#205: attach, status 'attached') never move
+ * stock.
  */
 final class Draft_store
 {
@@ -194,39 +197,45 @@ final class Draft_store
     // Writes
     // =================================================================================================================
 
-    /** a new draft at a branch (and its supplier, when picked) */
-    public function create(int $location_id, int $supplier_id, int $person, string $now): int
+    /**
+     * A new draft at a branch (and its supplier, when picked); $attach_to: the receiving made by hand whose DR it is
+     * (#205, Attach its DR: never submitted or approved, saved by attach()); $head: the DR's number and date to start
+     * from (the receiving's reference and day)
+     * @param array{dr_no?: string, dr_date?: string} $head
+     */
+    public function create(int $location_id, int $supplier_id, int $person, string $now, int $attach_to = 0, array $head = []): int
     {
-        return (int) $this->db->transaction(function (Db $db) use ($location_id, $supplier_id, $person, $now): int {
-            $id = $db->insert('rpos_receiving_drafts', ['status' => 'draft', 'location_id' => $location_id, 'supplier_id' => max(0, $supplier_id),
-                'created_by' => $person, 'created_at' => $now, 'updated_by' => $person, 'updated_at' => $now]);
-            Activity::log($db, 'receiving.draft.created', 'rpos_receiving_drafts', $id, 'Draft ' . $id, null, ['location_id' => $location_id, 'supplier_id' => $supplier_id], $person);
+        return (int) $this->db->transaction(function (Db $db) use ($location_id, $supplier_id, $person, $now, $attach_to, $head): int {
+            $row = ['status' => 'draft', 'location_id' => $location_id, 'supplier_id' => max(0, $supplier_id),
+                'created_by' => $person, 'created_at' => $now, 'updated_by' => $person, 'updated_at' => $now];
+            $no = mb_substr(trim((string) ($head['dr_no'] ?? '')), 0, Draft_rules::MAX_DR_NO);
+            if ($no !== '') {
+                $row += ['dr_no' => $no, 'ref_key' => Papers::ref_key($no)];
+            }
+            if (Draft_rules::date((string) ($head['dr_date'] ?? '')) !== null) {
+                $row['dr_date'] = (string) Draft_rules::date((string) $head['dr_date']);
+            }
+            $id = $db->insert('rpos_receiving_drafts', $row + ($attach_to > 0 ? ['attach_to' => $attach_to] : []));
+            Activity::log($db, 'receiving.draft.created', 'rpos_receiving_drafts', $id, 'Draft ' . $id . ($attach_to > 0 ? ' · to attach to RECV ' . $attach_to : ''), null,
+                ['location_id' => $location_id, 'supplier_id' => $supplier_id] + ($attach_to > 0 ? ['attach_to' => $attach_to] : []), $person);
 
             return $id;
         });
     }
 
     /**
-     * A page added: its photo (kept by Chat_files) or none (its lines typed). The first photo is also kept as the
-     * draft's supplier paper (kind 'dr'), so the paper and the receiving stay linked.
+     * A page added: its photo (kept by Chat_files) or none (its lines typed). The DR's pages belong to the draft and
+     * so to its receiving (#205: Dr_links); they are no longer filed in Supplier papers (a draft made before keeps
+     * its paper: paper_id, sync_paper).
      * @param array{path: string, name: string, mime: string, size: int}|null $file
      */
     public function add_page(int $draft_id, ?array $file, int $person, string $now): int
     {
         return (int) $this->db->transaction(function (Db $db) use ($draft_id, $file, $person, $now): int {
-            $draft = $this->draft($draft_id);
             $page = (int) $db->value('SELECT COALESCE(MAX(page), 0) FROM {rpos_receiving_draft_pages} WHERE draft_id = :id AND deleted = 0', ['id' => $draft_id]) + 1;
             $id = $db->insert('rpos_receiving_draft_pages', ['draft_id' => $draft_id, 'page' => $page,
                 'file' => $file['path'] ?? '', 'file_name' => $file['name'] ?? '', 'file_type' => $file['mime'] ?? '', 'file_size' => (int) ($file['size'] ?? 0),
                 'added_by' => $person, 'added_at' => $now]);
-            if ($file !== null && $draft !== null && (int) $draft['paper_id'] === 0) {
-                $paper = $db->insert('rpos_supplier_papers', ['kind' => 'dr', 'supplier_id' => (int) $draft['supplier_id'], 'reference' => (string) $draft['dr_no'],
-                    'ref_key' => Papers::ref_key((string) $draft['dr_no']), 'paper_date' => $draft['dr_date'] !== '' ? (string) $draft['dr_date'] : substr($now, 0, 10),
-                    'total' => (int) $draft['total'], 'file' => $file['path'], 'file_name' => $file['name'], 'file_type' => $file['mime'], 'file_size' => (int) $file['size'],
-                    'note' => 'Upload DR · draft ' . $draft_id, 'added_by' => $person, 'added_at' => $now]);
-                $db->update('rpos_receiving_drafts', ['paper_id' => $paper], 'draft_id = :id', ['id' => $draft_id]);
-                Activity::log($db, 'papers.added', 'rpos_supplier_papers', (string) $paper, 'DR · draft ' . $draft_id, null, null, $person);
-            }
             $this->touch($db, $draft_id, $person, $now, 'page ' . $page . ' added');
 
             return $id;
@@ -399,6 +408,10 @@ final class Draft_store
             if ($draft === null || !Draft_rules::editable($draft)) {
                 return [['key' => 'rpos_drafts_refused_not_draft', 'args' => []]];
             }
+            if ((int) ($draft['attach_to'] ?? 0) > 0) {
+                // a DR being attached to a receiving made by hand never goes for approval: it would receive the goods twice
+                return [['key' => 'rpos_drafts_refused_attach_mode', 'args' => ['RECV ' . (int) $draft['attach_to']]]];
+            }
             $w = $this->worked_out($draft);
             if ($w['checks']['problems'] !== []) {
                 return $w['checks']['problems'];
@@ -424,6 +437,9 @@ final class Draft_store
             if ($draft === null || !Draft_rules::editable($draft)) {
                 return [['key' => 'rpos_drafts_refused_not_draft', 'args' => []]];
             }
+            if ((int) ($draft['attach_to'] ?? 0) > 0) {
+                return [['key' => 'rpos_drafts_refused_attach_mode', 'args' => ['RECV ' . (int) $draft['attach_to']]]];
+            }
             $w = $this->worked_out($draft);
             $problems = array_values(array_filter($w['checks']['problems'], static fn (array $p): bool => !in_array($p['key'], ['rpos_drafts_problem_no_item', 'rpos_drafts_problem_location', 'rpos_drafts_problem_split'], true)));
             if ($problems !== []) {
@@ -436,6 +452,45 @@ final class Draft_store
 
             return null;
         });
+    }
+
+    /**
+     * A DR attached to the receiving it was made for (#205, attach_to; the module checks who may): kept as status
+     * 'attached' and linked to the receiving ('attached'); NO stock moves, nothing is approved. It needs its number and
+     * date; lines typed must add up (Draft_rules::attach_problems). Null, else the problems.
+     */
+    public function attach(int $draft_id, int $person, string $now): ?array
+    {
+        return $this->db->transaction(function (Db $db) use ($draft_id, $person, $now): ?array {
+            $draft = $this->draft($draft_id);
+            if ($draft === null || !Draft_rules::editable($draft) || (int) ($draft['attach_to'] ?? 0) <= 0) {
+                return [['key' => 'rpos_drafts_refused_not_draft', 'args' => []]];
+            }
+            $receiving = (int) $draft['attach_to'];
+            if ($db->value('SELECT 1 FROM {receivings} WHERE receiving_id = :id', ['id' => $receiving]) === null) {
+                return [['key' => 'rpos_drafts_attach_gone', 'args' => ['RECV ' . $receiving]]];
+            }
+            $w = $this->worked_out($draft);
+            $problems = Draft_rules::attach_problems($w['checks']['problems']);
+            if ($problems !== []) {
+                return $problems;
+            }
+            $this->store_calc($db, $w['lines']);
+            $db->update('rpos_receiving_drafts', ['status' => 'attached', 'submitted_by' => $person, 'submitted_at' => $now, 'total' => $w['checks']['total']], 'draft_id = :id', ['id' => $draft_id]);
+            Dr_links::add($db, $receiving, $draft_id, 'attached', $person, $now);
+            Activity::log($db, 'receiving.draft.attached', 'rpos_receiving_drafts', $draft_id, self::label($draft) . ' · RECV ' . $receiving . ' · ' . count($this->pages($draft_id)) . ' pages · ' . count($w['lines']) . ' lines · no stock',
+                null, ['receiving_id' => $receiving], $person);
+
+            return null;
+        });
+    }
+
+    /** the draft still being attached to a receiving (#205), the newest; null when there is none */
+    public function attaching(int $receiving_id): ?int
+    {
+        $id = $this->db->value("SELECT MAX(draft_id) FROM {rpos_receiving_drafts} WHERE status = 'draft' AND attach_to = :r", ['r' => $receiving_id]);
+
+        return $id !== null && (int) $id > 0 ? (int) $id : null;
     }
 
     /** back to a draft to change (submitted: taken back; rejected: opened again), by someone who may change it */
@@ -492,6 +547,9 @@ final class Draft_store
             $refusal = Draft_rules::approval_refusal($draft, $person);
             if ($refusal !== null) {
                 return ['refused' => $refusal];
+            }
+            if ((int) ($draft['attach_to'] ?? 0) > 0) {
+                return ['refused' => 'rpos_drafts_refused_not_submitted'];
             }
             $w = $this->worked_out($draft);
             $problems = $w['checks']['problems'];
@@ -554,6 +612,8 @@ final class Draft_store
                 $data = new Receivings_store($this->db);
                 $notices = Receivings_rules::notices($engine->saved, $receiving_id, $receipt_url($receiving_id), static fn (Num $n): string => $display->currency($n), $data->location_names());
                 $data->after_save($receiving_id, $engine->saved, $notices, $now);
+                // the receiving carries its DR (#205): its pages, number, date and supplier show on it
+                Dr_links::add($this->db, $receiving_id, $draft_id, 'approved', $person, $now);
             }
             $this->store_calc($this->db, $w['lines']);
             $this->learn($w['lines'], (int) $draft['supplier_id'], $person, $now);
@@ -572,7 +632,8 @@ final class Draft_store
     public function notify_overdue(string $now, callable $draft_url): int
     {
         $due = [];
-        foreach ($this->db->select("SELECT * FROM {rpos_receiving_drafts} WHERE status IN ('draft', 'submitted') AND notified_at = '' ORDER BY draft_id LIMIT 50") as $d) {
+        // a DR being attached to a receiving made by hand (#205, attach_to) waits for no approval: it tells no one
+        foreach ($this->db->select("SELECT * FROM {rpos_receiving_drafts} WHERE status IN ('draft', 'submitted') AND notified_at = '' AND attach_to = 0 ORDER BY draft_id LIMIT 50") as $d) {
             if (Draft_rules::overdue_at($d) <= $now) {
                 $due[] = $this->draft((int) $d['draft_id']) ?? $d;
             }

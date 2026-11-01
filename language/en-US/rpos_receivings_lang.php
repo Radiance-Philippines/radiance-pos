@@ -20,4 +20,3 @@ $lang["rpos_receivings_date_locked_refused"] = "Nothing was saved: this receivin
 $lang["rpos_receivings_qty_less"] = "One fewer";
 $lang["rpos_receivings_qty_more"] = "One more";
 // the next step after a receiving (#159): its DR into Supplier papers
-$lang["rpos_receivings_file_dr"] = "File its DR";

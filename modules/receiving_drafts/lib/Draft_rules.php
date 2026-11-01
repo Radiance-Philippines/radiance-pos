@@ -15,11 +15,14 @@ use Radiance\Pos\Dr_parser;
  *   the shop's units received here are qty_here x pack_factor; cost is the amount over all the shop's units;
  * - the checks: qty x price = amount on each line, the lines add up to their page's Page Total, the pages chain to the
  *   Running Total. What blocks a submit is listed; a price far from the item's cost is only marked;
- * - the approver is never the one who created, last edited or submitted the draft.
+ * - the approver is never the one who created, last edited or submitted the draft;
+ * - a DR attached to a receiving made by hand (#205, status 'attached') never moves stock: it needs its number and
+ *   date, and its lines (optional) must read as the DR does; whoever may change the receiving attaches it, or the
+ *   person who made it in its first ATTACH_OWN_HOURS hours.
  */
 final class Draft_rules
 {
-    public const STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'historical'];
+    public const STATUSES = ['draft', 'submitted', 'approved', 'rejected', 'historical', 'attached'];
     /** the longest DR number a receiving keeps (receivings.reference: Receivings_rules::MAX_REFERENCE) */
     public const MAX_DR_NO = 32;
     public const MAX_TEXT = 120;
@@ -27,6 +30,10 @@ final class Draft_rules
     public const MAX_PAGES = 12;
     /** a draft still not approved this many hours after its DR's day ended tells the owner (Draft_store::notify_overdue) */
     public const OVERDUE_HOURS = 24;
+    /** the person who made a receiving attaches its DR within this many hours of making it (#205) */
+    public const ATTACH_OWN_HOURS = 24;
+    /** what an attached DR (#205) may still leave open: its lines are optional, so are their items and branches */
+    public const ATTACH_OPEN = ['rpos_drafts_problem_no_item', 'rpos_drafts_problem_location', 'rpos_drafts_problem_split', 'rpos_drafts_problem_no_lines', 'rpos_drafts_problem_supplier'];
 
     /**
      * A line's derived fields from what is printed and what the person set
@@ -179,6 +186,25 @@ final class Draft_rules
         }
 
         return null;
+    }
+
+    /**
+     * What keeps a DR from being attached to its receiving (#205): the checks' problems but those ATTACH_OPEN leaves
+     * open (the DR's number and date are needed; lines typed must add up)
+     * @param list<array{key: string}> $problems Draft_rules::checks' problems
+     * @return list<array>
+     */
+    public static function attach_problems(array $problems): array
+    {
+        return array_values(array_filter($problems, static fn (array $p): bool => !in_array($p['key'], self::ATTACH_OPEN, true)));
+    }
+
+    /** $person made the receiving ($made_by at $made_at) and it is still within ATTACH_OWN_HOURS hours (#205) */
+    public static function attach_own(int $made_by, string $made_at, int $person, \DateTimeImmutable $now): bool
+    {
+        $made = strtotime($made_at);
+
+        return $person > 0 && $person === $made_by && $made !== false && $now->getTimestamp() - $made <= self::ATTACH_OWN_HOURS * 3600;
     }
 
     /** a draft that can still be changed */

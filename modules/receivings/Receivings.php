@@ -6,6 +6,8 @@ require_once __DIR__ . '/../table/Table_query.php';
 require_once __DIR__ . '/../table/Table_list.php';
 require_once __DIR__ . '/../sales/Code128.php';
 require_once __DIR__ . '/../orders/lib/Order_store.php';
+require_once __DIR__ . '/../receiving_drafts/lib/Dr_links.php';
+require_once __DIR__ . '/../guard/Guard.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -28,7 +30,8 @@ use Radiance\Pos\SqliteStore;
  *   POST receivings/complete               Finish: one transaction (the receiving, its lines, the stock, the item
  *                                          prices, the attribute links, the notices); the receipt opens by HX-Redirect
  *   POST receivings/requisition_complete   Finish in a requisition: the stock moves from source to destination
- *   GET  receivings/receipt/<id>           the receipt (just finished: print after sale; later: a reprint)
+ *   GET  receivings/receipt/<id>           the receipt (just finished: print after sale; later: a reprint), and below
+ *                                          it the receiving's DR (#205: its pages, lines and draft; Attach its DR)
  *   GET  receivings/edit/<id>, POST receivings/save/<id>, POST receivings/delete   the Edit dialog (receivings_edit,
  *                                          #199: the owner and admins; its date locked after 24 hours)
  *   Orders to suppliers (modules/orders, #77): the "Order" mode makes one (the cart, its supplier and location,
@@ -130,10 +133,36 @@ class Receivings extends Trongate
             'view_module' => 'receivings',
             'view_file' => 'receipt',
             'receipt' => $this->receipt_data($page, $row, $time, $fresh !== null, $print),
-            // the next step (#159): file the delivery's DR, for whoever files the suppliers' papers (#140)
-            'can_papers' => \Radiance\Support::viewing() === 0 && (\Radiance\Support::signed_in($this->db) || Grants::has_module($this->db, $this->person_id, 'config')),
+            // the receiving's DR (#205): the next step after Finish is attaching it (no longer filing it in Supplier papers)
+            'dr_panel' => $this->dr_panel($receiving_id),
             'dialog_html' => $this->table->dialog(),
         ]);
+    }
+
+    /**
+     * The receipt's DR panel (#205, modules/receiving_drafts/views/dr_panel.php): every DR linked to the receiving
+     * (Dr_links), whether this person may attach one (Dr_links::may_attach; never while the shop is linked to Radiance
+     * Store), the message an attach left. A DR that cannot be read is said, never a broken receipt.
+     * @return array{receiving_id: int, links: list<array>, can_attach: bool, attach_url: string, flash: ?array, error: bool}
+     */
+    private function dr_panel(int $receiving_id): array
+    {
+        Lang::load('rpos_drafts');
+        $flash = $_SESSION[Dr_links::FLASH] ?? null;
+        unset($_SESSION[Dr_links::FLASH]);
+        $out = ['receiving_id' => $receiving_id, 'links' => [], 'can_attach' => false, 'attach_url' => rpos_url('receiving_drafts/attach/' . $receiving_id),
+            'flash' => is_array($flash) ? $flash : null, 'error' => false];
+        try {
+            $links = new Dr_links($this->db);
+            $out['links'] = $links->for_receiving($receiving_id);
+            $receiving = $links->ready() ? $links->receiving($receiving_id) : null;
+            $out['can_attach'] = $receiving !== null && !Guard::linked() && $links->may_attach($this->person_id, $receiving, new DateTimeImmutable('now'));
+        } catch (\Throwable $e) {
+            error_log('radiance-pos receivings/receipt: the DR panel was not read: ' . $e->getMessage());
+            $out['error'] = true;
+        }
+
+        return $out;
     }
 
     // =========================================================================================================
@@ -1022,10 +1051,15 @@ class Receivings extends Trongate
         $supplier = $row['supplier_id'] !== null ? $this->data->supplier((int) $row['supplier_id']) : null;
         $old = $this->older_than_a_day($row);
 
+        Lang::load('rpos_drafts');
+        $links = new Dr_links($this->db);
+
         return (string) $this->view('form', [
             'row' => $row,
             'posted' => $posted,
             'errors' => $errors,
+            // its DRs (#205): a link to each, or Attach its DR (whoever opens this dialog may attach one)
+            'drs' => $links->numbers([(int) $row['receiving_id']])[(int) $row['receiving_id']] ?? [],
             'supplier_name' => $supplier === null ? '' : (string) $supplier['company_name'],
             'employees' => $this->data->employees((int) $row['employee_id']),
             'date_format' => $this->dateformat() . ' ' . AppConfig::get('timeformat', 'h:i:s A'),

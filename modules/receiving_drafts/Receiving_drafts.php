@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/lib/Draft_store.php';
+require_once __DIR__ . '/lib/Dr_links.php';
 require_once dirname(__DIR__) . '/chat/lib/Chat_files.php';
 require_once dirname(__DIR__) . '/supplier_papers/Supplier_papers.php';
 require_once dirname(__DIR__) . '/guard/Guard.php';
@@ -29,14 +30,19 @@ use Radiance\Lang;
  *   GET  receiving_drafts/show/<id>          one draft, its lines and checks; Approve / Reject for an approver
  *   POST receiving_drafts/approve/<id>, reject/<id>   receivings_approve, never the uploader or last editor
  *   POST receiving_drafts/reopen/<id>        a submitted draft taken back, a rejected one opened again
+ *   GET  receiving_drafts/attach/<recv>      Attach its DR (#205): the DR of a receiving made by hand, the same steps
+ *                                            (photos, lines if wanted, its number and date) saved by header go=attach
+ *                                            as status 'attached', linked to the receiving; no stock moves
  *
  * Who: the receivings grant (and a branch to receive at) uploads, changes and submits; "Approve receivings"
- * (receivings_approve) approves or rejects; a historical DR is the owner's or an admin's (Settings). Every write is a
- * POST (CSRF checked by modules/guard); none while the shop is linked to Radiance Store (its receivings are there).
+ * (receivings_approve) approves or rejects; a historical DR is the owner's or an admin's (Settings); a DR is attached
+ * to a receiving by whoever may change it (receivings_edit, the owner / admin) or by the person who made it, in its
+ * first 24 hours (Dr_links::may_attach). Every write is a POST (CSRF checked by modules/guard); none while the shop is
+ * linked to Radiance Store (its receivings are there).
  */
 class Receiving_drafts extends Trongate
 {
-    public const TABS = ['submitted', 'draft', 'approved', 'rejected', 'historical'];
+    public const TABS = ['submitted', 'draft', 'approved', 'rejected', 'historical', 'attached'];
     public const STEPS = ['photos', 'lines', 'check', 'submit'];
     /** the photo types a page may be */
     public const PHOTO_TYPES = ['jpg', 'jpeg', 'png', 'webp'];
@@ -45,6 +51,7 @@ class Receiving_drafts extends Trongate
     private ?Db $db = null;
     private int $me = 0;
     private ?Draft_store $store = null;
+    private ?Dr_links $links = null;
 
     // =================================================================================================================
     // Pages
@@ -81,13 +88,38 @@ class Receiving_drafts extends Trongate
         $this->wizard(null, 'photos', ['locations' => $locations]);
     }
 
+    /**
+     * Attach its DR (#205), step 1 for a receiving made by hand: the photos of its DR's pages and its supplier (the
+     * receiving's). A DR already being attached to it is continued instead.
+     */
+    public function attach(): void
+    {
+        $this->open();
+        $receiving = $this->receiving_or_404($this->url_id() ?? 0);
+        $this->attacher_or_refuse($receiving);
+        $going = $this->store->attaching((int) $receiving['receiving_id']);
+        if ($going !== null) {
+            $this->go($this->step_url($going, 'photos'));
+
+            return;
+        }
+        $this->wizard(null, 'photos', ['locations' => [], 'attach' => $receiving]);
+    }
+
     public function create(): void
     {
         $this->open(true);
         $locations = $this->store->locations($this->me);
         $location = (int) ($_POST['location_id'] ?? 0);
         $supplier = (int) ($_POST['supplier_id'] ?? 0);
-        if (!isset($locations[$location])) {
+        $attach = (int) ($_POST['attach_to'] ?? 0) > 0 ? $this->receiving_or_404((int) $_POST['attach_to']) : null;
+        $head = [];
+        if ($attach !== null) {
+            // Attach its DR (#205): the receiving's branch; its reference and day to start from
+            $this->attacher_or_refuse($attach);
+            $location = (int) $attach['location_id'];
+            $head = ['dr_no' => mb_strlen((string) $attach['reference'], 'UTF-8') <= Draft_rules::MAX_DR_NO ? (string) $attach['reference'] : '', 'dr_date' => substr((string) $attach['receiving_time'], 0, 10)];
+        } elseif (!isset($locations[$location])) {
             $this->flash('danger', Lang::line('rpos_drafts_error_location'));
             $this->go(rpos_url('receiving_drafts/upload'));
 
@@ -97,7 +129,7 @@ class Receiving_drafts extends Trongate
             $supplier = 0;
         }
         [$files, $errors] = $this->kept_photos();
-        $id = $this->store->create($location, $supplier, $this->me, $this->now());
+        $id = $this->store->create($location, $supplier, $this->me, $this->now(), (int) ($attach['receiving_id'] ?? 0), $head);
         foreach ($files as $file) {
             $this->store->add_page($id, $file, $this->me, $this->now());
         }
@@ -121,7 +153,8 @@ class Receiving_drafts extends Trongate
 
             return;
         }
-        $this->wizard($draft, $step, ['locations' => $this->store->locations($this->me) + [(int) $draft['location_id'] => (string) $draft['location_name']]]);
+        $this->wizard($draft, $step, ['locations' => $this->store->locations($this->me) + [(int) $draft['location_id'] => (string) $draft['location_name']],
+            'attach' => (int) ($draft['attach_to'] ?? 0) > 0 ? $this->links->receiving((int) $draft['attach_to']) : null]);
     }
 
     public function show(): void
@@ -133,15 +166,21 @@ class Receiving_drafts extends Trongate
         $this->page('show', Lang::line('rpos_drafts_one', Draft_store::label($draft)), [
             'draft' => $draft, 'pages' => $this->store->pages((int) $draft['draft_id']), 'lines' => $w['lines'], 'checks' => $w['checks'],
             'can_approve' => $this->can_approve(), 'refusal' => Draft_rules::approval_refusal($draft, $this->me), 'can_edit' => $this->can_edit($draft), 'me' => $this->me,
+            'receivings' => $this->links->receivings_of((int) $draft['draft_id']),
         ]);
     }
 
-    /** a page's photo (as Supplier_papers::file serves a paper's) */
+    /** a page's photo (as Supplier_papers::file serves a paper's); ?thumb=1 its small copy when it has one (#205) */
     public function page_file(): void
     {
         $this->open();
         $page = $this->store->page($this->url_id() ?? 0);
         $path = $page !== null && (string) $page['file'] !== '' ? $this->files()->absolute((string) $page['file']) : null;
+        if ($path !== null && ($_GET['thumb'] ?? '') === '1') {
+            // Chat_files keeps a picture's THUMB_EDGE px copy beside it ("<name>_t.<ext>")
+            $small = $this->files()->absolute((string) preg_replace('/(\.[A-Za-z0-9]+)$/', '_t$1', (string) $page['file']));
+            $path = $small ?? $path;
+        }
         if ($path === null || $this->store->draft((int) $page['draft_id']) === null) {
             http_response_code(404);
             exit;
@@ -345,7 +384,7 @@ class Receiving_drafts extends Trongate
             return;
         }
         $this->store->save_header((int) $draft['draft_id'], $in, $this->me, $this->now());
-        if ($go === 'submit' || $go === 'historical') {
+        if ($go === 'submit' || $go === 'historical' || $go === 'attach') {
             $this->finish($go);
 
             return;
@@ -471,12 +510,26 @@ class Receiving_drafts extends Trongate
         return $out;
     }
 
-    /** submit or keep as historical; the problems listed on the submit step when there are any */
+    /** submit, keep as historical, or attach to its receiving; the problems listed on the submit step when there are any */
     private function finish(string $how): void
     {
         $draft = $this->draft_or_404();
         if ($how === 'historical' && !Grants::has_module($this->db, $this->me, 'config')) {
             $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('rpos_drafts_historical'), $this->db, $this->me));
+        }
+        if ($how === 'attach') {
+            $problems = $this->store->attach((int) $draft['draft_id'], $this->me, $this->now());
+            if ($problems !== null) {
+                $this->flash('danger', Lang::line('rpos_drafts_not_yet', (string) count($problems)));
+                $this->go($this->step_url((int) $draft['draft_id'], 'submit'));
+
+                return;
+            }
+            // success, and the next step: the receiving itself, its DR on it
+            $_SESSION[Dr_links::FLASH] = ['success', Lang::line('rpos_drafts_attached', Draft_store::label($this->store->draft((int) $draft['draft_id']) ?? $draft), 'RECV ' . (int) $draft['attach_to'])];
+            $this->go(rpos_url('receivings/receipt/' . (int) $draft['attach_to']) . '#rpos-dr-panel');
+
+            return;
         }
         $problems = $how === 'historical' ? $this->store->historical((int) $draft['draft_id'], $this->me, $this->now()) : $this->store->submit((int) $draft['draft_id'], $this->me, $this->now());
         if ($problems !== null) {
@@ -505,7 +558,7 @@ class Receiving_drafts extends Trongate
         $this->page('wizard', Lang::line('rpos_drafts_upload'), $data + [
             'draft' => $draft, 'step' => $step, 'pages' => $id > 0 ? $this->store->pages($id) : [], 'lines' => $w['lines'], 'checks' => $w['checks'],
             'suppliers' => $this->store->suppliers(), 'suggestions' => $suggestions, 'can_historical' => Grants::has_module($this->db, $this->me, 'config'),
-            'demo' => \Radiance\Demo::on(), 'ocr_base' => Supplier_papers::OCR_BASE,
+            'demo' => \Radiance\Demo::on(), 'ocr_base' => Supplier_papers::OCR_BASE, 'attach' => null,
         ]);
     }
 
@@ -593,10 +646,43 @@ class Receiving_drafts extends Trongate
         return $draft;
     }
 
-    /** whoever may receive at the draft's branch, or the owner / admin, changes a draft */
+    /**
+     * Whoever may receive at the draft's branch, or the owner / admin, changes a draft; a DR being attached to a
+     * receiving (#205), whoever may attach one to it (Dr_links::may_attach)
+     */
     private function can_edit(array $draft): bool
     {
-        return Draft_rules::editable($draft) && (isset($this->store->locations($this->me)[(int) $draft['location_id']]) || Grants::has_module($this->db, $this->me, 'config'));
+        if (!Draft_rules::editable($draft)) {
+            return false;
+        }
+        if ((int) ($draft['attach_to'] ?? 0) > 0) {
+            $receiving = $this->links->receiving((int) $draft['attach_to']);
+
+            return $receiving !== null && $this->links->may_attach($this->me, $receiving, new DateTimeImmutable('now'));
+        }
+
+        return isset($this->store->locations($this->me)[(int) $draft['location_id']]) || Grants::has_module($this->db, $this->me, 'config');
+    }
+
+    /** the receiving a DR is attached to (#205), else the not-found page */
+    private function receiving_or_404(int $receiving_id): array
+    {
+        $receiving = $this->links->receiving($receiving_id);
+        if ($receiving === null) {
+            http_response_code(404);
+            $this->page('refused', Lang::line('rpos_drafts_title'), ['message' => Lang::line('rpos_drafts_attach_no_receiving')]);
+            exit;
+        }
+
+        return $receiving;
+    }
+
+    /** only whoever may attach a DR to this receiving (#205): else refused, saying who can */
+    private function attacher_or_refuse(array $receiving): void
+    {
+        if (!$this->links->may_attach($this->me, $receiving, new DateTimeImmutable('now'))) {
+            $this->refuse(403, Lang::line('rpos_drafts_attach_refused', 'RECV ' . (int) $receiving['receiving_id'], (string) Draft_rules::ATTACH_OWN_HOURS));
+        }
     }
 
     private function can_approve(): bool
@@ -642,6 +728,7 @@ class Receiving_drafts extends Trongate
             $this->refuse(403, Lang::line('rpos_radiance_linked_receivings'));
         }
         $this->store = new Draft_store($this->db);
+        $this->links = new Dr_links($this->db);
     }
 
     private function page(string $view, string $title, array $data): void

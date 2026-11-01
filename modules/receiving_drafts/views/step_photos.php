@@ -2,21 +2,29 @@
 /*
  * Step 1, the photos: the branch the goods came to, the supplier (it finds the DR's wording remembered for it), and a
  * photo of every page of the DR (several at once; more can be added). A page with no photo can be added to type its
- * lines (the demo shop keeps no photos). Before the draft exists this is the Upload DR form itself.
+ * lines (the demo shop keeps no photos). Before the draft exists this is the Upload DR form itself. Attaching a DR to
+ * a receiving made by hand (#205, $attach): the branch is the receiving's, the supplier starts as the receiving's.
  */
 $rpos_location = $draft !== null ? (int) $draft['location_id'] : (int) array_key_first($locations);
-$rpos_supplier = $draft !== null ? (int) $draft['supplier_id'] : 0;
+$rpos_supplier = $draft !== null ? (int) $draft['supplier_id'] : (int) ($attach['supplier_id'] ?? 0);
 ?>
 <section class="rpos-drafts-card">
     <h2><?php echo rpos_icon('camera'); ?><?php echo rpos_t('rpos_drafts_step_photos'); ?></h2>
-    <p class="rpos-drafts-help"><?php echo rpos_t('rpos_drafts_photos_help'); ?></p>
-    <?php if ($locations === []) : ?>
+    <p class="rpos-drafts-help"><?php echo rpos_t($attach !== null ? 'rpos_drafts_attach_photos_help' : 'rpos_drafts_photos_help'); ?></p>
+    <?php if ($attach === null && $locations === []) : ?>
         <div class="tw-alert tw-alert-warning" role="alert"><?php echo rpos_t('rpos_drafts_error_location'); ?></div>
     <?php else : ?>
     <form method="post" enctype="multipart/form-data" class="rpos-drafts-form" action="<?php echo rpos_e($draft === null ? rpos_url('receiving_drafts/create') : rpos_url('receiving_drafts/header/' . $rpos_id)); ?>">
         <?php echo rpos_csrf_field(); ?>
         <input type="hidden" name="step" value="photos">
+        <?php if ($attach !== null && $draft === null) : ?><input type="hidden" name="attach_to" value="<?php echo (int) $attach['receiving_id']; ?>"><?php endif; ?>
         <div class="rpos-drafts-fields">
+            <?php if ($attach !== null) : ?>
+            <p class="rpos-drafts-field"><span><?php echo rpos_t('rpos_drafts_attach_to'); ?></span>
+                <strong><a href="<?php echo rpos_e(rpos_url('receivings/receipt/' . (int) $attach['receiving_id'])); ?>">RECV <?php echo (int) $attach['receiving_id']; ?></a></strong>
+                <small><?php echo rpos_e(date('M j, Y g:i A', (int) strtotime((string) $attach['receiving_time']))); ?><?php echo trim((string) $attach['reference']) !== '' ? ' · ' . rpos_e((string) $attach['reference']) : ''; ?></small>
+            </p>
+            <?php else : ?>
             <label class="rpos-drafts-field"><span><?php echo rpos_t('rpos_drafts_branch'); ?></span>
                 <select name="location_id" class="tw-input" required>
                     <?php foreach ($locations as $rpos_lid => $rpos_lname) : ?>
@@ -24,6 +32,7 @@ $rpos_supplier = $draft !== null ? (int) $draft['supplier_id'] : 0;
                     <?php endforeach; ?>
                 </select>
             </label>
+            <?php endif; ?>
             <label class="rpos-drafts-field"><span><?php echo rpos_t('suppliers_supplier'); ?></span>
                 <select name="supplier_id" class="tw-input">
                     <option value="0"><?php echo rpos_t('rpos_drafts_supplier_later'); ?></option>
@@ -41,7 +50,7 @@ $rpos_supplier = $draft !== null ? (int) $draft['supplier_id'] : 0;
             <?php endif; ?>
         </div>
         <div class="rpos-drafts-pager">
-            <a href="<?php echo rpos_e(rpos_url('receiving_drafts')); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_drafts_back'); ?></a>
+            <a href="<?php echo rpos_e($attach !== null ? rpos_url('receivings/receipt/' . (int) $attach['receiving_id']) : rpos_url('receiving_drafts')); ?>" class="tw-btn tw-btn-default"><?php echo rpos_icon('arrow-left'); ?><?php echo rpos_t('rpos_drafts_back'); ?></a>
             <?php if ($draft !== null) : ?>
             <button type="submit" name="go" value="" class="tw-btn tw-btn-default"><?php echo rpos_icon('save'); ?><?php echo rpos_t('rpos_drafts_save'); ?></button>
             <?php endif; ?>

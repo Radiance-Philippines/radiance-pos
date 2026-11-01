@@ -472,6 +472,30 @@ final class Report_page
             $edit = static fn (array $row): string => Table_list::dialog_link(rpos_url('receivings/edit/' . (int) $row['id']), Lang::line('receivings_update'), '<span class="glyphicon glyphicon-edit"></span>',
                 ['submit' => Lang::line('common_submit'), 'delete' => Lang::line('common_delete')], 'a', 'modal-dlg print_hide');
         }
+        $links = null;
+        if ($this->report === 'detailed_receivings') {
+            // each receiving's DR (#205): its number after the reference, opening its draft
+            require_once dirname(__DIR__) . '/receiving_drafts/lib/Dr_links.php';
+            Lang::load('rpos_drafts');
+            $dr = new Dr_links($this->db);
+            $title = Lang::line('rpos_drafts_panel_open');
+            $links = ['reference', static function (array $rows) use ($dr, $title): array {
+                $out = [];
+                try {
+                    $numbers = $dr->numbers(array_map(static fn (array $r): int => (int) ($r['id'] ?? 0), $rows));
+                } catch (\Throwable $e) {
+                    // the report never fails for its DR links: the rows show without them
+                    error_log('radiance-pos reports detailed_receivings: the DR links were not read: ' . $e->getMessage());
+                    $numbers = [];
+                }
+                foreach ($numbers as $id => $drs) {
+                    $out[(string) $id] = implode('', array_map(static fn (array $d): string => ' <a href="' . rpos_e(rpos_url('receiving_drafts/show/' . $d['draft_id'])) . '" class="rpos-report-dr" title="' . rpos_e($title) . '">'
+                        . rpos_e('DR ' . (trim($d['dr_no']) !== '' ? $d['dr_no'] : '#' . $d['draft_id'])) . '</a>', $drs));
+                }
+
+                return $out;
+            }];
+        }
 
         return new Report_table([
             'id' => 'report_' . $this->report,
@@ -486,7 +510,7 @@ final class Report_page
             'rewards' => AppConfig::enabled('customer_reward_enable'),
             'any_rewards' => !empty($snapshot['_meta']['any_rewards']),
             'uniqueid' => isset($this->def['details']) || $this->report === 'specific_supplier' ? 'id' : '',
-        ], $this->format);
+        ] + ($links !== null ? ['links' => $links] : []), $this->format);
     }
 
     /** Attribute::get_definitions_by_flags(): the attributes a detailed report shows after its lines' columns */
