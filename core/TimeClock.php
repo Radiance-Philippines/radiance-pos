@@ -10,8 +10,11 @@ namespace Radiance;
  *      one, so its own clock doesn't matter, and a photo of it is good for at most two windows;
  *   2. the phone linked to that person, whose key proved it lives in the phone's hardware (core/Phones "attested"),
  *      signing the request (modules/api);
- *   3. the phone at the branch's spot: within its radius, plus the fix's accuracy (at most MAX_ACCURACY), the fix
- *      fresh (MAX_FIX_AGE) and not a mock location;
+ *   3. the phone at the branch: its GPS at the branch's spot (within its radius, plus the fix's accuracy, at most
+ *      MAX_ACCURACY; the fix fresh, MAX_FIX_AGE; never a mock location), or, when the phone has no usable location
+ *      (off, refused, old or too rough), the phone on the same network as the branch's time-clock PC: the same public
+ *      address the PC asked for its QR from within SEEN seconds (#203; owner, 2026-11-01: "Location O shop Wi-Fi").
+ *      A location that says far still refuses, whatever the network. Each punch keeps which proof it was;
  *   4. the time is the server's.
  * The PC is the one the owner set (a signed cookie, its token kept hashed), so the QR can't be opened at home. Punches
  * and fixes are chained (each holds the previous one's hash) and never changed or deleted (triggers); a refusal is
@@ -23,6 +26,8 @@ final class TimeClock
     public const RADIUS = 100;
     public const MAX_ACCURACY = 100;
     public const MAX_FIX_AGE = 60;
+    /** How long a branch PC's address counts for the Wi-Fi proof after its last QR (#203) */
+    public const SEEN = 300;
     private const LABEL = 'radiance-pos time clock';
     private const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
 
@@ -193,6 +198,33 @@ final class TimeClock
         return $branch === null ? null : $device + ['branch' => (string) $branch];
     }
 
+    // ---- the branch PC's network (#203) ----
+
+    /** The branch's time-clock PC asked for a QR from this public address: kept, at most once a minute */
+    public static function seen(object $db, int $location_id, string $address, int $now): void
+    {
+        if ($location_id <= 0 || $address === '') {
+            return;
+        }
+        $db->exec('INSERT INTO {rpos_clock_seen} (location_id, address, seen_at) VALUES (:l, :a, :t)'
+            . ' ON CONFLICT (location_id, address) DO UPDATE SET seen_at = excluded.seen_at WHERE excluded.seen_at - seen_at >= 60',
+            ['l' => $location_id, 'a' => mb_substr($address, 0, 64), 't' => $now]);
+    }
+
+    /** Whether the branch's time-clock PC asked for a QR from this address within SEEN seconds */
+    public static function on_pc_network(object $db, int $location_id, string $address, int $now): bool
+    {
+        return $address !== '' && (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND address = :a AND seen_at >= :since',
+            ['l' => $location_id, 'a' => mb_substr($address, 0, 64), 'since' => $now - self::SEEN]) > 0;
+    }
+
+    /** Whether a PC shows the branch's QR: one the owner set, or one that asked for it within SEEN seconds (#202) */
+    public static function has_pc(object $db, int $location_id, int $now): bool
+    {
+        return (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) > 0
+            || (int) $db->value('SELECT COUNT(*) FROM {rpos_clock_seen} WHERE location_id = :l AND seen_at >= :since', ['l' => $location_id, 'since' => $now - self::SEEN]) > 0;
+    }
+
     // ---- the branch's spot ----
 
     /** @return array{lat: float, lng: float, radius: int}|null */
@@ -233,9 +265,10 @@ final class TimeClock
      * A time in or out from a person's phone (modules/api punch). Refusals are kept (rpos_punch_refusals) with the reason.
      * @param array<string, mixed> $phone the phone's row (core/Phones::verify)
      * @param array<string, mixed> $body qr, kind (in|out), lat, lng, accuracy (m), age (s since the fix), mock
-     * @return array{ok: bool, error?: string, punch_id?: int, kind?: string, at?: string, location_id?: int, distance?: int}
+     * @param string $address the phone's public address (the request's), for the Wi-Fi proof (#203)
+     * @return array{ok: bool, error?: string, punch_id?: int, kind?: string, at?: string, location_id?: int, distance?: int, proof?: string}
      */
-    public static function punch(object $db, string $slug, array $phone, array $body, int $now, string $key): array
+    public static function punch(object $db, string $slug, array $phone, array $body, int $now, string $key, string $address = ''): array
     {
         $person_id = (int) $phone['person_id'];
         $refuse = static function (string $error, int $location_id = 0, ?int $distance = null, ?float $accuracy = null) use ($db, $person_id, $phone, $now): array {
@@ -252,7 +285,8 @@ final class TimeClock
             return $refuse($qr['error']);
         }
         $location_id = $qr['location_id'];
-        if ((int) $db->value('SELECT COUNT(*) FROM {rpos_clock_devices} WHERE location_id = :l AND revoked_at IS NULL', ['l' => $location_id]) === 0) {
+        // a PC shows this branch's QR: one the owner set, or a branch PC that asked for it lately (#202)
+        if (!self::has_pc($db, $location_id, $now)) {
             return $refuse('qr', $location_id);
         }
         if (!empty($body['mock'])) {
@@ -262,38 +296,63 @@ final class TimeClock
         $lng = is_numeric($body['lng'] ?? null) ? (float) $body['lng'] : null;
         $accuracy = is_numeric($body['accuracy'] ?? null) ? (float) $body['accuracy'] : null;
         $age = is_numeric($body['age'] ?? null) ? (float) $body['age'] : null;
+        // the phone's location, when it has a usable one; else why not (the Wi-Fi proof may still prove it, #203)
+        $unusable = null;
         if ($lat === null || $lng === null || $accuracy === null || $age === null || abs($lat) > 90 || abs($lng) > 180) {
-            return $refuse('no_location', $location_id);
-        }
-        if ($age > self::MAX_FIX_AGE || $age < -5) {
-            return $refuse('stale_location', $location_id, null, $accuracy);
-        }
-        if ($accuracy > self::MAX_ACCURACY) {
-            return $refuse('weak_location', $location_id, null, $accuracy);
+            $unusable = 'no_location';
+        } elseif ($age > self::MAX_FIX_AGE || $age < -5) {
+            $unusable = 'stale_location';
+        } elseif ($accuracy > self::MAX_ACCURACY) {
+            $unusable = 'weak_location';
         }
         $spot = self::spot($db, $location_id);
-        if ($spot === null) {
-            return $refuse('no_spot', $location_id);
+        $proof = 'location';
+        $distance = -1;
+        if ($unusable === null && $spot !== null) {
+            // a usable location decides, whatever the network: far is refused
+            $distance = (int) round(self::distance($lat, $lng, $spot['lat'], $spot['lng']));
+            if ($distance > $spot['radius'] + $accuracy) {
+                return $refuse('far', $location_id, $distance, $accuracy);
+            }
+        } elseif (self::on_pc_network($db, $location_id, $address, $now)) {
+            // no usable location (or no spot set yet), but the phone is on the branch PC's network
+            $proof = 'wifi';
+        } else {
+            return $refuse($unusable ?? 'no_spot', $location_id, null, $accuracy);
         }
-        $distance = (int) round(self::distance($lat, $lng, $spot['lat'], $spot['lng']));
-        if ($distance > $spot['radius'] + $accuracy) {
-            return $refuse('far', $location_id, $distance, $accuracy);
+        if ($proof === 'wifi') {
+            [$lat, $lng, $accuracy] = [0.0, 0.0, 0.0];
         }
         $kind = in_array($body['kind'] ?? null, ['in', 'out'], true) ? (string) $body['kind'] : self::next_kind($db, $person_id, $now);
         $at = date('Y-m-d H:i:s', $now);
         $punch_id = 0;
-        $db->transaction(static function (object $db) use ($person_id, $location_id, $kind, $at, $phone, $lat, $lng, $accuracy, $distance, $qr, &$punch_id): void {
+        $db->transaction(static function (object $db) use ($person_id, $location_id, $kind, $at, $phone, $lat, $lng, $accuracy, $distance, $qr, $proof, &$punch_id): void {
             $prev = (string) ($db->value('SELECT hash FROM {rpos_punches} ORDER BY punch_id DESC LIMIT 1') ?? self::GENESIS);
-            $fields = [$person_id, $location_id, $kind, $at, (int) $phone['phone_id'], self::coord($lat), self::coord($lng), (string) round($accuracy, 1), $distance, $qr['window']];
-            $db->exec('INSERT INTO {rpos_punches} (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, "window", prev_hash, hash)'
-                . ' VALUES (:p, :l, :k, :at, :ph, :lat, :lng, :acc, :d, :w, :prev, :hash)', [
+            $fields = self::punch_fields($person_id, $location_id, $kind, $at, (int) $phone['phone_id'], $lat, $lng, $accuracy, $distance, $qr['window'], $proof);
+            $db->exec('INSERT INTO {rpos_punches} (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, "window", prev_hash, hash, proof)'
+                . ' VALUES (:p, :l, :k, :at, :ph, :lat, :lng, :acc, :d, :w, :prev, :hash, :proof)', [
                     'p' => $person_id, 'l' => $location_id, 'k' => $kind, 'at' => $at, 'ph' => (int) $phone['phone_id'], 'lat' => (float) self::coord($lat), 'lng' => (float) self::coord($lng),
-                    'acc' => round($accuracy, 1), 'd' => $distance, 'w' => $qr['window'], 'prev' => $prev, 'hash' => self::hash($prev, $fields),
+                    'acc' => round($accuracy, 1), 'd' => $distance, 'w' => $qr['window'], 'prev' => $prev, 'hash' => self::hash($prev, $fields), 'proof' => $proof,
                 ]);
             $punch_id = (int) $db->value('SELECT MAX(punch_id) FROM {rpos_punches}');
         });
 
-        return ['ok' => true, 'punch_id' => $punch_id, 'kind' => $kind, 'at' => $at, 'location_id' => $location_id, 'distance' => $distance];
+        return ['ok' => true, 'punch_id' => $punch_id, 'kind' => $kind, 'at' => $at, 'location_id' => $location_id, 'distance' => $distance, 'proof' => $proof];
+    }
+
+    /**
+     * What a punch's hash covers: its fields as before #203, and its proof only when it isn't the location (so every
+     * punch made before stays as it was, and a proof changed afterwards shows)
+     * @return list<int|string>
+     */
+    private static function punch_fields(int $person_id, int $location_id, string $kind, string $at, int $phone_id, float $lat, float $lng, float $accuracy, int $distance, int $window, string $proof): array
+    {
+        $fields = [$person_id, $location_id, $kind, $at, $phone_id, self::coord($lat), self::coord($lng), (string) round($accuracy, 1), $distance, $window];
+        if ($proof !== 'location') {
+            $fields[] = $proof;
+        }
+
+        return $fields;
     }
 
     /** The punch the person makes next: out after an in today, else in */
@@ -332,7 +391,7 @@ final class TimeClock
     {
         $prev = self::GENESIS;
         foreach ($db->select('SELECT * FROM {rpos_punches} ORDER BY punch_id') as $r) {
-            $fields = [(int) $r['person_id'], (int) $r['location_id'], (string) $r['kind'], (string) $r['at'], (int) $r['phone_id'], self::coord((float) $r['lat']), self::coord((float) $r['lng']), (string) round((float) $r['accuracy'], 1), (int) $r['distance'], (int) $r['window']];
+            $fields = self::punch_fields((int) $r['person_id'], (int) $r['location_id'], (string) $r['kind'], (string) $r['at'], (int) $r['phone_id'], (float) $r['lat'], (float) $r['lng'], (float) $r['accuracy'], (int) $r['distance'], (int) $r['window'], (string) ($r['proof'] ?? 'location'));
             if ($r['prev_hash'] !== $prev || $r['hash'] !== self::hash($prev, $fields)) {
                 return ['table' => 'punches', 'id' => (int) $r['punch_id']];
             }
@@ -368,9 +427,9 @@ final class TimeClock
         foreach ($db->select("SELECT fix_id, person_id, kind, at, reason FROM {rpos_punch_fixes}" . $where . " AND kind <> 'void'", $args) as $f) {
             $rows[] = ['person_id' => (int) $f['person_id'], 'kind' => (string) $f['kind'], 'at' => (string) $f['at'], 'fix' => (string) $f['reason'], 'fix_id' => (int) $f['fix_id']];
         }
-        foreach ($db->select('SELECT punch_id, person_id, location_id, kind, at, distance FROM {rpos_punches}' . $where, $args) as $p) {
+        foreach ($db->select('SELECT punch_id, person_id, location_id, kind, at, distance, proof FROM {rpos_punches}' . $where, $args) as $p) {
             $rows[] = ['person_id' => (int) $p['person_id'], 'kind' => (string) $p['kind'], 'at' => (string) $p['at'], 'punch_id' => (int) $p['punch_id'], 'distance' => (int) $p['distance'],
-                'void' => $voided[(int) $p['punch_id']] ?? null];
+                'proof' => (string) $p['proof'], 'void' => $voided[(int) $p['punch_id']] ?? null];
         }
         usort($rows, static fn (array $a, array $b): int => [$a['person_id'], $a['at']] <=> [$b['person_id'], $b['at']]);
         $out = [];
