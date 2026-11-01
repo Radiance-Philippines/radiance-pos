@@ -163,7 +163,8 @@
 #rpos .rpos-drpanel { --rpos-drpanel-thumb: 150px; margin: 18px 0 32px; padding: 0 18px; }
 #rpos .rpos-drpanel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0 0 8px; }
 #rpos .rpos-drpanel-head h2 { margin: 0; }
-#rpos .rpos-drpanel-dr { display: grid; gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--r-line); }
+#rpos .rpos-drpanel-dr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 0 0; border-top: 1px solid var(--r-line); }
+#rpos .rpos-drpanel-dr > * { min-width: 0; }
 #rpos .rpos-drpanel-dr + .rpos-drpanel-dr { margin-top: 12px; }
 #rpos .rpos-drpanel-pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--rpos-drpanel-thumb), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
 #rpos .rpos-drpanel-pages li { display: grid; gap: 4px; font-size: 12px; color: var(--r-soft); }
