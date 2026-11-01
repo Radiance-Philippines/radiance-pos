@@ -153,7 +153,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                 <div class="collapse radiance-nav-collapse" id="navbar-collapse">
                     <ul class="radiance-modules">
                         <?php foreach ($rpos_menu as $module) : ?>
-                            <?php $rpos_is_current = $module['module_id'] === $rpos_current; ?>
+                            <?php $rpos_is_current = $module['module_id'] === ($rpos_menu_current ?? $rpos_current); ?>
                             <li>
                                 <a href="<?php echo rpos_url($module['module_id']); ?>" title="<?php echo rpos_t('module_' . $module['module_id']); ?>"<?php echo $rpos_is_current ? ' aria-current="page"' : ''; ?> class="tw-nav-link<?php echo $rpos_is_current ? ' tw-nav-link-active' : ''; ?> radiance-module">
                                     <?php echo rpos_module_icon($module['module_id'], '', 'radiance-module-icon'); /* the module's squircle tile (#115) */ ?><br/>

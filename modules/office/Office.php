@@ -24,7 +24,6 @@ class Office extends Trongate
 
             return;
         }
-        $_SESSION['rpos_menu_group'] = 'office';
         \Radiance\Lang::load('rpos_activity');
         \Radiance\Lang::load('rpos_training');
         \Radiance\Lang::load('rpos_phones');
