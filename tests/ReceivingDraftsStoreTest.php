@@ -10,7 +10,8 @@ use Radiance\Lang;
  * refused (the uploader, the last editor, the submitter); a rejected draft moves nothing; the activity rows; the
  * supplier's wording learned and used on the next DR; a historical DR; the owner told of a draft waiting too long.
  * #205 (migrations/0035): the receiving an approval made is linked to its DR; a DR attached to a receiving made by hand
- * is linked and moves no stock, never goes for approval, and who may attach one.
+ * is linked and moves no stock, never goes for approval, and who may attach one; tools/attach-historical-drs.php
+ * (a dry run, a run, the same run again).
  * A made-up supplier, made-up items, made-up figures.
  */
 require_once __DIR__ . '/../modules/receiving_drafts/lib/Draft_store.php';
@@ -425,5 +426,98 @@ final class ReceivingDraftsStoreTest extends TestCase
         $this->db->insert('grants', ['permission_id' => 'receivings_edit', 'person_id' => self::ADMIN, 'menu_group' => '--']);
         $this->assertTrue($links->may_attach(self::ADMIN, $r, $at('2026-06-01 10:00:00')), 'Change or delete receivings, any time');
         $this->assertFalse($links->may_attach(0, $r, $at('2026-03-18 10:00:00')));
+    }
+
+    public function test_the_historical_drs_tool_dry_run_then_run_then_the_same_run_again(): void
+    {
+        require_once __DIR__ . '/../tools/attach-historical-drs.php';
+        $base = sys_get_temp_dir() . '/rpos-hist-' . bin2hex(random_bytes(4));
+        mkdir($base . '/photos', 0700, true);
+        mkdir($base . '/tenant', 0700, true);
+        foreach (['p1.png', 'p2.png', 'p3.png'] as $n => $name) {
+            $img = imagecreatetruecolor(60, 40);
+            imagefill($img, 0, 0, (int) imagecolorallocate($img, 200 + $n * 10, 220, 210));
+            imagepng($img, $base . '/photos/' . $name);
+        }
+        $this->hand_receiving(11, self::CLERK, '2026-03-02 10:00:00', '');
+        $this->hand_receiving(12, self::CLERK, '2026-03-02 10:05:00', '');
+        $this->hand_receiving(13, self::CLERK, '2026-03-09 11:00:00', '');
+        $line = static fn (int $line, string $text, int $item, int $qty, int $price): array => ['page' => 1, 'line' => $line, 'dr_text' => $text, 'dr_qty_text' => ($qty / 1000) . ' PC',
+            'dr_qty' => $qty, 'dr_unit' => 'PC', 'price' => $price, 'amount' => intdiv($qty * $price, 1000), 'lot' => 'L' . $line, 'expiry' => '2027-11-30', 'item_id' => $item,
+            'pack_factor' => 1000, 'qty_here' => $qty, 'qty_other' => 0, 'cost' => $price];
+        file_put_contents($base . '/drs.json', json_encode(['supplier_name' => 'sample distribution inc', 'drs' => [
+            ['dr_no' => '3001', 'dr_date' => '2026-03-01', 'instruction' => 'PO 7', 'total' => 9000, 'pages' => [['page' => 1, 'photo' => 'p1.png'], ['page' => 2, 'photo' => 'p2.png']],
+                'lines' => [$line(1, 'SAMPLEGESIC 500MG TAB', 1, 10000, 450), $line(2, 'SAMPLE THING', 99, 1000, 4500)]],
+            ['dr_no' => '3002', 'dr_date' => '2026-03-08', 'instruction' => '', 'total' => 4500, 'pages' => [['page' => 1, 'photo' => 'p3.png']], 'lines' => [$line(1, 'SAMPLEGESIC 500MG TAB', 1, 10000, 450)]],
+        ]]));
+        // one DR behind two receivings (one item each); a receiving the shop does not have; a DR the JSON does not have; a row that does not read
+        file_put_contents($base . '/links.csv', "receiving_id,dr_no\n11,3001\n12,3001\n13,3002\n77,3002\n13,9999\nabc,3001\n");
+        $said = [];
+        $say = static function (string $l) use (&$said): void {
+            $said[] = $l;
+        };
+        try {
+            $json = rpos_historical_read_json($base . '/drs.json', $base . '/photos');
+            $csv = rpos_historical_read_links($base . '/links.csv');
+            $this->assertSame([5, 1], [count($csv['rows']), $csv['bad']], 'the rows that read');
+            // the dry run: what it would do, nothing written
+            $dry = rpos_attach_historical($this->db, $json, $base . '/photos', $csv, self::OWNER, $base . '/tenant', true, $say);
+            $this->assertSame(['loaded' => 2, 'skipped' => 0, 'lines' => 3, 'pages' => 3, 'linked' => 3, 'link_kept' => 0, 'no_receiving' => 1, 'no_dr' => 1, 'bad_links' => 1, 'supplier_id' => self::SUPPLIER, 'items_unknown' => 1], $dry);
+            $this->assertContains('would load DR 3001 (2026-03-01): 2 lines, 2 pages, branch 1, 1 items not in the shop (kept unmatched)', $said);
+            $this->assertContains('would link RECV 12 · DR 3001 (2026-03-01)', $said);
+            $this->assertContains('skip link RECV 77 · DR 3002: no such receiving', $said);
+            $this->assertSame([0, 0], [(int) $this->db->value('SELECT COUNT(*) FROM {rpos_receiving_drafts}'), (int) $this->db->value('SELECT COUNT(*) FROM {rpos_receiving_dr_links}')]);
+            $this->assertFalse(is_dir($base . '/tenant/supplier_papers'), 'no photo kept');
+
+            // the run
+            $stock = $this->stock(1);
+            $done = rpos_attach_historical($this->db, $json, $base . '/photos', $csv, self::OWNER, $base . '/tenant', false, $say);
+            $this->assertSame($dry, $done);
+            $drafts = $this->db->select('SELECT * FROM {rpos_receiving_drafts} ORDER BY draft_id');
+            $this->assertSame([['historical', '3001', '2026-03-01', self::SUPPLIER, 1, 9000, self::OWNER], ['historical', '3002', '2026-03-08', self::SUPPLIER, 1, 4500, self::OWNER]],
+                array_map(static fn (array $d): array => [$d['status'], $d['dr_no'], $d['dr_date'], (int) $d['supplier_id'], (int) $d['location_id'], (int) $d['total'], (int) $d['submitted_by']], $drafts));
+            [$a, $b] = [(int) $drafts[0]['draft_id'], (int) $drafts[1]['draft_id']];
+            $this->assertSame([[11, $a, 'historical', self::OWNER], [12, $a, 'historical', self::OWNER], [13, $b, 'historical', self::OWNER]], $this->links());
+            $lines = $this->db->select('SELECT * FROM {rpos_receiving_draft_lines} WHERE draft_id = :d ORDER BY line', ['d' => $a]);
+            $this->assertSame([[1, 10000, 450, 4500, '2027-11-30', 'picked'], [0, 1000, 4500, 4500, '2027-11-30', '']],
+                array_map(static fn (array $l): array => [(int) $l['item_id'], (int) $l['qty_here'], (int) $l['price'], (int) $l['amount'], $l['expiry'], $l['matched']], $lines), 'an item the shop does not have: unmatched');
+            // the photos kept as the wizard keeps a page's: under the tenant's supplier_papers folder, with their small copy
+            $pages = $this->store->pages($a);
+            $this->assertSame([1, 2], array_map('intval', array_column($pages, 'page')));
+            $files = new Chat_files($base . '/tenant/supplier_papers');
+            $this->assertNotNull($files->absolute((string) $pages[0]['file']));
+            $this->assertNotNull($files->absolute((string) preg_replace('/(\.[a-z]+)$/', '_t$1', (string) $pages[0]['file'])));
+            $this->assertSame(['image/png', 'p1.png'], [$pages[0]['file_type'], $pages[0]['file_name']]);
+            $this->assertSame($stock, $this->stock(1), 'historical: no stock moves');
+            $this->assertSame(2, (int) $this->db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action = 'receiving.draft.historical' AND person_id = :p", ['p' => self::OWNER]));
+            $this->assertSame(1, (int) $this->db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action = 'receiving.dr.linked' AND person_id = :p", ['p' => self::OWNER]));
+            // the receiving shows its DR, and the other receiving that DR stands behind
+            $panel = (new Dr_links($this->db))->for_receiving(11);
+            $this->assertSame(['3001', 'historical', [12], 2, 2], [$panel[0]['dr_no'], $panel[0]['how'], $panel[0]['others'], count($panel[0]['pages']), count($panel[0]['lines'])]);
+
+            // the same run again: nothing new
+            $said = [];
+            $again = rpos_attach_historical($this->db, $json, $base . '/photos', $csv, self::OWNER, $base . '/tenant', false, $say);
+            $this->assertSame(['loaded' => 0, 'skipped' => 2, 'lines' => 0, 'pages' => 0, 'linked' => 0, 'link_kept' => 3], array_intersect_key($again, array_flip(['loaded', 'skipped', 'lines', 'pages', 'linked', 'link_kept'])));
+            $this->assertContains('skip DR 3001 (2026-03-01): already in the shop as historical draft ' . $a, $said);
+            $this->assertSame([2, 3], [(int) $this->db->value('SELECT COUNT(*) FROM {rpos_receiving_drafts}'), (int) $this->db->value('SELECT COUNT(*) FROM {rpos_receiving_dr_links}')]);
+            // a JSON that does not read: nothing written
+            file_put_contents($base . '/bad.json', json_encode(['drs' => [['dr_no' => '3003', 'dr_date' => '03/09/2026']]]));
+            try {
+                rpos_historical_read_json($base . '/bad.json', $base . '/photos');
+                $this->fail('a date that is not Y-m-d is refused');
+            } catch (RuntimeException $e) {
+                $this->assertSame('DR 3003: dr_date is not Y-m-d', $e->getMessage());
+            }
+            file_put_contents($base . '/bad.json', json_encode(['drs' => [['dr_no' => '3003', 'dr_date' => '2026-03-09', 'pages' => [['page' => 1, 'photo' => '../p1.png']]]]]));
+            $this->expectException(RuntimeException::class);
+            rpos_historical_read_json($base . '/bad.json', $base . '/photos');
+        } finally {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+            }
+            rmdir($base);
+        }
     }
 }
