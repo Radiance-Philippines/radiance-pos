@@ -784,6 +784,8 @@ final class Bir_sales
                 'cash_expenses' => $expected['cash_expenses'] ?? 0,
                 'card_payments' => $expected['closed_amount_card'] ?? 0,
                 'check_payments' => $expected['closed_amount_check'] ?? 0,
+                // #212: the shift's cash-in and cash-out money, in the drawer but "not declared" on the readings
+                'wallet_cash' => $expected['wallet_cash'] ?? 0,
             ];
         }
 
@@ -791,7 +793,8 @@ final class Bir_sales
     }
 
     /**
-     * The TRANSACTION SUMMARY of the readings from cash-ups (cashups()): Cash In Drawer, CHEQUE, CREDIT CARD as saved,
+     * The TRANSACTION SUMMARY of the readings from cash-ups (cashups()): Cash In Drawer (as counted, less the shift's
+     * cash-in and cash-out money, #212: never declared on a reading), CHEQUE, CREDIT CARD as saved,
      * Opening Fund, Less Withdrawal (the cash expenses less any cash put in: In/Out Cash), Payments Received (cash,
      * card and check payments over each cash-up's days) and SHORT/OVER = drawer - (opening - withdrawal + payments)
      * (Annex D-1's arithmetic, spec 1.2); null when no cash-up of the day was closed
@@ -804,7 +807,9 @@ final class Bir_sales
         }
         $d = ['cash' => 0, 'check' => 0, 'card' => 0, 'opening' => 0, 'withdrawal' => 0, 'payments' => 0];
         foreach ($closed as $c) {
-            $d['cash'] += $c['cash'];
+            // #212 (owner's dialog 2026-11-02, "not declared"): the cash-in / cash-out money in the drawer is not the
+            // shop's, so Cash In Drawer leaves it out and SHORT/OVER stays the count's; a count without any: as before
+            $d['cash'] += $c['cash'] - (int) ($c['wallet_cash'] ?? 0);
             $d['check'] += $c['check'];
             $d['card'] += $c['card'];
             $d['opening'] += $c['opening'];

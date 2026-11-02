@@ -16,7 +16,8 @@
  *   carries ?rpos_open=<its address> while it is open, so a refresh opens it again; a page opened with ?rpos_open
  *   (public/boot.php sends a dialog's address opened as a page there) opens that dialog over itself (owner,
  *   2026-10-24: "when a url for example notice i refresh it the modal doesn't open", "modal doesn't feel modal");
- * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity.
+ * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity;
+ * - a form in steps sets the footer's buttons of the step it is on ([data-rpos-dialog-buttons], footer()).
  * The dialog is moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the page's .wrapper,
  * so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the form inside (the
  * toasts move themselves, rpos-toast.js).
@@ -363,6 +364,29 @@
         if (!root || !root.querySelectorAll) { return; }
         Array.prototype.forEach.call(root.querySelectorAll('[data-provides="fileinput"]'), function (box) {
             box.setAttribute('data-had-picture', box.classList.contains('fileinput-exists') ? '1' : '0');
+        });
+        footer();
+    };
+
+    // a form in steps (#212: Cash-in / Cash-out, the closing in steps, a wallet's form) names its own footer buttons for
+    // the step it is on: [data-rpos-dialog-buttons] holds [{id, label, icon, css}] (Back, Next, Save...); each presses
+    // submit(id) as the link's own buttons do (the form posts rpos_action = id), "close" closes the dialog
+    var footer = function () {
+        var spec = document.querySelector('#rpos-dialog-message [data-rpos-dialog-buttons]');
+        var bar = document.getElementById('rpos-dialog-buttons');
+        if (!spec || !bar) { return; }
+        var list = [];
+        try { list = JSON.parse(spec.getAttribute('data-rpos-dialog-buttons') || '[]'); } catch (e) { list = []; }
+        if (!list.length) { list = [{ id: 'close', label: (dialog() && dialog().getAttribute('data-close-label')) || 'Close', icon: 'remove', css: 'btn btn-default' }]; }
+        bar.innerHTML = '';
+        list.forEach(function (one) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = one.css || 'btn btn-default';
+            b.id = 'rpos-dialog-' + one.id;
+            b.setAttribute('data-rpos-dialog-action', one.id);
+            labelled(b, one.icon || 'ok', one.label || '');
+            bar.appendChild(b);
         });
     };
 

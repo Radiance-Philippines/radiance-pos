@@ -1,4 +1,6 @@
 <?php
+require_once dirname(__DIR__) . '/cashups/lib/Wallet_store.php';
+
 /**
  * The Sales register's tiles (#188, core/RegisterView "tiles"): which items show, a page at a time, at the register's
  * branch. Plain PHP on the shop's Db, unit-tested (tests/RegisterTilesTest.php); Sales::tiles() draws them
@@ -9,6 +11,7 @@
  *   all    every item to sell, by name
  *   cat    the items of one category (items.category), by name
  *   kits   the item kits, by name (shown only in a shop that has some)
+ * The e-wallet fee items (#212, Wallet_store::item_ids) are never tiles: their sale is rung by Cash-in / Cash-out.
  *   q      typed or scanned text: every item whose name or item number holds it (the search's own rule,
  *          Sales::item_suggestions), then the kits whose name or kit number holds it; whatever tab is open
  *
@@ -30,14 +33,19 @@ final class Sales_tiles
     /** a tile's picture: at most this many pixels each way (tile_file()) */
     public const TILE = 240;
 
+    /** SQL: the e-wallet fee items (#212) left out of the tiles ('' when the shop has none) */
+    private string $not = '';
+
     public function __construct(private Db $db, private int $location)
     {
+        $ids = Wallet_store::item_ids($db);
+        $this->not = $ids === [] ? '' : ' AND i.item_id NOT IN (' . implode(', ', array_map('intval', $ids)) . ')';
     }
 
     /** Whether the shop has any item to sell (none: the register says how to add one) */
     public function has_items(): bool
     {
-        return $this->db->value('SELECT 1 FROM {items} WHERE deleted = 0 AND item_type IN (0, 2) LIMIT 1') !== null
+        return $this->db->value('SELECT 1 FROM {items} i WHERE deleted = 0 AND item_type IN (0, 2)' . $this->not . ' LIMIT 1') !== null
             || $this->has_kits();
     }
 
@@ -53,7 +61,7 @@ final class Sales_tiles
     public function categories(): array
     {
         $out = [];
-        foreach ($this->db->select("SELECT DISTINCT category FROM {items} WHERE deleted = 0 AND item_type IN (0, 2) AND TRIM(category) != '' ORDER BY category") as $row) {
+        foreach ($this->db->select("SELECT DISTINCT category FROM {items} i WHERE deleted = 0 AND item_type IN (0, 2) AND TRIM(category) != ''" . $this->not . ' ORDER BY category') as $row) {
             $out[] = (string) $row['category'];
         }
 
@@ -77,7 +85,7 @@ final class Sales_tiles
                  JOIN {sales_items} si ON si.sale_id = s.sale_id
                  JOIN {items} i ON i.item_id = si.item_id
                  WHERE s.sale_time >= :since AND s.sale_status = 0 AND si.item_location = :location
-                   AND +i.deleted = 0 AND +i.item_type IN (0, 2)
+                   AND +i.deleted = 0 AND +i.item_type IN (0, 2)' . $this->not . '
                  GROUP BY si.item_id HAVING SUM(si.quantity_purchased) > 0
                  ORDER BY sold DESC, i.name, si.item_id LIMIT ' . self::BEST_MAX,
                 ['since' => $since, 'location' => $this->location]
@@ -129,7 +137,7 @@ final class Sales_tiles
             $where = '1 = 1';
             $params = [];
         }
-        $total = (int) $this->db->value('SELECT COUNT(*) FROM {items} i WHERE i.deleted = 0 AND i.item_type IN (0, 2) AND ' . $where, $params);
+        $total = (int) $this->db->value('SELECT COUNT(*) FROM {items} i WHERE i.deleted = 0 AND i.item_type IN (0, 2)' . $this->not . ' AND ' . $where, $params);
 
         return $this->result($this->items($where, $params, '', $offset, self::PAGE), $total, $offset);
     }
@@ -140,7 +148,7 @@ final class Sales_tiles
         $like = '%' . self::escape($q) . '%';
         $where = "(i.name LIKE :like ESCAPE '!' OR i.item_number LIKE :like ESCAPE '!')";
         $params = ['like' => $like];
-        $items = (int) $this->db->value('SELECT COUNT(*) FROM {items} i WHERE i.deleted = 0 AND i.item_type IN (0, 2) AND ' . $where, $params);
+        $items = (int) $this->db->value('SELECT COUNT(*) FROM {items} i WHERE i.deleted = 0 AND i.item_type IN (0, 2)' . $this->not . ' AND ' . $where, $params);
         $kits = (int) $this->db->value("SELECT COUNT(*) FROM {item_kits} WHERE name LIKE :like ESCAPE '!' OR item_kit_number LIKE :like ESCAPE '!'", $params);
         $tiles = [];
         if ($offset < $items) {
@@ -166,7 +174,7 @@ final class Sales_tiles
         foreach ($this->db->select(
             'SELECT i.item_id, i.name, i.item_number, i.category, i.unit_price, i.stock_type, i.pic_filename, q.quantity
              FROM {items} i LEFT JOIN {item_quantities} q ON q.item_id = i.item_id AND q.location_id = :location
-             WHERE i.deleted = 0 AND i.item_type IN (0, 2) AND ' . $where . '
+             WHERE i.deleted = 0 AND i.item_type IN (0, 2)' . $this->not . ' AND ' . $where . '
              ORDER BY ' . $order . 'i.name, i.item_id LIMIT ' . max(0, $limit) . ' OFFSET ' . max(0, $offset),
             $params + ['location' => $this->location]
         ) as $row) {

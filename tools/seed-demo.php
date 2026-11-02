@@ -31,6 +31,11 @@ declare(strict_types=1);
  * file) is turned on before it lives on (rpos_demo_clock_on), so its punches keep coming.
  * Its expenses have branches (#211): each branch's own, the fiber internet the whole shop's; a demo file from before
  * (the same two) has them given once before it lives on (rpos_demo_expense_branches).
+ * Its GCash is tracked (#212; the owner's dialog: every shop starts off, the demo on): the owner turns e-wallets on in
+ * the first morning's setup with the Lacson GCash wallet (RPOS_DEMO_WALLET); every day at Lacson a few cash-ins and
+ * cash-outs (their fees invoiced), now and then one voided, each shift's opening and closing with the wallet's balance,
+ * the fiber internet paid from the wallet, a weekly transfer out to the bank. A demo file from before (the seeded copy
+ * a --reset lives on, a --catch-up's file) is turned on, with the wallet, before it lives on (rpos_demo_ewallets_on).
  *   options: --start Y-m-d (the first day, --build only; default 2026-08-01), --until 'Y-m-d H:i:s' (default now)
  * Exit 0 done, 1 an error (the event being written is undone; those before it stay), 2 refused, 3 a table is empty.
  *
@@ -56,6 +61,7 @@ foreach ([
     'modules/expenses/lib/Expense_store.php', 'modules/expenses_categories/lib/Expense_category_store.php', 'modules/item_kits/Item_kit_rules.php',
     'modules/item_kits/Item_kit_store.php', 'modules/items/Item_coverage.php', 'modules/items/Vat_exempt.php', 'modules/items/Vat_exempt_store.php',
     'modules/home/lib/Home_checklist.php', 'modules/expenses/lib/Expense_schedules.php',
+    'modules/cashups/lib/Wallet_store.php', 'modules/sales/Sales_edit.php',
 ] as $rpos_file) {
     require_once dirname(__DIR__) . '/' . $rpos_file;
 }
@@ -71,6 +77,9 @@ const RPOS_DEMO_START = '2026-08-01';
 /** app_config: the moment lived up to (Y-m-d H:i:s), and when the shop was built */
 const RPOS_DEMO_SEEDED_TO = 'rpos_demo_seeded_to';
 const RPOS_DEMO_MARKER = 'rpos_demo_seed';
+/** The demo's GCash (#212): Lacson's own number, the balance its app showed the first morning */
+const RPOS_DEMO_WALLET = ['name' => 'Lacson GCash', 'branch' => 1, 'last4' => '4821', 'start' => 1500000];
+
 /** app_config: when the demo's expenses were given their branches (#211, rpos_demo_expense_branches) */
 const RPOS_DEMO_EXPENSE_BRANCHES = 'rpos_demo_expense_branches';
 /**
@@ -432,6 +441,49 @@ function rpos_demo_setup(object $db, string $at): void
     \RposConfig\Store::save_config($db, [Home_checklist::COVER_REVIEWED => '1']);
     // the time clock on (#210, Settings > Time clock): the demo shows it; every other shop starts with it off
     \Radiance\TimeClock::turn($db, true, $owner);
+    // GCash tracked (#212, Settings > E-wallets): on, with the Lacson GCash wallet; every other shop starts off
+    rpos_demo_wallet_setup($db, $owner, $at);
+}
+
+/**
+ * The demo's e-wallets on (#212): the switch turned on by the owner and the Lacson GCash wallet set up as Settings >
+ * E-wallets does it (GCash's suggested fees, the branch's GCash sales, the balance its app shows); once
+ */
+function rpos_demo_wallet_setup(object $db, int $owner, string $at): void
+{
+    \Radiance\Wallets::turn($db, true, $owner);
+    $store = new Wallet_store($db);
+    if ($store->wallets() !== []) {
+        return;
+    }
+    $store->save_wallet(null, ['name' => RPOS_DEMO_WALLET['name'], 'provider' => 'gcash', 'payment_type' => 'GCash', 'takes_sales' => 1,
+        'location_id' => rpos_demo_locations($db)[RPOS_DEMO_WALLET['branch']], 'number_last4' => RPOS_DEMO_WALLET['last4'], 'partner_outlet' => 0,
+        'services' => Wallet_store::default_services(), 'fee_editable' => 1, 'service_slip' => 1], RPOS_DEMO_WALLET['start'], $owner, $at);
+}
+
+/**
+ * The demo's e-wallets on (#212): a demo file from before (no value: off, as every shop starts) is turned on, with its
+ * wallet, by the owner at the moment it was lived to, before it lives on; once (true: turned on)
+ */
+function rpos_demo_ewallets_on(object $db): bool
+{
+    if (\Radiance\Wallets::on($db)) {
+        return false;
+    }
+    $at = (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => RPOS_DEMO_SEEDED_TO]) ?? date('Y-m-d H:i:s'));
+    (new Rpos_demo_clock($db))->at($at, static fn () => $db->transaction(static fn () => rpos_demo_wallet_setup($db, rpos_demo_person($db, 'owner'), $at)));
+
+    return true;
+}
+
+/** The demo's wallet at a branch while e-wallets are on (#212), or null */
+function rpos_demo_wallet(object $db, int $location): ?array
+{
+    if (!\Radiance\Wallets::on($db)) {
+        return null;
+    }
+
+    return (new Wallet_store($db))->wallets($location)[0] ?? null;
 }
 
 /**
@@ -532,7 +584,7 @@ function rpos_demo_employee(object $db, string $key, array $person, array $locat
         $menu[(string) $row['permission_id']] = (string) $row['menu_group'];
     }
     $modules = match ($role) {
-        'cashier' => ['home', 'sales', 'customers', 'cashups', 'giftcards'],
+        'cashier' => ['home', 'sales', 'customers', 'cashups', 'giftcards', \Radiance\Wallets::PERMISSION],
         'inventory' => ['home', 'items', 'item_kits', 'receivings', 'suppliers', 'reports', 'reports_inventory', 'reports_receivings', 'reports_items', 'reports_suppliers', 'receivings_change_price', 'office', 'notices'],
         default => null,
     };
@@ -896,6 +948,30 @@ function rpos_demo_plan(string $day): array
                 }
             }
         }
+        // cash-ins and cash-outs at the branch's GCash (#212; lived only while the demo's e-wallets are on)
+        if ($b === RPOS_DEMO_WALLET['branch']) {
+            $wallet_dice = rpos_demo_dice("ewallet|$day|$b");
+            $services = 3 + $wallet_dice->roll(4);
+            for ($i = 0; $i < $services; $i++) {
+                $m = $open + 40 + $wallet_dice->roll(max(1, $close - $open - 80));
+                if ($m >= $mid - 5 && $m <= $mid + 10) {
+                    $m += 20; // the drawer is being counted
+                }
+                $cashier = $m < $mid ? $c1 : $c2;
+                $kind = $wallet_dice->roll(10) < 7 ? 'cash_in' : 'cash_out';
+                $amount = [300, 500, 500, 1000, 1000, 1000, 1500, 2000, 3000, 5000][$wallet_dice->roll(10)];
+                $events[] = [rpos_demo_time($day, $m, 15 + $i), 'ewallet', $b, ['cashier' => $cashier, 'kind' => $kind, 'amount' => $amount,
+                    'paid' => $kind === 'cash_out' && $wallet_dice->roll(5) === 0 ? 'cash' : 'wallet', 'n' => $i]];
+                // now and then a wrong number, voided at once (with its fee's invoice)
+                if ($i === 1 && $wallet_dice->roll(8) === 0 && $m + 15 < ($m < $mid ? $mid : $close)) {
+                    $events[] = [rpos_demo_time($day, $m + 6, 40), 'ewallet_void', $b, ['cashier' => $cashier, 'n' => $i]];
+                }
+            }
+            // the owner sends what is over ₱15,000 to the bank every Monday afternoon
+            if ($weekday === 1) {
+                $events[] = [rpos_demo_time($day, 16 * 60 + 30, 0), 'ewallet_move', $b, []];
+            }
+        }
         // the branch's expenses
         foreach (rpos_demo_expenses_of($day, $b) as $i => $expense) {
             $events[] = [rpos_demo_time($day, 10 * 60 + 5 * $i, 0), 'expense', $b, $expense];
@@ -1104,7 +1180,13 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
                 return 0;
             }
             // the branch's own drawer (#165)
-            (new Cashup_store($db))->open_for($id, 200000, $at, $location);
+            $opened = (new Cashup_store($db))->open_for($id, 200000, $at, $location);
+            // the wallet's balance read from its app at the opening (#212), as it should be
+            if (($wallet = rpos_demo_wallet($db, $location)) !== null) {
+                $store = new Wallet_store($db);
+                $expected = $store->expected($wallet, $at);
+                $store->add_count($wallet, $opened, Wallet_store::OPENING, $expected, $expected, $id, $at);
+            }
             \Radiance\Badges::seen_notices($db, $id);
 
             return 1;
@@ -1115,7 +1197,7 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
             if ($open === null) {
                 return 0;
             }
-            rpos_demo_close_count($db, $counts, (int) $open['cashup_id'], $at, $id, rpos_demo_variance($at, $d['cashier'], $dice), rpos_demo_gcash_variance($at, $d['cashier']), 'Shift ' . $d['shift']);
+            rpos_demo_close_count($db, $counts, (int) $open['cashup_id'], $at, $id, rpos_demo_variance($at, $d['cashier'], $dice), rpos_demo_gcash_variance($at, $d['cashier']), 'Shift ' . $d['shift'], rpos_demo_wallet($db, $location));
             (new Chat_presence($db))->touch($id, $at);
 
             return 1;
@@ -1203,6 +1285,12 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
             return rpos_demo_clock_cheat($db, $at, $d);
         case 'clock_fix':
             return rpos_demo_clock_fix($db, $at, $d);
+        case 'ewallet':
+            return rpos_demo_ewallet($db, $at, $location, $d);
+        case 'ewallet_void':
+            return rpos_demo_ewallet_void($db, $at, $location, $d);
+        case 'ewallet_move':
+            return rpos_demo_ewallet_move($db, $at, $location);
     }
     throw new RuntimeException("unknown event $kind");
 }
@@ -1369,13 +1457,16 @@ function rpos_demo_gcash_variance(string $at, string $cashier): int
  * hold worked out (reconcile(): the branch's own sales, #165), the drawer counted by denomination ($variance off it),
  * GCash read from the app ($gcash_variance off what came in, #166), the remark the page asks for when either is off
  */
-function rpos_demo_close_count(object $db, Cashup_store $counts, int $cashup_id, string $time, int $cashier, int $variance, int $gcash_variance, string $label): void
+function rpos_demo_close_count(object $db, Cashup_store $counts, int $cashup_id, string $time, int $cashier, int $variance, int $gcash_variance, string $label, ?array $wallet = null): void
 {
     $row = $counts->cashup($cashup_id);
     $date_and_time = \Radiance\AppConfig::enabled('date_or_time_format');
     $figures = $counts->reconcile($row, $time, $date_and_time, null);
     $counted = max(0, $figures['expected'] + $variance);
     $gcash = max(0, $figures['gcash_expected'] + $gcash_variance);
+    // a branch with its GCash tracked (#212): the wallet's balance in the place of "GCash received" (#166)
+    $wallet_expected = $wallet !== null ? $counts->wallets()->expected($wallet, $time) : null;
+    $wallet_counted = $wallet_expected !== null ? max(0, $wallet_expected + $gcash_variance) : null;
     $pieces = [];
     $left = $counted;
     foreach (Cashup_rules::DENOMINATIONS as $value) {
@@ -1394,10 +1485,81 @@ function rpos_demo_close_count(object $db, Cashup_store $counts, int $cashup_id,
     if ($gcash_variance !== 0) {
         $why[] = $gcash_variance < 0 ? 'GCash short ' . Bir_format::amount(-$gcash_variance) . ': a reference the app does not show' : 'GCash over ' . Bir_format::amount($gcash_variance) . ': a customer sent twice, to refund';
     }
-    $result = $counts->close_shift($cashup_id, $cashier, $counted, $pieces, implode('; ', $why), $time, $date_and_time, $gcash);
+    $result = $counts->close_shift($cashup_id, $cashier, $counted, $pieces, implode('; ', $why), $time, $date_and_time, $wallet !== null ? null : $gcash);
     if (!$result['ok']) {
         throw new RuntimeException("closing of cash count $cashup_id ($label) refused: " . $result['error']);
     }
+    if ($wallet !== null) {
+        $counts->wallets()->add_count($wallet, $cashup_id, Wallet_store::CLOSING, (int) $wallet_counted, (int) $wallet_expected, $cashier, $time, $gcash_variance !== 0 ? implode('; ', $why) : '');
+    }
+}
+
+/** A cash-in or cash-out at the branch's GCash (#212), recorded as Cash count's dialog does it, its fee invoiced on the branch's machine */
+function rpos_demo_ewallet(object $db, string $at, int $location, array $d): int
+{
+    $wallet = rpos_demo_wallet($db, $location);
+    $open = (new Cashup_store($db))->open_count(null, $location);
+    if ($wallet === null || $open === null) {
+        return 0;
+    }
+    $store = new Wallet_store($db);
+    $amount = (int) $d['amount'] * 100;
+    if ($d['kind'] === 'cash_in' && $store->expected($wallet, $at) < $amount) {
+        return 0; // not enough in the wallet: the shop says no
+    }
+    $dice = rpos_demo_dice("ewallet-ref|$at");
+    $table = Wallet_store::fee($wallet['services'][$d['kind']], $amount);
+    $store->record($wallet, ['kind' => $d['kind'], 'amount' => $amount, 'fee' => $table, 'fee_paid' => $d['paid'], 'reference' => rpos_demo_reference($at),
+        'customer_last4' => sprintf('%04d', $dice->roll(10000)), 'table_fee' => $table], [
+        'store' => new SqliteStore($db), 'machine' => new Bir_counter($db, rpos_demo_machine($db, $location)), 'location' => $location,
+        'person' => rpos_demo_person($db, $d['cashier']), 'now' => $at, 'cashup_id' => (int) $open['cashup_id'],
+    ]);
+
+    return 1;
+}
+
+/** A GCash reference no. as the app gives one: 13 digits, the same for the same moment */
+function rpos_demo_reference(string $at): string
+{
+    return sprintf('%04d%09d', 1000 + abs(crc32('ref|' . $at)) % 9000, abs(crc32('no|' . $at)) % 1000000000);
+}
+
+/** A cash-in typed to the wrong number, voided by the manager with its fee's invoice (#212) */
+function rpos_demo_ewallet_void(object $db, string $at, int $location, array $d): int
+{
+    $entry = $db->row("SELECT entry_id FROM {rpos_wallet_entries} WHERE voided_at IS NULL AND kind IN ('cash_in', 'cash_out') AND created_at < :at AND created_at >= :day ORDER BY entry_id DESC LIMIT 1",
+        ['at' => $at, 'day' => substr($at, 0, 10) . ' 00:00:00']);
+    if ($entry === null || rpos_demo_wallet($db, $location) === null) {
+        return 0;
+    }
+    $rose = rpos_demo_person($db, 'rose');
+    $store = new SqliteStore($db);
+    $editor = new Sales_edit($db, $store, new \Radiance\Pos\Shop($store->config()));
+    (new Wallet_store($db))->void((int) $entry['entry_id'], 'Wrong number: the customer gave another', $rose, $at, static function (int $sale_id, string $why) use ($editor, $rose, $at): void {
+        $result = $editor->void($sale_id, $rose, $at, \Radiance\Pos\Voids::OTHER, 'E-wallet cash-in voided: ' . $why);
+        if ($result['errors'] !== []) {
+            throw new RuntimeException('demo e-wallet void refused: ' . json_encode($result['errors']));
+        }
+    });
+
+    return 1;
+}
+
+/** The owner's Monday transfer to the bank (#212, Move money): what the wallet holds over ₱15,000, in thousands */
+function rpos_demo_ewallet_move(object $db, string $at, int $location): int
+{
+    $wallet = rpos_demo_wallet($db, $location);
+    if ($wallet === null) {
+        return 0;
+    }
+    $store = new Wallet_store($db);
+    $over = intdiv(max(0, $store->expected($wallet, $at) - 1500000), 100000) * 100000;
+    if ($over < 500000) {
+        return 0;
+    }
+    $store->move($wallet, ['kind' => 'transfer_out', 'amount' => $over, 'cash' => 0, 'reference' => rpos_demo_reference($at), 'reason' => 'To the shop\'s BDO account'], null, rpos_demo_person($db, 'owner'), $at);
+
+    return 1;
 }
 
 function rpos_demo_machine(object $db, int $location): int
@@ -2233,7 +2395,7 @@ function rpos_demo_expense_category(object $db, string $key): int
  * @param int|null|false $location_id false: the branch's own location
  * @return int the expense id
  */
-function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?string $description_full = null, int|null|false $location_id = false): int
+function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?string $description_full = null, int|null|false $location_id = false, ?int $wallet_id = null): int
 {
     [$category, $amount, $taxed, $payment, $description] = $e;
     $by = ($e[5] ?? 'rose') === 'cashier' ? rpos_demo_cashiers(substr($at, 0, 10), $branch)[0] : (string) ($e[5] ?? 'rose');
@@ -2249,6 +2411,9 @@ function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?strin
         'supplier' => fn (int $id): ?array => $store->supplier($id), 'employee' => fn (int $id): ?array => $store->employee($id), 'location' => fn (int $id): bool => $store->branch($id)]);
     if ($parsed['errors'] !== []) {
         throw new RuntimeException("expense at $at refused: " . json_encode($parsed['errors']));
+    }
+    if ($wallet_id !== null) {
+        $parsed['expense']['wallet_id'] = $wallet_id;
     }
     return $store->save(null, $parsed['expense']);
 }
@@ -2280,8 +2445,10 @@ function rpos_demo_due_record(object $db, string $at, int $branch, string $key, 
     };
     // the recurring expense's branch passed on (#211; the whole shop's for a shop-wide one)
     $schedule = (array) $schedules->get($schedule_id);
+    // the fiber internet is paid from the Lacson GCash while e-wallets are on (#212: "Paid from wallet")
+    $wallet = $key === 'net' ? rpos_demo_wallet($db, rpos_demo_locations($db)[RPOS_DEMO_WALLET['branch']]) : null;
     $id = rpos_demo_expense($db, $at, $branch, [$category, $pesos, in_array($category, ['power', 'net'], true), $payment, $what, 'rose'],
-        Expense_schedules::expense_description($schedule, $due), isset($schedule['location_id']) ? (int) $schedule['location_id'] : null);
+        Expense_schedules::expense_description($schedule, $due), isset($schedule['location_id']) ? (int) $schedule['location_id'] : null, $wallet !== null ? (int) $wallet['wallet_id'] : null);
     $schedules->mark($schedule_id, $due, $id, $rose, $at);
 
     return 1;
@@ -2598,6 +2765,7 @@ function rpos_demo_reset(string $shop_dir, string $until): array
     rpos_demo_boot($db);
     rpos_demo_clock_on($db);
     rpos_demo_expense_branches($db);
+    rpos_demo_ewallets_on($db);
     $made = rpos_demo_live($db, $until);
     $signins = rpos_demo_public_signins($db, $env);
     $next = $live . '.next-' . getmypid();
@@ -2695,6 +2863,7 @@ function rpos_demo_main(array $argv): int
             rpos_demo_boot($db);
             rpos_demo_clock_on($db);
             rpos_demo_expense_branches($db);
+            rpos_demo_ewallets_on($db);
             $made = rpos_demo_live($db, $until, $progress);
             echo json_encode(['caught_up' => $target['slug'], 'until' => $until, 'made' => $made, 'seconds' => (int) (microtime(true) - $started)]) . "\n";
 

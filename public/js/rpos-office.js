@@ -379,6 +379,11 @@
                     }
                     if (note) { note.hidden = !data.locked; }
                 }
+                // #212: the closing's wallets step, each wallet's SHORT / OVER as its balance is typed
+                if (typeof data.wallets === 'string') {
+                    var verdicts = form.querySelector('[data-rpos-ew-verdicts]');
+                    if (verdicts) { verdicts.outerHTML = data.wallets; }
+                }
                 var remark = form.querySelector('[data-rpos-cashup-remark]');
                 if (remark && typeof data.state === 'string') {
                     remark.hidden = !(data.state === 'short' || data.state === 'over') && !remark.classList.contains('has-error');
@@ -388,8 +393,36 @@
     };
     document.addEventListener('input', function (event) {
         var input = event.target;
-        if (!input.matches || !input.matches('[data-rpos-cashup-total], [data-rpos-cashup-denomination], [data-rpos-cashup-gcash]')) { return; }
+        if (!input.matches || !input.matches('[data-rpos-cashup-total], [data-rpos-cashup-denomination], [data-rpos-cashup-gcash], [data-rpos-ew-counted]')) { return; }
         var form = input.closest('form[data-rpos-cashup-close]');
         if (form) { reclose(form); }
+    });
+
+    // ---------------------------------------------------------------- e-wallets (#212)
+    // Cash count's drawer and wallet cards: their lines open on a laptop or a tablet, one line (the amount and "Lines")
+    // on a phone; drawn again after each opening, closing or cash-in (HTMX)
+    var openLines = function (root) {
+        if (!window.matchMedia('(min-width: 768px)').matches) { return; }
+        Array.prototype.forEach.call((root || document).querySelectorAll('details[data-rpos-ew-lines]'), function (d) { d.open = true; });
+    };
+    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { openLines(document); }); } else { openLines(document); }
+    document.addEventListener('htmx:load', function (event) { openLines(event.detail && event.detail.elt); });
+    // the expense form's "Paid from wallet" follows its payment type: the wallet of that type (the expense's branch's
+    // first), or "Not a shop wallet" for any other type
+    document.addEventListener('change', function (event) {
+        var t = event.target;
+        if (!t || t.id !== 'payment_type' || !t.form) { return; }
+        var pick = t.form.querySelector('[data-rpos-ew-expense-wallet]');
+        if (!pick) { return; }
+        var branch = t.form.querySelector('#location_id');
+        var at = branch ? branch.value : '';
+        var first = '';
+        var mine = '';
+        Array.prototype.forEach.call(pick.options, function (o) {
+            if (o.value === '' || o.getAttribute('data-type') !== t.value) { return; }
+            if (first === '') { first = o.value; }
+            if (mine === '' && o.getAttribute('data-branch') === at) { mine = o.value; }
+        });
+        pick.value = mine || first;
     });
 })();

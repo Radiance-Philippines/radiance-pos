@@ -14,6 +14,7 @@ require_once __DIR__ . '/Report_page.php';
 require_once __DIR__ . '/Report_operations_page.php';
 require_once __DIR__ . '/bir/Bir_page.php';
 require_once __DIR__ . '/bir/Bir_device.php';
+require_once dirname(__DIR__) . '/cashups/lib/Wallet_store.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -43,6 +44,11 @@ use Radiance\Lang;
  *                                                   one of the records it reads (Bir_catalog); with BIR machines
  *                                                   (#86) the readings and the E-1 are a machine's (&machine=)
  *   POST reports/close_z                            "Close the day" on a machine's Z-Reading (reports_sales + cashups)
+ *   GET  reports/ewallet_services?start=&end=&location=&wallet=[&format=print|csv]
+ *                                                   E-wallet services (#212, under Sales while the shop's e-wallets
+ *                                                   are on): per day and wallet, the cash-ins and cash-outs, the fees
+ *                                                   invoiced, the fund-in fees, the opening and closing balances and
+ *                                                   the check; Transactions' grant and the whole shop's sales
  *
  * Grants: the Reports module, then the report's own reports_* grant (Report_catalog::permission); a
  * report's stock location list holds the person's own locations and a URL naming another one is refused. A person
@@ -77,6 +83,17 @@ class Reports extends Trongate
         $activity = Grants::has_module($this->db, $this->person_id, 'config') || \Radiance\Support::is($this->db, $this->person_id);
         // #187: by subject, each report once with its views (the same links, the same grants)
         $subjects = Report_catalog::subjects($groups, $bir, $activity, $shop);
+        // #212: E-wallet services under Sales, while the shop's e-wallets are on (Transactions' grant, the whole shop's sales)
+        if ($this->may_ewallets()) {
+            foreach ($subjects as &$tile) {
+                if ($tile['subject'] === 'sales') {
+                    $tile['rows'][] = ['row' => 'ewallet', 'label' => 'rpos_ewallet_report_title', 'hint' => 'rpos_ewallet_report_hint', 'aliases' => [],
+                        'text' => Lang::line('rpos_ewallet_report_title'), 'views' => ['table' => 'ewallet_services']];
+                    $tile['slots'] = array_values(array_unique([...$tile['slots'], 'table']));
+                }
+            }
+            unset($tile);
+        }
         $this->page('listing', ['title' => Lang::line('module_reports'), 'subjects' => $subjects, 'bento' => Report_catalog::bento($subjects),
             'own_only' => $own_only, 'who' => \Radiance\Refusal::who($this->db, $this->person_id),
             'employees' => Grants::has_module($this->db, $this->person_id, 'employees')]);
@@ -220,6 +237,90 @@ class Reports extends Trongate
         Lang::load('rpos_reports');
 
         return Report_page::person_locations($this->db, $this->person_id, $module);
+    }
+
+    /** E-wallet services (#212): the shop's e-wallets on, Transactions' grant (reports_sales), the whole shop's sales */
+    private function may_ewallets(): bool
+    {
+        Lang::load('rpos_ewallet');
+
+        return \Radiance\Wallets::on($this->db) && Grants::has($this->db, $this->person_id, 'reports_sales') && Grants::shop_sales($this->db, $this->person_id);
+    }
+
+    /**
+     * GET reports/ewallet_services (#212; docs/study-212 screen 6): per day and wallet, newest first, the cash-ins and
+     * cash-outs (how many, how much), the fees invoiced (in every sales report too, as items of "E-wallet services"),
+     * the fund-in fees of top-ups from a drawer (here only), the day's first and last balance from the app and its
+     * closing checks; tiles of the totals; filters: the dates (the last 7 days at first), the branch, the wallet;
+     * &format=print the paper, &format=csv the file
+     */
+    public function ewallet_services(): void
+    {
+        $this->open();
+        if (!\Radiance\Wallets::on($this->db)) {
+            Lang::load('rpos_ewallet');
+            $this->refuse(409, Lang::line('rpos_ewallet_off'), true);
+        }
+        if (!$this->may_ewallets()) {
+            $this->refuse(403, \Radiance\Refusal::no_permission(Lang::line('rpos_ewallet_report_title'), $this->db, $this->person_id), true);
+        }
+        Lang::load('rpos_cashups');
+        $store = new Wallet_store($this->db);
+        $day = static function (mixed $value, string $default): string {
+            return is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 && strtotime($value) !== false ? $value : $default;
+        };
+        $end = $day($_GET['end'] ?? null, date('Y-m-d'));
+        $start = $day($_GET['start'] ?? null, date('Y-m-d', strtotime($end . ' -6 days') ?: time()));
+        if ($start > $end) {
+            [$start, $end] = [$end, $start];
+        }
+        $locations = $this->person_locations('sales');
+        $location = isset($_GET['location']) && ctype_digit((string) $_GET['location']) && isset($locations[(int) $_GET['location']]) ? (int) $_GET['location'] : null;
+        $wallets = $store->wallets($location, true);
+        $chosen = isset($_GET['wallet']) && ctype_digit((string) $_GET['wallet']) ? (int) $_GET['wallet'] : null;
+        $ids = [];
+        foreach ($wallets as $w) {
+            if ($chosen === null || (int) $w['wallet_id'] === $chosen) {
+                $ids[] = (int) $w['wallet_id'];
+            }
+        }
+        $rows = $store->days($ids, $start, $end);
+        $names = array_column($wallets, 'name', 'wallet_id');
+        $totals = ['fees' => 0, 'services' => 0, 'cash_in' => 0, 'cash_in_n' => 0, 'cash_out' => 0, 'cash_out_n' => 0, 'fund_in' => 0, 'counts' => 0, 'counts_off' => 0];
+        foreach ($rows as $r) {
+            $totals['fees'] += $r['fees'];
+            $totals['services'] += $r['cash_in_n'] + $r['cash_out_n'];
+            foreach (['cash_in', 'cash_in_n', 'cash_out', 'cash_out_n', 'fund_in', 'counts', 'counts_off'] as $k) {
+                $totals[$k] += $r[$k];
+            }
+        }
+        $money = static fn (int $c): string => \Radiance\Money::format($c);
+        $format = is_string($_GET['format'] ?? null) ? $_GET['format'] : '';
+        if ($format === 'csv') {
+            $out = fopen('php://temp', 'r+');
+            fputcsv($out, ['Day', 'Wallet', 'Cash-in (count)', 'Cash-in', 'Cash-out (count)', 'Cash-out', 'Fees', 'Fund-in fees', 'Opening', 'Closing (app)', 'Check'], ',', '"', '');
+            foreach ($rows as $r) {
+                fputcsv($out, [$r['day'], (string) ($names[$r['wallet_id']] ?? $r['wallet_id']), $r['cash_in_n'], \Radiance\Money::to_decimal($r['cash_in']), $r['cash_out_n'], \Radiance\Money::to_decimal($r['cash_out']),
+                    \Radiance\Money::to_decimal($r['fees']), \Radiance\Money::to_decimal($r['fund_in']), $r['opening'] === null ? '' : \Radiance\Money::to_decimal($r['opening']),
+                    $r['closing'] === null ? '' : \Radiance\Money::to_decimal($r['closing']), $r['counts'] === 0 ? '' : ($r['off'] === 0 ? 'BALANCED' : ($r['off'] < 0 ? 'SHORT ' : 'OVER ') . \Radiance\Money::to_decimal(abs($r['off'])))], ',', '"', '');
+            }
+            rewind($out);
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="ewallet-services-' . $start . '-' . $end . '.csv"');
+            header('Cache-Control: no-store');
+            echo stream_get_contents($out);
+
+            return;
+        }
+        $data = ['title' => Lang::line('rpos_ewallet_report_title'), 'rows' => $rows, 'totals' => $totals, 'names' => $names, 'wallets' => $wallets, 'locations' => $locations,
+            'start' => $start, 'end' => $end, 'location' => $location, 'wallet' => $chosen, 'money' => $money, 'print' => $format === 'print',
+            'day' => static fn (string $d): string => date(AppConfig::get('dateformat', 'm/d/Y'), strtotime($d) ?: 0)];
+        if ($format === 'print') {
+            $this->templates->radiance(['title' => $data['title'], 'view_module' => 'reports', 'view_file' => 'ewallet'] + $data);
+
+            return;
+        }
+        $this->page('ewallet', $data);
     }
 
     /**

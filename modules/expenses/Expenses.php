@@ -4,6 +4,7 @@ require_once __DIR__ . '/lib/Expenses_list.php';
 require_once __DIR__ . '/lib/Expense_rules.php';
 require_once __DIR__ . '/lib/Expense_store.php';
 require_once __DIR__ . '/lib/Expense_schedules.php';
+require_once dirname(__DIR__) . '/cashups/lib/Wallet_store.php';
 
 /**
  * Expenses: the list, its Total row and payments summary, the form. Everything needs the
@@ -35,7 +36,7 @@ class Expenses extends Office_screen
 
     protected function language_files(): array
     {
-        return ['sales', 'expenses_categories', 'expenses'];
+        return ['sales', 'expenses_categories', 'expenses', 'rpos_ewallet'];
     }
 
     /** expenses/view/{id}; Trongate's own view() is still there for a call with a view name */
@@ -83,6 +84,13 @@ class Expenses extends Office_screen
             'employee' => fn (int $person_id): ?array => $store->employee($person_id),
             'location' => fn (int $location_id): bool => $store->branch($location_id),
         ]);
+        // #212: "Paid from wallet" while e-wallets are on (an expense from before, or one saved while off, keeps its own)
+        $wallet = $this->wallet_choice($_POST, (string) ($parsed['expense']['payment_type'] ?? ''), $existing);
+        if ($wallet['error'] !== null) {
+            $parsed['errors']['wallet_id'] = $wallet['error'];
+        } elseif ($wallet['on']) {
+            $parsed['expense']['wallet_id'] = $wallet['id'];
+        }
         if ($parsed['errors'] !== []) {
             echo $this->form($existing, $_POST, $parsed['errors'], $id === null ? $this->due_from($_POST) : null);
 
@@ -91,7 +99,15 @@ class Expenses extends Office_screen
         // a due recurring expense being recorded (#167): the day is done once it is saved
         $due = $id === null ? $this->due_from($_POST) : null;
         try {
-            $saved = $store->save($id, $parsed['expense']);
+            $saved = (int) $this->db()->transaction(function () use ($store, $id, $parsed, $existing, $wallet): int {
+                $saved = $store->save($id, $parsed['expense']);
+                if ($wallet['on'] && ($wallet['id'] !== null || ($existing['wallet_id'] ?? null) !== null) && (int) ($existing['wallet_id'] ?? 0) !== (int) ($wallet['id'] ?? 0)) {
+                    \Radiance\Activity::log($this->db(), 'wallet.expense', 'expenses', $saved, ($wallet['name'] ?? '—') . ' · ' . \Radiance\Money::format((int) $parsed['expense']['amount']),
+                        ['wallet_id' => $existing['wallet_id'] ?? null], ['wallet_id' => $wallet['id']], $this->person_id);
+                }
+
+                return $saved;
+            });
             if ($due !== null) {
                 $this->schedules()->mark((int) $due[0]['schedule_id'], $due[1], $saved, $this->person_id, date('Y-m-d H:i:s'));
                 $this->trigger(['rpos-expense-due' => true]);
@@ -407,10 +423,55 @@ class Expenses extends Office_screen
 
     // ------------------------------------------------------------------ the form
 
-    /** The payment types the form offers (Expense::get_payment_options) */
+    /** The payment types the form offers (Expense::get_payment_options); with e-wallets on (#212) the wallets' types too */
     private function payment_options(): array
     {
-        return Expense_rules::payment_options(\Radiance\AppConfig::get('payment_options_order'), \Radiance\AppConfig::get('country_codes'));
+        $options = Expense_rules::payment_options(\Radiance\AppConfig::get('payment_options_order'), \Radiance\AppConfig::get('country_codes'));
+        foreach ($this->wallets() as $wallet) {
+            $options[(string) $wallet['payment_type']] ??= (string) $wallet['payment_type'];
+        }
+
+        return $options;
+    }
+
+    /** The shop's wallets while e-wallets are on (#212), [] while off */
+    private function wallets(?int $keep = null): array
+    {
+        if (!\Radiance\Wallets::on($this->db())) {
+            return [];
+        }
+        $store = new Wallet_store($this->db());
+        $wallets = $store->wallets();
+        if ($keep !== null && !in_array($keep, array_map(static fn (array $w): int => (int) $w['wallet_id'], $wallets), true) && ($own = $store->wallet($keep)) !== null) {
+            $wallets[] = $own; // an archived wallet stays the expense's own
+        }
+
+        return $wallets;
+    }
+
+    /**
+     * "Paid from wallet" as posted (#212): on (the switch, and the form had the field), the wallet's id (null: not a shop
+     * wallet), its name, or the error: a wallet must be the shop's and paid with the expense's payment type
+     * @return array{on: bool, id: ?int, name: ?string, error: ?array}
+     */
+    private function wallet_choice(array $post, string $payment_type, ?array $existing): array
+    {
+        if (!array_key_exists('wallet_id', $post) || !\Radiance\Wallets::on($this->db())) {
+            return ['on' => false, 'id' => null, 'name' => null, 'error' => null];
+        }
+        $id = (int) Office_rules::text($post, 'wallet_id');
+        if ($id <= 0) {
+            return ['on' => true, 'id' => null, 'name' => null, 'error' => null];
+        }
+        foreach ($this->wallets(isset($existing['wallet_id']) ? (int) $existing['wallet_id'] : null) as $wallet) {
+            if ((int) $wallet['wallet_id'] === $id) {
+                return strcasecmp((string) $wallet['payment_type'], $payment_type) === 0
+                    ? ['on' => true, 'id' => $id, 'name' => (string) $wallet['name'], 'error' => null]
+                    : ['on' => true, 'id' => null, 'name' => null, 'error' => ['rpos_ewallet_expense_type', [(string) $wallet['name'], (string) $wallet['payment_type']]]];
+            }
+        }
+
+        return ['on' => true, 'id' => null, 'name' => null, 'error' => ['rpos_ewallet_expense_missing', []]];
     }
 
     /**
@@ -445,10 +506,12 @@ class Expenses extends Office_screen
             'deleted' => $expense !== null && (int) $expense['deleted'] === 1,
             // #211: the expense's branch; a new one starts at the branch the person works at (shop-wide when none)
             'location_id' => $this->branch_text($expense !== null ? ($expense['location_id'] ?? null) : $this->working_branch()),
+            // #212: the wallet it was paid from ('' not a shop wallet: every expense from before)
+            'wallet_id' => $expense !== null && ($expense['wallet_id'] ?? null) !== null ? (string) (int) $expense['wallet_id'] : '',
         ];
         $iso = date('Y-m-d\TH:i:s', strtotime((string) ($expense['date'] ?? $now)) ?: time());
         if ($posted !== null) {
-            foreach (['date', 'supplier_id', 'supplier_name', 'supplier_tax_code', 'amount', 'tax_amount', 'payment_type', 'expense_category_id', 'employee_id', 'description', 'location_id'] as $field) {
+            foreach (['date', 'supplier_id', 'supplier_name', 'supplier_tax_code', 'amount', 'tax_amount', 'payment_type', 'expense_category_id', 'employee_id', 'description', 'location_id', 'wallet_id'] as $field) {
                 $values[$field] = Office_rules::text($posted, $field);
             }
             $values['deleted'] = isset($posted['deleted']);
@@ -478,6 +541,8 @@ class Expenses extends Office_screen
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
             'date_format' => $format,
+            // #212: "Paid from wallet" while e-wallets are on and the shop has a wallet
+            'wallets' => $this->wallets($expense !== null && ($expense['wallet_id'] ?? null) !== null ? (int) $expense['wallet_id'] : null),
         ]);
     }
 

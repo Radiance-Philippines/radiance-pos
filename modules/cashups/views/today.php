@@ -20,6 +20,9 @@
  * @var callable(int): string $money
  * @var int|null $branch the branch whose drawer this is (#165, two branches or more), null: the shop's one drawer
  * @var array<int, string> $branches the branches the person may count (a switch when more than one)
+ * @var string $ewallet_bar the E-wallet bar under the button (#212; '' while the shop's e-wallets are off)
+ * @var string $ewallet_body the drawer and wallets now, and the day's cash-ins and cash-outs, under the shifts (#212)
+ * @var list<array> $wallet_now what each wallet should hold now, on the open shift's card (#212)
  */
 $rpos_count = max(2, $shifts === [] ? 0 : max(array_keys($shifts)));
 $rpos_name = static fn (array $row, string $who): string => trim(($row[$who . '_first_name'] ?? '') . ' ' . ($row[$who . '_last_name'] ?? ''));
@@ -81,6 +84,7 @@ if ($stale === null) {
     <?php elseif ($stale === null) : ?>
         <p class="rpos-cashup-actions-none"><?php echo rpos_t('rpos_cashups_today_done'); ?></p>
     <?php endif; ?>
+<?php echo $ewallet_bar ?? ''; ?>
 
     <div class="rpos-cashup-shifts">
         <?php for ($rpos_k = 1; $rpos_k <= $rpos_count; $rpos_k++) : ?>
@@ -108,6 +112,12 @@ if ($stale === null) {
                                 <dt><?php echo rpos_t('rpos_cashups_expected_now'); ?></dt>
                                 <dd><b><?php echo rpos_e($money((int) $rpos_row['expected'])); ?></b></dd>
                             </div>
+<?php foreach ($wallet_now ?? [] as $rpos_wn) : ?>
+                            <div class="rpos-ew-shift-line">
+                                <dt><?php echo rpos_t('rpos_ewallet_shift_should', $rpos_wn['name']); ?></dt>
+                                <dd><b><?php echo rpos_e($money($rpos_wn['expected'])); ?></b><?php if ($rpos_wn['opening'] !== null) : ?><small><?php echo rpos_t('rpos_ewallet_shift_opened_at', $money($rpos_wn['opening'])); ?></small><?php endif; ?></dd>
+                            </div>
+<?php endforeach; ?>
                         <?php else : ?>
                             <div>
                                 <dt><?php echo rpos_t('rpos_cashups_counted'); ?></dt>
@@ -122,6 +132,14 @@ if ($stale === null) {
                                             : ($rpos_gso < 0 ? rpos_t('rpos_cashups_badge_short') : rpos_t('rpos_cashups_badge_over')) . ' ' . rpos_e($money(abs($rpos_gso))); ?></span></dd>
                                 </div>
                             <?php endif; ?>
+<?php foreach ($rpos_row['wallet_closings'] ?? [] as $rpos_wc) : /* #212: each wallet counted at the closing */ ?>
+                            <div class="rpos-ew-shift-line">
+                                <dt><?php echo rpos_e($rpos_wc['name']); ?></dt>
+                                <dd><b><?php echo rpos_e($money($rpos_wc['counted'])); ?></b>
+                                    <span class="rpos-cashup-chip rpos-cashup-chip-<?php echo $rpos_wc['off'] < 0 ? 'short' : ($rpos_wc['off'] > 0 ? 'over' : 'even'); ?>"><?php echo $rpos_wc['off'] === 0 ? rpos_t('rpos_cashups_badge_even')
+                                        : ($rpos_wc['off'] < 0 ? rpos_t('rpos_cashups_badge_short') : rpos_t('rpos_cashups_badge_over')) . ' ' . rpos_e($money(abs($rpos_wc['off']))); ?></span></dd>
+                            </div>
+<?php endforeach; ?>
                             <div>
                                 <dt><?php echo rpos_t('rpos_cashups_short_over'); ?></dt>
                                 <dd><?php $rpos_so = (int) $rpos_row['short_over']; ?>
@@ -140,4 +158,5 @@ if ($stale === null) {
             </article>
         <?php endfor; ?>
     </div>
+<?php echo $ewallet_body ?? ''; ?>
 </section>

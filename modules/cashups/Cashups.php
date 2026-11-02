@@ -4,6 +4,7 @@ require_once __DIR__ . '/lib/Cashup_rules.php';
 require_once __DIR__ . '/lib/Cashup_store.php';
 require_once __DIR__ . '/lib/Cashup_settings.php';
 require_once __DIR__ . '/lib/Cashups_list.php';
+require_once __DIR__ . '/lib/Cashups_wallets.php';
 
 /**
  * Cash-ups / Cash count. Everything needs the "cashups" grant; every write is a
@@ -43,9 +44,17 @@ require_once __DIR__ . '/lib/Cashups_list.php';
  * Z"): a cashier (cashups without Settings) sees, prints and closes only their own counts (opened or closed by them)
  * and never changes or deletes a closed one; the owner or an admin (the Settings grant) corrects or deletes a closed
  * count, but never once that day's Z-Reading is closed (BIR: the day is closed). Each is refused on the server.
+ *
+ * E-wallets (#212; owner's dialog 2026-11-02, off by default: core/Wallets): while the shop's switch is on and the
+ * drawer's branch has a wallet, the page has its E-wallet bar (Cash-in, Cash-out, Move money), the drawer and each
+ * wallet now, and the day's cash-ins and cash-outs (lib/Cashups_wallets.php); a shift's opening asks each wallet's
+ * balance from its app, and its closing goes in three steps, Cash · the wallets · Check, the wallets' balance in place of
+ * #166's "GCash received". Off, every screen here is exactly as before.
  */
 class Cashups extends Office_screen
 {
+    use Cashups_wallets;
+
     private ?bool $corrects = null;
 
     protected function module_id(): string
@@ -55,7 +64,7 @@ class Cashups extends Office_screen
 
     protected function language_files(): array
     {
-        return ['sales', 'cashups', 'rpos_cashups'];
+        return ['sales', 'cashups', 'rpos_cashups', 'rpos_ewallet'];
     }
 
     /** cashups/view/{id}; Trongate's own view() is still there for a call with a view name */
@@ -218,6 +227,8 @@ class Cashups extends Office_screen
         $paper = ($_GET['paper'] ?? '') === 'a4' ? 'a4' : '80';
         header('Cache-Control: no-store');
         echo $this->render('slip', [
+            // #212: the wallets counted with this shift (nothing for a count without any)
+            'wallets_html' => $this->slip_wallets($cashup),
             'cashup' => $cashup,
             'open' => $open,
             'figures' => $figures,
@@ -270,16 +281,26 @@ class Cashups extends Office_screen
         if ($error === null && $open !== null) {
             $error = ['rpos_cashups_already_open', [(string) $store->shift_number($open)]];
         }
-        if ($error === null) {
+        // #212: each wallet's balance from its app, asked at every opening while e-wallets are on
+        $counts = $this->wallet_counts($this->counted_wallets(), $_POST);
+        $wallet_remark = trim(Office_rules::text($_POST, 'wallet_remark'));
+        $wallet_errors = $this->opening_wallet_errors($counts, $wallet_remark);
+        if ($error === null && $wallet_errors === []) {
             try {
-                $id = $store->open_for($this->person_id, $amount, date('Y-m-d H:i:s'), $this->branch());
+                $now = date('Y-m-d H:i:s');
+                $id = (int) $this->db()->transaction(function () use ($store, $amount, $now, $counts, $wallet_remark): int {
+                    $id = $store->open_for($this->person_id, $amount, $now, $this->branch());
+                    $this->keep_wallet_counts($counts, $id, Wallet_store::OPENING, $wallet_remark, $now);
+
+                    return $id;
+                });
             } catch (Throwable $e) {
                 error_log('radiance-pos cashups/open_shift: ' . $e->getMessage());
                 $error = ['cashups_error_adding_updating', []];
             }
         }
-        if ($error !== null) {
-            echo $this->opening_form($text, ['open_amount_cash' => $error]);
+        if ($error !== null || $wallet_errors !== []) {
+            echo $this->opening_form($text, ($error !== null ? ['open_amount_cash' => $error] : []) + $wallet_errors, $counts, $wallet_remark);
 
             return;
         }
@@ -307,7 +328,8 @@ class Cashups extends Office_screen
             return;
         }
         $parts = $this->closing_parts($cashup, $_POST);
-        $this->json([
+        $this->json(($parts['steps'] ? ['wallets' => $this->render('closing_wallets', ['parts' => $parts, 'money_text' => fn (int $c): string => $this->currency($c),
+            'time_text' => static fn (string $stored): string => Office_rules::show_datetime($stored, \Radiance\AppConfig::get('timeformat', 'h:i:s A'))])] : []) + [
             'figures' => $parts['figures_html'],
             'lines' => $parts['lines'],
             'count_total' => $parts['count_total'],
@@ -333,6 +355,12 @@ class Cashups extends Office_screen
             return;
         }
         $parts = $this->closing_parts($cashup, $_POST);
+        if ($parts['steps']) {
+            // #212: Cash · the wallets · Check
+            $this->close_shift_steps($cashup, $parts);
+
+            return;
+        }
         $remark = Office_rules::text($_POST, 'remark');
         $errors = $parts['errors'];
         if ($parts['gcash_asked'] && $parts['gcash'] === null && !isset($errors['gcash_counted'])) {
@@ -368,6 +396,146 @@ class Cashups extends Office_screen
         $message = $short_over === 0 ? \Radiance\Lang::line('rpos_cashups_shift_closed_even', $shift)
             : \Radiance\Lang::line($short_over < 0 ? 'rpos_cashups_shift_closed_short' : 'rpos_cashups_shift_closed_over', $shift, $this->currency(abs($short_over)));
         $this->shift_done($message, (int) $cashup['cashup_id']);
+    }
+
+    /**
+     * The closing in three steps (#212, views/closing_steps.php): Back goes a step back; Next checks the step (the cash
+     * counted; each wallet's balance) before the next one; at Check, Verify asks a remark when the drawer or a wallet is
+     * off, then closes the shift and keeps each wallet's count with it, in one transaction
+     */
+    private function close_shift_steps(array $cashup, array $parts): void
+    {
+        $order = ['cash', 'wallets', 'check'];
+        $at = (int) array_search($parts['step'], $order, true);
+        $action = (string) ($_POST['rpos_action'] ?? 'next');
+        $again = function (string $step, array $errors) use ($cashup): void {
+            echo $this->closing_form($cashup, ['step' => $step] + $_POST, $errors);
+        };
+        if ($action === 'back') {
+            $again($order[max(0, $at - 1)], []);
+
+            return;
+        }
+        $errors = $parts['errors'];
+        if ($parts['counted'] === null && !isset($errors['closed_amount_cash'])) {
+            $errors['closed_amount_cash'] = ['rpos_cashups_count_required', []];
+        }
+        if ($errors !== []) {
+            $again('cash', $errors);
+
+            return;
+        }
+        if ($at === 0) {
+            $again('wallets', []);
+
+            return;
+        }
+        foreach ($parts['wallets'] as $id => $c) {
+            if ($c['counted'] === null) {
+                $errors['wallet_' . $id] = $c['error'] ?? ['rpos_ewallet_counted_required', []];
+            }
+        }
+        if ($errors !== []) {
+            $again('wallets', $errors);
+
+            return;
+        }
+        if ($at === 1 || $action !== 'submit') {
+            $again('check', []);
+
+            return;
+        }
+        $remark = trim(Office_rules::text($_POST, 'remark'));
+        $so = (int) ($parts['figures']['short_over'] ?? 0);
+        if (($so !== 0 || self::wallets_off($parts['wallets'])) && $remark === '') {
+            $errors['remark'] = ['rpos_ewallet_remark_needed', []];
+        } elseif (Office_rules::too_long($remark)) {
+            $errors['remark'] = Office_rules::too_long_error('rpos_cashups_remark');
+        }
+        if ($errors !== []) {
+            $again('check', $errors);
+
+            return;
+        }
+        $store = $this->store();
+        $now = date('Y-m-d H:i:s');
+        try {
+            $result = $this->db()->transaction(function () use ($store, $cashup, $parts, $remark, $now): array {
+                $result = $store->close_shift((int) $cashup['cashup_id'], $this->person_id, (int) $parts['counted'], $parts['pieces'], $remark, $now, \Radiance\AppConfig::enabled('date_or_time_format'), null);
+                if ($result['ok']) {
+                    $this->keep_wallet_counts($parts['wallets'], (int) $cashup['cashup_id'], Wallet_store::CLOSING, $remark, $now);
+                }
+
+                return $result;
+            });
+        } catch (Throwable $e) {
+            error_log('radiance-pos cashups/close_shift: ' . $e->getMessage());
+            $result = ['ok' => false, 'error' => 'cashups_error_adding_updating', 'shift' => 0];
+        }
+        if (!$result['ok']) {
+            $again('check', ['_' => [(string) $result['error'], []]]);
+
+            return;
+        }
+        $shift = (string) $result['shift'];
+        $message = $so === 0 ? \Radiance\Lang::line('rpos_cashups_shift_closed_even', $shift)
+            : \Radiance\Lang::line($so < 0 ? 'rpos_cashups_shift_closed_short' : 'rpos_cashups_shift_closed_over', $shift, $this->currency(abs($so)));
+        foreach ($parts['wallets'] as $c) {
+            if ((int) $c['off'] !== 0) {
+                $message .= ' ' . \Radiance\Lang::line((int) $c['off'] < 0 ? 'rpos_ewallet_closed_short' : 'rpos_ewallet_closed_over', (string) $c['wallet']['name'], $this->currency(abs((int) $c['off'])));
+            }
+        }
+        $this->shift_done($message, (int) $cashup['cashup_id']);
+    }
+
+    /** The wallets counted at a shift's closing (#212): [name, counted, SHORT / OVER] each */
+    private function closed_wallets(int $cashup_id): array
+    {
+        $out = [];
+        foreach ($this->store()->wallets()->counts_of($cashup_id) as $wallet_id => $moments) {
+            $count = $moments[Wallet_store::CLOSING] ?? null;
+            $wallet = $count !== null ? $this->store()->wallets()->wallet((int) $wallet_id) : null;
+            if ($wallet !== null) {
+                $out[] = ['name' => (string) $wallet['name'], 'counted' => (int) $count['counted'], 'off' => (int) $count['counted'] - (int) $count['expected']];
+            }
+        }
+
+        return $out;
+    }
+
+    /** What is wrong with the wallets' balances at an opening (#212): each typed, a remark when one differs */
+    private function opening_wallet_errors(array $counts, string $remark): array
+    {
+        return Wallet_store::opening_errors($counts, $remark);
+    }
+
+    /**
+     * The cash count slip's e-wallets (#212): each wallet counted with the shift, its opening and closing balances from
+     * the app, its lines up to the closing and SHORT / OVER against the figure kept with it; '' for a count without any
+     */
+    private function slip_wallets(array $cashup): string
+    {
+        $counts = $this->store()->wallets()->counts_of((int) $cashup['cashup_id']);
+        if ($counts === []) {
+            return '';
+        }
+        \Radiance\Lang::load('rpos_ewallet');
+        $rows = [];
+        foreach ($counts as $wallet_id => $moments) {
+            $wallet = $this->store()->wallets()->wallet((int) $wallet_id);
+            if ($wallet === null) {
+                continue;
+            }
+            $closing = $moments[Wallet_store::CLOSING] ?? null;
+            $lines = $closing !== null ? $this->store()->wallets()->lines($wallet, (string) $closing['counted_at'], $this->store()->wallets()->count_before($closing)) : null;
+            $rows[] = ['wallet' => $wallet, 'opening' => $moments[Wallet_store::OPENING] ?? null, 'closing' => $closing, 'lines' => $lines];
+        }
+
+        return $this->render('slip_wallets', [
+            'rows' => $rows,
+            'money' => fn (int $centavos): string => $this->currency($centavos),
+            'time' => static fn (string $stored): string => Office_rules::show_datetime($stored, \Radiance\AppConfig::get('timeformat', 'h:i:s A')),
+        ]);
     }
 
     /** POST cashups/choose_branch: count another of the person's branches' drawers (#165; the register sells from it too) */
@@ -441,6 +609,7 @@ class Cashups extends Office_screen
         $branch = $this->branch();
         $open = $store->open_count(null, $branch);
         $shifts = [];
+        $wallets_on = \Radiance\Wallets::on($this->db());
         foreach ($store->day_shifts($today, $branch) as $row) {
             $row['expected'] = null;
             $row['short_over'] = null;
@@ -451,6 +620,8 @@ class Cashups extends Office_screen
                 $row['short_over'] = (int) $row['closed_amount_cash'] - $store->closing($row, (string) $row['close_date'], $with_time)['closed_amount_cash'];
                 // GCash as the cashier read it (#166), when it was asked
                 $row['gcash_counted'] = $store->gcash_counted((int) $row['cashup_id']);
+                // #212: each wallet counted at its closing (only while e-wallets are on)
+                $row['wallet_closings'] = $wallets_on ? $this->closed_wallets((int) $row['cashup_id']) : [];
                 if ($row['gcash_counted'] !== null) {
                     $row['gcash_short_over'] = $store->reconcile($row, (string) $row['close_date'], $with_time, null, $row['gcash_counted'])['gcash_short_over'];
                 }
@@ -458,6 +629,8 @@ class Cashups extends Office_screen
             $shifts[(int) $row['shift']] = $row;
         }
         $stale = $open !== null && substr((string) $open['open_date'], 0, 10) < $today ? $open + ['shift' => $store->shift_number($open)] : null;
+        // #212: the e-wallets while the switch is on (all empty while off)
+        $ewallet = $this->ewallet_parts($branch, $open);
 
         return $this->render('today', [
             'shifts' => $shifts,
@@ -471,11 +644,18 @@ class Cashups extends Office_screen
             // #165: the branch whose drawer this is, and the others the person may count
             'branch' => $branch,
             'branches' => $branch !== null ? $this->branches() : [],
+            'ewallet_bar' => $ewallet['bar'],
+            'ewallet_body' => $ewallet['body'],
+            'wallet_now' => $ewallet['now'],
         ]);
     }
 
-    /** The opening form: the amount (the default, or what was typed), who and when */
-    private function opening_form(?string $typed, array $errors): string
+    /**
+     * The opening form: the amount (the default, or what was typed), who and when; with e-wallets on (#212) each wallet's
+     * balance from its app ($counts as typed, Cashups_wallets::wallet_counts) and, when one differs from its last count
+     * and the moves since, the remark
+     */
+    private function opening_form(?string $typed, array $errors, ?array $counts = null, string $wallet_remark = ''): string
     {
         $store = $this->store();
         $default = Cashup_settings::default_amount();
@@ -494,6 +674,10 @@ class Cashups extends Office_screen
             'errors' => $errors,
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
+            'wallets' => $counts ?? $this->wallet_counts($this->counted_wallets(), []),
+            'wallet_remark' => $wallet_remark,
+            'money_text' => fn (int $centavos): string => $this->currency($centavos),
+            'time_text' => fn (string $stored): string => Office_rules::show_datetime($stored, $this->datetime_format()),
         ]);
     }
 
@@ -503,13 +687,16 @@ class Cashups extends Office_screen
         $store = $this->store();
         $parts = $cashup !== null ? $this->closing_parts($cashup, $posted ?? []) : null;
 
-        return $this->render('closing', [
+        // #212: with a wallet at the drawer's branch, the closing goes in three steps (views/closing_steps.php)
+        return $this->render($parts !== null && $parts['steps'] ? 'closing_steps' : 'closing', [
             'cashup' => $cashup,
             'shift' => $cashup !== null ? $store->shift_number($cashup) : 0,
             'still_open' => $cashup !== null && (int) $cashup['deleted'] === 0 && $store->still_open($cashup),
             'parts' => $parts,
             'total_text' => $parts === null ? '' : ($parts['locked'] ? $parts['count_total'] : Office_rules::text($posted ?? [], 'closed_amount_cash')),
             'remark' => Office_rules::text($posted ?? [], 'remark'),
+            'money_text' => fn (int $centavos): string => $this->currency($centavos),
+            'time_text' => fn (string $stored): string => Office_rules::show_datetime($stored, \Radiance\AppConfig::get('timeformat', 'h:i:s A')),
             'opened' => $cashup !== null ? Office_rules::show_datetime((string) $cashup['open_date'], $this->datetime_format()) : '',
             'opened_by' => $cashup !== null ? trim(($cashup['open_first_name'] ?? '') . ' ' . ($cashup['open_last_name'] ?? '')) : '',
             'opening' => $cashup !== null ? $this->currency((int) $cashup['open_amount_cash']) : '',
@@ -555,7 +742,11 @@ class Cashups extends Office_screen
             }
         }
         $figures = $this->store()->reconcile($cashup, date('Y-m-d H:i:s'), \Radiance\AppConfig::enabled('date_or_time_format'), $counted, $gcash);
-        $gcash_asked = \Radiance\AppConfig::get('payment_options_order') === 'cashgcash' || $figures['gcash_expected'] !== 0;
+        // #212: the drawer's branch has a wallet (e-wallets on): its balance in place of #166's "GCash received"
+        $wallets = $this->counted_wallets($cashup);
+        $steps = $wallets !== [];
+        $wallet_counts = $steps ? $this->wallet_counts($wallets, $post) : [];
+        $gcash_asked = !$steps && (\Radiance\AppConfig::get('payment_options_order') === 'cashgcash' || $figures['gcash_expected'] !== 0);
         if (!$gcash_asked) {
             $gcash = null;
             $figures['gcash_counted'] = null;
@@ -571,8 +762,15 @@ class Cashups extends Office_screen
         }
         $so = $figures['short_over'];
         $gso = $figures['gcash_short_over'] ?? 0;
+        foreach ($wallet_counts as $c) {
+            $gso = $gso !== 0 ? $gso : (int) ($c['off'] ?? 0);
+        }
+        $step = Office_rules::text($post, 'step');
 
         return [
+            'steps' => $steps,
+            'step' => in_array($step, ['cash', 'wallets', 'check'], true) ? $step : 'cash',
+            'wallets' => $wallet_counts,
             'counted' => $counted,
             'pieces' => $count['pieces'],
             'errors' => $errors,
@@ -685,6 +883,8 @@ class Cashups extends Office_screen
                     $r['_short_over'] = $open ? null
                         : (int) $r['closed_amount_cash'] - $store->closing($r, (string) $r['close_date'], $with_time)['closed_amount_cash'];
                     $r['_change'] = $open ? 'yes' : (!$corrects ? 'owner' : ($this->z_locked($r) ? 'z' : 'yes'));
+                    // #212: the wallets counted at its closing, off or even (null: none counted)
+                    $r['_wallet_off'] = $open ? null : $store->wallets()->closing_off((int) $r['cashup_id']);
                 }
                 unset($r);
 
@@ -922,11 +1122,22 @@ class Cashups extends Office_screen
             return '<span class="rpos-cashup-chip rpos-cashup-chip-open">' . rpos_t('rpos_cashups_state_open') . '</span>';
         }
         if ($short_over === 0) {
-            return '<span class="rpos-cashup-chip rpos-cashup-chip-even">' . rpos_t('rpos_cashups_badge_even') . '</span>';
+            return '<span class="rpos-cashup-chip rpos-cashup-chip-even">' . rpos_t('rpos_cashups_badge_even') . '</span>' . $this->wallet_mark($r);
         }
 
         return '<span class="rpos-cashup-chip rpos-cashup-chip-' . ($short_over < 0 ? 'short' : 'over') . '">'
-            . rpos_t($short_over < 0 ? 'rpos_cashups_badge_short' : 'rpos_cashups_badge_over') . ' ' . rpos_e($this->currency(abs($short_over))) . '</span>';
+            . rpos_t($short_over < 0 ? 'rpos_cashups_badge_short' : 'rpos_cashups_badge_over') . ' ' . rpos_e($this->currency(abs($short_over))) . '</span>' . $this->wallet_mark($r);
+    }
+
+    /** The list's wallet chip (#212): a count whose wallets were short or over at its closing; '' for any other */
+    private function wallet_mark(array $r): string
+    {
+        $off = $r['_wallet_off'] ?? null;
+        if ($off === null || $off === 0) {
+            return '';
+        }
+
+        return ' <span class="rpos-cashup-chip rpos-cashup-chip-' . ($off < 0 ? 'short' : 'over') . '">' . rpos_e(\Radiance\Lang::line('rpos_ewallet_list_mark', \Radiance\Lang::line($off < 0 ? 'rpos_cashups_badge_short' : 'rpos_cashups_badge_over'), $this->currency(abs($off)))) . '</span>';
     }
 
     /** An amount with its sign: "+₱200.00", "-₱50.00", "₱0.00" */

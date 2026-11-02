@@ -15,6 +15,10 @@
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">
 <?php // the Tiles view (#188): the tiles, and the sale's lines as cards in the sale's column ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-tiles.css'); ?>">
+<?php if (!empty($ewallet_assets)) : /* #212: Cash count's Cash-in / Cash-out dialog opens over the register */ ?>
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-office.css'); ?>">
+<link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-ewallet.css'); ?>">
+<?php endif; ?>
 
 <div id="rpos-register" data-rpos-now="<?php echo time(); ?>" class="rpos-register tw-clearfix" hx-target="this" hx-swap="innerHTML" data-sales-url="<?php echo rpos_e(rpos_url('sales')); ?>">
     <?php echo $register_html; ?>
