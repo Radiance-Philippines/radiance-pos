@@ -33,6 +33,7 @@ $lang["rpos_phones_notice_title"] = "Phone waiting for approval: %1";
 $lang["rpos_phones_notice_message"] = "%1 linked a phone (%2). Approve or reject it in Office > Phones.";
 $lang["rpos_phones_mine"] = "My phone";
 $lang["rpos_phones_mine_none"] = "No phone linked yet. Link yours to scan for your PC, check prices, count stock and use the time clock on it.";
+$lang["rpos_phones_mine_none_no_clock"] = "No phone linked yet. Link yours to scan for your PC, check prices and count stock.";
 $lang["rpos_phones_mine_waiting"] = "Waiting for an owner or admin to approve it.";
 $lang["rpos_phones_mine_how"] = "Install Radiance POS for Android, tap Link my phone, then in the app tap Link this phone and scan the QR.";
 $lang["rpos_phones_mine_link"] = "Link my phone";

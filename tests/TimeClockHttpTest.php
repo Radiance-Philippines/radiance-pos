@@ -543,6 +543,19 @@ final class TimeClockHttpTest extends TestCase
             // Help: no question about timing in
             [, , $help] = self::request($cashier, 'GET', 'help');
             $this->assertStringNotContainsString('How do I time in and out?', $help);
+            // Profile > My phone: someone without a phone is not told to use the time clock on it (the owner's phone
+            // set aside for this, then put back as it was)
+            $phones = self::$db->query("SELECT * FROM rpos_phones WHERE person_id = (SELECT person_id FROM employees WHERE username = 'manager')")->fetchAll(PDO::FETCH_ASSOC);
+            self::$db->exec("DELETE FROM rpos_phones WHERE person_id = (SELECT person_id FROM employees WHERE username = 'manager')");
+            try {
+                [, , $profile] = self::request($owner, 'GET', 'home/profile', '', ['HX-Request: true']);
+            } finally {
+                foreach ($phones as $row) {
+                    self::$db->prepare('INSERT INTO rpos_phones (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+                }
+            }
+            $this->assertStringContainsString('No phone linked yet. Link yours to scan for your PC, check prices and count stock.', $profile);
+            $this->assertStringNotContainsString('use the time clock on it', $profile);
 
             $this->assertSame($kept, self::kept(), 'nothing of the time clock touched');
         } finally {

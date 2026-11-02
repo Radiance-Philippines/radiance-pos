@@ -371,6 +371,7 @@ class Home extends Trongate
             'qr' => $qr,
             'alone' => !\Radiance\Phones::needs_approval($this->db(), $this->person_id),
             'minutes' => \Radiance\Phones::LINK_MINUTES,
+            'clock' => \Radiance\TimeClock::on($this->db()),
         ];
     }
 
