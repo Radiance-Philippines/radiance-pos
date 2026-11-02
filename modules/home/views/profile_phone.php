@@ -10,6 +10,7 @@
  * @var string|null $qr the link the QR holds, just made
  * @var bool $alone no one else can approve it: linked, it works at once
  * @var int $minutes how long the QR works
+ * @var bool $clock the shop's time clock is on (#210): off, the line without a phone leaves the time clock out
  */
 $rpos_when = static function (?string $at): string {
     $d = is_string($at) ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $at) : false;
@@ -29,7 +30,7 @@ $rpos_when = static function (?string $at): string {
             <span class="rpos-phones-chip <?= $phone['attested'] !== '' ? 'is-proven' : 'is-scan-only' ?>" data-rpos-my-phone-linked><?= rpos_t($phone['attested'] !== '' ? 'rpos_phones_proven' : 'rpos_phones_scan_only') ?></span>
             <small><?= rpos_e(trim((string) $phone['model'] . ' · ' . \Radiance\Lang::line('rpos_phones_linked_on', $rpos_when($phone['linked_at'])), ' ·')) ?></small>
         <?php elseif ($waiting === null) : ?>
-            <span><?= rpos_t('rpos_phones_mine_none') ?></span>
+            <span><?= rpos_t(($clock ?? false) ? 'rpos_phones_mine_none' : 'rpos_phones_mine_none_no_clock') ?></span>
         <?php endif; ?>
     </div>
     <div class="rpos-profile-phone-actions">
