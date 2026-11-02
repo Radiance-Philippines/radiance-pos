@@ -9,7 +9,9 @@ use PHPUnit\Framework\TestCase;
  * on from where the build stopped without doing anything twice. The demo's time clock is on (#210: every shop starts
  * off, the demo on), from its first morning, and a demo file from before the switch is turned on before it lives on.
  * Its expenses have branches (#211: the fiber internet the whole shop's), and a demo file from before has them given
- * once before it lives on.
+ * once before it lives on. Its GCash is tracked (#212: every shop starts off, the demo on): Lacson's wallet, its
+ * cash-ins and cash-outs with their invoiced fees, its balance at each opening and closing in the place of "GCash
+ * received"; a demo file from before is turned on before it lives on.
  */
 require_once __DIR__ . '/../tools/seed-demo.php';
 
@@ -81,9 +83,21 @@ final class SeedDemoTest extends TestCase
             $this->assertSame(16, $built['made']['opening_stock'], 'eight suppliers at two branches');
 
             $db = new PDO('sqlite:' . $dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-            // each branch its own shifts (#165): two days, the second day's Shift 1 still open at noon; GCash read (#166)
+            // each branch its own shifts (#165): two days, the second day's Shift 1 still open at noon; GCash read (#166) at
+            // Mandalagan, Lacson's GCash a wallet (#212) counted at each opening and closing instead
             $shifts = $db->query("SELECT location_id, COUNT(*), SUM(closed_at <> ''), SUM(gcash_counted IS NOT NULL) FROM rpos_cash_shifts GROUP BY location_id ORDER BY location_id")->fetchAll(PDO::FETCH_NUM);
-            $this->assertSame([[1, 3, 2, 2], [2, 3, 2, 2]], array_map(static fn (array $r): array => array_map('intval', $r), $shifts));
+            $this->assertSame([[1, 3, 2, 0], [2, 3, 2, 2]], array_map(static fn (array $r): array => array_map('intval', $r), $shifts));
+            // e-wallets on (#212), by the owner in the first morning's setup, with the Lacson GCash wallet
+            $this->assertSame('1', $db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
+            $this->assertSame([['Lacson GCash', 'GCash', 1, 1]], array_map(static fn (array $r): array => [$r[0], $r[1], (int) $r[2], (int) $r[3]],
+                $db->query('SELECT name, payment_type, takes_sales, location_id FROM rpos_wallets')->fetchAll(PDO::FETCH_NUM)));
+            $this->assertSame([['closing', 2], ['opening', 3], ['start', 1]], array_map(static fn (array $r): array => [$r[0], (int) $r[1]],
+                $db->query('SELECT moment, COUNT(*) FROM rpos_wallet_counts GROUP BY moment ORDER BY moment')->fetchAll(PDO::FETCH_NUM)));
+            $services = (int) $db->query("SELECT COUNT(*) FROM rpos_wallet_entries WHERE kind IN ('cash_in', 'cash_out') AND voided_at IS NULL")->fetchColumn();
+            $this->assertGreaterThan(2, $services, 'a day of cash-ins and cash-outs');
+            $this->assertSame($services, (int) $db->query("SELECT COUNT(*) FROM rpos_wallet_entries e JOIN sales s ON s.sale_id = e.sale_id WHERE e.voided_at IS NULL AND s.sale_status = 0")->fetchColumn(),
+                'each fee invoiced as a sale');
+            $this->assertSame(0, (int) $db->query('SELECT COUNT(*) FROM rpos_wallet_entries e JOIN rpos_cash_shifts s ON s.cashup_id = e.cashup_id WHERE s.location_id <> 1')->fetchColumn(), 'Lacson\'s drawer only');
             $this->assertSame(2, (int) $db->query('SELECT COUNT(*) FROM rpos_z_readings')->fetchColumn(), "each machine's Z of the first day");
             // the catalogue's items as a pharmacy keeps them: no serial number, no other description (#176: the item
             // form's unticked checkboxes were sent, and every item came out serialized, no +/- at the register)
@@ -119,6 +133,8 @@ final class SeedDemoTest extends TestCase
             $this->assertSame($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn(), 'nothing twice');
             // a demo file from before the switch (no value: off) is turned on before it lives on, at the moment it was lived to
             $db->exec("DELETE FROM app_config WHERE key = 'rpos_time_clock'");
+            // and one from before #212 (e-wallets off) is turned on again before it lives on (its wallet kept)
+            $db->exec("DELETE FROM app_config WHERE key = 'rpos_ewallets'");
             // and one from before #211 (no expense has a branch) has its expenses' branches given once, as the tool records them now
             $db->exec('UPDATE expenses SET location_id = NULL');
             $db->exec('UPDATE rpos_expense_schedules SET location_id = NULL');
@@ -127,6 +143,8 @@ final class SeedDemoTest extends TestCase
             $this->assertSame(0, $code, implode("\n", $later));
             $this->assertSame('1', $db->query($on)->fetchColumn());
             $this->assertSame(['at' => '2026-08-02 12:00:00', 'person_id' => 2, 'summary' => 'off → on'], $db->query($turned)->fetchAll(PDO::FETCH_ASSOC)[1] ?? null);
+            $this->assertSame('1', $db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn(), 'e-wallets on again (#212)');
+            $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_wallets')->fetchColumn(), 'its one wallet kept');
             $this->assertGreaterThan($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn());
             $this->assertSame('2026-08-02 15:00:00', $db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_seeded_to'")->fetchColumn());
             $this->assertSame($where, $db->query($branches)->fetchAll(PDO::FETCH_KEY_PAIR), 'the recurring expenses\' branches given back');

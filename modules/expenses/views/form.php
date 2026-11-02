@@ -16,6 +16,7 @@
  * @var bool $currency_after
  * @var string $date_format
  * @var array{schedule_id: int, due_date: string}|null $due a due recurring expense being recorded (#167)
+ * @var list<array> $wallets the shop's wallets while e-wallets are on (#212: "Paid from wallet"), [] off
  */
 $rpos_action = rpos_url('expenses/save/' . ($expense_id ?? -1));
 $rpos_err = static fn (string $field): string => isset($errors[$field]) ? ' has-error' : '';
@@ -107,6 +108,20 @@ $rpos_has_supplier = (string) ($values['supplier_id'] ?? '') !== '';
             </div>
         </div>
 
+<?php if (!empty($wallets)) : /* #212: "Paid from wallet": only that wallet goes down, never a drawer (#211) */ ?>
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('wallet_id') ?>">
+            <label for="wallet_id" class="tw-form-label tw-col-3"><?= rpos_t('rpos_ewallet_expense_wallet') ?></label>
+            <div class="tw-col-6">
+                <select name="wallet_id" id="wallet_id" class="tw-input" aria-describedby="wallet_id_help" data-rpos-ew-expense-wallet>
+                    <option value="" data-type=""<?= (string) ($values['wallet_id'] ?? '') === '' ? ' selected="selected"' : '' ?>><?= rpos_t('rpos_ewallet_expense_none') ?></option>
+                    <?php foreach ($wallets as $rpos_w) : ?>
+                        <option value="<?= (int) $rpos_w['wallet_id'] ?>" data-type="<?= rpos_e((string) $rpos_w['payment_type']) ?>" data-branch="<?= (int) $rpos_w['location_id'] ?>"<?= (string) ($values['wallet_id'] ?? '') === (string) (int) $rpos_w['wallet_id'] ? ' selected="selected"' : '' ?>><?= rpos_e((string) $rpos_w['name'] . ' (' . $rpos_w['payment_type'] . ')') ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="help-block rpos-expense-branch-help" id="wallet_id_help"><?= rpos_t('rpos_ewallet_expense_help') ?></p>
+            </div>
+        </div>
+<?php endif; ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('category') ?>">
             <label for="category" class="tw-form-label tw-col-3"><?= rpos_t('expenses_categories_name') ?></label>
             <div class="tw-col-6">

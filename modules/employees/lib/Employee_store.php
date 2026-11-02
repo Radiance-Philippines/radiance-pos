@@ -64,6 +64,11 @@ final class Employee_store
         $offered = array_map('strval', array_column($this->db->select('SELECT p.permission_id, p.module_id FROM {permissions} p
             LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.location_id IS NULL OR l.deleted = 0'), 'module_id', 'permission_id'));
 
+        // e-wallets off (#212, core/Wallets): "Cash-in and cash-out" is not offered, so whoever holds it keeps it
+        if (!\Radiance\Wallets::on($this->db)) {
+            unset($offered[\Radiance\Wallets::PERMISSION]);
+        }
+
         // item attributes hidden (#155): the Attributes permission is not offered, so whoever holds it keeps it
         return \Radiance\ItemAttributes::shown() ? $offered : array_filter($offered, static fn (string $module): bool => $module !== 'attributes');
     }

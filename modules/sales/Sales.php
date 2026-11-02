@@ -16,6 +16,8 @@ require_once __DIR__ . '/../cashups/lib/Cashup_rules.php';
 require_once __DIR__ . '/../cashups/lib/Cashup_store.php';
 require_once __DIR__ . '/../cashups/lib/Cashup_settings.php';
 require_once __DIR__ . '/../cashups/lib/Cashup_gate.php';
+// cash-in and cash-out (#212): the register's button, and the wallets' payment types
+require_once __DIR__ . '/../cashups/lib/Wallet_store.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -72,6 +74,12 @@ use Radiance\RegisterView;
  * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
  * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
  *
+ * E-wallets (#212; owner's dialog 2026-11-02, off by default: core/Wallets): while the shop's switch is on, whoever holds
+ * "Cash-in and cash-out" has a Cash-in / Cash-out button beside Daily Sales when the register's branch has a wallet
+ * that offers them (the dialog is Cash count's, cashups/ewallet: its fee is rung on a register state of its own, never
+ * this cart); a wallet that takes this branch's sales adds its payment type (Maya) to the payments offered; the fee
+ * items (category "E-wallet services") are kept out of the item search and the tiles. Off: the register is as before.
+ *
  * A device set as one of the shop's BIR machines (#86, Settings > Tax > Machines: Bir_device) gives each completed sale
  * that machine's next invoice number in the same transaction (Bir_counter); the register shows the machine's name. On
  * a device that is not one, in a shop that has machines, the people who may set it (the config grant) see a notice.
@@ -124,7 +132,42 @@ class Sales extends Trongate
             'view_file' => 'register_page',
             'register_html' => $this->register_html($page),
             'dialog_html' => $this->table->dialog(),
+            'ewallet_assets' => $this->ewallet_button() || $this->opening_wallets() !== [],
         ]);
+    }
+
+    /**
+     * The register's Cash-in / Cash-out button (#212): e-wallets on, the person holds "Cash-in and cash-out", and a
+     * wallet at the register's branch (or the whole shop's) offers a cash-in or a cash-out
+     */
+    private function ewallet_button(): bool
+    {
+        if (!\Radiance\Wallets::on($this->db) || !Grants::has($this->db, $this->person_id, \Radiance\Wallets::PERMISSION)) {
+            return false;
+        }
+        foreach ((new Wallet_store($this->db))->wallets($this->register->location) as $wallet) {
+            if (Wallet_store::offers($wallet, 'cash_in') || Wallet_store::offers($wallet, 'cash_out')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** The payment types of the wallets that take this branch's sales (#212: Maya as a payment when a Maya wallet does) */
+    private function wallet_payment_types(): array
+    {
+        if (!\Radiance\Wallets::on($this->db)) {
+            return [];
+        }
+        $types = [];
+        foreach ((new Wallet_store($this->db))->wallets($this->register->location) as $wallet) {
+            if ((int) $wallet['takes_sales'] === 1) {
+                $types[(string) $wallet['payment_type']] = true;
+            }
+        }
+
+        return array_keys($types);
     }
 
     // =========================================================================================================
@@ -695,10 +738,24 @@ class Sales extends Trongate
         if ($error === null && $amount < 0) {
             $error = ['rpos_cashups_open_negative', []];
         }
+        // #212: each wallet's balance from its app at every opening, while e-wallets are on
+        $now = (new DateTimeImmutable('now'))->format('Y-m-d H:i:s');
+        $wallets = $this->opening_wallets();
+        $counts = $wallets !== [] ? (new Wallet_store($this->db))->typed_counts($wallets, $_POST, $now) : [];
+        $wallet_remark = trim($this->post('wallet_remark'));
+        $wallet_errors = $wallets !== [] ? Wallet_store::opening_errors($counts, $wallet_remark) : [];
+        if ($error === null && $wallet_errors !== []) {
+            $error = reset($wallet_errors);
+        }
         if ($error === null) {
             try {
                 $cashups = new Cashup_store($this->db);
-                $opened = $cashups->open_for($this->person_id, $amount, (new DateTimeImmutable('now'))->format('Y-m-d H:i:s'), $this->register->location);
+                $opened = (int) $this->db->transaction(function () use ($cashups, $amount, $now, $counts, $wallet_remark): int {
+                    $opened = $cashups->open_for($this->person_id, $amount, $now, $this->register->location);
+                    $cashups->wallets()->keep_counts($counts, $opened, Wallet_store::OPENING, $wallet_remark, $this->person_id, $now);
+
+                    return $opened;
+                });
                 $shift = $cashups->shift_number((array) $cashups->cashup($opened));
                 $this->cash = null;
             } catch (\Throwable $e) {
@@ -707,7 +764,7 @@ class Sales extends Trongate
             }
         }
         if ($error !== null) {
-            $card = ['error' => Office_rules::message($error), 'text' => $text, 'item' => $item];
+            $card = ['error' => Office_rules::message($error), 'text' => $text, 'item' => $item, 'wallets' => $counts, 'wallet_remark' => $wallet_remark, 'wallet_errors' => $wallet_errors];
             if ($this->htmx()) {
                 echo $this->register_html($this->register->index(), $card);
 
@@ -1476,6 +1533,12 @@ class Sales extends Trongate
         return Cashup_gate::blocks($cash['required'], $cash['super'], $this->register->cart->count(), $this->register->get_mode(), $cash['open']);
     }
 
+    /** The wallets an opening at the register's branch asks (#212): e-wallets on, the branch's and the shop's; [] off */
+    private function opening_wallets(): array
+    {
+        return \Radiance\Wallets::on($this->db) ? (new Wallet_store($this->db))->wallets($this->register->location) : [];
+    }
+
     /** What views/cash_open.php needs: the default amount, the cashier, the ways out (Return, the last receipt, Daily Sales) */
     private function cash_card(array $card): array
     {
@@ -1498,7 +1561,23 @@ class Sales extends Trongate
             'currency_after' => $this->currency_after(),
             'last_receipt' => is_array($receipt) && (int) ($receipt['page']['sale_id_num'] ?? 0) > 0 ? (int) $receipt['page']['sale_id_num'] : null,
             'can_takings' => Grants::has($this->db, $this->person_id, 'reports_sales'),
-        ];
+        ] + $this->cash_card_wallets($card);
+    }
+
+    /** The register's opening card's wallets (#212): each wallet's balance as typed, the remark; nothing while off */
+    private function cash_card_wallets(array $card): array
+    {
+        $wallets = $this->opening_wallets();
+        if ($wallets === []) {
+            return [];
+        }
+        Lang::load('rpos_ewallet');
+        $store = new Wallet_store($this->db);
+
+        return ['wallets' => $card['wallets'] ?? $store->typed_counts($wallets, [], (new DateTimeImmutable('now'))->format('Y-m-d H:i:s')),
+            'wallet_remark' => (string) ($card['wallet_remark'] ?? ''), 'wallet_errors' => $card['wallet_errors'] ?? [],
+            'money_text' => static fn (int $centavos): string => Cashup_settings::currency($centavos),
+            'time_text' => static fn (string $stored): string => date(AppConfig::get('timeformat', 'h:i:s A'), strtotime($stored) ?: 0)];
     }
 
     private function partial(string $view, array $data): void
@@ -1541,6 +1620,8 @@ class Sales extends Trongate
             'machine_can_set' => Grants::has($this->db, $this->person_id, 'config'),
             // List or Tiles (#188): the person's own choice, else the shop's default
             'view' => RegisterView::of($this->db, $this->person_id),
+            // #212: the Cash-in / Cash-out button beside Daily Sales
+            'ewallet_button' => $this->ewallet_button(),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {
@@ -1718,6 +1799,7 @@ class Sales extends Trongate
         if (stripos(AppConfig::get('country_codes'), 'IN') !== false) {
             $order[] = 'sales_upi';
         }
+        $base = count($order);
         $order[] = 'sales_giftcard';
         // a buyer that withholds tax gives the shop a 2307 in its name, so it is a customer of a sale or invoice (#84)
         if ($this->register->customer_id !== -1 && in_array($this->register->get_mode(), ['sale', 'sale_invoice'], true)) {
@@ -1731,8 +1813,14 @@ class Sales extends Trongate
             $order[] = 'sales_credit_deposit';
         }
         $options = [];
-        foreach ($order as $key) {
+        foreach ($order as $i => $key) {
             $options[Lang::line($key)] = Lang::line($key);
+            if ($i === $base - 1) {
+                // #212: a wallet's type that takes this branch's sales (Maya; GCash too when the shop's order has none)
+                foreach ($this->wallet_payment_types() as $type) {
+                    $options[$type] ??= $type;
+                }
+            }
         }
 
         return $options;
@@ -1817,7 +1905,7 @@ class Sales extends Trongate
         $columns = array_values(array_filter($columns, static fn ($c) => isset($allowed[$c])));
         $out = [];
         foreach (['name', 'item_number'] as $field) {
-            $rows = $this->db->select("SELECT * FROM {items} WHERE deleted = 0 AND item_type IN (0, 2) AND `$field` LIKE :t ESCAPE '!' ORDER BY `$field` LIMIT 25", ['t' => $like]);
+            $rows = $this->db->select("SELECT * FROM {items} WHERE deleted = 0 AND item_type IN (0, 2) AND `$field` LIKE :t ESCAPE '!'" . $this->not_fee_items() . " ORDER BY `$field` LIMIT 25", ['t' => $like]);
             foreach ($rows as $row) {
                 $parts = [];
                 foreach ($columns as $column) {
@@ -1830,6 +1918,14 @@ class Sales extends Trongate
         }
 
         return array_values(array_unique($out, SORT_REGULAR));
+    }
+
+    /** SQL: the e-wallet fee items left out of the item search (#212; '' when the shop has none) */
+    private function not_fee_items(string $alias = ''): string
+    {
+        $ids = Wallet_store::item_ids($this->db);
+
+        return $ids === [] ? '' : ' AND ' . $alias . 'item_id NOT IN (' . implode(', ', array_map('intval', $ids)) . ')';
     }
 
     /** Item_kit::get_search_suggestions(): "KIT 3" by kit id, else by name or kit number */

@@ -9,6 +9,7 @@
  * @var callable(int): string $money the amount with the shop's currency
  * @var callable(int): string $signed the same, with + or - before it
  * @var bool $gcash_asked GCash checked at the closing too (#166): what came in by GCash against the GCash app
+ * A shift with e-wallet entries (#212) has the line "Cash-in and cash-out (net cash)" before the expected figure.
  */
 ?>
 <div class="rpos-cashup-figures" id="rpos-cashup-figures" data-rpos-cashup-figures>
@@ -22,6 +23,9 @@
                 <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&minus;</span> <?php echo rpos_t('rpos_cashups_cash_refunds'); ?></th><td><?php echo rpos_e($money($figures['cash_refunds'])); ?></td></tr>
                 <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&plusmn;</span> <?php echo rpos_t('cashups_transfer_amount_cash'); ?></th><td><?php echo rpos_e($signed($figures['transfer'])); ?></td></tr>
                 <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&minus;</span> <?php echo rpos_t('rpos_cashups_cash_expenses'); ?></th><td><?php echo rpos_e($money($figures['cash_expenses'])); ?></td></tr>
+<?php if (!empty($figures['wallet_line'])) : /* #212: the shift's cash-in and cash-out money */ ?>
+                <tr><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">&plusmn;</span> <?php echo rpos_t('rpos_ewallet_drawer_line'); ?></th><td><?php echo rpos_e($signed((int) $figures['wallet_cash'])); ?></td></tr>
+<?php endif; ?>
                 <tr class="rpos-cashup-expected"><th scope="row"><span class="rpos-cashup-op" aria-hidden="true">=</span> <?php echo rpos_t('rpos_cashups_expected'); ?></th><td><?php echo rpos_e($money($figures['expected'])); ?></td></tr>
                 <tr class="rpos-cashup-counted"><th scope="row"><?php echo rpos_t('rpos_cashups_counted'); ?></th><td><?php echo $figures['counted'] === null ? '&mdash;' : rpos_e($money($figures['counted'])); ?></td></tr>
             </tbody>

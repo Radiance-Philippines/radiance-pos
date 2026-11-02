@@ -27,6 +27,8 @@ final class Activity_list
         'support' => 'rpos_activity_group_support',
         'activity' => 'rpos_activity_group_activity',
         'report' => 'rpos_activity_group_report',
+        // GCash and the other e-wallets (#212)
+        'wallet' => 'rpos_activity_group_wallet',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -112,6 +114,19 @@ final class Activity_list
         // the shop's time clock switch (#210, Settings > Time clock; core/TimeClock::turn)
         'clock.turned_on' => 'rpos_activity_action_clock_turned_on',
         'clock.turned_off' => 'rpos_activity_action_clock_turned_off',
+        // GCash and the other e-wallets (#212, core/Wallets, modules/cashups Wallet_store, Settings > E-wallets, expenses)
+        'wallet.turned_on' => 'rpos_activity_action_wallet_turned_on',
+        'wallet.turned_off' => 'rpos_activity_action_wallet_turned_off',
+        'wallet.created' => 'rpos_activity_action_wallet_created',
+        'wallet.changed' => 'rpos_activity_action_wallet_changed',
+        'wallet.archived' => 'rpos_activity_action_wallet_archived',
+        'wallet.restored' => 'rpos_activity_action_wallet_restored',
+        'wallet.counted' => 'rpos_activity_action_wallet_counted',
+        'wallet.entry' => 'rpos_activity_action_wallet_entry',
+        'wallet.fee_changed' => 'rpos_activity_action_wallet_fee_changed',
+        'wallet.voided' => 'rpos_activity_action_wallet_voided',
+        'wallet.moved' => 'rpos_activity_action_wallet_moved',
+        'wallet.expense' => 'rpos_activity_action_wallet_expense',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
         'activity.printed' => 'rpos_activity_action_activity_printed',

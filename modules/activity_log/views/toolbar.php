@@ -3,6 +3,7 @@
  * The activity log's toolbar (#97), inside the list's form so each field goes with every request: the dates (today at
  * first), who, what kind of action.
  * @var array $filters  @var array $ranges  @var array<int, string> $people  @var string $date_format
+ * @var array<string, string> $groups the kinds offered (Activity_list::GROUPS; the e-wallets' only once used, #212)
  */
 ?>
 <div id="toolbar">
@@ -19,7 +20,7 @@
         <label class="rpos-sr" for="rpos-activity-group"><?php echo rpos_t('rpos_activity_action'); ?></label>
         <select name="group" id="rpos-activity-group" class="tw-input tw-input-sm rpos-activity-select">
             <option value=""><?php echo rpos_t('rpos_activity_filter_group'); ?></option>
-            <?php foreach (Activity_list::GROUPS as $group => $key) : ?>
+            <?php foreach ($groups ?? Activity_list::GROUPS as $group => $key) : ?>
                 <option value="<?php echo rpos_e($group); ?>"<?php echo $filters['group'] === $group ? ' selected' : ''; ?>><?php echo rpos_t($key); ?></option>
             <?php endforeach; ?>
         </select>

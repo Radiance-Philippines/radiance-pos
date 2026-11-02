@@ -57,7 +57,8 @@ final class Employee_rules
 
     /** The switches, one permission each, in the tab's five groups (a permission not here: the "Other" group) */
     public const GROUPS = [
-        'selling' => ['sales', 'cashups', 'sales_delete', 'sales_change_price', 'giftcards'],
+        // cashups_ewallet (#212, migrations/0039): Cash-in and cash-out, offered only while the shop's e-wallets are on
+        'selling' => ['sales', 'cashups', \Radiance\Wallets::PERMISSION, 'sales_delete', 'sales_change_price', 'giftcards'],
         // receivings_edit (#199, migrations/0033): a saved receiving's Edit and Delete, the owner's and admins' (not Inventory's)
         'stock' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'receivings_edit', 'suppliers', 'attributes'],
         'people' => ['customers', 'employees', 'notices'],
@@ -66,7 +67,7 @@ final class Employee_rules
     ];
 
     /** A switch that works only with another one on (its module) */
-    public const NEEDS = ['sales_delete' => 'sales', 'sales_change_price' => 'sales', 'receivings_change_price' => 'receivings', 'receivings_edit' => 'receivings', \Radiance\Grants::SHOP_SALES => 'reports'];
+    public const NEEDS = [\Radiance\Wallets::PERMISSION => 'cashups', 'sales_delete' => 'sales', 'sales_change_price' => 'sales', 'receivings_change_price' => 'receivings', 'receivings_edit' => 'receivings', \Radiance\Grants::SHOP_SALES => 'reports'];
 
     /** The icon of each group's heading and of each job */
     public const ICONS = [
@@ -81,7 +82,7 @@ final class Employee_rules
      * and the manager's "*" have it.
      */
     public const ROLES = [
-        'cashier' => ['sales', 'cashups', 'giftcards', 'customers'],
+        'cashier' => ['sales', 'cashups', \Radiance\Wallets::PERMISSION, 'giftcards', 'customers'],
         'inventory' => ['items', 'item_kits', 'receivings', 'receivings_change_price', 'suppliers', 'notices',
             'reports', 'reports_inventory', 'reports_items', 'reports_receivings', 'reports_suppliers'],
         'manager' => ['*', '-employees'],

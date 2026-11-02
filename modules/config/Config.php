@@ -14,6 +14,7 @@ require_once dirname(__DIR__) . '/reports/bir/Bir_format.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
 require_once __DIR__ . '/lib/Checks.php';
 require_once __DIR__ . '/lib/Sections.php';
+require_once dirname(__DIR__) . '/cashups/lib/Wallet_rules.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
@@ -51,6 +52,12 @@ use RposConfig\SystemInfo;
  *                                  admin (the Settings grant, never while viewing as one of the shop's people); in the
  *                                  activity log (clock.turned_on / clock.turned_off). Off hides every time-clock screen
  *                                  (the branches' spots on Stock too); nothing of it is deleted
+ *   POST config/save_ewallets      the shop's "Track GCash / e-wallets" switch (#212, the E-wallets tab): on or off, by
+ *                                  the owner or an admin, in the activity log (wallet.turned_on / _off). Off: no
+ *                                  wallet, no Cash-in / Cash-out anywhere, GCash just a payment type; nothing deleted
+ *   GET  config/wallet/<id>        a wallet's form in three steps (0: a new one), in the slide-over; POST
+ *                                  config/save_wallet/<id> goes Back / Next and saves it; POST config/archive_wallet/<id>
+ *                                  archives or restores it (never deleted)
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction().
  */
@@ -70,6 +77,8 @@ class Config extends Trongate
         'table' => ['config_table', 'config_table_configuration'],
         // the shop's Time clock switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled")
         'clock' => ['rpos_config_clock_tab', 'rpos_config_clock_tab_title'],
+        // the shop's GCash / e-wallets switch and its wallets (#212; owner, 2026-11-02: optional, off by default)
+        'ewallets' => ['rpos_ewallet_tab', 'rpos_ewallet_tab_title'],
         'system' => ['config_system_conf', 'config_system_conf'],
     ];
     /** system_config.php's pills: System Info first (named "Setup & Conf" there too), License last (no Order: Q18) */
@@ -85,7 +94,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups'] as $file) {
             Lang::load($file);
         }
     }
@@ -407,6 +416,159 @@ class Config extends Trongate
         header('Content-Type: text/html; charset=utf-8');
         if ($status < 400) {
             echo $this->view_html('clock', $this->clock_data() + ['oob' => true]);
+        }
+    }
+
+    // ---------------------------------------------------------------- GCash and e-wallets (#212)
+    // Owner, 2026-11-02, his dialog: optional, off by default (no stored value), a switch here that only the owner or an
+    // admin changes, the demo on. On, the wallets are set up here (several per branch: GCash, Maya, a partner-outlet
+    // wallet), each in three steps: the wallet, its services and fees, the balance it starts with.
+
+    /** POST config/save_ewallets: the switch saved and logged (core/Wallets::turn); a toast, and the tab redrawn */
+    public function save_ewallets(): void
+    {
+        $this->allow_post();
+        if (!$this->may_clock()) {
+            $this->ewallets_answer('danger', Lang::line('rpos_ewallet_set_viewing'), 403);
+
+            return;
+        }
+        $on = ($_POST[\Radiance\Wallets::SWITCH] ?? '') === '1';
+        \Radiance\Wallets::turn($this->db(), $on, $this->person_id());
+        $this->ewallets_answer('success', Lang::line($on ? 'rpos_ewallet_set_saved_on' : 'rpos_ewallet_set_saved_off'));
+    }
+
+    /** GET config/wallet/<id>: a wallet's form at its first step (0: a new wallet), in the slide-over */
+    public function wallet(): void
+    {
+        $this->allow();
+        $store = new Wallet_store($this->db());
+        $id = $this->segment_id();
+        $wallet = $id > 0 ? $store->wallet($id) : null;
+        if (!\Radiance\Wallets::on($this->db()) || ($id > 0 && $wallet === null)) {
+            http_response_code(404);
+            echo rpos_t('rpos_ewallet_entry_missing');
+
+            return;
+        }
+        $locations = Store::locations($this->db());
+        echo $this->view_html('wallet_form', ['wallet' => $wallet, 'step' => 'wallet', 'values' => Wallet_rules::values($wallet, $locations), 'errors' => [], 'locations' => $locations]);
+    }
+
+    /**
+     * POST config/save_wallet/<id>: Back and Next through the steps (each checked before the next), then saved
+     * (Wallet_store::save_wallet: a new wallet starts from its balance and makes the fee items); a toast and the tab's
+     * wallets again, the dialog closed
+     */
+    public function save_wallet(): void
+    {
+        $this->allow_post();
+        $db = $this->db();
+        $store = new Wallet_store($db);
+        $id = $this->segment_id();
+        $wallet = $id > 0 ? $store->wallet($id) : null;
+        if (!\Radiance\Wallets::on($db) || !$this->may_clock() || ($id > 0 && $wallet === null)) {
+            $this->ewallets_answer('danger', Lang::line(\Radiance\Wallets::on($db) ? 'rpos_ewallet_set_viewing' : 'rpos_ewallet_off'), 409);
+
+            return;
+        }
+        $locations = Store::locations($db);
+        $steps = $wallet === null ? Wallet_rules::STEPS : ['wallet', 'services'];
+        $step = (string) ($_POST['step'] ?? 'wallet');
+        $at = in_array($step, $steps, true) ? (int) array_search($step, $steps, true) : 0;
+        $action = (string) ($_POST['rpos_action'] ?? 'next');
+        $taken = static function (int $location, string $type) use ($store, $wallet): bool {
+            foreach ($store->wallets() as $other) {
+                if ((int) $other['takes_sales'] === 1 && (int) $other['location_id'] === $location && strcasecmp((string) $other['payment_type'], $type) === 0
+                    && (int) $other['wallet_id'] !== (int) ($wallet['wallet_id'] ?? 0)) {
+                    return true;
+                }
+            }
+
+            return false;
+        };
+        $form = fn (string $to, array $values, array $errors): string => $this->view_html('wallet_form', ['wallet' => $wallet, 'step' => $to, 'values' => $values, 'errors' => $errors, 'locations' => $locations]);
+        if ($action === 'back' || $action === 'change') {
+            $parsed = Wallet_rules::parse($_POST, $locations, $wallet, 'wallet', $taken);
+            echo $form($action === 'back' ? $steps[max(0, $at - 1)] : $steps[$at], $parsed['values'], []);
+
+            return;
+        }
+        $parsed = Wallet_rules::parse($_POST, $locations, $wallet, $steps[$at], $taken);
+        if ($parsed['errors'] !== []) {
+            echo $form(Wallet_rules::step_of((string) array_key_first($parsed['errors'])), $parsed['values'], $parsed['errors']);
+
+            return;
+        }
+        if ($at < count($steps) - 1) {
+            echo $form($steps[$at + 1], $parsed['values'], []);
+
+            return;
+        }
+        try {
+            $saved = $store->save_wallet($wallet !== null ? (int) $wallet['wallet_id'] : null, $parsed['wallet'], $parsed['start'], $this->person_id(), date('Y-m-d H:i:s'));
+        } catch (\Throwable $e) {
+            error_log('radiance-pos config/save_wallet: ' . $e->getMessage());
+            echo $form($steps[$at], $parsed['values'], ['_' => ['rpos_ewallet_not_saved', []]]);
+
+            return;
+        }
+        $this->ewallets_answer('success', Lang::line($wallet === null ? 'rpos_ewallet_set_added' : 'rpos_ewallet_set_changed', $parsed['wallet']['name']), 200, true, $saved);
+    }
+
+    /** POST config/archive_wallet/<id>: archived (archived=1) or restored (0); its history stays */
+    public function archive_wallet(): void
+    {
+        $this->allow_post();
+        $db = $this->db();
+        $store = new Wallet_store($db);
+        $wallet = $store->wallet($this->segment_id());
+        if (!\Radiance\Wallets::on($db) || !$this->may_clock() || $wallet === null) {
+            $this->ewallets_answer('danger', Lang::line('rpos_ewallet_entry_missing'), 409);
+
+            return;
+        }
+        $archived = ($_POST['archived'] ?? '1') === '1';
+        $store->archive((int) $wallet['wallet_id'], $archived, $this->person_id());
+        $this->ewallets_answer('success', Lang::line($archived ? 'rpos_ewallet_set_archived' : 'rpos_ewallet_set_restored', (string) $wallet['name']));
+    }
+
+    /** What the E-wallets tab shows (ewallets.php): the switch, and while on the wallets with their last count */
+    private function ewallets_data(): array
+    {
+        $db = $this->db();
+        $on = \Radiance\Wallets::on($db);
+        $wallets = [];
+        if ($on) {
+            $store = new Wallet_store($db);
+            foreach ($store->wallets(null, true) as $wallet) {
+                $wallets[] = $wallet + ['last' => $store->last_count((int) $wallet['wallet_id'])];
+            }
+        }
+
+        return ['ewallets_on' => $on, 'can_ewallets' => $this->may_clock(), 'wallets' => $wallets];
+    }
+
+    /** The switch's or a wallet's answer: a toast and (HTMX) the tab's card again, out of band; $close the dialog */
+    private function ewallets_answer(string $type, string $message, int $status = 200, bool $close = false, ?int $highlight = null): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/ewallets'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]] + ($close ? ['rpos-dialog-close' => true] : []), JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            echo $this->view_html('ewallets', $this->ewallets_data() + ['oob' => true, 'highlight' => $highlight]);
         }
     }
 
@@ -858,6 +1020,9 @@ class Config extends Trongate
                 break;
             case 'clock':
                 $data += $this->clock_data();
+                break;
+            case 'ewallets':
+                $data += $this->ewallets_data();
                 break;
             case 'integrations':
                 $key = Crypt::key();

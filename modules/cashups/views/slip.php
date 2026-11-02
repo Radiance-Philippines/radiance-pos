@@ -82,6 +82,9 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
                 <?php echo $rpos_line('&minus; ' . rpos_t('rpos_cashups_cash_refunds'), $money($figures['cash_refunds'])); ?>
                 <?php echo $rpos_line('&plusmn; ' . rpos_t('cashups_transfer_amount_cash'), $signed($figures['transfer'])); ?>
                 <?php echo $rpos_line('&minus; ' . rpos_t('rpos_cashups_cash_expenses'), $money($figures['cash_expenses'])); ?>
+<?php if (!empty($figures['wallet_line'])) : /* #212: the shift's cash-in and cash-out money */ ?>
+                <?php echo $rpos_line('&plusmn; ' . rpos_t('rpos_ewallet_drawer_line'), $signed((int) $figures['wallet_cash'])); ?>
+<?php endif; ?>
                 <?php echo $rpos_line('= ' . rpos_t('rpos_cashups_expected'), $money($figures['expected']), 'rpos-cashup-slip-strong'); ?>
                 <?php echo $rpos_line(rpos_t('rpos_cashups_counted'), $figures['counted'] === null ? '—' : $money($figures['counted']), 'rpos-cashup-slip-strong'); ?>
                 <?php if (($figures['gcash_counted'] ?? null) !== null) : ?>
@@ -110,6 +113,7 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
             <?php endif; ?>
         </p>
 
+<?php echo $wallets_html ?? ''; ?>
         <?php if ($count !== null && $count['denominations'] !== []) : ?>
             <h2 class="rpos-cashup-slip-sub"><?php echo rpos_t('rpos_cashups_denominations_slip'); ?></h2>
             <table class="rpos-cashup-slip-table">

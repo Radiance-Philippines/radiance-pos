@@ -184,7 +184,27 @@ class Activity_log extends Trongate
             'ranges' => $ranges,
             'people' => $this->people(),
             'date_format' => AppConfig::get('dateformat', 'm/d/Y'),
+            'groups' => $this->groups($filters),
         ], true);
+    }
+
+    /**
+     * The kinds of action the filter offers: every one, but the e-wallets' (#212) only once the shop turned them on or
+     * has their actions logged (a shop that never did sees the filter as before)
+     */
+    private function groups(array $filters): array
+    {
+        $groups = Activity_list::GROUPS;
+        try {
+            $used = $this->db->value("SELECT 1 FROM {rpos_activity} WHERE action LIKE 'wallet.%' LIMIT 1") !== null;
+        } catch (\PDOException $e) {
+            $used = false;
+        }
+        if ($filters['group'] !== 'wallet' && !$used && !\Radiance\Wallets::on($this->db)) {
+            unset($groups['wallet']);
+        }
+
+        return $groups;
     }
 
     private function list(array $get): Table_list

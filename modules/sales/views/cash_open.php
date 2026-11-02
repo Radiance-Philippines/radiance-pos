@@ -18,6 +18,7 @@
  * @var bool $currency_after
  * @var int|null $last_receipt the sale just completed in this session
  * @var bool $can_takings
+ * @var array $wallets with e-wallets on (#212): each wallet's balance as typed (Wallet_store::typed_counts); absent off
  */
 $rpos_addon = '<span class="rpos-cash-open-symbol" aria-hidden="true">' . rpos_e($currency_symbol) . '</span>';
 $rpos_described = 'rpos-cash-open-note' . ($error !== '' ? ' rpos-cash-open-error' : '');
@@ -56,6 +57,10 @@ $rpos_described = 'rpos-cash-open-note' . ($error !== '' ? ' rpos-cash-open-erro
             <?php if ($item !== '') : ?>
                 <p class="rpos-cash-open-kept" role="status"><?php echo rpos_t('rpos_cashups_open_item_kept', $item); ?></p>
             <?php endif; ?>
+<?php if (!empty($wallets)) : /* #212: each wallet's balance from its app, at every opening */ ?>
+<?php $errors = $wallet_errors; $rpos_addon = '<span class="rpos-cashup-amount-symbol" aria-hidden="true">' . rpos_e($currency_symbol) . '</span>'; ?>
+<?php require dirname(__DIR__, 2) . '/cashups/views/opening_wallets.php'; ?>
+<?php endif; ?>
             <button type="submit" class="tw-btn tw-btn-success rpos-cash-open-submit" id="rpos-cash-open-submit">
                 <span class="glyphicon glyphicon-ok" aria-hidden="true"></span> <?php echo rpos_t('rpos_cashups_open_button'); ?>
             </button>
