@@ -112,7 +112,14 @@ $lang["rpos_reports_chart_tax_split"] = "An item's tax goes to the branch that s
 $lang["rpos_reports_chart_sales_tax_split"] = "A sale's taxes are its branch's. A sale with items from two or more branches is split by each branch's share of the sale, and the centavo left over goes to its largest branch.";
 $lang["rpos_reports_chart_rate_branches"] = "Tax by rate and branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Tax by jurisdiction and branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "Expenses are not split by branch: an expense is recorded without one.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "This is the whole shop's expenses: every branch's and the shop-wide ones together. A branch's own come off its profit in its sales reports' After expenses.";
+// "After expenses" under Profit, a guide as "After tax" is (#211; owner, 2026-11-02: "kagaya ng tax na suggestive, gumawa den ng parang suggestive minus yung expenses")
+$lang["rpos_reports_after_expenses"] = "After expenses";
+$lang["rpos_reports_after_expenses_title"] = "Profit less the expenses of these dates (%1); a branch takes off only its own. Just a guide: tax is never taken off, and Profit stays sales less cost.";
+$lang["rpos_reports_after_expenses_row_title"] = "This branch's profit less its own expenses for these dates; the shop-wide expenses come off the total only. Just a guide.";
+$lang["rpos_reports_chart_shop_expenses"] = "Shop-wide expenses (no branch): %1";
+$lang["rpos_reports_chart_other_expenses"] = "Expenses of other locations: %1";
+$lang["rpos_reports_chart_expenses_note"] = "After expenses is each branch's profit less its own expenses, just a guide. Shop-wide expenses are not split among the branches: they come off All locations only.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Operations heatmap";
 $lang["rpos_reports_ops_title"] = "Operations heatmap";

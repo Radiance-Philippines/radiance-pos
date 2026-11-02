@@ -13,6 +13,9 @@ require_once __DIR__ . '/Office_rules.php';
  *   must all match. The words are the LOCKED English payment labels (pos-glossary §0).
  * - The payments summary under the list: per payment type, the sum of the amounts of the date range and the filters
  *   (not the search), with no "OR no payment type" for Cash.
+ * - Branch (#211): the branch each expense is for (Shop-wide when it has none); with two branches or more the list
+ *   filters by it: every branch (''), the shop-wide ones ('shop'), or one branch's (its id). The payments summary
+ *   follows it.
  * - The Total row: the page's amounts and taxes.
  * The default order is the expense id. "Created By" sorts by the name (a column the query has, so the list never
  * fails).
@@ -48,12 +51,13 @@ final class Expenses_list
         'payment_type' => 'expenses.payment_type',
         'category_name' => 'expense_categories.category_name',
         'description' => 'expenses.description',
+        'location_name' => 'branch.location_name',
         'created_by' => "(employees.first_name || ' ' || employees.last_name) COLLATE NOCASE",
     ];
 
     /**
      * Table_query's spec
-     * @param array{start_date: string, end_date: string, flags: array<string, bool>} $filters
+     * @param array{start_date: string, end_date: string, flags: array<string, bool>, location?: string} $filters
      * @return array<string, mixed>
      */
     public static function spec(array $filters): array
@@ -63,11 +67,12 @@ final class Expenses_list
         return [
             'select' => 'expenses.expense_id, expenses.date, suppliers.company_name AS supplier_name, expenses.supplier_tax_code, expenses.amount,'
                 . ' expenses.tax_amount, expenses.payment_type, expenses.description, employees.first_name, employees.last_name,'
-                . ' expense_categories.category_name',
+                . ' expense_categories.category_name, expenses.location_id, branch.location_name, branch.deleted AS location_deleted',
             'from' => '{expenses} expenses'
                 . ' LEFT JOIN {people} employees ON employees.person_id = expenses.employee_id'
                 . ' LEFT JOIN {expense_categories} expense_categories ON expense_categories.expense_category_id = expenses.expense_category_id'
-                . ' LEFT JOIN {suppliers} suppliers ON suppliers.person_id = expenses.supplier_id',
+                . ' LEFT JOIN {suppliers} suppliers ON suppliers.person_id = expenses.supplier_id'
+                . ' LEFT JOIN {stock_locations} branch ON branch.location_id = expenses.location_id',
             'where' => $where,
             'params' => $params,
             'sortable' => self::SORTABLE,
@@ -96,6 +101,14 @@ final class Expenses_list
                 $where[] = "($table.payment_type LIKE :$flag ESCAPE '!'" . ($list && $flag === 'only_cash' ? " OR $table.payment_type IS NULL" : '') . ')';
                 $params[$flag] = Office_rules::like($type);
             }
+        }
+        // the branch (#211): the shop-wide expenses, or one branch's
+        $location = (string) ($filters['location'] ?? '');
+        if ($location === 'shop') {
+            $where[] = "$table.location_id IS NULL";
+        } elseif ($location !== '' && ctype_digit($location)) {
+            $where[] = "$table.location_id = :location";
+            $params['location'] = (int) $location;
         }
 
         return [$where, $params];

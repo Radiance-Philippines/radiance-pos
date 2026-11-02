@@ -1,8 +1,8 @@
 <?php
 /*
  * The expense form: Expense Info (Id n), Date (required; the calendar picks it), Supplier (type to search, "Start Typing Supplier's name...", the red X removes the chosen
- * one), Tax Code, Amount (required), Tax, Payment Type, Category, Created By, Description, and Deleted on a saved
- * expense. rpos-float.js floats the labels. Posted with HTMX
+ * one), Tax Code, Amount (required), Tax, Payment Type, Category, Branch (#211: Shop-wide or a branch, a new expense
+ * starting at the branch the person works at), Created By, Description, and Deleted on a saved expense. rpos-float.js floats the labels. Posted with HTMX
  * into the dialog; a problem comes back as this form again, with the messages in #error_message_box.
  * @var int|null $expense_id
  * @var array<string, mixed> $values
@@ -11,6 +11,7 @@
  * @var array<string, string> $payment_options
  * @var array<int, string> $categories
  * @var array<int, string> $employees
+ * @var array<string, string> $branches '' => Shop-wide, then id => the branch's name
  * @var string $currency_symbol
  * @var bool $currency_after
  * @var string $date_format
@@ -115,6 +116,14 @@ $rpos_has_supplier = (string) ($values['supplier_id'] ?? '') !== '';
                         ? rpos_e(\Radiance\Lang::line('rpos_expenses_no_category')) . ' <a href="' . rpos_e(rpos_url('expenses_categories')) . '">' . rpos_t('module_expenses_categories') . ' →</a>'
                         : rpos_t('rpos_expenses_no_category_ask') ?></p>
                 <?php endif; ?>
+            </div>
+        </div>
+
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('location_id') ?>">
+            <label for="location_id" class="tw-form-label tw-col-3"><?= rpos_t('rpos_expenses_branch') ?></label>
+            <div class="tw-col-6">
+                <select name="location_id" id="location_id" class="tw-input" aria-describedby="location_id_help"><?= $rpos_options($branches, (string) ($values['location_id'] ?? '')) ?></select>
+                <p class="help-block rpos-expense-branch-help" id="location_id_help"><?= rpos_t('rpos_expenses_branch_help') ?></p>
             </div>
         </div>
 

@@ -748,7 +748,9 @@ final class Bir_sales
     /**
      * The cash-ups opened on $day (Cashups: the shop's own drawer counts; they are not kept per stock location), those
      * opened by $employee_id only when given, each with what its drawer should hold (Cashup_store::closing, the cash-up's
-     * own arithmetic: opening fund + in/out + cash payments - cash expenses; cards; checks) beside what was saved
+     * own arithmetic: opening fund + in/out + cash payments - cash expenses; cards; checks) beside what was saved. The
+     * cash expenses are the count's own rule (Cashup_store::cash_rule, #211): a count closed from #211 on takes only
+     * those paid in Cash, one closed before keeps every type containing "Cash", so a reading printed before reads the same
      * @return list<array<string, int|string>>
      */
     public function cashups(string $day, ?int $employee_id = null): array

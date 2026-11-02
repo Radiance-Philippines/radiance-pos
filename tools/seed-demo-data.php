@@ -284,7 +284,8 @@ const RPOS_DEMO_CHAT = [
 
 /**
  * The recurring expenses (#167, Expenses > Recurring): key => [category key, what it is, amount to suggest in pesos (0:
- * typed each time), payment, days of the month, branch, days late it is recorded (0: the same day)]
+ * typed each time), payment, days of the month, branch, days late it is recorded (0: the same day)]. Each is for its
+ * branch (#211), but those of RPOS_DEMO_SHOP_WIDE, the whole shop's (the branch only says who records it).
  */
 const RPOS_DEMO_RECURRING = [
     'rent1' => ['rent', 'Rent, Lacson branch', 35000, 'GCash', '1', 1, 1],
@@ -297,3 +298,6 @@ const RPOS_DEMO_RECURRING = [
     'pay1' => ['salary', 'Salaries, Lacson branch', 38500, 'Cash', '15,last', 1, 0],
     'pay2' => ['salary', 'Salaries, Mandalagan branch', 26000, 'Cash', '15,last', 2, 0],
 ];
+
+/** The recurring expenses that are the whole shop's, no branch's (#211): the fiber internet of both branches */
+const RPOS_DEMO_SHOP_WIDE = ['net'];

@@ -29,6 +29,8 @@ declare(strict_types=1);
  * The demo's time clock is on (#210; the owner's dialog: every shop starts off, the demo on): turned on by the owner in
  * the first morning's setup; a demo file from before the switch (the seeded copy a --reset lives on, a --catch-up's
  * file) is turned on before it lives on (rpos_demo_clock_on), so its punches keep coming.
+ * Its expenses have branches (#211): each branch's own, the fiber internet the whole shop's; a demo file from before
+ * (the same two) has them given once before it lives on (rpos_demo_expense_branches).
  *   options: --start Y-m-d (the first day, --build only; default 2026-08-01), --until 'Y-m-d H:i:s' (default now)
  * Exit 0 done, 1 an error (the event being written is undone; those before it stay), 2 refused, 3 a table is empty.
  *
@@ -69,6 +71,8 @@ const RPOS_DEMO_START = '2026-08-01';
 /** app_config: the moment lived up to (Y-m-d H:i:s), and when the shop was built */
 const RPOS_DEMO_SEEDED_TO = 'rpos_demo_seeded_to';
 const RPOS_DEMO_MARKER = 'rpos_demo_seed';
+/** app_config: when the demo's expenses were given their branches (#211, rpos_demo_expense_branches) */
+const RPOS_DEMO_EXPENSE_BRANCHES = 'rpos_demo_expense_branches';
 /**
  * Tables a shop running for months still has empty, and why (--check): never written by radiance-pos, a
  * queue that empties itself, or a setting the demo does not use
@@ -406,11 +410,13 @@ function rpos_demo_setup(object $db, string $at): void
         }
         $categories->save(null, $parsed['category'] ?? $parsed);
     }
-    // rent, bills and salaries set up once as recurring expenses (#167): each reminds on its days
+    // rent, bills and salaries set up once as recurring expenses (#167): each reminds on its days, for its branch or
+    // the whole shop (#211)
     $schedules = new Expense_schedules($db);
-    foreach (RPOS_DEMO_RECURRING as [$category, $what, $amount, $payment, $days]) {
+    $locations = rpos_demo_locations($db);
+    foreach (RPOS_DEMO_RECURRING as $key => [$category, $what, $amount, $payment, $days, $branch]) {
         $schedules->save(null, ['expense_category_id' => rpos_demo_expense_category($db, $category), 'description' => $what, 'amount' => $amount * 100, 'payment_type' => $payment,
-            'days' => $days, 'starts' => substr($at, 0, 10)], $owner, $at);
+            'days' => $days, 'starts' => substr($at, 0, 10), 'location_id' => in_array($key, RPOS_DEMO_SHOP_WIDE, true) ? null : $locations[$branch]], $owner, $at);
     }
 
     // which special discounts each category's items get (Items > Special discounts, #99), then "These are right" (#158)
@@ -440,6 +446,54 @@ function rpos_demo_clock_on(object $db): bool
     $at = (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => RPOS_DEMO_SEEDED_TO]) ?? date('Y-m-d H:i:s'));
 
     return (bool) (new Rpos_demo_clock($db))->at($at, static fn (): bool => \Radiance\TimeClock::turn($db, true, rpos_demo_person($db, 'owner')));
+}
+
+/**
+ * The demo's expenses with their branches (#211): a demo file lived before expenses had one (the seeded copy a --reset
+ * lives on, a --catch-up's file) is given, once, the branch this tool records them with now, before it lives on: a
+ * recurring expense its RPOS_DEMO_RECURRING branch (RPOS_DEMO_SHOP_WIDE stay the whole shop's), an expense recorded from
+ * one its schedule's, any other the branch its description names ("(Lacson)"). Only the demo's own rows this tool
+ * wrote, only where the branch is still empty; what it cannot tell stays shop-wide. Returns how many were given one.
+ */
+function rpos_demo_expense_branches(object $db): int
+{
+    if ((string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => RPOS_DEMO_EXPENSE_BRANCHES]) ?? '') !== ''
+        || !in_array('location_id', array_column($db->select('PRAGMA table_info(' . Db::table('expenses') . ')'), 'name'), true)) {
+        return 0;
+    }
+    $locations = rpos_demo_locations($db);
+    $done = 0;
+    $db->transaction(function (object $db) use ($locations, &$done): void {
+        $by_schedule = [];
+        foreach (RPOS_DEMO_RECURRING as $key => [, $what, , , , $branch]) {
+            $location = in_array($key, RPOS_DEMO_SHOP_WIDE, true) ? null : $locations[$branch];
+            $by_schedule[$what] = $location;
+            if ($location !== null) {
+                $done += $db->exec('UPDATE {rpos_expense_schedules} SET location_id = :l WHERE description = :d AND location_id IS NULL', ['l' => $location, 'd' => $what]);
+            }
+        }
+        foreach ($db->select('SELECT expense_id, description FROM {expenses} WHERE location_id IS NULL') as $row) {
+            $text = (string) $row['description'];
+            $location = null;
+            foreach (RPOS_DEMO_BRANCHES as $n => $branch) {
+                if (str_ends_with($text, ' (' . $branch['name'] . ')')) {
+                    $location = $locations[$n];
+                }
+            }
+            foreach ($by_schedule as $what => $at) {
+                if (str_starts_with($text, $what . ' · ')) {
+                    $location = $at;
+                }
+            }
+            if ($location !== null) {
+                $done += $db->exec('UPDATE {expenses} SET location_id = :l WHERE expense_id = :id', ['l' => $location, 'id' => (int) $row['expense_id']]);
+            }
+        }
+        // the tool's own mark, as RPOS_DEMO_SEEDED_TO (not a setting: nothing in the activity log)
+        $db->exec('INSERT INTO {app_config} (`key`, `value`) VALUES (:k, :v) ON CONFLICT (`key`) DO UPDATE SET `value` = excluded.`value`', ['k' => RPOS_DEMO_EXPENSE_BRANCHES, 'v' => date('Y-m-d H:i:s')]);
+    });
+
+    return $done;
 }
 
 /** location number (1, 2) => location_id */
@@ -2174,10 +2228,12 @@ function rpos_demo_expense_category(object $db, string $key): int
 
 /**
  * An expense as the expense form saves it; paid from the drawer by the cashier on shift ($e[5] 'cashier': it leaves that
- * branch's drawer, #165) or by the manager (no drawer)
+ * branch's drawer, #165) or by the manager (no drawer); for the branch it was paid at (#211), or $location_id: a
+ * recurring expense's own (null: the whole shop's)
+ * @param int|null|false $location_id false: the branch's own location
  * @return int the expense id
  */
-function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?string $description_full = null): int
+function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?string $description_full = null, int|null|false $location_id = false): int
 {
     [$category, $amount, $taxed, $payment, $description] = $e;
     $by = ($e[5] ?? 'rose') === 'cashier' ? rpos_demo_cashiers(substr($at, 0, 10), $branch)[0] : (string) ($e[5] ?? 'rose');
@@ -2188,8 +2244,9 @@ function rpos_demo_expense(object $db, string $at, int $branch, array $e, ?strin
         'date' => date($format, strtotime($at)), 'amount' => number_format($amount, 2, '.', ''), 'tax_amount' => $taxed ? number_format($amount * 12 / 112, 2, '.', '') : '0.00',
         'payment_type' => $payment, 'expense_category_id' => (string) $category_id, 'supplier_id' => '', 'supplier_tax_code' => '',
         'description' => $description_full ?? $description . ' (' . RPOS_DEMO_BRANCHES[$branch]['name'] . ')', 'employee_id' => (string) rpos_demo_person($db, $by),
+        'location_id' => $location_id === false ? (string) rpos_demo_locations($db)[$branch] : ($location_id === null ? '' : (string) $location_id),
     ], ['existing' => null, 'date_format' => $format, 'payment_options' => ['Cash' => 'Cash', 'GCash' => 'GCash'], 'category' => fn (int $id): ?array => $store->category($id),
-        'supplier' => fn (int $id): ?array => $store->supplier($id), 'employee' => fn (int $id): ?array => $store->employee($id)]);
+        'supplier' => fn (int $id): ?array => $store->supplier($id), 'employee' => fn (int $id): ?array => $store->employee($id), 'location' => fn (int $id): bool => $store->branch($id)]);
     if ($parsed['errors'] !== []) {
         throw new RuntimeException("expense at $at refused: " . json_encode($parsed['errors']));
     }
@@ -2221,8 +2278,10 @@ function rpos_demo_due_record(object $db, string $at, int $branch, string $key, 
         'water' => (int) round((1100 + $dice->roll(300)) * $big),
         default => $amount,
     };
+    // the recurring expense's branch passed on (#211; the whole shop's for a shop-wide one)
+    $schedule = (array) $schedules->get($schedule_id);
     $id = rpos_demo_expense($db, $at, $branch, [$category, $pesos, in_array($category, ['power', 'net'], true), $payment, $what, 'rose'],
-        Expense_schedules::expense_description($schedules->get($schedule_id), $due));
+        Expense_schedules::expense_description($schedule, $due), isset($schedule['location_id']) ? (int) $schedule['location_id'] : null);
     $schedules->mark($schedule_id, $due, $id, $rose, $at);
 
     return 1;
@@ -2538,6 +2597,7 @@ function rpos_demo_reset(string $shop_dir, string $until): array
     rpos_migrate($db->pdo(), dirname(__DIR__) . '/migrations');
     rpos_demo_boot($db);
     rpos_demo_clock_on($db);
+    rpos_demo_expense_branches($db);
     $made = rpos_demo_live($db, $until);
     $signins = rpos_demo_public_signins($db, $env);
     $next = $live . '.next-' . getmypid();
@@ -2634,6 +2694,7 @@ function rpos_demo_main(array $argv): int
             }
             rpos_demo_boot($db);
             rpos_demo_clock_on($db);
+            rpos_demo_expense_branches($db);
             $made = rpos_demo_live($db, $until, $progress);
             echo json_encode(['caught_up' => $target['slug'], 'until' => $until, 'made' => $made, 'seconds' => (int) (microtime(true) - $started)]) . "\n";
 

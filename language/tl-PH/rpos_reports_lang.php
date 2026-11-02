@@ -112,7 +112,14 @@ $lang["rpos_reports_chart_tax_split"] = "Ang buwis ng isang item ay sa branch na
 $lang["rpos_reports_chart_sales_tax_split"] = "Sa branch nito ang mga buwis ng isang benta. Ang benta na may item mula sa dalawa o higit pang branch ay hinahati ayon sa bahagi ng bawat branch sa benta, at ang natirang sentimo ay napupunta sa pinakamalaking branch nito.";
 $lang["rpos_reports_chart_rate_branches"] = "Buwis ayon sa rate at branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Buwis ayon sa jurisdiction at branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "Hindi nahahati ang gastos ayon sa branch: walang branch ang naitatalang gastos.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "Ito ang gastos ng buong shop: ng bawat branch at ng buong shop, magkasama. Ang sariling gastos ng isang branch ay ibinabawas sa tubo nito sa Pagkatapos ng gastos ng mga report ng benta nito.";
+// "After expenses" under Profit, a guide as "After tax" is (#211; owner, 2026-11-02: "kagaya ng tax na suggestive, gumawa den ng parang suggestive minus yung expenses")
+$lang["rpos_reports_after_expenses"] = "Pagkatapos ng gastos";
+$lang["rpos_reports_after_expenses_title"] = "Tubo bawas ang mga gastos sa mga petsang ito (%1); sa isang branch, ang sarili lang nitong gastos. Gabay lang: hindi ibinabawas ang buwis, at ang Tubo ay benta bawas puhunan pa rin.";
+$lang["rpos_reports_after_expenses_row_title"] = "Tubo ng branch na ito bawas ang sarili nitong gastos sa mga petsang ito; sa kabuuan lang ibinabawas ang gastos ng buong shop. Gabay lang.";
+$lang["rpos_reports_chart_shop_expenses"] = "Gastos ng buong shop (walang branch): %1";
+$lang["rpos_reports_chart_other_expenses"] = "Gastos ng ibang lokasyon: %1";
+$lang["rpos_reports_chart_expenses_note"] = "Ang Pagkatapos ng gastos ay tubo ng bawat branch bawas ang sarili nitong gastos, gabay lang. Hindi hinahati sa mga branch ang gastos ng buong shop: sa Lahat ng lokasyon lang ito ibinabawas.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Heatmap ng operasyon";
 $lang["rpos_reports_ops_title"] = "Heatmap ng operasyon";

@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/Report_expenses.php';
+
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
@@ -26,6 +28,8 @@ final class Report_page
     private ?array $options = null;
     /** the engine's own time for the last answer (ms), on the page as data-rpos-report-ms */
     private ?float $engine_ms = null;
+    /** #211: whether this person sees the shop's expenses in Reports (read once) */
+    private ?bool $sees_expenses = null;
 
     /**
      * @param object $db modules/db Db
@@ -190,8 +194,72 @@ final class Report_page
                 throw new Report_refusal(Lang::line('rpos_reports_own_sales_only'), 403);
             }
         }
-
         return $checked['values'];
+    }
+
+    /**
+     * Whether the report shows "After expenses" under its Profit (#211; owner, 2026-11-02: "kagaya ng tax na suggestive,
+     * gumawa den ng parang suggestive minus yung expenses"): a report of the shop's profit (Report_catalog::
+     * AFTER_EXPENSES_REPORTS) of completed sales, or completed sales and returns (not quotes, work orders, cancelled
+     * sales or returns alone), opened by someone who sees the whole shop's sales (#96) and holds the Expenses report's
+     * grant (the shop's expenses are shown in Reports only with it)
+     */
+    public function shows_after_expenses(array $values): bool
+    {
+        if (!Report_catalog::shows_after_expenses($this->report) || $this->own !== null
+            || !in_array((string) ($values['type'] ?? ''), Report_catalog::AFTER_EXPENSES_TYPES, true)) {
+            return false;
+        }
+
+        return $this->sees_expenses ??= Grants::has($this->db, $this->person_id, Report_catalog::EXPENSES_PERMISSION);
+    }
+
+    /**
+     * The expenses taken off for "After expenses" (#211, Report_expenses): the report's dates, its branch (My Dashboard:
+     * the whole shop, as its figures are; each of its rows its own branch's, after_expenses_rows)
+     * @return array{amount: int, count: int}
+     */
+    private function expenses(array $values): array
+    {
+        $location = $this->report === 'summary_dashboards' ? 'all' : (string) ($values['location'] ?? 'all');
+
+        return (new Report_expenses($this->db))->total((string) $values['start'], (string) $values['end'], $this->date_and_time(), $location === '' ? 'all' : $location);
+    }
+
+    /**
+     * My Dashboard (#211): each branch's row its own "After expenses" (its profit less the expenses recorded for it), kept
+     * on the row (_after_expenses, at the profit's scale); the shop-wide expenses come off the total only. A row's branch
+     * is found by its name (the engine's rows carry the location's name)
+     * @param array<string, mixed> $answer
+     * @return array<string, mixed>
+     */
+    private function after_expenses_rows(array $answer, array $values): array
+    {
+        $by = (new Report_expenses($this->db))->by_branch((string) $values['start'], (string) $values['end'], $this->date_and_time());
+        $named = [];
+        foreach ($this->db->select('SELECT location_id, location_name FROM {stock_locations}') as $l) {
+            $named[(string) $l['location_name']] = ($named[(string) $l['location_name']] ?? 0) + (int) ($by[(int) $l['location_id']] ?? 0);
+        }
+        $scale = (int) ($this->profit_column($answer)['scale'] ?? 2);
+        foreach ($answer['rows'] ?? [] as $i => $row) {
+            if (is_array($row) && isset($row['profit']) && is_numeric($row['profit'])) {
+                $answer['rows'][$i]['_after_expenses'] = (int) $row['profit'] - Report_expenses::at_scale($named[(string) ($row['stock_location'] ?? '')] ?? 0, $scale);
+            }
+        }
+
+        return $answer;
+    }
+
+    /** The Profit column of an answer (its scale and format), as the totals write it */
+    private function profit_column(array $answer): array
+    {
+        foreach ($answer['summary_columns'] ?? $answer['columns'] ?? [] as $c) {
+            if (($c['key'] ?? '') === 'profit') {
+                return $c;
+            }
+        }
+
+        return ['key' => 'profit', 'kind' => 'money', 'scale' => 2, 'format' => 'currency'];
     }
 
     // =========================================================================================================
@@ -210,6 +278,14 @@ final class Report_page
         try {
             $answer = \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
             $this->engine_ms = is_numeric($answer['timing_ms'] ?? null) ? (float) $answer['timing_ms'] : null;
+            // #211: "After expenses": the expenses of the same dates and branch go with the answer (and so with its snapshot:
+            // the table's pages and the print read the same figure)
+            if ($this->shows_after_expenses($values)) {
+                $answer['_expenses'] = $this->expenses($values);
+                if ($this->report === 'summary_dashboards') {
+                    $answer = $this->after_expenses_rows($answer, $values);
+                }
+            }
 
             return $answer;
         } catch (\RuntimeException $e) {
@@ -497,6 +573,15 @@ final class Report_page
             }];
         }
 
+        // #211: My Dashboard, each branch's row its own "After expenses" under its profit
+        $after = null;
+        if (isset($snapshot['_expenses']) && $this->report === 'summary_dashboards') {
+            $column = $this->profit_column($snapshot);
+            $title = Lang::line('rpos_reports_after_expenses_row_title');
+            $after = ['profit', fn (array $row): string => isset($row['_after_expenses'])
+                ? '<small class="rpos-after-expenses" title="' . rpos_e($title) . '">' . rpos_t('rpos_reports_after_expenses') . ' ' . rpos_e($this->format->summary($column, $row['_after_expenses'])) . '</small>' : ''];
+        }
+
         return new Report_table([
             'id' => 'report_' . $this->report,
             'url' => rpos_url('reports/rows'),
@@ -510,7 +595,7 @@ final class Report_page
             'rewards' => AppConfig::enabled('customer_reward_enable'),
             'any_rewards' => !empty($snapshot['_meta']['any_rewards']),
             'uniqueid' => isset($this->def['details']) || $this->report === 'specific_supplier' ? 'id' : '',
-        ] + ($links !== null ? ['links' => $links] : []), $this->format);
+        ] + ($links !== null ? ['links' => $links] : []) + ($after !== null ? ['after' => $after] : []), $this->format);
     }
 
     /** Attribute::get_definitions_by_flags(): the attributes a detailed report shows after its lines' columns */
@@ -655,7 +740,8 @@ final class Report_page
             $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
             $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
         }
-        // #114: the expenses have no branch (no location is kept with an expense): said once, where a comparison would be
+        // #114, #211: the expenses report is the whole shop's, every branch's and the shop-wide ones together: said once,
+        // where a comparison would be (each branch's own come off its profit in the sales reports' "After expenses")
         $no_branch = $name === 'expenses_categories' && $this->branch_plan() !== null
             ? '<p class="rpos-rd-note">' . rpos_t('rpos_reports_chart_expenses_no_branch') . '</p>' : '';
         $html = $this->head_html($values)
@@ -742,8 +828,12 @@ final class Report_page
             return null;
         }
         $kept = array_flip(array_column($branches, 'id'));
+        // #211: "After expenses": each branch's profit less its own expenses, the shop-wide ones a line of their own
+        // (Transactions and the breakdowns, the reports whose branches are the sales report's)
+        $expenses = $all !== [] && $this->shows_after_expenses($values)
+            ? (new Report_expenses($this->db))->by_branch((string) $values['start'], (string) $values['end'], $this->date_and_time()) : null;
 
-        return new Report_branches($branches, $all, array_intersect_key($sales, $kept), array_intersect_key($own, $kept), array_intersect_key($located, $kept));
+        return new Report_branches($branches, $all, array_intersect_key($sales, $kept), array_intersect_key($own, $kept), array_intersect_key($located, $kept), $expenses);
     }
 
     /**
@@ -852,7 +942,6 @@ final class Report_page
                 $next[$field] = (string) $values[$field];
             }
         }
-
         return Report_filters::path($report, $kind, $next);
     }
 
@@ -906,10 +995,34 @@ final class Report_page
                 }
                 $html .= '<span class="radiance-stat-sub">' . rpos_t('radiance_profit_after_tax') . ' ' . rpos_e($this->format->summary($after, $summary['profit_after_tax'])) . '</span>';
             }
+            if ($key === 'profit' && ($line = $this->after_expenses($answer)) !== null) {
+                $html .= '<span class="radiance-stat-sub rpos-after-expenses" title="' . rpos_e($line['title']) . '">' . rpos_t('rpos_reports_after_expenses') . ' ' . rpos_e($line['value']) . '</span>';
+            }
             $html .= '</div>';
         }
 
         return $html . '</div>';
+    }
+
+    /**
+     * "After expenses" under Profit (#211), a guide as "After tax" is: Profit less the expenses of the same dates and branch
+     * (Report_expenses), written as the report writes its Profit; never with the tax, and Profit itself is the engine's
+     * (sales - cost). null where it is not shown (shows_after_expenses) or the report has no Profit
+     * @return array{value: string, title: string, amount: int}|null
+     */
+    public function after_expenses(array $answer): ?array
+    {
+        $expenses = $answer['_expenses'] ?? null;
+        $summary = is_array($answer['summary'] ?? null) ? $answer['summary'] : [];
+        if (!is_array($expenses) || !array_key_exists('profit', $summary)) {
+            return null;
+        }
+        $column = $this->profit_column($answer);
+        $amount = Report_expenses::at_scale((int) $expenses['amount'], (int) ($column['scale'] ?? 2));
+        $net = (int) $summary['profit'] - $amount;
+
+        return ['value' => $this->format->summary($column, $net), 'amount' => $net,
+            'title' => Lang::line('rpos_reports_after_expenses_title', $this->format->summary($column, $amount))];
     }
 
     /**
@@ -952,7 +1065,6 @@ final class Report_page
                 $html .= '</select></div>';
             }
         }
-
         return $html . '</form>';
     }
 

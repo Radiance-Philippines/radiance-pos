@@ -12,7 +12,10 @@ final class Expense_store
     {
     }
 
-    /** Expense::get_info(): the expense (deleted or not) with its supplier's company, category and employee names */
+    /**
+     * Expense::get_info(): the expense (deleted or not) with its supplier's company, category and employee names, and
+     * its branch (location_id, #211: null for the whole shop)
+     */
     public function expense(int $expense_id): ?array
     {
         return $this->db->row(
@@ -42,6 +45,51 @@ final class Expense_store
         }
 
         return $out;
+    }
+
+    /**
+     * The branches an expense may be for (#211): the stock locations not archived, by id; $keep (the expense's own)
+     * stays in the list even when archived, named "(archived)", so saving never moves it
+     * @return array<int, string> id => name
+     */
+    public function branches(?int $keep = null): array
+    {
+        $out = [];
+        foreach ($this->db->select(
+            'SELECT location_id, location_name, deleted FROM {stock_locations} WHERE deleted = 0' . ($keep !== null ? ' OR location_id = :keep' : '') . ' ORDER BY location_id',
+            $keep !== null ? ['keep' => $keep] : []
+        ) as $row) {
+            $name = (string) $row['location_name'];
+            $out[(int) $row['location_id']] = (int) $row['deleted'] !== 0 ? \Radiance\Lang::line('rpos_expenses_branch_archived', $name) : $name;
+        }
+
+        return $out;
+    }
+
+    /** A branch the form may choose (#211): a stock location not archived */
+    public function branch(int $location_id): bool
+    {
+        return $this->db->value('SELECT 1 FROM {stock_locations} WHERE location_id = :id AND deleted = 0', ['id' => $location_id]) !== null;
+    }
+
+    /**
+     * The branch a person is working at (#211: a new expense's Branch starts with it), as Cash count and the register
+     * know it (#165): of the branches they sell from (not archived, by id) the one their register sells from this
+     * session ($chosen, rpos_sale_location), else their first; null when they sell from none (the expense starts
+     * shop-wide)
+     */
+    public function working_branch(int $person_id, int $chosen): ?int
+    {
+        $mine = array_map('intval', array_column($this->db->select(
+            "SELECT s.location_id FROM {stock_locations} s JOIN {permissions} p ON p.location_id = s.location_id
+             JOIN {grants} g ON g.permission_id = p.permission_id WHERE g.person_id = :person AND p.module_id = 'sales' AND s.deleted = 0 ORDER BY s.location_id",
+            ['person' => $person_id]
+        ), 'location_id'));
+        if ($mine === []) {
+            return null;
+        }
+
+        return in_array($chosen, $mine, true) ? $chosen : $mine[0];
     }
 
     /** A category the form may choose (not deleted) */
