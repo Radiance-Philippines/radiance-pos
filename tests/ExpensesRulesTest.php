@@ -119,6 +119,8 @@ final class ExpensesRulesTest extends TestCase
             'category' => static fn (int $id): ?array => $id === 1 ? ['expense_category_id' => 1] : null,
             'supplier' => static fn (int $id): ?array => $id === 4 ? ['person_id' => 4] : null,
             'employee' => static fn (int $id): ?array => $id === 1 ? ['person_id' => 1] : null,
+            // #211: the branches the form offers (1 Lacson, 2 Mandalagan; 3 archived)
+            'location' => static fn (int $id): bool => in_array($id, [1, 2], true),
         ];
     }
 
@@ -137,7 +139,7 @@ final class ExpensesRulesTest extends TestCase
         $this->assertSame([], $parsed['errors']);
         $this->assertSame([
             'date' => '2026-10-22 14:26:49', 'supplier_id' => 4, 'supplier_tax_code' => 'TIN-1', 'amount' => 125050, 'tax_amount' => 13400,
-            'payment_type' => 'Cash', 'expense_category_id' => 1, 'description' => 'Meralco', 'employee_id' => 1, 'deleted' => 0,
+            'payment_type' => 'Cash', 'expense_category_id' => 1, 'description' => 'Meralco', 'employee_id' => 1, 'deleted' => 0, 'location_id' => null,
         ], $parsed['expense']);
 
         // a blank tax is 0.00; no supplier is NULL; the Deleted box of a new expense is ignored
@@ -169,6 +171,29 @@ final class ExpensesRulesTest extends TestCase
         $parsed = Expense_rules::parse(self::post(['date' => '10/22/2026', 'expense_category_id' => '']), self::ctx());
         $this->assertMatchesRegularExpression('#^Date must be a date and time like \d\d/\d\d/\d{4} \d\d:\d\d:\d\d [AP]M\.$#', Office_rules::message($parsed['errors']['date']));
         $this->assertSame(['expenses_category_required', []], $parsed['errors']['category']);
+    }
+
+    public function test_the_branch_an_expense_is_for(): void
+    {
+        // #211: a branch the form offers, or blank for the whole shop
+        $this->assertSame(2, Expense_rules::parse(self::post(['location_id' => '2']), self::ctx())['expense']['location_id']);
+        $this->assertNull(Expense_rules::parse(self::post(['location_id' => '']), self::ctx())['expense']['location_id'], 'Shop-wide');
+        // an archived branch, or one that is not a number, is refused with a message in words
+        foreach (['3', 'x', '-1', '99999999999'] as $bad) {
+            $parsed = Expense_rules::parse(self::post(['location_id' => $bad]), self::ctx());
+            $this->assertSame(['location_id'], array_keys($parsed['errors']), $bad);
+            $this->assertSame('Choose a branch from the list, or Shop-wide.', Office_rules::message($parsed['errors']['location_id']));
+        }
+        // a saved expense keeps its own branch even once archived, and may be moved to another or to the whole shop
+        $existing = ['expense_id' => 5, 'payment_type' => 'Cash', 'expense_category_id' => 1, 'supplier_id' => 4, 'employee_id' => 1, 'location_id' => 3];
+        $this->assertSame(3, Expense_rules::parse(self::post(['location_id' => '3']), self::ctx(['existing' => $existing]))['expense']['location_id']);
+        $this->assertSame(1, Expense_rules::parse(self::post(['location_id' => '1']), self::ctx(['existing' => $existing]))['expense']['location_id']);
+        $this->assertNull(Expense_rules::parse(self::post(['location_id' => '']), self::ctx(['existing' => $existing]))['expense']['location_id']);
+        // a caller that sends no Branch at all: a saved expense keeps its own, a new one is the whole shop's
+        $this->assertSame(3, Expense_rules::parse(self::post(), self::ctx(['existing' => $existing]))['expense']['location_id']);
+        $this->assertNull(Expense_rules::parse(self::post(), self::ctx())['expense']['location_id']);
+        // no way to check a branch (an older caller): only blank is taken
+        $this->assertSame(['location_id'], array_keys(Expense_rules::parse(self::post(['location_id' => '1']), ['location' => null] + self::ctx())['errors']));
     }
 
     public function test_a_saved_expense_keeps_what_the_form_no_longer_offers(): void

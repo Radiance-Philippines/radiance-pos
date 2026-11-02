@@ -112,7 +112,20 @@ $lang["rpos_reports_chart_tax_split"] = "Ang buwis ng isang item ay sa branch na
 $lang["rpos_reports_chart_sales_tax_split"] = "Sa branch nito ang mga buwis ng isang benta. Ang benta na may item mula sa dalawa o higit pang branch ay hinahati ayon sa bahagi ng bawat branch sa benta, at ang natirang sentimo ay napupunta sa pinakamalaking branch nito.";
 $lang["rpos_reports_chart_rate_branches"] = "Buwis ayon sa rate at branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Buwis ayon sa jurisdiction at branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "Hindi nahahati ang gastos ayon sa branch: walang branch ang naitatalang gastos.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "Ito ang gastos ng buong shop: ng bawat branch at ng buong shop, magkasama. Ang sariling gastos ng isang branch ay ibinabawas sa tubo nito gamit ang Isama ang mga gastos sa mga report ng benta nito.";
+// "Include expenses" on the sales and profit reports (#211; owner, 2026-11-02: "on the reports theres no option to include the expenses???")
+$lang["rpos_reports_include_expenses"] = "Isama ang mga gastos";
+$lang["rpos_reports_include_expenses_help"] = "Nagdadagdag ng dalawang linya para sa parehong mga petsa: Mga gastos, saka Netong tubo (Tubo bawas mga gastos). Sa Lahat ng lokasyon, ibinabawas ang lahat ng gastos; sa isang branch, ang sarili lang nitong gastos. Ang Tubo mismo ay benta bawas puhunan pa rin; hindi kailanman ibinabawas ang buwis.";
+$lang["rpos_reports_include_expenses_help_shop"] = "Nagdadagdag ng dalawang linya para sa parehong mga petsa: Mga gastos (ng buong shop: ng bawat branch at ng buong shop), saka Netong tubo (Tubo bawas mga gastos). Ang Tubo mismo ay benta bawas puhunan pa rin; hindi kailanman ibinabawas ang buwis.";
+$lang["rpos_reports_expenses_line"] = "Mga gastos";
+$lang["rpos_reports_expenses_none"] = "Walang gastos";
+$lang["rpos_reports_expenses_one"] = "1 gastos";
+$lang["rpos_reports_expenses_count"] = "%1 gastos";
+$lang["rpos_reports_net_profit"] = "Netong tubo";
+$lang["rpos_reports_net_profit_note"] = "Tubo bawas mga gastos";
+$lang["rpos_reports_chart_shop_expenses"] = "Gastos ng buong shop (walang branch)";
+$lang["rpos_reports_chart_other_expenses"] = "Gastos ng ibang lokasyon";
+$lang["rpos_reports_chart_expenses_note"] = "Gastos ng buong shop ang walang branch: hindi ito hinahati sa mga branch, sa Lahat ng lokasyon lang ibinabawas.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Heatmap ng operasyon";
 $lang["rpos_reports_ops_title"] = "Heatmap ng operasyon";

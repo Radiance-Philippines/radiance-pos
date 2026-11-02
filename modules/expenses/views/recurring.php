@@ -1,7 +1,8 @@
 <?php
 /*
- * The recurring expenses (#167): what each one is, its category, the amount it suggests (or "typed each time"), its
- * days of the month, Edit (the form in the dialog) and Stop. Drawn again after a save or a stop.
+ * The recurring expenses (#167): what each one is, its category, its branch (#211; Shop-wide when none), the amount it
+ * suggests (or "typed each time"), its days of the month, Edit (the form in the dialog) and Stop. Drawn again after a
+ * save or a stop.
  * @var list<array<string, mixed>> $schedules Expense_schedules::all()
  * @var bool $ready the shop file has the tables
  * @var callable(int): string $money
@@ -20,7 +21,7 @@ $rpos_days = static fn (string $days): string => implode(', ', array_map(static 
                 <li class="rpos-expense-due-row<?= (int) $rpos_s['active'] === 1 ? '' : ' is-off' ?>">
                     <div class="rpos-expense-due-what">
                         <b><?= rpos_e((string) $rpos_s['description']) ?></b>
-                        <small><?= rpos_e((string) ($rpos_s['category_name'] ?? '')) ?> · <?= rpos_t('rpos_expenses_recurring_days') ?> <?= rpos_e($rpos_days((string) $rpos_s['days'])) ?><?= (int) $rpos_s['active'] === 1 ? '' : ' · ' . rpos_t('rpos_expenses_recurring_off') ?></small>
+                        <small><?= rpos_e((string) ($rpos_s['category_name'] ?? '')) ?> · <?= rpos_e(($rpos_s['location_id'] ?? null) === null ? \Radiance\Lang::line('rpos_expenses_branch_shop') : (string) ($rpos_s['location_name'] ?? '')) ?> · <?= rpos_t('rpos_expenses_recurring_days') ?> <?= rpos_e($rpos_days((string) $rpos_s['days'])) ?><?= (int) $rpos_s['active'] === 1 ? '' : ' · ' . rpos_t('rpos_expenses_recurring_off') ?></small>
                     </div>
                     <span class="rpos-expense-due-amount"><?= (int) $rpos_s['amount'] > 0 ? rpos_e($money((int) $rpos_s['amount'])) : rpos_t('rpos_expenses_due_amount_typed') ?></span>
                     <span class="rpos-expense-due-actions">

@@ -4,7 +4,8 @@ use PHPUnit\Framework\TestCase;
 /*
  * modules/cashups on a real SQLite shop file (tests/TaxesStoreTest.php's shop): the figures a cash-up is closed with
  * (Cashups::view: reports/Summary_payments' payments of the completed sales, returns and invoices, less the
- * expenses whose type contains "Cash"), in date mode and in date-and-time mode; the Total's arithmetic; the form's
+ * expenses paid in Cash: #211, a count closed before keeps every type containing "Cash"), in date mode and in
+ * date-and-time mode; the Total's arithmetic; the form's
  * checks; saving, deleting and the list. tools comparison: every day of two shops matched the reference SQL.
  * Reconciling at close (#94): what the drawer should hold line by line (closing()'s own arithmetic), SHORT / OVER, the
  * shift's other payments, the count by denomination, the checks of a close, the BIR readings reading the same cash-up,
@@ -78,7 +79,7 @@ final class CashupsTest extends TestCase
         $this->sale('2026-10-21 23:59:59', 0, 0, [['Cash', 100000, 0]]);               // the day before
         $this->sale('2026-10-23 00:00:00', 0, 0, [['Cash', 100000, 0]]);               // the day after
         $this->expense('2026-10-22 09:00:00', 5000, 'Cash');
-        $this->expense('2026-10-22 19:00:00', 2000, 'GCash');                         // contains "Cash": comes off
+        $this->expense('2026-10-22 19:00:00', 2000, 'GCash');                         // not cash (#211): stays, but in a count closed before
         $this->expense('2026-10-22 10:00:00', 1000, 'Debit Card');
         $this->expense('2026-10-22 10:00:00', 99900, 'Cash', 1);                      // deleted
         $this->expense('2026-10-21 10:00:00', 500, 'Cash');
@@ -94,20 +95,20 @@ final class CashupsTest extends TestCase
         $closing = $this->store->closing($open, '2026-10-22 21:00:00', false);
         $this->assertSame([
             'close_date' => '2026-10-22 21:00:00',
-            // 1,000.00 + 200.00 + (379.50 + 100.00 - 50.00) - (50.00 + 20.00)
-            'closed_amount_cash' => 155950,
+            // 1,000.00 + 200.00 + (379.50 + 100.00 - 50.00) - 50.00 (the GCash expense is not cash, #211)
+            'closed_amount_cash' => 157950,
             'closed_amount_due' => 15000,
             'closed_amount_card' => 37000,
             'closed_amount_check' => 3000,
-            // 1,559.50 - 1,000.00 - 200.00 + 150.00 + 370.00 + 30.00
-            'closed_amount_total' => 90950,
+            // 1,579.50 - 1,000.00 - 200.00 + 150.00 + 370.00 + 30.00
+            'closed_amount_total' => 92950,
             'cash_sales' => 42950,
-            'cash_expenses' => 7000,
+            'cash_expenses' => 5000,
         ], $closing);
 
         // opened the day before and closed today: both days
         $two_days = $this->store->closing(['open_date' => '2026-10-21 08:00:00'] + $open, '2026-10-22 21:00:00', false);
-        $this->assertSame(155950 + 100000 - 500, $two_days['closed_amount_cash']);
+        $this->assertSame(157950 + 100000 - 500, $two_days['closed_amount_cash']);
     }
 
     public function test_closing_with_date_and_time(): void
@@ -165,7 +166,8 @@ final class CashupsTest extends TestCase
         $closing = $this->store->closing($saved, '2026-10-22 21:00:00', false);
         $this->store->save($id, array_intersect_key($closing, $row) + $row);
         $this->assertFalse(Cashup_store::is_open($this->store->cashup($id)), 'closed: shows what was saved from now on');
-        $this->assertSame([155950, 90950], [(int) $this->store->cashup($id)['closed_amount_cash'], (int) $this->store->cashup($id)['closed_amount_total']]);
+        $this->assertSame([157950, 92950], [(int) $this->store->cashup($id)['closed_amount_cash'], (int) $this->store->cashup($id)['closed_amount_total']]);
+        $this->assertSame(Cashup_store::CASH_ONLY, $this->store->cash_rule($this->store->cashup($id)), 'closed from #211 on: kept with the count');
 
         $other = $this->store->save(null, ['open_date' => '2026-10-21 08:00:00'] + $row);
         $list = function (array $get, array $flags = []): array {
@@ -175,7 +177,7 @@ final class CashupsTest extends TestCase
             return array_map('intval', array_column($this->db->select($sql, $params), 'cashup_id'));
         };
         $this->assertSame([$id], $list([]), 'opened on the day');
-        $this->assertSame([$id], $list(['search' => '909.50']), 'the total as MySQL writes it');
+        $this->assertSame([$id], $list(['search' => '929.50']), 'the total as MySQL writes it');
         $this->assertSame([$id], $list(['search' => 'Test Cashier']));
         $this->assertSame([], $list(['search' => 'nobody']));
         $this->assertSame(1, $this->store->delete([$id]));
@@ -196,13 +198,13 @@ final class CashupsTest extends TestCase
         $open = ['open_amount_cash' => 100000, 'transfer_amount_cash' => 20000, 'open_date' => '2026-10-22 09:30:00'];
         $closing = $this->store->closing($open, '2026-10-22 21:00:00', false);
         $r = $this->store->reconcile($open, '2026-10-22 21:00:00', false, 160000);
-        // 1,000.00 + (379.50 + 100.00 + 80.00) - 50.00 + 200.00 - 70.00 = 1,639.50
-        $this->assertSame([100000, 20000, 55950, 5000, 7000, 163950], [$r['opening'], $r['transfer'], $r['cash_sales'], $r['cash_refunds'], $r['cash_expenses'], $r['expected']]);
+        // 1,000.00 + (379.50 + 100.00 + 80.00) - 50.00 + 200.00 - 50.00 = 1,659.50
+        $this->assertSame([100000, 20000, 55950, 5000, 5000, 165950], [$r['opening'], $r['transfer'], $r['cash_sales'], $r['cash_refunds'], $r['cash_expenses'], $r['expected']]);
         $this->assertSame($closing['closed_amount_cash'], $r['expected'], 'closing()\'s own arithmetic (the BIR readings\' too)');
         $this->assertSame($closing['cash_sales'], $r['cash_sales'] - $r['cash_refunds']);
         $this->assertSame($r['opening'] + $r['cash_sales'] - $r['cash_refunds'] + $r['transfer'] - $r['cash_expenses'], $r['expected']);
-        $this->assertSame([160000, -3950], [$r['counted'], $r['short_over']], 'SHORT by 39.50');
-        $this->assertSame(1000, $this->store->reconcile($open, '2026-10-22 21:00:00', false, 164950)['short_over'], 'OVER by 10.00');
+        $this->assertSame([160000, -5950], [$r['counted'], $r['short_over']], 'SHORT by 59.50');
+        $this->assertSame(1000, $this->store->reconcile($open, '2026-10-22 21:00:00', false, 166950)['short_over'], 'OVER by 10.00');
         $this->assertNull($this->store->reconcile($open, '2026-10-22 21:00:00', false, null)['short_over'], 'not counted yet');
         $other = $r['other'];
         ksort($other);
@@ -210,6 +212,74 @@ final class CashupsTest extends TestCase
         $this->assertSame(['Cash Adjustment' => -25, 'Check' => 3000, 'Credit Card' => 7000, 'Debit Card' => 30000, 'Due' => 15000, 'GCash' => 20000, 'Gift Card' => 5000, 'Withholding Tax' => 2000], $other);
         $this->assertSame(['Cash' => -5000], $this->store->payments('2026-10-22 09:30:00', '2026-10-22 21:00:00', false, [4]), 'the returns alone');
         $this->assertSame([], $this->store->payments('2026-10-22 09:30:00', '2026-10-22 21:00:00', false, [2]), 'a work order is never in it');
+    }
+
+    // =========================================================================================================
+    // Only real cash expenses come off the drawer (#211); a count closed before keeps its figures
+    // =========================================================================================================
+
+    /** A count closed before #211, as its rows are in a shop's file: closed, no rpos_cash_rules row */
+    private function closed_before(string $open, string $close, int $counted): int
+    {
+        return (int) $this->db->insert('cash_up', ['open_date' => $open, 'close_date' => $close, 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0,
+            'closed_amount_cash' => $counted, 'closed_amount_due' => 0, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => $counted - 100000,
+            'open_employee_id' => 1, 'close_employee_id' => 1, 'note' => 0, 'description' => '', 'deleted' => 0]);
+    }
+
+    public function test_only_cash_expenses_come_off_and_closed_counts_keep_their_figures(): void
+    {
+        $this->day();
+        $this->expense('2026-10-22 11:00:00', 3000, 'cash');                          // the column ignores case: cash
+        $this->expense('2026-10-22 11:30:00', 4000, 'Cash Adjustment');               // not an expense type; never cash
+        // the rule itself: exactly the type Cash (the stored, never a translated label), or (before) every type containing it
+        $this->assertSame(5000 + 3000, $this->store->cash_expenses('2026-10-22 00:00:00', '2026-10-22 23:59:59', false));
+        $this->assertSame(5000 + 3000 + 2000 + 4000, $this->store->cash_expenses('2026-10-22 00:00:00', '2026-10-22 23:59:59', false, null, Cashup_store::ANY_CASH));
+
+        // a count closed before #211: worked out again exactly as it was closed (GCash came off), its SHORT / OVER the same
+        $old = $this->closed_before('2026-10-22 09:30:00', '2026-10-22 21:00:00', 150000);
+        $before = $this->store->cashup($old);
+        $this->assertSame(Cashup_store::ANY_CASH, $this->store->cash_rule($before));
+        $r = $this->store->reconcile($before, '2026-10-22 21:00:00', false, 150000);
+        // 1,000.00 + 429.50 - (50.00 + 30.00 + 20.00 + 40.00)
+        $this->assertSame([14000, 100000 + 42950 - 14000, 150000 - (100000 + 42950 - 14000)], [$r['cash_expenses'], $r['expected'], $r['short_over']]);
+        $this->assertSame($r['expected'], $this->store->closing($before, '2026-10-22 21:00:00', false)['closed_amount_cash']);
+        // and so the BIR reading of its day: its withdrawal as it was printed
+        $drawer = Bir_sales::drawer((new Bir_sales($this->db, ['date_or_time_format' => '', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2']))->cashups('2026-10-22'));
+        $this->assertSame(14000, $drawer['withdrawal']);
+        // changed by the owner afterwards (a correction): still its own rule
+        $this->store->save($old, ['description' => 'Recount']);
+        $this->assertSame(Cashup_store::ANY_CASH, (new Cashup_store($this->db))->cash_rule($this->store->cashup($old)));
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_cash_rules}'), 'nothing written for a count closed before');
+
+        // a count open now (opened before #211 or after): only the cash ones, in the preview as at the close
+        $id = $this->store->open_for(1, 100000, '2026-10-22 08:00:00');
+        $open = $this->store->cashup($id);
+        $this->assertSame(Cashup_store::CASH_ONLY, $this->store->cash_rule($open));
+        $this->assertSame(8000, $this->store->reconcile($open, '2026-10-22 21:00:00', true, null)['cash_expenses']);
+        // what a form sends (closed amounts) never decides it: the count as stored does
+        $this->assertSame(Cashup_store::CASH_ONLY, $this->store->cash_rule(['closed_amount_cash' => 99] + $open));
+        $result = $this->store->close_shift($id, 1, 140000, [], 'Kulang', '2026-10-22 21:00:00', false);
+        $this->assertTrue($result['ok']);
+        $this->assertSame([Cashup_store::CASH_ONLY, '2026-10-22 21:00:00'], array_values((array) $this->db->row('SELECT expense_rule, set_at FROM {rpos_cash_rules} WHERE cashup_id = :id', ['id' => $id])));
+        $fresh = new Cashup_store($this->db);
+        $this->assertSame(Cashup_store::CASH_ONLY, $fresh->cash_rule($fresh->cashup($id)), 'closed from #211 on: read the same later');
+        $this->assertSame(8000, $fresh->reconcile($fresh->cashup($id), '2026-10-22 21:00:00', true, 140000)['cash_expenses']);
+        // the old count beside it is unchanged
+        $this->assertSame(14000, $fresh->reconcile($fresh->cashup($old), '2026-10-22 21:00:00', false, 150000)['cash_expenses']);
+    }
+
+    public function test_a_count_closed_through_the_full_form_keeps_the_cash_rule(): void
+    {
+        $this->day();
+        $row = ['open_date' => '2026-10-22 09:30:00', 'close_date' => '2026-10-22 09:30:00', 'open_amount_cash' => 100000, 'transfer_amount_cash' => 0,
+            'closed_amount_cash' => 0, 'closed_amount_due' => 0, 'closed_amount_card' => 0, 'closed_amount_check' => 0, 'closed_amount_total' => -100000,
+            'open_employee_id' => 1, 'close_employee_id' => 1, 'note' => 0, 'description' => '', 'deleted' => 0];
+        $id = $this->store->save_counted(null, $row, null, 1, '2026-10-22 09:30:00');
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_cash_rules}'), 'open: no rule kept yet');
+        $closed = ['close_date' => '2026-10-22 21:00:00', 'closed_amount_cash' => 150000, 'closed_amount_total' => 50000] + $row;
+        $this->store->save_counted($id, $closed, null, 1, '2026-10-22 21:00:00');
+        $this->assertSame(Cashup_store::CASH_ONLY, (string) $this->db->value('SELECT expense_rule FROM {rpos_cash_rules} WHERE cashup_id = :id', ['id' => $id]));
+        $this->assertSame(5000, (new Cashup_store($this->db))->closing($this->store->cashup($id), '2026-10-22 21:00:00', false)['cash_expenses']);
     }
 
     public function test_the_count_by_denomination_and_the_close_checks(): void

@@ -56,10 +56,11 @@ final class Report_export
      * @param list<string> $titles
      * @param iterable<list<string>> $rows the cells' text as the page shows it
      * @param string|null $no_rows a report without rows: bootstrap-table's message row, one cell over every column
+     * @param list<list<string>> $tail lines after the rows (#211: "Include expenses" on, Expenses and Net profit)
      */
-    public static function write($out, string $type, array $titles, iterable $rows, string $sheet = 'Table', ?string $no_rows = null): void
+    public static function write($out, string $type, array $titles, iterable $rows, string $sheet = 'Table', ?string $no_rows = null, array $tail = []): void
     {
-        $rows = self::or_message($rows, count($titles), $no_rows);
+        $rows = self::or_message($rows, count($titles), $no_rows, $tail);
         match ($type) {
             'csv', 'txt' => self::csv($out, $titles, $rows),
             'json' => self::json($out, $titles, $rows),
@@ -70,8 +71,11 @@ final class Report_export
         };
     }
 
-    /** The rows, or for none the message as tableExport met it: the message, then an empty cell for each other column */
-    private static function or_message(iterable $rows, int $columns, ?string $message): Generator
+    /**
+     * The rows, or for none the message as tableExport met it: the message, then an empty cell for each other column;
+     * then the $tail lines (#211)
+     */
+    private static function or_message(iterable $rows, int $columns, ?string $message, array $tail = []): Generator
     {
         $any = false;
         foreach ($rows as $row) {
@@ -80,6 +84,9 @@ final class Report_export
         }
         if (!$any && $message !== null && $columns > 0) {
             yield [self::SPAN => $columns, 0 => $message] + array_fill(1, $columns - 1, '');
+        }
+        foreach ($tail as $row) {
+            yield $row;
         }
     }
 

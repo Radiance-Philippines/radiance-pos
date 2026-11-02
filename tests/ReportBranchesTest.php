@@ -496,9 +496,9 @@ final class ReportBranchesTest extends TestCase
         $this->assertSame([['GCash', '₱157.34', '₱78.66', '₱236.00'], ['Cash', '₱66.80', '₱33.46', '₱100.26']], $split);
         $this->assertTheSplitsAddUp($split);
         $this->assertStringContainsString('the centavo left over goes to its largest branch', $payments);
-        // expenses: no location in the shop's data, said in one line
+        // expenses: the report is the whole shop's, said in one line (#211: a branch's own come off with Include expenses)
         $expenses = $this->page('graphical_summary_expenses_categories')->html(['2025-03-01', '2025-03-02', '0', 'all', '0']);
-        $this->assertStringContainsString('Expenses are not split by branch: an expense is recorded without one.', $expenses);
-        $this->assertStringNotContainsString('Expenses are not split', $this->page('graphical_summary_expenses_categories', 3)->html(['2025-03-01', '2025-03-02', '0', 'all', '0']), 'Carla has one branch: nothing to say');
+        $this->assertStringContainsString('This is the whole shop&#039;s expenses: every branch&#039;s and the shop-wide ones together.', $expenses);
+        $this->assertStringNotContainsString('the whole shop&#039;s expenses', $this->page('graphical_summary_expenses_categories', 3)->html(['2025-03-01', '2025-03-02', '0', 'all', '0']), 'Carla has one branch: nothing to say');
     }
 }

@@ -80,3 +80,12 @@ $lang["rpos_expenses_recurring_stop_confirm"] = "Stop the reminders for %1? The 
 $lang["rpos_expenses_recurring_stopped"] = "Stopped: %1";
 $lang["rpos_expenses_recurring_off"] = "stopped";
 $lang["rpos_expenses_recurring_skipped"] = "Skipped: %1";
+// an expense's branch (#211)
+$lang["rpos_expenses_branch"] = "Branch";
+$lang["rpos_expenses_branch_shop"] = "Shop-wide (no branch)";
+$lang["rpos_expenses_branch_help"] = "The branch this expense is for. With Include expenses on, a branch's sales report takes off only its own expenses; Shop-wide is the whole shop's (the office rent, a permit for every branch), taken off only in the whole shop's report.";
+$lang["rpos_expenses_branch_invalid"] = "Choose a branch from the list, or Shop-wide.";
+$lang["rpos_expenses_branch_all"] = "Every branch";
+$lang["rpos_expenses_branch_filter"] = "Branch";
+$lang["rpos_expenses_branch_archived"] = "%1 (archived)";
+$lang["rpos_expenses_recurring_branch_help"] = "Each expense recorded from it is for this branch (Shop-wide: the whole shop's).";

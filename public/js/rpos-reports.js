@@ -1,7 +1,8 @@
 /*
  * The report pages (modules/reports), their browser part: the inputs, the table, the daterangepicker and Chartist. No
  * framework; HTMX fetches the table's pages and sorts.
- * - the inputs above a report: changing one opens the report with it (the report's segments in its layout's order);
+ * - the inputs above a report: changing one opens the report with it (the report's segments in its layout's order;
+ *   "Include expenses" on, #211, one more: /expenses);
  * - the table scrolls inside its own box, as tall as the window leaves under its inputs with the totals still showing
  *   (radiance_report_height, 768 px and wider); its head stays under the page's sticky menu while the page scrolls;
  * - a detailed report's + / - opens a row's lines; the lines sort with a click on their head;
@@ -64,6 +65,9 @@
         var url = form.getAttribute('data-base') + '/' + layout.map(function (name) {
             return encodeURIComponent(values[name] == null ? '' : values[name]);
         }).join('/');
+        // "Include expenses" (#211): on, one more segment after the inputs (Report_filters::EXPENSES_SEGMENT)
+        var expenses = form.querySelector('[data-rpos-report-expenses]');
+        if (expenses && expenses.checked) { url += '/expenses'; }
         // while the next page loads: the table's skeleton (rpos-table.css), the chart's (rpos-motion.css), the totals'
         // figures shimmering in place
         document.body.classList.add('rpos-report-loading');
@@ -84,7 +88,7 @@
     document.addEventListener('change', function (event) {
         var target = event.target;
         if (!target || !target.closest || !target.closest('[data-rpos-report-filters]')) { return; }
-        if (target.matches('select[name]') || target.matches('[data-rpos-start]')) { run(); }
+        if (target.matches('select[name]') || target.matches('[data-rpos-start]') || target.matches('[data-rpos-report-expenses]')) { run(); }
     });
 
     // ---------------------------------------------------------------- the table's box

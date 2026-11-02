@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/Report_expenses.php';
+
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
@@ -26,6 +28,8 @@ final class Report_page
     private ?array $options = null;
     /** the engine's own time for the last answer (ms), on the page as data-rpos-report-ms */
     private ?float $engine_ms = null;
+    /** #211: whether this person sees the shop's expenses in Reports (read once) */
+    private ?bool $sees_expenses = null;
 
     /**
      * @param object $db modules/db Db
@@ -190,8 +194,39 @@ final class Report_page
                 throw new Report_refusal(Lang::line('rpos_reports_own_sales_only'), 403);
             }
         }
+        // #211: "Include expenses" on (the segment after the inputs), on a report that has it, for someone who sees the
+        // shop's expenses; anyone else gets the report as it is
+        if (Report_filters::expenses_on($this->kind, $segments) && $this->offers_expenses()) {
+            $checked['values']['expenses'] = '1';
+        }
 
         return $checked['values'];
+    }
+
+    /**
+     * Whether this report offers "Include expenses" to this person (#211): a report of EXPENSE_REPORTS, opened by someone
+     * who sees the whole shop's sales (#96) and holds the Expenses report's grant (the shop's expenses are shown in
+     * Reports only with it)
+     */
+    public function offers_expenses(): bool
+    {
+        if (!Report_catalog::expenses_switch($this->report) || $this->own !== null) {
+            return false;
+        }
+
+        return $this->sees_expenses ??= Grants::has($this->db, $this->person_id, Report_catalog::EXPENSES_PERMISSION);
+    }
+
+    /**
+     * The expenses this report takes off (#211, Report_expenses): its dates, its branch (My Dashboard: the whole shop, as
+     * its figures are)
+     * @return array{amount: int, count: int}
+     */
+    private function expenses(array $values): array
+    {
+        $location = $this->report === 'summary_dashboards' ? 'all' : (string) ($values['location'] ?? 'all');
+
+        return (new Report_expenses($this->db))->total((string) $values['start'], (string) $values['end'], $this->date_and_time(), $location === '' ? 'all' : $location);
     }
 
     // =========================================================================================================
@@ -210,6 +245,11 @@ final class Report_page
         try {
             $answer = \Radiance\Reports::run($this->report, $params, $this->engine['db'] ?? null, $this->engine['binary'] ?? null, $this->engine['timeout'] ?? null);
             $this->engine_ms = is_numeric($answer['timing_ms'] ?? null) ? (float) $answer['timing_ms'] : null;
+            // #211: with "Include expenses" on, the expenses of the same dates and branch go with the answer (and so with
+            // its snapshot: the table's pages, the print and the export read the same figure)
+            if (($values['expenses'] ?? '') === '1') {
+                $answer['_expenses'] = $this->expenses($values);
+            }
 
             return $answer;
         } catch (\RuntimeException $e) {
@@ -593,6 +633,36 @@ final class Report_page
         return [$titles, $lines, $no_rows];
     }
 
+    /**
+     * The two lines "Include expenses" adds after an export's rows (#211): the label in the first column, the amount under
+     * Profit (in the last column when Profit is not shown); none when it is off
+     * @return list<list<string>>
+     */
+    public function export_tail(array $snapshot, array $get): array
+    {
+        $lines = $this->expense_lines($snapshot);
+        if ($lines === []) {
+            return [];
+        }
+        $columns = $this->shown_columns($this->table($snapshot), $get);
+        $width = max(1, count($columns));
+        $at = $width - 1;
+        foreach ($columns as $i => $column) {
+            if ($column['key'] === 'profit') {
+                $at = $i;
+            }
+        }
+        $out = [];
+        foreach ($lines as $line) {
+            $cells = array_fill(0, $width, '');
+            $cells[0] = $line['label'] . ' (' . $line['note'] . ')';
+            $cells[$at] = $at === 0 ? $cells[0] . ' ' . $line['value'] : $line['value'];
+            $out[] = $cells;
+        }
+
+        return $out;
+    }
+
     /** @return list<array<string, mixed>> */
     private function shown_columns(Report_table $table, array $get): array
     {
@@ -653,9 +723,14 @@ final class Report_page
         $table_url = '';
         if (Report_catalog::get($table) !== null && $name !== 'payments') {
             $segments = array_map(static fn (string $k): string => rawurlencode((string) ($values[$k] ?? '')), Report_filters::layout($this->kind));
+            // #211: "Include expenses" stays on in the table
+            if (($values['expenses'] ?? '') === '1' && Report_catalog::expenses_switch($table)) {
+                $segments[] = Report_filters::EXPENSES_SEGMENT;
+            }
             $table_url = rpos_url('reports/' . $table . '/' . implode('/', $segments));
         }
-        // #114: the expenses have no branch (no location is kept with an expense): said once, where a comparison would be
+        // #114, #211: the expenses report is the whole shop's, every branch's and the shop-wide ones together: said once,
+        // where a comparison would be (each branch's own are taken off with "Include expenses" on the sales reports)
         $no_branch = $name === 'expenses_categories' && $this->branch_plan() !== null
             ? '<p class="rpos-rd-note">' . rpos_t('rpos_reports_chart_expenses_no_branch') . '</p>' : '';
         $html = $this->head_html($values)
@@ -742,8 +817,12 @@ final class Report_page
             return null;
         }
         $kept = array_flip(array_column($branches, 'id'));
+        // #211: "Include expenses" on: each branch's expenses and the shop-wide ones beside its profit (Transactions and the
+        // breakdowns, the reports whose branches are the sales report's)
+        $expenses = ($values['expenses'] ?? '') === '1' && $all !== []
+            ? (new Report_expenses($this->db))->by_branch((string) $values['start'], (string) $values['end'], $this->date_and_time()) : null;
 
-        return new Report_branches($branches, $all, array_intersect_key($sales, $kept), array_intersect_key($own, $kept), array_intersect_key($located, $kept));
+        return new Report_branches($branches, $all, array_intersect_key($sales, $kept), array_intersect_key($own, $kept), array_intersect_key($located, $kept), $expenses);
     }
 
     /**
@@ -852,6 +931,10 @@ final class Report_page
                 $next[$field] = (string) $values[$field];
             }
         }
+        // #211: "Include expenses" stays on in the other views that have it
+        if (($values['expenses'] ?? '') === '1' && Report_catalog::expenses_switch($report)) {
+            $next['expenses'] = '1';
+        }
 
         return Report_filters::path($report, $kind, $next);
     }
@@ -908,8 +991,46 @@ final class Report_page
             }
             $html .= '</div>';
         }
+        // #211: "Include expenses" on: Expenses (how many), then Net profit = Profit - Expenses, after the report's own
+        foreach ($this->expense_lines($answer) as $line) {
+            $html .= '<div class="radiance-stat rpos-stat-' . $line['key'] . '"><span class="radiance-stat-label">' . rpos_icon($line['icon']) . rpos_e($line['label']) . '</span>'
+                . '<span class="radiance-stat-value">' . rpos_e($line['value']) . '</span><span class="radiance-stat-sub">' . rpos_e($line['note']) . '</span></div>';
+        }
 
         return $html . '</div>';
+    }
+
+    /**
+     * The two lines "Include expenses" adds (#211), written as the report writes its Profit: Expenses (the sum of the
+     * expenses of the same dates and branch, with how many), then Net profit (Profit - Expenses); none when it is off or
+     * the report has no Profit. Profit itself stays the engine's (sales - cost, the tax never deducted).
+     * @return list<array{key: string, icon: string, label: string, value: string, note: string, amount: int}>
+     */
+    public function expense_lines(array $answer): array
+    {
+        $expenses = $answer['_expenses'] ?? null;
+        $summary = is_array($answer['summary'] ?? null) ? $answer['summary'] : [];
+        if (!is_array($expenses) || !array_key_exists('profit', $summary)) {
+            return [];
+        }
+        $column = ['key' => 'profit', 'kind' => 'money', 'scale' => 2, 'format' => 'currency'];
+        foreach ($answer['summary_columns'] ?? [] as $c) {
+            if (($c['key'] ?? '') === 'profit') {
+                $column = $c;
+            }
+        }
+        $scale = (int) ($column['scale'] ?? 2);
+        $amount = Report_expenses::at_scale((int) $expenses['amount'], $scale);
+        $net = (int) $summary['profit'] - $amount;
+        $count = (int) $expenses['count'];
+
+        return [
+            ['key' => 'expenses', 'icon' => 'wallet', 'label' => Lang::line('rpos_reports_expenses_line'), 'value' => $this->format->summary($column, $amount),
+                'note' => $count === 0 ? Lang::line('rpos_reports_expenses_none') : ($count === 1 ? Lang::line('rpos_reports_expenses_one') : Lang::line('rpos_reports_expenses_count', number_format($count))),
+                'amount' => $amount],
+            ['key' => 'net-profit', 'icon' => 'scale', 'label' => Lang::line('rpos_reports_net_profit'), 'value' => $this->format->summary($column, $net),
+                'note' => Lang::line('rpos_reports_net_profit_note'), 'amount' => $net],
+        ];
     }
 
     /**
@@ -951,6 +1072,17 @@ final class Report_page
                 }
                 $html .= '</select></div>';
             }
+        }
+        // #211: "Include expenses", a switch kept in the address like the inputs (public/js/rpos-reports.js adds the
+        // segment); what it does in plain words under it
+        if ($this->offers_expenses()) {
+            $on = ($values['expenses'] ?? '') === '1';
+            $html .= '<div class="radiance-report-filter rpos-report-expenses' . ($on ? ' is-on' : '') . '">'
+                . '<label class="rpos-report-expenses-switch" for="report_filter_expenses"><input type="checkbox" role="switch" id="report_filter_expenses" name="expenses" value="1"'
+                . ' data-rpos-local="1" data-rpos-report-expenses aria-describedby="report_filter_expenses_help"' . ($on ? ' checked' : '') . '>'
+                . '<span class="rpos-report-expenses-track" aria-hidden="true"><span class="rpos-report-expenses-thumb"></span></span>'
+                . rpos_icon('wallet') . '<span>' . rpos_t('rpos_reports_include_expenses') . '</span></label></div>'
+                . '<p class="rpos-report-expenses-help" id="report_filter_expenses_help">' . rpos_t($this->report === 'summary_dashboards' ? 'rpos_reports_include_expenses_help_shop' : 'rpos_reports_include_expenses_help') . '</p>';
         }
 
         return $html . '</form>';

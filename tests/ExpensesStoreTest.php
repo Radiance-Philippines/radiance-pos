@@ -4,7 +4,8 @@ use PHPUnit\Framework\TestCase;
 /*
  * modules/expenses and modules/expenses_categories on a real SQLite shop file (tests/TaxesStoreTest.php's shop): the
  * category checks and writes, the expense writes, and the list's SQL (rows, date range, filters, search on the
- * amount, the Total row, the payments summary) run through Table_query as the screen runs it.
+ * amount, the Total row, the payments summary) run through Table_query as the screen runs it. The branch (#211): the
+ * branches offered, the one a person works at, saved with the expense, the list's column and filter.
  */
 require_once __DIR__ . '/TaxesStoreTest.php';
 require_once __DIR__ . '/../modules/table/Table_query.php';
@@ -31,6 +32,7 @@ final class ExpensesStoreTest extends TestCase
     protected function setUp(): void
     {
         [$this->db, $this->file] = rpos_catalogue_test_shop('expenses_store');
+        rpos_test_live_tables($this->db);
         $this->store = new Expense_store($this->db);
         $this->categories = new Expense_category_store($this->db);
         date_default_timezone_set('Asia/Manila');
@@ -182,5 +184,51 @@ final class ExpensesStoreTest extends TestCase
         $this->assertSame([['Cash', 1, 125050], ['Credit Card', 1, 50000], ['GCash', 1, 9900]], array_map(static fn (array $r): array => [$r['payment_type'], (int) $r['count'], (int) $r['amount']], $this->db->select($sql, $params)));
         [$sql, $params] = Expenses_list::summary_sql(self::filters('2026-10-21', '2026-10-23', ['only_cash']));
         $this->assertSame([['Cash', 3, 125250], ['GCash', 1, 9900]], array_map(static fn (array $r): array => [$r['payment_type'], (int) $r['count'], (int) $r['amount']], $this->db->select($sql, $params)));
+    }
+
+    public function test_an_expense_is_for_a_branch_or_the_whole_shop(): void
+    {
+        // #211: the shop's branches (1 "stock"), 2 Mandalagan, 3 archived
+        $this->db->insert('stock_locations', ['location_id' => 2, 'location_name' => 'Mandalagan', 'deleted' => 0]);
+        $this->db->insert('stock_locations', ['location_id' => 3, 'location_name' => 'Bacolod', 'deleted' => 1]);
+        $this->assertSame([1 => 'stock', 2 => 'Mandalagan'], $this->store->branches());
+        $this->assertSame([1 => 'stock', 2 => 'Mandalagan', 3 => 'Bacolod (archived)'], $this->store->branches(3), 'an expense\'s own stays, named archived');
+        $this->assertTrue($this->store->branch(2));
+        $this->assertFalse($this->store->branch(3));
+        $this->assertFalse($this->store->branch(9));
+
+        // the branch a person works at: of the branches they sell from, the register's this session, else the first
+        $this->assertNull($this->store->working_branch(2, 0), 'Johanna sells from none: shop-wide');
+        $this->db->transaction(function (Db $db): void {
+            if ((int) $db->value("SELECT COUNT(*) FROM {modules} WHERE module_id = 'sales'") === 0) {
+                $db->insert('modules', ['name_lang_key' => 'module_sales', 'desc_lang_key' => 'module_sales_desc', 'sort' => 70, 'module_id' => 'sales']);
+            }
+            foreach ([1, 2, 3] as $l) {
+                $db->insert('permissions', ['permission_id' => 'sales_test_' . $l, 'module_id' => 'sales', 'location_id' => $l]);
+                $db->insert('grants', ['permission_id' => 'sales_test_' . $l, 'person_id' => 2, 'menu_group' => 'home']);
+            }
+        });
+        $this->assertSame(1, $this->store->working_branch(2, 0));
+        $this->assertSame(2, $this->store->working_branch(2, 2), 'the register sells from Mandalagan');
+        $this->assertSame(1, $this->store->working_branch(2, 3), 'an archived branch: the first');
+        $this->assertSame(1, $this->store->working_branch(2, 7), 'not theirs: the first');
+
+        // saved with it; the list shows it and filters by it, the payments summary follows
+        $cat = $this->category('Supplies');
+        $lacson = $this->expense('2026-10-22 09:00:00', 1000, 'Cash', $cat, ['location_id' => 1]);
+        $mandalagan = $this->expense('2026-10-22 10:00:00', 2000, 'GCash', $cat, ['location_id' => 2]);
+        $shop = $this->expense('2026-10-22 11:00:00', 4000, 'Cash', $cat);
+        $old = $this->expense('2026-10-22 12:00:00', 8000, 'Cash', $cat, ['location_id' => 3]);
+        $this->assertSame(2, (int) $this->store->expense($mandalagan)['location_id']);
+        $this->assertNull($this->store->expense($shop)['location_id'], 'none: the whole shop\'s');
+        $by = static fn (array $rows): array => array_map(static fn (array $r): array => [(int) $r['expense_id'], $r['location_id'] === null ? null : (int) $r['location_id'], $r['location_name'], (int) $r['location_deleted']], $rows);
+        $day = self::filters('2026-10-22', '2026-10-22');
+        $this->assertSame([[$lacson, 1, 'stock', 0], [$mandalagan, 2, 'Mandalagan', 0], [$shop, null, null, 0], [$old, 3, 'Bacolod', 1]], $by($this->rows([], $day)));
+        $this->assertSame([$mandalagan], array_map('intval', array_column($this->rows([], ['location' => '2'] + $day), 'expense_id')));
+        $this->assertSame([$shop], array_map('intval', array_column($this->rows([], ['location' => 'shop'] + $day), 'expense_id')));
+        $this->assertCount(4, $this->rows([], ['location' => ''] + $day), 'every branch');
+        $this->assertSame([$lacson, $mandalagan, $old, $shop], array_map('intval', array_column($this->rows(['sort' => 'location_name', 'order' => 'desc'], $day), 'expense_id')), 'sorted by the branch\'s name, shop-wide last');
+        [$sql, $params] = Expenses_list::summary_sql(['location' => '1'] + $day);
+        $this->assertSame([['Cash', 1, 1000]], array_map(static fn (array $r): array => [$r['payment_type'], (int) $r['count'], (int) $r['amount']], $this->db->select($sql, $params)));
     }
 }

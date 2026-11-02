@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
  * the recurring expenses remind (#167), nothing is written with a time after the moment lived, and a catch-up lives
  * on from where the build stopped without doing anything twice. The demo's time clock is on (#210: every shop starts
  * off, the demo on), from its first morning, and a demo file from before the switch is turned on before it lives on.
+ * Its expenses have branches (#211: the fiber internet the whole shop's), and a demo file from before has them given
+ * once before it lives on.
  */
 require_once __DIR__ . '/../tools/seed-demo.php';
 
@@ -91,6 +93,16 @@ final class SeedDemoTest extends TestCase
             $this->assertSame(0, (int) $db->query("SELECT COUNT(*) FROM employees WHERE language_code <> ''")->fetchColumn());
             $this->assertSame(9, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedules')->fetchColumn(), 'the recurring expenses set up (#167)');
             $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_expense_schedule_done')->fetchColumn(), "Lacson's rent recorded the day after; Mandalagan's still due");
+            // expenses have branches (#211): each recurring expense its branch's, the fiber internet the whole shop's; the
+            // rent recorded from its reminder is Lacson's (passed on)
+            $lacson = (int) $db->query("SELECT location_id FROM stock_locations WHERE location_name = 'Lacson'")->fetchColumn();
+            $branches = "SELECT description, location_id FROM rpos_expense_schedules ORDER BY schedule_id";
+            $where = $db->query($branches)->fetchAll(PDO::FETCH_KEY_PAIR);
+            $this->assertSame(['Fiber internet, both branches'], array_keys(array_filter($where, static fn ($l): bool => $l === null)), 'one shop-wide, the other eight a branch\'s');
+            $this->assertNull($where['Fiber internet, both branches']);
+            $this->assertSame($lacson, (int) $where['Rent, Lacson branch']);
+            $expenses = "SELECT description, location_id FROM expenses ORDER BY expense_id";
+            $this->assertSame([['Rent, Lacson branch · August 2026', $lacson]], array_map(static fn (array $r): array => [$r[0], (int) $r[1]], $db->query($expenses)->fetchAll(PDO::FETCH_NUM)));
             // the time clock on (#210), by the owner in the first morning's setup, in the activity log
             $on = "SELECT value FROM app_config WHERE key = 'rpos_time_clock'";
             $turned = "SELECT at, person_id, summary FROM rpos_activity WHERE action = 'clock.turned_on' ORDER BY activity_id";
@@ -107,12 +119,19 @@ final class SeedDemoTest extends TestCase
             $this->assertSame($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn(), 'nothing twice');
             // a demo file from before the switch (no value: off) is turned on before it lives on, at the moment it was lived to
             $db->exec("DELETE FROM app_config WHERE key = 'rpos_time_clock'");
+            // and one from before #211 (no expense has a branch) has its expenses' branches given once, as the tool records them now
+            $db->exec('UPDATE expenses SET location_id = NULL');
+            $db->exec('UPDATE rpos_expense_schedules SET location_id = NULL');
+            $db->exec("DELETE FROM app_config WHERE key = 'rpos_demo_expense_branches'");
             exec("$php $tool --catch-up --file " . escapeshellarg($dir . '/pos.sqlite') . " --yes --until '2026-08-02 15:00:00' 2>&1", $later, $code);
             $this->assertSame(0, $code, implode("\n", $later));
             $this->assertSame('1', $db->query($on)->fetchColumn());
             $this->assertSame(['at' => '2026-08-02 12:00:00', 'person_id' => 2, 'summary' => 'off → on'], $db->query($turned)->fetchAll(PDO::FETCH_ASSOC)[1] ?? null);
             $this->assertGreaterThan($sales, (int) $db->query('SELECT COUNT(*) FROM sales')->fetchColumn());
             $this->assertSame('2026-08-02 15:00:00', $db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_seeded_to'")->fetchColumn());
+            $this->assertSame($where, $db->query($branches)->fetchAll(PDO::FETCH_KEY_PAIR), 'the recurring expenses\' branches given back');
+            $this->assertSame([['Rent, Lacson branch · August 2026', $lacson]], array_map(static fn (array $r): array => [$r[0], (int) $r[1]], $db->query($expenses)->fetchAll(PDO::FETCH_NUM)));
+            $this->assertNotFalse($db->query("SELECT value FROM app_config WHERE key = 'rpos_demo_expense_branches'")->fetchColumn(), 'once');
             $db = null;
 
             // the hourly reset (#169): a visitor's change is wiped, the shop lived on to the reset, the shown sign-ins on

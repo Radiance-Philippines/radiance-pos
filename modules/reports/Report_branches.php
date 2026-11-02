@@ -15,7 +15,11 @@
  *   engine's `by_location` answer (reports/rpos-report/src/reports/branches.rs): a line's tax is the branch's that sold
  *   it; a sale's payments and sales taxes go to its branch, a sale with lines at two or more by each branch's share of
  *   the sale, the centavo left over to its largest branch;
- * - expenses: none (no location is kept with an expense).
+ * - expenses (#211; owner, 2026-11-02, dialog: "Expenses get a branch"): with "Include expenses" on, each branch's own
+ *   expenses and its Net profit (its profit less them) beside its profit; the shop-wide expenses (no branch: every one
+ *   from before #211, and those recorded so) a line of their own, never split among the branches by guess, and any
+ *   expenses of a location not among the branches (one that did not sell) another; the accumulated row takes them all.
+ *   The Expenses report itself stays the whole shop's (its graph says so once).
  *
  * Adding up, to the centavo (DECISIONS.md, "Graphical reports: the branches side by side"): every figure of the
  * branches is the accumulated figure. The engine rounds once per figure (ROUND(SUM(...))), so where the parts
@@ -57,8 +61,10 @@ final class Report_branches
      * @param array<int, array<string, mixed>> $report branch id => its answer of the page's own report (SPLIT; else [])
      * @param array<int, array<string, mixed>> $located branch id => its part of the page's report, from the engine's
      *   by_location (BY_LOCATION; else [])
+     * @param array<int, int>|null $expenses #211, "Include expenses" on: the period's expenses by location id (0: the
+     *   shop-wide ones), centavos (Report_expenses::by_branch); null: off
      */
-    public function __construct(public readonly array $branches, private array $all, private array $sales, private array $report = [], private array $located = [])
+    public function __construct(public readonly array $branches, private array $all, private array $sales, private array $report = [], private array $located = [], private ?array $expenses = null)
     {
         $this->all = self::whole_counts($this->all);
         $this->sales = array_map([self::class, 'whole_counts'], $this->sales);
@@ -239,8 +245,11 @@ final class Report_branches
 
     /**
      * Each branch's figures and the accumulated ones: sales (subtotal), cost, profit, transactions; how many more sales
-     * the branches count than the whole (a sale with lines at two of them counts at both)
-     * @return array{branches: list<array<string, mixed>>, all: array<string, mixed>, mixed: int}
+     * the branches count than the whole (a sale with lines at two of them counts at both). With "Include expenses" on
+     * (#211) also each branch's expenses and net profit (profit - its expenses), the accumulated ones (every expense),
+     * and 'expenses': the shop-wide expenses ('shop') and those of locations not among the branches ('other'), so the
+     * branches' net profits, less those two, add up to the accumulated one
+     * @return array{branches: list<array<string, mixed>>, all: array<string, mixed>, mixed: int, expenses?: array{shop: int, other: int}}
      */
     public function totals(): array
     {
@@ -264,9 +273,28 @@ final class Report_branches
                 'cost' => $figures['cost'][$b['id']], 'profit' => $figures['profit'][$b['id']], 'count' => $counts[$b['id']]];
         }
 
-        return ['branches' => $out,
+        $result = ['branches' => $out,
             'all' => ['subtotal' => (int) ($summary['subtotal'] ?? 0), 'cost' => (int) ($summary['cost'] ?? 0), 'profit' => (int) ($summary['profit'] ?? 0), 'count' => $all_count],
             'mixed' => max(0, array_sum($counts) - $all_count)];
+        if ($this->expenses !== null) {
+            $ids = array_column($this->branches, 'id');
+            foreach ($result['branches'] as &$b) {
+                $b['expenses'] = (int) ($this->expenses[$b['id']] ?? 0);
+                $b['net'] = $b['profit'] - $b['expenses'];
+            }
+            unset($b);
+            $other = 0;
+            foreach ($this->expenses as $id => $amount) {
+                if ($id !== 0 && !in_array($id, $ids, true)) {
+                    $other += (int) $amount;
+                }
+            }
+            $result['all']['expenses'] = array_sum(array_map('intval', $this->expenses));
+            $result['all']['net'] = $result['all']['profit'] - $result['all']['expenses'];
+            $result['expenses'] = ['shop' => (int) ($this->expenses[0] ?? 0), 'other' => $other];
+        }
+
+        return $result;
     }
 
     /**

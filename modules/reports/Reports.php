@@ -9,6 +9,7 @@ require_once __DIR__ . '/Report_snapshot.php';
 require_once __DIR__ . '/Report_table.php';
 require_once __DIR__ . '/Report_export.php';
 require_once __DIR__ . '/Report_dashboard.php';
+require_once __DIR__ . '/Report_expenses.php';
 require_once __DIR__ . '/Report_page.php';
 require_once __DIR__ . '/Report_operations_page.php';
 require_once __DIR__ . '/bir/Bir_page.php';
@@ -352,7 +353,8 @@ class Reports extends Trongate
         header('Content-Disposition: attachment; filename="' . $file . '"');
         header('Cache-Control: no-store');
         $out = fopen('php://output', 'w');
-        Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows);
+        // #211: with "Include expenses" on, Expenses and Net profit after the rows
+        Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows, $page->export_tail($snapshot, $_GET));
         fclose($out);
     }
 

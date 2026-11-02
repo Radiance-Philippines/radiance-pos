@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/Office_rules.php';
+require_once __DIR__ . '/Expense_rules.php';
 
 /**
  * Recurring expenses as due reminders (#167; owner, 2026-10-29: "can we add recurring expenses???"; dialog: "Due
@@ -37,19 +38,21 @@ final class Expense_schedules
             return [];
         }
 
-        return $this->db->select('SELECT s.*, c.category_name FROM {rpos_expense_schedules} s LEFT JOIN {expense_categories} c ON c.expense_category_id = s.expense_category_id'
-            . ' ORDER BY s.active DESC, s.description, s.schedule_id');
+        return $this->db->select('SELECT s.*, c.category_name, l.location_name FROM {rpos_expense_schedules} s LEFT JOIN {expense_categories} c ON c.expense_category_id = s.expense_category_id'
+            . ' LEFT JOIN {stock_locations} l ON l.location_id = s.location_id ORDER BY s.active DESC, s.description, s.schedule_id');
     }
 
     public function get(int $schedule_id): ?array
     {
-        return $this->ready() ? $this->db->row('SELECT s.*, c.category_name FROM {rpos_expense_schedules} s LEFT JOIN {expense_categories} c ON c.expense_category_id = s.expense_category_id WHERE s.schedule_id = :id', ['id' => $schedule_id]) : null;
+        return $this->ready() ? $this->db->row('SELECT s.*, c.category_name, l.location_name FROM {rpos_expense_schedules} s LEFT JOIN {expense_categories} c ON c.expense_category_id = s.expense_category_id'
+            . ' LEFT JOIN {stock_locations} l ON l.location_id = s.location_id WHERE s.schedule_id = :id', ['id' => $schedule_id]) : null;
     }
 
     /**
-     * The form posted: category, description, the amount to suggest (blank or 0: typed each time), payment, days of the
-     * month (day[] ticked: 1..31, "last"), the first day
-     * @param array{category: callable(int): ?array, payment_options: array<string, string>, today: string} $ctx
+     * The form posted: category, description, the amount to suggest (blank or 0: typed each time), payment, its branch
+     * (#211: blank the whole shop, a branch not archived, or the one it already has; none posted: kept as it is),
+     * days of the month (day[] ticked: 1..31, "last"), the first day
+     * @param array{category: callable(int): ?array, payment_options: array<string, string>, today: string, location?: callable(int): bool, kept_location?: ?int, saved?: bool} $ctx
      * @return array{schedule: array<string, mixed>, errors: array<string, array{0: string, 1: list<string>}>}
      */
     public static function parse(array $post, array $ctx): array
@@ -98,8 +101,13 @@ final class Expense_schedules
         $order = array_keys($days);
         usort($order, static fn (string $a, string $b): int => ($a === 'last' ? 32 : (int) $a) <=> ($b === 'last' ? 32 : (int) $b));
 
+        [$location, $location_error] = Expense_rules::location($post, $ctx['kept_location'] ?? null, array_key_exists('kept_location', $ctx), $ctx['location'] ?? null);
+        if ($location_error !== null) {
+            $errors['location_id'] = $location_error;
+        }
+
         return ['schedule' => ['expense_category_id' => $category, 'description' => $description, 'amount' => $amount, 'payment_type' => $payment,
-            'days' => implode(',', $order), 'starts' => $starts], 'errors' => $errors];
+            'days' => implode(',', $order), 'starts' => $starts, 'location_id' => $location], 'errors' => $errors];
     }
 
     /** Save a recurring expense ($schedule_id null: a new one); returns its id */

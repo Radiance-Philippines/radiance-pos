@@ -12,6 +12,9 @@ require_once __DIR__ . '/Office_rules.php';
  * - Category: a category not deleted, or the one the expense already has (deleted since). Created By: an employee,
  *   or the one the expense already has, never just any id posted.
  * - Description: optional. Every text at most its column (255; the payment type 40), refused when longer.
+ * - Branch (#211; owner, 2026-11-02, dialog: "Expenses get a branch"): blank is the whole shop (shop-wide), else a
+ *   branch the form offers (a stock location not archived), or the one the expense already has; a form that sends no
+ *   Branch at all (an older caller) leaves a saved expense's branch as it is and makes a new one shop-wide.
  * - Deleted (a saved expense only): ticked marks the expense deleted, unticked brings it back (Expenses::save).
  */
 final class Expense_rules
@@ -42,8 +45,9 @@ final class Expense_rules
      * @param array<string, mixed> $post $_POST
      * @param array{
      *   existing: ?array, date_format: string, payment_options: array<string, string>,
-     *   category: callable(int): ?array, supplier: callable(int): ?array, employee: callable(int): ?array
-     * } $ctx
+     *   category: callable(int): ?array, supplier: callable(int): ?array, employee: callable(int): ?array,
+     *   location?: callable(int): bool
+     * } $ctx location: whether a branch may be chosen (a stock location not archived)
      * @return array{expense: array<string, mixed>, errors: array<string, array{0: string, 1: list<string>}>}
      */
     public static function parse(array $post, array $ctx): array
@@ -112,6 +116,11 @@ final class Expense_rules
             $errors['description'] = Office_rules::too_long_error('expenses_description');
         }
 
+        [$location, $location_error] = self::location($post, $existing !== null && isset($existing['location_id']) ? (int) $existing['location_id'] : null, $existing !== null, $ctx['location'] ?? null);
+        if ($location_error !== null) {
+            $errors['location_id'] = $location_error;
+        }
+
         return [
             'expense' => [
                 'date' => $date,
@@ -125,8 +134,31 @@ final class Expense_rules
                 'employee_id' => ctype_digit($employee) ? (int) $employee : 0,
                 // a new expense has no Deleted box (it starts not deleted)
                 'deleted' => $existing !== null && isset($post['deleted']) ? 1 : 0,
+                'location_id' => $location,
             ],
             'errors' => $errors,
         ];
+    }
+
+    /**
+     * The Branch posted (#211): '' the whole shop (null), a branch $may_choose allows, or the one already saved ($kept);
+     * no Branch posted at all: the saved one as it is ($saved: the expense exists), else shop-wide
+     * @param callable(int): bool|null $may_choose
+     * @return array{0: ?int, 1: array{0: string, 1: list<string>}|null} the branch (null: shop-wide), the error
+     */
+    public static function location(array $post, ?int $kept, bool $saved, ?callable $may_choose): array
+    {
+        if (!array_key_exists('location_id', $post)) {
+            return [$saved ? $kept : null, null];
+        }
+        $text = Office_rules::text($post, 'location_id');
+        if ($text === '') {
+            return [null, null];
+        }
+        if (ctype_digit($text) && strlen($text) <= 10 && ((int) $text === $kept || ($may_choose !== null && $may_choose((int) $text)))) {
+            return [(int) $text, null];
+        }
+
+        return [$kept, ['rpos_expenses_branch_invalid', []]];
     }
 }

@@ -82,6 +82,28 @@ final class Report_catalog
     public const VIEWS = ['graph', 'table', 'detail'];
 
     /**
+     * The reports with the "Include expenses" switch (#211; owner, 2026-11-02: "on the reports theres no option to include
+     * the expenses???", dialog: "Include expenses switch on the sales and profit reports"): every report that shows the
+     * profit of the shop's sales over its dates (or of one branch, its Stock location): Transactions (graph, table,
+     * detail), the categories, items, suppliers, customers and employees (graph, table) and Branches (My Dashboard).
+     * Not the specific reports of one customer, employee, supplier or discount ("My sales" with them): the shop's
+     * expenses are no one person's.
+     */
+    public const EXPENSE_REPORTS = ['graphical_summary_sales', 'summary_sales', 'detailed_sales',
+        'graphical_summary_categories', 'summary_categories', 'graphical_summary_items', 'summary_items',
+        'graphical_summary_suppliers', 'summary_suppliers', 'graphical_summary_customers', 'summary_customers',
+        'graphical_summary_employees', 'summary_employees', 'summary_dashboards'];
+
+    /** The grant that shows the shop's expenses in Reports (the Expenses report's): the switch is offered only with it */
+    public const EXPENSES_PERMISSION = 'reports_expenses_categories';
+
+    /** Whether a report has the "Include expenses" switch (#211) */
+    public static function expenses_switch(string $report): bool
+    {
+        return in_array($report, self::EXPENSE_REPORTS, true);
+    }
+
+    /**
      * The Reports page by subject (#187; owner, 2026-10-31: "its hard to navigate the reports"; his choice in the dialog:
      * "By subject"): each report once, under what it is about, with the views it has: a graph (graphical_summary_*, the
      * operations heatmap), a table (summary_*, inventory_*, My Dashboard) and the detail (detailed_*, specific_*).
