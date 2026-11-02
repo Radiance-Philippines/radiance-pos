@@ -47,6 +47,10 @@ use RposConfig\SystemInfo;
  *   POST config/use_machine/<id>, config/stop_machine            this device is the machine / is no machine any more
  *   GET  config/spot/<location id> a branch's time-clock spot on a map (#204), in the slide-over: find its address, drop
  *                                  or drag the pin, how far (30–1000 m); POST config/save_spot/<location id> saves it
+ *   POST config/save_clock         the shop's Time clock switch (#210, the Time clock tab): on or off, by the owner or an
+ *                                  admin (the Settings grant, never while viewing as one of the shop's people); in the
+ *                                  activity log (clock.turned_on / clock.turned_off). Off hides every time-clock screen
+ *                                  (the branches' spots on Stock too); nothing of it is deleted
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
  * the CSRF token (modules/guard) and runs in one Db::transaction().
  */
@@ -64,6 +68,8 @@ class Config extends Trongate
         'invoice' => ['config_invoice', 'config_invoice_configuration'],
         'reward' => ['config_reward', 'config_reward_configuration'],
         'table' => ['config_table', 'config_table_configuration'],
+        // the shop's Time clock switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled")
+        'clock' => ['rpos_config_clock_tab', 'rpos_config_clock_tab_title'],
         'system' => ['config_system_conf', 'config_system_conf'],
     ];
     /** system_config.php's pills: System Info first (named "Setup & Conf" there too), License last (no Order: Q18) */
@@ -345,7 +351,63 @@ class Config extends Trongate
         $db = $this->db();
 
         return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->radiance_support(), 'can_restore' => $this->radiance_support(),
-            'spots' => Store::clock_spots($db), 'can_spot' => $this->may_spot()];
+            'spots' => Store::clock_spots($db), 'can_spot' => $this->may_spot(), 'clock_on' => \Radiance\TimeClock::on($db)];
+    }
+
+    // ---------------------------------------------------------------- the shop's Time clock switch (#210)
+    // Owner, 2026-11-02: "only show if the time clock feature is enabled"; his dialog: a switch here that only the owner or
+    // an admin changes, every shop starting off (no stored value), the demo on. Off: no QR on the sign-in page or in the
+    // top bar, no timesheet, the phone's time clock refused (core/TimeClock::this_pc, ::punch, modules/api); the
+    // punches, fixes, phones, PCs and spots are never touched.
+
+    /** POST config/save_clock: the switch saved and logged (core/TimeClock::turn); a toast, and the tab redrawn */
+    public function save_clock(): void
+    {
+        $this->allow_post();
+        $db = $this->db();
+        if (!$this->may_clock()) {
+            $this->clock_answer('danger', Lang::line('rpos_config_clock_viewing'), 403);
+
+            return;
+        }
+        $on = ($_POST[\Radiance\TimeClock::SWITCH] ?? '') === '1';
+        \Radiance\TimeClock::turn($db, $on, $this->person_id());
+        $this->clock_answer('success', Lang::line($on ? 'rpos_config_clock_saved_on' : 'rpos_config_clock_saved_off'));
+    }
+
+    /** Who turns the time clock on or off: the Settings grant (allow()), never someone seeing the shop as one of its people (#130) */
+    private function may_clock(): bool
+    {
+        return \Radiance\Support::viewing() === 0;
+    }
+
+    /** What the Time clock tab shows (clock.php) */
+    private function clock_data(): array
+    {
+        return ['clock_on' => \Radiance\TimeClock::on($this->db()), 'can_clock' => $this->may_clock()];
+    }
+
+    /** The switch's answer: a toast and (HTMX) the tab's card again, out of band; without scripts back to the tab */
+    private function clock_answer(string $type, string $message, int $status = 200): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/clock'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]], JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            echo $this->view_html('clock', $this->clock_data() + ['oob' => true]);
+        }
     }
 
     // ---------------------------------------------------------------- a branch's time-clock spot (#204)
@@ -361,6 +423,12 @@ class Config extends Trongate
         if (!isset($locations[$location_id])) {
             http_response_code(404);
             echo rpos_t('rpos_config_stock_location_not_found');
+
+            return;
+        }
+        if (!\Radiance\TimeClock::on($this->db())) {
+            http_response_code(409);
+            echo rpos_t('rpos_config_clock_spots_off');
 
             return;
         }
@@ -382,6 +450,11 @@ class Config extends Trongate
         }
         if (!$this->may_spot()) {
             $this->spot_answer('danger', Lang::line('rpos_config_spot_refused'), 403);
+
+            return;
+        }
+        if (!\Radiance\TimeClock::on($db)) {
+            $this->spot_answer('danger', Lang::line('rpos_config_clock_spots_off'), 409);
 
             return;
         }
@@ -437,11 +510,13 @@ class Config extends Trongate
         }
     }
 
-    /** The rows and the archived list again, out of band */
+    /** The rows and the archived list again, out of band; the spots too while the time clock is on (#210) */
     private function stock_html(bool $oob): string
     {
-        return $this->view_html('stock_rows', $this->stock_data() + ['oob' => $oob]) . $this->view_html('stock_archived', $this->stock_data() + ['oob' => $oob])
-            . $this->view_html('stock_spots', $this->stock_data() + ['oob' => $oob]);
+        $data = $this->stock_data();
+
+        return $this->view_html('stock_rows', $data + ['oob' => $oob]) . $this->view_html('stock_archived', $data + ['oob' => $oob])
+            . ($data['clock_on'] ? $this->view_html('stock_spots', $data + ['oob' => $oob]) : '');
     }
 
     /** An archive's or a restore's answer: a toast and (HTMX) the rows and the archived list redrawn; else back to the tab */
@@ -780,6 +855,9 @@ class Config extends Trongate
                 break;
             case 'table':
                 $data['tables'] = Store::tables($db);
+                break;
+            case 'clock':
+                $data += $this->clock_data();
                 break;
             case 'integrations':
                 $key = Crypt::key();

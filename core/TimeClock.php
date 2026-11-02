@@ -19,9 +19,17 @@ namespace Radiance;
  * The PC is the one the owner set (a signed cookie, its token kept hashed), so the QR can't be opened at home. Punches
  * and fixes are chained (each holds the previous one's hash) and never changed or deleted (triggers); a refusal is
  * kept with its reason. Unit-tested: tests/TimeClockTest.php.
+ *
+ * The shop's switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled"; his dialog: a switch in
+ * Settings for the owner or an admin, every shop starting off, the demo on): app_config SWITCH, '1' on, anything else
+ * (no value: every shop until its owner turns it on) off. Off, no PC is a time clock (this_pc), so the sign-in page
+ * and the top bar are as in a shop without one, and no punch is taken; the punches, fixes, refusals, phones, PCs and
+ * spots stay as they are, and show again when it is turned back on.
  */
 final class TimeClock
 {
+    /** app_config: the shop's Time clock switch (#210, Settings > Time clock) */
+    public const SWITCH = 'rpos_time_clock';
     public const WINDOW = 30;
     public const RADIUS = 100;
     public const MAX_ACCURACY = 100;
@@ -40,6 +48,37 @@ final class TimeClock
         }
 
         return $encryption_key === '' ? '' : hash_hkdf('sha256', $encryption_key, 32, self::LABEL);
+    }
+
+    /** Whether the shop uses the time clock (#210): its switch on in Settings > Time clock; no value is off */
+    public static function on(object $db): bool
+    {
+        return (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1';
+    }
+
+    /**
+     * The shop's time clock turned on or off (#210: Settings > Time clock, by the owner or an admin; the demo's seed):
+     * the switch and its line in the activity log (clock.turned_on / clock.turned_off, the value before and after), in
+     * one transaction; nothing else is touched. false when it already was so (nothing written).
+     */
+    public static function turn(object $db, bool $on, ?int $by = null): bool
+    {
+        return (bool) $db->transaction(static function (object $db) use ($on, $by): bool {
+            $was = $db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]);
+            if (((string) ($was ?? '') === '1') === $on) {
+                return false;
+            }
+            $value = $on ? '1' : '0';
+            if ($was === null) {
+                $db->insert('app_config', ['key' => self::SWITCH, 'value' => $value]);
+            } else {
+                $db->update('app_config', ['value' => $value], '`key` = :k', ['k' => self::SWITCH]);
+            }
+            Activity::log($db, $on ? 'clock.turned_on' : 'clock.turned_off', 'app_config', self::SWITCH, ($on ? 'off' : 'on') . ' → ' . ($on ? 'on' : 'off'),
+                [self::SWITCH => $was], [self::SWITCH => $value], $by);
+
+            return true;
+        });
     }
 
     public static function window(int $now): int
@@ -155,7 +194,8 @@ final class TimeClock
 
     /**
      * The register opened at a branch on this PC (Sales::open): the PC keeps that branch, a cookie set only when it
-     * changes (HttpOnly, the shop's path, 400 days); nothing without the shop's key or the shop's name
+     * changes (HttpOnly, the shop's path, 400 days); nothing without the shop's key or the shop's name. Kept while the
+     * shop's time clock is off too (#210: a cookie, nothing on screen), so its QR is there as soon as it is turned on.
      */
     public static function remember_pc(int $location_id): void
     {
@@ -175,14 +215,15 @@ final class TimeClock
 
     /**
      * This PC's time clock, if it is one: the PC the owner set for a branch (its device cookie, modules/clock), else the
-     * branch the register was opened at here; the branch must still be open (not archived)
+     * branch the register was opened at here; the branch must still be open (not archived). None while the shop's
+     * time clock is off (#210), whatever the cookies.
      * @param array<string, mixed> $cookies the request's cookies
      * @return array{device_id: int, location_id: int, name: string, branch: string}|null
      */
     public static function this_pc(object $db, array $cookies): ?array
     {
         $key = self::key();
-        if ($key === '') {
+        if ($key === '' || !self::on($db)) {
             return null;
         }
         $device = is_string($cookies[self::cookie_name()] ?? null) ? self::device($db, (string) $cookies[self::cookie_name()]) : null;
@@ -296,10 +337,14 @@ final class TimeClock
      * @param array<string, mixed> $phone the phone's row (core/Phones::verify)
      * @param array<string, mixed> $body qr, kind (in|out), lat, lng, accuracy (m), age (s since the fix), mock
      * @param string $address the phone's public address (the request's), for the Wi-Fi proof (#203)
+     * The shop's time clock off (#210): refused, 'clock_off', and nothing kept (no time clock, no try at one).
      * @return array{ok: bool, error?: string, punch_id?: int, kind?: string, at?: string, location_id?: int, distance?: int, proof?: string}
      */
     public static function punch(object $db, string $slug, array $phone, array $body, int $now, string $key, string $address = ''): array
     {
+        if (!self::on($db)) {
+            return ['ok' => false, 'error' => 'clock_off', 'location_id' => 0];
+        }
         $person_id = (int) $phone['person_id'];
         $refuse = static function (string $error, int $location_id = 0, ?int $distance = null, ?float $accuracy = null) use ($db, $person_id, $phone, $now): array {
             $db->exec('INSERT INTO {rpos_punch_refusals} (person_id, phone_id, location_id, at, reason, distance, accuracy) VALUES (:p, :ph, :l, :at, :r, :d, :a)',

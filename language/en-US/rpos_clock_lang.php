@@ -24,3 +24,10 @@ $lang["rpos_clock_qr_label"] = "The time clock QR";
 $lang["rpos_clock_button"] = "Time clock";
 $lang["rpos_clock_dialog_left"] = "Closes by itself in %1 s";
 $lang["rpos_clock_close"] = "Close";
+// the shop's time clock off (#210, Settings > Time clock): what its pages say instead
+$lang["rpos_clock_off_lead"] = "The time clock is off in this shop.";
+$lang["rpos_clock_off_what"] = "While it's off, no one can time in or out, and the QR on the sign-in page, the top bar's Time clock and the timesheet are hidden. Past clock-ins are kept, and show again once it's turned back on.";
+$lang["rpos_clock_off_owner"] = "You can turn it on in Settings > Time clock.";
+$lang["rpos_clock_off_turn_on"] = "Turn it on in Settings";
+$lang["rpos_clock_off_ask"] = "Ask the owner or an admin to turn it on in Settings > Time clock.";
+$lang["rpos_clock_off_sign_in"] = "Sign in";

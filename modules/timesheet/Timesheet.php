@@ -14,6 +14,8 @@ use Radiance\TimeClock;
  *   POST timesheet/void/<punch_id>       {reason} that punch doesn't count
  *   POST timesheet/add                   {person_id, location_id, kind, date, time, reason} a missed punch
  * For the Employees grant (the owner or an admin, who links the phones too). In the activity log.
+ * The shop's time clock off (#210, Settings > Time clock): every one of these is the clock's off page (409) for
+ * everyone, the owner or an admin with the button to the switch; the punches and fixes stay as they are.
  */
 class Timesheet extends Trongate
 {
@@ -176,6 +178,12 @@ class Timesheet extends Trongate
         }
         if ($write && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
+            exit;
+        }
+        if (!TimeClock::on($this->db)) {
+            http_response_code(409);
+            $this->templates->radiance(['title' => Lang::line('rpos_timesheet_title'), 'view_module' => 'clock', 'view_file' => 'off', 'menu_module' => 'office',
+                'can_turn_on' => Grants::has_module($this->db, $this->me, 'config')]);
             exit;
         }
         if (self::may($this->db, $this->me)) {
