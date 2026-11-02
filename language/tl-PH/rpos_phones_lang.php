@@ -33,6 +33,7 @@ $lang["rpos_phones_notice_title"] = "Naghihintay ng approval ang phone ni %1";
 $lang["rpos_phones_notice_message"] = "Nag-link ng phone si %1 (%2). I-approve o tanggihan ito sa Opisina > Mga phone.";
 $lang["rpos_phones_mine"] = "Ang phone ko";
 $lang["rpos_phones_mine_none"] = "Wala pang naka-link na phone. I-link ang sa iyo para mag-scan para sa PC mo, tumingin ng presyo, magbilang ng stock at gamitin ang time clock dito.";
+$lang["rpos_phones_mine_none_no_clock"] = "Wala pang naka-link na phone. I-link ang sa iyo para mag-scan para sa PC mo, tumingin ng presyo at magbilang ng stock.";
 $lang["rpos_phones_mine_waiting"] = "Hinihintay ang approval ng may-ari o admin.";
 $lang["rpos_phones_mine_how"] = "I-install ang Radiance POS para sa Android, i-tap ang I-link ang phone ko, saka sa app i-tap ang I-link ang phone na ito at i-scan ang QR.";
 $lang["rpos_phones_mine_link"] = "I-link ang phone ko";
