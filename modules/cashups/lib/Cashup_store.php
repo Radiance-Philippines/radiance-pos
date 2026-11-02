@@ -1,6 +1,7 @@
 <?php
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 require_once __DIR__ . '/Cashup_rules.php';
+require_once __DIR__ . '/Wallet_store.php';
 
 /**
  * The cash-up reads and writes and the figures filled in when a cash-up is closed
@@ -50,6 +51,13 @@ require_once __DIR__ . '/Cashup_rules.php';
  * real cash ones (CASH_ONLY) for a count still open, a new one, or one closed from #211 on (its rpos_cash_rules row,
  * migrations/0038, written in the same transaction as its closing); a count closed before keeps every type containing
  * "Cash" (ANY_CASH). The rule is read from the count as it is stored, never from the figures a form sends.
+ *
+ * Cash-in and cash-out (#212; owner's dialog 2026-11-02): a shift's e-wallet entries move its drawer (wallet_cash: the
+ * cash-ins' amounts in, the cash-outs' out, the cash of the owner's top-ups and wallet-to-drawer moves; voided ones left
+ * out; Wallet_store::drawer_cash), so a cash-in no longer makes the drawer look OVER. Their fees are sales, already in
+ * the Cash sales. A count with no entry (every count before #212, every count of a shop that never turned e-wallets on)
+ * has 0 there: its figures are exactly as they were. The X / Z-Reading leaves this money out of its Cash In Drawer
+ * (Bir_sales::drawer: "not declared"), so its SHORT/OVER is the count's.
  */
 final class Cashup_store
 {
@@ -71,6 +79,8 @@ final class Cashup_store
 
     /** how many branches the shop has (not archived), read once */
     private ?int $branches = null;
+
+    private ?Wallet_store $wallet_store = null;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -101,7 +111,7 @@ final class Cashup_store
      * The figures the close form starts with (see the class comment)
      * @param string $now 'Y-m-d H:i:s', the shop's time
      * @param bool $date_and_time the shop's date_or_time_format
-     * @return array{close_date: string, closed_amount_cash: int, closed_amount_due: int, closed_amount_card: int, closed_amount_check: int, closed_amount_total: int, cash_sales: int, cash_expenses: int}
+     * @return array{close_date: string, closed_amount_cash: int, closed_amount_due: int, closed_amount_card: int, closed_amount_check: int, closed_amount_total: int, cash_sales: int, cash_expenses: int, wallet_cash: int}
      */
     public function closing(array $cashup, string $now, bool $date_and_time): array
     {
@@ -113,7 +123,9 @@ final class Cashup_store
         $payments = $this->payments($from, $now, $date_and_time, null, $branch);
         $cash_sales = $payments[\Radiance\Pos\Payment::CASH] ?? 0;
         $cash_expenses = $this->cash_expenses($from, $now, $date_and_time, $branch > 0 ? (int) $cashup['open_employee_id'] : null, $this->cash_rule($cashup));
-        $cash = $open + $transfer + $cash_sales - $cash_expenses;
+        // #212: the shift's cash-ins and cash-outs (0 for a count without any)
+        $wallet_cash = $this->wallets()->drawer_cash((int) ($cashup['cashup_id'] ?? 0));
+        $cash = $open + $transfer + $cash_sales - $cash_expenses + $wallet_cash;
         $due = $payments[\Radiance\Pos\Payment::DUE] ?? 0;
         $card = ($payments['Debit Card'] ?? 0) + ($payments['Credit Card'] ?? 0);
         $check = $payments['Check'] ?? 0;
@@ -127,13 +139,21 @@ final class Cashup_store
             'closed_amount_total' => Cashup_rules::total($open, $transfer, $cash, $due, $card, $check),
             'cash_sales' => $cash_sales,
             'cash_expenses' => $cash_expenses,
+            'wallet_cash' => $wallet_cash,
         ];
+    }
+
+    /** The e-wallets' store on the same file (#212) */
+    public function wallets(): Wallet_store
+    {
+        return $this->wallet_store ??= new Wallet_store($this->db);
     }
 
     /**
      * What the drawer should hold, worked out with closing()'s own arithmetic and told line by line (#94: the close
      * screen, the slip, the list's SHORT / OVER), from the cash count's open date to $to:
-     *   expected = Open Cash + cash sales - cash refunds + In/Out Cash - cash expenses   (= closing()'s Closed Cash)
+     *   expected = Open Cash + cash sales - cash refunds + In/Out Cash - cash expenses (+/- cash-in and cash-out, #212)
+     *              (= closing()'s Closed Cash)
      * cash sales are the Cash payments of the POS sales and invoices, cash refunds the Cash given back on returns (so
      * sales - refunds is closing()'s cash_sales); the other payments are every other type as recorded (cards, GCash,
      * gift cards as one line, Withholding Tax, Due, ...), never in the drawer. $counted: the cash counted (Closed
@@ -141,7 +161,9 @@ final class Cashup_store
      * GCash (#166): the shift's GCash payments (gcash_expected, refunds taken off) against what the cashier read from
      * the GCash app ($gcash: null while not typed; gcash_short_over the same way)
      * @param array{open_date: string, open_amount_cash: int|string, transfer_amount_cash: int|string} $cashup
-     * @return array{opening: int, transfer: int, cash_sales: int, cash_refunds: int, cash_expenses: int, expected: int, counted: ?int, short_over: ?int, other: array<string, int>, gcash_expected: int, gcash_counted: ?int, gcash_short_over: ?int}
+     * wallet_cash (#212): the shift's cash-in and cash-out (net cash); wallet_line: whether the drawer shows that line (a
+     * shift with an entry, voided or not)
+     * @return array{opening: int, transfer: int, cash_sales: int, cash_refunds: int, cash_expenses: int, wallet_cash: int, wallet_line: bool, expected: int, counted: ?int, short_over: ?int, other: array<string, int>, gcash_expected: int, gcash_counted: ?int, gcash_short_over: ?int}
      */
     public function reconcile(array $cashup, string $to, bool $date_and_time, ?int $counted, ?int $gcash = null): array
     {
@@ -166,6 +188,8 @@ final class Cashup_store
             'cash_sales' => $closing['cash_sales'] - $returns,
             'cash_refunds' => -$returns,
             'cash_expenses' => $closing['cash_expenses'],
+            'wallet_cash' => $closing['wallet_cash'],
+            'wallet_line' => $closing['wallet_cash'] !== 0 || $this->wallets()->has_entries((int) ($cashup['cashup_id'] ?? 0)),
             'expected' => $closing['closed_amount_cash'],
             'counted' => $counted,
             'short_over' => $counted === null ? null : $counted - $closing['closed_amount_cash'],

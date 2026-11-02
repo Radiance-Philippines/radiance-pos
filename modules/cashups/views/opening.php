@@ -13,6 +13,7 @@
  * @var array<string, array{0: string, 1: list<string>}> $errors
  * @var string $currency_symbol
  * @var bool $currency_after
+ * @var array $wallets with e-wallets on (#212): each wallet's balance as typed (Cashups_wallets::wallet_counts), [] off
  */
 $rpos_action = rpos_url('cashups/open_shift');
 $rpos_addon = '<span class="rpos-cashup-amount-symbol" aria-hidden="true">' . rpos_e($currency_symbol) . '</span>';
@@ -40,6 +41,9 @@ $rpos_error = isset($errors['open_amount_cash']) ? Office_rules::message($errors
         <?php if ($rpos_error !== '') : ?>
             <p class="rpos-cashup-field-error" role="alert"><?php echo rpos_e($rpos_error); ?></p>
         <?php endif; ?>
+<?php if (!empty($wallets)) : /* #212: each wallet's balance from its app, at every opening */ ?>
+<?php require __DIR__ . '/opening_wallets.php'; ?>
+<?php endif; ?>
     </form>
     <?php endif; ?>
 </div>
