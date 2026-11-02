@@ -67,28 +67,11 @@
     #rpos .radiance-report-filter > .rpos-daterange > input[type=text] { min-width: 0; }
 }
 
-/* "Include expenses" (#211, Report_page::filters_html): a switch in its own chip beside the inputs (a real checkbox,
-   role="switch", the whole chip its target: a round track and thumb, the wallet icon, the words), what it does in a line
-   under the inputs; on, the totals gain Expenses and Net profit, each with its icon */
-#rpos .radiance-report-filter.rpos-report-expenses { padding-right: 12px; }
-#rpos .radiance-report-filter.rpos-report-expenses.is-on { background: var(--r-success-wash, var(--r-wash)); border-color: var(--r-success-line, var(--r-field)); }
-#rpos .radiance-report-filter > .rpos-report-expenses-switch { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 100%; margin: 0; font-size: 14px; font-weight: 600; color: var(--r-ink); white-space: nowrap; cursor: pointer; }
-#rpos .rpos-report-expenses-switch input { position: absolute; top: 50%; left: 0; width: 38px; height: 22px; margin: -11px 0 0; opacity: 0; cursor: inherit; }
-#rpos .rpos-report-expenses-track { position: relative; flex: none; width: 38px; height: 22px; background: var(--r-field); border-radius: 999px; transition: background-color .2s ease; }
-#rpos .rpos-report-expenses-thumb { position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; background: #fff; border-radius: 50%; box-shadow: 0 1px 3px rgba(15, 23, 42, .3); transition: transform .2s ease; }
-#rpos .rpos-report-expenses-switch input:checked + .rpos-report-expenses-track { background: var(--r-success); }
-#rpos .rpos-report-expenses-switch input:checked + .rpos-report-expenses-track .rpos-report-expenses-thumb { transform: translateX(16px); }
-#rpos .rpos-report-expenses-switch input:focus-visible + .rpos-report-expenses-track { box-shadow: var(--r-ring); }
-#rpos .rpos-report-expenses-switch .rpos-icon { margin: 0; color: var(--r-muted); }
-#rpos .rpos-report-expenses.is-on .rpos-report-expenses-switch .rpos-icon { color: var(--r-success); }
-#rpos .rpos-report-expenses-help { flex: 1 1 100%; max-width: 1100px; margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--r-muted); }
-#rpos .radiance-stat-label > .rpos-icon { margin: 0 4px 0 0; }
-@media (prefers-reduced-motion: reduce) {
-    #rpos .rpos-report-expenses-track, #rpos .rpos-report-expenses-thumb { transition: none; }
-}
-@media screen and (max-width: 767px) {
-    #rpos .radiance-report-filter > .rpos-report-expenses-switch { flex: 1 1 auto; }
-}
+/* "After expenses" (#211): a guide as "After tax" is, under the Profit total (the same small line, radiance-stat-sub),
+   under each branch's profit on My Dashboard, and as the branch comparison's last, muted column */
+#rpos .rpos-after-expenses { cursor: help; }
+#rpos td > small.rpos-after-expenses { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--r-muted); white-space: nowrap; }
+#rpos .rpos-rc-branches .is-soft { color: var(--r-muted); }
 
 /* ------------------------------------------------------------------ 2. the table */
 #rpos .rpos-report .fixed-table-toolbar .bs-bars { max-width: calc(100% - 110px); }

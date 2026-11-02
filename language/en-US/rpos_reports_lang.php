@@ -112,20 +112,14 @@ $lang["rpos_reports_chart_tax_split"] = "An item's tax goes to the branch that s
 $lang["rpos_reports_chart_sales_tax_split"] = "A sale's taxes are its branch's. A sale with items from two or more branches is split by each branch's share of the sale, and the centavo left over goes to its largest branch.";
 $lang["rpos_reports_chart_rate_branches"] = "Tax by rate and branch";
 $lang["rpos_reports_chart_jurisdiction_branches"] = "Tax by jurisdiction and branch";
-$lang["rpos_reports_chart_expenses_no_branch"] = "This is the whole shop's expenses: every branch's and the shop-wide ones together. A branch's own are taken off its profit with Include expenses on its sales reports.";
-// "Include expenses" on the sales and profit reports (#211; owner, 2026-11-02: "on the reports theres no option to include the expenses???")
-$lang["rpos_reports_include_expenses"] = "Include expenses";
-$lang["rpos_reports_include_expenses_help"] = "Adds two lines for the same dates: Expenses, then Net profit (Profit less expenses). All locations takes off every expense; one branch only its own. Profit itself stays sales less cost; tax is never taken off.";
-$lang["rpos_reports_include_expenses_help_shop"] = "Adds two lines for the same dates: Expenses (the whole shop's: every branch's and the shop-wide ones), then Net profit (Profit less expenses). Profit itself stays sales less cost; tax is never taken off.";
-$lang["rpos_reports_expenses_line"] = "Expenses";
-$lang["rpos_reports_expenses_none"] = "No expenses";
-$lang["rpos_reports_expenses_one"] = "1 expense";
-$lang["rpos_reports_expenses_count"] = "%1 expenses";
-$lang["rpos_reports_net_profit"] = "Net profit";
-$lang["rpos_reports_net_profit_note"] = "Profit less expenses";
-$lang["rpos_reports_chart_shop_expenses"] = "Shop-wide expenses (no branch)";
-$lang["rpos_reports_chart_other_expenses"] = "Expenses of other locations";
-$lang["rpos_reports_chart_expenses_note"] = "Shop-wide expenses are the whole shop's: they are not split among the branches, only taken off All locations.";
+$lang["rpos_reports_chart_expenses_no_branch"] = "This is the whole shop's expenses: every branch's and the shop-wide ones together. A branch's own come off its profit in its sales reports' After expenses.";
+// "After expenses" under Profit, a guide as "After tax" is (#211; owner, 2026-11-02: "kagaya ng tax na suggestive, gumawa den ng parang suggestive minus yung expenses")
+$lang["rpos_reports_after_expenses"] = "After expenses";
+$lang["rpos_reports_after_expenses_title"] = "Profit less the expenses of these dates (%1); a branch takes off only its own. Just a guide: tax is never taken off, and Profit stays sales less cost.";
+$lang["rpos_reports_after_expenses_row_title"] = "This branch's profit less its own expenses for these dates; the shop-wide expenses come off the total only. Just a guide.";
+$lang["rpos_reports_chart_shop_expenses"] = "Shop-wide expenses (no branch): %1";
+$lang["rpos_reports_chart_other_expenses"] = "Expenses of other locations: %1";
+$lang["rpos_reports_chart_expenses_note"] = "After expenses is each branch's profit less its own expenses, just a guide. Shop-wide expenses are not split among the branches: they come off All locations only.";
 // the operations heatmap (#112; owner, 2026-10-25: "mag add ng operational heatmap. para sa suggested opening and closing time. i sama ang historical data."; modules/reports/Report_operations_page.php)
 $lang["reports_operations"] = "Operations heatmap";
 $lang["rpos_reports_ops_title"] = "Operations heatmap";

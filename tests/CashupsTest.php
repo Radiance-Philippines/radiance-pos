@@ -268,6 +268,30 @@ final class CashupsTest extends TestCase
         $this->assertSame(14000, $fresh->reconcile($fresh->cashup($old), '2026-10-22 21:00:00', false, 150000)['cash_expenses']);
     }
 
+    public function test_the_z_readings_less_withdrawal_takes_only_cash_from_now_and_a_reading_from_before_is_unchanged(): void
+    {
+        // owner, 2026-11-02: "Cash only, like sales"
+        $this->day();
+        $this->expense('2026-10-21 12:00:00', 700, 'GCash');
+        $bir = new Bir_sales($this->db, ['date_or_time_format' => '', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2']);
+        // the 21st, closed before #211: its reading as it was printed, the GCash expense in its Less Withdrawal (5.00 + 7.00)
+        $old = $this->closed_before('2026-10-21 08:00:00', '2026-10-21 22:00:00', 198800);
+        $before = Bir_sales::drawer($bir->cashups('2026-10-21'));
+        $this->assertSame([1200, 198800 - (100000 - 1200 + 100000)], [$before['withdrawal'], $before['short_over']]);
+        $this->assertSame(Cashup_store::ANY_CASH, $this->store->cash_rule($this->store->cashup($old)));
+
+        // the 22nd, a shift opened and closed from #211 on: the 20.00 GCash expense (19:00) is not taken out of the drawer
+        $id = $this->store->open_for(1, 100000, '2026-10-22 08:00:00');
+        // the drawer really holds 1,000.00 + 100.00 cash sold - 50.00 cash refunded - 50.00 cash expense = 1,000.00
+        $this->assertTrue($this->store->close_shift($id, 1, 100000, [], '', '2026-10-22 21:00:00', false)['ok']);
+        $after = Bir_sales::drawer($bir->cashups('2026-10-22'));
+        $this->assertSame(5000, $after['withdrawal'], 'only the 50.00 paid in Cash');
+        $this->assertSame([100000, 37000, 3000, 5000 + 37000 + 3000], [$after['cash'], $after['card'], $after['check'], $after['payments']]);
+        $this->assertSame(0, $after['short_over'], 'the drawer counted right reads even (the old rule would have said 20.00 over)');
+        // and the 21st still reads as it did
+        $this->assertSame($before, Bir_sales::drawer((new Bir_sales($this->db, ['date_or_time_format' => '', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2']))->cashups('2026-10-21')));
+    }
+
     public function test_a_count_closed_through_the_full_form_keeps_the_cash_rule(): void
     {
         $this->day();

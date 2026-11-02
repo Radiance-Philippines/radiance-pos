@@ -23,7 +23,9 @@ final class Report_table
      * @param array<string, mixed> $definition id, url (rows), export_url, storage_key, page_size, columns (resolved:
      *   key, title, sorter, sortable, visible, engine), details (resolved detail columns or null), edit (callable(row):
      *   string, HTML) or null, no_rows, rewards (bool), uniqueid (row key), links (optional: [column key, callable(the
-     *   page's rows): array<row id, string HTML>]: links drawn after that column's figure, e.g. a receiving's DRs, #205)
+     *   page's rows): array<row id, string HTML>]: links drawn after that column's figure, e.g. a receiving's DRs, #205),
+     *   after (optional: [column key, callable(row): string HTML]: a small line under that column's figure in each row,
+     *   e.g. My Dashboard's "After expenses" per branch, #211; on the screen only, as the totals' "After tax")
      */
     public function __construct(private array $definition, private Report_format $format)
     {
@@ -306,6 +308,7 @@ final class Report_table
         $span = count($this->columns) + ($details !== null ? 1 : 0) + ($edit !== null ? 1 : 0);
         $key = (string) ($this->definition['uniqueid'] ?? '');
         [$link_column, $link_html] = isset($this->definition['links']) ? [(string) $this->definition['links'][0], ($this->definition['links'][1])($rows)] : ['', []];
+        [$after_column, $after] = isset($this->definition['after']) ? [(string) $this->definition['after'][0], $this->definition['after'][1]] : ['', null];
         ob_start(); ?>
 <div id="<?= $id ?>-body" class="rpos-table-body" data-total="<?= (int) $page['total'] ?>">
     <div class="fixed-table-container" style="padding-bottom: 0px;">
@@ -336,7 +339,7 @@ final class Report_table
                         <td class="rpos-report-expand print_hide"><a class="detail-icon" href="#" role="button" aria-expanded="false" aria-controls="<?= $id ?>-detail-<?= (int) $index ?>" aria-label="<?= rpos_t('rpos_reports_show_lines') ?>" data-rpos-report-detail><i class="glyphicon glyphicon-plus icon-plus"></i></a></td>
                         <?php endif; ?>
                         <?php foreach ($this->columns as $column) : ?>
-                        <td class="" data-col="<?= rpos_e($column['key']) ?>" data-label="<?= rpos_e($column['title_text']) ?>"><?= rpos_e($this->cell($column, $row)) ?><?= $column['key'] === $link_column ? (string) ($link_html[(string) ($row['id'] ?? '')] ?? '') : '' ?></td>
+                        <td class="" data-col="<?= rpos_e($column['key']) ?>" data-label="<?= rpos_e($column['title_text']) ?>"><?= rpos_e($this->cell($column, $row)) ?><?= $column['key'] === $link_column ? (string) ($link_html[(string) ($row['id'] ?? '')] ?? '') : '' ?><?= $after !== null && $column['key'] === $after_column ? $after($row) : '' ?></td>
                         <?php endforeach; ?>
                         <?php if ($edit !== null) : ?>
                         <td class="print_hide rpos-report-edit"><?= $edit($row) ?></td>

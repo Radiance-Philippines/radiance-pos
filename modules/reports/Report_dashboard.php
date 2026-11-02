@@ -414,20 +414,21 @@ final class Report_dashboard
      * @param list<array{slot: int|string|null, name: string, cells: list<string>}> $rows (slot null: a line that is no
      *   branch, without a swatch: the shop-wide expenses, #211)
      * @param list<string> $foot the accumulated row's cells (after its name)
+     * @param list<int> $soft the columns (by their place in $heads) that are a guide, written muted (#211: After expenses)
      */
-    private function branch_table(array $heads, array $rows, array $foot): string
+    private function branch_table(array $heads, array $rows, array $foot, array $soft = []): string
     {
-        $line = function (string $swatch, string $name, array $cells) use ($heads): string {
+        $line = function (string $swatch, string $name, array $cells) use ($heads, $soft): string {
             $html = '<tr><th scope="row">' . $swatch . '<span>' . rpos_e($name) . '</span></th>';
             foreach ($cells as $i => $cell) {
-                $html .= '<td class="is-num" data-label="' . rpos_e($heads[$i + 1]) . '">' . rpos_e($cell) . '</td>';
+                $html .= '<td class="is-num' . (in_array($i + 1, $soft, true) ? ' is-soft' : '') . '" data-label="' . rpos_e($heads[$i + 1]) . '">' . rpos_e($cell) . '</td>';
             }
 
             return $html . '</tr>';
         };
         $head = '';
         foreach ($heads as $i => $h) {
-            $head .= '<th scope="col"' . ($i > 0 ? ' class="is-num"' : '') . '>' . rpos_e($h) . '</th>';
+            $head .= '<th scope="col"' . ($i > 0 ? ' class="is-num' . (in_array($i, $soft, true) ? ' is-soft' : '') . '"' : '') . '>' . rpos_e($h) . '</th>';
         }
         $body = '';
         foreach ($rows as $r) {
@@ -458,8 +459,9 @@ final class Report_dashboard
 
     /**
      * The branches side by side: each one's share of sales as one bar, then a table of each branch with the accumulated
-     * figures under them; with "Include expenses" on (#211) each branch's expenses and net profit too, the shop-wide
-     * expenses (and those of a location not among them) as lines of their own, never split among the branches
+     * figures under them; with "After expenses" (#211) each branch's profit less its own expenses as a last, muted column
+     * (a guide, as "After tax" is), the shop-wide expenses (and those of a location not among them) as lines of their
+     * own, never split among the branches, so the column adds up to All locations
      * @param array{branches: list<array<string, mixed>>, all: array<string, mixed>, mixed: int, expenses?: array{shop: int, other: int}} $t
      */
     private function branch_compare(array $t): string
@@ -467,7 +469,7 @@ final class Report_dashboard
         [$shares, $stack] = $this->branch_shares(array_map(fn (array $b): array => ['name' => $b['name'], 'slot' => $b['slot'], 'value' => $b['subtotal'], 'text' => $this->money($b['subtotal'])], $t['branches']));
         $with = isset($t['expenses']);
         $cells = fn (array $b, string $share): array => [$this->money($b['subtotal']), $share, number_format($b['count']), $b['count'] > 0 ? $this->money(intdiv($b['subtotal'], $b['count'])) : '–',
-            $this->money($b['profit']), $this->margin($b['profit'], $b['subtotal']), ...($with ? [$this->money($b['expenses']), $this->money($b['net'])] : [])];
+            $this->money($b['profit']), $this->margin($b['profit'], $b['subtotal']), ...($with ? [$this->money($b['net'])] : [])];
         $rows = [];
         foreach ($t['branches'] as $i => $b) {
             $rows[] = ['slot' => $b['slot'], 'name' => $b['name'], 'cells' => $cells($b, $shares[$i])];
@@ -475,17 +477,16 @@ final class Report_dashboard
         $heads = [Lang::line('rpos_reports_chart_branch'), Lang::line('rpos_reports_chart_sales'), Lang::line('rpos_reports_chart_share_col'),
             Lang::line('rpos_reports_chart_transactions'), Lang::line('rpos_reports_chart_average'), Lang::line('reports_profit'), Lang::line('rpos_reports_chart_margin_label')];
         if ($with) {
-            $heads[] = Lang::line('rpos_reports_expenses_line');
-            $heads[] = Lang::line('rpos_reports_net_profit');
-            // the expenses no branch carries: a line each, only their expenses (and so less net profit)
+            $heads[] = Lang::line('rpos_reports_after_expenses');
+            // the expenses no branch carries: a line each, only their part of After expenses
             foreach (['shop' => 'rpos_reports_chart_shop_expenses', 'other' => 'rpos_reports_chart_other_expenses'] as $key => $label) {
                 $amount = (int) $t['expenses'][$key];
                 if ($amount !== 0 || $key === 'shop') {
-                    $rows[] = ['slot' => null, 'name' => Lang::line($label), 'cells' => ['–', '–', '–', '–', '–', '–', $this->money($amount), $this->money(-$amount)]];
+                    $rows[] = ['slot' => null, 'name' => Lang::line($label, $this->money($amount)), 'cells' => ['–', '–', '–', '–', '–', '–', $this->money(-$amount)]];
                 }
             }
         }
-        $html = $stack . $this->branch_table($heads, $rows, $cells($t['all'], $shares[0] === '–' ? '–' : '100.0%'));
+        $html = $stack . $this->branch_table($heads, $rows, $cells($t['all'], $shares[0] === '–' ? '–' : '100.0%'), $with ? [7] : []);
         if ($t['mixed'] > 0) {
             $html .= '<p class="rpos-rc-footnote">' . rpos_e($t['mixed'] === 1 ? Lang::line('rpos_reports_chart_mixed_one') : Lang::line('rpos_reports_chart_mixed', number_format($t['mixed']))) . '</p>';
         }

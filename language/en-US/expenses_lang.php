@@ -83,7 +83,7 @@ $lang["rpos_expenses_recurring_skipped"] = "Skipped: %1";
 // an expense's branch (#211)
 $lang["rpos_expenses_branch"] = "Branch";
 $lang["rpos_expenses_branch_shop"] = "Shop-wide (no branch)";
-$lang["rpos_expenses_branch_help"] = "The branch this expense is for. With Include expenses on, a branch's sales report takes off only its own expenses; Shop-wide is the whole shop's (the office rent, a permit for every branch), taken off only in the whole shop's report.";
+$lang["rpos_expenses_branch_help"] = "The branch this expense is for. A branch's sales report takes off only its own expenses in its After expenses; Shop-wide is the whole shop's (the office rent, a permit for every branch), taken off only in the whole shop's report.";
 $lang["rpos_expenses_branch_invalid"] = "Choose a branch from the list, or Shop-wide.";
 $lang["rpos_expenses_branch_all"] = "Every branch";
 $lang["rpos_expenses_branch_filter"] = "Branch";

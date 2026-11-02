@@ -139,37 +139,15 @@ final class Report_filters
         ];
     }
 
-    /**
-     * report_filter_url(): the report's path with these values, each segment URL-encoded; with "Include expenses" on
-     * (#211, values['expenses'] '1') one more segment after the layout's, EXPENSES_SEGMENT (a report without it on keeps
-     * the address it always had)
-     */
+    /** report_filter_url(): the report's path with these values, each segment URL-encoded */
     public static function path(string $report, string $kind, array $values): string
     {
         $segments = [];
         foreach (self::layout($kind) as $name) {
             $segments[] = rawurlencode((string) ($values[$name] ?? ''));
         }
-        if (($values['expenses'] ?? '') === '1' && $segments !== []) {
-            $segments[] = self::EXPENSES_SEGMENT;
-        }
 
         return 'reports/' . $report . ($segments === [] ? '' : '/' . implode('/', $segments));
-    }
-
-    /** #211: the URL segment after a report's inputs that turns "Include expenses" on (reports/summary_sales/…/0/expenses) */
-    public const EXPENSES_SEGMENT = 'expenses';
-
-    /**
-     * Whether a request's segments turn "Include expenses" on (#211): the segment right after the layout's is
-     * EXPENSES_SEGMENT
-     * @param list<string> $segments
-     */
-    public static function expenses_on(string $kind, array $segments): bool
-    {
-        $layout = self::layout($kind);
-
-        return $layout !== [] && ($segments[count($layout)] ?? '') === self::EXPENSES_SEGMENT;
     }
 
     /**

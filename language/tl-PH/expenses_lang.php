@@ -83,7 +83,7 @@ $lang["rpos_expenses_recurring_skipped"] = "Nilaktawan: %1";
 // an expense's branch (#211)
 $lang["rpos_expenses_branch"] = "Branch";
 $lang["rpos_expenses_branch_shop"] = "Buong shop (walang branch)";
-$lang["rpos_expenses_branch_help"] = "Ang branch na pinag-gastusan nito. Kapag naka-on ang Isama ang mga gastos, sa report ng benta ng isang branch, ang sariling gastos lang nito ang ibinabawas; ang Buong shop ay gastos ng buong shop (upa ng opisina, permit para sa lahat ng branch), na ibinabawas lang sa report ng buong shop.";
+$lang["rpos_expenses_branch_help"] = "Ang branch na pinag-gastusan nito. Sa Pagkatapos ng gastos ng report ng benta ng isang branch, ang sariling gastos lang nito ang ibinabawas; ang Buong shop ay gastos ng buong shop (upa ng opisina, permit para sa lahat ng branch), na ibinabawas lang sa report ng buong shop.";
 $lang["rpos_expenses_branch_invalid"] = "Pumili ng branch sa listahan, o Buong shop.";
 $lang["rpos_expenses_branch_all"] = "Lahat ng branch";
 $lang["rpos_expenses_branch_filter"] = "Branch";

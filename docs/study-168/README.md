@@ -6,7 +6,7 @@ The dialog answer was "Study more first", so nothing in the app changes until th
 
 **Since #211 (owner's dialog, 2026-11-02):** only expenses paid in **Cash** come off a drawer (GCash and other
 e-wallets never do; a count closed before keeps the figures it was closed with), and an expense has a **branch** (whose
-cost it is, for the reports' "Include expenses"). The rest of this study (where an expense is paid from, the Wallet)
+cost it is, for the reports' "After expenses"). The rest of this study (where an expense is paid from, the Wallet)
 is still the owner's to decide; "What the app does today" below is how it was before #211.
 
 ## What the app does today

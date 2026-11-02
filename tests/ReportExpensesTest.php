@@ -3,19 +3,17 @@ use PHPUnit\Framework\TestCase;
 use Radiance\Lang;
 
 /*
- * "Include expenses" on the sales and profit reports (#211; owner, 2026-11-02: "on the reports theres no option to
- * include the expenses???", dialog: "Include expenses switch", "Expenses get a branch"): modules/reports/Report_expenses,
- * the switch and its two lines in Report_page, the branch comparison's expenses in Report_branches / Report_dashboard,
- * the export's lines in Report_export, the address in Report_filters. With the real engine on a shop file:
- * - off (no segment): the page has no Expenses or Net profit, the export no lines after its rows;
- * - on, the whole shop: every expense of the dates (a branch's, the shop-wide ones, another location's), not a deleted
- *   one, not one outside the dates; Net profit = Profit - Expenses; Profit itself the same figure as off (sales - cost,
- *   the tax never deducted, the expenses never in it);
- * - on, one branch: only that branch's expenses;
- * - the branch comparison: each branch's expenses and net profit, the shop-wide ones a line of their own, everything
- *   adding up to All locations;
- * - CSV and print carry the two lines; the switch is offered only on the reports that show the shop's profit and only
- *   to someone who sees the shop's expenses in Reports.
+ * "After expenses" under Profit on the sales and profit reports, a guide as "After tax" is (#211; owner, 2026-11-02: "on
+ * the reports theres no option to include the expenses???", then "kagaya ng tax na suggestive, gumawa den ng parang
+ * suggestive minus yung expenses"): modules/reports/Report_expenses, the line in Report_page (and My Dashboard's rows
+ * through Report_table), the branch comparison's column in Report_branches / Report_dashboard. With the real engine:
+ * - the whole shop: every expense of the dates (a branch's, the shop-wide ones, another location's), not a deleted one,
+ *   not one outside the dates; After expenses = Profit - Expenses, right after After tax, never with it; Profit and
+ *   After tax the same figures as for someone who does not see it;
+ * - one branch: only its own expenses; My Dashboard: each branch's row its own, the total every expense;
+ * - the branch comparison: each branch's After expenses, the shop-wide ones a line of their own, adding up;
+ * - only for completed sales (and returns), only to someone who sees the shop's sales and the Expenses report, never on
+ *   one person's report; no switch, nothing in the address; the print has it, the exports do not (as After tax).
  */
 require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
@@ -197,7 +195,7 @@ final class ReportExpensesTest extends TestCase
         ], $own);
     }
 
-    /** The totals under a report: label => [value, the line under it] */
+    /** The totals under a report: label => [value, the small lines under it] */
     private static function stats(string $html, string $id): array
     {
         $dom = new DOMDocument();
@@ -209,11 +207,26 @@ final class ReportExpensesTest extends TestCase
         foreach ($xpath->query('//*[@id="' . $id . '"]/div[contains(@class, "radiance-stat")]') as $stat) {
             $label = trim($xpath->query('.//*[contains(@class, "radiance-stat-label")]', $stat)->item(0)->textContent);
             $value = trim($xpath->query('.//*[contains(@class, "radiance-stat-value")]', $stat)->item(0)->textContent);
-            $sub = $xpath->query('.//*[contains(@class, "radiance-stat-sub")]', $stat)->item(0);
-            $out[$label] = [$value, $sub !== null ? trim($sub->textContent) : null];
+            $subs = [];
+            foreach ($xpath->query('.//*[contains(@class, "radiance-stat-sub")]', $stat) as $sub) {
+                $subs[] = trim($sub->textContent);
+            }
+            $out[$label] = [$value, $subs];
         }
 
         return $out;
+    }
+
+    /** The "After expenses" amount under a report's Profit total (null: not there) */
+    private static function after(array $stats): ?int
+    {
+        foreach ($stats['Profit'][1] ?? [] as $sub) {
+            if (str_starts_with($sub, 'After expenses ')) {
+                return self::centavos(substr($sub, strlen('After expenses ')));
+            }
+        }
+
+        return null;
     }
 
     /** @return list<list<string>> a table's rows (th and td texts), thead left out */
@@ -249,35 +262,22 @@ final class ReportExpensesTest extends TestCase
         return str_contains($text, '-') ? -$digits : $digits;
     }
 
-    /** The CSV the Export menu writes for a report's snapshot */
-    private static function csv(Report_page $page, array $snapshot, array $get = []): string
+    // ---------------------------------------------------------------------------------------------- the catalogue
+
+    public function test_which_reports_and_kinds_and_nothing_in_the_address(): void
     {
-        [$titles, $rows, $no_rows] = $page->export_rows($snapshot, $get);
-        $out = fopen('php://memory', 'w+');
-        Report_export::write($out, 'csv', $titles, $rows, 'Table', $no_rows, $page->export_tail($snapshot, $get));
-        rewind($out);
-
-        return (string) stream_get_contents($out);
-    }
-
-    // ---------------------------------------------------------------------------------------------- the address
-
-    public function test_the_switch_lives_in_the_address_after_the_inputs(): void
-    {
-        $values = ['start' => '2025-03-01', 'end' => '2025-03-02', 'type' => 'complete', 'location' => 'all', 'discount_type' => '0'];
-        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0', Report_filters::path('summary_sales', 'sales', $values), 'off: the address it always had');
-        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0/expenses', Report_filters::path('summary_sales', 'sales', ['expenses' => '1'] + $values));
-        $this->assertTrue(Report_filters::expenses_on('sales', ['2025-03-01', '2025-03-02', 'complete', 'all', '0', 'expenses']));
-        $this->assertFalse(Report_filters::expenses_on('sales', ['2025-03-01', '2025-03-02', 'complete', 'all', '0']));
-        $this->assertFalse(Report_filters::expenses_on('sales', ['2025-03-01', '2025-03-02', 'complete', 'expenses']), 'only right after the inputs');
-
         // the reports that show the shop's profit; never one person's (the specific reports, My sales)
         foreach (['graphical_summary_sales', 'summary_sales', 'detailed_sales', 'summary_categories', 'graphical_summary_items', 'summary_suppliers', 'summary_customers', 'summary_employees', 'summary_dashboards'] as $report) {
-            $this->assertTrue(Report_catalog::expenses_switch($report), $report);
+            $this->assertTrue(Report_catalog::shows_after_expenses($report), $report);
         }
         foreach (['specific_employee', 'specific_customer', 'specific_supplier', 'specific_discount', 'summary_taxes', 'summary_payments', 'summary_discounts', 'summary_expenses_categories', 'detailed_receivings', 'inventory_low'] as $report) {
-            $this->assertFalse(Report_catalog::expenses_switch($report), $report);
+            $this->assertFalse(Report_catalog::shows_after_expenses($report), $report);
         }
+        $this->assertSame(['complete', 'sales'], Report_catalog::AFTER_EXPENSES_TYPES, 'completed sales (and returns) only');
+        // no switch, nothing more in the address
+        $values = ['start' => '2025-03-01', 'end' => '2025-03-02', 'type' => 'complete', 'location' => 'all', 'discount_type' => '0'];
+        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0', Report_filters::path('summary_sales', 'sales', $values));
+        $this->assertFalse(method_exists(Report_filters::class, 'expenses_on'));
     }
 
     public function test_the_range_is_the_expenses_reports(): void
@@ -299,129 +299,131 @@ final class ReportExpensesTest extends TestCase
 
     // ---------------------------------------------------------------------------------------------- the reports
 
-    public function test_off_the_report_is_as_it_was(): void
+    public function test_after_expenses_is_under_profit_like_after_tax_and_changes_nothing_else(): void
     {
         $html = $this->page('summary_sales')->html(self::PERIOD);
-        $this->assertStringNotContainsString('rpos-stat-net-profit', $html);
-        $this->assertArrayNotHasKey('Net profit', self::stats($html, 'report_summary'));
-        $this->assertStringContainsString('data-rpos-report-expenses', $html, 'the switch is offered, off');
-        $this->assertStringNotContainsString('data-rpos-report-expenses aria-describedby="report_filter_expenses_help" checked', $html);
-        $this->assertArrayNotHasKey('expenses', $this->page('summary_sales')->values(self::PERIOD));
-        // the totals are the ones someone without the switch sees (Ben has no expenses report)
-        $ben = $this->page('summary_sales', 2)->html(self::PERIOD);
-        $this->assertStringNotContainsString('data-rpos-report-expenses', $ben);
-        $this->assertSame(self::stats($ben, 'report_summary'), self::stats($html, 'report_summary'));
-        $page = $this->page('summary_sales');
-        $snapshot = $page->snapshot_for(self::PERIOD);
-        $this->assertSame([], $page->export_tail($snapshot, []));
-        $this->assertStringNotContainsString('Expenses', self::csv($page, $snapshot));
-        $this->assertArrayNotHasKey('Expenses', self::stats($page->printable_html($snapshot, []), 'report_summary'));
-    }
-
-    public function test_on_the_whole_shop_takes_off_every_expense_and_profit_stays_sales_less_cost(): void
-    {
-        $off = self::stats($this->page('summary_sales')->html(self::PERIOD), 'report_summary');
-        $html = $this->page('summary_sales')->html([...self::PERIOD, 'expenses']);
-        $on = self::stats($html, 'report_summary');
-        $this->assertStringContainsString('data-rpos-report-expenses aria-describedby="report_filter_expenses_help" checked', $html, 'the switch shows on');
-        // the report's own totals untouched; then the two lines
-        $this->assertSame($off, array_slice($on, 0, count($off), true));
-        $this->assertSame(['Subtotal', 'Tax', 'Total', 'Cost', 'Profit', 'Expenses', 'Net profit'], array_keys($on));
-        // profit = sales - cost (448.00 - 320.00), the 53.76 VAT never taken off, the expenses never in it
-        $this->assertSame('₱128.00', $on['Profit'][0]);
-        $this->assertSame(['₱107.00', '4 expenses'], $on['Expenses']);
-        $this->assertSame(['₱21.00', 'Profit less expenses'], $on['Net profit']);
-        $this->assertSame(self::centavos($on['Profit'][0]) - self::centavos($on['Expenses'][0]), self::centavos($on['Net profit'][0]));
-        // the same lines on the graph, the detail, a breakdown and My Dashboard (the whole shop's, whatever branch is chosen
-        // there), each from its own Profit as it shows it with the switch off
-        foreach (['graphical_summary_sales' => 'chart_report_summary', 'detailed_sales' => 'report_summary', 'summary_categories' => 'report_summary', 'summary_employees' => 'report_summary'] as $report => $id) {
-            $was = self::stats($this->page($report)->html(self::PERIOD), $id);
-            $stats = self::stats($this->page($report)->html([...self::PERIOD, 'expenses']), $id);
-            $this->assertSame($was['Profit'], $stats['Profit'], $report . ': its profit as it was');
-            $this->assertSame(['₱107.00', '4 expenses'], $stats['Expenses'], $report);
-            $this->assertSame(self::centavos($stats['Profit'][0]) - 10700, self::centavos($stats['Net profit'][0]), $report);
+        $stats = self::stats($html, 'report_summary');
+        // the totals as they were, no card added; under Profit: After tax, then After expenses
+        $this->assertSame(['Subtotal', 'Tax', 'Total', 'Cost', 'Profit'], array_keys($stats));
+        // profit = sales - cost (448.00 - 320.00): the 53.76 VAT never taken off, the expenses never in it
+        $this->assertSame('₱128.00', $stats['Profit'][0]);
+        $this->assertSame(['After tax ₱74.24', 'After expenses ₱21.00'], $stats['Profit'][1], 'each on its own: never tax and expenses together');
+        $this->assertStringContainsString('title="Profit less the expenses of these dates (₱107.00); a branch takes off only its own. Just a guide', $html);
+        // no switch, no explanation, no cards
+        foreach (['data-rpos-report-expenses', 'Include expenses', 'Net profit', 'rpos-stat-expenses'] as $gone) {
+            $this->assertStringNotContainsString($gone, $html);
         }
-        $dashboard = self::stats($this->page('summary_dashboards')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0', 'expenses']), 'report_summary');
-        $this->assertSame('₱107.00', $dashboard['Expenses'][0]);
+        // someone who does not see the expenses (Ben): every figure the same, After tax the same, no After expenses
+        $ben = self::stats($this->page('summary_sales', 2)->html(self::PERIOD), 'report_summary');
+        $this->assertSame(['₱128.00', ['After tax ₱74.24']], $ben['Profit']);
+        $this->assertSame(array_diff_key($stats, ['Profit' => 0]), array_diff_key($ben, ['Profit' => 0]));
+        // the graph, the detail, a breakdown: each from its own Profit
+        foreach (['graphical_summary_sales' => 'chart_report_summary', 'detailed_sales' => 'report_summary', 'summary_categories' => 'report_summary', 'summary_employees' => 'report_summary'] as $report => $id) {
+            $was = self::stats($this->page($report, 2)->html(self::PERIOD), $id);
+            $now = self::stats($this->page($report)->html(self::PERIOD), $id);
+            $this->assertSame($was['Profit'][0], $now['Profit'][0], $report . ': its profit as it was');
+            $this->assertNull(self::after($was), $report);
+            $this->assertSame(self::centavos($now['Profit'][0]) - 10700, self::after($now), $report);
+        }
     }
 
-    public function test_on_a_branch_takes_off_only_its_own(): void
+    public function test_a_branch_takes_off_only_its_own(): void
     {
-        $main = self::stats($this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0', 'expenses']), 'report_summary');
+        $main = self::stats($this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']), 'report_summary');
         // Main: 336.00 - 240.00 = 96.00, less its own 50.00
-        $this->assertSame(['₱96.00', ['₱50.00', '1 expense'], '₱46.00'], [$main['Profit'][0], $main['Expenses'], $main['Net profit'][0]]);
-        $annex = self::stats($this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', '2', '0', 'expenses']), 'report_summary');
-        $this->assertSame(['₱32.00', ['₱30.00', '1 expense'], '₱2.00'], [$annex['Profit'][0], $annex['Expenses'], $annex['Net profit'][0]], 'a GCash expense is the Annex\'s too');
-        $store = self::stats($this->page('graphical_summary_sales')->html(['2025-03-02', '2025-03-02', 'complete', '1', '0', 'expenses']), 'chart_report_summary');
-        $this->assertSame(['₱0.00', 'No expenses'], $store['Expenses'], 'none that day');
+        $this->assertSame(['₱96.00', 4600], [$main['Profit'][0], self::after($main)]);
+        $annex = self::stats($this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', 'complete', '2', '0']), 'chart_report_summary');
+        $this->assertSame(['₱32.00', 200], [$annex['Profit'][0], self::after($annex)], 'a GCash expense is the Annex\'s too');
+        // completed sales only (no returns): the same
+        $this->assertSame(4600, self::after(self::stats($this->page('summary_sales')->html(['2025-03-01', '2025-03-02', 'sales', '1', '0']), 'report_summary')));
     }
 
-    public function test_the_branch_comparison_shows_each_branchs_expenses_and_the_shop_wide_as_their_own_line(): void
+    public function test_only_for_completed_sales(): void
     {
-        $off = $this->page('graphical_summary_sales')->html(self::PERIOD);
-        $this->assertStringNotContainsString('Shop-wide expenses', $off);
-        $this->assertCount(7, self::table_rows($off, 'rpos-rc-branches')[0], 'off: the comparison\'s columns as they were');
-        $html = $this->page('graphical_summary_sales')->html([...self::PERIOD, 'expenses']);
+        foreach (['quotes', 'work_orders', 'canceled', 'returns'] as $type) {
+            $html = $this->page('summary_sales')->html(['2025-03-01', '2025-03-02', $type, 'all', '0']);
+            $this->assertStringNotContainsString('rpos-after-expenses', $html, $type);
+            $this->assertStringNotContainsString('After expenses', $this->page('graphical_summary_sales')->html(['2025-03-01', '2025-03-02', $type, 'all', '0']), $type . ' (graph, comparison)');
+        }
+    }
+
+    public function test_my_dashboard_each_branch_its_own_the_total_every_expense(): void
+    {
+        $page = $this->page('summary_dashboards');
+        // whatever branch is chosen there (its figures are the whole shop's)
+        $html = $page->html(['2025-03-01', '2025-03-02', 'complete', '1', '0']);
+        $this->assertSame(2100, self::after(self::stats($html, 'report_summary')), 'the total: every expense, the shop-wide ones too');
+        $dom = new DOMDocument();
+        libxml_use_internal_errors(true);
+        $dom->loadHTML('<?xml encoding="utf-8"?>' . $html);
+        libxml_clear_errors();
+        $cells = [];
+        foreach ((new DOMXPath($dom))->query('//table[@data-rpos-report-grid]//tbody/tr') as $tr) {
+            $name = trim((new DOMXPath($dom))->query('./td[@data-col="stock_location"]', $tr)->item(0)->textContent);
+            $cells[$name] = trim(preg_replace('/\s+/u', ' ', (new DOMXPath($dom))->query('./td[@data-col="profit"]', $tr)->item(0)->textContent));
+        }
+        $this->assertSame('₱96.00After expenses ₱46.00', $cells['Main']);
+        $this->assertSame('₱32.00After expenses ₱2.00', $cells['Annex']);
+        // Ben: the rows as they were
+        $this->assertStringNotContainsString('After expenses', $this->page('summary_dashboards', 2)->html(['2025-03-01', '2025-03-02', 'complete', 'all', '0']));
+    }
+
+    public function test_the_branch_comparison_shows_each_branchs_after_expenses_and_the_shop_wide_as_their_own_line(): void
+    {
+        $ben = $this->page('graphical_summary_sales', 2)->html(self::PERIOD);
+        $this->assertCount(7, self::table_rows($ben, 'rpos-rc-branches')[0], 'without it: the comparison\'s columns as they were');
+        $html = $this->page('graphical_summary_sales')->html(self::PERIOD);
         $rows = self::table_rows($html, 'rpos-rc-branches');
         $foot = array_pop($rows);
-        // Branch, Sales, Share, Transactions, Average, Profit, Margin, Expenses, Net profit
+        // Branch, Sales, Share, Transactions, Average, Profit, Margin, After expenses
         $this->assertSame([
-            ['Main', '₱336.00', '75.0%', '1', '₱336.00', '₱96.00', '29%', '₱50.00', '₱46.00'],
-            ['Annex', '₱112.00', '25.0%', '1', '₱112.00', '₱32.00', '29%', '₱30.00', '₱2.00'],
-            ['Shop-wide expenses (no branch)', '–', '–', '–', '–', '–', '–', '₱20.00', '-₱20.00'],
-            ['Expenses of other locations', '–', '–', '–', '–', '–', '–', '₱7.00', '-₱7.00'],
+            ['Main', '₱336.00', '75.0%', '1', '₱336.00', '₱96.00', '29%', '₱46.00'],
+            ['Annex', '₱112.00', '25.0%', '1', '₱112.00', '₱32.00', '29%', '₱2.00'],
+            ['Shop-wide expenses (no branch): ₱20.00', '–', '–', '–', '–', '–', '–', '-₱20.00'],
+            ['Expenses of other locations: ₱7.00', '–', '–', '–', '–', '–', '–', '-₱7.00'],
         ], $rows);
-        $this->assertSame(['All locations', '₱448.00', '100.0%', '2', '₱224.00', '₱128.00', '29%', '₱107.00', '₱21.00'], $foot);
-        foreach ([1, 5, 7, 8] as $col) {
+        $this->assertSame(['All locations', '₱448.00', '100.0%', '2', '₱224.00', '₱128.00', '29%', '₱21.00'], $foot);
+        foreach ([1, 5, 7] as $col) {
             $this->assertSame(self::centavos($foot[$col]), array_sum(array_map(static fn (array $r): int => (int) self::centavos($r[$col]), $rows)), 'column ' . $col . ' adds up');
         }
-        $this->assertStringContainsString('Shop-wide expenses are the whole shop&#039;s: they are not split among the branches', $html);
-        // the profit of each branch as it is with the switch off
-        $before = self::table_rows($off, 'rpos-rc-branches');
-        $this->assertSame(array_column($before, 5), array_column([...array_slice($rows, 0, 2), $foot], 5));
+        $this->assertStringContainsString('<th scope="col" class="is-num is-soft">After expenses</th>', $html, 'a guide: muted');
+        $this->assertStringContainsString('Shop-wide expenses are not split among the branches: they come off All locations only.', $html);
+        // the branches' figures as without it
+        $this->assertSame(array_map(static fn (array $r): array => array_slice($r, 0, 7), [...array_slice($rows, 0, 2), $foot]), self::table_rows($ben, 'rpos-rc-branches'));
     }
 
-    public function test_csv_and_print_carry_the_two_lines(): void
+    public function test_the_print_has_it_the_exports_do_not_as_after_tax(): void
     {
         $page = $this->page('summary_sales');
-        $snapshot = $page->snapshot_for([...self::PERIOD, 'expenses']);
-        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0/expenses', $snapshot['_meta']['path'], 'the table\'s pages, print and export read the same snapshot');
-        $lines = array_values(array_filter(explode("\n", self::csv($page, $snapshot))));
-        $titles = str_getcsv($lines[0], ',', '"', '');
-        $profit = array_search('Profit', $titles, true);
-        $expenses = str_getcsv($lines[count($lines) - 2], ',', '"', '');
-        $net = str_getcsv($lines[count($lines) - 1], ',', '"', '');
-        $this->assertSame(['Expenses (4 expenses)', '₱107.00'], [$expenses[0], $expenses[$profit]]);
-        $this->assertSame(['Net profit (Profit less expenses)', '₱21.00'], [$net[0], $net[$profit]]);
-        // the Profit column hidden: the amount in the last column shown
-        $tail = $page->export_tail($snapshot, ['columns' => 'sale_date,subtotal,total']);
-        $this->assertSame([['Expenses (4 expenses)', '', '₱107.00'], ['Net profit (Profit less expenses)', '', '₱21.00']], $tail);
-        $print = $page->printable_html($snapshot, []);
-        $this->assertSame([['₱107.00', '4 expenses'], ['₱21.00', 'Profit less expenses']], [self::stats($print, 'report_summary')['Expenses'], self::stats($print, 'report_summary')['Net profit']]);
-        // a report with no sales in the range still says what came off
-        $empty = $this->page('summary_sales');
-        $none = $empty->snapshot_for(['2025-03-03', '2025-03-03', 'complete', 'all', '0', 'expenses']);
-        $this->assertSame('₱8.00', self::stats($empty->printable_html($none, []), 'report_summary')['Expenses'][0] ?? null);
+        $snapshot = $page->snapshot_for(self::PERIOD);
+        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0', $snapshot['_meta']['path']);
+        $print = self::stats($page->printable_html($snapshot, []), 'report_summary');
+        $this->assertSame(['After tax ₱74.24', 'After expenses ₱21.00'], $print['Profit'][1]);
+        foreach (['csv', 'json', 'excel'] as $type) {
+            [$titles, $rows, $no_rows] = $page->export_rows($snapshot, []);
+            $out = fopen('php://memory', 'w+');
+            Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows);
+            rewind($out);
+            $file = (string) stream_get_contents($out);
+            $this->assertStringNotContainsString('After tax', $file, $type);
+            $this->assertStringNotContainsString('After expenses', $file, $type);
+        }
+        // a period with no sales still says what its expenses leave (the day after: 8.00 shop-wide)
+        $none = $page->snapshot_for(['2025-03-03', '2025-03-03', 'complete', 'all', '0']);
+        $this->assertSame(-800, self::after(self::stats($page->printable_html($none, []), 'report_summary')));
     }
 
-    public function test_the_switch_is_offered_only_where_it_means_something(): void
+    public function test_only_for_whoever_sees_the_shops_sales_and_its_expenses(): void
     {
-        // a person without the expenses report: no switch, the segment does nothing
-        $ben = $this->page('summary_sales', 2);
-        $this->assertFalse($ben->offers_expenses());
-        $this->assertArrayNotHasKey('expenses', $ben->values([...self::PERIOD, 'expenses']));
-        $this->assertStringNotContainsString('rpos-stat-net-profit', $ben->html([...self::PERIOD, 'expenses']));
+        // Ben sees the shop's sales, not the Expenses report
+        $this->assertFalse($this->page('summary_sales', 2)->shows_after_expenses(['type' => 'complete']));
+        $this->assertTrue($this->page('summary_sales')->shows_after_expenses(['type' => 'complete']));
         // a report that does not show the shop's profit
-        $taxes = $this->page('summary_taxes');
-        $this->assertFalse($taxes->offers_expenses());
-        $this->assertStringNotContainsString('data-rpos-report-expenses', $taxes->html(self::PERIOD));
-        // My sales (someone who sees only their own sales): never
+        $this->assertFalse($this->page('summary_taxes')->shows_after_expenses(['type' => 'complete']));
+        $this->assertStringNotContainsString('After expenses', $this->page('summary_taxes')->html(self::PERIOD));
+        // My sales (Carla sees only her own sales; she has the Expenses report): never
         $mine = $this->page('specific_employee', 3, 3);
-        $this->assertFalse($mine->offers_expenses());
-        // the other views of the report keep it on (#187's toggle), the table link of the graph too
-        $graph = $this->page('graphical_summary_sales')->html([...self::PERIOD, 'expenses']);
-        $this->assertStringContainsString('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0/expenses', $graph);
-        $this->assertStringContainsString('reports/detailed_sales/2025-03-01/2025-03-02/complete/all/0/expenses', $graph);
-        $this->assertSame('reports/summary_sales/2025-03-01/2025-03-02/complete/all/0', $this->page('graphical_summary_sales')->view_path('summary_sales', $this->page('graphical_summary_sales')->values(self::PERIOD)), 'off stays off');
+        $this->assertFalse($mine->shows_after_expenses(['type' => 'complete']));
+        $this->assertStringNotContainsString('After expenses', $mine->html(['2025-03-01', '2025-03-02', '3', 'complete', '0']));
     }
 }

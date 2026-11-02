@@ -82,25 +82,31 @@ final class Report_catalog
     public const VIEWS = ['graph', 'table', 'detail'];
 
     /**
-     * The reports with the "Include expenses" switch (#211; owner, 2026-11-02: "on the reports theres no option to include
-     * the expenses???", dialog: "Include expenses switch on the sales and profit reports"): every report that shows the
-     * profit of the shop's sales over its dates (or of one branch, its Stock location): Transactions (graph, table,
-     * detail), the categories, items, suppliers, customers and employees (graph, table) and Branches (My Dashboard).
-     * Not the specific reports of one customer, employee, supplier or discount ("My sales" with them): the shop's
-     * expenses are no one person's.
+     * The reports with "After expenses" under their Profit (#211; owner, 2026-11-02: "kagaya ng tax na suggestive, gumawa
+     * den ng parang suggestive minus yung expenses"): a guide as "After tax" is, on every report that shows the profit of
+     * the shop's sales over its dates (or of one branch, its Stock location): Transactions (graph, table, detail), the
+     * categories, items, suppliers, customers and employees (graph, table) and Branches (My Dashboard, each branch's row
+     * its own too). Not the specific reports of one customer, employee, supplier or discount ("My sales" with them): the
+     * shop's expenses are no one person's.
      */
-    public const EXPENSE_REPORTS = ['graphical_summary_sales', 'summary_sales', 'detailed_sales',
+    public const AFTER_EXPENSES_REPORTS = ['graphical_summary_sales', 'summary_sales', 'detailed_sales',
         'graphical_summary_categories', 'summary_categories', 'graphical_summary_items', 'summary_items',
         'graphical_summary_suppliers', 'summary_suppliers', 'graphical_summary_customers', 'summary_customers',
         'graphical_summary_employees', 'summary_employees', 'summary_dashboards'];
 
-    /** The grant that shows the shop's expenses in Reports (the Expenses report's): the switch is offered only with it */
+    /**
+     * The kinds of sale it is shown for (#211): completed sales and returns, completed sales; never quotes, work orders,
+     * cancelled sales or returns alone
+     */
+    public const AFTER_EXPENSES_TYPES = ['complete', 'sales'];
+
+    /** The grant that shows the shop's expenses in Reports (the Expenses report's): "After expenses" only with it */
     public const EXPENSES_PERMISSION = 'reports_expenses_categories';
 
-    /** Whether a report has the "Include expenses" switch (#211) */
-    public static function expenses_switch(string $report): bool
+    /** Whether a report is one with "After expenses" (#211) */
+    public static function shows_after_expenses(string $report): bool
     {
-        return in_array($report, self::EXPENSE_REPORTS, true);
+        return in_array($report, self::AFTER_EXPENSES_REPORTS, true);
     }
 
     /**

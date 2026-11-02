@@ -353,8 +353,7 @@ class Reports extends Trongate
         header('Content-Disposition: attachment; filename="' . $file . '"');
         header('Cache-Control: no-store');
         $out = fopen('php://output', 'w');
-        // #211: with "Include expenses" on, Expenses and Net profit after the rows
-        Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows, $page->export_tail($snapshot, $_GET));
+        Report_export::write($out, $type, $titles, $rows, 'Table', $no_rows);
         fclose($out);
     }
 

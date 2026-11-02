@@ -1,8 +1,8 @@
 <?php
 /**
- * The expenses a sales or profit report takes off when "Include expenses" is on (#211; owner, 2026-11-02: "on the
- * reports theres no option to include the expenses???", dialog: "Include expenses switch on the sales and profit
- * reports", "Expenses get a branch"). Read from the shop's file, never stored:
+ * The expenses behind a sales or profit report's "After expenses" (#211; owner, 2026-11-02: "on the reports theres no
+ * option to include the expenses???", then "kagaya ng tax na suggestive, gumawa den ng parang suggestive minus yung
+ * expenses"; dialog: "Expenses get a branch"). Read from the shop's file, never stored:
  * - the expenses not deleted dated in the report's range, as the engine's Expenses report reads them (reports/rpos-report
  *   db.rs Range): whole days from the start day to the end day, or with the shop reporting by date and time from the
  *   start moment to the end moment, both included; so the figure is the Expenses report's "Amount in all" for the same
@@ -11,7 +11,8 @@
  *   expenses recorded for that branch (an expense with no branch, every one from before #211, is the whole shop's and
  *   is never split by guess);
  * - the amount as recorded (what was paid); its tax is never added or taken off.
- * Net profit = Profit - Expenses, where Profit stays the report's own (sales - cost, the tax never deducted).
+ * After expenses = Profit - Expenses, a guide as "After tax" is (never the two together), where Profit stays the
+ * report's own (sales - cost, the tax never deducted).
  */
 final class Report_expenses
 {
