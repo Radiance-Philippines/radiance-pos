@@ -17,6 +17,9 @@ use Radiance\TimeClock;
  *   POST clock/use      this PC becomes the branch's time clock (the one before it stops)
  *   POST clock/stop     this PC (or the branch's) stops being the time clock
  * Setting up is for the Settings grant (the shop's owner or admin); it's in the activity log.
+ * The shop's time clock off (#210, Settings > Time clock): every one of these says so instead (views/off.php, with the
+ * button to the switch for the owner or an admin); clock/qr answers 403 {"ok": false, "error": "clock_off"}, so a QR
+ * card already on a screen goes away and the kiosk reloads into its off page (public/js/rpos-clock.js).
  */
 class Clock extends Trongate
 {
@@ -27,6 +30,11 @@ class Clock extends Trongate
     public function index(): void
     {
         $this->open();
+        if (!TimeClock::on($this->db)) {
+            $this->off();
+
+            return;
+        }
         $device = $this->device();
         $me = (int) ($_SESSION['rpos_person_id'] ?? 0);
         if ($device !== null && !isset($_GET['setup'])) {
@@ -68,6 +76,12 @@ class Clock extends Trongate
         $this->open();
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
+        if (!TimeClock::on($this->db)) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'clock_off']);
+
+            return;
+        }
         $device = $this->device();
         $key = TimeClock::key();
         if ($device === null || $key === '') {
@@ -91,6 +105,11 @@ class Clock extends Trongate
     {
         $this->open();
         $me = $this->setup_person();
+        if (!TimeClock::on($this->db)) {
+            $this->off();
+
+            return;
+        }
         $location_id = (int) ($_POST['location_id'] ?? 0);
         $branches = $this->branches();
         if (!isset($branches[$location_id]) || TimeClock::key() === '') {
@@ -110,6 +129,11 @@ class Clock extends Trongate
     {
         $this->open();
         $this->setup_person();
+        if (!TimeClock::on($this->db)) {
+            $this->off();
+
+            return;
+        }
         $location_id = (int) ($_POST['location_id'] ?? 0);
         if (isset($this->branches()[$location_id])) {
             TimeClock::end_device($this->db, $location_id, date('Y-m-d H:i:s'));
@@ -117,6 +141,32 @@ class Clock extends Trongate
         }
         setcookie(self::cookie_name(), '', self::options(time() - 86400));
         redirect(BASE_URL . 'clock?setup=1');
+    }
+
+    /**
+     * The shop's time clock is off (#210): a page that says so, 409. Signed in, in the layout (views/off.php): the owner
+     * or an admin get the button to the switch, anyone else is told to ask them. No one signed in (a branch PC): a short
+     * page of its own, which looks again every minute on a PC that was a time clock, so it comes back by itself once
+     * the time clock is turned on.
+     */
+    private function off(): void
+    {
+        http_response_code(409);
+        header('Cache-Control: no-store');
+        $me = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        if ($me > 0) {
+            $this->templates->radiance(['title' => Lang::line('rpos_clock_title'), 'view_module' => 'clock', 'view_file' => 'off', 'menu_module' => 'office',
+                'can_turn_on' => self::may($this->db, $me)]);
+
+            return;
+        }
+        $was_clock = isset($_COOKIE[TimeClock::cookie_name()]) || isset($_COOKIE[TimeClock::cookie_name('pc')]);
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex">'
+            . ($was_clock ? '<meta http-equiv="refresh" content="60">' : '') . '<title>' . rpos_t('rpos_clock_title') . '</title>'
+            . '<body style="font: 17px/1.5 system-ui, sans-serif; max-width: 32em; margin: 3em auto; padding: 0 1em; color: #1c1917">'
+            . '<h1 style="font-size: 22px">' . rpos_t('rpos_clock_title') . '</h1><p data-rpos-clock-off-page>' . rpos_t('rpos_clock_off_lead') . ' ' . rpos_t('rpos_clock_off_ask') . '</p>'
+            . '<p><a href="' . rpos_e(rpos_url('login')) . '">' . rpos_t('rpos_clock_off_sign_in') . '</a></p></body>';
     }
 
     /** Who sets a PC up: the Settings grant, not Radiance support's own person */

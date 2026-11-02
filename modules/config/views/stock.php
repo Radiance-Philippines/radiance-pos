@@ -19,4 +19,6 @@ echo Form::open('save_locations', 'location_config_form');
     </div>
 </form>
 <?php require __DIR__ . '/stock_archived.php'; ?>
+<?php if (!empty($clock_on)) : /* the branches' time clock spots, while the shop's time clock is on (#210, the Time clock tab) */ ?>
 <?php $oob = false; require __DIR__ . '/stock_spots.php'; ?>
+<?php endif; ?>

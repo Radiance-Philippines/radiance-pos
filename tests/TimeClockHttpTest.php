@@ -5,7 +5,9 @@ use PHPUnit\Framework\TestCase;
  * The time clock through the web server (#173, modules/clock, modules/api punch, modules/timesheet): the owner sets a
  * PC as the branch's time clock; that PC shows the QR with no one signed in, and only that PC; a proven phone at the
  * shop times in and out with the QR; a phone that can't prove itself, an old QR or a phone away from the shop is
- * refused and the owner sees it; the timesheet, its fixes and its CSV.
+ * refused and the owner sees it; the timesheet, its fixes and its CSV. The shop's Time clock switch (#210, Settings >
+ * Time clock; every shop starts off, so it is turned on here): off, no screen shows the time clock, not even on its
+ * PCs; the phone is told and its punch refused; only the owner or an admin flips it; nothing kept is touched.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -39,6 +41,8 @@ final class TimeClockHttpTest extends TestCase
         $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
         $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
+        // the shop's time clock on (#210: no value is off, as every shop starts)
+        $db->exec("INSERT INTO app_config (key, value) VALUES ('rpos_time_clock', '1')");
         $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (3, 'Carla', 'Cruz', '', '', '', '', '', '', '', '', '')");
         $db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('carla', ?, 3, 0, 2, '', '')")->execute([password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4])]);
         foreach (['home', 'sales', 'sales_stock'] as $permission) {
@@ -412,5 +416,188 @@ final class TimeClockHttpTest extends TestCase
         [, , $csv] = self::request($jar, 'GET', 'timesheet/csv');
         $this->assertStringContainsString('Proven by', strtok($csv, "\n"));
         $this->assertStringContainsString('Shop Wi-Fi', $csv);
+    }
+    // ---- the shop's Time clock switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled"; his
+    // dialog: a switch in Settings that only the owner or an admin changes, every shop starting off, the demo on)
+
+    /** The owner flips the switch in Settings > Time clock, as its page does (HTMX): [status, headers, body] */
+    private static function switch_clock(bool $on): array
+    {
+        [$owner, $csrf] = self::sign_in('manager', 'manager-password');
+
+        return self::request($owner, 'POST', 'config/save_clock', http_build_query(['csrf_token' => $csrf] + ($on ? ['rpos_time_clock' => '1'] : [])), ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+    }
+
+    /** A page with its one-time value (the session's CSRF token) blanked, to compare two pages byte for byte */
+    private static function blank(string $html): string
+    {
+        return (string) preg_replace('/[0-9a-f]{64}/', 'TOKEN', $html);
+    }
+
+    /** What the time clock keeps, to see that turning it off and on touches none of it */
+    private static function kept(): array
+    {
+        $out = [];
+        foreach (['rpos_punches' => 'punch_id', 'rpos_punch_fixes' => 'fix_id', 'rpos_punch_refusals' => 'refusal_id', 'rpos_clock_devices' => 'device_id', 'rpos_clock_spots' => 'location_id', 'rpos_phones' => 'phone_id'] as $table => $id) {
+            $out[$table] = self::$db->query("SELECT * FROM $table ORDER BY $id")->fetchAll(PDO::FETCH_ASSOC);
+        }
+
+        return $out;
+    }
+
+    private static function logout(string $jar): void
+    {
+        [, , $home] = self::request($jar, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $home, $m);
+        self::request($jar, 'POST', 'login/logout', http_build_query(['csrf_token' => $m[1] ?? '']));
+    }
+
+    public function test_with_the_switch_off_no_screen_shows_the_time_clock_not_even_on_its_pcs(): void
+    {
+        // the PC the owner set (its device cookie), and a PC where Carla opened the register (its branch cookie, #202)
+        $set_pc = self::clock_pc();
+        [$register_pc] = self::sign_in('carla', 'cashier-password');
+        self::request($register_pc, 'GET', 'sales');
+        [, , $home] = self::request($register_pc, 'GET', 'home');
+        $this->assertStringContainsString('data-rpos-clock-open="rpos-clock-dialog"', $home, 'on: the top bar has it');
+        $kept = self::kept();
+        try {
+            [$status, $headers, $out] = self::switch_clock(false);
+            $this->assertSame(200, $status);
+            $this->assertSame(['message' => 'The time clock is off. Its screens are hidden; past clock-ins are kept.', 'type' => 'success'], json_decode($headers['hx-trigger'][0] ?? '{}', true)['rpos-toast'] ?? null);
+            $this->assertStringContainsString('id="rpos-time-clock"', $out);
+            $this->assertStringContainsString('hx-swap-oob="true"', $out, 'the card again');
+            $this->assertSame('0', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_time_clock'")->fetchColumn());
+            $log = self::$db->query("SELECT a.action, a.summary, a.before_json, a.after_json, e.username FROM rpos_activity a JOIN employees e ON e.person_id = a.person_id WHERE a.action LIKE 'clock.turned_%' ORDER BY a.activity_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+            $this->assertSame(['action' => 'clock.turned_off', 'summary' => 'on → off', 'before_json' => '{"rpos_time_clock":"1"}', 'after_json' => '{"rpos_time_clock":"0"}', 'username' => 'manager'], $log);
+
+            // signed in on the register's PC: the top bar's clock is the plain clock, no Time clock and no dialog
+            [, , $home] = self::request($register_pc, 'GET', 'home');
+            $this->assertStringNotContainsString('data-rpos-clock-open', $home);
+            $this->assertStringNotContainsString('rpos-clock-dialog', $home);
+            $this->assertStringContainsString('<div class="radiance-topbar-clock">', $home);
+            // signed out, on either PC: the sign-in page is the page of a PC that never was a time clock, byte for byte
+            $stranger = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
+            [$status, , $plain] = self::request($stranger, 'GET', 'login');
+            $this->assertSame(200, $status);
+            self::logout($register_pc);
+            self::logout($set_pc);
+            foreach (['the register\'s PC' => $register_pc, 'the PC the owner set' => $set_pc] as $what => $jar) {
+                [$status, , $login] = self::request($jar, 'GET', 'login');
+                $this->assertSame(200, $status);
+                $this->assertStringNotContainsString('data-rpos-signin-clock', $login, $what);
+                $this->assertStringNotContainsString('has-clock', $login, $what);
+                $this->assertStringContainsString('radiance-news-list', $login, 'the news stays');
+                $this->assertSame(self::blank($plain), self::blank($login), $what . ': the no-clock page');
+                // the QR it polls: off, 403, so a card already on screen goes away (public/js/rpos-clock.js)
+                [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
+                $this->assertSame([403, ['ok' => false, 'error' => 'clock_off']], [$status, json_decode($out, true)], $what);
+            }
+            // the time clock's own page on the PC the owner set: says it's off, and looks again every minute
+            [$status, , $kiosk] = self::request($set_pc, 'GET', 'clock');
+            $this->assertSame(409, $status);
+            $this->assertStringContainsString('data-rpos-clock-off-page', $kiosk);
+            $this->assertStringContainsString('The time clock is off in this shop.', $kiosk);
+            $this->assertStringContainsString('<meta http-equiv="refresh" content="60">', $kiosk);
+            $this->assertStringNotContainsString('data-rpos-clock="', $kiosk, 'no QR');
+            [, , $other] = self::request($stranger, 'GET', 'clock');
+            $this->assertStringNotContainsString('http-equiv="refresh"', $other, 'a PC that never was one: no reload');
+
+            // the owner: no Time clock in Office; the timesheet and the clock's setup say it's off, with the button to the switch
+            [$owner, $csrf] = self::sign_in('manager', 'manager-password');
+            [, , $office] = self::request($owner, 'GET', 'office');
+            $this->assertStringContainsString('href="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/phones"', $office, 'Office as before');
+            $this->assertStringNotContainsString('/timesheet"', $office);
+            foreach (['timesheet', 'timesheet/csv', 'clock', 'clock?setup=1'] as $path) {
+                [$status, $headers, $page] = self::request($owner, 'GET', $path);
+                $this->assertSame(409, $status, $path);
+                $this->assertStringContainsString('data-rpos-clock-off-page', $page, $path);
+                $this->assertMatchesRegularExpression('#<a class="tw-btn tw-btn-primary tw-btn-sm" href="[^"]*/config/tab/clock" data-rpos-clock-turn-on><span class="glyphicon glyphicon-power rpos-icon" aria-hidden="true"></span>Turn it on in Settings</a>#', $page, $path);
+                $this->assertStringNotContainsString('text/csv', $headers['content-type'][0] ?? '', $path);
+            }
+            [$status] = self::request($owner, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d', strtotime('-1 day')), 'time' => '08:00', 'reason' => 'x']));
+            $this->assertSame(409, $status, 'no fix while off');
+            [$status] = self::request($owner, 'POST', 'clock/use', http_build_query(['csrf_token' => $csrf, 'location_id' => 1]));
+            $this->assertSame(409, $status, 'no PC set while off');
+            // the owner's switch: off, saying what off hides and that nothing is deleted
+            [$status, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
+            $this->assertSame(200, $status);
+            $this->assertMatchesRegularExpression('#<input type="checkbox" role="switch" id="rpos_time_clock" name="rpos_time_clock" value="1" aria-describedby="rpos-time-clock-explained">#', $tab, 'off, and the owner may flip it');
+            $this->assertStringContainsString('data-rpos-time-clock="off"', $tab);
+            $this->assertStringContainsString('Nothing is deleted: past clock-ins, fixes and branch spots are kept', $tab);
+            $this->assertStringContainsString('Only the owner or an admin can turn it on or off.', $tab);
+            $this->assertStringNotContainsString('data-rpos-time-clock-next', $tab, 'no next step while off');
+            $this->assertMatchesRegularExpression('#<a href="[^"]*/config/tab/clock" hx-get="[^"]*/config/tab/clock"[^>]*>Time clock</a>#', $tab, 'its own tab');
+
+            // a cashier: the timesheet says it's off and to ask; the switch is not theirs to see or flip
+            [$cashier, $cashier_csrf] = self::sign_in('carla', 'cashier-password');
+            [$status, , $page] = self::request($cashier, 'GET', 'timesheet');
+            $this->assertSame(409, $status);
+            $this->assertStringContainsString('data-rpos-clock-off-ask', $page);
+            $this->assertStringContainsString('Ask the owner or an admin to turn it on in Settings &gt; Time clock.', $page);
+            $this->assertStringNotContainsString('data-rpos-clock-turn-on', $page);
+            $this->assertSame(403, self::request($cashier, 'GET', 'config/tab/clock')[0]);
+            [$status] = self::request($cashier, 'POST', 'config/save_clock', http_build_query(['csrf_token' => $cashier_csrf, 'rpos_time_clock' => '1']), ['X-CSRF-Token: ' . $cashier_csrf, 'HX-Request: true']);
+            $this->assertSame(403, $status, 'a cashier is refused');
+            $this->assertSame('0', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_time_clock'")->fetchColumn(), 'still off');
+            // Help: no question about timing in
+            [, , $help] = self::request($cashier, 'GET', 'help');
+            $this->assertStringNotContainsString('How do I time in and out?', $help);
+
+            $this->assertSame($kept, self::kept(), 'nothing of the time clock touched');
+        } finally {
+            [$status, $headers] = self::switch_clock(true);
+        }
+        // on again: as it was
+        $this->assertSame(200, $status);
+        $this->assertSame('The time clock is on. Its QR shows on each branch PC where the register was opened.', json_decode($headers['hx-trigger'][0] ?? '{}', true)['rpos-toast']['message'] ?? null);
+        $this->assertSame('clock.turned_on', self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'clock.turned_%' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+        [, , $login] = self::request($register_pc, 'GET', 'login');
+        $this->assertStringContainsString('radiance-login-layout has-clock', $login);
+        $this->assertStringContainsString('data-rpos-signin-clock', $login);
+        $this->assertSame(200, self::request($register_pc, 'GET', 'clock/qr')[0]);
+        [$owner] = self::sign_in('manager', 'manager-password');
+        $this->assertSame(200, self::request($owner, 'GET', 'timesheet')[0]);
+        $this->assertStringContainsString('How do I time in and out?', self::request($owner, 'GET', 'help')[2]);
+        [, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
+        $this->assertStringContainsString('value="1" checked aria-describedby="rpos-time-clock-explained"', $tab);
+        $this->assertMatchesRegularExpression('#<a class="tw-btn tw-btn-default tw-btn-sm" href="[^"]*/config/tab/stock\#rpos-clock-spots"><span class="glyphicon glyphicon-map-pin rpos-icon" aria-hidden="true"></span>Set each branch&\#039;s spot</a>#', $tab);
+        $this->assertSame($kept, self::kept(), 'off and on again: nothing touched');
+    }
+
+    public function test_the_phone_is_told_whether_the_time_clock_is_on_and_off_refuses_its_punch(): void
+    {
+        $pc = self::clock_pc();
+        self::$db->exec('DELETE FROM rpos_clock_spots');
+        self::$db->exec('INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, ' . self::SPOT[0] . ', ' . self::SPOT[1] . ", 100, 2, '2026-10-31 08:00:00')");
+        $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
+        [$key, $id] = self::proven_phone();
+        $at = ['lat' => self::SPOT[0] + 0.0001, 'lng' => self::SPOT[1], 'accuracy' => 15, 'age' => 2, 'mock' => false];
+        // what the app reads when it opens (api/v1/me): can.time_clock
+        [$status, $me] = self::phone($key, $id, 'GET', 'api/v1/me');
+        $this->assertSame(200, $status);
+        $this->assertTrue($me['can']['time_clock']);
+        $refusals = (int) self::$db->query('SELECT COUNT(*) FROM rpos_punch_refusals')->fetchColumn();
+        $punches = (int) self::$db->query('SELECT COUNT(*) FROM rpos_punches')->fetchColumn();
+        try {
+            $this->assertSame(200, self::switch_clock(false)[0]);
+            [$status, $me] = self::phone($key, $id, 'GET', 'api/v1/me');
+            $this->assertSame(200, $status);
+            $this->assertFalse($me['can']['time_clock'], 'the app hides its Time clock');
+            $this->assertTrue($me['can']['scan_register'], 'the phone still scans');
+            foreach ([['POST', 'api/v1/punch', ['qr' => $qr] + $at], ['GET', 'api/v1/clock', []], ['POST', 'api/v1/clock_spot', ['location_id' => 1, 'lat' => self::SPOT[0], 'lng' => self::SPOT[1], 'accuracy' => 8]]] as [$method, $path, $json]) {
+                [$status, $r] = self::phone($key, $id, $method, $path, $json);
+                $this->assertSame([409, 'clock_off', 'The time clock is off in this shop. The owner or an admin turns it on in Settings > Time clock.'], [$status, $r['error'] ?? null, $r['message'] ?? null], $path);
+            }
+            $this->assertSame($refusals, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punch_refusals')->fetchColumn(), 'no try kept: there is no time clock');
+            $this->assertSame($punches, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punches')->fetchColumn());
+        } finally {
+            self::switch_clock(true);
+        }
+        [, $me] = self::phone($key, $id, 'GET', 'api/v1/me');
+        $this->assertTrue($me['can']['time_clock']);
+        $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
+        [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
+        $this->assertSame(200, $status, json_encode($r));
     }
 }

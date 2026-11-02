@@ -109,6 +109,9 @@ final class Activity_list
         'clock.punch_in' => 'rpos_activity_action_clock_punch_in',
         'clock.punch_out' => 'rpos_activity_action_clock_punch_out',
         'clock.fix' => 'rpos_activity_action_clock_fix',
+        // the shop's time clock switch (#210, Settings > Time clock; core/TimeClock::turn)
+        'clock.turned_on' => 'rpos_activity_action_clock_turned_on',
+        'clock.turned_off' => 'rpos_activity_action_clock_turned_off',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
         'activity.printed' => 'rpos_activity_action_activity_printed',

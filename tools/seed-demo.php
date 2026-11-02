@@ -26,6 +26,9 @@ declare(strict_types=1);
  *                                                          owner's dialog: "the visitor's copy is not kept"); the shop
  *                                                          answers 503 for that moment (core/Demo::RESETTING)
  *   php tools/seed-demo.php --check --file <pos.sqlite>    every table has rows (EMPTY_BY_DESIGN apart); exit 3 if not
+ * The demo's time clock is on (#210; the owner's dialog: every shop starts off, the demo on): turned on by the owner in
+ * the first morning's setup; a demo file from before the switch (the seeded copy a --reset lives on, a --catch-up's
+ * file) is turned on before it lives on (rpos_demo_clock_on), so its punches keep coming.
  *   options: --start Y-m-d (the first day, --build only; default 2026-08-01), --until 'Y-m-d H:i:s' (default now)
  * Exit 0 done, 1 an error (the event being written is undone; those before it stay), 2 refused, 3 a table is empty.
  *
@@ -421,6 +424,22 @@ function rpos_demo_setup(object $db, string $at): void
     // adult diapers are an essential medical supply for seniors and PWDs (RA 9994, RA 10754)
     $coverage->save_items([rpos_demo_item_id($db, 'adultdiap')], ['SC' => true, 'PWD' => true, 'NAAC' => false, 'SP' => false], $at);
     \RposConfig\Store::save_config($db, [Home_checklist::COVER_REVIEWED => '1']);
+    // the time clock on (#210, Settings > Time clock): the demo shows it; every other shop starts with it off
+    \Radiance\TimeClock::turn($db, true, $owner);
+}
+
+/**
+ * The demo's time clock on (#210): a demo file from before the switch (no value: off, as every shop starts) is turned
+ * on by the owner at the moment it was lived to, before it lives on, so its punches keep coming; once (true: turned on)
+ */
+function rpos_demo_clock_on(object $db): bool
+{
+    if (\Radiance\TimeClock::on($db)) {
+        return false;
+    }
+    $at = (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => RPOS_DEMO_SEEDED_TO]) ?? date('Y-m-d H:i:s'));
+
+    return (bool) (new Rpos_demo_clock($db))->at($at, static fn (): bool => \Radiance\TimeClock::turn($db, true, rpos_demo_person($db, 'owner')));
 }
 
 /** location number (1, 2) => location_id */
@@ -2518,6 +2537,7 @@ function rpos_demo_reset(string $shop_dir, string $until): array
     // else the reset would put back a file without the newer tables, and the newer events could not be lived
     rpos_migrate($db->pdo(), dirname(__DIR__) . '/migrations');
     rpos_demo_boot($db);
+    rpos_demo_clock_on($db);
     $made = rpos_demo_live($db, $until);
     $signins = rpos_demo_public_signins($db, $env);
     $next = $live . '.next-' . getmypid();
@@ -2613,6 +2633,7 @@ function rpos_demo_main(array $argv): int
                 throw new Rpos_demo_refusal($target['file'] . ' was not made by tools/seed-demo.php (no ' . RPOS_DEMO_MARKER . '): never lived on');
             }
             rpos_demo_boot($db);
+            rpos_demo_clock_on($db);
             $made = rpos_demo_live($db, $until, $progress);
             echo json_encode(['caught_up' => $target['slug'], 'until' => $until, 'made' => $made, 'seconds' => (int) (microtime(true) - $started)]) . "\n";
 

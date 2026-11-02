@@ -25,3 +25,10 @@ $lang["rpos_clock_qr_label"] = "Ang QR ng time clock";
 $lang["rpos_clock_button"] = "Time clock";
 $lang["rpos_clock_dialog_left"] = "Kusang magsasara sa loob ng %1 s";
 $lang["rpos_clock_close"] = "Isara";
+// naka-off ang time clock ng shop (#210, Mga setting > Time clock): ang sinasabi ng mga page nito
+$lang["rpos_clock_off_lead"] = "Naka-off ang time clock sa shop na ito.";
+$lang["rpos_clock_off_what"] = "Habang naka-off, walang makakapag-time in o out, at nakatago ang QR sa sign-in page, ang Time clock sa itaas, at ang timesheet. Naiingatan ang mga dating time in at out, at lalabas ulit kapag in-on ito ulit.";
+$lang["rpos_clock_off_owner"] = "Maaari mo itong i-on sa Mga setting > Time clock.";
+$lang["rpos_clock_off_turn_on"] = "I-on sa Mga setting";
+$lang["rpos_clock_off_ask"] = "Pakiusapan ang may-ari o admin na i-on ito sa Mga setting > Time clock.";
+$lang["rpos_clock_off_sign_in"] = "Mag-sign in";

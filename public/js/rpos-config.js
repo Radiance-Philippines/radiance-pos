@@ -340,6 +340,10 @@
 		if (form && form.tagName === 'FORM' && rules[form.id] && rules[form.id].apply) {
 			rules[form.id].apply(form);
 		}
+		// the Time clock switch (#210) not saved: back as it is stored (its toast says why)
+		if (form && form.hasAttribute && form.hasAttribute('data-rpos-time-clock-form') && !e.detail.successful) {
+			form.reset();
+		}
 	});
 
 	// ------------------------------------------------------------ errors: the list names its fields; mark their rows

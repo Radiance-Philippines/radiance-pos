@@ -97,8 +97,8 @@ final class Help
 
     /**
      * A question about something the shop may not have: a branch's own cash count and moving stock need two branches,
-     * a quote needs it turned on (Settings > Invoice), the badges their exams, Refer & earn a person of the shop's; the
-     * others always
+     * a quote needs it turned on (Settings > Invoice), the time clock too (Settings > Time clock), the badges their
+     * exams, Refer & earn a person of the shop's; the others always
      */
     private static function shop_has(object $db, int $person_id, string $id): bool
     {
@@ -108,6 +108,8 @@ final class Help
             'certified' => Certification::ready($db) && Certification::roles($db, $person_id) !== [],
             // Refer & earn (#171): the shop's people, not Radiance support
             'refer' => !Support::is($db, $person_id),
+            // timing in and out: while the shop's time clock is on (#210, Settings > Time clock)
+            'time-clock' => TimeClock::on($db),
             default => true,
         };
     }

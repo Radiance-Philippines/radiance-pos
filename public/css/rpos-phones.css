@@ -98,3 +98,14 @@
 
 /* a test alert's answer (#175), in the person's panel */
 #rpos p.rpos-phones-note { margin: 8px 0 0; padding: 8px 12px; border-radius: var(--r-radius); background: var(--r-brand-wash); color: var(--r-brand-ink); font-size: 14px; }
+
+/* the shop's time clock off (#210, modules/clock/views/off.php): the whole width, one soft card, the owner's button to the switch */
+#rpos .rpos-phones.rpos-clock-off { max-width: none; margin: 8px 0 32px; padding: 0 20px; }
+#rpos .rpos-clock-off-card { display: grid; gap: 10px; padding: 16px 18px; background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow-xs); }
+#rpos .rpos-clock-off-card p { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; line-height: 1.5; color: var(--r-text); }
+#rpos .rpos-clock-off-card p > .rpos-icon { flex: none; margin: 3px 0 0; color: var(--r-muted); }
+#rpos .rpos-clock-off-actions .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+@media screen and (max-width: 767px) {
+    #rpos .rpos-phones.rpos-clock-off { padding: 0 12px; }
+    #rpos .rpos-clock-off-actions .tw-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
+}
