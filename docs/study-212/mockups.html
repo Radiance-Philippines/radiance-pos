@@ -1,0 +1,814 @@
+<!doctype html>
+<!--
+  Study #212 (GCash management under Cash count): six screens to look at, drawn as Radiance POS V3 would show them.
+  A mock-up only: nothing here is wired to the app, and every figure is a sample (one branch, "Lacson", Shift 1 on
+  11/02/2026). Rendered to PNG with headless Chromium, one per <section>, at 1536, 820 and 390 px wide.
+  ?mode=dark draws the dark mode (stone and amber); ?lang=tl puts sections 1 and 2 in Taglish.
+  Icons: Lucide (ISC), the set the app draws its buttons with.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study #212: GCash under Cash count</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700;800&display=swap">
+<style>
+  /* the app's own tokens (public/css/radiance-base.css; dark: stone grays with amber, public/css/rpos-dark.css) */
+  :root {
+    --ink: #0f172a; --text: #1e293b; --soft: #475569; --muted: #64748b; --faint: #94a3b8;
+    --line: #e2e8f0; --field: #cbd5e1; --wash: #f8fafc; --wash2: #f1f5f9; --page: #f4f7fb; --bg: #fff; --input: #fff;
+    --brand: #0284c7; --brand-dark: #0369a1; --brand-ink: #075985; --brand-wash: #f0f9ff; --brand-line: #bae6fd; --on-brand: #fff;
+    --ok: #059669; --ok-wash: #ecfdf5; --ok-line: #a7f3d0; --ok-ink: #065f46; --on-ok: #fff;
+    --warn: #d97706; --warn-dark: #b45309; --warn-wash: #fffbeb; --warn-line: #fde68a; --warn-ink: #78350f;
+    --bad: #e11d48; --bad-wash: #fff1f2; --bad-line: #fecdd3; --bad-ink: #9f1239;
+    --new: #7c3aed; --new-wash: #f5f3ff; --new-line: #ddd6fe; --new-ink: #5b21b6;
+    --shadow: 0 1px 3px rgba(15,23,42,.07), 0 1px 2px -1px rgba(15,23,42,.07);
+    --shadow-lg: 0 10px 24px -6px rgba(15,23,42,.16), 0 4px 8px -4px rgba(15,23,42,.08);
+    --mark: linear-gradient(135deg, #38bdf8, #0284c7);
+    --paper: #fff; --paper-ink: #000;
+  }
+  html[data-mode=dark] {
+    color-scheme: dark;
+    --ink: #fafaf9; --text: #e7e5e4; --soft: #d6d3d1; --muted: #a8a29e; --faint: #78716c;
+    --line: #44403c; --field: #57534e; --wash: #171412; --wash2: #292524; --page: #0c0a09; --bg: #1c1917; --input: #110f0e;
+    --brand: #fbbf24; --brand-dark: #fcd34d; --brand-ink: #fde68a; --brand-wash: rgba(245,158,11,.12); --brand-line: rgba(251,191,36,.35); --on-brand: #1c1917;
+    --ok: #34d399; --ok-wash: rgba(16,185,129,.12); --ok-line: rgba(52,211,153,.3); --ok-ink: #a7f3d0; --on-ok: #1c1917;
+    --warn: #fb923c; --warn-dark: #fdba74; --warn-wash: rgba(249,115,22,.12); --warn-line: rgba(251,146,60,.3); --warn-ink: #fed7aa;
+    --bad: #fb7185; --bad-wash: rgba(244,63,94,.12); --bad-line: rgba(251,113,133,.32); --bad-ink: #fecdd3;
+    --new: #a78bfa; --new-wash: rgba(139,92,246,.14); --new-line: rgba(167,139,250,.35); --new-ink: #ddd6fe;
+    --shadow: 0 1px 3px rgba(0,0,0,.45), 0 1px 2px -1px rgba(0,0,0,.45);
+    --shadow-lg: 0 10px 24px -6px rgba(0,0,0,.6), 0 4px 8px -4px rgba(0,0,0,.4);
+    --mark: linear-gradient(135deg, #fcd34d, #f59e0b 55%, #ea580c);
+    --paper: #fafaf9; --paper-ink: #0c0a09;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 8px; background: var(--page); color: var(--text); font: 15px/1.5 "Source Sans 3", "Source Sans Pro", system-ui, sans-serif; }
+  h1, h2, h3, h4 { color: var(--ink); line-height: 1.25; }
+  svg.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; }
+  .n { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .muted { color: var(--muted); } .soft { color: var(--soft); }
+
+  /* the study's caption over each screen (as study-168) */
+  section.screen { margin: 0 0 30px; padding: 6px 6px 2px; }
+  .cap { margin: 0 0 12px; }
+  .tag { display: inline-block; padding: 2px 10px; font-size: 12px; font-weight: 700; color: var(--warn-ink); background: var(--warn-wash); border: 1px solid var(--warn-line); border-radius: 999px; }
+  .cap h1 { margin: 6px 0 2px; font-size: 22px; }
+  .cap p { margin: 0; color: var(--muted); max-width: 1100px; }
+  .note { margin: 12px 0 0; padding: 10px 14px; font-size: 13.5px; color: var(--warn-ink); background: var(--warn-wash); border: 1px solid var(--warn-line); border-radius: 12px; }
+  .note b { color: inherit; }
+  .newtag { display: inline-flex; align-items: center; padding: 0 7px; font-size: 11px; font-weight: 800; letter-spacing: .04em; color: var(--new-ink); background: var(--new-wash); border: 1px solid var(--new-line); border-radius: 999px; text-transform: uppercase; }
+  .is-new { outline: 2px dashed var(--new-line); outline-offset: 3px; }
+
+  /* the app frame: top bar + full-width page */
+  .app { background: var(--page); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow-lg); }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  .mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; background: var(--mark); color: #fff; }
+  html[data-mode=dark] .mark { color: #1c1917; }
+  .brandname { font-weight: 700; color: var(--ink); }
+  .shopname { flex: 1; text-align: center; font-weight: 600; color: var(--soft); }
+  .who { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--soft); }
+  .avatar { display: grid; place-items: center; width: 30px; height: 30px; font-size: 12px; font-weight: 700; color: #fff; background: var(--mark); border-radius: 999px; }
+  html[data-mode=dark] .avatar { color: #1c1917; }
+  .crumbs { display: flex; align-items: center; gap: 6px; padding: 12px 20px 0; font-size: 13px; color: var(--muted); }
+  .crumbs b { color: var(--ink); }
+  .page { padding: 14px 20px 20px; }
+
+  .card { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 18px 20px; }
+  .card + .card, .grid2 + .card, .card + .grid2 { margin-top: 14px; }
+  .card h2 { margin: 0 0 2px; font-size: 20px; }
+  .card h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; align-items: start; }
+
+  /* buttons: every one with its leading icon */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 16px; font: inherit; font-weight: 600; color: var(--ink); background: var(--bg); border: 1px solid var(--field); border-radius: 10px; white-space: nowrap; }
+  .btn.primary { color: var(--on-brand); background: var(--brand); border-color: var(--brand); }
+  .btn.ok { color: var(--on-ok); background: var(--ok); border-color: var(--ok); }
+  .btn.ghost { color: var(--soft); background: transparent; }
+  .big { display: inline-flex; align-items: center; justify-content: center; gap: 10px; flex: 1 1 320px; max-width: 520px; min-height: 60px; padding: 12px 22px; font-size: 17px; font-weight: 700; color: var(--on-brand); background: var(--brand); border: 0; border-radius: 14px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid; border-radius: 999px; }
+  .chip svg.i { width: 13px; height: 13px; vertical-align: -2px; }
+  .chip.brand { color: var(--brand-ink); background: var(--brand-wash); border-color: var(--brand-line); }
+  .chip.ok { color: var(--ok-ink); background: var(--ok-wash); border-color: var(--ok-line); }
+  .chip.bad { color: var(--bad-ink); background: var(--bad-wash); border-color: var(--bad-line); }
+  .chip.warn { color: var(--warn-ink); background: var(--warn-wash); border-color: var(--warn-line); }
+  .chip.plain { color: var(--soft); background: var(--wash2); border-color: var(--line); }
+  .chip.void { color: var(--muted); background: transparent; border-color: var(--line); text-decoration: line-through; }
+
+  /* 1 · today's cash count */
+  .today-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
+  .today-head p { margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+  .svcbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 16px; padding: 10px 12px; background: var(--wash); border: 1px solid var(--line); border-radius: 14px; }
+  .svcbar .who-w { display: flex; align-items: center; gap: 8px; margin-right: auto; font-weight: 700; color: var(--ink); }
+  .svcbar .who-w small { font-weight: 400; color: var(--muted); }
+  .svcbar .hint { font-size: 12px; color: var(--muted); }
+  .shifts { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .shift { padding: 12px 14px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; }
+  .shift.open { background: var(--brand-wash); border-color: var(--brand-line); }
+  .shift header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+  .shift h4 { margin: 0; font-size: 16px; }
+  dl.lines { margin: 0; }
+  dl.lines > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+  dl.lines > div:last-child { border-bottom: 0; }
+  dl.lines dt { font-size: 13px; color: var(--soft); }
+  dl.lines dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  dl.lines dd small { display: block; font-size: 12px; color: var(--muted); }
+
+  table.sum { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  table.sum th, table.sum td { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+  table.sum th { font-weight: 400; color: var(--soft); text-align: left; }
+  table.sum td { text-align: right; white-space: nowrap; color: var(--ink); }
+  table.sum .op { display: inline-block; width: 1.1em; font-weight: 700; color: var(--muted); }
+  table.sum tr.exp th, table.sum tr.exp td { padding-top: 8px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--field); }
+  table.sum tr.cnt th, table.sum tr.cnt td { font-weight: 700; color: var(--ink); border-bottom: 0; }
+  table.sum tr.new th { color: var(--new-ink); }
+  table.sum tr.new { background: var(--new-wash); }
+  table.sum tr.new th, table.sum tr.new td { padding-left: 6px; padding-right: 6px; }
+  .wallet-sub { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+  .compact { display: none; }
+  .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 0; padding: 9px 12px; font-size: 14px; border: 1px solid; border-radius: 10px; }
+  .verdict .b { display: inline-block; padding: 1px 8px; font-size: 12px; font-weight: 800; letter-spacing: .04em; color: #fff; border-radius: 999px; }
+  .verdict.short { color: var(--bad-ink); background: var(--bad-wash); border-color: var(--bad-line); } .verdict.short .b { background: var(--bad); }
+  .verdict.even { color: var(--ok-ink); background: var(--ok-wash); border-color: var(--ok-line); } .verdict.even .b { background: var(--ok); }
+  html[data-mode=dark] .verdict .b { color: #1c1917; }
+
+  table.list { width: 100%; border-collapse: collapse; font-size: 14px; }
+  table.list th { padding: 8px 8px; font-size: 12px; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--muted); text-align: left; background: var(--wash); border-bottom: 1px solid var(--line); }
+  table.list td { padding: 9px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  table.list td.r, table.list th.r { text-align: right; }
+  table.list tr.voided td { color: var(--faint); }
+  table.list tr.voided td .amt { text-decoration: line-through; }
+  .list-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 10px; }
+  .mini { font-size: 12px; color: var(--muted); }
+  .ref { font-family: ui-monospace, "SFMono-Regular", Menlo, monospace; font-size: 12.5px; }
+  .cards-m { display: none; }
+  .mcard { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+  .mcard:last-child { border-bottom: 0; }
+  .mcard .ico { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; flex: none; }
+  .ico.in { color: var(--ok-ink); background: var(--ok-wash); } .ico.out { color: var(--brand-ink); background: var(--brand-wash); } .ico.void { color: var(--faint); background: var(--wash2); }
+  .mcard .t { flex: 1; min-width: 0; }
+  .mcard .t b { display: block; color: var(--ink); }
+  .mcard .t span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* dialogs (slide-over on a laptop, bottom sheet on a phone) */
+  .dlg { background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-lg); overflow: hidden; }
+  .dlg-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dlg-head h3 { flex: 1; margin: 0; font-size: 17px; }
+  .dlg-head .x { color: var(--muted); }
+  .grab { display: none; width: 44px; height: 5px; margin: 8px auto 0; background: var(--field); border-radius: 999px; }
+  .dlg-body { padding: 14px 18px 6px; }
+  .dlg-foot { display: flex; justify-content: space-between; gap: 10px; padding: 12px 18px 16px; }
+  .dlg-foot .btn { flex: 0 0 auto; }
+  .rail { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+  .rail .st { display: inline-flex; align-items: center; gap: 6px; }
+  .rail .dot { display: grid; place-items: center; width: 22px; height: 22px; font-size: 12px; font-weight: 800; border: 2px solid var(--field); border-radius: 999px; color: var(--muted); }
+  .rail .on { color: var(--ink); font-weight: 700; } .rail .on .dot { color: var(--on-brand); background: var(--brand); border-color: var(--brand); }
+  .rail .done .dot { color: var(--on-ok); background: var(--ok); border-color: var(--ok); }
+  .rail .bar { flex: 1; height: 2px; min-width: 14px; background: var(--line); }
+  .pill { display: flex; padding: 4px; margin: 0 0 12px; background: var(--wash2); border: 1px solid var(--line); border-radius: 12px; }
+  .pill span { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 38px; font-weight: 600; color: var(--soft); border-radius: 9px; }
+  .pill span.on { color: var(--ink); background: var(--bg); box-shadow: var(--shadow); }
+  label.l { display: block; margin: 10px 0 4px; font-size: 13.5px; font-weight: 700; color: var(--ink); }
+  .field { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; background: var(--input); border: 1px solid var(--field); border-radius: 10px; color: var(--ink); }
+  .field.bigf { min-height: 56px; font-size: 26px; font-weight: 700; border: 2px solid var(--brand); box-shadow: 0 0 0 3px var(--brand-wash); }
+  .field .sym { color: var(--muted); font-weight: 600; }
+  .help { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); }
+  .help a { color: var(--brand-ink); font-weight: 600; text-decoration: none; }
+  .okline { margin: 4px 0 0; font-size: 12.5px; font-weight: 600; color: var(--ok-ink); }
+  .result { margin: 14px 0 6px; padding: 10px 12px; background: var(--wash); border: 1px solid var(--line); border-radius: 12px; }
+  .result .row { display: flex; align-items: center; gap: 10px; padding: 6px 0; }
+  .result .row + .row { border-top: 1px dashed var(--line); }
+  .result .row span { flex: 1; color: var(--soft); }
+  .result .row b { font-size: 17px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .result .row.key b { font-size: 21px; }
+  .howto { margin: 0 0 6px; padding: 10px 12px 10px 34px; position: relative; font-size: 14px; color: var(--brand-ink); background: var(--brand-wash); border: 1px solid var(--brand-line); border-radius: 12px; }
+  .howto svg.i { position: absolute; left: 10px; top: 12px; }
+  .howto ol { margin: 0; padding-left: 18px; }
+  .choice { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; margin: 0 0 6px; border: 1px solid var(--line); border-radius: 12px; }
+  .choice.on { border-color: var(--brand); background: var(--brand-wash); }
+  .radio { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 2px solid var(--field); border-radius: 999px; }
+  .choice.on .radio { border-color: var(--brand); background: var(--brand); box-shadow: inset 0 0 0 3px var(--bg); }
+  .choice small { display: block; color: var(--muted); }
+  .regbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 16px; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+  .regbar .lbl { margin-right: 6px; font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  textarea.ta { width: 100%; min-height: 70px; padding: 8px 12px; font: inherit; color: var(--ink); background: var(--input); border: 1px solid var(--bad); border-radius: 10px; resize: none; }
+  .verd-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; }
+  .vc { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--wash); }
+  .vc > span:first-child { display: block; font-size: 12.5px; color: var(--muted); }
+  .vc .chip { margin-top: 2px; }
+  .vc b { display: block; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* 4 · paper */
+  .papers { display: grid; grid-template-columns: 300px 300px 1fr; gap: 18px; align-items: start; }
+  .slip { padding: 14px 14px 16px; color: var(--paper-ink); background: var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--shadow-lg); font: 12.5px/1.4 ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; }
+  .slip .c { text-align: center; } .slip .b { font-weight: 700; }
+  .slip .hr { margin: 6px 0; border-top: 1px dashed currentColor; }
+  .slip .ln { display: flex; justify-content: space-between; gap: 8px; }
+  .slip .big { display: block; font-size: 15px; font-weight: 800; min-height: 0; padding: 0; background: none; color: inherit; max-width: none; }
+  .slip .boxed { margin-top: 8px; padding: 5px; border: 2px solid currentColor; text-align: center; font-weight: 700; }
+  .zcmp { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  .zcmp th, .zcmp td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; }
+  .zcmp th:first-child, .zcmp td:first-child { text-align: left; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .zcmp thead th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: var(--wash); }
+  .zcmp tr.same td { color: var(--soft); }
+  .zcmp tr.chg td { font-weight: 700; color: var(--ink); background: var(--new-wash); }
+  .zcmp tr.grp td { padding-top: 10px; font-weight: 700; color: var(--muted); border-bottom: 0; }
+
+  /* 5 · settings tiles */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .tile { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+  .tile .top { display: flex; align-items: center; gap: 10px; }
+  .prov { display: grid; place-items: center; width: 40px; height: 40px; font-size: 12px; font-weight: 800; border-radius: 12px; color: #fff; }
+  .prov.g { background: #2563eb; } .prov.m { background: #059669; }
+  html[data-mode=dark] .prov { color: #fff; }
+  .tile h4 { margin: 0; font-size: 16px; }
+  .tile .meta { font-size: 13px; color: var(--muted); }
+  .tile .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tile .bal { display: flex; justify-content: space-between; align-items: baseline; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--muted); }
+  .tile .bal b { font-size: 17px; color: var(--ink); }
+  .tile .acts { display: flex; gap: 8px; }
+  .tile.add { align-items: center; justify-content: center; min-height: 180px; color: var(--brand-ink); background: var(--brand-wash); border: 2px dashed var(--brand-line); box-shadow: none; font-weight: 700; }
+  .svc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .svc { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--wash); }
+  .svc.off { opacity: .62; }
+  .svc h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+  .toggle { margin-left: auto; width: 40px; height: 24px; border-radius: 999px; background: var(--field); position: relative; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 999px; background: #fff; }
+  .toggle.on { background: var(--brand); } .toggle.on::after { left: 19px; }
+  html[data-mode=dark] .toggle.on::after { background: #1c1917; }
+  .inline { display: inline-flex; align-items: center; gap: 6px; }
+  .tiny { display: inline-flex; align-items: center; min-width: 54px; min-height: 34px; padding: 4px 8px; background: var(--input); border: 1px solid var(--field); border-radius: 8px; color: var(--ink); font-weight: 600; }
+  .check { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 0; font-size: 14px; }
+  .box { flex: none; width: 18px; height: 18px; margin-top: 2px; border: 2px solid var(--brand); border-radius: 5px; background: var(--brand); position: relative; }
+  .box::after { content: ""; position: absolute; left: 4px; top: 0; width: 5px; height: 10px; border: solid var(--on-brand); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+
+  /* 6 · money */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 0 0 14px; }
+  .stat { padding: 12px 14px; background: var(--wash); border: 1px solid var(--line); border-radius: 14px; }
+  .stat span { display: block; font-size: 12.5px; color: var(--muted); }
+  .stat b { display: block; font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+  .two-6 { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; align-items: start; }
+
+  /* tablet */
+  @media (max-width: 1100px) {
+    .grid3 { grid-template-columns: 1fr 1fr; }
+    .papers { grid-template-columns: 1fr 1fr; }
+    .papers .zbox { grid-column: 1 / -1; }
+    .svc-grid { grid-template-columns: 1fr 1fr; }
+    .two-6 { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    table.list .hide-t { display: none; }
+  }
+  /* phone: compact cards, bottom sheets, one column */
+  @media (max-width: 600px) {
+    body { padding: 12px 10px 4px; font-size: 15px; }
+    .cap h1 { font-size: 19px; }
+    .app { border-radius: 14px; }
+    .topbar { padding: 8px 10px; gap: 8px; }
+    .brandname, .who .nm { display: none; }
+    .shopname { text-align: left; font-size: 14px; }
+    .page { padding: 10px 10px 14px; }
+    .crumbs { padding: 10px 10px 0; }
+    .card { padding: 14px 14px; border-radius: 14px; }
+    .grid2, .grid3, .papers, .svc-grid, .verd-cards { grid-template-columns: 1fr; }
+    .big { flex: 1 1 100%; max-width: none; font-size: 16px; }
+    .svcbar .btn { flex: 1 1 0; padding: 8px 8px; min-height: 44px; }
+    .svcbar .who-w { flex: 1 1 100%; }
+    .svcbar .hint { flex: 1 1 100%; }
+    .full { display: none; }
+    .compact { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .compact b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .compact .more { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--brand-ink); }
+    table.list.m-cards { display: none; }
+    .cards-m { display: block; }
+    .dlg { border-radius: 18px 18px 0 0; border-bottom: 0; }
+    .grab { display: block; }
+    .dlg-foot .btn { flex: 1 1 0; min-height: 48px; }
+    .field.bigf { font-size: 24px; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stat b { font-size: 18px; }
+    .tiles { grid-template-columns: 1fr; }
+    .rail .lbl-x { display: none; }
+    .regbar .lbl { flex: 1 1 100%; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="i-banknote" viewBox="0 0 24 24"><rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></symbol>
+  <symbol id="i-arrow-down-to-line" viewBox="0 0 24 24"><path d="M12 17V3"/><path d="m6 11 6 6 6-6"/><path d="M19 21H5"/></symbol>
+  <symbol id="i-arrow-up-from-line" viewBox="0 0 24 24"><path d="m18 9-6-6-6 6"/><path d="M12 3v14"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-smartphone" viewBox="0 0 24 24"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+  <symbol id="i-arrow-left-right" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M12 17V7"/><path d="M16 8h-6a2 2 0 0 0 0 4h4a2 2 0 0 1 0 4H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M4.929 4.929 19.07 19.071"/></symbol>
+  <symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-qr-code" viewBox="0 0 24 24"><rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/></symbol>
+  <symbol id="i-calculator" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2"/><line x1="8" x2="16" y1="6" y2="6"/><line x1="16" x2="16" y1="14" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></symbol>
+  <symbol id="i-coins" viewBox="0 0 24 24"><path d="M13.744 17.736a6 6 0 1 1-7.48-7.48"/><path d="M15 6h1v4"/><path d="m6.134 14.768.866-.5 2 3.464"/><circle cx="16" cy="8" r="6"/></symbol>
+  <symbol id="i-hand-coins" viewBox="0 0 24 24"><path d="M11 15h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 17"/><path d="m7 21 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.75-2.91l-4.2 3.9"/><path d="m2 16 6 6"/><circle cx="16" cy="9" r="2.9"/><circle cx="6" cy="5" r="3"/></symbol>
+  <symbol id="i-landmark" viewBox="0 0 24 24"><path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24"><path d="M15 21v-5a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v5"/><path d="M17.774 10.31a1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.451 0 1.12 1.12 0 0 0-1.548 0 2.5 2.5 0 0 1-3.452 0 1.12 1.12 0 0 0-1.549 0 2.5 2.5 0 0 1-3.77-3.248l2.889-4.184A2 2 0 0 1 7 2h10a2 2 0 0 1 1.653.873l2.895 4.192a2.5 2.5 0 0 1-3.774 3.244"/><path d="M4 10.95V19a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8.05"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+</svg>
+
+<!-- ============================================================== 1 · Cash count page -->
+<section class="screen" id="page">
+  <div class="cap">
+    <span class="tag">1 · Cash count page</span>
+    <h1 data-tl="Ang GCash wallet, katabi ng drawer">The GCash wallet, next to the drawer</h1>
+    <p data-tl="Pareho ang shift: kung magkano ang dapat nasa drawer at sa GCash ngayon, at ang bawat cash-in at cash-out ngayong araw.">The same shift: what the drawer and the shop's GCash should hold now, and every cash-in and cash-out of the day. New parts are marked <span class="newtag">New</span>.</p>
+  </div>
+  <div class="app">
+    <div class="topbar">
+      <span class="mark"><svg class="i"><use href="#i-store"/></svg></span><span class="brandname">Radiance POS</span>
+      <span class="shopname">Radiance Demo Pharmacy</span>
+      <span class="who"><span class="avatar">AS</span><span class="nm">Ana Santos</span></span>
+    </div>
+    <div class="crumbs"><span data-tl="Opisina">Office</span> › <b>Cash count</b></div>
+    <div class="page">
+      <div class="card">
+        <div class="today-head">
+          <div>
+            <h2 data-tl="Cash count ngayong araw, 11/02/2026">Today's cash count, 11/02/2026</h2>
+            <p data-tl="I-verify ang opening cash sa simula ng shift at ang closing cash sa dulo nito. Kusang kinukuwenta ang SHORT / OVER.">Verify the opening cash when a shift starts and the closing cash when it ends. SHORT / OVER is worked out for you.</p>
+          </div>
+          <span class="chip brand"><svg class="i"><use href="#i-map-pin"/></svg><span data-tl="Branch: Lacson">Branch: Lacson</span></span>
+        </div>
+        <div class="actions">
+          <span class="big"><svg class="i" style="width:22px;height:22px"><use href="#i-lock"/></svg><span data-tl="I-verify ang closing cash — Shift 1">Verify the closing cash — Shift 1</span></span>
+        </div>
+        <div class="svcbar is-new">
+          <span class="who-w"><svg class="i"><use href="#i-wallet"/></svg><span>Lacson GCash</span> <small>0917 ••• 4821</small> <span class="newtag">New</span></span>
+          <span class="btn primary"><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span>
+          <span class="btn primary"><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out</span>
+          <span class="btn ghost"><svg class="i"><use href="#i-arrow-left-right"/></svg><span data-tl="Ilipat ang pera">Move money</span></span>
+          <span class="hint" data-tl="Ang “Ilipat ang pera” (top-up, transfer) ay para sa owner o admin lang.">"Move money" (top-up, transfer out) is for the owner or an admin.</span>
+        </div>
+        <div class="shifts">
+          <article class="shift open">
+            <header><h4>Shift 1</h4><span class="chip brand" data-tl="Bukas">Open</span></header>
+            <dl class="lines">
+              <div><dt data-tl="Panimulang cash">Opening cash</dt><dd><b>₱2,000.00</b><small>07:58 AM · Ana Santos</small></dd></div>
+              <div><dt data-tl="Dapat nasa drawer ngayon">Should be in the drawer now</dt><dd><b>₱21,550.50</b></dd></div>
+              <div class="is-new"><dt data-tl="GCash: dapat ngayon">GCash: should be now</dt><dd><b>₱18,565.00</b><small data-tl="panimula ₱15,000.00 ayon sa app">opened at ₱15,000.00 (from the app)</small></dd></div>
+            </dl>
+          </article>
+          <article class="shift">
+            <header><h4>Shift 2</h4><span class="chip plain" data-tl="Wala pa">Not yet</span></header>
+            <p class="muted" style="margin:0;font-size:14px" data-tl="Magbubukas pagkasara ng Shift 1. Itatanong din ang balance sa GCash app.">Opens after Shift 1 is closed. Its opening also asks the balance in the GCash app.</p>
+          </article>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <h3><svg class="i"><use href="#i-banknote"/></svg><span data-tl="Drawer ngayon (cash)">Drawer now (cash)</span></h3>
+          <div class="compact"><span class="muted" data-tl="Dapat nasa drawer">Should be in the drawer</span><b>₱21,550.50</b><span class="more" data-tl="Detalye">Lines<svg class="i"><use href="#i-chevron-right"/></svg></span></div>
+          <table class="sum full">
+            <tr><th data-tl="Panimulang cash">Opening cash</th><td>₱2,000.00</td></tr>
+            <tr><th><span class="op">+</span><span data-tl="Benta na cash (kasama ang fees na cash)">Cash sales (cash-paid fees included)</span></th><td>₱18,420.50</td></tr>
+            <tr><th><span class="op">−</span><span data-tl="Cash na ibinalik (refund)">Cash refunds</span></th><td>₱120.00</td></tr>
+            <tr><th><span class="op">±</span><span data-tl="Cash na pumasok/lumabas">Cash in/out</span></th><td>₱0.00</td></tr>
+            <tr><th><span class="op">−</span><span data-tl="Gastos na cash">Cash expenses</span></th><td>₱250.00</td></tr>
+            <tr class="new"><th><span class="op">±</span><span data-tl="Cash-in at cash-out (net na cash)">Cash-in and cash-out (net cash)</span> <span class="newtag">New</span></th><td>+₱1,500.00</td></tr>
+            <tr class="exp"><th><span class="op">=</span><span data-tl="Dapat nasa drawer ngayon">Should be in the drawer now</span></th><td>₱21,550.50</td></tr>
+          </table>
+          <p class="help full" data-tl="Cash-in: +₱3,500.00 na pumasok · Cash-out: −₱2,000.00 na inilabas. Ang fees ay benta (may invoice), kaya nasa “Benta na cash”.">Cash-in +₱3,500.00 came in, cash-out −₱2,000.00 went out. The fees are sales (invoiced), so they are inside "Cash sales".</p>
+        </div>
+        <div class="card is-new">
+          <h3><svg class="i"><use href="#i-wallet"/></svg><span>Lacson GCash</span> <span class="newtag">New</span></h3>
+          <p class="wallet-sub" data-tl="0917 ••• 4821 · tumatanggap ng benta sa GCash · cash-in at cash-out">0917 ••• 4821 · takes this branch's GCash sales · cash-in and cash-out</p>
+          <div class="compact"><span class="muted" data-tl="Dapat nasa GCash">Should be in GCash</span><b>₱18,565.00</b><span class="more" data-tl="Detalye">Lines<svg class="i"><use href="#i-chevron-right"/></svg></span></div>
+          <table class="sum full">
+            <tr><th data-tl="Panimulang balance (ayon sa app, 07:58 AM)">Opening balance (from the app, 07:58 AM)</th><td>₱15,000.00</td></tr>
+            <tr><th><span class="op">+</span><span data-tl="Benta sa GCash">GCash sales</span></th><td>₱6,295.00</td></tr>
+            <tr><th><span class="op">+</span><span data-tl="Fees na binayaran sa GCash">Fees paid in GCash</span></th><td>₱20.00</td></tr>
+            <tr><th><span class="op">−</span><span data-tl="Naipadalang cash-in (3)">Cash-in sent (3)</span></th><td>₱3,500.00</td></tr>
+            <tr><th><span class="op">+</span><span data-tl="Natanggap na cash-out (2)">Cash-out received (2)</span></th><td>₱2,000.00</td></tr>
+            <tr><th><span class="op">−</span><span data-tl="Gastos na GCash (1)">GCash expenses (1)</span></th><td>₱1,250.00</td></tr>
+            <tr><th><span class="op">±</span><span data-tl="Inilipat ng owner">Moved by the owner</span></th><td>₱0.00</td></tr>
+            <tr class="exp"><th><span class="op">=</span><span data-tl="Dapat nasa GCash ngayon">Should be in GCash now</span></th><td>₱18,565.00</td></tr>
+          </table>
+        </div>
+      </div>
+
+      <div class="card is-new">
+        <div class="list-head">
+          <h3><svg class="i"><use href="#i-list"/></svg><span data-tl="Mga cash-in at cash-out ngayon">Cash-in and cash-out today</span> <span class="newtag">New</span></h3>
+          <span class="mini" data-tl="5 serbisyo · fees ₱80.00 (may invoice, kasama sa benta ngayong araw)">5 services · fees ₱80.00 (invoiced, in the day's sales)</span>
+        </div>
+        <table class="list m-cards">
+          <thead><tr><th data-tl="Oras">Time</th><th data-tl="Uri">Kind</th><th class="r" data-tl="Halaga">Amount</th><th class="r">Fee</th><th data-tl="Fee sa">Fee paid in</th><th class="hide-t">Ref. no.</th><th>Invoice</th><th class="hide-t" data-tl="Sino">By</th></tr></thead>
+          <tbody>
+            <tr><td class="n">01:48 PM</td><td><span class="chip brand"><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out</span></td><td class="r n">₱1,000.00</td><td class="r n">₱20.00</td><td>Cash</td><td class="hide-t ref">…6 702 554</td><td class="n">000000447</td><td class="hide-t">Ana Santos</td></tr>
+            <tr class="voided"><td class="n">12:05 PM</td><td><span class="chip void">Cash-in</span></td><td class="r n"><span class="amt">₱300.00</span></td><td class="r n"><span class="amt">₱10.00</span></td><td>Cash</td><td class="hide-t ref">…6 690 017</td><td class="n" data-tl="Na-void: maling number">Voided: wrong number</td><td class="hide-t">Ana Santos</td></tr>
+            <tr><td class="n">11:30 AM</td><td><span class="chip ok"><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span></td><td class="r n">₱2,000.00</td><td class="r n">₱20.00</td><td>Cash</td><td class="hide-t ref">…6 681 230</td><td class="n">000000431</td><td class="hide-t">Ana Santos</td></tr>
+            <tr><td class="n">10:02 AM</td><td><span class="chip ok"><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span></td><td class="r n">₱500.00</td><td class="r n">₱10.00</td><td>Cash</td><td class="hide-t ref">…6 672 904</td><td class="n">000000425</td><td class="hide-t">Ana Santos</td></tr>
+            <tr><td class="n">09:15 AM</td><td><span class="chip brand"><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out</span></td><td class="r n">₱1,000.00</td><td class="r n">₱20.00</td><td>GCash</td><td class="hide-t ref">…5 702 118</td><td class="n">000000418</td><td class="hide-t">Ana Santos</td></tr>
+            <tr><td class="n">08:41 AM</td><td><span class="chip ok"><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span></td><td class="r n">₱1,000.00</td><td class="r n">₱10.00</td><td>Cash</td><td class="hide-t ref">…5 678 901</td><td class="n">000000412</td><td class="hide-t">Ana Santos</td></tr>
+          </tbody>
+        </table>
+        <div class="cards-m">
+          <div class="mcard"><span class="ico out"><svg class="i"><use href="#i-arrow-up-from-line"/></svg></span><span class="t"><b>Cash-out ₱1,000.00 · fee ₱20.00</b><span data-tl="01:48 PM · fee: cash · Inv 000000447">01:48 PM · fee in cash · Inv 000000447</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico void"><svg class="i"><use href="#i-ban"/></svg></span><span class="t"><b class="muted" style="text-decoration:line-through">Cash-in ₱300.00 · fee ₱10.00</b><span data-tl="12:05 PM · na-void: maling number">12:05 PM · voided: wrong number</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico in"><svg class="i"><use href="#i-arrow-down-to-line"/></svg></span><span class="t"><b>Cash-in ₱2,000.00 · fee ₱20.00</b><span data-tl="11:30 AM · fee: cash · Inv 000000431">11:30 AM · fee in cash · Inv 000000431</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico in"><svg class="i"><use href="#i-arrow-down-to-line"/></svg></span><span class="t"><b>Cash-in ₱500.00 · fee ₱10.00</b><span data-tl="10:02 AM · fee: cash · Inv 000000425">10:02 AM · fee in cash · Inv 000000425</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico out"><svg class="i"><use href="#i-arrow-up-from-line"/></svg></span><span class="t"><b>Cash-out ₱1,000.00 · fee ₱20.00</b><span data-tl="09:15 AM · fee: GCash · Inv 000000418">09:15 AM · fee in GCash · Inv 000000418</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note" data-tl="Hindi kailanman benta ang halagang ipinapadala o inilalabas; ang fee lang ang may invoice. Ang cash na pumapasok o lumalabas ay sinusundan ng drawer, kaya hindi na mukhang OVER o SHORT ang drawer dahil sa cash-in.">The money sent or paid out is never a sale; only the fee is, with its invoice. The drawer follows the cash that came in or went out, so a cash-in no longer makes the drawer look OVER. A wallet with no cash-in or cash-out (a branch that only takes GCash sales) shows just its sales, expenses and moves.</p>
+</section>
+
+<!-- ============================================================== 2 · Recording a cash-in / cash-out -->
+<section class="screen" id="record">
+  <div class="cap">
+    <span class="tag">2 · Cash-in / Cash-out</span>
+    <h1 data-tl="Dalawang maikling hakbang, sa register o sa Cash count">Two short steps, at the register or on Cash count</h1>
+    <p data-tl="Iisang dialog sa dalawang lugar. Hakbang 1: halaga at fee, at kung magkano ang sisingilin. Hakbang 2: ipadala sa GCash app, saka i-type ang reference no.">One dialog in both places. Step 1: the amount and the fee, and what to collect. Step 2: send it in the GCash app, then type its reference no. Saving prints the fee's invoice.</p>
+  </div>
+  <div class="regbar is-new">
+    <span class="lbl" data-tl="Sa register">At the register</span>
+    <span class="btn"><svg class="i"><use href="#i-file-text"/></svg><span data-tl="Benta ngayon">Daily Sales</span></span>
+    <span class="btn"><svg class="i"><use href="#i-list"/></svg><span data-tl="Naka-suspend">Suspended</span></span>
+    <span class="btn primary"><svg class="i"><use href="#i-wallet"/></svg>Cash-in / Cash-out</span>
+    <span class="newtag">New</span>
+  </div>
+  <div class="grid3">
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-wallet"/></svg><h3>Cash-in / Cash-out</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <div class="rail"><span class="st on"><span class="dot">1</span><span data-tl="Halaga">Amount</span></span><span class="bar"></span><span class="st"><span class="dot">2</span><span class="lbl-x" data-tl="Ipadala at reference">Send and reference</span></span></div>
+        <div class="pill"><span class="on"><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span><span><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out</span></div>
+        <p class="help" style="margin:0 0 4px" data-tl="Magbibigay ang customer ng cash; magpapadala ang shop mula sa Lacson GCash (0917 ••• 4821).">The customer gives cash; the shop sends from Lacson GCash (0917 ••• 4821).</p>
+        <label class="l" data-tl="Halagang ipapadala">Amount to send</label>
+        <div class="field bigf"><span class="sym">₱</span>1,000.00</div>
+        <label class="l">Fee</label>
+        <div class="field"><span class="sym">₱</span>10.00</div>
+        <p class="help" data-tl="1% ng halaga, hindi bababa sa ₱10 (fee table ng Lacson GCash). Puwedeng baguhin; naka-log ang pagbago.">1% of the amount, at least ₱10 (Lacson GCash's fee table). You may change it; a change is logged. <a href="#">Learn more</a></p>
+        <div class="result">
+          <div class="row key"><svg class="i"><use href="#i-banknote"/></svg><span data-tl="Singilin sa customer (cash)">Collect from the customer (cash)</span><b>₱1,010.00</b></div>
+          <div class="row"><svg class="i"><use href="#i-send"/></svg><span data-tl="Ipadala mula sa Lacson GCash">Send from Lacson GCash</span><b>₱1,000.00</b></div>
+          <div class="row"><svg class="i"><use href="#i-receipt"/></svg><span data-tl="Invoice para sa fee (serbisyo)">Invoice for the fee (a service)</span><b>₱10.00</b></div>
+        </div>
+        <p class="okline" data-tl="Dapat may ₱18,565.00 ang Lacson GCash: sapat.">Lacson GCash should hold ₱18,565.00: enough.</p>
+      </div>
+      <div class="dlg-foot"><span class="btn ghost"><svg class="i"><use href="#i-x"/></svg><span data-tl="Kanselahin">Cancel</span></span><span class="btn primary"><span data-tl="Susunod">Next</span><svg class="i"><use href="#i-arrow-right"/></svg></span></div>
+    </div>
+
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-wallet"/></svg><h3>Cash-in · ₱1,000.00</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <div class="rail"><span class="st done"><span class="dot">✓</span><span data-tl="Halaga">Amount</span></span><span class="bar"></span><span class="st on"><span class="dot">2</span><span data-tl="Ipadala at reference">Send and reference</span></span></div>
+        <div class="howto"><svg class="i"><use href="#i-smartphone"/></svg>
+          <ol>
+            <li data-tl="Tanggapin ang ₱1,010.00 na cash.">Take the ₱1,010.00 cash.</li>
+            <li data-tl="Sa GCash app: Send › Express Send, ang number ng customer, ₱1,000.00.">In the GCash app: Send › Express Send, the customer's number, ₱1,000.00.</li>
+            <li data-tl="I-type ang Ref. No. ng resibo ng GCash.">Type the Ref. No. from GCash's receipt.</li>
+          </ol>
+        </div>
+        <label class="l">Reference no.</label>
+        <div class="field"><svg class="i muted"><use href="#i-hash"/></svg><span class="ref" style="font-size:16px">7012 345 678 901</span></div>
+        <p class="okline" data-tl="13 digits · hindi pa nagamit">13 digits · not used before</p>
+        <label class="l" data-tl="Number ng customer, huling 4 na digit (opsyonal)">Customer's number, last 4 digits (optional)</label>
+        <div class="field"><span class="muted">09•• ••• </span>3381</div>
+        <p class="help" data-tl="Huling 4 lang ang tinatago, para sa paghahanap kung may reklamo.">Only the last 4 are kept, to find it if the customer calls back.</p>
+      </div>
+      <div class="dlg-foot"><span class="btn"><svg class="i"><use href="#i-arrow-left"/></svg><span data-tl="Bumalik">Back</span></span><span class="btn primary"><svg class="i"><use href="#i-printer"/></svg><span data-tl="I-save at i-print ang invoice">Save and print invoice</span></span></div>
+    </div>
+
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-wallet"/></svg><h3>Cash-in / Cash-out</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <div class="rail"><span class="st on"><span class="dot">1</span><span data-tl="Halaga">Amount</span></span><span class="bar"></span><span class="st"><span class="dot">2</span><span class="lbl-x" data-tl="Ipadala at reference">Send and reference</span></span></div>
+        <div class="pill"><span><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in</span><span class="on"><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out</span></div>
+        <label class="l" data-tl="Halagang ibibigay na cash">Cash to give</label>
+        <div class="field bigf"><span class="sym">₱</span>1,000.00</div>
+        <label class="l">Fee <span class="muted" style="font-weight:400">₱20.00 · 2%</span></label>
+        <div class="pill" style="margin:0"><span class="on" data-tl="Sa GCash, kasama ng halaga">In GCash, with the amount</span><span data-tl="Cash">In cash</span></div>
+        <div class="result">
+          <div class="row key"><svg class="i"><use href="#i-qr-code"/></svg><span data-tl="Ipapadala ng customer sa Lacson GCash">The customer sends to Lacson GCash</span><b>₱1,020.00</b></div>
+          <div class="row"><svg class="i"><use href="#i-banknote"/></svg><span data-tl="Ibigay mula sa drawer (cash)">Give from the drawer (cash)</span><b>₱1,000.00</b></div>
+          <div class="row"><svg class="i"><use href="#i-receipt"/></svg><span data-tl="Invoice para sa fee, bayad sa GCash">Invoice for the fee, paid by GCash</span><b>₱20.00</b></div>
+        </div>
+        <p class="okline" data-tl="Dapat may ₱21,550.50 ang drawer: sapat.">The drawer should hold ₱21,550.50: enough.</p>
+        <p class="help" data-tl="Hakbang 2: i-type ang Ref. No. ng ₱1,020.00 na natanggap, saka ibigay ang cash.">Step 2: type the Ref. No. of the ₱1,020.00 received, then give the cash.</p>
+      </div>
+      <div class="dlg-foot"><span class="btn ghost"><svg class="i"><use href="#i-x"/></svg><span data-tl="Kanselahin">Cancel</span></span><span class="btn primary"><span data-tl="Susunod">Next</span><svg class="i"><use href="#i-arrow-right"/></svg></span></div>
+    </div>
+  </div>
+  <p class="note" data-tl="Kailangan ng bukas na shift sa branch (gumagalaw ang drawer). Hindi tatanggapin ang Ref. No. na nagamit na. Ang fee na ₱0 ay walang invoice.">Needs the branch's shift open (the drawer moves). A Ref. No. already used on this wallet is refused, so one transfer is never recorded twice. A ₱0.00 fee makes no invoice. Void (with a reason, the Void permission) only while the shift is open; it voids the fee's invoice too.</p>
+</section>
+
+<!-- ============================================================== 3 · Closing -->
+<section class="screen" id="closing">
+  <div class="cap">
+    <span class="tag">3 · Closing a shift</span>
+    <h1>Cash, then GCash, then check: one step at a time</h1>
+    <p>"Verify the closing cash — Shift 1" becomes three steps once the branch has a wallet. Step 1 is today's cash count (the total or bill by bill). Step 2 asks the balance the GCash app shows. Step 3 shows both verdicts and asks a remark only when one is off.</p>
+  </div>
+  <div class="grid3">
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-lock"/></svg><h3>Verify the closing cash — Shift 1</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <div class="rail"><span class="st done"><span class="dot">✓</span><span class="lbl-x">Cash</span></span><span class="bar"></span><span class="st on"><span class="dot">2</span><span>GCash</span></span><span class="bar"></span><span class="st"><span class="dot">3</span><span class="lbl-x">Check</span></span></div>
+        <label class="l">Balance in the GCash app now</label>
+        <div class="field bigf"><span class="sym">₱</span>18,545.00</div>
+        <p class="help">Open the GCash app of Lacson GCash (0917 ••• 4821) and type the balance on its Home screen. <a href="#">Learn more</a></p>
+        <table class="sum" style="margin-top:10px">
+          <tr><th>Opening balance (07:58 AM, from the app)</th><td>₱15,000.00</td></tr>
+          <tr><th><span class="op">+</span>GCash sales</th><td>₱6,295.00</td></tr>
+          <tr><th><span class="op">+</span>Fees paid in GCash</th><td>₱20.00</td></tr>
+          <tr><th><span class="op">−</span>GCash refunds</th><td>₱0.00</td></tr>
+          <tr><th><span class="op">−</span>Cash-in sent (3)</th><td>₱3,500.00</td></tr>
+          <tr><th><span class="op">+</span>Cash-out received (2)</th><td>₱2,000.00</td></tr>
+          <tr><th><span class="op">−</span>GCash expenses (1)</th><td>₱1,250.00</td></tr>
+          <tr><th><span class="op">±</span>Moved by the owner</th><td>₱0.00</td></tr>
+          <tr class="exp"><th><span class="op">=</span>Should be in GCash</th><td>₱18,565.00</td></tr>
+          <tr class="cnt"><th>Balance in the app</th><td>₱18,545.00</td></tr>
+        </table>
+        <div class="verdict short"><span class="b">SHORT</span><span>GCash is ₱20.00 short.</span></div>
+      </div>
+      <div class="dlg-foot"><span class="btn"><svg class="i"><use href="#i-arrow-left"/></svg>Back</span><span class="btn primary">Next<svg class="i"><use href="#i-arrow-right"/></svg></span></div>
+    </div>
+
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-lock"/></svg><h3>Verify the closing cash — Shift 1</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <div class="rail"><span class="st done"><span class="dot">✓</span><span class="lbl-x">Cash</span></span><span class="bar"></span><span class="st done"><span class="dot">✓</span><span class="lbl-x">GCash</span></span><span class="bar"></span><span class="st on"><span class="dot">3</span><span>Check</span></span></div>
+        <div class="verd-cards">
+          <div class="vc"><span>Drawer · counted</span><b>₱21,550.50</b><span class="chip ok">BALANCED</span></div>
+          <div class="vc"><span>Lacson GCash · in the app</span><b>₱18,545.00</b><span class="chip bad">SHORT ₱20.00</span></div>
+        </div>
+        <table class="sum">
+          <tr><th>Opening cash</th><td>₱2,000.00</td></tr>
+          <tr><th><span class="op">+</span>Cash sales</th><td>₱18,420.50</td></tr>
+          <tr><th><span class="op">−</span>Cash refunds</th><td>₱120.00</td></tr>
+          <tr><th><span class="op">±</span>Cash in/out</th><td>₱0.00</td></tr>
+          <tr><th><span class="op">−</span>Cash expenses</th><td>₱250.00</td></tr>
+          <tr class="new"><th><span class="op">±</span>Cash-in and cash-out (net cash) <span class="newtag">New</span></th><td>+₱1,500.00</td></tr>
+          <tr class="exp"><th><span class="op">=</span>Should be in the drawer</th><td>₱21,550.50</td></tr>
+        </table>
+        <label class="l">Remark <span class="muted" style="font-weight:400">(needed: GCash is short)</span></label>
+        <textarea class="ta">9:15 AM cash-out: the customer sent ₱1,000.00, not ₱1,020.00, so the ₱20.00 fee never came in. Asking the customer.</textarea>
+      </div>
+      <div class="dlg-foot"><span class="btn"><svg class="i"><use href="#i-arrow-left"/></svg>Back</span><span class="btn primary"><svg class="i"><use href="#i-check"/></svg>Verify</span></div>
+    </div>
+
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-lock"/></svg><h3>Verify the opening cash — Shift 2</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <span class="chip brand">Shift 2 · Lacson</span>
+        <label class="l">Opening cash</label>
+        <div class="field bigf"><span class="sym">₱</span>2,000.00</div>
+        <p class="help">The shop's usual opening cash is ₱2,000.00.</p>
+        <label class="l">Balance in the GCash app now <span class="newtag">New</span></label>
+        <div class="field"><span class="sym">₱</span>18,545.00</div>
+        <p class="okline">Same as Shift 1's closing (02:30 PM, Ana Santos) and the moves since: nothing to explain.</p>
+        <p class="help">When it differs (money moved between shifts and not recorded), the difference is shown and a remark is asked, like a drawer that is off.</p>
+      </div>
+      <div class="dlg-foot"><span class="btn ghost"><svg class="i"><use href="#i-x"/></svg>Cancel</span><span class="btn ok"><svg class="i"><use href="#i-check"/></svg>Verify</span></div>
+    </div>
+  </div>
+  <p class="note">SHORT / OVER is never typed: the balance in the app against what GCash should hold. A short or over GCash needs a remark and alerts the owner's phone, as a drawer does (#175). Each count keeps the figure it was checked against, so a later change to an expense or a sale never moves a closed count. A shop with no wallet keeps today's closing exactly (#166's "GCash received" check).</p>
+</section>
+
+<!-- ============================================================== 4 · Paper and the Z-Reading -->
+<section class="screen" id="paper">
+  <div class="cap">
+    <span class="tag">4 · What prints, and the Z-Reading</span>
+    <h1>The fee is an invoiced sale; the money sent is not</h1>
+    <p>Saving a cash-in prints the fee's invoice (the shop's BIR receipt, its next invoice no.) and, if the shop wants it, a service slip that is plainly not an invoice. The Z-Reading keeps BIR's lines and words.</p>
+  </div>
+  <div class="papers">
+    <div class="slip">
+      <div class="c b">RADIANCE DEMO PHARMACY (SAMPLE)</div>
+      <div class="c">Lacson St., Bacolod City</div>
+      <div class="c">VAT REG TIN: 000-000-000-00000</div>
+      <div class="c">MIN: SAMPLE-0001 · S/N: SAMPLE-01</div>
+      <div class="hr"></div>
+      <div class="c b">INVOICE # 000000412</div>
+      <div class="ln"><span>11/02/2026 08:41 AM</span><span>Ana Santos</span></div>
+      <div class="hr"></div>
+      <div>E-wallet cash-in service fee</div>
+      <div class="ln"><span>  1 x 10.00</span><span>10.00</span></div>
+      <div class="hr"></div>
+      <div class="ln b"><span>TOTAL</span><span>10.00</span></div>
+      <div class="ln"><span>CASH</span><span>10.00</span></div>
+      <div class="ln"><span>CHANGE</span><span>0.00</span></div>
+      <div class="hr"></div>
+      <div class="ln"><span>VATable Sales</span><span>8.93</span></div>
+      <div class="ln"><span>VAT-Exempt Sales</span><span>0.00</span></div>
+      <div class="ln"><span>Zero-Rated Sales</span><span>0.00</span></div>
+      <div class="ln"><span>VAT Amount (12%)</span><span>1.07</span></div>
+      <div class="hr"></div>
+      <div class="c b">THIS SERVES AS YOUR INVOICE</div>
+    </div>
+    <div class="slip">
+      <div class="c b">RADIANCE DEMO PHARMACY (SAMPLE)</div>
+      <div class="c b" style="margin-top:4px">E-WALLET SERVICE SLIP</div>
+      <div class="hr"></div>
+      <div class="ln"><span>11/02/2026 08:41 AM</span><span>Ana Santos</span></div>
+      <div class="ln"><span>GCash cash-in</span><span>1,000.00</span></div>
+      <div class="ln"><span>Sent to</span><span>09•• ••• 3381</span></div>
+      <div class="ln"><span>From</span><span>Lacson GCash</span></div>
+      <div class="ln"><span>Ref. No.</span><span>7012345678901</span></div>
+      <div class="ln"><span>Fee</span><span>Invoice # 000000412</span></div>
+      <div class="hr"></div>
+      <div class="c">Keep this slip until the money shows in your GCash.</div>
+      <div class="boxed">THIS DOCUMENT IS NOT VALID FOR CLAIM OF INPUT TAX</div>
+    </div>
+    <div class="zbox">
+      <div class="card" style="padding:14px 16px">
+        <h3><svg class="i"><use href="#i-receipt"/></svg>Z-Reading, 11/02/2026 (Shift 1 closed)</h3>
+        <p class="help" style="margin:0 0 10px">The same day drawn both ways. Only "Less Withdrawal" changes, so SHORT/OVER stops counting the cash-in money as OVER. Every sales line is the same: the ₱80.00 of fees are ordinary invoiced sales either way.</p>
+        <table class="zcmp">
+          <thead><tr><th>Line (BIR's words)</th><th>Without #212</th><th>With #212</th></tr></thead>
+          <tbody>
+            <tr class="grp"><td colspan="3">Sales (unchanged)</td></tr>
+            <tr class="same"><td>Sales for the Day:</td><td>25,231.50</td><td>25,231.50</td></tr>
+            <tr class="same"><td>VATABLE SALES :</td><td>12,086.16</td><td>12,086.16</td></tr>
+            <tr class="same"><td>Net Amount:</td><td>24,615.50</td><td>24,615.50</td></tr>
+            <tr class="grp"><td colspan="3">PAYMENTS RECEIVED (unchanged)</td></tr>
+            <tr class="same"><td>CASH</td><td>18,300.50</td><td>18,300.50</td></tr>
+            <tr class="same"><td>GCASH</td><td>6,315.00</td><td>6,315.00</td></tr>
+            <tr class="grp"><td colspan="3">TRANSACTION SUMMARY</td></tr>
+            <tr class="same"><td>Cash In Drawer:</td><td>21,550.50</td><td>21,550.50</td></tr>
+            <tr class="same"><td>Opening Fund:</td><td>2,000.00</td><td>2,000.00</td></tr>
+            <tr class="chg"><td>Less Withdrawal:</td><td>250.00</td><td>-1,250.00</td></tr>
+            <tr class="same"><td>Payments Received:</td><td>18,300.50</td><td>18,300.50</td></tr>
+            <tr class="chg"><td>SHORT/OVER:</td><td>1,500.00+</td><td>0.00</td></tr>
+          </tbody>
+        </table>
+        <p class="help" style="margin-top:8px">Less Withdrawal = cash expenses (₱250.00) − cash in/out (₱0.00) − the shift's net cash of cash-in and cash-out (+₱1,500.00), the way it already takes "Cash in/out". Whether a negative Less Withdrawal is fine on a registered machine is a question for the accountant.</p>
+      </div>
+    </div>
+  </div>
+  <p class="note">The fee's VAT follows the shop: 12% inside the fee for a VAT-registered shop (as above), none for a non-VAT shop (its 3% percentage tax is on its quarterly sales, fees included). The GCASH payment line already lists each tender by name; the cash-out money sent to the shop's GCash is not a payment and is never on it.</p>
+</section>
+
+<!-- ============================================================== 5 · Settings -->
+<section class="screen" id="settings">
+  <div class="cap">
+    <span class="tag">5 · Settings › Cash count › E-wallets</span>
+    <h1>Wallets per branch: GCash, Maya, a partner-outlet wallet</h1>
+    <p>For the owner or an admin. Nothing shows anywhere until the first wallet is added. Adding one is three steps: the wallet, its services and fees, and the balance it starts with.</p>
+  </div>
+  <div class="app">
+    <div class="topbar">
+      <span class="mark"><svg class="i"><use href="#i-store"/></svg></span><span class="brandname">Radiance POS</span>
+      <span class="shopname">Radiance Demo Pharmacy</span>
+      <span class="who"><span class="avatar">RV</span><span class="nm">Owner</span></span>
+    </div>
+    <div class="crumbs">Settings › General › Cash count › <b>E-wallets</b></div>
+    <div class="page">
+      <div class="tiles">
+        <div class="tile">
+          <div class="top"><span class="prov g">GCash</span><div><h4>Lacson GCash</h4><div class="meta">Lacson · 0917 ••• 4821</div></div></div>
+          <div class="chips"><span class="chip brand">Takes GCash sales</span><span class="chip ok">Cash-in 1%</span><span class="chip ok">Cash-out 2%</span></div>
+          <div class="bal"><span>Last count · 02:30 PM <span class="chip bad">SHORT ₱20.00</span></span><b>₱18,545.00</b></div>
+          <div class="acts"><span class="btn"><svg class="i"><use href="#i-pencil"/></svg>Edit</span><span class="btn ghost"><svg class="i"><use href="#i-list"/></svg>Movements</span></div>
+        </div>
+        <div class="tile">
+          <div class="top"><span class="prov g">GCash</span><div><h4>Mandalagan GCash</h4><div class="meta">Mandalagan · 0918 ••• 0277</div></div></div>
+          <div class="chips"><span class="chip brand">Takes GCash sales</span><span class="chip plain">No cash-in / cash-out</span></div>
+          <div class="bal"><span>Last count · 01:10 PM <span class="chip ok">BALANCED</span></span><b>₱9,880.00</b></div>
+          <div class="acts"><span class="btn"><svg class="i"><use href="#i-pencil"/></svg>Edit</span><span class="btn ghost"><svg class="i"><use href="#i-list"/></svg>Movements</span></div>
+        </div>
+        <div class="tile">
+          <div class="top"><span class="prov m">Maya</span><div><h4>Lacson Maya</h4><div class="meta">Lacson · 0961 ••• 5502 · partner outlet</div></div></div>
+          <div class="chips"><span class="chip ok">Cash-in ₱10 / ₱500</span><span class="chip ok">Cash-out ₱20 / ₱1,000</span><span class="chip plain">No sales</span></div>
+          <div class="bal"><span>Last count · 02:30 PM <span class="chip ok">BALANCED</span></span><b>₱4,200.00</b></div>
+          <div class="acts"><span class="btn"><svg class="i"><use href="#i-pencil"/></svg>Edit</span><span class="btn ghost"><svg class="i"><use href="#i-list"/></svg>Movements</span></div>
+        </div>
+        <div class="tile add"><svg class="i" style="width:26px;height:26px"><use href="#i-plus"/></svg>Add a wallet</div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <h3><svg class="i"><use href="#i-plus"/></svg>Add a wallet</h3>
+        <div class="rail" style="margin-top:8px"><span class="st done"><span class="dot">✓</span><span class="lbl-x">The wallet</span></span><span class="bar"></span><span class="st on"><span class="dot">2</span><span>Services and fees</span></span><span class="bar"></span><span class="st"><span class="dot">3</span><span class="lbl-x">Starting balance</span></span></div>
+        <div class="svc-grid">
+          <div class="svc">
+            <h4><svg class="i"><use href="#i-arrow-down-to-line"/></svg>Cash-in<span class="toggle on"></span></h4>
+            <div class="choice on"><span class="radio"></span><div><span class="inline"><span class="tiny">1</span>% of the amount, at least <span class="tiny">₱10</span></span><small>GCash's suggested fee for its partner outlets.</small></div></div>
+            <div class="choice"><span class="radio"></span><div><span class="inline"><span class="tiny">₱10</span> per <span class="tiny">₱500</span> or part of it</span><small>₱1,000 → ₱20 · ₱1,200 → ₱30</small></div></div>
+            <p class="help">₱1,000 → ₱10 · ₱2,500 → ₱25 · ₱300 → ₱10. Whole pesos, rounded up.</p>
+          </div>
+          <div class="svc">
+            <h4><svg class="i"><use href="#i-arrow-up-from-line"/></svg>Cash-out<span class="toggle on"></span></h4>
+            <div class="choice on"><span class="radio"></span><div><span class="inline"><span class="tiny">2</span>% of the amount, at least <span class="tiny">₱10</span></span><small>GCash's suggested fee for its partner outlets.</small></div></div>
+            <label class="l" style="margin-top:4px">The fee is usually paid</label>
+            <div class="pill" style="margin:0"><span class="on">In GCash, with the amount</span><span>In cash</span></div>
+            <p class="help">The cashier can switch it for one customer.</p>
+          </div>
+          <div class="svc off">
+            <h4><svg class="i"><use href="#i-landmark"/></svg>Bills payment<span class="toggle"></span></h4>
+            <p class="help" style="margin-top:0">A customer pays a bill with cash and the shop pays it from this wallet. Later: waiting for the accountant's answer on what the shop's sale is (the whole fee, or only its commission).</p>
+          </div>
+        </div>
+        <div class="check"><span class="box"></span><span>Cashiers may change a fee for one customer (each change is in the activity log).</span></div>
+        <div class="check"><span class="box"></span><span>Print a service slip for the customer (not an invoice) with the fee's invoice.</span></div>
+        <div class="dlg-foot" style="padding:14px 0 0"><span class="btn"><svg class="i"><use href="#i-arrow-left"/></svg>Back</span><span class="btn primary">Next<svg class="i"><use href="#i-arrow-right"/></svg></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Step 1 asks: GCash, Maya or another e-wallet; the branch; a name; the number's last 4 digits; whether it takes the branch's sales paid with it (one wallet per branch and kind); whether it is a partner-outlet wallet (GCash Pera Outlet, Maya Center). Step 3 asks the balance the app shows now and starts the wallet from it. A wallet is archived, never deleted.</p>
+</section>
+
+<!-- ============================================================== 6 · Expenses and the report -->
+<section class="screen" id="money">
+  <div class="cap">
+    <span class="tag">6 · GCash expenses and the E-wallet report</span>
+    <h1>A bill paid by GCash comes off a wallet; the report adds it all up</h1>
+    <p>On the expense form (with #211's Branch), a GCash payment asks which wallet paid it, so the wallet, not the drawer, goes down. Reports › Sales gets an "E-wallet services" report.</p>
+  </div>
+  <div class="two-6">
+    <div class="dlg">
+      <span class="grab"></span>
+      <div class="dlg-head"><svg class="i"><use href="#i-coins"/></svg><h3>New expense</h3><svg class="i x"><use href="#i-x"/></svg></div>
+      <div class="dlg-body">
+        <label class="l">Amount</label><div class="field"><span class="sym">₱</span>1,250.00</div>
+        <label class="l">Category</label><div class="field">Utilities · Internet bill</div>
+        <label class="l">Branch</label><div class="field">Lacson</div>
+        <label class="l">Payment type</label><div class="field">GCash</div>
+        <label class="l">Paid from wallet <span class="newtag">New</span></label>
+        <div class="choice on"><span class="radio"></span><div>Lacson GCash<small>Comes off its balance: should be ₱19,815.00 → ₱18,565.00.</small></div></div>
+        <div class="choice"><span class="radio"></span><div>Mandalagan GCash<small>Another branch's wallet.</small></div></div>
+        <div class="choice"><span class="radio"></span><div>Not a shop wallet<small>The owner's own GCash: no wallet changes. Older GCash expenses are this.</small></div></div>
+        <p class="help">Only Cash expenses come off a drawer (#211). <a href="#">Learn more</a></p>
+      </div>
+      <div class="dlg-foot"><span class="btn ghost"><svg class="i"><use href="#i-x"/></svg>Cancel</span><span class="btn primary"><svg class="i"><use href="#i-check"/></svg>Save</span></div>
+    </div>
+    <div class="app">
+      <div class="crumbs" style="padding-top:12px">Reports › Sales › <b>E-wallet services</b> <span class="newtag" style="margin-left:6px">New</span></div>
+      <div class="page">
+        <div class="filters">
+          <span class="btn">11/01/2026 – 11/02/2026</span><span class="btn">All branches</span><span class="btn">All wallets</span>
+          <span style="flex:1"></span>
+          <span class="btn"><svg class="i"><use href="#i-printer"/></svg>Print</span><span class="btn"><svg class="i"><use href="#i-download"/></svg>CSV</span>
+        </div>
+        <div class="stats">
+          <div class="stat"><span>Fees earned (invoiced)</span><b>₱270.00</b><span>15 services</span></div>
+          <div class="stat"><span>Cash-in sent</span><b>₱11,300.00</b><span>9 services</span></div>
+          <div class="stat"><span>Cash-out received</span><b>₱7,500.00</b><span>6 services</span></div>
+          <div class="stat"><span>Counts off</span><b>1</b><span>of 6 wallet counts</span></div>
+        </div>
+        <table class="list m-cards">
+          <thead><tr><th>Day</th><th>Wallet</th><th class="r">Cash-in</th><th class="r">Cash-out</th><th class="r">Fees</th><th class="r hide-t">Opening</th><th class="r">Closing (app)</th><th>Check</th></tr></thead>
+          <tbody>
+            <tr><td class="n">11/02</td><td>Lacson GCash</td><td class="r n">3 · ₱3,500.00</td><td class="r n">2 · ₱2,000.00</td><td class="r n">₱80.00</td><td class="r n hide-t">₱15,000.00</td><td class="r n">₱18,545.00</td><td><span class="chip bad">SHORT ₱20.00</span></td></tr>
+            <tr><td class="n">11/02</td><td>Mandalagan GCash</td><td class="r n">—</td><td class="r n">—</td><td class="r n">—</td><td class="r n hide-t">₱9,120.00</td><td class="r n">₱9,880.00</td><td><span class="chip ok">BALANCED</span></td></tr>
+            <tr><td class="n">11/01</td><td>Lacson GCash</td><td class="r n">6 · ₱7,800.00</td><td class="r n">4 · ₱5,500.00</td><td class="r n">₱190.00</td><td class="r n hide-t">₱12,410.00</td><td class="r n">₱15,000.00</td><td><span class="chip ok">BALANCED</span></td></tr>
+          </tbody>
+        </table>
+        <div class="cards-m">
+          <div class="mcard"><span class="ico out"><svg class="i"><use href="#i-wallet"/></svg></span><span class="t"><b>Lacson GCash · 11/02 · ₱80.00 fees</b><span>5 services · closed ₱18,545.00 · SHORT ₱20.00</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico out"><svg class="i"><use href="#i-wallet"/></svg></span><span class="t"><b>Mandalagan GCash · 11/02</b><span>sales only · closed ₱9,880.00 · BALANCED</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+          <div class="mcard"><span class="ico out"><svg class="i"><use href="#i-wallet"/></svg></span><span class="t"><b>Lacson GCash · 11/01 · ₱190.00 fees</b><span>10 services · closed ₱15,000.00 · BALANCED</span></span><svg class="i muted"><use href="#i-chevron-right"/></svg></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">The fees are in every sales report too (category "E-wallet services"; profit = the fee, no cost), and so in "After expenses" (#211). The money sent and received is in no sales report, only here and on the cash count slip.</p>
+</section>
+
+<script>
+  // ?mode=dark: the dark mode; ?lang=tl: sections 1 and 2 in Taglish (each translated element carries data-tl)
+  const q = new URLSearchParams(location.search);
+  if (q.get('mode') === 'dark') document.documentElement.dataset.mode = 'dark';
+  if (q.get('lang') === 'tl') {
+    document.documentElement.lang = 'fil';
+    document.querySelectorAll('[data-tl]').forEach((el) => { el.textContent = el.dataset.tl; });
+  }
+</script>
+</body>
+</html>
