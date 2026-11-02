@@ -39,8 +39,8 @@ class Office extends Trongate
             'training' => Training::may($db, $person_id),
             // the shop's phones (#172): who has the Employees grant
             'phones' => Phones::may($db, $person_id),
-            // the time clock's timesheet (#173): the same people
-            'timesheet' => Timesheet::may($db, $person_id),
+            // the time clock's timesheet (#173): the same people, while the shop's time clock is on (#210)
+            'timesheet' => Timesheet::may($db, $person_id) && \Radiance\TimeClock::on($db),
         ]);
     }
 }

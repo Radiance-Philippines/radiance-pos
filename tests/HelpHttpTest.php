@@ -138,8 +138,8 @@ final class HelpHttpTest extends TestCase
         [$jar] = self::sign_in('manager', 'manager-password');
         [$status, , $page] = self::request($jar, 'GET', 'help');
         $this->assertSame(200, $status);
-        // one branch: no branch drawers, no moving stock; quotes turned off, as a new shop starts
-        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Help::ALL), ['quote', 'branch-count', 'transfer'])), self::ids($page));
+        // one branch: no branch drawers, no moving stock; quotes and the time clock turned off, as a new shop starts (#210)
+        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Help::ALL), ['quote', 'branch-count', 'transfer', 'time-clock'])), self::ids($page));
         $this->assertStringContainsString('data-rpos-help-find', $page, 'the search box');
         $this->assertStringContainsString('js/rpos-help.js', $page);
         $this->assertStringContainsString('<h2 id="rpos-help-bir">BIR</h2>', $page);

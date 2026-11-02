@@ -203,7 +203,8 @@ final class PhonesApiHttpTest extends TestCase
 
         [$status, $me] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
         $this->assertSame(200, $status, json_encode($me));
-        $this->assertSame(['scan_register' => true, 'scan_receiving' => false, 'price_check' => true, 'count' => false], $me['can']);
+        // the shop's time clock (#210): off, as every shop starts, so the app shows no Time clock
+        $this->assertSame(['scan_register' => true, 'scan_receiving' => false, 'price_check' => true, 'count' => false, 'time_clock' => false], $me['can']);
         $this->assertSame([['location_id' => 1, 'name' => 'stock']], $me['branches']);
         $this->assertSame([], $me['count_branches'], 'no Items grant: nothing to count');
 

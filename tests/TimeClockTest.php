@@ -6,7 +6,8 @@ use Radiance\TimeClock;
  * The time clock (#173, core/TimeClock, migration 0028): the branch QR good for its window and the one before only;
  * the time-clock PC's cookie; a punch refused for each way of cheating (a phone that can't prove itself, an old or
  * forged QR, a fake or old or weak location, away from the shop, no spot set), each refusal kept; a punch chained,
- * never changed or deleted; fixes; the timesheet's hours. On a scratch file, prefixed as the tests' shop is.
+ * never changed or deleted; fixes; the timesheet's hours. On a scratch file, prefixed as the tests' shop is, its
+ * time clock switched on (#210: no value is off); the switch itself last.
  */
 final class TimeClockTest extends TestCase
 {
@@ -24,6 +25,9 @@ final class TimeClockTest extends TestCase
         foreach (['0028_time_clock.sql', '0036_clock_wifi.sql'] as $migration) {
             $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/' . $migration)));
         }
+        // the shop's settings, its time clock on (#210, Settings > Time clock)
+        $this->db->pdo()->exec('CREATE TABLE shop_app_config ("key" TEXT PRIMARY KEY, "value" TEXT NOT NULL)');
+        $this->db->pdo()->exec("INSERT INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '1')");
         TimeClock::set_spot($this->db, 1, self::SPOT[0], self::SPOT[1], 100, 2, '2026-10-31 08:00:00');
         TimeClock::set_device($this->db, 1, 'Front counter PC', 2, '2026-10-31 08:00:00');
     }
@@ -312,5 +316,33 @@ final class TimeClockTest extends TestCase
         TimeClock::seen($this->db, 1, '203.0.113.7', $now - 20);
         $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now, ['lat' => null]), $now, self::KEY, '2405:8d40:4c81:d5cd::5');
         $this->assertSame('no_location', $r['error']);
+    }
+    public function test_the_shop_s_switch_off_takes_no_punch_and_changes_nothing_kept(): void
+    {
+        // #210 (owner, 2026-11-02: "only show if the time clock feature is enabled"): no value is off, as every shop starts
+        $now = strtotime('2026-11-02 08:00:00');
+        $this->assertTrue(TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY)['ok']);
+        $this->db->pdo()->exec("DELETE FROM shop_app_config WHERE \"key\" = 'rpos_time_clock'");
+        $this->assertFalse(TimeClock::on($this->db), 'no value: off');
+        $kept = fn (): array => [
+            $this->db->pdo()->query('SELECT COUNT(*), MAX(hash) FROM shop_rpos_punches')->fetch(PDO::FETCH_NUM),
+            (int) $this->db->value('SELECT COUNT(*) FROM {rpos_punch_refusals}'),
+            $this->db->pdo()->query('SELECT location_id, lat, lng, radius FROM shop_rpos_clock_spots')->fetchAll(PDO::FETCH_NUM),
+            $this->db->pdo()->query('SELECT device_id, revoked_at FROM shop_rpos_clock_devices')->fetchAll(PDO::FETCH_NUM),
+        ];
+        $before = $kept();
+        $r = TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now + 3600), $now + 3600, self::KEY);
+        $this->assertSame(['ok' => false, 'error' => 'clock_off', 'location_id' => 0], $r);
+        $this->assertSame($before, $kept(), 'nothing written: no punch, no refusal; the spot and the PC as they were');
+        // no PC is a time clock while off (the sign-in page and the top bar as a shop without one): over HTTP, with the
+        // shop's own key, in TimeClockHttpTest
+        foreach (['0', '', 'yes', 'true'] as $value) {
+            $this->db->pdo()->exec("INSERT OR REPLACE INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '$value')");
+            $this->assertFalse(TimeClock::on($this->db), $value . ': only 1 is on');
+        }
+        $this->db->pdo()->exec("UPDATE shop_app_config SET \"value\" = '1' WHERE \"key\" = 'rpos_time_clock'");
+        $this->assertTrue(TimeClock::on($this->db));
+        $this->assertSame('out', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now + 3600), $now + 3600, self::KEY)['kind'], 'on again: as before');
+        $this->assertNull(TimeClock::broken($this->db), 'the chain whole');
     }
 }

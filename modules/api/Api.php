@@ -19,7 +19,8 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
  *   GET  api/v1/link?code=   a short page for a camera that opened the QR without the app
  *   POST api/v1/link         {code, public_key, chain[], model, android, app_version} → {phone_id, person, shop, attested,
  *                            waiting}: while it waits, the owners and admins get a notice and a phone alert to approve it
- *   GET  api/v1/me           the person, the shop, their branches and what they may do here
+ *   GET  api/v1/me           the person, the shop, their branches and what they may do here; can.time_clock: whether
+ *                            the shop's time clock is on (#210, Settings > Time clock), so the app shows its Time clock
  *   POST api/v1/scan         {code, to: register|receiving} → the code goes to that screen on their PC (#47's queue)
  *   GET  api/v1/item?code=   the item of a barcode: name, price, stock in their branches
  *   POST api/v1/count        {location_id, lines: [{item_id, counted}], note} → Update stock's own change for each line
@@ -29,6 +30,7 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
  *   POST api/v1/punch        {qr, kind?, lat, lng, accuracy, age, mock} → a time in or out (core/TimeClock checks it all)
  *   POST api/v1/clock_spot   {location_id, lat, lng, accuracy, radius?} → the branch's spot, from a phone standing there
  *                            (the Settings grant)
+ *                            The shop's time clock off (#210): clock, punch and clock_spot refused, 409 clock_off
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400,
  * 401 (not linked or not signed), 403 (a grant), 404, 409, 423 (linked mode), 503 (maintenance).
  */
@@ -181,6 +183,8 @@ class Api extends Trongate
                 'scan_receiving' => Grants::has_module($this->db, $this->person_id, 'receivings'),
                 'price_check' => Grants::has_module($this->db, $this->person_id, 'sales') || Grants::has_module($this->db, $this->person_id, 'items'),
                 'count' => Grants::has_module($this->db, $this->person_id, 'items') && $this->count_locations() !== [],
+                // the shop's time clock on (#210): the app's Time clock is shown only then
+                'time_clock' => \Radiance\TimeClock::on($this->db),
             ],
             // the branches whose stock they may count (Items' own rule)
             'count_branches' => array_map(static fn (int|string $id, string $name): array => ['location_id' => (int) $id, 'name' => $name], array_keys($this->count_locations()), array_values($this->count_locations())),
@@ -330,6 +334,7 @@ class Api extends Trongate
     /** The time clock for this person: the next punch, today's, and the branches that have a clock */
     private function clock(): void
     {
+        $this->clock_on();
         $now = time();
         $today = [];
         foreach ($this->db->select('SELECT p.kind, p.at, l.location_name FROM {rpos_punches} p LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.person_id = :p AND p.at >= :day ORDER BY p.punch_id', ['p' => $this->person_id, 'day' => date('Y-m-d 00:00:00', $now)]) as $r) {
@@ -350,6 +355,7 @@ class Api extends Trongate
 
     private function punch(array $json): void
     {
+        $this->clock_on();
         $key = \Radiance\TimeClock::key();
         if ($key === '') {
             $this->refuse(409, 'no_clock');
@@ -425,6 +431,7 @@ class Api extends Trongate
     /** The branch's spot, set from the phone of the owner or an admin standing there (a fix within 50 m) */
     private function clock_spot(array $json): void
     {
+        $this->clock_on();
         if (!Grants::has_module($this->db, $this->person_id, 'config')) {
             $this->refuse(403, 'grant');
         }
@@ -445,6 +452,17 @@ class Api extends Trongate
         \Radiance\TimeClock::set_spot($this->db, $location_id, $lat, $lng, $radius, $this->person_id, date('Y-m-d H:i:s'));
         \Radiance\Activity::log($this->db, 'clock.spot_set', 'stock_locations', (string) $location_id, round($lat, 5) . ', ' . round($lng, 5) . ' · ' . max(30, min(1000, $radius)) . ' m', null, null, $this->person_id);
         $this->answer(['location_id' => $location_id, 'radius' => max(30, min(1000, $radius))]);
+    }
+
+    /**
+     * The shop's time clock is off (#210, Settings > Time clock): the phone's time clock is refused, said plainly, and
+     * nothing is kept (no punch, no refusal, no spot)
+     */
+    private function clock_on(): void
+    {
+        if (!\Radiance\TimeClock::on($this->db)) {
+            $this->refuse(409, 'clock_off');
+        }
     }
 
     /** @return array{id: int, name: string, first_name: string} */

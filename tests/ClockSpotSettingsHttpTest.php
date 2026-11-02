@@ -10,7 +10,10 @@ use PHPUnit\Framework\TestCase;
  *   the page then shows it with its small map; a pin off the globe or no pin: the form again with what to fix, nothing
  *   saved; a branch that isn't there: 404;
  * - someone without the Settings permission: refused (403), the spot as it was;
- * - Radiance support viewing the shop as the owner (#130, see only): no button, and a save refused (403).
+ * - Radiance support viewing the shop as the owner (#130, see only): no button, and a save refused (403);
+ * - the shop's time clock off (#210, Settings > Time clock): no spots on Stock, the map's form and a save refused (409),
+ *   the spots kept and back once it is on; viewing as the owner, the switch can't be flipped (403).
+ * The shop's time clock is on for these (no value is off).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -40,6 +43,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
         $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec("UPDATE app_config SET value = 'en-US' WHERE key = 'language_code'");
         $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
+        $db->exec("INSERT INTO app_config (key, value) VALUES ('rpos_time_clock', '1')");
         // a cashier: no Settings permission
         $db->exec("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (3, 'Carla', 'Cruz', '', '', '', '', '', '', '', '', '')");
         $db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES ('carla', ?, 3, 0, 2, '', '')")->execute([password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4])]);
@@ -218,5 +222,51 @@ final class ClockSpotSettingsHttpTest extends TestCase
         [$status] = self::request($jar, 'POST', 'config/save_spot/1', ['lat' => '13.9411', 'lng' => '121.1631', 'radius' => '100', 'csrf_token' => $m[1] ?? ''], true);
         $this->assertSame(403, $status);
         $this->assertFalse(self::spot());
+    }
+    public function test_with_the_time_clock_off_the_spots_hide_are_kept_and_come_back(): void
+    {
+        // #210 (owner, 2026-11-02: "only show if the time clock feature is enabled")
+        self::$db->exec('DELETE FROM rpos_clock_spots');
+        self::$db->exec("INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, 13.9411, 121.1631, 100, 2, '2026-11-01 08:00:00')");
+        self::$db->exec("UPDATE app_config SET value = '0' WHERE key = 'rpos_time_clock'");
+        try {
+            [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+            [$status, , $page] = self::request($jar, 'GET', 'config/tab/stock');
+            $this->assertSame(200, $status);
+            $this->assertStringNotContainsString('rpos-clock-spots', $page, 'no spots while off');
+            $this->assertStringContainsString('location_config_form', $page, 'the locations as before');
+            [$status, , $out] = self::request($jar, 'GET', 'config/spot/1', [], true);
+            $this->assertSame([409, 'The time clock is off in this shop. Turn it on first in Settings &gt; Time clock.'], [$status, $out]);
+            [$status, $headers] = self::request($jar, 'POST', 'config/save_spot/1', ['lat' => '14.5', 'lng' => '121.0', 'radius' => '200', 'csrf_token' => $csrf], true);
+            $this->assertSame(409, $status);
+            $this->assertStringContainsString('The time clock is off', $headers['hx-trigger'] ?? '');
+            $this->assertSame(['lat' => 13.9411, 'lng' => 121.1631, 'radius' => 100.0], array_map('floatval', self::spot()), 'the spot kept as it was');
+        } finally {
+            self::$db->exec("UPDATE app_config SET value = '1' WHERE key = 'rpos_time_clock'");
+        }
+        [, , $page] = self::request($jar, 'GET', 'config/tab/stock');
+        $this->assertStringContainsString('id="rpos-clock-spots"', $page, 'on again: the spots as before');
+        $this->assertStringContainsString('Set · a time in counts within 100 m', $page);
+    }
+
+    public function test_viewing_the_shop_as_the_owner_never_turns_the_time_clock_on_or_off(): void
+    {
+        $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        $this->assertSame(302, $status, 'Radiance support signed in');
+        [, , $page] = self::request($jar, 'GET', 'config/tab/clock');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+        $manager = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
+        [$status] = self::request($jar, 'POST', 'sso/view_as/' . $manager, ['csrf_token' => $m[1] ?? ''], true);
+        $this->assertSame(200, $status);
+        [$status, , $page] = self::request($jar, 'GET', 'config/tab/clock');
+        $this->assertSame(200, $status);
+        $this->assertMatchesRegularExpression('#<input type="checkbox" role="switch" id="rpos_time_clock" name="rpos_time_clock" value="1" checked disabled#', $page, 'seen, not changed');
+        $this->assertStringContainsString('data-rpos-time-clock-viewing', $page);
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+        // refused (the view-only guard first, #130; Config::may_clock behind it)
+        [$status] = self::request($jar, 'POST', 'config/save_clock', ['csrf_token' => $m[1] ?? ''], true);
+        $this->assertSame(403, $status);
+        $this->assertSame('1', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_time_clock'")->fetchColumn(), 'still on');
     }
 }
