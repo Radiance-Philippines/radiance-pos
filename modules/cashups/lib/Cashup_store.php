@@ -11,8 +11,11 @@ require_once __DIR__ . '/Cashup_rules.php';
  *               + the Cash payments of the completed sales, returns and invoices since the open date
  *                 (reports/Summary_payments: SUM(payment_amount - cash_refund) of the payment type exactly "Cash";
  *                 GCash, Cash Adjustment and gift cards are not Cash there)
- *               - every expense not deleted whose payment type CONTAINS "Cash" (Expense::get_payments_summary with
- *                 only_cash: a LIKE, so GCash expenses come off too), over the same days
+ *               - every expense not deleted paid in cash: the payment type exactly "Cash" (#211; owner, 2026-11-02:
+ *                 "only real cash expenses come off the drawer"; Payment::CASH, the register's and the expense form's
+ *                 stored type, never a translated label; the column ignores case), over the same days. A count CLOSED
+ *                 before #211 keeps the rule it was closed with: every type CONTAINING "Cash" (Expense::
+ *                 get_payments_summary with only_cash, a LIKE, so GCash came off too): see cash_rule()
  *   Dues   = the Due payments;   Cards = the Debit Card and Credit Card payments;   Checks = the Check payments
  *   Total  = Closed Cash - Open Cash - In/Out Cash + Dues + Cards + Checks (Cashups::_calculate_total)
  * With the shop's date_or_time_format off (the usual), "since the open date" is whole days: DATE(sale_time) and
@@ -37,10 +40,16 @@ require_once __DIR__ . '/Cashup_rules.php';
  * branches or more (archived ones not counted) each branch's drawer has its own shifts. A shift keeps the branch it
  * was opened at (rpos_cash_shifts.location_id, migrations/0024); open_count(), open_for() and day_shifts() take the
  * branch, so the second branch's cashier opens their own Shift 1 while the first branch's is open, and a shift's
- * drawer counts only its branch's sales (a sale is at the branch of its lines). Cash expenses keep no branch: until
- * the drawer / wallet study is decided (#168), a branch's drawer pays the cash expenses its own cashier records
- * (the one who opened it). A count from before (no branch, 0) belongs to every branch, as it did. A one-branch shop
- * works exactly as before.
+ * drawer counts only its branch's sales (a sale is at the branch of its lines). Expenses have a branch since #211, but
+ * it says whose cost the expense is (the reports' Net profit), not which drawer paid it: until the drawer / wallet
+ * study is decided (#168, "Paid from"), a branch's drawer still pays the cash expenses its own cashier records (the one
+ * who opened it), whatever their branch. A count from before (no branch, 0) belongs to every branch, as it did. A
+ * one-branch shop works exactly as before.
+ *
+ * Which expenses a count takes off (#211; owner's dialog 2026-11-02: past, closed counts must not change): only the
+ * real cash ones (CASH_ONLY) for a count still open, a new one, or one closed from #211 on (its rpos_cash_rules row,
+ * migrations/0038, written in the same transaction as its closing); a count closed before keeps every type containing
+ * "Cash" (ANY_CASH). The rule is read from the count as it is stored, never from the figures a form sends.
  */
 final class Cashup_store
 {
@@ -48,6 +57,14 @@ final class Cashup_store
     private const SALE_TYPES = [0, 1, 4];
     /** the payment type GCash is saved as (the register's payment options, cashgcash) */
     public const GCASH = 'GCash';
+
+    /** #211: the expenses paid in cash, the payment type exactly Cash (a count open now, or closed from #211 on) */
+    public const CASH_ONLY = 'cash';
+    /** before #211: every expense whose payment type contains "Cash" (GCash too): the counts closed before keep it */
+    public const ANY_CASH = 'any_cash';
+
+    /** @var array<int, string> each cash count's rule read so far (cash_rule) */
+    private array $rules = [];
 
     /** @var array<int, ?array> the shift rows read so far, by cash count */
     private array $shifts = [];
@@ -95,7 +112,7 @@ final class Cashup_store
         $branch = $this->branch($cashup);
         $payments = $this->payments($from, $now, $date_and_time, null, $branch);
         $cash_sales = $payments[\Radiance\Pos\Payment::CASH] ?? 0;
-        $cash_expenses = $this->cash_expenses($from, $now, $date_and_time, $branch > 0 ? (int) $cashup['open_employee_id'] : null);
+        $cash_expenses = $this->cash_expenses($from, $now, $date_and_time, $branch > 0 ? (int) $cashup['open_employee_id'] : null, $this->cash_rule($cashup));
         $cash = $open + $transfer + $cash_sales - $cash_expenses;
         $due = $payments[\Radiance\Pos\Payment::DUE] ?? 0;
         $card = ($payments['Debit Card'] ?? 0) + ($payments['Credit Card'] ?? 0);
@@ -271,6 +288,8 @@ final class Cashup_store
                     'counted_at' => $now,
                 ]);
             }
+            // #211: closed with the cash expenses only, kept with the count so its figures read the same later
+            $this->keep_rule($cashup_id, $now);
 
             return ['ok' => true, 'error' => null, 'shift' => $shift];
         });
@@ -441,12 +460,19 @@ final class Cashup_store
     public function save_counted(?int $cashup_id, array $cashup, ?array $denominations, int $employee_id, string $now): int
     {
         return $this->db->transaction(function (object $db) use ($cashup_id, $cashup, $denominations, $employee_id, $now): int {
+            $before = $cashup_id !== null ? $this->cashup($cashup_id) : null;
+            $was_open = $before === null || $this->still_open($before);
             $id = $this->save($cashup_id, $cashup);
             // a shift closed through the full form is closed as a shift too (#110)
             $shift = $this->shift($id);
             if ($shift !== null && (string) $shift['closed_at'] === '' && !self::is_open($cashup)) {
                 $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by WHERE cashup_id = :id', ['at' => $now, 'by' => $employee_id, 'id' => $id]);
                 unset($this->shifts[$id]);
+            }
+            // #211: a count closed now (or saved closed) took off the cash expenses only; a count closed before keeps its rule
+            $saved = $this->cashup($id);
+            if ($was_open && $saved !== null && !$this->still_open($saved)) {
+                $this->keep_rule($id, $now);
             }
             if ($denominations !== null) {
                 $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $id]);
@@ -501,20 +527,71 @@ final class Cashup_store
         return $out;
     }
 
-    /** Expense::get_payments_summary(only_cash, not deleted): the amounts of the expenses whose type contains "Cash" */
-    public function cash_expenses(string $from, string $to, bool $date_and_time, ?int $employee_id = null): int
+    /**
+     * The amounts of the expenses not deleted that a drawer pays, in the range: CASH_ONLY (#211) those paid in cash, the
+     * payment type exactly "Cash" (Payment::CASH, the stored type; the column ignores case, as MySQL did), so GCash and
+     * other e-wallets never come off; ANY_CASH (a count closed before #211) every type containing "Cash"
+     * (Expense::get_payments_summary(only_cash): a LIKE, GCash too)
+     */
+    public function cash_expenses(string $from, string $to, bool $date_and_time, ?int $employee_id = null, string $rule = self::CASH_ONLY): int
     {
         [$range, $params] = self::range('e.date', $from, $to, $date_and_time);
-        // a branch's drawer (#165): only the cash expenses its own cashier recorded (expenses keep no branch; #168)
+        // a branch's drawer (#165): only the cash expenses its own cashier recorded (an expense's branch is whose cost it
+        // is, not which drawer paid it: #168)
         if ($employee_id !== null) {
             $range .= ' AND e.employee_id = :employee';
             $params['employee'] = $employee_id;
         }
+        $type = $rule === self::ANY_CASH ? "e.payment_type LIKE :cash ESCAPE '!'" : 'e.payment_type = :cash';
 
         return (int) $this->db->value(
-            "SELECT COALESCE(SUM(e.amount), 0) FROM {expenses} e WHERE e.deleted = 0 AND e.payment_type LIKE :cash ESCAPE '!' AND " . $range,
-            $params + ['cash' => Office_rules::like(\Radiance\Pos\Payment::CASH)]
+            'SELECT COALESCE(SUM(e.amount), 0) FROM {expenses} e WHERE e.deleted = 0 AND ' . $type . ' AND ' . $range,
+            $params + ['cash' => $rule === self::ANY_CASH ? Office_rules::like(\Radiance\Pos\Payment::CASH) : \Radiance\Pos\Payment::CASH]
         );
+    }
+
+    /**
+     * Which expenses a cash count takes off (#211): CASH_ONLY for a count not saved yet, still open as stored, or
+     * closed from #211 on (its rpos_cash_rules row); ANY_CASH for a count closed before (no row), so its figures never
+     * change. Read from the count as stored (the figures a form sends are never asked), once per count.
+     */
+    public function cash_rule(array $cashup): string
+    {
+        $id = (int) ($cashup['cashup_id'] ?? 0);
+        if ($id <= 0) {
+            return self::CASH_ONLY;
+        }
+        if (!isset($this->rules[$id])) {
+            $kept = null;
+            try {
+                $kept = $this->db->value('SELECT expense_rule FROM {rpos_cash_rules} WHERE cashup_id = :id', ['id' => $id]);
+            } catch (\PDOException $e) {
+                // a shop file the release's migrations have not reached yet: no count has a rule kept
+            }
+            if ($kept !== null) {
+                $this->rules[$id] = (string) $kept;
+            } else {
+                $stored = $this->cashup($id);
+                $this->rules[$id] = $stored === null || $this->still_open($stored) ? self::CASH_ONLY : self::ANY_CASH;
+            }
+        }
+
+        return $this->rules[$id];
+    }
+
+    /**
+     * #211: a count closed now keeps CASH_ONLY (rpos_cash_rules), inside the closing's own transaction; once. A shop file
+     * the release's migrations have not reached never stops a closing for it (said in the error log)
+     */
+    private function keep_rule(int $cashup_id, string $now): void
+    {
+        try {
+            $this->db->exec('INSERT INTO {rpos_cash_rules} (cashup_id, expense_rule, set_at) VALUES (:id, :rule, :at) ON CONFLICT (cashup_id) DO NOTHING',
+                ['id' => $cashup_id, 'rule' => self::CASH_ONLY, 'at' => $now]);
+        } catch (\PDOException $e) {
+            error_log('radiance-pos cashups: the cash rule of count ' . $cashup_id . ' was not kept (migrations/0038 not applied?): ' . $e->getMessage());
+        }
+        unset($this->rules[$cashup_id]);
     }
 
     /**
@@ -540,15 +617,23 @@ final class Cashup_store
         return $this->db->transaction(function (object $db) use ($cashup_id, $cashup): int {
             $before = $cashup_id !== null ? $this->cashup($cashup_id) : null;
             if ($before !== null) {
+                $was_open = $this->still_open($before);
                 $db->update('cash_up', $cashup, 'cashup_id = :id', ['id' => $cashup_id]);
                 // the activity log (#97): a count closed (its amounts no longer all 0.00), or changed
                 \Radiance\Activity::log($db, self::is_open($before) && !self::is_open($cashup + $before) ? 'cashup.closed' : 'cashup.changed', 'cash_up', $cashup_id,
                     \Radiance\Money::format((int) ($cashup['closed_amount_cash'] ?? $before['closed_amount_cash'])), ...\Radiance\Activity::changed($before, $cashup, array_keys($cashup)));
+                // #211: closed now, so with the cash expenses only (a count closed before keeps its rule)
+                if ($was_open && !self::is_open($cashup + $before)) {
+                    $this->keep_rule($cashup_id, (string) ($cashup['close_date'] ?? $before['close_date']));
+                }
 
                 return $cashup_id;
             }
             $id = $db->insert('cash_up', $cashup);
             \Radiance\Activity::log($db, 'cashup.opened', 'cash_up', $id, \Radiance\Money::format((int) ($cashup['open_amount_cash'] ?? 0)), null, $cashup);
+            if (!self::is_open($cashup)) {
+                $this->keep_rule($id, (string) ($cashup['close_date'] ?? ''));
+            }
 
             return $id;
         });

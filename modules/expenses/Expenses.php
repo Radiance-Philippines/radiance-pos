@@ -81,6 +81,7 @@ class Expenses extends Office_screen
             'category' => fn (int $category_id): ?array => $store->category($category_id),
             'supplier' => fn (int $person_id): ?array => $store->supplier($person_id),
             'employee' => fn (int $person_id): ?array => $store->employee($person_id),
+            'location' => fn (int $location_id): bool => $store->branch($location_id),
         ]);
         if ($parsed['errors'] !== []) {
             echo $this->form($existing, $_POST, $parsed['errors'], $id === null ? $this->due_from($_POST) : null);
@@ -139,7 +140,7 @@ class Expenses extends Office_screen
 
     protected function page(Table_list $list, array $result): array
     {
-        $filters = self::filters($_GET, array_keys(Expenses_list::FILTERS));
+        $filters = $this->list_filters($_GET);
 
         return [
             'table_html' => $this->without_total_tick($list->render($this->render('toolbar', [
@@ -147,6 +148,8 @@ class Expenses extends Office_screen
                 'ranges' => $this->date_ranges(),
                 'date_format' => \Radiance\AppConfig::get('dateformat', 'm/d/Y'),
                 'filter_labels' => array_map(static fn (string $key): string => \Radiance\Lang::line($key), Expenses_list::FILTERS),
+                // #211: the branch filter, with two branches or more
+                'branches' => $this->list_branches(),
             ]), $result)),
             'summary_html' => $this->summary($filters, false, $result['total'] > 0),
             'due_html' => $this->due_html(),
@@ -198,7 +201,8 @@ class Expenses extends Office_screen
         $id = $this->segment_id();
         $existing = $id !== null ? $this->schedules()->get($id) : null;
         $store = $this->store();
-        $parsed = Expense_schedules::parse($_POST, ['category' => fn (int $category_id): ?array => $store->category($category_id), 'payment_options' => $this->payment_options(), 'today' => date('Y-m-d')]);
+        $parsed = Expense_schedules::parse($_POST, ['category' => fn (int $category_id): ?array => $store->category($category_id), 'payment_options' => $this->payment_options(), 'today' => date('Y-m-d'),
+            'location' => fn (int $location_id): bool => $store->branch($location_id)] + ($existing !== null ? ['kept_location' => isset($existing['location_id']) ? (int) $existing['location_id'] : null] : []));
         if ($parsed['errors'] !== []) {
             echo $this->recurring_form_html($existing, $_POST, $parsed['errors']);
 
@@ -264,13 +268,17 @@ class Expenses extends Office_screen
             'amount' => $posted !== null ? Office_rules::text($posted, 'amount') : ((int) ($schedule['amount'] ?? 0) > 0 ? $this->amount_text((int) $schedule['amount']) : ''),
             'payment_type' => $posted !== null ? Office_rules::text($posted, 'payment_type') : (string) ($schedule['payment_type'] ?? ''),
             'starts' => $posted !== null ? Office_rules::text($posted, 'starts') : (string) ($schedule['starts'] ?? date('Y-m-d')),
+            // #211: its branch (a new one starts at the branch the person works at), passed on to the expenses it makes
+            'location_id' => $posted !== null ? Office_rules::text($posted, 'location_id') : $this->branch_text($schedule !== null ? (array_key_exists('location_id', $schedule) ? $schedule['location_id'] : null) : $this->working_branch()),
         ];
+        $kept = $schedule !== null && isset($schedule['location_id']) ? (int) $schedule['location_id'] : null;
 
         return $this->render('recurring_form', [
             'schedule_id' => $schedule !== null ? (int) $schedule['schedule_id'] : null,
             'values' => $values,
             'days' => array_flip($days),
             'errors' => $errors,
+            'branches' => $this->branch_options($kept),
             'categories' => $this->store()->categories($schedule !== null ? (int) $schedule['expense_category_id'] : null),
             'payment_options' => $this->payment_options(),
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
@@ -284,12 +292,35 @@ class Expenses extends Office_screen
         $list = $this->list($get);
         $result = $list->fetch($this->db(), $get);
         echo $this->without_total_tick($list->body($result, true));
-        echo $this->summary(self::filters($get, array_keys(Expenses_list::FILTERS)), true, $result['total'] > 0);
+        echo $this->summary($this->list_filters($get), true, $result['total'] > 0);
+    }
+
+    /**
+     * The list's date range and ticks, and its branch (#211: '' every branch, 'shop' the shop-wide expenses, else a
+     * branch's id; only one the filter offers)
+     * @return array{start_date: string, end_date: string, flags: array<string, bool>, location: string}
+     */
+    private function list_filters(array $get): array
+    {
+        $location = is_string($get['location'] ?? null) ? $get['location'] : '';
+        if ($location !== 'shop' && !isset($this->list_branches()[(int) $location])) {
+            $location = '';
+        }
+
+        return self::filters($get, array_keys(Expenses_list::FILTERS)) + ['location' => $location];
+    }
+
+    /** The branches the list filters by (#211): the shop's branches when it has two or more, else none (no filter) */
+    private function list_branches(): array
+    {
+        $branches = $this->store()->branches();
+
+        return count($branches) > 1 ? $branches : [];
     }
 
     protected function list(array $get): Table_list
     {
-        $filters = self::filters($get, array_keys(Expenses_list::FILTERS));
+        $filters = $this->list_filters($get);
         $format = $this->datetime_format();
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
         $total = static fn (array $r): bool => !empty($r['_total']);
@@ -310,7 +341,7 @@ class Expenses extends Office_screen
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('expenses_no_expenses_to_display'),
             // #156: other dates or a filter narrow it; none yet: New expense, the page's tutorial
-            'filtered' => in_array(true, $filters['flags'], true) || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
+            'filtered' => in_array(true, $filters['flags'], true) || $filters['location'] !== '' || $filters['start_date'] !== date('Y-m-d') || $filters['end_date'] !== date('Y-m-d'),
             'next' => Table_list::next([[rpos_url('expenses/view'), $L('expenses_new'), $L('expenses_new')]], $this->db(), $this->person_id, 'expenses'),
             // the page's Total row under the expenses (get_expenses_data_last_row); the export takes it too
             'prepare' => fn (array $rows): array => $rows === [] ? $rows : array_merge($rows, [['expense_id' => '-', '_total' => true] + Expenses_list::page_totals($rows)]),
@@ -326,6 +357,12 @@ class Expenses extends Office_screen
                 'tax_amount' => ['title' => $L('expenses_tax_amount')] + $money('tax_amount'),
                 'payment_type' => ['title' => $L('expenses_payment'), 'value' => $text('payment_type')],
                 'category_name' => ['title' => $L('expenses_categories_name'), 'value' => $text('category_name')],
+                // #211: the branch it is for, or the whole shop's
+                'location_name' => [
+                    'title' => $L('rpos_expenses_branch'),
+                    'value' => $dash(static fn (array $r): string => rpos_e($r['location_id'] === null ? $L('rpos_expenses_branch_shop')
+                        : ((int) ($r['location_deleted'] ?? 0) !== 0 ? \Radiance\Lang::line('rpos_expenses_branch_archived', (string) ($r['location_name'] ?? '')) : (string) ($r['location_name'] ?? '')))),
+                ],
                 'description' => ['title' => $L('expenses_description'), 'value' => $text('description')],
                 'created_by' => [
                     'title' => $L('expenses_employee'),
@@ -339,7 +376,9 @@ class Expenses extends Office_screen
             ],
             'card_line' => fn (array $r): string => $total($r)
                 ? rpos_e($this->currency((int) $r['amount']))
-                : implode(' · ', array_map('rpos_e', array_filter([$this->currency((int) $r['amount']), (string) ($r['payment_type'] ?? ''), (string) ($r['category_name'] ?? ''), (string) ($r['supplier_name'] ?? '')], static fn (string $s): bool => $s !== ''))),
+                : implode(' · ', array_map('rpos_e', array_filter([$this->currency((int) $r['amount']), (string) ($r['payment_type'] ?? ''), (string) ($r['category_name'] ?? ''),
+                    // #211: its branch, or the whole shop's
+                    $r['location_id'] === null ? $L('rpos_expenses_branch_shop') : (string) ($r['location_name'] ?? ''), (string) ($r['supplier_name'] ?? '')], static fn (string $s): bool => $s !== ''))),
         ]);
     }
 
@@ -388,7 +427,9 @@ class Expenses extends Office_screen
             [$schedule, $day] = $due;
             $expense = ['date' => $day < date('Y-m-d') ? $day . ' 09:00:00' : $now, 'supplier_id' => null, 'supplier_tax_code' => '', 'amount' => (int) $schedule['amount'], 'tax_amount' => 0,
                 'payment_type' => (string) $schedule['payment_type'], 'expense_category_id' => (int) $schedule['expense_category_id'], 'employee_id' => $this->person_id,
-                'description' => Expense_schedules::expense_description($schedule, $day), 'deleted' => 0, 'expense_id' => null];
+                'description' => Expense_schedules::expense_description($schedule, $day), 'deleted' => 0, 'expense_id' => null,
+                // #211: the recurring expense's branch passed on (shop-wide when it has none)
+                'location_id' => isset($schedule['location_id']) ? (int) $schedule['location_id'] : null];
         }
         $values = [
             'date' => Office_rules::show_datetime($expense['date'] ?? $now, $format),
@@ -402,10 +443,12 @@ class Expenses extends Office_screen
             'employee_id' => (string) ($expense !== null ? (int) $expense['employee_id'] : $this->person_id),
             'description' => (string) ($expense['description'] ?? ''),
             'deleted' => $expense !== null && (int) $expense['deleted'] === 1,
+            // #211: the expense's branch; a new one starts at the branch the person works at (shop-wide when none)
+            'location_id' => $this->branch_text($expense !== null ? ($expense['location_id'] ?? null) : $this->working_branch()),
         ];
         $iso = date('Y-m-d\TH:i:s', strtotime((string) ($expense['date'] ?? $now)) ?: time());
         if ($posted !== null) {
-            foreach (['date', 'supplier_id', 'supplier_name', 'supplier_tax_code', 'amount', 'tax_amount', 'payment_type', 'expense_category_id', 'employee_id', 'description'] as $field) {
+            foreach (['date', 'supplier_id', 'supplier_name', 'supplier_tax_code', 'amount', 'tax_amount', 'payment_type', 'expense_category_id', 'employee_id', 'description', 'location_id'] as $field) {
                 $values[$field] = Office_rules::text($posted, $field);
             }
             $values['deleted'] = isset($posted['deleted']);
@@ -431,10 +474,36 @@ class Expenses extends Office_screen
             // a shop with no category yet is told where they come from (#150)
             'can_categories' => \Radiance\Grants::has_module($this->db(), $this->person_id, 'expenses_categories'),
             'employees' => $this->employees($expense !== null ? (int) $expense['employee_id'] : null),
+            'branches' => $this->branch_options($expense !== null && isset($expense['location_id']) && $expense['expense_id'] !== null ? (int) $expense['location_id'] : null),
             'currency_symbol' => \Radiance\AppConfig::get('currency_symbol', '₱'),
             'currency_after' => $this->currency_after(),
             'date_format' => $format,
         ]);
+    }
+
+    // ------------------------------------------------------------------ the branch (#211)
+
+    /** The branch the signed-in person works at (Expense_store::working_branch), null when they sell from none */
+    private function working_branch(): ?int
+    {
+        return $this->store()->working_branch($this->person_id, (int) ($_SESSION['rpos_sale_location'] ?? 0));
+    }
+
+    /** A branch as the form's dropdown holds it: '' for the whole shop, else its id */
+    private function branch_text(mixed $location_id): string
+    {
+        return $location_id === null || $location_id === '' ? '' : (string) (int) $location_id;
+    }
+
+    /** The Branch dropdown: Shop-wide first, then the shop's branches ($keep, the record's own, kept even when archived) */
+    private function branch_options(?int $keep): array
+    {
+        $options = ['' => \Radiance\Lang::line('rpos_expenses_branch_shop')];
+        foreach ($this->store()->branches($keep) as $id => $name) {
+            $options[(string) $id] = $name;
+        }
+
+        return $options;
     }
 
     private function store(): Expense_store

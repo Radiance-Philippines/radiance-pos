@@ -9,6 +9,7 @@ require_once __DIR__ . '/Report_snapshot.php';
 require_once __DIR__ . '/Report_table.php';
 require_once __DIR__ . '/Report_export.php';
 require_once __DIR__ . '/Report_dashboard.php';
+require_once __DIR__ . '/Report_expenses.php';
 require_once __DIR__ . '/Report_page.php';
 require_once __DIR__ . '/Report_operations_page.php';
 require_once __DIR__ . '/bir/Bir_page.php';

@@ -4,6 +4,11 @@ The owner, 2026-10-29: "a drawer is different from wallet. wallet === owners / b
 drawer is cash only. one thing. some shops allows gcash as payment on a product. we need to study the best approach."
 The dialog answer was "Study more first", so nothing in the app changes until the owner decides.
 
+**Since #211 (owner's dialog, 2026-11-02):** only expenses paid in **Cash** come off a drawer (GCash and other
+e-wallets never do; a count closed before keeps the figures it was closed with), and an expense has a **branch** (whose
+cost it is, for the reports' "After expenses"). The rest of this study (where an expense is paid from, the Wallet)
+is still the owner's to decide; "What the app does today" below is how it was before #211.
+
 ## What the app does today
 
 - **The expected cash** is worked out by `Cashup_store::closing`: opening cash + the shift's Cash payments − cash
@@ -17,8 +22,8 @@ The dialog answer was "Study more first", so nothing in the app changes until th
   in the Expenses list and the Expense categories report.
 - **A GCash sale is already kept apart.** It shows under the shift's "other payments" and, since #166, is checked
   against the GCash app at closing.
-- **Branches:** since #165 each branch has its own drawer. Expenses have no branch, so for now a branch's drawer pays
-  only the cash expenses its own cashier records.
+- **Branches:** since #165 each branch has its own drawer. Expenses had no branch (since #211 they have one, whose cost
+  it is, not which drawer paid it), so for now a branch's drawer pays only the cash expenses its own cashier records.
 
 ## How other POS systems separate them
 

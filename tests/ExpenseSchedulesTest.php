@@ -49,10 +49,34 @@ final class ExpenseSchedulesTest extends TestCase
         $ctx = ['category' => fn (int $id): ?array => $id === 1 ? ['expense_category_id' => 1] : null, 'payment_options' => ['Cash' => 'Cash', 'GCash' => 'GCash'], 'today' => '2026-10-29'];
         $ok = Expense_schedules::parse(['expense_category_id' => '1', 'description' => ' Rent, Lacson ', 'amount' => '35,000.00', 'payment_type' => 'GCash', 'day' => ['last', '15'], 'starts' => ''], $ctx);
         $this->assertSame([], $ok['errors']);
-        $this->assertSame(['expense_category_id' => 1, 'description' => 'Rent, Lacson', 'amount' => 3500000, 'payment_type' => 'GCash', 'days' => '15,last', 'starts' => '2026-10-29'], $ok['schedule']);
+        $this->assertSame(['expense_category_id' => 1, 'description' => 'Rent, Lacson', 'amount' => 3500000, 'payment_type' => 'GCash', 'days' => '15,last', 'starts' => '2026-10-29', 'location_id' => null], $ok['schedule']);
         $bad = Expense_schedules::parse(['expense_category_id' => '9', 'description' => '', 'amount' => 'abc', 'payment_type' => 'Bitcoin', 'day' => ['32', 'x'], 'starts' => '10/29/2026'], $ctx);
         $this->assertSame(['expense_category_id', 'description', 'amount', 'payment_type', 'day', 'starts'], array_keys($bad['errors']));
         $this->assertSame(0, Expense_schedules::parse(['expense_category_id' => '1', 'description' => 'Power', 'amount' => '', 'payment_type' => 'Cash', 'day' => ['10']], $ctx)['schedule']['amount'], 'blank: typed each time');
+    }
+
+    public function test_a_recurring_expense_has_a_branch_and_passes_it_on(): void
+    {
+        // #211: the form's Branch: a branch not archived (1), blank for the whole shop, a saved one's own kept
+        $ctx = ['category' => fn (int $id): ?array => $id === 1 ? ['expense_category_id' => 1] : null, 'payment_options' => ['Cash' => 'Cash', 'GCash' => 'GCash'], 'today' => '2026-10-29',
+            'location' => static fn (int $id): bool => $id === 1];
+        $post = ['expense_category_id' => '1', 'description' => 'Rent, Lacson', 'amount' => '35,000.00', 'payment_type' => 'GCash', 'day' => ['1']];
+        $this->assertSame(1, Expense_schedules::parse($post + ['location_id' => '1'], $ctx)['schedule']['location_id']);
+        $this->assertNull(Expense_schedules::parse($post + ['location_id' => ''], $ctx)['schedule']['location_id']);
+        $this->assertSame(['location_id'], array_keys(Expense_schedules::parse($post + ['location_id' => '2'], $ctx)['errors']));
+        $this->assertSame(2, Expense_schedules::parse($post + ['location_id' => '2'], ['kept_location' => 2] + $ctx)['schedule']['location_id'], 'its own, archived since');
+        $this->assertSame(2, Expense_schedules::parse($post, ['kept_location' => 2] + $ctx)['schedule']['location_id'], 'none posted: kept');
+
+        // saved with it, read back with its name; the expense recorded from it starts with it (Expenses::form)
+        $this->db->insert('stock_locations', ['location_id' => 2, 'location_name' => 'Mandalagan', 'deleted' => 0]);
+        $s = new Expense_schedules($this->db);
+        $id = $s->save(null, Expense_schedules::parse($post + ['location_id' => '1'], $ctx)['schedule'], 1, '2026-10-29 08:00:00');
+        $row = $s->get($id);
+        $this->assertSame([1, 'stock'], [(int) $row['location_id'], (string) $row['location_name']]);
+        $shop = $s->save(null, Expense_schedules::parse(['description' => 'Internet, both branches'] + $post + ['location_id' => ''], $ctx)['schedule'], 1, '2026-10-29 08:00:00');
+        $this->assertNull($s->get($shop)['location_id']);
+        // the list (by description): the internet the whole shop's, the rent Lacson's
+        $this->assertSame([[$shop, null, null], [$id, 1, 'stock']], array_map(static fn (array $r): array => [(int) $r['schedule_id'], $r['location_id'] === null ? null : (int) $r['location_id'], $r['location_name']], $s->all()));
     }
 
     public function test_due_until_recorded_or_skipped_once_and_never_an_expense_by_itself(): void

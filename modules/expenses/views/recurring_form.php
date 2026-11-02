@@ -1,8 +1,10 @@
 <?php
 /*
  * A recurring expense (#167): what it is, its category, the amount to suggest (blank: typed each time, for a bill that
- * changes), the payment to suggest, the days of the month it is due (ticked: 1 to 31, the last day) and the first day.
+ * changes), the payment to suggest, its branch (#211: Shop-wide or a branch, passed on to each expense recorded from
+ * it), the days of the month it is due (ticked: 1 to 31, the last day) and the first day.
  * Posted with HTMX into the dialog; a problem comes back as this form again.
+ * @var array<string, string> $branches '' => Shop-wide, then id => the branch's name
  * @var int|null $schedule_id
  * @var array<string, string> $values
  * @var array<string, int> $days the ticked days ("15", "last") as keys
@@ -52,6 +54,13 @@ $rpos_options = static function (array $options, string $selected): string {
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('payment_type') ?>">
             <label for="recurring_payment" class="tw-form-label tw-col-3"><?= rpos_t('expenses_payment') ?></label>
             <div class="tw-col-8"><select name="payment_type" id="recurring_payment" class="tw-input"><?= $rpos_options($payment_options, (string) $values['payment_type']) ?></select></div>
+        </div>
+        <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('location_id') ?>">
+            <label for="recurring_location" class="tw-form-label tw-col-3"><?= rpos_t('rpos_expenses_branch') ?></label>
+            <div class="tw-col-8">
+                <select name="location_id" id="recurring_location" class="tw-input" aria-describedby="recurring_location_help"><?= $rpos_options($branches, (string) ($values['location_id'] ?? '')) ?></select>
+                <p class="help-block" id="recurring_location_help"><?= rpos_t('rpos_expenses_recurring_branch_help') ?></p>
+            </div>
         </div>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('day') ?>">
             <span class="required tw-form-label tw-col-3"><?= rpos_t('rpos_expenses_recurring_days') ?></span>

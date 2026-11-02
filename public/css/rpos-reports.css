@@ -67,6 +67,12 @@
     #rpos .radiance-report-filter > .rpos-daterange > input[type=text] { min-width: 0; }
 }
 
+/* "After expenses" (#211): a guide as "After tax" is, under the Profit total (the same small line, radiance-stat-sub),
+   under each branch's profit on My Dashboard, and as the branch comparison's last, muted column */
+#rpos .rpos-after-expenses { cursor: help; }
+#rpos td > small.rpos-after-expenses { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; line-height: 1.3; color: var(--r-muted); white-space: nowrap; }
+#rpos .rpos-rc-branches .is-soft { color: var(--r-muted); }
+
 /* ------------------------------------------------------------------ 2. the table */
 #rpos .rpos-report .fixed-table-toolbar .bs-bars { max-width: calc(100% - 110px); }
 #rpos .rpos-report-fixed .fixed-table-body { overflow: auto; }
