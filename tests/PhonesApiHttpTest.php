@@ -2,7 +2,7 @@
 use PHPUnit\Framework\TestCase;
 
 /*
- * Radiance POS V3 for Android through the web server (#172, #194, modules/phones, modules/home, modules/api): a person
+ * Radiance Kasama (the phone app) through the web server (#172, #194, modules/phones, modules/home, modules/api): a person
  * shows a one-time QR for their own phone in their Profile; a phone (a key made here) links with it and waits; an owner
  * or admin approves it (or rejects it); every later request is signed, and the person's own grants decide: me, a scan
  * sent to their register (a live "scan" event for them only), price check, a count through Update stock's own change.
@@ -199,7 +199,7 @@ final class PhonesApiHttpTest extends TestCase
         // a camera that opened the QR without the app
         [$status, , $page] = self::request(null, 'GET', 'api/v1/link?code=' . $code);
         $this->assertSame(200, $status);
-        $this->assertStringContainsString('Radiance POS app', $page);
+        $this->assertStringContainsString('Radiance Kasama', $page);
 
         [$status, $me] = self::phone($key, $phone_id, 'GET', 'api/v1/me');
         $this->assertSame(200, $status, json_encode($me));

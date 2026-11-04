@@ -4,7 +4,7 @@
 // sarili nilang phone, ina-approve ng may-ari o admin. Parehong keys, parehong ayos ng en-US/rpos_phones_lang.php.
 $lang["rpos_phones_title"] = "Mga phone";
 $lang["rpos_phones_lead"] = "Ang bawat tao ang nagli-link ng sarili nilang phone, sa Profile nila (ang pangalan nila sa itaas) > Ang phone ko, at dito ito ina-approve ng may-ari o admin. Ang phone na iyon ang magsa-scan para sa PC nila, titingin ng presyo, bibilang ng stock, at magta-time in at out sa kanila, pirmado ng key sa loob ng phone na hindi makokopya.";
-$lang["rpos_phones_how_1"] = "I-install ng tao ang Radiance POS para sa Android sa phone niya.";
+$lang["rpos_phones_how_1"] = "I-install ng tao ang Radiance Kasama sa phone niya.";
 $lang["rpos_phones_how_2"] = "Naka-sign in bilang sila mismo, buksan nila ang Profile (ang pangalan nila sa itaas) > Ang phone ko > I-link ang phone ko, at i-scan ang QR gamit ang app.";
 $lang["rpos_phones_how_3"] = "Dito maghihintay ang phone nila: i-approve ito, o tanggihan. Isang phone bawat tao: kapag na-approve ang bago, mau-unlink ang nauna.";
 $lang["rpos_phones_none"] = "Walang phone";
@@ -35,7 +35,7 @@ $lang["rpos_phones_mine"] = "Ang phone ko";
 $lang["rpos_phones_mine_none"] = "Wala pang naka-link na phone. I-link ang sa iyo para mag-scan para sa PC mo, tumingin ng presyo, magbilang ng stock at gamitin ang time clock dito.";
 $lang["rpos_phones_mine_none_no_clock"] = "Wala pang naka-link na phone. I-link ang sa iyo para mag-scan para sa PC mo, tumingin ng presyo at magbilang ng stock.";
 $lang["rpos_phones_mine_waiting"] = "Hinihintay ang approval ng may-ari o admin.";
-$lang["rpos_phones_mine_how"] = "I-install ang Radiance POS para sa Android, i-tap ang I-link ang phone ko, saka sa app i-tap ang I-link ang phone na ito at i-scan ang QR.";
+$lang["rpos_phones_mine_how"] = "I-install ang Radiance Kasama, i-tap ang I-link ang phone ko, saka sa app i-tap ang I-link ang phone na ito at i-scan ang QR.";
 $lang["rpos_phones_mine_link"] = "I-link ang phone ko";
 $lang["rpos_phones_mine_link_new"] = "Mag-link ng bagong phone";
 $lang["rpos_phones_mine_unlink"] = "I-unlink ang phone ko";
@@ -44,7 +44,7 @@ $lang["rpos_phones_mine_unlinked"] = "Na-unlink. Wala nang magagawa ang phone mo
 $lang["rpos_phones_mine_failed"] = "Hindi ma-link ang phone mo ngayon. Subukan ulit.";
 $lang["rpos_phones_qr_label"] = "QR para i-link ang phone mo";
 $lang["rpos_phones_qr_title"] = "I-scan ito gamit ang phone mo";
-$lang["rpos_phones_qr_help"] = "Sa Radiance POS app: I-link ang phone na ito. Gagana ang QR nang %1 minuto.";
+$lang["rpos_phones_qr_help"] = "Sa Radiance Kasama: I-link ang phone na ito. Gagana ang QR nang %1 minuto.";
 $lang["rpos_phones_qr_approval"] = "Pagkatapos, i-a-approve ito ng may-ari o admin sa Mga phone.";
 $lang["rpos_phones_qr_alone"] = "Wala nang ibang makakapag-approve dito, kaya gagana ito agad pagka-link.";
 $lang["rpos_phones_qr_once"] = "Isang phone lang ang mali-link nito, isang beses. Huwag itong ipadala kaninuman: dito lang sa screen ipakita.";

@@ -17,7 +17,7 @@ $lang["rpos_clock_use"] = "Use this PC as the time clock";
 $lang["rpos_clock_not_here"] = "This PC isn't a time clock. The shop's owner or an admin sets one up here.";
 $lang["rpos_clock_sign_in"] = "Sign in to set it up";
 $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
-$lang["rpos_clock_kiosk_how"] = "Open Radiance POS on your phone, tap Time clock, and scan this QR.";
+$lang["rpos_clock_kiosk_how"] = "Open Radiance Kasama on your phone, tap Time clock, and scan this QR.";
 $lang["rpos_clock_kiosk_off"] = "No connection to the shop. Trying again…";
 $lang["rpos_clock_qr_label"] = "The time clock QR";
 // on the POS itself (#202): the top bar's Time clock and its one-minute dialog

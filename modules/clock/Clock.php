@@ -6,7 +6,7 @@ use Radiance\TimeClock;
 
 /**
  * The time clock on a branch's PC (#173; docs/android/DESIGN.md section 6): a full-screen page with the branch's QR,
- * new every 30 seconds, that each person scans with their own linked phone (Radiance POS for Android) to time in and
+ * new every 30 seconds, that each person scans with their own linked phone (Radiance Kasama) to time in and
  * out. The QR shows on the PC the owner set as that branch's time clock (a cookie, HttpOnly, 400 days; its token kept
  * hashed), and on a PC where the register was opened at a branch (#202: core/TimeClock::remember_pc, a signed cookie;
  * its sign-in page and its top bar show the same QR); that PC needs no one signed in.

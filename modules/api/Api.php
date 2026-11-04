@@ -9,7 +9,7 @@ require_once dirname(__DIR__) . '/items/Item_rules.php';
 require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
 
 /**
- * Radiance POS V3 for Android (#172; docs/android/DESIGN.md): the phone's JSON API, /api/v1/<what>. No session, no
+ * Radiance Kasama, the phone app (#172; docs/android/DESIGN.md): its JSON API, /api/v1/<what>. No session, no
  * CSRF token and no sign-in (modules/guard lets "api" through): the phone links once with a one-time code its own
  * person shows in their Profile (core/Phones, #194), an owner or admin approves it, and every later request is signed
  * by the phone's own hardware key and checked here first. A phone still waiting for approval is refused everything

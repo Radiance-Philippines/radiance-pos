@@ -4,7 +4,7 @@ namespace Radiance;
 /**
  * Whether a phone's key was made in its hardware, by our app, on a phone that is not rooted or unlocked: Android key
  * attestation, checked here on the server as Google asks
- * (https://developer.android.com/privacy-and-security/security-key-attestation), for Radiance POS V3 for Android
+ * (https://developer.android.com/privacy-and-security/security-key-attestation), for Radiance Kasama, the phone app
  * (#172; the owner's "Phone locked to one person", the time clock's #173). docs/android/DESIGN.md section 2.
  *
  * The phone sends its key's certificate chain, leaf first. It is proven when:

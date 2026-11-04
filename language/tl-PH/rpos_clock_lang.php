@@ -18,7 +18,7 @@ $lang["rpos_clock_use"] = "Gamitin ang PC na ito bilang time clock";
 $lang["rpos_clock_not_here"] = "Hindi time clock ang PC na ito. Ang may-ari o admin ng shop ang nagse-set up nito rito.";
 $lang["rpos_clock_sign_in"] = "Mag-sign in para i-set up";
 $lang["rpos_clock_kiosk_title"] = "Time in · Time out";
-$lang["rpos_clock_kiosk_how"] = "Buksan ang Radiance POS sa phone mo, i-tap ang Time clock, at i-scan ang QR na ito.";
+$lang["rpos_clock_kiosk_how"] = "Buksan ang Radiance Kasama sa phone mo, i-tap ang Time clock, at i-scan ang QR na ito.";
 $lang["rpos_clock_kiosk_off"] = "Walang koneksyon sa shop. Sinusubukan ulit…";
 $lang["rpos_clock_qr_label"] = "Ang QR ng time clock";
 // sa POS mismo (#202): ang Time clock sa itaas at ang isang minutong dialog nito

@@ -1,4 +1,9 @@
-# Radiance POS V3 for Android (#172), its time clock (#173) and employee rewards (#174)
+# Radiance Kasama, the phone app (#172), its time clock (#173) and employee rewards (#174)
+
+Owner, 2026-11-04 (dialogs, #214): the phone app is named **Radiance Kasama** (repo Radiance-Philippines/radiance-kasama,
+renamed from radiance-pos-android; app id com.radianceph.pos kept). It is the helper next to the shop's PC POS, not a POS:
+no native Android POS exists. "Radiance POS" on Android and Windows is POS v3 itself, installed from Chrome or Edge as an
+app (#183, the offline PWA); its "Companion mode" opens Kasama on a phone or tablet (or Kasama's download page).
 
 Owner, 2026-10-31: "android companion app." "barcode" "rewards, find a secure ttamper proof and hindi ako maduduya
 ng mga empleyado time in time out mechanism."
@@ -19,7 +24,7 @@ does may stop a sale; stock changes only through receiving or Update stock (#57)
 ## 1. The pieces
 
 ```
-Android app (Kotlin, Compose)          POS v3 (this repo)                            admin.radianceph.com
+Radiance Kasama (Kotlin, Compose)      POS v3 (this repo)                            admin.radianceph.com
   link once (QR from POS v3) ───────▶  modules/api: /api/v1/* (JSON, signed)
   scan ─────────────────────────────▶  api/scan ──▶ rpos_events "scan" ──▶ the person's register / receiving (SSE)
   price check, count ───────────────▶  api/item, api/count (Update stock's own rules)
