@@ -73,14 +73,19 @@ final class Support
     }
 
     /**
-     * SQL that leaves super out of a list of employees: " AND <column> <> <id>" (nothing when the shop has no super)
+     * SQL that leaves super out of a list of employees: " AND <column> <> <id>" (nothing when the shop has no super),
+     * and with it the access keys' own employees (#213, core/AccessKey), which are no more the shop's people than super
+     * is: " AND <column> NOT IN (<ids>)"
      * @param string $column the employees' person id column of the query, e.g. "e.person_id"
      */
     public static function not_sql(object $db, string $column): string
     {
-        $id = self::person_id($db);
+        $ids = array_values(array_unique(array_filter([self::person_id($db), ...array_keys(AccessKey::people($db))], static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return '';
+        }
 
-        return $id > 0 ? ' AND ' . $column . ' <> ' . $id : '';
+        return count($ids) === 1 ? ' AND ' . $column . ' <> ' . $ids[0] : ' AND ' . $column . ' NOT IN (' . implode(', ', array_map('intval', $ids)) . ')';
     }
 
     /** The signed-in session is Radiance support's (super, signed in with a pass): the admin's email, else null */

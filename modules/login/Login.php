@@ -8,6 +8,10 @@
  *                       signs in from admin.radianceph.com (modules/sso)
  *   POST login/logout   signs out (a POST with the CSRF token, never a link)
  *   GET  login/pay_qr   the payment QR of an unpaid balance (core/ShopMode)
+ *   POST login/key      an access key from the admin (#213, core/AccessKey), typed under "Have an access key?" on this
+ *                       page or on the closed page: a good one signs its holder in as the key's label with the owner's
+ *                       rights (also while the shop is closed); refused, back to the page it came from with the reason
+ *                       once. The key goes in the form's body only, never an address, and is never logged.
  */
 class Login extends Trongate
 {
@@ -52,6 +56,54 @@ class Login extends Trongate
         $_SESSION['rpos_person_id'] = $person_id;
         $_SESSION['rpos_menu_group'] = 'home';
         $_SESSION['rpos_csrf'] = bin2hex(random_bytes(32));
+        redirect(BASE_URL);
+    }
+
+    /**
+     * POST login/key (#213): an access key. Open without signing in (modules/guard OPEN), and through a closed shop's
+     * page (a sign-in POST); maintenance refuses it as it refuses everyone (core/AccessKey::attempt).
+     */
+    public function key(): void
+    {
+        header('Cache-Control: no-store');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            redirect(BASE_URL . 'login');
+        }
+        if (!empty($_SESSION['rpos_person_id'])) {
+            redirect(BASE_URL);
+        }
+        $db = new Db();
+        $now = time();
+        $ip = mb_substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64);
+        if (!defined('RPOS_TENANT') || !defined('RPOS_TENANT_DIR')) {
+            $result = ['ok' => false, 'reason' => 'no_shop', 'key' => null];
+        } else {
+            $result = \Radiance\AccessKey::attempt(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT_DIR, RPOS_TENANT, $_POST['access_key'] ?? null, $ip, \Radiance\ShopMode::current(), $now);
+        }
+        unset($_POST['access_key']);
+        if (!$result['ok']) {
+            // the reason (and the key's label when it was one) in the log, by no one; never the key itself
+            if ($result['reason'] !== 'limited' || !empty($result['first'])) {
+                $key = $result['key'];
+                \Radiance\Activity::log($db, $result['reason'] === 'limited' ? 'access_key.limited' : 'access_key.failed', 'access_keys', $key['id'] ?? '',
+                    $result['reason'] . ($key !== null ? ' · ' . $key['label'] : ''), null, null, 0);
+            }
+            $_SESSION[\Radiance\AccessKey::NOTICE] = ['type' => 'danger', 'text' => \Radiance\AccessKey::refused_line($result), 'open' => true];
+            redirect(BASE_URL . 'login');
+        }
+        $key = $result['key'];
+        try {
+            $person_id = \Radiance\AccessKey::person($db, $key, $now);
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: an access key\'s employee could not be made: ' . $e->getMessage());
+            $_SESSION[\Radiance\AccessKey::NOTICE] = ['type' => 'danger', 'text' => \Radiance\Lang::line('rpos_access_key_failed'), 'open' => true];
+            redirect(BASE_URL . 'login');
+        }
+        \Radiance\AccessKey::start($person_id, $key, $now);
+        \Radiance\AccessKey::used(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT, $key['id'], $now, true);
+        // the summary gets " · Access key: <label>" from the session (core/Activity)
+        \Radiance\Activity::log($db, 'access_key.signed_in', 'employees', (string) $person_id, 'until ' . date('Y-m-d H:i', $key['expires_at']), null,
+            ['key' => $key['id'], 'label' => $key['label'], 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $key['expires_at']), 'made_by' => $key['created_by'], 'mode' => \Radiance\ShopMode::current()['mode']], $person_id);
         redirect(BASE_URL);
     }
 
@@ -126,7 +178,12 @@ class Login extends Trongate
 
     private function page(array $data = []): void
     {
-        $data['news'] = \Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
+        // "Have an access key?" (#213): opened, with the reason, after a refused key or a key's session that ended
+        $notice = $_SESSION[\Radiance\AccessKey::NOTICE] ?? null;
+        unset($_SESSION[\Radiance\AccessKey::NOTICE]);
+        $data['access_key'] = is_array($notice) && is_string($notice['text'] ?? null) ? $notice : null;
+        \Radiance\Lang::load('rpos_access_key');
+        $data['news'] =\Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         $data['bir_compliant'] = self::bir_compliant();
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR

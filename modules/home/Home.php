@@ -357,7 +357,8 @@ class Home extends Trongate
     /** Whether Profile offers My phone: a person of the shop (not Radiance support) on a shop file with phones (SQLite) */
     private function my_phone_shown(): bool
     {
-        return $this->db()->driver() === 'sqlite' && !\Radiance\Support::is($this->db(), $this->person_id);
+        // nor for an access key's sign-in (#213): a phone linked to it would outlive the key
+        return $this->db()->driver() === 'sqlite' && !\Radiance\Support::is($this->db(), $this->person_id) && !\Radiance\AccessKey::is($this->db(), $this->person_id);
     }
 
     /** What Profile's My phone shows: the approved phone, one waiting, the QR just made (or null), and whether it needs approval */
@@ -383,6 +384,13 @@ class Home extends Trongate
         if (\Radiance\Support::is($this->db(), $this->person_id)) {
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_support_no_password')]]);
             echo $this->profile_form(['_' => ['rpos_support_no_password', []]]);
+
+            return;
+        }
+        // nor for an access key's sign-in (#213, core/AccessKey): only its key signs it in
+        if (\Radiance\AccessKey::is($this->db(), $this->person_id)) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_access_key_no_password')]]);
+            echo $this->profile_form(['_' => ['rpos_access_key_no_password', []]]);
 
             return;
         }
@@ -431,6 +439,7 @@ class Home extends Trongate
             'current' => \Radiance\Lang::code(),
             'username' => $username,
             'support' => \Radiance\Support::is($this->db(), $this->person_id),
+            'access_key' => \Radiance\AccessKey::is($this->db(), $this->person_id),
             'errors' => $errors,
             // Certified Radiance (#162): the badges earned, and whether there is one to work for
             'certified' => \Radiance\Certification::certificates($this->db(), $this->person_id),

@@ -12,7 +12,7 @@ namespace Radiance;
  * - Radiance support ("super", core/Support) never signs in with a password (#124; owner, 2026-10-26: "super seperate
  *   account from their db"), and the sign-in page answers it exactly as a name that is not in the shop, in the same
  *   words and the same time, under any spelling (owner, 2026-10-27: "do not mention those things just say user not
- *   found / normal login").
+ *   found / normal login"). So is an access key's own employee (#213, core/AccessKey): only its key signs it in.
  * Security: reCAPTCHA, when the shop turns it on, is checked BEFORE the password is accepted, so a failed
  * reCAPTCHA never leaves a session.
  */
@@ -55,6 +55,10 @@ final class Auth
         // words and the same time (owner, 2026-10-27: "do not mention those things just say user not found / normal
         // login"); it signs in only with a pass from the admin (modules/sso)
         if ($row !== null && (Support::is_name($username) || Support::is_name((string) ($row['username'] ?? '')))) {
+            $row = null;
+        }
+        // an access key's own employee (#213, core/AccessKey) has no password either: only its key signs it in
+        if ($row !== null && (AccessKey::is_name($username) || AccessKey::is_name((string) ($row['username'] ?? '')))) {
             $row = null;
         }
         if ($row === null) {
