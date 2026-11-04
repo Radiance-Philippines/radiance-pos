@@ -1,9 +1,9 @@
 <?php
 
-// Radiance POS V3 para sa Android (#172, modules/api): ang mga sagot ng API. Parehong keys, parehong ayos ng
+// Radiance Kasama, ang phone app (#172, modules/api): ang mga sagot ng API. Parehong keys, parehong ayos ng
 // en-US/rpos_api_lang.php.
-$lang["rpos_api_link_title"] = "Radiance POS V3 para sa Android";
-$lang["rpos_api_link_page"] = "Ang code na ito ay nagli-link ng phone sa isang tao ng shop. Buksan ito sa Radiance POS app: sa app, i-tap ang I-link ang phone na ito at i-scan ang code sa PC.";
+$lang["rpos_api_link_title"] = "Radiance Kasama";
+$lang["rpos_api_link_page"] = "Ang code na ito ay nagli-link ng phone sa isang tao ng shop. Buksan ito sa Radiance Kasama: sa app, i-tap ang I-link ang phone na ito at i-scan ang code sa PC.";
 $lang["rpos_api_count_comment"] = "Binilang sa phone (%1)";
 $lang["rpos_api_error_code"] = "Hindi link ng shop na ito ang code. Magpakita ng bago sa Profile mo (ang pangalan mo sa itaas) > Ang phone ko.";
 $lang["rpos_api_error_code_used"] = "Nagamit na ang code. Magpakita ng bago sa Profile mo (ang pangalan mo sa itaas) > Ang phone ko.";

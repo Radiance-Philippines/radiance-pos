@@ -74,7 +74,7 @@ final class Help
         'tell-everyone' => ['', 'account', ['notices']],
         'certified' => ['', 'account', []],
         'refer' => ['', 'account', []],
-        // Radiance POS for Android (#172, #173); each person links their own phone (#194)
+        // Radiance Kasama, the phone app (#172, #173); each person links their own phone (#194)
         'link-phone' => ['', 'account', []],
         'time-clock' => ['', 'account', []],
         'updating' => ['', 'account', []],
