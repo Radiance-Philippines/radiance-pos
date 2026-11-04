@@ -205,6 +205,27 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         </div>
         <?php endif; ?>
         <?php endif; ?>
+        <?php if (!empty($rpos_access_key)) : /* an access key's session (#213, core/AccessKey): on every page, in the sticky header, whose key it is and when the access ends; at the end the page reloads, which signs the holder out with the reason */ ?>
+        <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-access-key.css'); ?>">
+        <div class="rpos-key-bar<?php echo $rpos_access_key['soon'] ? ' is-soon' : ''; ?>" role="status" data-rpos-access-key-bar data-rpos-access-key-until="<?php echo (int) $rpos_access_key['until']; ?>">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg>
+            <span><?php echo rpos_t('rpos_access_key_banner'); ?> <strong class="rpos-key-who"><?php echo rpos_e($rpos_access_key['label']); ?></strong></span>
+            <span class="rpos-key-until"><span class="rpos-key-when"><?php echo rpos_e(\Radiance\Lang::line('rpos_access_key_until', $rpos_access_key['when'])); ?></span> <span class="rpos-key-left">(<span data-rpos-access-key-left><?php echo rpos_e($rpos_access_key['left']); ?></span>)</span></span>
+            <form method="post" action="<?php echo rpos_e(rpos_url('login/logout')); ?>"><input type="hidden" name="csrf_token" value="<?php echo rpos_e(rpos_csrf_token()); ?>"><button type="submit" class="rpos-key-act" data-rpos-access-key-out><?php echo rpos_icon('log-out'); ?><?php echo rpos_t('rpos_access_key_sign_out'); ?></button></form>
+        </div>
+        <script>
+        (function () {
+            var bar = document.querySelector('[data-rpos-access-key-bar]');
+            var until = bar ? parseInt(bar.getAttribute('data-rpos-access-key-until'), 10) * 1000 : 0;
+            if (!until) { return; }
+            var tick = function () {
+                if (Date.now() >= until) { window.location.reload(); return; }
+                window.setTimeout(tick, Math.min(60000, Math.max(1000, until - Date.now())));
+            };
+            window.setTimeout(tick, Math.min(60000, Math.max(1000, until - Date.now())));
+        })();
+        </script>
+        <?php endif; ?>
         </div>
         <script>
         // Sticky header: on a phone only the menu bar stays (the header sticks at minus the top bar's height). The list

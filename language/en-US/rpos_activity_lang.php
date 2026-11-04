@@ -6,6 +6,10 @@
  */
 
 $lang["rpos_activity_action"] = "Action";
+$lang["rpos_activity_action_access_key_ended"] = "Access key sign-in ended (expired or turned off)";
+$lang["rpos_activity_action_access_key_failed"] = "Access key refused";
+$lang["rpos_activity_action_access_key_limited"] = "Access key: too many tries from one connection";
+$lang["rpos_activity_action_access_key_signed_in"] = "Signed in with an access key";
 $lang["rpos_activity_action_activity_exported"] = "Activity log exported (CSV)";
 $lang["rpos_activity_action_activity_printed"] = "Activity log printed";
 $lang["rpos_activity_action_auth_failed"] = "Sign-in refused";
@@ -99,6 +103,7 @@ $lang["rpos_activity_back"] = "Back to the activity log";
 $lang["rpos_activity_device"] = "Device";
 $lang["rpos_activity_filter_group"] = "Every action";
 $lang["rpos_activity_filter_person"] = "Everyone";
+$lang["rpos_activity_group_access_key"] = "Access keys from Radiance";
 $lang["rpos_activity_group_activity"] = "The activity log itself";
 $lang["rpos_activity_group_auth"] = "Signing in and out";
 $lang["rpos_activity_group_cashup"] = "Cash counts";

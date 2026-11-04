@@ -1409,8 +1409,8 @@ class Sales extends Trongate
             $this->register->location = isset($locations[$chosen]) ? $chosen : (int) array_key_first($locations);
         }
         // this PC keeps the register's branch for its time clock (#202): its sign-in page and top bar show that QR;
-        // never from Radiance support's own session or a view-as
-        if (!\Radiance\Support::is($this->db, $this->person_id) && \Radiance\Support::viewing() === 0) {
+        // never from Radiance support's own session or a view-as, nor an access key's sign-in (#213)
+        if (!\Radiance\Support::is($this->db, $this->person_id) && \Radiance\Support::viewing() === 0 && !\Radiance\AccessKey::is($this->db, $this->person_id)) {
             \Radiance\TimeClock::remember_pc((int) $this->register->location);
         }
         if ($this->register->employee === -1) {

@@ -19,6 +19,9 @@
  *   stream do not count as requests); a "super" session without the pass's flag is ended;
  * - the shop's mode from admin.radianceph.com (core/ShopMode): maintenance and a ban close every page but for Radiance
  *   support; a balance shows its bar (modules/templates) and, past its due date, refuses new sign-ins (core/Auth).
+ * - an access key's session (#213, core/AccessKey): checked against the admin's keys file on every request (gone,
+ *   revoked or past its end: signed out at once, the reason on the next page); its holder works on through a ban, while
+ *   maintenance stops them as everyone.
  * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 nobody signs in
  * with a password; Radiance support still gets in with its pass): it closes nothing else, so a signed-in
  * employee keeps working and the bridge stays open.
@@ -116,6 +119,8 @@ class Guard extends Trongate
         foreach (['common', 'module', 'login', 'radiance', 'error', 'rpos_radiance'] as $file) {
             \Radiance\Lang::load($file);
         }
+        // the closed page's, the sign-in page's and the bar's words for access keys (#213)
+        \Radiance\Lang::load('rpos_access_key');
         date_default_timezone_set(\Radiance\AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
         // the activity log (#97): each row names this device's BIR machine (asked only when a row is written), and a
         // change of the shop's mode from the admin is logged the first time a request sees it
@@ -135,6 +140,19 @@ class Guard extends Trongate
             $was = (int) ($_SESSION[\Radiance\Support::VIEW_SELF] ?? $_SESSION['rpos_person_id']);
             \Radiance\Activity::log($db, 'support.signed_out', 'employees', (string) $was, $support, null, null, $was);
             $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32))];
+            session_regenerate_id(true);
+        }
+
+        // an access key's session (#213, core/AccessKey): the key is read again on every request; gone, revoked or past its
+        // end, the holder is signed out at once and the next page says why (the sign-in page, or the closed page)
+        $key = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR')
+            ? \Radiance\AccessKey::check_session($db, $_SESSION, \Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT, time())
+            : (isset($_SESSION[\Radiance\AccessKey::SESSION]) ? 'gone' : 'none');
+        if ($key !== 'none' && $key !== 'ok') {
+            $was = (int) $_SESSION['rpos_person_id'];
+            \Radiance\Activity::log($db, 'access_key.ended', 'employees', (string) $was, $key, null,
+                ['key' => is_string($_SESSION[\Radiance\AccessKey::SESSION] ?? null) ? $_SESSION[\Radiance\AccessKey::SESSION] : null, 'reason' => $key], $was);
+            $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32)), \Radiance\AccessKey::NOTICE => ['type' => 'warning', 'text' => \Radiance\AccessKey::ended_line($key), 'open' => false]];
             session_regenerate_id(true);
         }
 
@@ -163,9 +181,11 @@ class Guard extends Trongate
 
         // the shop's mode from the admin (core/ShopMode; owner, 2026-10-25): maintenance and a ban close every page but
         // for Radiance support, who gets in with its pass from the admin (modules/sso, #124); a ban signs out who is
-        // signed in
+        // signed in. An access key's holder (#213) works on through a ban; maintenance stops them as everyone (their
+        // session kept, as everyone's is)
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
-        if ($stop !== null && !\Radiance\Support::signed_in($db) && \Radiance\Support::viewing($_SESSION) === 0) {
+        $key_in = $stop === 'ban' && \Radiance\AccessKey::signed_in($db);
+        if ($stop !== null && !\Radiance\Support::signed_in($db) && \Radiance\Support::viewing($_SESSION) === 0 && !$key_in) {
             if ($stop === 'ban' && !empty($_SESSION['rpos_person_id'])) {
                 $_SESSION = ['rpos_csrf' => $_SESSION['rpos_csrf']];
                 session_regenerate_id(true);
@@ -219,6 +239,14 @@ class Guard extends Trongate
         }
         header('Content-Type: text/html; charset=utf-8');
         $company = \Radiance\AppConfig::get('company');
+        // a closed shop's page offers "Have an access key?" (#213), opened with the reason after a refused key or a key's
+        // session that ended; maintenance's page stays as it was (the notice waits for the sign-in page)
+        $access_key = null;
+        if ($stop === 'ban') {
+            $notice = $_SESSION[\Radiance\AccessKey::NOTICE] ?? null;
+            unset($_SESSION[\Radiance\AccessKey::NOTICE]);
+            $access_key = is_array($notice) && is_string($notice['text'] ?? null) ? $notice : [];
+        }
         require dirname(__DIR__) . '/templates/views/shop_stop.php';
         exit;
     }
