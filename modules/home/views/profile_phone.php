@@ -2,7 +2,7 @@
 /*
  * Profile's My phone (#194; owner, 2026-11-01: "dapat sa sarili nilang account sila mag lilink phone", "tas yung owner /
  * admin mag aapprove"): the person's own phone (proven or scan only), one waiting for an owner's or admin's approval,
- * or none; Link my phone shows a one-time QR here (scanned by the Radiance POS app on their phone), and Unlink my phone
+ * or none; Link my phone shows a one-time QR here (scanned by Radiance Kasama on their phone), and Unlink my phone
  * ends theirs at once. Posted to home/phone_link and home/phone_unlink, which answer this block drawn again. The QR is
  * drawn by public/js/rpos-qr.js, loaded here when the page has not got it (the Profile opens on every page).
  * @var array<string, mixed>|null $phone the approved phone

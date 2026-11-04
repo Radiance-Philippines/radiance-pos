@@ -47,7 +47,7 @@ class Guard extends Trongate
     private const BRIDGE = 'radiance_sync';
 
     /**
-     * Radiance POS V3 for Android (#172, modules/api): no session, no CSRF, no sign-in here; every request but linking is
+     * Radiance Kasama, the phone app (#172, modules/api): no session, no CSRF, no sign-in here; every request but linking is
      * signed by the phone's own key and checked there first (core/Phones), and the shop's mode and linked mode are
      * applied there as here
      */
