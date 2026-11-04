@@ -1,9 +1,10 @@
 # Radiance Kasama, the phone app (#172), its time clock (#173) and employee rewards (#174)
 
 Owner, 2026-11-04 (dialogs, #214): the phone app is named **Radiance Kasama** (repo Radiance-Philippines/radiance-kasama,
-renamed from radiance-pos-android; app id com.radianceph.pos kept). It is the helper next to the shop's PC POS, not a POS:
-no native Android POS exists. "Radiance POS" on Android and Windows is POS v3 itself, installed from Chrome or Edge as an
-app (#183, the offline PWA); its "Companion mode" opens Kasama on a phone or tablet (or Kasama's download page).
+renamed from radiance-pos-android; app id com.radianceph.pos kept). It is the helper next to the shop's PC POS, not a POS.
+Kasama is for staff. The real Radiance POS apps (owner, same day: "i dont want chromium based app", "a store manager
+and owner doesnt need the companiopn app") are two native apps, Windows (C# + WinUI 3) first and then Android (Kotlin),
+on one shared Rust core, in Radiance-Philippines/radiance-pos-apps (#183).
 
 Owner, 2026-10-31: "android companion app." "barcode" "rewards, find a secure ttamper proof and hindi ako maduduya
 ng mga empleyado time in time out mechanism."
