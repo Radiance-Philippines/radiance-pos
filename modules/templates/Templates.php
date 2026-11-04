@@ -48,6 +48,13 @@ class Templates extends Trongate
         $data['rpos_linked'] = Guard::linked();
         // Radiance support's session (#124, core/Support): its banner on every page, with the admin's email
         $data['rpos_support'] = \Radiance\Support::signed_in($db) ? \Radiance\Support::email() : null;
+        // an access key's session (#213, core/AccessKey): its bar on every page, whose key it is and when the access ends
+        $data['rpos_access_key'] = null;
+        if (\Radiance\AccessKey::signed_in($db)) {
+            $until = (int) ($_SESSION[\Radiance\AccessKey::SESSION_UNTIL] ?? 0);
+            $data['rpos_access_key'] = ['label' => (string) \Radiance\AccessKey::label(), 'until' => $until,
+                'when' => date('M j, Y g:i A', $until), 'left' => \Radiance\AccessKey::left($until, time()), 'soon' => $until - time() < 3600];
+        }
         // Radiance support's Investigation (#131, modules/investigation): on its own menu only, last
         if ($data['rpos_support'] !== null && empty($data['rpos_bare'])) {
             $data['rpos_menu'][] = ['module_id' => 'investigation', 'name_lang_key' => 'module_investigation', 'desc_lang_key' => 'module_investigation_desc', 'sort' => 999];

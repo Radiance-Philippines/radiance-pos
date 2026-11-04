@@ -6,6 +6,10 @@
  */
 
 $lang["rpos_activity_action"] = "Ginawa";
+$lang["rpos_activity_action_access_key_ended"] = "Natapos ang sign-in ng access key (expired o pinatay)";
+$lang["rpos_activity_action_access_key_failed"] = "Tinanggihang access key";
+$lang["rpos_activity_action_access_key_limited"] = "Access key: sobrang daming subok mula sa isang connection";
+$lang["rpos_activity_action_access_key_signed_in"] = "Nag-sign in gamit ang access key";
 $lang["rpos_activity_action_activity_exported"] = "Na-export ang talaan ng gawain (CSV)";
 $lang["rpos_activity_action_activity_printed"] = "Na-print ang talaan ng gawain";
 $lang["rpos_activity_action_auth_failed"] = "Tinanggihang pag-sign in";
@@ -99,6 +103,7 @@ $lang["rpos_activity_back"] = "Bumalik sa talaan ng gawain";
 $lang["rpos_activity_device"] = "Gamit na device";
 $lang["rpos_activity_filter_group"] = "Lahat ng ginawa";
 $lang["rpos_activity_filter_person"] = "Lahat ng tao";
+$lang["rpos_activity_group_access_key"] = "Mga access key mula sa Radiance";
 $lang["rpos_activity_group_activity"] = "Ang talaan ng gawain mismo";
 $lang["rpos_activity_group_auth"] = "Pag-sign in at pag-sign out";
 $lang["rpos_activity_group_cashup"] = "Mga cash count";

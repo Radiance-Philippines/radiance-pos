@@ -19,6 +19,7 @@ namespace Radiance;
  *   the error log; the money engine's MemoryStore (the golden master) writes nothing.
  * - In Radiance support's session (#124, core/Support) every row of its person ends its summary with
  *   " · Radiance support (email)", the admin account's email, so the log says who it was, not only "super".
+ * - In an access key's session (#213, core/AccessKey) every row of its person ends " · Access key: <label>".
  * Unit-tested: tests/ActivityLogTest.php.
  */
 final class Activity
@@ -87,8 +88,10 @@ final class Activity
         $summary = mb_substr(self::line($summary), 0, self::SUMMARY_MAX);
         // Radiance support's session: its rows say who it was (core/Support)
         $support = Support::email();
-        if ($support !== null && $person === (int) $_SESSION['rpos_person_id']) {
-            $tag = Support::label($support);
+        // an access key's session (#213, core/AccessKey): its rows say whose key it was
+        $key = AccessKey::label();
+        if (($support !== null || $key !== null) && $person === (int) $_SESSION['rpos_person_id']) {
+            $tag = $support !== null ? Support::label($support) : AccessKey::tag((string) $key);
             $summary = $summary === '' ? $tag : mb_substr($summary, 0, self::SUMMARY_MAX - mb_strlen($tag) - 3) . ' · ' . $tag;
         }
 

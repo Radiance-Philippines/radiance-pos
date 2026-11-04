@@ -491,6 +491,25 @@ The rulings, asked and answered on 2026-10-25:
   under the subscription switch.
 - The old switch (app_config application_status) is unchanged and still works on its own.
 
+## Access keys from the admin (#213; owner, 2026-11-03/04, dialogs; the admin's side is radianceph#47)
+admin.radianceph.com (POS v3 > a shop > Access keys) writes `run/keys/<slug>.json` (only each key's hash, its label,
+its end in UTC, revoked, who made it and when); radiance-pos reads it on every request (core/AccessKey) and writes
+`run/keys/<slug>.uses.json` (sign-ins, last used) for the admin's list. The owner's answers:
+- **Who:** "no just access key": not tied to a shop user. The key alone signs its holder in, named by the label typed
+  when it was made (e.g. "Joenathan (JVM)"); key only, over a temporary user or a JVM sign-in check.
+- **Rights:** "just like owner". **Expiry:** picked each time (1 hour, 1 day, 3 days, 7 days, 30 days, or an end date and
+  time); revocable at any time, which signs the holder out on their next request.
+- INTERPRETATION (the records need an employee): each key gets one employee row of its own on its first sign-in, named
+  by the label, with every permission the shop has (the owner's job, "*"), no password (`!access-key`, not a hash) and
+  a username no one can type at the sign-in page (`~access-key:<id>`). It is left out of the shop's people as "super"
+  is, its Employees form is refused, it links no phone. "super" itself was not used: its name is Radiance's owner's
+  and it carries Radiance's own powers.
+- Modes: a key works in normal, balance (also past its due date) and ban (the shop stays closed to everyone else);
+  maintenance still shows "We'll be right back" to the key's holder as to everyone. The subscription switch
+  (application_status) does not stop a key, as it does not stop Radiance support's pass.
+- A few tries per connection per hour (5); every sign-in, refusal and action is in the activity log under the label,
+  never the key itself.
+
 ## Who is online (#105): how it is carried, and what it costs
 - **The heartbeat (chosen).** public/js/rpos-presence.js sends POST chat/presence every 65 s while a POS tab is in view,
   once per browser for all its tabs (the time of the last beat is kept in localStorage), and every 30 s while the chat

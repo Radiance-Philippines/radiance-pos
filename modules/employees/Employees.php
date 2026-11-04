@@ -36,6 +36,11 @@ class Employees extends Persons
         if ($id !== null && \Radiance\Support::is($this->db(), $id) && !\Radiance\Support::is($this->db(), $this->person_id)) {
             $this->refuse(\Radiance\Lang::line('rpos_people_no_view_super'));
         }
+        // an access key's own employee (#213, core/AccessKey) is the admin's key, not one of the shop's people: never
+        // opened or changed here, so no one gives it a password
+        if ($id !== null && \Radiance\AccessKey::is($this->db(), $id)) {
+            $this->refuse(\Radiance\Lang::line('rpos_access_key_no_employee'));
+        }
         $employee = $id !== null ? $this->store()->employee($id) : null;
         echo $this->form($employee, null, []);
 
@@ -48,6 +53,9 @@ class Employees extends Persons
         $id = $this->segment_id();
         if ($id !== null && \Radiance\Support::is($this->db(), $id) && !\Radiance\Support::is($this->db(), $this->person_id)) {
             $this->refuse(\Radiance\Lang::line('rpos_people_no_edit_super'));
+        }
+        if ($id !== null && \Radiance\AccessKey::is($this->db(), $id)) {
+            $this->refuse(\Radiance\Lang::line('rpos_access_key_no_employee'));
         }
         $store = $this->store();
         $existing = $id !== null ? $store->employee($id) : null;
@@ -62,7 +70,8 @@ class Employees extends Persons
             'existing' => $existing,
             'locked' => $locked,
             // super's name is Radiance support's alone (#124): nobody else takes it, even where it was renamed away
-            'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || $store->username_taken($username, $id),
+            // so are the access keys' (#213): their start, "~access-key:", is never a shop employee's
+            'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || \Radiance\AccessKey::is_name($username) || $store->username_taken($username, $id),
         ]);
         $grants = Employee_rules::parse_grants($_POST, $this->tree($target, $editor), $target, $store->permissions());
         $errors = $person['errors'] + $login['errors'] + $grants['errors'];
@@ -96,7 +105,9 @@ class Employees extends Persons
         // Employee::delete_list: never yourself, never the super user; on the demo shop never a shown sign-in (#169)
         $shown = \Radiance\Demo::on() ? array_map('intval', array_column($this->db()->select('SELECT person_id, username FROM {employees}'), 'person_id', 'username')) : [];
         $shown = array_intersect_key($shown, array_flip(array_column(\Radiance\Demo::on() ? \Radiance\Demo::signins() : [], 'username')));
-        if (in_array($this->person_id, $ids, true) || in_array(\Radiance\Support::person_id($this->db()), $ids, true) || array_intersect($ids, $shown) !== []) {
+        // nor an access key's own employee (#213): it goes with its key, in the admin
+        if (in_array($this->person_id, $ids, true) || in_array(\Radiance\Support::person_id($this->db()), $ids, true) || array_intersect($ids, $shown) !== []
+            || array_intersect($ids, array_keys(\Radiance\AccessKey::people($this->db()))) !== []) {
             $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
 
             return;

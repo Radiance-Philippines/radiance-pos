@@ -69,6 +69,10 @@ final class Phones
             return ['ok' => false, 'error' => $row === null ? 'code' : ($row['used_at'] !== null ? 'code_used' : 'code_expired')];
         }
         $person_id = (int) $row['person_id'];
+        // an access key's own employee (#213, core/AccessKey) links no phone: it would outlive the key
+        if (AccessKey::is($db, $person_id)) {
+            return ['ok' => false, 'error' => 'code'];
+        }
         $chain = [];
         foreach (is_array($body['chain'] ?? null) ? array_slice($body['chain'], 0, 10) : [] as $b64) {
             $der = is_string($b64) ? base64_decode($b64, true) : false;
@@ -201,7 +205,7 @@ final class Phones
             return ['ok' => false, 'error' => 'clock'];
         }
         $phone = $db->row('SELECT p.*, e.deleted FROM {rpos_phones} p JOIN {employees} e ON e.person_id = p.person_id WHERE p.phone_id = :id', ['id' => $phone_id]);
-        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0) {
+        if ($phone === null || $phone['revoked_at'] !== null || (int) $phone['deleted'] !== 0 || AccessKey::is($db, (int) $phone['person_id'])) {
             return ['ok' => false, 'error' => 'unlinked'];
         }
         $key = openssl_pkey_get_public((string) $phone['public_key']);

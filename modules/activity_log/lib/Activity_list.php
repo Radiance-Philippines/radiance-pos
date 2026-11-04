@@ -29,6 +29,8 @@ final class Activity_list
         'report' => 'rpos_activity_group_report',
         // GCash and the other e-wallets (#212)
         'wallet' => 'rpos_activity_group_wallet',
+        // the access keys from the admin (#213, core/AccessKey, modules/login key, modules/guard)
+        'access_key' => 'rpos_activity_group_access_key',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -87,6 +89,11 @@ final class Activity_list
         'support.viewed_as' => 'rpos_activity_action_support_viewed_as',
         'support.view_ended' => 'rpos_activity_action_support_view_ended',
         'support.left' => 'rpos_activity_action_support_left',
+        // an access key from the admin (#213): signed in, refused, too many tries, its session ended (expired, turned off)
+        'access_key.signed_in' => 'rpos_activity_action_access_key_signed_in',
+        'access_key.failed' => 'rpos_activity_action_access_key_failed',
+        'access_key.limited' => 'rpos_activity_action_access_key_limited',
+        'access_key.ended' => 'rpos_activity_action_access_key_ended',
         // a Notice to Explain made (#132, modules/nte)
         'nte.made' => 'rpos_activity_action_nte_made',
         // a supplier's paper filed or removed (#140, modules/supplier_papers)

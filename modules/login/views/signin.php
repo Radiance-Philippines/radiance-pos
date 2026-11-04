@@ -31,6 +31,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-badge.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-demo.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-help.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-access-key.css'); ?>">
     <?php // Sinag's update notice (#129) here too: a release while this page is open shows on it as on every other page ?>
     <meta name="rpos-update" content="<?php echo rpos_e(json_encode(Templates::update_meta(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
@@ -143,6 +144,10 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <?php if (!empty($error)) : ?>
               <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-danger" role="alert"><div class="error"><?php echo rpos_e($error); ?></div></div>
             <?php endif; ?>
+            <?php // an access key's session that ended (#213): why, where it is seen first ?>
+            <?php if (!empty($access_key) && empty($access_key['open'])) : ?>
+              <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-warning" role="alert" data-rpos-access-key-ended><?php echo rpos_e($access_key['text']); ?></div>
+            <?php endif; ?>
 
             <div class="tw-relative focus-within:tw-z-[2] tw-mt-6">
               <input class="<?php echo $field_input; ?>" id="input-username" name="username" type="text" autocomplete="username" autocapitalize="none" placeholder="<?php echo rpos_t('login_username'); ?>">
@@ -170,6 +175,35 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
               <p class="rpos-signin-badge"><?php echo \RposConfig\Form::bir_badge(true, 0); ?></p>
             <?php endif; ?>
           </form>
+          <?php
+          // "Have an access key?" (#213, core/AccessKey): a key from Radiance signs its holder in by itself, as the key's
+          // label with the owner's rights. Closed until asked, so the form above stays first; opened with the reason after
+          // a refused key. Its own form, posting the key in its body to login/key (never in an address)
+          $rpos_key_open = !empty($access_key['open']);
+          ?>
+          <details class="rpos-access-key" data-rpos-access-key<?php echo $rpos_key_open ? ' open' : ''; ?>>
+            <summary><?php echo rpos_icon('key-round'); ?><?php echo rpos_t('rpos_access_key_have'); ?></summary>
+            <form method="post" action="<?php echo rpos_url('login/key'); ?>" accept-charset="utf-8" autocomplete="off">
+              <?php echo rpos_csrf_field(); ?>
+              <p class="rpos-access-key-lead"><?php echo rpos_t('rpos_access_key_lead'); ?></p>
+              <?php if ($rpos_key_open && !empty($access_key['text'])) : ?>
+                <div class="tw-alert tw-mb-0 tw-mt-3 tw-rounded-xl tw-p-3 tw-alert-danger" role="alert"><?php echo rpos_e($access_key['text']); ?></div>
+              <?php endif; ?>
+              <div class="tw-relative focus-within:tw-z-[2] tw-mt-3">
+                <input class="<?php echo $field_input; ?> rpos-access-key-input" id="input-access-key" name="access_key" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="<?php echo \Radiance\AccessKey::INPUT_MAX; ?>" placeholder="RAK-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" required<?php echo $rpos_key_open ? ' autofocus' : ''; ?>>
+                <label class="<?php echo $field_label; ?>" for="input-access-key"><?php echo rpos_t('rpos_access_key_field'); ?></label>
+              </div>
+              <div class="tw-grid tw-mt-3">
+                <button class="tw-btn tw-btn-primary tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold touch:tw-min-h-touch" type="submit" data-rpos-access-key-go><?php echo rpos_icon('log-in'); ?><?php echo rpos_t('rpos_access_key_go'); ?></button>
+              </div>
+            </form>
+          </details>
+          <script>
+            (function () {
+              var d = document.querySelector('details[data-rpos-access-key]');
+              if (d) { d.addEventListener('toggle', function () { if (d.open) { d.querySelector('input[name=access_key]').focus(); } }); }
+            })();
+          </script>
           <?php
           // Help for whoever cannot sign in yet (#170, core/Help::SIGNIN; owner's dialog: "forgot my password, my account
           // is locked, I opened the wrong shop's link"): closed until asked, so the form stays first; "Radiance", never
