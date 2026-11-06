@@ -70,6 +70,8 @@ $lang["rpos_sales_no_branch"] = "Wala ka pang branch na pagbebentahan, kaya hind
 $lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";
 // held sales are each cashier's own (#218): Resume of another cashier's held sale, refused
 $lang["rpos_sales_held_not_yours"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magtuloy nito.";
+// and opened by its number anywhere else (#219: Return, its receipt, invoice and email, Daily Sales' Update), refused
+$lang["rpos_sales_held_not_yours_open"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magbukas nito.";
 
 // ang Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): ang mga item bilang tile sa ilalim ng "Hanapin o i-scan"
 $lang["rpos_sales_tiles_label"] = "Mga item na pipindutin";

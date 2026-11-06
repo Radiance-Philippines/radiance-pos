@@ -74,7 +74,9 @@ use Radiance\RegisterView;
  * Held sales are each cashier's own (#218; owner, 2026-11-07, "bawal mag share ng cart ang mga cashier"): On hold lists
  * a plain sale put on hold (a sale, invoice or return) only to the cashier who held it (sales.employee_id), and every one
  * to whoever holds the Employees module; quotes and work orders to everyone. Resuming another cashier's held sale by its
- * id is refused (403, said plainly, logged).
+ * id is refused (403, said plainly, logged). So is opening one by its number anywhere else (#219; owner's dialog,
+ * 2026-11-07), by the same rule (held_by_another): Return by its number, its receipt, invoice and email, and Daily Sales'
+ * Update (for whoever sees the whole shop's sales too, so a hold is never handed over to another cashier there).
  *
  * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
  * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
@@ -220,6 +222,12 @@ class Sales extends Trongate
 
             return;
         }
+        // another cashier's held sale does not open here (#219), not even for whoever sees the whole shop's sales
+        if ($this->held_by_another($form['sale'])) {
+            $this->refuse_toast($this->held_refusal($sale_id, 'update'));
+
+            return;
+        }
         echo $form['locked'] ? $this->locked_form($form, []) : $this->edit_form($form, [], []);
     }
 
@@ -239,6 +247,12 @@ class Sales extends Trongate
         if ($form === null) {
             $this->toast('danger', Lang::line('sales_unsuccessfully_updated'));
             header('HX-Reswap: none');
+
+            return;
+        }
+        // nor is it saved here (#219): its cashier is never changed, so a hold is never handed over this way
+        if ($this->held_by_another($form['sale'])) {
+            $this->refuse_toast($this->held_refusal($sale_id, 'update'));
 
             return;
         }
@@ -411,7 +425,7 @@ class Sales extends Trongate
         $term = trim($this->get('item'));
         $suggestions = [];
         if ($term !== '') {
-            if ($this->register->get_mode() === 'return' && $this->is_receipt($term)) {
+            if ($this->register->get_mode() === 'return' && $this->receipt_sale($term) !== null) {
                 $suggestions[] = ['value' => $term, 'label' => $term];
             }
             $suggestions = array_merge($suggestions, $this->item_suggestions($term), $this->kit_suggestions($term));
@@ -595,6 +609,12 @@ class Sales extends Trongate
 
             return;
         }
+        // another cashier's held sale does not open here (#219): refused on this page as a sale not found is, logged
+        if ($this->held_by_another($sale)) {
+            $this->not_found($this->held_refusal($sale_id, 'receipt'));
+
+            return;
+        }
         if ($fresh !== null) {
             $page = $fresh['page'];
             $time = $fresh['time'];
@@ -638,6 +658,11 @@ class Sales extends Trongate
         $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
         if ($sale === null) {
             $this->not_found();
+
+            return;
+        }
+        if ($this->held_by_another($sale)) {
+            $this->not_found($this->held_refusal($sale_id, 'invoice'));
 
             return;
         }
@@ -719,6 +744,12 @@ class Sales extends Trongate
     {
         $this->act(function (): array {
             $item = trim($this->post('item'));
+            // another cashier's held sale is never returned by its number (#219): refused as Resume is, said plainly and
+            // logged; the cart on this register stays as it was
+            $sale = $this->register->get_mode() === 'return' ? $this->receipt_sale($item) : null;
+            if ($this->held_by_another($sale)) {
+                $this->refuse(403, $this->held_refusal((int) $sale['sale_id'], 'return'));
+            }
             // the opening cash first (#94): a scan from a register drawn before is kept on the card, not lost
             if ($this->cash_blocked()) {
                 $this->cash_item = mb_substr($item, 0, 255);
@@ -969,7 +1000,7 @@ class Sales extends Trongate
             $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
             // another cashier's held sale is never taken by its id (#218): refused, said plainly and logged; the cart
             // on this register stays as it was
-            if ($sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED && !$this->may_resume($sale)) {
+            if ($this->held_by_another($sale)) {
                 \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · held by another cashier');
                 $this->refuse(403, Lang::line('rpos_sales_held_not_yours'));
             }
@@ -1065,6 +1096,38 @@ class Sales extends Trongate
         $own = $this->own_holds_only();
 
         return $own === null || in_array((int) $sale['sale_type'], self::SHARED_HOLDS, true) || (int) $sale['employee_id'] === $own;
+    }
+
+    /**
+     * Whether a sale (its sales row) is another cashier's held sale this person may not resume (may_resume), so may not
+     * open by its number either (#219): Return, its receipt, invoice and email, Daily Sales' Update. A completed or voided
+     * sale, a quote or work order, one's own hold, anything for whoever holds Employees: never
+     */
+    private function held_by_another(?array $sale): bool
+    {
+        return $sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED && !$this->may_resume($sale);
+    }
+
+    /** The words refusing another cashier's held sale on $path (#219: return, receipt, invoice, email, update), logged */
+    private function held_refusal(int $sale_id, string $path): string
+    {
+        \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · held by another cashier · ' . $path);
+
+        return Lang::line('rpos_sales_held_not_yours_open');
+    }
+
+    /** A refusal answered as a toast (#219: Daily Sales' Update, Send by email): 403; plain text for a hand-made request */
+    private function refuse_toast(string $message): void
+    {
+        http_response_code(403);
+        if ($this->htmx()) {
+            $this->toast('danger', $message);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $message;
     }
 
     /** The list (the sales' headers and rows) */
@@ -1739,10 +1802,11 @@ class Sales extends Trongate
         };
     }
 
-    private function not_found(): void
+    /** The receipt page's "no such sale" (404); $refused: the words of a refusal in its place (403, #219) */
+    private function not_found(?string $refused = null): void
     {
-        http_response_code(404);
-        $this->templates->radiance(['title' => Lang::line('sales_receipt'), 'view_module' => 'sales', 'view_file' => 'not_found']);
+        http_response_code($refused === null ? 404 : 403);
+        $this->templates->radiance(['title' => Lang::line('sales_receipt'), 'view_module' => 'sales', 'view_file' => 'not_found', 'message' => $refused]);
     }
 
     /**
@@ -1751,6 +1815,13 @@ class Sales extends Trongate
      */
     private function send_mail(string $type): void
     {
+        // another cashier's held sale is not sent (#219)
+        $sale_id = $this->url_id() ?? 0;
+        if ($this->held_by_another($this->sale_row($sale_id))) {
+            $this->refuse_toast($this->held_refusal($sale_id, 'email'));
+
+            return;
+        }
         $mail = $this->compose_mail($type);
         if ($mail === null) {
             $this->toast('danger', Lang::line('rpos_sales_receipt_not_found'));
@@ -1779,6 +1850,13 @@ class Sales extends Trongate
     public function email_preview(): void
     {
         $this->open(false);
+        // another cashier's held sale is not shown (#219): refused as its receipt is
+        $sale_id = $this->url_id() ?? 0;
+        if ($this->held_by_another($this->sale_row($sale_id))) {
+            $this->not_found($this->held_refusal($sale_id, 'email'));
+
+            return;
+        }
         $type = explode('?', (string) (SEGMENTS[4] ?? 'receipt'))[0];
         $mail = $this->compose_mail(in_array($type, ['receipt', 'invoice', 'quote', 'work_order'], true) ? $type : 'receipt');
         if ($mail === null) {
@@ -1987,15 +2065,24 @@ class Sales extends Trongate
         return $out;
     }
 
-    /** Sale::is_valid_receipt() for the suggestions: "POS 12" that exists, or an invoice number */
-    private function is_receipt(string $term): bool
+    /**
+     * The sale a receipt number names, as Register::is_valid_receipt() reads it in Return mode (the suggestions, and
+     * Return's refusal of another cashier's held sale, #219): "POS 12" that exists, or (invoices on) an invoice number
+     */
+    private function receipt_sale(string $term): ?array
     {
         $pieces = explode(' ', $term);
         if (count($pieces) === 2 && preg_match('/(POS)/i', $pieces[0])) {
-            return ctype_digit($pieces[1]) && $this->store->rows('sales', ['sale_id' => (int) $pieces[1]]) !== [];
+            return ctype_digit($pieces[1]) ? $this->sale_row((int) $pieces[1]) : null;
         }
 
-        return AppConfig::enabled('invoice_enable') && $this->store->rows('sales', ['invoice_number' => $term]) !== [];
+        return $term !== '' && AppConfig::enabled('invoice_enable') ? ($this->store->rows('sales', ['invoice_number' => $term])[0] ?? null) : null;
+    }
+
+    /** A sale's row (sales), null: no such sale */
+    private function sale_row(int $sale_id): ?array
+    {
+        return $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
     }
 
     /** The buyer fields posted (buyer_id_number, buyer_name, buyer_tin, buyer_child_name, buyer_child_birth_date) */

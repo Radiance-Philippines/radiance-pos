@@ -71,6 +71,8 @@ $lang["rpos_sales_no_branch"] = "You have no branch to sell from yet, so the reg
 $lang["rpos_sales_no_branch_open"] = "Open Employees";
 // held sales are each cashier's own (#218): Resume of another cashier's held sale, refused
 $lang["rpos_sales_held_not_yours"] = "This sale was put on hold by another cashier. Only that cashier, or the owner, can resume it.";
+// and opened by its number anywhere else (#219: Return, its receipt, invoice and email, Daily Sales' Update), refused
+$lang["rpos_sales_held_not_yours_open"] = "This sale was put on hold by another cashier. Only that cashier, or the owner, can open it.";
 
 // the Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): the items as tiles under "Find or scan"
 $lang["rpos_sales_tiles_label"] = "Items to tap";
