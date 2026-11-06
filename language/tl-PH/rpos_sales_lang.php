@@ -68,6 +68,8 @@ $lang["rpos_sales_receipt_special_note"] = "[%1] = may %1 discount; ang ibang it
 // no branch to sell from (#154): refused, with who to ask and where it is set
 $lang["rpos_sales_no_branch"] = "Wala ka pang branch na pagbebentahan, kaya hindi mabubuksan ang Kahera. Hilingin sa may-ari na itakda ang branch mo: Opisina > Mga tauhan > ikaw > Mga permission > ang branch.";
 $lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";
+// held sales are each cashier's own (#218): Resume of another cashier's held sale, refused
+$lang["rpos_sales_held_not_yours"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magtuloy nito.";
 
 // ang Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): ang mga item bilang tile sa ilalim ng "Hanapin o i-scan"
 $lang["rpos_sales_tiles_label"] = "Mga item na pipindutin";

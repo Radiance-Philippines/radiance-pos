@@ -69,6 +69,8 @@ $lang["rpos_sales_receipt_special_note"] = "[%1] = with the %1 discount; the oth
 // no branch to sell from (#154): refused, with who to ask and where it is set
 $lang["rpos_sales_no_branch"] = "You have no branch to sell from yet, so the register can't open. Ask the owner to set your branch: Office > Employees > you > Permissions > the branch.";
 $lang["rpos_sales_no_branch_open"] = "Open Employees";
+// held sales are each cashier's own (#218): Resume of another cashier's held sale, refused
+$lang["rpos_sales_held_not_yours"] = "This sale was put on hold by another cashier. Only that cashier, or the owner, can resume it.";
 
 // the Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): the items as tiles under "Find or scan"
 $lang["rpos_sales_tiles_label"] = "Items to tap";
