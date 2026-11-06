@@ -71,6 +71,11 @@ use Radiance\RegisterView;
  * only then. A completed sale, a suspend, a cancel and their document numbers are written in one transaction
  * (BEGIN IMMEDIATE), so two cashiers never take the same number.
  *
+ * Held sales are each cashier's own (#218; owner, 2026-11-07, "bawal mag share ng cart ang mga cashier"): On hold lists
+ * a plain sale put on hold (a sale, invoice or return) only to the cashier who held it (sales.employee_id), and every one
+ * to whoever holds the Employees module; quotes and work orders to everyone. Resuming another cashier's held sale by its
+ * id is refused (403, said plainly, logged).
+ *
  * The register shows the items as a List (the table under "Find or scan") or as Tiles to tap (#188): the person's own
  * choice in their Profile, else the shop's default in Configuration > General, else List (core/RegisterView).
  *
@@ -94,6 +99,9 @@ class Sales extends Trongate
 
     /** the opening cash's "Open" refused with scripts off: what to say on the card drawn next (#94) */
     private const CASH_FLASH = 'rpos_cash_open_flash';
+
+    /** the suspended sales every cashier sees and resumes (#218): quotes and work orders, as the customer comes back to anyone */
+    private const SHARED_HOLDS = [SaveRows::SALE_TYPE_WORK_ORDER, SaveRows::SALE_TYPE_QUOTE];
 
     private Db $db;
     private SqliteStore $store;
@@ -528,7 +536,10 @@ class Sales extends Trongate
         $this->partial('suggestions', ['suggestions' => $suggestions, 'target' => 'amount_tendered', 'term' => $term]);
     }
 
-    /** Sales::suspended(): the suspended sales (all, or the selected customer's) to resume */
+    /**
+     * Sales::suspended(): the suspended sales (all, or the selected customer's) to resume. A plain held sale only to the
+     * cashier who held it, every one to whoever holds Employees; quotes and work orders to everyone (#218, own_holds_only)
+     */
     public function suspended(): void
     {
         $this->open(false);
@@ -542,6 +553,11 @@ class Sales extends Trongate
         // the status written in, so the partial index sales__suspended (migrations/0011) answers it: a few rows,
         // never a scan of every sale (6 ms at 133,000 sales, 0.1 ms now)
         $params = [];
+        $own = $this->own_holds_only();
+        if ($own !== null) {
+            $sql .= ' AND (s.sale_type IN (' . implode(', ', self::SHARED_HOLDS) . ') OR s.employee_id = :own)';
+            $params['own'] = $own;
+        }
         if ($this->register->customer_id !== -1) {
             $sql .= ' AND s.customer_id = :customer';
             $params['customer'] = $this->register->customer_id;
@@ -951,6 +967,12 @@ class Sales extends Trongate
             // and saved again, taking its stock twice)
             $sale_id = (int) $this->post('suspended_sale_id');
             $sale = $sale_id > 0 ? ($this->store->rows('sales', ['sale_id' => $sale_id])[0] ?? null) : null;
+            // another cashier's held sale is never taken by its id (#218): refused, said plainly and logged; the cart
+            // on this register stays as it was
+            if ($sale !== null && (int) $sale['sale_status'] === SaveRows::SUSPENDED && !$this->may_resume($sale)) {
+                \Radiance\Activity::log($this->db, 'sale.refused', 'sales', $sale_id, 'POS ' . $sale_id . ' · held by another cashier');
+                $this->refuse(403, Lang::line('rpos_sales_held_not_yours'));
+            }
             // the opening cash first (#94): the suspended sale stays suspended until the cash count is open
             if ($this->cash_blocked()) {
                 return $this->register->index();
@@ -1025,6 +1047,24 @@ class Sales extends Trongate
         $own = $this->own_sales_only();
 
         return $own === null || (int) ($this->db->value('SELECT employee_id FROM {sales} WHERE sale_id = :id', ['id' => $sale_id]) ?? 0) === $own;
+    }
+
+    /**
+     * The person whose plain held sales alone the On hold list shows and Resume takes (#218): the signed-in one, unless
+     * they hold the Employees module (the owner, an admin: every held sale, with its cashier's name, so a hold left
+     * behind can be cleared)
+     */
+    private function own_holds_only(): ?int
+    {
+        return Grants::has_module($this->db, $this->person_id, 'employees') ? null : $this->person_id;
+    }
+
+    /** Whether this person may resume a suspended sale (its sales row): a quote or work order anyone, a plain hold own_holds_only() */
+    private function may_resume(array $sale): bool
+    {
+        $own = $this->own_holds_only();
+
+        return $own === null || in_array((int) $sale['sale_type'], self::SHARED_HOLDS, true) || (int) $sale['employee_id'] === $own;
     }
 
     /** The list (the sales' headers and rows) */
