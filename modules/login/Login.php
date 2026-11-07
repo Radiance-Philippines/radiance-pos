@@ -56,6 +56,7 @@ class Login extends Trongate
         $_SESSION['rpos_person_id'] = $person_id;
         $_SESSION['rpos_menu_group'] = 'home';
         $_SESSION['rpos_csrf'] = bin2hex(random_bytes(32));
+        $_SESSION['rpos_start'] = 1; // Sinag's start on the first page (#222)
         redirect(BASE_URL);
     }
 
@@ -104,6 +105,7 @@ class Login extends Trongate
         // the summary gets " · Access key: <label>" from the session (core/Activity)
         \Radiance\Activity::log($db, 'access_key.signed_in', 'employees', (string) $person_id, 'until ' . date('Y-m-d H:i', $key['expires_at']), null,
             ['key' => $key['id'], 'label' => $key['label'], 'expires_at' => gmdate('Y-m-d\TH:i:s\Z', $key['expires_at']), 'made_by' => $key['created_by'], 'mode' => \Radiance\ShopMode::current()['mode']], $person_id);
+        $_SESSION['rpos_start'] = 1; // Sinag's start on the first page (#222)
         redirect(BASE_URL);
     }
 

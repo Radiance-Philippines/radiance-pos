@@ -1,0 +1,41 @@
+/*
+ * Sinag while POS v3 loads (#222; owner, 2026-11-07: "wala pa si sinag sa POSV3 web. walang loading animation"; dialog:
+ * a start once a sign-in, then a small loader). ANIMATION_BLUEPRINT §9: Sinag's own motion keeps radianceph's numbers
+ * (its rays turn at 14°/s, 60°/s when busy); everything is transform, opacity or a mask, and none of it runs for a
+ * person who asked for less motion (the loader then shows Sinag still; the start is left out, modules/templates).
+ * No individual transform properties, :has() or nesting (Chrome 99 / 109 cashier PCs).
+ */
+
+/* the small loader: after 200 ms of a page or panel loading (public/js/rpos-boost.js), under the header at the right;
+   it never covers or blocks anything */
+#rpos .rpos-loader { position: fixed; top: calc(var(--radiance-sticky-h, 64px) + 10px); right: 16px; z-index: 1050; width: 36px; height: 36px; pointer-events: none; opacity: 0; visibility: hidden; }
+#rpos .rpos-loader .rpos-sinag { display: block; width: 100%; height: 100%; }
+#rpos.rpos-is-loading .rpos-loader { opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: no-preference) {
+    #rpos .rpos-loader { transition: opacity 120ms var(--rpos-ease, ease-out), visibility 0s linear 120ms; }
+    #rpos.rpos-is-loading .rpos-loader { transition: opacity 150ms var(--rpos-ease, ease-out), visibility 0s; }
+    /* busy: the rays at radianceph's 60°/s */
+    #rpos .rpos-loader .rpos-sinag:not([data-still]) .rpos-sinag-ring { animation-duration: 6s; }
+}
+
+/* the start, once a sign-in: Sinag rises with the product's name, stays while Home loads, then the page opens from the
+   centre (a hole in this cover growing out of the middle); a click opens it at once */
+@property --rpos-opening-hole { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+#rpos .rpos-opening { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: var(--rpos-bg, #f6f8fb); cursor: pointer; }
+#rpos[data-mode=dark] .rpos-opening { background: var(--rpos-bg, #0b1220); }
+#rpos .rpos-opening-sun { width: 168px; height: 168px; }
+#rpos .rpos-opening-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
+#rpos .rpos-opening-name { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; color: var(--r-ink, #0f172a); }
+@media (prefers-reduced-motion: no-preference) {
+    #rpos .rpos-opening-sun { animation: rpos-opening-rise 560ms var(--rpos-ease, cubic-bezier(.22, 1, .36, 1)) both; }
+    #rpos .rpos-opening-name { animation: rpos-opening-name 420ms var(--rpos-ease, cubic-bezier(.22, 1, .36, 1)) 180ms both; }
+    #rpos .rpos-opening.is-open { -webkit-mask-image: radial-gradient(circle at 50% 46%, transparent var(--rpos-opening-hole), #000 calc(var(--rpos-opening-hole) + 1%)); mask-image: radial-gradient(circle at 50% 46%, transparent var(--rpos-opening-hole), #000 calc(var(--rpos-opening-hole) + 1%)); animation: rpos-opening-open 360ms cubic-bezier(.4, 0, .2, 1) forwards; }
+    #rpos .rpos-opening.is-open .rpos-opening-sun, #rpos .rpos-opening.is-open .rpos-opening-name { animation: rpos-opening-away 240ms cubic-bezier(.4, 0, 1, 1) forwards; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #rpos .rpos-opening { display: none; }
+}
+@keyframes rpos-opening-rise { from { opacity: 0; transform: translateY(48px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes rpos-opening-name { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes rpos-opening-open { from { --rpos-opening-hole: 0%; } to { --rpos-opening-hole: 150%; } }
+@keyframes rpos-opening-away { to { opacity: 0; transform: scale(1.06); } }

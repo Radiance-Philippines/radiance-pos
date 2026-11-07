@@ -789,10 +789,6 @@
 	}
 	document.body.addEventListener('htmx:load', function (e) { sections(e.detail.elt); });
 
-	if (document.readyState === 'loading') {
-		document.addEventListener('DOMContentLoaded', function () { init(document); sections(document); });
-	} else {
-		init(document);
-		sections(document);
-	}
+	// now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+	(window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(function (root) { init(root); sections(root); });
 })();

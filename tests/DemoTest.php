@@ -57,4 +57,19 @@ final class DemoTest extends TestCase
             $this->assertStringContainsString($needle, (string) file_get_contents(dirname(__DIR__) . '/' . $file), $file);
         }
     }
+
+    public function test_the_sign_ins_are_one_button_that_opens_them_without_motion(): void
+    {
+        // #223 (owner, 2026-11-07: "pede ba button nalang tas may mag pop-up??? ang lakas kumain sa space")
+        $view = (string) file_get_contents(dirname(__DIR__) . '/modules/login/views/signin.php');
+        $this->assertSame(1, substr_count($view, '<button type="button" class="rpos-demo-signin-open"'), 'one button');
+        $this->assertStringContainsString('aria-haspopup="true" aria-expanded="false" aria-controls="rpos-demo-signin-menu" data-rpos-demo-open', $view);
+        $this->assertStringContainsString('role="menu" aria-labelledby="rpos-demo-signin-open" hidden data-rpos-demo-menu', $view, 'closed until the button opens it');
+        $this->assertStringContainsString('role="menuitem" data-rpos-demo-user=', $view, 'the same sign-ins inside');
+        $this->assertStringContainsString("event.key === 'Escape'", $view);
+        // nothing moves on the sign-in page (#220): no transition or animation in its stylesheet, no transform on hover
+        $css = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-demo.css'));
+        $this->assertDoesNotMatchRegularExpression('/transition|animation|translate/', $css);
+        $this->assertStringContainsString('.rpos-demo-signin-menu[hidden] { display: none; }', $css);
+    }
 }

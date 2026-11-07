@@ -28,16 +28,18 @@
     };
     document.addEventListener('load', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
     document.addEventListener('error', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
-    settleAll(document);
     document.addEventListener('htmx:afterSettle', function (event) { settleAll(event.target); });
 
-    // the record a notice's button opened (#207: data-rpos-focus, ringed by rpos-notices.css): to the middle of the
-    // screen, and the keyboard's place there
-    var focused = document.querySelector('[data-rpos-focus]');
-    if (focused) {
-        focused.scrollIntoView({ block: 'center' });
-        if (focused.focus) { focused.focus({ preventScroll: true }); }
-    }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js): its pictures, and the record a notice's button
+    // opened (#207: data-rpos-focus, ringed by rpos-notices.css), to the middle of the screen with the keyboard's place
+    window.rposPage(function (root) {
+        settleAll(root);
+        var focused = (root || document).querySelector('[data-rpos-focus]');
+        if (focused) {
+            focused.scrollIntoView({ block: 'center' });
+            if (focused.focus) { focused.focus({ preventScroll: true }); }
+        }
+    });
 
     var clock = document.getElementById('liveclock');
     if (clock && clock.getAttribute('data-format')) {

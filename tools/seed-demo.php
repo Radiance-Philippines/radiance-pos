@@ -1092,6 +1092,10 @@ function rpos_demo_story(): array
         for ($i = 0; $i < $count; $i++) {
             $story[] = [$from + intdiv($i * $span, $count), sprintf('%02d:%02d:00', 12 + intdiv(17 * $i % 300, 60), 17 * $i % 60), 'watch', ['who' => $who, 'role' => $role, 'i' => $i]];
         }
+        // still learning: the next one stopped partway, so the Tutorials page shows where to pick up (#224)
+        if ($count < $n) {
+            $story[] = [$from + $span, '13:20:00', 'watch_part', ['who' => $who, 'role' => $role, 'i' => $count, 'seconds' => 41.5]];
+        }
         foreach ($exams as [$day_n, $time, $score]) {
             $story[] = [$day_n, $time, 'exam', ['who' => $who, 'role' => $role, 'score' => $score]];
         }
@@ -1273,6 +1277,8 @@ function rpos_demo_event(object $db, string $at, string $kind, int $branch, arra
             return rpos_demo_temporary_item($db, $at, $location, $d, $dice);
         case 'watch':
             return rpos_demo_watch($db, $at, $d);
+        case 'watch_part':
+            return rpos_demo_watch_part($db, $at, $d);
         case 'exam':
             return rpos_demo_exam($db, $at, $d);
         case 'phone':
@@ -2562,6 +2568,19 @@ function rpos_demo_watch(object $db, string $at, array $d): int
         return 0;
     }
     \Radiance\Certification::mark_watched($db, $person, $required[$d['i']], $at);
+
+    return 1;
+}
+
+/** A tutorial of the person's role stopped partway (the player saves the place, #224): the $d['i']th, at $d['seconds'] */
+function rpos_demo_watch_part(object $db, string $at, array $d): int
+{
+    $person = rpos_demo_person($db, $d['who']);
+    $required = \Radiance\Certification::roles($db, $person)[$d['role']] ?? [];
+    if (!isset($required[$d['i']])) {
+        return 0;
+    }
+    \Radiance\Tutorials::save_progress($db, $person, $required[$d['i']], (float) $d['seconds'], $at);
 
     return 1;
 }

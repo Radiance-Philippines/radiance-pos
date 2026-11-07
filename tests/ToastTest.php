@@ -74,7 +74,11 @@ final class ToastTest extends TestCase
             if ($name === 'rpos-toast.js') {
                 continue;
             }
-            $this->assertDoesNotMatchRegularExpression("/['\"]rpos_?-?toasts['\"]|rpos-toast-bubble|className\\s*=\\s*['\"][^'\"]*rpos-toast\\b/", $source, $name . ' draws a toast of its own');
+            // rpos-boost.js names the one region only to keep it through a page swap (#222); it builds no bubble or region
+            $draws = $name === 'rpos-boost.js'
+                ? "/rpos-toast-bubble|className\\s*=\\s*['\"][^'\"]*rpos-toast\\b|createElement\\([^)]*\\)[^;]*rpos-toasts/"
+                : "/['\"]rpos_?-?toasts['\"]|rpos-toast-bubble|className\\s*=\\s*['\"][^'\"]*rpos-toast\\b/";
+            $this->assertDoesNotMatchRegularExpression($draws, $source, $name . ' draws a toast of its own');
         }
         // Settings' and the dialog's toast() hand the message on
         $config = self::scripts()['rpos-config.js'];

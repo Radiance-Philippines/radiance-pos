@@ -13,6 +13,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
+    <?php // the shop's address, for the page swaps (#222, public/js/rpos-boost.js) ?>
+    <meta name="rpos-base" content="<?php echo rpos_e(BASE_URL); ?>">
     <?php if (!empty($rpos_live)) : ?><meta name="rpos-live" content="<?php echo rpos_e(json_encode($rpos_live, JSON_UNESCAPED_SLASHES)); ?>"><?php endif; ?>
     <?php if (!empty($rpos_person_card)) : ?><meta name="rpos-person-card" content="<?php echo rpos_e($rpos_person_card); ?>"><?php endif; ?>
     <?php // Sinag's update notice (#129): this page's release and where its line's state is read (public/js/rpos-update.js) ?>
@@ -49,6 +51,9 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-dark.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-topbar.css'); ?>">
+    <?php // first and not deferred (#222): rposPage, which every page script starts through, before any of them ?>
+    <script src="<?php echo rpos_asset('js/rpos-boost.js'); ?>"></script>
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-boost.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
@@ -72,6 +77,32 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
+    <?php if (!empty($rpos_start)) : /* once a sign-in (#222; as the Windows app starts): Sinag rises while Home loads, then the page opens from the centre */ ?>
+    <div class="rpos-opening" data-rpos-opening aria-hidden="true">
+        <div class="rpos-opening-sun"><?php $rpos_sinag = ['size' => 168, 'class' => 'rpos-opening-sinag']; require __DIR__ . '/sinag.php'; ?></div>
+        <p class="rpos-opening-name"><?php echo rpos_e(rpos_product()); ?></p>
+    </div>
+    <script>
+    (function () {
+        // less motion asked for: no start at all; else it stays at least 900 ms, then opens (a click opens it at once)
+        var start = document.querySelector('[data-rpos-opening]');
+        if (!start) { return; }
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) { start.parentNode.removeChild(start); return; }
+        var shown = Date.now();
+        var opened = false;
+        var open = function () {
+            if (opened) { return; }
+            opened = true;
+            start.classList.add('is-open');
+            setTimeout(function () { if (start.parentNode) { start.parentNode.removeChild(start); } }, 420);
+        };
+        start.addEventListener('click', open);
+        var whenLoaded = function () { setTimeout(open, Math.max(0, 900 - (Date.now() - shown))); };
+        if (document.readyState === 'complete') { whenLoaded(); } else { window.addEventListener('load', whenLoaded, { once: true }); }
+        setTimeout(open, 6000);
+    })();
+    </script>
+    <?php endif; ?>
     <div class="wrapper">
         <?php /* the top bar and the module menu stay on screen while the page scrolls (owner, 2026-10-22) */ ?>
         <div class="radiance-header" id="radiance_header">
@@ -257,6 +288,10 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         })();
         </script>
 
+        <?php // Sinag's small loader (#222): shown after 200 ms while a page or a panel loads (public/js/rpos-boost.js) ?>
+        <div class="rpos-loader" aria-hidden="true"><?php $rpos_sinag = ['size' => 36, 'class' => 'rpos-loader-sinag']; require __DIR__ . '/sinag.php'; ?></div>
+        <?php // the page: what a page swap replaces (#222); the header above, the footer below and the dialogs stay ?>
+        <div id="rpos-page" data-rpos-page="<?php echo rpos_e((string) ($rpos_current ?? '')); ?>">
         <?php $rpos_mode = \Radiance\ShopMode::current(); require __DIR__ . '/balance_bar.php'; /* an unpaid balance (core/ShopMode) */ ?>
         <?php if (!empty($rpos_check_banner)) { require dirname(__DIR__, 2) . '/setup/views/banner.php'; } /* the setup check (#95) */ ?>
         <?php if (!empty($rpos_tutorials) && empty($rpos_tutorials_here)) { require dirname(__DIR__, 2) . '/tutorials/views/offer.php'; } /* Sinag offers the page's tutorials (#103); Home shows its own in its "For you" band (#179) */ ?>
@@ -270,6 +305,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
             <div class="tw-row">
                 <?php display($data); ?>
             </div>
+        </div>
         </div>
     </div>
 

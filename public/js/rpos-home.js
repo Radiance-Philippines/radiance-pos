@@ -155,5 +155,6 @@
     document.addEventListener('click', function (event) {
         if (event.target && event.target.closest && event.target.closest('[data-rpos-home-foryou] [data-rpos-tutorials-hide]')) { setTimeout(band, 0); }
     });
-    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', watch); } else { watch(); }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js)
+    window.rposPage(watch);
 })();

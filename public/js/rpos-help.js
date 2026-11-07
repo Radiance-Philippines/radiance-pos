@@ -11,7 +11,7 @@
 
     var start = function () {
         var root = document.querySelector('[data-rpos-help]');
-        if (!root) { return; }
+        if (!root) { target = null; return; }
         var find = root.querySelector('[data-rpos-help-find]');
         var nothing = root.querySelector('[data-rpos-help-nothing]');
         var questions = Array.prototype.slice.call(root.querySelectorAll('[data-rpos-help-q]'));
@@ -63,12 +63,12 @@
             });
         }
         open_target();
-        window.addEventListener('hashchange', open_target);
+        target = open_target;
     };
+    // one listener for the address's question, the shown page's (#222: a page swapped in brings its own)
+    var target = null;
+    window.addEventListener('hashchange', function () { if (target) { target(); } });
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', start);
-    } else {
-        start();
-    }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(start);
 }());
