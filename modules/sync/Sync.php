@@ -4,6 +4,7 @@ use Radiance\Auth;
 use Radiance\Lang;
 use Radiance\Sync\Copy;
 use Radiance\Sync\Devices;
+use Radiance\Sync\Prune;
 use Radiance\Sync\Pull;
 use Radiance\Sync\Push;
 use Radiance\Sync\Tables;
@@ -17,17 +18,23 @@ use Radiance\Sync\Tables;
  *
  *   POST sync/pair       {code, public_key, key_store, name, platform, app_version, schema} → {device_id, id_base, shop,
  *                        server_time}; signed with the key in the body (X-Rpos-Device: 0)
- *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key}: the online
- *                        sign-in that gives a person their 30-day offline sign-in on the device (5 wrong in 10 minutes:
- *                        429 wait)
+ *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key, person_token,
+ *                        token_expires_at}: the online sign-in that gives a person their 30-day offline sign-in on the
+ *                        device and their token for it (5 wrong in 10 minutes: 429 wait)
  *   GET  sync/hello      {device_id, server_time, schema, applied_seq, applied_hash, cursor}
- *   POST sync/push       {device, schema, core, ops: [...]} → {applied_seq, applied_hash, applied, checks}
+ *   POST sync/push       {device, schema, core, people: {"<person_id>": "<token>"}, ops: [{..., person}]} → {applied_seq,
+ *                        applied_hash, applied, checks}; at most 200 entries
  *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}
- *   POST sync/copy       → the device's copy made: {copy_id, bytes, sha256, cursor, schema, made_at} (P2.5)
+ *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
+ *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
+ * pull, copy and copy/<id> need X-Rpos-Person: "<person_id>.<token>", a person signed in online on this device (401
+ * person). pair, push, pull and copy refuse a shop whose subscription is off or past its due date (402 unpaid), as the
+ * sign-in does; every route a shop on maintenance or closed (503 / 403). No session is touched: a browser signed in on
+ * the same shop stays signed in.
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400, 401
- * (not paired, not signed, revoked), 403, 404, 409 (chain, refused, code_used, code_expired), 416, 423 (linked mode),
- * 426 (the app is older than the shop: update it), 429 (wait), 503 (maintenance).
+ * (not paired, not signed, revoked, person), 402, 403, 404, 409 (chain, refused, code_used, code_expired), 416, 423
+ * (linked mode), 426 (the app is older than the shop: update it), 429 (wait), 503 (maintenance), 507 (copies_full).
  */
 class Sync extends Trongate
 {
@@ -45,6 +52,7 @@ class Sync extends Trongate
         if ($this->method() !== 'POST') {
             $this->refuse(404, 'unknown');
         }
+        $this->live();
         $raw = (string) file_get_contents('php://input');
         $body = json_decode($raw, true);
         if (!is_array($body)) {
@@ -96,6 +104,7 @@ class Sync extends Trongate
             $this->refuse($status, $word);
         }
         Devices::signin_passed($this->db, $this->device);
+        [$token, $expires] = Devices::mint_token($this->db, (int) $this->device['device_id'], $person_id, $now);
         $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
         $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
         \Radiance\Activity::log($this->db, 'device.signed_in', 'rpos_devices', (string) $this->device['device_id'],
@@ -106,6 +115,8 @@ class Sync extends Trongate
             'username' => (string) ($person['username'] ?? ''),
             'signed_in_at' => $now,
             'unlock_key' => (string) $this->device['unlock_key'],
+            'person_token' => $token,
+            'token_expires_at' => $expires,
         ]);
     }
 
@@ -126,12 +137,14 @@ class Sync extends Trongate
     public function push(): void
     {
         $this->verified('POST');
+        $this->live();
         $body = $this->json();
         if (!is_int($body['schema'] ?? null) || $body['schema'] < Tables::SCHEMA) {
             $this->refuse(426, 'schema');
         }
         $entries = Push::entries($body);
-        if ($entries === null) {
+        $people = Push::people($body);
+        if ($entries === null || $people === null) {
             $this->refuse(400, 'body');
         }
         if (\Guard::linked($GLOBALS['rpos_env'] ?? [])) {
@@ -141,22 +154,27 @@ class Sync extends Trongate
                 }
             }
         }
-        [$status, $answer] = Push::run($this->db, $this->device, $entries, time());
+        [$status, $answer] = Push::run($this->db, $this->device, $entries, $people, time());
         if ($status !== 200) {
             $this->refuse($status, (string) $answer['error'], [], array_diff_key($answer, ['error' => true]));
         }
+        $this->prune();
         $this->answer($answer);
     }
 
     public function pull(): void
     {
         $this->verified('GET');
+        $this->live();
+        $this->person();
         $after = $_GET['after'] ?? '0';
         $limit = $_GET['limit'] ?? (string) Pull::LIMIT;
         if (!is_string($after) || !ctype_digit($after) || strlen($after) > 18 || !is_string($limit) || !ctype_digit($limit) || strlen($limit) > 5) {
             $this->refuse(400, 'body');
         }
-        $this->answer(Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time()));
+        $page = Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time());
+        $this->prune();
+        $this->answer($page);
     }
 
     /** POST: the device's copy made (its manifest); GET sync/copy/<copy_id>: the copy itself, from a byte on */
@@ -164,16 +182,27 @@ class Sync extends Trongate
     {
         $method = $this->method();
         $this->verified($method === 'GET' ? 'GET' : 'POST');
-        $folder = $this->folder();
+        $this->live();
+        $this->person();
+        $folder = Copy::folder();
         $device_id = (int) $this->device['device_id'];
         if ($method === 'POST') {
             @set_time_limit(300);
             try {
-                $this->answer(Copy::make($this->db, $folder, $device_id, time()));
+                [$status, $answer] = Copy::request($this->db, $folder, $device_id, time());
             } catch (\Throwable $e) {
                 error_log('radiance-pos: the copy for device ' . $device_id . ' failed: ' . $e->getMessage());
                 $this->refuse(500, 'copy');
             }
+            if ($status === 429) {
+                $this->refuse(429, 'wait', [], [], 'rpos_sync_error_copy_wait');
+            }
+            if ($status === 507) {
+                // the owner sees it in Office > Devices; nothing is deleted to make room
+                Devices::problem($this->db, $device_id, 'copies_full: the shop\'s device copies reached ' . intdiv(Copy::CAP_BYTES, 1048576) . ' MB', time());
+                $this->refuse(507, 'copies_full');
+            }
+            $this->answer($answer);
 
             return;
         }
@@ -217,13 +246,13 @@ class Sync extends Trongate
 
     // ---- around every route ----
 
-    /** No session for a device; the shop's settings and language; the shop's mode first */
+    /**
+     * No session for a device (a browser's own session on this shop is left exactly as it was: never signed out by a
+     * link to a sync route), the shop's settings and language; the shop's mode first
+     */
     private function open(): void
     {
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            session_destroy();
-        }
-        header_remove('Set-Cookie');
+        self::no_session();
         header('Cache-Control: no-store');
         $this->db = new Db();
         AppConfig::load($this->db);
@@ -233,6 +262,54 @@ class Sync extends Trongate
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
         if ($stop !== null) {
             $this->refuse($stop === 'ban' ? 403 : 503, 'shop_' . $stop);
+        }
+    }
+
+    /**
+     * A machine endpoint keeps no session and sends no cookie: a new session is destroyed; a browser's existing one is
+     * only let go unwritten (session_abort), never destroyed (as modules/radiance_sync does)
+     */
+    private static function no_session(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $sent = $_COOKIE[session_name()] ?? null;
+            if (is_string($sent) && $sent === session_id()) {
+                session_abort();
+            } else {
+                session_destroy();
+            }
+        }
+        if (!headers_sent()) {
+            header_remove('Set-Cookie');
+        }
+    }
+
+    /** A shop whose subscription is off or past its due date takes no pairing, push, pull or copy (as Auth refuses a sign-in) */
+    private function live(): void
+    {
+        if (AppConfig::get('application_status', '1') != '1' || \Radiance\ShopMode::overdue(\Radiance\ShopMode::current(), date('Y-m-d'))) {
+            $this->refuse(402, 'unpaid');
+        }
+    }
+
+    /** The person a pull or a copy comes from (X-Rpos-Person): someone signed in online on this device; else 401 person */
+    private function person(): int
+    {
+        $person = Devices::person($this->db, (int) $this->device['device_id'], (string) ($_SERVER['HTTP_X_RPOS_PERSON'] ?? ''), time());
+        if ($person === null) {
+            $this->refuse(401, 'person');
+        }
+
+        return $person;
+    }
+
+    /** The log pruned when it is due (Prune: at most once an hour); a failure never fails the request */
+    private function prune(): void
+    {
+        try {
+            Prune::maybe($this->db, time());
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: pruning the sync log failed: ' . $e->getMessage());
         }
     }
 
@@ -281,12 +358,6 @@ class Sync extends Trongate
         ];
     }
 
-    /** The shop's own folder for the devices' copies (outside public_html) */
-    private function folder(): string
-    {
-        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir()) . '/sync-copies';
-    }
-
     /** This shop file's schema: its last migration */
     private function schema(): int
     {
@@ -299,12 +370,15 @@ class Sync extends Trongate
         echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    /** @param array<string, mixed> $extra fields sent with the refusal (a push's seq and reason) */
-    private function refuse(int $status, string $error, array $args = [], array $extra = []): never
+    /**
+     * @param array<string, mixed> $extra fields sent with the refusal (a push's seq and reason)
+     * @param string|null $message_key the words, when not the error's own (a copy's wait is not a sign-in's)
+     */
+    private function refuse(int $status, string $error, array $args = [], array $extra = [], ?string $message_key = null): never
     {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
-        $key = 'rpos_sync_error_' . $error;
+        $key = $message_key ?? 'rpos_sync_error_' . $error;
         $text = Lang::line($key, ...$args);
         echo json_encode(['ok' => false, 'error' => $error, 'message' => $text === $key ? Lang::line('rpos_sync_error_other') : $text] + $extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;

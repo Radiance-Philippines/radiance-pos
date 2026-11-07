@@ -26,4 +26,7 @@ $lang["rpos_sync_error_refused"] = "The shop didn't take a change from this PC. 
 $lang["rpos_sync_error_linked"] = "The items and the receiving are kept in Radiance Store for this shop. Make that change there.";
 $lang["rpos_sync_error_copy"] = "The shop's copy couldn't be made just now. Try again in a minute.";
 $lang["rpos_sync_error_no_copy"] = "That copy of the shop isn't there any more. Start the download again.";
+$lang["rpos_sync_error_person"] = "Someone has to sign in on this PC through the shop's server first (their username and password), then it syncs again.";
+$lang["rpos_sync_error_copy_wait"] = "This PC asked for a new copy of the shop a moment ago. Wait 10 minutes, then try again.";
+$lang["rpos_sync_error_copies_full"] = "The shop's server has no more room for the PCs' copies of the shop. The owner sees it in Office > Devices; ask Radiance to make room.";
 $lang["rpos_sync_error_other"] = "Something went wrong. Try again.";

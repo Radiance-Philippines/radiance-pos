@@ -1,9 +1,11 @@
 <?php
 /*
  * The devices (modules/devices): Pair a PC and, once pressed, the code to type on the PC (shown once, 10 minutes); then
- * each device: its name and kind, its key (TPM or software), paired when and by whom, its last sync or "not synced
- * since …" in red after 3 days, its last problem, the sales POS v3 worked out differently, and Unpair; the unpaired ones
- * last, greyed. What Pair a PC and Unpair answer with too. $devices, $code (the new code, grouped, or null), $failed.
+ * each device: its name and kind, where it says its key is (TPM or software: what the device declares, never shown as
+ * proven), paired when and by whom, its last sync or "not synced since …" in red after 3 days, its last problem, the
+ * sales POS v3 worked out differently, and Unpair; the unpaired ones last, greyed. Above them, when the PCs' copies of
+ * the shop reached the cap on its disk, the warning. What Pair a PC and Unpair answer with too. $devices, $code (the new
+ * code, grouped, or null), $failed, $copies_full ([MB used, MB allowed] or null).
  */
 $rpos_when = static function (?string $at): string {
     $d = is_string($at) ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $at) : false;
@@ -11,7 +13,11 @@ $rpos_when = static function (?string $at): string {
     return $d === false ? '' : $d->format(str_replace(':s', '', \Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i A')));
 };
 $code = $code ?? null;
+$copies_full = $copies_full ?? null;
 ?>
+<?php if ($copies_full !== null) : ?>
+<p class="rpos-devices-problem" role="alert" data-rpos-devices-copies-full><?php echo rpos_icon('warning-sign'); ?><?php echo rpos_t('rpos_devices_copies_full', $copies_full[0], $copies_full[1]); ?></p>
+<?php endif; ?>
 <div class="rpos-devices-pair">
     <button type="button" class="tw-btn tw-btn-primary" hx-post="<?php echo rpos_e(rpos_url('devices/pair')); ?>" hx-target="#rpos-devices-list" hx-swap="innerHTML" data-rpos-devices-pair>
         <span class="glyphicon glyphicon-link" aria-hidden="true"></span> <?php echo rpos_t('rpos_devices_pair'); ?>
@@ -47,7 +53,7 @@ $code = $code ?? null;
             <?php if ($rpos_revoked) : ?>
                 <span class="rpos-phones-chip" data-rpos-device-revoked><?php echo rpos_t('rpos_devices_revoked_chip', $rpos_when($rpos_d['revoked_at'])); ?></span>
             <?php else : ?>
-                <span class="rpos-phones-chip <?php echo $rpos_d['key_store'] === 'tpm' ? 'is-proven' : 'is-scan-only'; ?>" data-rpos-device-key="<?php echo rpos_e((string) $rpos_d['key_store']); ?>">
+                <span class="rpos-phones-chip rpos-devices-key-declared" data-rpos-device-key="<?php echo rpos_e((string) $rpos_d['key_store']); ?>" data-rpos-device-key-declared>
                     <?php echo rpos_t($rpos_d['key_store'] === 'tpm' ? 'rpos_devices_key_tpm' : 'rpos_devices_key_software'); ?>
                 </span>
                 <?php if ($rpos_d['stale']) : ?>

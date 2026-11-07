@@ -26,4 +26,7 @@ $lang["rpos_sync_error_refused"] = "May pagbabago mula sa PC na ito na hindi tin
 $lang["rpos_sync_error_linked"] = "Sa Radiance Store nakatago ang mga item at ang receiving ng shop na ito. Doon gawin ang pagbabagong iyan.";
 $lang["rpos_sync_error_copy"] = "Hindi magawa ang kopya ng shop ngayon. Subukan ulit pagkalipas ng isang minuto.";
 $lang["rpos_sync_error_no_copy"] = "Wala na ang kopyang iyan ng shop. Simulan ulit ang download.";
+$lang["rpos_sync_error_person"] = "Kailangan munang may mag-sign in sa PC na ito sa server ng shop (gamit ang username at password niya), saka ito magsi-sync ulit.";
+$lang["rpos_sync_error_copy_wait"] = "Humingi ang PC na ito ng bagong kopya ng shop kani-kanina lang. Maghintay ng 10 minuto, saka subukan ulit.";
+$lang["rpos_sync_error_copies_full"] = "Wala nang lugar sa server ng shop para sa mga kopya ng shop ng mga PC. Makikita ito ng may-ari sa Office > Mga device; magpatulong sa Radiance para magkalugar.";
 $lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";

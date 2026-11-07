@@ -11,7 +11,10 @@ namespace Radiance\Sync;
  *   delta)), prev the device's previous entry's (64 zeros before its first), its seq above the one before. A break: 409
  *   "chain", nothing applied, the device's problem and the activity log say so.
  * - Each entry checked (check()): a table a device may write, a new generated id inside the device's block, history
- *   (Tables::INSERT_ONLY) changed only where it is the device's own (or a sale still suspended), no unknown column.
+ *   (Tables::INSERT_ONLY) written only where it is the device's own (or changed in a sale still suspended), no change of a
+ *   key's columns, no unknown column; and made by a person who signed in on this device (the body's "people": each
+ *   person's token, good when the entry was made) who holds a grant for that table (Tables::WRITE_MODULES).
+ * - At most MAX entries a batch: the write lock is never held long (the device sends the rest in the next one).
  * - Applied with rpos_sync_ctx set to the device (this file's triggers log it as the device's, with its clock, for the
  *   other devices to pull), by Apply's rules; a change that lost to a later one is kept (rpos_sync_conflicts) and logged.
  * - Then every completed sale the batch brought is worked out again by the server's engine (Recheck): the sale stays as
@@ -19,7 +22,7 @@ namespace Radiance\Sync;
  */
 final class Push
 {
-    public const MAX = 1000;
+    public const MAX = 200;
     public const GENESIS = '0000000000000000000000000000000000000000000000000000000000000000';
     /** An entry's clock this far ahead of the server's is noted (not refused): 10 minutes, in the hlc's units (ms x 1000) */
     public const AHEAD = 600 * 1000000;
@@ -31,8 +34,9 @@ final class Push
     }
 
     /**
-     * The entries of a request body, each with its fields typed, or null when the body is not a batch
-     * @return list<array{seq: int, hlc: int, tbl: string, op: string, pk: string, data: string, cols: string, delta: string, hash: string}>|null
+     * The entries of a request body, each with its fields typed (its "person": 0 when it names none), or null when the
+     * body is not a batch
+     * @return list<array{seq: int, hlc: int, tbl: string, op: string, pk: string, data: string, cols: string, delta: string, hash: string, person: int}>|null
      */
     public static function entries(mixed $body): ?array
     {
@@ -51,7 +55,32 @@ final class Push
                     return null;
                 }
             }
-            $out[] = ['seq' => $e['seq'], 'hlc' => $e['hlc'], 'tbl' => $e['tbl'], 'op' => $e['op'], 'pk' => $e['pk'], 'data' => $e['data'], 'cols' => $e['cols'], 'delta' => $e['delta'], 'hash' => $e['hash']];
+            $person = $e['person'] ?? 0;
+            if (!is_int($person) || $person < 0) {
+                return null;
+            }
+            $out[] = ['seq' => $e['seq'], 'hlc' => $e['hlc'], 'tbl' => $e['tbl'], 'op' => $e['op'], 'pk' => $e['pk'], 'data' => $e['data'], 'cols' => $e['cols'], 'delta' => $e['delta'], 'hash' => $e['hash'], 'person' => $person];
+        }
+
+        return $out;
+    }
+
+    /**
+     * The body's people: person_id => their token on this device ({} when it names none), or null when it isn't that
+     * @return array<int, string>|null
+     */
+    public static function people(mixed $body): ?array
+    {
+        $people = is_array($body) ? ($body['people'] ?? []) : null;
+        if (!is_array($people) || count($people) > self::MAX) {
+            return null;
+        }
+        $out = [];
+        foreach ($people as $id => $token) {
+            if (!is_string($token) || preg_match('/^[1-9][0-9]{0,9}$/D', (string) $id) !== 1) {
+                return null;
+            }
+            $out[(int) $id] = $token;
         }
 
         return $out;
@@ -60,15 +89,16 @@ final class Push
     /**
      * The batch applied: [status, answer]. 200 {applied_seq, applied_hash, checks}; 409 {error: chain|refused, seq, about}
      * @param list<array<string, mixed>> $entries
+     * @param array<int, string> $people the body's people: person_id => token
      */
-    public static function run(object $db, array $device, array $entries, int $now): array
+    public static function run(object $db, array $device, array $entries, array $people, int $now): array
     {
         $device_id = (int) $device['device_id'];
         $sales = [];
         $conflicts = [];
         $ahead = false;
         try {
-            $done = $db->transaction(static function (object $db) use ($device_id, $entries, $now, &$sales, &$conflicts, &$ahead): array {
+            $done = $db->transaction(static function (object $db) use ($device_id, $entries, $people, $now, &$sales, &$conflicts, &$ahead): array {
                 $mark = $db->row('SELECT applied_seq, applied_hash FROM {rpos_devices} WHERE device_id = :id', ['id' => $device_id]);
                 $applied = (int) $mark['applied_seq'];
                 $seq = $applied;
@@ -89,9 +119,11 @@ final class Push
                     $seq = $e['seq'];
                     $new[] = $e;
                 }
+                $grants = [];
                 foreach ($new as $e) {
                     try {
                         self::check($db, $device_id, $e);
+                        self::made_by($db, $device_id, $e, $people, $grants);
                     } catch (Refused $r) {
                         throw new EntryRefused($e['seq'], $r->word, $r->about);
                     }
@@ -182,8 +214,17 @@ final class Push
         if ($table === 'people' && $e['op'] !== 'I' && $db->value('SELECT 1 FROM {employees} WHERE person_id = :p', ['p' => $first]) !== null) {
             throw new Refused('online_only', 'people ' . json_encode($first));
         }
+        // a change of a key's columns would move the row under another key: never from a device
+        if ($e['op'] === 'U' && array_intersect(explode(',', (string) $e['cols']), $shape['pk']) !== []) {
+            throw new Refused('key', $table . ' ' . $e['cols']);
+        }
+        $insert_only = in_array($table, Tables::INSERT_ONLY, true);
         if ($e['op'] === 'I' && Ids::autoincrement_key($db->pdo(), trim(\Db::table($table), '`')) !== null && !Tables::in_block($device_id, $first)) {
             throw new Refused('id_block', $table . ' ' . json_encode($first));
+        }
+        // history keyed by another row (a sale's lines, a receiving's, a sale's coverage): a new row only of the device's own
+        if ($e['op'] === 'I' && $insert_only && !Tables::in_block($device_id, $first)) {
+            throw new Refused('insert_only', $table . ' ' . json_encode($first));
         }
         if ($e['op'] !== 'I' && in_array($table, Tables::INSERT_ONLY, true) && !Tables::in_block($device_id, $first)) {
             $suspended = in_array($table, Tables::SALES_FAMILY, true)
@@ -192,6 +233,49 @@ final class Push
                 throw new Refused('insert_only', $table . ' ' . json_encode($first));
             }
         }
+    }
+
+    /**
+     * Who made the entry: a person who signed in on this device (the body's people: their token, good at the entry's own
+     * time) and who holds a grant for that table (Tables::WRITE_MODULES); throws Refused 'person' or 'grant'
+     * @param array<int, string> $people
+     * @param array<string, bool> $grants what was found already, person:table => allowed
+     */
+    public static function made_by(object $db, int $device_id, array $e, array $people, array &$grants): void
+    {
+        $person = (int) ($e['person'] ?? 0);
+        $token = $people[$person] ?? null;
+        if ($person <= 0 || !is_string($token) || !Devices::token_ok($db, $device_id, $person, $token, intdiv((int) $e['hlc'], 1000000))) {
+            throw new Refused('person', 'person ' . $person);
+        }
+        $table = (string) $e['tbl'];
+        $key = $person . ':' . $table;
+        if (!array_key_exists($key, $grants)) {
+            $grants[$key] = self::may_write($db, $person, $table);
+        }
+        if (!$grants[$key]) {
+            throw new Refused('grant', $table . ' · person ' . $person);
+        }
+    }
+
+    /** Whether a person's grants let them write a table from a device (Tables::WRITE_MODULES) */
+    public static function may_write(object $db, int $person, string $table): bool
+    {
+        $modules = Tables::WRITE_MODULES[$table] ?? null;
+        if ($modules === null) {
+            return \Radiance\Grants::has_module($db, $person, 'employees');
+        }
+        foreach ($modules as $module) {
+            if ($module === Tables::ANY_GRANT) {
+                if ($db->value('SELECT 1 FROM {grants} WHERE person_id = :p LIMIT 1', ['p' => $person]) !== null) {
+                    return true;
+                }
+            } elseif (\Radiance\Grants::has_module($db, $person, $module)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The first value of a key's JSON array */

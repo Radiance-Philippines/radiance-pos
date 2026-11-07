@@ -196,11 +196,13 @@ switch ($what) {
         $register->add_payment('Cash', (string) ($argv[4] ?? '0'));
         $store->transaction(static fn () => $register->complete());
         [$first, $last] = \Radiance\Sync\Tables::block($node);
+        $seller = (int) ($argv[5] ?? 3);
         e2e_out([
             'sale_id' => (int) $db->value('SELECT max(sale_id) FROM {sales} WHERE sale_id BETWEEN :a AND :b', ['a' => $first, 'b' => $last]),
+            // each entry with the person who made it, as the core sends it (the body's "people" gives their token)
             'ops' => array_map(static fn (array $r): array => [
                 'seq' => (int) $r['seq'], 'hlc' => (int) $r['hlc'], 'tbl' => (string) $r['tbl'], 'op' => (string) $r['op'], 'pk' => (string) $r['pk'],
-                'data' => (string) ($r['data'] ?? ''), 'cols' => (string) ($r['cols'] ?? ''), 'delta' => (string) ($r['delta'] ?? ''),
+                'data' => (string) ($r['data'] ?? ''), 'cols' => (string) ($r['cols'] ?? ''), 'delta' => (string) ($r['delta'] ?? ''), 'person' => $seller,
             ], $db->select('SELECT * FROM {rpos_sync_log} WHERE seq > :s AND origin = :n ORDER BY seq', ['s' => $before, 'n' => $node])),
         ]);
 

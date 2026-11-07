@@ -5,7 +5,7 @@ namespace Radiance\Sync;
  * One log entry from elsewhere applied to this shop file (radiance-pos-apps docs/SYNC.md section 8; DESIGN.md section 8),
  * the same rules the core applies on a device:
  *   I  a new row inserted with its values; a row already there with that key is merged (the balance's delta added,
- *      every other column by the latest change);
+ *      every other column by the latest change), except in a history table (Tables::INSERT_ONLY): refused;
  *   U  each changed column: a balance adds its delta; another column takes the value unless this file's log has a
  *      later change to that column of that row (hlc, then origin): the latest change wins, per field, and the change
  *      that lost is kept in rpos_sync_conflicts; "deleted" set to 1 always wins (a soft delete wins over an edit); a row
@@ -63,6 +63,11 @@ final class Apply
             self::insert($db, $table, $data);
 
             return $lost;
+        }
+        // history is never written over: a new row of an insert-only table whose key is taken already is refused, not
+        // merged into the row there
+        if ($entry['op'] === 'I' && in_array($table, Tables::INSERT_ONLY, true)) {
+            throw new Refused('insert_only', $table . ' ' . $entry['pk']);
         }
         // a document counter (Tables::COUNTER_KEYS): the larger number wins, whoever changed it last; a lower one is kept
         if ($table === 'app_config' && in_array($key['key'] ?? null, Tables::COUNTER_KEYS, true) && array_key_exists('value', $data)) {

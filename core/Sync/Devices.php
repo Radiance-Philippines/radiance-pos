@@ -13,9 +13,14 @@ use Radiance\Phones;
  *   pair()       the device's first request: the code, its public key, its name; signed with that same key (it proves
  *                the device holds it). The first pairing turns the shop's sync on (rpos_sync_self.enabled = 1)
  *   verify()     every later request: X-Rpos-Device, X-Rpos-Time (±120 s) and X-Rpos-Sig, a DER ECDSA-SHA256 signature
- *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))", each accepted once
+ *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))" in strict base64; each signed text accepted once
+ *                per device (the replay guard keys on the device and the text, never on the signature's bytes: an
+ *                ECDSA signature has a second valid form, s and n - s, and base64 has lenient spellings)
  *   signin_*     the online sign-in's limit: 5 wrong passwords per device in 10 minutes
- *   revoke()     an owner or admin unpairs a device: it is refused from its next request
+ *   mint_token() the online sign-in gives the person a token for this device (30 days, kept hashed): a device's
+ *                changes and its pulls carry a person who signed in on it (person(), token_ok())
+ *   revoke()     an owner or admin unpairs a device: it is refused from its next request, its people's tokens with it;
+ *                the shop's last device unpaired turns its sync off (nothing is logged until the next pairing)
  * Unit-tested: tests/SyncDevicesTest.php; over HTTP: tests/SyncHttpTest.php.
  */
 final class Devices
@@ -29,6 +34,10 @@ final class Devices
     public const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
     public const CODE_LENGTH = 12;
     public const KEY_STORES = ['tpm', 'software', 'strongbox', 'tee'];
+    /** A person's token on a device lasts as their offline sign-in does (DESIGN §9) */
+    public const TOKEN_DAYS = 30;
+    /** An entry made up to this long after its token ran out is still taken (the device's clock and the server's) */
+    public const TOKEN_SKEW = 300;
     public const PLATFORMS = ['windows', 'android'];
 
     /** @return string the code, ungrouped (shown once) */
@@ -100,7 +109,7 @@ final class Devices
         if ((string) $row['expires_at'] < $at) {
             return ['ok' => false, 'error' => 'code_expired'];
         }
-        if (!self::remember_signature($db, 0, (string) ($headers['sig'] ?? ''), $now)) {
+        if (!self::remember_text($db, 0, hash('sha256', $public) . "\n" . self::signed_text($method, $uri, (string) ($headers['time'] ?? ''), $raw), $now)) {
             return ['ok' => false, 'error' => 'replay'];
         }
         $text = static fn (string $k, int $max): string => mb_substr(trim((string) (is_scalar($body[$k] ?? null) ? $body[$k] : '')), 0, $max);
@@ -157,7 +166,7 @@ final class Devices
         if ($device['revoked_at'] !== null) {
             return ['ok' => false, 'error' => 'revoked'];
         }
-        if (!self::remember_signature($db, (int) $device_id, (string) $headers['sig'], $now)) {
+        if (!self::remember_text($db, (int) $device_id, self::signed_text($method, $uri, (string) $headers['time'], $body), $now)) {
             return ['ok' => false, 'error' => 'replay'];
         }
         $db->exec('UPDATE {rpos_devices} SET last_seen_at = :at WHERE device_id = :id', ['at' => date('Y-m-d H:i:s', $now), 'id' => (int) $device_id]);
@@ -175,7 +184,7 @@ final class Devices
     private static function signature(?string $public_pem, string $method, string $uri, string $body, array $headers, int $now): ?string
     {
         $time = (string) ($headers['time'] ?? '');
-        $sig = base64_decode((string) ($headers['sig'] ?? ''), true);
+        $sig = self::strict_base64((string) ($headers['sig'] ?? ''));
         if (preg_match('/^\d{9,11}$/D', $time) !== 1 || $sig === false || $sig === '' || strlen($sig) > 160) {
             return 'unsigned';
         }
@@ -190,17 +199,84 @@ final class Devices
         return null;
     }
 
-    /** A signature accepted once: false when it was seen in the last few minutes */
-    private static function remember_signature(object $db, int $device_id, string $sig, int $now): bool
+    /**
+     * Base64 as a signature header must be written: only A-Z a-z 0-9 + /, padded to a multiple of 4, the padding at the
+     * end only, and the one spelling of its bytes (no whitespace, no missing or extra padding, no stray bits); false
+     * otherwise
+     */
+    public static function strict_base64(string $text): string|false
+    {
+        if ($text === '' || strlen($text) % 4 !== 0 || preg_match('/^[A-Za-z0-9+\/]+={0,2}$/D', $text) !== 1) {
+            return false;
+        }
+        $bytes = base64_decode($text, true);
+        if ($bytes === false || base64_encode($bytes) !== $text) {
+            return false;
+        }
+
+        return $bytes;
+    }
+
+    /**
+     * A signed text accepted once per device (the replay guard: keyed on the device and the text it signed, so neither
+     * a second form of the same ECDSA signature nor another spelling of its base64 gets the same request in twice);
+     * false when it was seen in the last few minutes
+     */
+    private static function remember_text(object $db, int $device_id, string $text, int $now): bool
     {
         $db->exec('DELETE FROM {rpos_device_sigs} WHERE at < :old', ['old' => $now - self::SIG_KEEP]);
         try {
-            $db->exec('INSERT INTO {rpos_device_sigs} (sig_hash, device_id, at) VALUES (:h, :d, :at)', ['h' => hash('sha256', $sig), 'd' => $device_id, 'at' => $now]);
+            $db->exec('INSERT INTO {rpos_device_sigs} (sig_hash, device_id, at) VALUES (:h, :d, :at)', ['h' => hash('sha256', $device_id . "\n" . $text), 'd' => $device_id, 'at' => $now]);
         } catch (\PDOException) {
             return false;
         }
 
         return true;
+    }
+
+    /**
+     * A person's token on this device, from their online sign-in (it replaces the one before): [token, expires_at]. The
+     * token is 32 random bytes in base64url without padding; only its sha256 is kept
+     * @return array{0: string, 1: int}
+     */
+    public static function mint_token(object $db, int $device_id, int $person_id, int $now): array
+    {
+        $token = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        $expires = $now + self::TOKEN_DAYS * 86400;
+        $db->exec('INSERT INTO {rpos_device_people} (device_id, person_id, token_hash, issued_at, expires_at, revoked_at) VALUES (:d, :p, :h, :at, :until, NULL)'
+            . ' ON CONFLICT (device_id, person_id) DO UPDATE SET token_hash = excluded.token_hash, issued_at = excluded.issued_at, expires_at = excluded.expires_at, revoked_at = NULL', [
+                'd' => $device_id, 'p' => $person_id, 'h' => hash('sha256', $token), 'at' => $now, 'until' => $expires,
+            ]);
+
+        return [$token, $expires];
+    }
+
+    /**
+     * Whether $token is $person_id's on this device, not revoked, good at $at (unix seconds: an entry's own time, or
+     * now), the person still an employee of the shop
+     */
+    public static function token_ok(object $db, int $device_id, int $person_id, string $token, int $at): bool
+    {
+        if ($person_id <= 0 || preg_match('/^[A-Za-z0-9_-]{43}$/D', $token) !== 1) {
+            return false;
+        }
+        $row = $db->row('SELECT t.token_hash, t.expires_at FROM {rpos_device_people} t JOIN {employees} e ON e.person_id = t.person_id'
+            . ' WHERE t.device_id = :d AND t.person_id = :p AND t.revoked_at IS NULL AND e.deleted = 0', ['d' => $device_id, 'p' => $person_id]);
+
+        return $row !== null && hash_equals((string) $row['token_hash'], hash('sha256', $token)) && $at <= (int) $row['expires_at'] + self::TOKEN_SKEW;
+    }
+
+    /**
+     * The person a pull or a copy comes from: X-Rpos-Person "<person_id>.<token>", good now on this device; null when it
+     * isn't one
+     */
+    public static function person(object $db, int $device_id, string $header, int $now): ?int
+    {
+        if (preg_match('/^([1-9][0-9]{0,9})\.([A-Za-z0-9_-]{43})$/D', trim($header), $m) !== 1) {
+            return null;
+        }
+
+        return self::token_ok($db, $device_id, (int) $m[1], $m[2], $now) ? (int) $m[1] : null;
     }
 
     /** Whether this device may try a password now (5 wrong ones in 10 minutes: it waits) */
@@ -222,12 +298,28 @@ final class Devices
         $db->exec('UPDATE {rpos_devices} SET signin_fails = 0, signin_fail_at = 0 WHERE device_id = :id', ['id' => (int) $device['device_id']]);
     }
 
-    /** An owner or admin unpairs a device: whether it was paired */
+    /**
+     * An owner or admin unpairs a device: whether it was paired. Its people's tokens go with it; the shop's last device
+     * unpaired turns the sync off (nothing is logged until a device pairs again)
+     */
     public static function revoke(object $db, int $device_id, int $by, \DateTimeImmutable $now): bool
     {
-        return $db->exec('UPDATE {rpos_devices} SET revoked_at = :at, revoked_by = :by WHERE device_id = :id AND revoked_at IS NULL', [
-            'at' => $now->format('Y-m-d H:i:s'), 'by' => $by, 'id' => $device_id,
-        ]) === 1;
+        $done = $db->transaction(static function (object $db) use ($device_id, $by, $now): bool {
+            if ($db->exec('UPDATE {rpos_devices} SET revoked_at = :at, revoked_by = :by WHERE device_id = :id AND revoked_at IS NULL', [
+                'at' => $now->format('Y-m-d H:i:s'), 'by' => $by, 'id' => $device_id,
+            ]) !== 1) {
+                return false;
+            }
+            $db->exec('UPDATE {rpos_device_people} SET revoked_at = :at WHERE device_id = :id AND revoked_at IS NULL', ['at' => $now->getTimestamp(), 'id' => $device_id]);
+            if ((int) $db->value('SELECT COUNT(*) FROM {rpos_devices} WHERE revoked_at IS NULL') === 0) {
+                $db->exec('UPDATE {rpos_sync_self} SET enabled = 0 WHERE id = 1');
+            }
+
+            return true;
+        });
+        Ids::forget();
+
+        return $done;
     }
 
     /** A problem the device met, for Office > Devices (cleared by its next good push) */

@@ -10,6 +10,9 @@ use PHPUnit\Framework\TestCase;
  * engine; the same batch again changes nothing; a broken chain refused with nothing applied; refusals (a table changed
  * online only, an id outside the block); a price changed in the browser pulled (and the device's own entries not sent
  * back); the latest change wins per field; Office > Devices; unpaired: refused from the next request.
+ * The review of 2026-11-08: every change and every pull carries a person who signed in online on the device (their
+ * token, their grants); a copy asked for again is the same copy; a browser's own session survives a link to a sync or
+ * an API route; a shop whose subscription is off takes nothing; a signature's other forms are the same request (replay).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -225,25 +228,37 @@ final class SyncHttpTest extends TestCase
         $this->assertEqualsWithDelta(time(), $r['signed_in_at'], 5);
         $this->assertSame(32, strlen((string) base64_decode($r['unlock_key'], true)));
         $unlock = $r['unlock_key'];
+        // the person's token on this device: what its pulls, copies and pushes carry
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $r['person_token']);
+        $this->assertSame($r['signed_in_at'] + 30 * 86400, $r['token_expires_at']);
+        $token = $r['person_token'];
+        $person = ['X-Rpos-Person: 3.' . $token];
+        $this->assertSame(hash('sha256', $token), (string) self::pdo()->query('SELECT token_hash FROM rpos_device_people WHERE device_id = 1 AND person_id = 3')->fetchColumn());
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/copy');
+        $this->assertSame([401, 'person'], [$status, $r['error']], 'a copy needs a person signed in on the device');
 
         // the copy: made, downloaded whole and resumed from a byte
-        [$status, , $manifest] = self::signed($key, $device, 'POST', 'sync/copy');
+        [$status, , $manifest] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 1);
         $this->assertSame(200, $status, json_encode($manifest));
         $this->assertMatchesRegularExpression('/^[0-9a-f]{24}$/', $manifest['copy_id']);
         $this->assertSame(41, $manifest['schema']);
-        [$status, $headers, $whole] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id']);
+        [$status, , $same] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 2);
+        $this->assertSame([200, $manifest['copy_id'], $manifest['sha256']], [$status, $same['copy_id'], $same['sha256']], 'asked again soon: the same copy, no new one made');
+        [$status, , $r] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id']);
+        $this->assertSame([401, 'person'], [$status, $r['error']]);
+        [$status, $headers, $whole] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, $person, time() + 1);
         $this->assertSame(200, $status);
         $this->assertSame('application/gzip', $headers['content-type'] ?? '');
         $this->assertSame('bytes', $headers['accept-ranges'] ?? '');
         $this->assertSame($manifest['bytes'], strlen($whole));
         $this->assertSame($manifest['sha256'], hash('sha256', $whole));
-        [$status, $headers, $rest] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, ['Range: bytes=100-']);
+        [$status, $headers, $rest] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, array_merge($person, ['Range: bytes=100-']), time() + 2);
         $this->assertSame(206, $status);
         $this->assertSame('bytes 100-' . ($manifest['bytes'] - 1) . '/' . $manifest['bytes'], $headers['content-range'] ?? '');
         $this->assertSame(substr($whole, 0, 100) . $rest, $whole, 'a download resumed from byte 100 is the same copy');
-        [$status] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, ['Range: bytes=' . $manifest['bytes'] . '-']);
+        [$status] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, array_merge($person, ['Range: bytes=' . $manifest['bytes'] . '-']), time() + 3);
         $this->assertSame(416, $status);
-        [$status, , $r] = self::signed($key, $device, 'GET', 'sync/copy/' . str_repeat('ab', 12));
+        [$status, , $r] = self::signed($key, $device, 'GET', 'sync/copy/' . str_repeat('ab', 12), null, $person);
         $this->assertSame([404, 'no_copy'], [$status, $r['error']]);
 
         // what the copy holds: the shop, its triggers, its sync on, without the secrets and the server's own rows
@@ -256,7 +271,7 @@ final class SyncHttpTest extends TestCase
         $this->assertSame(3, (int) $c->query('SELECT COUNT(*) FROM items')->fetchColumn());
         $this->assertSame([''], array_values(array_unique($c->query('SELECT password FROM employees')->fetchAll(PDO::FETCH_COLUMN))), 'no password hash leaves the server');
         $this->assertSame(0, (int) $c->query("SELECT COUNT(*) FROM app_config WHERE key IN ('smtp_pass', 'encryption_key', 'mailchimp_api_key')")->fetchColumn());
-        foreach (['rpos_devices', 'rpos_device_links', 'rpos_sync_log', 'rpos_device_sigs', 'sessions'] as $table) {
+        foreach (['rpos_devices', 'rpos_device_links', 'rpos_sync_log', 'rpos_device_sigs', 'rpos_device_people', 'rpos_device_copy_makes', 'sessions'] as $table) {
             $this->assertSame(0, (int) $c->query('SELECT COUNT(*) FROM ' . $table)->fetchColumn(), $table . ' is empty in a copy');
         }
         $this->assertSame([1, 0], array_map('intval', $c->query('SELECT enabled, node FROM rpos_sync_self')->fetch(PDO::FETCH_NUM)));
@@ -275,7 +290,11 @@ final class SyncHttpTest extends TestCase
             $this->assertContains($t, $tables, $t . ' is in the device\'s log');
         }
         $ops = self::chained($sale['ops'], str_repeat('0', 64));
-        $batch = ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => $ops];
+        $this->assertSame([3], array_values(array_unique(array_column($sale['ops'], 'person'))), 'each entry names who made it');
+        $people = ['3' => $token];
+        $batch = ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $ops];
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['people' => []] + $batch);
+        $this->assertSame([409, 'refused', 'person'], [$status, $r['error'], $r['reason']], 'no token for the person: nothing applied');
         $stock_before = (int) self::pdo()->query('SELECT quantity FROM item_quantities WHERE item_id = 1 AND location_id = 1')->fetchColumn();
         [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', $batch);
         $this->assertSame(200, $status, json_encode($r));
@@ -292,8 +311,8 @@ final class SyncHttpTest extends TestCase
         $before = $counts($pdo);
         $stock = (int) $pdo->query('SELECT quantity FROM item_quantities WHERE item_id = 1 AND location_id = 1')->fetchColumn();
 
-        // the same batch again: nothing changes
-        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', $batch);
+        // the same batch again (a second later: the same second would be the same request, a replay): nothing changes
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', $batch, [], time() + 1);
         $this->assertSame(200, $status, json_encode($r));
         $this->assertSame([$last['seq'], $last['hash'], 0, []], [$r['applied_seq'], $r['applied_hash'], $r['applied'], $r['checks']]);
         $this->assertSame($before, $counts(self::pdo()));
@@ -304,7 +323,7 @@ final class SyncHttpTest extends TestCase
         $ops2 = self::chained($next['ops'], $last['hash']);
         $tampered = $ops2;
         $tampered[0]['data'] = str_replace('"sale_status":0', '"sale_status":1', $tampered[0]['data']);
-        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => $tampered]);
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $tampered]);
         $this->assertSame([409, 'chain', $tampered[0]['seq']], [$status, $r['error'], $r['seq']]);
         $after = $counts(self::pdo());
         $after[4]--;
@@ -313,29 +332,36 @@ final class SyncHttpTest extends TestCase
         $this->assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'sync.chain_broken'")->fetchColumn());
         $this->assertStringStartsWith('chain', (string) self::pdo()->query('SELECT last_error FROM rpos_devices WHERE device_id = 1')->fetchColumn());
         // a gap (an entry left out) breaks it the same way
-        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => array_slice($ops2, 1)]);
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => array_slice($ops2, 1)]);
         $this->assertSame([409, 'chain'], [$status, $r['error']]);
         // the real one goes in
-        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => $ops2]);
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $ops2]);
         $this->assertSame(200, $status, json_encode($r));
         $this->assertSame([['sale_id' => $next['sale_id'], 'status' => 'ok']], $r['checks']);
         $this->assertSame('', (string) self::pdo()->query('SELECT last_error FROM rpos_devices WHERE device_id = 1')->fetchColumn(), 'a good push clears the problem');
         $head = end($ops2);
 
         // refusals: a table changed online only; a new row outside the device's block
-        $refused = static fn (array $op) => self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => self::chained([$op], $head['hash'])]);
+        $refused = static fn (array $op) => self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => self::chained([$op + ['person' => 3]], $head['hash'])]);
         [$status, , $r] = $refused(['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'tbl' => 'employees', 'op' => 'U', 'pk' => '[3]', 'data' => '{"person_id":3,"username":"boss","deleted":0}', 'cols' => 'username', 'delta' => '']);
         $this->assertSame([409, 'refused', 'online_only'], [$status, $r['error'], $r['reason']]);
         [$status, , $r] = $refused(['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'tbl' => 'sales', 'op' => 'I', 'pk' => '[777]', 'data' => '{"sale_id":777}', 'cols' => '', 'delta' => '']);
         $this->assertSame([409, 'refused', 'id_block'], [$status, $r['error'], $r['reason']]);
         [$status, , $r] = $refused(['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'tbl' => 'rpos_phones', 'op' => 'D', 'pk' => '[1]', 'data' => '', 'cols' => '', 'delta' => '']);
         $this->assertSame([409, 'refused', 'table'], [$status, $r['error'], $r['reason']]);
+        // the cashier's grants decide what she may change from the PC: no tax
+        [$status, , $r] = $refused(['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'tbl' => 'tax_codes', 'op' => 'I', 'pk' => '[10000000001]', 'data' => '{"tax_code_id":10000000001,"tax_code":"X"}', 'cols' => '', 'delta' => '']);
+        $this->assertSame([409, 'refused', 'grant'], [$status, $r['error'], $r['reason']]);
         $this->assertSame((int) $head['seq'], (int) self::pdo()->query('SELECT applied_seq FROM rpos_devices WHERE device_id = 1')->fetchColumn());
 
         // a price changed in the browser: pulled (the device's own entries are not sent back)
         $cursor = (int) $manifest['cursor'];
         self::cli(['web-price', self::$slug, '1', '7.25']);
-        [$status, , $pull] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=500');
+        [$status, , $r] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=500');
+        $this->assertSame([401, 'person'], [$status, $r['error']], 'a pull needs a person signed in on the device');
+        [$status, , $r] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=500', null, ['X-Rpos-Person: 3.' . strrev($token)], time() + 1);
+        $this->assertSame([401, 'person'], [$status, $r['error']]);
+        [$status, , $pull] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=500', null, $person, time() + 2);
         $this->assertSame(200, $status, json_encode($pull));
         $this->assertNotContains(1, array_column($pull['ops'], 'origin'), 'a device is never sent its own entries');
         $price = array_values(array_filter($pull['ops'], static fn (array $o): bool => $o['tbl'] === 'items' && $o['op'] === 'U'));
@@ -345,7 +371,7 @@ final class SyncHttpTest extends TestCase
         $this->assertFalse($pull['more']);
         $this->assertGreaterThan($cursor, $pull['cursor']);
         $this->assertSame($pull['cursor'], (int) self::pdo()->query('SELECT cursor FROM rpos_devices WHERE device_id = 1')->fetchColumn());
-        [, , $small] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=1');
+        [, , $small] = self::signed($key, $device, 'GET', 'sync/pull?after=' . $cursor . '&limit=1', null, $person);
         $this->assertTrue($small['more']);
         $this->assertLessThanOrEqual(1, count($small['ops']));
 
@@ -361,9 +387,9 @@ final class SyncHttpTest extends TestCase
 
         // the settings are online only, but for the engine's document counters: the larger number wins
         $head = self::chained([$older], $head['hash'])[0];
-        $one = function (array $op) use ($key, $device, &$head): array {
-            $op = self::chained([$op + ['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'cols' => 'value', 'delta' => '']], $head['hash'])[0];
-            $answer = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => [$op]]);
+        $one = function (array $op) use ($key, $device, $people, &$head): array {
+            $op = self::chained([$op + ['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'cols' => 'value', 'delta' => '', 'person' => 3]], $head['hash'])[0];
+            $answer = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => [$op]]);
             if ($answer[0] === 200) {
                 $head = $op;
             }
@@ -395,6 +421,8 @@ final class SyncHttpTest extends TestCase
         $this->assertStringContainsString('data-rpos-device="1"', $page);
         $this->assertStringContainsString('COUNTER-1', $page);
         $this->assertStringContainsString('data-rpos-device-key="tpm"', $page);
+        $this->assertStringContainsString('data-rpos-device-key-declared', $page);
+        $this->assertStringContainsString('Says its key is in its security chip (TPM): not proven', $page, 'what the PC declares, never shown as proven');
         $this->assertStringContainsString('data-rpos-devices-pair', $page);
         [$status, , $page] = self::request($jar, 'GET', 'office');
         $this->assertStringContainsString('rpos-module-tile-devices', $page);
@@ -412,6 +440,7 @@ final class SyncHttpTest extends TestCase
         $this->assertSame([401, 'revoked'], [$status, $r['error']], 'a revoked PC gets no unlock key');
         $this->assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'device.revoked'")->fetchColumn());
         $this->assertNotSame('', $unlock);
+        $this->assertNotNull(self::pdo()->query('SELECT revoked_at FROM rpos_device_people WHERE device_id = 1')->fetchColumn(), 'its people\'s tokens went with it');
     }
 
     public function test_five_wrong_passwords_and_the_pc_waits(): void
@@ -448,5 +477,92 @@ final class SyncHttpTest extends TestCase
         $this->assertSame('replay', json_decode($out, true)['error']);
         [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', []);
         $this->assertSame([401, 'unsigned'], [$status, json_decode($out, true)['error']]);
+        // the same signed text again, its signature in another form: the ECDSA twin (r, n - s), or base64 spelled loosely
+        $twin = base64_encode(self::twin($sig));
+        $this->assertNotSame(base64_encode($sig), $twin);
+        $this->assertSame(1, openssl_verify("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', ''), self::twin($sig), openssl_pkey_get_details($key)['key'], OPENSSL_ALGO_SHA256), 'the twin is a valid signature too');
+        [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . $twin]);
+        $this->assertSame([401, 'replay'], [$status, json_decode($out, true)['error']], 'the same request, whatever form its signature takes');
+        [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . substr(base64_encode($sig), 0, 40) . ' ' . substr(base64_encode($sig), 40)]);
+        $this->assertSame([401, 'unsigned'], [$status, json_decode($out, true)['error']], 'base64 with a space in it is not a signature');
+    }
+
+    /** An ECDSA P-256 signature's twin: the same r with n - s, as valid for the same text (DER both) */
+    private static function twin(string $der): string
+    {
+        $read = static function (string $der, int &$at): string {
+            TestCase::assertSame(0x02, ord($der[$at]));
+            $len = ord($der[$at + 1]);
+            $value = substr($der, $at + 2, $len);
+            $at += 2 + $len;
+
+            return ltrim($value, "\0");
+        };
+        $at = 2;
+        $r = $read($der, $at);
+        $s = str_pad($read($der, $at), 32, "\0", STR_PAD_LEFT);
+        $n = hex2bin('FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551');
+        $out = '';
+        $borrow = 0;
+        for ($i = 31; $i >= 0; $i--) {
+            $d = ord($n[$i]) - ord($s[$i]) - $borrow;
+            $borrow = $d < 0 ? 1 : 0;
+            $out = chr(($d + 256) % 256) . $out;
+        }
+        $int = static function (string $v): string {
+            $v = ltrim($v, "\0");
+            if ($v === '' || (ord($v[0]) & 0x80) !== 0) {
+                $v = "\0" . $v;
+            }
+
+            return "\x02" . chr(strlen($v)) . $v;
+        };
+        $body = $int($r) . $int($out);
+
+        return "\x30" . chr(strlen($body)) . $body;
+    }
+
+    public function test_a_browser_stays_signed_in_and_a_shop_that_is_off_takes_nothing(): void
+    {
+        // a cashier's browser opening a sync or an API link (a link in a message, a mistyped address) stays signed in
+        [$jar] = self::sign_in('manager', 'manager-password');
+        foreach (['sync/hello', 'sync/pull?after=0', 'api/v1/me'] as $path) {
+            [$status] = self::request($jar, 'GET', $path);
+            $this->assertSame(401, $status, $path);
+            [$status, $headers] = self::request($jar, 'GET', 'home');
+            $this->assertSame(200, $status, 'still signed in after ' . $path . ' (' . ($headers['location'] ?? '') . ')');
+        }
+        // a shop whose subscription is off: no pairing, push, pull or copy (as no sign-in)
+        $code = self::cli(['pair-code', self::$slug])['code'];
+        [$key, $public] = self::key();
+        $pdo = self::pdo();
+        $pdo->exec("UPDATE app_config SET value = '0' WHERE key = 'application_status'");
+        if ((int) $pdo->query("SELECT COUNT(*) FROM app_config WHERE key = 'application_status'")->fetchColumn() === 0) {
+            $pdo->exec("INSERT INTO app_config (key, value) VALUES ('application_status', '0')");
+        }
+        try {
+            [$status, , $r] = self::pair($key, $public, $code, 41, 'COUNTER-9');
+            $this->assertSame([402, 'unpaid'], [$status, $r['error']]);
+        } finally {
+            $pdo->exec("UPDATE app_config SET value = '1' WHERE key = 'application_status'");
+        }
+        [$status, , $r] = self::pair($key, $public, $code, 41, 'COUNTER-9');
+        $this->assertSame(200, $status, json_encode($r));
+        $device = (int) $r['device_id'];
+        [, , $r] = self::signed($key, $device, 'POST', 'sync/signin', ['username' => 'carla', 'password' => 'cashier-password']);
+        $person = ['X-Rpos-Person: 3.' . $r['person_token']];
+        $pdo->exec("UPDATE app_config SET value = '0' WHERE key = 'application_status'");
+        try {
+            [$status, , $r] = self::signed($key, $device, 'GET', 'sync/pull?after=0', null, $person);
+            $this->assertSame([402, 'unpaid'], [$status, $r['error']]);
+            [$status, , $r] = self::signed($key, $device, 'POST', 'sync/copy', null, $person);
+            $this->assertSame([402, 'unpaid'], [$status, $r['error']]);
+            [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => []]);
+            $this->assertSame([402, 'unpaid'], [$status, $r['error']]);
+        } finally {
+            $pdo->exec("UPDATE app_config SET value = '1' WHERE key = 'application_status'");
+        }
+        [$status] = self::signed($key, $device, 'GET', 'sync/pull?after=0', null, $person, time() + 1);
+        $this->assertSame(200, $status);
     }
 }
