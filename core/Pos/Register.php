@@ -1229,8 +1229,12 @@ final class Register
         $data = [];
         $data['payments'] = $this->payments->copy();
         $data['selected_payment_type'] = $this->selected_payment_type;
-        $taxes = $this->cart_taxes($sale_id);
-        $data['flags'] = $taxes['flags'];
+        // a reprint is the sale as it was saved (#231; BIR: a receipt printed again must say what the sale was; owner,
+        // 2026-11-07, dialog "Oo, gawin"): its VAT lines, the totals they make and each line's T come from its own
+        // stored rows (sales_taxes, sales_items_taxes), never from today's rates, a rate deleted since, or the in-price /
+        // on-top setting as it is now. Before, the totals were worked out again (cart_taxes()): 12% made 13% reprinted
+        // 195.80 as 194.87, and "added on top" since reprinted 211.75 as 227.40 under the same "12% VAT 12.70" line.
+        $data['flags'] = $this->saved_flags($sale_id);
         $stored = $this->store->rows('sales_taxes', ['sale_id' => $sale_id]);
         usort($stored, fn ($a, $b) => ($a['print_sequence'] <=> $b['print_sequence']) ?: strcasecmp((string) $a['tax_group'], (string) $b['tax_group']) ?: $a['sales_taxes_id'] <=> $b['sales_taxes_id']);
         $data['taxes'] = [];
@@ -1248,7 +1252,7 @@ final class Register
         $data['discount'] = $this->cart->discount();
         $customer = $this->customer_id === -1 ? null : $this->store->customer($this->customer_id);
         $data['discount_code'] = $customer === null ? '' : (string) ($customer['discount_code'] ?? '');
-        $totals = $this->get_totals($taxes['taxes']);
+        $totals = $this->get_totals($data['taxes']);
         $data += $this->totals_data($totals);
         $data['subtotal'] = $totals['subtotal'];
         $data['cash_mode'] = $this->payments->cash_mode;
@@ -1269,6 +1273,27 @@ final class Register
         $data['price_work_orders'] = false;
 
         return $this->page('sales/receipt', $data, $this->cart->lines);
+    }
+
+    /**
+     * A saved sale's taxed marks (the receipt's T, #231): a line is taxed when its item carried a tax amount when it was
+     * sold (sales_items_taxes), as Tax::cart_taxes() marked it then; never from today's rates
+     * @return array<int|string, string> cart line => "T" / " "
+     */
+    private function saved_flags(int $sale_id): array
+    {
+        $taxed = [];
+        foreach ($this->store->rows('sales_items_taxes', ['sale_id' => $sale_id]) as $row) {
+            if (!Schema::num('sales_items_taxes', 'item_tax_amount', $row['item_tax_amount'])->is_zero()) {
+                $taxed[(int) $row['item_id']] = true;
+            }
+        }
+        $flags = [];
+        foreach ($this->cart->lines as $key => $line) {
+            $flags[$key] = isset($taxed[(int) $line->item_id]) ? 'T' : ' ';
+        }
+
+        return $flags;
     }
 
     /** The discount on the page was summed by get_discount() (a line of the cart had a discount above 0) */
