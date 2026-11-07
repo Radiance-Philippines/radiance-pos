@@ -41,7 +41,7 @@ final class Tutorials
         'barcodes' => ['items', ['items'], 'stock'],
         'stock-card' => ['items', ['items'], 'stock'],
         'special-discounts' => ['items', ['items'], 'stock'],
-        'supplier-papers' => ['config', ['supplier_papers'], 'stock'],
+        'supplier-papers' => ['config', ['supplier_papers', 'receiving_drafts'], 'stock'],
         'new-supplier' => ['suppliers', ['suppliers'], 'stock'],
         'acknowledge' => ['notices', ['home'], 'stock'],
         'customers' => ['customers', ['customers'], 'customers'],
@@ -71,6 +71,8 @@ final class Tutorials
         'chat' => ['', ['home'], 'team'],
         'profile' => ['', ['home'], 'team'],
         'home-cards' => ['', ['home'], 'team'],
+        // time in and out on the branch's PC with Radiance Kasama (#220), while the shop's time clock is on (#210)
+        'time-clock' => ['', ['home', 'timesheet'], 'team'],
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
 
@@ -89,13 +91,15 @@ final class Tutorials
 
     /**
      * A tutorial about something the shop may not have: moving stock between branches needs two of them, a quote or an
-     * invoice needs them turned on (Settings > Invoice); the others always
+     * invoice needs them turned on (Settings > Invoice), the time clock its switch on (Settings > Time clock, #210);
+     * the others always
      */
     private static function shop_has(object $db, string $id): bool
     {
         return match ($id) {
             'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
             'quote-invoice' => AppConfig::enabled('invoice_enable'),
+            'time-clock' => TimeClock::on($db),
             default => true,
         };
     }

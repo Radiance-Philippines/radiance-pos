@@ -1,4 +1,5 @@
 // Ang Notice Board: a notice for everyone or one branch, and who sees it (#146; Taglish or English; notices)
+// #207 (#220): the POS's notices about a place open it
 module.exports = {
     lead: { tl: 'Paskil sa Mga anunsyo na makikita ng lahat sa itaas ng screen.', en: 'A notice everyone sees at the top of their screen.' },
     async run(t) {
@@ -17,6 +18,8 @@ module.exports = {
         await t.unbox();
         await t.say(l('Pindutin ang <b>I-submit</b>. Makikita ito ng lahat sa <b>Anunsyo</b> sa itaas.', 'Press <b>Save</b>. Everyone sees it under <b>Notice</b> at the top.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
+        // #207: the POS's own notices about a place carry a button straight to it
+        await t.say(l('Ang mga abiso ng POS tungkol sa isang bagay, gaya ng phone na naghihintay ng approval, ay may button na diretso roon.', "The POS's own notices about something, like a phone waiting for approval, have a button that goes straight to it."), 'info', { side: 'left', ms: 2000 });
         await t.end(l('Nakapaskil na ang notice!', 'The notice is up!'));
     },
 };

@@ -34,7 +34,7 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | barcodes | Print barcode labels for items | items | ✅ |
 | stock-card | An item's stock card: every sale, receiving and count (Inventory Count Details) | items | ✅ |
 | transfer | Move stock to another branch (Receivings > Requisition; 2+ branches) | receivings + both branches | ✅ |
-| supplier-papers | File a supplier's DR with the photo reader, see what was not received | config | ✅ |
+| supplier-papers | A delivery's DR on its receiving (Attach its DR, #205); the monthly statements in Supplier papers | config | ✅ |
 | special-discounts | Which categories get SC/PWD/NAAC/SP; the VAT-exempt medicine notice | items | ✅ |
 | items-import | Items from a CSV file (the template, the import, the errors it lists) | items | ✅ |
 | bulk-edit | Change many items at once (Bulk Edit) | items | ✅ |
@@ -83,5 +83,6 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 |---|---|---|---|
 | chat | The team's chat | anyone | ✅ |
 | profile | Your profile: your language and your password | anyone | ✅ |
+| time-clock | Time in and out on the branch's PC with your own phone (Radiance Kasama scans the QR), and where the owner sees the hours (#220) | anyone, while the shop's time clock is on | ✅ |
 
 Left for Radiance (not the shop's): the setup wizard switch, branches, support access, the shop modes.

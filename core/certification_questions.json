@@ -444,21 +444,21 @@
    "source": "receiving-fix",
    "answer": 0,
    "en": {
-    "q": "You correct a receiving's DR number in Detailed Receivings. What happens to its items and stock?",
+    "q": "A receiving saved two days ago has the wrong DR number. Who can change it?",
     "choices": [
-     "They stay as received",
-     "The stock is counted again",
-     "The items are taken off the stock",
-     "The receiving is voided"
+     "The owner or an admin",
+     "Anyone at the branch",
+     "The supplier",
+     "No one, ever"
     ]
    },
    "tl": {
-    "q": "Itinama mo ang DR number ng receiving sa Detalyadong receiving. Ano ang mangyayari sa mga item at stock?",
+    "q": "Mali ang DR number ng receiving na na-save dalawang araw na ang nakaraan. Sino ang makakapagpalit nito?",
     "choices": [
-     "Hindi nagbabago, gaya ng na-receive",
-     "Bibilangin ulit ang stock",
-     "Ibabawas sa stock ang mga item",
-     "Mai-void ang receiving"
+     "Ang may-ari o admin",
+     "Kahit sino sa branch",
+     "Ang supplier",
+     "Walang makakapagpalit"
     ]
    }
   },
@@ -492,7 +492,7 @@
    "en": {
     "q": "Two pieces of an item were damaged. How do you take them off the stock?",
     "choices": [
-     "Update Inventory, type -2, write why, then Submit",
+     "Update stock, type -2, pick the reason (Expired / damaged), then Save",
      "Void the last sale of that item",
      "Edit the item and change its price",
      "Receive it again with 0 as the quantity"
@@ -501,7 +501,7 @@
    "tl": {
     "q": "Dalawang piraso ng isang item ang nasira. Paano mo ito ibabawas sa stock?",
     "choices": [
-     "I-update ang imbentaryo, i-type ang -2, isulat kung bakit, I-submit",
+     "I-update ang imbentaryo, i-type ang -2, piliin ang dahilan (Expired / sira), I-submit",
      "I-void ang huling benta ng item na iyon",
      "Baguhin ang item at ang presyo nito",
      "I-receive ulit nang 0 ang dami"
@@ -582,21 +582,21 @@
    "source": "supplier-papers",
    "answer": 0,
    "en": {
-    "q": "In Supplier papers, a DR has no matching receiving. What does it mean?",
+    "q": "A delivery came with its DR. Where do you keep the DR?",
     "choices": [
-     "A delivery that never reached the stock",
-     "The DR was printed twice",
-     "The supplier was already paid",
-     "The items were already sold"
+     "On its receiving: Attach its DR on the receiving's receipt",
+     "On the Notice Board",
+     "In Expenses",
+     "Nowhere: the stock is enough"
     ]
    },
    "tl": {
-    "q": "Sa Mga papel ng supplier, may DR na walang katugmang receiving. Ano ang ibig sabihin nito?",
+    "q": "Dumating ang delivery kasama ang DR nito. Saan mo itatago ang DR?",
     "choices": [
-     "Delivery na hindi naipasok sa stock",
-     "Dalawang beses na-print ang DR",
-     "Bayad na ang supplier",
-     "Naibenta na ang mga item"
+     "Sa receiving nito: I-attach ang DR nito sa resibo ng receiving",
+     "Sa Notice Board",
+     "Sa Mga gastos",
+     "Hindi na kailangan: sapat na ang stock"
     ]
    }
   },

@@ -16,7 +16,7 @@ $rpos_page_name = (string) ($rpos_page_name ?? '') !== '' ? (string) $rpos_page_
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-tutorials.css')); ?>">
 <script src="<?php echo rpos_asset('js/rpos-tutorials.js'); ?>" defer></script>
 <aside class="rpos-tutorials-offer<?php echo !empty($rpos_tutorials_card) ? ' is-card' : ''; ?>" data-rpos-tutorials-offer="<?php echo rpos_e((string) $rpos_current); ?>" aria-label="<?php echo rpos_t('rpos_tutorials_title'); ?>" hidden>
-    <span class="rpos-tutorials-offer-sun" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-offer-sinag', 'face' => 'info', 'size' => 40]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></span>
+    <span class="rpos-tutorials-offer-sun" aria-hidden="true"><?php $rpos_sinag = ['face' => 'info', 'size' => 32, 'season' => 'off']; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></span>
     <span class="rpos-tutorials-offer-ask"><?php echo rpos_t('rpos_tutorials_offer', $rpos_page_name); ?></span>
     <span class="rpos-tutorials-offer-links">
         <?php foreach (array_slice($rpos_tutorials, 0, 3) as $rpos_id) : ?>

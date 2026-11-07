@@ -27,7 +27,7 @@ $rpos_date = static function (?string $at): string {
 <script src="<?php echo rpos_asset('js/rpos-refer.js'); ?>" defer></script>
 <div class="rpos-refer" data-rpos-refer>
     <header class="rpos-refer-head">
-        <div class="rpos-refer-sun" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-refer-sinag', 'face' => 'success', 'size' => 72]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+        <div class="rpos-refer-sun" aria-hidden="true"><?php $rpos_sinag = ['face' => 'success', 'size' => 72]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
         <div>
             <h1 class="rpos-refer-title"><?php echo rpos_t('rpos_refer_title'); ?></h1>
             <p class="rpos-refer-lead"><?php echo rpos_t('rpos_refer_lead', $rpos_peso(Referrals::AMOUNT)); ?></p>

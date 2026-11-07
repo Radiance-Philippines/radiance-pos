@@ -20,7 +20,11 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (C-059), never the page's name ?>
     <title><?php echo rpos_e($rpos_company . ' | ' . rpos_product() . ' V' . explode('.', RPOS_VERSION)[0]); ?></title>
-    <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
+    <?php // the R mark (#220, radianceph.com's): the SVG (dark, or light on a dark tab bar), then a PNG, then the .ico for an old browser ?>
+    <link rel="icon" type="image/svg+xml" href="<?php echo rpos_asset('images/favicon.svg'); ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?php echo rpos_asset('images/favicon-32.png'); ?>">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
+    <link rel="apple-touch-icon" href="<?php echo rpos_asset('images/apple-touch-icon.png'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;500;600;700&display=swap">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
@@ -35,6 +39,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-module-icons.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-footer.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-motion.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sinag.css'); ?>">
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sinag-motion.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-chat.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-cert.css'); ?>">
@@ -52,6 +58,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>
+    <script src="<?php echo rpos_asset('js/rpos-sinag.js'); ?>" defer></script>
     <?php if (!empty($rpos_clock)) : /* the time clock on this PC (#202): the top bar's Time clock dialog */ ?>
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-clock.css'); ?>">
     <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
@@ -301,6 +308,6 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
     <?php // Sinag for the update notice (#129, public/js/rpos-update.js): drawn only when a release runs ?>
-    <template id="rpos-update-sinag"><?php $rpos_sinag = ['id' => 'rpos-update-sun', 'face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 160]; require __DIR__ . '/sinag.php'; ?></template>
+    <template id="rpos-update-sinag"><?php $rpos_sinag = ['face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 240]; require __DIR__ . '/sinag.php'; ?></template>
 </body>
 </html>

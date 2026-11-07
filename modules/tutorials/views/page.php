@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-tutorials.css')); ?>">
 <div class="rpos-tutorials">
     <header class="rpos-tutorials-head">
-        <div class="rpos-tutorials-sun" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-tutorials-sinag', 'face' => 'success', 'size' => 72]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+        <div class="rpos-tutorials-sun" aria-hidden="true"><?php $rpos_sinag = ['face' => 'success', 'size' => 72, 'season' => 'off']; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
         <div>
             <h1 class="rpos-tutorials-title"><?php echo rpos_t('rpos_tutorials_title'); ?></h1>
             <p class="rpos-tutorials-lead"><?php echo rpos_t('rpos_tutorials_lead'); ?></p>

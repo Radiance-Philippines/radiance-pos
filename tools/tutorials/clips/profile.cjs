@@ -1,7 +1,7 @@
-// Ang iyong profile: your own language, your own Sales register view (#188) and your password, from your name at the
-// top (#146; Taglish or English; everyone)
+// Ang iyong profile: your own language, your own Sales register view (#188), your own phone (My phone, #194) and your
+// password, from your name at the top (#146, #220; Taglish or English; everyone)
 module.exports = {
-    lead: { tl: 'Ang sariling wika, itsura ng Kahera at password.', en: 'Your own language, register view and password.' },
+    lead: { tl: 'Ang sariling wika, itsura ng Kahera, phone at password.', en: 'Your own language, register view, phone and password.' },
     async run(t) {
         const l = t.l;
         await t.go('home');
@@ -17,6 +17,14 @@ module.exports = {
         if (await view.count()) {
             await t.say(l('Dito rin ang <b>Itsura ng Kahera</b> mo: <b>Listahan</b> o <b>Mga tile</b>. Para sa iyo lang ito.', 'Your own <b>Sales register view</b> is here too: <b>List</b> or <b>Tiles</b>. It is only for you.'), 'info', { side: 'left', ms: 1800 });
             await t.point(view, { ms: 1500 });
+            await t.unbox();
+        }
+        // #194: My phone, the person's own phone linked with Radiance Kasama, approved by the owner or an admin
+        const phone = t.page.locator('#rpos-dialog #rpos-profile-phone');
+        if (await phone.count()) {
+            await phone.scrollIntoViewIfNeeded().catch(() => {});
+            await t.say(l('Sa bahaging <b>Ang phone ko</b>, ikinakabit mo ang sarili mong phone gamit ang Radiance Kasama. Ang may-ari o admin ang mag-a-approve.', 'In <b>My phone</b>, you link your own phone with Radiance Kasama. The owner or an admin approves it.'), 'info', { side: 'left', ms: 2000 });
+            await t.point(phone, { ms: 1500 });
             await t.unbox();
         }
         await t.say(l('Para palitan ang password: ang dati, saka ang bago nang dalawang beses.', 'To change your password: the old one, then the new one twice.'), 'info', { side: 'left' });

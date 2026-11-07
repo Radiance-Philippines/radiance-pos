@@ -30,13 +30,16 @@ const STYLE = `
 #rpos-tut-guide.is-left { left: 18px; } #rpos-tut-guide.is-right { right: 18px; flex-direction: row-reverse; }
 #rpos-tut-guide.is-off { opacity: 0; transform: translateY(12px); }
 #rpos-tut-guide .rpos-tut-sun { flex: none; width: 104px; height: 104px; filter: drop-shadow(0 4px 10px rgba(0,0,0,.25)); }
-#rpos-tut-guide .rpos-tut-sun svg { width: 100%; height: 100%; }
+#rpos-tut-guide .rpos-tut-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
 #rpos-tut-bubble { position: relative; margin-bottom: 30px; padding: 12px 16px; font-size: 19px; line-height: 1.35; font-weight: 600; color: #0c1d38; background: #fff; border: 2px solid #fbbf24; border-radius: 16px; box-shadow: 0 10px 28px rgba(12, 29, 56, .22); }
 #rpos-tut-bubble small { display: block; margin-bottom: 2px; font-size: 13px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #d97706; }
 #rpos-tut-card { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; color: #fff; background: radial-gradient(1200px 600px at 50% 0%, #fde68a 0%, #f59e0b 35%, #0c4a6e 100%); opacity: 0; transition: opacity .35s ease; }
 #rpos-tut-card.is-on { opacity: 1; }
 #rpos-tut-card .rpos-tut-sun { width: 150px; height: 150px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.3)); }
-#rpos-tut-card .rpos-tut-sun svg { width: 100%; height: 100%; }
+#rpos-tut-card .rpos-tut-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
+/* Sinag stands still in the videos (#220): its turning rays and swaying hands change every frame, which doubled each
+   clip's size past the 3 MB a shop's line takes (tests/TutorialsTest); its faces and words still change */
+.rpos-sinag, .rpos-sinag * { animation: none !important; }
 #rpos-tut-card h1 { margin: 0; font-size: 46px; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.25); }
 #rpos-tut-card p { margin: 0; font-size: 22px; font-weight: 600; opacity: .95; }
 #rpos-tut-print { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .55); font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
@@ -64,11 +67,19 @@ const LAYER = `(() => {
     document.addEventListener('mousemove', (e) => { const d = document.getElementById('rpos-tut-dot'); if (d) { d.style.left = e.clientX + 'px'; d.style.top = e.clientY + 'px'; } }, true);
     document.addEventListener('mousedown', () => document.getElementById('rpos-tut-dot')?.classList.add('is-down'), true);
     document.addEventListener('mouseup', () => document.getElementById('rpos-tut-dot')?.classList.remove('is-down'), true);
-    // Sinag: the footer's own sun, its faces drawn by the page's stylesheet
-    // the footer's own first: another Sinag on the page may be hidden (the tutorials' offer), and a hidden one's colours
-    // do not paint a copy
-    const sun = document.querySelector('svg[data-rpos-sinag]') || document.querySelector('svg.rpos-sinag');
-    layer.querySelectorAll('.rpos-tut-sun').forEach((box) => { if (sun) { const c = sun.cloneNode(true); c.removeAttribute('id'); box.appendChild(c); } });
+    // Sinag: the footer's own (modules/templates/views/sinag.php, #220: the layered picture), its faces shown by the
+    // page's stylesheet; the footer's first: another Sinag on the page may be hidden (the tutorials' offer). Always the
+    // plain Sinag (owner, 2026-11-07): the tutorial shops have SINAG_SEASON=off, and a season's layers are left out of
+    // the copy all the same; the copy moves on its own (not paused, not turned by the footer's mouse-follow)
+    const sun = document.querySelector('[data-rpos-sinag]') || document.querySelector('.rpos-sinag');
+    layer.querySelectorAll('.rpos-tut-sun').forEach((box) => {
+      if (!sun) { return; }
+      const c = sun.cloneNode(true);
+      c.querySelectorAll('.rpos-sl-behind, .rpos-sl-mid, .rpos-sl-features, .rpos-sl-hat, .rpos-sl-held, .rpos-sl-decor, .rpos-sl-front').forEach((l) => l.remove());
+      ['id', 'data-season', 'data-rpos-sinag', 'data-away'].forEach((a) => c.removeAttribute(a));
+      c.querySelectorAll('.rpos-sinag-body, .rpos-sinag-face, .rpos-sinag-eyes').forEach((el) => { el.style.transform = ''; });
+      box.appendChild(c);
+    });
     const foot = document.querySelector('[data-rpos-sinag]'); if (foot) { foot.style.visibility = 'hidden'; }
   }
   // a dialog opened after the layer is above it: put the layer back on top
@@ -77,7 +88,7 @@ const LAYER = `(() => {
   const guide = document.getElementById('rpos-tut-guide');
   guide.className = (s.side === 'right' ? 'is-right' : 'is-left') + (s.text ? '' : ' is-off');
   document.getElementById('rpos-tut-bubble').innerHTML = s.text ? (s.step ? '<small>' + s.step + '</small>' : '') + s.text : '';
-  layer.querySelectorAll('.rpos-tut-sun svg').forEach((svg) => svg.setAttribute('data-face', s.face || ''));
+  layer.querySelectorAll('.rpos-tut-sun .rpos-sinag').forEach((el) => el.setAttribute('data-face', s.face || ''));
   const card = document.getElementById('rpos-tut-card');
   card.classList.toggle('is-on', !!s.card);
   card.querySelector('h1').textContent = (s.card && s.card[0]) || '';

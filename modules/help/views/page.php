@@ -10,7 +10,7 @@
 <script src="<?php echo rpos_asset('js/rpos-help.js'); ?>" defer></script>
 <div class="rpos-help" data-rpos-help>
     <header class="rpos-help-head">
-        <div class="rpos-help-sun" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-help-sinag', 'face' => 'info', 'size' => 72]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+        <div class="rpos-help-sun" aria-hidden="true"><?php $rpos_sinag = ['face' => 'info', 'size' => 72]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
         <div class="rpos-help-intro">
             <h1 class="rpos-help-title"><?php echo rpos_t('rpos_help_title'); ?></h1>
             <p class="rpos-help-lead"><?php echo rpos_t('rpos_help_lead'); ?></p>

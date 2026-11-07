@@ -5,6 +5,7 @@
 // signed in as ana (TUTORIAL_USER=ana). Taglish or English (#142).
 const PASS = process.env.TUTORIAL_PASS || 'tutorial-pw';
 
+// Recorded with Settings > E-wallets off, as every shop starts (#212, #220); the seeded demo's is turned off for it
 module.exports = {
     lead: { tl: 'Ang opening at closing ng Shift 1 at Shift 2: ang closing, tinapat sa benta ng shift; kusang lumalabas ang SHORT / OVER.', en: 'The opening and the closing of Shift 1 and Shift 2: each closing matched against the shift\'s sales; SHORT / OVER by itself.' },
     async run(t) {
@@ -58,6 +59,8 @@ module.exports = {
         await gcash.pressSequentially(String(gcashExpected), { delay: 150 });
         await t.unbox();
         await t.wait(700);
+        // #212: the shop tracks no e-wallet (every shop starts off); turned on, the wallet itself is counted here
+        await t.say(l('Kung naka-on ang <b>Mga e-wallet</b> sa Settings, ang laman ng GCash wallet ang bibilangin dito.', 'With <b>E-wallets</b> turned on in Settings, the GCash wallet itself is counted here.'), 'info', { side: 'left', numbered: false, ms: 1800 });
         await t.say(l('Kusang lumalabas ang <b>SHORT</b> at kung magkano. Isulat kung bakit.', '<b>SHORT</b> shows by itself, and by how much. Write why.'), 'warning', { side: 'left', ms: 1600 });
         await t.point('#rpos-dialog .rpos-cashup-verdict', { ms: 1400 });
         await t.unbox();
