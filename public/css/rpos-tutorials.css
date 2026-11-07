@@ -10,8 +10,10 @@
 #rpos .rpos-tutorials-offer[hidden] { display: none; }
 /* flush under the top bar (and Radiance support's bar in it): the header keeps 20 px (12 on a phone) under it for the
    page, so the offer that comes first after it (no setup banner or balance bar before it) takes that place and leaves
-   it below itself */
-#rpos .radiance-header ~ .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer) { margin: -20px 0 20px; }
+   it below itself. Since #222 the page's parts sit in #rpos-page (the part a page swap replaces): the offer is then
+   the first one in it */
+#rpos .radiance-header ~ .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer),
+#rpos #rpos-page > .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer) { margin: -20px 0 20px; }
 #rpos .rpos-tutorials-offer-sun { display: inline-flex; flex: none; width: 32px; height: 32px; }
 #rpos .rpos-tutorials-offer-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
 #rpos .rpos-tutorials-offer-ask { font-weight: 700; }
@@ -85,7 +87,8 @@
 	#rpos .rpos-tutorials-offer-go { flex: none; white-space: nowrap; }
 }
 @media screen and (max-width: 767px) {
-	#rpos .radiance-header ~ .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer) { margin: -12px 0 12px; }
+	#rpos .radiance-header ~ .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer),
+	#rpos #rpos-page > .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer) { margin: -12px 0 12px; }
 }
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
 	#rpos .rpos-tutorials-offer-go, #rpos .rpos-tutorials-offer-hide { min-height: 44px; }

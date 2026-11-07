@@ -139,6 +139,19 @@ final class BoostTest extends TestCase
         $this->assertLessThan($page, $loader, 'the loader stays through a swap');
     }
 
+    public function test_the_page_part_keeps_sinags_offer_flush_under_the_top_bar(): void
+    {
+        // #235 (owner, 2026-11-07: "my gap paden yung watch how to eh"): the offer is in #rpos-page, not beside the
+        // header, so the rule that pulls it up by the header's 20 px (12 on a phone) names the page part too
+        $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-tutorials.css');
+        $rule = '#rpos #rpos-page > .rpos-tutorials-offer:not(.rpos-setup-banner ~ .rpos-tutorials-offer):not(.rpos-balance-bar ~ .rpos-tutorials-offer)';
+        $this->assertStringContainsString($rule . ' { margin: -20px 0 20px; }', $css);
+        $this->assertStringContainsString($rule . ' { margin: -12px 0 12px; }', $css);
+        $view = (string) file_get_contents(__DIR__ . '/../modules/templates/views/radiance.php');
+        $page = (int) strpos($view, '<div id="rpos-page"');
+        $this->assertLessThan(strpos($view, "tutorials/views/offer.php'", $page), $page, 'the offer is drawn inside the page part');
+    }
+
     public function test_every_page_script_is_ready_for_a_swap(): void
     {
         $ready = self::ready();
