@@ -64,6 +64,20 @@ final class Apply
 
             return $lost;
         }
+        // a document counter (Tables::COUNTER_KEYS): the larger number wins, whoever changed it last; a lower one is kept
+        if ($table === 'app_config' && in_array($key['key'] ?? null, Tables::COUNTER_KEYS, true) && array_key_exists('value', $data)) {
+            $mine = (string) $row['value'];
+            $theirs = (string) $data['value'];
+            if (self::counter($theirs) > self::counter($mine)) {
+                [$where, $params] = self::where($key);
+                $db->exec('UPDATE {app_config} SET `value` = :v WHERE ' . $where, ['v' => $theirs] + $params);
+            } elseif ($theirs !== $mine) {
+                $latest = self::latest($db, $table, $entry['pk'], 'value') ?? [0, 0];
+                $lost[] = ['col' => 'value', 'kept_hlc' => $latest[0], 'kept_origin' => $latest[1], 'lost_value' => $theirs];
+            }
+
+            return $lost;
+        }
         $columns = $entry['op'] === 'U'
             ? array_values(array_filter(explode(',', $entry['cols']), static fn (string $c): bool => $c !== ''))
             : array_values(array_diff(array_keys($data), $shape['pk']));
@@ -106,6 +120,14 @@ final class Apply
         }
 
         return $lost;
+    }
+
+    /** A counter's number ('' or text that is not one: -1, so any number is larger) */
+    private static function counter(string $value): int
+    {
+        $value = trim($value);
+
+        return ctype_digit($value) && strlen($value) <= 18 ? (int) $value : -1;
     }
 
     /** Whether this file's change (hlc, origin) is later than the entry's */

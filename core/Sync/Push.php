@@ -167,13 +167,15 @@ final class Push
         if (!Tables::synced($table)) {
             throw new Refused('table', $table);
         }
-        if (in_array($table, Tables::ONLINE_ONLY, true)) {
-            throw new Refused('online_only', $table);
-        }
         $shape = Apply::shape($db, $table);
         $key = json_decode($e['pk'], true);
         if (!is_array($key) || !array_is_list($key) || count($key) !== count($shape['pk'])) {
             throw new Refused('key', $table);
+        }
+        // the engine's document counters are the one part of the settings a device writes (the larger number wins)
+        $counter = $table === 'app_config' && $e['op'] !== 'D' && in_array($key[0] ?? null, Tables::COUNTER_KEYS, true);
+        if (in_array($table, Tables::ONLINE_ONLY, true) && !$counter) {
+            throw new Refused('online_only', $table . ($table === 'app_config' ? ' ' . json_encode($key[0] ?? null) : ''));
         }
         $first = $key[0] ?? null;
         // an employee's own person row is changed online only (DESIGN §8: people and permissions)

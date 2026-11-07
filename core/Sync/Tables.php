@@ -94,6 +94,13 @@ final class Tables
     /** @var list<string> */
     public const ONLINE_ONLY = ['app_config', 'employees', 'grants', 'modules', 'permissions', 'rpos_machines', 'stock_locations'];
 
+    /**
+     * @var list<string> the app_config rows a device does write: the engine's document counters (core/Pos/Numbering's
+     * {ISEQ}, {QSEQ}, {WSEQ}), applied as the larger number wins (a counter never goes back); every other key stays
+     * online only
+     */
+    public const COUNTER_KEYS = ['last_used_invoice_number', 'last_used_quote_number', 'last_used_work_order_number'];
+
     /** @var list<string> a sale's own rows, keyed first by its sale_id */
     public const SALES_FAMILY = ['rpos_discount_buyers', 'rpos_sale_coverage', 'sales', 'sales_items', 'sales_items_taxes', 'sales_payments', 'sales_taxes'];
 

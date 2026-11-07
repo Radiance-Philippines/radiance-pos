@@ -359,6 +359,35 @@ final class SyncHttpTest extends TestCase
         $conflict = self::pdo()->query('SELECT * FROM rpos_sync_conflicts')->fetch();
         $this->assertSame(['items', '[1]', 'unit_price', 1, '600'], [$conflict['tbl'], $conflict['pk'], $conflict['col'], (int) $conflict['lost_origin'], $conflict['lost_value']]);
 
+        // the settings are online only, but for the engine's document counters: the larger number wins
+        $head = self::chained([$older], $head['hash'])[0];
+        $one = function (array $op) use ($key, $device, &$head): array {
+            $op = self::chained([$op + ['seq' => $head['seq'] + 1, 'hlc' => $head['hlc'] + 1, 'cols' => 'value', 'delta' => '']], $head['hash'])[0];
+            $answer = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'ops' => [$op]]);
+            if ($answer[0] === 200) {
+                $head = $op;
+            }
+
+            return $answer;
+        };
+        $counter = static fn (): ?string => self::pdo()->query("SELECT value FROM app_config WHERE key = 'last_used_quote_number'")->fetchColumn() ?: null;
+        [$status, , $r] = $one(['tbl' => 'app_config', 'op' => 'I', 'pk' => '["last_used_quote_number"]', 'data' => '{"key":"last_used_quote_number","value":"7"}', 'cols' => '']);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame('7', $counter(), 'a counter the server did not have yet');
+        [$status] = $one(['tbl' => 'app_config', 'op' => 'U', 'pk' => '["last_used_quote_number"]', 'data' => '{"key":"last_used_quote_number","value":"12"}']);
+        $this->assertSame(200, $status);
+        $this->assertSame('12', $counter(), 'a larger number moves it on');
+        $conflicts = (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_sync_conflicts')->fetchColumn();
+        [$status] = $one(['tbl' => 'app_config', 'op' => 'U', 'pk' => '["last_used_quote_number"]', 'data' => '{"key":"last_used_quote_number","value":"9"}', 'hlc' => (time() + 86400) * 1000000]);
+        $this->assertSame(200, $status);
+        $this->assertSame('12', $counter(), 'a counter never goes back, however late the change');
+        $this->assertSame($conflicts + 1, (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_sync_conflicts')->fetchColumn(), 'the lower number is kept as a conflict');
+        [$status, , $r] = $one(['tbl' => 'app_config', 'op' => 'U', 'pk' => '["company"]', 'data' => '{"key":"company","value":"Mine"}']);
+        $this->assertSame([409, 'refused', 'online_only'], [$status, $r['error'], $r['reason']], 'every other setting is online only');
+        [$status, , $r] = $one(['tbl' => 'app_config', 'op' => 'D', 'pk' => '["last_used_quote_number"]', 'data' => '', 'cols' => '']);
+        $this->assertSame([409, 'refused', 'online_only'], [$status, $r['error'], $r['reason']], 'a counter is never deleted by a device');
+        $this->assertSame('12', $counter());
+
         // Office > Devices: the owner sees it, pairs another, unpairs it
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');
         [$status, , $page] = self::request($jar, 'GET', 'devices');
