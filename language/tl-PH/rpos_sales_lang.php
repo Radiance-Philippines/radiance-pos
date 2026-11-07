@@ -105,3 +105,4 @@ $lang["rpos_sales_tiles_session"] = "Natapos na ang sign-in mo. Mag-sign in ulit
 $lang["rpos_sales_tiles_retry"] = "Subukan ulit";
 $lang["rpos_sales_tiles_signin"] = "Mag-sign in ulit";
 $lang["rpos_sales_tiles_ticket"] = "Mga item sa bentang ito";
+$lang["rpos_sales_more"] = "Iba pa";

@@ -106,3 +106,4 @@ $lang["rpos_sales_tiles_session"] = "Your sign-in ended. Sign in again to keep s
 $lang["rpos_sales_tiles_retry"] = "Try again";
 $lang["rpos_sales_tiles_signin"] = "Sign in again";
 $lang["rpos_sales_tiles_ticket"] = "Items in this sale";
+$lang["rpos_sales_more"] = "More";
