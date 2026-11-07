@@ -20,7 +20,11 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <meta name="robots" content="noindex, nofollow">
     <?php // "<shop> | POS | Login", joined by no-break spaces ?>
     <title><?php echo rpos_e($company) . '&nbsp;|&nbsp;' . rpos_t('common_software_short') . '&nbsp;|&nbsp;' . rpos_t('login_login'); ?></title>
-    <link rel="shortcut icon" type="image/x-icon" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
+    <?php // the R mark (#220, radianceph.com's): the SVG (dark, or light on a dark tab bar), then a PNG, then the .ico for an old browser ?>
+    <link rel="icon" type="image/svg+xml" href="<?php echo rpos_asset('images/favicon.svg'); ?>">
+    <link rel="icon" type="image/png" sizes="32x32" href="<?php echo rpos_asset('images/favicon-32.png'); ?>">
+    <link rel="icon" type="image/x-icon" sizes="16x16 32x32" href="<?php echo rpos_asset('images/favicon.ico'); ?>">
+    <link rel="apple-touch-icon" href="<?php echo rpos_asset('images/apple-touch-icon.png'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/radiance-base.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-icons.css'); ?>">
     <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -34,6 +38,8 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-access-key.css'); ?>">
     <?php // Sinag's update notice (#129) here too: a release while this page is open shows on it as on every other page ?>
     <meta name="rpos-update" content="<?php echo rpos_e(json_encode(Templates::update_meta(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>">
+    <?php // Sinag stands still here (#220; owner, 2026-11-07: nothing moves on the login page): its layout, no motion CSS or JS ?>
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sinag.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-toast.css'); ?>">
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-update.css'); ?>">
     <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
@@ -225,6 +231,6 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
       </div>
     </div>
   </main>
-  <template id="rpos-update-sinag"><?php $rpos_sinag = ['id' => 'rpos-update-sun', 'face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 160]; require APPPATH . 'modules/templates/views/sinag.php'; ?></template>
+  <template id="rpos-update-sinag"><?php $rpos_sinag = ['face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 240, 'still' => true]; require APPPATH . 'modules/templates/views/sinag.php'; ?></template>
 </body>
 </html>

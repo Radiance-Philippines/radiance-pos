@@ -139,8 +139,8 @@ final class TutorialsHttpTest extends TestCase
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
         // all but what this shop has no screen for (#146): moving stock between branches (one branch), quotes and
-        // invoices (turned off, as a new shop starts)
-        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), ['transfer', 'quote-invoice'])), self::ids($page));
+        // invoices, and the time clock (#210, #220; both turned off, as a new shop starts)
+        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), ['transfer', 'quote-invoice', 'time-clock'])), self::ids($page));
         $this->assertStringContainsString('class="rpos-tutorials-footer"', $page, 'the footer links here');
         [, , $sales] = self::request($jar, 'GET', 'sales');
         $this->assertStringContainsString('data-rpos-tutorials-offer="sales"', $sales);
@@ -211,6 +211,6 @@ final class TutorialsHttpTest extends TestCase
         $this->assertSame(self::$slug, $cfg['shop']);
         $this->assertSame(['title', 'text', 'hold', 'done_title', 'done_text', 'slow', 'refresh'], array_keys($cfg['words']));
         $this->assertStringContainsString('js/rpos-update.js', $page);
-        $this->assertStringContainsString('<template id="rpos-update-sinag"><svg class="rpos-sinag rpos-update-sinag" data-face="info"', $page);
+        $this->assertStringContainsString('<template id="rpos-update-sinag"><span class="rpos-sinag rpos-update-sinag" data-face="info"', $page);
     }
 }

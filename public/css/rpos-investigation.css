@@ -126,6 +126,7 @@
 /* Sinag's word over each check (#147): Sinag beside four short parts; the records folded under it */
 #rpos .rpos-rca-sinag { display: flex; gap: 12px; align-items: flex-start; margin: 8px 0 10px; padding: 12px 14px; background: rgba(245, 158, 11, .07); border: 1px solid rgba(245, 158, 11, .28); border-radius: 14px; }
 #rpos .rpos-rca-sinag-face { flex: none; width: 44px; height: 44px; }
+#rpos .rpos-rca-sinag-face .rpos-sinag { display: block; width: 100%; height: 100%; }
 #rpos .rpos-rca-sinag-says { display: grid; gap: 8px; min-width: 0; margin: 0; }
 #rpos .rpos-rca-sinag-says div { margin: 0; }
 #rpos .rpos-rca-sinag-says dt { margin: 0 0 1px; font-size: 12px; font-weight: 700; letter-spacing: .02em; color: #b45309; }

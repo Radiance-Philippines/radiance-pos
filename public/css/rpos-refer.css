@@ -7,7 +7,7 @@
 #rpos .rpos-refer { max-width: 1040px; margin: 8px auto 32px; padding: 0 15px; }
 #rpos .rpos-refer-head { display: flex; align-items: center; gap: 16px; margin: 8px 0 18px; }
 #rpos .rpos-refer-sun { flex: none; width: 72px; height: 72px; }
-#rpos .rpos-refer-sun svg { width: 100%; height: 100%; }
+#rpos .rpos-refer-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
 #rpos .rpos-refer-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--r-ink); }
 #rpos .rpos-refer-lead { max-width: 640px; margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--r-muted); }
 #rpos .rpos-refer-done { margin: 0 0 14px; padding: 10px 14px; font-weight: 600; color: var(--r-success-ink); background: var(--r-success-wash); border: 1px solid var(--r-success-line); border-radius: var(--r-radius); }

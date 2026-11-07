@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
  * Sinag guides the setup (#108; owner, 2026-10-25: "mascot should help the setup guide"): in the new shop's setup
  * (#91) and the setup check (#95), Sinag sits by each step with a short tip in its bubble, in both languages (what
  * the step is for and what to have at hand), its face worried while the step has problems, "oops" when a save was
- * refused, happy when it passes. One inline SVG on the page (modules/templates/views/sinag.php).
+ * refused, happy when it passes. One Sinag on the page (modules/templates/views/sinag.php).
  */
 require_once __DIR__ . '/../modules/setup/lib/Setup_state.php';
 
@@ -63,9 +63,9 @@ final class SetupGuideTest extends TestCase
         $this->assertStringContainsString('<?php $rpos_face = Setup_state::face($problems, $errors); ?>', $view);
         $this->assertStringContainsString('aria-label="<?php echo rpos_t(\'rpos_setup_guide_label\'); ?>"', $view);
         $this->assertStringContainsString('<p class="rpos-guide-tip"><?php echo rpos_t($rpos_def[5]); ?></p>', $view);
-        // one Sinag for the step, its face given to the one SVG; it says how many to fix, or that the step passes
+        // one Sinag for the step, its face given to it (#220: in today's season); it says how many to fix, or that the step passes
         $this->assertSame(1, substr_count($view, "require dirname(__DIR__, 2) . '/templates/views/sinag.php'"));
-        $this->assertStringContainsString("\$rpos_sinag = ['id' => 'rpos-guide-sinag', 'face' => \$rpos_face", $view);
+        $this->assertStringContainsString("\$rpos_sinag = ['face' => \$rpos_face, 'size' => 84]", $view);
         $this->assertStringContainsString("rpos_t(\$step === 'overview' ? 'rpos_setup_guide_problems_all' : 'rpos_setup_guide_problems', (string) count(\$problems))", $view);
         // it pops in once with the step, a fade for less motion (rpos-setup.css)
         $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-setup.css');

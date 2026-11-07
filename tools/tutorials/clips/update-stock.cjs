@@ -1,5 +1,5 @@
-// Update Inventory: an item's stock changed by hand (damaged, expired, a count that differs), with the reason
-// (Taglish or English, #142)
+// Update Inventory: an item's stock changed by hand (damaged, expired, a count that differs), with the reason picked
+// from the list (#199: required) and a note (Taglish or English, #142, #220)
 module.exports = {
     async run(t) {
         const l = t.l;
@@ -18,7 +18,9 @@ module.exports = {
         const less = '#rpos-dialog button:has-text("−")';
         await t.click(less, { after: 450 });
         await t.click(less, { after: 900 });
-        await t.say(l('Isulat kung bakit, para alam ng may-ari.', 'Write why, so the owner knows.'), 'info', { side: 'left' });
+        await t.say(l('Piliin ang <b>Dahilan</b>: dito, <b>Expired / sira</b>.', 'Pick the <b>Reason</b>: here, <b>Expired / damaged</b>.'), 'info', { side: 'left' });
+        await t.choose('#rpos-dialog #reason', 'expired', { after: 900 });
+        await t.say(l('Idagdag ang detalye, para alam ng may-ari.', 'Add the details, so the owner knows.'), 'info', { side: 'left' });
         await t.type('#rpos-dialog #trans_comment', l('2 nabasag sa estante', '2 broken on the shelf'), { delay: 75, after: 600 });
         await t.say(l('Pindutin ang <b>I-submit</b>. Naka-record ito sa kasaysayan ng item.', 'Press <b>Save</b>. It is kept in the item\'s history.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });

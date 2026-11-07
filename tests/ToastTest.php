@@ -129,41 +129,55 @@ final class ToastTest extends TestCase
         }
     }
 
-    public function test_sinag_is_one_svg_whose_face_follows_the_kind(): void
+    public function test_sinag_is_layers_whose_face_follows_the_kind(): void
     {
+        if (!defined('APPPATH')) {
+            define('APPPATH', dirname(__DIR__) . '/');
+        }
         $render = static function (array $rpos_sinag): string {
             ob_start();
             require __DIR__ . '/../modules/templates/views/sinag.php';
 
             return (string) ob_get_clean();
         };
-        $toast = $render(['id' => 'rpos-toast-sinag', 'face' => 'success', 'size' => 56]);
-        $footer = $render(['id' => 'rpos-sinag', 'class' => 'radiance-brand-sinag', 'follow' => true]);
-        // its gradients are its own (two on one page never borrow each other's)
-        preg_match_all('/ id="([^"]+)"/', $toast . $footer, $ids);
-        $this->assertSame(count($ids[1]), count(array_unique($ids[1])));
-        $this->assertStringContainsString('fill="url(#rpos-toast-sinag-sc)"', $toast);
-        // the footer's sun is the one that follows the mouse (public/js/rpos-footer.js finds the first data-rpos-sinag)
+        $toast = $render(['face' => 'success', 'size' => 68, 'season' => 'off']);
+        $footer = $render(['class' => 'radiance-brand-sinag', 'size' => 72, 'follow' => true, 'season' => 'off']);
+        // radianceph's picture in layers (#220): the ray ring, the face, the eyes, the mouth and the hands
+        foreach (['face', 'eye-l', 'eye-r', 'mouth', 'hand-l', 'hand-r'] as $layer) {
+            $this->assertStringContainsString('<img class="rpos-sl rpos-sl-' . $layer . '" src="' . BASE_URL . 'images/sinag/' . $layer . '.webp', $toast, $layer);
+        }
+        $this->assertMatchesRegularExpression('#<img class="rpos-sl rpos-sl-ring" src="[^"]+ring-240\.webp[^"]*" srcset="[^"]+ring-240\.webp[^"]* 240w, [^"]+ring\.webp[^"]* 480w" sizes="77px"#', $toast);
+        // the footer's is the one that follows the mouse (public/js/rpos-footer.js finds the first data-rpos-sinag and
+        // turns its body, face and eyes)
         $this->assertStringContainsString(' data-rpos-sinag ', $footer);
         $this->assertStringNotContainsString('data-rpos-sinag', $toast);
-        $this->assertStringContainsString('data-face="success"', $toast);
+        foreach (['rpos-sinag-body', 'rpos-sinag-face', 'rpos-sinag-eyes'] as $hook) {
+            $this->assertStringContainsString('<span class="' . $hook . '">', $footer, $hook);
+        }
+        $this->assertStringStartsWith('<span class="rpos-sinag" data-face="success"', $toast);
+        $this->assertStringContainsString('<span class="rpos-sinag radiance-brand-sinag" data-face=""', $footer);
         $this->assertStringContainsString('aria-hidden="true"', $toast);
-        // every face's parts are there, hidden until their face shows them; the footer's face shows without CSS
-        $parts = ['wink', 'grin', 'calm', 'worried', 'wavy', 'wide', 'raised', 'o', 'sweat'];
-        foreach ($parts as $part) {
-            $this->assertMatchesRegularExpression('/class="rpos-sf-' . $part . '" display="none"/', $toast, $part);
+        // every face a picture from radianceph (faces.mjs, tools/sinag/export.mjs), hidden until data-face shows it,
+        // naming the layers it replaces: the footer's own face is Sinag as drawn
+        $faces = \Radiance\SinagSeason::config()['everyday']['faces'];
+        foreach (['success', 'warning', 'danger'] as $kind) {
+            $this->assertStringContainsString('<img class="rpos-sf rpos-sf-' . $kind . '" src="' . BASE_URL . 'images/sinag/everyday/' . $kind . '.webp', $toast, $kind);
+            $this->assertStringContainsString(' data-hide-' . $kind . '="' . implode(' ', $faces[$kind]['hides']) . '"', $toast, $kind);
         }
-        foreach (['eye-l', 'eye-r', 'smile'] as $part) {
-            $this->assertMatchesRegularExpression('/class="rpos-sf-' . $part . '"(?! display)/', $toast, $part);
-        }
-        // and the stylesheet shows each kind's face: success a wink and a grin, info calm, warning worried, danger oops
-        $css = self::css();
-        $shows = ['success' => ['wink', 'grin'], 'info' => ['calm'], 'warning' => ['worried', 'wavy'], 'danger' => ['wide', 'raised', 'o', 'sweat']];
-        foreach ($shows as $face => $list) {
-            foreach ($list as $part) {
-                $this->assertStringContainsString('.rpos-sinag[data-face=' . $face . '] .rpos-sf-' . $part, $css, $face . ' ' . $part);
+        // and the stylesheet shows each kind's face and hides what it replaces
+        $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-sinag.css');
+        foreach (\Radiance\SinagSeason::FACES as $kind) {
+            $this->assertStringContainsString('.rpos-sinag[data-face=' . $kind . '] .rpos-sf-' . $kind, $css, $kind);
+            $this->assertStringContainsString('.rpos-sinag .rpos-sf { display: none; }', $css);
+            foreach (array_merge(\Radiance\SinagSeason::BASE, ['features']) as $layer) {
+                $this->assertStringContainsString('.rpos-sinag[data-face=' . $kind . '][data-hide-' . $kind . '~=' . $layer . '] .rpos-sl-' . $layer, $css, $kind . ' ' . $layer);
             }
         }
+        // under 56 px: the small ring and faces
+        $small = $render(['face' => 'danger', 'size' => 40, 'season' => 'off']);
+        $this->assertStringStartsWith('<span class="rpos-sinag is-small" data-face="danger"', $small);
+        $this->assertStringContainsString('images/sinag/everyday/danger-sm.webp', $small);
+        $this->assertStringNotContainsString('srcset', $small);
         $js = self::scripts()['rpos-toast.js'];
         $this->assertStringContainsString("face.setAttribute('data-face', kind)", $js);
         $this->assertStringContainsString("var RANK = { success: 0, info: 1, warning: 2, danger: 3 };", $js, 'with several, the most serious face');

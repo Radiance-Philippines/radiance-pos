@@ -37,6 +37,6 @@
     </div>
 </dialog>
 <div id="rpos-toasts" class="rpos-toasts" popover="manual" role="status" aria-live="polite" data-close-label="<?= rpos_t('common_close') ?>" data-error-label="<?= rpos_t('error_unknown') ?>">
-    <div class="rpos-toast-sinag" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-toast-sinag', 'face' => 'success', 'size' => 68]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+    <div class="rpos-toast-sinag" aria-hidden="true"><?php $rpos_sinag = ['face' => 'success', 'size' => 68]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
     <div class="rpos-toast-stack"></div>
 </div>

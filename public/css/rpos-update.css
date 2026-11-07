@@ -49,6 +49,8 @@
 #rpos .rpos-update.is-done .rpos-update-dots { visibility: hidden; }
 #rpos .rpos-update.is-done .rpos-update-title { color: #fef08a; }
 #rpos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag { animation: rpos-update-hop .6s ease-out both; }
+/* the sign-in page's Sinag never moves (#220; owner, 2026-11-07: nothing moves on the login page) */
+#rpos .rpos-update-sun .rpos-update-sinag[data-still], #rpos .rpos-update.is-done .rpos-update-sun .rpos-update-sinag[data-still] { animation: none; }
 
 @keyframes rpos-update-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes rpos-update-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }

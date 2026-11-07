@@ -13,8 +13,10 @@ final class NotFoundPageTest extends TestCase
         $this->assertStringContainsString('<meta name="robots" content="noindex">', $html);
         $this->assertStringContainsString('lang="tl"', $html, 'English and Tagalog');
         $this->assertStringContainsString('https://radianceph.com/', $html);
-        // nothing it needs can itself be missing: no stylesheet, script or image from elsewhere
-        $this->assertDoesNotMatchRegularExpression('#<link[^>]+stylesheet|<script[^>]+src=|<img#i', $html);
+        // nothing it needs can itself be missing: no stylesheet, script or image from elsewhere; Sinag is written in (#220)
+        $this->assertDoesNotMatchRegularExpression('#<link[^>]+stylesheet|<script[^>]+src=|<img(?![^>]*\ssrc="data:image/webp;base64,)#i', $html);
+        $this->assertSame(1, preg_match('#<img class="nf-sun" src="data:image/webp;base64,([A-Za-z0-9+/=]+)"#', $html, $sun));
+        $this->assertSame(file_get_contents(dirname(__DIR__) . '/public/images/sinag/sinag-160.webp'), base64_decode($sun[1], true), 'the plain whole Sinag');
         $this->assertStringContainsString('ErrorDocument 404 /not-found.html', (string) file_get_contents(dirname(__DIR__) . '/deploy/site/htaccess'));
     }
 
