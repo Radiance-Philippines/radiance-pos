@@ -210,7 +210,10 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
           // label with the owner's rights. Closed until asked, so the form above stays first; opened with the reason after
           // a refused key. Its own form, posting the key in its body to login/key (never in an address)
           $rpos_key_open = !empty($access_key['open']);
+          // with "Can't sign in?" on one line, as plain links (#240; owner, 2026-11-07: "sa login pede bang one line nalang
+          // access key and cant sign in instead na button parang link lang sila"); the one opened takes the line under them
           ?>
+          <div class="rpos-signin-links">
           <details class="rpos-access-key" data-rpos-access-key<?php echo $rpos_key_open ? ' open' : ''; ?>>
             <summary><?php echo rpos_icon('key-round'); ?><?php echo rpos_t('rpos_access_key_have'); ?></summary>
             <form method="post" action="<?php echo rpos_url('login/key'); ?>" accept-charset="utf-8" autocomplete="off">
@@ -251,6 +254,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             </dl>
             <p class="rpos-signin-help-mail"><?php echo rpos_t('rpos_help_signin_mail'); ?> <a href="mailto:support@radianceph.com">support@radianceph.com</a></p>
           </details>
+          </div>
         </section>
       </div>
     </div>
