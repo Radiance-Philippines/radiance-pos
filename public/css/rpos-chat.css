@@ -6,7 +6,8 @@
 /* the top bar's Notice / Chat counts */
 #rpos .radiance-topbar-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; font-size: 11px; font-weight: 700; line-height: 1; color: #fff; background: var(--r-danger, #e11d48); border-radius: 999px; font-variant-numeric: tabular-nums; }
 #rpos .radiance-topbar-count[hidden] { display: none; }
-#rpos .rpos-badge-pop { animation: rpos-badge-pop .32s cubic-bezier(.3, 1.6, .5, 1) both; }
+/* a count that changes: it grows in from .4, with no overshoot (#221) */
+#rpos .rpos-badge-pop { animation: rpos-badge-pop .24s var(--rpos-ease) both; }
 @keyframes rpos-badge-pop { 0% { transform: scale(.4); } 100% { transform: scale(1); } }
 /* Lucide message-circle, drawn like the other glyphicons (radiance-base.css) */
 #rpos .glyphicon-comment { --glyph: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23000' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='M7.9 20A9 9 0 1 0 4 16.1L2 22Z'/%3E%3C/svg%3E"); }
