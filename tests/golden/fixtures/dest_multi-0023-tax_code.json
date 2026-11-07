@@ -395,7 +395,7 @@
       },
       "reprint": {
         "view": "sales/receipt",
-        "subtotal": "181.1600",
+        "subtotal": "202.9000",
         "discount": "0",
         "discount_code": "",
         "prediscount_subtotal": "202.9000",
@@ -421,13 +421,13 @@
         "customer_discount_code": "",
         "price_work_orders": "",
         "lines": [
-          {"line": "1", "item_id": "2", "quantity": "2.000", "price": "45.45", "discount": "0.00", "discount_type": "0", "total": "90.9000", "discounted_total": "90.9000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"},
-          {"line": "2", "item_id": "1", "quantity": "1.000", "price": "112.00", "discount": "0.00", "discount_type": "0", "total": "112.0000", "discounted_total": "112.0000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": "T", "discount_amount": "0"}
+          {"line": "1", "item_id": "2", "quantity": "2.000", "price": "45.45", "discount": "0.00", "discount_type": "0", "total": "90.9000", "discounted_total": "90.9000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"},
+          {"line": "2", "item_id": "1", "quantity": "1.000", "price": "112.00", "discount": "0.00", "discount_type": "0", "total": "112.0000", "discounted_total": "112.0000", "print_option": "0", "stock_type": "0", "item_type": "0", "tax_category_id": "1", "taxed_flag": " ", "discount_amount": "0"}
         ],
         "taxes": [],
         "payments": [],
         "display": {
-          "subtotal": "₱181.16",
+          "subtotal": "₱202.90",
           "total": "₱202.90",
           "non_cash_total": "₱202.90",
           "cash_total": "₱202.90",

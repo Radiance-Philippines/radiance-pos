@@ -272,7 +272,7 @@
       },
       "reprint": {
         "view": "sales/receipt",
-        "subtotal": "1.1600",
+        "subtotal": "1.1700",
         "discount": "0",
         "discount_code": "",
         "prediscount_subtotal": "1.3000",
@@ -297,7 +297,7 @@
         "taxes": [{"key": "0", "tax_group": "VAT", "name": "VAT", "tax_type": "0", "tax_rate": "12.0000", "sale_tax_basis": "1.2500", "sale_tax_amount": "0.1300", "print_sequence": "20", "rounding_code": "1", "sales_tax_code_id": "1", "jurisdiction_id": "1", "tax_category_id": "1"}],
         "payments": [{"key": "Cash", "payment_type": "Cash", "payment_amount": "10.00", "cash_refund": "0", "cash_adjustment": "0"}],
         "display": {
-          "subtotal": "₱1.16",
+          "subtotal": "₱1.17",
           "total": "₱1.30",
           "non_cash_total": "₱1.30",
           "cash_total": "₱1.30",

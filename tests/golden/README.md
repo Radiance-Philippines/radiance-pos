@@ -276,6 +276,19 @@ Each item names a fixture where it shows.
 30. A receiving's line total and total use the selling price (SRP), not the cost: 5 packs of 12 at SRP 21.00 total
     1,260.00. Typing a new cost or SRP updates the item. The line discount is always stored as 0. `receivings-*`.
 
+**Reprints (Radiance changes)**
+
+31. **Owner, 2026-11-07 (#231; BIR: a receipt printed again must say what the sale was): a reprint is the sale as it
+    was saved.** The reference app reprints by working the totals and each line's T out again with today's rates, today's
+    in-price / on-top setting and the default tax code (not the customer's). So a reprint changed after a rate did, and
+    in these recordings it showed VAT the sale never charged (`dest_multi-0022`, `-0023`: the customer's 0% code), the
+    default 12% instead of the customer's 5% (`dest_multi-0024`), or a subtotal that did not add up with its own VAT
+    line (`quantity-0004`: 25.71 + 3.09 for 28.79; `edge-0004`: 1.16 + 0.13 for 1.30). radiance-pos reprints from the
+    stored `sales_taxes` and `sales_items_taxes` (`Register::load_sale_data()`, `saved_flags()`), and those five
+    recordings' reprints were changed to it: the receipt at Complete for the first four; for `edge-0004`, whose price
+    0.125 is saved as 0.13, its saved total 1.30 less its saved VAT 0.13. `tests/ReprintTaxesTest.php` changes a rate,
+    switches in-price / on-top and deletes the rate after a sale: its reprint stays the same to the centavo.
+
 Seen in the code, not exercised by a scenario: `Sale::check_work_order_number_exists` looks in `invoice_number`,
 so duplicate work order numbers are never detected; `Tax::delete` deletes from a `tax_tax_rates` table that does
 not exist; `Token_invoice_count` tests an undefined local `$value` (always empty), so a count handed to it (the
