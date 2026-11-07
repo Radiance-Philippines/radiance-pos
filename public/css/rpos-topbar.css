@@ -12,3 +12,32 @@
     #rpos .radiance-topbar-avatar { width: 28px; height: 28px; }
     #rpos .radiance-topbar-btn .radiance-topbar-count { position: absolute; top: -2px; right: -2px; margin: 0; }
 }
+
+/* a touch screen wider than a phone, the owner's tablet (#246; owner, 2026-11-08: "over load naman sa information ... lalo
+   na sa android tablet"): the same icons without words, in the top bar's own row; each keeps its words for screen readers
+   and as its title, the Notice and Chat counts stay on their buttons. A PC with a mouse is unchanged */
+@media screen and (min-width: 768px) and (hover: none) and (pointer: coarse) {
+    #rpos .radiance-topbar-btn { position: relative; justify-content: center; min-width: 44px; height: 44px; min-height: 44px; padding: 0 10px; border-radius: 999px; }
+    #rpos .radiance-topbar-btn .radiance-topbar-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+    #rpos .radiance-topbar-btn .glyphicon:before { width: 18px; height: 18px; }
+    #rpos .radiance-topbar-user { padding-left: 4px; }
+    #rpos .radiance-topbar-avatar { width: 28px; height: 28px; }
+    #rpos .radiance-topbar-btn .radiance-topbar-count { position: absolute; top: -2px; right: -2px; margin: 0; }
+}
+
+/* the register's "More" on a touch screen (#246, rpos-sales.js): its menu under the button, each choice a full-width row */
+#rpos .rpos-more { position: relative; }
+#rpos .rpos-more-menu { position: absolute; z-index: 40; top: calc(100% + 6px); right: 0; display: flex; flex-direction: column; gap: 6px; min-width: 220px; padding: 8px; background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 14px); box-shadow: 0 12px 28px -12px rgba(15, 23, 42, .35); }
+#rpos .rpos-more-menu[hidden] { display: none; }
+#rpos .rpos-more-menu > .tw-btn { display: flex; justify-content: flex-start; width: 100%; min-height: 44px; margin: 0; }
+
+/* a notice folded into a dot (#246, rpos.js): a tap shows it again; a PC never folds one */
+#rpos .rpos-fold-dot { display: none; }
+@media screen and (max-width: 767px), screen and (hover: none) and (pointer: coarse) {
+    #rpos .rpos-folded { display: none !important; }
+    #rpos .rpos-fold-dot { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: 4px 0 6px 10px; padding: 0; cursor: pointer; border: 0; border-radius: 999px; }
+    #rpos .rpos-fold-dot.is-warning { color: var(--r-warning-ink); background: var(--r-warning-wash); box-shadow: inset 0 0 0 1px var(--r-warning-line); }
+    #rpos .rpos-fold-dot.is-info { color: var(--r-info-ink, var(--r-brand-ink)); background: var(--r-info-wash, var(--r-brand-wash)); box-shadow: inset 0 0 0 1px var(--r-info-line, var(--r-brand-line)); }
+    #rpos .rpos-fold-dot[aria-expanded="true"] { box-shadow: var(--r-ring); }
+}
+

@@ -118,6 +118,11 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                         )); ?>
                     </li>
 <?php endif; ?>
+                <?php // a touch screen (#246): On hold, Sales by day, Cash-in / Cash-out and Shortcuts in one "More" (rpos-sales.js) ?>
+                <li class="tw-float-right <?php echo $li; ?> rpos-more phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1" hidden data-rpos-more>
+                    <button type="button" class="tw-btn tw-btn-sm tw-btn-default <?php echo $touch_btn; ?> rpos-more-btn phone:tw-block phone:tw-w-full" aria-haspopup="true" aria-expanded="false" data-rpos-more-open><?php echo rpos_icon('option-horizontal'); ?><?php echo rpos_t('rpos_sales_more'); ?></button>
+                    <div class="rpos-more-menu" role="menu" hidden data-rpos-more-menu></div>
+                </li>
             </ul>
         </div>
     </form>
