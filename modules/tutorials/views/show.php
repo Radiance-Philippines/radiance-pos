@@ -123,6 +123,7 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
         v.addEventListener('play', function () { stop(); if (next) { next.hidden = true; } });
         v.addEventListener('ended', function () {
             save(0);
+            if (note) { note.hidden = true; }
             // Certified Radiance (#162): watched to its end, most of it really played (skipping to the end does not count)
             var played = 0;
             for (var i = 0; i < v.played.length; i++) { played += v.played.end(i) - v.played.start(i); }
