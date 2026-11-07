@@ -15,6 +15,14 @@ namespace Radiance\Sync;
  * in its order; a table without one: every column), the whole new row as a JSON object (I, U), the columns that
  * changed (U), the balance's change (Tables::DELTA). Only while rpos_sync_self.enabled = 1; an update that changes no
  * synced column writes nothing; app_config's credential rows never.
+ *
+ * A later migration that DROPs or RENAMEs a column of a synced table: its three triggers name every column, so SQLite
+ * refuses the ALTER until they are gone. The migration first DROPs them, then ALTERs, then CREATEs them again:
+ * `php tools/sync-triggers.php --tables=<table>[,<table>]` prints that DROP and CREATE (replace()) from the schema every
+ * migration leaves (schema_all()); paste it around the ALTER. A table a later migration CREATEs gets its three triggers
+ * in that migration (or one after it): `php tools/sync-triggers.php --tables=<table> --create` prints them. A table the
+ * sync's lists name before its migration exists (Tables::LATER) gets none and is skipped cleanly. tests/SyncTriggersTest
+ * checks the triggers of every synced table of the migrated schema name exactly its columns.
  */
 final class Triggers
 {
@@ -111,6 +119,52 @@ final class Triggers
                 $pdo->exec((string) file_get_contents($file));
             } elseif ($version === Tables::SCHEMA) {
                 $pdo->exec(self::head((string) file_get_contents($file)));
+            }
+        }
+
+        return $pdo;
+    }
+
+    /**
+     * What a later migration that DROPs or RENAMEs a column of a synced table must hold around its ALTER: the table's
+     * three triggers dropped (SQLite refuses to drop a column a trigger names), then made again from the schema as the
+     * migrations leave it (tools/sync-triggers.php --tables=<table>,...). $drop false: only the CREATE, for a table a
+     * later migration makes (tools/sync-triggers.php --tables=<table> --create)
+     * @param list<string> $tables
+     */
+    public static function replace(\PDO $pdo, array $tables, bool $drop = true): string
+    {
+        $out = '';
+        foreach ($tables as $table) {
+            if (!Tables::synced($table)) {
+                throw new \InvalidArgumentException($table . ' is not a synced table');
+            }
+            $statement = $pdo->prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+            $statement->execute([$table]);
+            if ($statement->fetchColumn() === false) {
+                throw new \InvalidArgumentException($table . ' is not a table of the schema yet: write its CREATE TABLE in the migration first');
+            }
+            if ($drop) {
+                foreach (['i', 'u', 'd'] as $op) {
+                    $out .= 'DROP TRIGGER IF EXISTS ' . self::q('rpos_sync__' . $table . '__' . $op) . ";\n";
+                }
+            }
+            $out .= self::table($pdo, $table);
+        }
+
+        return $out;
+    }
+
+    /**
+     * A file (in memory) with every migration: the ones before this one, this one's head, and every later one as it is
+     * (the schema a later migration's triggers are written from: replace())
+     */
+    public static function schema_all(string $migrations): \PDO
+    {
+        $pdo = self::schema($migrations);
+        foreach (glob($migrations . '/[0-9][0-9][0-9][0-9]_*.sql') ?: [] as $file) {
+            if ((int) substr(basename($file), 0, 4) > Tables::SCHEMA) {
+                $pdo->exec((string) file_get_contents($file));
             }
         }
 

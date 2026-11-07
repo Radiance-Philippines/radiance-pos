@@ -18,7 +18,12 @@
 --                         once, the hash chain), its last problem, revoked
 --   rpos_device_links     a one-time pairing code an owner or admin makes in Office > Devices: kept hashed, 10 minutes, once
 --   rpos_device_sigs      the signatures seen in the last few minutes, so one is never accepted twice
---   rpos_device_copies    each device's copy of the shop (the first download, P2.5): one per device, replaced by the next
+--   rpos_device_copies    each device's copy of the shop (the first download, P2.5): its latest; the ones before are
+--                         moved to the shop's backups/device-copies/, never deleted
+--   rpos_device_copy_makes when each copy was begun: a device makes at most one in 10 minutes, a shop ten in an hour
+--   rpos_device_people    a person's token on a device, minted at their online sign-in (kept hashed, 30 days): a
+--                         device's changes and its pulls carry a person who signed in on it, checked against their grants
+--   rpos_sync_marks       the sync's own times (when the log was last pruned)
 --   rpos_sync_conflicts   a change that lost to a later one of the same field (DESIGN section 8: both kept, the owner told)
 --   rpos_sync_sale_checks each synced sale worked out again by the server's own engine: ok, or what differs (the sale
 --                         itself is never changed)
@@ -128,6 +133,24 @@ CREATE TABLE IF NOT EXISTS "rpos_sync_sale_checks" (
     "detail" TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE INDEX IF NOT EXISTS "rpos_sync_sale_checks__device" ON "rpos_sync_sale_checks" ("device_id", "status");
+CREATE TABLE IF NOT EXISTS "rpos_device_copy_makes" (
+    "device_id" INTEGER NOT NULL,
+    "at" INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS "rpos_device_copy_makes__at" ON "rpos_device_copy_makes" ("at");
+CREATE TABLE IF NOT EXISTS "rpos_device_people" (
+    "device_id" INTEGER NOT NULL,
+    "person_id" INTEGER NOT NULL,
+    "token_hash" TEXT NOT NULL,
+    "issued_at" INTEGER NOT NULL,
+    "expires_at" INTEGER NOT NULL,
+    "revoked_at" INTEGER,
+    PRIMARY KEY ("device_id", "person_id")
+) STRICT;
+CREATE TABLE IF NOT EXISTS "rpos_sync_marks" (
+    "name" TEXT PRIMARY KEY,
+    "at" INTEGER NOT NULL
+) STRICT;
 -- Office > Devices (modules/devices) is Office's own tile, for whoever holds the Employees grant (as Office > Phones):
 -- no module row, permission or grant is added.
 

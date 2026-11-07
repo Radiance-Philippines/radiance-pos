@@ -47,7 +47,11 @@ final class SyncTriggersTest extends TestCase
             $has = in_array('rpos_sync__' . $table . '__i', $triggers, true) && in_array('rpos_sync__' . $table . '__u', $triggers, true) && in_array('rpos_sync__' . $table . '__d', $triggers, true);
             $this->assertSame(Tables::synced($table), $has, $table);
         }
-        foreach (array_merge(array_keys(Tables::SKIP), array_keys(Tables::DELTA), Tables::ONLINE_ONLY, Tables::INSERT_ONLY, Tables::SALES_FAMILY, Tables::COPY_EMPTY) as $table) {
+        foreach (array_merge(array_keys(Tables::SKIP), array_keys(Tables::DELTA), Tables::ONLINE_ONLY, Tables::INSERT_ONLY, Tables::SALES_FAMILY, Tables::COPY_EMPTY, array_keys(Tables::WRITE_MODULES)) as $table) {
+            // a table listed before the migration that makes it (Tables::LATER) is skipped until it lands
+            if (isset(Tables::LATER[$table]) && !in_array($table, $tables, true)) {
+                continue;
+            }
             $this->assertContains($table, $tables, $table . ' is a table of the shop file');
         }
         foreach (Tables::DELTA as $table => $column) {

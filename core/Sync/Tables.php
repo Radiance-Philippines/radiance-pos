@@ -15,6 +15,18 @@ namespace Radiance\Sync;
  *   ONLINE_ONLY       tables a device may not write: people's grants, the branches, BIR settings, the settings (§8)
  *   INSERT_ONLY       history: a device updates or deletes only its own rows (SALES_FAMILY: also a sale still suspended)
  *   COPY_EMPTY        emptied in a device's copy (core/Sync/Copy): server-only rows a device has no use for
+ *   WRITE_MODULES     the grants a person needs for a device's change of each table (Push checks them per entry)
+ *   LATER             tables listed here before the migration that makes them: skipped cleanly until it lands (no
+ *                     trigger is written, a device's entry for one is refused as a table this shop doesn't have)
+ *
+ * A table a later migration CREATEs is synced by default (not in SKIP): that migration (or one after it) carries its three
+ * rpos_sync__<table>__i / __u / __d triggers, printed by `php tools/sync-triggers.php --tables=<table> --create`;
+ * tests/SyncTriggersTest then checks every synced table of the migrated schema has exactly its triggers.
+ *
+ * A later migration that DROPs or RENAMEs a column of a synced table must DROP that table's three triggers first
+ * (rpos_sync__<table>__i, __u, __d: they name every column, and SQLite refuses to drop a column a trigger names) and
+ * CREATE them again after: `php tools/sync-triggers.php --tables=<table>[,<table>]` prints exactly that DROP and CREATE,
+ * from the schema as the migrations before it leave it, to paste into the migration.
  */
 final class Tables
 {
@@ -43,7 +55,9 @@ final class Tables
         'rpos_clock_seen' => 'the time clock is Kasama\'s and the server\'s',
         'rpos_clock_spots' => 'the time clock is Kasama\'s and the server\'s',
         'rpos_device_copies' => 'the sync\'s own',
+        'rpos_device_copy_makes' => 'the sync\'s own',
         'rpos_device_links' => 'the sync\'s own',
+        'rpos_device_people' => 'the sync\'s own: the people\'s tokens on each device',
         'rpos_device_sigs' => 'the sync\'s own',
         'rpos_devices' => 'the sync\'s own',
         'rpos_events' => 'the browsers\' live push, the server\'s',
@@ -61,6 +75,7 @@ final class Tables
         'rpos_sync_ctx' => 'the sync\'s own',
         'rpos_sync_ids' => 'the sync\'s own',
         'rpos_sync_log' => 'the sync\'s own',
+        'rpos_sync_marks' => 'the sync\'s own',
         'rpos_sync_sale_checks' => 'the sync\'s own',
         'rpos_sync_self' => 'the sync\'s own',
         'rpos_tutorial_progress' => 'the tutorials are the browser\'s',
@@ -106,7 +121,7 @@ final class Tables
 
     /** @var list<string> */
     public const INSERT_ONLY = [
-        'customers_points', 'inventory', 'receivings', 'receivings_items', 'rpos_activity', 'rpos_discount_buyers', 'rpos_machine_discounts',
+        'customers_points', 'inventory', 'receivings', 'receivings_items', 'rpos_activity', 'rpos_cash_moves', 'rpos_discount_buyers', 'rpos_machine_discounts',
         'rpos_machine_sales', 'rpos_sale_coverage', 'rpos_voids', 'rpos_wallet_entries', 'rpos_z_readings', 'sales', 'sales_items',
         'sales_items_taxes', 'sales_payments', 'sales_reward_points', 'sales_taxes',
     ];
@@ -115,9 +130,63 @@ final class Tables
     public const COPY_EMPTY = [
         'radiance_nonces', 'rpos_cert_attempts', 'rpos_chat_files', 'rpos_chat_mentions', 'rpos_chat_messages', 'rpos_chat_people',
         'rpos_chat_reads', 'rpos_chat_threads', 'rpos_clock_devices', 'rpos_clock_seen', 'rpos_clock_spots', 'rpos_device_copies',
-        'rpos_device_links', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_notice_seen', 'rpos_phone_links', 'rpos_phone_sigs',
-        'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches', 'rpos_push_queue', 'rpos_sync_conflicts',
-        'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_sale_checks', 'rpos_tutorial_progress', 'rpos_tutorial_watched', 'sessions',
+        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_notice_seen',
+        'rpos_phone_links', 'rpos_phone_sigs', 'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches',
+        'rpos_push_queue', 'rpos_sync_conflicts', 'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_marks', 'rpos_sync_sale_checks',
+        'rpos_tutorial_progress', 'rpos_tutorial_watched', 'sessions',
+    ];
+
+    /**
+     * @var array<string, string> table => the migration that will make it: listed in the lists above before it exists,
+     * skipped cleanly until it does (tests check every other listed table is one of the shop file's)
+     */
+    public const LATER = [
+        'rpos_cash_moves' => 'migration 0042, the drawer\'s cash in and out from the register (its triggers come with it)',
+    ];
+
+    /** A table any grant may write: the activity log and the notices a change writes beside it */
+    public const ANY_GRANT = '*';
+
+    /**
+     * The modules a person must hold one of for a device's change of a table (Push::check: the person who made the
+     * entry, by their token); ANY_GRANT: any grant at all. A table not here: only a person with the employees grant (the
+     * owner or an admin). people: a new customer at the register or a supplier at a receiving (an employee's own person
+     * row is online only).
+     * @var array<string, list<string>>
+     */
+    public const WRITE_MODULES = [
+        // a sale and what it writes beside it
+        'sales' => ['sales'], 'sales_items' => ['sales'], 'sales_items_taxes' => ['sales'], 'sales_payments' => ['sales'], 'sales_taxes' => ['sales'],
+        'sales_reward_points' => ['sales'], 'customers_points' => ['sales'], 'rpos_discount_buyers' => ['sales'], 'rpos_discount_buyer_ids' => ['sales', 'customers'],
+        'rpos_sale_coverage' => ['sales'], 'rpos_machine_sales' => ['sales'], 'rpos_machine_discounts' => ['sales'], 'rpos_voids' => ['sales'],
+        'app_config' => ['sales'],
+        // stock
+        'inventory' => ['sales', 'receivings', 'items'], 'item_quantities' => ['sales', 'receivings', 'items'],
+        // items
+        'items' => ['items', 'receivings'], 'items_taxes' => ['items', 'receivings'], 'rpos_item_coverage' => ['items', 'receivings'],
+        'attribute_definitions' => ['items', 'receivings'], 'attribute_values' => ['items', 'receivings'], 'attribute_links' => ['items', 'receivings', 'sales'],
+        'rpos_vat_exempt_items' => ['items', 'receivings'],
+        'rpos_category_coverage' => ['items'],
+        'item_kits' => ['item_kits'], 'item_kit_items' => ['item_kits'],
+        // people
+        'customers' => ['customers', 'sales'], 'people' => ['customers', 'sales', 'suppliers', 'receivings'],
+        'giftcards' => ['giftcards', 'sales'],
+        'suppliers' => ['suppliers', 'receivings'], 'rpos_bir_suppliers' => ['suppliers', 'receivings'],
+        // receiving
+        'receivings' => ['receivings'], 'receivings_items' => ['receivings'], 'rpos_receiving_drafts' => ['receivings'],
+        'rpos_receiving_draft_pages' => ['receivings'], 'rpos_receiving_draft_lines' => ['receivings'], 'rpos_receiving_dr_links' => ['receivings'],
+        'rpos_supplier_item_aliases' => ['receivings'], 'rpos_supplier_papers' => ['receivings', 'suppliers'], 'rpos_supplier_paper_lines' => ['receivings', 'suppliers'], 'rpos_orders' => ['receivings'], 'rpos_order_items' => ['receivings'], 'rpos_order_received' => ['receivings'],
+        // money out and the drawer
+        'expenses' => ['expenses', 'cashups'], 'expense_categories' => ['expenses_categories', 'expenses'],
+        'rpos_expense_schedules' => ['expenses'], 'rpos_expense_schedule_done' => ['expenses'],
+        'cash_up' => ['cashups', 'sales'], 'rpos_cash_shifts' => ['cashups', 'sales'], 'rpos_cash_counts' => ['cashups', 'sales'], 'rpos_cash_rules' => ['cashups', 'sales'],
+        'rpos_cash_moves' => ['cashups', 'sales'],
+        'rpos_wallets' => ['cashups', 'sales'], 'rpos_wallet_entries' => ['cashups', 'sales'], 'rpos_wallet_counts' => ['cashups', 'sales'],
+        // the BIR readings, the taxes
+        'rpos_z_readings' => ['reports'],
+        'tax_codes' => ['taxes'], 'tax_categories' => ['taxes'], 'tax_jurisdictions' => ['taxes'], 'tax_rates' => ['taxes'],
+        // what any change writes beside it
+        'rpos_activity' => [self::ANY_GRANT], 'notices' => [self::ANY_GRANT], 'notice_persons' => [self::ANY_GRANT],
     ];
 
     /** Whether a table (its plain name) goes into the log */
