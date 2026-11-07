@@ -1,0 +1,22 @@
+/*
+ * Devices (radiance-pos-apps#6, modules/devices): Office > Phones' cards (rpos-phones.css) for the paired PCs, with Pair a
+ * PC, its one-time code in big grouped letters, "not synced since …" in red after 3 days, a device's problems, and the
+ * unpaired ones greyed. Design tokens only, so dark mode follows; rounded, nothing sharp; 44 px targets on phones.
+ */
+#rpos .rpos-devices-pair { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
+#rpos .rpos-devices-pair .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+#rpos .rpos-devices-code { margin: 0 0 14px; padding: 14px 18px; background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); border-radius: var(--r-radius-lg); }
+#rpos .rpos-devices-code h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-devices-code p { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: var(--r-text); }
+#rpos .rpos-devices-code .rpos-devices-code-text { margin: 4px 0 8px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 32px; font-weight: 700; letter-spacing: .08em; color: var(--r-ink); user-select: all; }
+#rpos .rpos-devices-code-note { color: var(--r-muted) !important; font-size: 13px !important; }
+#rpos .rpos-devices-none { margin: 0; padding: 16px; font-size: 14px; color: var(--r-muted); background: var(--r-wash); border-radius: var(--r-radius-lg); }
+#rpos .rpos-devices-device.is-revoked { opacity: .65; }
+#rpos .rpos-devices-device.is-stale { border-color: var(--r-danger-line, var(--r-line)); }
+#rpos .rpos-devices-stale { display: inline-flex; align-items: center; gap: 5px; color: var(--r-danger-ink, #be123c); background: var(--r-danger-wash, #fff1f2); }
+#rpos .rpos-devices-stale .rpos-icon, #rpos .rpos-devices-problem .rpos-icon { margin: 0; font-size: 12px; }
+#rpos .rpos-devices-problem { display: flex; align-items: center; gap: 6px; flex-basis: 100%; margin: 2px 0 0; font-size: 13px; line-height: 1.4; color: var(--r-warning-ink); }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #rpos .rpos-devices-pair .tw-btn { min-height: 44px; }
+    #rpos .rpos-devices-code .rpos-devices-code-text { font-size: 26px; }
+}
