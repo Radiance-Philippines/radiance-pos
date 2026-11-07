@@ -33,6 +33,22 @@
     --rpos-info-text: #1c1917;
 }
 
+/* info stays Radiance sky blue in dark mode too (#229; owner, 2026-11-07: "somethings wrong with the alrts", dialog
+   "Blue, gaya ng light mode"): on the brand's amber, an info alert read as a warning beside the orange ones. Now an
+   info alert, an info toast and Sinag's "Watch how to use" row are blue as in light mode; a warning stays orange; a
+   button, a link and the primary stay amber. Tailwind's sky over stone (text sky-200 on the cards: 11:1). */
+#rpos[data-mode=dark] {
+    --r-info-ink: #bae6fd;
+    --r-info-wash: rgba(14, 165, 233, .12);
+    --r-info-line: rgba(56, 189, 248, .35);
+    --rpos-alert-info-bg: var(--r-info-wash);
+    --rpos-alert-info-border: var(--r-info-line);
+    --rpos-alert-info-text: var(--r-info-ink);
+}
+#rpos[data-mode=dark] .rpos-toast-info { --rpos-toast-ink: var(--r-info-ink); --rpos-toast-wash: var(--r-info-wash); --rpos-toast-line: var(--r-info-line); }
+#rpos[data-mode=dark] .rpos-tutorials-offer { background: var(--r-info-wash); border-bottom-color: var(--r-info-line); }
+#rpos[data-mode=dark] .rpos-tutorials-offer.is-card { border-color: var(--r-info-line); }
+
 /* what sits on an amber fill is dark, never white */
 #rpos[data-mode=dark] :is(.btn-primary, .btn-info, .bg-primary, .progress-bar, .glyphicon[class*=add_]:hover, .radiance-to-top),
 #rpos[data-mode=dark] :is(.btn-primary, .btn-info):is(:hover, :focus, :active, .active, .focus),
