@@ -12,8 +12,12 @@ namespace Radiance\Sync;
  * hash_version, Tables::SECRET_CONFIG_KEYS, a browser PC's BIR machine token), the history older than 90 days dropped
  * (sales and their rows, except a sale still suspended; stock moves; the activity log; receivings and their rows: the
  * BIR machines' own rows, the voids and the e-wallets' entries are kept whole), the sync left on with node 0 (the device
- * sets its own), the log's last seq read first (the copy's cursor: the device pulls after it), then VACUUM and gzip. One
- * copy per device: the one before is replaced. The gzip's sha256 and size go in the manifest.
+ * sets its own), the log's last seq read first (the copy's cursor: the device pulls after it), then VACUUM and gzip. The
+ * gzip's sha256 and size go in the manifest. What stays (the owner's answers, 2026-11-08): the plain copy is deleted at
+ * once, however make() ends (it is the shop unencrypted), and so is a gzip left half-written; each device's latest gzip
+ * stays here for its download; the ones before are MOVED to the shop's backups/device-copies/ ("device-<d>-<copy>.sqlite.gz"),
+ * never deleted (the nightly snapshots' window counts only its own pos-*.sqlite and never touches them); a move that
+ * fails leaves the old gzip where it was.
  *
  * send(): the copy, from a byte on (Range: bytes=N-, answered 206): a download cut off resumes where it stopped.
  */
@@ -37,15 +41,16 @@ final class Copy
         }
         $copy_id = bin2hex(random_bytes(12));
         $plain = $folder . '/' . $copy_id . '.sqlite';
-        $db->pdo()->exec("VACUUM INTO '" . str_replace("'", "''", $plain) . "'");
+        $gz = $folder . '/' . $copy_id . '.sqlite.gz';
         try {
+            $db->pdo()->exec("VACUUM INTO '" . str_replace("'", "''", $plain) . "'");
             [$cursor, $schema] = self::trim($plain, date('Y-m-d H:i:s', $now - self::HISTORY_DAYS * 86400));
-            $gz = $folder . '/' . $copy_id . '.sqlite.gz';
             self::gzip($plain, $gz . '.part');
             rename($gz . '.part', $gz);
         } finally {
-            // the plain copy, a temporary file of this request: only its gzip is kept
-            foreach ([$plain, $plain . '-journal', $plain . '-wal', $plain . '-shm'] as $f) {
+            // the plain copy (the shop unencrypted, a temporary file of this request) is deleted at once, as is a gzip
+            // left half-written (owner, 2026-11-08): only a whole gzip is kept
+            foreach ([$plain, $plain . '-journal', $plain . '-wal', $plain . '-shm', $gz . '.part'] as $f) {
                 if (is_file($f)) {
                     unlink($f);
                 }
@@ -63,15 +68,37 @@ final class Copy
                 'h' => $manifest['sha256'], 'c' => $manifest['cursor'], 's' => $manifest['schema'],
             ]);
         });
-        // the copy before: replaced (one per device, so the server never piles up copies of the shop)
+        // the copies before: the device downloads only its latest; the ones before are kept in the shop's backups/
+        // (owner, 2026-11-08: moved, never deleted)
         foreach ($before as $old) {
             $file = $folder . '/' . basename((string) $old['file']);
             if ((string) $old['copy_id'] !== $copy_id && preg_match('/^[0-9a-f]{24}\.sqlite\.gz$/D', basename($file)) === 1 && is_file($file)) {
-                unlink($file);
+                self::aside($folder, $device_id, $file);
             }
         }
 
         return $manifest;
+    }
+
+    /** Where a device's older copies are kept: the shop's backups/, beside its nightly snapshots */
+    public const BACKUPS = 'device-copies';
+
+    /**
+     * A device's older copy moved to the shop's backups/device-copies/ as "device-<d>-<copy>.sqlite.gz" (never deleted);
+     * the path it went to, or null when it could not be moved (it then stays where it was)
+     */
+    public static function aside(string $folder, int $device_id, string $file): ?string
+    {
+        $dir = dirname($folder) . '/backups/' . self::BACKUPS;
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            return null;
+        }
+        $target = $dir . '/device-' . $device_id . '-' . basename($file);
+        if (file_exists($target)) {
+            return null;
+        }
+
+        return @rename($file, $target) ? $target : null;
     }
 
     /**

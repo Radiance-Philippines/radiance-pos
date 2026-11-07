@@ -103,4 +103,52 @@ final class SyncDevicesTest extends TestCase
         Devices::signin_passed($this->db, $device);
         $this->assertTrue(Devices::signin_allowed($this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1'), $now + 11));
     }
+
+    /**
+     * What the copy maker leaves (the owner's answers, 2026-11-08): the plain copy (the shop unencrypted) never stays;
+     * each device's latest gzip stays for its download; the ones before are moved to the shop's backups/device-copies/,
+     * the same bytes, never deleted; another device's copy is its own
+     */
+    public function test_older_copies_go_to_the_backups_and_the_plain_copy_never_stays(): void
+    {
+        $tenant = sys_get_temp_dir() . '/rpos-sync-copies-' . bin2hex(random_bytes(4));
+        $folder = $tenant . '/sync-copies';
+        $kept = $tenant . '/backups/' . Copy::BACKUPS;
+        try {
+            $first = Copy::make($this->db, $folder, 1, 1762560000);
+            $other = Copy::make($this->db, $folder, 2, 1762560000);
+            $bytes = (string) file_get_contents($folder . '/' . $first['copy_id'] . '.sqlite.gz');
+            $this->assertSame($first['sha256'], hash('sha256', $bytes));
+            $this->assertSame([], glob($folder . '/*.sqlite') ?: [], 'no plain copy left after the first');
+
+            $second = Copy::make($this->db, $folder, 1, 1762563600);
+            $third = Copy::make($this->db, $folder, 1, 1762567200);
+            // the latest per device stays where its download is
+            $this->assertFileExists($folder . '/' . $third['copy_id'] . '.sqlite.gz');
+            $this->assertFileExists($folder . '/' . $other['copy_id'] . '.sqlite.gz', 'another device\'s copy is its own');
+            $this->assertNotNull(Copy::file($this->db, $folder, 1, $third['copy_id']));
+            $this->assertNull(Copy::file($this->db, $folder, 1, $first['copy_id']), 'only the latest is downloaded');
+            // the ones before: moved to the shop's backups, the same bytes, never deleted
+            $this->assertFileDoesNotExist($folder . '/' . $first['copy_id'] . '.sqlite.gz');
+            $this->assertFileDoesNotExist($folder . '/' . $second['copy_id'] . '.sqlite.gz');
+            $moved = $kept . '/device-1-' . $first['copy_id'] . '.sqlite.gz';
+            $this->assertFileExists($moved);
+            $this->assertSame($bytes, file_get_contents($moved));
+            $this->assertFileExists($kept . '/device-1-' . $second['copy_id'] . '.sqlite.gz');
+            $this->assertCount(2, glob($kept . '/*.sqlite.gz') ?: []);
+            // never a plain copy, nor a half-written gzip, anywhere
+            foreach ([$folder, $kept] as $dir) {
+                $this->assertSame([], array_values(array_filter(glob($dir . '/*') ?: [], static fn (string $f): bool => !str_ends_with($f, '.sqlite.gz'))), $dir);
+            }
+            // a copy that cannot be moved stays where it is
+            $this->assertNull(Copy::aside($folder, 2, $folder . '/' . str_repeat('cd', 12) . '.sqlite.gz'));
+        } finally {
+            foreach (array_merge(glob($folder . '/*') ?: [], glob($kept . '/*') ?: []) as $f) {
+                unlink($f);
+            }
+            foreach ([$kept, $tenant . '/backups', $folder, $tenant] as $dir) {
+                @rmdir($dir);
+            }
+        }
+    }
 }
