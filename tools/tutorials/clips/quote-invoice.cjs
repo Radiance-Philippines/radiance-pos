@@ -29,7 +29,7 @@ module.exports = {
         await t.page.waitForURL((u) => !/\/sales$/.test(u.pathname), { timeout: 15000 }).catch(() => {});
         await t.page.waitForSelector('#rpos-tut-print-go', { timeout: 6000 }).catch(() => {});
         await t.wait(1200);
-        await t.say(l('I-print ito o i-email sa customer. Pagbili niya, buksan ito sa <b>Naka-hold</b> at gawing benta.', 'Print it or email it to the customer. When they buy, open it in <b>On hold</b> and make it a sale.'), 'info', { side: 'left', ms: 2400 });
+        await t.say(l('I-print ito o i-email sa customer. Pagbili niya, mabubuksan ito ng kahit sinong kahera sa <b>Naka-hold</b> at magagawang benta.', 'Print it or email it to the customer. When they buy, any cashier can open it in <b>On hold</b> and make it a sale.'), 'info', { side: 'left', ms: 2400 });
         if (await t.page.locator('#rpos-tut-print-go').count()) {
             await t.click('#rpos-tut-print-go', { ms: 900, after: 800 });
         }

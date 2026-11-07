@@ -37,6 +37,9 @@ const STYLE = `
 #rpos-tut-card.is-on { opacity: 1; }
 #rpos-tut-card .rpos-tut-sun { width: 150px; height: 150px; filter: drop-shadow(0 8px 20px rgba(0,0,0,.3)); }
 #rpos-tut-card .rpos-tut-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
+/* Sinag stands still in the videos (#220): its turning rays and swaying hands change every frame, which doubled each
+   clip's size past the 3 MB a shop's line takes (tests/TutorialsTest); its faces and words still change */
+.rpos-sinag, .rpos-sinag * { animation: none !important; }
 #rpos-tut-card h1 { margin: 0; font-size: 46px; font-weight: 800; text-shadow: 0 2px 12px rgba(0,0,0,.25); }
 #rpos-tut-card p { margin: 0; font-size: 22px; font-weight: 600; opacity: .95; }
 #rpos-tut-print { position: fixed; inset: 0; z-index: 2147482000; display: flex; align-items: center; justify-content: center; background: rgba(15, 23, 42, .55); font-family: 'Segoe UI', Roboto, Arial, sans-serif; }

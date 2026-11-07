@@ -1,5 +1,6 @@
 // Ang panimulang cash: Settings > General > count the opening cash before selling, the usual opening cash; the
 // register's card that asks for it (#146; Taglish or English; config)
+// #212 (#220): GCash / e-wallets optional, their own tab, off by default
 module.exports = {
     lead: { tl: 'Hingin ang panimulang cash bago ang unang benta ng bawat shift.', en: "Ask for the opening cash before each shift's first sale." },
     async run(t) {
@@ -21,6 +22,13 @@ module.exports = {
         await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'info', { side: 'right' });
         await t.click(t.page.locator('#general_tab [type="submit"]').first(), { after: 1800 });
         await t.say(l('Ngayon, sa simula ng bawat shift, hihingin muna ng Kahera ang panimulang cash bago ang unang benta.', 'Now, at the start of every shift, the register asks for the opening cash before the first sale.'), 'success', { side: 'left', ms: 2000 });
+        // #212: GCash and other e-wallets are their own tab, optional and off until the owner turns them on
+        const wallets = t.page.locator('a[href$="config/tab/ewallets"]').first();
+        if (await wallets.count()) {
+            await t.say(l('Ang GCash at ibang e-wallet ay hindi sapilitan: nasa sariling tab na <b>Mga e-wallet</b>, naka-off hangga\'t hindi mo binubuksan.', 'GCash and other e-wallets are optional: their own <b>E-wallets</b> tab, off until you turn them on.'), 'info', { side: 'right', ms: 2000 });
+            await t.point(wallets, { ms: 1500 });
+            await t.unbox();
+        }
         await t.go('sales');
         await t.wait(1600);
         await t.end(l('May panimulang cash na ang bawat shift!', 'Every shift starts from its opening cash!'));

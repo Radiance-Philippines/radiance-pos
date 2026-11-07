@@ -1,5 +1,6 @@
 // Pagtanggap ng stock (Receiving): the supplier, the items with how many came and their cost, the DR, Complete
 // (Taglish or English, #142)
+// Since #205 / #195 the DR goes on its receiving (Attach its DR) or comes in as a photo (Upload DR) (#220)
 module.exports = {
     async run(t) {
         const l = t.l;
@@ -38,6 +39,15 @@ module.exports = {
             await t.click('#rpos-tut-print-go', { ms: 1200, after: 0 });
             await t.page.waitForURL(/\/receivings$/, { timeout: 15000 }).catch(() => {});
             await t.wait(600);
+        }
+        // the DR (#205): on its receiving, or read from its photo for someone else to approve (#195, #196)
+        await t.say(l('Itago rin ang papel na DR: sa resibo ng receiving, pindutin ang <b>I-attach ang DR nito</b>.', 'Keep the paper DR too: on the receiving\'s receipt, press <b>Attach its DR</b>.'), 'info', { side: 'left', ms: 1800 });
+        if (!/\/receivings$/.test(new URL(t.page.url()).pathname)) { await t.go('receivings'); }
+        await t.page.waitForSelector('#rpos-upload-dr', { timeout: 8000 }).catch(() => {});
+        if (await t.page.locator('#rpos-upload-dr').count()) {
+            await t.say(l('May litrato na ng DR? <b>Mag-upload ng DR</b>: babasahin ng POS ang mga linya, at ibang tao ang mag-a-approve.', 'Already have a photo of the DR? <b>Upload DR</b>: the POS reads its lines, and someone else approves it.'), 'info', { side: 'left', ms: 2000 });
+            await t.point('#rpos-upload-dr', { ms: 1600 });
+            await t.unbox();
         }
         await t.end(l('Nadagdag na ang stock!', 'The stock is in!'));
     },

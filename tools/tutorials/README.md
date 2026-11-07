@@ -10,7 +10,8 @@ encoding all run on the build server (ribs02, under `/srv/build`, `TMPDIR` there
 Sinag in the videos is always the **plain Sinag** (#220; owner, 2026-11-07: "The tutorials use only the plain Sinag"):
 the recording shops have `SINAG_SEASON=off` in their `.env`, and `kit.cjs` copies the footer's Sinag (`[data-rpos-sinag]`)
 without any season layer, as a second guard. Its faces (`t.say(text, face)`) are radianceph's (`public/images/sinag/
-everyday`, `tools/sinag/export.mjs`).
+everyday`, `tools/sinag/export.mjs`). In the videos Sinag stands still (the kit's style): its turning rays and swaying hands change
+every frame, and a take with them came out twice the size, past the 3 MB a shop's line takes (tests/TutorialsTest).
 
 ## 1. The tutorial shop (local, once)
 
@@ -42,6 +43,12 @@ the shop and its people set to en-US: `cash-count` as the cashier (`TUTORIAL_USE
 the owner makes the PC a BIR machine first; Benjie takes Shift 2 in the clip), then `cash-check` as the owner
 (`TUTORIAL_USER=admin`) on the same file right after. Put the clean copy back before each take. The supplier order
 needs a shop with no order yet.
+
+Since #220 the recording shops have Settings > E-wallets off (`rpos_ewallets` = 0: every shop starts off, #212; the
+seeded demo has it on), so the cash count is the one most shops see. `suspend` is recorded as the cashier too
+(`TUTORIAL_USER=ana TUTORIAL_MACHINE_USER=admin`): a cashier sees only her own held sales (#218). `time-clock` needs the
+shop's time clock on (the seeded demo's is) and opens the register first, which makes the PC its branch's time clock
+(#202). `supplier-papers` attaches the Generics DR photo to the newest hand-made Negros Generics receiving (#205).
 
 ## 2. Record (on ribs02: Playwright's headless shell, `PLAYWRIGHT_BROWSERS_PATH=/srv/build/tutorials/ms-playwright`)
 

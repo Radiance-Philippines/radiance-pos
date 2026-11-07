@@ -1,5 +1,6 @@
 // I-hold ang benta: a sale held (Suspend) for a customer coming back, the register free, the sale finished later
-// (Suspended > Unsuspend) (#146; Taglish or English)
+// (Suspended > Unsuspend) (#146; Taglish or English). Recorded as a cashier (Ana, tools/tutorials: TUTORIAL_USER=ana):
+// her own held sales only (#218, #220); the owner (the Employees permission) sees every cashier's.
 module.exports = {
     lead: { tl: 'I-hold ang benta habang wala pa ang customer, at ituloy ito pagbalik niya.', en: 'Hold a sale while the customer is away, and finish it when they are back.' },
     async run(t) {
@@ -16,6 +17,7 @@ module.exports = {
         await t.click('#show_suspended_sales_button', { after: 0 });
         await t.page.waitForSelector('#rpos-dialog button[hx-post$="sales/unsuspend"]', { timeout: 10000 });
         await t.wait(900);
+        await t.say(l('Ang mga hinold mo lang ang nandito. Ang may-ari ang nakakakita ng sa lahat ng kahera.', 'Only your own held sales are here. The owner sees every cashier\'s.'), 'info', { side: 'left', ms: 1600 });
         await t.say(l('Hanapin ang benta sa listahan, saka pindutin ang <b>Ituloy</b>.', 'Find the sale in the list, then press <b>Resume</b>.'), 'info', { side: 'left' });
         // the seeded shop has other sales on hold: resume the one just held (the newest)
         const held = String(t.value("SELECT MAX(sale_id) AS id FROM sales WHERE sale_status = 1"));

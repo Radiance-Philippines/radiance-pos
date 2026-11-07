@@ -1,5 +1,6 @@
 // Gastos: an expense of the shop (its category, amount, how it was paid), counted in the day's cash (#146; Taglish or
 // English; expenses)
+// #211 (#220): the expense's branch, and After expenses in the reports
 module.exports = {
     lead: { tl: 'Itala ang gastos ng shop, ang kategorya at kung paano ito binayaran.', en: "Record the shop's expense, its category and how it was paid." },
     async run(t) {
@@ -27,6 +28,12 @@ module.exports = {
         await t.say(l('Paano ito binayaran: cash mula sa drawer ay bawas sa cash count ng shift.', 'How it was paid: cash from the drawer comes off the shift\'s cash count.'), 'info', { side: 'left', ms: 1800 });
         await t.point('#rpos-dialog [name="payment_type"]', { ms: 1200 });
         await t.unbox();
+        // #211: each expense has its branch (the person's own first), so a branch's report takes off only its own
+        if (await t.page.locator('#rpos-dialog #location_id').count()) {
+            await t.say(l('Ang <b>Branch</b> ng gastos: dito ito ibinabawas sa <b>Pagkatapos ng gastos</b> ng report. Ang upa ng opisina, <b>Buong shop</b>.', 'The expense\'s <b>Branch</b>: its report\'s <b>After expenses</b> takes it off there. The office rent is <b>Shop-wide</b>.'), 'info', { side: 'left', ms: 2200 });
+            await t.point('#rpos-dialog #location_id', { ms: 1400 });
+            await t.unbox();
+        }
         await t.say(l('Pindutin ang <b>I-submit</b>.', 'Press <b>Save</b>.'), 'success', { side: 'left' });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 2000 });
         await t.end(l('Naitala ang gastos!', 'The expense is recorded!'));

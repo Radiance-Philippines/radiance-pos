@@ -1,5 +1,6 @@
 // Itama ang isang receiving: Detailed Receivings > its Edit, the DR number or the note changed, its receipt again
 // (#146; Taglish or English; reports_receivings). The items and their stock stay as received.
+// #199 (#220): changing or deleting a receiving is the owner's or an admin's; its date locked after 24 hours
 module.exports = {
     lead: { tl: 'Itama ang DR number o tala ng isang receiving, at i-print ulit ang resibo nito.', en: "Correct a receiving's DR number or note, and print its receipt again." },
     async run(t) {
@@ -27,6 +28,12 @@ module.exports = {
         const ref = t.page.locator('#rpos-dialog #recv_edit_reference');
         await ref.fill('');
         await t.type('#rpos-dialog #recv_edit_reference', 'DR-' + String(Date.now()).slice(-5), { delay: 100, after: 500 });
+        // #199: changing or deleting a receiving is the owner's or an admin's own permission; its date locks after 24 hours
+        await t.say(l('Ang may-ari o admin lang ang nakakapagpalit o nakakapagbura ng receiving. Pagkalipas ng 24 oras, sila lang din ang makakapagpalit ng petsa nito.', 'Only the owner or an admin can change or delete a receiving. After 24 hours, only they can change its date too.'), 'warning', { side: 'left', ms: 2200 });
+        if (await t.page.locator('#rpos-dialog #rpos-recv-date-note').count()) {
+            await t.point('#rpos-dialog #rpos-recv-date-note', { ms: 1500 });
+            await t.unbox();
+        }
         await t.say(l('Pindutin ang <b>I-submit</b>. Nakatala sa activity log ang pagbabago.', 'Press <b>Save</b>. The change is in the activity log.'), 'success', { side: 'left', ms: 1700 });
         await t.click('#rpos-dialog [data-rpos-dialog-action="submit"]', { after: 1800 });
         await t.end(l('Naitama ang receiving!', 'The receiving is corrected!'));
