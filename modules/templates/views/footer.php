@@ -32,8 +32,8 @@
     <div class="radiance-footer-body">
         <a class="radiance-footer-brand" href="https://radianceph.com/" target="_blank" rel="noopener">
             <span class="radiance-brand radiance-brand-inline radiance-brand-icon-sinag">
-                <?php /* the sun drawn inline (images/sinag.svg, views/sinag.php) so its face can look at the mouse (public/js/rpos-footer.js) */
-                $rpos_sinag = ['id' => 'rpos-sinag', 'class' => 'radiance-brand-sinag', 'size' => 80, 'follow' => true];
+                <?php /* Sinag in layers (views/sinag.php, #220), in today's season; its eyes follow the mouse (public/js/rpos-footer.js) */
+                $rpos_sinag = ['class' => 'radiance-brand-sinag', 'size' => 72, 'follow' => true];
                 require __DIR__ . '/sinag.php'; ?>
                 <span class="radiance-brand-name">
                     <span class="radiance-brand-title">Radiance Innovation Centers</span>

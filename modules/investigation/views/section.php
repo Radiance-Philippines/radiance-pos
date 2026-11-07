@@ -23,7 +23,7 @@ $rpos_why = $check === 'off_hours'
 <?php else : ?>
 <?php // Sinag's word over the check (#147): what was found, how it happens, a bug or not, how to fix it ?>
 <div class="rpos-rca-sinag">
-    <div class="rpos-rca-sinag-face" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-rca-sinag-' . $check, 'face' => 'warning', 'size' => 44]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+    <div class="rpos-rca-sinag-face" aria-hidden="true"><?php $rpos_sinag = ['face' => 'warning', 'size' => 44]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
     <dl class="rpos-rca-sinag-says">
         <?php foreach (['what', 'how', 'bug', 'fix'] as $rpos_part) : ?>
         <div class="is-<?php echo $rpos_part; ?>"><dt><?php echo rpos_t('rpos_investigation_explain_' . $rpos_part); ?></dt><dd><?php echo rpos_e($explain[$rpos_part]); ?></dd></div>

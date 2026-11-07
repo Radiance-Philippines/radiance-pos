@@ -1,47 +1,88 @@
 <?php
 /*
- * Sinag, the Radiance sun (images/sinag.svg), drawn inline: one SVG with every face's parts, the face shown chosen by
- * data-face on the <svg> (public/css/rpos-toast.css swaps a few parts, nothing is a separate image) (#108):
- *   ""       the footer's: open eyes and a smile (what shows without the stylesheet too)
- *   success  a wink and a grin        info     calm
- *   warning  worried brows, a wavy mouth        danger   "oops": wide eyes, an "o", a drop of sweat
- * Used by the footer (its face looks at the mouse, public/js/rpos-footer.js), the toasts (modules/table/views/dialog.php:
- * Sinag says them, public/js/rpos-toast.js) and the setup guide (modules/setup/views/wizard.php).
- * Reads $rpos_sinag: id (its gradients' prefix, unique on the page), face, class, size, follow (the footer's sun).
+ * Sinag, the Radiance mascot (#220): radianceph's picture in layers (public/images/sinag/*.webp, from radianceph
+ * app/visuals/sinag, laid out as app/visuals/Sinag.tsx lays it out: public/css/rpos-sinag.css), in today's season's
+ * costume (core/SinagSeason, config/sinag-seasons.json, exported from radianceph by tools/sinag/export.mjs).
+ * Bottom to top, as radianceph's costumes.mjs draws them: the costume's behind, the ray ring, its mid, the face, the eyes
+ * and the mouth, its features (shades, brows, fangs) or a toast face in their place, its hat, its held props, the hands,
+ * its decor (left out under 56 px), its front.
+ *
+ * The faces (#108), chosen by data-face on the root (public/js/rpos-toast.js, rpos-update.js, the setup guide):
+ *   ""       Sinag as drawn (the footer's; the costume's own features on)
+ *   success  info  warning  danger: each a picture over the face, hidden until its data-face shows it; it hides the
+ *            base layers it replaces (data-hide-<face>: "eye-r mouth", and "features" when it replaces the
+ *            costume's), so a season's faces suit its costume (Halloween's "oops" is a vampire's "rawr").
+ * Motion (public/css/rpos-sinag-motion.css, public/js/rpos-sinag.js): the ring turns, the hands sway, the eyes blink,
+ * the footer's eyes follow the mouse (public/js/rpos-footer.js); none for less motion, paused off screen.
+ *
+ * Reads $rpos_sinag: face, class, size (px, as the place's CSS draws it), follow (the footer's: data-rpos-sinag),
+ * season ('auto' today's, 'off' the plain Sinag, or a slug), still (no motion at all: the sign-in page).
  */
-$rpos_s = ($rpos_sinag ?? []) + ['id' => 'rpos-sinag', 'face' => '', 'class' => '', 'size' => 80, 'follow' => false];
-$rpos_g = rpos_e((string) $rpos_s['id']);
-$rpos_ink = '#0C1D38';
+$rpos_sg = ($rpos_sinag ?? []) + ['face' => '', 'class' => '', 'size' => 80, 'follow' => false, 'season' => 'auto', 'still' => false];
+$rpos_sg_size = max(16, (int) $rpos_sg['size']);
+$rpos_sg_small = $rpos_sg_size < 56;
+$rpos_sg_slug = $rpos_sg['season'] === 'auto' ? \Radiance\SinagSeason::today() : ($rpos_sg['season'] === 'off' ? null : (string) $rpos_sg['season']);
+$rpos_sg_costume = $rpos_sg_slug !== null ? \Radiance\SinagSeason::season($rpos_sg_slug) : null;
+$rpos_sg_slug = $rpos_sg_costume !== null ? $rpos_sg_slug : null;
+$rpos_sg_layers = (array) ($rpos_sg_costume['layers'] ?? []);
+$rpos_sg_everyday = (array) (\Radiance\SinagSeason::config()['everyday']['faces'] ?? []);
+$rpos_sg_src = static function (string $stem) use ($rpos_sg_small): string {
+    return \Radiance\SinagSeason::src('images/sinag/' . $stem . ($rpos_sg_small ? '-sm' : '') . '.webp');
+};
+$rpos_sg_box = static function ($box): string {
+    $box = array_map('floatval', array_values((array) $box)) + [0.0, 0.0, 100.0];
+
+    return 'left:' . round($box[0], 3) . '%;top:' . round($box[1], 3) . '%;width:' . round($box[2], 3) . '%';
+};
+$rpos_sg_layer = static function (string $name) use ($rpos_sg_layers, $rpos_sg_slug, $rpos_sg_small, $rpos_sg_src, $rpos_sg_box): string {
+    if ($rpos_sg_slug === null || !isset($rpos_sg_layers[$name]) || ($name === 'decor' && $rpos_sg_small)) {
+        return '';
+    }
+
+    return '<img class="rpos-sl rpos-sl-' . $name . '" src="' . rpos_e($rpos_sg_src('seasons/' . $rpos_sg_slug . '/' . $name)) . '" style="' . $rpos_sg_box($rpos_sg_layers[$name]) . '" alt="" draggable="false" decoding="async">';
+};
+// each face: the season's own, else the plain Sinag's (with the costume's features off while it shows)
+$rpos_sg_faces = '';
+$rpos_sg_hides = [];
+foreach (\Radiance\SinagSeason::FACES as $rpos_sg_kind) {
+    $rpos_sg_own = $rpos_sg_costume !== null && array_key_exists($rpos_sg_kind, (array) ($rpos_sg_costume['faces'] ?? []));
+    $rpos_sg_face = $rpos_sg_own ? $rpos_sg_costume['faces'][$rpos_sg_kind] : ($rpos_sg_everyday[$rpos_sg_kind] ?? null);
+    if (!is_array($rpos_sg_face)) {
+        continue;
+    }
+    $rpos_sg_hide = array_values(array_intersect(\Radiance\SinagSeason::BASE, (array) ($rpos_sg_face['hides'] ?? [])));
+    if (!empty($rpos_sg_face['box'])) {
+        $rpos_sg_stem = $rpos_sg_own ? 'seasons/' . $rpos_sg_slug . '/face-' . $rpos_sg_kind : 'everyday/' . $rpos_sg_kind;
+        $rpos_sg_faces .= '<img class="rpos-sf rpos-sf-' . $rpos_sg_kind . '" src="' . rpos_e($rpos_sg_src($rpos_sg_stem)) . '" style="' . $rpos_sg_box($rpos_sg_face['box']) . '" alt="" draggable="false" decoding="async">';
+        if (isset($rpos_sg_layers['features'])) {
+            $rpos_sg_hide[] = 'features';
+        }
+    }
+    if ($rpos_sg_hide !== []) {
+        $rpos_sg_hides[$rpos_sg_kind] = implode(' ', $rpos_sg_hide);
+    }
+}
+$rpos_sg_ring = \Radiance\SinagSeason::src('images/sinag/ring-240.webp');
+$rpos_sg_base = static function (string $name): string {
+    return '<img class="rpos-sl rpos-sl-' . $name . '" src="' . rpos_e(\Radiance\SinagSeason::src('images/sinag/' . $name . '.webp')) . '" alt="" draggable="false" decoding="async">';
+};
 ?>
-<svg class="rpos-sinag<?php echo $rpos_s['class'] !== '' ? ' ' . rpos_e((string) $rpos_s['class']) : ''; ?>" data-face="<?php echo rpos_e((string) $rpos_s['face']); ?>"<?php echo $rpos_s['follow'] ? ' data-rpos-sinag' : ''; ?> viewBox="0 0 80 80" width="<?php echo (int) $rpos_s['size']; ?>" height="<?php echo (int) $rpos_s['size']; ?>" aria-hidden="true" focusable="false">
-    <defs>
-        <radialGradient id="<?php echo $rpos_g; ?>-sh"><stop offset="0" stop-color="#FFAE63" stop-opacity="0.55"/><stop offset="1" stop-color="#FFAE63" stop-opacity="0"/></radialGradient>
-        <radialGradient id="<?php echo $rpos_g; ?>-sc" cx="0.38" cy="0.34" r="0.75"><stop offset="0" stop-color="#FFFBEF"/><stop offset="0.45" stop-color="#FFD789"/><stop offset="1" stop-color="#F59A3E"/></radialGradient>
-        <linearGradient id="<?php echo $rpos_g; ?>-sr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE2A8" stop-opacity="0"/><stop offset="0.5" stop-color="#FFD38A"/><stop offset="1" stop-color="#FFE2A8" stop-opacity="0"/></linearGradient>
-    </defs>
-    <g class="rpos-sinag-body">
-        <circle cx="40" cy="40" r="39" fill="url(#<?php echo $rpos_g; ?>-sh)"/>
-        <g class="rpos-sinag-rays">
-            <path d="M40 3 L42.6 37.4 L77 40 L42.6 42.6 L40 77 L37.4 42.6 L3 40 L37.4 37.4 Z" fill="url(#<?php echo $rpos_g; ?>-sr)"/>
-            <path d="M40 14 L41.6 38.4 L66 40 L41.6 41.6 L40 66 L38.4 41.6 L14 40 L38.4 38.4 Z" fill="#FFE7B8" opacity="0.8" transform="rotate(45 40 40)"/>
-        </g>
-        <circle cx="40" cy="40" r="18" fill="url(#<?php echo $rpos_g; ?>-sc)"/>
-        <g class="rpos-sinag-face">
-            <g class="rpos-sinag-eyes">
-                <g class="rpos-sf-eye-l"><ellipse cx="33.2" cy="38.2" rx="2.7" ry="3.6" fill="<?php echo $rpos_ink; ?>"/><circle cx="34.1" cy="36.8" r="0.95" fill="#fff"/></g>
-                <g class="rpos-sf-eye-r"><ellipse cx="46.8" cy="38.2" rx="2.7" ry="3.6" fill="<?php echo $rpos_ink; ?>"/><circle cx="47.7" cy="36.8" r="0.95" fill="#fff"/></g>
-                <path class="rpos-sf-wink" display="none" d="M43.9 38.9 Q46.8 35.3 49.7 38.9" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.9" stroke-linecap="round"/>
-                <g class="rpos-sf-wide" display="none"><circle cx="33.2" cy="38.4" r="3.3" fill="<?php echo $rpos_ink; ?>"/><circle cx="46.8" cy="38.4" r="3.3" fill="<?php echo $rpos_ink; ?>"/><circle cx="34.4" cy="37.1" r="1.15" fill="#fff"/><circle cx="48" cy="37.1" r="1.15" fill="#fff"/></g>
-            </g>
-            <path class="rpos-sf-worried" display="none" d="M30.4 33.6 L35.8 31.2 M44.2 31.2 L49.6 33.6" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.6" stroke-linecap="round"/>
-            <path class="rpos-sf-raised" display="none" d="M30 32.6 Q33.1 29.9 36.2 31.6 M43.8 31.6 Q46.9 29.9 50 32.6" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.6" stroke-linecap="round"/>
-            <g class="rpos-sinag-cheeks"><ellipse cx="29.4" cy="44.2" rx="2.7" ry="1.7" fill="#FF7E8A" opacity="0.45"/><ellipse cx="50.6" cy="44.2" rx="2.7" ry="1.7" fill="#FF7E8A" opacity="0.45"/></g>
-            <path class="rpos-sf-smile" d="M35.6 45.2 Q40 48.8 44.4 45.2" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.8" stroke-linecap="round"/>
-            <g class="rpos-sf-grin" display="none"><path d="M34.6 44.4 Q40 51.4 45.4 44.4 Q40 46.3 34.6 44.4 Z" fill="<?php echo $rpos_ink; ?>"/><path d="M37.5 47.8 Q40 49.6 42.5 47.8 Q40 46.9 37.5 47.8 Z" fill="#FF8F9B"/></g>
-            <path class="rpos-sf-calm" display="none" d="M36.4 45.9 Q40 47.6 43.6 45.9" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.8" stroke-linecap="round"/>
-            <path class="rpos-sf-wavy" display="none" d="M35.2 46.9 Q37.6 44.9 40 46.7 Q42.4 48.5 44.8 46.5" fill="none" stroke="<?php echo $rpos_ink; ?>" stroke-width="1.8" stroke-linecap="round"/>
-            <ellipse class="rpos-sf-o" display="none" cx="40" cy="47.2" rx="2.3" ry="2.8" fill="<?php echo $rpos_ink; ?>"/>
-            <path class="rpos-sf-sweat" display="none" d="M55.6 27 C57.5 29.8 57.9 31.2 57.9 32.1 A2.3 2.3 0 0 1 53.3 32.1 C53.3 31.2 53.7 29.8 55.6 27 Z" fill="#7DD3FC"/>
-        </g>
-    </g>
-</svg>
+<span class="rpos-sinag<?php echo $rpos_sg_small ? ' is-small' : ''; ?><?php echo $rpos_sg['class'] !== '' ? ' ' . rpos_e((string) $rpos_sg['class']) : ''; ?>" data-face="<?php echo rpos_e((string) $rpos_sg['face']); ?>"<?php echo $rpos_sg_slug !== null ? ' data-season="' . rpos_e($rpos_sg_slug) . '"' : ''; ?><?php foreach ($rpos_sg_hides as $rpos_sg_kind => $rpos_sg_hide) { echo ' data-hide-' . $rpos_sg_kind . '="' . rpos_e($rpos_sg_hide) . '"'; } ?><?php echo $rpos_sg['follow'] ? ' data-rpos-sinag' : ''; ?><?php echo $rpos_sg['still'] ? ' data-still' : ''; ?> style="--rpos-sinag-size:<?php echo $rpos_sg_size; ?>px" aria-hidden="true">
+    <span class="rpos-sinag-body">
+        <span class="rpos-sinag-halo"></span>
+        <span class="rpos-sinag-art">
+            <?php echo $rpos_sg_layer('behind'); ?>
+            <span class="rpos-sinag-ring"><img class="rpos-sl rpos-sl-ring" src="<?php echo rpos_e($rpos_sg_ring); ?>"<?php if (!$rpos_sg_small) : ?> srcset="<?php echo rpos_e($rpos_sg_ring); ?> 240w, <?php echo rpos_e(\Radiance\SinagSeason::src('images/sinag/ring.webp')); ?> 480w" sizes="<?php echo (int) round($rpos_sg_size * 1.13); ?>px"<?php endif; ?> alt="" draggable="false" decoding="async"></span>
+            <?php echo $rpos_sg_layer('mid'); ?>
+            <?php echo $rpos_sg_base('face'); ?>
+            <span class="rpos-sinag-face">
+                <span class="rpos-sinag-eyes"><?php echo $rpos_sg_base('eye-l') . $rpos_sg_base('eye-r'); ?></span>
+                <?php echo $rpos_sg_base('mouth'); ?>
+                <?php echo $rpos_sg_layer('features') . $rpos_sg_faces . $rpos_sg_layer('hat'); ?>
+            </span>
+            <?php echo $rpos_sg_layer('held'); ?>
+            <?php echo $rpos_sg_base('hand-l') . $rpos_sg_base('hand-r'); ?>
+            <?php echo $rpos_sg_layer('decor') . $rpos_sg_layer('front'); ?>
+        </span>
+    </span>
+</span>

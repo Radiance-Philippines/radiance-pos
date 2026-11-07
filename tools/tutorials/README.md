@@ -1,11 +1,16 @@
 # The tutorials' videos (#103)
 
-Short videos of the everyday tasks, with Sinag (the footer's sun) saying each step, in Taglish and in English
+Short videos of the everyday tasks, with Sinag (the footer's, `modules/templates/views/sinag.php`) saying each step, in Taglish and in English
 (#142: an English screen gets the English video, `core/Tutorials`). The POS shows
 them on the Tutorials page, in the slide-over, and as Sinag's offer on the pages they are about
 (`core/Tutorials.php`, `modules/tutorials`). Each video is a real run of the POS, recorded in a headless
-browser on a **local tutorial shop with SAMPLE data**, never a client's shop, then encoded on the build
-server.
+browser on a **copy of the seeded demo with SAMPLE data**, never a client's shop. Recording, the voice and the
+encoding all run on the build server (ribs02, under `/srv/build`, `TMPDIR` there too), never the laptop.
+
+Sinag in the videos is always the **plain Sinag** (#220; owner, 2026-11-07: "The tutorials use only the plain Sinag"):
+the recording shops have `SINAG_SEASON=off` in their `.env`, and `kit.cjs` copies the footer's Sinag (`[data-rpos-sinag]`)
+without any season layer, as a second guard. Its faces (`t.say(text, face)`) are radianceph's (`public/images/sinag/
+everyday`, `tools/sinag/export.mjs`).
 
 ## 1. The tutorial shop (local, once)
 
@@ -38,7 +43,11 @@ the owner makes the PC a BIR machine first; Benjie takes Shift 2 in the clip), t
 (`TUTORIAL_USER=admin`) on the same file right after. Put the clean copy back before each take. The supplier order
 needs a shop with no order yet.
 
-## 2. Record (the laptop: a headless Chrome, no build)
+## 2. Record (on ribs02: Playwright's headless shell, `PLAYWRIGHT_BROWSERS_PATH=/srv/build/tutorials/ms-playwright`)
+
+Since #220 every clip is recorded on ribs02 on the two seeded copies (Taglish `tut-tl`, English `tut-en`, each with
+`SINAG_SEASON=off`), served by `PHP_CLI_SERVER_WORKERS=2 php -S 127.0.0.1:<port> dev/router.php`, the clean copy
+(`pos.pristine.sqlite`) put back before every take.
 
 ```sh
 node tools/tutorials/record.cjs <playwright-core dir> <raw dir> [clip ...]

@@ -2,9 +2,8 @@
  * Sinag's faces and the toasts it says (#108; owner, 2026-10-25: "animate the mascot like it will pop up from nowhere
  * but with super cool and not resource heavy animation / motion. as if the mascot is the one speaking the notif/toast.
  * like a chat bubble?? then disappear after the notif.").
- * 1. Sinag's faces: modules/templates/views/sinag.php draws every part once; data-face shows a few of them (a wink and
- *    a grin for success, calm for info, worried for a warning, "oops" for an error). Without this file the footer's
- *    own face shows (the other parts carry display="none").
+ * 1. Sinag's faces (a wink and a grin for success, calm for info, worried for a warning, "oops" for an error): since #220
+ *    pictures from radianceph, drawn by modules/templates/views/sinag.php and shown by data-face in public/css/rpos-sinag.css.
  * 2. The toasts (public/js/rpos-toast.js): top centre, just under the top bar and the menu, so their buttons stay
  *    clickable; Sinag on the left, the bubbles beside it (the first one's tail points at Sinag), one under the other.
  *    Motion: transform and opacity only, keyframes that run once per toast (Sinag pops in from nothing, hops when it
@@ -15,25 +14,7 @@
  */
 
 /* ------------------------------------------------------------------ 1. Sinag's faces */
-#rpos .rpos-sinag[data-face=success] .rpos-sf-eye-r,
-#rpos .rpos-sinag[data-face=success] .rpos-sf-smile,
-#rpos .rpos-sinag[data-face=info] .rpos-sf-smile,
-#rpos .rpos-sinag[data-face=warning] .rpos-sf-smile,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-eye-l,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-eye-r,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-smile { display: none; }
-#rpos .rpos-sinag[data-face=success] .rpos-sf-wink,
-#rpos .rpos-sinag[data-face=success] .rpos-sf-grin,
-#rpos .rpos-sinag[data-face=info] .rpos-sf-calm,
-#rpos .rpos-sinag[data-face=warning] .rpos-sf-worried,
-#rpos .rpos-sinag[data-face=warning] .rpos-sf-wavy,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-wide,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-raised,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-o,
-#rpos .rpos-sinag[data-face=danger] .rpos-sf-sweat { display: inline; }
-/* happy cheeks glow, worried ones fade */
-#rpos .rpos-sinag[data-face=success] .rpos-sinag-cheeks ellipse { opacity: .75; }
-#rpos .rpos-sinag[data-face=warning] .rpos-sinag-cheeks, #rpos .rpos-sinag[data-face=danger] .rpos-sinag-cheeks { opacity: .5; }
+/* public/css/rpos-sinag.css (#220): each face a picture from radianceph, shown by data-face, the parts it replaces hidden */
 
 /* ------------------------------------------------------------------ 2. the toasts */
 /* the region: a popover (the top layer, above an open dialog); rpos-toast.js sets where (under the header, or beside

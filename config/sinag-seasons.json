@@ -1,0 +1,57 @@
+{
+  "about": "Made by tools/sinag/export.mjs from radianceph scripts/stickers (costumes.mjs, faces.mjs, calendar.json); do not edit, export again. Read by core/SinagSeason.php.",
+  "source": "356f2a3 + uncommitted scripts/stickers",
+  "scale": {
+    "lg": 0.4,
+    "sm": 0.15
+  },
+  "margin": 300,
+  "everyday": {
+    "faces": {
+      "success": {
+        "box": [
+          42.917,
+          46.25,
+          23.333
+        ],
+        "hides": [
+          "eye-r",
+          "mouth"
+        ]
+      },
+      "info": {
+        "box": null,
+        "hides": []
+      },
+      "warning": {
+        "box": [
+          32.708,
+          36.458,
+          34.583
+        ],
+        "hides": [
+          "mouth"
+        ]
+      },
+      "danger": {
+        "box": [
+          34.167,
+          31.875,
+          38.75
+        ],
+        "hides": [
+          "eye-l",
+          "eye-r",
+          "mouth"
+        ]
+      }
+    }
+  },
+  "seasons": {},
+  "calendar": {
+    "tz": "Asia/Manila",
+    "quiet": [],
+    "rules": [],
+    "years": {}
+  }
+}

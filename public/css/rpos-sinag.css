@@ -1,0 +1,45 @@
+/*
+ * Sinag (#220), drawn by modules/templates/views/sinag.php: radianceph's picture in layers, placed as radianceph's
+ * app/visuals/Sinag.tsx places them. The box is the place's size (--rpos-sinag-size, or the place's own width and
+ * height); the art is a square 113% of it, centred on the face, so the longest rays just pass the box's edge. Each
+ * layer's box is a % of the art (as radianceph's scripts/sinag/layers.py prints them); a costume's layers carry their
+ * own (config/sinag-seasons.json).
+ * The faces: each a picture hidden until data-face shows it; data-hide-<face> names the layers it replaces.
+ * Nothing here moves: the motion is public/css/rpos-sinag-motion.css, never loaded on the sign-in page.
+ * Unprefixed by #rpos (the certificate is a page of its own); no :has(), no nesting (Chrome 99 / 109 cashier PCs).
+ */
+.rpos-sinag { position: relative; display: inline-block; width: var(--rpos-sinag-size, 80px); height: var(--rpos-sinag-size, 80px); overflow: visible; vertical-align: middle; line-height: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+.rpos-sinag-body { position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform-origin: 50% 50%; }
+.rpos-sinag-halo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 174, 99, .5), rgba(255, 174, 99, 0)); }
+#rpos[data-mode=dark] .rpos-sinag-halo { transform: scale(1.18); }
+.rpos-sinag-art { position: absolute; top: -6.5%; left: -6.5%; width: 113%; height: 113%; }
+.rpos-sinag-ring, .rpos-sinag-face, .rpos-sinag-eyes { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.rpos-sinag-ring { transform-origin: 50% 50%; }
+.rpos-sinag .rpos-sl, .rpos-sinag .rpos-sf { position: absolute; display: block; max-width: none; height: auto; margin: 0; padding: 0; border: 0; }
+.rpos-sinag .rpos-sl-ring { top: 0; left: 0; width: 100%; height: 100%; }
+.rpos-sinag .rpos-sl-face { left: 21.417%; top: 22.167%; width: 57.167%; }
+.rpos-sinag .rpos-sl-eye-l { left: 35%; top: 41.583%; width: 8.5%; transform-origin: 50% 58%; }
+.rpos-sinag .rpos-sl-eye-r { left: 56.667%; top: 41.667%; width: 8.5%; transform-origin: 50% 58%; }
+.rpos-sinag .rpos-sl-mouth { left: 43.5%; top: 52.833%; width: 13.083%; }
+/* each hand turns from the side that rests against the face; its shadow on the face is its own */
+.rpos-sinag .rpos-sl-hand-l { left: 18.833%; top: 56.333%; width: 14.333%; transform-origin: 75.6% 35.5%; }
+.rpos-sinag .rpos-sl-hand-r { left: 66.917%; top: 56.333%; width: 14.167%; transform-origin: 24.1% 35.3%; }
+.rpos-sinag:not(.is-small) .rpos-sl-hand-l, .rpos-sinag:not(.is-small) .rpos-sl-hand-r { filter: drop-shadow(0 0 1px rgba(255, 214, 120, .85)) drop-shadow(.5px 1px 1.2px rgba(120, 64, 8, .4)); }
+
+/* the faces (success, info, warning, danger): the one data-face names shows, and hides what it replaces */
+.rpos-sinag .rpos-sf { display: none; }
+.rpos-sinag[data-face=success] .rpos-sf-success,
+.rpos-sinag[data-face=info] .rpos-sf-info,
+.rpos-sinag[data-face=warning] .rpos-sf-warning,
+.rpos-sinag[data-face=danger] .rpos-sf-danger { display: block; }
+.rpos-sinag[data-face=success][data-hide-success~=ring] .rpos-sl-ring, .rpos-sinag[data-face=info][data-hide-info~=ring] .rpos-sl-ring, .rpos-sinag[data-face=warning][data-hide-warning~=ring] .rpos-sl-ring, .rpos-sinag[data-face=danger][data-hide-danger~=ring] .rpos-sl-ring,
+.rpos-sinag[data-face=success][data-hide-success~=face] .rpos-sl-face, .rpos-sinag[data-face=info][data-hide-info~=face] .rpos-sl-face, .rpos-sinag[data-face=warning][data-hide-warning~=face] .rpos-sl-face, .rpos-sinag[data-face=danger][data-hide-danger~=face] .rpos-sl-face,
+.rpos-sinag[data-face=success][data-hide-success~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=info][data-hide-info~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=warning][data-hide-warning~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=danger][data-hide-danger~=eye-l] .rpos-sl-eye-l,
+.rpos-sinag[data-face=success][data-hide-success~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=info][data-hide-info~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=warning][data-hide-warning~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=danger][data-hide-danger~=eye-r] .rpos-sl-eye-r,
+.rpos-sinag[data-face=success][data-hide-success~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=info][data-hide-info~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=warning][data-hide-warning~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=danger][data-hide-danger~=mouth] .rpos-sl-mouth,
+.rpos-sinag[data-face=success][data-hide-success~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=info][data-hide-info~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=warning][data-hide-warning~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=danger][data-hide-danger~=hand-l] .rpos-sl-hand-l,
+.rpos-sinag[data-face=success][data-hide-success~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=info][data-hide-info~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=warning][data-hide-warning~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=danger][data-hide-danger~=hand-r] .rpos-sl-hand-r,
+.rpos-sinag[data-face=success][data-hide-success~=features] .rpos-sl-features, .rpos-sinag[data-face=info][data-hide-info~=features] .rpos-sl-features, .rpos-sinag[data-face=warning][data-hide-warning~=features] .rpos-sl-features, .rpos-sinag[data-face=danger][data-hide-danger~=features] .rpos-sl-features { display: none; }
+
+/* printed (the certificate): its colours as drawn */
+@media print { .rpos-sinag, .rpos-sinag * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

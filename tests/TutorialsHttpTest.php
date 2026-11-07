@@ -211,6 +211,6 @@ final class TutorialsHttpTest extends TestCase
         $this->assertSame(self::$slug, $cfg['shop']);
         $this->assertSame(['title', 'text', 'hold', 'done_title', 'done_text', 'slow', 'refresh'], array_keys($cfg['words']));
         $this->assertStringContainsString('js/rpos-update.js', $page);
-        $this->assertStringContainsString('<template id="rpos-update-sinag"><svg class="rpos-sinag rpos-update-sinag" data-face="info"', $page);
+        $this->assertStringContainsString('<template id="rpos-update-sinag"><span class="rpos-sinag rpos-update-sinag" data-face="info"', $page);
     }
 }

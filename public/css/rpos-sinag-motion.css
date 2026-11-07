@@ -1,0 +1,22 @@
+/*
+ * Sinag's motion (#220; owner, 2026-11-07: "Sinag keeps its faces and motion"), as radianceph's app/visuals/Sinag.tsx
+ * moves it, in CSS only: the ray ring turns (14 degrees a second), the hands sway and bob from the side that rests on
+ * the face, the eyes blink. The footer's eyes follow the mouse (public/js/rpos-footer.js). Nothing moves for a person
+ * who asked for less motion, nor a Sinag with data-still; public/js/rpos-sinag.js pauses one that is off screen.
+ * Never loaded on the sign-in page (owner, 2026-11-07: nothing moves on the login page).
+ * transform only, so the compositor runs it (no layout, no paint a frame); no individual rotate/scale properties
+ * (Chrome 104), for the Chrome 99 cashier PCs.
+ */
+@media (prefers-reduced-motion: no-preference) {
+    .rpos-sinag:not([data-still]) .rpos-sinag-ring { animation: rpos-sinag-turn 25.7s linear infinite; will-change: transform; }
+    .rpos-sinag:not([data-still]) .rpos-sl-hand-l { animation: rpos-sinag-sway-l 2.73s ease-in-out infinite; }
+    .rpos-sinag:not([data-still]) .rpos-sl-hand-r { animation: rpos-sinag-sway-r 2.73s ease-in-out -.83s infinite; }
+    .rpos-sinag:not([data-still]) .rpos-sl-eye-l { animation: rpos-sinag-blink 5.5s infinite; }
+    .rpos-sinag:not([data-still]) .rpos-sl-eye-r { animation: rpos-sinag-blink 5.5s 60ms infinite; }
+    /* off screen (rpos-sinag.js) */
+    .rpos-sinag[data-away] .rpos-sinag-ring, .rpos-sinag[data-away] .rpos-sl { animation-play-state: paused; }
+}
+@keyframes rpos-sinag-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes rpos-sinag-sway-l { 0%, 100% { transform: translateY(-6%) rotate(-3deg); } 50% { transform: translateY(6%) rotate(3deg); } }
+@keyframes rpos-sinag-sway-r { 0%, 100% { transform: translateY(-6%) rotate(3deg); } 50% { transform: translateY(6%) rotate(-3deg); } }
+@keyframes rpos-sinag-blink { 0%, 93%, 100% { transform: scale(1, 1); } 96% { transform: scale(1, .1); } }

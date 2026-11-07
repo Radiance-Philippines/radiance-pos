@@ -6,7 +6,7 @@
 #rpos .rpos-help { max-width: 860px; margin: 8px auto 32px; padding: 0 15px; }
 #rpos .rpos-help-head { display: flex; align-items: center; gap: 16px; margin: 8px 0 18px; }
 #rpos .rpos-help-sun { flex: none; width: 72px; height: 72px; }
-#rpos .rpos-help-sun svg { width: 100%; height: 100%; }
+#rpos .rpos-help-sun .rpos-sinag { display: block; width: 100%; height: 100%; }
 #rpos .rpos-help-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--r-ink); }
 #rpos .rpos-help-lead { max-width: 640px; margin: 4px 0 0; font-size: 15px; line-height: 1.5; color: var(--r-muted); }
 

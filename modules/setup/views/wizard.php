@@ -72,7 +72,7 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
 
         <?php $rpos_face = Setup_state::face($problems, $errors); ?>
         <aside class="rpos-guide rpos-guide-<?php echo $rpos_face; ?>" aria-label="<?php echo rpos_t('rpos_setup_guide_label'); ?>" data-rpos-guide="<?php echo rpos_e($step); ?>">
-            <div class="rpos-guide-sinag" aria-hidden="true"><?php $rpos_sinag = ['id' => 'rpos-guide-sinag', 'face' => $rpos_face, 'size' => 84]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
+            <div class="rpos-guide-sinag" aria-hidden="true"><?php $rpos_sinag = ['face' => $rpos_face, 'size' => 84]; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></div>
             <div class="rpos-guide-bubble">
                 <p class="rpos-guide-tip"><?php echo rpos_t($rpos_def[5]); ?></p>
                 <?php if ($errors !== []) : ?>
