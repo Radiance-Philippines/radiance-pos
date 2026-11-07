@@ -1,6 +1,6 @@
 {
   "about": "Made by tools/sinag/export.mjs from radianceph scripts/stickers (costumes.mjs, faces.mjs, calendar.json); do not edit, export again. Read by core/SinagSeason.php.",
-  "source": "356f2a3 + uncommitted scripts/stickers",
+  "source": "d7b3458",
   "scale": {
     "lg": 0.4,
     "sm": 0.15
@@ -47,11 +47,725 @@
       }
     }
   },
-  "seasons": {},
+  "seasons": {
+    "bagong-taon": {
+      "name": "Bagong Taon",
+      "layers": {
+        "hat": [
+          32.917,
+          -12.292,
+          32.708
+        ],
+        "held": [
+          73.333,
+          39.583,
+          26.458
+        ],
+        "decor": [
+          -0.417,
+          4.792,
+          97.917
+        ]
+      }
+    },
+    "chinese-new-year": {
+      "name": "Chinese New Year",
+      "layers": {
+        "hat": [
+          29.167,
+          16.667,
+          41.667
+        ],
+        "held": [
+          12.917,
+          40.833,
+          76.042
+        ],
+        "decor": [
+          7.292,
+          9.375,
+          88.75
+        ]
+      }
+    },
+    "valentines": {
+      "name": "Valentine's Day",
+      "layers": {
+        "features": [
+          27.083,
+          53.333,
+          45.833
+        ],
+        "held": [
+          27.083,
+          55.208,
+          45.833
+        ],
+        "decor": [
+          4.792,
+          7.5,
+          91.25
+        ]
+      },
+      "faces": {
+        "success": {
+          "box": [
+            27.083,
+            46.25,
+            45.833
+          ],
+          "hides": [
+            "eye-r",
+            "mouth"
+          ]
+        },
+        "info": {
+          "box": [
+            27.083,
+            53.333,
+            45.833
+          ],
+          "hides": []
+        },
+        "warning": {
+          "box": [
+            27.083,
+            36.458,
+            45.833
+          ],
+          "hides": [
+            "mouth"
+          ]
+        },
+        "danger": {
+          "box": [
+            27.083,
+            31.875,
+            45.833
+          ],
+          "hides": [
+            "eye-l",
+            "eye-r",
+            "mouth"
+          ]
+        }
+      }
+    },
+    "fire-prevention": {
+      "name": "Fire Prevention Month",
+      "layers": {
+        "hat": [
+          18.958,
+          13.958,
+          62.083
+        ],
+        "held": [
+          71.667,
+          38.75,
+          22.708
+        ],
+        "decor": [
+          8.75,
+          18.125,
+          83.958
+        ]
+      }
+    },
+    "womens-month": {
+      "name": "Women's Month",
+      "layers": {
+        "hat": [
+          59.375,
+          23.542,
+          16.25
+        ],
+        "held": [
+          -0.833,
+          30.417,
+          29.167
+        ],
+        "decor": [
+          11.25,
+          8.75,
+          85.208
+        ]
+      }
+    },
+    "summer": {
+      "name": "Summer",
+      "layers": {
+        "features": [
+          21.875,
+          39.792,
+          56.458
+        ],
+        "held": [
+          69.792,
+          32.708,
+          24.167
+        ],
+        "decor": [
+          11.875,
+          16.458,
+          77.708
+        ]
+      },
+      "faces": {
+        "success": {
+          "box": [
+            32.708,
+            21.042,
+            34.792
+          ],
+          "hides": [
+            "eye-r",
+            "mouth"
+          ]
+        },
+        "info": {
+          "box": [
+            21.875,
+            39.792,
+            56.458
+          ],
+          "hides": []
+        },
+        "warning": {
+          "box": [
+            21.875,
+            34.583,
+            56.458
+          ],
+          "hides": [
+            "mouth"
+          ]
+        },
+        "danger": {
+          "box": [
+            32.708,
+            21.042,
+            40.208
+          ],
+          "hides": [
+            "eye-l",
+            "eye-r",
+            "mouth"
+          ]
+        }
+      }
+    },
+    "graduation": {
+      "name": "Graduation",
+      "layers": {
+        "hat": [
+          25.208,
+          18.333,
+          52.5
+        ],
+        "held": [
+          12.5,
+          45.417,
+          24.375
+        ],
+        "decor": [
+          6.458,
+          7.083,
+          89.792
+        ]
+      }
+    },
+    "flores-de-mayo": {
+      "name": "Flores de Mayo",
+      "layers": {
+        "hat": [
+          20.833,
+          20.625,
+          58.542
+        ],
+        "decor": [
+          3.958,
+          6.458,
+          92.083
+        ]
+      }
+    },
+    "environment-month": {
+      "name": "Environment Month",
+      "layers": {
+        "hat": [
+          39.167,
+          8.542,
+          24.167
+        ],
+        "held": [
+          9.583,
+          46.458,
+          22.708
+        ],
+        "decor": [
+          5.208,
+          6.667,
+          90.833
+        ]
+      }
+    },
+    "balik-eskwela": {
+      "name": "Balik-Eskwela",
+      "layers": {
+        "held": [
+          3.333,
+          35.833,
+          83.125
+        ],
+        "decor": [
+          6.458,
+          3.75,
+          89.583
+        ]
+      }
+    },
+    "kalayaan": {
+      "name": "Araw ng Kalayaan",
+      "layers": {
+        "held": [
+          37.292,
+          58.75,
+          25.417
+        ],
+        "decor": [
+          37.083,
+          3.958,
+          26.042
+        ],
+        "front": [
+          21.875,
+          -0.208,
+          56.25
+        ]
+      }
+    },
+    "tag-ulan": {
+      "name": "Tag-ulan",
+      "layers": {
+        "held": [
+          44.583,
+          3.333,
+          35
+        ],
+        "decor": [
+          2.292,
+          10,
+          96.458
+        ],
+        "front": [
+          19.375,
+          -2.708,
+          70.625
+        ]
+      }
+    },
+    "nutrition-month": {
+      "name": "Nutrition Month",
+      "layers": {
+        "hat": [
+          29.792,
+          4.583,
+          38.958
+        ],
+        "held": [
+          13.75,
+          36.25,
+          77.5
+        ],
+        "decor": [
+          7.708,
+          7.917,
+          90.625
+        ]
+      }
+    },
+    "buwan-ng-wika": {
+      "name": "Buwan ng Wika",
+      "layers": {
+        "hat": [
+          20.208,
+          8.125,
+          59.792
+        ],
+        "decor": [
+          70.625,
+          7.292,
+          30.417
+        ]
+      }
+    },
+    "teachers-month": {
+      "name": "Teachers' Month",
+      "layers": {
+        "features": [
+          23.333,
+          39.792,
+          53.333
+        ],
+        "held": [
+          -0.625,
+          33.125,
+          93.958
+        ],
+        "decor": [
+          11.458,
+          7.917,
+          85.208
+        ]
+      },
+      "faces": {
+        "success": {
+          "box": [
+            23.333,
+            39.792,
+            53.333
+          ],
+          "hides": [
+            "eye-r",
+            "mouth"
+          ]
+        },
+        "info": {
+          "box": [
+            23.333,
+            39.792,
+            53.333
+          ],
+          "hides": []
+        },
+        "warning": {
+          "box": [
+            23.333,
+            34.792,
+            53.333
+          ],
+          "hides": [
+            "mouth"
+          ]
+        },
+        "danger": {
+          "box": [
+            23.333,
+            31.875,
+            53.333
+          ],
+          "hides": [
+            "eye-l",
+            "eye-r",
+            "mouth"
+          ]
+        }
+      }
+    },
+    "halloween": {
+      "name": "Halloween",
+      "layers": {
+        "mid": [
+          -0.208,
+          22.292,
+          100.417
+        ],
+        "features": [
+          33.333,
+          38.75,
+          33.333
+        ],
+        "held": [
+          67.917,
+          54.375,
+          22.917
+        ],
+        "decor": [
+          1.25,
+          6.25,
+          97.5
+        ]
+      },
+      "faces": {
+        "success": {
+          "box": [
+            33.333,
+            38.75,
+            33.333
+          ],
+          "hides": [
+            "eye-r",
+            "mouth"
+          ]
+        },
+        "info": {
+          "box": [
+            33.333,
+            38.75,
+            33.333
+          ],
+          "hides": []
+        },
+        "warning": {
+          "box": [
+            32.708,
+            36.458,
+            34.583
+          ],
+          "hides": [
+            "mouth"
+          ]
+        },
+        "danger": {
+          "box": [
+            33.333,
+            37.5,
+            33.333
+          ],
+          "hides": [
+            "mouth"
+          ]
+        }
+      }
+    },
+    "childrens-month": {
+      "name": "Children's Month",
+      "layers": {
+        "hat": [
+          30.625,
+          12.708,
+          38.125
+        ],
+        "held": [
+          2.292,
+          6.875,
+          90.833
+        ],
+        "decor": [
+          30.625,
+          7.5,
+          66.667
+        ]
+      }
+    },
+    "pasko": {
+      "name": "Pasko",
+      "layers": {
+        "hat": [
+          22.083,
+          6.458,
+          66.25
+        ],
+        "held": [
+          -6.042,
+          18.125,
+          41.875
+        ],
+        "decor": [
+          2.917,
+          11.25,
+          91.25
+        ]
+      }
+    }
+  },
   "calendar": {
+    "status": "Approved by the owner 2026-11-07 (Pasko from December 1). Fill in the moving dates under years as they are announced.",
     "tz": "Asia/Manila",
-    "quiet": [],
-    "rules": [],
-    "years": {}
+    "how": [
+      "Each day (Manila time) shows one Sinag. Quiet days first: on a quiet day it is the everyday Sinag, whatever else matches.",
+      "Otherwise every rule whose window holds the day matches; the highest rank wins, and on a tie the shorter window.",
+      "No match: the everyday Sinag (id sinag).",
+      "from/to are MM-DD, both days included; a window whose to is before its from runs over New Year.",
+      "A rule with \"yearly\": true has no fixed window; its dates are under years[YYYY][id]. A year with no entry for it simply skips it.",
+      "Ranks: 3 a day or two, 2 a week or so, 1 a month, 0 a season.",
+      "ids are the sticker slugs without the number (SEASONS[i].id in costumes.mjs)."
+    ],
+    "rules": [
+      {
+        "id": "bagong-taon",
+        "from": "12-27",
+        "to": "01-07",
+        "rank": 2,
+        "why": "New Year's greetings, through the first week of January"
+      },
+      {
+        "id": "chinese-new-year",
+        "yearly": true,
+        "rank": 3,
+        "why": "the lunar calendar: the eve, the day and the day after"
+      },
+      {
+        "id": "valentines",
+        "from": "02-13",
+        "to": "02-14",
+        "rank": 3
+      },
+      {
+        "id": "womens-month",
+        "from": "03-01",
+        "to": "03-08",
+        "rank": 2,
+        "why": "Women's Week (Proc. 224, 1988) up to National Women's Day, March 8 (RA 6949); the rest of March is Fire Prevention Month"
+      },
+      {
+        "id": "fire-prevention",
+        "from": "03-01",
+        "to": "03-31",
+        "rank": 1,
+        "why": "March (Proc. 115-A, 1966)"
+      },
+      {
+        "id": "graduation",
+        "yearly": true,
+        "rank": 2,
+        "why": "DepEd's end-of-year and closing activities"
+      },
+      {
+        "id": "summer",
+        "from": "03-15",
+        "to": "05-15",
+        "rank": 0,
+        "why": "the dry season; shows between the other March-May events"
+      },
+      {
+        "id": "flores-de-mayo",
+        "from": "05-16",
+        "to": "05-31",
+        "rank": 1,
+        "why": "the second half of May, up to the Santacruzan at the month's end"
+      },
+      {
+        "id": "environment-month",
+        "from": "06-01",
+        "to": "06-15",
+        "rank": 1,
+        "why": "June (Proc. 237, 1988), with World Environment Day on June 5; the second half of June goes to Tag-ulan"
+      },
+      {
+        "id": "balik-eskwela",
+        "yearly": true,
+        "rank": 2,
+        "why": "the first week of classes (DepEd)"
+      },
+      {
+        "id": "kalayaan",
+        "from": "06-11",
+        "to": "06-12",
+        "rank": 3,
+        "why": "Independence Day, June 12, and its eve"
+      },
+      {
+        "id": "tag-ulan",
+        "from": "06-13",
+        "to": "10-31",
+        "rank": 0,
+        "why": "the rainy and typhoon season; shows between the other June-October events"
+      },
+      {
+        "id": "nutrition-month",
+        "from": "07-01",
+        "to": "07-31",
+        "rank": 1,
+        "why": "July (PD 491, 1974)"
+      },
+      {
+        "id": "buwan-ng-wika",
+        "from": "08-01",
+        "to": "08-31",
+        "rank": 1,
+        "why": "August (Proc. 1041, 1997)"
+      },
+      {
+        "id": "teachers-month",
+        "from": "09-05",
+        "to": "10-05",
+        "rank": 1,
+        "why": "National Teachers' Month (Proc. 242, 2011), ending on Teachers' Day, October 5 (RA 10743)"
+      },
+      {
+        "id": "halloween",
+        "from": "10-31",
+        "to": "10-31",
+        "rank": 3
+      },
+      {
+        "id": "childrens-month",
+        "from": "11-03",
+        "to": "11-30",
+        "rank": 1,
+        "why": "November (RA 10661, 2015), after Undas"
+      },
+      {
+        "id": "pasko",
+        "from": "12-01",
+        "to": "12-26",
+        "rank": 1,
+        "why": "December; the Ber-months start (September 1) is the owner's call, see docs/sinag-seasons.md"
+      }
+    ],
+    "quiet": [
+      {
+        "name": "Undas (All Saints' and All Souls' Day)",
+        "from": "11-01",
+        "to": "11-02"
+      }
+    ],
+    "years": {
+      "2027": {
+        "chinese-new-year": [
+          "02-05",
+          "02-07"
+        ],
+        "graduation": [
+          "03-24",
+          "04-08"
+        ],
+        "balik-eskwela": [
+          "06-07",
+          "06-11"
+        ],
+        "quiet": [
+          {
+            "name": "Holy Week (Maundy Thursday to Black Saturday)",
+            "from": "03-25",
+            "to": "03-27"
+          },
+          {
+            "name": "Eid'l Fitr",
+            "from": "03-10",
+            "to": "03-10",
+            "estimated": true
+          },
+          {
+            "name": "Eid'l Adha",
+            "from": "05-17",
+            "to": "05-17",
+            "estimated": true
+          }
+        ],
+        "notes": [
+          "Graduation: DepEd Order 9, s. 2026 sets closing activities for SY 2026-2027 from March 24 to April 8, 2027.",
+          "Balik-Eskwela is estimated (the first full week of June); DepEd announces SY 2027-2028's opening later. Fix it then.",
+          "The Eid dates are estimates; the Palace proclaims them shortly before. Fix them then."
+        ]
+      },
+      "2028": {
+        "chinese-new-year": [
+          "01-25",
+          "01-27"
+        ],
+        "quiet": [
+          {
+            "name": "Holy Week (Maundy Thursday to Black Saturday)",
+            "from": "04-13",
+            "to": "04-15"
+          }
+        ],
+        "notes": [
+          "Add graduation, Balik-Eskwela and the Eid days when they are announced."
+        ]
+      }
+    }
   }
 }
