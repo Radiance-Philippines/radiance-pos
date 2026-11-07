@@ -1,7 +1,8 @@
 <?php
 /*
  * The tutorials (#103, Tutorials::index): every one of the person's screens, by group, each a card with its poster,
- * title and line, opening the video in the slide-over. $groups: group => ids
+ * title and line, opening the video in the slide-over; Watched, or Resume at where the person stopped (#224).
+ * $groups: group => ids, $watched: id => when, $progress: id => the second reached
  */
 ?>
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-tutorials.css')); ?>">
@@ -29,7 +30,11 @@
                 <?php echo Tutorials::link($rpos_id,
                     '<span class="rpos-tutorials-poster">' . ($rpos_poster !== null ? '<img src="' . rpos_e(rpos_asset($rpos_poster)) . '" alt="" loading="lazy" decoding="async" width="480" height="270">' : '')
                     . '<span class="rpos-tutorials-play" aria-hidden="true"><span class="glyphicon glyphicon-play"></span></span></span>'
-                    . '<span class="rpos-tutorials-card-text"><strong>' . rpos_t($rpos_key . '_title') . '</strong><span>' . rpos_t($rpos_key . '_lead') . '</span></span>',
+                    . '<span class="rpos-tutorials-card-text"><strong>' . rpos_t($rpos_key . '_title') . '</strong><span>' . rpos_t($rpos_key . '_lead') . '</span>'
+                    // #224: watched to its end, or where the person stopped
+                    . (isset($watched[$rpos_id]) ? '<span class="rpos-tutorials-chip is-watched" data-rpos-tutorial-watched>' . rpos_icon('ok') . rpos_t('rpos_tutorials_watched') . '</span>'
+                        : (isset($progress[$rpos_id]) ? '<span class="rpos-tutorials-chip is-resume" data-rpos-tutorial-resume>' . rpos_icon('play') . rpos_e(\Radiance\Lang::line('rpos_tutorials_resume_at', \Radiance\Tutorials::clock($progress[$rpos_id]))) . '</span>' : ''))
+                    . '</span>',
                     'modal-dlg rpos-tutorials-open'); ?>
             </li>
             <?php endforeach; ?>

@@ -123,27 +123,51 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             $rpos_demo_pass = \Radiance\Demo::password();
             ?>
             <?php if ($rpos_demo !== [] && $rpos_demo_pass !== '') : ?>
+              <?php // one button that opens the sign-ins (#223; owner, 2026-11-07: "pede ba button nalang tas may mag pop-up???
+                    // ang lakas kumain sa space"); it opens and closes without motion, as nothing moves on this page (#220) ?>
               <div class="rpos-demo-signin" role="note">
-                <p class="rpos-demo-signin-title"><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_title')); ?></p>
-                <div class="rpos-demo-signin-list">
-                  <?php foreach ($rpos_demo as $rpos_s) : ?>
-                    <button type="button" class="rpos-demo-signin-btn" data-rpos-demo-user="<?php echo rpos_e($rpos_s['username']); ?>">
-                      <b><?php echo rpos_icon('log-in'); ?><?php echo rpos_e(\Radiance\Demo::line(\Radiance\Demo::ROLES[$rpos_s['role']])); ?></b>
-                      <small><?php echo rpos_e($rpos_s['username']); ?></small>
-                    </button>
-                  <?php endforeach; ?>
+                <button type="button" class="rpos-demo-signin-open" id="rpos-demo-signin-open" aria-haspopup="true" aria-expanded="false" aria-controls="rpos-demo-signin-menu" data-rpos-demo-open>
+                  <?php echo rpos_icon('users'); ?><span><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_title')); ?></span><?php echo rpos_icon('chevron-down'); ?>
+                </button>
+                <div class="rpos-demo-signin-menu" id="rpos-demo-signin-menu" role="menu" aria-labelledby="rpos-demo-signin-open" hidden data-rpos-demo-menu>
+                  <div class="rpos-demo-signin-list">
+                    <?php foreach ($rpos_demo as $rpos_s) : ?>
+                      <button type="button" class="rpos-demo-signin-btn" role="menuitem" data-rpos-demo-user="<?php echo rpos_e($rpos_s['username']); ?>">
+                        <b><?php echo rpos_icon('log-in'); ?><?php echo rpos_e(\Radiance\Demo::line(\Radiance\Demo::ROLES[$rpos_s['role']])); ?></b>
+                        <small><?php echo rpos_e($rpos_s['username']); ?></small>
+                      </button>
+                    <?php endforeach; ?>
+                  </div>
+                  <p class="rpos-demo-signin-pass"><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_password', $rpos_demo_pass)); ?> · <?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_wiped')); ?></p>
                 </div>
-                <p class="rpos-demo-signin-pass"><?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_password', $rpos_demo_pass)); ?> · <?php echo rpos_e(\Radiance\Demo::line('rpos_demo_signin_wiped')); ?></p>
               </div>
               <script>
-                document.addEventListener('click', function (event) {
-                  var button = event.target.closest ? event.target.closest('[data-rpos-demo-user]') : null;
-                  if (!button) { return; }
-                  var form = button.closest('form');
-                  form.username.value = button.getAttribute('data-rpos-demo-user');
-                  form.password.value = <?php echo json_encode($rpos_demo_pass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-                  form.submit();
-                });
+                (function () {
+                  var open = document.querySelector('[data-rpos-demo-open]');
+                  var menu = document.querySelector('[data-rpos-demo-menu]');
+                  if (!open || !menu) { return; }
+                  var show = function (on) {
+                    menu.hidden = !on;
+                    open.setAttribute('aria-expanded', on ? 'true' : 'false');
+                    if (on) { var first = menu.querySelector('[data-rpos-demo-user]'); if (first) { first.focus(); } }
+                  };
+                  open.addEventListener('click', function () { show(menu.hidden); });
+                  document.addEventListener('click', function (event) {
+                    var button = event.target.closest ? event.target.closest('[data-rpos-demo-user]') : null;
+                    if (button) {
+                      var form = button.closest('form');
+                      form.username.value = button.getAttribute('data-rpos-demo-user');
+                      form.password.value = <?php echo json_encode($rpos_demo_pass, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                      form.submit();
+                      return;
+                    }
+                    // a click anywhere else closes it
+                    if (!menu.hidden && !menu.contains(event.target) && !open.contains(event.target)) { show(false); }
+                  });
+                  document.addEventListener('keydown', function (event) {
+                    if (event.key === 'Escape' && !menu.hidden) { show(false); open.focus(); }
+                  });
+                })();
               </script>
             <?php endif; ?>
 
