@@ -4,8 +4,9 @@
  * the face, the eyes blink. The footer's eyes follow the mouse (public/js/rpos-footer.js). Nothing moves for a person
  * who asked for less motion, nor a Sinag with data-still; public/js/rpos-sinag.js pauses one that is off screen.
  * Never loaded on the sign-in page (owner, 2026-11-07: nothing moves on the login page).
- * transform only, so the compositor runs it (no layout, no paint a frame); no individual rotate/scale properties
- * (Chrome 104), for the Chrome 99 cashier PCs.
+ * A held prop sways with the hand that holds it, and a face that changes cross-fades (#221).
+ * transform and opacity only, so the compositor runs it (no layout, no paint a frame); no individual rotate/scale
+ * properties (Chrome 104), for the Chrome 99 cashier PCs.
  */
 @media (prefers-reduced-motion: no-preference) {
     .rpos-sinag:not([data-still]) .rpos-sinag-ring { animation: rpos-sinag-turn 25.7s linear infinite; will-change: transform; }
@@ -13,10 +14,33 @@
     .rpos-sinag:not([data-still]) .rpos-sl-hand-r { animation: rpos-sinag-sway-r 2.73s ease-in-out -.83s infinite; }
     .rpos-sinag:not([data-still]) .rpos-sl-eye-l { animation: rpos-sinag-blink 5.5s infinite; }
     .rpos-sinag:not([data-still]) .rpos-sl-eye-r { animation: rpos-sinag-blink 5.5s 60ms infinite; }
+    /* a held prop sways with the hand that holds it (#221, sinag.php); a prop in both hands: both hands bob together,
+       upright, and the prop with them */
+    .rpos-sinag:not([data-still]) .rpos-sl-hold-l { animation: rpos-sinag-sway-l 2.73s ease-in-out infinite; }
+    .rpos-sinag:not([data-still]) .rpos-sl-hold-r { animation: rpos-sinag-sway-r 2.73s ease-in-out -.83s infinite; }
+    .rpos-sinag[data-hold=both]:not([data-still]) .rpos-sl-hand-l, .rpos-sinag[data-hold=both]:not([data-still]) .rpos-sl-hand-r,
+    .rpos-sinag:not([data-still]) .rpos-sl-hold-both { animation: rpos-sinag-bob 2.73s ease-in-out infinite; }
     /* off screen (rpos-sinag.js) */
-    .rpos-sinag[data-away] .rpos-sinag-ring, .rpos-sinag[data-away] .rpos-sl { animation-play-state: paused; }
+    .rpos-sinag[data-away] .rpos-sinag-ring, .rpos-sinag[data-away] .rpos-sl, .rpos-sinag[data-away] .rpos-sl-hold { animation-play-state: paused; }
+
+    /* a face that changes on screen (a toast's mood, the update notice: data-face) cross-fades with the one before it
+       (#221, ANIMATION_BLUEPRINT.md §9): the new one comes in over 150 ms, the old one and the parts it covers go in
+       120 ms, at the same time; nothing grows or moves */
+    .rpos-sinag .rpos-sl { transition: opacity .15s cubic-bezier(.2, .8, .2, 1); }
+    .rpos-sinag .rpos-sf { transition: opacity .12s cubic-bezier(.4, 0, 1, 1); }
+    .rpos-sinag[data-face=success] .rpos-sf-success, .rpos-sinag[data-face=info] .rpos-sf-info,
+    .rpos-sinag[data-face=warning] .rpos-sf-warning, .rpos-sinag[data-face=danger] .rpos-sf-danger { transition: opacity .15s cubic-bezier(.2, .8, .2, 1); }
+    .rpos-sinag[data-face=success][data-hide-success~=ring] .rpos-sl-ring, .rpos-sinag[data-face=info][data-hide-info~=ring] .rpos-sl-ring, .rpos-sinag[data-face=warning][data-hide-warning~=ring] .rpos-sl-ring, .rpos-sinag[data-face=danger][data-hide-danger~=ring] .rpos-sl-ring,
+    .rpos-sinag[data-face=success][data-hide-success~=face] .rpos-sl-face, .rpos-sinag[data-face=info][data-hide-info~=face] .rpos-sl-face, .rpos-sinag[data-face=warning][data-hide-warning~=face] .rpos-sl-face, .rpos-sinag[data-face=danger][data-hide-danger~=face] .rpos-sl-face,
+    .rpos-sinag[data-face=success][data-hide-success~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=info][data-hide-info~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=warning][data-hide-warning~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=danger][data-hide-danger~=eye-l] .rpos-sl-eye-l,
+    .rpos-sinag[data-face=success][data-hide-success~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=info][data-hide-info~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=warning][data-hide-warning~=eye-r] .rpos-sl-eye-r, .rpos-sinag[data-face=danger][data-hide-danger~=eye-r] .rpos-sl-eye-r,
+    .rpos-sinag[data-face=success][data-hide-success~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=info][data-hide-info~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=warning][data-hide-warning~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=danger][data-hide-danger~=mouth] .rpos-sl-mouth,
+    .rpos-sinag[data-face=success][data-hide-success~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=info][data-hide-info~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=warning][data-hide-warning~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=danger][data-hide-danger~=hand-l] .rpos-sl-hand-l,
+    .rpos-sinag[data-face=success][data-hide-success~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=info][data-hide-info~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=warning][data-hide-warning~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=danger][data-hide-danger~=hand-r] .rpos-sl-hand-r,
+    .rpos-sinag[data-face=success][data-hide-success~=features] .rpos-sl-features, .rpos-sinag[data-face=info][data-hide-info~=features] .rpos-sl-features, .rpos-sinag[data-face=warning][data-hide-warning~=features] .rpos-sl-features, .rpos-sinag[data-face=danger][data-hide-danger~=features] .rpos-sl-features { transition: opacity .12s cubic-bezier(.4, 0, 1, 1); }
 }
 @keyframes rpos-sinag-turn { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @keyframes rpos-sinag-sway-l { 0%, 100% { transform: translateY(-6%) rotate(-3deg); } 50% { transform: translateY(6%) rotate(3deg); } }
 @keyframes rpos-sinag-sway-r { 0%, 100% { transform: translateY(-6%) rotate(3deg); } 50% { transform: translateY(6%) rotate(-3deg); } }
+@keyframes rpos-sinag-bob { 0%, 100% { transform: translateY(-6%); } 50% { transform: translateY(6%); } }
 @keyframes rpos-sinag-blink { 0%, 93%, 100% { transform: scale(1, 1); } 96% { transform: scale(1, .1); } }

@@ -62,11 +62,37 @@
         var theme = target.closest('[data-theme-toggle]');
         if (theme) {
             var next = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
-            root.setAttribute('data-mode', next);
-            theme.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
-            try { localStorage.setItem('radiance-mode', next); } catch (e) {}
+            var commit = function () {
+                root.setAttribute('data-mode', next);
+                theme.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+                try { localStorage.setItem('radiance-mode', next); } catch (e) {}
+            };
+            switchMode(theme, commit);
         }
     });
+
+    // the new mode grows out of the button in a circle (#221, as radianceph.com's theme button; ANIMATION_BLUEPRINT.md
+    // rules 17 and 18). Only where the browser has view transitions (Chrome 111+) and motion is wanted: the cashier PCs'
+    // Chrome 99 / 109 change at once, as before, and the button's moon and sun still cross-fade (rpos-motion.css)
+    var switchMode = function (from, commit) {
+        var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (typeof document.startViewTransition !== 'function' || reduce || !root.animate) { commit(); return; }
+        var r = from.getBoundingClientRect();
+        var x = r.left + r.width / 2;
+        var y = r.top + r.height / 2;
+        var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        root.setAttribute('data-rpos-switching', '');
+        var done = function () { root.removeAttribute('data-rpos-switching'); };
+        var vt;
+        try { vt = document.startViewTransition(commit); } catch (e) { done(); commit(); return; }
+        vt.ready.then(function () {
+            root.animate(
+                { clipPath: ['circle(0px at ' + x + 'px ' + y + 'px)', 'circle(' + radius + 'px at ' + x + 'px ' + y + 'px)'] },
+                { duration: 600, easing: 'cubic-bezier(.2, .8, .2, 1)', pseudoElement: '::view-transition-new(root)' }
+            );
+        }).catch(function () {});
+        vt.finished.then(done, done);
+    };
 })();
 
 // ---------------------------------------------------------------- − / + on a cart line's quantity (#53)

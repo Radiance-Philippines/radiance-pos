@@ -12,6 +12,24 @@
  * - the Radiance look is tailwind.css's and radiance-base.css's: nothing here restyles it.
  */
 #rpos { --rpos-ease: cubic-bezier(.2, .8, .2, 1); }
+/* the timings every motion here uses (#221, ANIMATION_BLUEPRINT.md §2, RadianceADM/blueprints): a press gives in 100 ms
+   and comes back in 160; a menu opens in 160 and closes in 120 (an exit about a fifth shorter than its entrance); the
+   slide-over opens in 280 and closes in 220; new content comes in over 180-200 ms; a success pulse is 300 ms; rows come
+   in 30 ms apart, ten at most. --rpos-ease brings things in; --rpos-ease-exit takes them away (it speeds up as it goes) */
+#rpos {
+    --rpos-ease-exit: cubic-bezier(.4, 0, 1, 1);
+    --rpos-dur-press: 100ms;
+    --rpos-dur-release: 160ms;
+    --rpos-dur-micro: 150ms;
+    --rpos-dur-menu-in: 160ms;
+    --rpos-dur-menu-out: 120ms;
+    --rpos-dur-dialog-in: 280ms;
+    --rpos-dur-dialog-out: 220ms;
+    --rpos-dur-enter: 180ms;
+    --rpos-dur-page: 220ms;
+    --rpos-dur-pulse: 300ms;
+    --rpos-stagger: 30ms;
+}
 
 /* ------------------------------------------------------------------ 1. skeleton shapes */
 /* an overlay over a panel being redrawn (the cart, the Settings tab, the Notice board, a dialog's part) */
@@ -129,6 +147,14 @@
 @keyframes rpos-menu-out { to { opacity: 0; transform: translateY(-4px); } }
 @keyframes rpos-menu-up-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes rpos-menu-up-out { to { opacity: 0; transform: translateY(4px); } }
+/* a dropdown grows out of the control that opened it (#221: from .96, its transform-origin on that control, set by
+   rpos-motion.js; the CSS below is the start for a menu it never measured) and shrinks back into it */
+@keyframes rpos-pop-in { from { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes rpos-pop-out { to { opacity: 0; transform: translateY(-4px) scale(.96); } }
+@keyframes rpos-pop-up-in { from { opacity: 0; transform: translateY(4px) scale(.96); } }
+@keyframes rpos-pop-up-out { to { opacity: 0; transform: translateY(4px) scale(.96); } }
+/* a list's rows as they come in: from a lighter shade, one after the other (opacity only: no transform on a row) */
+@keyframes rpos-row-in { from { opacity: .35; } }
 
 @media (prefers-reduced-motion: no-preference) {
     /* new content after a request (rpos-motion.js): content in place of a skeleton fades in, a list's rows or a
@@ -140,10 +166,12 @@
 
     /* dropdown menus (columns, export, page size, the "[Select]" filters, the date range, the register's pickers):
        they drop in, and fade out again (rpos-motion.js keeps a closing one shown for those 120 ms) */
-    #rpos .open > .dropdown-menu:not(.inner) { animation: rpos-menu-in .16s var(--rpos-ease); }
-    #rpos .dropup.open > .dropdown-menu:not(.inner) { animation-name: rpos-menu-up-in; }
-    #rpos .rpos-menu-closing > .dropdown-menu:not(.inner) { display: block; pointer-events: none; animation: rpos-menu-out .12s ease-in forwards; }
-    #rpos .dropup.rpos-menu-closing > .dropdown-menu:not(.inner) { animation-name: rpos-menu-up-out; }
+    #rpos .open > .dropdown-menu:not(.inner) { transform-origin: 24px 0; animation: rpos-pop-in var(--rpos-dur-menu-in) var(--rpos-ease); }
+    #rpos .open > .dropdown-menu-right:not(.inner), #rpos .open > .dropdown-menu.pull-right:not(.inner) { transform-origin: calc(100% - 24px) 0; }
+    #rpos .dropup.open > .dropdown-menu:not(.inner) { transform-origin: 24px 100%; animation-name: rpos-pop-up-in; }
+    #rpos .dropup.open > .dropdown-menu-right:not(.inner), #rpos .dropup.open > .dropdown-menu.pull-right:not(.inner) { transform-origin: calc(100% - 24px) 100%; }
+    #rpos .rpos-menu-closing > .dropdown-menu:not(.inner) { display: block; pointer-events: none; animation: rpos-pop-out var(--rpos-dur-menu-out) var(--rpos-ease-exit) forwards; }
+    #rpos .dropup.rpos-menu-closing > .dropdown-menu:not(.inner) { animation-name: rpos-pop-up-out; }
 
     /* a press: the control gives a little under the finger (the individual scale property, so a tile's own lift
        on hover stays) */
@@ -155,7 +183,46 @@
     #rpos :is(.radiance-topbar-btn, .radiance-module, .rpos-icon-btn, .pagination > li > a, .tw-tabs > li > a, .nav-tabs > li > a, .rpos-table td a.modal-dlg):active { scale: .97; }
     #rpos :is(.tw-input-group-btn, .input-group-btn, .tw-input-group, .input-group) > :is(.tw-btn, .btn):active { scale: none; }
     #rpos #home_module_list > .home-module:active, #rpos #office_module_list > div:active { scale: .98; }
+
+    /* a switch's knob stretches about 12% under the finger, toward where it will go, and settles back as it slides
+       (#221; transform only, so its width never changes). It grows from its left edge, so an "on" knob is moved left by
+       the 12% to grow toward "off": Settings' time clock (24 px knob), the permissions (18 px), the coverage (16 px) */
+    #rpos .rpos-switch-thumb, #rpos .rpos-perms-track::after, #rpos .rpos-cover-knob { transform-origin: 0 50%; }
+    #rpos .rpos-switch:active .rpos-switch-thumb { transform: scaleX(1.12); transition-duration: var(--rpos-dur-press); }
+    #rpos .rpos-switch:active input:checked + .rpos-switch-track .rpos-switch-thumb { transform: translateX(19.12px) scaleX(1.12); }
+    #rpos .rpos-perms-switch > label:active .rpos-perms-track::after { transform: scaleX(1.12); transition-duration: var(--rpos-dur-press); }
+    #rpos .rpos-perms-switch > label:active .rpos-perms-box:checked + .rpos-perms-track::after { transform: translateX(13.84px) scaleX(1.12); }
+    #rpos .rpos-cover-switch:active .rpos-cover-knob { transform: scaleX(1.12); transition-duration: var(--rpos-dur-press); }
+    #rpos .rpos-cover-switch.is-on:active .rpos-cover-knob { transform: translateX(12.08px) scaleX(1.12); }
+
+    /* the slide-over (rpos-dialog.js): in from the right over 280 ms, as Radiance draws it, and out a fifth quicker,
+       speeding up as it goes (#221) */
+    #rpos .bootstrap-dialog.modal-dlg .modal-dialog, #rpos .bootstrap-dialog[class*=modal-dlg-] .modal-dialog { transition-duration: var(--rpos-dur-dialog-out); transition-timing-function: var(--rpos-ease-exit); }
+    #rpos .bootstrap-dialog.modal-dlg.in .modal-dialog, #rpos .bootstrap-dialog[class*=modal-dlg-].in .modal-dialog { transition-duration: var(--rpos-dur-dialog-in); transition-timing-function: cubic-bezier(.32, .72, 0, 1); }
+
+    /* the top bar's dark mode button: the moon and the sun cross-fade, the one going blurs and shrinks a little (#221).
+       The moon keeps its place, so the button is as wide as before; the sun sits over it */
+    #rpos .radiance-topbar-theme { position: relative; }
+    #rpos .radiance-topbar-theme .radiance-theme-icon { transition: opacity var(--rpos-dur-micro) var(--rpos-ease), transform var(--rpos-dur-micro) var(--rpos-ease), filter var(--rpos-dur-micro) var(--rpos-ease); }
+    #rpos .radiance-topbar-theme .radiance-theme-sun, #rpos[data-mode=dark] .radiance-topbar-theme .radiance-theme-moon { display: inline-block; }
+    #rpos .radiance-topbar-theme .radiance-theme-sun { position: absolute; top: 50%; left: 50%; margin: -8px 0 0 -8px; }
+    #rpos .radiance-topbar-theme .radiance-theme-sun, #rpos[data-mode=dark] .radiance-topbar-theme .radiance-theme-moon { opacity: 0; transform: scale(.8); filter: blur(2px); }
+    #rpos[data-mode=dark] .radiance-topbar-theme .radiance-theme-sun { opacity: 1; transform: none; filter: none; }
+
+    /* a list's rows after a search, a filter or another page (rpos-motion.js): 30 ms apart, the tenth and those after it
+       together */
+    #rpos .rpos-enter-row { animation: rpos-row-in var(--rpos-dur-enter) var(--rpos-ease) backwards; animation-delay: calc(var(--rpos-i, 0) * var(--rpos-stagger)); }
 }
+/* while the whole page changes to dark or light (a view transition, where the browser has one: rpos.js), nothing else
+   eases its colours on the way */
+#rpos[data-rpos-switching] *, #rpos[data-rpos-switching] *::before, #rpos[data-rpos-switching] *::after { transition: none !important; }
+#rpos[data-rpos-switching]::view-transition-old(root), #rpos[data-rpos-switching]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+#rpos[data-rpos-switching]::view-transition-new(root) { z-index: 2; }
+
+/* an item tile flying into the cart (rpos-motion.js fly(), the register's Tiles view): a copy of the tile, above
+   everything, under no pointer */
+#rpos .rpos-fly { position: fixed; z-index: 2000; margin: 0; pointer-events: none; }
+#rpos .rpos-fly > * { width: 100%; height: 100%; margin: 0; box-sizing: border-box; }
 
 /* the phone menu (☰) drops in and fades out again (rpos.js keeps it shown while it goes) */
 @media screen and (max-width: 767px) and (prefers-reduced-motion: no-preference) {

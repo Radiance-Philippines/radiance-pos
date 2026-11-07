@@ -160,7 +160,44 @@
         };
     };
 
-    window.rposMotion = { WAIT: WAIT, skeleton: skeleton, enter: enter, busy: busy, pending: pending };
+    // ---------------------------------------------------------------- something flying into place
+    // a copy of what was tapped flies on an arc to where it goes (#221, ANIMATION_BLUEPRINT.md rule 7: the register's
+    // tiles into the cart): across at an even speed while it eases down (or up), shrinking and fading as it lands, in
+    // 450 ms. It is under no pointer and nothing waits for it. Nothing flies with less motion, or when either end is off
+    // screen (a phone's cart under the tiles). Transforms only, no translate/scale properties (Chrome 99 cashier PCs)
+    var FLY = 450;
+    var seen = function (r) { return r.width > 0 && r.height > 0 && r.bottom > 0 && r.right > 0 && r.top < window.innerHeight && r.left < window.innerWidth; };
+    var fly = function (from, to) {
+        if (reduced.matches || !from || !to || !from.animate || !from.isConnected || !to.isConnected) { return; }
+        var a = from.getBoundingClientRect();
+        var b = to.getBoundingClientRect();
+        if (!seen(a) || !seen(b)) { return; }
+        var outer = document.createElement('div');
+        outer.className = 'rpos-fly';
+        outer.setAttribute('aria-hidden', 'true');
+        outer.style.left = a.left + 'px';
+        outer.style.top = a.top + 'px';
+        outer.style.width = a.width + 'px';
+        outer.style.height = a.height + 'px';
+        var ghost = from.cloneNode(true);
+        each([ghost].concat(Array.prototype.slice.call(ghost.querySelectorAll('[id], [tabindex]'))), function (n) {
+            n.removeAttribute('id');
+            n.removeAttribute('tabindex');
+        });
+        ghost.classList.remove('is-added');
+        outer.appendChild(ghost);
+        document.body.appendChild(outer);
+        // to the start of the line (its name), not the middle of a wide row
+        var dx = b.left + Math.min(b.width, 160) / 2 - (a.left + a.width / 2);
+        var dy = b.top + Math.min(b.height, 56) / 2 - (a.top + a.height / 2);
+        var gone = function () { if (outer.parentNode) { outer.parentNode.removeChild(outer); } };
+        outer.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(' + Math.round(dx) + 'px)' }], { duration: FLY, easing: 'linear', fill: 'forwards' });
+        var flight = ghost.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(' + Math.round(dy) + 'px) scale(.3)', opacity: .5 }], { duration: FLY, easing: 'cubic-bezier(.2, .8, .2, 1)', fill: 'forwards' });
+        flight.onfinish = gone;
+        setTimeout(gone, FLY + 250);
+    };
+
+    window.rposMotion = { WAIT: WAIT, skeleton: skeleton, enter: enter, busy: busy, pending: pending, fly: fly };
 
     // ---------------------------------------------------------------- what a request has started, stopped with it
     var running = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -389,10 +426,36 @@
         each(register.querySelectorAll('.cart-line-group[data-line]'), function (line) { set[line.getAttribute('data-line')] = true; });
         return set;
     };
+    var listRows = {};
+    // a list's rows by their key (Table_list: data-uniqueid)
+    var rowKeys = function (body) {
+        var keys = {};
+        each(body.querySelectorAll('tr[data-uniqueid]'), function (row) { keys[row.getAttribute('data-uniqueid')] = true; });
+        return keys;
+    };
+    // other rows than before (a search, a filter, another page): they come in one after the other, 30 ms apart, the
+    // tenth and the rest together (#221, ANIMATION_BLUEPRINT.md rule 3; opacity only, as rows take no transform). The
+    // same rows redrawn (a refresh, a row changed) come in together from a lighter shade, as before
+    var rowsIn = function (tbody, old) {
+        var rows = tbody ? tbody.querySelectorAll('tr[data-uniqueid]') : [];
+        var fresh = 0;
+        each(rows, function (row) { if (!old[row.getAttribute('data-uniqueid')]) { fresh++; } });
+        if (reduced.matches || rows.length < 2 || fresh * 2 < rows.length) { enter(tbody, 'refresh'); return; }
+        each(rows, function (row, i) {
+            row.style.setProperty('--rpos-i', String(Math.min(i, 9)));
+            row.classList.add('rpos-enter-row');
+        });
+        setTimeout(function () {
+            each(rows, function (row) { row.classList.remove('rpos-enter-row'); row.style.removeProperty('--rpos-i'); });
+        }, 9 * 30 + 180 + 60);
+    };
     document.addEventListener('htmx:beforeSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || !target.matches || !before) { return; }
-        if (target.id === 'rpos-register') {
+        if (target.matches('.rpos-table-body')) {
+            // the list's body is swapped whole (outerHTML): its rows are kept by its id, which the new one has too
+            if (target.id) { listRows[target.id] = rowKeys(target); }
+        } else if (target.id === 'rpos-register') {
             var messages = target.querySelector('#rpos-register-messages');
             before.set(target, { lines: lineSet(target), messages: messages ? messages.textContent.trim() : '' });
         } else if (target.matches(SUGGEST)) {
@@ -408,7 +471,9 @@
         var was = before ? before.get(el) || {} : {};
         if (el.matches('.rpos-table-body')) {
             var grid = el.querySelector('[data-rpos-grid]');
-            enter(grid && grid.tBodies[0], 'refresh');
+            var keys = el.id ? listRows[el.id] : null;
+            if (el.id) { delete listRows[el.id]; }
+            if (keys && grid && grid.tBodies[0]) { rowsIn(grid.tBodies[0], keys); } else { enter(grid && grid.tBodies[0], 'refresh'); }
         } else if (el.id === 'config_page') {
             // the tab's content under the pills that were used (a Setup & Conf pill: its own content only)
             var used = configPills ? document.getElementById(configPills) : null;
@@ -459,6 +524,17 @@
         }
         return null;
     };
+    // a menu grows out of the control that opened it, and goes back into it (#221): its transform-origin is that
+    // control's middle, on the menu's edge next to it (one measure, as it opens)
+    var originAt = function (el, menu) {
+        var toggle = el.querySelector('[data-toggle="dropdown"], .dropdown-toggle');
+        if (!toggle) { return; }
+        var m = menu.getBoundingClientRect();
+        var t = toggle.getBoundingClientRect();
+        if (!m.width || !t.width) { return; }
+        var x = Math.max(12, Math.min(m.width - 12, t.left + t.width / 2 - m.left));
+        menu.style.transformOrigin = Math.round(x) + 'px ' + (m.top >= t.top + t.height / 2 ? '0' : '100%');
+    };
     var fadeOut = function (el, name, ms) {
         el.classList.add(name);
         clearTimeout(el._rposFade);
@@ -471,6 +547,7 @@
             first.forEach(function (old, el) {
                 if (el.classList.contains('open')) {
                     if (el.classList.contains('rpos-menu-closing')) { el.classList.remove('rpos-menu-closing'); }
+                    if (!OPEN.test(old) && !reduced.matches && menuOf(el)) { originAt(el, menuOf(el)); }
                 } else if (OPEN.test(old) && !reduced.matches && menuOf(el)) {
                     fadeOut(el, 'rpos-menu-closing', 130);
                 }

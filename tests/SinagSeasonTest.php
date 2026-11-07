@@ -295,7 +295,8 @@ final class SinagSeasonTest extends TestCase
             $this->assertSame(':not([data-still])', $run[1], $run[0]);
         }
         preg_match_all('/@keyframes\s+([a-z0-9-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/', $plain, $frames, PREG_SET_ORDER);
-        $this->assertCount(4, $frames);
+        // the ring's turn, each hand's sway, the blink, and the bob of two hands holding one prop (#221)
+        $this->assertCount(5, $frames);
         foreach ($frames as [, $name, $body]) {
             preg_match_all('/([a-z-]+)\s*:/', (string) preg_replace('/[0-9.%,\s]+\{/', '{', $body), $props);
             $this->assertSame(['transform'], array_values(array_unique($props[1])), $name);
@@ -310,6 +311,52 @@ final class SinagSeasonTest extends TestCase
         $this->assertStringContainsString('IntersectionObserver', $js);
         $this->assertStringContainsString('data-away', $js);
         $this->assertStringContainsString('.rpos-sinag[data-away] .rpos-sinag-ring', $plain);
+    }
+
+    public function test_a_held_prop_moves_with_the_hand_that_holds_it(): void
+    {
+        // #221: a costume's held prop sits in the box of the hand it overlaps, so it sways with that hand; a prop in
+        // both hands has both hands bob together, upright (data-hold="both"); one in neither stays where it is drawn
+        $by = [];
+        foreach (\Radiance\SinagSeason::config()['seasons'] ?? [] as $slug => $season) {
+            if (!isset($season['layers']['held'])) {
+                continue;
+            }
+            $hand = \Radiance\SinagSeason::held_by((string) $slug);
+            $this->assertContains($hand, ['', 'l', 'r', 'both'], (string) $slug);
+            $by[$hand][] = $slug;
+            foreach ([72, 40] as $size) {
+                $html = self::render(['size' => $size, 'season' => $slug]);
+                $this->assertSame(1, substr_count($html, '<img class="rpos-sl rpos-sl-held"'), (string) $slug);
+                $this->assertSame($hand === '' ? 0 : 1, substr_count($html, '<span class="rpos-sl-hold rpos-sl-hold-' . $hand . '"><img class="rpos-sl rpos-sl-held"'), (string) $slug);
+                $this->assertSame($hand === 'both' ? 1 : 0, substr_count($html, ' data-hold="both"'), (string) $slug);
+                // still under the hands
+                $this->assertLessThan(strpos($html, 'rpos-sl-hand-l'), strpos($html, 'rpos-sl-held'), (string) $slug);
+            }
+        }
+        // the export of 2026-11-07: Bagong Taon's prop in the right hand, Women's Month's in the left, Chinese New
+        // Year's banner in both, Kalayaan's flag in neither
+        $this->assertContains('bagong-taon', $by['r'] ?? []);
+        $this->assertContains('womens-month', $by['l'] ?? []);
+        $this->assertContains('chinese-new-year', $by['both'] ?? []);
+        $this->assertContains('kalayaan', $by[''] ?? []);
+        $this->assertSame('', \Radiance\SinagSeason::held_by('no-such-season'));
+        // the plain Sinag holds nothing
+        $this->assertStringNotContainsString('rpos-sl-hold', self::render(['size' => 72, 'season' => 'off']));
+        // the hand boxes are the stylesheet's, and the props' boxes sway as the hands do
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-sinag.css');
+        [$l, $r] = [\Radiance\SinagSeason::HANDS['l'], \Radiance\SinagSeason::HANDS['r']];
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hand-l { left: ' . $l[0] . '%; top: ' . $l[1] . '%; width: ' . $l[2] . '%;', $css);
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hand-r { left: ' . $r[0] . '%; top: ' . $r[1] . '%; width: ' . $r[2] . '%;', $css);
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hold-l, .rpos-sinag .rpos-sl-hold-both { left: ' . $l[0] . '%; top: ' . $l[1] . '%; width: ' . $l[2] . '%; height: ' . $l[3] . '%; transform-origin: 75.6% 35.5%; }', $css);
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hold-r { left: ' . $r[0] . '%; top: ' . $r[1] . '%; width: ' . $r[2] . '%; height: ' . $r[3] . '%; transform-origin: 24.1% 35.3%; }', $css);
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hand-l { left: 18.833%; top: 56.333%; width: 14.333%; transform-origin: 75.6% 35.5%; }', $css);
+        $this->assertStringContainsString('.rpos-sinag .rpos-sl-hand-r { left: 66.917%; top: 56.333%; width: 14.167%; transform-origin: 24.1% 35.3%; }', $css);
+        $motion = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-sinag-motion.css');
+        $this->assertStringContainsString('.rpos-sinag:not([data-still]) .rpos-sl-hold-l { animation: rpos-sinag-sway-l 2.73s ease-in-out infinite; }', $motion);
+        $this->assertStringContainsString('.rpos-sinag:not([data-still]) .rpos-sl-hold-r { animation: rpos-sinag-sway-r 2.73s ease-in-out -.83s infinite; }', $motion);
+        $this->assertStringContainsString('.rpos-sinag:not([data-still]) .rpos-sl-hand-r { animation: rpos-sinag-sway-r 2.73s ease-in-out -.83s infinite; }', $motion);
+        $this->assertStringContainsString('.rpos-sinag[data-away] .rpos-sl-hold { animation-play-state: paused; }', preg_replace('/\s+/', ' ', $motion));
     }
 
     public function test_the_tab_icon_is_the_r_mark(): void

@@ -59,6 +59,41 @@ final class SinagSeason
         return is_array($season) ? $season : null;
     }
 
+    /**
+     * The hands' boxes on the art, in % of its square (left, top, width, height), as public/css/rpos-sinag.css places
+     * them (radianceph's app/visuals/Sinag.tsx); a hand's height is its width times its picture's 69/69 and 69/68
+     */
+    public const HANDS = ['l' => [18.833, 56.333, 14.333, 14.333], 'r' => [66.917, 56.333, 14.167, 14.375]];
+
+    /**
+     * Which hand holds a costume's held prop (#221): 'l', 'r', 'both', or '' when it touches neither, by the hand
+     * boxes its own box overlaps (its box from the export, its height from its picture's shape). sinag.php puts the
+     * prop in that hand's box, so it moves with the hand (public/css/rpos-sinag-motion.css); a prop in both hands has
+     * both hands bob together, upright, and the prop with them. Once a request per costume.
+     */
+    public static function held_by(string $slug): string
+    {
+        static $seen = [];
+        if (array_key_exists($slug, $seen)) {
+            return $seen[$slug];
+        }
+        $box = self::season($slug)['layers']['held'] ?? null;
+        $size = is_array($box) && preg_match('/^[a-z0-9-]+$/', $slug) === 1 ? @getimagesize(__DIR__ . '/../public/images/sinag/seasons/' . $slug . '/held.webp') : false;
+        if (!is_array($box) || !is_array($size) || (int) $size[0] <= 0) {
+            return $seen[$slug] = '';
+        }
+        [$left, $top, $width] = array_map('floatval', array_values($box)) + [0.0, 0.0, 0.0];
+        $height = $width * (int) $size[1] / (int) $size[0];
+        $hands = [];
+        foreach (self::HANDS as $side => [$hl, $ht, $hw, $hh]) {
+            if ($left < $hl + $hw && $left + $width > $hl && $top < $ht + $hh && $top + $height > $ht) {
+                $hands[] = $side;
+            }
+        }
+
+        return $seen[$slug] = count($hands) === 2 ? 'both' : ($hands[0] ?? '');
+    }
+
     /** A layer's address with its change time (rpos_asset), looked up once a request: a page has several Sinags */
     public static function src(string $path): string
     {

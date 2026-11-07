@@ -244,6 +244,14 @@
             var code = tile.getAttribute('data-rpos-tile');
             if (!code) { return; }
             document.dispatchEvent(new CustomEvent('rpos:add-item', { detail: { code: code } }));
+            // a copy of the tile flies into the cart (#221, rpos-motion.js): onto its line when the sale holds the item
+            // already, else to the top of the cart, where a new line comes in
+            if (window.rposMotion && window.rposMotion.fly) {
+                var id = tile.getAttribute('data-item-id');
+                var line = id && /^[0-9]+$/.test(id) ? document.querySelector('#rpos-register tbody.cart-line-group[data-item-id="' + id + '"]') : null;
+                var cart = document.querySelector('#rpos-register #register');
+                window.rposMotion.fly(tile, line || (cart && cart.tBodies.length ? cart.tBodies[0] : cart));
+            }
             tile.classList.remove('is-added');
             void tile.offsetWidth; // the pulse again on a second quick tap
             tile.classList.add('is-added');

@@ -78,12 +78,10 @@
 @keyframes rpos-sinag-hop-a { 0%, 100% { transform: none; } 40% { transform: translateY(-6px) scale(1.07) rotate(-5deg); } 70% { transform: translateY(1px) scale(.98); } }
 @keyframes rpos-sinag-hop-b { 0%, 100% { transform: none; } 40% { transform: translateY(-6px) scale(1.07) rotate(-5deg); } 70% { transform: translateY(1px) scale(.98); } }
 @keyframes rpos-sinag-out { to { opacity: 0; transform: scale(.3) rotate(30deg); } }
-@keyframes rpos-bubble-pop {
-    0% { opacity: 0; transform: translateX(-14px) scale(.5); }
-    60% { opacity: 1; transform: translateX(1px) scale(1.03); }
-    100% { opacity: 1; transform: none; }
-}
-@keyframes rpos-bubble-out { to { opacity: 0; transform: translateX(-10px) scale(.85); } }
+/* the bubble grows out of Sinag's side, from .95 and with no overshoot (#221: only Sinag's own pop bounces), and goes
+   back into it a fifth quicker than it came */
+@keyframes rpos-bubble-pop { from { opacity: 0; transform: translateX(-10px) scale(.95); } }
+@keyframes rpos-bubble-out { to { opacity: 0; transform: translateX(-10px) scale(.95); } }
 @keyframes rpos-toast-fade-in { from { opacity: 0; } }
 @keyframes rpos-toast-fade-out { to { opacity: 0; } }
 
@@ -92,9 +90,9 @@
     #rpos .rpos-toast-sinag.is-hop-a { animation: rpos-sinag-hop-a .4s ease-out; }
     #rpos .rpos-toast-sinag.is-hop-b { animation: rpos-sinag-hop-b .4s ease-out; }
     #rpos .rpos-toasts.is-leaving .rpos-toast-sinag { animation: rpos-sinag-out .26s ease-in forwards; }
-    #rpos .rpos-toast.is-in .rpos-toast-bubble { animation: rpos-bubble-pop .42s cubic-bezier(.2, .8, .2, 1) both; }
+    #rpos .rpos-toast.is-in .rpos-toast-bubble { animation: rpos-bubble-pop .24s var(--rpos-ease) both; }
     #rpos .rpos-toasts.is-popping .rpos-toast.is-in .rpos-toast-bubble { animation-delay: .14s; }
-    #rpos .rpos-toast.is-out .rpos-toast-bubble { animation: rpos-bubble-out .2s ease-in forwards; }
+    #rpos .rpos-toast.is-out .rpos-toast-bubble { animation: rpos-bubble-out .2s var(--rpos-ease-exit, ease-in) forwards; }
     /* the bubbles under one that left move up into its place */
     #rpos .rpos-toast.is-sliding { transition: transform .2s cubic-bezier(.2, .8, .2, 1); }
     #rpos .rpos-toasts.is-sliding { transition: transform .22s cubic-bezier(.2, .8, .2, 1); }

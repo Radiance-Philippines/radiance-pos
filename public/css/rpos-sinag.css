@@ -26,12 +26,20 @@
 .rpos-sinag .rpos-sl-hand-r { left: 66.917%; top: 56.333%; width: 14.167%; transform-origin: 24.1% 35.3%; }
 .rpos-sinag:not(.is-small) .rpos-sl-hand-l, .rpos-sinag:not(.is-small) .rpos-sl-hand-r { filter: drop-shadow(0 0 1px rgba(255, 214, 120, .85)) drop-shadow(.5px 1px 1.2px rgba(120, 64, 8, .4)); }
 
-/* the faces (success, info, warning, danger): the one data-face names shows, and hides what it replaces */
-.rpos-sinag .rpos-sf { display: none; }
+/* a held prop sits in a box the size and place of the hand that holds it, so it moves with that hand (#221,
+   sinag.php; a prop in both hands: hand-l's box, both hands bobbing together) */
+.rpos-sinag .rpos-sl-hold { position: absolute; display: block; }
+.rpos-sinag .rpos-sl-hold-l, .rpos-sinag .rpos-sl-hold-both { left: 18.833%; top: 56.333%; width: 14.333%; height: 14.333%; transform-origin: 75.6% 35.5%; }
+.rpos-sinag .rpos-sl-hold-r { left: 66.917%; top: 56.333%; width: 14.167%; height: 14.375%; transform-origin: 24.1% 35.3%; }
+
+/* the faces (success, info, warning, danger): the one data-face names shows, and hides what it replaces. Shown and
+   hidden by opacity, so a face that changes on screen can cross-fade with the one before it (#221,
+   rpos-sinag-motion.css; with less motion it changes at once) */
+.rpos-sinag .rpos-sf { opacity: 0; }
 .rpos-sinag[data-face=success] .rpos-sf-success,
 .rpos-sinag[data-face=info] .rpos-sf-info,
 .rpos-sinag[data-face=warning] .rpos-sf-warning,
-.rpos-sinag[data-face=danger] .rpos-sf-danger { display: block; }
+.rpos-sinag[data-face=danger] .rpos-sf-danger { opacity: 1; }
 .rpos-sinag[data-face=success][data-hide-success~=ring] .rpos-sl-ring, .rpos-sinag[data-face=info][data-hide-info~=ring] .rpos-sl-ring, .rpos-sinag[data-face=warning][data-hide-warning~=ring] .rpos-sl-ring, .rpos-sinag[data-face=danger][data-hide-danger~=ring] .rpos-sl-ring,
 .rpos-sinag[data-face=success][data-hide-success~=face] .rpos-sl-face, .rpos-sinag[data-face=info][data-hide-info~=face] .rpos-sl-face, .rpos-sinag[data-face=warning][data-hide-warning~=face] .rpos-sl-face, .rpos-sinag[data-face=danger][data-hide-danger~=face] .rpos-sl-face,
 .rpos-sinag[data-face=success][data-hide-success~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=info][data-hide-info~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=warning][data-hide-warning~=eye-l] .rpos-sl-eye-l, .rpos-sinag[data-face=danger][data-hide-danger~=eye-l] .rpos-sl-eye-l,
@@ -39,7 +47,7 @@
 .rpos-sinag[data-face=success][data-hide-success~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=info][data-hide-info~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=warning][data-hide-warning~=mouth] .rpos-sl-mouth, .rpos-sinag[data-face=danger][data-hide-danger~=mouth] .rpos-sl-mouth,
 .rpos-sinag[data-face=success][data-hide-success~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=info][data-hide-info~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=warning][data-hide-warning~=hand-l] .rpos-sl-hand-l, .rpos-sinag[data-face=danger][data-hide-danger~=hand-l] .rpos-sl-hand-l,
 .rpos-sinag[data-face=success][data-hide-success~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=info][data-hide-info~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=warning][data-hide-warning~=hand-r] .rpos-sl-hand-r, .rpos-sinag[data-face=danger][data-hide-danger~=hand-r] .rpos-sl-hand-r,
-.rpos-sinag[data-face=success][data-hide-success~=features] .rpos-sl-features, .rpos-sinag[data-face=info][data-hide-info~=features] .rpos-sl-features, .rpos-sinag[data-face=warning][data-hide-warning~=features] .rpos-sl-features, .rpos-sinag[data-face=danger][data-hide-danger~=features] .rpos-sl-features { display: none; }
+.rpos-sinag[data-face=success][data-hide-success~=features] .rpos-sl-features, .rpos-sinag[data-face=info][data-hide-info~=features] .rpos-sl-features, .rpos-sinag[data-face=warning][data-hide-warning~=features] .rpos-sl-features, .rpos-sinag[data-face=danger][data-hide-danger~=features] .rpos-sl-features { opacity: 0; }
 
 /* printed (the certificate): its colours as drawn */
 @media print { .rpos-sinag, .rpos-sinag * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
