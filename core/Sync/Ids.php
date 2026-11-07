@@ -69,6 +69,23 @@ final class Ids
             . ' coalesce((SELECT `last` FROM ' . \Db::table('rpos_sync_ids') . ' WHERE tbl = :rpos_sequence_name), 0)) + 1)';
     }
 
+    /**
+     * For an INSERT written by hand (an INSERT ... SELECT, an upsert: what Db::insert() can't write): the id column to
+     * add, the SQL that gives its id in that same statement, and the parameter that SQL binds; null when the INSERT is
+     * SQLite's own (the sync off, or not a synced AUTOINCREMENT table). After it, Ids::remember() the new id (when a row
+     * was written).
+     * @return array{column: string, sql: string, params: array<string, string>}|null
+     */
+    public static function for_insert(object $db, string $table): ?array
+    {
+        $column = self::column($db, $table, []);
+        if ($column === null) {
+            return null;
+        }
+
+        return ['column' => $column, 'sql' => self::expression($db, $table, $column), 'params' => ['rpos_sequence_name' => trim(\Db::table($table), '`')]];
+    }
+
     /** The server's last id given to a table, kept (the next is never one used before, even after that row is gone) */
     public static function remember(object $db, string $table, int $id): void
     {
