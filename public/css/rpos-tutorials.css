@@ -95,3 +95,14 @@
 	#rpos .rpos-tutorials-head { gap: 12px; }
 	#rpos .rpos-tutorials-title { font-size: 20px; }
 }
+
+/* a touch screen (#246; owner, 2026-11-08: "over load naman sa information ... lalo na sa android tablet"): the row folds
+   into Sinag alone at its right, a small round button; a tap on him opens the row (rpos-tutorials.js) and again folds it.
+   Home's card ("For you") stays */
+@media screen and (max-width: 767px), screen and (hover: none) and (pointer: coarse) {
+    #rpos .rpos-tutorials-offer:not(.is-card):not(.is-open) { justify-content: flex-end; padding-top: 4px; padding-bottom: 4px; background: none; border-bottom-color: transparent; }
+    #rpos .rpos-tutorials-offer:not(.is-card):not(.is-open) > :not(.rpos-tutorials-offer-sun) { display: none; }
+    #rpos .rpos-tutorials-offer:not(.is-card) .rpos-tutorials-offer-sun { width: 44px; height: 44px; padding: 5px; cursor: pointer; border-radius: 999px; background: var(--r-info-wash, var(--r-brand-wash)); box-shadow: inset 0 0 0 1px var(--r-info-line, var(--r-brand-line)); }
+    #rpos .rpos-tutorials-offer:not(.is-card) .rpos-tutorials-offer-sun:focus-visible { outline: 0; box-shadow: var(--r-ring); }
+}
+

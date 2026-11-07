@@ -59,7 +59,48 @@
     // the item box takes the focus on every draw, whatever the screen (a touch screen too: there with its keyboard down
     // until it is tapped, #239, rpos.js rposQuietFocus); a sale refused
     // for the special-discount buyer's missing ID number puts the cashier in that field instead (#85)
+    // a touch screen (#246; owner, 2026-11-08: "over load naman sa information ... lalo na sa android tablet"; dialog
+    // "Register's extra buttons"): On hold, Sales by day, Cash-in / Cash-out and Shortcuts move into one "More" menu, each
+    // the same button (its dialog, its link); the search, the tiles and the cart stay. A PC with a mouse keeps the row
+    var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_ewallet_button', 'show_keyboard_help'];
+    var touchScreen = window.matchMedia ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)') : null;
+    var gather = function () {
+        var more = document.querySelector('[data-rpos-more]');
+        if (!more || !touchScreen || !touchScreen.matches) { return; }
+        var menu = more.querySelector('[data-rpos-more-menu]');
+        MORE.forEach(function (id) {
+            var button = $(id);
+            if (!button || menu.contains(button)) { return; }
+            var holder = button.parentNode;
+            button.setAttribute('role', 'menuitem');
+            button.classList.remove('touch:tw-hidden');
+            menu.appendChild(button);
+            if (holder && holder.tagName === 'LI' && holder.children.length === 0) { holder.hidden = true; }
+        });
+        more.hidden = menu.children.length === 0;
+    };
+    var moreOpen = function (more, on) {
+        var menu = more.querySelector('[data-rpos-more-menu]');
+        menu.hidden = !on;
+        more.querySelector('[data-rpos-more-open]').setAttribute('aria-expanded', on ? 'true' : 'false');
+    };
+    document.addEventListener('click', function (event) {
+        var open = event.target.closest ? event.target.closest('[data-rpos-more-open]') : null;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more) {
+            if (open && more.contains(open)) { moreOpen(more, more.querySelector('[data-rpos-more-menu]').hidden); return; }
+            // anything else, a choice in the menu too: it closes (the choice still does its work)
+            moreOpen(more, false);
+        });
+    });
+    document.addEventListener('keydown', function (event) {
+        if (event.key !== 'Escape') { return; }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more) {
+            if (!more.querySelector('[data-rpos-more-menu]').hidden) { moreOpen(more, false); more.querySelector('[data-rpos-more-open]').focus(); }
+        });
+    });
+
     var drawn = function () {
+        gather();
         checkPaymentType();
         var missing = document.querySelector('#rpos-buyer input[aria-invalid="true"]');
         if (missing && !anyDialogOpen()) {
