@@ -46,6 +46,28 @@
         setInterval(function () { clock.textContent = formatDate(clock.getAttribute('data-format'), new Date()); }, 1000);
     }
 
+    // an item box's focus on a touch screen (#239; owner, 2026-11-07, on his tablet: the keyboard covered half the
+    // register at every draw; dialog "Keyboard kapag tinap lang"): the box still takes the focus, so a Bluetooth / USB
+    // scanner types into it, but the on-screen keyboard stays down (inputmode none) until the cashier taps the box. A
+    // screen with a mouse focuses as before. rpos-sales.js and rpos-receivings.js call it on every draw.
+    var coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)') : { matches: false };
+    window.rposQuietFocus = function (input, options) {
+        if (!input) { return; }
+        if (coarse.matches && document.activeElement !== input) {
+            if (!input.hasAttribute('data-rpos-quiet')) { input.setAttribute('data-rpos-quiet', input.getAttribute('inputmode') || ''); }
+            input.setAttribute('inputmode', 'none');
+        }
+        input.focus(options);
+    };
+    // the cashier taps the box: its own keyboard again (the tap raises it)
+    document.addEventListener('pointerdown', function (event) {
+        var input = event.target && event.target.closest ? event.target.closest('[data-rpos-quiet]') : null;
+        if (!input) { return; }
+        var mode = input.getAttribute('data-rpos-quiet');
+        input.removeAttribute('data-rpos-quiet');
+        if (mode) { input.setAttribute('inputmode', mode); } else { input.removeAttribute('inputmode'); }
+    }, true);
+
     document.addEventListener('click', function (event) {
         var target = event.target && event.target.closest ? event.target : null;
         if (!target) { return; }
