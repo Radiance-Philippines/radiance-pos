@@ -14,8 +14,7 @@
 @media (prefers-reduced-motion: no-preference) {
     #rpos .rpos-loader { transition: opacity 120ms var(--rpos-ease, ease-out), visibility 0s linear 120ms; }
     #rpos.rpos-is-loading .rpos-loader { transition: opacity 150ms var(--rpos-ease, ease-out), visibility 0s; }
-    /* busy: the rays at radianceph's 60°/s */
-    #rpos .rpos-loader .rpos-sinag:not([data-still]) .rpos-sinag-ring { animation-duration: 6s; }
+    /* his rays at the blueprint's 14°/s, as every loading Sinag (#241; owner: "nothing faster"): no busy speed-up */
 }
 
 /* the start, once a sign-in: Sinag rises with the product's name, stays while Home loads, then the page opens from the

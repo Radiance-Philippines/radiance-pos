@@ -220,7 +220,7 @@ final class BoostTest extends TestCase
         $still = self::css_without($css, '(prefers-reduced-motion: no-preference)');
         $this->assertDoesNotMatchRegularExpression('/\b(animation|transition)\s*:/', $still, 'every animation and transition only for a person who did not ask for less motion');
         $this->assertStringContainsString("@media (prefers-reduced-motion: reduce) {\n    #rpos .rpos-opening { display: none; }", $css, 'no start at all then');
-        $this->assertStringContainsString('animation-duration: 6s;', $css, 'busy: Sinag\'s rays at radianceph\'s 60°/s');
+        $this->assertStringNotContainsString('animation-duration', $css, 'his rays at the blueprint\'s 14°/s, never faster (#241)');
         // Chrome 99 / 109 on the cashier PCs: no :has(), no nesting, no individual transform properties
         $rules = preg_replace('#/\*.*?\*/#s', '', $css);
         $this->assertStringNotContainsString(':has(', $rules);

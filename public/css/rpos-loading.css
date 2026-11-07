@@ -1,0 +1,34 @@
+/*
+ * Every loading state is Sinag, his rays turning at the blueprint's 14°/s (#241; owner, 2026-11-07, via the PM: "pede ba
+ * yung mga loading states si sinag nalang tapos umiikot yung rays???", his dialog: the same everywhere, nothing faster;
+ * my dialog: "Sinag sa gitna ng naglo-load"). The grey skeleton bars give way to one Sinag in the middle of what is
+ * loading (a list, a Settings tab, a dialog, a card; a small one for a suggestion list or an inline figure), with what
+ * was there faded under him. He shows after 200 ms (a fast load never flashes him), never takes a tap, and stands still
+ * for a person who asked for less motion (rpos-sinag-motion.css). Not on the sign-in page (nothing moves there).
+ * ANIMATION_BLUEPRINT.md §6.4 / §9. No individual transform properties, :has() or nesting (Chrome 99 / 109).
+ */
+
+/* the shapes he replaces keep their room (nothing moves), unseen */
+#rpos .rpos-skeleton-bar, #rpos .rpos-skeleton-box, #rpos .rpos-tile-ghost, #rpos .fixed-table-loading .loading-wrap { visibility: hidden; }
+
+/* a block of its own (what skeleton() returns): Sinag in its middle */
+#rpos .rpos-loading-block { display: flex; align-items: center; justify-content: center; min-height: 120px; pointer-events: none; }
+#rpos .rpos-loading-block.is-rows { min-height: 220px; }
+#rpos .rpos-loading-block.is-fields { min-height: 240px; }
+#rpos .rpos-loading-block.is-small { min-height: 44px; }
+/* in a host the server drew (rpos-loading.js): over the middle of it */
+#rpos .rpos-loading-host { position: relative; }
+#rpos .rpos-loading { position: absolute; z-index: 3; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: none; }
+#rpos .rpos-loading.is-small { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+#rpos .rpos-skeleton-inline .rpos-loading { position: static; display: inline-block; margin: 0; vertical-align: middle; }
+#rpos .rpos-loading-block .rpos-loading { position: static; margin: 0; }
+#rpos .rpos-loading .rpos-sinag { display: block; width: 100%; height: 100%; }
+/* after 200 ms, at once (an appearance, not a motion) */
+#rpos .rpos-loading { opacity: 0; animation: rpos-loading-in 1ms linear 200ms forwards; }
+@keyframes rpos-loading-in { to { opacity: 1; } }
+
+/* the overlay over a list or a tab that is loading again: what was there shows faded under Sinag */
+#rpos .rpos-skeleton-over { background: rgba(255, 255, 255, .6); justify-content: center; }
+#rpos[data-mode=dark] .rpos-skeleton-over { background: rgba(28, 25, 23, .6); }
+#rpos .rpos-skeleton-over.rpos-skeleton-cart.is-card { background: rgba(255, 255, 255, .6); }
+#rpos[data-mode=dark] .rpos-skeleton-over.rpos-skeleton-cart.is-card { background: rgba(28, 25, 23, .6); }
