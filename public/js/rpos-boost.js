@@ -98,9 +98,10 @@
     };
     window.rposLoading = loading;
     // a panel or the slide-over that takes a while (never a poll), the same loader; counted on the request itself, so
-    // one whose element a page swap took away still ends
+    // one whose element a page swap took away still ends, and only once htmx really sends it (htmx:beforeSend): one
+    // another listener cancels (rpos-update.js while Sinag's update cover is up) never ends, and kept the loader on (#238)
     var watched = function (elt) { return elt && !(elt.getAttribute && /every /.test(elt.getAttribute('hx-trigger') || '')); };
-    document.addEventListener('htmx:beforeRequest', function (e) {
+    document.addEventListener('htmx:beforeSend', function (e) {
         var xhr = e.detail && e.detail.xhr;
         if (!xhr || xhr.rposWaiting || !watched(e.target)) { return; }
         xhr.rposWaiting = true;

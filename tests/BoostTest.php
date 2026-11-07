@@ -194,6 +194,11 @@ final class BoostTest extends TestCase
         $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
         $this->assertStringContainsString("document.documentElement.classList.add('rpos-is-loading'); }\n            }, 200);", $js, 'a fast load never shows it');
         $this->assertStringContainsString("xhr.addEventListener('loadend', function () { loading(false); }, { once: true });", $js, 'counted on the request: one whose element a swap took away still ends');
+        $this->assertStringContainsString("document.addEventListener('htmx:beforeSend', function (e) {", $js, 'counted only once sent: a request the update cover cancels never ends (#238)');
+        $this->assertStringNotContainsString("addEventListener('htmx:beforeRequest'", $js);
+        $update = (string) file_get_contents(__DIR__ . '/../public/js/rpos-update.js');
+        $this->assertStringContainsString("window.setInterval(function () { if (shown === 'updating') { check(); } }, COVERED_MS);", $update, 'the cover checks every 3 s (#238)');
+        $this->assertStringContainsString('var COVERED_MS = 3000;', $update);
         $this->assertStringContainsString("headers: { 'X-Rpos-Boost': '1', Accept: 'text/html' }", $js, 'a normal GET: the controller answers its whole page');
         $this->assertStringContainsString("meta(doc, 'csrf-token') !== meta(document, 'csrf-token') || release(doc) !== release(document)", $js, 'another session or release: a whole page load');
         $this->assertStringContainsString("if (document.startViewTransition && !(reduce && reduce.matches) && !document.documentElement.hasAttribute('data-rpos-switching'))", $js, 'a View Transition only where the browser has it, motion is welcome and the theme switch is not running its own');
