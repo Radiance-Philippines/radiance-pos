@@ -1,0 +1,29 @@
+<?php
+
+// The Radiance POS apps' sync with the shop (radiance-pos-apps#6, modules/sync): the answers a PC or phone is given. Same
+// keys, same order as tl-PH/rpos_sync_lang.php.
+$lang["rpos_sync_error_body"] = "The request couldn't be read. Update the app and try again.";
+$lang["rpos_sync_error_unknown"] = "The app asked for something this shop doesn't have. Update POS v3 or the app.";
+$lang["rpos_sync_error_code"] = "That isn't a pairing code of this shop. Make a new one in Office > Devices > Pair a PC.";
+$lang["rpos_sync_error_code_used"] = "That code was used already. Make a new one in Office > Devices > Pair a PC.";
+$lang["rpos_sync_error_code_expired"] = "That code is more than 10 minutes old. Make a new one in Office > Devices > Pair a PC.";
+$lang["rpos_sync_error_public_key"] = "This PC's key couldn't be read. Try pairing again.";
+$lang["rpos_sync_error_schema"] = "This app is older than the shop's POS v3. Update the app, then try again.";
+$lang["rpos_sync_error_unsigned"] = "This PC isn't paired with the shop. Pair it with a code from Office > Devices.";
+$lang["rpos_sync_error_clock"] = "This PC's clock is off. Set the date and time to automatic, then try again.";
+$lang["rpos_sync_error_unpaired"] = "This PC isn't paired with the shop. Pair it with a code from Office > Devices.";
+$lang["rpos_sync_error_revoked"] = "This PC was unpaired in Office > Devices. Ask the owner to pair it again.";
+$lang["rpos_sync_error_signature"] = "This PC couldn't prove it's the paired one. Pair it again with a code from Office > Devices.";
+$lang["rpos_sync_error_replay"] = "That was sent twice. It's done once.";
+$lang["rpos_sync_error_login"] = "The username or the password is wrong.";
+$lang["rpos_sync_error_wait"] = "Too many wrong passwords on this PC. Wait 10 minutes, then try again.";
+$lang["rpos_sync_error_unpaid"] = "The shop's subscription is off, so no one can sign in now. Ask the owner.";
+$lang["rpos_sync_error_stopped"] = "The shop is under maintenance or closed. Try again later.";
+$lang["rpos_sync_error_shop_maintenance"] = "The shop is under maintenance. Try again in a few minutes.";
+$lang["rpos_sync_error_shop_ban"] = "The shop is closed. Ask the owner.";
+$lang["rpos_sync_error_chain"] = "This PC's records don't follow on from what the shop has. Nothing was sent. Radiance and the owner were told.";
+$lang["rpos_sync_error_refused"] = "The shop didn't take a change from this PC. Nothing was sent. The owner can see why in Office > Devices.";
+$lang["rpos_sync_error_linked"] = "The items and the receiving are kept in Radiance Store for this shop. Make that change there.";
+$lang["rpos_sync_error_copy"] = "The shop's copy couldn't be made just now. Try again in a minute.";
+$lang["rpos_sync_error_no_copy"] = "That copy of the shop isn't there any more. Start the download again.";
+$lang["rpos_sync_error_other"] = "Something went wrong. Try again.";

@@ -1,0 +1,106 @@
+<?php
+use PHPUnit\Framework\TestCase;
+use Radiance\Sync\Copy;
+use Radiance\Sync\Devices;
+use Radiance\Sync\Push;
+use Radiance\Sync\Tables;
+
+/*
+ * The sync's small rules (radiance-pos-apps#6, P2.4 and P2.5; docs/SYNC.md; core/Sync): a pairing code is 12 characters
+ * of Crockford's base32, kept hashed, read back in any case with or without its dashes (I and L as 1, O as 0); the
+ * device blocks; the chain's hash over the entry's exact text; what a push body must be; the copy's Range header; the
+ * 5-in-10-minutes limit of the online sign-in. Prefixed as the tests' shop is.
+ */
+final class SyncDevicesTest extends TestCase
+{
+    private string $file = '';
+    private ?Db $db = null;
+
+    protected function setUp(): void
+    {
+        $this->file = sys_get_temp_dir() . '/rpos-sync-devices-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $this->db = Db::connect('syncdevices', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
+        $head = \Radiance\Sync\Triggers::head((string) file_get_contents(__DIR__ . '/../migrations/0041_device_sync.sql'));
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', $head));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->db = null;
+        foreach ([$this->file, $this->file . '-wal', $this->file . '-shm'] as $f) {
+            @unlink($f);
+        }
+    }
+
+    public function test_a_pairing_code_is_typed_easily_and_kept_hashed(): void
+    {
+        $code = Devices::make_code($this->db, 2, new DateTimeImmutable('2026-11-08 10:00:00'));
+        $this->assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{12}$/', $code);
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_device_links} WHERE code_hash = :h', ['h' => hash('sha256', $code)]));
+        $this->assertSame(0, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_device_links} WHERE code_hash = :c', ['c' => $code]), 'never kept as it is');
+        $this->assertSame('2026-11-08 10:10:00', $this->db->value('SELECT expires_at FROM {rpos_device_links}'));
+        $grouped = Devices::grouped($code);
+        $this->assertSame(14, strlen($grouped));
+        $this->assertSame($code, Devices::normal(strtolower($grouped)));
+        $this->assertSame($code, Devices::normal(' ' . substr($grouped, 0, 5) . ' ' . substr($grouped, 5) . ' '));
+        $this->assertSame('K7QM11RP90TD', Devices::normal('k7qm-ilrp-9otd'));
+        $this->assertNull(Devices::normal('K7QM-2XRP-9WT'), 'too short');
+        $this->assertNull(Devices::normal('K7QM-2XRP-9WTU'), 'U is not in the alphabet');
+    }
+
+    public function test_the_blocks(): void
+    {
+        $this->assertSame([10000000001, 19999999999], Tables::block(1));
+        $this->assertSame([30000000001, 39999999999], Tables::block(3));
+        $this->assertTrue(Tables::in_block(3, 30000000004));
+        $this->assertFalse(Tables::in_block(3, 40000000001));
+        $this->assertFalse(Tables::in_block(3, 30000000000));
+        $this->assertFalse(Tables::in_block(3, '30000000004'), 'an id is an integer');
+    }
+
+    public function test_the_chain_hashes_the_entrys_exact_text(): void
+    {
+        $e = ['seq' => 812, 'hlc' => 1762581600123000, 'tbl' => 'sales', 'op' => 'I', 'pk' => '[30000000004]', 'data' => '{"sale_id":30000000004}', 'cols' => '', 'delta' => ''];
+        $this->assertSame(hash('sha256', str_repeat('0', 64) . "\n812\n1762581600123000\nsales\nI\n[30000000004]\n{\"sale_id\":30000000004}\n\n"), Push::hash(Push::GENESIS, $e));
+        $this->assertNotSame(Push::hash(Push::GENESIS, $e), Push::hash(Push::GENESIS, ['data' => '{"sale_id": 30000000004}'] + $e), 'a space is a change');
+        $this->assertNotSame(Push::hash(Push::GENESIS, $e), Push::hash(Push::hash(Push::GENESIS, $e), $e), 'the previous hash is in it');
+    }
+
+    public function test_a_push_body_must_be_a_batch(): void
+    {
+        $op = ['seq' => 1, 'hlc' => 5, 'tbl' => 'sales', 'op' => 'I', 'pk' => '[1]', 'data' => '{}', 'cols' => '', 'delta' => '', 'hash' => str_repeat('a', 64)];
+        $this->assertCount(1, Push::entries(['ops' => [$op]]));
+        $this->assertSame([], Push::entries(['ops' => []]));
+        $this->assertNull(Push::entries(['ops' => [['op' => 'X'] + $op]]));
+        $this->assertNull(Push::entries(['ops' => [['seq' => '1'] + $op]]), 'numbers are numbers');
+        $this->assertNull(Push::entries(['ops' => [['tbl' => 'sales; DROP'] + $op]]));
+        $this->assertNull(Push::entries(['ops' => [['data' => null] + $op]]), 'a field is text');
+        $this->assertNull(Push::entries(['ops' => array_fill(0, Push::MAX + 1, $op)]));
+        $this->assertNull(Push::entries(['nothing' => 1]));
+    }
+
+    public function test_the_copys_range(): void
+    {
+        $this->assertSame([200, 0, 999], Copy::range(null, 1000));
+        $this->assertSame([206, 100, 999], Copy::range('bytes=100-', 1000));
+        $this->assertSame([206, 100, 199], Copy::range('bytes=100-199', 1000));
+        $this->assertSame([416, 0, -1], Copy::range('bytes=1000-', 1000));
+        $this->assertSame([200, 0, 999], Copy::range('bytes=-500', 1000), 'a suffix range is not asked by the apps: the whole file');
+    }
+
+    public function test_five_wrong_passwords_in_ten_minutes(): void
+    {
+        $device = ['device_id' => 1, 'signin_fails' => 0, 'signin_fail_at' => 0];
+        $this->db->exec("INSERT INTO {rpos_devices} (device_id, public_key, unlock_key, paired_at) VALUES (1, 'k', 'u', '2026-11-08 10:00:00')");
+        $now = 1793836800;
+        for ($i = 0; $i < 5; $i++) {
+            $this->assertTrue(Devices::signin_allowed($device, $now + $i));
+            Devices::signin_failed($this->db, $device, $now + $i);
+            $device = $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1');
+        }
+        $this->assertFalse(Devices::signin_allowed($device, $now + 10));
+        $this->assertTrue(Devices::signin_allowed($device, $now + 600), 'after 10 minutes');
+        Devices::signin_passed($this->db, $device);
+        $this->assertTrue(Devices::signin_allowed($this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1'), $now + 11));
+    }
+}

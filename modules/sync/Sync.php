@@ -1,0 +1,312 @@
+<?php
+use Radiance\AppConfig;
+use Radiance\Auth;
+use Radiance\Lang;
+use Radiance\Sync\Copy;
+use Radiance\Sync\Devices;
+use Radiance\Sync\Pull;
+use Radiance\Sync\Push;
+use Radiance\Sync\Tables;
+
+/**
+ * The Radiance POS apps' sync with this shop (radiance-pos-apps#6, P2.4 and P2.5; radiance-pos-apps docs/SYNC.md): its
+ * JSON routes, <slug>/sync/<what>. No session, no CSRF token and no sign-in (modules/guard lets "sync" through): a device
+ * pairs once with a one-time code an owner or admin makes in Office > Devices, and every later request is signed by the
+ * device's own key and checked here first (core/Sync/Devices). The shop's mode (maintenance, closed) applies as on its
+ * pages; linked mode refuses a device's changes to what Radiance Store manages (items, kits, receivings).
+ *
+ *   POST sync/pair       {code, public_key, key_store, name, platform, app_version, schema} → {device_id, id_base, shop,
+ *                        server_time}; signed with the key in the body (X-Rpos-Device: 0)
+ *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key}: the online
+ *                        sign-in that gives a person their 30-day offline sign-in on the device (5 wrong in 10 minutes:
+ *                        429 wait)
+ *   GET  sync/hello      {device_id, server_time, schema, applied_seq, applied_hash, cursor}
+ *   POST sync/push       {device, schema, core, ops: [...]} → {applied_seq, applied_hash, applied, checks}
+ *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}
+ *   POST sync/copy       → the device's copy made: {copy_id, bytes, sha256, cursor, schema, made_at} (P2.5)
+ *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
+ * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400, 401
+ * (not paired, not signed, revoked), 403, 404, 409 (chain, refused, code_used, code_expired), 416, 423 (linked mode),
+ * 426 (the app is older than the shop: update it), 429 (wait), 503 (maintenance).
+ */
+class Sync extends Trongate
+{
+    private ?Db $db = null;
+    /** @var array<string, mixed> */
+    private array $device = [];
+
+    /** The tables Radiance Store manages in linked mode (Guard::LINKED_LOCKS' items, kits and receivings) */
+    private const LINKED_TABLES = ['item_kit_items', 'item_kits', 'items', 'items_taxes', 'receivings', 'receivings_items', 'rpos_order_items', 'rpos_order_received',
+        'rpos_orders', 'rpos_receiving_dr_links', 'rpos_receiving_draft_lines', 'rpos_receiving_draft_pages', 'rpos_receiving_drafts'];
+
+    public function pair(): void
+    {
+        $this->open();
+        if ($this->method() !== 'POST') {
+            $this->refuse(404, 'unknown');
+        }
+        $raw = (string) file_get_contents('php://input');
+        $body = json_decode($raw, true);
+        if (!is_array($body)) {
+            $this->refuse(400, 'body');
+        }
+        $r = Devices::pair($this->db, 'POST', $this->uri(), $raw, $body, $this->headers(), time());
+        if (!$r['ok']) {
+            $status = match ($r['error']) {
+                'code_used', 'code_expired' => 409,
+                'schema' => 426,
+                'unsigned', 'clock', 'signature', 'replay' => 401,
+                default => 400,
+            };
+            $this->refuse($status, (string) $r['error']);
+        }
+        $device_id = (int) $r['device_id'];
+        $name = mb_substr(trim((string) (is_scalar($body['name'] ?? null) ? $body['name'] : '')), 0, 80);
+        \Radiance\Activity::log($this->db, 'device.paired', 'rpos_devices', (string) $device_id,
+            trim($name . ' · ' . ((string) ($body['platform'] ?? '')) . ' · ' . ((string) ($body['key_store'] ?? '')), ' ·'), null, null, (int) $r['made_by']);
+        $this->answer([
+            'device_id' => $device_id,
+            'id_base' => $device_id * Tables::BLOCK,
+            'shop' => ['name' => (string) AppConfig::get('company', '')],
+            'server_time' => time(),
+        ]);
+    }
+
+    public function signin(): void
+    {
+        $this->verified('POST');
+        $now = time();
+        if (!Devices::signin_allowed($this->device, $now)) {
+            $this->refuse(429, 'wait');
+        }
+        $body = $this->json();
+        $username = is_string($body['username'] ?? null) ? $body['username'] : '';
+        $password = is_string($body['password'] ?? null) ? $body['password'] : '';
+        // reCAPTCHA is the browser's: a paired device that signs its requests is let past it (5 wrong in 10 minutes instead)
+        [$result, $person_id] = Auth::attempt($this->db, $username, $password, static fn (string $response): bool => true);
+        if ($result !== Auth::OK || $person_id <= 0) {
+            if ($result === Auth::BAD_LOGIN) {
+                Devices::signin_failed($this->db, $this->device, $now);
+            }
+            [$status, $word] = match ($result) {
+                Auth::UNPAID => [402, 'unpaid'],
+                Auth::STOPPED => [503, 'stopped'],
+                default => [401, 'login'],
+            };
+            $this->refuse($status, $word);
+        }
+        Devices::signin_passed($this->db, $this->device);
+        $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
+        $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
+        \Radiance\Activity::log($this->db, 'device.signed_in', 'rpos_devices', (string) $this->device['device_id'],
+            trim($name . ' · ' . (string) $this->device['name'], ' ·'), null, null, $person_id);
+        $this->answer([
+            'person_id' => $person_id,
+            'name' => $name,
+            'username' => (string) ($person['username'] ?? ''),
+            'signed_in_at' => $now,
+            'unlock_key' => (string) $this->device['unlock_key'],
+        ]);
+    }
+
+    public function hello(): void
+    {
+        $this->verified('GET');
+        $row = $this->db->row('SELECT applied_seq, applied_hash, cursor FROM {rpos_devices} WHERE device_id = :id', ['id' => (int) $this->device['device_id']]);
+        $this->answer([
+            'device_id' => (int) $this->device['device_id'],
+            'server_time' => time(),
+            'schema' => $this->schema(),
+            'applied_seq' => (int) $row['applied_seq'],
+            'applied_hash' => (string) $row['applied_hash'],
+            'cursor' => (int) $row['cursor'],
+        ]);
+    }
+
+    public function push(): void
+    {
+        $this->verified('POST');
+        $body = $this->json();
+        if (!is_int($body['schema'] ?? null) || $body['schema'] < Tables::SCHEMA) {
+            $this->refuse(426, 'schema');
+        }
+        $entries = Push::entries($body);
+        if ($entries === null) {
+            $this->refuse(400, 'body');
+        }
+        if (\Guard::linked($GLOBALS['rpos_env'] ?? [])) {
+            foreach ($entries as $e) {
+                if (in_array($e['tbl'], self::LINKED_TABLES, true) && $e['seq'] > (int) $this->device['applied_seq']) {
+                    $this->refuse(423, 'linked', [], ['seq' => $e['seq']]);
+                }
+            }
+        }
+        [$status, $answer] = Push::run($this->db, $this->device, $entries, time());
+        if ($status !== 200) {
+            $this->refuse($status, (string) $answer['error'], [], array_diff_key($answer, ['error' => true]));
+        }
+        $this->answer($answer);
+    }
+
+    public function pull(): void
+    {
+        $this->verified('GET');
+        $after = $_GET['after'] ?? '0';
+        $limit = $_GET['limit'] ?? (string) Pull::LIMIT;
+        if (!is_string($after) || !ctype_digit($after) || strlen($after) > 18 || !is_string($limit) || !ctype_digit($limit) || strlen($limit) > 5) {
+            $this->refuse(400, 'body');
+        }
+        $this->answer(Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time()));
+    }
+
+    /** POST: the device's copy made (its manifest); GET sync/copy/<copy_id>: the copy itself, from a byte on */
+    public function copy(): void
+    {
+        $method = $this->method();
+        $this->verified($method === 'GET' ? 'GET' : 'POST');
+        $folder = $this->folder();
+        $device_id = (int) $this->device['device_id'];
+        if ($method === 'POST') {
+            @set_time_limit(300);
+            try {
+                $this->answer(Copy::make($this->db, $folder, $device_id, time()));
+            } catch (\Throwable $e) {
+                error_log('radiance-pos: the copy for device ' . $device_id . ' failed: ' . $e->getMessage());
+                $this->refuse(500, 'copy');
+            }
+
+            return;
+        }
+        $copy = Copy::file($this->db, $folder, $device_id, explode('?', (string) (SEGMENTS[3] ?? ''))[0]);
+        if ($copy === null) {
+            $this->refuse(404, 'no_copy');
+        }
+        $size = (int) filesize($copy['path']);
+        [$status, $first, $last] = Copy::range($_SERVER['HTTP_RANGE'] ?? null, $size);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($status);
+        header('Accept-Ranges: bytes');
+        header('Cache-Control: no-store');
+        if ($status === 416) {
+            header('Content-Range: bytes */' . $size);
+            exit;
+        }
+        header('Content-Type: application/gzip');
+        header('X-Rpos-Sha256: ' . $copy['sha256']);
+        header('Content-Length: ' . ($last - $first + 1));
+        if ($status === 206) {
+            header('Content-Range: bytes ' . $first . '-' . $last . '/' . $size);
+        }
+        $in = fopen($copy['path'], 'rb');
+        fseek($in, $first);
+        $left = $last - $first + 1;
+        while ($left > 0 && !feof($in)) {
+            $chunk = fread($in, min(1048576, $left));
+            if ($chunk === false || $chunk === '') {
+                break;
+            }
+            echo $chunk;
+            $left -= strlen($chunk);
+            flush();
+        }
+        fclose($in);
+        exit;
+    }
+
+    // ---- around every route ----
+
+    /** No session for a device; the shop's settings and language; the shop's mode first */
+    private function open(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_destroy();
+        }
+        header_remove('Set-Cookie');
+        header('Cache-Control: no-store');
+        $this->db = new Db();
+        AppConfig::load($this->db);
+        date_default_timezone_set(AppConfig::get('timezone', 'Asia/Manila') ?: 'Asia/Manila');
+        Lang::use(Lang::code() ?: 'en-US');
+        Lang::load('rpos_sync');
+        $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
+        if ($stop !== null) {
+            $this->refuse($stop === 'ban' ? 403 : 503, 'shop_' . $stop);
+        }
+    }
+
+    /** A signed request from a paired device, by the method the route takes */
+    private function verified(string $method): void
+    {
+        $this->open();
+        if ($this->method() !== $method) {
+            $this->refuse(404, 'unknown');
+        }
+        $check = Devices::verify($this->db, $method, $this->uri(), (string) file_get_contents('php://input'), $this->headers(), time());
+        if (!$check['ok']) {
+            $this->refuse(401, (string) $check['error']);
+        }
+        $this->device = $check['device'];
+    }
+
+    /** @return array<string, mixed> the body's JSON object */
+    private function json(): array
+    {
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        if (!is_array($body)) {
+            $this->refuse(400, 'body');
+        }
+
+        return $body;
+    }
+
+    private function method(): string
+    {
+        return strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    }
+
+    private function uri(): string
+    {
+        return (string) ($_SERVER['REQUEST_URI'] ?? '');
+    }
+
+    /** @return array{device: string, time: string, sig: string} */
+    private function headers(): array
+    {
+        return [
+            'device' => (string) ($_SERVER['HTTP_X_RPOS_DEVICE'] ?? ''),
+            'time' => (string) ($_SERVER['HTTP_X_RPOS_TIME'] ?? ''),
+            'sig' => (string) ($_SERVER['HTTP_X_RPOS_SIG'] ?? ''),
+        ];
+    }
+
+    /** The shop's own folder for the devices' copies (outside public_html) */
+    private function folder(): string
+    {
+        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir()) . '/sync-copies';
+    }
+
+    /** This shop file's schema: its last migration */
+    private function schema(): int
+    {
+        return (int) ($this->db->value('SELECT max(version) FROM {rpos_migrations}') ?? 0);
+    }
+
+    private function answer(array $data): void
+    {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** @param array<string, mixed> $extra fields sent with the refusal (a push's seq and reason) */
+    private function refuse(int $status, string $error, array $args = [], array $extra = []): never
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        $key = 'rpos_sync_error_' . $error;
+        $text = Lang::line($key, ...$args);
+        echo json_encode(['ok' => false, 'error' => $error, 'message' => $text === $key ? Lang::line('rpos_sync_error_other') : $text] + $extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+}

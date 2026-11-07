@@ -1,0 +1,29 @@
+<?php
+
+// Ang sync ng Radiance POS apps sa shop (radiance-pos-apps#6, modules/sync): ang mga sagot sa isang PC o phone. Parehong
+// keys, parehong ayos ng en-US/rpos_sync_lang.php.
+$lang["rpos_sync_error_body"] = "Hindi mabasa ang request. I-update ang app at subukan ulit.";
+$lang["rpos_sync_error_unknown"] = "May hiningi ang app na wala sa shop na ito. I-update ang POS v3 o ang app.";
+$lang["rpos_sync_error_code"] = "Hindi pairing code ng shop na ito iyan. Gumawa ng bago sa Office > Mga device > I-pair ang PC.";
+$lang["rpos_sync_error_code_used"] = "Nagamit na ang code. Gumawa ng bago sa Office > Mga device > I-pair ang PC.";
+$lang["rpos_sync_error_code_expired"] = "Lampas 10 minuto na ang code. Gumawa ng bago sa Office > Mga device > I-pair ang PC.";
+$lang["rpos_sync_error_public_key"] = "Hindi mabasa ang key ng PC na ito. Subukang i-pair ulit.";
+$lang["rpos_sync_error_schema"] = "Mas luma ang app na ito kaysa sa POS v3 ng shop. I-update ang app, saka subukan ulit.";
+$lang["rpos_sync_error_unsigned"] = "Hindi naka-pair sa shop ang PC na ito. I-pair ito gamit ang code mula sa Office > Mga device.";
+$lang["rpos_sync_error_clock"] = "Mali ang orasan ng PC na ito. Gawing automatic ang petsa at oras, saka subukan ulit.";
+$lang["rpos_sync_error_unpaired"] = "Hindi naka-pair sa shop ang PC na ito. I-pair ito gamit ang code mula sa Office > Mga device.";
+$lang["rpos_sync_error_revoked"] = "Tinanggal ang pairing ng PC na ito sa Office > Mga device. Pakiusapan ang may-ari na i-pair ito ulit.";
+$lang["rpos_sync_error_signature"] = "Hindi mapatunayan ng PC na ito na ito ang naka-pair. I-pair ulit gamit ang code mula sa Office > Mga device.";
+$lang["rpos_sync_error_replay"] = "Dalawang beses itong naipadala. Isang beses lang itong ginawa.";
+$lang["rpos_sync_error_login"] = "Mali ang username o ang password.";
+$lang["rpos_sync_error_wait"] = "Sobrang daming maling password sa PC na ito. Maghintay ng 10 minuto, saka subukan ulit.";
+$lang["rpos_sync_error_unpaid"] = "Naka-off ang subscription ng shop, kaya walang makakapag-sign in ngayon. Pakiusapan ang may-ari.";
+$lang["rpos_sync_error_stopped"] = "Naka-maintenance o sarado ang shop. Subukan ulit mamaya.";
+$lang["rpos_sync_error_shop_maintenance"] = "Naka-maintenance ang shop. Subukan ulit pagkalipas ng ilang minuto.";
+$lang["rpos_sync_error_shop_ban"] = "Sarado ang shop. Pakiusapan ang may-ari.";
+$lang["rpos_sync_error_chain"] = "Hindi tugma ang records ng PC na ito sa nasa shop. Walang naipadala. Nasabihan na ang Radiance at ang may-ari.";
+$lang["rpos_sync_error_refused"] = "May pagbabago mula sa PC na ito na hindi tinanggap ng shop. Walang naipadala. Makikita ng may-ari ang dahilan sa Office > Mga device.";
+$lang["rpos_sync_error_linked"] = "Sa Radiance Store nakatago ang mga item at ang receiving ng shop na ito. Doon gawin ang pagbabagong iyan.";
+$lang["rpos_sync_error_copy"] = "Hindi magawa ang kopya ng shop ngayon. Subukan ulit pagkalipas ng isang minuto.";
+$lang["rpos_sync_error_no_copy"] = "Wala na ang kopyang iyan ng shop. Simulan ulit ang download.";
+$lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";
