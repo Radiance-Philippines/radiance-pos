@@ -104,6 +104,7 @@
                     showActive();
                 }
                 counts();
+                fit();
             })
             .catch(function (error) {
                 if (error && error.name === 'AbortError') { return; }
@@ -133,6 +134,7 @@
                     clearFoot();
                     b.innerHTML = template(state);
                 }
+                fit();
             });
     };
 
@@ -213,6 +215,42 @@
         });
     };
 
+    // ---------------------------------------------------------------- the tiles' own scroll area (#233)
+    // owner, 2026-11-07, on his tablet: "hindi scrollable yung tiles"; dialog "Oo, sariling scroll ang tiles". Where the
+    // sale sits beside the tiles (a tablet, a PC), only the tiles scroll, in a box as tall as the screen allows under the
+    // search and the tabs, so the search box and the sale stay in view; Show more stays under the box. A phone (one
+    // column) scrolls the page as before. Worked out again when the tiles come, the register is drawn, or the screen
+    // turns or changes size.
+    var BOX_MIN = 280;
+    var fit = function () {
+        var p = panel();
+        var b = body();
+        if (!p || !b) { return; }
+        var sale = document.getElementById('overall_sale');
+        var beside = !!sale && sale.offsetParent !== null && sale.getBoundingClientRect().left >= p.getBoundingClientRect().right - 1;
+        if (!beside) {
+            p.classList.remove('is-boxed');
+            p.style.removeProperty('--rpos-tiles-h');
+            return;
+        }
+        // the box's top as the page stands at its own top, and what has to fit under it on the same screen
+        var top = b.getBoundingClientRect().top + window.scrollY;
+        var foot = p.querySelector('.rpos-tiles-foot');
+        var under = parseFloat(getComputedStyle(p).paddingBottom) || 0;
+        if (foot) { under += foot.getBoundingClientRect().height + (parseFloat(getComputedStyle(foot).marginTop) || 0); }
+        var height = Math.max(BOX_MIN, Math.floor(window.innerHeight - top - under - 16));
+        p.style.setProperty('--rpos-tiles-h', height + 'px');
+        p.classList.add('is-boxed');
+    };
+    var fitSoon = null;
+    var refit = function () {
+        if (fitSoon) { return; }
+        var now = function () { fitSoon = null; fit(); };
+        fitSoon = window.requestAnimationFrame ? window.requestAnimationFrame(now) : setTimeout(now, 16);
+    };
+    window.addEventListener('resize', refit);
+    window.addEventListener('orientationchange', refit);
+
     // ---------------------------------------------------------------- the register drawn (first time, after an action)
 
     var drawn = function () {
@@ -229,6 +267,7 @@
             load(now.tab, now.q, 1);
         }
         counts();
+        fit();
     };
 
     document.addEventListener('htmx:afterSettle', function (event) {

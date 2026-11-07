@@ -141,6 +141,13 @@
 #rpos .rpos-tile-ghost .rpos-skeleton-bar { width: 82%; }
 #rpos .rpos-tile-ghost .rpos-tile-ghost-short { width: 46%; }
 
+/* the tiles' own scroll area where the sale sits beside them (#233; its height from rpos-tiles.js fit(), as the screen
+   allows): only the tiles move, the search box and the sale stay in view; the side room keeps a pressed tile's ring */
+#rpos .rpos-tiles-panel.is-boxed .rpos-tiles-body {
+    max-height: var(--rpos-tiles-h, none); margin: 0 -6px; padding: 2px 6px 6px; overflow-y: auto; overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
+}
+
 /* Show more */
 #rpos .rpos-tiles-foot { display: flex; justify-content: center; }
 #rpos .rpos-tiles-foot:has(*) { margin-top: 12px; }
