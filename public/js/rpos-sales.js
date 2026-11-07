@@ -56,7 +56,8 @@
         return !!(slide && slide.open);
     };
 
-    // the item box takes the focus on every draw, whatever the screen (a touch screen too); a sale refused
+    // the item box takes the focus on every draw, whatever the screen (a touch screen too: there with its keyboard down
+    // until it is tapped, #239, rpos.js rposQuietFocus); a sale refused
     // for the special-discount buyer's missing ID number puts the cashier in that field instead (#85)
     var drawn = function () {
         checkPaymentType();
@@ -65,7 +66,7 @@
             missing.focus();
         } else if ($('item') && !anyDialogOpen()) {
             // Tiles (#188): the box takes the focus where it is, the page stays at the tile just tapped
-            $('item').focus($('item').hasAttribute('data-rpos-tiles-search') ? { preventScroll: true } : undefined);
+            (window.rposQuietFocus || function (el, o) { el.focus(o); })($('item'), $('item').hasAttribute('data-rpos-tiles-search') ? { preventScroll: true } : undefined);
         }
         // "Open the cash count first" (#94): the opening cash is ready to type (or to confirm with Enter)
         var opening = $('rpos-cash-open-amount');

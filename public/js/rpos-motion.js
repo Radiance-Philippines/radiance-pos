@@ -79,7 +79,22 @@
         }
     };
     // a shape, or shapes one under the other ("fields+rows": the stock card's fields over its table)
+    // every loading state is Sinag (#241; owner, 2026-11-07): the shape names how much room he gets (a suggestion list a
+    // small one), his rays turning at 14°/s (rpos-loading.css, rpos-loading.js); a page without his template (a page of
+    // its own) keeps the grey shapes
+    var SIZES = { rows: 'is-rows', fields: 'is-fields', suggest: 'is-small' };
     var skeleton = function (shape, n, extra) {
+        var first = String(shape || 'lines').split('+')[0];
+        var sun = window.rposLoadingSinag ? window.rposLoadingSinag(first === 'suggest') : null;
+        if (sun) {
+            var block = document.createElement('div');
+            block.className = 'rpos-loading-block' + (SIZES[first] ? ' ' + SIZES[first] : '');
+            block.appendChild(sun);
+            if (first === 'suggest') {
+                return '<ul class="' + (extra || 'rpos-suggest') + ' rpos-skeleton-suggest" aria-hidden="true"><li>' + block.outerHTML + '</li></ul>';
+            }
+            return block.outerHTML;
+        }
         return String(shape || 'lines').split('+').map(function (one) { return (shapes[one] || shapes.lines)(n, extra); }).join('');
     };
 

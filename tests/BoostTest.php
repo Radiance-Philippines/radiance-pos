@@ -205,6 +205,11 @@ final class BoostTest extends TestCase
         $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
         $this->assertStringContainsString("document.documentElement.classList.add('rpos-is-loading'); }\n            }, 200);", $js, 'a fast load never shows it');
         $this->assertStringContainsString("xhr.addEventListener('loadend', function () { loading(false); }, { once: true });", $js, 'counted on the request: one whose element a swap took away still ends');
+        $this->assertStringContainsString("document.addEventListener('htmx:beforeSend', function (e) {", $js, 'counted only once sent: a request the update cover cancels never ends (#238)');
+        $this->assertStringNotContainsString("addEventListener('htmx:beforeRequest'", $js);
+        $update = (string) file_get_contents(__DIR__ . '/../public/js/rpos-update.js');
+        $this->assertStringContainsString("window.setInterval(function () { if (shown === 'updating') { check(); } }, COVERED_MS);", $update, 'the cover checks every 3 s (#238)');
+        $this->assertStringContainsString('var COVERED_MS = 3000;', $update);
         $this->assertStringContainsString("headers: { 'X-Rpos-Boost': '1', Accept: 'text/html' }", $js, 'a normal GET: the controller answers its whole page');
         $this->assertStringContainsString("meta(doc, 'csrf-token') !== meta(document, 'csrf-token') || release(doc) !== release(document)", $js, 'another session or release: a whole page load');
         $this->assertStringContainsString("if (document.startViewTransition && !(reduce && reduce.matches) && !document.documentElement.hasAttribute('data-rpos-switching'))", $js, 'a View Transition only where the browser has it, motion is welcome and the theme switch is not running its own');
@@ -226,7 +231,7 @@ final class BoostTest extends TestCase
         $still = self::css_without($css, '(prefers-reduced-motion: no-preference)');
         $this->assertDoesNotMatchRegularExpression('/\b(animation|transition)\s*:/', $still, 'every animation and transition only for a person who did not ask for less motion');
         $this->assertStringContainsString("@media (prefers-reduced-motion: reduce) {\n    #rpos .rpos-opening { display: none; }", $css, 'no start at all then');
-        $this->assertStringContainsString('animation-duration: 6s;', $css, 'busy: Sinag\'s rays at radianceph\'s 60°/s');
+        $this->assertStringNotContainsString('animation-duration', $css, 'his rays at the blueprint\'s 14°/s, never faster (#241)');
         // Chrome 99 / 109 on the cashier PCs: no :has(), no nesting, no individual transform properties
         $rules = preg_replace('#/\*.*?\*/#s', '', $css);
         $this->assertStringNotContainsString(':has(', $rules);

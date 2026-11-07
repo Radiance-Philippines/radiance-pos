@@ -207,8 +207,9 @@
     // public/js/rpos-motion.js
     var skeleton = function (shape) {
         var html = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-sr">' + loadingLabel() + '</span>';
-        if (shape && shape !== 'fields' && window.rposMotion) {
-            return html + '<div aria-hidden="true">' + window.rposMotion.skeleton(shape) + '</div></div>';
+        // every loading state is Sinag (#241): rpos-motion.js gives him for any shape, a form's fields too
+        if (window.rposMotion && (shape || window.rposLoadingSinag)) {
+            return html + '<div aria-hidden="true">' + window.rposMotion.skeleton(shape || 'fields') + '</div></div>';
         }
         [28, 36, 22, 40, 30].forEach(function (w) {
             html += '<div class="rpos-skeleton-field" aria-hidden="true"><span class="rpos-skeleton-bar" style="width: ' + w + '%"></span><span class="rpos-skeleton-box"></span></div>';
