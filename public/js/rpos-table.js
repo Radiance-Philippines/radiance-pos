@@ -827,9 +827,6 @@
         PHONE.addEventListener('change', function () { init(); });
     }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js)
+    window.rposPage(init);
 })();

@@ -343,10 +343,12 @@
 
     // ---------------------------------------------------------------- start
 
-    var start = function () { drawn(); };
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', start);
-    } else {
-        start();
-    }
+    var start = function () {
+        // a register swapped in (#222): a load the old panel was still waiting for is dropped, so the new one loads its own
+        var p = panel();
+        if (p && !p.hasAttribute('data-rpos-loaded') && pending) { pending.abort(); pending = null; }
+        drawn();
+    };
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(start);
 })();

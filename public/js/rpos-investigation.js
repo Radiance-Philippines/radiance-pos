@@ -11,7 +11,14 @@
  */
 (function () {
     'use strict';
+    // one listener each for the address and htmx's swaps, the shown page's (#222: a page swapped in brings its own)
+    var onHash = null;
+    var onSwap = null;
+    window.addEventListener('hashchange', function () { if (onHash) { onHash(); } });
+    document.addEventListener('htmx:afterSwap', function (event) { if (onSwap) { onSwap(event); } });
+
     var start = function () {
+        onHash = onSwap = null;
         var root = document.querySelector('[data-rpos-rca-steps]');
         if (!root) { return; }
         var steps = Array.prototype.slice.call(root.querySelectorAll('[data-rpos-rca-step]'));
@@ -114,17 +121,18 @@
             }
         });
         // a link to a section, or the address's # changed by hand
-        window.addEventListener('hashchange', function () {
+        onHash = function () {
             var i = find(location.hash);
             if (i >= 0 && i !== current) { show(i, true); }
-        });
-        document.addEventListener('htmx:afterSwap', function (event) {
+        };
+        onSwap = function (event) {
             var target = event.detail && event.detail.target;
             if (target && target.hasAttribute && target.hasAttribute('data-rpos-rca-step')) { mark(target); }
-        });
+        };
         steps.forEach(mark);
         var first = find(location.hash);
         show(first < 0 ? 0 : first, false);
     };
-    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', start); } else { start(); }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(start);
 }());

@@ -17,5 +17,6 @@
         try { window.localStorage.setItem(key(offer), '1'); } catch (err) {}
         offer.hidden = true;
     });
-    if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', show); } else { show(); }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(show);
 }());

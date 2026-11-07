@@ -166,6 +166,7 @@
         start();
         document.querySelectorAll('.rpos-suggest-group').forEach(sync);
     };
-    document.addEventListener('DOMContentLoaded', drawn);
     document.addEventListener('htmx:afterSwap', drawn);
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(drawn);
 })();

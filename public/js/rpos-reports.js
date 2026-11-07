@@ -370,7 +370,8 @@
     var finder = function () {
         var root = document.querySelector('[data-rpos-rx]');
         var find = root ? root.querySelector('[data-rpos-rx-find]') : null;
-        if (!find) { return; }
+        if (!find || find.rposReady) { return; }
+        find.rposReady = true;
         var grid = root.querySelector('[data-rpos-rx-grid]');
         var nothing = root.querySelector('[data-rpos-rx-nomatch]');
         var nothingTitle = root.querySelector('[data-rpos-rx-nomatch-title]');
@@ -450,9 +451,6 @@
     window.addEventListener('resize', fit);
     if (PHONE.addEventListener) { PHONE.addEventListener('change', fit); }
     window.addEventListener('load', fit);
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
-        init();
-    }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(init);
 })();

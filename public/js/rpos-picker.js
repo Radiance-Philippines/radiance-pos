@@ -195,9 +195,6 @@
         });
     };
     document.addEventListener('htmx:afterSettle', function (event) { sizeAuto(event.detail && event.detail.target); });
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', function () { sizeAuto(document); });
-    } else {
-        sizeAuto(document);
-    }
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(function (root) { sizeAuto(root); });
 })();

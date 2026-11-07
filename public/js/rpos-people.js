@@ -24,7 +24,8 @@
     document.addEventListener('change', later);
     document.addEventListener('click', later);
     document.addEventListener('htmx:afterSettle', later);
-    document.addEventListener('DOMContentLoaded', later);
+    // now and on every page swapped in (#222, public/js/rpos-boost.js; a page without it: once, at load)
+    (window.rposPage || function (fn) { if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', function () { fn(document); }); } else { fn(document); } })(later);
 
     document.addEventListener('click', function (event) {
         var button = event.target && event.target.closest ? event.target.closest('[data-rpos-email]') : null;
