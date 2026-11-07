@@ -189,6 +189,17 @@ final class BoostTest extends TestCase
         }
     }
 
+    public function test_a_script_already_on_the_page_never_runs_twice(): void
+    {
+        // #242: the page's own scripts come after rpos-boost.js; marked when parsed and before each swap, so a page loaded
+        // whole, left and opened again by swaps does not load rpos-scan.js again (one tap or scan added the item twice)
+        $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
+        $this->assertStringContainsString("markLoaded();\n    document.addEventListener('DOMContentLoaded', markLoaded);", $js);
+        $swap = substr($js, (int) strpos($js, 'var swap = function'), 400);
+        $this->assertStringContainsString("if (!current) { full(url); return null; }\n        markLoaded();", $swap, 'marked again before the old page goes');
+        $this->assertStringContainsString('if (loadedScripts[name]) { old.parentNode.removeChild(old); return null; }', $js);
+    }
+
     public function test_the_loader_waits_200_ms_and_a_swap_keeps_the_shop_safe(): void
     {
         $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
