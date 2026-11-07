@@ -75,6 +75,9 @@ final class Tutorials
         'time-clock' => ['', ['home', 'timesheet'], 'team'],
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
+    /** A place in a tutorial worth picking up from (#224): from 5 s in; a tutorial is a few minutes at most */
+    public const RESUME_MIN = 5.0;
+    public const RESUME_MAX = 3600.0;
 
     /** The tutorials of the person (their modules), in the catalogue's order, the ones whose video is here */
     public static function for_person(object $db, int $person_id): array
@@ -102,6 +105,59 @@ final class Tutorials
             'time-clock' => TimeClock::on($db),
             default => true,
         };
+    }
+
+    /**
+     * Where the person stopped in each tutorial (#224): tutorial => the second reached, none for one never started or
+     * finished (the end clears it); [] where the shop's file has no table yet (before migration 0040)
+     * @return array<string, float>
+     */
+    public static function progress(object $db, int $person_id): array
+    {
+        try {
+            $rows = $db->select('SELECT tutorial, seconds FROM {rpos_tutorial_progress} WHERE person_id = :p', ['p' => $person_id]);
+        } catch (\Throwable $e) {
+            return [];
+        }
+        $out = [];
+        foreach ($rows as $row) {
+            $out[(string) $row['tutorial']] = (float) $row['seconds'];
+        }
+
+        return $out;
+    }
+
+    /** The second the person reached in a tutorial, kept; 0 (the end, or Start over) forgets it */
+    public static function save_progress(object $db, int $person_id, string $id, float $seconds, string $now): void
+    {
+        if (!isset(self::ALL[$id]) || !is_finite($seconds)) {
+            return;
+        }
+        if ($seconds < self::RESUME_MIN) {
+            $db->exec('DELETE FROM {rpos_tutorial_progress} WHERE person_id = :p AND tutorial = :t', ['p' => $person_id, 't' => $id]);
+
+            return;
+        }
+        $db->exec('INSERT INTO {rpos_tutorial_progress} (person_id, tutorial, seconds, updated_at) VALUES (:p, :t, :s, :at)'
+            . ' ON CONFLICT (person_id, tutorial) DO UPDATE SET seconds = excluded.seconds, updated_at = excluded.updated_at',
+            ['p' => $person_id, 't' => $id, 's' => round(min($seconds, self::RESUME_MAX), 1), 'at' => $now]);
+    }
+
+    /** The tutorial after this one in the person's list (the Tutorials page's order), null after the last (#224) */
+    public static function next(object $db, int $person_id, string $id): ?string
+    {
+        $mine = self::for_person($db, $person_id);
+        $at = array_search($id, $mine, true);
+
+        return $at === false ? null : ($mine[$at + 1] ?? null);
+    }
+
+    /** "1:05" for 65 seconds, as the player shows a time */
+    public static function clock(float $seconds): string
+    {
+        $s = max(0, (int) floor($seconds));
+
+        return intdiv($s, 60) . ':' . str_pad((string) ($s % 60), 2, '0', STR_PAD_LEFT);
     }
 
     /** The person's tutorials about a page (module) */

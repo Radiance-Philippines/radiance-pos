@@ -45,6 +45,27 @@
 #rpos .rpos-tutorial-video { display: block; width: 100%; aspect-ratio: 16 / 9; background: #0c1d38; border-radius: var(--r-radius-lg); }
 #rpos .rpos-tutorial-unmute { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; padding: 8px 14px; font-size: 14px; font-weight: 600; color: #fff; background: var(--r-brand); border: 0; border-radius: 999px; cursor: pointer; }
 #rpos .rpos-tutorial-unmute[hidden] { display: none; }
+/* #224: Watched, or where the person stopped (cards, the player's line); picked up where they stopped; Next at the end */
+#rpos .rpos-tutorials-chip { display: inline-flex; align-items: center; gap: 4px; justify-self: start; width: max-content; padding: 2px 8px; font-size: 12px; font-weight: 700; line-height: 1.5; border-radius: 999px; }
+#rpos .rpos-tutorials-chip.is-watched { color: var(--r-success-ink); background: var(--r-success-wash); border: 1px solid var(--r-success-line); }
+#rpos .rpos-tutorials-chip.is-resume { color: var(--r-brand-ink); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); }
+#rpos .rpos-tutorial-lead .rpos-tutorials-chip { margin-left: 6px; vertical-align: 1px; }
+#rpos .rpos-tutorial-stage { position: relative; }
+#rpos .rpos-tutorial-resumed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 0; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-tutorial-resumed[hidden] { display: none; }
+#rpos .rpos-tutorial-next { position: absolute; right: 10px; bottom: 48px; left: 10px; display: grid; gap: 8px; padding: 12px 14px; color: #fff; background: rgba(12, 29, 56, .88); border-radius: var(--r-radius-lg); }
+#rpos .rpos-tutorial-next[hidden] { display: none; }
+#rpos .rpos-tutorial-next-label { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fcd34d; }
+#rpos .rpos-tutorial-next-card { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+#rpos .rpos-tutorial-next-card img { flex: none; width: 96px; height: auto; border-radius: 8px; }
+#rpos .rpos-tutorial-next-in { min-height: 1.4em; font-size: 13px; color: #e2e8f0; }
+#rpos .rpos-tutorial-next-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#rpos .rpos-tutorial-next-actions [hidden] { display: none; }
+#rpos .rpos-tutorial-next-last { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; }
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    #rpos .rpos-tutorial-next { position: static; margin-top: 8px; }
+    #rpos .rpos-tutorial-next-actions .tw-btn { min-height: 44px; }
+}
 #rpos .rpos-tutorial-note { margin: 8px 0 0; font-size: 12px; color: var(--r-soft); }
 #rpos .rpos-tutorial-steps-title { margin: 16px 0 6px; font-size: 16px; font-weight: 700; color: var(--r-ink); }
 #rpos .rpos-tutorial-steps { margin: 0; padding-left: 22px; font-size: 14px; line-height: 1.55; color: var(--r-text); }

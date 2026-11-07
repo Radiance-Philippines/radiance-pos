@@ -194,6 +194,62 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringNotContainsString('id="new_customer_button"', $register);
     }
 
+    public function test_a_tutorial_picks_up_where_you_stopped_says_watched_and_offers_the_next(): void
+    {
+        // #224 (owner, 2026-11-07: "yung tutorial walang indication kung watched na. or san sya huling natapos",
+        // "walang next?"; dialog: kept per person, Next plays by itself in 5 s with Cancel)
+        [$jar, $token] = self::sign_in('carla', 'cashier-password');
+        [, , $page] = self::request($jar, 'GET', 'tutorials');
+        $ids = self::ids($page);
+        [$first, $second] = [$ids[0], $ids[1]];
+        $this->assertStringNotContainsString('data-rpos-tutorial-watched', $page);
+        $this->assertStringNotContainsString('data-rpos-tutorial-resume>', $page);
+        // the player keeps where she stopped
+        $post = static fn (string $id, string $seconds): array => self::request($jar, 'POST', 'tutorials/progress/' . $id, http_build_query(['seconds' => $seconds, 'csrf_token' => $token]), ['HX-Request: true']);
+        [$status] = $post($first, '42.6');
+        $this->assertSame(204, $status);
+        [, , $show] = self::request($jar, 'GET', 'tutorials/show/' . $first, '', ['HX-Request: true']);
+        $this->assertStringContainsString('data-rpos-tutorial-resume="42.6" data-rpos-tutorial-progress="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/tutorials/progress/' . $first . '"', $show);
+        $this->assertStringContainsString('data-rpos-tutorial-restart', $show, 'Start over');
+        // Next: the one after it in her list, opened in the slide-over, by itself in 5 s unless cancelled
+        $this->assertMatchesRegularExpression('#<a href="[^"]*/tutorials/show/' . preg_quote($second, '#') . '" class="modal-dlg tw-btn tw-btn-primary rpos-tutorial-next-go"#', $show);
+        $this->assertStringContainsString('data-rpos-tutorial-next-cancel', $show);
+        $this->assertStringContainsString('var left = 5;', $show);
+        [, , $page] = self::request($jar, 'GET', 'tutorials');
+        $this->assertStringContainsString('Resume at 0:42', $page);
+        // under 5 s (the end, Start over) forgets it
+        $post($first, '0');
+        [, , $show] = self::request($jar, 'GET', 'tutorials/show/' . $first, '', ['HX-Request: true']);
+        $this->assertStringContainsString('data-rpos-tutorial-resume="0"', $show);
+        [, , $page] = self::request($jar, 'GET', 'tutorials');
+        $this->assertStringNotContainsString('Resume at', $page);
+        // watched to its end (Certified Radiance's record, #162): Watched on its card and in the player
+        self::request($jar, 'POST', 'certification/watched/' . $first, http_build_query(['csrf_token' => $token]), ['HX-Request: true']);
+        [, , $page] = self::request($jar, 'GET', 'tutorials');
+        $this->assertSame(1, preg_match('#data-rpos-tutorial-card="' . preg_quote($first, '#') . '">.*?</li>#s', $page, $card));
+        $this->assertStringContainsString('data-rpos-tutorial-watched><span class="glyphicon glyphicon-ok rpos-icon" aria-hidden="true"></span>Watched</span>', $card[0]);
+        [, , $show] = self::request($jar, 'GET', 'tutorials/show/' . $first, '', ['HX-Request: true']);
+        $this->assertStringContainsString('data-rpos-tutorial-watched', $show);
+        // the last in her list: no Next, a well done
+        [, , $show] = self::request($jar, 'GET', 'tutorials/show/' . $ids[count($ids) - 1], '', ['HX-Request: true']);
+        $this->assertStringNotContainsString('class="modal-dlg tw-btn tw-btn-primary rpos-tutorial-next-go"', $show);
+        $this->assertStringContainsString('last one in your list. Well done!', $show);
+        // her place is her own: a shop's PC is shared
+        $post($second, '30');
+        [$manager] = self::sign_in('manager', 'manager-password');
+        [, , $page] = self::request($manager, 'GET', 'tutorials');
+        $this->assertStringNotContainsString('Resume at', $page);
+        // nothing kept from a bad request: no number, a tutorial she does not have, a GET
+        [$status] = $post($first, 'x');
+        $this->assertSame(204, $status);
+        [$status] = $post('settings-receipt', '30');
+        $this->assertSame(204, $status);
+        [$status] = self::request($jar, 'GET', 'tutorials/progress/' . $first);
+        $this->assertSame(405, $status);
+        $db = new PDO('sqlite:' . self::$dir . '/pos.sqlite');
+        $this->assertSame([[$second, 30.0]], array_map(static fn (array $r): array => [$r[0], (float) $r[1]], $db->query('SELECT tutorial, seconds FROM rpos_tutorial_progress ORDER BY tutorial')->fetchAll(PDO::FETCH_NUM)));
+    }
+
     public function test_every_answer_and_page_name_their_release_for_sinags_update_notice(): void
     {
         // #129: a page from before a release sees the release on its next answer (X-Rpos-Release, modules/guard), and
