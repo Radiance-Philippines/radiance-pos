@@ -5,6 +5,7 @@ require_once __DIR__ . '/lib/Cashup_store.php';
 require_once __DIR__ . '/lib/Cashup_settings.php';
 require_once __DIR__ . '/lib/Cashups_list.php';
 require_once __DIR__ . '/lib/Cashups_wallets.php';
+require_once __DIR__ . '/lib/Cashups_drawer.php';
 
 /**
  * Cash-ups / Cash count. Everything needs the "cashups" grant; every write is a
@@ -54,6 +55,7 @@ require_once __DIR__ . '/lib/Cashups_wallets.php';
 class Cashups extends Office_screen
 {
     use Cashups_wallets;
+    use Cashups_drawer;
 
     private ?bool $corrects = null;
 

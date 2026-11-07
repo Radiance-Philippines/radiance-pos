@@ -62,7 +62,7 @@
     // a touch screen (#246; owner, 2026-11-08: "over load naman sa information ... lalo na sa android tablet"; dialog
     // "Register's extra buttons"): On hold, Sales by day, Cash-in / Cash-out and Shortcuts move into one "More" menu, each
     // the same button (its dialog, its link); the search, the tiles and the cart stay. A PC with a mouse keeps the row
-    var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_ewallet_button', 'show_keyboard_help'];
+    var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_drawer_button', 'rpos_ewallet_button', 'show_keyboard_help'];
     var touchScreen = window.matchMedia ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)') : null;
     var gather = function () {
         var more = document.querySelector('[data-rpos-more]');

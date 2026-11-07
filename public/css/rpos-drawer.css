@@ -1,0 +1,21 @@
+/*
+ * The drawer's own cash in and out (#249, modules/cashups/views/drawer_form.php), in the slide-over over the register:
+ * the form (the amount field and In / Out from rpos-office.css and rpos-ewallet.css), Save, and this shift's moves, each
+ * with its own Void. Soft and rounded; nothing moves. No :has() or nesting (Chrome 99 / 109).
+ */
+#rpos .rpos-drawer-dialog .rpos-seg { margin: 4px 0 12px; }
+#rpos .rpos-drawer-actions { display: flex; justify-content: flex-end; margin: 14px 0 6px; }
+#rpos .rpos-drawer-actions .tw-btn { min-height: 44px; padding: 0 22px; }
+#rpos .rpos-drawer-list-title { display: flex; justify-content: space-between; align-items: baseline; margin: 18px 0 8px; padding-top: 14px; border-top: 1px solid var(--r-line); font-size: 15px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-drawer-none { margin: 0; font-size: 14px; color: var(--r-muted); }
+#rpos .rpos-drawer-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+#rpos .rpos-drawer-move { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 10px 12px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg, 14px); }
+#rpos .rpos-drawer-move-amount { grid-row: 1 / 3; align-self: center; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--r-ink); }
+#rpos .rpos-drawer-move-what { font-weight: 600; color: var(--r-text); overflow-wrap: anywhere; }
+#rpos .rpos-drawer-move-who { font-size: 12px; color: var(--r-muted); }
+#rpos .rpos-drawer-move-void, #rpos .rpos-drawer-move-voiding { grid-column: 1 / -1; font-size: 13px; }
+#rpos .rpos-drawer-move.is-voided { opacity: .6; }
+#rpos .rpos-drawer-move.is-voided .rpos-drawer-move-amount { text-decoration: line-through; }
+#rpos .rpos-drawer-move-voiding summary { cursor: pointer; color: var(--r-danger-ink, #b91c1c); font-weight: 600; min-height: 32px; display: inline-flex; align-items: center; }
+#rpos .rpos-drawer-move-voiding form { display: grid; gap: 6px; margin-top: 6px; }
+#rpos .rpos-drawer-move-voiding form .tw-btn { justify-self: start; }
