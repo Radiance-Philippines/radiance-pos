@@ -76,7 +76,7 @@ const LAYER = `(() => {
       if (!sun) { return; }
       const c = sun.cloneNode(true);
       c.querySelectorAll('.rpos-sl-behind, .rpos-sl-mid, .rpos-sl-features, .rpos-sl-hat, .rpos-sl-held, .rpos-sl-decor, .rpos-sl-front').forEach((l) => l.remove());
-      ['id', 'data-season', 'data-rpos-sinag', 'data-away'].forEach((a) => c.removeAttribute(a));
+      ['id', 'data-season', 'data-rpos-sinag', 'data-away', 'data-hold'].forEach((a) => c.removeAttribute(a));
       c.querySelectorAll('.rpos-sinag-body, .rpos-sinag-face, .rpos-sinag-eyes').forEach((el) => { el.style.transform = ''; });
       box.appendChild(c);
     });
