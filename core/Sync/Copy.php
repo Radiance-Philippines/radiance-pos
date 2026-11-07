@@ -19,11 +19,117 @@ namespace Radiance\Sync;
  * never deleted (the nightly snapshots' window counts only its own pos-*.sqlite and never touches them); a move that
  * fails leaves the old gzip where it was.
  *
+ * request(): what POST sync/copy does (the review of 2026-11-08: a looping app must never fill the shop's disk): this
+ * device's latest copy again while it is younger than REUSE (no new VACUUM); else a new one, at most one per device in
+ * DEVICE_EVERY and SHOP_PER_HOUR in an hour for the shop (429 'wait'), and none while the shop's copies on disk (its
+ * copies here and in backups/device-copies) reach CAP_BYTES (507 'copies_full': the device is told, Office > Devices
+ * shows the owner; nothing is ever deleted to make room).
+ * make() first deletes what a PHP killed mid-copy left behind (a plain copy and its journal, a half-written gzip, older
+ * than STALE): the plain one is the shop unencrypted (the owner's ruling); a whole gzip is never touched.
+ *
  * send(): the copy, from a byte on (Range: bytes=N-, answered 206): a download cut off resumes where it stopped.
  */
 final class Copy
 {
     public const HISTORY_DAYS = 90;
+    /** A device's latest copy is answered again while it is younger than this (seconds) */
+    public const REUSE = 3 * 3600;
+    /** A device makes at most one new copy in this long (seconds) */
+    public const DEVICE_EVERY = 600;
+    /** A shop makes at most this many new copies in an hour */
+    public const SHOP_PER_HOUR = 10;
+    /** The most the shop's device copies may take on its disk (sync-copies and backups/device-copies), in bytes */
+    public const CAP_BYTES = 1073741824;
+    /** A plain copy or a half-written gzip older than this (seconds) is what a killed copy left behind */
+    public const STALE = 900;
+
+    /** The shop's own folder for the devices' copies (outside public_html) */
+    public static function folder(): string
+    {
+        return (defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR : sys_get_temp_dir()) . '/sync-copies';
+    }
+
+    /**
+     * POST sync/copy: [200, manifest] (this device's latest copy again, or a new one), [429, 'wait'] or [507,
+     * 'copies_full']
+     * @return array{0: int, 1: array<string, mixed>|string}
+     */
+    public static function request(object $db, string $folder, int $device_id, int $now): array
+    {
+        $latest = self::latest($db, $folder, $device_id);
+        if ($latest !== null && $now - (int) strtotime((string) $latest['made_at']) < self::REUSE) {
+            return [200, self::manifest($latest)];
+        }
+        $db->exec('DELETE FROM {rpos_device_copy_makes} WHERE at < :old', ['old' => $now - 86400]);
+        if ((int) $db->value('SELECT COUNT(*) FROM {rpos_device_copy_makes} WHERE device_id = :d AND at > :since', ['d' => $device_id, 'since' => $now - self::DEVICE_EVERY]) > 0
+            || (int) $db->value('SELECT COUNT(*) FROM {rpos_device_copy_makes} WHERE at > :since', ['since' => $now - 3600]) >= self::SHOP_PER_HOUR) {
+            return [429, 'wait'];
+        }
+        if (self::disk_bytes($folder) >= self::CAP_BYTES) {
+            return [507, 'copies_full'];
+        }
+        $db->exec('INSERT INTO {rpos_device_copy_makes} (device_id, at) VALUES (:d, :at)', ['d' => $device_id, 'at' => $now]);
+
+        return [200, self::make($db, $folder, $device_id, $now)];
+    }
+
+    /** What the shop's device copies take on its disk: the latest ones here and the older ones in backups/device-copies */
+    public static function disk_bytes(string $folder): int
+    {
+        $bytes = 0;
+        foreach (array_merge(glob($folder . '/*.sqlite.gz') ?: [], glob(dirname($folder) . '/backups/' . self::BACKUPS . '/*.sqlite.gz') ?: []) as $file) {
+            $bytes += (int) @filesize($file);
+        }
+
+        return $bytes;
+    }
+
+    /** Whether the shop's device copies reached the cap (Office > Devices tells the owner) */
+    public static function full(string $folder): bool
+    {
+        return self::disk_bytes($folder) >= self::CAP_BYTES;
+    }
+
+    /** This device's latest copy, its row and path, when its file is there; else null */
+    public static function latest(object $db, string $folder, int $device_id): ?array
+    {
+        $row = $db->row('SELECT * FROM {rpos_device_copies} WHERE device_id = :d ORDER BY made_at DESC LIMIT 1', ['d' => $device_id]);
+        if ($row === null) {
+            return null;
+        }
+        $file = $folder . '/' . basename((string) $row['file']);
+
+        return is_file($file) ? $row + ['path' => $file] : null;
+    }
+
+    /** A copy's manifest from its row */
+    private static function manifest(array $row): array
+    {
+        return [
+            'copy_id' => (string) $row['copy_id'], 'bytes' => (int) $row['bytes'], 'sha256' => (string) $row['sha256'], 'cursor' => (int) $row['cursor'],
+            'schema' => (int) $row['schema'], 'made_at' => (string) $row['made_at'],
+        ];
+    }
+
+    /**
+     * What a copy killed mid-way left in the folder: a plain copy (and its journal) or a half-written gzip older than
+     * STALE, deleted (the plain one is the shop unencrypted: the owner's ruling); a whole gzip is never touched. How many
+     */
+    public static function clean_leftovers(string $folder, int $now): int
+    {
+        $n = 0;
+        foreach (glob($folder . '/*') ?: [] as $file) {
+            $name = basename($file);
+            if (preg_match('/^[0-9a-f]{24}\.sqlite(-journal|-wal|-shm)?$/D', $name) !== 1 && preg_match('/^[0-9a-f]{24}\.sqlite\.gz\.part$/D', $name) !== 1) {
+                continue;
+            }
+            if (is_file($file) && (int) @filemtime($file) < $now - self::STALE && @unlink($file)) {
+                $n++;
+            }
+        }
+
+        return $n;
+    }
     /** @var list<string> tables trimmed with their sale */
     public const SALE_ROWS = ['attribute_links', 'customers_points', 'rpos_discount_buyers', 'rpos_sale_coverage', 'sales_items', 'sales_items_taxes', 'sales_payments', 'sales_reward_points', 'sales_taxes'];
     /** @var list<string> tables trimmed with their receiving */
@@ -39,6 +145,7 @@ final class Copy
         if (!is_dir($folder) && !mkdir($folder, 0700, true) && !is_dir($folder)) {
             throw new \RuntimeException('the copies folder could not be made');
         }
+        self::clean_leftovers($folder, $now);
         $copy_id = bin2hex(random_bytes(12));
         $plain = $folder . '/' . $copy_id . '.sqlite';
         $gz = $folder . '/' . $copy_id . '.sqlite.gz';
