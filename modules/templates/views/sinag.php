@@ -13,7 +13,8 @@
  *            base layers it replaces (data-hide-<face>: "eye-r mouth", and "features" when it replaces the
  *            costume's), so a season's faces suit its costume (Halloween's "oops" is a vampire's "rawr").
  * Motion (public/css/rpos-sinag-motion.css, public/js/rpos-sinag.js): the ring turns, the hands sway, the eyes blink,
- * the footer's eyes follow the mouse (public/js/rpos-footer.js); none for less motion, paused off screen.
+ * the footer's eyes follow the mouse (public/js/rpos-footer.js); none for less motion, paused off screen. A held prop
+ * moves with its hand, and a new face cross-fades with the one before it (#221).
  *
  * Reads $rpos_sinag: face, class, size (px, as the place's CSS draws it), follow (the footer's: data-rpos-sinag),
  * season ('auto' today's, 'off' the plain Sinag, or a slug), still (no motion at all: the sign-in page).
@@ -62,12 +63,25 @@ foreach (\Radiance\SinagSeason::FACES as $rpos_sg_kind) {
         $rpos_sg_hides[$rpos_sg_kind] = implode(' ', $rpos_sg_hide);
     }
 }
+// the held prop moves with the hand that holds it (#221): it sits in a box the size and place of that hand, which sways
+// as the hand does (rpos-sinag.css, rpos-sinag-motion.css); a prop in both hands has both hands bob together, upright
+$rpos_sg_hold = $rpos_sg_slug !== null && isset($rpos_sg_layers['held']) ? \Radiance\SinagSeason::held_by($rpos_sg_slug) : '';
+$rpos_sg_held = static function () use ($rpos_sg_hold, $rpos_sg_layers, $rpos_sg_layer, $rpos_sg_slug, $rpos_sg_src): string {
+    if ($rpos_sg_hold === '') {
+        return $rpos_sg_layer('held');
+    }
+    [$hl, $ht, $hw, $hh] = \Radiance\SinagSeason::HANDS[$rpos_sg_hold === 'r' ? 'r' : 'l'];
+    $box = array_map('floatval', array_values((array) $rpos_sg_layers['held'])) + [0.0, 0.0, 100.0];
+    $style = 'left:' . round(($box[0] - $hl) / $hw * 100, 3) . '%;top:' . round(($box[1] - $ht) / $hh * 100, 3) . '%;width:' . round($box[2] / $hw * 100, 3) . '%';
+
+    return '<span class="rpos-sl-hold rpos-sl-hold-' . $rpos_sg_hold . '"><img class="rpos-sl rpos-sl-held" src="' . rpos_e($rpos_sg_src('seasons/' . $rpos_sg_slug . '/held')) . '" style="' . $style . '" alt="" draggable="false" decoding="async"></span>';
+};
 $rpos_sg_ring = \Radiance\SinagSeason::src('images/sinag/ring-240.webp');
 $rpos_sg_base = static function (string $name): string {
     return '<img class="rpos-sl rpos-sl-' . $name . '" src="' . rpos_e(\Radiance\SinagSeason::src('images/sinag/' . $name . '.webp')) . '" alt="" draggable="false" decoding="async">';
 };
 ?>
-<span class="rpos-sinag<?php echo $rpos_sg_small ? ' is-small' : ''; ?><?php echo $rpos_sg['class'] !== '' ? ' ' . rpos_e((string) $rpos_sg['class']) : ''; ?>" data-face="<?php echo rpos_e((string) $rpos_sg['face']); ?>"<?php echo $rpos_sg_slug !== null ? ' data-season="' . rpos_e($rpos_sg_slug) . '"' : ''; ?><?php foreach ($rpos_sg_hides as $rpos_sg_kind => $rpos_sg_hide) { echo ' data-hide-' . $rpos_sg_kind . '="' . rpos_e($rpos_sg_hide) . '"'; } ?><?php echo $rpos_sg['follow'] ? ' data-rpos-sinag' : ''; ?><?php echo $rpos_sg['still'] ? ' data-still' : ''; ?> style="--rpos-sinag-size:<?php echo $rpos_sg_size; ?>px" aria-hidden="true">
+<span class="rpos-sinag<?php echo $rpos_sg_small ? ' is-small' : ''; ?><?php echo $rpos_sg['class'] !== '' ? ' ' . rpos_e((string) $rpos_sg['class']) : ''; ?>" data-face="<?php echo rpos_e((string) $rpos_sg['face']); ?>"<?php echo $rpos_sg_slug !== null ? ' data-season="' . rpos_e($rpos_sg_slug) . '"' : ''; ?><?php foreach ($rpos_sg_hides as $rpos_sg_kind => $rpos_sg_hide) { echo ' data-hide-' . $rpos_sg_kind . '="' . rpos_e($rpos_sg_hide) . '"'; } ?><?php echo $rpos_sg['follow'] ? ' data-rpos-sinag' : ''; ?><?php echo $rpos_sg['still'] ? ' data-still' : ''; ?><?php echo $rpos_sg_hold === 'both' ? ' data-hold="both"' : ''; ?> style="--rpos-sinag-size:<?php echo $rpos_sg_size; ?>px" aria-hidden="true">
     <span class="rpos-sinag-body">
         <span class="rpos-sinag-halo"></span>
         <span class="rpos-sinag-art">
@@ -80,7 +94,7 @@ $rpos_sg_base = static function (string $name): string {
                 <?php echo $rpos_sg_base('mouth'); ?>
                 <?php echo $rpos_sg_layer('features') . $rpos_sg_faces . $rpos_sg_layer('hat'); ?>
             </span>
-            <?php echo $rpos_sg_layer('held'); ?>
+            <?php echo $rpos_sg_held(); ?>
             <?php echo $rpos_sg_base('hand-l') . $rpos_sg_base('hand-r'); ?>
             <?php echo $rpos_sg_layer('decor') . $rpos_sg_layer('front'); ?>
         </span>

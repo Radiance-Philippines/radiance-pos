@@ -110,7 +110,8 @@
             if (opener && document.contains(opener)) { opener.focus({ preventScroll: true }); }
             opener = null;
         };
-        closing = setTimeout(done, reduced.matches ? 0 : 300);
+        // the panel slides out in 220 ms (rpos-motion.css, #221: a fifth quicker than it came in), then it closes
+        closing = setTimeout(done, reduced.matches ? 0 : 240);
     };
 
     // ---------------------------------------------------------------- history: Back closes it, a refresh reopens it

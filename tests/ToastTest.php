@@ -168,11 +168,20 @@ final class ToastTest extends TestCase
         $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-sinag.css');
         foreach (\Radiance\SinagSeason::FACES as $kind) {
             $this->assertStringContainsString('.rpos-sinag[data-face=' . $kind . '] .rpos-sf-' . $kind, $css, $kind);
-            $this->assertStringContainsString('.rpos-sinag .rpos-sf { display: none; }', $css);
+            // by opacity, so a face that changes on screen cross-fades (#221)
+            $this->assertStringContainsString('.rpos-sinag .rpos-sf { opacity: 0; }', $css);
             foreach (array_merge(\Radiance\SinagSeason::BASE, ['features']) as $layer) {
                 $this->assertStringContainsString('.rpos-sinag[data-face=' . $kind . '][data-hide-' . $kind . '~=' . $layer . '] .rpos-sl-' . $layer, $css, $kind . ' ' . $layer);
             }
         }
+        // the cross-fade (#221): a new face in over 150 ms, the old one and what it covers out in 120 ms, only for those
+        // who want motion
+        $motion = (string) file_get_contents(__DIR__ . '/../public/css/rpos-sinag-motion.css');
+        $this->assertStringContainsString('.rpos-sinag .rpos-sf { transition: opacity .12s', $motion);
+        $this->assertStringContainsString('.rpos-sinag[data-face=danger] .rpos-sf-danger { transition: opacity .15s', $motion);
+        $this->assertStringContainsString('.rpos-sinag[data-face=success][data-hide-success~=mouth] .rpos-sl-mouth', $motion);
+        $this->assertSame(0, strpos($motion, '/*'));
+        $this->assertGreaterThan(strpos($motion, '@media (prefers-reduced-motion: no-preference)'), strpos($motion, '.rpos-sinag .rpos-sf { transition'));
         // under 56 px: the small ring and faces
         $small = $render(['face' => 'danger', 'size' => 40, 'season' => 'off']);
         $this->assertStringStartsWith('<span class="rpos-sinag is-small" data-face="danger"', $small);
