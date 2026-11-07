@@ -54,6 +54,9 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php // first and not deferred (#222): rposPage, which every page script starts through, before any of them ?>
     <script src="<?php echo rpos_asset('js/rpos-boost.js'); ?>"></script>
     <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-boost.css'); ?>">
+    <?php // every loading state is Sinag (#241): the shapes he takes the place of, and the server's own placeholders ?>
+    <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-loading.css'); ?>">
+    <script src="<?php echo rpos_asset('js/rpos-loading.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/lib/htmx.min.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-motion.js'); ?>" defer></script>
@@ -344,6 +347,10 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
     <?php // Sinag for the update notice (#129, public/js/rpos-update.js): drawn only when a release runs ?>
+    <?php // Sinag while something loads (#241, public/js/rpos-loading.js, rpos-motion.js skeleton()): a big one for a list, a
+    // tab, a dialog or a card, a small one for a suggestion list or a line; his rays turn at 14°/s, still for less motion ?>
+    <template id="rpos-loading-sinag"><?php $rpos_sinag = ['size' => 44, 'class' => 'rpos-loading-sinag']; require __DIR__ . '/sinag.php'; ?></template>
+    <template id="rpos-loading-sinag-sm"><?php $rpos_sinag = ['size' => 22, 'class' => 'rpos-loading-sinag']; require __DIR__ . '/sinag.php'; ?></template>
     <template id="rpos-update-sinag"><?php $rpos_sinag = ['face' => 'info', 'class' => 'rpos-update-sinag', 'size' => 240]; require __DIR__ . '/sinag.php'; ?></template>
 </body>
 </html>
