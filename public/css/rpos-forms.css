@@ -183,3 +183,7 @@
 #rpos .rpos-wiz-part ul { margin: 0; padding-left: 18px; }
 #rpos .rpos-wiz-part .is-none { color: var(--r-muted); font-style: italic; }
 @media (prefers-reduced-motion: reduce) { #rpos .rpos-wiz-n { transition: none; } }
+
+/* A page the system user alone changes (core/Support::SYSTEM_ONLY: Settings, Item attributes, Notices, Employees >
+   Permissions): the note the shop's people see above it, read-only */
+#rpos .rpos-system-only { max-width: 750px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--r-info-ink, var(--r-text)); background: var(--r-info-wash); border-left: 3px solid var(--r-info-line, var(--r-line)); border-radius: var(--r-radius-sm); }

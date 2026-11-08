@@ -9,11 +9,14 @@
  * @var int|null $device_machine this device's machine
  * @var bool $can_sign the shop's .env has an ENCRYPTION_KEY (a device can be set)
  * @var bool $machines_ready the shop file has migration 0010
+ * @var bool $system the system user: Add, Edit and Remove are its alone (core/Support::SYSTEM_ONLY); "Use on this
+ *                   device" / "Stop using" are anyone's with Settings (owner's dialog, 2026-11-09)
  */
 use Radiance\Lang;
 
 $rpos_money = static fn (int $centavos): string => Bir_format::amount($centavos);
 $rpos_button = 'tw-btn tw-btn-sm rpos-machine-btn';
+$rpos_system = $system ?? true;
 ?>
 <?php // inside the Tax form: none of its htmx settings (its Submit's hx-disabled-elt) reach these buttons ?>
 <section id="rpos-machines" class="rpos-machines" aria-labelledby="rpos-machines-title" hx-disabled-elt="unset"<?php echo !empty($oob) ? ' hx-swap-oob="true"' : ''; ?>>
@@ -55,8 +58,10 @@ $rpos_button = 'tw-btn tw-btn-sm rpos-machine-btn';
                             <?php endforeach; ?>
                         </p>
                         <div class="rpos-machine-actions">
+                            <?php if ($rpos_system) : ?>
                             <?php echo Table_list::dialog_link(rpos_url('config/machine/' . (int) $rpos_id), Lang::line('rpos_bir_machine_edit_title', (string) $rpos_m['name']),
                                 '<span class="glyphicon glyphicon-edit" aria-hidden="true"></span> ' . rpos_t('rpos_bir_machine_edit'), ['submit' => Lang::line('common_submit')], 'button', $rpos_button . ' modal-dlg'); ?>
+                            <?php endif; ?>
                             <?php if ($rpos_here) : ?>
                                 <button type="button" class="<?php echo $rpos_button; ?>" hx-post="<?php echo rpos_e(rpos_url('config/stop_machine')); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
                                         hx-confirm="<?php echo rpos_e(Lang::line('rpos_bir_machine_stop_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-remove-sign" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_stop'); ?></button>
@@ -64,16 +69,20 @@ $rpos_button = 'tw-btn tw-btn-sm rpos-machine-btn';
                                 <button type="button" class="<?php echo $rpos_button; ?> tw-btn-primary" hx-post="<?php echo rpos_e(rpos_url('config/use_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
                                         hx-confirm="<?php echo rpos_e(Lang::line($rpos_m['device_token'] !== null ? 'rpos_bir_machine_use_confirm_moved' : 'rpos_bir_machine_use_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-ok-sign" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_use'); ?></button>
                             <?php endif; ?>
+                            <?php if ($rpos_system) : ?>
                             <button type="button" class="<?php echo $rpos_button; ?> rpos-machine-remove" hx-post="<?php echo rpos_e(rpos_url('config/remove_machine/' . (int) $rpos_id)); ?>" hx-params="none" hx-swap="none" hx-disabled-elt="this"
                                     hx-confirm="<?php echo rpos_e(Lang::line($rpos_m['issued'] ? 'rpos_bir_machine_remove_confirm_kept' : 'rpos_bir_machine_remove_confirm', (string) $rpos_m['name'])); ?>"><span class="glyphicon glyphicon-trash" aria-hidden="true"></span> <?php echo rpos_t('rpos_bir_machine_remove'); ?></button>
+                            <?php endif; ?>
                         </div>
                     </li>
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
         <div class="rpos-machines-add">
+            <?php if ($rpos_system) : ?>
             <?php echo Table_list::dialog_link(rpos_url('config/machine/0'), Lang::line('rpos_bir_machine_add'), '<span class="glyphicon glyphicon-plus" aria-hidden="true"></span> ' . rpos_t('rpos_bir_machine_add'),
                 ['submit' => Lang::line('common_submit')], 'button', 'tw-btn tw-btn-sm tw-btn-info modal-dlg'); ?>
+            <?php endif; ?>
             <?php if ($machines !== [] && $device_machine === null) : ?>
                 <span class="rpos-machines-device-none"><?php echo rpos_t('rpos_bir_machine_device_none'); ?></span>
             <?php endif; ?>

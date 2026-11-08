@@ -167,7 +167,8 @@ final class LocationsArchiveHttpTest extends TestCase
         foreach ([true, false] as $htmx) {
             [$status, $headers, $body] = self::request($admin, 'POST', 'config/archive_location/' . $id, ['csrf_token' => $csrf_admin], $htmx);
             $this->assertSame(403, $status);
-            $this->assertStringContainsString($htmx ? 'rpos-toast' : 'Only the account that manages the stock locations', $htmx ? ($headers['hx-trigger'] ?? '') : $body);
+            // every Settings save is the system user's (core/Support::SYSTEM_ONLY): refused before the location's own rule
+            $this->assertStringContainsString($htmx ? 'rpos-toast' : 'Only Radiance can change this.', $htmx ? ($headers['hx-trigger'] ?? '') : $body);
         }
         $this->assertSame(0, self::deleted($id));
 
@@ -191,7 +192,7 @@ final class LocationsArchiveHttpTest extends TestCase
         foreach ([true, false] as $htmx) {
             [$status, $headers, $body] = self::request($admin, 'POST', 'config/restore_location/' . $id, ['csrf_token' => $csrf_admin], $htmx);
             $this->assertSame(403, $status, 'restore by the admin, ' . ($htmx ? 'HTMX' : 'plain'));
-            $this->assertStringContainsString('Only Radiance support can restore an archived branch.', $htmx ? (string) json_decode($headers['hx-trigger'] ?? '{}', true)['rpos-toast']['message'] : $body);
+            $this->assertStringContainsString('Only Radiance can change this.', $htmx ? (string) json_decode($headers['hx-trigger'] ?? '{}', true)['rpos-toast']['message'] : $body);
         }
         $this->assertSame(1, self::deleted($id));
 

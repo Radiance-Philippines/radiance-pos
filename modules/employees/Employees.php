@@ -10,6 +10,10 @@ require_once __DIR__ . '/lib/Employee_store.php';
  * being Radiance support (core/Support, #124): only super opens or saves super; super and the person signed in cannot
  * be deleted. Super is not in the list nor its look-up (its past sales and activity stay), its login cannot change
  * (no username, no password: it signs in from admin.radianceph.com), and nobody else may take its name.
+ * Who holds which module is the system user's to change (owner, 2026-11-09: "only system users", core/Support::
+ * SYSTEM_ONLY): the rest see an employee's Permissions read-only (a save keeps them as they are), and add a new employee
+ * with one of the jobs (Employee_rules::ROLES) and their branch, nothing switched one by one (owner's dialog: "Role on
+ * add only").
  *
  *   GET  employees                  the list (modules/table): ID, last / first name, email, phone
  *   GET  employees/search           its rows (HTMX);  GET employees/export: the rows as CSV
@@ -88,7 +92,7 @@ class Employees extends Persons
     public function check(): void
     {
         $this->open(true);
-        $steps = self::wizard_steps($this->new_layout());
+        $steps = self::wizard_steps($this->new_layout(), $this->system());
         $out = [];
         foreach ($this->checked(null, null, $_POST)['errors'] as $field => $error) {
             $step = self::error_step((string) $field, $error, $steps);
@@ -285,16 +289,11 @@ class Employees extends Persons
             if (is_string($posted['language'] ?? null)) {
                 $language = $posted['language'];
             }
-            // the boxes as they were sent (the branches picked once given to every part that is on, Employee_rules::ticked)
-            $ticked = Employee_rules::ticked($posted, $tree);
-            foreach ($tree as &$module) {
-                $module['granted'] = isset($ticked[$module['module_id']]);
-                foreach ($module['subs'] as &$sub) {
-                    $sub['granted'] = isset($ticked[$sub['permission_id']]);
-                }
-                unset($sub);
+            // the boxes as they were sent (the branches picked once given to every part that is on, Employee_rules::ticked);
+            // an employee's own Permissions, read-only to the shop's people, as they are
+            if ($id === null || $super) {
+                $tree = self::with_ticked($tree, $posted);
             }
-            unset($module);
         }
         $not_held = false;
         foreach ($tree as $module) {
@@ -305,7 +304,7 @@ class Employees extends Persons
         }
         $layout = Employee_rules::layout($tree, $store->branches(), $posted !== null && ($posted['branches_mode'] ?? null) === 'parts', $id === null);
         // a new employee is added step by step (#253); sent back with a problem, it opens on the first step to fix
-        $steps = $id === null ? self::wizard_steps($layout) : [];
+        $steps = $id === null ? self::wizard_steps($layout, $super) : [];
         $at = 0;
         if ($steps !== [] && $errors !== []) {
             $at = min(array_map(static fn ($field, $error): int => (int) array_search(self::error_step((string) $field, $error, $steps), $steps, true), array_keys($errors), $errors));
@@ -320,6 +319,8 @@ class Employees extends Persons
             'language' => $language,
             'locked' => $locked,
             'support' => $id !== null && \Radiance\Support::is($this->db(), $id),
+            // who holds which module: the system user's to change (core/Support::SYSTEM_ONLY); a new employee's job aside
+            'system' => $super,
             'layout' => $layout,
             'first_name' => trim((string) ($person['first_name'] ?? '')),
             'not_held' => $not_held,
@@ -352,9 +353,47 @@ class Employees extends Persons
             // so are the access keys' (#213): their start, "~access-key:", is never a shop employee's
             'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || \Radiance\AccessKey::is_name($username) || $store->username_taken($username, $id),
         ]);
-        $grants = Employee_rules::parse_grants($post, $this->tree($target, $editor), $target, $store->permissions());
+        if ($id !== null && !$super) {
+            // an employee's Permissions are the system user's to change (core/Support::SYSTEM_ONLY): kept as they are
+            $grants = ['grants' => $target, 'errors' => []];
+        } else {
+            $tree = $this->tree($target, $editor);
+            $grants = Employee_rules::parse_grants($post, $tree, $target, $store->permissions());
+            // a new employee from the shop's people: one of the jobs exactly (owner's dialog: "Role on add only")
+            if ($id === null && !$super && $grants['errors'] === []) {
+                $role = Employee_rules::layout(self::with_ticked($tree, $post), $store->branches(), ($post['branches_mode'] ?? null) === 'parts', true)['role'];
+                if (!isset(Employee_rules::ROLES[(string) $role])) {
+                    $grants['errors']['grants'] = ['rpos_people_role_only', []];
+                }
+            }
+        }
 
         return ['person' => $person, 'login' => $login, 'grants' => $grants, 'errors' => $person['errors'] + $login['errors'] + $grants['errors']];
+    }
+
+    /**
+     * The tree with the boxes as $post ticks them (Employee_rules::ticked: the branches picked once given to every part
+     * that is on): what form() draws when a form comes back, and the job checked() reads
+     */
+    private static function with_ticked(array $tree, array $post): array
+    {
+        $ticked = Employee_rules::ticked($post, $tree);
+        foreach ($tree as &$module) {
+            $module['granted'] = isset($ticked[$module['module_id']]);
+            foreach ($module['subs'] as &$sub) {
+                $sub['granted'] = isset($ticked[$sub['permission_id']]);
+            }
+            unset($sub);
+        }
+        unset($module);
+
+        return $tree;
+    }
+
+    /** Whether the person signed in changes who holds which module: the system user alone (core/Support::SYSTEM_ONLY) */
+    private function system(): bool
+    {
+        return \Radiance\Support::edits_modules($this->db(), $this->person_id);
     }
 
     /** A new employee's permission layout, as form() draws it (its groups are the wizard's permission steps) */
@@ -368,12 +407,13 @@ class Employees extends Persons
     /**
      * The new-employee wizard's steps (#253; owner: "add employee gawen na syang step by step wizard"): Information,
      * Sign-in, Job and branch, one step per permission group the form shows (Other only when the shop has more), Review.
+     * The shop's people pick a job only (core/Support::SYSTEM_ONLY; "Role on add only"): no permission group steps.
      * @return list<string>
      */
-    private static function wizard_steps(array $layout): array
+    private static function wizard_steps(array $layout, bool $system = true): array
     {
-        $groups = array_keys($layout['groups']);
-        if ($layout['others'] !== []) {
+        $groups = $system ? array_keys($layout['groups']) : [];
+        if ($system && $layout['others'] !== []) {
             $groups[] = 'others';
         }
 

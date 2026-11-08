@@ -166,6 +166,9 @@
 #rpos .rpos-config .rpos-note { max-width: 750px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--r-text); background: var(--r-wash); border-left: 3px solid var(--r-line); border-radius: var(--r-radius-sm); }
 #rpos .rpos-config .rpos-note-ok { background: var(--r-success-wash); border-left-color: var(--r-success); }
 #rpos .rpos-config .rpos-note-warn { background: var(--r-warning-wash); border-left-color: var(--r-warning); }
+/* Settings are the system user's to change (core/Support::SYSTEM_ONLY): the rest see the tab read-only under this note */
+#rpos .rpos-config .rpos-note-info { background: var(--r-info-wash); border-left-color: var(--r-info, var(--r-line)); }
+#rpos .rpos-config .rpos-system-only-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 #rpos .rpos-config .rpos-note-danger { background: var(--r-danger-wash); border-left-color: var(--r-danger); color: var(--r-ink); }
 
 /* ---------------------------------------------------------------- the checks at the top of a tab (Checks, Form::checks) */

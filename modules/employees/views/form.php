@@ -13,6 +13,9 @@
  * the one form, the others hidden; Next asks employees/check (the same rules as Save, nothing stored) and stays on the
  * step a problem is on. $step_at: the step it opens on (sent back by Save: the first step with a problem);
  * $step_reached: the last step open on the rail.
+ * Who holds which module is the system user's to change ($system, core/Support::SYSTEM_ONLY; owner, 2026-11-09): to
+ * the rest an employee's Permissions are read-only, and a new employee gets one of the jobs (no Custom, no group steps:
+ * the switches follow the job, hidden; owner's dialog: "Role on add only").
  */
 $row = static fn (string $field): string => 'form-group tw-form-group form-group-sm tw-form-group-sm' . (isset($errors[$field]) ? ' has-error' : '');
 $action = rpos_url('employees/save' . ($person_id !== null ? '/' . $person_id : ''));
@@ -136,7 +139,10 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
         </div>
 
         <div class="<?= $wizard ? 'rpos-wiz-perms' : 'tab-pane' ?>" id="employee_permission_info">
-            <fieldset class="rpos-perms<?= isset($errors['grants']) ? ' has-error' : '' ?>" data-rpos-perms>
+            <?php if (!$wizard && empty($system)) : ?>
+            <p class="rpos-note rpos-system-only" role="note"><?= rpos_t('rpos_people_perm_system_only') ?></p>
+            <?php endif; ?>
+            <fieldset class="rpos-perms<?= isset($errors['grants']) ? ' has-error' : '' ?>" data-rpos-perms<?= !$wizard && empty($system) ? ' disabled' : '' ?>>
                 <div class="rpos-perms-job"<?= $rpos_step('job') ?>>
                 <p class="rpos-perms-intro"><?= rpos_t($wizard ? 'rpos_people_wiz_job_intro' : 'rpos_people_perm_intro') ?></p>
                 <?php if ($not_held) : ?>
@@ -147,7 +153,7 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
                 <section class="rpos-perms-section" aria-labelledby="rpos-perms-role-q">
                     <h3 class="rpos-perms-q" id="rpos-perms-role-q"><?= $first_name !== '' ? rpos_t('rpos_people_perm_role_q_named', $first_name) : rpos_t('rpos_people_perm_role_q') ?></h3>
                     <div class="rpos-perms-roles" role="radiogroup" aria-labelledby="rpos-perms-role-q">
-                        <?php foreach (array_merge(array_keys($layout['roles']), ['custom']) as $rpos_r) : ?>
+                        <?php foreach (array_merge(array_keys($layout['roles']), $wizard && empty($system) ? [] : ['custom']) as $rpos_r) : ?>
                         <label class="rpos-perms-role<?= $rpos_r === $rpos_role ? ' is-on' : '' ?>">
                             <input type="radio" name="perm_role" value="<?= rpos_e($rpos_r) ?>"<?= $rpos_r === $rpos_role ? ' checked' : '' ?><?= $rpos_r !== 'custom' ? " data-rpos-role-ids='" . rpos_e((string) json_encode($layout['roles'][$rpos_r])) . "'" : '' ?>>
                             <span class="rpos-perms-face"><span class="glyphicon glyphicon-<?= rpos_e(Employee_rules::ICONS[$rpos_r]) ?>" aria-hidden="true"></span> <span><?= rpos_t('rpos_people_perm_role_' . $rpos_r) ?></span></span>
@@ -216,7 +222,7 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
                 };
                 ?>
                 <?php foreach ($layout['groups'] + ($layout['others'] !== [] ? ['others' => $layout['others']] : []) as $rpos_group => $rpos_rows) : ?>
-                <section class="rpos-perms-section rpos-perms-group" aria-labelledby="rpos-perms-group-<?= rpos_e($rpos_group) ?>"<?= $rpos_step('group-' . $rpos_group) ?>>
+                <section class="rpos-perms-section rpos-perms-group" aria-labelledby="rpos-perms-group-<?= rpos_e($rpos_group) ?>"<?= $wizard && empty($system) ? ' hidden' : $rpos_step('group-' . $rpos_group) ?>>
                     <h3 class="rpos-perms-title" id="rpos-perms-group-<?= rpos_e($rpos_group) ?>"><span class="glyphicon glyphicon-<?= rpos_e(Employee_rules::ICONS[$rpos_group]) ?>" aria-hidden="true"></span> <?= rpos_t('rpos_people_perm_group_' . $rpos_group) ?></h3>
                     <ul class="rpos-perms-switches">
                         <?php foreach ($rpos_rows as $rpos_row) : ?>

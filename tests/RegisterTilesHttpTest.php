@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
  * vitamins with stock at both branches, a kit, and sales at branch 1 over the last days.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class RegisterTilesHttpTest extends TestCase
 {
@@ -24,6 +25,7 @@ final class RegisterTilesHttpTest extends TestCase
     private static string $dir = '';
     private static int $port = 0;
     private static ?PDO $db = null;
+    private static string $secret = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -45,6 +47,7 @@ final class RegisterTilesHttpTest extends TestCase
         $db->exec("UPDATE app_config SET value = 'english' WHERE key = 'language'");
         self::$db = $db;
         self::seed($db);
+        self::$secret = rpos_test_support_key(self::$dir);
         self::$server = [proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
@@ -363,9 +366,18 @@ final class RegisterTilesHttpTest extends TestCase
         $this->assertSame(403, $status);
         $this->assertSame('', self::view_of(7));
 
-        // the shop's default: Configuration > General, the config grant only
-        [$owner, $owner_token] = self::sign_in('manager', 'manager-password');
+        // the shop's default: Configuration > General, Radiance support's (Settings are the system user's,
+        // core/Support::SYSTEM_ONLY: the owner sees it, a save refused)
+        [$manager, $manager_token] = self::sign_in('manager', 'manager-password');
+        [$status, $headers] = self::request($manager, 'POST', 'config/save_general', ['csrf_token' => $manager_token, 'rpos_register_view' => 'tiles'], true);
+        $this->assertSame(403, $status);
+        $this->assertSame('Only Radiance can change this. Ask Radiance support.', self::toast($headers)['message'] ?? '');
+        $owner = sys_get_temp_dir() . '/rpos-tiles-jar-' . bin2hex(random_bytes(4));
+        $this->assertSame(302, self::request($owner, 'GET', rpos_test_support_path(self::$secret, self::$slug))[0], 'Radiance support signed in');
         [, , $general] = self::request($owner, 'GET', 'config/tab/general', [], true);
+        [, , $page] = self::request($owner, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+        $owner_token = $m[1] ?? '';
         $this->assertStringContainsString('id="rpos-config-register"', $general);
         $this->assertMatchesRegularExpression('/name="rpos_register_view" id="rpos_register_view_list" value="list" checked/', $general, 'List until it is saved');
         [$status, $headers] = self::request($owner, 'POST', 'config/save_general', ['csrf_token' => $owner_token, 'rpos_register_view' => 'tiles'], true);

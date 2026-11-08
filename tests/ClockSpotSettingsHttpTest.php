@@ -5,7 +5,9 @@ use PHPUnit\Framework\TestCase;
  * A branch's time clock spot set on the map in Settings > Stock locations (#204; owner, 2026-11-01: "sa address and
  * location talaga tayo amg bebase???", his choice: the map here and a phone at the branch), over HTTP on a throwaway
  * shop under dev/tenants served by `php -S` with dev/router.php:
- * - the owner sees each branch's spot ("Not set yet" first) and its "Set on the map"; the map's form in the slide-over;
+ * - Radiance support sees each branch's spot ("Not set yet" first) and its "Set on the map"; the map's form in the
+ *   slide-over (Settings are the system user's, core/Support::SYSTEM_ONLY: the owner's save refused; the owner sets a
+ *   spot from the phone at the branch, modules/api);
  * - a save: the spot through TimeClock::set_spot, the radius kept within 30–1000 m, the activity log's clock.spot_set;
  *   the page then shows it with its small map; a pin off the globe or no pin: the form again with what to fix, nothing
  *   saved; a branch that isn't there: 404;
@@ -140,16 +142,39 @@ final class ClockSpotSettingsHttpTest extends TestCase
         return [$jar, $m[1]];
     }
 
+    /** Radiance support, who alone changes Settings (core/Support::SYSTEM_ONLY): [cookie jar, CSRF token] */
+    private static function support(): array
+    {
+        $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', 'sso/support?pass=' . \Radiance\SupportPass::mint(self::$secret, self::$slug, 'villenabassi@gmail.com', 'Bassi', time()));
+        TestCase::assertSame(302, $status, 'Radiance support signed in');
+        [, , $page] = self::request($jar, 'GET', 'config/tab/stock');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+
+        return [$jar, $m[1] ?? ''];
+    }
+
     /** @return array<string, mixed>|false branch 1's spot */
     private static function spot(): array|false
     {
         return self::$db->query('SELECT lat, lng, radius FROM rpos_clock_spots WHERE location_id = 1')->fetch(PDO::FETCH_ASSOC);
     }
 
-    public function test_the_owner_sets_a_branch_spot_on_the_map_and_the_page_shows_it(): void
+    public function test_radiance_support_sets_a_branch_spot_on_the_map_and_the_page_shows_it(): void
     {
         self::$db->exec('DELETE FROM rpos_clock_spots');
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        // the owner sees Settings, read-only: a save refused (the owner's own way is the phone at the branch)
+        [$owner, $owner_csrf] = self::sign_in('manager', 'manager-password');
+        [$status, , $page] = self::request($owner, 'GET', 'config/tab/stock');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('id="rpos-clock-spots"', $page);
+        $this->assertStringContainsString('<fieldset class="rpos-system-only-fields" disabled>', $page);
+        [$status, $headers] = self::request($owner, 'POST', 'config/save_spot/1', ['lat' => '13.9411', 'lng' => '121.1631', 'radius' => '100', 'csrf_token' => $owner_csrf], true);
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('Only Radiance can change this.', $headers['hx-trigger'] ?? '');
+        $this->assertFalse(self::spot());
+
+        [$jar, $csrf] = self::support();
         [$status, $headers, $page] = self::request($jar, 'GET', 'config/tab/stock');
         $this->assertSame(200, $status);
         $this->assertStringContainsString('id="rpos-clock-spots"', $page);
@@ -184,7 +209,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
         $this->assertEqualsWithDelta(121.1631234, (float) $spot['lng'], 0.000001);
         $this->assertSame(1000, (int) $spot['radius']);
         $log = self::$db->query("SELECT summary FROM rpos_activity WHERE action = 'clock.spot_set' ORDER BY activity_id DESC LIMIT 1")->fetchColumn();
-        $this->assertSame('13.94112, 121.16312 · 1000 m · set on the map in Settings', $log);
+        $this->assertSame('13.94112, 121.16312 · 1000 m · set on the map in Settings · Radiance support (villenabassi@gmail.com)', $log);
         self::request($jar, 'POST', 'config/save_spot/1', ['lat' => '13.9411', 'lng' => '121.1631', 'radius' => '5', 'csrf_token' => $csrf], true);
         $this->assertSame(30, (int) self::spot()['radius'], 'at least 30 m');
 
@@ -230,7 +255,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
         self::$db->exec("INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, 13.9411, 121.1631, 100, 2, '2026-11-01 08:00:00')");
         self::$db->exec("UPDATE app_config SET value = '0' WHERE key = 'rpos_time_clock'");
         try {
-            [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+            [$jar, $csrf] = self::support();
             [$status, , $page] = self::request($jar, 'GET', 'config/tab/stock');
             $this->assertSame(200, $status);
             $this->assertStringNotContainsString('rpos-clock-spots', $page, 'no spots while off');

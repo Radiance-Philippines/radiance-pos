@@ -142,7 +142,7 @@ class Home extends Trongate
         if ($person_id <= 0 || !\Radiance\Grants::has($this->db(), $person_id, 'config')) {
             return;
         }
-        $lines = Home_checklist::lines($this->db());
+        $lines = Home_checklist::lines($this->db(), \Radiance\Support::edits_modules($this->db(), $person_id));
         if ($lines === []) {
             return;
         }

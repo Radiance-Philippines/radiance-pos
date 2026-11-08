@@ -15,8 +15,9 @@ $rpos_body = '<p class="rpos-note">' . rpos_t('rpos_setup_machine_when') . '</p>
     . Form::text_row('rpos_bir_setting_terminal_no', 'bir_terminal_no', $v('bir_terminal_no'), 'tw-col-2', false, ['autocomplete' => 'off'], help: 'rpos_setup_help_terminal_no');
 ob_start();
 ?>
-<?php // the machines (#86), their own view; not in the setup wizard, which has no machine list
-if (isset($machines)) {
+<?php // the machines (#86), their own view; not in the setup wizard, which has no machine list; drawn after the read-only
+// tab instead for the shop's people, whose "Use on this device" stays usable (views/page.php)
+if (isset($machines) && empty($machines_outside)) {
     $oob = false;
     require dirname(__DIR__) . '/machines.php';
 } ?>

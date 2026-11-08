@@ -9,6 +9,9 @@
 <script src="<?= rpos_asset('js/rpos-float.js') ?>" defer></script>
 <script src="<?= rpos_asset('js/rpos-catalogue.js') ?>" defer></script>
 
+<?php if (empty($system)) : /* the system user's to change (core/Support::SYSTEM_ONLY): the rest see the list */ ?>
+<p class="rpos-note rpos-system-only" role="note"><?= rpos_t('common_system_only_note') ?></p>
+<?php else : ?>
 <div id="title_bar" class="tw-btn-toolbar print_hide touch:tw-h-auto">
     <?= Table_list::dialog_link(
         rpos_url('attributes/view'),
@@ -19,6 +22,7 @@
         'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg'
     ) ?>
 </div>
+<?php endif; ?>
 
 <div id="table_holder">
     <?= $table_html ?>
