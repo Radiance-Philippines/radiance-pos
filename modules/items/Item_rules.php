@@ -120,7 +120,9 @@ final class Item_rules
             'unit_price' => (int) $unit_price,
             'reorder_level' => $reorder_level,
             'receiving_quantity' => $receiving_quantity,
-            'allow_alt_description' => isset($post['allow_alt_description']) ? 1 : 0,
+            // the alternate description is gone (owner, 2026-11-08: "tanggalin na naten yung support for alt description"):
+            // never set again, an item's stored mark kept as it is (its old sales reprint as they were)
+            'allow_alt_description' => (int) ($existing['allow_alt_description'] ?? 0),
             'is_serialized' => isset($post['is_serialized']) ? 1 : 0,
             'deleted' => isset($post['is_deleted']) ? 1 : 0,
             'hsn_code' => $context['include_hsn'] && is_string($post['hsn_code'] ?? null) ? $post['hsn_code'] : ($existing['hsn_code'] ?? ''),
@@ -226,7 +228,7 @@ final class Item_rules
                 $changes[$field] = $value;
             }
         }
-        foreach (['allow_alt_description', 'is_serialized'] as $field) {
+        foreach (['is_serialized'] as $field) {
             if (in_array($text($field), ['0', '1'], true)) {
                 $changes[$field] = (int) $text($field);
             }

@@ -77,7 +77,6 @@ $choice = static function (string $name, string $label, array $options, string $
                 <label for="description" class="tw-form-label tw-col-3 rf-label" style="--rf-left: 15px;"><?= rpos_t('items_description') ?></label>
             </div>
         </div>
-        <?= $choice('allow_alt_description', $L('items_allow_alt_description'), ['' => $L('items_do_nothing'), '1' => $L('items_change_all_to_allow_alt_desc'), '0' => $L('items_change_all_to_not_allow_allow_desc')], $values['allow_alt_description']) ?>
         <?= $choice('is_serialized', $L('items_is_serialized'), ['' => $L('items_do_nothing'), '1' => $L('items_change_all_to_serialized'), '0' => $L('items_change_all_to_unserialized')], $values['is_serialized']) ?>
     </fieldset>
 </form>

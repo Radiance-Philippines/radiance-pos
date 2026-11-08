@@ -891,7 +891,6 @@ class Items extends Trongate
             'description' => (string) ($item['description'] ?? ''),
             'stock_type' => (string) ($item['stock_type'] ?? Item_rules::HAS_STOCK),
             'item_type' => (string) ($item['item_type'] ?? Item_rules::ITEM),
-            'allow_alt_description' => !empty($item['allow_alt_description']),
             'is_serialized' => !empty($item['is_serialized']),
             'is_deleted' => !empty($item['deleted']),
             'tax_category_id' => (string) ($item !== null ? ($item['tax_category_id'] ?? '') : ($destination_tax ? \Radiance\AppConfig::get('default_tax_category') : '')),
@@ -999,7 +998,7 @@ class Items extends Trongate
 
         return $this->render('bulk', [
             'ids' => $ids,
-            'values' => ['name' => $text('name'), 'category' => $text('category'), 'supplier_id' => $text('supplier_id'), 'cost_price' => $text('cost_price'), 'unit_price' => $text('unit_price'), 'reorder_level' => $text('reorder_level'), 'description' => $text('description'), 'allow_alt_description' => $text('allow_alt_description'), 'is_serialized' => $text('is_serialized')],
+            'values' => ['name' => $text('name'), 'category' => $text('category'), 'supplier_id' => $text('supplier_id'), 'cost_price' => $text('cost_price'), 'unit_price' => $text('unit_price'), 'reorder_level' => $text('reorder_level'), 'description' => $text('description'), 'is_serialized' => $text('is_serialized')],
             'taxes' => $taxes,
             'errors' => $errors,
             'destination_tax' => \Radiance\AppConfig::enabled('use_destination_based_tax'),

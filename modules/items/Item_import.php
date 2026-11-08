@@ -158,7 +158,11 @@ final class Item_import
             }
             $item['supplier_id'] = in_array((int) $supplier, $context['supplier_ids'], true) ? (int) $supplier : null;
         }
-        foreach (['Allow Alt Description' => 'allow_alt_description', 'Item has Serial Number' => 'is_serialized'] as $column => $field) {
+        // "Allow Alt Description" is no longer read (the alternate description is gone): a new item has none
+        if (!$update) {
+            $item['allow_alt_description'] = 0;
+        }
+        foreach (['Item has Serial Number' => 'is_serialized'] as $column => $field) {
             // PHP's empty(): blank and "0" are "no" for a new item and "leave it" for an update
             if ($cell($column) !== '' && $cell($column) !== '0') {
                 $item[$field] = 1;

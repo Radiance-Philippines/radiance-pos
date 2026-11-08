@@ -199,13 +199,9 @@ $tabindex = 0;
                     </tr>
                     <?php if (!$order_mode) : // an order asks for items: no description, serial or expiry until they are received ?>
                     <tr class="cart-line-extra">
-                        <?php if ($item['allow_alt_description']) : ?>
-                            <td class="cart-extra-label"><label for="description_<?php echo $line_no; ?>"><?php echo rpos_e(\Radiance\Lang::line('sales_description_abbrv') . ':'); ?></label></td>
-                        <?php endif; ?>
+                        <?php // no alternate description to type any more (owner, 2026-11-08) ?>
                         <td colspan="2" style="text-align: center;" class="cart-desc">
-                            <?php if ($item['allow_alt_description']) : ?>
-                                <input type="text" name="description" id="description_<?php echo $line_no; ?>" value="<?php echo rpos_e($item['description']); ?>" class="<?php echo $cart_input; ?>" maxlength="<?php echo Receivings_rules::MAX_DESCRIPTION; ?>">
-                            <?php elseif ($item['description'] !== '') : ?>
+                            <?php if ($item['description'] !== '') : ?>
                                 <?php echo rpos_e($item['description']); ?>
                             <?php else : ?>
                                 <i><?php echo rpos_t('sales_no_description'); ?></i>
