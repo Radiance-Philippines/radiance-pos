@@ -80,8 +80,16 @@ $rpos_line = static fn (string $label, string $value, string $class = ''): strin
                 <?php echo $rpos_line(rpos_t('cashups_open_amount_cash'), $money($figures['opening'])); ?>
                 <?php echo $rpos_line('+ ' . rpos_t('rpos_cashups_cash_sales'), $money($figures['cash_sales'])); ?>
                 <?php echo $rpos_line('&minus; ' . rpos_t('rpos_cashups_cash_refunds'), $money($figures['cash_refunds'])); ?>
+                <?php if ((int) $figures['transfer'] !== 0 || empty($figures['moves'])) : /* the typed In/Out Cash; moves from the register (#249) instead */ ?>
                 <?php echo $rpos_line('&plusmn; ' . rpos_t('cashups_transfer_amount_cash'), $signed($figures['transfer'])); ?>
+                <?php endif; ?>
                 <?php echo $rpos_line('&minus; ' . rpos_t('rpos_cashups_cash_expenses'), $money($figures['cash_expenses'])); ?>
+<?php if (!empty($figures['moves'])) : /* #249: the drawer's own cash in / out from the register, each move listed */ ?>
+                <?php echo $rpos_line('&plusmn; ' . rpos_t('rpos_cashups_drawer_line'), $signed((int) $figures['cash_moves'])); ?>
+                <?php foreach ($figures['moves'] as $rpos_m) : if ($rpos_m['voided_at'] !== null) { continue; } ?>
+                <?php echo $rpos_line('&nbsp;&nbsp;' . rpos_e(date('h:i A', strtotime((string) $rpos_m['created_at'])) . ' ' . \Radiance\Lang::line(Cash_moves::REASON_LINES[$rpos_m['reason']] ?? 'rpos_cashups_drawer_reason_other')), ($rpos_m['direction'] === 'in' ? '+' : '-') . $money((int) $rpos_m['amount'])); ?>
+                <?php endforeach; ?>
+<?php endif; ?>
 <?php if (!empty($figures['wallet_line'])) : /* #212: the shift's cash-in and cash-out money */ ?>
                 <?php echo $rpos_line('&plusmn; ' . rpos_t('rpos_ewallet_drawer_line'), $signed((int) $figures['wallet_cash'])); ?>
 <?php endif; ?>

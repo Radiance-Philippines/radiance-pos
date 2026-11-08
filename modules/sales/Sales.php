@@ -1725,6 +1725,8 @@ class Sales extends Trongate
             'view' => RegisterView::of($this->db, $this->person_id),
             // #212: the Cash-in / Cash-out button beside Daily Sales
             'ewallet_button' => $this->ewallet_button(),
+            // #249: the drawer's own cash in / out, for whoever holds the Cash count (the dialog checks the shift is theirs)
+            'drawer_button' => Grants::has($this->db, $this->person_id, 'cashups'),
         ];
         foreach (['error' => 'danger', 'warning' => 'warning', 'success' => 'success'] as $key => $kind) {
             if (!empty($page[$key])) {

@@ -106,6 +106,7 @@ final class CashupsTest extends TestCase
             'cash_expenses' => 5000,
             // #212: no cash-in or cash-out in this count
             'wallet_cash' => 0,
+            'cash_moves' => 0,
         ], $closing);
 
         // opened the day before and closed today: both days
