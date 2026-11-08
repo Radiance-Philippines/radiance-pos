@@ -10,7 +10,9 @@ require_once __DIR__ . '/lib/Notice_rules.php';
  * picked employees, everyone, or a location's people, C-036), deleting, and acknowledging a receiving notice from the
  * Notice board (C-049). Everything needs the "notices" grant (Employee::has_module_grant, the
  * acknowledgement included); every write is a POST (modules/guard checks its CSRF
- * token) in one Db::transaction().
+ * token) in one Db::transaction(). A notice is written, changed or deleted by the system user alone (owner, 2026-11-09:
+ * "only system users", core/Support::SYSTEM_ONLY): the rest see the list and the notices read-only, and still
+ * acknowledge a receiving notice on the Notice board.
  *
  *   GET  notices                      the list (modules/table): ID, Category, Location, Title
  *   GET  notices/search, notices/export   its rows (HTMX), its CSV
@@ -54,7 +56,8 @@ class Notices extends Trongate
             'title' => \Radiance\Lang::line('module_notices'),
             'view_module' => 'notices',
             'view_file' => 'manage',
-            'table_html' => $list->render($this->render('toolbar', []), $list->fetch($this->db(), $_GET)),
+            'table_html' => $list->render($this->render('toolbar', ['system' => $this->system()]), $list->fetch($this->db(), $_GET)),
+            'system' => $this->system(),
             'dialog_html' => $this->table->dialog(),
         ]);
     }
@@ -83,6 +86,7 @@ class Notices extends Trongate
     public function save(): void
     {
         $this->open(true);
+        $this->system_only();
         $store = $this->store();
         $id = $this->segment_id();
         $existing = $id !== null ? $store->notice($id) : null;
@@ -122,6 +126,7 @@ class Notices extends Trongate
     public function delete(): void
     {
         $this->open(true);
+        $this->system_only();
         $ids = [];
         foreach (is_array($_POST['ids'] ?? null) ? $_POST['ids'] : [] as $id) {
             if (is_string($id) && ctype_digit($id) && (int) $id > 0) {
@@ -167,6 +172,9 @@ class Notices extends Trongate
     private function list(array $get): Table_list
     {
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
+        // the shop's people open a notice to read it: no Submit, no New (core/Support::SYSTEM_ONLY)
+        $system = $this->system();
+        $buttons = $system ? ['submit' => $L('common_submit')] : [];
         $all = $L('rpos_home_notice_all');
         $target = $L('rpos_home_notice_target_employees');
         $location_label = static fn (array $r): string => (int) $r['stock_location'] === Notice_store::ALL ? $all : ((int) $r['stock_location'] === Notice_store::TARGET_EMPLOYEES ? $target : (string) $r['location_name']);
@@ -228,7 +236,7 @@ class Notices extends Trongate
             'storage_key' => (string) $this->person_id,
             'no_rows' => $L('notices_no_notices_to_display'),
             // none yet (#156): New notice, the page's tutorial
-            'next' => Table_list::next([[rpos_url('notices/view'), $L('notices_new'), $L('notices_new')]], $this->db(), $this->person_id, 'notices'),
+            'next' => Table_list::next($system ? [[rpos_url('notices/view'), $L('notices_new'), $L('notices_new')]] : [], $this->db(), $this->person_id, 'notices'),
             'columns' => [
                 'notice_id' => ['title' => $L('common_id')],
                 'category' => ['title' => $L('notices_category'), 'value' => static fn (array $r): string => rpos_e($category_label($r))],
@@ -240,7 +248,7 @@ class Notices extends Trongate
                 'edit' => [
                     'title' => '',
                     'card' => 'open',
-                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('notices/view/' . (int) $r['notice_id']), $L('notices_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
+                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('notices/view/' . (int) $r['notice_id']), $L('notices_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons),
                 ],
             ],
             'card_line' => static fn (array $r): string => rpos_e($category_label($r) . ' · ' . $location_label($r) . ' · #' . (int) $r['notice_id']),
@@ -276,6 +284,7 @@ class Notices extends Trongate
         }
 
         return $this->render('form', [
+            'readonly' => !$this->system(),
             'notice_id' => $notice !== null ? (int) $notice['notice_id'] : null,
             // the categories offered: EMPLOYEE only for a notice already sent as one (#107)
             'categories' => Notice_store::offered($notice !== null ? (string) $notice['category'] : null),
@@ -294,7 +303,7 @@ class Notices extends Trongate
     private function open(bool $write = false): void
     {
         // rpos_chat: the form's way to the chat (#107)
-        foreach (['notices', 'bootstrap_tables', 'datepicker', 'error', 'rpos_table', 'rpos_home', 'rpos_chat'] as $file) {
+        foreach (['notices', 'bootstrap_tables', 'datepicker', 'error', 'rpos_table', 'rpos_home', 'rpos_chat', 'common'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
@@ -305,6 +314,20 @@ class Notices extends Trongate
         }
         if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'notices')) {
             $this->refuse(\Radiance\Refusal::no_permission(\Radiance\Lang::line('module_notices'), $this->db(), $this->person_id));
+        }
+    }
+
+    /** Whether the person signed in writes the shop's notices: the system user alone (core/Support::SYSTEM_ONLY) */
+    private function system(): bool
+    {
+        return \Radiance\Support::edits_modules($this->db(), $this->person_id);
+    }
+
+    /** A notice written, changed or deleted: the system user's alone (403 otherwise) */
+    private function system_only(): void
+    {
+        if (!$this->system()) {
+            $this->refuse(\Radiance\Lang::line('common_system_only'));
         }
     }
 

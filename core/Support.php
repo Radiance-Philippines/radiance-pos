@@ -66,6 +66,21 @@ final class Support
         return $person_id > 0 && $person_id === self::person_id($db);
     }
 
+    /**
+     * The shop's modules are Radiance's to change (owner, 2026-11-09: "oh no do not allow others to edit the modules. only
+     * system users"; asked which, "All of the above"): Settings (and the setup guide, which saves Settings), Item
+     * attributes, Notices, and who holds which module (Employees > Permissions; a new employee's job when added is the
+     * one exception, owner's dialog: "Role on add only"). Everyone else with the page's grant sees them, read-only.
+     * Each module's menu group is fixed for everyone already (Employee_rules::MENU_MAP, #177).
+     */
+    public const SYSTEM_ONLY = ['config', 'attributes', 'notices'];
+
+    /** Whether $person_id may change the shop's modules (SYSTEM_ONLY): the system user, super, alone */
+    public static function edits_modules(object $db, int $person_id): bool
+    {
+        return self::is($db, $person_id);
+    }
+
     /** Forget the cached ids (a test that renames or adds employees) */
     public static function forget(): void
     {

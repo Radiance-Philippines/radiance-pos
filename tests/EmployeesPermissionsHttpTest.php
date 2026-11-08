@@ -7,9 +7,11 @@ use PHPUnit\Framework\TestCase;
  * Mandalagan), the tab names the branches, has no menu group dropdowns and no SMS module; a cashier saved with the
  * branch picked once gets exactly the cashier's grants with MENU_MAP's groups and Home by itself; an employee whose
  * branches differ per part keeps them when saved untouched; a manager without Settings cannot give it whatever job is
- * posted; Radiance support's form is refused to the manager.
+ * posted; Radiance support's form is refused to the manager. Who holds which module is the system user's (owner,
+ * 2026-11-09, core/Support::SYSTEM_ONLY): the jobs and switches here are set by Radiance support.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class EmployeesPermissionsHttpTest extends TestCase
 {
@@ -19,6 +21,7 @@ final class EmployeesPermissionsHttpTest extends TestCase
     private static string $dir = '';
     private static int $port = 0;
     private static ?PDO $db = null;
+    private static string $secret = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -44,6 +47,7 @@ final class EmployeesPermissionsHttpTest extends TestCase
             $db->exec("INSERT INTO grants (permission_id, person_id, menu_group) VALUES ('{$module}_Mandalagan', 2, '--')");
         }
         self::$db = $db;
+        self::$secret = rpos_test_support_key(self::$dir);
         self::$server = [proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
@@ -123,9 +127,21 @@ final class EmployeesPermissionsHttpTest extends TestCase
         return (int) self::$db->query("SELECT person_id FROM employees WHERE username = '$username'")->fetchColumn();
     }
 
+    /** Radiance support, who alone gives and takes modules (core/Support::SYSTEM_ONLY): [cookie jar, CSRF token] */
+    private static function support(): array
+    {
+        $jar = sys_get_temp_dir() . '/rpos-perms-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', rpos_test_support_path(self::$secret, self::$slug));
+        TestCase::assertSame(302, $status, 'Radiance support signed in');
+        [, $page] = self::request($jar, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+
+        return [$jar, $m[1] ?? ''];
+    }
+
     public function test_the_tab_names_the_branches_and_a_cashier_is_saved_with_the_branch_picked_once(): void
     {
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        [$jar, $csrf] = self::support();
         [$status, $form] = self::request($jar, 'GET', 'employees/view');
         $this->assertSame(200, $status);
         // the job, the branches by name (the first branch's permissions are *_stock), no menu group dropdowns, no SMS
@@ -163,7 +179,7 @@ final class EmployeesPermissionsHttpTest extends TestCase
 
     public function test_branches_that_differ_per_part_stay_and_a_manager_gives_only_what_they_hold(): void
     {
-        [$jar, $csrf] = self::sign_in('manager', 'manager-password');
+        [$jar, $csrf] = self::support();
         // Ben sells at Lacson and counts stock at both: saved untouched, he keeps it
         self::request($jar, 'POST', 'employees/save', ['csrf_token' => $csrf, 'first_name' => 'Ben', 'last_name' => 'Cruz', 'username' => 'bencruz', 'password' => 'ben-password-1', 'repeat_password' => 'ben-password-1', 'language' => ':',
             'branches_mode' => 'parts', 'grants' => ['sales', 'sales_stock', 'items', 'items_stock', 'items_Mandalagan']]);

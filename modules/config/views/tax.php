@@ -15,7 +15,8 @@ use RposConfig\Sections;
 $rpos_data = ['c' => $c, 'v' => $v, 'vat' => $vat ?? null, 'problems' => $problems ?? [],
     'lists' => ['tax_codes' => $tax_codes ?? [], 'tax_categories' => $tax_categories ?? [], 'jurisdictions' => $tax_jurisdictions ?? []]]
     // the shop's BIR machines (#86), drawn inside the machine section (views/machines.php)
-    + (isset($machines) ? ['machines' => $machines, 'device_machine' => $device_machine ?? null, 'can_sign' => $can_sign ?? false, 'machines_ready' => $machines_ready ?? false] : []);
+    + (isset($machines) ? ['machines' => $machines, 'device_machine' => $device_machine ?? null, 'can_sign' => $can_sign ?? false, 'machines_ready' => $machines_ready ?? false,
+        'system' => $system ?? true, 'machines_outside' => $machines_outside ?? false] : []);
 
 echo Form::open('save_tax', 'tax_config_form');
 ?>

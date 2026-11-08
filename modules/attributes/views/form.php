@@ -39,7 +39,7 @@ $rpos_hidden = $stored_type === null ? ['GROUP'] : array_diff(Attribute_rules::T
     hx-post="<?= rpos_e($rpos_action) ?>" hx-target="#attribute_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
-    <fieldset id="attribute_basic_info">
+    <fieldset id="attribute_basic_info"<?= !empty($readonly) ? ' disabled' : '' ?>>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('definition_name') ?>">
             <label for="definition_name" class="required tw-form-label tw-col-3"><?= rpos_t('attributes_definition_name') ?></label>

@@ -3,13 +3,15 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * GCash and the other e-wallets through the web server (#212; owner's dialog 2026-11-02): off by default, nothing of it
- * shows (Cash count, the register, the expense form, the employee's permissions, the reports); only the owner or an admin
- * turns it on and sets the wallets up (three steps); the cashier opens the shift with the wallet's balance, records a
+ * shows (Cash count, the register, the expense form, the employee's permissions, the reports); only Radiance support
+ * turns it on and sets the wallets up (three steps; Settings are the system user's, core/Support::SYSTEM_ONLY, the owner
+ * refused); the cashier opens the shift with the wallet's balance, records a
  * cash-in in two steps (its fee invoiced, its reference used once), may not move money or void without the Void
  * permission; the owner voids it (its invoice too); the closing goes Cash · the wallet · Check, a remark asked when one
  * is off; an expense paid from the wallet; the E-wallet services report; off again, everything kept.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class WalletHttpTest extends TestCase
 {
@@ -18,6 +20,7 @@ final class WalletHttpTest extends TestCase
     private static string $dir = '';
     private static int $port = 0;
     private static ?PDO $db = null;
+    private static string $secret = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -48,6 +51,7 @@ final class WalletHttpTest extends TestCase
             VALUES ('Biogesic', 'MEDICINE', NULL, NULL, '', 475, 650, 0, 1000, 0, 0, 0, 0, 0, NULL, 1000, 'Each', 0, '')");
         $db->exec('INSERT INTO item_quantities (item_id, location_id, quantity) SELECT MAX(item_id), 1, 100000 FROM items');
         self::$db = $db;
+        self::$secret = rpos_test_support_key(self::$dir);
         self::$server = [proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
@@ -153,6 +157,18 @@ final class WalletHttpTest extends TestCase
         return self::sign_in('carla', 'cashier-password');
     }
 
+    /** Radiance support, who alone changes Settings (core/Support::SYSTEM_ONLY): [cookie jar, CSRF token] */
+    private static function support(): array
+    {
+        $jar = sys_get_temp_dir() . '/rpos-wallet-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', rpos_test_support_path(self::$secret, self::$slug));
+        TestCase::assertSame(302, $status, 'Radiance support signed in');
+        [, , $page] = self::request($jar, 'GET', 'home');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+
+        return [$jar, $m[1] ?? ''];
+    }
+
     public function test_1_off_nothing_of_it_shows_anywhere(): void
     {
         $owner = self::owner();
@@ -180,14 +196,17 @@ final class WalletHttpTest extends TestCase
         $this->assertStringNotContainsString('rpos-ew-wallets', $tab);
     }
 
-    public function test_2_only_the_owner_or_an_admin_turns_it_on(): void
+    public function test_2_only_radiance_support_turns_it_on(): void
     {
         $cashier = self::cashier();
         [$status] = self::post($cashier, 'config/save_ewallets', ['rpos_ewallets' => '1']);
         $this->assertSame(403, $status);
-        $this->assertFalse(self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
         $owner = self::owner();
-        [$status, $headers, $card] = self::post($owner, 'config/save_ewallets', ['rpos_ewallets' => '1']);
+        [$status, $headers] = self::post($owner, 'config/save_ewallets', ['rpos_ewallets' => '1']);
+        $this->assertSame(403, $status, 'Settings are the system user\'s');
+        $this->assertSame('Only Radiance can change this. Ask Radiance support.', self::toast($headers));
+        $this->assertFalse(self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
+        [$status, $headers, $card] = self::post(self::support(), 'config/save_ewallets', ['rpos_ewallets' => '1']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('E-wallets are on', self::toast($headers));
         $this->assertStringContainsString('hx-swap-oob="true"', $card);
@@ -201,7 +220,7 @@ final class WalletHttpTest extends TestCase
 
     public function test_3_a_wallet_in_three_steps(): void
     {
-        $owner = self::owner();
+        $owner = self::support();
         [$status, , $form] = self::request($owner[0], 'GET', 'config/wallet/0', '', ['HX-Request: true']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-dialog-buttons', $form);
@@ -402,7 +421,7 @@ final class WalletHttpTest extends TestCase
     {
         $owner = self::owner();
         $entries = (string) self::$db->query('SELECT COUNT(*) FROM rpos_wallet_entries')->fetchColumn();
-        self::post($owner, 'config/save_ewallets', []);
+        self::post(self::support(), 'config/save_ewallets', []);
         $this->assertSame('0', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
         [, , $page] = self::request($owner[0], 'GET', 'cashups');
         $this->assertStringNotContainsString('rpos-ewallet', $page);

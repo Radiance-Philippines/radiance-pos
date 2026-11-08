@@ -277,8 +277,9 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertMatchesRegularExpression('/>(\d+ things|1 thing) left</', $html, 'the closed card says how many (#179)');
         $this->assertStringContainsString(htmlspecialchars("This PC isn't one of the shop's BIR machines", ENT_QUOTES), $html, 'the shop has a machine, this browser is not it');
         $this->assertStringContainsString('Check which categories the SC, PWD, NAAC and Solo Parent discounts cover', $html);
-        $this->assertStringContainsString('People who may sell but have no branch: 1.', $html, 'nora');
-        $this->assertStringContainsString('/employees"><span class="glyphicon glyphicon-id-card rpos-icon" aria-hidden="true"></span>Open Employees</a>', $html, 'each button its icon (#179)');
+        // a cashier's branch is in Employees > Permissions, the system user's to change (core/Support::SYSTEM_ONLY)
+        $this->assertStringNotContainsString('People who may sell but have no branch', $html, 'nora: not the owner\'s to fix');
+        $this->assertStringContainsString('/items/categories"><span class="glyphicon glyphicon-badge-percent rpos-icon" aria-hidden="true"></span>', $html, 'each button its icon (#179)');
         $categories = (int) self::$db->query('SELECT COUNT(*) FROM expense_categories WHERE deleted = 0')->fetchColumn();
         $this->assertSame($categories === 0, str_contains($html, 'There is no expense category yet'));
 
@@ -288,7 +289,7 @@ final class CashierLimitsHttpTest extends TestCase
         $this->assertStringContainsString('Home stops asking', $done);
         [, , $html] = self::request($owner, 'GET', 'home/checklist', [], true);
         $this->assertStringNotContainsString('Check which categories', $html);
-        $this->assertStringContainsString('People who may sell but have no branch: 1.', $html);
+        $this->assertStringContainsString(htmlspecialchars("This PC isn't one of the shop's BIR machines", ENT_QUOTES), $html);
     }
 
     /** #159: a new item's toast offers its next steps: its stock in, its label */

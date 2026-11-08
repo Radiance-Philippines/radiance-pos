@@ -79,7 +79,8 @@ trait Cashups_wallets
         $wallets = $this->wallet_store()->wallets($branch);
         $corrects = $this->corrects();
         if ($wallets === []) {
-            return ['bar' => $this->render('ewallet_none', ['can_settings' => $corrects]), 'body' => '', 'now' => []];
+            // a wallet is added in Settings: the system user's (core/Support::SYSTEM_ONLY)
+            return ['bar' => $this->render('ewallet_none', ['can_settings' => $corrects && \Radiance\Support::edits_modules($this->db(), $this->person_id)]), 'body' => '', 'now' => []];
         }
         $now = date('Y-m-d H:i:s');
         $today = date('Y-m-d');

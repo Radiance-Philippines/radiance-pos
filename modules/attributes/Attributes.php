@@ -9,7 +9,9 @@ require_once __DIR__ . '/Attribute_store.php';
  * definitions, the definition form (types GROUP, DROPDOWN, DECIMAL, TEXT, DATE, CHECKBOX; group; visibility; unit;
  * dropdown values), deleting. The category dropdown (definition -1, Settings > "Category dropdown") is edited here
  * too: its values are the item form's categories. Everything needs the "attributes" grant
- * (Employee::has_module_grant); every write is a POST (modules/guard checks its CSRF token) and one transaction.
+ * (Employee::has_module_grant); every write is a POST (modules/guard checks its CSRF token) and one transaction, by the
+ * system user alone (owner, 2026-11-09: "only system users", core/Support::SYSTEM_ONLY): the rest see the list and the
+ * forms read-only, a write refused 403.
  *
  *   GET  attributes                        the list (modules/table)
  *   GET  attributes/search, attributes/export   its rows (HTMX), its CSV
@@ -33,7 +35,8 @@ class Attributes extends Trongate
             'title' => \Radiance\Lang::line('module_attributes'),
             'view_module' => 'attributes',
             'view_file' => 'manage',
-            'table_html' => $list->render($this->render('toolbar', []), $list->fetch($this->db(), $_GET)),
+            'table_html' => $list->render($this->render('toolbar', ['system' => $this->system()]), $list->fetch($this->db(), $_GET)),
+            'system' => $this->system(),
             'dialog_html' => $this->table->dialog(),
         ]);
     }
@@ -183,6 +186,8 @@ class Attributes extends Trongate
             'tiebreak' => 'd.definition_id',
         ]);
         $L = static fn (string $key): string => \Radiance\Lang::line($key);
+        // the shop's people open a definition to see it: no Submit (core/Support::SYSTEM_ONLY)
+        $buttons = $this->system() ? ['submit' => $L('common_submit')] : [];
 
         return $this->table->define([
             'id' => 'attributes',
@@ -205,7 +210,7 @@ class Attributes extends Trongate
                 'edit' => [
                     'title' => '',
                     'card' => 'open',
-                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('attributes/view/' . (int) $r['definition_id']), $L('attributes_update'), '<span class="glyphicon glyphicon-edit"></span>', ['submit' => $L('common_submit')]),
+                    'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('attributes/view/' . (int) $r['definition_id']), $L('attributes_update'), '<span class="glyphicon glyphicon-edit"></span>', $buttons),
                 ],
             ],
             'card_line' => static fn (array $r): string => rpos_e(implode(' · ', array_filter([(string) $r['definition_type'], (string) ($r['definition_group'] ?? '')], static fn (string $s): bool => $s !== ''))),
@@ -251,6 +256,7 @@ class Attributes extends Trongate
         $is_new = $definition === null;
 
         return $this->render('form', [
+            'readonly' => !$this->system(),
             'definition_id' => $id,
             'is_new' => $is_new,
             'is_category' => $id === Attribute_rules::CATEGORY_DEFINITION_ID,
@@ -287,7 +293,7 @@ class Attributes extends Trongate
     /** Every request: the "attributes" grant (module_id attributes), and a POST for a write */
     private function open(bool $write = false): void
     {
-        foreach (['attributes', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue'] as $file) {
+        foreach (['attributes', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue', 'common'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
@@ -301,9 +307,11 @@ class Attributes extends Trongate
             http_response_code(404);
             exit;
         }
-        if (!\Radiance\Grants::has_module($this->db(), $this->person_id, 'attributes')) {
+        $refused = !\Radiance\Grants::has_module($this->db(), $this->person_id, 'attributes');
+        if ($refused || ($write && !$this->system())) {
             http_response_code(403);
-            $message = \Radiance\Refusal::no_permission(\Radiance\Lang::line('module_attributes'), $this->db(), $this->person_id);
+            \Radiance\Lang::load('common');
+            $message = $refused ? \Radiance\Refusal::no_permission(\Radiance\Lang::line('module_attributes'), $this->db(), $this->person_id) : \Radiance\Lang::line('common_system_only');
             if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
                 $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
                 header('HX-Reswap: none');
@@ -313,6 +321,12 @@ class Attributes extends Trongate
             }
             exit;
         }
+    }
+
+    /** Whether the person signed in changes the shop's attributes: the system user alone (core/Support::SYSTEM_ONLY) */
+    private function system(): bool
+    {
+        return \Radiance\Support::edits_modules($this->db(), $this->person_id);
     }
 
     /** A refusal the dialog shows as a toast, leaving the form as it is */
