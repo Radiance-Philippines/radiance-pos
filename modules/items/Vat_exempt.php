@@ -20,11 +20,22 @@
  * - devices named after a medicine (INSULIN SYRINGE, ... PEN NEEDLE, ... TEST STRIPS) never match.
  * Brands are not on the FDA's list (RMC 87-2026 Annex A gives generic names only), so a brand-only name matches through
  * its description or not at all. Nothing is ever changed from here: the result is a suggestion; the shop decides.
+ *
+ * Which list (list()): a newer BIR list reaches every shop through the admin (owner, 2026-11-08: "single database",
+ * "1 + auto sync from BIR"): admin.radianceph.com writes it at every publish to the account's
+ * run/vat-exempt/current.json (format 1: radianceph docs/vat-exempt-api.md; the apps get the same JSON from
+ * /api/vat-exempt/current). It is used when its version is above the built-in list's (data/vat_exempt_drugs.php,
+ * version 1) and it passes the same checks the apps' core makes (checked()); a missing, unreadable or failing file
+ * leaves the built-in list. Newer wins by the version alone.
  */
 final class Vat_exempt
 {
-    /** Where the list is (Vat_exempt::list()) */
+    /** The built-in list (Vat_exempt::list()), its version in the admin's numbering */
     public const DATA = __DIR__ . '/data/vat_exempt_drugs.php';
+    public const DATA_VERSION = 1;
+
+    /** The admin's list, under the radiance-pos home (the account's ~/radiance-pos; dev/ locally) */
+    public const ADMIN_FILE = '/run/vat-exempt/current.json';
 
     /** Salts, esters and water named after the medicine, which item names leave out (key()) */
     public const SALTS = [
@@ -56,13 +67,100 @@ final class Vat_exempt
     private static ?array $default = null;
 
     /**
-     * The list (data/vat_exempt_drugs.php): source (where it came from), groups (section letter => [disease key, count
-     * on the RMC]), entries ([section, no, generic, strength, form])
-     * @return array{source: array<string, string>, groups: array<string, array{0: string, 1: int}>, entries: list<array{0: string, 1: int, 2: string, 3: string, 4: string}>}
+     * The list: the admin's when it is newer and sound, else the built-in one (the class comment): version, source
+     * (where it came from), spellings and abbreviations (printed => usual), groups (section letter => [disease key,
+     * count on the RMC, header, page]), entries ([section, no, generic, strength, form, page])
+     * @return array{version: int, source: array<string, string>, groups: array<string, array{0: string, 1: int}>, entries: list<array{0: string, 1: int, 2: string, 3: string, 4: string}>}
      */
     public static function list(): array
     {
-        return self::$list ??= require self::DATA;
+        return self::$list ??= self::load(defined('RPOS_TENANT_DIR') ? \Radiance\ShopMode::home(RPOS_TENANT_DIR) . self::ADMIN_FILE : null);
+    }
+
+    /** The list from the admin's file $admin_file when it is newer than the built-in one and passes checked(), else the built-in one */
+    public static function load(?string $admin_file): array
+    {
+        $built_in = require self::DATA;
+        $built_in['version'] ??= self::DATA_VERSION;
+        if ($admin_file === null || !is_file($admin_file) || (int) @filesize($admin_file) > 8388608) {
+            return $built_in;
+        }
+        $json = json_decode((string) @file_get_contents($admin_file), true);
+        $list = is_array($json) ? self::checked($json) : null;
+        if ($list === null) {
+            error_log('radiance-pos: the admin\'s VAT-exempt list ' . $admin_file . ' failed its checks; the built-in list stays');
+
+            return $built_in;
+        }
+
+        return $list['version'] > (int) $built_in['version'] ? $list : $built_in;
+    }
+
+    /**
+     * The admin's JSON (format 1, radianceph docs/vat-exempt-api.md) as list() gives it, or null when it fails a check,
+     * the apps' core's own: format 1; count = the entries; rows_sha256 = the SHA-256 of one line per row, "section TAB
+     * no TAB generic TAB strength TAB form TAB page LF" (a missing page empty); each group's rows numbered 1..N in order
+     * with N its count; every row's section a group's
+     */
+    public static function checked(array $json): ?array
+    {
+        if (($json['format'] ?? null) !== 1 || !is_int($json['version'] ?? null) || $json['version'] < 1 || !is_array($json['groups'] ?? null) || !is_array($json['entries'] ?? null)) {
+            return null;
+        }
+        $groups = [];
+        foreach ($json['groups'] as $g) {
+            if (!is_array($g) || !is_string($g['section'] ?? null) || $g['section'] === '' || !is_string($g['disease'] ?? null) || !is_int($g['count'] ?? null) || isset($groups[$g['section']])) {
+                return null;
+            }
+            $groups[$g['section']] = [$g['disease'], $g['count'], is_string($g['header'] ?? null) ? $g['header'] : '', is_int($g['page'] ?? null) ? $g['page'] : 0];
+        }
+        $lines = '';
+        $numbered = [];
+        $entries = [];
+        foreach ($json['entries'] as $e) {
+            if (!is_array($e) || !array_is_list($e) || count($e) !== 6 || !is_string($e[0]) || !isset($groups[$e[0]]) || !is_int($e[1]) || !is_string($e[2]) || !is_string($e[3]) || !is_string($e[4])
+                || !(is_int($e[5]) || $e[5] === null)) {
+                return null;
+            }
+            $numbered[$e[0]] = ($numbered[$e[0]] ?? 0) + 1;
+            if ($e[1] !== $numbered[$e[0]]) {
+                return null; // a gap, a repeat or a row out of order
+            }
+            $lines .= $e[0] . "\t" . $e[1] . "\t" . $e[2] . "\t" . $e[3] . "\t" . $e[4] . "\t" . ($e[5] ?? '') . "\n";
+            $entries[] = [$e[0], $e[1], $e[2], $e[3], $e[4], (int) ($e[5] ?? 0)];
+        }
+        foreach ($groups as $section => $g) {
+            if (($numbered[$section] ?? 0) !== $g[1]) {
+                return null; // a group's rows don't reach its own count
+            }
+        }
+        if (($json['count'] ?? null) !== count($entries) || !is_string($json['rows_sha256'] ?? null) || !hash_equals(strtolower($json['rows_sha256']), hash('sha256', $lines))) {
+            return null;
+        }
+        $pairs = static function (mixed $list): ?array {
+            $out = [];
+            foreach (is_array($list) ? $list : [] as $p) {
+                if (!is_array($p) || count($p) !== 2 || !is_string($p[0] ?? null) || !is_string($p[1] ?? null)) {
+                    return null;
+                }
+                $out[$p[0]] = $p[1];
+            }
+
+            return $out;
+        };
+        $spellings = $pairs($json['spellings'] ?? []);
+        $abbreviations = $pairs($json['abbreviations'] ?? []);
+        if ($spellings === null || $abbreviations === null) {
+            return null;
+        }
+        $source = [];
+        foreach (is_array($json['source'] ?? null) ? $json['source'] : [] as $key => $value) {
+            if (is_string($key) && is_scalar($value)) {
+                $source[$key] = (string) $value;
+            }
+        }
+
+        return ['version' => $json['version'], 'source' => $source, 'spellings' => $spellings, 'abbreviations' => $abbreviations, 'groups' => $groups, 'entries' => $entries];
     }
 
     /**
