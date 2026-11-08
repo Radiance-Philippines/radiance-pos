@@ -8,7 +8,9 @@ use PHPUnit\Framework\TestCase;
  * people's phones, approves one (never their own), turns one down, unlinks one; the Time clock off refuses the
  * timesheet, on it answers and a punch is voided and a missed one added; a training request is checked, kept, refused
  * while one is open, and cancelled. Every action writes the web's own activity line by that person. Last, the device is
- * unpaired from itself: its next request is refused.
+ * unpaired from itself: its next request is refused. Employees ("Online, like Office"): the owner adds one with a job
+ * (one of the jobs exactly), changes their information but never their grants (core/Support::SYSTEM_ONLY), and deletes
+ * one, never themselves nor Radiance support's own.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 require_once __DIR__ . '/../modules/devices/lib/Device_list.php';
@@ -70,6 +72,9 @@ final class SyncOfficeHttpTest extends TestCase
         foreach (glob(self::$repo . '/dev/run/*/' . self::$slug . '*') ?: [] as $file) {
             is_file($file) && unlink($file);
         }
+        foreach (glob(sys_get_temp_dir() . '/rpos-office-jar-*') ?: [] as $jar) {
+            @unlink($jar);
+        }
     }
 
     protected function setUp(): void
@@ -125,6 +130,47 @@ final class SyncOfficeHttpTest extends TestCase
         $q->execute([$action]);
 
         return $q->fetchAll();
+    }
+
+    /**
+     * A punch as the time clock writes it (TimeClock::punch): in its chain, hashed by the clock's own private functions, so
+     * TimeClock::broken() finds the chain whole
+     */
+    private static function chained_punch(int $person_id, string $kind, string $at): int
+    {
+        $pdo = self::pdo();
+        $prev = (string) ($pdo->query('SELECT hash FROM rpos_punches ORDER BY punch_id DESC LIMIT 1')->fetchColumn() ?: str_repeat('0', 64));
+        [$lat, $lng, $accuracy, $distance, $window] = [13.9411, 121.1631, 12.0, 8, (int) floor(time() / 30)];
+        $fields = (new ReflectionMethod(\Radiance\TimeClock::class, 'punch_fields'))->invoke(null, $person_id, 1, $kind, $at, 0, $lat, $lng, $accuracy, $distance, $window, 'location');
+        $hash = (new ReflectionMethod(\Radiance\TimeClock::class, 'hash'))->invoke(null, $prev, $fields);
+        $pdo->prepare('INSERT INTO rpos_punches (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, "window", prev_hash, hash, proof) VALUES (?, 1, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?)')
+            ->execute([$person_id, $kind, $at, $lat, $lng, $accuracy, $distance, $window, $prev, $hash, 'location']);
+
+        return (int) $pdo->lastInsertId();
+    }
+
+    /** The owner signed in on the web (the timesheet page): a cookie jar */
+    private static function web_owner(): string
+    {
+        $jar = sys_get_temp_dir() . '/rpos-office-jar-' . bin2hex(random_bytes(4));
+        $get = static function (string $path, ?array $post = null) use ($jar): string {
+            $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar] + ($post !== null ? [CURLOPT_POSTFIELDS => http_build_query($post)] : []));
+
+            return (string) curl_exec($ch);
+        };
+        preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $get('login'), $m);
+        $get('login/submit', ['username' => 'manager', 'password' => 'manager-password', 'csrf_token' => $m[1] ?? '']);
+
+        return $jar;
+    }
+
+    private static function web_page(string $jar, string $path): string
+    {
+        $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar]);
+
+        return (string) curl_exec($ch);
     }
 
     private static function phone(int $person_id, string $model, int $waiting): int
@@ -225,9 +271,9 @@ final class SyncOfficeHttpTest extends TestCase
         $this->assertSame([409, 'clock_off'], [$status, $r['error']]);
         self::pdo()->exec("INSERT INTO app_config (key, value) VALUES ('rpos_time_clock', '1') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
         $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
-        self::pdo()->prepare("INSERT INTO rpos_punches (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, window, prev_hash, hash) VALUES (3, 1, 'in', ?, 0, 13.94, 121.16, 10, 5, 0, '', 'x')")
-            ->execute([$today . ' 00:01:00']);
-        $punch = (int) self::pdo()->query('SELECT max(punch_id) FROM rpos_punches')->fetchColumn();
+        // Carla timed in and out at the branch, as the clock writes punches (in its chain)
+        $punch = self::chained_punch(3, 'in', $today . ' 00:01:00');
+        self::chained_punch(3, 'out', $today . ' 00:04:00');
         [$status, $r] = $get('timesheet?from=' . $today . '&to=' . $today . '&location=1');
         $this->assertSame(200, $status, json_encode($r));
         $this->assertSame([$today, $today, 1], [$r['from'], $r['to'], $r['location']]);
@@ -236,6 +282,7 @@ final class SyncOfficeHttpTest extends TestCase
         }
         $this->assertSame(1, $r['branches'][0]['location_id']);
         $this->assertContains(3, array_column($r['people'], 'person_id'));
+        $this->assertNull($r['broken'], 'the punches as the clock wrote them: the chain whole');
         [$status, $r] = $post('punches/' . $punch . '/void', ['reason' => '  ']);
         $this->assertSame([422, 'not_fixed'], [$status, $r['error']], 'a fix needs its reason');
         [$status, $r] = $post('punches/' . $punch . '/void', ['reason' => 'Pressed by mistake']);
@@ -250,6 +297,15 @@ final class SyncOfficeHttpTest extends TestCase
         $this->assertSame([422, 'not_fixed'], [$status, $r['error']], 'never ahead of now');
         [$status, $r] = $post('punches/add', ['person_id' => 3, 'location_id' => 99, 'kind' => 'in', 'date' => $today, 'time' => '00:03', 'reason' => 'No such branch']);
         $this->assertSame([422, 'not_fixed'], [$status, $r['error']]);
+        // a punch voided and one added from the device: their fixes are in the fixes' own chain, as the web's are, so
+        // neither the device nor the web's Timesheet says a punch was changed outside the POS
+        [$status, $r] = $get('timesheet?from=' . $today . '&to=' . $today);
+        $this->assertSame(200, $status);
+        $this->assertNull($r['broken'], json_encode($r['broken']));
+        $this->assertSame(2, (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_punch_fixes')->fetchColumn());
+        $web = self::web_page(self::web_owner(), 'timesheet?from=' . $today . '&to=' . $today);
+        $this->assertStringContainsString('Carla Cruz', $web, 'the web\'s Timesheet');
+        $this->assertStringNotContainsString('data-rpos-timesheet-broken', $web);
 
         // Training: nothing open; checked, kept, one at a time, cancelled
         [$status, $r] = $get('training');
@@ -296,5 +352,86 @@ final class SyncOfficeHttpTest extends TestCase
         $this->assertSame(['person_id' => 2, 'what_table' => 'rpos_devices', 'what_id' => (string) $device, 'summary' => 'OWNER-TAB'], self::logged('device.revoked')[0]);
         [$status, $r] = $get('devices');
         $this->assertSame([401, 'revoked'], [$status, $r['error']]);
+    }
+
+    /** A device paired anew, the owner and the cashier signed in on it: [key, device id, owner's header, cashier's] */
+    private function paired(string $name): array
+    {
+        $code = self::cli(['pair-code', self::$slug])['code'];
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
+        [$status, $r] = self::signed($key, 0, 'POST', 'sync/pair', ['code' => $code, 'public_key' => $public, 'key_store' => 'tpm', 'name' => $name, 'platform' => 'android', 'app_version' => '0.1.0', 'schema' => 41]);
+        $this->assertSame(200, $status, json_encode($r));
+        $device = (int) $r['device_id'];
+        $people = [];
+        foreach (['manager' => 'manager-password', 'carla' => 'cashier-password'] as $username => $password) {
+            [$status, $r] = self::signed($key, $device, 'POST', 'sync/signin', ['username' => $username, 'password' => $password]);
+            $this->assertSame(200, $status, json_encode($r));
+            $people[$username] = $r['person_id'] . '.' . $r['person_token'];
+        }
+
+        return [$key, $device, $people['manager'], $people['carla']];
+    }
+
+    public function test_the_owner_adds_changes_and_deletes_an_employee_from_a_paired_device(): void
+    {
+        [$key, $device, $owner, $carla] = $this->paired('OWNER-PHONE');
+        $get = fn (string $path, string $person) => self::signed($key, $device, 'GET', 'sync/office/' . $path, null, $person);
+        $post = fn (string $path, array $json, string $person) => self::signed($key, $device, 'POST', 'sync/office/' . $path, $json, $person);
+
+        [$status, $r] = $get('employees', $carla);
+        $this->assertSame([403, 'grant'], [$status, $r['error']], 'a cashier has no Employees');
+        [$status, $r] = $get('employees', $owner);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(['cashier', 'inventory', 'manager', 'owner'], array_keys($r['jobs']));
+        $this->assertContains('sales', $r['jobs']['cashier']);
+        $this->assertSame(1, $r['branches'][0]['location_id']);
+        $this->assertSame([2, false], [$r['me'], $r['system']]);
+
+        // added with a job: checked as the web checks, one of the jobs exactly
+        $ben = ['first_name' => 'Ben', 'last_name' => 'Ramos', 'email' => '', 'phone_number' => '0917 555 0101', 'username' => 'benramos', 'password' => 'ben-password-1', 'repeat_password' => 'ben-password-1', 'language' => ':', 'branches' => ['1']];
+        [$status, $r] = $post('employees', ['first_name' => ''] + $ben + ['job' => 'cashier'], $owner);
+        $this->assertSame([422, 'invalid'], [$status, $r['error']]);
+        $this->assertSame('Type the first name.', $r['errors']['first_name'] ?? null);
+        [$status, $r] = $post('employees', $ben + ['job' => 'custom'], $owner);
+        $this->assertSame('Pick one of the jobs. Only Radiance can turn single permissions on or off.', $r['errors']['grants'] ?? null);
+        [$status, $r] = $post('employees', $ben + ['job' => 'cashier', 'grants' => ['config', 'employees']], $owner);
+        $this->assertSame(200, $status, json_encode($r));
+        $id = $r['employee']['person_id'];
+        $this->assertSame(['Ben', 'benramos', 0], [$r['employee']['first_name'], $r['employee']['username'], $r['employee']['deleted']]);
+        $this->assertArrayNotHasKey('password', $r['employee']);
+        $this->assertContains('sales', $r['employee']['grants']);
+        $this->assertContains('sales_stock', $r['employee']['grants'], 'the branch picked');
+        $this->assertNotContains('config', $r['employee']['grants'], 'a posted switch is not read');
+        $grants = $r['employee']['grants'];
+        $log = self::logged('employee.saved')[0];
+        $this->assertSame([2, (string) $id], [(int) $log['person_id'], $log['what_id']]);
+        $this->assertStringContainsString('benramos (new)', $log['summary']);
+        $this->assertTrue(password_verify('ben-password-1', (string) self::pdo()->query('SELECT password FROM employees WHERE person_id = ' . $id)->fetchColumn()));
+
+        // changed: what is sent, the rest kept; the grants never
+        [$status, $r] = $post('employees/' . $id, ['last_name' => 'Ramos-Lim', 'grants' => ['config'], 'job' => 'owner'], $owner);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(['Ben', 'Ramos-Lim', '0917 555 0101', 'benramos'], [$r['employee']['first_name'], $r['employee']['last_name'], $r['employee']['phone_number'], $r['employee']['username']]);
+        $this->assertSame($grants, $r['employee']['grants']);
+        $this->assertTrue(password_verify('ben-password-1', (string) self::pdo()->query('SELECT password FROM employees WHERE person_id = ' . $id)->fetchColumn()), 'no password: kept');
+        [$status, $r] = $post('employees/' . $id, ['username' => 'manager'], $owner);
+        $this->assertSame([422, 'invalid'], [$status, $r['error']]);
+        $this->assertArrayHasKey('username', $r['errors']);
+        [$status, $r] = $post('employees/1', ['last_name' => 'X'], $owner);
+        $this->assertSame([403, 'not_editable'], [$status, $r['error']], 'Radiance support\'s own');
+        [$status, $r] = $post('employees/999999', ['last_name' => 'X'], $owner);
+        $this->assertSame([404, 'not_found'], [$status, $r['error']]);
+
+        // deleted: never oneself
+        [$status, $r] = $post('employees/2/delete', [], $owner);
+        $this->assertSame([409, 'not_deleted'], [$status, $r['error']]);
+        $this->assertNotSame('', $r['message']);
+        [$status] = $post('employees/' . $id . '/delete', [], $owner);
+        $this->assertSame(200, $status);
+        $this->assertSame(1, (int) self::pdo()->query('SELECT deleted FROM employees WHERE person_id = ' . $id)->fetchColumn());
+        $this->assertSame(2, (int) self::logged('employee.deleted')[0]['person_id']);
+        [$status, $r] = $post('employees/' . $id . '/delete', [], $owner);
+        $this->assertSame([404, 'not_found'], [$status, $r['error']]);
     }
 }
