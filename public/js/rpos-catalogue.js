@@ -4,7 +4,9 @@
  * - Taxes: the tabs (the open one kept in the address's #fragment); the repeating rows' + (a copy of the row after
  *   it, emptied, id -1, "Tax Code n") and − (always shown; the last row is kept).
  * - Item kits: "Add Item" and "Kit Item" suggestions (typed, 300 ms debounce, arrows + Enter or a click), a chosen item
- *   added as a row (sequence 0, quantity 1) or, when already there, its quantity + 1; the trash removes a row.
+ *   added as a row at the end (quantity 1) or, when already there, its quantity + 1; the trash removes a row; a row is
+ *   moved by its handle (#254; owner: "item kit order gawen nalang drag and drop"): dragged with a mouse or a finger,
+ *   or ↑ / ↓ on the focused handle; every row's hidden sequence is then its place, 1, 2, 3…
  * - Attributes: the types an attribute may be, the fields each type shows, dropdown values (+ / trash), and the
  *   "Attribute Visibility" picker in the dialog.
  */
@@ -230,22 +232,212 @@
             }
             row.appendChild(td);
         };
-        var field = function (kind, value, label_attr, mode) {
-            var input = document.createElement('input');
-            input.className = 'quantity tw-input tw-input-sm';
-            input.id = 'item_' + kind + '_' + id;
-            input.name = 'item_kit_' + kind + '[' + id + ']';
-            input.value = value;
-            input.setAttribute('inputmode', mode);
-            input.setAttribute('aria-label', table.getAttribute(label_attr) || '');
-            return input;
-        };
+        var quantityField = document.createElement('input');
+        quantityField.className = 'quantity tw-input tw-input-sm';
+        quantityField.id = 'item_qty_' + id;
+        quantityField.name = 'item_kit_qty[' + id + ']';
+        quantityField.value = '1';
+        quantityField.setAttribute('inputmode', 'decimal');
+        quantityField.setAttribute('aria-label', table.getAttribute('data-quantity-label') || '');
+        // the handle (its place shown) and the hidden sequence, as modules/item_kits/views/form.php draws them
+        var order = document.createElement('td');
+        order.className = 'rpos-kit-order';
+        var grip = document.createElement('button');
+        grip.type = 'button';
+        grip.className = 'rpos-kit-grip';
+        grip.setAttribute('data-rpos-kit-grip', '');
+        grip.setAttribute('aria-label', (table.getAttribute('data-move-label') || '%1').replace('%1', label));
+        grip.setAttribute('aria-describedby', 'rpos_kit_drag_hint');
+        grip.innerHTML = '<span class="rpos-kit-grip-dots" aria-hidden="true"></span><span class="rpos-kit-pos" data-rpos-kit-pos aria-hidden="true"></span>';
+        var sequence = document.createElement('input');
+        sequence.type = 'hidden';
+        sequence.id = 'item_seq_' + id;
+        sequence.name = 'item_kit_seq[' + id + ']';
+        order.appendChild(grip);
+        order.appendChild(sequence);
         cell(remove);
-        cell(field('seq', '0', 'data-sequence-label', 'numeric'));
+        row.appendChild(order);
         cell(label);
-        cell(field('qty', '1', 'data-quantity-label', 'decimal'));
+        cell(quantityField);
         table.tBodies[0].appendChild(row);
+        kitRenumber(table);
     }
+
+    // ------------------------------------------------------------ item kits: the order, by dragging (#254)
+    // Motion (ANIMATION_BLUEPRINT.md): the dragged row follows the pointer 1:1, no transition while held (rule 14),
+    // settling into its place on release (300 ms ease-out); the rows it passes slide (220 ms ease-in-out, rule 9);
+    // with reduced motion nothing slides. The handle takes the touch (touch-action: none), so the dialog does not scroll.
+    var kitReduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+
+    function kitRows(table) {
+        return $$('tbody > tr[data-rpos-kit-item]', table);
+    }
+
+    // every row's sequence is its place: what is posted is the order shown
+    function kitRenumber(table) {
+        kitRows(table).forEach(function (row, i) {
+            var sequence = $('input[name^="item_kit_seq["]', row);
+            var place = $('[data-rpos-kit-pos]', row);
+            if (sequence) {
+                sequence.value = String(i + 1);
+            }
+            if (place) {
+                place.textContent = String(i + 1);
+            }
+        });
+    }
+
+    function kitSay(table, row) {
+        var live = table.parentNode ? $('[data-rpos-kit-live]', table.parentNode) : null;
+        var rows = kitRows(table);
+        var name = row.cells[2] ? row.cells[2].textContent.trim() : '';
+        if (live) {
+            live.textContent = (table.getAttribute('data-moved-label') || '')
+                .replace('%1', name).replace('%2', String(rows.indexOf(row) + 1)).replace('%3', String(rows.length));
+        }
+    }
+
+    // a row that has just changed place by dy pixels glides from where it was to where it is now
+    function kitSlide(row, dy, ms, ease) {
+        if (kitReduced.matches || !dy) {
+            row.style.transition = '';
+            row.style.transform = '';
+            return;
+        }
+        row.style.transition = 'none';
+        row.style.transform = 'translateY(' + dy + 'px)';
+        row.getBoundingClientRect();
+        row.style.transition = 'transform ' + ms + 'ms ' + ease;
+        row.style.transform = '';
+    }
+
+    var kitDrag = null;
+
+    function kitScroller(el) {
+        for (var node = el.parentElement; node; node = node.parentElement) {
+            var style = getComputedStyle(node);
+            if (/(auto|scroll)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    // while held near the top or bottom of the scrolling dialog, it scrolls, and the row stays under the finger
+    function kitAutoScroll() {
+        if (!kitDrag || !kitDrag.scroller) {
+            return;
+        }
+        var box = kitDrag.scroller.getBoundingClientRect();
+        var edge = 48;
+        var step = kitDrag.y < box.top + edge ? -8 : (kitDrag.y > box.bottom - edge ? 8 : 0);
+        if (step) {
+            var before = kitDrag.scroller.scrollTop;
+            kitDrag.scroller.scrollTop += step;
+            kitDrag.startY -= kitDrag.scroller.scrollTop - before;
+            kitFollow();
+        }
+        kitDrag.frame = requestAnimationFrame(kitAutoScroll);
+    }
+
+    function kitFollow() {
+        var row = kitDrag.row;
+        var dy = kitDrag.y - kitDrag.startY;
+        // past half of the next (or previous) row: the two change places, and that row slides into the gap
+        var next = row.nextElementSibling;
+        var prev = row.previousElementSibling;
+        while (next && dy > next.offsetHeight / 2) {
+            row.parentNode.insertBefore(next, row);
+            kitSlide(next, row.offsetHeight, 220, 'ease-in-out');
+            kitDrag.startY += next.offsetHeight;
+            dy -= next.offsetHeight;
+            kitDrag.moved = true;
+            next = row.nextElementSibling;
+        }
+        while (prev && dy < -prev.offsetHeight / 2) {
+            row.parentNode.insertBefore(row, prev);
+            kitSlide(prev, -row.offsetHeight, 220, 'ease-in-out');
+            kitDrag.startY -= prev.offsetHeight;
+            dy += prev.offsetHeight;
+            kitDrag.moved = true;
+            prev = row.previousElementSibling;
+        }
+        row.style.transform = 'translateY(' + dy + 'px)';
+    }
+
+    function kitDrop(e) {
+        if (!kitDrag || (e && e.pointerId !== kitDrag.id)) {
+            return;
+        }
+        var drag = kitDrag;
+        kitDrag = null;
+        cancelAnimationFrame(drag.frame);
+        var dy = drag.y - drag.startY;
+        drag.row.classList.remove('is-dragging');
+        kitSlide(drag.row, dy, 300, 'cubic-bezier(.22, 1, .36, 1)');
+        kitRenumber(drag.table);
+        if (drag.moved) {
+            kitSay(drag.table, drag.row);
+        }
+    }
+
+    document.addEventListener('pointerdown', function (e) {
+        var grip = e.target.closest && e.target.closest('[data-rpos-kit-grip]');
+        if (!grip || e.button > 0) {
+            return;
+        }
+        var row = grip.closest('tr');
+        var table = grip.closest('[data-rpos-kit-items]');
+        if (!row || !table) {
+            return;
+        }
+        e.preventDefault();
+        grip.focus({ preventScroll: true });
+        if (grip.setPointerCapture) {
+            grip.setPointerCapture(e.pointerId);
+        }
+        kitRows(table).forEach(function (r) { r.style.transition = ''; r.style.transform = ''; });
+        row.style.transition = 'none';
+        row.classList.add('is-dragging');
+        kitDrag = { row: row, table: table, id: e.pointerId, startY: e.clientY, y: e.clientY, moved: false, scroller: kitScroller(table), frame: 0 };
+        kitDrag.frame = requestAnimationFrame(kitAutoScroll);
+    });
+    document.addEventListener('pointermove', function (e) {
+        if (!kitDrag || e.pointerId !== kitDrag.id) {
+            return;
+        }
+        kitDrag.y = e.clientY;
+        kitFollow();
+    });
+    document.addEventListener('pointerup', kitDrop);
+    document.addEventListener('pointercancel', kitDrop);
+
+    // the keyboard: ↑ / ↓ (Alt too) on the handle moves its row one place; the focus stays on the handle
+    document.addEventListener('keydown', function (e) {
+        var grip = e.target.closest && e.target.closest('[data-rpos-kit-grip]');
+        if (!grip || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || e.ctrlKey || e.metaKey || e.shiftKey) {
+            return;
+        }
+        e.preventDefault();
+        var row = grip.closest('tr');
+        var table = grip.closest('[data-rpos-kit-items]');
+        var other = e.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+        if (!other) {
+            return;
+        }
+        // the other row moves around this one (moving the focused row would lose the focus)
+        if (e.key === 'ArrowUp') {
+            row.parentNode.insertBefore(other, row.nextElementSibling);
+            kitSlide(other, -row.offsetHeight, 220, 'ease-in-out');
+            kitSlide(row, other.offsetHeight, 220, 'ease-in-out');
+        } else {
+            row.parentNode.insertBefore(other, row);
+            kitSlide(other, row.offsetHeight, 220, 'ease-in-out');
+            kitSlide(row, -other.offsetHeight, 220, 'ease-in-out');
+        }
+        kitRenumber(table);
+        kitSay(table, row);
+    });
 
     document.addEventListener('htmx:afterSwap', function (e) {
         var box = e.detail && e.detail.target;
@@ -316,8 +508,12 @@
         if (remove) {
             e.preventDefault();
             var row = remove.closest('tr');
+            var table = remove.closest('[data-rpos-kit-items]');
             if (row) {
                 row.remove();
+            }
+            if (table) {
+                kitRenumber(table);
             }
         }
     });

@@ -2,7 +2,8 @@
 /*
  * The kit form: Barcode, Item Kit Name, Kit Item (suggestions of kit-type items),
  * Discount Type, Discount, Price Option, Print Option, Description, Add Item (suggestions of items) and the kit's
- * items (Delete, Sequence, Item, Quantity). rpos-float.js floats the labels into the
+ * items (Delete, Order, Item, Quantity; the order by dragging a line's handle, #254: its hidden item_kit_seq is the
+ * line's place, 1, 2, 3…, public/js/rpos-catalogue.js). rpos-float.js floats the labels into the
  * fields. Posted with HTMX into the dialog; a problem comes back as this form again, with the messages
  * in #error_message_box and the fields marked .has-error.
  * @var int|null $item_kit_id
@@ -111,8 +112,10 @@ $rpos_radio = static fn (string $name, string $value, string $label_key) => '<la
             </div>
         </div>
 
+        <p class="rpos-kit-hint" id="rpos_kit_drag_hint"><?= rpos_t('rpos_catalogue_kit_drag_hint') ?></p>
+        <p class="rpos-sr" aria-live="polite" data-rpos-kit-live></p>
         <table id="item_kit_items" class="tw-data-table tw-data-table-striped tw-data-table-hover" data-rpos-kit-items
-            data-delete-label="<?= rpos_t('common_delete') ?>" data-sequence-label="<?= rpos_t('item_kits_sequence') ?>" data-quantity-label="<?= rpos_t('item_kits_quantity') ?>">
+            data-delete-label="<?= rpos_t('common_delete') ?>" data-move-label="<?= rpos_t('rpos_catalogue_kit_move') ?>" data-moved-label="<?= rpos_t('rpos_catalogue_kit_moved') ?>" data-quantity-label="<?= rpos_t('item_kits_quantity') ?>">
             <thead>
                 <tr>
                     <th width="10%"><?= rpos_t('common_delete') ?></th>
@@ -122,10 +125,10 @@ $rpos_radio = static fn (string $name, string $value, string $label_key) => '<la
                 </tr>
             </thead>
             <tbody>
-                <?php foreach ($items as $rpos_item) : $rpos_id = (int) $rpos_item['item_id']; ?>
+                <?php foreach ($items as $rpos_n => $rpos_item) : $rpos_id = (int) $rpos_item['item_id']; ?>
                 <tr data-rpos-kit-item="<?= $rpos_id ?>">
                     <td><a href="#" data-rpos-kit-remove aria-label="<?= rpos_t('common_delete') ?>"><span class="glyphicon glyphicon-trash"></span></a></td>
-                    <td class="<?= trim($rpos_err('item_seq_' . $rpos_id)) ?>"><input class="quantity tw-input tw-input-sm" id="item_seq_<?= $rpos_id ?>" name="item_kit_seq[<?= $rpos_id ?>]" value="<?= rpos_e($rpos_item['kit_sequence']) ?>" inputmode="numeric" aria-label="<?= rpos_t('item_kits_sequence') ?>"></td>
+                    <td class="rpos-kit-order<?= $rpos_err('item_seq_' . $rpos_id) ?>"><button type="button" class="rpos-kit-grip" data-rpos-kit-grip aria-label="<?= rpos_e(str_replace('%1', $rpos_item['name'], \Radiance\Lang::line('rpos_catalogue_kit_move'))) ?>" aria-describedby="rpos_kit_drag_hint"><span class="rpos-kit-grip-dots" aria-hidden="true"></span><span class="rpos-kit-pos" data-rpos-kit-pos aria-hidden="true"><?= $rpos_n + 1 ?></span></button><input type="hidden" id="item_seq_<?= $rpos_id ?>" name="item_kit_seq[<?= $rpos_id ?>]" value="<?= rpos_e($rpos_item['kit_sequence']) ?>"></td>
                     <td><?= rpos_e($rpos_item['name']) ?></td>
                     <td class="<?= trim($rpos_err('item_qty_' . $rpos_id)) ?>"><input class="quantity tw-input tw-input-sm" id="item_qty_<?= $rpos_id ?>" name="item_kit_qty[<?= $rpos_id ?>]" value="<?= rpos_e($rpos_item['quantity']) ?>" inputmode="decimal" aria-label="<?= rpos_t('item_kits_quantity') ?>"></td>
                 </tr>
