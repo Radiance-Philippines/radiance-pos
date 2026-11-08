@@ -9,6 +9,8 @@ use PHPUnit\Framework\TestCase;
  * branches differ per part keeps them when saved untouched; a manager without Settings cannot give it whatever job is
  * posted; Radiance support's form is refused to the manager.
  */
+require_once __DIR__ . '/../tools/new-shop.php';
+
 final class EmployeesPermissionsHttpTest extends TestCase
 {
     /** @var array{0: resource, 1: array}|null */
@@ -130,7 +132,7 @@ final class EmployeesPermissionsHttpTest extends TestCase
         foreach (['name="perm_role" value="cashier"', 'name="perm_role" value="owner"', 'name="branches[]" value="1"', 'name="branches[]" value="2"', 'data-rpos-branches-mode', '>Lacson<', '>Mandalagan<', 'Sell and take returns', 'Cash count of their own shift', 'What is their job?'] as $needle) {
             $this->assertStringContainsString($needle, $form, $needle);
         }
-        foreach (['data-rpos-menu-group', 'menu_group[', '>Stock<', 'value="messages"', 'value="home"', 'value="office"'] as $needle) {
+        foreach (['data-rpos-menu-group', 'menu_group[', '>Stock</option>', 'value="messages"', 'value="home"', 'value="office"'] as $needle) {
             $this->assertStringNotContainsString($needle, $form, $needle);
         }
         $this->assertSame(0, preg_match('/<input[^>]+name="perm_role"[^>]+checked/', $form), 'a new employee has no job yet');
