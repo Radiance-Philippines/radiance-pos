@@ -5,7 +5,7 @@ require_once __DIR__ . '/lib/Employee_store.php';
 
 /**
  * Employees: the list, the
- * employee form (Information / Login / Permissions), deleting. Everything needs the "employees" grant; every write
+ * employee form (Information / Login / Permissions; a new one step by step, #253), deleting. Everything needs the "employees" grant; every write
  * is a POST (CSRF checked by modules/guard) in one transaction. The super user's rules (C-031, C-032, C-103), super
  * being Radiance support (core/Support, #124): only super opens or saves super; super and the person signed in cannot
  * be deleted. Super is not in the list nor its look-up (its past sales and activity stay), its login cannot change
@@ -15,6 +15,7 @@ require_once __DIR__ . '/lib/Employee_store.php';
  *   GET  employees/search           its rows (HTMX);  GET employees/export: the rows as CSV
  *   GET  employees/view/{id}        the employee form (no id: a new employee), into the slide-over dialog
  *   POST employees/save/{id}        save it, with its grants
+ *   POST employees/check            the new-employee wizard's Next (#253): save's checks, nothing stored, JSON
  *   POST employees/delete           delete the ticked employees (ids[])
  *   GET  employees/suggest?term=    the employee look-up (Employee::get_search_suggestions), JSON
  */
@@ -60,21 +61,7 @@ class Employees extends Persons
         $store = $this->store();
         $existing = $id !== null ? $store->employee($id) : null;
         $id = $existing !== null ? $id : null;
-        $target = $id !== null ? $store->grants($id) : [];
-        $editor = $store->grants($this->person_id);
-        $super = \Radiance\Support::is($this->db(), $this->person_id);
-        $locked = $this->login_locked($id, $target, $editor, $super);
-
-        $person = People_rules::parse($_POST, true);
-        $login = Employee_rules::parse_login($_POST, [
-            'existing' => $existing,
-            'locked' => $locked,
-            // super's name is Radiance support's alone (#124): nobody else takes it, even where it was renamed away
-            // so are the access keys' (#213): their start, "~access-key:", is never a shop employee's
-            'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || \Radiance\AccessKey::is_name($username) || $store->username_taken($username, $id),
-        ]);
-        $grants = Employee_rules::parse_grants($_POST, $this->tree($target, $editor), $target, $store->permissions());
-        $errors = $person['errors'] + $login['errors'] + $grants['errors'];
+        ['person' => $person, 'login' => $login, 'grants' => $grants, 'errors' => $errors] = $this->checked($id, $existing, $_POST);
         if ($errors !== []) {
             echo $this->form($existing, $_POST, $errors);
 
@@ -91,6 +78,28 @@ class Employees extends Persons
             return;
         }
         $this->saved(\Radiance\Lang::line($id === null ? 'employees_successful_adding' : 'employees_successful_updating') . ' ' . $name, $saved);
+    }
+
+    /**
+     * employees/check (#253): the new-employee wizard's Next. The same checks as save() on what was typed so far,
+     * nothing stored: JSON {errors: [{field, step, after, message}]}, each problem with the step that fixes it and the
+     * step from which it counts (a permission problem only once the last permission step is left).
+     */
+    public function check(): void
+    {
+        $this->open(true);
+        $steps = self::wizard_steps($this->new_layout());
+        $out = [];
+        foreach ($this->checked(null, null, $_POST)['errors'] as $field => $error) {
+            $step = self::error_step((string) $field, $error, $steps);
+            $out[] = [
+                'field' => (string) $field,
+                'step' => $step,
+                'after' => $field === 'grants' ? $steps[count($steps) - 2] : $step,
+                'message' => People_rules::message($error),
+            ];
+        }
+        $this->json(['errors' => $out]);
     }
 
     public function delete(): void
@@ -295,6 +304,12 @@ class Employees extends Persons
             $not_held = $not_held || !$module['can_grant'] || in_array(false, array_column($module['subs'], 'can_grant'), true);
         }
         $layout = Employee_rules::layout($tree, $store->branches(), $posted !== null && ($posted['branches_mode'] ?? null) === 'parts', $id === null);
+        // a new employee is added step by step (#253); sent back with a problem, it opens on the first step to fix
+        $steps = $id === null ? self::wizard_steps($layout) : [];
+        $at = 0;
+        if ($steps !== [] && $errors !== []) {
+            $at = min(array_map(static fn ($field, $error): int => (int) array_search(self::error_step((string) $field, $error, $steps), $steps, true), array_keys($errors), $errors));
+        }
 
         return $this->render('form', [
             'person_id' => $id,
@@ -308,7 +323,80 @@ class Employees extends Persons
             'layout' => $layout,
             'first_name' => trim((string) ($person['first_name'] ?? '')),
             'not_held' => $not_held,
+            'steps' => $steps,
+            'step_at' => $at,
+            // sent back by Save, every step was already gone through: all of them open on the rail
+            'step_reached' => $posted !== null && $steps !== [] ? count($steps) - 1 : $at,
         ]);
+    }
+
+    /**
+     * The checks save() makes, on $post for the employee $id (null: a new one): the person, the login, the grants
+     * (People_rules, Employee_rules), field => [key, args] errors. Shared with check() (#253), so the wizard's Next
+     * answers exactly as Save would.
+     * @return array{person: array, login: array, grants: array, errors: array<string, array{0: string, 1: list<string>}>}
+     */
+    private function checked(?int $id, ?array $existing, array $post): array
+    {
+        $store = $this->store();
+        $target = $id !== null ? $store->grants($id) : [];
+        $editor = $store->grants($this->person_id);
+        $super = \Radiance\Support::is($this->db(), $this->person_id);
+        $locked = $this->login_locked($id, $target, $editor, $super);
+
+        $person = People_rules::parse($post, true);
+        $login = Employee_rules::parse_login($post, [
+            'existing' => $existing,
+            'locked' => $locked,
+            // super's name is Radiance support's alone (#124): nobody else takes it, even where it was renamed away
+            // so are the access keys' (#213): their start, "~access-key:", is never a shop employee's
+            'username_taken' => static fn (string $username): bool => \Radiance\Support::is_name($username) || \Radiance\AccessKey::is_name($username) || $store->username_taken($username, $id),
+        ]);
+        $grants = Employee_rules::parse_grants($post, $this->tree($target, $editor), $target, $store->permissions());
+
+        return ['person' => $person, 'login' => $login, 'grants' => $grants, 'errors' => $person['errors'] + $login['errors'] + $grants['errors']];
+    }
+
+    /** A new employee's permission layout, as form() draws it (its groups are the wizard's permission steps) */
+    private function new_layout(): array
+    {
+        $store = $this->store();
+
+        return Employee_rules::layout($this->tree([], $store->grants($this->person_id)), $store->branches(), false, true);
+    }
+
+    /**
+     * The new-employee wizard's steps (#253; owner: "add employee gawen na syang step by step wizard"): Information,
+     * Sign-in, Job and branch, one step per permission group the form shows (Other only when the shop has more), Review.
+     * @return list<string>
+     */
+    private static function wizard_steps(array $layout): array
+    {
+        $groups = array_keys($layout['groups']);
+        if ($layout['others'] !== []) {
+            $groups[] = 'others';
+        }
+
+        return array_merge(['info', 'signin', 'job'], array_map(static fn (string $g): string => 'group-' . $g, $groups), ['review']);
+    }
+
+    /**
+     * The step that fixes a problem: the login's fields Sign-in; a permission problem Job and branch (where a job and the
+     * branches are picked), Reports' own the Money step; the whole form's (a save that failed) Review; the rest, the
+     * person's fields, Information
+     * @param list<string> $steps
+     */
+    private static function error_step(string $field, array $error, array $steps): string
+    {
+        $step = match (true) {
+            $field === '_' => 'review',
+            in_array($field, ['username', 'password', 'repeat_password', 'language'], true) => 'signin',
+            $field === 'grants' && ($error[0] ?? '') === 'rpos_people_perm_reports_required' => 'group-money',
+            $field === 'grants' => 'job',
+            default => 'info',
+        };
+
+        return in_array($step, $steps, true) ? $step : 'job';
     }
 
     /**

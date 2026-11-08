@@ -7,13 +7,53 @@
  * out (data-rpos-locked); an employee who holds permissions the editor lacks keeps their login as it is.
  * Posted with HTMX into the dialog; a problem comes back as this form again, on the tab of the first field to fix.
  * The tab's browser part: public/js/rpos-people.js (the jobs, the branches, the switches that need another).
+ * A NEW employee is added step by step instead (#253; owner: "add employee gawen na syang step by step wizard", "edit
+ * stays the same"): $steps (Employees::wizard_steps) Information, Sign-in, Job and branch, one step per permission
+ * group, Review; a rail of them, the footer's Back / Next / Save (data-rpos-dialog-buttons). Every step's fields are in
+ * the one form, the others hidden; Next asks employees/check (the same rules as Save, nothing stored) and stays on the
+ * step a problem is on. $step_at: the step it opens on (sent back by Save: the first step with a problem);
+ * $step_reached: the last step open on the rail.
  */
 $row = static fn (string $field): string => 'form-group tw-form-group form-group-sm tw-form-group-sm' . (isset($errors[$field]) ? ' has-error' : '');
 $action = rpos_url('employees/save' . ($person_id !== null ? '/' . $person_id : ''));
 $password_required = $person_id === null ? 'required ' : '';
 $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees_system_language')];
+$wizard = $steps !== [];
+$rpos_step_name = static fn (string $step): string => \Radiance\Lang::line(match (true) {
+    $step === 'info' => 'employees_basic_information',
+    $step === 'signin' => 'employees_login_info',
+    $step === 'job' => 'rpos_people_wiz_job',
+    $step === 'review' => 'rpos_people_wiz_review',
+    default => 'rpos_people_perm_group_' . substr($step, 6),
+});
+// a step's own attributes: the one it opens on shown, the others hidden (nothing in edit mode)
+$rpos_step = static fn (string $step): string => $wizard ? ' data-rpos-wiz-step="' . rpos_e($step) . '"' . ($steps[$step_at] === $step ? '' : ' hidden') : '';
+$rpos_last = $wizard && $step_at === count($steps) - 1;
 ?>
+<?php if ($wizard) : ?>
+<div id="employee_form_wrap" class="rpos-wiz" data-rpos-wiz data-rpos-wiz-check="<?= rpos_e(rpos_url('employees/check')) ?>" data-rpos-dialog-default="<?= $rpos_last ? 'submit' : 'next' ?>"
+    data-rpos-wiz-words="<?= rpos_e((string) json_encode([
+        'back' => \Radiance\Lang::line('rpos_people_wiz_back'), 'next' => \Radiance\Lang::line('rpos_people_wiz_next'), 'save' => \Radiance\Lang::line('rpos_people_wiz_save'),
+        'of' => \Radiance\Lang::line('rpos_people_wiz_of', '{n}', (string) count($steps)), 'change' => \Radiance\Lang::line('rpos_people_wiz_change'),
+        'none' => \Radiance\Lang::line('rpos_people_wiz_none'), 'password' => \Radiance\Lang::line('rpos_people_wiz_password_set'), 'checking' => \Radiance\Lang::line('rpos_people_wiz_checking'),
+        'job' => \Radiance\Lang::line('rpos_people_wiz_job_dt'), 'branch' => \Radiance\Lang::line('rpos_people_wiz_branch_dt'),
+    ], JSON_UNESCAPED_UNICODE)) ?>">
+<div hidden data-rpos-dialog-buttons="<?= rpos_e((string) json_encode(array_values(array_filter([
+    $step_at > 0 ? ['id' => 'back', 'label' => \Radiance\Lang::line('rpos_people_wiz_back'), 'icon' => 'chevron-left', 'css' => 'btn btn-default'] : null,
+    $rpos_last ? ['id' => 'submit', 'label' => \Radiance\Lang::line('rpos_people_wiz_save'), 'icon' => 'save', 'css' => 'btn btn-primary']
+        : ['id' => 'next', 'label' => \Radiance\Lang::line('rpos_people_wiz_next'), 'icon' => 'chevron-right', 'css' => 'btn btn-primary'],
+])), JSON_UNESCAPED_UNICODE)) ?>"></div>
+<ol class="rpos-wiz-rail" aria-label="<?= rpos_t('rpos_people_wiz_steps') ?>" data-rpos-wiz-rail data-rpos-wiz-reached="<?= (int) $step_reached ?>">
+    <?php foreach ($steps as $rpos_i => $rpos_s) : ?>
+    <li class="<?= $rpos_i === $step_at ? 'is-on' : ($rpos_i <= $step_reached ? 'is-done' : '') ?>"<?= $rpos_i === $step_at ? ' aria-current="step"' : '' ?>>
+        <button type="button" data-rpos-wiz-go="<?= (int) $rpos_i ?>"<?= $rpos_i > $step_reached ? ' disabled' : '' ?>><span class="rpos-wiz-n" aria-hidden="true"><?= (int) $rpos_i + 1 ?></span><span class="rpos-wiz-name"><?= rpos_e($rpos_step_name($rpos_s)) ?></span></button>
+    </li>
+    <?php endforeach; ?>
+</ol>
+<h3 class="rpos-wiz-title" tabindex="-1" data-rpos-wiz-title aria-live="polite"><span><?= rpos_t('rpos_people_wiz_of', (string) ($step_at + 1), (string) count($steps)) ?></span> <?= rpos_e($rpos_step_name($steps[$step_at])) ?></h3>
+<?php else : ?>
 <div id="employee_form_wrap" data-rpos-dialog-default="submit">
+<?php endif; ?>
 <div id="required_fields_message"><?= rpos_t('common_fields_required_message') ?></div>
 
 <?= $error_box ?>
@@ -22,6 +62,7 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
     hx-post="<?= rpos_e($action) ?>" hx-target="#employee_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
+    <?php if (!$wizard) : ?>
     <ul class="tw-tabs tw-tabs-justified" data-tabs="tabs">
         <li class="active" role="presentation">
             <a data-toggle="tab" href="#employee_basic_info"><?= rpos_t('employees_basic_information') ?></a>
@@ -33,15 +74,16 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
             <a data-toggle="tab" href="#employee_permission_info"><?= rpos_t('employees_permission_info') ?></a>
         </li>
     </ul>
+    <?php endif; ?>
 
-    <div class="tab-content">
-        <div class="tab-pane fade in active" id="employee_basic_info">
+    <div class="<?= $wizard ? 'rpos-wiz-steps' : 'tab-content' ?>">
+        <div class="<?= $wizard ? 'rpos-wiz-step' : 'tab-pane fade in active' ?>" id="employee_basic_info"<?= $rpos_step('info') ?>>
             <fieldset>
                 <?= $basic_info ?>
             </fieldset>
         </div>
 
-        <div class="tab-pane" id="employee_login_info">
+        <div class="<?= $wizard ? 'rpos-wiz-step' : 'tab-pane' ?>" id="employee_login_info"<?= $rpos_step('signin') ?>>
             <fieldset>
                 <?php if (!empty($support)) : /* Radiance support's own record (#124): no username or password to change */ ?>
                 <p class="rpos-locked-note" data-rpos-support-login><?= rpos_t('rpos_support_no_password') ?></p>
@@ -93,9 +135,10 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
             </fieldset>
         </div>
 
-        <div class="tab-pane" id="employee_permission_info">
+        <div class="<?= $wizard ? 'rpos-wiz-perms' : 'tab-pane' ?>" id="employee_permission_info">
             <fieldset class="rpos-perms<?= isset($errors['grants']) ? ' has-error' : '' ?>" data-rpos-perms>
-                <p class="rpos-perms-intro"><?= rpos_t('rpos_people_perm_intro') ?></p>
+                <div class="rpos-perms-job"<?= $rpos_step('job') ?>>
+                <p class="rpos-perms-intro"><?= rpos_t($wizard ? 'rpos_people_wiz_job_intro' : 'rpos_people_perm_intro') ?></p>
                 <?php if ($not_held) : ?>
                 <p class="rpos-not-held"><?= rpos_t('rpos_people_not_held_note') ?></p>
                 <?php endif; ?>
@@ -153,6 +196,7 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
                     </div>
                 </section>
                 <?php endif; ?>
+                </div>
 
                 <?php
                 $rpos_switch = static function (array $row, ?string $text = null) use ($layout): string {
@@ -172,7 +216,7 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
                 };
                 ?>
                 <?php foreach ($layout['groups'] + ($layout['others'] !== [] ? ['others' => $layout['others']] : []) as $rpos_group => $rpos_rows) : ?>
-                <section class="rpos-perms-section rpos-perms-group" aria-labelledby="rpos-perms-group-<?= rpos_e($rpos_group) ?>">
+                <section class="rpos-perms-section rpos-perms-group" aria-labelledby="rpos-perms-group-<?= rpos_e($rpos_group) ?>"<?= $rpos_step('group-' . $rpos_group) ?>>
                     <h3 class="rpos-perms-title" id="rpos-perms-group-<?= rpos_e($rpos_group) ?>"><span class="glyphicon glyphicon-<?= rpos_e(Employee_rules::ICONS[$rpos_group]) ?>" aria-hidden="true"></span> <?= rpos_t('rpos_people_perm_group_' . $rpos_group) ?></h3>
                     <ul class="rpos-perms-switches">
                         <?php foreach ($rpos_rows as $rpos_row) : ?>
@@ -201,6 +245,12 @@ $languages = Employee_rules::LANGUAGES + [':' => \Radiance\Lang::line('employees
                 <?php endforeach; ?>
             </fieldset>
         </div>
+        <?php if ($wizard) : ?>
+        <div class="rpos-wiz-step rpos-wiz-review" id="employee_review"<?= $rpos_step('review') ?>>
+            <p class="rpos-wiz-lead"><?= rpos_t('rpos_people_wiz_review_lead') ?></p>
+            <div class="rpos-wiz-sum" data-rpos-wiz-review></div>
+        </div>
+        <?php endif; ?>
     </div>
 </form>
 </div>

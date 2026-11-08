@@ -24,7 +24,8 @@
         '<span class="glyphicon glyphicon-user">&nbsp;</span>' . rpos_t($controller_name . '_new'),
         ['submit' => \Radiance\Lang::line('common_submit')],
         'button',
-        'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg'
+        // Add employee is a wizard (#253): wide, for its rail of steps and the permission switches
+        'tw-btn tw-btn-info tw-btn-sm tw-float-right modal-dlg' . ($controller_name === 'employees' ? ' modal-dlg-wide' : '')
     ) ?>
 </div>
 
