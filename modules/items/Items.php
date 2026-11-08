@@ -933,9 +933,7 @@ class Items extends Trongate
             }
         }
 
-        $kit_disabled = !\Radiance\Grants::has($this->db(), $this->person_id, 'item_kits');
         $allow_temp = (int) ($_SESSION['rpos_allow_temp_items'] ?? 0) === 1 || (int) ($item['item_type'] ?? -1) === Item_rules::ITEM_TEMP;
-        $type = (int) ($item['item_type'] ?? Item_rules::ITEM);
         [$attributes] = $posted !== null ? $this->posted_attributes($posted, false) : [$this->stored_attributes($item_id)];
         $picture = (string) ($item['pic_filename'] ?? '');
 
@@ -949,8 +947,6 @@ class Items extends Trongate
             'tax_categories' => $destination_tax ? array_column($this->db()->select('SELECT tax_category_id, tax_category FROM {tax_categories} WHERE deleted = 0 ORDER BY tax_group_sequence, tax_category'), 'tax_category', 'tax_category_id') : [],
             'suppliers' => array_column($this->db()->select('SELECT s.person_id, s.company_name FROM {suppliers} s WHERE s.deleted = 0 ORDER BY s.company_name'), 'company_name', 'person_id'),
             'categories' => array_column($this->db()->select("SELECT DISTINCT category FROM {items} WHERE deleted = 0 AND category != '' ORDER BY category"), 'category'),
-            'kit_disabled' => $kit_disabled,
-            'standard_locked' => $kit_disabled && $type === Item_rules::ITEM_KIT && !$allow_temp && \Radiance\AppConfig::get('derive_sale_quantity') !== '1',
             'allow_temp' => $allow_temp,
             'derive_sale_quantity' => \Radiance\AppConfig::get('derive_sale_quantity') === '1',
             'include_hsn' => \Radiance\AppConfig::get('include_hsn') === '1',
@@ -1022,15 +1018,8 @@ class Items extends Trongate
     private function form_context(?array $existing, array $locations, ?int $item_id): array
     {
         $store = $this->store();
-        $kit_disabled = !\Radiance\Grants::has($this->db(), $this->person_id, 'item_kits');
+        // never "Kit" any more (owner, 2026-11-08: "pag item item lang sya"); an old kit-type item keeps its type, as it is
         $types = [Item_rules::ITEM];
-        $standard_locked = $kit_disabled && $existing !== null && (int) $existing['item_type'] === Item_rules::ITEM_KIT && \Radiance\AppConfig::get('derive_sale_quantity') !== '1';
-        if ($standard_locked) {
-            $types = [];
-        }
-        if (!$kit_disabled) {
-            $types[] = Item_rules::ITEM_KIT;
-        }
         if (\Radiance\AppConfig::get('derive_sale_quantity') === '1') {
             $types[] = Item_rules::ITEM_AMOUNT_ENTRY;
         }
