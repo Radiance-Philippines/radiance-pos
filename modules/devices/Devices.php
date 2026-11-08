@@ -1,6 +1,8 @@
 <?php
 use Radiance\Lang;
 
+require_once __DIR__ . '/lib/Device_list.php';
+
 /**
  * Devices (radiance-pos-apps#6, P2.4; docs/SYNC.md sections 3 and 8): the PCs (later phones and tablets) that run the
  * Radiance POS app for this shop. An owner or admin pairs each one once with a one-time code made here (12 characters,
@@ -20,8 +22,8 @@ use Radiance\Lang;
  */
 class Devices extends Trongate
 {
-    /** Days without a sync after which the page says so in red (DESIGN §7: the owner is told after 3 days) */
-    public const STALE_DAYS = 3;
+    /** Days without a sync after which the page says so in red (Device_list, #273) */
+    public const STALE_DAYS = Device_list::STALE_DAYS;
 
     private ?Db $db = null;
     private int $me = 0;
@@ -34,22 +36,10 @@ class Devices extends Trongate
             'view_module' => 'devices',
             'view_file' => 'page',
             'menu_module' => 'office',
-            'devices' => $this->devices(),
+            'devices' => Device_list::rows($this->db, time()),
             'code' => null,
-            'copies_full' => self::copies_full(),
+            'copies_full' => Device_list::copies_full(),
         ]);
-    }
-
-    /**
-     * The PCs' copies of the shop on its disk when they reached the cap: [MB used, MB allowed]; null below it
-     * @return array{0: int, 1: int}|null
-     */
-    private static function copies_full(): ?array
-    {
-        $folder = \Radiance\Sync\Copy::folder();
-        $bytes = \Radiance\Sync\Copy::disk_bytes($folder);
-
-        return $bytes >= \Radiance\Sync\Copy::CAP_BYTES ? [intdiv($bytes, 1048576), intdiv(\Radiance\Sync\Copy::CAP_BYTES, 1048576)] : null;
     }
 
     /** A new pairing code, shown once, above the list */
@@ -60,12 +50,12 @@ class Devices extends Trongate
             $code = \Radiance\Sync\Devices::make_code($this->db, $this->me, new DateTimeImmutable('now'));
         } catch (\Throwable $e) {
             error_log('radiance-pos: a pairing code could not be made: ' . $e->getMessage());
-            echo $this->render('list', ['devices' => $this->devices(), 'code' => null, 'failed' => true, 'copies_full' => self::copies_full()]);
+            echo $this->render('list', ['devices' => Device_list::rows($this->db, time()), 'code' => null, 'failed' => true, 'copies_full' => Device_list::copies_full()]);
 
             return;
         }
         \Radiance\Activity::log($this->db, 'device.code_made', 'rpos_device_links', '', Lang::line('rpos_devices_code_log', \Radiance\Sync\Devices::LINK_MINUTES));
-        echo $this->render('list', ['devices' => $this->devices(), 'code' => \Radiance\Sync\Devices::grouped($code), 'copies_full' => self::copies_full()]);
+        echo $this->render('list', ['devices' => Device_list::rows($this->db, time()), 'code' => \Radiance\Sync\Devices::grouped($code), 'copies_full' => Device_list::copies_full()]);
     }
 
     public function revoke(): void
@@ -79,39 +69,13 @@ class Devices extends Trongate
         }
         \Radiance\Activity::log($this->db, 'device.revoked', 'rpos_devices', (string) $device_id, (string) $device['name']);
         header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line('rpos_devices_revoked')]], JSON_HEX_TAG | JSON_HEX_AMP));
-        echo $this->render('list', ['devices' => $this->devices(), 'code' => null, 'copies_full' => self::copies_full()]);
+        echo $this->render('list', ['devices' => Device_list::rows($this->db, time()), 'code' => null, 'copies_full' => Device_list::copies_full()]);
     }
 
     /** Whoever may pair and unpair the shop's devices: the Employees grant (core/Sync/Devices::may) */
     public static function may(object $db, int $person_id): bool
     {
         return \Radiance\Sync\Devices::may($db, $person_id);
-    }
-
-    /**
-     * The shop's devices, the paired ones first (newest first), then the unpaired
-     * @return list<array<string, mixed>>
-     */
-    private function devices(): array
-    {
-        $rows = $this->db->select('SELECT d.*, p.first_name, p.last_name,
-                (SELECT COUNT(*) FROM {rpos_sync_sale_checks} c WHERE c.device_id = d.device_id AND c.status <> \'ok\') AS mismatches,
-                (SELECT COUNT(*) FROM {rpos_sync_sale_checks} c WHERE c.device_id = d.device_id) AS checked
-            FROM {rpos_devices} d LEFT JOIN {people} p ON p.person_id = d.paired_by
-            ORDER BY d.revoked_at IS NOT NULL, d.device_id DESC');
-        $now = time();
-        $out = [];
-        foreach ($rows as $r) {
-            $synced = max((string) ($r['last_push_at'] ?? ''), (string) ($r['last_pull_at'] ?? ''));
-            $since = $synced !== '' ? $synced : (string) $r['paired_at'];
-            $out[] = $r + [
-                'paired_by_name' => trim((string) ($r['first_name'] ?? '') . ' ' . (string) ($r['last_name'] ?? '')),
-                'synced_at' => $synced === '' ? null : $synced,
-                'stale' => $r['revoked_at'] === null && $now - (int) strtotime($since) > self::STALE_DAYS * 86400,
-            ];
-        }
-
-        return $out;
     }
 
     private function render(string $view, array $data): string

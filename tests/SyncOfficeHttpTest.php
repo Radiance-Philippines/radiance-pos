@@ -1,0 +1,300 @@
+<?php
+use PHPUnit\Framework\TestCase;
+
+/*
+ * Office on a paired device (#273; modules/sync/lib/Sync_office): Office > Devices, Phones, Timesheet and Training read
+ * and acted on through the sync, signed by the device and by a person signed in online on it. A cashier without the
+ * pages' grants is refused every page; the owner lists the devices (no key in the answer), makes a pairing code, sees the
+ * people's phones, approves one (never their own), turns one down, unlinks one; the Time clock off refuses the
+ * timesheet, on it answers and a punch is voided and a missed one added; a training request is checked, kept, refused
+ * while one is open, and cancelled. Every action writes the web's own activity line by that person. Last, the device is
+ * unpaired from itself: its next request is refused.
+ */
+require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/../modules/devices/lib/Device_list.php';
+
+final class SyncOfficeHttpTest extends TestCase
+{
+    private static ?array $server = null;
+    private static string $slug = '';
+    private static string $dir = '';
+    private static int $port = 0;
+    private static string $repo = '';
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!function_exists('proc_open') || !function_exists('curl_init')) {
+            return;
+        }
+        self::$repo = dirname(__DIR__);
+        self::$slug = 'rpos-office-test-' . bin2hex(random_bytes(3));
+        self::$dir = self::$repo . '/dev/tenants/' . self::$slug;
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        self::$port = (int) substr(strrchr(stream_socket_get_name($socket, false), ':'), 1);
+        fclose($socket);
+        self::cli(['make-shop', self::$slug, (string) self::$port]);
+        self::$server = [proc_open(
+            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, self::$repo . '/dev/router.php'],
+            [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes
+        ), $pipes];
+        for ($i = 0; $i < 100; $i++) {
+            $probe = @fsockopen('127.0.0.1', self::$port, $errno, $errstr, 0.1);
+            if ($probe) {
+                fclose($probe);
+                break;
+            }
+            usleep(50000);
+        }
+    }
+
+    public static function tearDownAfterClass(): void
+    {
+        if (self::$server !== null) {
+            proc_terminate(self::$server[0]);
+            proc_close(self::$server[0]);
+        }
+        if (self::$slug === '') {
+            return;
+        }
+        // the shop and what it wrote in this checkout's dev/ home (run/training/<slug>, the push queue)
+        foreach (array_merge([self::$dir], glob(self::$repo . '/dev/run/*/' . self::$slug) ?: []) as $dir) {
+            if (is_dir($dir)) {
+                $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+                foreach ($it as $f) {
+                    $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+                }
+                rmdir($dir);
+            }
+        }
+        foreach (glob(self::$repo . '/dev/run/*/' . self::$slug . '*') ?: [] as $file) {
+            is_file($file) && unlink($file);
+        }
+    }
+
+    protected function setUp(): void
+    {
+        if (self::$server === null) {
+            $this->markTestSkipped('needs proc_open and curl');
+        }
+    }
+
+    /** dev/sync-e2e.php, its JSON answer */
+    private static function cli(array $args): mixed
+    {
+        $p = proc_open(array_merge([PHP_BINARY, self::$repo . '/dev/sync-e2e.php'], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $out = stream_get_contents($pipes[1]);
+        $err = stream_get_contents($pipes[2]);
+        $code = proc_close($p);
+        TestCase::assertSame(0, $code, 'sync-e2e ' . implode(' ', $args) . ': ' . $err . $out);
+
+        return json_decode((string) $out, true);
+    }
+
+    private static function pdo(): PDO
+    {
+        return new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    }
+
+    /** A request signed as the device signs it: [status, JSON answer or raw body] */
+    private static function signed(\OpenSSLAsymmetricKey $key, int $device_id, string $method, string $path, ?array $json = null, string $person = ''): array
+    {
+        $body = $json === null ? '' : json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $uri = '/' . self::$slug . '/' . $path;
+        // the same request twice within a second is a replay (core/Sync/Devices): each one a second further back
+        static $n = 0;
+        $time = time() - ($n++ % 120);
+        openssl_sign(strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n" . $person, $sig, $key, OPENSSL_ALGO_SHA256);
+        $headers = ['Content-Type: application/json', 'X-Rpos-Device: ' . $device_id, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)];
+        if ($person !== '') {
+            $headers[] = 'X-Rpos-Person: ' . $person;
+        }
+        $ch = curl_init('http://127.0.0.1:' . self::$port . $uri);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 60, CURLOPT_HTTPHEADER => $headers, CURLOPT_CUSTOMREQUEST => $method]
+            + ($method === 'POST' ? [CURLOPT_POSTFIELDS => $body] : []));
+        $out = (string) curl_exec($ch);
+        $decoded = json_decode($out, true);
+
+        return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), is_array($decoded) ? $decoded : $out];
+    }
+
+    /** @return list<array<string, mixed>> the activity lines with this action, newest first */
+    private static function logged(string $action): array
+    {
+        $q = self::pdo()->prepare('SELECT person_id, what_table, what_id, summary FROM rpos_activity WHERE action = ? ORDER BY activity_id DESC');
+        $q->execute([$action]);
+
+        return $q->fetchAll();
+    }
+
+    private static function phone(int $person_id, string $model, int $waiting): int
+    {
+        $pdo = self::pdo();
+        $pdo->prepare('INSERT INTO rpos_phones (person_id, public_key, model, linked_at, waiting) VALUES (?, ?, ?, ?, ?)')
+            ->execute([$person_id, 'test-key-' . bin2hex(random_bytes(6)), $model, date('Y-m-d H:i:s'), $waiting]);
+
+        return (int) $pdo->lastInsertId();
+    }
+
+    public function test_the_owner_runs_office_from_a_paired_device(): void
+    {
+        $code = self::cli(['pair-code', self::$slug])['code'];
+        $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
+        $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
+        [$status, $r] = self::signed($key, 0, 'POST', 'sync/pair', ['code' => $code, 'public_key' => $public, 'key_store' => 'tpm', 'name' => 'OWNER-TAB', 'platform' => 'android', 'app_version' => '0.1.0', 'schema' => 41]);
+        $this->assertSame(200, $status, json_encode($r));
+        $device = (int) $r['device_id'];
+        $people = [];
+        foreach (['manager' => 'manager-password', 'carla' => 'cashier-password'] as $username => $password) {
+            [$status, $r] = self::signed($key, $device, 'POST', 'sync/signin', ['username' => $username, 'password' => $password]);
+            $this->assertSame(200, $status, json_encode($r));
+            $people[$username] = $r['person_id'] . '.' . $r['person_token'];
+        }
+        $owner = $people['manager'];
+        $get = fn (string $path, string $person = '') => self::signed($key, $device, 'GET', 'sync/office/' . $path, null, $person === '' ? $owner : $person);
+        $post = fn (string $path, ?array $json = null, string $person = '') => self::signed($key, $device, 'POST', 'sync/office/' . $path, $json ?? [], $person === '' ? $owner : $person);
+
+        // nobody signed in: refused; the cashier: no grant for any page
+        [$status, $r] = self::signed($key, $device, 'GET', 'sync/office/devices');
+        $this->assertSame([401, 'person'], [$status, $r['error']]);
+        foreach (['devices', 'phones', 'timesheet', 'training'] as $page) {
+            [$status, $r] = $get($page, $people['carla']);
+            $this->assertSame([403, 'grant'], [$status, $r['error']], $page);
+            $this->assertNotSame('', $r['message']);
+        }
+        [$status, $r] = $post('devices/code', null, $people['carla']);
+        $this->assertSame([403, 'grant'], [$status, $r['error']], 'an action too');
+        // what is not a page or not an action
+        foreach ([['GET', 'items'], ['GET', 'devices/code'], ['POST', 'devices'], ['POST', 'phones/1/delete'], ['GET', 'training/request']] as [$method, $path]) {
+            [$status, $r] = $method === 'GET' ? $get($path) : $post($path);
+            $this->assertSame([404, 'unknown'], [$status, $r['error']], $method . ' ' . $path);
+        }
+
+        // Devices: the list as the page shows it, never a key
+        [$status, $r] = $get('devices');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(10, $r['link_minutes']);
+        $this->assertCount(1, $r['devices']);
+        $this->assertSame([$device, 'OWNER-TAB', 'android', 'tpm', 2, false], [$r['devices'][0]['device_id'], $r['devices'][0]['name'], $r['devices'][0]['platform'], $r['devices'][0]['key_store'], $r['devices'][0]['paired_by'], $r['devices'][0]['stale']]);
+        $this->assertSame(Device_list::SHARED, array_keys($r['devices'][0]));
+        $this->assertStringNotContainsString($public, json_encode($r));
+        $this->assertStringNotContainsStringIgnoringCase('public_key', json_encode($r));
+        // a pairing code, logged by the owner
+        [$status, $r] = $post('devices/code');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertMatchesRegularExpression('/^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/', $r['code']);
+        $this->assertSame(10, $r['minutes']);
+        $this->assertSame(2, (int) self::logged('device.code_made')[0]['person_id']);
+
+        // Phones: the people, the asker; one's own phone is never approved by oneself
+        [$status, $r] = $get('phones');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(2, $r['me']);
+        $this->assertEqualsCanonicalizing([2, 3], array_column($r['people'], 'person_id'));
+        $own = self::phone(2, 'Owner Phone', 1);
+        $carla = self::phone(3, 'Pixel 8', 1);
+        [$status, $r] = $post('phones/' . $own . '/approve');
+        $this->assertSame([403, 'own_phone'], [$status, $r['error']]);
+        [$status, $r] = $post('phones/' . $carla . '/approve');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(0, (int) self::pdo()->query('SELECT waiting FROM rpos_phones WHERE phone_id = ' . $carla)->fetchColumn());
+        $this->assertSame(['person_id' => 2, 'what_table' => 'rpos_phones', 'what_id' => (string) $carla, 'summary' => 'Carla Cruz · Pixel 8'], self::logged('phone.approved')[0]);
+        $json = json_encode($r);
+        $this->assertStringNotContainsString('test-key-', $json, 'no phone key in an answer');
+        $this->assertStringNotContainsString('push_token', $json);
+        [$status, $r] = $post('phones/' . $carla . '/approve');
+        $this->assertSame([404, 'not_found'], [$status, $r['error']], 'approved already: not waiting');
+        [$status, $r] = $post('phones/' . $carla . '/reject');
+        $this->assertSame([404, 'not_found'], [$status, $r['error']], 'only a waiting phone is turned down');
+        $newer = self::phone(3, 'Galaxy A15', 1);
+        [$status] = $post('phones/' . $newer . '/reject');
+        $this->assertSame(200, $status);
+        $this->assertNotNull(self::pdo()->query('SELECT revoked_at FROM rpos_phones WHERE phone_id = ' . $newer)->fetchColumn());
+        $this->assertSame(2, (int) self::logged('phone.rejected')[0]['person_id']);
+        [$status] = $post('phones/' . $carla . '/unlink');
+        $this->assertSame(200, $status);
+        $this->assertNotNull(self::pdo()->query('SELECT revoked_at FROM rpos_phones WHERE phone_id = ' . $carla)->fetchColumn());
+        $this->assertSame('Carla Cruz · Pixel 8', self::logged('phone.unlinked')[0]['summary']);
+        [$status, $r] = $post('phones/999999/unlink');
+        $this->assertSame([404, 'not_found'], [$status, $r['error']]);
+
+        // Timesheet: the Time clock off, then on
+        [$status, $r] = $get('timesheet');
+        $this->assertSame([409, 'clock_off'], [$status, $r['error']]);
+        [$status, $r] = $post('punches/add', ['person_id' => 3]);
+        $this->assertSame([409, 'clock_off'], [$status, $r['error']]);
+        self::pdo()->exec("INSERT INTO app_config (key, value) VALUES ('rpos_time_clock', '1') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+        $today = (new DateTimeImmutable('now', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+        self::pdo()->prepare("INSERT INTO rpos_punches (person_id, location_id, kind, at, phone_id, lat, lng, accuracy, distance, window, prev_hash, hash) VALUES (3, 1, 'in', ?, 0, 13.94, 121.16, 10, 5, 0, '', 'x')")
+            ->execute([$today . ' 00:01:00']);
+        $punch = (int) self::pdo()->query('SELECT max(punch_id) FROM rpos_punches')->fetchColumn();
+        [$status, $r] = $get('timesheet?from=' . $today . '&to=' . $today . '&location=1');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame([$today, $today, 1], [$r['from'], $r['to'], $r['location']]);
+        foreach (['branches', 'people', 'sheet', 'refusals', 'broken'] as $field) {
+            $this->assertArrayHasKey($field, $r);
+        }
+        $this->assertSame(1, $r['branches'][0]['location_id']);
+        $this->assertContains(3, array_column($r['people'], 'person_id'));
+        [$status, $r] = $post('punches/' . $punch . '/void', ['reason' => '  ']);
+        $this->assertSame([422, 'not_fixed'], [$status, $r['error']], 'a fix needs its reason');
+        [$status, $r] = $post('punches/' . $punch . '/void', ['reason' => 'Pressed by mistake']);
+        $this->assertSame([200, 3], [$status, $r['person_id'] ?? null], json_encode($r));
+        $this->assertSame([2, 'rpos_punches', (string) $punch], [(int) self::logged('clock.fix')[0]['person_id'], self::logged('clock.fix')[0]['what_table'], self::logged('clock.fix')[0]['what_id']]);
+        [$status, $r] = $post('punches/' . $punch . '/void', ['reason' => 'Again']);
+        $this->assertSame([422, 'not_fixed'], [$status, $r['error']], 'voided once');
+        [$status, $r] = $post('punches/add', ['person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => $today, 'time' => '00:02', 'reason' => 'Phone was dead']);
+        $this->assertSame([200, 3], [$status, $r['person_id'] ?? null], json_encode($r));
+        $this->assertStringContainsString('Carla Cruz · + in ' . $today . ' 00:02 · Phone was dead', self::logged('clock.fix')[0]['summary']);
+        [$status, $r] = $post('punches/add', ['person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => '2099-01-01', 'time' => '08:00', 'reason' => 'Ahead']);
+        $this->assertSame([422, 'not_fixed'], [$status, $r['error']], 'never ahead of now');
+        [$status, $r] = $post('punches/add', ['person_id' => 3, 'location_id' => 99, 'kind' => 'in', 'date' => $today, 'time' => '00:03', 'reason' => 'No such branch']);
+        $this->assertSame([422, 'not_fixed'], [$status, $r['error']]);
+
+        // Training: nothing open; checked, kept, one at a time, cancelled
+        [$status, $r] = $get('training');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame([null, [], 90], [$r['open'], $r['earlier'], $r['ahead_days']]);
+        $this->assertSame(1, $r['branches'][0]['location_id']);
+        $tomorrow = (new DateTimeImmutable('tomorrow', new DateTimeZone('Asia/Manila')))->format('Y-m-d');
+        $form = [
+            'dates' => [['date' => $tomorrow, 'time' => 'afternoon'], ['date' => '', 'time' => 'any'], ['date' => '', 'time' => 'any']],
+            'location_id' => 1, 'address' => 'Lipa City', 'participants' => 4, 'tracks' => ['cashier', 'inventory'],
+            'contact_name' => 'Ana Reyes', 'contact_phone' => '0917 123 4567', 'notes' => '',
+        ];
+        // numbers as JSON numbers (the app's) or as text (the web form's) alike
+        [$status, $r] = $post('training/request', ['participants' => '0'] + $form);
+        $this->assertSame([422, 'invalid'], [$status, $r['error']]);
+        $this->assertSame('From 1 to 50 participants.', $r['errors']['participants'] ?? null);
+        [$status, $r] = $post('training/request', $form);
+        $this->assertSame(200, $status, json_encode($r));
+        $id = (string) $r['request']['id'];
+        $this->assertSame([4, ['cashier', 'inventory'], 2], [$r['request']['participants'], $r['request']['tracks'], $r['request']['requested_by']['person_id'] ?? null]);
+        $this->assertSame([2, $id], [(int) self::logged('shop.training_requested')[0]['person_id'], self::logged('shop.training_requested')[0]['what_id']]);
+        [$status, $r] = $post('training/request', $form);
+        $this->assertSame([409, 'training_open'], [$status, $r['error']]);
+        [$status, $r] = $get('training');
+        $this->assertSame($id, $r['open']['id'] ?? null);
+        [$status, $r] = $post('training/' . $id . '/cancel');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame([2, $id], [(int) self::logged('shop.training_cancelled')[0]['person_id'], self::logged('shop.training_cancelled')[0]['what_id']]);
+        [$status, $r] = $post('training/' . $id . '/cancel');
+        $this->assertSame([409, 'not_cancelled'], [$status, $r['error']]);
+        [, $r] = $get('training');
+        $this->assertNull($r['open']);
+
+        // a shop whose subscription is off takes nothing
+        self::pdo()->exec("INSERT INTO app_config (key, value) VALUES ('application_status', '0') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
+        [$status, $r] = $get('devices');
+        $this->assertSame([402, 'unpaid'], [$status, $r['error']]);
+        self::pdo()->exec("UPDATE app_config SET value = '1' WHERE key = 'application_status'");
+
+        // the device unpaired from itself: logged, and its next request refused
+        [$status, $r] = $post('devices/' . $device . '/unpair');
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertNotNull($r['devices'][0]['revoked_at']);
+        $this->assertSame(['person_id' => 2, 'what_table' => 'rpos_devices', 'what_id' => (string) $device, 'summary' => 'OWNER-TAB'], self::logged('device.revoked')[0]);
+        [$status, $r] = $get('devices');
+        $this->assertSame([401, 'revoked'], [$status, $r['error']]);
+    }
+}
