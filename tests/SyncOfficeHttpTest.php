@@ -106,9 +106,13 @@ final class SyncOfficeHttpTest extends TestCase
     {
         $body = $json === null ? '' : json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $uri = '/' . self::$slug . '/' . $path;
-        // the same request twice within a second is a replay (core/Sync/Devices): each one a second further back
-        static $n = 0;
-        $time = time() - ($n++ % 120);
+        // the same request signed twice for the same second is a replay (core/Sync/Devices: the signature is kept
+        // SIG_KEEP seconds): a request sent again goes a second further back than any time it was signed for, never
+        // the same, however the clock ticks between them (within Devices::SKEW)
+        static $signed = [];
+        $request = strtoupper($method) . ' ' . $uri . ' ' . hash('sha256', $body) . ' ' . $person . ' ' . $device_id;
+        $time = min(time(), ($signed[$request] ?? PHP_INT_MAX) - 1);
+        $signed[$request] = $time;
         openssl_sign(strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n" . $person, $sig, $key, OPENSSL_ALGO_SHA256);
         $headers = ['Content-Type: application/json', 'X-Rpos-Device: ' . $device_id, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)];
         if ($person !== '') {
