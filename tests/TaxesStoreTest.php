@@ -25,7 +25,8 @@ if (!function_exists('rpos_catalogue_test_shop')) {
     function rpos_catalogue_test_shop(string $group): array
     {
         $file = sys_get_temp_dir() . '/rpos-catalogue-' . bin2hex(random_bytes(4)) . '.sqlite';
-        $db = Db::connect($group . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
+        $GLOBALS['rpos_catalogue_groups'][$file] = $group . bin2hex(random_bytes(3));
+        $db = Db::connect($GLOBALS['rpos_catalogue_groups'][$file], ['driver' => 'sqlite', 'path' => $file, 'create' => true]);
         $tables = array_merge(array_keys(require __DIR__ . '/../core/schema_map.php'), ['rpos_migrations']);
         $sql = preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql'));
         $db->pdo()->exec($sql);
@@ -67,6 +68,11 @@ if (!function_exists('rpos_catalogue_test_shop')) {
 
     function rpos_catalogue_test_remove(string $file): void
     {
+        // its connection closed first: a full run otherwise kept every removed file open (out of handles at 1024)
+        if (isset($GLOBALS['rpos_catalogue_groups'][$file])) {
+            Db::disconnect($GLOBALS['rpos_catalogue_groups'][$file]);
+            unset($GLOBALS['rpos_catalogue_groups'][$file]);
+        }
         foreach (['', '-wal', '-shm'] as $suffix) {
             @unlink($file . $suffix);
         }
