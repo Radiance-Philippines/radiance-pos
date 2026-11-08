@@ -304,13 +304,9 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                     </tr>
                     <tr class="cart-line-extra mobile:tw-flex mobile:tw-flex-wrap mobile:tw-items-center mobile:tw-gap-x-2 mobile:tw-gap-y-1 mobile:tw-rounded-b-xl mobile:tw-border mobile:tw-border-t-0 mobile:tw-border-solid mobile:tw-border-slate-200 mobile:tw-bg-white mobile:tw-px-2.5 mobile:tw-pb-2.5 mobile:tw-text-xs mobile:tw-text-slate-500 mobile:[&>td]:tw-bg-transparent mobile:[&>td]:tw-p-0 mobile:[&>td]:tw-text-left mobile:[&>td:first-child]:tw-hidden mobile:[&>td:last-child]:tw-hidden">
                         <td> </td>
-                        <?php if ($item['allow_alt_description']) : ?>
-                            <td style="color: #2F4F4F;" class="cart-extra-label"><?php echo rpos_t('sales_description_abbrv'); ?></td>
-                        <?php endif; ?>
+                        <?php // no alternate description to type any more (owner, 2026-11-08: "tanggalin na naten yung support for alt description") ?>
                         <td colspan="2" style="text-align: left;" class="cart-desc mobile:tw-flex-auto">
-                            <?php if ($item['allow_alt_description']) : ?>
-                                <input type="text" name="description" value="<?php echo rpos_e($item['description']); ?>" class="<?php echo $cart_input; ?>" onclick="this.select();" maxlength="255" aria-label="<?php echo rpos_t('sales_description_abbrv'); ?>">
-                            <?php elseif ($item['description'] !== '') : ?>
+                            <?php if ($item['description'] !== '') : ?>
                                 <?php echo rpos_e($item['description']); ?>
                             <?php else : ?>
                                 <span class="rpos-no-desc"><?php echo rpos_t('sales_no_description'); ?></span>

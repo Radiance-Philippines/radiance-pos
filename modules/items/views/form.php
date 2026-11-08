@@ -192,8 +192,6 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
             </div>
         </div>
 
-        <?= $check('allow_alt_description', $L('items_allow_alt_description'), (bool) $values['allow_alt_description']) ?>
-
         <?= $check('is_serialized', $L('items_is_serialized'), (bool) $values['is_serialized']) ?>
 
         <?php if ($multi_pack) : ?>

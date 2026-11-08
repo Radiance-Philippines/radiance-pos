@@ -855,9 +855,8 @@ class Sales extends Trongate
                 } else {
                     $post['serialnumber'] = '';
                 }
-                if (!$line->allow_alt_description) {
-                    $post['description'] = $line->description;
-                }
+                // no alternate description any more (owner, 2026-11-08): the line keeps its own
+                $post['description'] = $line->description;
                 if ($line->item_type !== Cart::ITEM_AMOUNT_ENTRY) {
                     unset($post['discounted_total']);
                 }
