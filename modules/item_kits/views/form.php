@@ -47,17 +47,9 @@ $rpos_radio = static fn (string $name, string $value, string $label_key) => '<la
             </div>
         </div>
 
-        <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('item_name') ?>">
-            <label for="item_name" class="tw-form-label tw-col-3"><?= rpos_t('item_kits_find_kit_item') ?></label>
-            <div class="tw-col-8 rpos-kit-suggest-host">
-                <div class="input-group tw-input-group tw-input-group-sm">
-                    <input type="text" name="item_name" value="<?= $rpos_v('item_name') ?>" id="item_name" class="tw-input tw-input-sm" size="50" autocomplete="off"
-                        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="item_name_suggestions" data-rpos-kit-suggest="kit_item"
-                        hx-get="<?= rpos_e(rpos_url('item_kits/suggest_kit_items')) ?>" hx-trigger="input changed delay:300ms" hx-target="#item_name_suggestions" hx-swap="innerHTML" hx-sync="this:replace">
-                    <input type="hidden" name="kit_item_id" value="<?= $rpos_v('kit_item_id') ?>">
-                </div>
-                <div id="item_name_suggestions" class="rpos-kit-suggest" data-for="item_name"></div>
-            </div>
+        <?php // no "Kit item" to find any more (owner, 2026-11-08: "sa kit pede mag select ng item", "TANGGALIN MO NA"): a kit is
+              // the items it picks below; a kit that had one keeps it as it is ?>
+        <input type="hidden" name="kit_item_id" value="<?= $rpos_v('kit_item_id') ?>">
         </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('kit_discount_type') ?>">

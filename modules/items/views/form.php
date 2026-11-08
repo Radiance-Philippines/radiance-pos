@@ -88,11 +88,13 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
             </div>
         </div>
 
+        <?php // an item is just an item (owner, 2026-11-08: "pag item item lang sya", "TANGGALIN MO NA"): no "Kit" kind; a kit
+              // picks its items in Item kits. The row shows only where the shop has another kind (amount entry, temporary) ?>
+        <?php if ($derive_sale_quantity || $allow_temp) : ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf-caption">
             <label for="item_type_0" class="tw-form-label tw-col-3 rf-caption-label"><?= rpos_t('items_type') ?></label>
             <div class="tw-col-8">
-                <label class="tw-radio-inline"><input type="radio" name="item_type" value="0" id="item_type_0"<?= $values['item_type'] === '0' ? ' checked' : '' ?><?= $standard_locked ? ' disabled' : '' ?>> <?= rpos_t('items_standard') ?></label>
-                <label class="tw-radio-inline"><input type="radio" name="item_type" value="1" id="item_type_1"<?= $values['item_type'] === '1' ? ' checked' : '' ?><?= $kit_disabled ? ' disabled' : '' ?>> <?= rpos_t('items_kit') ?></label>
+                <label class="tw-radio-inline"><input type="radio" name="item_type" value="0" id="item_type_0"<?= $values['item_type'] !== '2' && $values['item_type'] !== '3' ? ' checked' : '' ?>> <?= rpos_t('items_standard') ?></label>
                 <?php if ($derive_sale_quantity) : ?>
                 <label class="tw-radio-inline"><input type="radio" name="item_type" value="2" id="item_type_2"<?= $values['item_type'] === '2' ? ' checked' : '' ?>> <?= rpos_t('items_amount_entry') ?></label>
                 <?php endif; ?>
@@ -100,6 +102,8 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
                 <label class="tw-radio-inline"><input type="radio" name="item_type" value="3" id="item_type_3"<?= $values['item_type'] === '3' ? ' checked' : '' ?>> <?= rpos_t('items_temp') ?></label>
                 <?php endif; ?>
             </div>
+        </div>
+        <?php endif; ?>
         </div>
 
         <?= $select('supplier_id', $L('items_supplier'), ['' => $L('items_none')] + $suppliers, $values['supplier_id'], 'supplier') ?>
