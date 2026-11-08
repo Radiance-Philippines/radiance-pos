@@ -309,8 +309,8 @@ final class ReportBranchesTest extends TestCase
         $this->assertSame([334, 333, 333], Report_branches::shares([1, 1, 1]));
         $this->assertNull(Report_branches::shares([100, -5]), 'returns at a branch: no share');
         $this->assertNull(Report_branches::shares([0, 0]));
-        $this->assertTrue(Report_branches::same_whole(['subtotal' => 5, 'cost' => 2, 'profit' => 3, 'tax' => 1], ['subtotal' => 5, 'cost' => 2, 'profit' => 3]));
-        $this->assertFalse(Report_branches::same_whole(['subtotal' => 5, 'cost' => 2, 'profit' => 3], ['subtotal' => 6, 'cost' => 2, 'profit' => 3]));
+        $this->assertTrue(Report_branches::same_whole(['total' => 5, 'cost' => 2, 'profit' => 3, 'tax' => 1], ['total' => 5, 'cost' => 2, 'profit' => 3]));
+        $this->assertFalse(Report_branches::same_whole(['total' => 5, 'cost' => 2, 'profit' => 3], ['total' => 6, 'cost' => 2, 'profit' => 3]));
     }
 
     public function test_the_sales_dashboard_adds_up_point_by_point(): void
@@ -476,8 +476,10 @@ final class ReportBranchesTest extends TestCase
         $this->assertStringNotContainsString('Branches side by side', $taxes, 'the taxes: their own figures by branch');
         [$rows, $foot] = $this->assertTheBranchesAddUp($taxes, [1, 2, 3], null, 4);
         // (with the cotton, no tax: 0.125 at each, 0.25 together, the centavo back from Main too)
-        $this->assertSame([['Main', '₱224.12', '₱24.00', '₱251.00', '66.6%'], ['Annex', '₱112.13', '₱12.01', '₱125.57', '33.4%']], $rows);
-        $this->assertSame(['All locations', '₱336.25', '₱36.01', '₱376.57', '100.0%'], $foot);
+        // the tax inside the price (owner, 2026-11-08, C-042): Subtotal net of it, Total what was paid; each column rounds
+        // its own sum (the Annex: 100.125 + 12.005 = 112.13, shown 100.13 + 12.01)
+        $this->assertSame([['Main', '₱200.12', '₱24.00', '₱224.12', '66.6%'], ['Annex', '₱100.13', '₱12.01', '₱112.13', '33.4%']], $rows);
+        $this->assertSame(['All locations', '₱300.25', '₱36.01', '₱336.25', '100.0%'], $foot);
         $this->assertStringContainsString('a centavo of rounding goes to the largest branch', $taxes);
         $this->assertTheSplitsAddUp(self::table_rows($taxes, 'rpos-rc-figures-table'));
         // the sales taxes are the sale's: the sale at both branches by their shares of it (224 : 112), what the cut

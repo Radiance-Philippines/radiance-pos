@@ -48,8 +48,8 @@ final class Report_branches
     /** The reports whose branches are the sales report's (sales, transactions, profit): all but the taxes */
     public const SALES = ['sales', 'categories', 'items', 'suppliers', 'customers', 'employees', 'discounts', 'payments'];
 
-    /** The figures every branch has, from the sales report's summary */
-    public const MONEY = ['subtotal', 'cost', 'profit'];
+    /** The figures every branch has, from the sales report's summary (its sales: the total, what was paid; C-042) */
+    public const MONEY = ['total', 'cost', 'profit'];
 
     /** The counts the engine writes at the quantity decimals, as the reports print them (the sales of a day, a tax's sales) */
     public const COUNTS = ['sales', 'report_count'];
@@ -244,7 +244,8 @@ final class Report_branches
     }
 
     /**
-     * Each branch's figures and the accumulated ones: sales (subtotal), cost, profit, transactions; how many more sales
+     * Each branch's figures and the accumulated ones: sales ('sold': the report's total, what was paid, owner 2026-11-08
+     * C-042), cost, profit, transactions; how many more sales
      * the branches count than the whole (a sale with lines at two of them counts at both). With "After expenses" (#211)
      * also each branch's expenses and net (profit - its expenses), the accumulated ones (every expense),
      * and 'expenses': the shop-wide expenses ('shop') and those of locations not among the branches ('other'), so the
@@ -269,12 +270,12 @@ final class Report_branches
         $all_count = self::count($this->all_rows());
         $out = [];
         foreach ($this->branches as $b) {
-            $out[] = ['id' => $b['id'], 'name' => $b['name'], 'slot' => $b['slot'], 'subtotal' => $figures['subtotal'][$b['id']],
+            $out[] = ['id' => $b['id'], 'name' => $b['name'], 'slot' => $b['slot'], 'sold' => $figures['total'][$b['id']],
                 'cost' => $figures['cost'][$b['id']], 'profit' => $figures['profit'][$b['id']], 'count' => $counts[$b['id']]];
         }
 
         $result = ['branches' => $out,
-            'all' => ['subtotal' => (int) ($summary['subtotal'] ?? 0), 'cost' => (int) ($summary['cost'] ?? 0), 'profit' => (int) ($summary['profit'] ?? 0), 'count' => $all_count],
+            'all' => ['sold' => (int) ($summary['total'] ?? 0), 'cost' => (int) ($summary['cost'] ?? 0), 'profit' => (int) ($summary['profit'] ?? 0), 'count' => $all_count],
             'mixed' => max(0, array_sum($counts) - $all_count)];
         if ($this->expenses !== null) {
             $ids = array_column($this->branches, 'id');

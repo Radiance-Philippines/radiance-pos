@@ -254,7 +254,7 @@ final class Home_dashboard
     {
         $by_day = [];
         foreach ($report['rows'] ?? [] as $row) {
-            $by_day[(string) $row['sale_date']] = ['amount' => (int) $row['subtotal'], 'sales' => (int) $row['sales']];
+            $by_day[(string) $row['sale_date']] = ['amount' => (int) $row['total'], 'sales' => (int) $row['sales']]; // what was paid (C-042)
         }
         $first = DateTimeImmutable::createFromFormat('!Y-m-d', self::first_day($today, $days));
         $out = [];
@@ -293,8 +293,8 @@ final class Home_dashboard
      * The week's best sellers from the Items summary report (summary_items, same range and inputs): the LIMIT items
      * sold the most by quantity (a return counts against its item), ties by name; nothing with 0 or less
      * @param array<string, mixed> $report Reports::run('summary_items', ...)
-     * @return array{scale: int, rows: list<array{name: string, quantity: int, subtotal: int}>} quantity at the
-     *   report's quantity scale (scale decimals), subtotal in centavos
+     * @return array{scale: int, rows: list<array{name: string, quantity: int, amount: int}>} quantity at the
+     *   report's quantity scale (scale decimals), amount (what was paid, C-042) in centavos
      */
     public static function top_items(array $report): array
     {
@@ -307,7 +307,7 @@ final class Home_dashboard
         $rows = [];
         foreach ($report['rows'] ?? [] as $row) {
             if ((int) $row['quantity'] > 0) {
-                $rows[] = ['name' => (string) $row['item_name'], 'quantity' => (int) $row['quantity'], 'subtotal' => (int) $row['subtotal']];
+                $rows[] = ['name' => (string) $row['item_name'], 'quantity' => (int) $row['quantity'], 'amount' => (int) $row['total']];
             }
         }
         usort($rows, static fn (array $a, array $b): int => [$b['quantity'], $a['name']] <=> [$a['quantity'], $b['name']]);

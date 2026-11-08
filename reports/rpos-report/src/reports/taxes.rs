@@ -30,9 +30,9 @@ fn add(a: &mut Option<Dec>, v: Option<Dec>) {
 
 /// Per tax percent: the sales, and ROUND(SUM()) of the lines' subtotal, tax and total, over completed sales. A
 /// line without tax is in "0.00%"; a line with two taxes counts in both. Per row the report works out
-///   prices without tax (tax_included 0): subtotal = a, total = b x (1 + percent / 100), or a without a tax row;
-///   prices with tax: subtotal = b x (100 / (100 + percent)) (the quotient cut after MariaDB's 9 digits; NULL
-///   without a tax row), total = a;
+///   subtotal = b x (100 / (100 + percent)) (the quotient cut after MariaDB's 9 digits; a without a tax row),
+///   total = a: the tax inside the price whatever tax_included says (owner, 2026-11-08, Q15 / C-042; before, with
+///   tax_included 0, subtotal = a and total = b x (1 + percent / 100), the tax added on top);
 /// with a = q x p - ROUND(q x p x d / 100) for a percent discount, else q x (p - d), and b = the same for a percent
 /// discount, else q x p - d (the report's own CASEs differ there). Both are linear in the row, so the sums per exact
 /// percent (the facts) give the same figures.
@@ -81,12 +81,12 @@ fn taxes_of(ctx: &Ctx, b: &summary::Base) -> Result<Report, String> {
     }
     for r in &b.facts.tax_rates {
         let Some(&gi) = index.get(&collate::key(&r.ptext)) else { continue };
-        let (subtotal, total) = if ctx.cfg.tax_included {
-            (r.percent.map(|p| r.b.mul(hundred.div(hundred.add(p), 4).unwrap())), Some(r.a))
-        } else {
-            let tot = r.percent.map(|p| r.b.mul(Dec::new(1, 0).add(p.div(hundred, 4).unwrap())));
-            (Some(r.a), tot.or(Some(r.a)))
-        };
+        // the tax inside the price, whatever tax_included says (owner, 2026-11-08, Q15 / C-042: "Total = what was
+        // paid"; every shop's VAT is inside its prices, see sales::Acc::figures): until then, with tax_included at 0
+        // a ₱112.00 sale at 12% showed Subtotal ₱112.00 and Total ₱125.44
+        // (a line without a tax row: its subtotal is its total, no tax inside)
+        let subtotal = r.percent.map(|p| r.b.mul(hundred.div(hundred.add(p), 4).unwrap())).or(Some(r.a));
+        let total = Some(r.a);
         let g = &mut groups[gi];
         add(&mut g.subtotal, subtotal);
         add(&mut g.tax, Some(r.tax));
