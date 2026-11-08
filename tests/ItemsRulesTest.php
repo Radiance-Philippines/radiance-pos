@@ -123,7 +123,11 @@ final class ItemsRulesTest extends TestCase
     public function test_checkboxes_are_on_when_posted(): void
     {
         $r = Item_rules::parse_item($this->post(['allow_alt_description' => '1', 'is_serialized' => '1', 'is_deleted' => '1']), $this->context());
-        $this->assertSame([1, 1, 1], [$r['item']['allow_alt_description'], $r['item']['is_serialized'], $r['item']['deleted']]);
+        // the alternate description is gone (owner, 2026-11-08): a posted one is not read, a new item has none
+        $this->assertSame([0, 1, 1], [$r['item']['allow_alt_description'], $r['item']['is_serialized'], $r['item']['deleted']]);
+        // an item that had it keeps its stored mark (its old sales reprint their descriptions as they were)
+        $kept = Item_rules::parse_item($this->post([]), $this->context(['existing' => ['item_type' => 0, 'hsn_code' => '', 'allow_alt_description' => 1]]));
+        $this->assertSame(1, $kept['item']['allow_alt_description']);
     }
 
     public function test_item_taxes_in_the_base_system(): void

@@ -224,7 +224,8 @@ class Receivings extends Trongate
                 'cost' => $this->can_change_price() ? $this->post('cost') : $line['cost']->text(),
                 // an order has no SRP box: the line keeps the item's (an order never changes it)
                 'srp' => $this->can_change_price() && $this->receiving->get_mode() !== 'order' ? $this->post('srp') : $line['srp']->text(),
-                'description' => (int) ($item['allow_alt_description'] ?? 0) === 1 ? $this->post('description') : $line['description'],
+                // no alternate description any more (owner, 2026-11-08): the line keeps its own
+                'description' => $line['description'],
                 'serialnumber' => $serialized ? trim($this->post('serialnumber')) : '',
                 'exp_date' => $serialized ? Receivings_rules::picked_date($this->post('exp_date'), $this->dateformat()) : '',
             ];
