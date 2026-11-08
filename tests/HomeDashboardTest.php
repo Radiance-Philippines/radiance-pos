@@ -116,12 +116,13 @@ final class HomeDashboardTest extends TestCase
     {
         $this->assertSame('2026-10-18', Home_dashboard::first_day('2026-10-24'));
         $report = ['rows' => [
-            ['sale_date' => '2026-10-20', 'sales' => 21, 'quantity' => 85, 'subtotal' => 42000, 'tax' => 4497, 'total' => 37503],
+            ['sale_date' => '2026-10-20', 'sales' => 21, 'quantity' => 85, 'subtotal' => 37503, 'tax' => 4497, 'total' => 42000],
             ['sale_date' => '2026-10-24', 'sales' => 1, 'quantity' => 2, 'subtotal' => -1500, 'tax' => 0, 'total' => -1500],
         ]];
         $days = Home_dashboard::week_sales($report, '2026-10-24');
         $this->assertSame(['2026-10-18', '2026-10-19', '2026-10-20', '2026-10-21', '2026-10-22', '2026-10-23', '2026-10-24'], array_column($days, 'date'));
-        // the Subtotal (tax never taken off), a day without sales as 0, a day of returns below 0 as it is
+        // the Total, what was paid (tax never taken off; owner 2026-11-08, C-042), a day without sales as 0, a day of
+        // returns below 0 as it is
         $this->assertSame([0, 0, 42000, 0, 0, 0, -1500], array_column($days, 'amount'));
         $this->assertSame([0, 0, 21, 0, 0, 0, 1], array_column($days, 'sales'));
         $this->assertSame(0, array_sum(array_column(Home_dashboard::week_sales([], '2026-10-24'), 'amount')));
@@ -129,7 +130,7 @@ final class HomeDashboardTest extends TestCase
 
     public function testTheBestSellersAreTheItemsSummarysTopFiveByQuantity(): void
     {
-        $row = static fn (string $name, int $quantity): array => ['item_name' => $name, 'category' => '-', 'unit_price' => 100, 'quantity' => $quantity, 'subtotal' => $quantity * 100];
+        $row = static fn (string $name, int $quantity): array => ['item_name' => $name, 'category' => '-', 'unit_price' => 100, 'quantity' => $quantity, 'total' => $quantity * 100];
         $report = ['columns' => [['key' => 'item_name'], ['key' => 'quantity', 'kind' => 'quantity', 'scale' => 0]], 'rows' => [
             $row('ZINC', 3), $row('ALCOHOL', 12), $row('RETURNED', -2), $row('BIOGESIC', 12), $row('NONE', 0),
             $row('SYRINGE', 7), $row('MASK', 5), $row('GAUZE', 4),
@@ -139,7 +140,7 @@ final class HomeDashboardTest extends TestCase
         // the most first, ties by name, nothing sold 0 or less, five at most
         $this->assertSame(['ALCOHOL', 'BIOGESIC', 'SYRINGE', 'MASK', 'GAUZE'], array_column($top['rows'], 'name'));
         $this->assertSame([12, 12, 7, 5, 4], array_column($top['rows'], 'quantity'));
-        $this->assertSame(1200, $top['rows'][0]['subtotal']);
+        $this->assertSame(1200, $top['rows'][0]['amount'], 'what was paid (the report\'s total)');
         $this->assertSame(['scale' => 0, 'rows' => []], Home_dashboard::top_items([]));
     }
 

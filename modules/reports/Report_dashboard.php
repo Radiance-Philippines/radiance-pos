@@ -107,7 +107,7 @@ final class Report_dashboard
             $start = self::bucket((string) $r['sale_date'], $grain);
             $key = $start->format('Y-m-d');
             $buckets[$key] ??= ['start' => $start, 'sales' => 0, 'profit' => 0, 'count' => 0];
-            $buckets[$key]['sales'] += (int) $r['subtotal'];
+            $buckets[$key]['sales'] += (int) $r['total'];
             $buckets[$key]['profit'] += (int) $r['profit'];
             $buckets[$key]['count'] += (int) $r['sales'];
         }
@@ -132,7 +132,7 @@ final class Report_dashboard
         $week = array_fill(1, 7, ['sales' => 0, 'days' => 0]);
         foreach ($rows as $r) {
             $n = (int) (new DateTimeImmutable((string) $r['sale_date']))->format('N');
-            $week[$n]['sales'] += (int) $r['subtotal'];
+            $week[$n]['sales'] += (int) $r['total'];
             $week[$n]['days']++;
         }
         $days = [];
@@ -142,9 +142,9 @@ final class Report_dashboard
             $days[] = ['label' => $name, 'value' => $avg, 'text' => $this->money($avg), 'tip' => $name . ' · ' . $this->money($avg) . ' · ' . Lang::line('rpos_reports_chart_days', (string) $w['days'])];
         }
         $by = Lang::line(['day' => 'rpos_reports_chart_by_day', 'week' => 'rpos_reports_chart_by_week', 'month' => 'rpos_reports_chart_by_month'][$grain]);
-        $total = array_sum(array_column($rows, 'subtotal'));
+        $total = array_sum(array_column($rows, 'total'));
         $count = array_sum(array_column($rows, 'sales'));
-        $best = $rows[array_search(max(array_column($rows, 'subtotal')), array_column($rows, 'subtotal'), true)];
+        $best = $rows[array_search(max(array_column($rows, 'total')), array_column($rows, 'total'), true)];
 
         return [
             ['title' => Lang::line('rpos_reports_chart_trend'), 'note' => $by, 'wide' => true,
@@ -152,7 +152,7 @@ final class Report_dashboard
                     [Lang::line('rpos_reports_chart_transactions'), number_format($count)],
                     [Lang::line('rpos_reports_chart_average'), $this->money($count > 0 ? intdiv($total, $count) : 0)],
                     [Lang::line('rpos_reports_chart_margin_label'), $this->margin(array_sum(array_column($rows, 'profit')), $total)],
-                    [Lang::line('rpos_reports_chart_best_day'), $this->money((int) $best['subtotal']), $this->format->date((string) $best['sale_date'], false)],
+                    [Lang::line('rpos_reports_chart_best_day'), $this->money((int) $best['total']), $this->format->date((string) $best['sale_date'], false)],
                 ]) . Report_charts::trend($trend, Lang::line('rpos_reports_chart_sales'), Lang::line('reports_profit'), fn (int $v): string => $this->short($v))],
             ['title' => Lang::line('rpos_reports_chart_transactions'), 'note' => $by, 'body' => Report_charts::columns($counts, 2)],
             ['title' => Lang::line('rpos_reports_chart_average'), 'note' => $by, 'body' => Report_charts::columns($averages, 1)],
@@ -160,10 +160,10 @@ final class Report_dashboard
             ['title' => Lang::line('rpos_reports_chart_best_days'), 'note' => Lang::line('rpos_reports_chart_best_days_note'), 'body' => Report_charts::bars(array_map(function (array $r) use ($weekdays): array {
                 $d = new DateTimeImmutable((string) $r['sale_date']);
 
-                return ['label' => ($weekdays[(int) $d->format('w')] ?? '') . ' ' . $this->format->date((string) $r['sale_date'], false), 'value' => (int) $r['subtotal'], 'text' => $this->money((int) $r['subtotal']),
+                return ['label' => ($weekdays[(int) $d->format('w')] ?? '') . ' ' . $this->format->date((string) $r['sale_date'], false), 'value' => (int) $r['total'], 'text' => $this->money((int) $r['total']),
                     'note' => $this->transactions((int) $r['sales'])];
             }, array_slice((static function (array $rows): array {
-                usort($rows, static fn (array $a, array $b): int => (int) $b['subtotal'] <=> (int) $a['subtotal']);
+                usort($rows, static fn (array $a, array $b): int => (int) $b['total'] <=> (int) $a['total']);
 
                 return $rows;
             })($rows), 0, 6)), 1)],
@@ -176,7 +176,7 @@ final class Report_dashboard
         $key = ['categories' => 'category', 'items' => 'item_name', 'suppliers' => 'supplier_name', 'customers' => 'customer_name', 'employees' => 'employee_name'][$this->name];
         $none = Lang::line($this->name === 'categories' ? 'rpos_reports_chart_no_category' : 'rpos_reports_chart_none_named');
         $name = static fn (array $r): string => trim((string) ($r[$key] ?? '')) === '' || trim((string) $r[$key]) === '-' ? $none : (string) $r[$key];
-        $total = array_sum(array_map(static fn (array $r): int => (int) $r['subtotal'], $rows));
+        $total = array_sum(array_map(static fn (array $r): int => (int) $r['total'], $rows));
         $profit = array_sum(array_map(static fn (array $r): int => (int) $r['profit'], $rows));
         if ($rows === [] || $total === 0) {
             return [];
@@ -188,8 +188,8 @@ final class Report_dashboard
         };
         $counted = array_key_exists('sales', $rows[0]);
         $cards = [];
-        $sorted = $by($rows, 'subtotal');
-        $share = array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['subtotal'], 'text' => $this->money((int) $r['subtotal'])], $sorted);
+        $sorted = $by($rows, 'total');
+        $share = array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['total'], 'text' => $this->money((int) $r['total'])], $sorted);
         $figures = [[Lang::line('rpos_reports_chart_margin_label'), $this->margin($profit, $total)]];
         if ($counted) {
             $figures[] = [Lang::line('rpos_reports_chart_transactions'), number_format(array_sum(array_map(static fn (array $r): int => (int) $r['sales'], $rows)))];
@@ -197,7 +197,7 @@ final class Report_dashboard
         // how much the best fifth makes (10 or more of them): a few items carry most shops
         if (count($rows) >= 10) {
             $fifth = (int) ceil(count($rows) / 5);
-            $figures[] = [Lang::line('rpos_reports_chart_top_fifth', (string) $fifth), Report_charts::pct(array_sum(array_map(static fn (array $r): int => (int) $r['subtotal'], array_slice($sorted, 0, $fifth))) / $total * 100),
+            $figures[] = [Lang::line('rpos_reports_chart_top_fifth', (string) $fifth), Report_charts::pct(array_sum(array_map(static fn (array $r): int => (int) $r['total'], array_slice($sorted, 0, $fifth))) / $total * 100),
                 Lang::line('rpos_reports_chart_top_fifth_note')];
         }
         if (!Report_charts::donut_fits(array_column($share, 'value'))) {
@@ -211,21 +211,21 @@ final class Report_dashboard
                 'customers' => 'rpos_reports_chart_n_customers', 'employees' => 'rpos_reports_chart_n_employees'][$this->name], (string) count($rows)), Lang::line('rpos_reports_chart_in_range'), Lang::line('rpos_reports_chart_other'), fn (int $v): string => $this->money($v))];
         $cards[] = ['title' => Lang::line('rpos_reports_chart_profit'), 'note' => Lang::line('rpos_reports_chart_profit_note'),
             'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['profit'], 'text' => $this->money((int) $r['profit']),
-                'note' => Lang::line('rpos_reports_chart_margin', $this->margin((int) $r['profit'], (int) $r['subtotal']))], array_slice($by($rows, 'profit'), 0, self::TOP)), 3)];
+                'note' => Lang::line('rpos_reports_chart_margin', $this->margin((int) $r['profit'], (int) $r['total']))], array_slice($by($rows, 'profit'), 0, self::TOP)), 3)];
         $cards[] = ['title' => Lang::line('rpos_reports_chart_quantity'), 'note' => Lang::line('rpos_reports_chart_top', (string) min(self::TOP, count($rows))),
             'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['quantity'], 'text' => $this->quantity($r['quantity'])],
                 array_slice($by($rows, 'quantity'), 0, self::TOP)), 7)];
         if ($counted) {
             $cards[] = ['title' => Lang::line('rpos_reports_chart_transactions'), 'note' => Lang::line('rpos_reports_chart_transactions_note'),
                 'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['sales'], 'text' => number_format((int) $r['sales']),
-                    'note' => Lang::line('rpos_reports_chart_average_of', $this->money((int) $r['sales'] > 0 ? intdiv((int) $r['subtotal'], (int) $r['sales']) : 0))], array_slice($by($rows, 'sales'), 0, self::TOP)), 2)];
+                    'note' => Lang::line('rpos_reports_chart_average_of', $this->money((int) $r['sales'] > 0 ? intdiv((int) $r['total'], (int) $r['sales']) : 0))], array_slice($by($rows, 'sales'), 0, self::TOP)), 2)];
         }
         if ($this->name === 'items') {
             $categories = [];
             foreach ($rows as $r) {
                 $c = trim((string) ($r['category'] ?? ''));
                 $c = $c === '' || $c === '-' ? Lang::line('rpos_reports_chart_no_category') : $c;
-                $categories[$c] = ($categories[$c] ?? 0) + (int) $r['subtotal'];
+                $categories[$c] = ($categories[$c] ?? 0) + (int) $r['total'];
             }
             arsort($categories);
             $cards[] = ['title' => Lang::line('rpos_reports_chart_by_category'), 'note' => Lang::line('rpos_reports_chart_share_note'),
@@ -238,7 +238,7 @@ final class Report_dashboard
             usort($losses, static fn (array $a, array $b): int => (int) $a['profit'] <=> (int) $b['profit']);
             $cards[] = ['title' => Lang::line('rpos_reports_chart_loss'), 'note' => Lang::line('rpos_reports_chart_loss_note', (string) count($losses)),
                 'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['profit'], 'text' => $this->money((int) $r['profit']),
-                    'note' => Lang::line('rpos_reports_chart_loss_line', $this->money((int) $r['subtotal']), $this->money((int) $r['cost']))], array_slice($losses, 0, self::TOP)), 3)];
+                    'note' => Lang::line('rpos_reports_chart_loss_line', $this->money((int) $r['total']), $this->money((int) $r['cost']))], array_slice($losses, 0, self::TOP)), 3)];
         }
 
         return $cards;
@@ -279,14 +279,14 @@ final class Report_dashboard
             return [];
         }
         $name = static fn (array $r): string => trim(((string) ($r['tax_name'] ?? '')) . ' ' . ((string) ($r['tax_percent'] ?? ''))) ?: '-';
-        usort($rows, static fn (array $a, array $b): int => (int) $b['subtotal'] <=> (int) $a['subtotal']);
+        usort($rows, static fn (array $a, array $b): int => (int) $b['total'] <=> (int) $a['total']);
 
         return [
             ['title' => Lang::line('rpos_reports_chart_tax_by_rate'), 'note' => '',
                 'body' => Report_charts::donut(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['tax'], 'text' => $this->tax_money((int) $r['tax'])], $rows),
                         Lang::line('rpos_reports_chart_n_rates', (string) count($rows)), Lang::line('rpos_reports_chart_in_range'), Lang::line('rpos_reports_chart_other'), fn (int $v): string => $this->tax_money($v))],
             ['title' => Lang::line('rpos_reports_chart_taxed_sales'), 'note' => '',
-                'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['subtotal'], 'text' => $this->money((int) $r['subtotal']),
+                'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['total'], 'text' => $this->money((int) $r['total']),
                     'note' => Lang::line('reports_tax') . ' ' . $this->tax_money((int) $r['tax'])], $rows), 1)],
             ['title' => Lang::line('rpos_reports_chart_transactions'), 'note' => '',
                 'body' => Report_charts::bars(array_map(fn (array $r): array => ['label' => $name($r), 'value' => (int) $r['report_count'], 'text' => number_format((int) $r['report_count'])], $rows), 2)],
@@ -466,10 +466,10 @@ final class Report_dashboard
      */
     private function branch_compare(array $t): string
     {
-        [$shares, $stack] = $this->branch_shares(array_map(fn (array $b): array => ['name' => $b['name'], 'slot' => $b['slot'], 'value' => $b['subtotal'], 'text' => $this->money($b['subtotal'])], $t['branches']));
+        [$shares, $stack] = $this->branch_shares(array_map(fn (array $b): array => ['name' => $b['name'], 'slot' => $b['slot'], 'value' => $b['sold'], 'text' => $this->money($b['sold'])], $t['branches']));
         $with = isset($t['expenses']);
-        $cells = fn (array $b, string $share): array => [$this->money($b['subtotal']), $share, number_format($b['count']), $b['count'] > 0 ? $this->money(intdiv($b['subtotal'], $b['count'])) : '–',
-            $this->money($b['profit']), $this->margin($b['profit'], $b['subtotal']), ...($with ? [$this->money($b['net'])] : [])];
+        $cells = fn (array $b, string $share): array => [$this->money($b['sold']), $share, number_format($b['count']), $b['count'] > 0 ? $this->money(intdiv($b['sold'], $b['count'])) : '–',
+            $this->money($b['profit']), $this->margin($b['profit'], $b['sold']), ...($with ? [$this->money($b['net'])] : [])];
         $rows = [];
         foreach ($t['branches'] as $i => $b) {
             $rows[] = ['slot' => $b['slot'], 'name' => $b['name'], 'cells' => $cells($b, $shares[$i])];
@@ -511,7 +511,7 @@ final class Report_dashboard
             $out = [];
             foreach ($rows as $r) {
                 $key = self::bucket((string) $r['sale_date'], $grain)->format('Y-m-d');
-                $out[$key] = ($out[$key] ?? 0) + (int) $r['subtotal'];
+                $out[$key] = ($out[$key] ?? 0) + (int) $r['total'];
             }
 
             return $out;
@@ -531,7 +531,7 @@ final class Report_dashboard
                 $values[$id][] = $v;
             }
         }
-        $totals = array_column($t['branches'], 'subtotal', 'id');
+        $totals = array_column($t['branches'], 'sold', 'id');
         $series = [];
         foreach ($this->branches->branches as $b) {
             if (array_filter($values[$b['id']]) !== []) {
@@ -621,7 +621,7 @@ final class Report_dashboard
     private function branch_split(array $rows): array
     {
         $discounts = $this->name === 'discounts';
-        $field = $discounts ? 'count' : 'subtotal';
+        $field = $discounts ? 'count' : 'total';
         $key = match ($this->name) {
             'items' => static fn (array $r): string => (string) ($r['item_name'] ?? '') . "\0" . (string) ($r['category'] ?? '') . "\0" . (string) ($r['unit_price'] ?? ''),
             'discounts' => static fn (array $r): string => (string) ($r['discount'] ?? ''),

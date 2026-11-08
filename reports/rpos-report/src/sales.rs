@@ -542,11 +542,14 @@ impl Acc {
         }
     }
 
-    /// Summary_report::__common_select: with prices including tax the total is the sale price and the subtotal
-    /// is the total less tax; otherwise (Radiance, C-042) the subtotal is the sale price and the total is the
-    /// sale price LESS tax; both plus the cash adjustments (summed once per line). The profit is what the items sold
-    /// for less cost, never less tax (owner 2026-10-22: "TAX IS JUST SUGGESTIVE"):
-    /// ROUND(SUM(sale price)) + cash adjustments - cost, whatever tax_included says.
+    /// Summary_report::__common_select: the total is what the sale prices came to plus the cash adjustments (summed
+    /// once per line), i.e. what the customers paid, and the subtotal is the total less tax (net of VAT), whatever
+    /// tax_included says (owner, 2026-11-08, Q15 / C-042: "Total = what was paid"; until then, with tax_included at 0
+    /// the subtotal was the sale price and the total the sale price LESS tax, so a ₱112.00 sale showed Total ₱100.00).
+    /// Every shop's tax is inside its prices (VAT, tax_type 0; the new-shop seed has no other). A tax added on top
+    /// (tax_type 1) would need the roll-ups to keep it apart (rollup_lines has one tax column), see #261.
+    /// The profit is what the items sold for less cost, never less tax (owner 2026-10-22: "TAX IS JUST SUGGESTIVE"):
+    /// ROUND(SUM(sale price)) + cash adjustments - cost.
     pub fn figures(&self, cfg: &Config) -> Figures {
         let d = cfg.currency_decimals;
         let tax = self.tax.unwrap_or(Dec::zero());
@@ -555,12 +558,8 @@ impl Acc {
         let (subtotal, total) = match rounded {
             None => (None, None),
             Some(r) => {
-                if cfg.tax_included {
-                    let total = r.add(adj);
-                    (Some(total.sub(tax)), Some(total))
-                } else {
-                    (Some(r.add(adj)), Some(r.sub(tax).add(adj)))
-                }
+                let total = r.add(adj);
+                (Some(total.sub(tax)), Some(total))
             }
         };
         let profit = match (rounded, self.cost) {

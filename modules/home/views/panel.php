@@ -120,7 +120,7 @@ $rpos_empty = static fn (string $key): string => '<div class="rpos-home-empty-st
         <?php foreach ($items['rows'] as $rpos_i => $rpos_item) : ?>
         <?php
         $rpos_quantity = Money::format_quantity(Money::rescale($rpos_item['quantity'], $items['scale'], 3));
-        $rpos_tip = $rpos_item['name'] . ' · ' . Lang::line('rpos_home_sold', $rpos_quantity) . ' · ' . Money::format($rpos_item['subtotal']);
+        $rpos_tip = $rpos_item['name'] . ' · ' . Lang::line('rpos_home_sold', $rpos_quantity) . ' · ' . Money::format($rpos_item['amount']);
         ?>
         <li class="rpos-home-bar-row" tabindex="0" aria-label="<?php echo rpos_e($rpos_tip); ?>" style="--rpos-i: <?php echo (int) $rpos_i; ?>">
             <span class="rpos-home-bar-name" aria-hidden="true"><?php echo rpos_e($rpos_item['name']); ?></span>

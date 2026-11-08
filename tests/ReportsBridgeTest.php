@@ -96,13 +96,14 @@ final class ReportsBridgeTest extends TestCase
         $this->assertSame(2, $row['sales']);
         $this->assertSame(5, $row['quantity']);
         // sale prices 224.00 + (22.50 - 2.25) = 244.25; VAT inside 24.00 + 2.17 = 26.17 (each line rounded first)
-        $this->assertSame(24425, $row['subtotal']);
+        // owner, 2026-11-08 (Q15 / C-042): the total is what was paid, the subtotal the total less the VAT inside
+        $this->assertSame(21808, $row['subtotal']);
         $this->assertSame(2617, $row['tax']);
-        $this->assertSame(21808, $row['total']); // Radiance: subtotal less tax when prices exclude tax (C-042)
+        $this->assertSame(24425, $row['total']);
         $this->assertSame(17500, $row['cost']);
         $this->assertSame(6925, $row['profit']);
         // profit never deducts the tax (4fa2c5f); the "After tax" figure under it (17ace1a) is profit - tax
-        $this->assertSame(['subtotal' => 24425, 'tax' => 2617, 'total' => 21808, 'cost' => 17500, 'profit' => 6925,
+        $this->assertSame(['subtotal' => 21808, 'tax' => 2617, 'total' => 24425, 'cost' => 17500, 'profit' => 6925,
             'profit_after_tax' => 4308], $r['summary']);
         $columns = array_column($r['columns'], null, 'key');
         $this->assertSame(['key' => 'subtotal', 'kind' => 'money', 'scale' => 2, 'format' => 'currency'], $columns['subtotal']);
