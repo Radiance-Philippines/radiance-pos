@@ -25,3 +25,16 @@
 	#rpos .rpos-kit-form input[type=radio] { width: 24px; height: 24px; }
 	#rpos .rpos-kit-form .tw-radio-inline { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
 }
+
+/* the order by dragging (#254): the handle (six dots and the row's place), 44 px for a finger, held only by it
+   (touch-action: none, the dialog still scrolls elsewhere); the row being dragged lifted above the others */
+#rpos .rpos-kit-form .rpos-kit-hint { margin: 10px 0 0; font-size: 13px; color: var(--r-muted); }
+#rpos .rpos-kit-form #item_kit_items td.rpos-kit-order { width: 72px; padding-top: 2px; padding-bottom: 2px; }
+#rpos .rpos-kit-form .rpos-kit-grip { display: inline-flex; align-items: center; gap: 8px; min-width: 56px; min-height: 44px; margin: 0; padding: 0 10px; font: inherit; font-weight: 600; color: var(--r-soft); background: none; border: 1px solid transparent; border-radius: var(--r-radius-sm); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+#rpos .rpos-kit-form .rpos-kit-grip:hover { background: var(--r-wash-2); }
+#rpos .rpos-kit-form .rpos-kit-grip:focus-visible { outline: none; box-shadow: var(--r-ring); }
+#rpos .rpos-kit-form .rpos-kit-grip-dots { width: 10px; height: 16px; flex: none; background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px); background-size: 5px 5.33px; opacity: .7; }
+#rpos .rpos-kit-form #item_kit_items tr.is-dragging { position: relative; z-index: 2; filter: drop-shadow(0 6px 10px rgba(15, 23, 42, .22)); }
+#rpos .rpos-kit-form #item_kit_items tr.is-dragging > td { background: var(--rpos-bg); }
+#rpos .rpos-kit-form #item_kit_items tr.is-dragging .rpos-kit-grip { cursor: grabbing; color: var(--r-brand-ink); background: var(--r-brand-wash); }
+@media (prefers-reduced-motion: reduce) { #rpos .rpos-kit-form #item_kit_items tr { transition: none !important; } }
