@@ -12,6 +12,7 @@ require_once __DIR__ . '/../modules/table/Table_query.php';
 require_once __DIR__ . '/../modules/table/Table_list.php';
 require_once __DIR__ . '/../modules/cashups/lib/Cashup_rules.php';
 require_once __DIR__ . '/../modules/cashups/lib/Cashup_store.php';
+require_once __DIR__ . '/../modules/reports/bir/Bir_sales.php';
 
 final class CashMovesTest extends TestCase
 {
@@ -110,5 +111,35 @@ final class CashMovesTest extends TestCase
         $third = $this->store->open_for(1, 100000, '2026-10-22 12:00:05');
         $this->sale('2026-10-22 12:00:07', 2000);
         $this->assertSame(102000, $this->expected($third, '2026-10-22 13:00:00'));
+    }
+
+    public function test_a_shift_that_opens_and_closes_in_one_second_keeps_its_sales(): void
+    {
+        // the PM's review (2026-11-08): Shift 1 opens, sells ₱112 and closes in one second, Shift 2 opens and closes in
+        // that same second; read again later, Shift 1 still takes its own sale (the shift before it is an earlier one)
+        $first = $this->store->open_for(1, 100000, '2026-11-08 09:00:00');
+        $this->sale('2026-11-08 09:00:00', 11200);
+        $this->assertTrue($this->store->close_shift($first, 1, 110000, [], '', '2026-11-08 09:00:00', false)['ok']);
+        $second = $this->store->open_for(1, 100000, '2026-11-08 09:00:00');
+        $this->assertTrue($this->store->close_shift($second, 1, 100000, [], '', '2026-11-08 09:00:00', false)['ok']);
+        $again = $this->store->reconcile($this->store->cashup($first), '2026-11-08 09:00:00', false, 110000);
+        $this->assertSame(111200, $again['expected'], 'not ₱1,000.00 (the sale counted in neither)');
+        $this->assertSame(100000, $this->expected($second, '2026-11-08 09:00:00'));
+    }
+
+    public function test_the_bir_readings_take_the_drawers_cash_moves(): void
+    {
+        // a ₱1,000.00 change fund put in through Drawer in/out, ₱300.00 picked up, a ₱112.00 cash sale: counted exactly
+        $shift = $this->store->open_for(1, 100000, '2026-11-08 08:00:00');
+        $this->store->moves()->add($shift, 'in', 100000, 'fund', '', 1, '2026-11-08 08:30:00');
+        $this->store->moves()->add($shift, 'out', 30000, 'pickup', '', 1, '2026-11-08 10:00:00');
+        $this->sale('2026-11-08 09:00:00', 11200);
+        $this->assertTrue($this->store->close_shift($shift, 1, 100000 + 100000 - 30000 + 11200, [], '', '2026-11-08 11:00:00', false)['ok']);
+        $engine = new Bir_sales($this->db, ['date_or_time_format' => '', 'currency_decimals' => '2', 'tax_decimals' => '2', 'quantity_decimals' => '0', 'cash_decimals' => '2']);
+        $cashups = $engine->cashups_between('2026-11-08 00:00:00', '2026-11-09 00:00:00');
+        $this->assertSame(70000, $cashups[0]['cash_moves'], 'in 1,000.00 less out 300.00');
+        $drawer = Bir_sales::drawer($cashups);
+        $this->assertSame(0, $drawer['short_over'], 'not OVER by the moves (it read 700.00 over before)');
+        $this->assertSame(-70000, $drawer['withdrawal'], 'Less Withdrawal: no expense, less the 700.00 net put in');
     }
 }
