@@ -786,6 +786,9 @@ final class Bir_sales
                 'check_payments' => $expected['closed_amount_check'] ?? 0,
                 // #212: the shift's cash-in and cash-out money, in the drawer but "not declared" on the readings
                 'wallet_cash' => $expected['wallet_cash'] ?? 0,
+                // #249: the drawer's own cash put in (a change fund) or taken out (a pick-up) from the register, in
+                // minus out (the PM's review of 2026-11-08: the readings had left them out, so SHORT/OVER was off by them)
+                'cash_moves' => $expected['cash_moves'] ?? 0,
             ];
         }
 
@@ -795,7 +798,7 @@ final class Bir_sales
     /**
      * The TRANSACTION SUMMARY of the readings from cash-ups (cashups()): Cash In Drawer (as counted, less the shift's
      * cash-in and cash-out money, #212: never declared on a reading), CHEQUE, CREDIT CARD as saved,
-     * Opening Fund, Less Withdrawal (the cash expenses less any cash put in: In/Out Cash), Payments Received (cash,
+     * Opening Fund, Less Withdrawal (the cash expenses less any cash put in: In/Out Cash and the drawer's cash moves, #249), Payments Received (cash,
      * card and check payments over each cash-up's days) and SHORT/OVER = drawer - (opening - withdrawal + payments)
      * (Annex D-1's arithmetic, spec 1.2); null when no cash-up of the day was closed
      */
@@ -813,7 +816,9 @@ final class Bir_sales
             $d['check'] += $c['check'];
             $d['card'] += $c['card'];
             $d['opening'] += $c['opening'];
-            $d['withdrawal'] += $c['cash_expenses'] - $c['transfer'];
+            // Less Withdrawal: the cash expenses less any cash put in, the typed In/Out Cash and the drawer's own moves
+            // (#249: in minus out), so SHORT/OVER stays the count's against what the drawer should hold
+            $d['withdrawal'] += $c['cash_expenses'] - $c['transfer'] - (int) ($c['cash_moves'] ?? 0);
             $d['payments'] += $c['cash_payments'] + $c['card_payments'] + $c['check_payments'];
         }
         $d['short_over'] = ($d['cash'] + $d['check'] + $d['card']) - ($d['opening'] - $d['withdrawal'] + $d['payments']);

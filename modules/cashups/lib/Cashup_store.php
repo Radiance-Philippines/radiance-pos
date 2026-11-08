@@ -157,7 +157,8 @@ final class Cashup_store
 
     /**
      * The sales a shift's window takes, by id, at its two ends (#248): a sale rung in the second a shift closed and the
-     * next one opened belongs to the one it was rung in. The previous shift at the same drawer that closed in the second
+     * next one opened belongs to the one it was rung in. The previous shift (an earlier one: the PM's review of 2026-11-08) at
+     * the same drawer that closed in the second
      * this one opened kept its last sale (close_shift): this one takes only those after it; a closed shift takes those up
      * to its own last sale. [0, 0]: no bound (whole days, a shift closed before migrations/0042, or a file without it)
      * @return array{0: int, 1: int} after, until
@@ -169,7 +170,7 @@ final class Cashup_store
         if ($shift === null || !array_key_exists('last_sale_id', $shift)) {
             return [0, 0];
         }
-        $before = $this->db->value('SELECT last_sale_id FROM {rpos_cash_shifts} WHERE closed_at = :opened AND location_id = :loc AND cashup_id <> :id ORDER BY cashup_id DESC LIMIT 1',
+        $before = $this->db->value('SELECT last_sale_id FROM {rpos_cash_shifts} WHERE closed_at = :opened AND location_id = :loc AND cashup_id < :id ORDER BY cashup_id DESC LIMIT 1',
             ['opened' => (string) $shift['opened_at'], 'loc' => (int) ($shift['location_id'] ?? 0), 'id' => $id]);
 
         return [(int) ($before ?? 0), (string) $shift['closed_at'] !== '' ? (int) $shift['last_sale_id'] : 0];
