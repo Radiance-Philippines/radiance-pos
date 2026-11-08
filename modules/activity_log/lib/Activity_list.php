@@ -31,6 +31,9 @@ final class Activity_list
         'wallet' => 'rpos_activity_group_wallet',
         // the access keys from the admin (#213, core/AccessKey, modules/login key, modules/guard)
         'access_key' => 'rpos_activity_group_access_key',
+        // the PCs paired with the shop and their sync (radiance-pos-apps#6, modules/devices, modules/sync, core/Sync)
+        'device' => 'rpos_activity_group_device',
+        'sync' => 'rpos_activity_group_sync',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -139,6 +142,17 @@ final class Activity_list
         'wallet.expense' => 'rpos_activity_action_wallet_expense',
         // the special discounts' categories said to be right as they are (#158, Items > Special discounts)
         'item.cover_reviewed' => 'rpos_activity_action_item_cover_reviewed',
+        // the PCs paired with the shop and their sync (radiance-pos-apps#6, modules/devices, modules/sync, core/Sync): a
+        // synced sale the server's engine worked out differently is the sale's own line
+        'device.code_made' => 'rpos_activity_action_device_code_made',
+        'device.paired' => 'rpos_activity_action_device_paired',
+        'device.signed_in' => 'rpos_activity_action_device_signed_in',
+        'device.revoked' => 'rpos_activity_action_device_revoked',
+        'sync.chain_broken' => 'rpos_activity_action_sync_chain_broken',
+        'sync.refused' => 'rpos_activity_action_sync_refused',
+        'sync.conflict' => 'rpos_activity_action_sync_conflict',
+        'sync.clock_ahead' => 'rpos_activity_action_sync_clock_ahead',
+        'sale.register_mismatch' => 'rpos_activity_action_sale_register_mismatch',
         'activity.printed' => 'rpos_activity_action_activity_printed',
         'activity.exported' => 'rpos_activity_action_activity_exported',
         'report.exported' => 'rpos_activity_action_report_exported',

@@ -54,6 +54,13 @@ class Guard extends Trongate
     private const API = 'api';
 
     /**
+     * The Radiance POS apps' sync (radiance-pos-apps#6, modules/sync): as Kasama's API, no session, no CSRF, no sign-in
+     * here; every request but pairing is signed by the device's own key and checked there first (core/Sync/Devices), and
+     * the shop's mode and linked mode are applied there
+     */
+    private const SYNC = 'sync';
+
+    /**
      * Linked mode's locked actions: module => '*' (every action) or its refused actions. remove_logo (the
      * item picture) is part of items/save in radiance-pos; kept in the list all the same. The orders to
      * suppliers (modules/orders, #77) are part of receiving, so Radiance Store has them too while linked.
@@ -90,7 +97,7 @@ class Guard extends Trongate
         if ($module === self::BRIDGE && !$post) {
             return;
         }
-        if ($module === self::API) {
+        if ($module === self::API || $module === self::SYNC) {
             return;
         }
 
