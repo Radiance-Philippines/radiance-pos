@@ -54,7 +54,9 @@ $copies_full = $copies_full ?? null;
                 <span class="rpos-phones-chip" data-rpos-device-revoked><?php echo rpos_t('rpos_devices_revoked_chip', $rpos_when($rpos_d['revoked_at'])); ?></span>
             <?php else : ?>
                 <span class="rpos-phones-chip rpos-devices-key-declared" data-rpos-device-key="<?php echo rpos_e((string) $rpos_d['key_store']); ?>" data-rpos-device-key-declared>
-                    <?php echo rpos_t($rpos_d['key_store'] === 'tpm' ? 'rpos_devices_key_tpm' : 'rpos_devices_key_software'); ?>
+                    <?php // what the device says its key is kept in (core/Sync/Devices::KEY_STORES): a PC's TPM, an Android phone's
+                    // StrongBox chip or its TEE (secure hardware), else software; never proven by the shop ?>
+                    <?php echo rpos_t(['tpm' => 'rpos_devices_key_tpm', 'strongbox' => 'rpos_devices_key_strongbox', 'tee' => 'rpos_devices_key_tee'][(string) $rpos_d['key_store']] ?? 'rpos_devices_key_software'); ?>
                 </span>
                 <?php if ($rpos_d['stale']) : ?>
                 <span class="rpos-phones-chip rpos-devices-stale" data-rpos-device-stale><?php echo rpos_icon('warning-sign'); ?><?php echo $rpos_d['synced_at'] !== null ? rpos_t('rpos_devices_stale', $rpos_when($rpos_d['synced_at'])) : rpos_t('rpos_devices_never_synced'); ?></span>
