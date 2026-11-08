@@ -18,7 +18,8 @@ require_once __DIR__ . '/lib/Cashups_drawer.php';
  *                                    signed in, 0.00); an open one (its closed amounts all 0) is closed with the
  *                                    day's figures (Cashup_store::closing); any other shows what was saved
  *   POST cashups/save/{id}           save it (the Total worked out again on the server)
- *   POST cashups/delete              delete the ticked cash-ups (ids[])
+ *   POST cashups/delete              move the ticked cash-ups to Archived (ids[]; never deleted for good)
+ *   POST cashups/restore             bring the ticked archived cash-ups back to Active (ids[])
  *   POST cashups/ajax_cashup_total   the Total of the amounts typed so far, {"total": "1,250.00"}, as you type; on
  *                                    the close form also "Check the drawer" again (figures, the count's lines)
  *   GET  cashups/slip/{id}[?paper=a4] the cash count's slip to print, 80 mm (thermal) or A4
@@ -171,11 +172,35 @@ class Cashups extends Office_screen
         }
         try {
             $this->store()->delete($ids);
-            $this->deleted(true, \Radiance\Lang::line('cashups_successful_deleted') . ' ' . count($ids) . ' ' . \Radiance\Lang::line('cashups_one_or_multiple'));
+            \Radiance\Lang::load('rpos_table');
+            $this->deleted(true, \Radiance\Lang::line('rpos_table_archived', (string) count($ids)));
         } catch (Throwable $e) {
             error_log('radiance-pos cashups/delete: ' . $e->getMessage());
             $this->deleted(false, \Radiance\Lang::line('cashups_cannot_be_deleted'));
         }
+    }
+
+    /** POST cashups/restore: the ticked archived cash counts back to Active (the list's Restore), as Delete is allowed */
+    public function restore(): void
+    {
+        $this->open(true);
+        \Radiance\Lang::load('rpos_table');
+        if (!$this->corrects()) {
+            $this->refuse(\Radiance\Lang::line('rpos_cashups_delete_owner'));
+        }
+        $ids = $this->posted_ids($_POST);
+        if ($ids === []) {
+            $this->deleted(false, \Radiance\Lang::line('rpos_table_none_ticked'));
+
+            return;
+        }
+        foreach ($ids as $one) {
+            $cashup = $this->store()->cashup($one);
+            if ($cashup !== null && $this->z_locked($cashup)) {
+                $this->refuse(\Radiance\Lang::line('rpos_cashups_z_locked_id', (string) $one));
+            }
+        }
+        $this->deleted(true, \Radiance\Lang::line('rpos_table_restored', (string) $this->store()->restore($ids)));
     }
 
     /**

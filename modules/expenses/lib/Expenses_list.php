@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/table/Table_list.php';
 require_once __DIR__ . '/Office_rules.php';
 
 /**
@@ -29,7 +30,6 @@ final class Expenses_list
         'only_check' => 'expenses_check_filter',
         'only_credit' => 'expenses_credit_filter',
         'only_debit' => 'expenses_debit_filter',
-        'is_deleted' => 'expenses_is_deleted',
     ];
 
     /** What each payment filter looks for (Expense::search: like(payment_type, lang line), LOCKED English) */
@@ -90,9 +90,12 @@ final class Expenses_list
     public static function where(array $filters, bool $list, string $table = 'expenses'): array
     {
         $flags = $filters['flags'];
-        $where = ["$table.deleted = :deleted", "$table.date >= :start_date", "$table.date < :end_date"];
+        $where = ["$table.date >= :start_date", "$table.date < :end_date"];
+        $status = Table_list::status_where($filters['status'] ?? 'active', "$table.deleted");
+        if ($status !== null) {
+            $where[] = $status;
+        }
         $params = [
-            'deleted' => !empty($flags['is_deleted']) ? 1 : 0,
             'start_date' => $filters['start_date'],
             'end_date' => (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d'),
         ];

@@ -132,8 +132,8 @@ final class Expense_rules
                 'expense_category_id' => ctype_digit($category) ? (int) $category : 0,
                 'description' => $description,
                 'employee_id' => ctype_digit($employee) ? (int) $employee : 0,
-                // a new expense has no Deleted box (it starts not deleted)
-                'deleted' => $existing !== null && isset($post['deleted']) ? 1 : 0,
+                // never from the form (no Deleted box any more): the list's Delete / Restore change it
+                'deleted' => (int) ($existing['deleted'] ?? 0),
                 'location_id' => $location,
             ],
             'errors' => $errors,

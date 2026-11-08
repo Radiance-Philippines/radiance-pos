@@ -317,12 +317,13 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed([]), 'not deleted, not temporary, not an item without any stock move');
         $this->assertSame(['total' => 1, 'names' => ['BIOGESIC']], $this->listed(['start_date' => '2021-01-01']), 'stock moved in the range');
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['start_date' => '2020-01-01', 'end_date' => '2020-01-01']), 'the end date counts the whole day');
-        $this->assertSame(['total' => 1, 'names' => ['ALAXAN']], $this->listed(['filters' => ['is_deleted']]));
+        $this->assertSame(['total' => 1, 'names' => ['ALAXAN']], $this->listed(['status' => 'archived']), 'Archived: the deleted one (owner, 2026-11-08)');
+        $this->assertSame(3, $this->listed(['status' => 'all'])['total'], 'All: both');
         $this->assertSame(['total' => 1, 'names' => ['TEMP ITEM']], $this->listed(['filters' => ['temporary']]));
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['filters' => ['low_inventory']]), 'out of stock: quantity at or below 0');
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['filters' => ['is_serialized']]));
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['filters' => ['no_description']]));
-        $this->assertSame(['total' => 1, 'names' => ['ALAXAN']], $this->listed(['filters' => ['is_deleted', 'empty_upc']]));
+        $this->assertSame(['total' => 1, 'names' => ['ALAXAN']], $this->listed(['status' => 'archived', 'filters' => ['empty_upc']]), 'Archived with another filter');
         $this->assertSame(['total' => 1, 'names' => ['BIOGESIC']], $this->listed(['search' => 'mercury']), 'the supplier company is searched');
         $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['search' => 'g_t']), '_ is a letter, not a wildcard');
         $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed(['search' => '48']), 'the barcode is searched');
@@ -348,7 +349,7 @@ final class ItemsStoreTest extends TestCase
         $this->assertSame('2010-01-01', $f['start_date']);
         $this->assertSame('2026-10-21', $f['end_date']);
         $this->assertSame(2, $f['location_id']);
-        $this->assertSame(['empty_upc' => false, 'low_inventory' => true, 'is_serialized' => false, 'no_description' => false, 'search_custom' => false, 'is_deleted' => false, 'temporary' => false], $f['flags']);
+        $this->assertSame(['empty_upc' => false, 'low_inventory' => true, 'is_serialized' => false, 'no_description' => false, 'search_custom' => false, 'temporary' => false], $f['flags']);
     }
 
     public function test_date_ranges(): void

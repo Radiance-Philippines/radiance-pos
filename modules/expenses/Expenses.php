@@ -15,7 +15,8 @@ require_once dirname(__DIR__) . '/cashups/lib/Wallet_store.php';
  *   GET  expenses/search, /export    the rows (HTMX, the summary out of band), the CSV
  *   GET  expenses/view/{id}          the expense form (no id: a new expense), into the slide-over dialog
  *   POST expenses/save/{id}          save it
- *   POST expenses/delete             delete the ticked expenses (ids[])
+ *   POST expenses/delete             move the ticked expenses to Archived (ids[]; never deleted for good)
+ *   POST expenses/restore            bring the ticked archived expenses back to Active (ids[])
  *   GET  expenses/suggest_supplier?term=   the Supplier box's suggestions (with the
  *                                    suppliers grant too)
  * Recurring expenses as due reminders (#167, lib/Expense_schedules):
@@ -133,11 +134,26 @@ class Expenses extends Office_screen
         }
         try {
             $this->store()->delete($ids);
-            $this->deleted(true, \Radiance\Lang::line('expenses_successful_deleted') . ' ' . count($ids) . ' ' . \Radiance\Lang::line('expenses_one_or_multiple'));
+            \Radiance\Lang::load('rpos_table');
+            $this->deleted(true, \Radiance\Lang::line('rpos_table_archived', (string) count($ids)));
         } catch (Throwable $e) {
             error_log('radiance-pos expenses/delete: ' . $e->getMessage());
             $this->deleted(false, \Radiance\Lang::line('expenses_cannot_be_deleted'));
         }
+    }
+
+    /** POST expenses/restore: the ticked archived expenses back to Active (the list's Restore) */
+    public function restore(): void
+    {
+        $this->open(true);
+        \Radiance\Lang::load('rpos_table');
+        $ids = $this->posted_ids($_POST);
+        if ($ids === []) {
+            $this->deleted(false, \Radiance\Lang::line('rpos_table_none_ticked'));
+
+            return;
+        }
+        $this->deleted(true, \Radiance\Lang::line('rpos_table_restored', (string) $this->store()->restore($ids)));
     }
 
     /**
@@ -503,7 +519,6 @@ class Expenses extends Office_screen
             'expense_category_id' => $expense !== null ? (string) (int) $expense['expense_category_id'] : '',
             'employee_id' => (string) ($expense !== null ? (int) $expense['employee_id'] : $this->person_id),
             'description' => (string) ($expense['description'] ?? ''),
-            'deleted' => $expense !== null && (int) $expense['deleted'] === 1,
             // #211: the expense's branch; a new one starts at the branch the person works at (shop-wide when none)
             'location_id' => $this->branch_text($expense !== null ? ($expense['location_id'] ?? null) : $this->working_branch()),
             // #212: the wallet it was paid from ('' not a shop wallet: every expense from before)
@@ -514,7 +529,6 @@ class Expenses extends Office_screen
             foreach (['date', 'supplier_id', 'supplier_name', 'supplier_tax_code', 'amount', 'tax_amount', 'payment_type', 'expense_category_id', 'employee_id', 'description', 'location_id', 'wallet_id'] as $field) {
                 $values[$field] = Office_rules::text($posted, $field);
             }
-            $values['deleted'] = isset($posted['deleted']);
             $parsed_date = Office_rules::datetime($values['date'], $format);
             if ($parsed_date !== null) {
                 $iso = str_replace(' ', 'T', $parsed_date);

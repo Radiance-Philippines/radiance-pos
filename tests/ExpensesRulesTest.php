@@ -199,9 +199,12 @@ final class ExpensesRulesTest extends TestCase
     public function test_a_saved_expense_keeps_what_the_form_no_longer_offers(): void
     {
         // a Due expense, a deleted category, a deleted supplier, a deleted employee: saving it changes none of them
-        $existing = ['expense_id' => 5, 'payment_type' => 'Due', 'expense_category_id' => 9, 'supplier_id' => 99, 'employee_id' => 7];
+        $existing = ['expense_id' => 5, 'payment_type' => 'Due', 'expense_category_id' => 9, 'supplier_id' => 99, 'employee_id' => 7, 'deleted' => 1];
         $parsed = Expense_rules::parse(self::post(['payment_type' => 'Due', 'expense_category_id' => '9', 'supplier_id' => '99', 'employee_id' => '7', 'deleted' => '1']), self::ctx(['existing' => $existing]));
         $this->assertSame([], $parsed['errors']);
         $this->assertSame(['Due', 9, 99, 7, 1], [$parsed['expense']['payment_type'], $parsed['expense']['expense_category_id'], $parsed['expense']['supplier_id'], $parsed['expense']['employee_id'], $parsed['expense']['deleted']]);
+        // no Deleted box any more (owner, 2026-11-08): a posted one is not read; archived stays archived when saved
+        $active = Expense_rules::parse(self::post(['deleted' => '1']), self::ctx(['existing' => ['deleted' => 0] + $existing]));
+        $this->assertSame(0, $active['expense']['deleted']);
     }
 }

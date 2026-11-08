@@ -159,7 +159,30 @@ final class Expense_store
         return $this->db->transaction(function (object $db) use ($expense_ids): int {
             $done = 0;
             foreach ($expense_ids as $id) {
-                $done += $db->exec('UPDATE {expenses} SET deleted = 1 WHERE expense_id = :id', ['id' => (int) $id]);
+                $done += $changed = $db->exec('UPDATE {expenses} SET deleted = 1 WHERE expense_id = :id AND deleted = 0', ['id' => (int) $id]);
+                if ($changed > 0) {
+                    \Radiance\Activity::log($db, 'expense.deleted', 'expenses', (int) $id, '#' . (int) $id, null, ['deleted' => 1]);
+                }
+            }
+
+            return $done;
+        });
+    }
+
+    /** The ticked archived expenses back to Active (the list's Restore), in one transaction: how many */
+    public function restore(array $expense_ids): int
+    {
+        if ($expense_ids === []) {
+            return 0;
+        }
+
+        return $this->db->transaction(function (object $db) use ($expense_ids): int {
+            $done = 0;
+            foreach ($expense_ids as $id) {
+                $done += $changed = $db->exec('UPDATE {expenses} SET deleted = 0 WHERE expense_id = :id AND deleted = 1', ['id' => (int) $id]);
+                if ($changed > 0) {
+                    \Radiance\Activity::log($db, 'expense.restored', 'expenses', (int) $id, '#' . (int) $id, null, ['deleted' => 0]);
+                }
             }
 
             return $done;

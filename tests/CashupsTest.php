@@ -151,9 +151,12 @@ final class CashupsTest extends TestCase
         $this->assertSame('Choose Opened by from the list.', Office_rules::message($bad['errors']['open_employee_id']));
 
         // blank amounts are 0.00; a saved cash-up keeps its (deleted) employee
-        $kept = Cashup_rules::parse(['closed_amount_due' => '', 'open_employee_id' => '9'] + $post, ['existing' => ['open_employee_id' => 9, 'close_employee_id' => 1]] + $ctx);
+        $kept = Cashup_rules::parse(['closed_amount_due' => '', 'open_employee_id' => '9'] + $post, ['existing' => ['open_employee_id' => 9, 'close_employee_id' => 1, 'deleted' => 1]] + $ctx);
         $this->assertSame([], $kept['errors']);
-        $this->assertSame([0, 9, 1], [$kept['cashup']['closed_amount_due'], $kept['cashup']['open_employee_id'], $kept['cashup']['deleted']]);
+        $this->assertSame([0, 9, 1], [$kept['cashup']['closed_amount_due'], $kept['cashup']['open_employee_id'], $kept['cashup']['deleted']], 'archived stays archived when saved');
+        // no Deleted box any more (owner, 2026-11-08): a posted one is not read; the list's Delete / Restore change it
+        $shown = Cashup_rules::parse(['deleted' => '1'] + $post, ['existing' => ['open_employee_id' => 1, 'close_employee_id' => 1, 'deleted' => 0]] + $ctx);
+        $this->assertSame(0, $shown['cashup']['deleted']);
     }
 
     public function test_saving_reopening_deleting_and_the_list(): void
@@ -173,8 +176,8 @@ final class CashupsTest extends TestCase
         $this->assertSame(Cashup_store::CASH_ONLY, $this->store->cash_rule($this->store->cashup($id)), 'closed from #211 on: kept with the count');
 
         $other = $this->store->save(null, ['open_date' => '2026-10-21 08:00:00'] + $row);
-        $list = function (array $get, array $flags = []): array {
-            $query = new Table_query(Cashups_list::spec(['start_date' => '2026-10-22', 'end_date' => '2026-10-22', 'flags' => $flags + ['is_deleted' => false]]));
+        $list = function (array $get, string $status = 'active'): array {
+            $query = new Table_query(Cashups_list::spec(['start_date' => '2026-10-22', 'end_date' => '2026-10-22', 'flags' => [], 'status' => $status]));
             [$sql, $params] = $query->rows_sql($query->state($get, 25));
 
             return array_map('intval', array_column($this->db->select($sql, $params), 'cashup_id'));
@@ -185,7 +188,10 @@ final class CashupsTest extends TestCase
         $this->assertSame([], $list(['search' => 'nobody']));
         $this->assertSame(1, $this->store->delete([$id]));
         $this->assertSame([], $list([]));
-        $this->assertSame([$id], $list([], ['is_deleted' => true]));
+        // Delete moves it to Archived (owner, 2026-11-08: a soft delete, no Deleted box); All has both
+        $this->assertSame([$id], $list([], 'archived'));
+        $this->assertSame(1, $this->store->restore([$id]));
+        $this->assertSame([$id], $list([]), 'Restore: Active again');
         $this->assertNotNull($other);
     }
 

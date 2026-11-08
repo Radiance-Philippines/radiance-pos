@@ -73,9 +73,9 @@ final class ExpensesStoreTest extends TestCase
         return $this->db->select($sql, $params);
     }
 
-    private static function filters(string $from, string $to, array $ticks = []): array
+    private static function filters(string $from, string $to, array $ticks = [], string $status = 'active'): array
     {
-        return ['start_date' => $from, 'end_date' => $to, 'flags' => array_merge(array_fill_keys(array_keys(Expenses_list::FILTERS), false), array_fill_keys($ticks, true))];
+        return ['start_date' => $from, 'end_date' => $to, 'flags' => array_merge(array_fill_keys(array_keys(Expenses_list::FILTERS), false), array_fill_keys($ticks, true)), 'status' => $status];
     }
 
     public function test_each_office_screen_needs_a_permission_of_its_own_module(): void
@@ -165,8 +165,8 @@ final class ExpensesStoreTest extends TestCase
         $this->assertSame(['MERCURY DRUGS', null, null], array_column($rows, 'supplier_name'));
         $this->assertSame(['amount' => 184950, 'tax_amount' => 13400], Expenses_list::page_totals($rows));
 
-        // the Deleted filter lists the deleted ones instead
-        $this->assertSame([$d], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['is_deleted'])), 'expense_id')));
+        // Archived lists the deleted ones instead (owner, 2026-11-08: Active / Archived / All, no Deleted box)
+        $this->assertSame([$d], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', [], 'archived')), 'expense_id')));
         // Cash also finds GCash (a LIKE); Credit Card only the card
         $this->assertSame([$a, $b], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['only_cash'])), 'expense_id')));
         $this->assertSame([$c], array_map('intval', array_column($this->rows([], self::filters('2026-10-22', '2026-10-22', ['only_credit'])), 'expense_id')));

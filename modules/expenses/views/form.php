@@ -156,14 +156,7 @@ $rpos_has_supplier = (string) ($values['supplier_id'] ?? '') !== '';
             </div>
         </div>
 
-        <?php if ($expense_id !== null) : ?>
-        <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
-            <label for="deleted" class="tw-form-label tw-col-3"><?= rpos_t('expenses_is_deleted') ?>:</label>
-            <div class="tw-col-5">
-                <input type="checkbox" name="deleted" value="1" id="deleted"<?= !empty($values['deleted']) ? ' checked="checked"' : '' ?>>
-            </div>
-        </div>
-        <?php endif; ?>
+        <?php // no Deleted box (owner, 2026-11-08: "yung mga deleted na checkbox pa tanggal"): the list's Delete moves it to Archived, Restore brings it back ?>
     </fieldset>
 </form>
 </div>
