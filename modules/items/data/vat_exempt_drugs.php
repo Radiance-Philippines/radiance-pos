@@ -27,13 +27,12 @@
  *   Earlier republications (RMC 131-2024, RMC 25/59/62/108-2025, RMC 27-2026 of April 8, 2026 with 2,263 drugs) are
  *   superseded by it and are not encoded.
  *
- * How to update it when BIR publishes the next list:
- *   1. Find the new RMC on bir.gov.ph (Revenue Issuances > Revenue Memorandum Circulars; its subject says "VAT-Exempt
- *      Drugs") and its Annex A on bir-cdn.bir.gov.ph.
- *   2. Type every row of the annex into 'entries' as printed: [section letter, row no., generic, dosage strength, dosage
- *      form, page]; set 'source'; set each group's count to the circular's table. Never add a row that is not printed.
- *   3. Run the tests (tests/VatExemptTest.php checks the numbering against the counts, and the matching examples).
- *   4. DECISIONS.md: a dated line saying which RMC the shops' suggestions now come from.
+ * When BIR publishes the next list (owner, 2026-11-08: "single database", "1 + auto sync from BIR"): it is NOT typed
+ * here any more. admin.radianceph.com keeps the one list (its BIR watcher finds the new circular; the owner publishes
+ * it) and writes the account's run/vat-exempt/current.json; Vat_exempt::list() uses that file when its version is above
+ * this one's (version 1: rows_sha256 7f0c188b18b372d0875402dd2475c633dc0b6c1634f736683e9a4cdec3cd10fa, the admin's and
+ * the apps' first copy) and it passes the checks (Vat_exempt::checked()). This file stays as the fallback for a shop
+ * whose file is missing or fails them; change it only together with the admin's version 1 (and the apps' copy).
  *
  * 'spellings': misspellings printed in the annex, read as the usual spelling when an item's name is matched (only for
  * matching: the entry is shown as printed). 'abbreviations': what the shops' own item names write for a listed medicine

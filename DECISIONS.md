@@ -159,7 +159,14 @@ shop's suggestions and the change), views/vat_exempt_notice.php and vat_exempt_b
   ones the usual way only for matching ("Atorvastain", "Hydrochlorithiazide", "Meformin"). The annex has no brand names
   (except two rows the FDA wrote as brands, "Filidon", "Mirazep"), so a brand-only item matches through its description
   or not at all. One reading aid is ours, not the annex's: "HCTZ" (how the shops write it) is Hydrochlorothiazide.
-  How to update it when BIR publishes the next list: the file's own header.
+  **A new BIR list now comes through the admin** (owner, 2026-11-08: "single database", "1 + auto sync from BIR"):
+  admin.radianceph.com keeps the one list for every shop (its BIR watcher on ribs02 finds a new circular; the owner
+  publishes it), and at every publish writes the account's `run/vat-exempt/current.json` (format 1; radianceph
+  docs/vat-exempt-api.md; the apps read the same JSON from /api/vat-exempt/current). Vat_exempt::list() uses it when its
+  version is above the built-in list's (data/vat_exempt_drugs.php = version 1, rows_sha256 7f0c188b…10fa) and it passes
+  the apps' core's checks (format 1; the count; rows_sha256 over "section TAB no TAB generic TAB strength TAB form TAB
+  page LF"; each section numbered 1..N to its count); a missing or failing file leaves the built-in list. Newer wins by
+  the version alone. The built-in file is the fallback: it is no longer edited for each new circular (its header).
 - **An item matches** when its name (else its description) names a listed medicine as whole words, whatever the case,
   spacing and salt ("LOSARTAN POTASSIUM 50MG TAB", "RM LOSARTAN 50MG TAB"; a bracket, "as ..." and the salt after the name
   are left out, a salt named first is the medicine: "Calcium Carbonate"). A **combination** matches only a listed
