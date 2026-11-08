@@ -29,7 +29,7 @@ class Training extends Trongate
 
     public function request(): void
     {
-        $this->open();
+        $this->open(true);
         [$fields, $errors] = \Radiance\Training::check($_POST, $this->branches(), date('Y-m-d'));
         if ($fields === null) {
             http_response_code(422);
@@ -57,7 +57,8 @@ class Training extends Trongate
 
     public function cancel(): void
     {
-        $this->open();
+        // a POST, so the Guard's CSRF check runs (#273: a plain GET used to cancel a request)
+        $this->open(true);
         $id = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
         if (!\Radiance\Training::cancel($this->home(), $this->slug(), $id, $this->person_id, new DateTimeImmutable('now'))) {
             http_response_code(409);
@@ -170,8 +171,13 @@ class Training extends Trongate
         return RPOS_TENANT;
     }
 
-    private function open(): void
+    private function open(bool $write = false): void
     {
+        if ($write && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            http_response_code(405);
+            header('Allow: POST');
+            exit;
+        }
         $this->db = new Db();
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         foreach (['rpos_training', 'rpos_home', 'common'] as $file) {
