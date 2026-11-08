@@ -93,11 +93,12 @@ final class Employee_store
      * Employee::save_employee: $person_id null (or not an employee) adds one
      * @param array<string, mixed> $employee username, language, and password + hash_version when one was typed
      * @param array<string, string> $grants permission => menu group, replacing the employee's
+     * @param int|null $by who saves it, in the activity log (null: the session's person; a paired device names its person)
      * @return int the employee's person id
      */
-    public function save(?int $person_id, array $person, array $employee, array $grants): int
+    public function save(?int $person_id, array $person, array $employee, array $grants, ?int $by = null): int
     {
-        return $this->db->transaction(function (object $db) use ($person_id, $person, $employee, $grants): int {
+        return $this->db->transaction(function (object $db) use ($person_id, $person, $employee, $grants, $by): int {
             if ($person_id !== null && $this->employee($person_id) === null) {
                 $person_id = null;
             }
@@ -117,23 +118,23 @@ final class Employee_store
             $added = array_values(array_diff(array_map('strval', array_keys($grants)), $before['grants'] ?? []));
             $removed = array_values(array_diff($before['grants'] ?? [], array_map('strval', array_keys($grants))));
             \Radiance\Activity::log($db, 'employee.saved', 'employees', $person_id, (string) ($employee['username'] ?? $before['employee']['username'] ?? '') . ($new ? ' (new)' : '') . ($added !== [] ? ' · +' . implode(', +', $added) : '') . ($removed !== [] ? ' · −' . implode(', −', $removed) : '') . (isset($employee['password']) ? ' · password changed' : ''),
-                $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])]);
+                $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])], $by);
 
             return $person_id;
         });
     }
 
-    /** Employee::delete_list: their grants removed and the employees marked deleted, all or none */
-    public function delete(array $person_ids): int
+    /** Employee::delete_list: their grants removed and the employees marked deleted, all or none ($by: as save()'s) */
+    public function delete(array $person_ids, ?int $by = null): int
     {
         if ($person_ids === []) {
             return 0;
         }
 
-        return $this->db->transaction(function (object $db) use ($person_ids): int {
+        return $this->db->transaction(function (object $db) use ($person_ids, $by): int {
             $done = 0;
             foreach ($person_ids as $id) {
-                \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1]);
+                \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1], $by);
                 $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
                 $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
             }

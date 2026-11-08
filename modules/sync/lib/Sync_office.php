@@ -6,16 +6,20 @@ use Radiance\TimeClock;
 require_once dirname(__DIR__, 2) . '/devices/lib/Device_list.php';
 require_once dirname(__DIR__, 2) . '/phones/lib/Phone_list.php';
 require_once dirname(__DIR__, 2) . '/timesheet/lib/Timesheet_data.php';
+require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
 
 /**
  * Office on a paired device (#273; the owner's choice, 2026-11-08: travelling owners use the phone or tablet app): the
  * web Office's Devices, Phones, Timesheet and Training, read and acted on through the sync, for the apps' own pages.
  * Their tables never reach a device's copy (core/Sync/Tables SKIP / COPY_EMPTY): the server answers from its own.
+ * Employees too (owner's dialog, 2026-11-09: "Online, like Office"): a device may not push employees or grants (the
+ * sync refuses them, docs/SYNC.md §9), so it adds, changes and deletes them here, by the web's own rules
+ * (modules/employees/lib/Employee_form), and gets the rows on its next pull.
  *
  * Every route is signed by the device (Devices::verify), the shop live (402 otherwise), from a person signed in online
  * on it (X-Rpos-Person, 401 person) who holds the web page's own grant (403 grant: the pages' own may(), Devices and
  * Phones an owner's or admin's, Timesheet the Employees grant but never Radiance support, Training the Settings grant or
- * Radiance support). Each action writes the web's own activity line, by that person.
+ * Radiance support, Employees the Employees grant). Each action writes the web's own activity line, by that person.
  *
  *   GET  sync/office/devices                 {devices: [Device_list::SHARED], copies_full: [MB, MB]|null, link_minutes}
  *   POST sync/office/devices/code            {code: "XXXX-XXXX-XXXX", minutes}: a pairing code, shown once
@@ -32,6 +36,18 @@ require_once dirname(__DIR__, 2) . '/timesheet/lib/Timesheet_data.php';
  *   POST sync/office/training/request        the web form's fields → {request} (422 invalid {errors: {field: words}},
  *                                         409 training_open: one is open already)
  *   POST sync/office/training/<id>/cancel    {} (409 not_cancelled)
+ *   GET  sync/office/employees               {jobs: {cashier|inventory|manager|owner: [permission ids]}, branches:
+ *                                         [{location_id, name}], me, system}: what a new employee may be given
+ *   POST sync/office/employees               the person (People_rules::FIELDS, gender), username, password,
+ *                                         repeat_password, language ("en-US:english", ":" the shop's), job, branches:
+ *                                         [location ids] → {employee} (422 invalid {errors: {field: words}}); one of the
+ *                                         jobs exactly, the switches the job's (owner's dialog: "Role on add only")
+ *   POST sync/office/employees/<id>          the same fields but job and branches, each left out kept as it is; a
+ *                                         blank or absent password kept → {employee}; their grants are never changed
+ *                                         here (core/Support::SYSTEM_ONLY); 403 not_editable (Radiance support's own,
+ *                                         an access key's)
+ *   POST sync/office/employees/<id>/delete   {} (409 not_deleted: oneself, Radiance support, an access key's, a
+ *                                         demo's shown sign-in)
  * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
  */
 trait Sync_office
@@ -42,12 +58,12 @@ trait Sync_office
         $this->verified($method);
         $this->live();
         $me = $this->person();
-        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training'] as $file) {
+        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training', 'common', 'employees', 'rpos_people', 'error'] as $file) {
             Lang::load($file);
         }
         $part = static fn (int $i): string => explode('?', (string) (SEGMENTS[$i] ?? ''))[0];
         [$page, $a, $b] = [$part(3), $part(4), $part(5)];
-        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training'], true)) {
+        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees'], true)) {
             $this->refuse(404, 'unknown');
         }
         if (!$this->office_may($page, $me)) {
@@ -69,6 +85,10 @@ trait Sync_office
             $method === 'GET' && $page === 'training' && $a === '' => $this->answer($this->office_training()),
             $method === 'POST' && $page === 'training' && $a === 'request' => $this->office_training_request($me, $now),
             $method === 'POST' && $page === 'training' && $a !== '' && $b === 'cancel' => $this->office_training_cancel($a, $me, $now),
+            $method === 'GET' && $page === 'employees' && $a === '' => $this->answer($this->office_jobs($me)),
+            $method === 'POST' && $page === 'employees' && $a === '' => $this->office_employee_save(null, $me),
+            $method === 'POST' && $page === 'employees' && ctype_digit($a) && $b === '' => $this->office_employee_save((int) $a, $me),
+            $method === 'POST' && $page === 'employees' && ctype_digit($a) && $b === 'delete' => $this->office_employee_delete((int) $a, $me),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -81,6 +101,7 @@ trait Sync_office
             'phones' => \Radiance\Phones::may_approve($this->db, $me),
             'timesheet', 'punches' => Grants::has_module($this->db, $me, 'employees') && !\Radiance\Support::is($this->db, $me),
             'training' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && (Grants::has_module($this->db, $me, 'config') || \Radiance\Support::is($this->db, $me)),
+            'employees' => Grants::has_module($this->db, $me, 'employees'),
             default => false,
         };
     }
@@ -196,11 +217,7 @@ trait Sync_office
     private function office_training_request(int $me, DateTimeImmutable $now): void
     {
         $home = \Radiance\ShopMode::home(RPOS_TENANT_DIR);
-        // the web form's fields are text: a JSON number (participants: 4, location_id: 1) read as the form sends it
-        $text = static function (mixed $v) use (&$text): mixed {
-            return is_array($v) ? array_map($text, $v) : (is_int($v) || is_float($v) ? (string) $v : $v);
-        };
-        [$fields, $errors] = \Radiance\Training::check($text($this->json()), Timesheet_data::branches($this->db), date('Y-m-d'));
+        [$fields, $errors] = \Radiance\Training::check(self::office_text($this->json()), Timesheet_data::branches($this->db), date('Y-m-d'));
         if ($fields === null) {
             $this->refuse(422, 'invalid', [], ['errors' => array_map(static fn ($e): string => is_string($e) ? Lang::line($e) : '', $errors)]);
         }
@@ -224,5 +241,103 @@ trait Sync_office
         }
         \Radiance\Activity::log($this->db, 'shop.training_cancelled', 'rpos_training', $id, '', null, null, $me);
         $this->answer([]);
+    }
+
+    /** A web form's fields are text: a JSON number (participants: 4, location_id: 1) read as the form sends it */
+    private static function office_text(mixed $v): mixed
+    {
+        return is_array($v) ? array_map(self::office_text(...), $v) : (is_int($v) || is_float($v) ? (string) $v : $v);
+    }
+
+    /** @return array<string, mixed> what a new employee may be given: the jobs' switches and the branches (Employee_form) */
+    private function office_jobs(int $me): array
+    {
+        $form = new Employee_form($this->db, $me);
+        $layout = $form->new_layout();
+
+        return [
+            'jobs' => $layout['roles'],
+            'branches' => array_values(array_map(static fn (array $b): array => ['location_id' => (int) $b['location_id'], 'name' => (string) $b['name']], array_filter($layout['branches'], static fn (array $b): bool => (bool) $b['can_grant']))),
+            'me' => $me,
+            'system' => $form->system(),
+        ];
+    }
+
+    /** An employee added ($id null: with a job) or changed (never their grants), by the web's rules (Employee_form) */
+    private function office_employee_save(?int $id, int $me): void
+    {
+        $form = new Employee_form($this->db, $me);
+        $store = $form->store();
+        $existing = null;
+        if ($id !== null) {
+            if (\Radiance\Support::is($this->db, $id) && !\Radiance\Support::is($this->db, $me)) {
+                $this->refuse(403, 'not_editable', [], [], 'rpos_people_no_edit_super');
+            }
+            if (\Radiance\AccessKey::is($this->db, $id)) {
+                Lang::load('rpos_access_key');
+                $this->refuse(403, 'not_editable', [], [], 'rpos_access_key_no_employee');
+            }
+            $existing = $store->employee($id);
+            if ($existing === null || (int) $existing['deleted'] !== 0) {
+                $this->refuse(404, 'not_found');
+            }
+        }
+        $body = self::office_text($this->json());
+        // what the form would post: an employee's fields as they are, the body's over them
+        $post = [];
+        if ($existing !== null) {
+            foreach (array_merge(array_keys(People_rules::FIELDS), ['gender', 'username']) as $field) {
+                $post[$field] = $existing[$field] === null ? '' : (string) $existing[$field];
+            }
+            $language = (string) $existing['language_code'] . ':' . (string) $existing['language'];
+            $post['language'] = (string) $existing['language_code'] !== '' && isset(Employee_rules::LANGUAGES[$language]) ? $language : ':';
+        }
+        foreach (array_merge(array_keys(People_rules::FIELDS), ['gender', 'username', 'password', 'repeat_password', 'language']) as $field) {
+            if (array_key_exists($field, $body) && (is_string($body[$field]) || $body[$field] === null)) {
+                $post[$field] = (string) $body[$field];
+            }
+        }
+        $post += ['language' => ':'];
+        if ($id === null) {
+            // a new one: the job's switches, the branches picked once (as the wizard's Job and branch step sends them)
+            $job = is_string($body['job'] ?? null) ? $body['job'] : '';
+            $post['perm_role'] = $job;
+            $post['grants'] = $form->new_layout()['roles'][$job] ?? [];
+            $post['branches_mode'] = 'all';
+            $post['branches'] = array_values(array_filter(is_array($body['branches'] ?? null) ? $body['branches'] : [], 'is_string'));
+        }
+        $checked = $form->checked($id, $existing, $post);
+        if ($checked['errors'] !== []) {
+            $this->refuse(422, 'invalid', [], ['errors' => array_map(static fn (array $e): string => People_rules::message($e), $checked['errors'])]);
+        }
+        $saved = $store->save($id, $checked['person']['person'], $checked['login']['employee'], $checked['grants']['grants'], $me);
+        $this->answer(['employee' => $this->office_employee($store, $saved)]);
+    }
+
+    /** An employee deleted, as Employees > Delete does (Employee_form::undeletable) */
+    private function office_employee_delete(int $id, int $me): void
+    {
+        $form = new Employee_form($this->db, $me);
+        $existing = $form->store()->employee($id);
+        if ($existing === null || (int) $existing['deleted'] !== 0) {
+            $this->refuse(404, 'not_found');
+        }
+        if ($form->undeletable([$id])) {
+            $this->refuse(409, 'not_deleted', [], [], 'employees_cannot_be_deleted');
+        }
+        $form->store()->delete([$id], $me);
+        $this->answer([]);
+    }
+
+    /** @return array<string, mixed> the employee as saved: the person, the sign-in (never a password), the grants held */
+    private function office_employee(Employee_store $store, int $id): array
+    {
+        $row = (array) $store->employee($id);
+        unset($row['hash_version']);
+        foreach (['person_id', 'deleted'] as $field) {
+            $row[$field] = (int) $row[$field];
+        }
+
+        return $row + ['grants' => array_map('strval', array_keys($store->grants($id)))];
     }
 }
