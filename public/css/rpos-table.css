@@ -235,3 +235,9 @@
 @media (pointer: coarse) { #rpos .rpos-status-option span { min-height: 40px; } }
 #rpos #toolbar:has([data-rpos-status] input[value=active]:checked) [data-rpos-restore],
 #rpos #toolbar:has([data-rpos-status] input[value=archived]:checked) [data-rpos-archive] { display: none; }
+/* Archived: Restore alone (owner, 2026-11-08: "bakit may cta sa archived???"): no page buttons (Add, Import), no other
+   action of the toolbar (Edit selected, Print barcodes, Make VAT-exempt), no row action (edit, count, share, chips) */
+#rpos:has([data-rpos-table] [data-rpos-status] input[value=archived]:checked) #title_bar,
+#rpos [data-rpos-table]:has([data-rpos-status] input[value=archived]:checked) #toolbar [data-rpos-needs-selection]:not([data-rpos-restore]),
+#rpos [data-rpos-table]:has([data-rpos-status] input[value=archived]:checked) .fixed-table-body tbody [data-rpos-dialog],
+#rpos [data-rpos-table]:has([data-rpos-status] input[value=archived]:checked) .fixed-table-body tbody a[href]:not([href^="mailto:"]) { display: none !important; }

@@ -1,14 +1,10 @@
 <?php
 /*
- * The items list's toolbar (#toolbar): Delete the ticked items, the date range
- * (items with stock moves in it), the "[Select]" filters, the stock location (only when the person has more than one).
+ * The items list's toolbar (#toolbar): Delete the ticked items, no date range any more (owner, 2026-11-08, on the
+ * old date picker: "di ko magets", "pede na ba to tangalin???": an item list shows every item), the "[Select]" filters, the stock location (only when the person has more than one).
  * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes opens the ticked items'
  * barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).
  */
-$rpos_ranges = [];
-foreach ($ranges as $key => $range) {
-    $rpos_ranges[\Radiance\Lang::line($key)] = $range;
-}
 $rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lang::line($key), Items_list::FILTERS);
 // "Search attributes" only while the shop shows item attributes (#155)
 if (!\Radiance\ItemAttributes::shown()) {
@@ -57,7 +53,6 @@ if (!empty($vat_exempt)) {
         </button>
         <?php endif; ?>
         <script src="<?= rpos_asset('js/rpos-barcodes.js') ?>" defer></script>
-        <?= Table_list::date_range($filters['start_date'], $filters['end_date'], $rpos_ranges, $date_format) ?>
         <?= Table_list::status_control($filters['status'] ?? 'active') ?>
         <?= Table_list::multiselect('filters', 'filters', $rpos_filter_labels, $rpos_filter_on, \Radiance\Lang::line('common_none_selected_text')) ?>
         <?php if (count($locations) > 1) : ?>

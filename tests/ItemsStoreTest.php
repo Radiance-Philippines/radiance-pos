@@ -304,7 +304,7 @@ final class ItemsStoreTest extends TestCase
         return ['total' => $total, 'names' => array_column($this->db->select($sql, $params), 'name')];
     }
 
-    public function test_the_list_shows_items_with_a_stock_move_in_the_range_at_the_location(): void
+    public function test_the_list_shows_every_item_at_the_location(): void
     {
         $a = $this->save(null, $this->parsed(['name' => 'ALAXAN', 'item_number' => null, 'category' => 'PAIN'], [1 => 0, 2 => 4000]));
         $this->save(null, $this->parsed(['name' => 'BIOGESIC', 'item_number' => '480', 'supplier_id' => 4, 'description' => 'paracetamol'], [1 => 12000, 2 => 0]));
@@ -314,9 +314,11 @@ final class ItemsStoreTest extends TestCase
         $this->store->delete([$a], 'Deleted');
         $this->db->insert('items', ['name' => 'NEVER MOVED', 'category' => 'X', 'description' => '', 'cost_price' => 0, 'unit_price' => 0, 'allow_alt_description' => 0, 'is_serialized' => 0]);
 
-        $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed([]), 'not deleted, not temporary, not an item without any stock move');
-        $this->assertSame(['total' => 1, 'names' => ['BIOGESIC']], $this->listed(['start_date' => '2021-01-01']), 'stock moved in the range');
-        $this->assertSame(['total' => 1, 'names' => ['CETIRIZINE 10MG_TAB']], $this->listed(['start_date' => '2020-01-01', 'end_date' => '2020-01-01']), 'the end date counts the whole day');
+        // every item, moved or not: no date range any more (owner, 2026-11-08, on the old date picker: "pede na ba to
+        // tangalin???"); a date sent is not read
+        // (NEVER MOVED, put in without a stock row, isn't at the location at all)
+        $this->assertSame(['total' => 2, 'names' => ['BIOGESIC', 'CETIRIZINE 10MG_TAB']], $this->listed([]), 'not deleted, not temporary');
+        $this->assertSame(2, $this->listed(['start_date' => '2021-01-01', 'end_date' => '2021-01-02'])['total'], 'a date sent changes nothing');
         $this->assertSame(['total' => 1, 'names' => ['ALAXAN']], $this->listed(['status' => 'archived']), 'Archived: the deleted one (owner, 2026-11-08)');
         $this->assertSame(3, $this->listed(['status' => 'all'])['total'], 'All: both');
         $this->assertSame(['total' => 1, 'names' => ['TEMP ITEM']], $this->listed(['filters' => ['temporary']]));

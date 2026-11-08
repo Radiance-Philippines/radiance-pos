@@ -57,6 +57,15 @@ class Db
         return new self(null, $group);
     }
 
+    /**
+     * A connection connect() made, closed: its PDO dropped (SQLite's file, -wal and -shm handles go with it). Tests remove
+     * their shop files with it; without it a full run held every file open and ran out of handles (ulimit -n 1024)
+     */
+    public static function disconnect(string $group): void
+    {
+        unset(self::$connections[$group], self::$depth[$group], self::$columns[$group], $GLOBALS['databases'][$group]);
+    }
+
     public function driver(): string
     {
         return $this->config()['driver'] ?? 'sqlite';

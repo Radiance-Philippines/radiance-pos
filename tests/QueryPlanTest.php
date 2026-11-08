@@ -76,13 +76,14 @@ final class QueryPlanTest extends TestCase
         $this->assertStringContainsString('sales_payments__payment_sale', $plan);
     }
 
-    public function test_the_items_list_date_filter_and_the_stock_card_use_the_item_date_index(): void
+    public function test_the_items_list_and_the_stock_card_use_their_indexes(): void
     {
-        $filters = Items_list::filters(['start_date' => '2026-10-25', 'end_date' => '2026-10-25'], [1], 1, '2026-10-25');
+        // the items list has no date range any more (owner, 2026-11-08): Active items read through items__deleted
+        $filters = Items_list::filters([], [1], 1, '2026-10-25');
         $query = new Table_query(Items_list::spec($filters, []));
         $state = $query->state([], 25);
-        $this->assertStringContainsString('inventory__trans_items_trans_date (trans_items=? AND trans_date>? AND trans_date<?)', $this->plan_of($query->count_sql($state)[0]));
-        $this->assertStringContainsString('inventory__trans_items_trans_date (trans_items=? AND trans_date>? AND trans_date<?)', $this->plan_of($query->rows_sql($state)[0]));
+        $this->assertStringContainsString('items__deleted (deleted=? AND item_type=?)', $this->plan_of($query->count_sql($state)[0]));
+        $this->assertStringContainsString('items__deleted (deleted=? AND item_type=?)', $this->plan_of($query->rows_sql($state)[0]));
         // the stock card, a page at a time (Item_store::moves, moves_count: Items::count_details, #119)
         $this->rec->take();
         (new Item_store($this->rec, 1))->moves(2468, 1, 25, 50);
