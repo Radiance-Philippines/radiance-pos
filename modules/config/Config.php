@@ -59,7 +59,8 @@ use RposConfig\SystemInfo;
  *                                  config/save_wallet/<id> goes Back / Next and saves it; POST config/archive_wallet/<id>
  *                                  archives or restores it (never deleted)
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
- * the CSRF token (modules/guard) and runs in one Db::transaction().
+ * the CSRF token (modules/guard) and runs in one Db::transaction(), by the system user alone (owner, 2026-11-09: "only
+ * system users", core/Support::SYSTEM_ONLY): the shop's people see every tab read-only, a save refused 403.
  */
 class Config extends Trongate
 {
@@ -94,7 +95,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups', 'common'] as $file) {
             Lang::load($file);
         }
     }
@@ -871,7 +872,7 @@ class Config extends Trongate
     /** POST config/use_machine/<id>: this device is the machine (Bir_device: a signed cookie; the device before it is no longer) */
     public function use_machine(): void
     {
-        $this->allow_post();
+        $this->allow_post(true);
         $machine = (new Bir_machines($this->db()))->get($this->segment_id());
         if ($machine === null || $machine['deleted'] === 1) {
             $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
@@ -890,7 +891,7 @@ class Config extends Trongate
     /** POST config/stop_machine: this device is no BIR machine any more */
     public function stop_machine(): void
     {
-        $this->allow_post();
+        $this->allow_post(true);
         Bir_device::clear($this->db(), date('Y-m-d H:i:s'));
         $this->machine_toast('success', Lang::line('rpos_bir_machine_device_cleared'));
     }
@@ -906,6 +907,8 @@ class Config extends Trongate
             'device_machine' => $device !== null ? (int) $device['machine_id'] : null,
             'can_sign' => Bir_device::key() !== '',
             'machines_ready' => Bir_machines::ready($db),
+            // adding, editing and removing a machine: the system user's (Support::SYSTEM_ONLY); "Use on this device": anyone here
+            'system' => $this->radiance_support(),
         ];
     }
 
@@ -953,12 +956,28 @@ class Config extends Trongate
         exit;
     }
 
-    private function allow_post(): void
+    /**
+     * A write: a POST, by the system user alone (Support::SYSTEM_ONLY; the shop's people see Settings read-only).
+     * $on_site: done on the very device it is about, so the owner too (owner's dialog, 2026-11-09: "This PC = BIR
+     * machine"): this PC is a BIR machine, or no longer one
+     */
+    private function allow_post(bool $on_site = false): void
     {
         $this->allow();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
             http_response_code(405);
             header('Allow: POST');
+            exit;
+        }
+        if (!$on_site && !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
+            http_response_code(403);
+            if ($this->htmx()) {
+                header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => Lang::line('common_system_only'), 'type' => 'danger']], JSON_HEX_TAG | JSON_HEX_AMP));
+                header('HX-Reswap: none');
+            } else {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo Lang::line('common_system_only');
+            }
             exit;
         }
     }

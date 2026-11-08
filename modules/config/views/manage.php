@@ -14,7 +14,7 @@
      data-rpos-base="<?php echo rpos_e(rpos_url()); ?>"
      data-rpos-failed="<?php echo rpos_t('config_saved_unsuccessfully'); ?>"
      data-rpos-jsprintsetup="<?php echo rpos_t('config_jsprintsetup_required'); ?>">
-    <?php if (\Radiance\AppConfig::get('rpos_setup_wizard') === '1') : /* the shop's setup check (#95), only where its switch is on */ ?>
+    <?php if (\Radiance\AppConfig::get('rpos_setup_wizard') === '1' && !empty($super)) : /* the shop's setup check (#95), only where its switch is on; the system user's (core/Support::SYSTEM_ONLY) */ ?>
         <p class="rpos-setup-open"><a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('setup')); ?>"><?php echo rpos_icon('list-checks'); ?><?php echo rpos_t('rpos_setup_open_from_settings'); ?></a></p>
     <?php endif; ?>
     <?php require __DIR__ . '/page.php'; ?>

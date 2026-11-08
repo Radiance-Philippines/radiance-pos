@@ -32,7 +32,8 @@ use RposConfig\Store;
  *   POST setup/later/<step>       a step the new shop may leave for later (BIR): the next one, nothing saved
  *   POST setup/skip               the new shop's setup is over without finishing it (rpos_setup_done = skipped)
  *   POST setup/not_now            this sign-in only (anyone, so "super" can always look around)
- * Only with the shop's switch on (rpos_setup_wizard = '1') and the "config" grant; otherwise there is no setup.
+ * Only with the shop's switch on (rpos_setup_wizard = '1'), the "config" grant, and the system user (it saves Settings,
+ * core/Support::SYSTEM_ONLY: owner, 2026-11-09); otherwise there is no setup.
  */
 class Setup extends Trongate
 {
@@ -66,7 +67,8 @@ class Setup extends Trongate
             return;
         }
         $person = (int) ($_SESSION['rpos_person_id'] ?? 0);
-        if (Setup_state::sends($config, $_SERVER, $_SESSION, $module, fn (): bool => Grants::has($this->db(), $person, 'config'), fn (): bool => Setup_state::fresh($this->db()))) {
+        // the setup saves Settings: the system user's alone (core/Support::SYSTEM_ONLY), so only the system user is sent there
+        if (Setup_state::sends($config, $_SERVER, $_SESSION, $module, fn (): bool => Grants::has($this->db(), $person, 'config') && \Radiance\Support::edits_modules($this->db(), $person), fn (): bool => Setup_state::fresh($this->db()))) {
             redirect(rpos_url('setup'));
             exit;
         }
@@ -164,7 +166,7 @@ class Setup extends Trongate
     private function allow(bool $post = false): string
     {
         $config = Store::config($this->db());
-        if ($this->person_id() <= 0 || !Setup_state::enabled($config) || !Grants::has($this->db(), $this->person_id(), 'config')) {
+        if ($this->person_id() <= 0 || !Setup_state::enabled($config) || !Grants::has($this->db(), $this->person_id(), 'config') || !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
             if ($post) {
                 http_response_code(403);
                 exit;

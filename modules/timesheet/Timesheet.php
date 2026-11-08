@@ -154,7 +154,8 @@ class Timesheet extends Trongate
         if (!TimeClock::on($this->db)) {
             http_response_code(409);
             $this->templates->radiance(['title' => Lang::line('rpos_timesheet_title'), 'view_module' => 'clock', 'view_file' => 'off', 'menu_module' => 'office',
-                'can_turn_on' => Grants::has_module($this->db, $this->me, 'config')]);
+                // the switch is Settings: the system user's (core/Support::SYSTEM_ONLY)
+                'can_turn_on' => Grants::has_module($this->db, $this->me, 'config') && \Radiance\Support::edits_modules($this->db, $this->me)]);
             exit;
         }
         if (self::may($this->db, $this->me)) {

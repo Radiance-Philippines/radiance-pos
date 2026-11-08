@@ -20,8 +20,12 @@ final class Home_checklist
     /** app_config: the owner said the special discounts' categories are right as they are (items/categories) */
     public const COVER_REVIEWED = 'rpos_cover_reviewed';
 
-    /** @return list<array{line: string, count: int, url: string, button: string, icon: string}> language keys, each line's count, its button's icon (#179) */
-    public static function lines(object $db): array
+    /**
+     * @param bool $system the system user: the line only it can act on (a cashier's branch, in Employees > Permissions:
+     *                     core/Support::SYSTEM_ONLY) is its alone; "Use on this device" stays the owner's too
+     * @return list<array{line: string, count: int, url: string, button: string, icon: string}> language keys, each line's count, its button's icon (#179)
+     */
+    public static function lines(object $db, bool $system = true): array
     {
         $lines = [];
         $count = static function (string $sql) use ($db): int {
@@ -58,7 +62,7 @@ final class Home_checklist
             AND NOT EXISTS (SELECT 1 FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id
                             JOIN {stock_locations} s ON s.location_id = p.location_id AND s.deleted = 0
                             WHERE g.person_id = e.person_id AND p.module_id = 'sales' AND p.location_id IS NOT NULL)");
-        if ($no_branch > 0) {
+        if ($system && $no_branch > 0) {
             $lines[] = ['line' => 'rpos_home_check_no_branch', 'count' => $no_branch, 'url' => rpos_url('employees'), 'button' => 'rpos_home_check_no_branch_go', 'icon' => 'id-card'];
         }
 

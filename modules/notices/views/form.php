@@ -45,7 +45,7 @@ $rpos_picker = $rpos_with_picker ? str_replace(
     hx-post="<?= rpos_e($rpos_action) ?>" hx-target="#notice_form_wrap" hx-swap="outerHTML" hx-sync="this:drop" hx-indicator="#rpos-dialog" data-rpos-dialog-form>
     <?= rpos_csrf_field() ?>
     <input type="hidden" name="rpos_action" value="submit" data-rpos-action>
-    <fieldset id="notice_info">
+    <fieldset id="notice_info"<?= !empty($readonly) ? ' disabled' : '' ?>>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
             <label for="author" class="tw-form-label tw-col-3"><?= rpos_t('notices_author') ?></label>
             <div class="tw-col-8">

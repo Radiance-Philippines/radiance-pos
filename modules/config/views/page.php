@@ -15,6 +15,18 @@ $v = static fn (string $key, string $default = ''): string => array_key_exists($
 
 <div class="tab-content">
     <div class="tab-pane active" id="<?php echo rpos_e($tab); ?>_tab" role="tabpanel">
+        <?php if (empty($super)) : /* Settings are the system user's to change (core/Support::SYSTEM_ONLY): the rest see them */ ?>
+        <p class="rpos-note rpos-note-info rpos-system-only" role="note"><?php echo rpos_t('common_system_only_note'); ?></p>
+        <?php $machines_outside = isset($machines); /* Tax: "Use on this device" is the owner's too, outside the read-only fields */ ?>
+        <fieldset class="rpos-system-only-fields" disabled>
+            <?php require __DIR__ . '/' . $tab . '.php'; ?>
+        </fieldset>
+        <?php if ($machines_outside) {
+            $oob = false;
+            require __DIR__ . '/machines.php';
+        } ?>
+        <?php else : ?>
         <?php require __DIR__ . '/' . $tab . '.php'; ?>
+        <?php endif; ?>
     </div>
 </div>
