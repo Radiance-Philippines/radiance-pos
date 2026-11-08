@@ -36,3 +36,12 @@
     .rpos-key-bar .rpos-key-act { padding: 0 10px; vertical-align: middle; }
 }
 @media print { .rpos-key-bar { display: none; } }
+
+/* the sign-in page's two asks on one line, as plain links (#240; owner, 2026-11-07): "Have an access key?" and "Can't
+   sign in?" side by side under the form; the one opened takes the whole line under them, the other stays. Nothing moves
+   (no transition: the sign-in page stays still) */
+#rpos .rpos-signin-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 4px 20px; width: 100%; max-width: 360px; margin: 16px auto 0; }
+#rpos .rpos-signin-links > .rpos-access-key, #rpos .rpos-signin-links > .rpos-signin-help { width: auto; max-width: none; margin: 0; }
+#rpos .rpos-signin-links > details > summary { min-height: 44px; padding: 0 2px; font-size: 14px; font-weight: 600; background: none; border: 0; border-radius: 6px; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+#rpos .rpos-signin-links > details > summary:hover { background: none; text-decoration-color: currentColor; }
+#rpos .rpos-signin-links > details[open] { flex: 1 0 100%; order: 2; }

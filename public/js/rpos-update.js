@@ -23,6 +23,10 @@
     if (!cfg || !cfg.url || !cfg.release || !cfg.shop) { return; }
 
     var POLL_MS = 15000;
+    // while the cover is up the state is read every 3 s, so it closes and the page opens again within a few seconds of
+    // the release finishing (#238; owner, 2026-11-07: "parang buggy yung maintenance / updating", dialog "Oo, ayusin
+    // pareho"): a tiny static file, no PHP
+    var COVERED_MS = 3000;
     var STALE_S = 300;
     var SLOW_MS = 180000;
     var AGAIN_MS = 120000;
@@ -197,5 +201,6 @@
     });
     document.addEventListener('visibilitychange', check);
     window.setInterval(check, POLL_MS);
+    window.setInterval(function () { if (shown === 'updating') { check(); } }, COVERED_MS);
     check();
 }());

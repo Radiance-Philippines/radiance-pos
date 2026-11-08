@@ -105,6 +105,19 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                         </a>
                     </li>
                 <?php endif; ?>
+<?php if (!empty($drawer_button)) : /* #249: the drawer's own cash in / out (owner, 2026-11-08: "modal lang naman yun ... i call from register") */ ?>
+<?php \Radiance\Lang::load('rpos_cashups'); ?>
+                    <li class="tw-float-right <?php echo $li; ?> phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
+                        <?php echo str_replace('<button type="button"', '<button type="button" data-rpos-dialog-width="460" id="rpos_drawer_button"', Table_list::dialog_link(
+                            rpos_url('cashups/drawer'),
+                            \Radiance\Lang::line('rpos_cashups_drawer_title'),
+                            rpos_icon('banknote') . rpos_t('rpos_cashups_drawer_button'),
+                            [],
+                            'button',
+                            'tw-btn tw-btn-sm tw-btn-default ' . $touch_btn . ' phone:tw-block phone:tw-w-full phone:tw-truncate phone:tw-px-1.5'
+                        )); ?>
+                    </li>
+<?php endif; ?>
 <?php if (!empty($ewallet_button)) : /* #212: Cash count's Cash-in / Cash-out dialog, beside Daily Sales */ ?>
 <?php \Radiance\Lang::load('rpos_ewallet'); ?>
                     <li class="tw-float-right <?php echo $li; ?> phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
@@ -118,6 +131,11 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                         )); ?>
                     </li>
 <?php endif; ?>
+                <?php // a touch screen (#246): On hold, Sales by day, Cash-in / Cash-out and Shortcuts in one "More" (rpos-sales.js) ?>
+                <li class="tw-float-right <?php echo $li; ?> rpos-more phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1" hidden data-rpos-more>
+                    <button type="button" class="tw-btn tw-btn-sm tw-btn-default <?php echo $touch_btn; ?> rpos-more-btn phone:tw-block phone:tw-w-full" aria-haspopup="true" aria-expanded="false" data-rpos-more-open><?php echo rpos_icon('option-horizontal'); ?><?php echo rpos_t('rpos_sales_more'); ?></button>
+                    <div class="rpos-more-menu" role="menu" hidden data-rpos-more-menu></div>
+                </li>
             </ul>
         </div>
     </form>

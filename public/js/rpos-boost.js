@@ -98,9 +98,10 @@
     };
     window.rposLoading = loading;
     // a panel or the slide-over that takes a while (never a poll), the same loader; counted on the request itself, so
-    // one whose element a page swap took away still ends
+    // one whose element a page swap took away still ends, and only once htmx really sends it (htmx:beforeSend): one
+    // another listener cancels (rpos-update.js while Sinag's update cover is up) never ends, and kept the loader on (#238)
     var watched = function (elt) { return elt && !(elt.getAttribute && /every /.test(elt.getAttribute('hx-trigger') || '')); };
-    document.addEventListener('htmx:beforeRequest', function (e) {
+    document.addEventListener('htmx:beforeSend', function (e) {
         var xhr = e.detail && e.detail.xhr;
         if (!xhr || xhr.rposWaiting || !watched(e.target)) { return; }
         xhr.rposWaiting = true;
@@ -109,8 +110,16 @@
     });
 
     // ---------------------------------------------------------------- one page swapped in
+    // the script files already on the page, each loaded once. This file is first in the head, so the page's own scripts
+    // come after it: they are marked once the page is parsed, and again just before every swap (#242: a page loaded
+    // whole, left by a swap and opened again by one ran rpos-scan.js, rpos-sales.js and rpos-tiles.js a second time,
+    // their listeners twice, so one tile tap or scan added the item twice)
     var loadedScripts = {};
-    Array.prototype.forEach.call(document.scripts, function (s) { if (s.src) { loadedScripts[fileName(s.src)] = true; } });
+    var markLoaded = function () {
+        Array.prototype.forEach.call(document.scripts, function (s) { if (s.src) { loadedScripts[fileName(s.src)] = true; } });
+    };
+    markLoaded();
+    document.addEventListener('DOMContentLoaded', markLoaded);
 
     var styles = function (next) {
         var have = {};
@@ -218,6 +227,7 @@
     var swap = function (doc, next, url, push, y) {
         var current = document.getElementById('rpos-page');
         if (!current) { full(url); return null; }
+        markLoaded();
         // one slide-over and one toast region, outside the page (Table::dialog() prints them once a request)
         ['rpos-dialog', 'rpos-toasts'].forEach(function (id) {
             var mine = document.getElementById(id);

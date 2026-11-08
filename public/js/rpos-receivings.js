@@ -19,10 +19,11 @@
         return !!(slide && slide.open);
     };
 
-    // the item box takes the focus on every draw, whatever the screen (a touch screen too)
+    // the item box takes the focus on every draw, whatever the screen (a touch screen too: there with its keyboard down
+    // until it is tapped, #239, rpos.js rposQuietFocus)
     var drawn = function () {
         if ($('item') && !anyDialogOpen()) {
-            $('item').focus();
+            (window.rposQuietFocus || function (el) { el.focus(); })($('item'));
         }
     };
 

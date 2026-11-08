@@ -46,6 +46,65 @@
         setInterval(function () { clock.textContent = formatDate(clock.getAttribute('data-format'), new Date()); }, 1000);
     }
 
+    // the notice bars on a touch screen (#246; owner, 2026-11-08: "over load naman sa information ... lalo na sa android
+    // tablet"; dialog "Notices on every page"): each shows in full once a sign-in, then folds into a small dot that opens
+    // it again. The unpaid balance stays in full (money owed). Seen ones kept for this sign-in only (its CSRF token)
+    var NOTICES = [['#rpos-register-machine-notice', 'machine', 'warning'], ['.rpos-setup-banner', 'setup', 'warning'],
+        ['.radiance-linked-notice', 'linked', 'info'], ['.rpos-demo-bar', 'demo', 'warning']];
+    var noticeTouch = window.matchMedia ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)') : null;
+    var signIn = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? (m.getAttribute('content') || '').slice(0, 16) : ''; };
+    var seenNotices = function () {
+        try { var s = JSON.parse(window.localStorage.getItem('rpos-notices-seen') || '{}'); return s.at === signIn() ? s : { at: signIn(), seen: {} }; } catch (e) { return { at: signIn(), seen: {} }; }
+    };
+    var foldNotices = function () {
+        if (!noticeTouch || !noticeTouch.matches || signIn() === '') { return; }
+        var state = seenNotices();
+        NOTICES.forEach(function (n) {
+            var bar = document.querySelector(n[0]);
+            if (!bar || bar.rposFold) { return; }
+            bar.rposFold = true;
+            if (!state.seen[n[1]]) {
+                state.seen[n[1]] = 1;
+                try { window.localStorage.setItem('rpos-notices-seen', JSON.stringify(state)); } catch (e) {}
+                return;
+            }
+            var dot = document.createElement('button');
+            dot.type = 'button';
+            dot.className = 'rpos-fold-dot is-' + n[2];
+            dot.setAttribute('aria-expanded', 'false');
+            dot.setAttribute('aria-label', bar.textContent.replace(/\s+/g, ' ').trim().slice(0, 140));
+            dot.title = dot.getAttribute('aria-label');
+            dot.innerHTML = '<span class="glyphicon glyphicon-' + (n[2] === 'info' ? 'info-sign' : 'exclamation-sign') + '" aria-hidden="true"></span>';
+            bar.classList.add('rpos-folded');
+            bar.parentNode.insertBefore(dot, bar);
+            dot.addEventListener('click', function () { dot.setAttribute('aria-expanded', bar.classList.toggle('rpos-folded') ? 'false' : 'true'); });
+        });
+    };
+    if (window.rposPage) { window.rposPage(foldNotices); } else if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', foldNotices); } else { foldNotices(); }
+    document.addEventListener('htmx:afterSettle', foldNotices);
+
+    // an item box's focus on a touch screen (#239; owner, 2026-11-07, on his tablet: the keyboard covered half the
+    // register at every draw; dialog "Keyboard kapag tinap lang"): the box still takes the focus, so a Bluetooth / USB
+    // scanner types into it, but the on-screen keyboard stays down (inputmode none) until the cashier taps the box. A
+    // screen with a mouse focuses as before. rpos-sales.js and rpos-receivings.js call it on every draw.
+    var coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)') : { matches: false };
+    window.rposQuietFocus = function (input, options) {
+        if (!input) { return; }
+        if (coarse.matches && document.activeElement !== input) {
+            if (!input.hasAttribute('data-rpos-quiet')) { input.setAttribute('data-rpos-quiet', input.getAttribute('inputmode') || ''); }
+            input.setAttribute('inputmode', 'none');
+        }
+        input.focus(options);
+    };
+    // the cashier taps the box: its own keyboard again (the tap raises it)
+    document.addEventListener('pointerdown', function (event) {
+        var input = event.target && event.target.closest ? event.target.closest('[data-rpos-quiet]') : null;
+        if (!input) { return; }
+        var mode = input.getAttribute('data-rpos-quiet');
+        input.removeAttribute('data-rpos-quiet');
+        if (mode) { input.setAttribute('inputmode', mode); } else { input.removeAttribute('inputmode'); }
+    }, true);
+
     document.addEventListener('click', function (event) {
         var target = event.target && event.target.closest ? event.target : null;
         if (!target) { return; }
