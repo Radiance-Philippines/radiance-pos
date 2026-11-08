@@ -371,7 +371,7 @@ recommended answer below until the owner says otherwise; each change is one plac
 - Q13 Item ratings: today included, completed sales only, deleted items left out (fix).
 - Q14 Inventory Summary: as the shops had it (Total Forecasted Profit, no low-sell quantity).
 - Report tables (owner, 2026-10-22): slim one-line rows, and the Comments column hidden by default (still in the column chooser). The radiance-pos report screens follow it.
-- Q15 Tax in reports with tax_included = 0: the tax added to the total. **Profit: OWNER DECIDED 2026-10-22: profit = total − cost in every report, the tax is never deducted** ("WHY ARE YOU DEDUCTING TAX ON THE PROFIT??? AGAIN TAX IS JUST SUGGESTIVE"; live on every client since 2026-10-22): detailed/specific reports total − cost, summary reports sold-for (after discounts, with cash rounding) − cost.
+- Q15 Tax in reports with tax_included = 0. **Total: OWNER DECIDED 2026-11-08: the summary reports' Total is what was paid** (Σ sale price + cash adjustments; Subtotal = Total − tax, net of VAT; Summary Taxes likewise; CUSTOMIZATIONS C-042; raised by the PM from Android's reports, a ₱112.00 sale shown as Total ₱100.00). **Profit: OWNER DECIDED 2026-10-22: profit = total − cost in every report, the tax is never deducted** ("WHY ARE YOU DEDUCTING TAX ON THE PROFIT??? AGAIN TAX IS JUST SUGGESTIVE"; live on every client since 2026-10-22): detailed/specific reports total − cost, summary reports sold-for (after discounts, with cash rounding) − cost.
 - Q17 Kill switch: the username "super"; the message follows the language.
 - Q18 Order integration: dropped. **Owner, 2026-10-23: "depcreated delete it"** (#78).
 - Q19 Logo on save: kept unless removed with its button (fix).
