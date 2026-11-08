@@ -99,19 +99,14 @@ final class Items_list
     public static function spec(array $filters, array $definition_ids, string $date_format = '%m/%d/%Y', ?array $vat_exempt_ids = null): array
     {
         $flags = $filters['flags'];
-        $end = (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d');
-        $where = [
-            // the day of trans_date BETWEEN start AND end, as a range the index reads
-            'EXISTS (SELECT 1 FROM {inventory} inventory WHERE inventory.trans_items = items.item_id AND inventory.trans_date >= :start_date AND inventory.trans_date < :end_date)',
-        ];
+        // no date range (owner, 2026-11-08, on the old date picker: "pede na ba to tangalin???"): every item, moved or not
+        $where = [];
         $status = Table_list::status_where($filters['status'] ?? 'active', 'items.deleted');
         if ($status !== null) {
             $where[] = $status;
         }
         $params = [
             'location_id' => $filters['location_id'],
-            'start_date' => $filters['start_date'],
-            'end_date' => $end,
         ];
         if ($flags['empty_upc']) {
             $where[] = 'items.item_number IS NULL';
