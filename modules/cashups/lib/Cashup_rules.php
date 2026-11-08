@@ -177,7 +177,8 @@ final class Cashup_rules
         if (Office_rules::too_long($row['description'])) {
             $errors['description'] = Office_rules::too_long_error('cashups_description');
         }
-        $row['deleted'] = $existing !== null && isset($post['deleted']) ? 1 : 0;
+        // never from the form (no Deleted box any more): the list's Delete / Restore change it
+        $row['deleted'] = (int) ($existing['deleted'] ?? 0);
 
         return ['cashup' => $row, 'errors' => $errors];
     }

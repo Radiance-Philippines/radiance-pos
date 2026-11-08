@@ -731,4 +731,24 @@ final class Cashup_store
             return $done;
         });
     }
+
+    /** The ticked archived cash counts back to Active (the list's Restore), in one transaction: how many */
+    public function restore(array $cashup_ids): int
+    {
+        if ($cashup_ids === []) {
+            return 0;
+        }
+
+        return $this->db->transaction(function (object $db) use ($cashup_ids): int {
+            $done = 0;
+            foreach ($cashup_ids as $id) {
+                $done += $changed = $db->exec('UPDATE {cash_up} SET deleted = 0 WHERE cashup_id = :id AND deleted = 1', ['id' => (int) $id]);
+                if ($changed > 0) {
+                    \Radiance\Activity::log($db, 'cashup.restored', 'cash_up', (int) $id, '#' . (int) $id, null, ['deleted' => 0]);
+                }
+            }
+
+            return $done;
+        });
+    }
 }

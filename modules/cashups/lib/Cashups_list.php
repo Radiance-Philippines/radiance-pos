@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__, 2) . '/table/Table_list.php';
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 
 /**
@@ -12,7 +13,8 @@ require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
  */
 final class Cashups_list
 {
-    public const FILTERS = ['is_deleted' => 'cashups_is_deleted'];
+    /** The "[Select]" filters: none left ("Deleted" became the Active / Archived / All control, Table_list::status) */
+    public const FILTERS = [];
 
     public const SORTABLE = [
         'cashup_id' => 'cash_up.cashup_id',
@@ -43,9 +45,8 @@ final class Cashups_list
             'from' => '{cash_up} cash_up'
                 . ' LEFT JOIN {people} open_employees ON open_employees.person_id = cash_up.open_employee_id'
                 . ' LEFT JOIN {people} close_employees ON close_employees.person_id = cash_up.close_employee_id',
-            'where' => ['cash_up.deleted = :deleted', 'cash_up.open_date >= :start_date', 'cash_up.open_date < :end_date'],
+            'where' => array_values(array_filter([Table_list::status_where($filters['status'] ?? 'active', 'cash_up.deleted'), 'cash_up.open_date >= :start_date', 'cash_up.open_date < :end_date'])),
             'params' => [
-                'deleted' => !empty($filters['flags']['is_deleted']) ? 1 : 0,
                 'start_date' => $filters['start_date'],
                 'end_date' => (new DateTimeImmutable($filters['end_date']))->modify('+1 day')->format('Y-m-d'),
             ],

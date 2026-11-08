@@ -241,7 +241,8 @@ abstract class Office_screen extends Trongate
             }
         }
 
-        return ['start_date' => $date($get['start_date'] ?? null), 'end_date' => $date($get['end_date'] ?? null), 'flags' => $flags];
+        // Active / Archived / All (Table_list::status, the owner's table standard), in place of the "Deleted" filter
+        return ['start_date' => $date($get['start_date'] ?? null), 'end_date' => $date($get['end_date'] ?? null), 'flags' => $flags, 'status' => Table_list::status($get)];
     }
 
     /**

@@ -204,7 +204,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <input type="hidden" name="low_sell_item_id" value="<?= $v('low_sell_item_id') ?>">
         <?php endif; ?>
 
-        <?= $check('is_deleted', $L('items_is_deleted'), (bool) $values['is_deleted']) ?>
+        <?php // no Deleted box (owner, 2026-11-08): the list's Delete moves an item to Archived, Restore brings it back ?>
     </fieldset>
 </form>
 </div>

@@ -195,6 +195,19 @@ final class Item_store
      * @param list<int> $item_ids
      * @return int items deleted
      */
+    /**
+     * The ticked archived items back to Active (the list's Restore): how many. Their stock stays as Delete left it (0 at
+     * every location, with its inventory rows) until it is received or counted again
+     */
+    public function restore(array $item_ids): int
+    {
+        \Radiance\Activity::log($this->db, 'item.restored', 'items', count($item_ids) === 1 ? (string) $item_ids[0] : '', (string) count($item_ids), null, ['item_ids' => array_values($item_ids)]);
+
+        return $this->db->in_batches($item_ids, function (object $db, int $item_id): void {
+            $db->exec('UPDATE {items} SET deleted = 0 WHERE item_id = :id AND deleted = 1', ['id' => $item_id]);
+        });
+    }
+
     public function delete(array $item_ids, string $comment): int
     {
         $now = date('Y-m-d H:i:s');

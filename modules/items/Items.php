@@ -21,7 +21,8 @@ require_once __DIR__ . '/Vat_exempt_store.php';
  *   GET  items/view/{id}           the item form (no id: a new item), into the slide-over dialog
  *   POST items/save/{id}           save it
  *   POST items/attributes/{id}     the form's attribute fields after "Add Attribute"
- *   POST items/delete              delete the ticked items (ids[])
+ *   POST items/delete              move the ticked items to Archived (ids[]; their stock to 0; never deleted for good)
+ *   POST items/restore             bring the ticked archived items back to Active (ids[])
  *   GET  items/bulk_edit, POST items/bulk_update   the same change on every ticked item
  *   GET  items/inventory/{id}      the inventory adjust dialog ("Update Inventory")
  *   POST items/save_inventory/{id} add / subtract stock
@@ -175,6 +176,23 @@ class Items extends Trongate
         echo $this->attributes_block($item_id, $posted, $chosen, []);
     }
 
+    /** POST items/restore: the ticked archived items back to Active (the list's Restore; their stock stays 0 until received or counted) */
+    public function restore(): void
+    {
+        $this->open(true);
+        \Radiance\Lang::load('rpos_table');
+        $ids = $this->posted_ids($_POST);
+        if ($ids === []) {
+            $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('rpos_table_none_ticked')]]);
+            header('HX-Reswap: none');
+
+            return;
+        }
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_table_restored', (string) $this->store()->restore($ids))]]);
+        $list = $this->list($_POST);
+        echo $list->body($list->fetch($this->db(), $_POST), true);
+    }
+
     public function delete(): void
     {
         $this->open(true);
@@ -187,7 +205,8 @@ class Items extends Trongate
         }
         try {
             $done = $this->store()->delete($ids, \Radiance\Lang::line('items_is_deleted'));
-            $toast = ['type' => 'success', 'message' => \Radiance\Lang::line('items_successful_deleted') . ' ' . $done . ' ' . \Radiance\Lang::line('items_one_or_multiple')];
+            \Radiance\Lang::load('rpos_table');
+            $toast = ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_table_archived', (string) $done)];
         } catch (Throwable $e) {
             error_log('radiance-pos items/delete: ' . $e->getMessage());
             $toast = ['type' => 'danger', 'message' => \Radiance\Lang::line('items_cannot_be_deleted')];
@@ -892,7 +911,6 @@ class Items extends Trongate
             'stock_type' => (string) ($item['stock_type'] ?? Item_rules::HAS_STOCK),
             'item_type' => (string) ($item['item_type'] ?? Item_rules::ITEM),
             'is_serialized' => !empty($item['is_serialized']),
-            'is_deleted' => !empty($item['deleted']),
             'tax_category_id' => (string) ($item !== null ? ($item['tax_category_id'] ?? '') : ($destination_tax ? \Radiance\AppConfig::get('default_tax_category') : '')),
             'hsn_code' => (string) ($item['hsn_code'] ?? ''),
             'qty_per_pack' => $qty((int) ($item['qty_per_pack'] ?? 1000)),

@@ -223,3 +223,15 @@
 #rpos .btn-file > input[type=file] { position: absolute; top: 0; right: 0; width: 100%; height: 100%; margin: 0; font-size: 23px; cursor: pointer; opacity: 0; direction: ltr; }
 
 /* ------------------------------------------------------------------ toasts, top centre (C-091): Sinag says them, public/css/rpos-toast.css (#108) */
+
+/* a list's Active / Archived / All (Table_list::status_control; owner, 2026-11-08: no Deleted box, a soft delete): a pill
+   of three; Delete shows on Active rows, Restore on Archived ones, both on All */
+#rpos .rpos-status { display: inline-flex; gap: 2px; margin: 0 4px; padding: 3px; vertical-align: middle; background: var(--r-wash-2); border-radius: 999px; }
+#rpos .rpos-status-option { position: relative; margin: 0; font-weight: 600; cursor: pointer; }
+#rpos .rpos-status-option input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+#rpos .rpos-status-option span { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; font-size: 13px; color: var(--r-soft); border-radius: 999px; }
+#rpos .rpos-status-option input:checked + span { color: var(--r-ink); background: var(--rpos-bg); box-shadow: 0 1px 3px rgba(15, 23, 42, .12); }
+#rpos .rpos-status-option input:focus-visible + span { box-shadow: var(--r-ring); }
+@media (pointer: coarse) { #rpos .rpos-status-option span { min-height: 40px; } }
+#rpos #toolbar:has([data-rpos-status] input[value=active]:checked) [data-rpos-restore],
+#rpos #toolbar:has([data-rpos-status] input[value=archived]:checked) [data-rpos-archive] { display: none; }
