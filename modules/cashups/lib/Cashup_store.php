@@ -2,6 +2,7 @@
 require_once dirname(__DIR__, 2) . '/expenses/lib/Office_rules.php';
 require_once __DIR__ . '/Cashup_rules.php';
 require_once __DIR__ . '/Wallet_store.php';
+require_once __DIR__ . '/Cash_moves.php';
 
 /**
  * The cash-up reads and writes and the figures filled in when a cash-up is closed
@@ -81,6 +82,7 @@ final class Cashup_store
     private ?int $branches = null;
 
     private ?Wallet_store $wallet_store = null;
+    private ?Cash_moves $moves_store = null;
 
     /** @param object $db modules/db Db */
     public function __construct(private object $db)
@@ -120,12 +122,15 @@ final class Cashup_store
         $transfer = (int) $cashup['transfer_amount_cash'];
         $from = (string) $cashup['open_date'];
         $branch = $this->branch($cashup);
-        $payments = $this->payments($from, $now, $date_and_time, null, $branch);
+        [$after, $until] = $this->sale_bounds($cashup, $date_and_time);
+        $payments = $this->payments($from, $now, $date_and_time, null, $branch, $after, $until);
         $cash_sales = $payments[\Radiance\Pos\Payment::CASH] ?? 0;
         $cash_expenses = $this->cash_expenses($from, $now, $date_and_time, $branch > 0 ? (int) $cashup['open_employee_id'] : null, $this->cash_rule($cashup));
         // #212: the shift's cash-ins and cash-outs (0 for a count without any)
         $wallet_cash = $this->wallets()->drawer_cash((int) ($cashup['cashup_id'] ?? 0));
-        $cash = $open + $transfer + $cash_sales - $cash_expenses + $wallet_cash;
+        // #249: the drawer's own cash put in or taken out during the shift, move by move from the register
+        $moves = $this->moves()->total((int) ($cashup['cashup_id'] ?? 0));
+        $cash = $open + $transfer + $moves + $cash_sales - $cash_expenses + $wallet_cash;
         $due = $payments[\Radiance\Pos\Payment::DUE] ?? 0;
         $card = ($payments['Debit Card'] ?? 0) + ($payments['Credit Card'] ?? 0);
         $check = $payments['Check'] ?? 0;
@@ -140,7 +145,34 @@ final class Cashup_store
             'cash_sales' => $cash_sales,
             'cash_expenses' => $cash_expenses,
             'wallet_cash' => $wallet_cash,
+            'cash_moves' => $moves,
         ];
+    }
+
+    /** The drawer's own cash moves on the same file (#249) */
+    public function moves(): Cash_moves
+    {
+        return $this->moves_store ??= new Cash_moves($this->db);
+    }
+
+    /**
+     * The sales a shift's window takes, by id, at its two ends (#248): a sale rung in the second a shift closed and the
+     * next one opened belongs to the one it was rung in. The previous shift at the same drawer that closed in the second
+     * this one opened kept its last sale (close_shift): this one takes only those after it; a closed shift takes those up
+     * to its own last sale. [0, 0]: no bound (whole days, a shift closed before migrations/0042, or a file without it)
+     * @return array{0: int, 1: int} after, until
+     */
+    private function sale_bounds(array $cashup, bool $date_and_time): array
+    {
+        $id = (int) ($cashup['cashup_id'] ?? 0);
+        $shift = $id > 0 && $date_and_time ? $this->shift($id) : null;
+        if ($shift === null || !array_key_exists('last_sale_id', $shift)) {
+            return [0, 0];
+        }
+        $before = $this->db->value('SELECT last_sale_id FROM {rpos_cash_shifts} WHERE closed_at = :opened AND location_id = :loc AND cashup_id <> :id ORDER BY cashup_id DESC LIMIT 1',
+            ['opened' => (string) $shift['opened_at'], 'loc' => (int) ($shift['location_id'] ?? 0), 'id' => $id]);
+
+        return [(int) ($before ?? 0), (string) $shift['closed_at'] !== '' ? (int) $shift['last_sale_id'] : 0];
     }
 
     /** The e-wallets' store on the same file (#212) */
@@ -171,9 +203,10 @@ final class Cashup_store
         $date_and_time = $this->moments($cashup, $date_and_time);
         $from = (string) $cashup['open_date'];
         $branch = $this->branch($cashup);
-        $returns = $this->payments($from, $to, $date_and_time, [4], $branch)[\Radiance\Pos\Payment::CASH] ?? 0;
+        [$after, $until] = $this->sale_bounds($cashup, $date_and_time);
+        $returns = $this->payments($from, $to, $date_and_time, [4], $branch, $after, $until)[\Radiance\Pos\Payment::CASH] ?? 0;
         $other = [];
-        foreach ($this->payments($from, $to, $date_and_time, null, $branch) as $type => $amount) {
+        foreach ($this->payments($from, $to, $date_and_time, null, $branch, $after, $until) as $type => $amount) {
             if ($type === \Radiance\Pos\Payment::CASH) {
                 continue;
             }
@@ -190,6 +223,9 @@ final class Cashup_store
             'cash_expenses' => $closing['cash_expenses'],
             'wallet_cash' => $closing['wallet_cash'],
             'wallet_line' => $closing['wallet_cash'] !== 0 || $this->wallets()->has_entries((int) ($cashup['cashup_id'] ?? 0)),
+            // #249: the drawer's own cash in / out, a line once the shift has a move (voided or not)
+            'cash_moves' => $closing['cash_moves'],
+            'moves' => $this->moves()->list((int) ($cashup['cashup_id'] ?? 0)),
             'expected' => $closing['closed_amount_cash'],
             'counted' => $counted,
             'short_over' => $counted === null ? null : $counted - $closing['closed_amount_cash'],
@@ -300,6 +336,10 @@ final class Cashup_store
             $this->short_over_alert($cashup_id, $shift, $counted - (int) $closing['closed_amount_cash'], $person_id, $remark, $now);
             if ($this->shift($cashup_id) !== null) {
                 $db->exec('UPDATE {rpos_cash_shifts} SET closed_at = :at, closed_by = :by, gcash_counted = :gcash WHERE cashup_id = :id', ['at' => $now, 'by' => $person_id, 'gcash' => $gcash, 'id' => $cashup_id]);
+                // #248: the last sale this shift took in, so one opened in the same second takes only those after it
+                if (array_key_exists('last_sale_id', (array) $this->shift($cashup_id))) {
+                    $db->exec('UPDATE {rpos_cash_shifts} SET last_sale_id = (SELECT COALESCE(MAX(sale_id), 0) FROM {sales} WHERE sale_time <= :at) WHERE cashup_id = :id', ['at' => $now, 'id' => $cashup_id]);
+                }
                 unset($this->shifts[$cashup_id]);
             }
             $db->exec('DELETE FROM {rpos_cash_counts} WHERE cashup_id = :id', ['id' => $cashup_id]);
@@ -522,9 +562,18 @@ final class Cashup_store
      * @param list<int>|null $sale_types
      * @return array<string, int> payment type => centavos
      */
-    public function payments(string $from, string $to, bool $date_and_time, ?array $sale_types = null, int $branch = 0): array
+    public function payments(string $from, string $to, bool $date_and_time, ?array $sale_types = null, int $branch = 0, int $after_sale = 0, int $until_sale = 0): array
     {
         [$range, $params] = self::range('s.sale_time', $from, $to, $date_and_time);
+        // a shift's two ends by sale id (#248, sale_bounds())
+        if ($after_sale > 0) {
+            $range .= ' AND s.sale_id > :after_sale';
+            $params['after_sale'] = $after_sale;
+        }
+        if ($until_sale > 0) {
+            $range .= ' AND s.sale_id <= :until_sale';
+            $params['until_sale'] = $until_sale;
+        }
         // a branch's drawer (#165): the sales rung at that branch (the location of their lines)
         if ($branch > 0) {
             $range .= ' AND EXISTS (SELECT 1 FROM {sales_items} si WHERE si.sale_id = s.sale_id AND si.item_location = :branch)';
