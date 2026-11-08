@@ -13,9 +13,11 @@ use Radiance\Phones;
  *   pair()       the device's first request: the code, its public key, its name; signed with that same key (it proves
  *                the device holds it). The first pairing turns the shop's sync on (rpos_sync_self.enabled = 1)
  *   verify()     every later request: X-Rpos-Device, X-Rpos-Time (±120 s) and X-Rpos-Sig, a DER ECDSA-SHA256 signature
- *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))" in strict base64; each signed text accepted once
- *                per device (the replay guard keys on the device and the text, never on the signature's bytes: an
- *                ECDSA signature has a second valid form, s and n - s, and base64 has lenient spellings)
+ *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))\nPERSON" in strict base64, PERSON the X-Rpos-Person
+ *                header exactly as sent ("" without one: always five lines, pairing too); each signed text accepted
+ *                once per device (the replay guard keys on the device and the text, never on the signature's bytes: an
+ *                ECDSA signature has a second valid form, s and n - s, and base64 has lenient spellings; a Range header,
+ *                not signed, is part of the key, so a download resumed in the same second is not a replay)
  *   signin_*     the online sign-in's limit: 5 wrong passwords per device in 10 minutes
  *   mint_token() the online sign-in gives the person a token for this device (30 days, kept hashed): a device's
  *                changes and its pulls carry a person who signed in on it (person(), token_ok())
@@ -109,7 +111,7 @@ final class Devices
         if ((string) $row['expires_at'] < $at) {
             return ['ok' => false, 'error' => 'code_expired'];
         }
-        if (!self::remember_text($db, 0, hash('sha256', $public) . "\n" . self::signed_text($method, $uri, (string) ($headers['time'] ?? ''), $raw), $now)) {
+        if (!self::remember_text($db, 0, hash('sha256', $public) . "\n" . self::signed_text($method, $uri, (string) ($headers['time'] ?? ''), $raw, (string) ($headers['person'] ?? '')), $now)) {
             return ['ok' => false, 'error' => 'replay'];
         }
         $text = static fn (string $k, int $max): string => mb_substr(trim((string) (is_scalar($body[$k] ?? null) ? $body[$k] : '')), 0, $max);
@@ -166,7 +168,9 @@ final class Devices
         if ($device['revoked_at'] !== null) {
             return ['ok' => false, 'error' => 'revoked'];
         }
-        if (!self::remember_text($db, (int) $device_id, self::signed_text($method, $uri, (string) $headers['time'], $body), $now)) {
+        $range = trim((string) ($headers['range'] ?? ''));
+        $text = self::signed_text($method, $uri, (string) $headers['time'], $body, (string) ($headers['person'] ?? ''));
+        if (!self::remember_text($db, (int) $device_id, $text . ($range === '' ? '' : "\nrange " . $range), $now)) {
             return ['ok' => false, 'error' => 'replay'];
         }
         $db->exec('UPDATE {rpos_devices} SET last_seen_at = :at WHERE device_id = :id', ['at' => date('Y-m-d H:i:s', $now), 'id' => (int) $device_id]);
@@ -174,10 +178,13 @@ final class Devices
         return ['ok' => true, 'device' => $device];
     }
 
-    /** The text a device signs */
-    public static function signed_text(string $method, string $uri, int|string $time, string $body): string
+    /**
+     * The text a device signs: METHOD, REQUEST_URI, TIME, hex(sha256(body)) and PERSON (the X-Rpos-Person header exactly
+     * as sent, "" without one: the review of 2026-11-08, so the person can't be changed on the way), five lines
+     */
+    public static function signed_text(string $method, string $uri, int|string $time, string $body, string $person): string
     {
-        return strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body);
+        return strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n" . $person;
     }
 
     /** null: good; else unsigned / clock / signature */
@@ -192,7 +199,7 @@ final class Devices
             return 'clock';
         }
         $key = $public_pem === null ? false : openssl_pkey_get_public($public_pem);
-        if ($key === false || openssl_verify(self::signed_text($method, $uri, $time, $body), $sig, $key, OPENSSL_ALGO_SHA256) !== 1) {
+        if ($key === false || openssl_verify(self::signed_text($method, $uri, $time, $body, (string) ($headers['person'] ?? '')), $sig, $key, OPENSSL_ALGO_SHA256) !== 1) {
             return 'signature';
         }
 
@@ -255,7 +262,7 @@ final class Devices
      * Whether $token is $person_id's on this device, not revoked, good at $at (unix seconds: an entry's own time, or
      * now), the person still an employee of the shop
      */
-    public static function token_ok(object $db, int $device_id, int $person_id, string $token, int $at): bool
+    public static function token_ok(object $db, int $device_id, int $person_id, string $token, int $at, int $skew = 0): bool
     {
         if ($person_id <= 0 || preg_match('/^[A-Za-z0-9_-]{43}$/D', $token) !== 1) {
             return false;
@@ -263,7 +270,7 @@ final class Devices
         $row = $db->row('SELECT t.token_hash, t.expires_at FROM {rpos_device_people} t JOIN {employees} e ON e.person_id = t.person_id'
             . ' WHERE t.device_id = :d AND t.person_id = :p AND t.revoked_at IS NULL AND e.deleted = 0', ['d' => $device_id, 'p' => $person_id]);
 
-        return $row !== null && hash_equals((string) $row['token_hash'], hash('sha256', $token)) && $at <= (int) $row['expires_at'] + self::TOKEN_SKEW;
+        return $row !== null && hash_equals((string) $row['token_hash'], hash('sha256', $token)) && $at <= (int) $row['expires_at'] + $skew;
     }
 
     /**
@@ -318,6 +325,14 @@ final class Devices
             return true;
         });
         Ids::forget();
+        if ($done) {
+            // the unpaired device no longer holds the log back: what every other device has, older than a month, goes now
+            try {
+                Prune::run($db, $now->getTimestamp());
+            } catch (\Throwable $e) {
+                error_log('radiance-pos: pruning the sync log after an unpairing failed: ' . $e->getMessage());
+            }
+        }
 
         return $done;
     }

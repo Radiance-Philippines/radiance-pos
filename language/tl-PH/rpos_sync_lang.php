@@ -29,4 +29,5 @@ $lang["rpos_sync_error_no_copy"] = "Wala na ang kopyang iyan ng shop. Simulan ul
 $lang["rpos_sync_error_person"] = "Kailangan munang may mag-sign in sa PC na ito sa server ng shop (gamit ang username at password niya), saka ito magsi-sync ulit.";
 $lang["rpos_sync_error_copy_wait"] = "Humingi ang PC na ito ng bagong kopya ng shop kani-kanina lang. Maghintay ng 10 minuto, saka subukan ulit.";
 $lang["rpos_sync_error_copies_full"] = "Wala nang lugar sa server ng shop para sa mga kopya ng shop ng mga PC. Makikita ito ng may-ari sa Office > Mga device; magpatulong sa Radiance para magkalugar.";
+$lang["rpos_sync_error_too_old"] = "Napakatagal na nawala ang PC na ito kaya wala na sa shop ang lahat ng pagbabagong hindi nito nakuha. Kailangang i-download ulit ang kopya ng shop: i-unpair ito sa Office > Mga device at i-pair ulit.";
 $lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";

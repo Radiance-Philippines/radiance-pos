@@ -97,7 +97,12 @@ final class Ids
         ]);
     }
 
-    /** Whether this connection's shop has its sync on (read once per connection; no table yet: off) */
+    /**
+     * Whether new ids are given here rather than by SQLite: while the sync is on, and ever after once any device has
+     * paired (a row in rpos_devices, revoked or not; the review of 2026-11-08): a device's rows may still be in the
+     * tables after the last one is unpaired, and SQLite's max(id) + 1 would then land inside that device's block. Only
+     * the logging stops with the last unpairing. Read once per connection; no table yet: off.
+     */
     public static function enabled(object $db): bool
     {
         return self::self($db)[0];
@@ -117,7 +122,13 @@ final class Ids
         if (!isset(self::$enabled[$key])) {
             try {
                 $row = $pdo->query('SELECT enabled, node FROM ' . \Db::table('rpos_sync_self') . ' WHERE id = 1')->fetch(\PDO::FETCH_NUM);
-                self::$enabled[$key] = $row === false ? [false, 0] : [(int) $row[0] === 1, (int) $row[1]];
+                $ever = false;
+                try {
+                    $ever = $pdo->query('SELECT 1 FROM ' . \Db::table('rpos_devices') . ' LIMIT 1')->fetchColumn() !== false;
+                } catch (\PDOException) {
+                    // a device's copy keeps no devices: its own node decides
+                }
+                self::$enabled[$key] = $row === false ? [false, 0] : [(int) $row[0] === 1 || $ever, (int) $row[1]];
             } catch (\PDOException) {
                 self::$enabled[$key] = [false, 0];
             }

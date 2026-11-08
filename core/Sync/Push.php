@@ -123,7 +123,7 @@ final class Push
                 foreach ($new as $e) {
                     try {
                         self::check($db, $device_id, $e);
-                        self::made_by($db, $device_id, $e, $people, $grants);
+                        self::made_by($db, $device_id, $e, $people, $grants, $now);
                     } catch (Refused $r) {
                         throw new EntryRefused($e['seq'], $r->word, $r->about);
                     }
@@ -241,11 +241,13 @@ final class Push
      * @param array<int, string> $people
      * @param array<string, bool> $grants what was found already, person:table => allowed
      */
-    public static function made_by(object $db, int $device_id, array $e, array $people, array &$grants): void
+    public static function made_by(object $db, int $device_id, array $e, array $people, array &$grants, ?int $now = null): void
     {
         $person = (int) ($e['person'] ?? 0);
         $token = $people[$person] ?? null;
-        if ($person <= 0 || !is_string($token) || !Devices::token_ok($db, $device_id, $person, $token, intdiv((int) $e['hlc'], 1000000))) {
+        // good now, on the server's clock (the review of 2026-11-08), and when the entry was made
+        if ($person <= 0 || !is_string($token) || !Devices::token_ok($db, $device_id, $person, $token, $now ?? time())
+            || !Devices::token_ok($db, $device_id, $person, $token, intdiv((int) $e['hlc'], 1000000), Devices::TOKEN_SKEW)) {
             throw new Refused('person', 'person ' . $person);
         }
         $table = (string) $e['tbl'];

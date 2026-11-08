@@ -46,6 +46,12 @@ final class Apply
                 throw new Refused('column', (string) $column);
             }
         }
+        // a delta only for the table's balance column (Tables::DELTA): any other value goes as itself, never added to
+        foreach (array_keys($delta) as $column) {
+            if ($column !== (Tables::DELTA[$table] ?? null)) {
+                throw new Refused('delta', $table . ' ' . $column);
+            }
+        }
         $row = self::row($db, $table, $key);
         $lost = [];
         if ($entry['op'] === 'D') {

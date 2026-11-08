@@ -139,6 +139,14 @@ final class SyncHttpTest extends TestCase
         return [$jar, $m[1] ?? ''];
     }
 
+    /** The latest migration's number: the schema a shop file has after every migration (hello's "schema") */
+    private static function latest_migration(): int
+    {
+        $files = glob(__DIR__ . '/../migrations/[0-9][0-9][0-9][0-9]_*.sql') ?: [];
+
+        return (int) max(array_map(static fn (string $f): int => (int) substr(basename($f), 0, 4), $files));
+    }
+
     /** A device's key, as a PC makes one in its TPM: [private key, the public key as base64 DER] */
     private static function key(): array
     {
@@ -153,7 +161,14 @@ final class SyncHttpTest extends TestCase
         $body = $json === null ? '' : json_encode($json, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $uri = '/' . self::$slug . '/' . $path;
         $time ??= time();
-        openssl_sign(strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body), $sig, $key, OPENSSL_ALGO_SHA256);
+        // the person signed too (the fifth line: X-Rpos-Person as sent, "" without one)
+        $person = '';
+        foreach ($headers as $h) {
+            if (stripos($h, 'X-Rpos-Person:') === 0) {
+                $person = trim(substr($h, strlen('X-Rpos-Person:')));
+            }
+        }
+        openssl_sign(strtoupper($method) . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n" . $person, $sig, $key, OPENSSL_ALGO_SHA256);
         [$status, $got, $out] = self::request(null, $method, $path, $body, array_merge([
             'Content-Type: application/json', 'X-Rpos-Device: ' . $device_id, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig),
         ], $headers));
@@ -216,7 +231,7 @@ final class SyncHttpTest extends TestCase
         $this->assertSame([401, 'signature'], [$status, $r['error']]);
         [$status, , $r] = self::signed($key, $device, 'GET', 'sync/hello');
         $this->assertSame(200, $status);
-        $this->assertSame(['device_id' => 1, 'schema' => 41, 'applied_seq' => 0, 'applied_hash' => str_repeat('0', 64), 'cursor' => 0], array_intersect_key($r, array_flip(['device_id', 'schema', 'applied_seq', 'applied_hash', 'cursor'])));
+        $this->assertSame(['device_id' => 1, 'schema' => self::latest_migration(), 'applied_seq' => 0, 'applied_hash' => str_repeat('0', 64), 'cursor' => 0], array_intersect_key($r, array_flip(['device_id', 'schema', 'applied_seq', 'applied_hash', 'cursor'])));
 
         // the online sign-in
         [$status, , $r] = self::signed($key, $device, 'POST', 'sync/signin', ['username' => 'carla', 'password' => 'kape-mali-7']);
@@ -241,18 +256,20 @@ final class SyncHttpTest extends TestCase
         [$status, , $manifest] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 1);
         $this->assertSame(200, $status, json_encode($manifest));
         $this->assertMatchesRegularExpression('/^[0-9a-f]{24}$/', $manifest['copy_id']);
-        $this->assertSame(41, $manifest['schema']);
+        $this->assertSame(self::latest_migration(), $manifest['schema']);
         [$status, , $same] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 2);
         $this->assertSame([200, $manifest['copy_id'], $manifest['sha256']], [$status, $same['copy_id'], $same['sha256']], 'asked again soon: the same copy, no new one made');
         [$status, , $r] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id']);
         $this->assertSame([401, 'person'], [$status, $r['error']]);
-        [$status, $headers, $whole] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, $person, time() + 1);
+        $second = time() + 1;
+        [$status, $headers, $whole] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, $person, $second);
         $this->assertSame(200, $status);
         $this->assertSame('application/gzip', $headers['content-type'] ?? '');
         $this->assertSame('bytes', $headers['accept-ranges'] ?? '');
         $this->assertSame($manifest['bytes'], strlen($whole));
         $this->assertSame($manifest['sha256'], hash('sha256', $whole));
-        [$status, $headers, $rest] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, array_merge($person, ['Range: bytes=100-']), time() + 2);
+        // the same GET in the same second with a Range (a download resumed at once): not a replay
+        [$status, $headers, $rest] = self::signed($key, $device, 'GET', 'sync/copy/' . $manifest['copy_id'], null, array_merge($person, ['Range: bytes=100-']), $second);
         $this->assertSame(206, $status);
         $this->assertSame('bytes 100-' . ($manifest['bytes'] - 1) . '/' . $manifest['bytes'], $headers['content-range'] ?? '');
         $this->assertSame(substr($whole, 0, 100) . $rest, $whole, 'a download resumed from byte 100 is the same copy');
@@ -468,7 +485,7 @@ final class SyncHttpTest extends TestCase
         $device = (int) $r['device_id'];
         $time = time();
         $uri = '/' . self::$slug . '/sync/hello';
-        openssl_sign("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', ''), $sig, $key, OPENSSL_ALGO_SHA256);
+        openssl_sign("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', '') . "\n", $sig, $key, OPENSSL_ALGO_SHA256);
         $headers = ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)];
         [$status] = self::request(null, 'GET', 'sync/hello', '', $headers);
         $this->assertSame(200, $status);
@@ -480,11 +497,21 @@ final class SyncHttpTest extends TestCase
         // the same signed text again, its signature in another form: the ECDSA twin (r, n - s), or base64 spelled loosely
         $twin = base64_encode(self::twin($sig));
         $this->assertNotSame(base64_encode($sig), $twin);
-        $this->assertSame(1, openssl_verify("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', ''), self::twin($sig), openssl_pkey_get_details($key)['key'], OPENSSL_ALGO_SHA256), 'the twin is a valid signature too');
+        $this->assertSame(1, openssl_verify("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', '') . "\n", self::twin($sig), openssl_pkey_get_details($key)['key'], OPENSSL_ALGO_SHA256), 'the twin is a valid signature too');
         [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . $twin]);
         $this->assertSame([401, 'replay'], [$status, json_decode($out, true)['error']], 'the same request, whatever form its signature takes');
         [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . substr(base64_encode($sig), 0, 40) . ' ' . substr(base64_encode($sig), 40)]);
         $this->assertSame([401, 'unsigned'], [$status, json_decode($out, true)['error']], 'base64 with a space in it is not a signature');
+        // the person is signed too (the fifth line): a person header changed on the way breaks the signature
+        $time = time();
+        openssl_sign("GET\n" . $uri . "\n" . $time . "\n" . hash('sha256', '') . "\n" . '3.' . str_repeat('A', 43), $sig, $key, OPENSSL_ALGO_SHA256);
+        $signed = ['X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)];
+        [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', array_merge($signed, ['X-Rpos-Person: 3.' . str_repeat('B', 43)]));
+        $this->assertSame([401, 'signature'], [$status, json_decode($out, true)['error']], 'another person than the one signed');
+        [$status, , $out] = self::request(null, 'GET', 'sync/hello', '', $signed);
+        $this->assertSame([401, 'signature'], [$status, json_decode($out, true)['error']], 'the person signed, then left out');
+        [$status] = self::request(null, 'GET', 'sync/hello', '', array_merge($signed, ['X-Rpos-Person: 3.' . str_repeat('A', 43)]));
+        $this->assertSame(200, $status, 'the person as signed');
     }
 
     /** An ECDSA P-256 signature's twin: the same r with n - s, as valid for the same text (DER both) */

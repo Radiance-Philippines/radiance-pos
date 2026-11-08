@@ -32,6 +32,9 @@ use Radiance\Sync\Tables;
  * person). pair, push, pull and copy refuse a shop whose subscription is off or past its due date (402 unpaid), as the
  * sign-in does; every route a shop on maintenance or closed (503 / 403). No session is touched: a browser signed in on
  * the same shop stays signed in.
+ * Every route but pair is signed as core/Sync/Devices says: METHOD, REQUEST_URI, TIME, hex(sha256(body)) and the
+ * X-Rpos-Person header as sent ("" without one), five lines. A pull from below what the log's pruning took out is 410
+ * too_old (the device needs a new copy).
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400, 401
  * (not paired, not signed, revoked, person), 402, 403, 404, 409 (chain, refused, code_used, code_expired), 416, 423
  * (linked mode), 426 (the app is older than the shop: update it), 429 (wait), 503 (maintenance), 507 (copies_full).
@@ -171,6 +174,11 @@ class Sync extends Trongate
         $limit = $_GET['limit'] ?? (string) Pull::LIMIT;
         if (!is_string($after) || !ctype_digit($after) || strlen($after) > 18 || !is_string($limit) || !ctype_digit($limit) || strlen($limit) > 5) {
             $this->refuse(400, 'body');
+        }
+        // a device away so long that the log was pruned past it: a new copy (Office > Devices says so)
+        if (Pull::too_old($this->db, (int) $after)) {
+            Devices::problem($this->db, (int) $this->device['device_id'], 'too_old: the log was pruned past entry ' . (int) $after . '; it needs a new copy', time());
+            $this->refuse(410, 'too_old');
         }
         $page = Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time());
         $this->prune();
@@ -348,13 +356,15 @@ class Sync extends Trongate
         return (string) ($_SERVER['REQUEST_URI'] ?? '');
     }
 
-    /** @return array{device: string, time: string, sig: string} */
+    /** @return array{device: string, time: string, sig: string, person: string, range: string} the person signed, the range not */
     private function headers(): array
     {
         return [
             'device' => (string) ($_SERVER['HTTP_X_RPOS_DEVICE'] ?? ''),
             'time' => (string) ($_SERVER['HTTP_X_RPOS_TIME'] ?? ''),
             'sig' => (string) ($_SERVER['HTTP_X_RPOS_SIG'] ?? ''),
+            'person' => (string) ($_SERVER['HTTP_X_RPOS_PERSON'] ?? ''),
+            'range' => (string) ($_SERVER['HTTP_RANGE'] ?? ''),
         ];
     }
 

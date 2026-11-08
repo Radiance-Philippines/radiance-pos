@@ -141,9 +141,13 @@ final class SyncReviewTest extends TestCase
         [$owner] = Devices::mint_token($this->db, 1, 1, $now);
         $this->assertSame('not refused', $made(['tbl' => 'customers_packages', 'person' => 1], [1 => $owner]));
 
-        // an entry made while the token was good is taken later; one made after it ran out is not
-        $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now - 3600]);
+        // the token must be good now, on the server's clock (the re-review of 2026-11-08), and when the entry was made:
+        // an entry made while it was good is taken while it still is; once it ran out, the person signs in online again
+        $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now + 3600]);
         $this->assertSame('not refused', $made(['tbl' => 'sales', 'hlc' => ($now - 7200) * 1000000], [3 => $token]));
+        $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now + 7200) * 1000000], [3 => $token]), 'an entry dated after the token ran out');
+        $this->db->exec('UPDATE {rpos_device_people} SET expires_at = :e WHERE person_id = 3', ['e' => $now - 3600]);
+        $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => ($now - 7200) * 1000000], [3 => $token]), 'made while good, but the token ran out since');
         $this->assertSame('person', $made(['tbl' => 'sales', 'hlc' => $now * 1000000], [3 => $token]));
         $this->assertNull(Devices::person($this->db, 1, '3.' . $token, $now), 'a pull needs a token good now');
         // a new online sign-in replaces it
@@ -297,8 +301,8 @@ final class SyncReviewTest extends TestCase
         $this->assertTrue(Devices::revoke($this->db, 2, 1, new DateTimeImmutable('@' . $now)));
         $this->assertSame(0, (int) $this->db->value('SELECT enabled FROM {rpos_sync_self}'), 'no device left: nothing is logged');
         $this->assertNull(Prune::floor($this->db));
-        $this->assertSame(2, Prune::run($this->db, $now));
-        $this->assertSame([9, 10], $seqs(), 'the recent entries stay');
+        $this->assertSame([9, 10], $seqs(), 'pruned at once with the unpairing; the recent entries stay');
+        $this->assertSame(0, Prune::run($this->db, $now));
         $this->assertFileExists($this->file, 'only the log\'s rows: never a file');
     }
 
@@ -326,33 +330,90 @@ final class SyncReviewTest extends TestCase
     }
 
     /**
-     * A table the sync's lists name before the migration that makes it (Tables::LATER: rpos_cash_moves, migration 0042)
-     * is skipped cleanly until it lands: no trigger written for it, a device's entry for it refused as a table this
-     * shop doesn't have, the tool refusing to write triggers for a table that isn't there yet; once there, the migration
-     * that makes it carries its triggers (printed by the tool with --create)
+     * A table the sync's lists may name before the migration that makes it (Tables::LATER; rpos_cash_moves was the first:
+     * listed before 0042 made it, its triggers came with 0043) is skipped cleanly until it lands: no trigger written for
+     * it, a device's entry for it refused as a table this shop doesn't have, the tool refusing to write triggers for a
+     * table that isn't there yet; once there, the migration that makes it carries its triggers (printed by the tool with
+     * --create). Shown here with a table no migration makes.
      */
     public function test_a_table_listed_before_its_migration_is_skipped_cleanly(): void
     {
-        $this->assertArrayHasKey('rpos_cash_moves', Tables::LATER);
+        $this->assertSame([], Tables::LATER, 'rpos_cash_moves has its migration (0042) and its triggers (0043) now');
         $this->assertContains('rpos_cash_moves', Tables::INSERT_ONLY);
         $this->assertSame(['cashups', 'sales'], Tables::WRITE_MODULES['rpos_cash_moves']);
-        $this->assertTrue(Tables::synced('rpos_cash_moves'));
-        // the schema up to this migration (0041) has no such table: nothing is written for it, nothing fails
-        $schema = Triggers::schema(__DIR__ . '/../migrations');
-        $this->assertStringNotContainsString('rpos_cash_moves', Triggers::sql($schema));
-        $this->assertSame('table', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => 'rpos_cash_moves', 'op' => 'I', 'pk' => '[10000000001]', 'data' => '{"move_id":10000000001}']))));
+        $future = 'rpos_future_moves';
+        $this->assertTrue(Tables::synced($future), 'a table a later migration makes is synced by default');
+        // the schema has no such table: nothing is written for it, nothing fails
+        $schema = Triggers::schema_all(__DIR__ . '/../migrations');
+        $this->assertStringNotContainsString($future, Triggers::sql($schema));
+        $this->assertSame('table', $this->refused(fn () => Push::check($this->db, 1, $this->op(['tbl' => $future, 'op' => 'I', 'pk' => '[10000000001]', 'data' => '{"move_id":10000000001}']))));
         try {
-            Triggers::replace($schema, ['rpos_cash_moves'], false);
+            Triggers::replace($schema, [$future], false);
             $this->fail('no triggers for a table that is not there');
         } catch (InvalidArgumentException $e) {
             $this->assertStringContainsString('not a table of the schema yet', $e->getMessage());
         }
         // once a migration makes it, the tool prints its three triggers (only the CREATE with --create)
-        $schema->exec('CREATE TABLE "rpos_cash_moves" ("move_id" INTEGER PRIMARY KEY AUTOINCREMENT, "cashup_id" INTEGER NOT NULL, "amount" INTEGER NOT NULL)');
-        $created = Triggers::replace($schema, ['rpos_cash_moves'], false);
-        $this->assertSame(3, substr_count($created, 'CREATE TRIGGER IF NOT EXISTS "rpos_sync__rpos_cash_moves__'));
+        $schema->exec('CREATE TABLE "' . $future . '" ("move_id" INTEGER PRIMARY KEY AUTOINCREMENT, "cashup_id" INTEGER NOT NULL, "amount" INTEGER NOT NULL)');
+        $created = Triggers::replace($schema, [$future], false);
+        $this->assertSame(3, substr_count($created, 'CREATE TRIGGER IF NOT EXISTS "rpos_sync__' . $future . '__'));
         $this->assertStringNotContainsString('DROP TRIGGER', $created);
         $schema->exec($created);
-        $this->assertSame(3, (int) $schema->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rpos_sync__rpos_cash_moves__%'")->fetchColumn());
+        $this->assertSame(3, (int) $schema->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rpos_sync__" . $future . "__%'")->fetchColumn());
+    }
+
+    /**
+     * A device that never syncs never holds the log back (the re-review): one whose last pull (else its pairing) is older
+     * than 90 days is left out of the floor; pulling later from below what was pruned it is answered too_old (a new copy)
+     */
+    public function test_a_device_that_never_syncs_holds_nothing_back_and_comes_back_too_old(): void
+    {
+        $now = time();
+        for ($seq = 1; $seq <= 6; $seq++) {
+            $this->db->exec("INSERT INTO {rpos_sync_log} (seq, origin, hlc, tbl, op, pk, at) VALUES (:s, 0, :s, 'items', 'U', '[1]', '2026-01-01 00:00:00')", ['s' => $seq]);
+        }
+        $this->db->exec('UPDATE {rpos_devices} SET cursor = 2, last_pull_at = :at WHERE device_id = 1', ['at' => date('Y-m-d H:i:s', $now - 100 * 86400)]);
+        $this->db->exec('UPDATE {rpos_devices} SET cursor = 5, last_pull_at = :at WHERE device_id = 2', ['at' => date('Y-m-d H:i:s', $now)]);
+        $this->assertSame(5, Prune::floor($this->db, $now), 'device 1, idle for 100 days, holds nothing back');
+        $this->assertSame(0, Prune::pruned_seq($this->db));
+        $this->assertFalse(\Radiance\Sync\Pull::too_old($this->db, 2), 'nothing pruned yet');
+        $this->assertSame(5, Prune::run($this->db, $now));
+        $this->assertSame(5, Prune::pruned_seq($this->db));
+        $this->assertTrue(\Radiance\Sync\Pull::too_old($this->db, 2), 'device 1 pulling from 2: entries it never had are gone');
+        $this->assertFalse(\Radiance\Sync\Pull::too_old($this->db, 5));
+        // a device paired 100 days ago that never pulled holds nothing back either
+        $this->db->exec('UPDATE {rpos_devices} SET last_pull_at = NULL, paired_at = :at WHERE device_id = 2', ['at' => date('Y-m-d H:i:s', $now - 100 * 86400)]);
+        $this->assertNull(Prune::floor($this->db, $now));
+        $this->assertSame(1, Prune::run($this->db, $now));
+        $this->assertSame(6, Prune::pruned_seq($this->db));
+    }
+
+    /**
+     * The server's own ids stay below the devices' blocks once any device has paired, even after the last one is
+     * unpaired (the re-review: a device's rows are still in the tables; SQLite's max(id) + 1 would land in its block)
+     */
+    public function test_ids_stay_below_the_blocks_after_the_last_device_is_unpaired(): void
+    {
+        $this->db->insert('expense_categories', ['expense_category_id' => 20000000003, 'category_name' => 'From device 2', 'category_description' => '']);
+        foreach ([1, 2] as $device) {
+            Devices::revoke($this->db, $device, 1, new DateTimeImmutable('now'));
+        }
+        $this->assertSame(0, (int) $this->db->value('SELECT enabled FROM {rpos_sync_self}'), 'the logging is off');
+        Ids::forget();
+        $id = $this->db->insert('expense_categories', ['category_name' => 'Utilities', 'category_description' => '']);
+        $this->assertLessThan(Tables::BLOCK, $id, 'below the blocks still');
+        $this->assertSame(1, $id);
+    }
+
+    /** A delta goes only with the table's balance column (Tables::DELTA); any other value goes as itself (the re-review) */
+    public function test_a_delta_only_for_the_balance_column(): void
+    {
+        $this->db->insert('items', ['item_id' => 7, 'name' => 'Biogesic', 'category' => 'Medicine', 'cost_price' => 400, 'unit_price' => 650, 'allow_alt_description' => 0, 'is_serialized' => 0, 'deleted' => 0]);
+        $this->db->insert('item_quantities', ['item_id' => 7, 'location_id' => 1, 'quantity' => 10000]);
+        $entry = fn (string $tbl, string $pk, string $data, string $cols, string $delta): array => ['seq' => 1, 'hlc' => time() * 1000000, 'tbl' => $tbl, 'op' => 'U', 'pk' => $pk, 'data' => $data, 'cols' => $cols, 'delta' => $delta];
+        $this->assertSame('delta', $this->refused(fn () => Apply::entry($this->db, $entry('items', '[7]', '{"unit_price":1}', 'unit_price', '{"unit_price":100}'), 1)));
+        $this->assertSame(650, (int) $this->db->value('SELECT unit_price FROM {items} WHERE item_id = 7'), 'nothing added to a price');
+        Apply::entry($this->db, $entry('item_quantities', '[7,1]', '{"item_id":7,"location_id":1,"quantity":8000}', 'quantity', '{"quantity":-2000}'), 1);
+        $this->assertSame(8000, (int) $this->db->value('SELECT quantity FROM {item_quantities} WHERE item_id = 7 AND location_id = 1'), 'the stock, a balance: its delta');
     }
 }

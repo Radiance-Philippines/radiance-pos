@@ -13,6 +13,15 @@ final class Pull
     public const LIMIT = 500;
     public const MAX = 1000;
 
+    /**
+     * Whether a device pulling after $after missed entries the pruning took out (Prune: a device idle past IDLE_DAYS no
+     * longer holds the log back): it is answered 410 too_old and needs a new copy (the review of 2026-11-08)
+     */
+    public static function too_old(object $db, int $after): bool
+    {
+        return $after < Prune::pruned_seq($db);
+    }
+
     /** @return array{ops: list<array<string, mixed>>, cursor: int, more: bool} */
     public static function page(object $db, int $device_id, int $after, int $limit, int $now): array
     {

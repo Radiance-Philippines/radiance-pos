@@ -29,4 +29,5 @@ $lang["rpos_sync_error_no_copy"] = "That copy of the shop isn't there any more. 
 $lang["rpos_sync_error_person"] = "Someone has to sign in on this PC through the shop's server first (their username and password), then it syncs again.";
 $lang["rpos_sync_error_copy_wait"] = "This PC asked for a new copy of the shop a moment ago. Wait 10 minutes, then try again.";
 $lang["rpos_sync_error_copies_full"] = "The shop's server has no more room for the PCs' copies of the shop. The owner sees it in Office > Devices; ask Radiance to make room.";
+$lang["rpos_sync_error_too_old"] = "This PC was away so long that the shop no longer has all the changes it missed. Its copy of the shop must be downloaded again: unpair it in Office > Devices and pair it again.";
 $lang["rpos_sync_error_other"] = "Something went wrong. Try again.";
