@@ -153,4 +153,43 @@ final class SyncTriggersTest extends TestCase
         $pdo->exec("INSERT INTO app_config (key, value) VALUES ('b', '1')");
         $this->assertSame($ahead + 1, (int) self::log($pdo)[1]['hlc'], 'a hybrid clock: never behind what it has seen');
     }
+
+    /**
+     * After every migration, each synced table's three triggers are exactly what the generator writes from the schema
+     * the migrations leave (0041's for most tables; 0043's for rpos_cash_moves, which 0042 made, and rpos_cash_shifts,
+     * which 0042 gave last_sale_id): a later migration that changes a synced table must write its triggers again
+     */
+    public function test_after_every_migration_each_tables_triggers_are_the_generators(): void
+    {
+        $migrated = self::shop();
+        $fresh = self::shop();
+        foreach ($fresh->query("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rpos\\_sync\\_\\_%' ESCAPE '\\'")->fetchAll(PDO::FETCH_COLUMN) as $name) {
+            $fresh->exec('DROP TRIGGER "' . $name . '"');
+        }
+        $fresh->exec(Triggers::sql($fresh));
+        $sql = static fn (PDO $pdo): array => array_column($pdo->query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'rpos\\_sync\\_\\_%' ESCAPE '\\' ORDER BY name")->fetchAll(), 'sql', 'name');
+        $want = $sql($fresh);
+        $have = $sql($migrated);
+        $this->assertSame(array_keys($want), array_keys($have), 'the same triggers');
+        foreach ($want as $name => $text) {
+            $this->assertSame($text, $have[$name], $name . ': write the table\'s triggers again (php tools/sync-triggers.php --tables=...)');
+        }
+        // 0042's column travels with its shift's row (decided 2026-11-08: a shift is its device's, DESIGN section 8)
+        $this->assertStringContainsString("'last_sale_id', NEW.\"last_sale_id\"", $have['rpos_sync__rpos_cash_shifts__u']);
+        $this->assertArrayHasKey('rpos_sync__rpos_cash_moves__i', $have);
+    }
+
+    /** A drawer move and a shift's last sale are logged once the sync is on (0042's table and column, 0043's triggers) */
+    public function test_a_drawer_move_and_a_shifts_last_sale_are_logged(): void
+    {
+        $pdo = self::shop();
+        $pdo->exec('UPDATE rpos_sync_self SET enabled = 1');
+        $pdo->exec("INSERT INTO rpos_cash_moves (move_id, cashup_id, direction, amount, reason, note, person_id, created_at) VALUES (5, 3, 'in', 50000, 'fund', '', 2, '2026-11-08 08:00:00')");
+        $pdo->exec("INSERT INTO rpos_cash_shifts (cashup_id, opened_at, location_id) VALUES (3, '2026-11-08 08:00:00', 1)");
+        $pdo->exec('UPDATE rpos_cash_shifts SET last_sale_id = 77 WHERE cashup_id = 3');
+        $log = self::log($pdo);
+        $this->assertSame(['rpos_cash_moves I', 'rpos_cash_shifts I', 'rpos_cash_shifts U'], array_map(static fn (array $e): string => $e['tbl'] . ' ' . $e['op'], $log));
+        $this->assertSame(['direction' => 'in', 'amount' => 50000], array_intersect_key(json_decode($log[0]['data'], true), ['amount' => 1, 'direction' => 1]));
+        $this->assertSame(['last_sale_id', 77], [$log[2]['cols'], json_decode($log[2]['data'], true)['last_sale_id']]);
+    }
 }

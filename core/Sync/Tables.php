@@ -26,15 +26,24 @@ namespace Radiance\Sync;
  * A later migration that DROPs or RENAMEs a column of a synced table must DROP that table's three triggers first
  * (rpos_sync__<table>__i, __u, __d: they name every column, and SQLite refuses to drop a column a trigger names) and
  * CREATE them again after: `php tools/sync-triggers.php --tables=<table>[,<table>]` prints exactly that DROP and CREATE,
- * from the schema as the migrations before it leave it, to paste into the migration.
+ * from the schema as the migrations before it leave it, to paste into the migration. A column a later migration ADDs to
+ * a synced table is synced once a migration (that one or one after it) writes the table's triggers again the same way.
+ *
+ * Migration 0042 (#249, #248: the drawer's cash in and out, a shift's last sale) is the first such: 0043 carries
+ * rpos_cash_moves' three triggers (a new insert-only table) and rpos_cash_shifts' three written again with its new
+ * column. last_sale_id SYNCS (decided 2026-11-08): it is part of a shift's close, and a shift belongs to the device that
+ * opened it (DESIGN §8), so it travels with that shift's row, as the shift's other closing columns do.
  */
 final class Tables
 {
     /** Device d's ids: d * BLOCK + 1 .. (d + 1) * BLOCK - 1; the server's own stay below BLOCK */
     public const BLOCK = 10000000000;
 
-    /** The schema version a device must have (this migration's number) */
+    /** The schema version a device must have at least (the sync's own migration, 0041); a newer device is fine */
     public const SCHEMA = 41;
+
+    /** The migration whose generated part holds the triggers of every table it found (0041_device_sync.sql) */
+    public const TRIGGERS_MIGRATION = 41;
 
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [
@@ -141,7 +150,7 @@ final class Tables
      * skipped cleanly until it does (tests check every other listed table is one of the shop file's)
      */
     public const LATER = [
-        'rpos_cash_moves' => 'migration 0042, the drawer\'s cash in and out from the register (its triggers come with it)',
+        // rpos_cash_moves was the first: listed here before 0042 made it; its triggers came with 0043
     ];
 
     /** A table any grant may write: the activity log and the notices a change writes beside it */

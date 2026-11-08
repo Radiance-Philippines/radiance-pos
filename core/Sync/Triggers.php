@@ -115,9 +115,9 @@ final class Triggers
         $pdo = new \PDO('sqlite::memory:', null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
         foreach (glob($migrations . '/[0-9][0-9][0-9][0-9]_*.sql') ?: [] as $file) {
             $version = (int) substr(basename($file), 0, 4);
-            if ($version < Tables::SCHEMA) {
+            if ($version < Tables::TRIGGERS_MIGRATION) {
                 $pdo->exec((string) file_get_contents($file));
-            } elseif ($version === Tables::SCHEMA) {
+            } elseif ($version === Tables::TRIGGERS_MIGRATION) {
                 $pdo->exec(self::head((string) file_get_contents($file)));
             }
         }
@@ -163,7 +163,7 @@ final class Triggers
     {
         $pdo = self::schema($migrations);
         foreach (glob($migrations . '/[0-9][0-9][0-9][0-9]_*.sql') ?: [] as $file) {
-            if ((int) substr(basename($file), 0, 4) > Tables::SCHEMA) {
+            if ((int) substr(basename($file), 0, 4) > Tables::TRIGGERS_MIGRATION) {
                 $pdo->exec((string) file_get_contents($file));
             }
         }
