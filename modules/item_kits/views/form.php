@@ -50,7 +50,6 @@ $rpos_radio = static fn (string $name, string $value, string $label_key) => '<la
         <?php // no "Kit item" to find any more (owner, 2026-11-08: "sa kit pede mag select ng item", "TANGGALIN MO NA"): a kit is
               // the items it picks below; a kit that had one keeps it as it is ?>
         <input type="hidden" name="kit_item_id" value="<?= $rpos_v('kit_item_id') ?>">
-        </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm<?= $rpos_err('kit_discount_type') ?>">
             <label for="kit_discount_type" class="tw-form-label tw-col-3"><?= rpos_t('item_kits_discount_type') ?></label>

@@ -104,7 +104,6 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
             </div>
         </div>
         <?php endif; ?>
-        </div>
 
         <?= $select('supplier_id', $L('items_supplier'), ['' => $L('items_none')] + $suppliers, $values['supplier_id'], 'supplier') ?>
 
