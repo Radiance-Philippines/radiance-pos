@@ -23,13 +23,20 @@ if (!empty($vat_exempt)) {
     }
 }
 ?>
+<?php \Radiance\Lang::load('rpos_table'); ?>
 <div id="toolbar">
     <div class="tw-float-left form-inline tw-form-inline" role="toolbar">
-        <button type="button" id="delete" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection
+        <button type="button" id="delete" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection data-rpos-archive
             hx-post="<?= rpos_e(rpos_url('items/delete')) ?>" hx-include="#items-body input[name='ids[]']:checked"
-            hx-confirm="<?= rpos_t('items_confirm_delete') ?>" hx-target="#items-body" hx-swap="outerHTML"
+            hx-confirm="<?= rpos_t('rpos_table_confirm_archive') ?>" hx-target="#items-body" hx-swap="outerHTML"
             hx-sync="#items-table:replace" hx-indicator="#items-table">
             <span class="glyphicon glyphicon-trash">&nbsp;</span><?= rpos_t('common_delete') ?>
+        </button>
+        <button type="button" id="restore" class="tw-btn tw-btn-sm print_hide" disabled data-rpos-needs-selection data-rpos-restore
+            hx-post="<?= rpos_e(rpos_url('items/restore')) ?>" hx-include="#items-body input[name='ids[]']:checked"
+            hx-confirm="<?= rpos_t('rpos_table_confirm_restore') ?>" hx-target="#items-body" hx-swap="outerHTML"
+            hx-sync="#items-table:replace" hx-indicator="#items-table">
+            <span class="glyphicon glyphicon-refresh">&nbsp;</span><?= rpos_t('rpos_table_restore') ?>
         </button>
         <button type="button" id="bulk_edit" class="tw-btn tw-btn-sm modal-dlg print_hide" disabled data-rpos-needs-selection data-rpos-dialog
             title="<?= rpos_t('items_edit_multiple_items') ?>" data-btn-submit="<?= rpos_t('common_submit') ?>"
@@ -51,6 +58,7 @@ if (!empty($vat_exempt)) {
         <?php endif; ?>
         <script src="<?= rpos_asset('js/rpos-barcodes.js') ?>" defer></script>
         <?= Table_list::date_range($filters['start_date'], $filters['end_date'], $rpos_ranges, $date_format) ?>
+        <?= Table_list::status_control($filters['status'] ?? 'active') ?>
         <?= Table_list::multiselect('filters', 'filters', $rpos_filter_labels, $rpos_filter_on, \Radiance\Lang::line('common_none_selected_text')) ?>
         <?php if (count($locations) > 1) : ?>
         <select name="stock_location" id="stock_location" class="tw-input tw-input-sm rpos-location" aria-label="<?= rpos_t('items_stock_location') ?>">

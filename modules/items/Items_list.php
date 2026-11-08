@@ -1,4 +1,5 @@
 <?php
+require_once dirname(__DIR__) . '/table/Table_list.php';
 /**
  * The items list query (the search, the found rows and Items::search's filters), for
  * modules/table. Plain PHP (no framework, no connection), unit-tested.
@@ -23,7 +24,6 @@ final class Items_list
         'is_serialized' => 'items_serialized_items',
         'no_description' => 'items_no_description_items',
         'search_custom' => 'items_search_attributes',
-        'is_deleted' => 'items_is_deleted',
         'temporary' => 'items_temp',
     ];
 
@@ -83,6 +83,8 @@ final class Items_list
             'location_id' => $location,
             'flags' => $flags,
             'vat_exempt' => $vat_exempt,
+            // Active / Archived / All (Table_list::status, the owner's table standard), in place of the "Deleted" filter
+            'status' => Table_list::status($get),
         ];
     }
 
@@ -101,13 +103,15 @@ final class Items_list
         $where = [
             // the day of trans_date BETWEEN start AND end, as a range the index reads
             'EXISTS (SELECT 1 FROM {inventory} inventory WHERE inventory.trans_items = items.item_id AND inventory.trans_date >= :start_date AND inventory.trans_date < :end_date)',
-            'items.deleted = :deleted',
         ];
+        $status = Table_list::status_where($filters['status'] ?? 'active', 'items.deleted');
+        if ($status !== null) {
+            $where[] = $status;
+        }
         $params = [
             'location_id' => $filters['location_id'],
             'start_date' => $filters['start_date'],
             'end_date' => $end,
-            'deleted' => $flags['is_deleted'] ? 1 : 0,
         ];
         if ($flags['empty_upc']) {
             $where[] = 'items.item_number IS NULL';

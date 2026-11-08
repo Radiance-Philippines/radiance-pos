@@ -62,6 +62,7 @@ final class Activity_list
         'item.bulk' => 'rpos_activity_action_item_bulk',
         'item.import' => 'rpos_activity_action_item_import',
         'item.deleted' => 'rpos_activity_action_item_deleted',
+        'item.restored' => 'rpos_activity_action_item_restored',
         'customer.discount' => 'rpos_activity_action_customer_discount',
         'employee.saved' => 'rpos_activity_action_employee_saved',
         'employee.deleted' => 'rpos_activity_action_employee_deleted',
@@ -78,6 +79,7 @@ final class Activity_list
         'cashup.closed' => 'rpos_activity_action_cashup_closed',
         'cashup.changed' => 'rpos_activity_action_cashup_changed',
         'cashup.deleted' => 'rpos_activity_action_cashup_deleted',
+        'cashup.restored' => 'rpos_activity_action_cashup_restored',
         'cashup.cash_in' => 'rpos_activity_action_cashup_cash_in',
         'cashup.cash_out' => 'rpos_activity_action_cashup_cash_out',
         'cashup.cash_move_voided' => 'rpos_activity_action_cashup_cash_move_voided',
@@ -103,6 +105,8 @@ final class Activity_list
         // a Notice to Explain made (#132, modules/nte)
         'nte.made' => 'rpos_activity_action_nte_made',
         // a supplier's paper filed or removed (#140, modules/supplier_papers)
+        'expense.deleted' => 'rpos_activity_action_expense_deleted',
+        'expense.restored' => 'rpos_activity_action_expense_restored',
         'expense.recurring' => 'rpos_activity_action_expense_recurring',
         'expense.recurring_stopped' => 'rpos_activity_action_expense_recurring_stopped',
         'expense.recurring_skipped' => 'rpos_activity_action_expense_recurring_skipped',

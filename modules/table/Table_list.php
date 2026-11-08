@@ -315,6 +315,44 @@ final class Table_list
      * @param array<string, string> $options value => label
      * @param list<string> $selected
      */
+    /** A list's record status (the owner's table standard; 2026-11-08: "yung mga deleted na checkbox pa tanggal paki gaya ng
+     * soft deletes mechanism"): Active (not deleted, the default), Archived (deleted: Delete moves a row there, Restore
+     * brings it back) or All. Nothing is ever deleted for good; the deleted column is as it always was. */
+    public const STATUSES = ['active', 'archived', 'all'];
+
+    /** The status a request asks for, Active when none or unknown */
+    public static function status(array $get): string
+    {
+        $status = $get['status'] ?? 'active';
+
+        return is_string($status) && in_array($status, self::STATUSES, true) ? $status : 'active';
+    }
+
+    /** The WHERE part of a status on a table's deleted column; null for All */
+    public static function status_where(string $status, string $column): ?string
+    {
+        return match ($status) {
+            'archived' => $column . ' = 1',
+            'all' => null,
+            default => $column . ' = 0',
+        };
+    }
+
+    /**
+     * The Active / Archived / All control of a list's toolbar: radios inside the list's form, so a change reloads the list
+     * (rpos-table.css shows Delete on Active rows, Restore on Archived ones: [data-rpos-archive], [data-rpos-restore])
+     */
+    public static function status_control(string $status): string
+    {
+        $html = '<div class="rpos-status" role="radiogroup" aria-label="' . rpos_e(\Radiance\Lang::line('rpos_table_status')) . '" data-rpos-status>';
+        foreach (self::STATUSES as $s) {
+            $html .= '<label class="rpos-status-option"><input type="radio" name="status" value="' . $s . '"' . ($s === $status ? ' checked' : '') . '>'
+                . '<span>' . rpos_e(\Radiance\Lang::line('rpos_table_status_' . $s)) . '</span></label>';
+        }
+
+        return $html . '</div>';
+    }
+
     public static function multiselect(string $name, string $id, array $options, array $selected, string $none_text): string
     {
         $chosen = array_values(array_filter(array_keys($options), static fn ($v): bool => in_array((string) $v, $selected, true)));

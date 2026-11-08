@@ -124,7 +124,8 @@ final class Item_rules
             // never set again, an item's stored mark kept as it is (its old sales reprint as they were)
             'allow_alt_description' => (int) ($existing['allow_alt_description'] ?? 0),
             'is_serialized' => isset($post['is_serialized']) ? 1 : 0,
-            'deleted' => isset($post['is_deleted']) ? 1 : 0,
+            // never from the form (no Deleted box any more): the list's Delete / Restore change it
+            'deleted' => (int) ($existing['deleted'] ?? 0),
             'hsn_code' => $context['include_hsn'] && is_string($post['hsn_code'] ?? null) ? $post['hsn_code'] : ($existing['hsn_code'] ?? ''),
         ];
 
