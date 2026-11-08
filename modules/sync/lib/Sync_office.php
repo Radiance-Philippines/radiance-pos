@@ -1,0 +1,228 @@
+<?php
+use Radiance\Grants;
+use Radiance\Lang;
+use Radiance\TimeClock;
+
+require_once dirname(__DIR__, 2) . '/devices/lib/Device_list.php';
+require_once dirname(__DIR__, 2) . '/phones/lib/Phone_list.php';
+require_once dirname(__DIR__, 2) . '/timesheet/lib/Timesheet_data.php';
+
+/**
+ * Office on a paired device (#273; the owner's choice, 2026-11-08: travelling owners use the phone or tablet app): the
+ * web Office's Devices, Phones, Timesheet and Training, read and acted on through the sync, for the apps' own pages.
+ * Their tables never reach a device's copy (core/Sync/Tables SKIP / COPY_EMPTY): the server answers from its own.
+ *
+ * Every route is signed by the device (Devices::verify), the shop live (402 otherwise), from a person signed in online
+ * on it (X-Rpos-Person, 401 person) who holds the web page's own grant (403 grant: the pages' own may(), Devices and
+ * Phones an owner's or admin's, Timesheet the Employees grant but never Radiance support, Training the Settings grant or
+ * Radiance support). Each action writes the web's own activity line, by that person.
+ *
+ *   GET  sync/office/devices                 {devices: [Device_list::SHARED], copies_full: [MB, MB]|null, link_minutes}
+ *   POST sync/office/devices/code            {code: "XXXX-XXXX-XXXX", minutes}: a pairing code, shown once
+ *   POST sync/office/devices/<id>/unpair     {devices, copies_full, link_minutes}
+ *   GET  sync/office/phones                  {people: [Phone_list::people], me: <the person's own id>}
+ *   POST sync/office/phones/<id>/approve     {people, me} (a waiting phone; never one's own: 403 own_phone)
+ *   POST sync/office/phones/<id>/reject      {people, me} (a waiting phone)
+ *   POST sync/office/phones/<id>/unlink      {people, me}
+ *   GET  sync/office/timesheet?from&to&location   {from, to, location, branches, people, sheet, refusals, broken}
+ *                                         (Time clock off: 409 clock_off, here and on punches)
+ *   POST sync/office/punches/<id>/void       {reason} → {person_id}
+ *   POST sync/office/punches/add             {person_id, location_id, kind: in|out, date: Y-m-d, time: H:i, reason} → {person_id}
+ *   GET  sync/office/training                {open, earlier, branches, ahead_days}
+ *   POST sync/office/training/request        the web form's fields → {request} (422 invalid {errors: {field: words}},
+ *                                         409 training_open: one is open already)
+ *   POST sync/office/training/<id>/cancel    {} (409 not_cancelled)
+ * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
+ */
+trait Sync_office
+{
+    public function office(): void
+    {
+        $method = $this->method() === 'POST' ? 'POST' : 'GET';
+        $this->verified($method);
+        $this->live();
+        $me = $this->person();
+        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training'] as $file) {
+            Lang::load($file);
+        }
+        $part = static fn (int $i): string => explode('?', (string) (SEGMENTS[$i] ?? ''))[0];
+        [$page, $a, $b] = [$part(3), $part(4), $part(5)];
+        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training'], true)) {
+            $this->refuse(404, 'unknown');
+        }
+        if (!$this->office_may($page, $me)) {
+            $this->refuse(403, 'grant');
+        }
+        if (in_array($page, ['timesheet', 'punches'], true) && !TimeClock::on($this->db)) {
+            $this->refuse(409, 'clock_off');
+        }
+        $now = new DateTimeImmutable('now');
+        match (true) {
+            $method === 'GET' && $page === 'devices' && $a === '' => $this->answer($this->office_devices()),
+            $method === 'POST' && $page === 'devices' && $a === 'code' => $this->office_device_code($me, $now),
+            $method === 'POST' && $page === 'devices' && ctype_digit($a) && $b === 'unpair' => $this->office_device_unpair((int) $a, $me, $now),
+            $method === 'GET' && $page === 'phones' && $a === '' => $this->answer(['people' => Phone_list::people($this->db), 'me' => $me]),
+            $method === 'POST' && $page === 'phones' && ctype_digit($a) && in_array($b, ['approve', 'reject', 'unlink'], true) => $this->office_phone((int) $a, $b, $me, $now),
+            $method === 'GET' && $page === 'timesheet' && $a === '' => $this->answer($this->office_timesheet()),
+            $method === 'POST' && $page === 'punches' && ctype_digit($a) && $b === 'void' => $this->office_punch_void((int) $a, $me),
+            $method === 'POST' && $page === 'punches' && $a === 'add' => $this->office_punch_add($me),
+            $method === 'GET' && $page === 'training' && $a === '' => $this->answer($this->office_training()),
+            $method === 'POST' && $page === 'training' && $a === 'request' => $this->office_training_request($me, $now),
+            $method === 'POST' && $page === 'training' && $a !== '' && $b === 'cancel' => $this->office_training_cancel($a, $me, $now),
+            default => $this->refuse(404, 'unknown'),
+        };
+    }
+
+    /** The web page's own grant (#273) */
+    private function office_may(string $page, int $me): bool
+    {
+        return match ($page) {
+            'devices' => \Radiance\Sync\Devices::may($this->db, $me),
+            'phones' => \Radiance\Phones::may_approve($this->db, $me),
+            'timesheet', 'punches' => Grants::has_module($this->db, $me, 'employees') && !\Radiance\Support::is($this->db, $me),
+            'training' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && (Grants::has_module($this->db, $me, 'config') || \Radiance\Support::is($this->db, $me)),
+            default => false,
+        };
+    }
+
+    /** @return array<string, mixed> */
+    private function office_devices(): array
+    {
+        return ['devices' => Device_list::shared(Device_list::rows($this->db, time())), 'copies_full' => Device_list::copies_full(), 'link_minutes' => \Radiance\Sync\Devices::LINK_MINUTES];
+    }
+
+    private function office_device_code(int $me, DateTimeImmutable $now): void
+    {
+        $code = \Radiance\Sync\Devices::make_code($this->db, $me, $now);
+        \Radiance\Activity::log($this->db, 'device.code_made', 'rpos_device_links', '', Lang::line('rpos_devices_code_log', \Radiance\Sync\Devices::LINK_MINUTES), null, null, $me);
+        $this->answer(['code' => \Radiance\Sync\Devices::grouped($code), 'minutes' => \Radiance\Sync\Devices::LINK_MINUTES]);
+    }
+
+    private function office_device_unpair(int $device_id, int $me, DateTimeImmutable $now): void
+    {
+        $device = $this->db->row('SELECT device_id, name FROM {rpos_devices} WHERE device_id = :id', ['id' => $device_id]);
+        if ($device === null || !\Radiance\Sync\Devices::revoke($this->db, $device_id, $me, $now)) {
+            $this->refuse(404, 'not_found');
+        }
+        \Radiance\Activity::log($this->db, 'device.revoked', 'rpos_devices', (string) $device_id, (string) $device['name'], null, null, $me);
+        $this->answer($this->office_devices());
+    }
+
+    /** A phone approved, turned down or unlinked, as Office > Phones does it (modules/phones) */
+    private function office_phone(int $phone_id, string $action, int $me, DateTimeImmutable $now): void
+    {
+        $phone = $this->db->row('SELECT phone_id, person_id, model, waiting, revoked_at FROM {rpos_phones} WHERE phone_id = :id', ['id' => $phone_id]);
+        $person = $phone !== null ? Phone_list::person($this->db, (int) $phone['person_id']) : null;
+        $waiting = $phone !== null && (int) $phone['waiting'] === 1 && $phone['revoked_at'] === null;
+        if ($person === null || ($action !== 'unlink' && !$waiting)) {
+            $this->refuse(404, 'not_found');
+        }
+        if ($action === 'approve' && (int) $phone['person_id'] === $me) {
+            $this->refuse(403, 'own_phone');
+        }
+        $done = match ($action) {
+            'approve' => \Radiance\Phones::approve($this->db, $phone_id, $me, $now),
+            'reject' => \Radiance\Phones::reject($this->db, $phone_id, $me, $now),
+            default => \Radiance\Phones::revoke($this->db, $phone_id, $me, $now),
+        };
+        if (!$done) {
+            $this->refuse(404, 'not_found');
+        }
+        $log = ['approve' => 'phone.approved', 'reject' => 'phone.rejected', 'unlink' => 'phone.unlinked'][$action];
+        \Radiance\Activity::log($this->db, $log, 'rpos_phones', (string) $phone_id, $person['name'] . ' · ' . (string) $phone['model'], null, null, $me);
+        if ($action !== 'reject') {
+            \Radiance\Push::soon($this->db);
+        }
+        $this->answer(['people' => Phone_list::people($this->db), 'me' => $me]);
+    }
+
+    /** @return array<string, mixed> */
+    private function office_timesheet(): array
+    {
+        $branches = Timesheet_data::branches($this->db);
+        [$from, $to, $location] = Timesheet_data::range($_GET, date('Y-m-d'), $branches);
+        $list = static fn (array $map, string $key): array => array_map(static fn (int $id, string $name): array => [$key => $id, 'name' => $name], array_keys($map), array_values($map));
+
+        return [
+            'from' => $from, 'to' => $to, 'location' => $location,
+            'branches' => $list($branches, 'location_id'),
+            'people' => $list(Timesheet_data::people($this->db), 'person_id'),
+            'sheet' => TimeClock::timesheet($this->db, $from, $to, $location),
+            'refusals' => Timesheet_data::refusals($this->db, $from, $to, $location),
+            'broken' => TimeClock::broken($this->db),
+        ];
+    }
+
+    private function office_punch_void(int $punch_id, int $me): void
+    {
+        $body = $this->json();
+        $person = Timesheet_data::void($this->db, $punch_id, is_string($body['reason'] ?? null) ? $body['reason'] : '', $me, date('Y-m-d H:i:s'));
+        if ($person === null) {
+            $this->refuse(422, 'not_fixed');
+        }
+        $this->answer(['person_id' => $person]);
+    }
+
+    private function office_punch_add(int $me): void
+    {
+        $body = $this->json();
+        $text = static fn (string $k): string => is_scalar($body[$k] ?? null) ? (string) $body[$k] : '';
+        if (!Timesheet_data::add($this->db, (int) $text('person_id'), (int) $text('location_id'), $text('kind'), $text('date'), $text('time'), $text('reason'), $me, date('Y-m-d H:i:s'))) {
+            $this->refuse(422, 'not_fixed');
+        }
+        $this->answer(['person_id' => (int) $text('person_id')]);
+    }
+
+    /** @return array<string, mixed> the requests (the open one apart), the branches a request may be for */
+    private function office_training(): array
+    {
+        $all = \Radiance\Training::all(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT);
+        $open = null;
+        foreach ($all as $request) {
+            if ($open === null && in_array($request['status'], ['new', 'scheduled'], true)) {
+                $open = $request;
+            }
+        }
+        $branches = Timesheet_data::branches($this->db);
+
+        return [
+            'open' => $open,
+            'earlier' => array_values(array_filter($all, static fn (array $r): bool => $r !== $open)),
+            'branches' => array_map(static fn (int $id, string $name): array => ['location_id' => $id, 'name' => $name], array_keys($branches), array_values($branches)),
+            'ahead_days' => \Radiance\Training::AHEAD_DAYS,
+        ];
+    }
+
+    private function office_training_request(int $me, DateTimeImmutable $now): void
+    {
+        $home = \Radiance\ShopMode::home(RPOS_TENANT_DIR);
+        // the web form's fields are text: a JSON number (participants: 4, location_id: 1) read as the form sends it
+        $text = static function (mixed $v) use (&$text): mixed {
+            return is_array($v) ? array_map($text, $v) : (is_int($v) || is_float($v) ? (string) $v : $v);
+        };
+        [$fields, $errors] = \Radiance\Training::check($text($this->json()), Timesheet_data::branches($this->db), date('Y-m-d'));
+        if ($fields === null) {
+            $this->refuse(422, 'invalid', [], ['errors' => array_map(static fn ($e): string => is_string($e) ? Lang::line($e) : '', $errors)]);
+        }
+        if (\Radiance\Training::open($home, RPOS_TENANT) !== null) {
+            $this->refuse(409, 'training_open');
+        }
+        $row = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $me]);
+        $saved = \Radiance\Training::save($home, RPOS_TENANT, \Radiance\AppConfig::get('company'), $fields, ['person_id' => $me, 'name' => trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''))], $now);
+        if ($saved === null) {
+            $this->refuse(500, 'other');
+        }
+        \Radiance\Activity::log($this->db, 'shop.training_requested', 'rpos_training', $saved['id'],
+            $saved['branch'] . ' · ' . $saved['participants'] . ' · ' . implode(', ', $saved['tracks']) . ' · ' . implode(', ', array_map(static fn (array $d): string => $d['date'] . ' ' . $d['time'], $saved['dates'])), null, null, $me);
+        $this->answer(['request' => $saved]);
+    }
+
+    private function office_training_cancel(string $id, int $me, DateTimeImmutable $now): void
+    {
+        if (!\Radiance\Training::cancel(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT, $id, $me, $now)) {
+            $this->refuse(409, 'not_cancelled');
+        }
+        \Radiance\Activity::log($this->db, 'shop.training_cancelled', 'rpos_training', $id, '', null, null, $me);
+        $this->answer([]);
+    }
+}

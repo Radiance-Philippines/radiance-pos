@@ -4,6 +4,8 @@ use Radiance\Grants;
 use Radiance\Lang;
 use Radiance\TimeClock;
 
+require_once __DIR__ . '/lib/Timesheet_data.php';
+
 /**
  * The timesheet (#173; docs/android/DESIGN.md section 6): each person's time in and out by day, as the time clock kept
  * them (core/TimeClock), the hours, and the fixes the owner made; whether every punch is as it was made (the chain);
@@ -77,36 +79,23 @@ class Timesheet extends Trongate
     {
         $this->open(true);
         $punch_id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
-        $punch = $this->db->row('SELECT punch_id, person_id, location_id, kind, at FROM {rpos_punches} WHERE punch_id = :id', ['id' => $punch_id]);
-        $reason = trim((string) ($_POST['reason'] ?? ''));
-        if ($punch === null || $reason === '' || (int) $this->db->value("SELECT COUNT(*) FROM {rpos_punch_fixes} WHERE punch_id = :id AND kind = 'void'", ['id' => $punch_id]) > 0) {
-            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back() . $this->at($punch === null ? 0 : (int) $punch['person_id']));
+        $person = Timesheet_data::void($this->db, $punch_id, (string) ($_POST['reason'] ?? ''), $this->me, date('Y-m-d H:i:s'));
+        if ($person === null) {
+            $about = (int) ($this->db->value('SELECT person_id FROM {rpos_punches} WHERE punch_id = :id', ['id' => $punch_id]) ?? 0);
+            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back() . $this->at($about));
 
             return;
         }
-        TimeClock::fix($this->db, $punch_id, (int) $punch['person_id'], (int) $punch['location_id'], 'void', (string) $punch['at'], $reason, $this->me, date('Y-m-d H:i:s'));
-        \Radiance\Activity::log($this->db, 'clock.fix', 'rpos_punches', (string) $punch_id, ($this->people()[(int) $punch['person_id']] ?? '') . ' · ' . $punch['kind'] . ' ' . $punch['at'] . ' · ' . $reason);
-        redirect(BASE_URL . 'timesheet?done=voided' . $this->back() . $this->at((int) $punch['person_id']));
+        redirect(BASE_URL . 'timesheet?done=voided' . $this->back() . $this->at($person));
     }
 
     public function add(): void
     {
         $this->open(true);
         $person_id = (int) ($_POST['person_id'] ?? 0);
-        $location_id = (int) ($_POST['location_id'] ?? 0);
-        $kind = in_array($_POST['kind'] ?? null, ['in', 'out'], true) ? (string) $_POST['kind'] : '';
-        $date = (string) ($_POST['date'] ?? '');
-        $time = (string) ($_POST['time'] ?? '');
-        $reason = trim((string) ($_POST['reason'] ?? ''));
-        $at = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $date . ' ' . $time);
-        if (!isset($this->people()[$person_id]) || !isset($this->branches()[$location_id]) || $kind === '' || $at === false || $reason === '' || $at->getTimestamp() > time()) {
-            redirect(BASE_URL . 'timesheet?done=nothing' . $this->back() . $this->at($person_id));
-
-            return;
-        }
-        TimeClock::fix($this->db, null, $person_id, $location_id, $kind, $at->format('Y-m-d H:i:s'), $reason, $this->me, date('Y-m-d H:i:s'));
-        \Radiance\Activity::log($this->db, 'clock.fix', 'employees', (string) $person_id, $this->people()[$person_id] . ' · + ' . $kind . ' ' . $at->format('Y-m-d H:i') . ' · ' . $reason);
-        redirect(BASE_URL . 'timesheet?done=added' . $this->back() . $this->at($person_id));
+        $added = Timesheet_data::add($this->db, $person_id, (int) ($_POST['location_id'] ?? 0), (string) ($_POST['kind'] ?? ''), (string) ($_POST['date'] ?? ''),
+            (string) ($_POST['time'] ?? ''), (string) ($_POST['reason'] ?? ''), $this->me, date('Y-m-d H:i:s'));
+        redirect(BASE_URL . 'timesheet?done=' . ($added ? 'added' : 'nothing') . $this->back() . $this->at($person_id));
     }
 
     public static function may(object $db, int $person_id): bool
@@ -114,18 +103,11 @@ class Timesheet extends Trongate
         return Grants::has_module($db, $person_id, 'employees') && !\Radiance\Support::is($db, $person_id);
     }
 
-    /** @return array{0: string, 1: string, 2: ?int} from, to (Y-m-d), the branch or null for all */
+    /** @return array{0: string, 1: string, 2: ?int} from, to (Y-m-d), the branch or null for all (Timesheet_data::range) */
     private function range(): array
     {
-        $valid = static fn (mixed $d): ?string => is_string($d) && DateTimeImmutable::createFromFormat('!Y-m-d', $d) !== false ? $d : null;
-        $to = $valid($_GET['to'] ?? $_POST['to'] ?? null) ?? date('Y-m-d');
-        $from = $valid($_GET['from'] ?? $_POST['from'] ?? null) ?? date('Y-m-d', strtotime($to . ' -6 days'));
-        if ($from > $to) {
-            [$from, $to] = [$to, $from];
-        }
-        $location = (int) ($_GET['location'] ?? $_POST['location'] ?? 0);
-
-        return [$from, $to, isset($this->branches()[$location]) ? $location : null];
+        return Timesheet_data::range(['from' => $_GET['from'] ?? $_POST['from'] ?? null, 'to' => $_GET['to'] ?? $_POST['to'] ?? null, 'location' => $_GET['location'] ?? $_POST['location'] ?? 0],
+            date('Y-m-d'), $this->branches());
     }
 
     /** Back at the person the change was about (#192): their card, with the message in it */
@@ -144,29 +126,18 @@ class Timesheet extends Trongate
     /** @return list<array<string, mixed>> */
     private function refusals(string $from, string $to, ?int $location): array
     {
-        return $this->db->select('SELECT person_id, location_id, at, reason, distance FROM {rpos_punch_refusals} WHERE at >= :from AND at < :to' . ($location !== null ? ' AND location_id = :l' : '') . ' ORDER BY refusal_id DESC LIMIT 100',
-            ['from' => $from . ' 00:00:00', 'to' => date('Y-m-d', strtotime($to . ' +1 day')) . ' 00:00:00'] + ($location !== null ? ['l' => $location] : []));
+        return Timesheet_data::refusals($this->db, $from, $to, $location);
     }
 
     /** @return array<int, string> the shop's people (not Radiance support): person_id => name */
     private function people(): array
     {
-        $out = [];
-        foreach ($this->db->select('SELECT e.person_id, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE 1 = 1' . \Radiance\Support::not_sql($this->db, 'e.person_id') . ' ORDER BY p.first_name, p.last_name') as $r) {
-            $out[(int) $r['person_id']] = trim((string) $r['first_name'] . ' ' . (string) $r['last_name']);
-        }
-
-        return $out;
+        return Timesheet_data::people($this->db);
     }
 
     private function branches(): array
     {
-        $out = [];
-        foreach ($this->db->select('SELECT location_id, location_name FROM {stock_locations} WHERE deleted = 0 ORDER BY location_id') as $r) {
-            $out[(int) $r['location_id']] = (string) $r['location_name'];
-        }
-
-        return $out;
+        return Timesheet_data::branches($this->db);
     }
 
     private function open(bool $write = false): void

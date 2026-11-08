@@ -9,6 +9,8 @@ use Radiance\Sync\Pull;
 use Radiance\Sync\Push;
 use Radiance\Sync\Tables;
 
+require_once __DIR__ . '/lib/Sync_office.php';
+
 /**
  * The Radiance POS apps' sync with this shop (radiance-pos-apps#6, P2.4 and P2.5; radiance-pos-apps docs/SYNC.md): its
  * JSON routes, <slug>/sync/<what>. No session, no CSRF token and no sign-in (modules/guard lets "sync" through): a device
@@ -28,6 +30,7 @@ use Radiance\Sync\Tables;
  *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
  *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
+ *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273)
  * pull, copy and copy/<id> need X-Rpos-Person: "<person_id>.<token>", a person signed in online on this device (401
  * person). pair, push, pull and copy refuse a shop whose subscription is off or past its due date (402 unpaid), as the
  * sign-in does; every route a shop on maintenance or closed (503 / 403). No session is touched: a browser signed in on
@@ -41,6 +44,8 @@ use Radiance\Sync\Tables;
  */
 class Sync extends Trongate
 {
+    use Sync_office;
+
     private ?Db $db = null;
     /** @var array<string, mixed> */
     private array $device = [];
