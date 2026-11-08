@@ -17,7 +17,9 @@
  *   (public/boot.php sends a dialog's address opened as a page there) opens that dialog over itself (owner,
  *   2026-10-24: "when a url for example notice i refresh it the modal doesn't open", "modal doesn't feel modal");
  * - small form helpers: the picture preview / remove, removing an attribute field, a location's quantity;
- * - a form in steps sets the footer's buttons of the step it is on ([data-rpos-dialog-buttons], footer()).
+ * - a form in steps sets the footer's buttons of the step it is on ([data-rpos-dialog-buttons], footer(); a form that
+ *   changes step in the browser calls window.rposDialogFooter() again, and may take a button for itself by cancelling
+ *   the form's "rpos-dialog-action" event).
  * The dialog is moved to the end of <body> (bootstrap3-dialog appends its modal there), outside the page's .wrapper,
  * so the page's own rules (".wrapper .tw-form-group" on tablets and phones, ...) do not reach the form inside (the
  * toasts move themselves, rpos-toast.js).
@@ -278,6 +280,8 @@
     var submit = function (action) {
         var form = document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
         if (!form) { close(); return; }
+        // a form that moves through its steps in the browser takes its own Back / Next (rpos-people.js, #253)
+        if (!form.dispatchEvent(new CustomEvent('rpos-dialog-action', { bubbles: true, cancelable: true, detail: { action: action } }))) { return; }
         // a form that asks first when some fields are filled (bulk edit: typing a tax replaces every item's taxes)
         var when = form.getAttribute('data-rpos-confirm-when');
         if (when) {
@@ -373,7 +377,7 @@
     // a form in steps (#212: Cash-in / Cash-out, the closing in steps, a wallet's form) names its own footer buttons for
     // the step it is on: [data-rpos-dialog-buttons] holds [{id, label, icon, css}] (Back, Next, Save...); each presses
     // submit(id) as the link's own buttons do (the form posts rpos_action = id), "close" closes the dialog
-    var footer = function () {
+    var footer = window.rposDialogFooter = function () {
         var spec = document.querySelector('#rpos-dialog-message [data-rpos-dialog-buttons]');
         var bar = document.getElementById('rpos-dialog-buttons');
         if (!spec || !bar) { return; }

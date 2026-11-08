@@ -5,7 +5,9 @@
  * - the customer form: choosing a discount code puts its discount in the (read-only) discount box (SC, PWD, NAAC
  *   20.00, Solo Parent 10.00), blank puts 0.00, and a code's discount is a percentage (DECISIONS.md Q10); the tax code
  *   field fills its hidden id from the list;
- * - the permissions tab (#177): the job, the branches, the switches (below).
+ * - the permissions tab (#177): the job, the branches, the switches (below);
+ * - Add employee, step by step (#253, at the end): the rail, Back / Next (Next asks employees/check, the same rules as
+ *   Save, and stays on the step a problem is on), Review.
  * Everything is delegated from document, so forms HTMX swaps into the dialog need nothing more.
  */
 (function () {
@@ -205,5 +207,262 @@
         all.hidden = mode.value === 'parts';
         parts.hidden = mode.value !== 'parts';
         follow(root);
+    });
+
+    // ---------------------------------------------------------------- Add employee, step by step (#253)
+    // Every step's fields are in the one form (modules/employees/views/form.php), one step shown. Next posts the form to
+    // employees/check (nothing is stored) and stays on the earliest step with a problem counted from here on (a
+    // permission problem only once the last permission step is left), the message in the form's error box; the
+    // check not answering (offline) moves on, as Save checks everything again. The rail's steps already reached and
+    // Review's Change buttons go back to a step. A password typed survives the form sent back by Save, in the page only.
+    var wizard = function (el) { return el && el.closest ? el.closest('[data-rpos-wiz]') : null; };
+    var stepsOf = function (root) { return root.querySelectorAll('[data-rpos-wiz-step]'); };
+    var namesOf = function (root) { return Array.prototype.map.call(stepsOf(root), function (step) { return step.getAttribute('data-rpos-wiz-step'); }); };
+    var wordsOf = function (root) { try { return JSON.parse(root.getAttribute('data-rpos-wiz-words') || '{}'); } catch (e) { return {}; } };
+    var atOf = function (root) {
+        var at = 0;
+        each(stepsOf(root), function (step, n) { if (!step.hidden) { at = n; } });
+        return at;
+    };
+    var railOf = function (root) { return root.querySelector('[data-rpos-wiz-rail]'); };
+    var stepName = function (root, n) {
+        var name = root.querySelectorAll('[data-rpos-wiz-rail] .rpos-wiz-name')[n];
+        return name ? name.textContent : '';
+    };
+
+    var el = function (tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) { node.className = className; }
+        if (text !== undefined) { node.textContent = text; }
+        return node;
+    };
+    var chosen = function (box) { return box.checked && !box.disabled; };
+    // what a box says: a job's or a branch chip's face, a switch's own words (not its track)
+    var faceText = function (input) {
+        var label = input.closest('label');
+        var face = label ? (label.querySelector('.rpos-perms-face') || label.querySelector('.rpos-perms-text b')) : null;
+        return face ? face.textContent.replace(/\s+/g, ' ').trim() : '';
+    };
+
+    // Review: each step's answers, with a Change button back to it
+    var review = function (root) {
+        var box = root.querySelector('[data-rpos-wiz-review]');
+        if (!box) { return; }
+        var w = wordsOf(root);
+        box.textContent = '';
+        each(stepsOf(root), function (step, n) {
+            var name = step.getAttribute('data-rpos-wiz-step');
+            if (name === 'review') { return; }
+            var pairs = [];
+            var items = [];
+            if (name === 'info' || name === 'signin') {
+                each(step.querySelectorAll('.form-group'), function (group) {
+                    var label = group.querySelector('label.tw-form-label');
+                    var field = group.querySelector('input:not([type="hidden"]), select, textarea');
+                    if (!label || !field || field.name === 'repeat_password') { return; }
+                    var value = '';
+                    if (field.type === 'radio') {
+                        var on = group.querySelector('input:checked');
+                        value = on && on.parentNode ? on.parentNode.textContent.trim() : '';
+                    } else if (field.type === 'password') {
+                        value = field.value !== '' ? w.password : '';
+                    } else if (field.tagName === 'SELECT') {
+                        value = field.selectedIndex >= 0 ? field.options[field.selectedIndex].text : '';
+                    } else {
+                        value = field.value.trim();
+                    }
+                    if (value !== '') { pairs.push([label.textContent.trim(), value]); }
+                });
+            } else if (name === 'job') {
+                var role = step.querySelector('input[name="perm_role"]:checked');
+                pairs.push([w.job, role ? faceText(role) : '']);
+                var mode = step.querySelector('[data-rpos-branches-mode]');
+                if (mode && mode.value === 'parts') {
+                    each(step.querySelectorAll('[data-rpos-part]:not([hidden])'), function (part) {
+                        var picked = [];
+                        each(part.querySelectorAll('input[data-rpos-part-branch]'), function (b) { if (chosen(b)) { picked.push(faceText(b)); } });
+                        var title = part.querySelector('b');
+                        pairs.push([title ? title.textContent.trim() : w.branch, picked.join(', ')]);
+                    });
+                } else if (mode) {
+                    var branches = [];
+                    each(step.querySelectorAll('input[data-rpos-branch]'), function (b) { if (chosen(b)) { branches.push(faceText(b)); } });
+                    pairs.push([w.branch, branches.join(', ')]);
+                }
+            } else {
+                each(step.querySelectorAll('input.rpos-perms-box'), function (b) {
+                    if (!chosen(b)) { return; }
+                    var line = faceText(b);
+                    var count = b.value === 'reports' ? step.querySelector('[data-rpos-reports-count]') : null;
+                    items.push(count ? line + ' (' + count.textContent.trim() + ')' : line);
+                });
+            }
+            var part = el('section', 'rpos-wiz-part');
+            var head = el('div', 'rpos-wiz-part-head');
+            head.appendChild(el('b', '', stepName(root, n)));
+            var change = el('button', '', w.change);
+            change.type = 'button';
+            change.setAttribute('data-rpos-wiz-go', String(n));
+            head.appendChild(change);
+            part.appendChild(head);
+            if (pairs.length) {
+                var dl = el('dl');
+                pairs.forEach(function (pair) {
+                    dl.appendChild(el('dt', '', pair[0]));
+                    var dd = el('dd', pair[1] === '' ? 'is-none' : '', pair[1] === '' ? w.none : pair[1]);
+                    dl.appendChild(dd);
+                });
+                part.appendChild(dl);
+            } else if (items.length) {
+                var ul = el('ul');
+                items.forEach(function (item) { ul.appendChild(el('li', '', item)); });
+                part.appendChild(ul);
+            } else {
+                part.appendChild(el('p', 'is-none', w.none));
+            }
+            box.appendChild(part);
+        });
+    };
+
+    var go = function (root, n) {
+        var steps = stepsOf(root);
+        n = Math.max(0, Math.min(n, steps.length - 1));
+        var rail = railOf(root);
+        var reached = Math.max(n, parseInt(rail.getAttribute('data-rpos-wiz-reached') || '0', 10));
+        rail.setAttribute('data-rpos-wiz-reached', String(reached));
+        each(steps, function (step, i) { step.hidden = i !== n; });
+        each(rail.querySelectorAll(':scope > li'), function (li, i) {
+            li.classList.toggle('is-on', i === n);
+            li.classList.toggle('is-done', i !== n && i <= reached);
+            if (i === n) { li.setAttribute('aria-current', 'step'); } else { li.removeAttribute('aria-current'); }
+            var button = li.querySelector('button');
+            if (button) { button.disabled = i > reached; }
+        });
+        var w = wordsOf(root);
+        var last = n === steps.length - 1;
+        var title = root.querySelector('[data-rpos-wiz-title]');
+        if (title) {
+            title.textContent = '';
+            title.appendChild(el('span', '', (w.of || '').replace('{n}', String(n + 1))));
+            title.appendChild(document.createTextNode(' ' + stepName(root, n)));
+        }
+        if (last) { review(root); }
+        root.setAttribute('data-rpos-dialog-default', last ? 'submit' : 'next');
+        var spec = root.querySelector('[data-rpos-dialog-buttons]');
+        if (spec) {
+            var buttons = [];
+            if (n > 0) { buttons.push({ id: 'back', label: w.back, icon: 'chevron-left', css: 'btn btn-default' }); }
+            buttons.push(last ? { id: 'submit', label: w.save, icon: 'save', css: 'btn btn-primary' } : { id: 'next', label: w.next, icon: 'chevron-right', css: 'btn btn-primary' });
+            spec.setAttribute('data-rpos-dialog-buttons', JSON.stringify(buttons));
+            if (window.rposDialogFooter) { window.rposDialogFooter(); }
+        }
+        if (rail.scrollIntoView) { rail.scrollIntoView({ block: 'nearest' }); }
+        if (title && title.focus) { title.focus({ preventScroll: true }); }
+    };
+
+    // the problems the check found from this step back: marked on their fields, listed in the error box
+    var showProblems = function (root, problems) {
+        var form = root.querySelector('form');
+        var names = namesOf(root);
+        var at = atOf(root);
+        each(stepsOf(root), function (step, i) {
+            if (i > at) { return; }
+            each(step.querySelectorAll('.has-error'), function (row) { row.classList.remove('has-error'); });
+            if (step.matches('[data-rpos-perms] *')) { step.closest('[data-rpos-perms]').classList.remove('has-error'); }
+        });
+        var list = root.querySelector('#error_message_box');
+        if (list) { list.textContent = ''; }
+        var seen = {};
+        problems.forEach(function (problem) {
+            var field = problem.field === 'grants' ? null : form.querySelector('[name="' + problem.field + '"]');
+            var row = field ? field.closest('.form-group') : null;
+            if (row) { row.classList.add('has-error'); }
+            if (problem.field === 'grants') { root.querySelector('[data-rpos-perms]').classList.add('has-error'); }
+            if (list && !seen[problem.message]) {
+                seen[problem.message] = true;
+                var label = el('label', 'has-error', problem.message);
+                if (field && field.id) { label.htmlFor = field.id; }
+                var li = el('li');
+                li.appendChild(label);
+                list.appendChild(li);
+            }
+        });
+        if (list) { list.hidden = problems.length === 0; }
+        if (problems.length) {
+            var first = Math.min.apply(null, problems.map(function (p) { var i = names.indexOf(p.step); return i < 0 ? at : i; }));
+            if (first !== at) { go(root, first); }
+        }
+    };
+
+    var next = function (root) {
+        if (root.hasAttribute('data-rpos-wiz-busy')) { return; }
+        var form = root.querySelector('form');
+        var at = atOf(root);
+        var names = namesOf(root);
+        var d = document.getElementById('rpos-dialog');
+        root.setAttribute('data-rpos-wiz-busy', '');
+        if (d) { d.classList.add('htmx-request'); }
+        var done = function () {
+            root.removeAttribute('data-rpos-wiz-busy');
+            if (d) { d.classList.remove('htmx-request'); }
+        };
+        var request = window.fetch ? window.fetch(root.getAttribute('data-rpos-wiz-check'), {
+            method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { 'HX-Request': 'true' }
+        }) : Promise.reject(new Error('no fetch'));
+        request.then(function (response) {
+            if (!response.ok) { throw new Error('check ' + response.status); }
+            return response.json();
+        }).then(function (data) {
+            done();
+            var problems = (data && data.errors || []).filter(function (p) {
+                var after = names.indexOf(p.after);
+                return after !== -1 && after <= at;
+            });
+            showProblems(root, problems);
+            if (!problems.length) { go(root, at + 1); }
+        }, function () {
+            done();
+            go(root, at + 1);
+        });
+    };
+
+    document.addEventListener('rpos-dialog-action', function (event) {
+        var root = wizard(event.target);
+        if (!root) { return; }
+        var action = event.detail && event.detail.action;
+        var last = atOf(root) === stepsOf(root).length - 1;
+        if (action === 'back') { event.preventDefault(); go(root, atOf(root) - 1); return; }
+        // Next, or a Save pressed before the last step (Enter with an older default): the step is checked first
+        if (action === 'next' || (action === 'submit' && !last)) { event.preventDefault(); next(root); }
+    });
+
+    document.addEventListener('click', function (event) {
+        var button = event.target && event.target.closest ? event.target.closest('[data-rpos-wiz-go]') : null;
+        var root = wizard(button);
+        if (!root || button.disabled) { return; }
+        go(root, parseInt(button.getAttribute('data-rpos-wiz-go'), 10));
+    });
+
+    // a password typed, kept when Save sends the form back with a problem elsewhere (the server never sends it back)
+    var typed = null;
+    document.addEventListener('htmx:beforeSwap', function (event) {
+        var target = event.detail && event.detail.target;
+        typed = null;
+        if (!target || !target.hasAttribute || !target.hasAttribute('data-rpos-wiz')) { return; }
+        var password = target.querySelector('#password');
+        var repeat = target.querySelector('#repeat_password');
+        if (password && password.value !== '') { typed = [password.value, repeat ? repeat.value : '']; }
+    });
+    document.addEventListener('htmx:load', function (event) {
+        var root = event.detail && event.detail.elt;
+        if (!root || !root.matches || !root.matches('[data-rpos-wiz]')) { return; }
+        if (typed) {
+            var password = root.querySelector('#password');
+            var repeat = root.querySelector('#repeat_password');
+            var wrong = root.querySelector('.has-error #password, .has-error #repeat_password');
+            if (password && repeat && !wrong && password.value === '') { password.value = typed[0]; repeat.value = typed[1]; }
+            typed = null;
+        }
+        if (atOf(root) === stepsOf(root).length - 1) { review(root); }
     });
 })();

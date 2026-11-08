@@ -140,3 +140,46 @@
 @media (pointer: coarse) { #rpos .rpos-cover-field .rpos-cover-tick, #rpos .rpos-cover-field .rpos-cover-choice { min-height: 44px; align-items: center; } }
 #rpos .rpos-cover-field:not(:has(input[value="own"]:checked)) .rpos-cover-ticks { opacity: .45; pointer-events: none; }
 #rpos .rpos-cover-field .rpos-cover-help { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--r-muted, #64748b); }
+
+/* Add employee, step by step (#253): the rail of steps (numbered dots joined by a line, the one it is on in the brand
+   colour, the ones done ticked and clickable), the step's title, one step shown at a time, Review's summary. Editing
+   keeps the tabs. The dialog opens 750 px wide for it (modules/people/views/manage.php: modal-dlg-wide). */
+#rpos .rpos-perms-job { display: grid; gap: 14px; }
+#rpos .rpos-wiz-rail { display: flex; margin: 0 0 6px; padding: 0; list-style: none; container-type: inline-size; }
+#rpos .rpos-wiz-rail li { position: relative; flex: 1 1 0; min-width: 0; }
+#rpos .rpos-wiz-rail li + li::before { content: ""; position: absolute; top: 14px; right: calc(50% + 16px); left: calc(-50% + 16px); height: 2px; border-radius: 2px; background: var(--r-line); }
+#rpos .rpos-wiz-rail li.is-on::before, #rpos .rpos-wiz-rail li.is-done::before { background: var(--r-brand); }
+#rpos .rpos-wiz-rail button { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; min-height: 44px; margin: 0; padding: 0 2px; font: inherit; color: var(--r-muted); background: none; border: 0; cursor: pointer; }
+#rpos .rpos-wiz-rail button:disabled { cursor: default; }
+#rpos .rpos-wiz-rail button:focus-visible { outline: none; }
+#rpos .rpos-wiz-rail button:focus-visible .rpos-wiz-n { box-shadow: var(--r-ring); }
+#rpos .rpos-wiz-n { display: inline-grid; place-items: center; width: 28px; height: 28px; font-size: 12.5px; font-weight: 700; color: var(--r-muted); background: var(--r-wash-2); border-radius: 999px; transition: background-color .2s ease, color .2s ease; }
+#rpos .rpos-wiz-name { display: -webkit-box; max-width: 100%; overflow: hidden; font-size: 11.5px; font-weight: 600; line-height: 1.2; text-align: center; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+#rpos .rpos-wiz-rail li.is-on .rpos-wiz-n { color: #fff; background: var(--r-brand); }
+#rpos[data-mode=dark] .rpos-wiz-rail li.is-on .rpos-wiz-n { color: #1c1917; }
+#rpos .rpos-wiz-rail li.is-on button { color: var(--r-ink); }
+#rpos .rpos-wiz-rail li.is-done .rpos-wiz-n { color: var(--r-success-ink); background: var(--r-success-wash); }
+#rpos .rpos-wiz-rail li.is-done button:hover .rpos-wiz-n { background: var(--r-brand-wash); color: var(--r-brand-ink); }
+/* a narrow rail (a phone, or many steps): only the step it is on keeps its name; the title below says it anyway */
+@container (max-width: 600px) {
+    #rpos .rpos-wiz-rail li:not(.is-on) .rpos-wiz-name { display: none; }
+    #rpos .rpos-wiz-rail li.is-on .rpos-wiz-name { position: absolute; top: 34px; left: 50%; max-width: none; white-space: nowrap; transform: translateX(-50%); }
+}
+#rpos .rpos-wiz-title { margin: 14px 0 10px; font-size: 17px; font-weight: 700; color: var(--r-ink); }
+#rpos .rpos-wiz-title span { display: block; margin-bottom: 2px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--r-muted); }
+#rpos .rpos-wiz [data-rpos-wiz-step][hidden] { display: none !important; }
+/* "The fields in red have to be filled in" only on the steps that have such fields (Information, Sign-in) */
+#rpos .rpos-wiz:has(#employee_basic_info[hidden]):has(#employee_login_info[hidden]) #required_fields_message { display: none; }
+#rpos .rpos-wiz .rpos-perms-group .rpos-perms-title { display: none; }
+#rpos .rpos-wiz-lead { margin: 0 0 12px; color: var(--r-soft); }
+#rpos .rpos-wiz-sum { display: grid; gap: 10px; }
+#rpos .rpos-wiz-part { padding: 10px 14px; background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); }
+#rpos .rpos-wiz-part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 4px; }
+#rpos .rpos-wiz-part-head b { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--r-muted); }
+#rpos .rpos-wiz-part-head button { min-height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; color: var(--r-brand-ink); background: none; border: 1px solid var(--r-brand-line); border-radius: 999px; cursor: pointer; }
+#rpos .rpos-wiz-part dl { display: grid; grid-template-columns: minmax(110px, auto) 1fr; gap: 4px 14px; margin: 0; }
+#rpos .rpos-wiz-part dt { font-weight: 400; color: var(--r-muted); }
+#rpos .rpos-wiz-part dd { margin: 0; color: var(--r-text); overflow-wrap: anywhere; }
+#rpos .rpos-wiz-part ul { margin: 0; padding-left: 18px; }
+#rpos .rpos-wiz-part .is-none { color: var(--r-muted); font-style: italic; }
+@media (prefers-reduced-motion: reduce) { #rpos .rpos-wiz-n { transition: none; } }
