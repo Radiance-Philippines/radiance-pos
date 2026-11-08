@@ -106,10 +106,18 @@ final class Dr_links
             return false;
         }
 
-        return $db->exec(
-            'INSERT INTO {rpos_receiving_dr_links} (receiving_id, draft_id, how, linked_by, linked_at) VALUES (:r, :d, :h, :p, :t) ON CONFLICT (receiving_id, draft_id) DO NOTHING',
-            ['r' => $receiving_id, 'd' => $draft_id, 'h' => $how, 'p' => $person, 't' => $now]
+        // while the shop's sync is on, the new row's id is given here, below the devices' blocks (core/Sync/Ids)
+        $id = \Radiance\Sync\Ids::for_insert($db, 'rpos_receiving_dr_links');
+        $added = $db->exec(
+            'INSERT INTO {rpos_receiving_dr_links} (' . ($id === null ? '' : '`' . $id['column'] . '`, ') . 'receiving_id, draft_id, how, linked_by, linked_at)'
+            . ' VALUES (' . ($id === null ? '' : $id['sql'] . ', ') . ':r, :d, :h, :p, :t) ON CONFLICT (receiving_id, draft_id) DO NOTHING',
+            ['r' => $receiving_id, 'd' => $draft_id, 'h' => $how, 'p' => $person, 't' => $now] + ($id['params'] ?? [])
         ) > 0;
+        if ($added && $id !== null) {
+            \Radiance\Sync\Ids::remember($db, 'rpos_receiving_dr_links', (int) $db->pdo()->lastInsertId());
+        }
+
+        return $added;
     }
 
     /**
