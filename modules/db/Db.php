@@ -166,15 +166,33 @@ class Db
         return $this->run($sql, $params)->rowCount();
     }
 
-    /** Insert one row; returns the new row id (0 when the table has none) */
+    /**
+     * Insert one row; returns the new row id (0 when the table has none). While the shop's sync with its paired devices
+     * is on (radiance-pos-apps#6, core/Sync/Ids), a synced table's AUTOINCREMENT id is given in the same statement, below
+     * the devices' blocks; otherwise the INSERT is SQLite's own, as always.
+     */
     public function insert(string $table, array $row): int
     {
         $this->check_columns($table, array_keys($row));
+        $id = $this->driver() === 'sqlite' ? \Radiance\Sync\Ids::column($this, $table, $row) : null;
+        if ($id !== null) {
+            unset($row[$id]);
+        }
         $columns = array_keys($row);
-        $sql = 'INSERT INTO ' . self::table($table) . ' (`' . implode('`, `', $columns) . '`) VALUES (' . implode(', ', array_map(static fn (string $c): string => ':' . $c, $columns)) . ')';
+        $values = array_map(static fn (string $c): string => ':' . $c, $columns);
+        if ($id !== null) {
+            $columns[] = $id;
+            $values[] = \Radiance\Sync\Ids::expression($this, $table, $id);
+            $row['rpos_sequence_name'] = trim(self::table($table), '`');
+        }
+        $sql = 'INSERT INTO ' . self::table($table) . ' (`' . implode('`, `', $columns) . '`) VALUES (' . implode(', ', $values) . ')';
         $this->run_raw($sql, $row);
+        $new = (int) $this->pdo()->lastInsertId();
+        if ($id !== null) {
+            \Radiance\Sync\Ids::remember($this, $table, $new);
+        }
 
-        return (int) $this->pdo()->lastInsertId();
+        return $new;
     }
 
     /** Update the rows matching $where (SQL with :named parameters); returns rows changed */

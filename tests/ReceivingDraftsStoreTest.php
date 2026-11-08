@@ -322,6 +322,38 @@ final class ReceivingDraftsStoreTest extends TestCase
     // =================================================================================================================
 
     /** a receiving made by hand at the shop's branch: 10 tablets, its stock row by $who at $at */
+    /**
+     * With the shop's sync on (radiance-pos-apps#6; core/Sync/Ids), the drafts' own hand-written INSERTs (the wording
+     * seed's INSERT ... SELECT, the learned wordings' upsert, a receiving's link to its DR) give their new rows ids below
+     * the devices' blocks, as Db::insert does, even with a device's rows already in those tables
+     */
+    public function test_with_the_sync_on_the_drafts_own_inserts_stay_below_the_devices_blocks(): void
+    {
+        $pdo = $this->db->pdo();
+        $pdo->exec('CREATE TABLE shop_rpos_sync_self (id INTEGER PRIMARY KEY CHECK (id = 1), node INTEGER NOT NULL DEFAULT 0, enabled INTEGER NOT NULL DEFAULT 0)');
+        $pdo->exec('INSERT INTO shop_rpos_sync_self (id, node, enabled) VALUES (1, 0, 1)');
+        $pdo->exec('CREATE TABLE shop_rpos_sync_ids (tbl TEXT PRIMARY KEY, last INTEGER NOT NULL)');
+        \Radiance\Sync\Ids::forget();
+        try {
+            // a device's rows already there, in its block
+            $pdo->exec("INSERT INTO shop_rpos_supplier_item_aliases (alias_id, supplier_id, dr_key, dr_text, item_id, pack_factor, uses, last_at, added_by) VALUES (10000000005, 99, 'DEVICE', 'device', 1, 1000, 1, '" . self::NOW . "', 1)");
+            $pdo->exec("INSERT INTO shop_rpos_receiving_dr_links (link_id, receiving_id, draft_id, how, linked_by, linked_at) VALUES (10000000005, 10000000001, 10000000001, 'approved', 1, '" . self::NOW . "')");
+            $this->assertSame(1, $this->store->seed_aliases(self::SUPPLIER, [['dr_text' => 'SAMPLE BALM 10G', 'item_id' => 2, 'pack_factor' => 1000]], self::OWNER, self::NOW));
+            // an approval learns the wordings and links the receiving it made to its DR
+            $this->approve($this->submitted(), self::OWNER);
+            $aliases = array_map('intval', array_column($this->db->select('SELECT alias_id FROM {rpos_supplier_item_aliases} WHERE alias_id <> 10000000005'), 'alias_id'));
+            $links = array_map('intval', array_column($this->db->select('SELECT link_id FROM {rpos_receiving_dr_links} WHERE link_id <> 10000000005'), 'link_id'));
+            $this->assertCount(3, $aliases, 'the seeded wording and the two learned');
+            $this->assertCount(1, $links);
+            foreach (array_merge($aliases, $links) as $id) {
+                $this->assertLessThan(\Radiance\Sync\Tables::BLOCK, $id, 'a new id of the server stays below the devices\' blocks');
+            }
+            $this->assertSame(max($aliases), (int) $this->db->value("SELECT last FROM shop_rpos_sync_ids WHERE tbl = 'shop_rpos_supplier_item_aliases'"), 'the last id given is kept');
+        } finally {
+            \Radiance\Sync\Ids::forget();
+        }
+    }
+
     private function hand_receiving(int $id, int $who, string $at, string $reference = '2045777'): void
     {
         $this->db->insert('receivings', ['receiving_id' => $id, 'receiving_time' => $at, 'supplier_id' => self::SUPPLIER, 'employee_id' => $who, 'comment' => '', 'payment_type' => 'Cash', 'reference' => $reference]);

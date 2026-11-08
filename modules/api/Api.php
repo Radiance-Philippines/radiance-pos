@@ -43,11 +43,19 @@ class Api extends Trongate
 
     public function v1(): void
     {
-        // no session for the phone: no cookie set, no session file kept
+        // no session for the phone: no cookie set, no session file kept; a browser's own session on this shop is only
+        // let go unwritten (session_abort), never destroyed, so a link to /api/v1/... never signs a cashier out
         if (session_status() === PHP_SESSION_ACTIVE) {
-            session_destroy();
+            $sent = $_COOKIE[session_name()] ?? null;
+            if (is_string($sent) && $sent === session_id()) {
+                session_abort();
+            } else {
+                session_destroy();
+            }
         }
-        header_remove('Set-Cookie');
+        if (!headers_sent()) {
+            header_remove('Set-Cookie');
+        }
         header('Cache-Control: no-store');
         $this->db = new Db();
         AppConfig::load($this->db);

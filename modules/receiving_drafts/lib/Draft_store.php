@@ -680,14 +680,20 @@ final class Draft_store
         foreach (array_chunk($rows, Db::BATCH_ROWS) as $chunk) {
             $this->db->transaction(function (Db $db) use ($chunk, $supplier_id, $person, $now, &$added): void {
                 $n = 0;
+                // while the shop's sync is on, the new row's id is given here, below the devices' blocks (core/Sync/Ids)
+                $id = \Radiance\Sync\Ids::for_insert($db, 'rpos_supplier_item_aliases');
                 foreach ($chunk as $r) {
                     $key = Draft_rules::dr_key($r['dr_text']);
                     if ($key === '' || (int) $r['item_id'] <= 0) {
                         continue;
                     }
-                    $n += $db->exec('INSERT INTO {rpos_supplier_item_aliases} (supplier_id, dr_key, dr_text, item_id, pack_factor, uses, last_at, added_by)'
-                        . ' SELECT :s, :k, :t, :i, :f, 0, :now, :p WHERE EXISTS (SELECT 1 FROM {items} WHERE item_id = :i) ON CONFLICT (supplier_id, dr_key) DO NOTHING',
-                        ['s' => $supplier_id, 'k' => $key, 't' => trim($r['dr_text']), 'i' => (int) $r['item_id'], 'f' => max(1, (int) $r['pack_factor']), 'now' => $now, 'p' => $person]);
+                    $added_now = $db->exec('INSERT INTO {rpos_supplier_item_aliases} (' . ($id === null ? '' : '`' . $id['column'] . '`, ') . 'supplier_id, dr_key, dr_text, item_id, pack_factor, uses, last_at, added_by)'
+                        . ' SELECT ' . ($id === null ? '' : $id['sql'] . ', ') . ':s, :k, :t, :i, :f, 0, :now, :p WHERE EXISTS (SELECT 1 FROM {items} WHERE item_id = :i) ON CONFLICT (supplier_id, dr_key) DO NOTHING',
+                        ['s' => $supplier_id, 'k' => $key, 't' => trim($r['dr_text']), 'i' => (int) $r['item_id'], 'f' => max(1, (int) $r['pack_factor']), 'now' => $now, 'p' => $person] + ($id['params'] ?? []));
+                    if ($added_now > 0 && $id !== null) {
+                        \Radiance\Sync\Ids::remember($db, 'rpos_supplier_item_aliases', (int) $db->pdo()->lastInsertId());
+                    }
+                    $n += $added_now;
                 }
                 Activity::log($db, 'receiving.aliases.seeded', 'rpos_supplier_item_aliases', (string) $supplier_id, $n . ' of ' . count($chunk) . ' DR wordings added', null, null, $person);
                 $added += $n;
@@ -779,10 +785,17 @@ final class Draft_store
                 continue;
             }
             $factor = max(1, intdiv((int) $l['calc']['pack_factor'], max(1, (int) $l['calc']['unit_size'])));
-            $this->db->exec('INSERT INTO {rpos_supplier_item_aliases} (supplier_id, dr_key, dr_text, item_id, pack_factor, uses, last_at, added_by) VALUES (:s, :k, :t, :i, :f, 1, :now, :p)'
+            // while the shop's sync is on, a new row's id is given here, below the devices' blocks (core/Sync/Ids)
+            $id = \Radiance\Sync\Ids::for_insert($this->db, 'rpos_supplier_item_aliases');
+            $known = $id === null ? null : $this->db->value('SELECT alias_id FROM {rpos_supplier_item_aliases} WHERE supplier_id = :s AND dr_key = :k', ['s' => $supplier, 'k' => $key]);
+            $this->db->exec('INSERT INTO {rpos_supplier_item_aliases} (' . ($id === null ? '' : '`' . $id['column'] . '`, ') . 'supplier_id, dr_key, dr_text, item_id, pack_factor, uses, last_at, added_by)'
+                . ' VALUES (' . ($id === null ? '' : $id['sql'] . ', ') . ':s, :k, :t, :i, :f, 1, :now, :p)'
                 . ' ON CONFLICT (supplier_id, dr_key) DO UPDATE SET uses = CASE WHEN item_id = excluded.item_id THEN uses + 1 ELSE 1 END,'
                 . ' pack_factor = excluded.pack_factor, item_id = excluded.item_id, dr_text = excluded.dr_text, last_at = excluded.last_at',
-                ['s' => $supplier, 'k' => $key, 't' => trim((string) $l['dr_text']), 'i' => (int) $l['item_id'], 'f' => $factor, 'now' => $now, 'p' => $person]);
+                ['s' => $supplier, 'k' => $key, 't' => trim((string) $l['dr_text']), 'i' => (int) $l['item_id'], 'f' => $factor, 'now' => $now, 'p' => $person] + ($id['params'] ?? []));
+            if ($id !== null && $known === null) {
+                \Radiance\Sync\Ids::remember($this->db, 'rpos_supplier_item_aliases', (int) $this->db->pdo()->lastInsertId());
+            }
         }
     }
 
