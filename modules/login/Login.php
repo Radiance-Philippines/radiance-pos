@@ -161,23 +161,6 @@ class Login extends Trongate
         return !empty($status['success']);
     }
 
-    /**
-     * Whether the sign-in card shows "✓ BIR Compliant" (#100): only the earned badge, never what is missing (the page is
-     * public); false when it cannot be worked out
-     */
-    private static function bir_compliant(): bool
-    {
-        try {
-            require_once dirname(__DIR__) . '/config/lib/Store.php';
-
-            return \RposConfig\Checks::badge_view(\RposConfig\Store::bir_badge(new Db()), false, true) !== null;
-        } catch (\Throwable $e) {
-            error_log('radiance-pos: the BIR badge could not be worked out: ' . $e->getMessage());
-
-            return false;
-        }
-    }
-
     private function page(array $data = []): void
     {
         // "Have an access key?" (#213): opened, with the reason, after a refused key or a key's session that ended
@@ -187,7 +170,6 @@ class Login extends Trongate
         \Radiance\Lang::load('rpos_access_key');
         $data['news'] =\Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
-        $data['bir_compliant'] = self::bir_compliant();
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR
         // under the form, its own card, the news kept (#208), while no one is signed in; nothing when it cannot be worked
         // out

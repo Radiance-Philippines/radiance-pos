@@ -200,10 +200,8 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
             <?php if (\Radiance\AppConfig::get('application_status', '1') == '0' && \Radiance\AppConfig::get('application_notice') !== '') : ?>
               <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-warning tw-mb-0" role="alert"><?php echo rpos_e(html_entity_decode(strip_tags(\Radiance\AppConfig::get('application_notice')))); ?></div>
             <?php endif; ?>
-            <?php // the earned "BIR Compliant" badge only (#100): what a shop still has to fix is never shown on this public page ?>
-            <?php if (!empty($bir_compliant)) : \Radiance\Lang::load('rpos_setup'); require_once dirname(__DIR__, 2) . '/config/lib/Form.php'; ?>
-              <p class="rpos-signin-badge"><?php echo \RposConfig\Form::bir_badge(true, 0); ?></p>
-            <?php endif; ?>
+            <?php // no "BIR Compliant" badge here (#251; owner, 2026-11-08: "wag ipakita ang bir compliance badge sa login page"): it stays
+            // in the footer, Settings and the setup checks inside the POS ?>
           </form>
           <?php
           // "Have an access key?" (#213, core/AccessKey): a key from Radiance signs its holder in by itself, as the key's
