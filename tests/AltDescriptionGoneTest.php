@@ -35,6 +35,8 @@ final class AltDescriptionGoneTest extends TestCase
         // the receipts' rule is unchanged: a marked item's stored description, as on the day it was sold
         $this->assertStringContainsString("(int) (\$line['allow_alt_description'] ?? 0) === 1) && (string) (\$line['description'] ?? '') !== ''", self::source('modules/sales/Sales_print.php'));
         $this->assertStringContainsString("(int) \$item['allow_alt_description'] === 1 && (string) \$item['description'] !== ''", self::source('modules/sales/views/document_page.php'));
-        $this->assertStringNotContainsString('allow_alt_description', implode('', array_map('file_get_contents', glob(dirname(__DIR__) . '/migrations/004*.sql') ?: [])), 'no migration drops or clears it');
+        // no migration drops the column or clears its marks (the sync's triggers name it, as every column of items)
+        $sql = implode("\n", array_map('file_get_contents', glob(dirname(__DIR__) . '/migrations/00[0-9][0-9]_*.sql') ?: []));
+        $this->assertDoesNotMatchRegularExpression('/DROP\s+COLUMN\s+"?allow_alt_description|UPDATE\s+"?(\w+_)?items"?\s+SET[^;]*allow_alt_description/i', $sql, 'no migration drops or clears it');
     }
 }
