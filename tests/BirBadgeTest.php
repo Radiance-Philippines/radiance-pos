@@ -132,13 +132,13 @@ final class BirBadgeTest extends TestCase
         // a page inside: "N to fix" only for who may fix it (the config grant), nothing for the others
         $this->assertNull(Checks::badge_view($failing, false));
         $this->assertSame(['ok' => true, 'count' => 0], Checks::badge_view(['ok' => true, 'count' => 0], false));
-        // the sign-in page draws only the earned one, and only from that decision
+        // the sign-in page shows no badge at all (#251; owner, 2026-11-08: "wag ipakita ang bir compliance badge sa login
+        // page"), earned or not; inside the POS the footer, Settings and the setup checks keep it
         $view = (string) file_get_contents(__DIR__ . '/../modules/login/views/signin.php');
-        $this->assertStringContainsString("<?php if (!empty(\$bir_compliant)) :", $view);
-        $this->assertStringContainsString('Form::bir_badge(true, 0)', $view);
-        $this->assertStringNotContainsString('Form::bir_badge(false', $view);
+        $this->assertStringNotContainsString('bir_badge', $view);
+        $this->assertStringNotContainsString('rpos-signin-badge', $view);
         $this->assertStringNotContainsString('problems', $view);
-        $this->assertStringContainsString('Checks::badge_view(\\RposConfig\\Store::bir_badge(new Db()), false, true)', (string) file_get_contents(__DIR__ . '/../modules/login/Login.php'));
+        $this->assertStringNotContainsString('bir_compliant', (string) file_get_contents(__DIR__ . '/../modules/login/Login.php'));
     }
 
     public function test_the_footer_keeps_it_a_while_and_a_save_works_it_out_again(): void
