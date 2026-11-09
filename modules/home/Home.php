@@ -303,14 +303,22 @@ class Home extends Trongate
     // ------------------------------------------------------------------ Profile > Passkeys (core/Passkey, core/Passkeys)
 
     /**
-     * POST home/passkey_options: what the browser's navigator.credentials.create() is given for a new passkey of the
-     * signed-in person (JSON); its challenge kept in the session for passkey_add, five minutes
+     * POST home/passkey_options {password}: what the browser's navigator.credentials.create() is given for a new passkey
+     * of the signed-in person (JSON), once their password is typed again (the owner's answer: nobody at a PC left
+     * signed in adds a passkey to someone else's account); its challenge kept in the session for passkey_add, 5 minutes
      */
     public function passkey_options(): void
     {
         $this->open(true);
         if (!$this->passkeys_shown()) {
             $this->passkey_json(403, ['ok' => false, 'message' => \Radiance\Lang::line('rpos_passkey_add_failed')]);
+
+            return;
+        }
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        $password = is_array($body) && is_string($body['password'] ?? null) ? $body['password'] : '';
+        if (!\Radiance\Passkeys::password_ok($this->db(), $this->person_id, $password)) {
+            $this->passkey_json(401, ['ok' => false, 'message' => \Radiance\Lang::line($password === '' ? 'rpos_passkey_password_needed' : 'rpos_passkey_password_wrong')]);
 
             return;
         }
@@ -322,7 +330,7 @@ class Home extends Trongate
         $this->passkey_json(200, ['ok' => true, 'options' => \Radiance\Passkey::creation_options(
             $rp['id'],
             $company !== '' ? $company : 'Radiance POS',
-            \Radiance\Passkey::user_handle(defined('RPOS_TENANT') ? RPOS_TENANT : '', $this->person_id),
+            \Radiance\Passkeys::handle($this->db(), $this->person_id),
             // the shop in the name: every shop is under the same address, so a phone with two shops' passkeys tells them apart
             trim((string) ($me['username'] ?? '') . ' · ' . $company, ' ·'),
             trim((string) ($me['first_name'] ?? '') . ' ' . (string) ($me['last_name'] ?? '')),
@@ -510,7 +518,11 @@ class Home extends Trongate
             return;
         }
         try {
-            $this->db()->transaction(fn (Db $db): int => $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]));
+            $this->db()->transaction(function (Db $db): void {
+                $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+                // the password's date for the devices' 30 days; the person's device tokens end (radiance-pos-apps docs/PASSKEYS.md)
+                \Radiance\Passkeys::password_changed($db, $this->person_id, time());
+            });
         } catch (Throwable $e) {
             error_log('radiance-pos home/save_password: ' . $e->getMessage());
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_unsuccessful_change_password')]]);

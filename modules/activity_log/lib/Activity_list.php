@@ -155,6 +155,7 @@ final class Activity_list
         'device.paired' => 'rpos_activity_action_device_paired',
         'device.signed_in' => 'rpos_activity_action_device_signed_in',
         'device.revoked' => 'rpos_activity_action_device_revoked',
+        'device.platform_unlock' => 'rpos_activity_action_device_platform_unlock',
         'sync.chain_broken' => 'rpos_activity_action_sync_chain_broken',
         'sync.refused' => 'rpos_activity_action_sync_refused',
         'sync.conflict' => 'rpos_activity_action_sync_conflict',

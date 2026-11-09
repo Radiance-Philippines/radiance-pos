@@ -34,6 +34,7 @@ $lang["rpos_activity_action_clock_turned_on"] = "Time clock turned on";
 $lang["rpos_activity_action_customer_discount"] = "Customer's discount code changed";
 $lang["rpos_activity_action_device_code_made"] = "Code to pair a device made";
 $lang["rpos_activity_action_device_paired"] = "Device paired with the shop";
+$lang["rpos_activity_action_device_platform_unlock"] = "Fingerprint unlock switched on or off for a device";
 $lang["rpos_activity_action_device_revoked"] = "Device unpaired";
 $lang["rpos_activity_action_device_signed_in"] = "Signed in on a paired device (its offline sign-in for 30 days)";
 $lang["rpos_activity_action_employee_deleted"] = "Employee deleted";

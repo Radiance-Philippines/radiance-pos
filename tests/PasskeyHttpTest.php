@@ -146,9 +146,16 @@ final class PasskeyHttpTest extends TestCase
         [, $profile] = self::request($jar, 'GET', 'home/profile', null, ['HX-Request: true']);
         $this->assertStringContainsString('data-rpos-passkeys', $profile);
         $this->assertStringContainsString('No passkey yet.', $profile);
+        // the password asked again first (the owner's answer)
         [$status, $r] = self::json($jar, 'home/passkey_options', $token, []);
+        $this->assertSame([401, 'Type your password first, then add the passkey.'], [$status, $r['message'] ?? null]);
+        [$status, $r] = self::json($jar, 'home/passkey_options', $token, ['password' => 'wrong-one']);
+        $this->assertSame([401, "That isn't your password. Type it again."], [$status, $r['message'] ?? null]);
+        [$status, $r] = self::json($jar, 'home/passkey_options', $token, ['password' => 'cashier-password']);
         $this->assertSame(200, $status, json_encode($r));
-        $this->assertSame(['127.0.0.1', 'carla · Sync Test Pharmacy', 'Carla Cruz', 'required'], [$r['options']['rp']['id'], $r['options']['user']['name'], $r['options']['user']['displayName'], $r['options']['authenticatorSelection']['userVerification']]);
+        $this->assertSame(['127.0.0.1', 'carla · Sync Test Pharmacy', 'Carla Cruz', 'required', 'required'], [$r['options']['rp']['id'], $r['options']['user']['name'], $r['options']['user']['displayName'], $r['options']['authenticatorSelection']['userVerification'], $r['options']['authenticatorSelection']['residentKey']]);
+        $this->assertSame(43, strlen($r['options']['user']['id']), 'a random handle, 32 bytes');
+        $this->assertSame($r['options']['user']['id'], (string) self::pdo()->query('SELECT user_handle FROM rpos_person_auth WHERE person_id = 3')->fetchColumn(), 'kept, the same each time');
         $this->assertSame([-7, -257, -8], array_column($r['options']['pubKeyCredParams'], 'alg'));
         [$status, $r] = self::json($jar, 'home/passkey_add', $token, ['name' => 'Counter PC', 'credential' => $phone->create($r['options'])]);
         $this->assertSame(200, $status, json_encode($r));
@@ -219,48 +226,109 @@ final class PasskeyHttpTest extends TestCase
     public function test_a_paired_device_signs_her_in_with_her_passkey(): void
     {
         $origin = 'http://127.0.0.1:' . self::$port;
-        $phone = new PasskeyAuthenticator('127.0.0.1', $origin);
-        [$jar, $token] = self::sign_in('carla', 'cashier-password');
-        [, $r] = self::json($jar, 'home/passkey_options', $token, []);
-        [$status] = self::json($jar, 'home/passkey_add', $token, ['name' => 'S24', 'credential' => $phone->create($r['options'])]);
-        $this->assertSame(200, $status);
-
-        // a device paired, its requests signed
+        // a device paired, its requests signed (with a person: their own X-Rpos-Person)
         $key = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_EC, 'curve_name' => 'prime256v1']);
         $public = preg_replace('/-----[^-]+-----|\s/', '', openssl_pkey_get_details($key)['key']);
         $sent = [];
-        $signed = function (int $device, string $path, array $json) use ($key, &$sent): array {
-            $body = (string) json_encode($json, JSON_UNESCAPED_SLASHES);
+        $signed = function (int $device, string $method, string $path, ?array $json, string $person = '') use ($key, &$sent): array {
+            $body = $json === null ? '' : (string) json_encode($json, JSON_UNESCAPED_SLASHES);
             $uri = '/' . self::$slug . '/' . $path;
-            $time = time() - ($sent[$path . $body] = ($sent[$path . $body] ?? -1) + 1);
-            openssl_sign("POST\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n", $sig, $key, OPENSSL_ALGO_SHA256);
+            // the same request signed for the same second is a replay: a request sent again goes a second further back
+            $request = $method . $path . $body . $person;
+            $time = $sent[$request] = min(time(), ($sent[$request] ?? PHP_INT_MAX) - 1);
+            openssl_sign($method . "\n" . $uri . "\n" . $time . "\n" . hash('sha256', $body) . "\n" . $person, $sig, $key, OPENSSL_ALGO_SHA256);
+            $headers = ['Content-Type: application/json', 'X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)];
+            if ($person !== '') {
+                $headers[] = 'X-Rpos-Person: ' . $person;
+            }
             $ch = curl_init('http://127.0.0.1:' . self::$port . $uri);
-            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'X-Rpos-Device: ' . $device, 'X-Rpos-Time: ' . $time, 'X-Rpos-Sig: ' . base64_encode($sig)]]);
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $headers] + ($method === 'POST' ? [CURLOPT_POSTFIELDS => $body] : []));
             $out = (string) curl_exec($ch);
 
             return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), (array) json_decode($out, true)];
         };
         $code = self::cli(['pair-code', self::$slug])['code'];
-        [$status, $r] = $signed(0, 'sync/pair', ['code' => $code, 'public_key' => $public, 'key_store' => 'strongbox', 'name' => 'S24', 'platform' => 'android', 'app_version' => '0.1.0', 'schema' => 41]);
+        [$status, $r] = $signed(0, 'POST', 'sync/pair', ['code' => $code, 'public_key' => $public, 'key_store' => 'strongbox', 'name' => 'S24', 'platform' => 'android', 'app_version' => '0.1.0', 'schema' => 41]);
         $this->assertSame(200, $status, json_encode($r));
         $device = (int) $r['device_id'];
+        $this->assertSame(1, (int) self::pdo()->query('SELECT platform_unlock FROM rpos_devices WHERE device_id = ' . $device)->fetchColumn(), 'a phone: fingerprint unlock on');
 
-        [$status, $c] = $signed($device, 'sync/passkey/challenge', ['username' => 'carla']);
-        $this->assertSame(200, $status, json_encode($c));
-        $this->assertSame(['127.0.0.1', 'required'], [$c['rp_id'], $c['user_verification']]);
-        $this->assertContains($phone->credential_id(), $c['allow_credentials'], 'her passkeys in this shop');
-        $answer = $phone->get($c['challenge']);
-        [$status, $r] = $signed($device, 'sync/passkey/signin', ['challenge' => $c['challenge'], 'credential' => $answer]);
+        // her password sign-in carries password_at, method and the switch
+        [$status, $r] = $signed($device, 'POST', 'sync/signin', ['username' => 'carla', 'password' => 'cashier-password']);
         $this->assertSame(200, $status, json_encode($r));
-        $this->assertSame([3, 'Carla Cruz', 'carla'], [$r['person_id'], $r['name'], $r['username']]);
-        $this->assertSame(32, strlen((string) base64_decode($r['unlock_key'], true)), 'the device\'s unlock key, as sync/signin');
-        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{43}$/', $r['person_token']);
-        $this->assertStringContainsString('passkey: S24', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'device.signed_in' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
-        // the challenge is good once
-        [$status, $r] = $signed($device, 'sync/passkey/signin', ['challenge' => $c['challenge'], 'credential' => $answer]);
-        $this->assertSame([401, 'login', "That passkey didn't sign you in. Try again, or use your password."], [$status, $r['error'], $r['message']]);
-        [$status, $r] = $signed($device, 'sync/passkey/challenge', ['username' => '']);
+        $this->assertSame(['password', ['platform_unlock' => true]], [$r['method'], $r['device']]);
+        $this->assertArrayHasKey('password_at', $r);
+        $person = '3.' . $r['person_token'];
+
+        // her Profile on the device: none yet; the password again, then one added there
+        [$status, $r] = $signed($device, 'GET', 'sync/passkeys', null, $person);
+        $this->assertSame([200, []], [$status, $r['passkeys'] ?? null], json_encode($r));
+        [$status, $r] = $signed($device, 'POST', 'sync/passkeys/options', ['password' => 'wrong-one'], $person);
+        $this->assertSame([401, 'login'], [$status, $r['error']]);
+        [$status, $o] = $signed($device, 'POST', 'sync/passkeys/options', ['password' => 'cashier-password'], $person);
+        $this->assertSame(200, $status, json_encode($o));
+        $phone = new PasskeyAuthenticator('127.0.0.1', $origin);
+        $made = $phone->create($o['options']);
+        // the browser's own RegistrationResponseJSON shape
+        $json = ['id' => $made['id'], 'rawId' => $made['id'], 'type' => 'public-key', 'response' => ['clientDataJSON' => $made['clientDataJSON'], 'attestationObject' => $made['attestationObject']]];
+        [$status, $r] = $signed($device, 'POST', 'sync/passkeys/add', ['challenge_id' => $o['challenge_id'], 'name' => 'S24', 'credential' => $json], $person);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame('S24', $r['passkeys'][0]['name']);
+        $passkey_id = $r['passkeys'][0]['id'];
+        [$status, $r] = $signed($device, 'POST', 'sync/passkeys/add', ['challenge_id' => $o['challenge_id'], 'name' => 'S24', 'credential' => $json], $person);
+        $this->assertSame([409, 'challenge'], [$status, $r['error']], 'a challenge once');
+
+        // the sign-in: her person tile (person_id) or her username
+        [$status, $r] = $signed($device, 'POST', 'sync/passkey/challenge', ['person_id' => 2]);
+        $this->assertSame([409, 'no_passkey'], [$status, $r['error']], 'the manager has none');
+        [$status, $r] = $signed($device, 'POST', 'sync/passkey/challenge', ['username' => '']);
         $this->assertSame([400, 'body'], [$status, $r['error']]);
+        [$status, $c] = $signed($device, 'POST', 'sync/passkey/challenge', ['person_id' => 3]);
+        $this->assertSame(200, $status, json_encode($c));
+        $this->assertSame(['127.0.0.1', 'required', [$phone->credential_id()]], [$c['options']['rpId'], $c['options']['userVerification'], array_column($c['options']['allowCredentials'], 'id')]);
+        $a = $phone->get($c['options']['challenge']);
+        // the browser's own AuthenticationResponseJSON shape
+        $assertion = ['id' => $a['id'], 'rawId' => $a['id'], 'type' => 'public-key', 'response' => ['clientDataJSON' => $a['clientDataJSON'], 'authenticatorData' => $a['authenticatorData'], 'signature' => $a['signature'], 'userHandle' => $o['options']['user']['id']]];
+        [$status, $r] = $signed($device, 'POST', 'sync/passkey/signin', ['challenge_id' => $c['challenge_id'], 'credential' => $assertion]);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame([3, 'Carla Cruz', 'carla', 'passkey', ['platform_unlock' => true]], [$r['person_id'], $r['name'], $r['username'], $r['method'], $r['device']]);
+        $this->assertSame(32, strlen((string) base64_decode($r['unlock_key'], true)), 'the device\'s unlock key, as sync/signin');
+        $this->assertStringContainsString('passkey: S24', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'device.signed_in' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+        $person = '3.' . $r['person_token'];
+        [$status, $r] = $signed($device, 'POST', 'sync/passkey/signin', ['challenge_id' => $c['challenge_id'], 'credential' => $assertion]);
+        $this->assertSame([409, 'challenge'], [$status, $r['error']], 'the challenge is good once');
+        [, $c2] = $signed($device, 'POST', 'sync/passkey/challenge', ['username' => 'carla']);
+        $other = $assertion;
+        $other['response']['userHandle'] = \Radiance\Passkey::b64url(random_bytes(32));
+        $other['response'] = array_merge($other['response'], array_intersect_key($phone->get($c2['options']['challenge']), ['clientDataJSON' => 1, 'authenticatorData' => 1, 'signature' => 1]));
+        [$status, $r] = $signed($device, 'POST', 'sync/passkey/signin', ['challenge_id' => $c2['challenge_id'], 'credential' => $other]);
+        $this->assertSame([401, 'passkey'], [$status, $r['error']], 'another person\'s handle');
+
+        // Office > Devices: the switch, in pull
+        [$manager] = self::sign_in('manager', 'manager-password');
+        [, $page] = self::request($manager, 'GET', 'devices');
+        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
+        [$status, $html] = self::request($manager, 'POST', 'devices/unlock/' . $device, ['on' => '0'], ['X-CSRF-Token: ' . ($m[1] ?? ''), 'HX-Request: true']);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('data-rpos-device-unlock="off"', $html);
+        [$status, $r] = $signed($device, 'GET', 'sync/pull?after=0&limit=1', null, $person);
+        $this->assertSame([200, ['platform_unlock' => false]], [$status, $r['device'] ?? null], json_encode(array_keys($r)));
+
+        // her password changed on the web: password_at set, her device tokens ended
+        [$jar, $token] = self::sign_in('carla', 'cashier-password');
+        [$status] = self::request($jar, 'POST', 'home/save_password', ['current_password' => 'cashier-password', 'password' => 'new-cashier-pw-1', 'repeat_password' => 'new-cashier-pw-1'], ['X-CSRF-Token: ' . $token, 'HX-Request: true']);
+        $this->assertSame(200, $status);
+        $this->assertNotNull(self::pdo()->query('SELECT password_at FROM rpos_person_auth WHERE person_id = 3')->fetchColumn());
+        [$status, $r] = $signed($device, 'GET', 'sync/passkeys', null, $person);
+        $this->assertSame([401, 'person'], [$status, $r['error']], 'her token on the device ended');
+        self::pdo()->exec("UPDATE employees SET password = '" . password_hash('cashier-password', PASSWORD_BCRYPT, ['cost' => 4]) . "' WHERE person_id = 3");
+        [$status, $r] = $signed($device, 'POST', 'sync/signin', ['username' => 'carla', 'password' => 'cashier-password']);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertIsInt($r['password_at']);
+
+        // removed from the device's Profile
+        [$status, $r] = $signed($device, 'POST', 'sync/passkeys/' . $passkey_id . '/remove', null, '3.' . $r['person_token']);
+        $this->assertSame([200, []], [$status, $r['passkeys'] ?? null], json_encode($r));
     }
 
     public function test_radiance_support_has_no_passkeys(): void

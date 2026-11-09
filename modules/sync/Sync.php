@@ -33,6 +33,7 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
  *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273)
  *   sync/passkey/...     the online sign-in with a passkey instead of the password (lib/Sync_passkey)
+ *   sync/passkeys/...    the person's own passkeys, from their Profile on the device (lib/Sync_passkey)
  * pull, copy and copy/<id> need X-Rpos-Person: "<person_id>.<token>", a person signed in online on this device (401
  * person). pair, push, pull and copy refuse a shop whose subscription is off or past its due date (402 unpaid), as the
  * sign-in does; every route a shop on maintenance or closed (503 / 403). No session is touched: a browser signed in on
@@ -114,22 +115,24 @@ class Sync extends Trongate
             };
             $this->refuse($status, $word);
         }
-        $this->signed_in($person_id, $now, '');
+        $this->signed_in($person_id, $now, null);
     }
 
     /**
      * Signed in online on this device, by password (signin) or passkey (sync/passkey/signin): the person's token on it,
      * the activity line, and the answer the device keeps (its 30-day offline sign-in: the unlock key)
-     * @param string $how '' for the password; the passkey's name for a passkey
+     * Beside the token and the unlock key (radiance-pos-apps docs/PASSKEYS.md): when the person's password was last set
+     * (password_at, unix seconds or null), how they signed in (method), and this device's switch (device.platform_unlock)
+     * @param string|null $how null for the password; the passkey's name for a passkey
      */
-    private function signed_in(int $person_id, int $now, string $how): void
+    private function signed_in(int $person_id, int $now, ?string $how): void
     {
         Devices::signin_passed($this->db, $this->device);
         [$token, $expires] = Devices::mint_token($this->db, (int) $this->device['device_id'], $person_id, $now);
         $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
         $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
         \Radiance\Activity::log($this->db, 'device.signed_in', 'rpos_devices', (string) $this->device['device_id'],
-            trim($name . ' · ' . (string) $this->device['name'] . ($how !== '' ? ' · passkey: ' . $how : ''), ' ·'), null, null, $person_id);
+            trim($name . ' · ' . (string) $this->device['name'] . ($how !== null ? ' · passkey: ' . $how : ''), ' ·'), null, null, $person_id);
         $this->answer([
             'person_id' => $person_id,
             'name' => $name,
@@ -138,6 +141,9 @@ class Sync extends Trongate
             'unlock_key' => (string) $this->device['unlock_key'],
             'person_token' => $token,
             'token_expires_at' => $expires,
+            'password_at' => \Radiance\Passkeys::password_at($this->db, $person_id),
+            'method' => $how !== null ? 'passkey' : 'password',
+            'device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1],
         ]);
     }
 
@@ -200,7 +206,8 @@ class Sync extends Trongate
         }
         $page = Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time());
         $this->prune();
-        $this->answer($page);
+        // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once
+        $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1]]);
     }
 
     /** POST: the device's copy made (its manifest); GET sync/copy/<copy_id>: the copy itself, from a byte on */

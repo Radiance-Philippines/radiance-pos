@@ -12,7 +12,26 @@ final class Device_list
 
     /** What a paired device is told of the shop's devices */
     public const SHARED = ['device_id', 'name', 'platform', 'app_version', 'key_store', 'schema', 'paired_at', 'paired_by', 'paired_by_name', 'last_seen_at',
-        'synced_at', 'stale', 'last_error', 'last_error_at', 'mismatches', 'checked', 'revoked_at'];
+        'synced_at', 'stale', 'last_error', 'last_error_at', 'mismatches', 'checked', 'revoked_at', 'platform_unlock'];
+
+    /**
+     * A device's switch (radiance-pos-apps docs/PASSKEYS.md §4; the owner's answer: on for phones and tablets, off for PCs):
+     * may its people unlock it with their fingerprint or face when offline. Turned off, the device drops every unlock at
+     * its next sync. In the activity log (device.platform_unlock). Null when there is no such device (or it is unpaired)
+     */
+    public static function set_unlock(object $db, int $device_id, bool $on, int $by): ?string
+    {
+        $name = $db->value('SELECT name FROM {rpos_devices} WHERE device_id = :id AND revoked_at IS NULL', ['id' => $device_id]);
+        if ($name === null) {
+            return null;
+        }
+        $db->transaction(static function (object $db) use ($device_id, $on, $by, $name): void {
+            $db->update('rpos_devices', ['platform_unlock' => $on ? 1 : 0], 'device_id = :id', ['id' => $device_id]);
+            \Radiance\Activity::log($db, 'device.platform_unlock', 'rpos_devices', (string) $device_id, (string) $name . ' · ' . ($on ? 'on' : 'off'), null, null, $by);
+        });
+
+        return (string) $name;
+    }
 
     /** @return list<array<string, mixed>> */
     public static function rows(object $db, int $now): array
@@ -53,6 +72,7 @@ final class Device_list
                 }
             }
             $one['stale'] = (bool) $one['stale'];
+            $one['platform_unlock'] = (int) ($one['platform_unlock'] ?? 0) === 1;
 
             return $one;
         }, $rows);

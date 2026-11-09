@@ -32,10 +32,42 @@ final class Passkey
      * certificate's SHA-256, base64url>". Empty until the apps' signing certificates are given (radiance-pos-apps).
      */
     public const APP_ORIGINS = [];
+    /**
+     * The apps' debug builds (com.radianceph.posv3.debug, ribs02's Android debug key): for testing only, accepted only
+     * by a shop whose .env sets PASSKEY_DEBUG_APPS=1 (the demo line's test shops), never by a paying shop
+     */
+    public const DEBUG_APP_ORIGINS = ['android:apk-key-hash:_N_mhaQ6nbGhubKKUKiq5E6AOoS3BR8pAOZfWbA11Zo'];
 
     private const FLAG_UP = 0x01;
     private const FLAG_UV = 0x04;
+    private const FLAG_BS = 0x10;
     private const FLAG_AT = 0x40;
+
+    /**
+     * The origins a passkey's client data may name here: the web's (the shop's address), the apps' release builds, and
+     * the apps' debug builds where the shop's .env allows them
+     * @return list<string>
+     */
+    public static function origins(string $base_url, ?bool $debug_apps = null): array
+    {
+        $debug_apps ??= (string) ($GLOBALS['rpos_env']['PASSKEY_DEBUG_APPS'] ?? '') === '1';
+        return array_values(array_merge([self::rp($base_url)['origin']], self::APP_ORIGINS, $debug_apps ? self::DEBUG_APP_ORIGINS : []));
+    }
+
+    /**
+     * A credential as the browser's toJSON() writes it (RegistrationResponseJSON / AuthenticationResponseJSON: the fields
+     * under "response") or flat (this POS's own pages): the flat form either way
+     */
+    public static function flat(array $credential): array
+    {
+        $response = is_array($credential['response'] ?? null) ? $credential['response'] : [];
+        $flat = ['id' => $credential['rawId'] ?? $credential['id'] ?? null];
+        foreach (['clientDataJSON', 'attestationObject', 'authenticatorData', 'signature', 'userHandle'] as $field) {
+            $flat[$field] = $response[$field] ?? $credential[$field] ?? null;
+        }
+
+        return $flat;
+    }
 
     public static function b64url(string $raw): string
     {
@@ -88,7 +120,7 @@ final class Passkey
             'pubKeyCredParams' => array_map(static fn (int $alg): array => ['type' => 'public-key', 'alg' => $alg], self::ALGS),
             'timeout' => self::TIMEOUT_MS,
             'attestation' => 'none',
-            'authenticatorSelection' => ['residentKey' => 'preferred', 'userVerification' => 'required'],
+            'authenticatorSelection' => ['residentKey' => 'required', 'requireResidentKey' => true, 'userVerification' => 'required'],
             'excludeCredentials' => array_map(static fn (string $id): array => ['type' => 'public-key', 'id' => $id], $exclude),
         ];
     }
@@ -145,17 +177,22 @@ final class Passkey
         }
 
         return ['ok' => true, 'error' => null, 'credential_id' => self::b64url($auth['credential_id']), 'public_key' => $key['pem'], 'alg' => $key['alg'],
-            'sign_count' => $auth['sign_count'], 'aaguid' => bin2hex($auth['aaguid'])];
+            'sign_count' => $auth['sign_count'], 'aaguid' => bin2hex($auth['aaguid']), 'synced' => $auth['synced']];
     }
 
     /**
      * A sign-in checked: what get() answered (id, clientDataJSON, authenticatorData, signature, base64url), against the
      * stored key and counter
+     * @param string|null $user_handle the person's handle here: an assertion that names another is refused
      * @return array{ok: bool, error: ?string, sign_count?: int}
      */
-    public static function verify(array $assertion, string $challenge, string $rp_id, string|array $origin, string $public_key, int $alg, int $stored_count): array
+    public static function verify(array $assertion, string $challenge, string $rp_id, string|array $origin, string $public_key, int $alg, int $stored_count, ?string $user_handle = null): array
     {
         $fail = static fn (string $why): array => ['ok' => false, 'error' => $why];
+        $sent = $assertion['userHandle'] ?? null;
+        if ($user_handle !== null && is_string($sent) && $sent !== '' && !hash_equals($user_handle, $sent)) {
+            return $fail('user_handle');
+        }
         $client_json = is_string($assertion['clientDataJSON'] ?? null) ? self::unb64url($assertion['clientDataJSON']) : null;
         $client = self::client_data($assertion['clientDataJSON'] ?? null, 'webauthn.get', $challenge, $origin);
         if (is_string($client) || $client_json === null) {
@@ -206,7 +243,7 @@ final class Passkey
 
     /**
      * The authenticator data: our RP id, the user there (present, verified), the counter; with $created the credential
-     * @return array{sign_count: int, credential_id?: string, aaguid?: string, cose?: array}|string
+     * @return array{sign_count: int, synced: bool, credential_id?: string, aaguid?: string, cose?: array}|string
      */
     private static function auth_data(string $raw, string $rp_id, bool $created): array|string
     {
@@ -220,7 +257,7 @@ final class Passkey
         if (($flags & self::FLAG_UP) === 0 || ($flags & self::FLAG_UV) === 0) {
             return 'user';
         }
-        $out = ['sign_count' => (int) unpack('N', substr($raw, 33, 4))[1]];
+        $out = ['sign_count' => (int) unpack('N', substr($raw, 33, 4))[1], 'synced' => ($flags & self::FLAG_BS) !== 0];
         if (!$created) {
             return $out;
         }

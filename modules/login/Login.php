@@ -116,6 +116,7 @@ class Login extends Trongate
         $person_id = (int) $asked['person_id'] > 0 && \Radiance\Auth::person($db, $username) === (int) $asked['person_id'] ? (int) $asked['person_id'] : 0;
         $check = $closed === null
             ? \Radiance\Passkeys::sign_in($db, $person_id, $body['credential'], (string) $asked['challenge'], $rp['id'], [$rp['origin']], date('Y-m-d H:i:s'))
+              // (the web's own origin only: an app signs in through sync/passkey)
             : ['ok' => false, 'error' => $closed];
         \Radiance\Activity::log($db, $check['ok'] ? 'auth.sign_in' : 'auth.failed', 'employees', $check['ok'] ? (string) $person_id : '',
             $username . ' · passkey' . ($check['ok'] ? ': ' . $check['name'] : ' · ' . (string) $check['error']), null, null, $check['ok'] ? $person_id : 0);

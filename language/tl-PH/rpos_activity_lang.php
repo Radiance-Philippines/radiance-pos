@@ -34,6 +34,7 @@ $lang["rpos_activity_action_clock_turned_on"] = "In-on ang time clock";
 $lang["rpos_activity_action_customer_discount"] = "Binago ang discount code ng customer";
 $lang["rpos_activity_action_device_code_made"] = "Gumawa ng code para i-pair ang device";
 $lang["rpos_activity_action_device_paired"] = "Na-pair ang device sa shop";
+$lang["rpos_activity_action_device_platform_unlock"] = "Binuksan o pinatay ang fingerprint unlock ng isang device";
 $lang["rpos_activity_action_device_revoked"] = "Natanggal ang pairing ng device";
 $lang["rpos_activity_action_device_signed_in"] = "Nag-sign in sa naka-pair na device (ang offline sign-in nito nang 30 araw)";
 $lang["rpos_activity_action_employee_deleted"] = "Binura ang tauhan";

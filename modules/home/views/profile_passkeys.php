@@ -2,7 +2,8 @@
 /*
  * Profile's Passkeys (owner, 2026-11-09: "Passkey sign-in"; core/Passkeys): the person's passkeys in this shop (name,
  * added, last used, Remove) and Add a passkey, which asks the browser for one (public/js/rpos-passkey.js: home/
- * passkey_options, navigator.credentials.create, home/passkey_add) and draws this block again. Shown only where the
+ * passkey_options with the password typed again, navigator.credentials.create, home/passkey_add) and draws this block
+ * again; on a desktop browser it asks for a phone or a security key, never the PC's own Windows Hello (a shared PC). Shown only where the
  * browser can make one (the script, loaded by the layout, unhides it). Remove posts home/passkey_remove (HTMX), answering this block.
  * @var list<array{passkey_id: int, name: string, created_at: string, last_used_at: ?string}> $passkeys
  */
@@ -32,6 +33,8 @@ $rpos_when = static function (?string $at): string {
     </ul>
     <?php endif; ?>
     <div class="rpos-passkeys-add">
+        <label class="rpos-passkeys-label" for="rpos-passkey-password"><?= rpos_t('rpos_passkey_password_label') ?></label>
+        <input class="tw-input tw-input-sm" id="rpos-passkey-password" type="password" autocomplete="current-password" data-rpos-passkey-password>
         <label class="rpos-passkeys-label" for="rpos-passkey-name"><?= rpos_t('rpos_passkey_name_label') ?></label>
         <input class="tw-input tw-input-sm" id="rpos-passkey-name" type="text" maxlength="<?= \Radiance\Passkeys::NAME_MAX ?>" placeholder="<?= rpos_t('rpos_passkey_name_placeholder') ?>" autocomplete="off" data-rpos-passkey-name>
         <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" data-rpos-passkey-new><?= rpos_icon('fingerprint') ?><?= rpos_t('rpos_passkey_add') ?></button>

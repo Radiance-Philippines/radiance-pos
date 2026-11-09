@@ -72,6 +72,23 @@ class Devices extends Trongate
         echo $this->render('list', ['devices' => Device_list::rows($this->db, time()), 'code' => null, 'copies_full' => Device_list::copies_full()]);
     }
 
+    /**
+     * POST devices/unlock/<id> (on: 1 or 0): the device's fingerprint unlock switch (Device_list::set_unlock; the owner's
+     * answer: on for phones and tablets, off for a shared PC)
+     */
+    public function unlock(): void
+    {
+        $this->open(true);
+        $device_id = (int) explode('?', (string) (SEGMENTS[3] ?? ''))[0];
+        $on = ($_POST['on'] ?? '') === '1';
+        if (Device_list::set_unlock($this->db, $device_id, $on, $this->me) === null) {
+            http_response_code(404);
+            exit;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'success', 'message' => Lang::line($on ? 'rpos_devices_unlock_saved_on' : 'rpos_devices_unlock_saved_off')]], JSON_HEX_TAG | JSON_HEX_AMP));
+        echo $this->render('list', ['devices' => Device_list::rows($this->db, time()), 'code' => null, 'copies_full' => Device_list::copies_full()]);
+    }
+
     /** Whoever may pair and unpair the shop's devices: the Employees grant (core/Sync/Devices::may) */
     public static function may(object $db, int $person_id): bool
     {

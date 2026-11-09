@@ -11,6 +11,13 @@
     }
     var supported = !!(window.PublicKeyCredential && navigator.credentials && window.isSecureContext !== false);
 
+    // a phone or a tablet (its own fingerprint or face); anything else is taken for a PC
+    function mobile() {
+        if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean' && navigator.userAgentData.mobile) {
+            return true;
+        }
+        return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    }
     function toBuffer(text) {
         var b64 = text.replace(/-/g, '+').replace(/_/g, '/');
         b64 += '===='.slice((b64.length % 4) || 4);
@@ -110,8 +117,9 @@
         var token = meta ? meta.getAttribute('content') : '';
         var button = block.querySelector('[data-rpos-passkey-new]');
         var name = block.querySelector('[data-rpos-passkey-name]');
+        var password = block.querySelector('[data-rpos-passkey-password]');
         button.disabled = true;
-        post(block.getAttribute('data-rpos-passkey-options'), token, {}).then(function (answer) {
+        post(block.getAttribute('data-rpos-passkey-options'), token, { password: password ? password.value : '' }).then(function (answer) {
             if (!answer || !answer.ok) {
                 throw new Error(answer && answer.message ? answer.message : '');
             }
@@ -119,6 +127,10 @@
             o.challenge = toBuffer(o.challenge);
             o.user.id = toBuffer(o.user.id);
             o.excludeCredentials = (o.excludeCredentials || []).map(function (c) { return { type: c.type, id: toBuffer(c.id) }; });
+            // a PC (a shared counter PC keeps the password): a phone or a security key, never this PC's own Hello
+            if (!mobile()) {
+                o.authenticatorSelection = Object.assign({}, o.authenticatorSelection, { authenticatorAttachment: 'cross-platform' });
+            }
             return navigator.credentials.create({ publicKey: o });
         }).then(function (cred) {
             return post(block.getAttribute('data-rpos-passkey-add'), token, {
@@ -144,6 +156,9 @@
                 reveal();
             }
             toast('success', answer.message);
+            if (password) {
+                password.value = '';
+            }
         }).catch(function (e) {
             button.disabled = false;
             toast('danger', e && e.message && e.name !== 'NotAllowedError' && e.name !== 'AbortError' ? e.message : block.getAttribute('data-rpos-passkey-failed'));
