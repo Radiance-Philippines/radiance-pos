@@ -130,6 +130,15 @@ final class Devices
                 'last_seen_at' => $at,
             ]);
             $db->exec('UPDATE {rpos_device_links} SET used_by_device = :d WHERE code_hash = :h', ['d' => $device_id, 'h' => $row['code_hash']]);
+            // fingerprint unlock (migrations/0046; the owner's answer): on for a phone or a tablet, off for a PC, until
+            // Office > Devices switches it
+            if (in_array($platform, ['android', 'ios'], true)) {
+                try {
+                    $db->exec('UPDATE {rpos_devices} SET platform_unlock = 1 WHERE device_id = :d', ['d' => $device_id]);
+                } catch (\PDOException) {
+                    // a shop file before 0046: no switch yet
+                }
+            }
             // the shop's first device turns its sync on: from now on its own changes go into the log
             $db->exec('UPDATE {rpos_sync_self} SET enabled = 1 WHERE id = 1 AND enabled = 0');
         });

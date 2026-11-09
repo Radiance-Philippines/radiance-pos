@@ -38,4 +38,7 @@ $lang["rpos_sync_error_training_open"] = "May bukas nang training request ang sh
 $lang["rpos_sync_error_not_cancelled"] = "Hindi na pwedeng i-cancel ang training request na iyon. Magpatulong sa Radiance.";
 $lang["rpos_sync_error_not_fixed"] = "Walang nabago. Tingnan ang punch at ang dahilan, saka subukan ulit.";
 $lang["rpos_sync_error_own_phone"] = "Hindi mo pwedeng i-approve ang sarili mong phone. Magpa-approve sa ibang owner o admin.";
+$lang["rpos_sync_error_passkey"] = "Hindi ka na-sign in ng passkey na iyon. Subukan ulit, o gamitin ang password mo.";
+$lang["rpos_sync_error_challenge"] = "Natagalan o nagamit na ang pagtingin sa passkey. Subukan ulit.";
+$lang["rpos_sync_error_no_passkey"] = "Walang passkey ang taong ito sa shop na ito. Mag-sign in gamit ang password.";
 $lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";

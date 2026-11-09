@@ -38,4 +38,7 @@ $lang["rpos_sync_error_training_open"] = "This shop already has a training reque
 $lang["rpos_sync_error_not_cancelled"] = "That training request can't be cancelled any more. Ask Radiance for help.";
 $lang["rpos_sync_error_not_fixed"] = "Nothing was changed. Check the punch and the reason, then try again.";
 $lang["rpos_sync_error_own_phone"] = "You can't approve your own phone. Ask another owner or admin.";
+$lang["rpos_sync_error_passkey"] = "That passkey didn't sign you in. Try again, or use your password.";
+$lang["rpos_sync_error_challenge"] = "The passkey check took too long or was already used. Try again.";
+$lang["rpos_sync_error_no_passkey"] = "There's no passkey for this person in this shop. Sign in with the password.";
 $lang["rpos_sync_error_other"] = "Something went wrong. Try again.";

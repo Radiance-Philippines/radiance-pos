@@ -187,3 +187,10 @@
 /* A page the system user alone changes (core/Support::SYSTEM_ONLY: Settings, Item attributes, Notices, Employees >
    Permissions): the note the shop's people see above it, read-only */
 #rpos .rpos-system-only { max-width: 750px; margin: 0 0 12px; padding: 10px 12px; font-size: 14px; line-height: 1.45; color: var(--r-info-ink, var(--r-text)); background: var(--r-info-wash); border-left: 3px solid var(--r-info-line, var(--r-line)); border-radius: var(--r-radius-sm); }
+
+/* Profile > Passkeys (modules/home/views/profile_passkeys.php) */
+#rpos .rpos-passkeys-list { margin: 6px 0 10px; padding: 0; list-style: none; }
+#rpos .rpos-passkeys-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-bottom: 1px solid var(--r-line); }
+#rpos .rpos-passkeys-list li small { flex: 1 1 auto; color: var(--r-muted, inherit); }
+#rpos .rpos-passkeys-name { display: inline-flex; align-items: center; gap: 6px; }
+#rpos .rpos-passkeys-add { display: grid; gap: 6px; margin-top: 8px; max-width: 420px; }

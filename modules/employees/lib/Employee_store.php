@@ -110,6 +110,10 @@ final class Employee_store
             } else {
                 $db->update('employees', $employee, 'person_id = :id', ['id' => $person_id]);
             }
+            if (isset($employee['password'])) {
+                // a password set: its date for the devices' 30 days, the person's device tokens ended (core/Passkeys)
+                \Radiance\Passkeys::password_changed($db, $person_id, time());
+            }
             $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => $person_id]);
             foreach ($grants as $permission => $menu_group) {
                 $db->insert('grants', ['permission_id' => (string) $permission, 'person_id' => $person_id, 'menu_group' => $menu_group]);
