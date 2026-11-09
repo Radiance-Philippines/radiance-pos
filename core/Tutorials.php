@@ -75,6 +75,12 @@ final class Tutorials
         'time-clock' => ['', ['home', 'timesheet'], 'team'],
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
+    /**
+     * The tutorials about changing what only Radiance support changes now (core/Support::SYSTEM_ONLY; owner, 2026-11-09):
+     * Settings' tabs and posting a notice. Offered to the system user alone; the rest see Settings read-only and read and
+     * acknowledge notices (acknowledge), and Backup still downloads (backup)
+     */
+    public const SYSTEM_ONLY = ['notices', 'settings-receipt', 'settings-cash', 'settings-payments', 'bir-setup', 'settings-info', 'settings-invoice', 'settings-reward', 'settings-email'];
     /** A place in a tutorial worth picking up from (#224): from 5 s in; a tutorial is a few minutes at most */
     public const RESUME_MIN = 5.0;
     public const RESUME_MAX = 3600.0;
@@ -88,8 +94,15 @@ final class Tutorials
             return $module === '' || ($has[$module] ??= Grants::has_module($db, $person_id, $module));
         };
 
-        return array_values(array_filter(array_keys(self::ALL), static fn (string $id): bool => self::video($id) !== null
-            && $may(self::ALL[$id][0]) && self::shop_has($db, $id)));
+        $system = null;
+
+        return array_values(array_filter(array_keys(self::ALL), static function (string $id) use ($db, $person_id, $may, &$system): bool {
+            if (self::video($id) === null || !$may(self::ALL[$id][0]) || !self::shop_has($db, $id)) {
+                return false;
+            }
+
+            return !in_array($id, self::SYSTEM_ONLY, true) || ($system ??= Support::edits_modules($db, $person_id));
+        }));
     }
 
     /**

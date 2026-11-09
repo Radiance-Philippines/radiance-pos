@@ -90,7 +90,7 @@ $lang["rpos_cashups_opened_shift"] = "Nabuksan ang Shift %1 na may %2.";
 $lang["rpos_cashups_opening_help"] = "Bilangin ang cash sa drawer sa simula ng shift.";
 $lang["rpos_cashups_other_none"] = "Walang ibang bayad sa shift na ito.";
 $lang["rpos_cashups_other_payments"] = "Ibang bayad sa shift (wala sa drawer)";
-$lang["rpos_cashups_reconcile_help"] = "Panimulang cash + benta na cash - ibinalik na cash + cash na pumasok/lumabas - gastos na cash = ang dapat nasa drawer.";
+$lang["rpos_cashups_reconcile_help"] = "Panimulang cash + benta na cash - ibinalik na cash ± cash na idinagdag o inalis nang mano-mano - gastos na cash = ang dapat nasa drawer. Kasama na sa benta na cash ang bayad at sukli ng bawat benta.";
 $lang["rpos_cashups_reconcile_title"] = "Suriin ang drawer";
 $lang["rpos_cashups_remark"] = "Bakit kulang o sobra ang drawer?";
 $lang["rpos_cashups_remark_gcash"] = "Hindi tugma ang GCash ng %1: isulat kung bakit sa remark.";

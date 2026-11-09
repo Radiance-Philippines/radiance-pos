@@ -768,44 +768,44 @@
    "source": "employees",
    "answer": 0,
    "en": {
-    "q": "You are setting up a new cashier. Which screens do you tick on the Permissions tab?",
+    "q": "You add a new cashier. What do you choose in the Job and branch step?",
     "choices": [
-     "Sales and Cashups",
-     "Reports and Configuration",
-     "Employees and Expenses",
-     "Every screen in Office"
+     "Their job, Cashier, and their branch",
+     "Each switch they need, one by one",
+     "Every screen in Office",
+     "Nothing: Radiance adds employees"
     ]
    },
    "tl": {
-    "q": "Nagse-set up ka ng bagong tauhan para sa Kahera. Aling mga screen ang i-check sa tab na Mga permission?",
+    "q": "Nagdadagdag ka ng bagong kahera. Ano ang pipiliin mo sa hakbang na Trabaho at branch?",
     "choices": [
-     "Benta at Cash count",
-     "Mga report at Mga setting",
-     "Mga tauhan at Mga gastos",
-     "Lahat ng screen sa Opisina"
+     "Ang trabaho niya, Kahera, at ang branch niya",
+     "Bawat switch na kailangan niya, isa-isa",
+     "Lahat ng screen sa Opisina",
+     "Wala: ang Radiance ang nagdadagdag ng tauhan"
     ]
    }
   },
   {
    "id": "manager-05",
-   "source": "notices",
+   "source": "cash-check",
    "answer": 0,
    "en": {
-    "q": "The shop has several branches. When posting a notice, what else do you choose?",
+    "q": "A shift's cash count is short. Where do you see the whole match of what the drawer should hold?",
     "choices": [
-     "For everyone, or for one branch",
-     "Which supplier receives it",
-     "Which receipt it prints on",
-     "Which customer it is for"
+     "Open the shift's slip in Cash count",
+     "Items, Stock card",
+     "The activity log",
+     "Settings, General tab"
     ]
    },
    "tl": {
-    "q": "May ilang branch ang shop. Sa paggawa ng notice, ano pa ang pipiliin?",
+    "q": "Kulang ang cash count ng isang shift. Saan makikita ang buong tapat ng dapat nasa drawer?",
     "choices": [
-     "Para sa lahat, o sa isang branch lang",
-     "Aling supplier ang tatanggap nito",
-     "Saang resibo ito ipi-print",
-     "Kung para saang customer ito"
+     "Buksan ang slip ng shift sa Cash count",
+     "Mga item, Stock card",
+     "Sa talaan ng gawain (activity log)",
+     "Mga setting, tab na Pangkalahatan"
     ]
    }
   },
@@ -880,116 +880,116 @@
   },
   {
    "id": "manager-09",
-   "source": "settings-receipt",
+   "source": "reports",
    "answer": 0,
    "en": {
-    "q": "Why can't the BIR receipt template be chosen yet?",
+    "q": "In Reports, what does After expenses under Profit show?",
     "choices": [
-     "The TIN, VAT, MIN, serial or PTU is not set yet",
-     "The shop's logo is missing",
-     "The printer is turned off",
-     "The return policy is empty"
+     "The profit less the expenses of those days",
+     "The sales less the tax",
+     "The cash left in the drawer",
+     "The expenses of the whole year"
     ]
    },
    "tl": {
-    "q": "Bakit hindi pa mapipili ang BIR sa Template ng resibo?",
+    "q": "Sa Mga report, ano ang ipinapakita ng Pagkatapos ng gastos sa ilalim ng Tubo?",
     "choices": [
-     "Kulang pa ang TIN, VAT, MIN, serial o PTU",
-     "Wala pang logo ang shop",
-     "Naka-off ang printer",
-     "Walang laman ang return policy"
+     "Ang tubo bawas ang mga gastos sa mga araw na iyon",
+     "Ang benta bawas ang buwis",
+     "Ang natirang cash sa drawer",
+     "Ang mga gastos ng buong taon"
     ]
    }
   },
   {
    "id": "manager-10",
-   "source": "settings-cash",
+   "source": "expenses",
    "answer": 0,
    "en": {
-    "q": "You tick Count the opening cash before selling. What happens at the start of each shift?",
+    "q": "You add the office rent as an expense. Which Branch does it get?",
     "choices": [
-     "The register asks for the opening cash before the first sale",
-     "The register prints a Z-Reading",
-     "The drawer opens by itself",
-     "The day's sales are closed"
+     "Shop-wide",
+     "The branch that sells the most",
+     "Each branch, one by one",
+     "None: rent is not an expense"
     ]
    },
    "tl": {
-    "q": "Na-check mo ang Bilangin ang panimulang cash bago magbenta. Ano ang mangyayari sa simula ng bawat shift?",
+    "q": "Idinadagdag mo ang upa ng opisina bilang gastos. Anong Branch ang ilalagay?",
     "choices": [
-     "Hihingin muna ng Kahera ang panimulang cash bago ang unang benta",
-     "Magpi-print ang Kahera ng Z-Reading",
-     "Kusang bubukas ang drawer",
-     "Maisasara ang benta ng araw"
+     "Buong shop",
+     "Ang branch na pinakamabenta",
+     "Bawat branch, isa-isa",
+     "Wala: hindi gastos ang upa"
     ]
    }
   },
   {
    "id": "manager-11",
-   "source": "settings-payments",
+   "source": "heatmap",
    "answer": 0,
    "en": {
-    "q": "Where do you set which payment buttons the register shows?",
+    "q": "On the heatmap, what does a deeper colour in a box mean?",
     "choices": [
-     "Configuration, Localization tab: Payment Options Order",
-     "Configuration, Receipt tab",
-     "Configuration, Tax tab",
-     "Employees, Permissions tab"
+     "That hour of that day sells more",
+     "That hour had more voids",
+     "The shop was closed then",
+     "More stock came in then"
     ]
    },
    "tl": {
-    "q": "Saan itatakda kung aling mga button ng bayad ang nasa Kahera?",
+    "q": "Sa heatmap, ano ang ibig sabihin ng mas matingkad na kulay sa isang kahon?",
     "choices": [
-     "Mga setting, tab na Wika at rehiyon: Pagkakasunod ng mga paraan ng bayad",
-     "Mga setting, tab na Resibo",
-     "Mga setting, tab na Buwis",
-     "Mga tauhan, tab na Mga permission"
+     "Mas maraming benta sa oras na iyon ng araw na iyon",
+     "Mas maraming void sa oras na iyon",
+     "Sarado ang shop noon",
+     "Mas maraming stock ang dumating noon"
     ]
    }
   },
   {
    "id": "manager-12",
-   "source": "settings-info",
+   "source": "home-cards",
    "answer": 0,
    "en": {
-    "q": "Where on the receipt does the return policy from the Information tab print?",
+    "q": "On Home, which cards does each person see?",
     "choices": [
-     "At the foot of the receipt",
-     "At the top, beside the logo",
-     "On a separate slip",
-     "Only on the VOID slip"
+     "Only the cards of their own screens",
+     "Every card of the shop",
+     "Only the owner's cards",
+     "Only the sales cards"
     ]
    },
    "tl": {
-    "q": "Saan sa resibo lumalabas ang return policy mula sa tab na Impormasyon?",
+    "q": "Sa Home, aling mga card ang nakikita ng bawat tao?",
     "choices": [
-     "Sa ilalim ng resibo",
-     "Sa itaas, katabi ng logo",
-     "Sa hiwalay na slip",
-     "Sa VOID slip lang"
+     "Ang mga card lang ng sarili niyang mga screen",
+     "Lahat ng card ng shop",
+     "Ang mga card lang ng may-ari",
+     "Ang mga card lang ng benta"
     ]
    }
   },
   {
    "id": "manager-13",
-   "source": "bir-setup",
+   "source": "cash-check",
    "answer": 0,
    "en": {
-    "q": "On the Tax tab, what must the shop's BIR details match exactly?",
+    "q": "Today had two shifts. In today's payments report, what is the Cash?",
     "choices": [
-     "The Certificate of Registration (2303)",
-     "The last Z-Reading",
-     "A supplier's 2307",
-     "The shop's business card"
+     "Both shifts' cash sales together",
+     "Only the last shift's cash sales",
+     "Only what the owner rang up",
+     "The opening cash of both shifts"
     ]
    },
    "tl": {
-    "q": "Sa tab na Buwis, saan dapat eksaktong tumugma ang detalye ng shop sa BIR?",
+    "q": "Dalawang shift ngayong araw. Sa report ng bayad ngayong araw, ano ang Cash?",
     "choices": [
-     "Sa Certificate of Registration (2303)",
-     "Sa huling Z-Reading",
-     "Sa 2307 ng isang supplier",
-     "Sa business card ng shop"
+     "Ang benta na cash ng dalawang shift, pinagsama",
+     "Ang benta na cash ng huling shift lang",
+     "Ang ni-ring lang ng may-ari",
+     "Ang panimulang cash ng dalawang shift"
     ]
    }
   },
@@ -1000,9 +1000,9 @@
    "en": {
     "q": "You want your own copy of the whole shop. Where is Backup?",
     "choices": [
-     "Configuration, General tab",
+     "Settings, General tab",
      "Reports, BIR forms",
-     "Configuration, Tax tab",
+     "Settings, Tax tab",
      "Items, Import CSV"
     ]
    },

@@ -90,7 +90,7 @@ $lang["rpos_cashups_opened_shift"] = "Shift %1 opened with %2.";
 $lang["rpos_cashups_opening_help"] = "Count the cash in the drawer as the shift starts.";
 $lang["rpos_cashups_other_none"] = "No other payments in this shift.";
 $lang["rpos_cashups_other_payments"] = "Other payments of the shift (not in the drawer)";
-$lang["rpos_cashups_reconcile_help"] = "Opening cash + cash sales - cash refunds + cash in/out - cash expenses = what should be in the drawer.";
+$lang["rpos_cashups_reconcile_help"] = "Opening cash + cash sales - cash refunds ± cash added or taken out by hand - cash expenses = what should be in the drawer. Each sale's payment and its change are already in the cash sales.";
 $lang["rpos_cashups_reconcile_title"] = "Check the drawer";
 $lang["rpos_cashups_remark"] = "Why is the drawer short or over?";
 $lang["rpos_cashups_remark_gcash"] = "GCash is %1 off: write why in the remark.";

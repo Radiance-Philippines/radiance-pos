@@ -378,7 +378,7 @@ final class CashupsTest extends TestCase
         $signed = static fn (int $c): string => ($c > 0 ? '+' : ($c < 0 ? '-' : '')) . $money(abs($c));
         $text = static fn (string $html): string => trim((string) preg_replace('/\s+/u', ' ', html_entity_decode((string) preg_replace('/<[^>]+>/', ' ', $html))));
         $html = $this->view('reconcile_figures', ['figures' => $figures, 'money' => $money, 'signed' => $signed]);
-        foreach (['Opening cash ₱1,000.00', '+ Cash sales ₱559.50', '− Cash refunds (returns) ₱50.00', '± Cash in/out -₱50.00', '− Cash expenses ₱70.00', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00',
+        foreach (['Opening cash ₱1,000.00', '+ Cash sales ₱559.50', '− Cash refunds (returns) ₱50.00', '± Cash added or taken out -₱50.00', '− Cash expenses ₱70.00', '= Should be in the drawer ₱1,389.50', 'Cash counted ₱1,350.00',
             'SHORT The drawer has ₱39.50 less than it should.', 'GCash ₱200.00', 'Withholding Tax ₱20.00'] as $line) {
             $this->assertStringContainsString($line, $text($html), $line);
         }

@@ -144,7 +144,7 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
             <?php endif; ?>
             <fieldset class="rpos-perms<?= isset($errors['grants']) ? ' has-error' : '' ?>" data-rpos-perms<?= !$wizard && empty($system) ? ' disabled' : '' ?>>
                 <div class="rpos-perms-job"<?= $rpos_step('job') ?>>
-                <p class="rpos-perms-intro"><?= rpos_t($wizard ? 'rpos_people_wiz_job_intro' : 'rpos_people_perm_intro') ?></p>
+                <p class="rpos-perms-intro"><?= rpos_t($wizard ? (empty($system) ? 'rpos_people_wiz_job_intro_role' : 'rpos_people_wiz_job_intro') : 'rpos_people_perm_intro') ?></p>
                 <?php if ($not_held) : ?>
                 <p class="rpos-not-held"><?= rpos_t('rpos_people_not_held_note') ?></p>
                 <?php endif; ?>
@@ -161,7 +161,7 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
                         <?php endforeach; ?>
                     </div>
                     <?php foreach (array_merge(array_keys($layout['roles']), ['custom', 'none']) as $rpos_r) : ?>
-                    <p class="rpos-perms-role-help" data-rpos-role-help="<?= rpos_e($rpos_r) ?>"<?= $rpos_r !== ($rpos_role ?? 'none') ? ' hidden' : '' ?>><?= rpos_t('rpos_people_perm_role_' . $rpos_r . '_help') ?></p>
+                    <p class="rpos-perms-role-help" data-rpos-role-help="<?= rpos_e($rpos_r) ?>"<?= $rpos_r !== ($rpos_role ?? 'none') ? ' hidden' : '' ?>><?= rpos_t('rpos_people_perm_role_' . $rpos_r . ($rpos_r === 'none' && $wizard && empty($system) ? '_only' : '') . '_help') ?></p>
                     <?php endforeach; ?>
                 </section>
 
