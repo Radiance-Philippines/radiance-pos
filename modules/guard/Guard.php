@@ -163,6 +163,17 @@ class Guard extends Trongate
             session_regenerate_id(true);
         }
 
+        // Google (migrations/0048, core/GoogleLinks): a session signed in with Google ends with its link or the shop's
+        // switch, and a password set again through Google ends the person's sessions from before; the sign-in page says why
+        $google = \Radiance\GoogleLinks::check_session($db, $_SESSION);
+        if ($google !== 'none' && $google !== 'ok') {
+            $was = (int) $_SESSION['rpos_person_id'];
+            \Radiance\Activity::log($db, 'google.session_ended', 'employees', (string) $was, $google, null, null, $was);
+            \Radiance\Lang::load('rpos_google');
+            $_SESSION = ['rpos_csrf' => bin2hex(random_bytes(32)), 'rpos_login_error' => \Radiance\Lang::line('rpos_google_ended_' . $google)];
+            session_regenerate_id(true);
+        }
+
         // Radiance support viewing the shop as an employee (#130; owner, 2026-10-27, dialog: "See only, no changes"): Itigil
         // (sso/stop_view) goes through to modules/sso, which ends it; Bumalik sa admin (sso/leave) and signing out end it
         // here first, so whatever they log is Radiance support's; any other change is refused; and the shop file is

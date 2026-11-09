@@ -34,6 +34,8 @@ final class Activity_list
         // the PCs paired with the shop and their sync (radiance-pos-apps#6, modules/devices, modules/sync, core/Sync)
         'device' => 'rpos_activity_group_device',
         'sync' => 'rpos_activity_group_sync',
+        // signing in with Google (migrations/0048, core/Google, core/GoogleLinks)
+        'google' => 'rpos_activity_group_google',
     ];
 
     /** Every action core/Activity is called with, and its name on the screen */
@@ -44,6 +46,12 @@ final class Activity_list
         // passkeys (Profile > Passkeys, core/Passkeys): a sign-in with one is auth.sign_in, its summary naming it
         'passkey.added' => 'rpos_activity_action_passkey_added',
         'passkey.removed' => 'rpos_activity_action_passkey_removed',
+        // Google (Profile, Office > Employees, core/GoogleLinks): a sign-in with it is auth.sign_in, its summary saying Google
+        'google.linked' => 'rpos_activity_action_google_linked',
+        'google.unlinked' => 'rpos_activity_action_google_unlinked',
+        'google.refused' => 'rpos_activity_action_google_refused',
+        'google.password_reset' => 'rpos_activity_action_google_password_reset',
+        'google.session_ended' => 'rpos_activity_action_google_session_ended',
         'sale.completed' => 'rpos_activity_action_sale_completed',
         'sale.returned' => 'rpos_activity_action_sale_returned',
         'sale.suspended' => 'rpos_activity_action_sale_suspended',

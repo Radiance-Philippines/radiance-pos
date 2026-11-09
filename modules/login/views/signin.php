@@ -204,6 +204,17 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
               <button class="tw-btn tw-btn-default tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold touch:tw-min-h-touch" type="button" data-rpos-passkey-use><?php echo rpos_icon('fingerprint'); ?><?php echo rpos_t('rpos_passkey_use'); ?></button>
               <p class="tw-mt-2 tw-text-sm tw-text-center" role="alert" data-rpos-passkey-message hidden></p>
             </div>
+            <?php // Google (core/Google; the owner's answers): while the shop takes it, in a browser its person marked as their own
+            // device in Profile; and a forgotten password set again after a fresh Google sign-in ?>
+            <?php if (!empty($google)) : ?>
+            <div class="tw-grid tw-mt-3" data-rpos-google-signin>
+              <a class="tw-btn tw-btn-default tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold touch:tw-min-h-touch tw-gap-2" href="<?php echo rpos_e(rpos_url('login/google')); ?>" rel="nofollow" data-rpos-google-use>
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                <?php echo rpos_t('rpos_google_use'); ?>
+              </a>
+              <a class="tw-mt-2 tw-text-sm tw-text-center" href="<?php echo rpos_e(rpos_url('login/google?for=reset')); ?>" rel="nofollow" data-rpos-google-forgot><?php echo rpos_t('rpos_google_forgot'); ?></a>
+            </div>
+            <?php endif; ?>
 
             <?php if (\Radiance\AppConfig::get('application_status', '1') == '0' && \Radiance\AppConfig::get('application_notice') !== '') : ?>
               <div class="tw-alert tw-mb-4 tw-mt-4 tw-rounded-xl tw-p-4 tw-alert-warning tw-mb-0" role="alert"><?php echo rpos_e(html_entity_decode(strip_tags(\Radiance\AppConfig::get('application_notice')))); ?></div>

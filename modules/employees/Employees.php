@@ -21,7 +21,8 @@ require_once __DIR__ . '/lib/Employee_form.php';
  *   GET  employees/view/{id}        the employee form (no id: a new employee), into the slide-over dialog
  *   POST employees/save/{id}        save it, with its grants
  *   POST employees/check            the new-employee wizard's Next (#253): save's checks, nothing stored, JSON
- *   POST employees/delete           delete the ticked employees (ids[])
+ *   POST employees/delete           delete the ticked employees (ids[]); their Google links go with them
+ *   POST employees/google_unlink/{id}  someone's Google link removed (core/GoogleLinks); the form's Google block again
  *   GET  employees/suggest?term=    the employee look-up (Employee::get_search_suggestions), JSON
  */
 class Employees extends Persons
@@ -129,6 +130,34 @@ class Employees extends Persons
             error_log('radiance-pos employees/delete: ' . $e->getMessage());
             $this->deleted(false, \Radiance\Lang::line('employees_cannot_be_deleted'));
         }
+    }
+
+    /**
+     * POST employees/google_unlink/{id}: someone's Google link removed (core/GoogleLinks; the plan: an owner or admin,
+     * for a lost phone): their Google sign-ins end, the password and passkeys stay; the form's Google block again
+     */
+    public function google_unlink(): void
+    {
+        $this->open(true);
+        \Radiance\Lang::load('rpos_google');
+        $id = $this->segment_id();
+        if ($id === null || \Radiance\Support::is($this->db(), $id) || \Radiance\AccessKey::is($this->db(), $id) || !\Radiance\GoogleLinks::ready($this->db())) {
+            $this->refuse(\Radiance\Lang::line('rpos_google_failed'));
+        }
+        $done = \Radiance\GoogleLinks::unlink($this->db(), $id, $this->person_id, $id === $this->person_id ? 'self' : 'owner', date('Y-m-d H:i:s'));
+        $this->trigger(['rpos-toast' => ['type' => $done ? 'success' : 'danger', 'message' => \Radiance\Lang::line($done ? 'rpos_google_unlinked' : 'rpos_google_failed')]]);
+        echo $this->render('google', (array) $this->google_data($id));
+    }
+
+    /** What the employee form's Google block shows (an employee already saved, while Google is set up here), or null */
+    private function google_data(?int $id): ?array
+    {
+        if ($id === null || \Radiance\Support::is($this->db(), $id) || !\Radiance\Google::configured() || !\Radiance\GoogleLinks::ready($this->db())) {
+            return null;
+        }
+        \Radiance\Lang::load('rpos_google');
+
+        return ['person_id' => $id, 'link' => \Radiance\GoogleLinks::of($this->db(), $id)];
     }
 
     /** Employee::get_search_suggestions(term, include_deleted = true): names, emails, usernames, phones, at most 5 */
@@ -281,6 +310,8 @@ class Employees extends Persons
             'language' => $language,
             'locked' => $locked,
             'support' => $id !== null && \Radiance\Support::is($this->db(), $id),
+            // their Google link, masked, with Unlink (core/GoogleLinks)
+            'google' => $this->google_data($id),
             // who holds which module: the system user's to change (core/Support::SYSTEM_ONLY); a new employee's job aside
             'system' => $super,
             'layout' => $layout,

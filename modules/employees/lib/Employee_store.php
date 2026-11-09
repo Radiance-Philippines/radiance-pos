@@ -141,6 +141,10 @@ final class Employee_store
                 \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1], $by);
                 $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
                 $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
+                // their Google link goes with them (core/GoogleLinks: removed, never deleted; its Google sign-ins end)
+                if (\Radiance\GoogleLinks::ready($db)) {
+                    \Radiance\GoogleLinks::unlink($db, (int) $id, (int) ($by ?? 0), 'person_removed', date('Y-m-d H:i:s'));
+                }
             }
 
             return $done;
