@@ -29,7 +29,10 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *                        applied_hash, applied, checks}; at most 200 entries
  *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}
  *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
- *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full
+ *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full. With
+ *                        "Prefer: respond-async": 202 {copy_id, state: "building", since, retry_after} (Retry-After)
+ *                        while it is made after the answer; asked again, 202 until the 200 manifest; 500 copy once
+ *                        when it failed (core/Sync/Copy::build; the host's CDN cuts a request at about a minute)
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
  *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273)
  *   sync/passkey/...     the online sign-in with a passkey instead of the password (lib/Sync_passkey)
@@ -221,11 +224,30 @@ class Sync extends Trongate
         $device_id = (int) $this->device['device_id'];
         if ($method === 'POST') {
             @set_time_limit(300);
+            $async = preg_match('/(^|[,;\s])respond-async([,;\s]|$)/i', (string) ($_SERVER['HTTP_PREFER'] ?? '')) === 1;
             try {
-                [$status, $answer] = Copy::request($this->db, $folder, $device_id, time());
+                $r = Copy::request($this->db, $folder, $device_id, time(), $async);
+                [$status, $answer] = $r;
             } catch (\Throwable $e) {
                 error_log('radiance-pos: the copy for device ' . $device_id . ' failed: ' . $e->getMessage());
                 $this->refuse(500, 'copy');
+            }
+            if ($status === 500) {
+                $this->refuse(500, 'copy');
+            }
+            if ($status === 202) {
+                $this->answer_and_close(202, (array) $answer, ['Retry-After: ' . Copy::RETRY_AFTER, 'Preference-Applied: respond-async']);
+                if (isset($r[2])) {
+                    // made now, the app already answered: nothing more goes to it
+                    ignore_user_abort(true);
+                    try {
+                        Copy::build($this->db, $folder, $device_id, (string) $r[2], time());
+                    } catch (\Throwable $e) {
+                        error_log('radiance-pos: the copy for device ' . $device_id . ' failed: ' . $e->getMessage());
+                        Devices::problem($this->db, $device_id, 'copy: ' . mb_substr($e->getMessage(), 0, 200), time());
+                    }
+                }
+                exit;
             }
             if ($status === 429) {
                 $this->refuse(429, 'wait', [], [], 'rpos_sync_error_copy_wait');
@@ -403,6 +425,33 @@ class Sync extends Trongate
     {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /**
+     * An answer sent whole and the connection closed, so the work after it (a copy made) keeps no app or CDN waiting:
+     * its length said, then LiteSpeed's or FastCGI's finish-request when the host has one
+     * @param list<string> $headers
+     */
+    private function answer_and_close(int $status, array $data, array $headers = []): void
+    {
+        $json = (string) json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        foreach ($headers as $header) {
+            header($header);
+        }
+        header('Content-Length: ' . strlen($json));
+        header('Connection: close');
+        echo $json;
+        flush();
+        if (function_exists('litespeed_finish_request')) {
+            litespeed_finish_request();
+        } elseif (function_exists('fastcgi_finish_request')) {
+            fastcgi_finish_request();
+        }
     }
 
     /**

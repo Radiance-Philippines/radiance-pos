@@ -239,6 +239,49 @@ final class SyncReviewTest extends TestCase
         $this->assertFileExists($kept . '/device-1-' . $first['copy_id'] . '.sqlite.gz', 'the copy before is kept in the backups');
     }
 
+    /** Made after its answer (Prefer: respond-async; PM, 2026-11-10: the host's CDN cuts a request at about a minute) */
+    public function test_a_copy_made_after_its_answer_building_ready_failed_or_killed(): void
+    {
+        $folder = $this->tenant() . '/sync-copies';
+        $now = time();
+        $r = Copy::request($this->db, $folder, 1, $now, true);
+        $this->assertSame(202, $r[0]);
+        [, $pending, $copy_id] = $r;
+        $this->assertSame(['copy_id' => $copy_id, 'state' => 'building', 'since' => date('Y-m-d H:i:s', $now), 'retry_after' => Copy::RETRY_AFTER], $pending);
+        $this->assertFileExists($folder . '/' . $copy_id . '.building');
+        $this->assertSame([202, $pending], Copy::request($this->db, $folder, 1, $now + 5, true), 'asked again while it is made: the same, nothing new to make');
+        $this->assertSame([429, 'wait'], Copy::request($this->db, $folder, 1, $now + 6), 'an app that does not wait for it is told to wait');
+        $this->assertSame(1, (int) $this->db->value('SELECT COUNT(*) FROM {rpos_device_copy_makes}'));
+        $this->assertSame(202, Copy::request($this->db, $folder, 2, $now + 7, true)[0], 'another device has its own');
+        $manifest = Copy::build($this->db, $folder, 1, $copy_id, $now + 8);
+        $this->assertSame($copy_id, $manifest['copy_id']);
+        $this->assertFileDoesNotExist($folder . '/' . $copy_id . '.building');
+        $this->assertSame([200, $manifest], Copy::request($this->db, $folder, 1, $now + 9, true), 'ready: the manifest');
+        $this->assertSame([200, $manifest], Copy::request($this->db, $folder, 1, $now + 10), 'and to an app without the header');
+
+        // a copy that fails: said once (500 copy), its marker gone, then a new one when the device may again
+        $later = $now + 4 * 3600;
+        $r = Copy::request($this->db, $folder, 1, $later, true);
+        mkdir($folder . '/' . $r[2] . '.sqlite');
+        try {
+            Copy::build($this->db, $folder, 1, $r[2], $later);
+            $this->fail('VACUUM INTO a folder fails');
+        } catch (\Throwable) {
+        }
+        rmdir($folder . '/' . $r[2] . '.sqlite');
+        $this->assertFileDoesNotExist($folder . '/' . $r[2] . '.building');
+        $this->assertFileExists($folder . '/' . $r[2] . '.failed');
+        $this->assertSame([500, 'copy'], Copy::request($this->db, $folder, 1, $later + 5, true));
+        $this->assertSame([429, 'wait'], Copy::request($this->db, $folder, 1, $later + 10, true), 'said once; then the 10 minutes as ever');
+        $this->assertSame(202, Copy::request($this->db, $folder, 1, $later + Copy::DEVICE_EVERY + 1, true)[0]);
+
+        // a build PHP killed (its marker older than 15 minutes): a failure, said once
+        $killed = Copy::request($this->db, $folder, 3, $later, true)[2];
+        $this->assertSame([500, 'copy'], Copy::request($this->db, $folder, 3, $later + Copy::STALE + 1, true));
+        $this->assertFileDoesNotExist($folder . '/' . $killed . '.building');
+        $this->assertSame([], glob($folder . '/*.tmp') ?: [], 'markers are written whole');
+    }
+
     public function test_a_killed_copys_leftovers_are_cleaned_never_a_whole_gzip(): void
     {
         $folder = $this->tenant() . '/sync-copies';
