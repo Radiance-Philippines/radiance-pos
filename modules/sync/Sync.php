@@ -24,10 +24,12 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key, person_token,
  *                        token_expires_at}: the online sign-in that gives a person their 30-day offline sign-in on the
  *                        device and their token for it (5 wrong in 10 minutes: 429 wait)
- *   GET  sync/hello      {device_id, server_time, schema, applied_seq, applied_hash, cursor}
+ *   GET  sync/hello      [?schema=<the app's>] {device_id, server_time, schema, applied_seq, applied_hash, cursor}
  *   POST sync/push       {device, schema, core, people: {"<person_id>": "<token>"}, ops: [{..., person}]} → {applied_seq,
  *                        applied_hash, applied, checks}; at most 200 entries
- *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}
+ *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}; 410 too_old {reason: "pruned"}, or
+ *                        {reason: "schema", table, needs, schema, seq}: an entry of a table newer than the device's file
+ *                        (core/Sync/Pull: the app's schema or its latest copy's, whichever is newer)
  *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
  *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full. With
  *                        "Prefer: respond-async": 202 {copy_id, state: "building", since, retry_after} (Retry-After)
@@ -153,6 +155,11 @@ class Sync extends Trongate
     public function hello(): void
     {
         $this->verified('GET');
+        // ?schema=<n>: what the app pins now (signed with the URI), kept when newer
+        $reported = $_GET['schema'] ?? null;
+        if (is_string($reported) && ctype_digit($reported) && strlen($reported) <= 6 && (int) $reported >= Tables::SCHEMA) {
+            Pull::raise_schema($this->db, (int) $this->device['device_id'], (int) $reported);
+        }
         $row = $this->db->row('SELECT applied_seq, applied_hash, cursor FROM {rpos_devices} WHERE device_id = :id', ['id' => (int) $this->device['device_id']]);
         $this->answer([
             'device_id' => (int) $this->device['device_id'],
@@ -172,6 +179,7 @@ class Sync extends Trongate
         if (!is_int($body['schema'] ?? null) || $body['schema'] < Tables::SCHEMA) {
             $this->refuse(426, 'schema');
         }
+        Pull::raise_schema($this->db, (int) $this->device['device_id'], $body['schema']);
         $entries = Push::entries($body);
         $people = Push::people($body);
         if ($entries === null || $people === null) {
@@ -205,9 +213,16 @@ class Sync extends Trongate
         // a device away so long that the log was pruned past it: a new copy (Office > Devices says so)
         if (Pull::too_old($this->db, (int) $after)) {
             Devices::problem($this->db, (int) $this->device['device_id'], 'too_old: the log was pruned past entry ' . (int) $after . '; it needs a new copy', time());
-            $this->refuse(410, 'too_old');
+            $this->refuse(410, 'too_old', [], ['reason' => 'pruned']);
         }
-        $page = Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time());
+        $page = Pull::page($this->db, (int) $this->device['device_id'], (int) $after, (int) $limit, time(), Pull::device_schema($this->db, $this->device));
+        // a change of a table newer than the device's file (PM, 2026-11-10): it sends what it has not sent, then takes a
+        // new copy; nothing of the page is sent and its cursor stays
+        if (isset($page['gap'])) {
+            $gap = $page['gap'];
+            Devices::problem($this->db, (int) $this->device['device_id'], 'too_old: ' . $gap['table'] . ' needs schema ' . $gap['needs'] . ', the device has ' . $gap['schema'] . '; it needs a new copy', time());
+            $this->refuse(410, 'too_old', [], ['reason' => 'schema'] + $gap, 'rpos_sync_error_too_old_schema');
+        }
         $this->prune();
         // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once
         $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1]]);
