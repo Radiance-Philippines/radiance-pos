@@ -63,6 +63,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-table.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-export.js'); ?>" defer data-jspdf="<?php echo rpos_asset('js/lib/jspdf.min.js'); ?>" data-autotable="<?php echo rpos_asset('js/lib/jspdf.plugin.autotable.js'); ?>"></script>
     <script src="<?php echo rpos_asset('js/rpos-toast.js'); ?>" defer></script>
+    <?php // Profile > Passkeys opens in the dialog, whose HTML runs no script of its own ?>
+    <script src="<?php echo rpos_asset('js/rpos-passkey.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-dialog.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-home.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-footer.js'); ?>" defer></script>

@@ -24,6 +24,7 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *   GET  sync/office/devices                 {devices: [Device_list::SHARED], copies_full: [MB, MB]|null, link_minutes}
  *   POST sync/office/devices/code            {code: "XXXX-XXXX-XXXX", minutes}: a pairing code, shown once
  *   POST sync/office/devices/<id>/unpair     {devices, copies_full, link_minutes}
+ *   POST sync/office/devices/<id>/unlock     {on: bool} → {devices, …}: the device's fingerprint unlock switch
  *   GET  sync/office/phones                  {people: [Phone_list::people], me: <the person's own id>}
  *   POST sync/office/phones/<id>/approve     {people, me} (a waiting phone; never one's own: 403 own_phone)
  *   POST sync/office/phones/<id>/reject      {people, me} (a waiting phone)
@@ -77,6 +78,7 @@ trait Sync_office
             $method === 'GET' && $page === 'devices' && $a === '' => $this->answer($this->office_devices()),
             $method === 'POST' && $page === 'devices' && $a === 'code' => $this->office_device_code($me, $now),
             $method === 'POST' && $page === 'devices' && ctype_digit($a) && $b === 'unpair' => $this->office_device_unpair((int) $a, $me, $now),
+            $method === 'POST' && $page === 'devices' && ctype_digit($a) && $b === 'unlock' => $this->office_device_unlock((int) $a, $me),
             $method === 'GET' && $page === 'phones' && $a === '' => $this->answer(['people' => Phone_list::people($this->db), 'me' => $me]),
             $method === 'POST' && $page === 'phones' && ctype_digit($a) && in_array($b, ['approve', 'reject', 'unlink'], true) => $this->office_phone((int) $a, $b, $me, $now),
             $method === 'GET' && $page === 'timesheet' && $a === '' => $this->answer($this->office_timesheet()),
@@ -126,6 +128,16 @@ trait Sync_office
             $this->refuse(404, 'not_found');
         }
         \Radiance\Activity::log($this->db, 'device.revoked', 'rpos_devices', (string) $device_id, (string) $device['name'], null, null, $me);
+        $this->answer($this->office_devices());
+    }
+
+    /** POST devices/<id>/unlock {on: bool}: the device's fingerprint unlock switch, as Office > Devices does it */
+    private function office_device_unlock(int $device_id, int $me): void
+    {
+        $body = $this->json();
+        if (Device_list::set_unlock($this->db, $device_id, ($body['on'] ?? null) === true || ($body['on'] ?? null) === 1 || ($body['on'] ?? null) === '1', $me) === null) {
+            $this->refuse(404, 'not_found');
+        }
         $this->answer($this->office_devices());
     }
 

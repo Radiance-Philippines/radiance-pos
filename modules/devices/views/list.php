@@ -76,6 +76,11 @@ $copies_full = $copies_full ?? null;
         </div>
         <div class="rpos-phones-actions">
             <?php if (!$rpos_revoked) : ?>
+            <?php $rpos_unlock = (int) ($rpos_d['platform_unlock'] ?? 0) === 1; /* fingerprint unlock (the owner's answer: phones on, PCs off) */ ?>
+            <span class="rpos-phones-chip<?php echo $rpos_unlock ? ' is-proven' : ''; ?>" data-rpos-device-unlock="<?php echo $rpos_unlock ? 'on' : 'off'; ?>"><?php echo rpos_icon('fingerprint'); ?><?php echo rpos_t($rpos_unlock ? 'rpos_devices_unlock_on' : 'rpos_devices_unlock_off'); ?></span>
+            <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?php echo rpos_e(rpos_url('devices/unlock/' . (int) $rpos_d['device_id'])); ?>" hx-vals="<?php echo rpos_e((string) json_encode(['on' => $rpos_unlock ? '0' : '1'])); ?>" hx-target="#rpos-devices-list" hx-swap="innerHTML">
+                <?php echo rpos_t($rpos_unlock ? 'rpos_devices_unlock_turn_off' : 'rpos_devices_unlock_turn_on'); ?>
+            </button>
             <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?php echo rpos_e(rpos_url('devices/revoke/' . (int) $rpos_d['device_id'])); ?>" hx-target="#rpos-devices-list" hx-swap="innerHTML" hx-confirm="<?php echo rpos_e(\Radiance\Lang::line('rpos_devices_revoke_confirm', (string) $rpos_d['name'])); ?>">
                 <span class="glyphicon glyphicon-remove" aria-hidden="true"></span> <?php echo rpos_t('rpos_devices_revoke'); ?>
             </button>

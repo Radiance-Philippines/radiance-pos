@@ -59,7 +59,10 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
 <?php if (!empty($my_phone)) : /* My phone: the person links their own phone (#194) */ ?>
 <?php (function (array $my_phone): void { extract($my_phone, EXTR_SKIP); require __DIR__ . '/profile_phone.php'; })($my_phone); ?>
 <?php endif; ?>
-<?php if (count($languages) > 1 || !empty($register_view) || !empty($my_phone)) : ?>
+<?php if (!empty($passkeys)) : /* Passkeys: sign in with the device's fingerprint, face or screen lock (owner, 2026-11-09) */ ?>
+<?php (function (array $block): void { extract($block, EXTR_SKIP); require __DIR__ . '/profile_passkeys.php'; })($passkeys); ?>
+<?php endif; ?>
+<?php if (count($languages) > 1 || !empty($register_view) || !empty($my_phone) || !empty($passkeys)) : ?>
 <p class="radiance-profile-caption"><?= rpos_t('employees_change_password') ?></p>
 <?php endif; ?>
 

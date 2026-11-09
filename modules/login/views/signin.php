@@ -49,6 +49,7 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
     <script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
     <script src="<?php echo rpos_asset('js/rpos-clock.js'); ?>" defer></script>
     <?php endif; ?>
+    <script src="<?php echo rpos_asset('js/rpos-passkey.js'); ?>" defer></script>
 </head>
 <body class="radiance-login tw-flex tw-flex-col tw-bg-slate-50">
   <?php $rpos_mode = \Radiance\ShopMode::current(); require dirname(__DIR__, 2) . '/templates/views/balance_bar.php'; ?>
@@ -195,6 +196,13 @@ $field_label = 'tw-pointer-events-none tw-absolute tw-left-0 tw-top-0 tw-m-0 tw-
 
             <div class="tw-grid">
               <button class="tw-btn tw-btn-primary tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold tw-shadow-[0_8px_20px_-8px_rgba(2,132,199,.6)] touch:tw-min-h-touch" name="login-button" type="submit"><?php echo rpos_icon('log-in'); ?><?php echo rpos_t('login_go'); ?></button>
+            </div>
+            <?php /* a passkey (owner, 2026-11-09: "Username, then fingerprint"): shown by rpos-passkey.js where the browser can use one */ ?>
+            <div class="tw-grid tw-mt-3" data-rpos-passkey-signin hidden
+                 data-rpos-passkey-options="<?php echo rpos_e(rpos_url('login/passkey_options')); ?>" data-rpos-passkey-go="<?php echo rpos_e(rpos_url('login/passkey')); ?>"
+                 data-rpos-passkey-need="<?php echo rpos_t('rpos_passkey_need_username'); ?>" data-rpos-passkey-failed="<?php echo rpos_t('rpos_passkey_signin_failed'); ?>">
+              <button class="tw-btn tw-btn-default tw-h-12 tw-rounded-xl tw-px-4 tw-text-base tw-font-bold touch:tw-min-h-touch" type="button" data-rpos-passkey-use><?php echo rpos_icon('fingerprint'); ?><?php echo rpos_t('rpos_passkey_use'); ?></button>
+              <p class="tw-mt-2 tw-text-sm tw-text-center" role="alert" data-rpos-passkey-message hidden></p>
             </div>
 
             <?php if (\Radiance\AppConfig::get('application_status', '1') == '0' && \Radiance\AppConfig::get('application_notice') !== '') : ?>

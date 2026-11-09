@@ -52,12 +52,104 @@ class Login extends Trongate
             };
             redirect(BASE_URL . 'login');
         }
-        session_regenerate_id(true); // a new session id once signed in: an id seen before signing in is worthless
+        $this->signed_in($person_id);
+        redirect(BASE_URL);
+    }
+
+    /**
+     * POST login/passkey_options {username} (JSON): what the browser's navigator.credentials.get() is given to sign that
+     * person in with a passkey (the owner's dialog: "Username, then fingerprint"): only their passkeys in this shop. A
+     * username the shop doesn't have, or someone without a passkey, gets the same shape of answer (core/Passkeys::decoys)
+     */
+    public function passkey_options(): void
+    {
+        \Radiance\Lang::load('rpos_passkey');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            $this->passkey_json(405, ['ok' => false]);
+
+            return;
+        }
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        $username = is_array($body) && is_string($body['username'] ?? null) ? trim($body['username']) : '';
+        if ($username === '') {
+            $this->passkey_json(422, ['ok' => false, 'message' => \Radiance\Lang::line('rpos_passkey_need_username')]);
+
+            return;
+        }
+        $closed = \Radiance\Auth::gate();
+        if ($closed !== null) {
+            $this->passkey_json(403, ['ok' => false, 'message' => \Radiance\Lang::line($closed === \Radiance\Auth::UNPAID ? 'rpos_radiance_unpaid' : 'rpos_mode_signin_stopped')]);
+
+            return;
+        }
+        $db = new Db();
+        $person_id = \Radiance\Auth::person($db, $username);
+        $ids = $person_id > 0 ? \Radiance\Passkeys::ids($db, $person_id) : [];
+        $challenge = \Radiance\Passkey::challenge();
+        $_SESSION['rpos_passkey_signin'] = ['challenge' => $challenge, 'person_id' => $person_id, 'username' => mb_substr($username, 0, 64), 'until' => time() + \Radiance\Passkey::CHALLENGE_SECONDS];
+        $rp = \Radiance\Passkey::rp(BASE_URL);
+        $this->passkey_json(200, ['ok' => true, 'options' => \Radiance\Passkey::request_options($rp['id'], $challenge,
+            $ids !== [] ? $ids : \Radiance\Passkeys::decoys(defined('RPOS_TENANT') ? RPOS_TENANT : '', $username))]);
+    }
+
+    /**
+     * POST login/passkey {credential: get()'s answer} (JSON): signed in as the person passkey_options named, when it is
+     * one of their passkeys and the shop takes sign-ins (core/Auth::gate); in the activity log as a sign-in, the passkey
+     * named (or a refused one). Answers {ok, redirect} or {ok: false, message}
+     */
+    public function passkey(): void
+    {
+        \Radiance\Lang::load('rpos_passkey');
+        $asked = $_SESSION['rpos_passkey_signin'] ?? null;
+        unset($_SESSION['rpos_passkey_signin']); // one try a challenge
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST' || !is_array($asked) || (int) ($asked['until'] ?? 0) < time() || !is_array($body) || !is_array($body['credential'] ?? null)) {
+            $this->passkey_json(422, ['ok' => false, 'message' => \Radiance\Lang::line('rpos_passkey_signin_failed')]);
+
+            return;
+        }
+        $db = new Db();
+        $username = (string) $asked['username'];
+        $closed = \Radiance\Auth::gate();
+        $rp = \Radiance\Passkey::rp(BASE_URL);
+        // the person again: deleted or removed since the challenge, they no longer sign in
+        $person_id = (int) $asked['person_id'] > 0 && \Radiance\Auth::person($db, $username) === (int) $asked['person_id'] ? (int) $asked['person_id'] : 0;
+        $check = $closed === null
+            ? \Radiance\Passkeys::sign_in($db, $person_id, $body['credential'], (string) $asked['challenge'], $rp['id'], [$rp['origin']], date('Y-m-d H:i:s'))
+              // (the web's own origin only: an app signs in through sync/passkey)
+            : ['ok' => false, 'error' => $closed];
+        \Radiance\Activity::log($db, $check['ok'] ? 'auth.sign_in' : 'auth.failed', 'employees', $check['ok'] ? (string) $person_id : '',
+            $username . ' · passkey' . ($check['ok'] ? ': ' . $check['name'] : ' · ' . (string) $check['error']), null, null, $check['ok'] ? $person_id : 0);
+        if (!$check['ok']) {
+            $message = match ($closed) {
+                \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
+                \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+                default => \Radiance\Lang::line('rpos_passkey_signin_failed'),
+            };
+            $this->passkey_json(401, ['ok' => false, 'message' => $message]);
+
+            return;
+        }
+        $this->signed_in($person_id);
+        $this->passkey_json(200, ['ok' => true, 'redirect' => BASE_URL]);
+    }
+
+    /** Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's start */
+    private function signed_in(int $person_id): void
+    {
+        session_regenerate_id(true);
         $_SESSION['rpos_person_id'] = $person_id;
         $_SESSION['rpos_menu_group'] = 'home';
         $_SESSION['rpos_csrf'] = bin2hex(random_bytes(32));
         $_SESSION['rpos_start'] = 1; // Sinag's start on the first page (#222)
-        redirect(BASE_URL);
+    }
+
+    private function passkey_json(int $status, array $data): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
     }
 
     /**
@@ -168,6 +260,7 @@ class Login extends Trongate
         unset($_SESSION[\Radiance\AccessKey::NOTICE]);
         $data['access_key'] = is_array($notice) && is_string($notice['text'] ?? null) ? $notice : null;
         \Radiance\Lang::load('rpos_access_key');
+        \Radiance\Lang::load('rpos_passkey');
         $data['news'] =\Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR

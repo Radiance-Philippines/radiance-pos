@@ -300,6 +300,110 @@ class Home extends Trongate
         echo $this->render('profile_register', $data);
     }
 
+    // ------------------------------------------------------------------ Profile > Passkeys (core/Passkey, core/Passkeys)
+
+    /**
+     * POST home/passkey_options {password}: what the browser's navigator.credentials.create() is given for a new passkey
+     * of the signed-in person (JSON), once their password is typed again (the owner's answer: nobody at a PC left
+     * signed in adds a passkey to someone else's account); its challenge kept in the session for passkey_add, 5 minutes
+     */
+    public function passkey_options(): void
+    {
+        $this->open(true);
+        if (!$this->passkeys_shown()) {
+            $this->passkey_json(403, ['ok' => false, 'message' => \Radiance\Lang::line('rpos_passkey_add_failed')]);
+
+            return;
+        }
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        $password = is_array($body) && is_string($body['password'] ?? null) ? $body['password'] : '';
+        if (!\Radiance\Passkeys::password_ok($this->db(), $this->person_id, $password)) {
+            $this->passkey_json(401, ['ok' => false, 'message' => \Radiance\Lang::line($password === '' ? 'rpos_passkey_password_needed' : 'rpos_passkey_password_wrong')]);
+
+            return;
+        }
+        $challenge = \Radiance\Passkey::challenge();
+        $_SESSION['rpos_passkey_new'] = ['challenge' => $challenge, 'until' => time() + \Radiance\Passkey::CHALLENGE_SECONDS];
+        $rp = \Radiance\Passkey::rp(BASE_URL);
+        $me = $this->db()->row('SELECT e.username, p.first_name, p.last_name FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :id', ['id' => $this->person_id]) ?? [];
+        $company = (string) \Radiance\AppConfig::get('company', '');
+        $this->passkey_json(200, ['ok' => true, 'options' => \Radiance\Passkey::creation_options(
+            $rp['id'],
+            $company !== '' ? $company : 'Radiance POS',
+            \Radiance\Passkeys::handle($this->db(), $this->person_id),
+            // the shop in the name: every shop is under the same address, so a phone with two shops' passkeys tells them apart
+            trim((string) ($me['username'] ?? '') . ' · ' . $company, ' ·'),
+            trim((string) ($me['first_name'] ?? '') . ' ' . (string) ($me['last_name'] ?? '')),
+            $challenge,
+            \Radiance\Passkeys::ids($this->db(), $this->person_id)
+        )]);
+    }
+
+    /** POST home/passkey_add {credential: create()'s answer, name}: the passkey checked and kept; Profile's block again */
+    public function passkey_add(): void
+    {
+        $this->open(true);
+        $new = $_SESSION['rpos_passkey_new'] ?? null;
+        unset($_SESSION['rpos_passkey_new']);
+        $body = json_decode((string) file_get_contents('php://input'), true);
+        $fail = fn (string $key) => $this->passkey_json(422, ['ok' => false, 'message' => \Radiance\Lang::line($key)]);
+        if (!$this->passkeys_shown() || !is_array($new) || (int) ($new['until'] ?? 0) < time() || !is_array($body) || !is_array($body['credential'] ?? null)) {
+            $fail('rpos_passkey_add_failed');
+
+            return;
+        }
+        $rp = \Radiance\Passkey::rp(BASE_URL);
+        $made = \Radiance\Passkey::register($body['credential'], (string) $new['challenge'], $rp['id'], $rp['origin']);
+        if (!$made['ok']) {
+            error_log('radiance-pos home/passkey_add: refused (' . $made['error'] . ')');
+            $fail('rpos_passkey_add_failed');
+
+            return;
+        }
+        $id = \Radiance\Passkeys::add($this->db(), $this->person_id, $made, is_string($body['name'] ?? null) ? $body['name'] : '', date('Y-m-d H:i:s'));
+        if ($id === null) {
+            $fail('rpos_passkey_already');
+
+            return;
+        }
+        $this->passkey_json(200, ['ok' => true, 'message' => \Radiance\Lang::line('rpos_passkey_added'), 'html' => $this->render('profile_passkeys', $this->passkeys_data())]);
+    }
+
+    /** POST home/passkey_remove (passkey_id): one of the person's own passkeys removed (HTMX); Profile's block again */
+    public function passkey_remove(): void
+    {
+        $this->open(true);
+        $id = is_string($_POST['passkey_id'] ?? null) && ctype_digit($_POST['passkey_id']) ? (int) $_POST['passkey_id'] : 0;
+        $removed = $this->passkeys_shown() && \Radiance\Passkeys::remove($this->db(), $this->person_id, $id, date('Y-m-d H:i:s'));
+        $this->trigger(['rpos-toast' => ['type' => $removed ? 'success' : 'danger', 'message' => \Radiance\Lang::line($removed ? 'rpos_passkey_removed' : 'rpos_passkey_add_failed')]]);
+        echo $this->render('profile_passkeys', $this->passkeys_data());
+    }
+
+    /**
+     * Whether Profile offers passkeys (the owner's dialog: "Everyone"): any of the shop's people, never Radiance support
+     * (its pass from the admin) nor an access key's sign-in (its key), on a shop file that keeps them (SQLite, 0046)
+     */
+    private function passkeys_shown(): bool
+    {
+        return $this->db()->driver() === 'sqlite' && !\Radiance\Support::is($this->db(), $this->person_id) && !\Radiance\AccessKey::is($this->db(), $this->person_id);
+    }
+
+    /** What Profile's Passkeys block shows */
+    private function passkeys_data(): array
+    {
+        \Radiance\Lang::load('rpos_passkey');
+
+        return ['passkeys' => \Radiance\Passkeys::of($this->db(), $this->person_id)];
+    }
+
+    private function passkey_json(int $status, array $data): void
+    {
+        http_response_code($status);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+    }
+
     /** Whether Profile offers the register view: a person who may sell, on a shop file that keeps it (SQLite) */
     private function register_view_shown(): bool
     {
@@ -414,7 +518,11 @@ class Home extends Trongate
             return;
         }
         try {
-            $this->db()->transaction(fn (Db $db): int => $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]));
+            $this->db()->transaction(function (Db $db): void {
+                $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]);
+                // the password's date for the devices' 30 days; the person's device tokens end (radiance-pos-apps docs/PASSKEYS.md)
+                \Radiance\Passkeys::password_changed($db, $this->person_id, time());
+            });
         } catch (Throwable $e) {
             error_log('radiance-pos home/save_password: ' . $e->getMessage());
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => \Radiance\Lang::line('employees_unsuccessful_change_password')]]);
@@ -451,6 +559,8 @@ class Home extends Trongate
             'register_view' => $this->register_view_shown() ? $this->register_view_data() : null,
             // My phone: the person links their own phone here (#194)
             'my_phone' => $this->my_phone_shown() ? $this->my_phone_data(null) : null,
+            // Passkeys: sign in with the device's fingerprint, face or screen lock (owner, 2026-11-09)
+            'passkeys' => $this->passkeys_shown() ? $this->passkeys_data() : null,
         ]);
     }
 
@@ -551,7 +661,7 @@ class Home extends Trongate
      */
     private function open(bool $write = false): void
     {
-        foreach (['employees', 'notices', 'sales', 'rpos_people', 'rpos_home'] as $file) {
+        foreach (['employees', 'notices', 'sales', 'rpos_people', 'rpos_home', 'rpos_passkey'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
