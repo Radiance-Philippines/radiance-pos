@@ -246,6 +246,44 @@ final class WalletHttpTest extends TestCase
         $this->assertStringContainsString('already takes its GCash sales', $taken);
     }
 
+    public function test_3b_the_owner_sets_a_wallets_fees(): void
+    {
+        // owner, 2026-11-09: "Owner may set it" (an exception to #276: the rest of Settings stays Radiance support's)
+        $owner = self::owner();
+        $id = (int) self::$db->query('SELECT wallet_id FROM rpos_wallets ORDER BY wallet_id LIMIT 1')->fetchColumn();
+        $before = self::$db->query('SELECT name, payment_type, takes_sales, location_id, partner_outlet FROM rpos_wallets WHERE wallet_id = ' . $id)->fetch(PDO::FETCH_ASSOC);
+        [, , $tab] = self::request($owner[0], 'GET', 'config/tab/ewallets');
+        $this->assertStringContainsString('<fieldset class="rpos-system-only-fields" disabled>', $tab, 'the tab read-only');
+        $this->assertStringContainsString('id="rpos-ew-fees"', $tab, 'the fees, after it');
+        $this->assertGreaterThan(strrpos($tab, '</fieldset>'), strpos($tab, 'id="rpos-ew-fees"'), 'outside the read-only fields');
+        $this->assertStringContainsString('config/wallet_fees/' . $id, $tab);
+        [$status, , $form] = self::request($owner[0], 'GET', 'config/wallet_fees/' . $id, '', ['HX-Request: true']);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('name="cash_in_percent"', $form);
+        $this->assertStringNotContainsString('name="name"', $form, 'only the fees');
+        // a bad percent: the form again, nothing saved
+        [$status, , $again] = self::post($owner, 'config/save_wallet_fees/' . $id, ['cash_in_percent' => 'abc', 'cash_in_minimum' => '10', 'cash_out_percent' => '2', 'cash_out_minimum' => '10', 'fee_editable' => '1']);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('rpos-cashup-field-error', $again);
+        // saved: the fees changed, the rest of the wallet as it was; posted fields beyond the fees not read
+        [$status, $headers] = self::post($owner, 'config/save_wallet_fees/' . $id, ['cash_in_percent' => '1.5', 'cash_in_minimum' => '15', 'cash_out_percent' => '2.5', 'cash_out_minimum' => '20', 'fee_editable' => '0', 'name' => 'Renamed', 'takes_sales' => '0']);
+        $this->assertSame(200, $status);
+        $this->assertSame("Shop GCash's fees are saved.", self::toast($headers));
+        $services = json_decode((string) self::$db->query('SELECT services FROM rpos_wallets WHERE wallet_id = ' . $id)->fetchColumn(), true);
+        $this->assertSame([150, 1500, 250, 2000], [$services['cash_in']['percent'], $services['cash_in']['minimum'], $services['cash_out']['percent'], $services['cash_out']['minimum']]);
+        $this->assertSame(0, (int) self::$db->query('SELECT fee_editable FROM rpos_wallets WHERE wallet_id = ' . $id)->fetchColumn());
+        $this->assertSame($before, self::$db->query('SELECT name, payment_type, takes_sales, location_id, partner_outlet FROM rpos_wallets WHERE wallet_id = ' . $id)->fetch(PDO::FETCH_ASSOC));
+        $this->assertSame(1, (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'wallet.changed'")->fetchColumn());
+        // the whole wallet stays Radiance support's
+        [$status] = self::post($owner, 'config/save_wallet/' . $id, ['step' => 'services', 'rpos_action' => 'submit', 'name' => 'Renamed']);
+        $this->assertSame(403, $status);
+        // the cashier: no Settings at all
+        [$status] = self::post(self::cashier(), 'config/save_wallet_fees/' . $id, ['cash_in_percent' => '9']);
+        $this->assertSame(403, $status);
+        // back to GCash's suggested fees for the tests after this one
+        self::post($owner, 'config/save_wallet_fees/' . $id, ['cash_in_percent' => '1', 'cash_in_minimum' => '10', 'cash_out_percent' => '2', 'cash_out_minimum' => '10', 'fee_editable' => '1']);
+    }
+
     public function test_4_the_cashier_opens_with_the_wallets_balance_and_records_a_cash_in_with_its_invoice(): void
     {
         $cashier = self::cashier();

@@ -25,6 +25,10 @@ $v = static fn (string $key, string $default = ''): string => array_key_exists($
             $oob = false;
             require __DIR__ . '/machines.php';
         } ?>
+        <?php if ($tab === 'ewallets') { /* an e-wallet's fees are the owner's too (owner, 2026-11-09: "Owner may set it") */
+            $oob = false;
+            require __DIR__ . '/wallet_fees_list.php';
+        } ?>
         <?php else : ?>
         <?php require __DIR__ . '/' . $tab . '.php'; ?>
         <?php endif; ?>
