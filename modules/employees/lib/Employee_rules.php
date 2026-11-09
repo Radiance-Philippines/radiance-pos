@@ -40,17 +40,8 @@ final class Employee_rules
 
     public const MENU_GROUPS = ['home' => 'module_home', 'office' => 'module_office', 'both' => 'module_both'];
 
-    /**
-     * Where each module shows (owner, 2026-10-31, #177: "Automatic", the same for everyone): the everyday screens on
-     * Home, the shop's own running in Office; Home itself on both; a module not listed here on Home
-     */
-    public const MENU_MAP = [
-        'home' => 'both', 'office' => 'home',
-        'sales' => 'home', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home', 'items' => 'home', 'item_kits' => 'home',
-        'suppliers' => 'home', 'receivings' => 'home', 'expenses' => 'home', 'messages' => 'home',
-        'reports' => 'office', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
-        'expenses_categories' => 'office', 'attributes' => 'office',
-    ];
+    /** Where each module shows (#177): core/Grants::MENU_MAP, the one list the menus and the saved grants follow */
+    public const MENU_MAP = \Radiance\Grants::MENU_MAP;
 
     /** Given by themselves: Home always, Office when any module the person has is in Office */
     public const AUTOMATIC = ['home', 'office'];

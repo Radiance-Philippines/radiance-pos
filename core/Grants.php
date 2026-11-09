@@ -16,6 +16,21 @@ final class Grants
     public const SHOP_SALES = 'reports_sales_all';
 
     /**
+     * Where each module shows (owner, 2026-10-31, #177: "Automatic", the same for everyone): the everyday screens on
+     * Home, the shop's own running in Office; Home itself on both; a module not listed here where its grant says. The
+     * menus place a module by this, never by a grant's stored menu_group (owner, 2026-11-09: Expense types showed on
+     * /test's main menu, "dapat nasa office yun eh", "naka ilang sabe na ako": grants saved before #177, or brought in
+     * from an old shop, kept their old groups); migrations/0044 writes the stored groups to match, for the devices.
+     */
+    public const MENU_MAP = [
+        'home' => 'both', 'office' => 'home',
+        'sales' => 'home', 'cashups' => 'home', 'giftcards' => 'home', 'customers' => 'home', 'items' => 'home', 'item_kits' => 'home',
+        'suppliers' => 'home', 'receivings' => 'home', 'expenses' => 'home', 'messages' => 'home',
+        'reports' => 'office', 'employees' => 'office', 'config' => 'office', 'taxes' => 'office', 'notices' => 'office',
+        'expenses_categories' => 'office', 'attributes' => 'office',
+    ];
+
+    /**
      * Whether a person sees the whole shop's sales (#96): the super user (Radiance support, core/Support) always, anyone
      * else with SHOP_SALES. Everyone
      * else sees only the sales they rang up themselves (sales.employee_id): on Home, in Daily Sales, the reports, the BIR
@@ -33,23 +48,30 @@ final class Grants
     }
 
     /**
-     * The modules on a menu (Module::get_allowed_home_modules / _office_modules): granted to the person on that
-     * menu group or on both, sort != 0, in sort order.
+     * The modules on a menu (Module::get_allowed_home_modules / _office_modules): granted to the person, placed on
+     * that menu or on both by MENU_MAP (a module it doesn't list: by its grant's menu_group), sort != 0, in sort order.
      * @return array<int, array{module_id: string, name_lang_key: string, desc_lang_key: string, sort: int}>
      */
     public static function menu(object $db, int $person_id, string $menu_group): array
     {
         $groups = $menu_group === 'office' ? ['office', 'both'] : ['home', 'both'];
 
-        $menu = $db->select(
-            'SELECT m.module_id, m.name_lang_key, m.desc_lang_key, m.sort
+        $rows = $db->select(
+            'SELECT m.module_id, m.name_lang_key, m.desc_lang_key, m.sort, g.menu_group
              FROM {modules} m
              JOIN {permissions} p ON p.permission_id = m.module_id
              JOIN {grants} g ON g.permission_id = p.permission_id
-             WHERE g.person_id = :person AND g.menu_group IN (:g1, :g2) AND m.sort != 0
+             WHERE g.person_id = :person AND m.sort != 0
              ORDER BY m.sort ASC',
-            ['person' => $person_id, 'g1' => $groups[0], 'g2' => $groups[1]]
+            ['person' => $person_id]
         );
+        $menu = [];
+        foreach ($rows as $row) {
+            if (in_array(self::MENU_MAP[(string) $row['module_id']] ?? (string) $row['menu_group'], $groups, true)) {
+                unset($row['menu_group']);
+                $menu[] = $row;
+            }
+        }
 
         // item attributes leave the menu unless Radiance support turned them on for the shop (#155)
         return ItemAttributes::shown() ? $menu : array_values(array_filter($menu, static fn (array $m): bool => $m['module_id'] !== 'attributes'));
