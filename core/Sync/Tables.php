@@ -94,6 +94,7 @@ final class Tables
         'rpos_sync_self' => 'the sync\'s own',
         'rpos_tutorial_progress' => 'the tutorials are the browser\'s',
         'rpos_tutorial_watched' => 'the tutorials are the browser\'s',
+        'rpos_web_passes' => 'the app\'s one-time passes to the web: the server\'s alone',
         'sessions' => 'the browsers\' sign-ins',
     ];
 

@@ -134,6 +134,31 @@ class Login extends Trongate
         $this->passkey_json(200, ['ok' => true, 'redirect' => BASE_URL]);
     }
 
+    /**
+     * GET login/pass?t=<token>: a one-time pass from the app (core/WebPass, sync/office/web-pass): signed in as the
+     * person signed in on that paired device, on the page the app asked for, once and within 60 seconds, while the shop
+     * takes sign-ins and the person still signs in here; in the activity log as a sign-in "from the app". Anything else:
+     * the sign-in page, saying the link is used or too old
+     */
+    public function pass(): void
+    {
+        $db = new Db();
+        $token = is_string($_GET['t'] ?? null) ? $_GET['t'] : '';
+        $pass = \Radiance\WebPass::take($db, $token, time());
+        $username = $pass !== null ? (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $pass['person_id']]) ?? '') : '';
+        if ($pass === null || \Radiance\Auth::gate() !== null || \Radiance\Auth::person($db, $username) !== $pass['person_id']) {
+            \Radiance\Lang::load('login');
+            $_SESSION[self::FLASH] = \Radiance\Lang::line('login_web_pass_expired');
+            redirect(BASE_URL . 'login');
+
+            return;
+        }
+        $device = (string) ($db->value('SELECT name FROM {rpos_devices} WHERE device_id = :d', ['d' => $pass['device_id']]) ?? '');
+        \Radiance\Activity::log($db, 'auth.sign_in', 'employees', (string) $pass['person_id'], trim($username . ' · from the app: ' . $device, ' :'), null, null, $pass['person_id']);
+        $this->signed_in($pass['person_id']);
+        redirect(BASE_URL . $pass['page']);
+    }
+
     /** Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's start */
     private function signed_in(int $person_id): void
     {

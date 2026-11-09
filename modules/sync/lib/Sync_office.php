@@ -49,6 +49,13 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *                                         an access key's)
  *   POST sync/office/employees/<id>/delete   {} (409 not_deleted: oneself, Radiance support, an access key's, a
  *                                         demo's shown sign-in)
+ *   GET  sync/office/refer                   Refer & earn (modules/refer, core/Referrals), the person's own: {link, code,
+ *                                         level, next, counted, totals, referrals, gcash: {name, number}, demo}; the link
+ *                                         made the first time, as the web page does
+ *   POST sync/office/refer/gcash             {gcash_name, gcash_number} → the same; 422 invalid {errors}; 409 demo
+ *   POST sync/office/web-pass {page}         → {url, expires_at}: a page the app doesn't draw, opened in the browser
+ *                                         already signed in (core/WebPass: once, within 60 seconds, a path in this shop
+ *                                         only; 422 page otherwise)
  * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
  */
 trait Sync_office
@@ -59,12 +66,12 @@ trait Sync_office
         $this->verified($method);
         $this->live();
         $me = $this->person();
-        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training', 'common', 'employees', 'rpos_people', 'error'] as $file) {
+        foreach (['rpos_devices', 'rpos_phones', 'rpos_timesheet', 'rpos_training', 'common', 'employees', 'rpos_people', 'error', 'rpos_refer'] as $file) {
             Lang::load($file);
         }
         $part = static fn (int $i): string => explode('?', (string) (SEGMENTS[$i] ?? ''))[0];
         [$page, $a, $b] = [$part(3), $part(4), $part(5)];
-        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees'], true)) {
+        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass'], true)) {
             $this->refuse(404, 'unknown');
         }
         if (!$this->office_may($page, $me)) {
@@ -91,6 +98,9 @@ trait Sync_office
             $method === 'POST' && $page === 'employees' && $a === '' => $this->office_employee_save(null, $me),
             $method === 'POST' && $page === 'employees' && ctype_digit($a) && $b === '' => $this->office_employee_save((int) $a, $me),
             $method === 'POST' && $page === 'employees' && ctype_digit($a) && $b === 'delete' => $this->office_employee_delete((int) $a, $me),
+            $method === 'GET' && $page === 'refer' && $a === '' => $this->answer($this->office_refer($me)),
+            $method === 'POST' && $page === 'refer' && $a === 'gcash' => $this->office_refer_gcash($me),
+            $method === 'POST' && $page === 'web-pass' && $a === '' => $this->office_web_pass($me, $now),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -104,6 +114,9 @@ trait Sync_office
             'timesheet', 'punches' => Grants::has_module($this->db, $me, 'employees') && !\Radiance\Support::is($this->db, $me),
             'training' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && (Grants::has_module($this->db, $me, 'config') || \Radiance\Support::is($this->db, $me)),
             'employees' => Grants::has_module($this->db, $me, 'employees'),
+            // Refer & earn: any of the shop's people (as modules/refer); a web pass: someone who signs in by themselves
+            'refer' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && !\Radiance\Support::is($this->db, $me) && !\Radiance\AccessKey::is($this->db, $me),
+            'web-pass' => \Radiance\Auth::person($this->db, (string) ($this->db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $me]) ?? '')) === $me,
             default => false,
         };
     }
@@ -351,5 +364,68 @@ trait Sync_office
         }
 
         return $row + ['grants' => array_map('strval', array_keys($store->grants($id)))];
+    }
+
+    /** @return array<string, mixed> Refer & earn, the person's own (as modules/refer's page; the demo a sample, nothing kept) */
+    private function office_refer(int $me): array
+    {
+        $home = \Radiance\ShopMode::home(RPOS_TENANT_DIR);
+        $demo = \Radiance\Demo::on();
+        $person = $demo ? ['code' => \Radiance\Referrals::DEMO_CODE, 'gcash_name' => '', 'gcash_number' => '']
+            : \Radiance\Referrals::ensure($home, RPOS_TENANT, $me, $this->office_name($me), (string) \Radiance\AppConfig::get('company'), new DateTimeImmutable('now'));
+        $referrals = $demo ? [] : \Radiance\Referrals::referrals($home, RPOS_TENANT, $me);
+        $counted = \Radiance\Referrals::counted($referrals);
+
+        return [
+            'link' => $person !== null ? \Radiance\Referrals::link((string) $person['code']) : null,
+            'code' => $person !== null ? (string) $person['code'] : null,
+            'level' => \Radiance\Referrals::level($counted),
+            'next' => \Radiance\Referrals::next_level($counted),
+            'counted' => $counted,
+            'totals' => \Radiance\Referrals::totals($referrals),
+            'referrals' => $referrals,
+            'gcash' => ['name' => (string) ($person['gcash_name'] ?? ''), 'number' => (string) ($person['gcash_number'] ?? '')],
+            'demo' => $demo,
+        ];
+    }
+
+    /** POST refer/gcash: where the ₱500 goes, as modules/refer keeps it (the log keeps the number's last 4 digits only) */
+    private function office_refer_gcash(int $me): void
+    {
+        if (\Radiance\Demo::on()) {
+            $this->refuse(409, 'demo', [], [], 'rpos_refer_demo_no_save');
+        }
+        [$fields, $errors] = \Radiance\Referrals::check_gcash(self::office_text($this->json()));
+        if ($fields === null) {
+            $this->refuse(422, 'invalid', [], ['errors' => array_map(static fn ($e): string => is_string($e) ? Lang::line($e) : '', $errors)]);
+        }
+        $home = \Radiance\ShopMode::home(RPOS_TENANT_DIR);
+        $now = new DateTimeImmutable('now');
+        if (\Radiance\Referrals::ensure($home, RPOS_TENANT, $me, $this->office_name($me), (string) \Radiance\AppConfig::get('company'), $now) === null
+            || !\Radiance\Referrals::save_gcash($home, RPOS_TENANT, $me, $fields, $now)) {
+            $this->refuse(500, 'other');
+        }
+        \Radiance\Activity::log($this->db, 'person.referral_gcash', 'employees', (string) $me, $fields['gcash_name'] . ' · …' . substr($fields['gcash_number'], -4), null, null, $me);
+        $this->answer($this->office_refer($me));
+    }
+
+    /** POST web-pass {page}: a one-time link that opens that page of this shop already signed in (core/WebPass) */
+    private function office_web_pass(int $me, DateTimeImmutable $now): void
+    {
+        $body = $this->json();
+        $page = \Radiance\WebPass::page(is_string($body['page'] ?? null) ? $body['page'] : '');
+        if ($page === null) {
+            $this->refuse(422, 'page');
+        }
+        $at = $now->getTimestamp();
+        $token = \Radiance\WebPass::make($this->db, $me, (int) $this->device['device_id'], $page, $at);
+        $this->answer(['url' => BASE_URL . 'login/pass?t=' . $token, 'expires_at' => $at + \Radiance\WebPass::SECONDS]);
+    }
+
+    private function office_name(int $me): string
+    {
+        $row = $this->db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :id', ['id' => $me]);
+
+        return trim((string) ($row['first_name'] ?? '') . ' ' . (string) ($row['last_name'] ?? ''));
     }
 }

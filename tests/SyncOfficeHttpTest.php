@@ -438,4 +438,67 @@ final class SyncOfficeHttpTest extends TestCase
         [$status, $r] = $post('employees/' . $id . '/delete', [], $owner);
         $this->assertSame([404, 'not_found'], [$status, $r['error']]);
     }
+
+    public function test_refer_and_a_one_time_web_pass_from_the_app(): void
+    {
+        [$key, $device, $owner, $carla] = $this->paired('CARLA-PHONE');
+        $get = fn (string $path, string $person) => self::signed($key, $device, 'GET', 'sync/office/' . $path, null, $person);
+        $post = fn (string $path, array $json, string $person) => self::signed($key, $device, 'POST', 'sync/office/' . $path, $json, $person);
+
+        // Refer & earn, the cashier's own: her link made the first time
+        [$status, $r] = $get('refer', $carla);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertNotNull($r['code']);
+        $this->assertStringContainsString((string) $r['code'], (string) $r['link']);
+        $this->assertSame([0, ['name' => '', 'number' => '']], [$r['counted'], $r['gcash']]);
+        [$status, $again] = $get('refer', $carla);
+        $this->assertSame($r['code'], $again['code'], 'the same link');
+        [$status, $r] = $post('refer/gcash', ['gcash_name' => 'Carla Cruz', 'gcash_number' => '12'], $carla);
+        $this->assertSame([422, 'invalid'], [$status, $r['error']]);
+        $this->assertArrayHasKey('gcash_number', $r['errors']);
+        [$status, $r] = $post('refer/gcash', ['gcash_name' => 'Carla Cruz', 'gcash_number' => '0917 123 4567'], $carla);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame('Carla Cruz', $r['gcash']['name']);
+        $this->assertStringContainsString('…4567', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'person.referral_gcash' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+
+        // a page the app doesn't draw: opened in the browser already signed in, once, a page of this shop only
+        foreach (['https://evil.example/', '//evil.example', '../other', 'home\\x'] as $bad) {
+            [$status, $r] = $post('web-pass', ['page' => $bad], $carla);
+            $this->assertSame([422, 'page'], [$status, $r['error']], $bad);
+        }
+        [$status, $r] = $post('web-pass', ['page' => 'refer'], $carla);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertStringStartsWith('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/login/pass?t=', $r['url']);
+        $this->assertEqualsWithDelta(time() + 60, $r['expires_at'], 3);
+        $open = static function (string $url, string $jar): array {
+            $ch = curl_init($url);
+            $location = '';
+            curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_COOKIEJAR => $jar, CURLOPT_COOKIEFILE => $jar, CURLOPT_HEADERFUNCTION => function ($ch, $h) use (&$location) {
+                if (stripos($h, 'Location:') === 0) {
+                    $location = trim(substr($h, 9));
+                }
+
+                return strlen($h);
+            }]);
+            curl_exec($ch);
+
+            return [(int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE), $location];
+        };
+        $jar = sys_get_temp_dir() . '/rpos-office-jar-' . bin2hex(random_bytes(4));
+        [$status, $location] = $open($r['url'], $jar);
+        $this->assertSame([302, 'http://127.0.0.1:' . self::$port . '/' . self::$slug . '/refer'], [$status, $location], 'signed in, on the page asked for');
+        $this->assertStringContainsString('Refer', self::web_page($jar, 'refer'), 'the session is hers');
+        $this->assertSame('carla · from the app: CARLA-PHONE', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'auth.sign_in' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+        // once
+        $jar2 = sys_get_temp_dir() . '/rpos-office-jar-' . bin2hex(random_bytes(4));
+        [$status, $location] = $open($r['url'], $jar2);
+        $this->assertSame([302, 'http://127.0.0.1:' . self::$port . '/' . self::$slug . '/login'], [$status, $location], 'used: the sign-in page');
+        $this->assertStringContainsString('That link from the app is used or too old.', self::web_page($jar2, 'login'));
+        // too old
+        [, $r] = $post('web-pass', ['page' => ''], $carla);
+        self::pdo()->exec('UPDATE rpos_web_passes SET expires_at = expires_at - 120 WHERE used_at IS NULL');
+        [$status, $location] = $open($r['url'], sys_get_temp_dir() . '/rpos-office-jar-' . bin2hex(random_bytes(4)));
+        $this->assertSame([302, 'http://127.0.0.1:' . self::$port . '/' . self::$slug . '/login'], [$status, $location]);
+        $this->assertSame(0, (int) self::pdo()->query("SELECT COUNT(*) FROM rpos_web_passes WHERE token_hash LIKE '%" . substr($r['url'], -10) . "%'")->fetchColumn(), 'kept hashed, never the token');
+    }
 }
