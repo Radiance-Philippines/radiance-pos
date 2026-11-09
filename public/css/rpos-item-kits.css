@@ -38,3 +38,19 @@
 #rpos .rpos-kit-form #item_kit_items tr.is-dragging > td { background: var(--rpos-bg); }
 #rpos .rpos-kit-form #item_kit_items tr.is-dragging .rpos-kit-grip { cursor: grabbing; color: var(--r-brand-ink); background: var(--r-brand-wash); }
 @media (prefers-reduced-motion: reduce) { #rpos .rpos-kit-form #item_kit_items tr { transition: none !important; } }
+
+/* the Kits v2 conversion report (#256 W2, views/report.php): Radiance support's, read-only */
+#rpos .rpos-kits-report { max-width: 1200px; }
+#rpos .rpos-kits-report h1 { font-size: 22px; margin: 0 0 8px; }
+#rpos .rpos-kits-report h2 { font-size: 17px; margin: 20px 0 6px; }
+#rpos .rpos-kits-report .rpos-note { padding: 8px 12px; border-left: 3px solid var(--r-line); background: var(--r-wash); border-radius: var(--r-radius-sm); }
+#rpos .rpos-kits-report .rpos-note-ok { border-left-color: var(--r-success); background: var(--r-success-wash); }
+#rpos .rpos-kits-report-scroll { overflow-x: auto; }
+#rpos .rpos-kits-report-table th, #rpos .rpos-kits-report-table td { vertical-align: top; font-size: 13px; }
+#rpos .rpos-kits-report-table .is-money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#rpos .rpos-kits-report-items, #rpos .rpos-kits-report-why { margin: 4px 0 0; padding-left: 16px; font-weight: 400; }
+#rpos .rpos-kits-report-table tr.is-not-rung th b { text-decoration: underline wavy var(--r-danger); }
+#rpos .rpos-kits-report-flag { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+#rpos .rpos-kits-report-flag.is-check { background: var(--r-warning-wash); color: var(--r-warning-ink, var(--r-text)); }
+#rpos .rpos-kits-report-flag.is-stop { background: var(--r-danger-wash); color: var(--r-danger-ink, var(--r-text)); }
+#rpos .rpos-kits-report-open { margin-left: 8px; }

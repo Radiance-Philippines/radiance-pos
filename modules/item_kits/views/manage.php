@@ -10,6 +10,9 @@
 <script src="<?= rpos_asset('js/rpos-catalogue.js') ?>" defer></script>
 
 <div id="title_bar" class="tw-btn-toolbar touch:tw-h-auto">
+    <?php if (!empty($system)) : /* the Kits v2 report (#256): Radiance support's, who turns the shop's kits_v2 on */ ?>
+    <a class="tw-btn tw-btn-default tw-btn-sm tw-float-right rpos-kits-report-open" href="<?= rpos_e(rpos_url('item_kits/report')) ?>"><?= rpos_icon('list-checks') ?><?= rpos_t('rpos_kits_report_open') ?></a>
+    <?php endif; ?>
     <?= Table_list::dialog_link(
         rpos_url('item_kits/view'),
         \Radiance\Lang::line('item_kits_new'),

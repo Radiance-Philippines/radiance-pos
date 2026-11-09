@@ -271,4 +271,21 @@ final class SystemOnlyHttpTest extends TestCase
         $this->assertSame(200, $status);
         $this->assertSame($count + 1, (int) self::$db->query('SELECT COUNT(*) FROM attribute_definitions WHERE deleted = 0')->fetchColumn());
     }
+
+    public function test_the_kits_v2_report_is_radiance_supports(): void
+    {
+        [$owner] = self::owner();
+        [$status] = self::request($owner, 'GET', 'item_kits/report');
+        $this->assertSame(404, $status, 'the owner: no such page');
+        [, , $page] = self::request($owner, 'GET', 'item_kits');
+        $this->assertStringNotContainsString('item_kits/report', $page, 'no button');
+        [$support] = self::support();
+        [, , $page] = self::request($support, 'GET', 'item_kits');
+        $this->assertStringContainsString('item_kits/report', $page);
+        [$status, , $page] = self::request($support, 'GET', 'item_kits/report');
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('Kits v2: what each kit will cost', $page);
+        $this->assertStringContainsString('Kits v2 is off in this shop: kits ring as before.', $page, 'migration 0045 leaves it off');
+        $this->assertStringContainsString('This shop has no kits.', $page);
+    }
 }
