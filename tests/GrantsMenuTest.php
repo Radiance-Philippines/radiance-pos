@@ -5,6 +5,9 @@ use PHPUnit\Framework\TestCase;
  * core/Grants::menu_with_home: the menu bar always starts with Home (the dashboard) for a person who may open it,
  * also when their Home grant sits on the Office menu, the install's default for an admin (owner, 2026-10-24: "pls do not
  * remove the home icon"). core/Grants::shop_sales / sees_sales_of: who sees the whole shop's sales (#96).
+ * core/Grants::menu places every module by MENU_MAP (#177), whatever group its grant holds (owner, 2026-11-09: Expense
+ * types on /test's main menu); migrations/0044 writes the stored groups to match and gives Office to whoever holds a
+ * module that shows there.
  */
 require_once __DIR__ . '/PeopleShopTest.php';
 
@@ -18,12 +21,11 @@ final class GrantsMenuTest extends TestCase
             // the manager's Home grant on both menus: once, first
             $this->assertSame('home', $ids(Radiance\Grants::menu_with_home($db, 3, 'home'))[0]);
             $this->assertSame(1, count(array_keys($ids(Radiance\Grants::menu_with_home($db, 3, 'home')), 'home')));
-            // on the Office menu only (alphaton's super): Home still leads the main menu bar
+            // on the Office menu only (alphaton's super): Home is placed on both by MENU_MAP, still first on the main bar
             $db->exec("UPDATE {grants} SET menu_group = 'office' WHERE person_id = 3 AND permission_id = 'home'");
-            $this->assertNotContains('home', $ids(Radiance\Grants::menu($db, 3, 'home')));
             $menu = $ids(Radiance\Grants::menu_with_home($db, 3, 'home'));
             $this->assertSame('home', $menu[0]);
-            $this->assertSame($ids(Radiance\Grants::menu($db, 3, 'home')), array_slice($menu, 1));
+            $this->assertSame(1, count(array_keys($menu, 'home')));
             // no Home grant: no Home
             $db->exec("DELETE FROM {grants} WHERE person_id = 3 AND permission_id = 'home'");
             $this->assertNotContains('home', $ids(Radiance\Grants::menu_with_home($db, 3, 'home')));
@@ -47,6 +49,62 @@ final class GrantsMenuTest extends TestCase
             $this->assertContains('attributes', $ids(Radiance\Grants::menu($db, 3, 'office')));
         } finally {
             Radiance\AppConfig::set_all([]);
+            rpos_people_test_drop($file);
+        }
+    }
+
+    /** #177 and 2026-11-09: a module is where MENU_MAP puts it, whatever group its grant was saved with */
+    public function testEachModuleIsWhereMenuMapPutsItWhateverItsGrantSays(): void
+    {
+        [$db, $file] = rpos_people_test_shop('grants_menu_map');
+        try {
+            $ids = static fn (array $menu): array => array_column($menu, 'module_id');
+            $db->insert('modules', ['name_lang_key' => 'module_expenses_categories', 'desc_lang_key' => 'module_expenses_categories_desc', 'sort' => 115, 'module_id' => 'expenses_categories']);
+            $db->insert('permissions', ['permission_id' => 'expenses_categories', 'module_id' => 'expenses_categories']);
+            // as the /test build brought them in: Expense types, Settings and Employees saved on the main menu, Sales on Office
+            $db->insert('grants', ['permission_id' => 'expenses_categories', 'person_id' => 3, 'menu_group' => 'home']);
+            $db->exec("UPDATE {grants} SET menu_group = 'home' WHERE person_id = 1 AND permission_id IN ('config', 'employees')");
+            $db->exec("UPDATE {grants} SET menu_group = 'office' WHERE person_id = 1 AND permission_id = 'sales'");
+            $home = $ids(Radiance\Grants::menu($db, 3, 'home'));
+            $this->assertNotContains('expenses_categories', $home);
+            $this->assertContains('expenses_categories', $ids(Radiance\Grants::menu($db, 3, 'office')));
+            $home = $ids(Radiance\Grants::menu($db, 1, 'home'));
+            foreach (['config', 'employees'] as $module) {
+                $this->assertNotContains($module, $home, $module);
+                $this->assertContains($module, $ids(Radiance\Grants::menu($db, 1, 'office')), $module);
+            }
+            $this->assertContains('sales', $home);
+            $this->assertContains('office', $home, 'the Office tile on the main menu');
+            $this->assertNotContains('sales', $ids(Radiance\Grants::menu($db, 1, 'office')));
+        } finally {
+            rpos_people_test_drop($file);
+        }
+    }
+
+    /** migrations/0044: the stored groups as MENU_MAP's, Office given with an Office module, nothing else touched */
+    public function testTheMigrationWritesTheStoredGroupsAndGivesOffice(): void
+    {
+        [$db, $file] = rpos_people_test_shop('grants_menu_migration');
+        try {
+            $db->insert('modules', ['name_lang_key' => 'module_expenses_categories', 'desc_lang_key' => 'module_expenses_categories_desc', 'sort' => 115, 'module_id' => 'expenses_categories']);
+            $db->insert('permissions', ['permission_id' => 'expenses_categories', 'module_id' => 'expenses_categories']);
+            $db->exec("DELETE FROM {grants} WHERE person_id = 3 AND permission_id = 'office'");
+            $db->insert('grants', ['permission_id' => 'expenses_categories', 'person_id' => 3, 'menu_group' => 'home']);
+            $db->exec("UPDATE {grants} SET menu_group = 'office' WHERE permission_id = 'home'");
+            $parts = $db->select("SELECT person_id, permission_id, menu_group FROM {grants} WHERE menu_group = '--' ORDER BY person_id, permission_id");
+            $tables = array_keys(require __DIR__ . '/../core/schema_map.php');
+            $sql = (string) preg_replace_callback('/"([a-z0-9_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0044_menu_groups.sql'));
+            $db->pdo()->exec($sql);
+            foreach ($db->select("SELECT g.permission_id, g.menu_group FROM {grants} g JOIN {modules} m ON m.module_id = g.permission_id") as $row) {
+                $this->assertSame(Radiance\Grants::MENU_MAP[$row['permission_id']] ?? $row['menu_group'], $row['menu_group'], $row['permission_id']);
+            }
+            $this->assertSame('home', $db->value("SELECT menu_group FROM {grants} WHERE person_id = 3 AND permission_id = 'office'"), 'Office given with Expense types');
+            $this->assertSame($parts, $db->select("SELECT person_id, permission_id, menu_group FROM {grants} WHERE menu_group = '--' ORDER BY person_id, permission_id"), 'the parts\' grants untouched');
+            // run again: nothing more to do
+            $before = $db->select('SELECT * FROM {grants} ORDER BY person_id, permission_id');
+            $db->pdo()->exec($sql);
+            $this->assertSame($before, $db->select('SELECT * FROM {grants} ORDER BY person_id, permission_id'));
+        } finally {
             rpos_people_test_drop($file);
         }
     }
