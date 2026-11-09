@@ -28,6 +28,14 @@ namespace Radiance\Sync;
  * than STALE): the plain one is the shop unencrypted (the owner's ruling); a whole gzip is never touched.
  *
  * send(): the copy, from a byte on (Range: bytes=N-, answered 206): a download cut off resumes where it stopped.
+ *
+ * Made after the answer (PM, 2026-11-10: the live /test, 14 branches, got a 504 after about 56 s from the host's CDN, so
+ * a Windows device could not pair): an app that sends "Prefer: respond-async" gets 202 {copy_id, state "building",
+ * retry_after} at once, the copy is made after the answer is sent (build()), and the app asks POST sync/copy again
+ * every retry_after seconds: 202 while it is made, then the usual 200 manifest. While it is made, its marker
+ * "<copy_id>.building" ({device_id, at}) is in the folder; a copy that fails leaves "<copy_id>.failed" instead, answered
+ * once as 500 'copy' (the device row keeps the problem); a marker older than STALE is a build PHP killed, a failure too.
+ * No table holds any of it (no migration: a device's schema stays). An app without the header is answered as before.
  */
 final class Copy
 {
@@ -42,6 +50,8 @@ final class Copy
     public const CAP_BYTES = 1073741824;
     /** A plain copy or a half-written gzip older than this (seconds) is what a killed copy left behind */
     public const STALE = 900;
+    /** How long an app waits before it asks again while its copy is made (seconds) */
+    public const RETRY_AFTER = 5;
 
     /** The shop's own folder for the devices' copies (outside public_html) */
     public static function folder(): string
@@ -51,14 +61,23 @@ final class Copy
 
     /**
      * POST sync/copy: [200, manifest] (this device's latest copy again, or a new one), [429, 'wait'] or [507,
-     * 'copies_full']
-     * @return array{0: int, 1: array<string, mixed>|string}
+     * 'copies_full']. $async (the app sent "Prefer: respond-async"): a new copy is not made here but answered [202,
+     * pending, copy_id] for build() after the answer; while it is made, [202, pending] again; one that failed, [500,
+     * 'copy'] once. Without $async, a copy being made for this device is [429, 'wait'].
+     * @return array{0: int, 1: array<string, mixed>|string, 2?: string}
      */
-    public static function request(object $db, string $folder, int $device_id, int $now): array
+    public static function request(object $db, string $folder, int $device_id, int $now, bool $async = false): array
     {
         $latest = self::latest($db, $folder, $device_id);
         if ($latest !== null && $now - (int) strtotime((string) $latest['made_at']) < self::REUSE) {
             return [200, self::manifest($latest)];
+        }
+        $building = self::building($folder, $device_id, $now);
+        if ($building !== null) {
+            return $async ? [202, self::pending($building['copy_id'], $building['at'])] : [429, 'wait'];
+        }
+        if (self::take_failure($folder, $device_id)) {
+            return [500, 'copy'];
         }
         $db->exec('DELETE FROM {rpos_device_copy_makes} WHERE at < :old', ['old' => $now - 86400]);
         if ((int) $db->value('SELECT COUNT(*) FROM {rpos_device_copy_makes} WHERE device_id = :d AND at > :since', ['d' => $device_id, 'since' => $now - self::DEVICE_EVERY]) > 0
@@ -69,8 +88,95 @@ final class Copy
             return [507, 'copies_full'];
         }
         $db->exec('INSERT INTO {rpos_device_copy_makes} (device_id, at) VALUES (:d, :at)', ['d' => $device_id, 'at' => $now]);
+        if (!$async) {
+            return [200, self::make($db, $folder, $device_id, $now)];
+        }
+        $copy_id = bin2hex(random_bytes(12));
+        self::marker($folder, $copy_id . '.building', ['device_id' => $device_id, 'at' => $now]);
 
-        return [200, self::make($db, $folder, $device_id, $now)];
+        return [202, self::pending($copy_id, $now), $copy_id];
+    }
+
+    /**
+     * The copy request() answered 202 for, made now (after the answer was sent): its manifest. Whatever ends it, its
+     * ".building" marker goes; a failure leaves "<copy_id>.failed" for the next ask and is thrown on
+     */
+    public static function build(object $db, string $folder, int $device_id, string $copy_id, int $now): array
+    {
+        try {
+            return self::make($db, $folder, $device_id, $now, $copy_id);
+        } catch (\Throwable $e) {
+            self::marker($folder, $copy_id . '.failed', ['device_id' => $device_id, 'at' => $now, 'error' => mb_substr($e->getMessage(), 0, 200)]);
+            throw $e;
+        } finally {
+            @unlink($folder . '/' . $copy_id . '.building');
+        }
+    }
+
+    /** What an app is told while its copy is made */
+    private static function pending(string $copy_id, int $since): array
+    {
+        return ['copy_id' => $copy_id, 'state' => 'building', 'since' => date('Y-m-d H:i:s', $since), 'retry_after' => self::RETRY_AFTER];
+    }
+
+    /**
+     * This device's copy being made: [copy_id, at], or null. A marker older than STALE is a build PHP killed: it becomes
+     * a failure (answered once)
+     * @return array{copy_id: string, at: int}|null
+     */
+    public static function building(string $folder, int $device_id, int $now): ?array
+    {
+        foreach (glob($folder . '/*.building') ?: [] as $file) {
+            $copy_id = basename($file, '.building');
+            $mark = self::read_marker($file);
+            if (preg_match('/^[0-9a-f]{24}$/D', $copy_id) !== 1 || $mark === null || $mark['device_id'] !== $device_id) {
+                continue;
+            }
+            if ($mark['at'] < $now - self::STALE) {
+                self::marker($folder, $copy_id . '.failed', ['device_id' => $device_id, 'at' => $now, 'error' => 'the copy was not finished in ' . intdiv(self::STALE, 60) . ' minutes']);
+                @unlink($file);
+                continue;
+            }
+
+            return ['copy_id' => $copy_id, 'at' => $mark['at']];
+        }
+
+        return null;
+    }
+
+    /** Whether this device's last copy failed (its ".failed" marker taken: said once) */
+    private static function take_failure(string $folder, int $device_id): bool
+    {
+        $failed = false;
+        foreach (glob($folder . '/*.failed') ?: [] as $file) {
+            $mark = self::read_marker($file);
+            if ($mark !== null && $mark['device_id'] === $device_id && @unlink($file)) {
+                $failed = true;
+            }
+        }
+
+        return $failed;
+    }
+
+    /** A marker written whole (a temporary name, then renamed) */
+    private static function marker(string $folder, string $name, array $data): void
+    {
+        if (!is_dir($folder) && !mkdir($folder, 0700, true) && !is_dir($folder)) {
+            throw new \RuntimeException('the copies folder could not be made');
+        }
+        $tmp = $folder . '/' . $name . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (file_put_contents($tmp, (string) json_encode($data)) === false || !rename($tmp, $folder . '/' . $name)) {
+            @unlink($tmp);
+            throw new \RuntimeException('the copy\'s marker could not be written');
+        }
+    }
+
+    /** @return array{device_id: int, at: int}|null */
+    private static function read_marker(string $file): ?array
+    {
+        $mark = json_decode((string) @file_get_contents($file), true);
+
+        return is_array($mark) && is_int($mark['device_id'] ?? null) && is_int($mark['at'] ?? null) ? ['device_id' => $mark['device_id'], 'at' => $mark['at']] : null;
     }
 
     /** What the shop's device copies take on its disk: the latest ones here and the older ones in backups/device-copies */
@@ -138,15 +244,16 @@ final class Copy
     /**
      * The device's copy made: its manifest
      * @param string $folder where the copies live (the shop's own folder, never public)
+     * @param string|null $copy_id the one request() answered 202 with; else a new one
      * @return array{copy_id: string, bytes: int, sha256: string, cursor: int, schema: int, made_at: string}
      */
-    public static function make(object $db, string $folder, int $device_id, int $now): array
+    public static function make(object $db, string $folder, int $device_id, int $now, ?string $copy_id = null): array
     {
         if (!is_dir($folder) && !mkdir($folder, 0700, true) && !is_dir($folder)) {
             throw new \RuntimeException('the copies folder could not be made');
         }
         self::clean_leftovers($folder, $now);
-        $copy_id = bin2hex(random_bytes(12));
+        $copy_id ??= bin2hex(random_bytes(12));
         $plain = $folder . '/' . $copy_id . '.sqlite';
         $gz = $folder . '/' . $copy_id . '.sqlite.gz';
         try {
