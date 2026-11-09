@@ -10,4 +10,5 @@ $lang["login_logout"] = "Sign out";
 $lang["login_migration_needed"] = "The shop's data will be updated to %1 after you sign in.";
 $lang["login_password"] = "Password";
 $lang["login_username"] = "Username";
+$lang["login_web_pass_expired"] = "That link from the app is used or too old. Open it again from the app, or sign in here.";
 $lang["login_welcome"] = "Sign in to the POS";
