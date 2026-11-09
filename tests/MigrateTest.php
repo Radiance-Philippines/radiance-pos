@@ -144,9 +144,11 @@ final class MigrateTest extends TestCase
         $this->assertSame([1, 2, 3], $operations($db));
         $this->assertSame([['reports_operations', 'reports', null]], $db->query("SELECT permission_id, module_id, location_id FROM permissions WHERE permission_id = 'reports_operations'")->fetchAll(PDO::FETCH_NUM));
         $this->assertSame(['--'], array_values(array_unique($db->query("SELECT menu_group FROM grants WHERE permission_id = 'reports_operations'")->fetchAll(PDO::FETCH_COLUMN))));
-        // every grant there was is still there, unchanged
-        $after = $db->query("SELECT permission_id, person_id, menu_group FROM grants WHERE permission_id NOT IN ('reports_sales_all', 'reports_operations') ORDER BY person_id, permission_id")->fetchAll(PDO::FETCH_ASSOC);
-        $this->assertSame($before, $after);
+        // every grant there was is still there; a module's own grant on MENU_MAP's menu (migrations/0044, #177), the rest
+        // unchanged
+        $after = $db->query("SELECT permission_id, person_id, menu_group FROM grants WHERE permission_id NOT IN ('reports_sales_all', 'reports_operations', 'office') ORDER BY person_id, permission_id")->fetchAll(PDO::FETCH_ASSOC);
+        $placed = array_map(static fn (array $g): array => ['menu_group' => Radiance\Grants::MENU_MAP[$g['permission_id']] ?? $g['menu_group']] + $g, $before);
+        $this->assertSame(array_map(static fn (array $g): array => ['permission_id' => $g['permission_id'], 'person_id' => $g['person_id'], 'menu_group' => $g['menu_group']], $placed), $after);
 
         // once only: the files again add nothing (a person given it by hand, or a second run)
         $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0012_sales_all.sql'));
