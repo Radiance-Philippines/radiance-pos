@@ -252,10 +252,28 @@ final class SyncHttpTest extends TestCase
         [$status, , $r] = self::signed($key, $device, 'POST', 'sync/copy');
         $this->assertSame([401, 'person'], [$status, $r['error']], 'a copy needs a person signed in on the device');
 
-        // the copy: made, downloaded whole and resumed from a byte
-        [$status, , $manifest] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 1);
-        $this->assertSame(200, $status, json_encode($manifest));
-        $this->assertMatchesRegularExpression('/^[0-9a-f]{24}$/', $manifest['copy_id']);
+        // the copy: made after its answer (Prefer: respond-async; PM, 2026-11-10: the host's CDN cuts a request at about
+        // a minute), asked again until it is ready, then downloaded whole and resumed from a byte
+        $async = array_merge($person, ['Prefer: respond-async']);
+        [$status, $headers, $pending] = self::signed($key, $device, 'POST', 'sync/copy', null, $async, time() + 1);
+        $this->assertSame(202, $status, json_encode($pending));
+        $this->assertSame([true, 'building', 5], [$pending['ok'], $pending['state'], $pending['retry_after']]);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{24}$/', $pending['copy_id']);
+        $this->assertSame('5', $headers['retry-after'] ?? '');
+        $this->assertSame('respond-async', $headers['preference-applied'] ?? '');
+        $manifest = null;
+        for ($i = 0; $i < 60 && $manifest === null; $i++) {
+            [$status, , $r] = self::signed($key, $device, 'POST', 'sync/copy', null, $async, time() + 30 + $i);
+            if ($status === 200) {
+                $manifest = $r;
+            } else {
+                $this->assertSame([202, $pending['copy_id']], [$status, $r['copy_id'] ?? null], 'while it is made: the same copy, still building');
+                usleep(250000);
+            }
+        }
+        $this->assertIsArray($manifest, 'the copy was made after its answer');
+        $this->assertSame($pending['copy_id'], $manifest['copy_id'], 'the copy the 202 named');
+        $this->assertSame([], glob(self::$dir . '/sync-copies/*.building') ?: [], 'its marker is gone');
         $this->assertSame(self::latest_migration(), $manifest['schema']);
         [$status, , $same] = self::signed($key, $device, 'POST', 'sync/copy', null, $person, time() + 2);
         $this->assertSame([200, $manifest['copy_id'], $manifest['sha256']], [$status, $same['copy_id'], $same['sha256']], 'asked again soon: the same copy, no new one made');
