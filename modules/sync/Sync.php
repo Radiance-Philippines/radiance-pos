@@ -10,6 +10,7 @@ use Radiance\Sync\Push;
 use Radiance\Sync\Tables;
 
 require_once __DIR__ . '/lib/Sync_office.php';
+require_once __DIR__ . '/lib/Sync_passkey.php';
 
 /**
  * The Radiance POS apps' sync with this shop (radiance-pos-apps#6, P2.4 and P2.5; radiance-pos-apps docs/SYNC.md): its
@@ -31,6 +32,7 @@ require_once __DIR__ . '/lib/Sync_office.php';
  *                        {copy_id, bytes, sha256, cursor, schema, made_at}; 429 wait, 507 copies_full
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
  *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273)
+ *   sync/passkey/...     the online sign-in with a passkey instead of the password (lib/Sync_passkey)
  * pull, copy and copy/<id> need X-Rpos-Person: "<person_id>.<token>", a person signed in online on this device (401
  * person). pair, push, pull and copy refuse a shop whose subscription is off or past its due date (402 unpaid), as the
  * sign-in does; every route a shop on maintenance or closed (503 / 403). No session is touched: a browser signed in on
@@ -45,6 +47,7 @@ require_once __DIR__ . '/lib/Sync_office.php';
 class Sync extends Trongate
 {
     use Sync_office;
+    use Sync_passkey;
 
     private ?Db $db = null;
     /** @var array<string, mixed> */
@@ -111,12 +114,22 @@ class Sync extends Trongate
             };
             $this->refuse($status, $word);
         }
+        $this->signed_in($person_id, $now, '');
+    }
+
+    /**
+     * Signed in online on this device, by password (signin) or passkey (sync/passkey/signin): the person's token on it,
+     * the activity line, and the answer the device keeps (its 30-day offline sign-in: the unlock key)
+     * @param string $how '' for the password; the passkey's name for a passkey
+     */
+    private function signed_in(int $person_id, int $now, string $how): void
+    {
         Devices::signin_passed($this->db, $this->device);
         [$token, $expires] = Devices::mint_token($this->db, (int) $this->device['device_id'], $person_id, $now);
         $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
         $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
         \Radiance\Activity::log($this->db, 'device.signed_in', 'rpos_devices', (string) $this->device['device_id'],
-            trim($name . ' · ' . (string) $this->device['name'], ' ·'), null, null, $person_id);
+            trim($name . ' · ' . (string) $this->device['name'] . ($how !== '' ? ' · passkey: ' . $how : ''), ' ·'), null, null, $person_id);
         $this->answer([
             'person_id' => $person_id,
             'name' => $name,

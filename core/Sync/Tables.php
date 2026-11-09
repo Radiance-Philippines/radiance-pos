@@ -55,6 +55,8 @@ final class Tables
         'rpos_bir_dirty' => 'the BIR days to recompute: derived',
         'rpos_bir_meta' => 'the BIR days\' own marks: derived',
         'rpos_cert_attempts' => 'certification stays in the browser',
+        'rpos_passkey_challenges' => 'a device\'s passkey sign-in in progress: the server\'s alone (sync/passkey)',
+        'rpos_passkeys' => 'the people\'s passkeys: server-only credentials, used online (sync/passkey)',
         'rpos_certificates' => 'certification stays in the browser',
         'rpos_chat_files' => 'chat stays online for now (SYNC.md section 11)',
         'rpos_chat_mentions' => 'chat stays online for now',
