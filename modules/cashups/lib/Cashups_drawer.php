@@ -2,7 +2,10 @@
 /*
  * The drawer's own cash in and out from the register (#249; owner, 2026-11-08: "bakit kelangan pa pumunta ng cash counts
  * para lang makapag cash in or out eh modal lang naman yun hindi yun pede i call from register???"; his dialog: "Drawer
- * cash in/out sa register", "Cashier sa sariling shift"). In the slide-over over the register:
+ * cash in/out sa register", "Cashier sa sariling shift"). Taken off the register on 2026-11-09 (owner: "para san yung
+ * cash in/out sa drawer na nasa sales register???", "end of day lang dapat mag tatally / balance"): no page opens it now;
+ * the moves stored before stay counted (the closing, the slip, the BIR readings), and the day is balanced at the Cash
+ * count's closing. The routes, for a move already made:
  *   GET  cashups/drawer            the shift open at this register's drawer, the form and the shift's moves so far
  *   POST cashups/drawer            one move saved (lib/Cash_moves.php), a toast, the form again with the move listed
  *   POST cashups/drawer_void/{id}  a move of the open shift voided, with its reason

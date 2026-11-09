@@ -24,7 +24,7 @@ final class DeclutterTest extends TestCase
         $register = (string) file_get_contents($root . '/modules/sales/views/register.php');
         $this->assertStringContainsString('hidden data-rpos-more>', $register, 'More is hidden until a touch screen fills it');
         $sales = (string) file_get_contents($root . '/public/js/rpos-sales.js');
-        $this->assertStringContainsString("var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_drawer_button', 'rpos_ewallet_button', 'show_keyboard_help'];", $sales);
+        $this->assertStringContainsString("var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_ewallet_button', 'show_keyboard_help'];", $sales);
         $this->assertStringContainsString("window.matchMedia('" . self::TOUCH . "')", $sales);
         foreach (['en-US' => 'More', 'tl-PH' => 'Iba pa'] as $code => $word) {
             $lang = [];

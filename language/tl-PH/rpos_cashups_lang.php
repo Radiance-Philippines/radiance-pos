@@ -33,7 +33,6 @@ $lang["rpos_cashups_denominations_help"] = "I-type kung ilan ang bawat papel at 
 $lang["rpos_cashups_denominations_slip"] = "Bilang ayon sa denominasyon";
 $lang["rpos_cashups_drawer_amount"] = "Halaga";
 $lang["rpos_cashups_drawer_amount_required"] = "I-type ang halaga.";
-$lang["rpos_cashups_drawer_button"] = "Pera in/out";
 $lang["rpos_cashups_drawer_in"] = "Ipasok";
 $lang["rpos_cashups_drawer_lead"] = "Perang ipinasok o inilabas sa drawer na ito sa Shift %1. Bawat isa ay nakatala kasama ang pangalan mo at ang oras, at isasama ito ng cash count.";
 $lang["rpos_cashups_drawer_line"] = "Pera in/out sa Kahera";

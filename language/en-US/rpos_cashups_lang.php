@@ -33,7 +33,6 @@ $lang["rpos_cashups_denominations_help"] = "Type how many of each bill and coin;
 $lang["rpos_cashups_denominations_slip"] = "Count by denomination";
 $lang["rpos_cashups_drawer_amount"] = "Amount";
 $lang["rpos_cashups_drawer_amount_required"] = "Type the amount.";
-$lang["rpos_cashups_drawer_button"] = "Drawer in/out";
 $lang["rpos_cashups_drawer_in"] = "In";
 $lang["rpos_cashups_drawer_lead"] = "Cash put into or taken out of this drawer during Shift %1. Each one is kept with your name and the time, and the cash count adds it up.";
 $lang["rpos_cashups_drawer_line"] = "Drawer in/out at the register";
