@@ -168,6 +168,9 @@
 #rpos .rpos-tiles-state-title { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; color: var(--r-ink); overflow-wrap: anywhere; }
 #rpos .rpos-tiles-state-text { max-width: 48ch; margin: 0; font-size: 14px; line-height: 1.45; color: var(--r-soft); }
 #rpos .rpos-tiles-state-btn { margin: 10px 0 0; }
+/* Return mode: no Add item (owner, 2026-11-09: an item just made was never sold, so it is never returned; the panel is
+   kept as the register redraws, so the register's mode decides: views/register.php data-rpos-mode) */
+#rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-new-item] { display: none; }
 
 /* ---------------------------------------------------------------- the sale's lines beside the tiles (the ticket) */
 #rpos .rpos-ticket { margin: 12px 0 6px; text-align: left; }

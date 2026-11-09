@@ -10,7 +10,8 @@ use PHPUnit\Framework\TestCase;
  *     whoever may sell;
  *   - a tile carries the value the search would pick, and sales/add takes it the same way;
  *   - Profile saves a person's own view (only their own, only a valid one); Configuration saves the shop's default,
- *     only for whoever has Settings.
+ *     only for whoever has Settings;
+ *   - Return mode (owner, 2026-11-09): no New item, and no return before the opening cash is verified.
  * The shop: the new-shop install (manager = the owner: every grant, branch 1 "stock"), a second branch Mandalagan (the
  * owner sells there too), kim (sales at branch 1 only), nora (Customers only: may not sell); 30 medicines and 3
  * vitamins with stock at both branches, a kit, and sales at branch 1 over the last days.
@@ -392,5 +393,84 @@ final class RegisterTilesHttpTest extends TestCase
         [$status] = self::request($kim, 'POST', 'config/save_general', ['csrf_token' => $token, 'rpos_register_view' => 'list'], true);
         $this->assertSame(403, $status, 'a cashier has no Settings');
         $this->assertSame('tiles', (string) self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_register_view'")->fetchColumn());
+    }
+
+    /**
+     * Return mode has no New item (owner, 2026-11-09: "sa return mode dapat bawal mag return ng product na hindi pa naman
+     * na cecreate"; his dialog: "Hide it"): the button goes, the Tiles' own Add item too, and an item saved from a form
+     * opened before the mode changed is refused, never added as a return
+     */
+    public function testReturnModeHidesNewItemAndNeverReturnsANewItem(): void
+    {
+        [$owner, $token] = self::sign_in('manager', 'manager-password');
+        [, , $html] = self::request($owner, 'GET', 'sales');
+        $this->assertStringContainsString('id="new_item_button"', $html, 'Sale mode: the owner may add an item');
+        $this->assertStringContainsString('id="register_wrapper" data-rpos-mode="sale"', $html);
+        [$status, , $html] = self::request($owner, 'POST', 'sales/change_mode', ['csrf_token' => $token, 'mode' => 'return'], true);
+        $this->assertSame(200, $status);
+        $this->assertStringNotContainsString('id="new_item_button"', $html, 'Return mode: no New item');
+        $this->assertStringContainsString('id="register_wrapper" data-rpos-mode="return"', $html);
+        $css = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-tiles.css');
+        $this->assertStringContainsString('#rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-new-item] { display: none; }', $css, 'the kept Tiles panel follows the mode');
+
+        // a New item form saved after the mode changed: refused, nothing in the sale
+        [$status, $headers, $body] = self::request($owner, 'POST', 'sales/add', ['csrf_token' => $token, 'item' => '5', 'new_item' => '1'], true);
+        $this->assertSame(409, $status);
+        $this->assertSame('#rpos-register-messages', $headers['hx-retarget'] ?? '');
+        $this->assertStringContainsString("A new item was never sold, so it can't be returned. Switch to Sale to sell it.", htmlspecialchars_decode($body, ENT_QUOTES));
+        [, , $html] = self::request($owner, 'POST', 'sales/change_mode', ['csrf_token' => $token, 'mode' => 'return'], true);
+        $this->assertStringNotContainsString('sales/delete_item/', $html, 'the sale stays empty');
+        // a scan in Return mode is a return as before
+        [$status, , $html] = self::request($owner, 'POST', 'sales/add', ['csrf_token' => $token, 'item' => '5'], true);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('sales/delete_item/', $html);
+        self::request($owner, 'POST', 'sales/cancel', ['csrf_token' => $token], true);
+        // in Sale mode the New item form's item goes into the sale
+        self::request($owner, 'POST', 'sales/change_mode', ['csrf_token' => $token, 'mode' => 'sale'], true);
+        [$status, , $html] = self::request($owner, 'POST', 'sales/add', ['csrf_token' => $token, 'item' => '5', 'new_item' => '1'], true);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('sales/delete_item/', $html);
+        self::request($owner, 'POST', 'sales/cancel', ['csrf_token' => $token], true);
+
+        $js = (string) file_get_contents(dirname(__DIR__) . '/public/js/rpos-sales.js');
+        $this->assertStringContainsString("if (wrapper && wrapper.getAttribute('data-rpos-mode') === 'return') { return; }", $js, 'the form saved in Return mode adds nothing');
+        $this->assertStringContainsString("flag.name = 'new_item';", $js);
+    }
+
+    /**
+     * No return before the opening cash is verified (owner, 2026-11-09: "bawal mag return pag hindi pa naveverify ang
+     * cash count"; his dialog: "Same card as a sale"): Return mode shows the card a sale shows, Return is no longer a
+     * way out on it, a scan waits on the card, and once the count is open the register is back in Return mode with it
+     */
+    public function testAReturnWaitsForTheOpeningCashLikeASale(): void
+    {
+        self::$db->exec("INSERT INTO app_config (key, value) VALUES ('rpos_cash_open_required', '1') ON CONFLICT (key) DO UPDATE SET value = '1'");
+        try {
+            [$kim, $token] = self::sign_in('kim', 'kim-password');
+            [, , $html] = self::request($kim, 'GET', 'sales');
+            $this->assertStringContainsString('data-rpos-cash-open', $html, 'Sale mode: the card');
+            $this->assertStringNotContainsString('id="rpos-cash-open-return"', $html, 'Return is not a way around it');
+            $this->assertStringNotContainsString('"mode":"return"', $html);
+            [$status, , $html] = self::request($kim, 'POST', 'sales/change_mode', ['csrf_token' => $token, 'mode' => 'return'], true);
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('data-rpos-cash-open', $html, 'Return mode: the same card');
+            $this->assertStringNotContainsString('sales/delete_item/', $html);
+            [, , $html] = self::request($kim, 'POST', 'sales/add', ['csrf_token' => $token, 'item' => '5'], true);
+            $this->assertStringContainsString('data-rpos-cash-open', $html, 'a scan waits on the card');
+            $this->assertStringContainsString('<input type="hidden" name="item" value="5">', $html);
+            $this->assertSame(0, (int) self::$db->query('SELECT COUNT(*) FROM cash_up')->fetchColumn());
+            [$status, , $html] = self::request($kim, 'POST', 'sales/open_cash', ['csrf_token' => $token, 'open_amount_cash' => '1,000.00', 'item' => '5'], true);
+            $this->assertSame(200, $status);
+            $this->assertSame(1, (int) self::$db->query('SELECT COUNT(*) FROM cash_up WHERE deleted = 0')->fetchColumn(), 'the opening cash is verified');
+            $this->assertStringNotContainsString('data-rpos-cash-open', $html);
+            $this->assertStringContainsString('id="register_wrapper" data-rpos-mode="return"', $html, 'back in Return mode');
+            $this->assertStringContainsString('sales/delete_item/', $html, 'with the scan, as a return');
+            self::request($kim, 'POST', 'sales/cancel', ['csrf_token' => $token], true);
+            self::request($kim, 'POST', 'sales/change_mode', ['csrf_token' => $token, 'mode' => 'sale'], true);
+        } finally {
+            self::$db->exec("UPDATE app_config SET value = '0' WHERE key = 'rpos_cash_open_required'");
+            self::$db->exec('DELETE FROM cash_up');
+            self::$db->exec('DELETE FROM rpos_cash_shifts');
+        }
     }
 }
