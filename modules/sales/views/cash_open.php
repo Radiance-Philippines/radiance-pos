@@ -2,11 +2,13 @@
 /*
  * "I-verify ang opening cash - Shift n" (#94, #110; owner, 2026-10-25: "we should make the opening cash before
  * operating."): drawn in #rpos-register in place of the sale while Cashup_gate blocks (Settings > General > Cash
- * count on, the shop has no shift open, the sale is empty, not Return mode, not "super"); Shift n is the day's next
- * by order, the Cash count page's own wording. The opening cash (Panimulang cash) is
+ * count on, the shop has no shift open, the sale is empty, not "super"; Return mode too, owner, 2026-11-09: "bawal mag
+ * return pag hindi pa naveverify ang cash count"); Shift n is the day's next by order, the Cash count page's own
+ * wording. The opening cash (Panimulang cash) is
  * prefilled with the shop's default; Open posts it (sales/open_cash, the CSRF token in the form and in <body
- * hx-headers>) and the register comes back ready to sell. The ways out stay on the card: Return mode, the last
- * receipt again, Daily Sales. A scan refused meanwhile rides along (item) and is added once the count is open.
+ * hx-headers>) and the register comes back ready, in the mode it was in. The ways out stay on the card when the
+ * cashier has them: the last receipt again, Daily Sales. A scan refused meanwhile rides along (item) and is added once
+ * the count is open.
  * Phones and touch screens: 44 px targets and a 16 px field (public/css/rpos-sales.css .rpos-cash-open).
  * @var int $shift the shift this opens (the day's next)
  * @var string $amount_text the amount in the field (the default, or what was typed)
@@ -66,13 +68,10 @@ $rpos_described = 'rpos-cash-open-note' . ($error !== '' ? ' rpos-cash-open-erro
             </button>
         </form>
 
+        <?php if ($last_receipt !== null || $can_takings) : ?>
         <div class="rpos-cash-open-more">
             <p class="rpos-cash-open-more-title"><?php echo rpos_t('rpos_cashups_open_ways_out'); ?></p>
             <div class="rpos-cash-open-links">
-                <button type="button" class="tw-btn tw-btn-sm rpos-cash-open-link" id="rpos-cash-open-return"
-                        hx-post="<?php echo rpos_e(rpos_url('sales/change_mode')); ?>" hx-vals='{"mode":"return"}'>
-                    <span class="glyphicon glyphicon-share-alt" aria-hidden="true"></span> <?php echo rpos_t('sales_return'); ?>
-                </button>
                 <?php if ($last_receipt !== null) : ?>
                     <a class="tw-btn tw-btn-sm rpos-cash-open-link" id="rpos-cash-open-receipt" href="<?php echo rpos_e(rpos_url('sales/receipt/' . $last_receipt)); ?>">
                         <span class="glyphicon glyphicon-print" aria-hidden="true"></span> <?php echo rpos_t('rpos_cashups_open_reprint'); ?>
@@ -85,5 +84,6 @@ $rpos_described = 'rpos-cash-open-note' . ($error !== '' ? ' rpos-cash-open-erro
                 <?php endif; ?>
             </div>
         </div>
+        <?php endif; ?>
     </div>
 </section>

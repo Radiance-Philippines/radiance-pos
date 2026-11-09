@@ -28,6 +28,7 @@ final class CertificationTest extends TestCase
             foreach ($questions as $q) {
                 $ids[] = $q['id'];
                 $this->assertContains($q['source'], Radiance\Certification::ROLES[$role], $q['id'] . ': from the role\'s own tutorials');
+                $this->assertNotContains($q['source'], Radiance\Tutorials::SYSTEM_ONLY, $q['id'] . ': never about what only Radiance support changes (#275)');
                 foreach (['en', 'tl'] as $lang) {
                     $this->assertNotSame('', trim($q[$lang]['q']), $q['id']);
                     $this->assertCount(4, $q[$lang]['choices'], $q['id'] . ' ' . $lang);

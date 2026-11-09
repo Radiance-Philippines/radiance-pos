@@ -382,15 +382,25 @@
     // ---------------------------------------------------- New Item, New Customer
 
     // the item form of the New Item dialog was saved (Submit closes the dialog, New keeps it open for the next
-    // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location.
+    // item; public/js/rpos-dialog.js): the new item goes into the sale at the register's stock location, never as a
+    // return (owner, 2026-11-09: it was never sold): not in Return mode, and new_item tells sales/add, which refuses
+    // it when the mode changed meanwhile (another tab).
     // The customer form of New Customer was saved: the new customer is chosen for the sale (#select_customer_form).
     document.addEventListener('rpos-table-refresh', function (event) {
         var detail = event.detail || {};
         if (!detail.highlight) { return; }
         var id = String(detail.highlight).split(':')[0];
+        var wrapper = $('register_wrapper');
         if (detail.table === 'items' && $('item') && $('add_item_form')) {
+            if (wrapper && wrapper.getAttribute('data-rpos-mode') === 'return') { return; }
+            var flag = document.createElement('input');
+            flag.type = 'hidden';
+            flag.name = 'new_item';
+            flag.value = '1';
+            $('add_item_form').appendChild(flag);
             $('item').value = id;
             $('add_item_form').requestSubmit();
+            flag.remove();
         } else if (detail.table === 'customers' && $('customer') && $('select_customer_form')) {
             $('customer').value = id;
             $('select_customer_form').requestSubmit();

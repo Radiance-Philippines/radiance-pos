@@ -5,9 +5,11 @@ use PHPUnit\Framework\TestCase;
  * The tutorials through the web server (#103, modules/tutorials): each person sees the tutorials of their own screens
  * (a cashier the Kahera's and the chat, the shop's admin all of them), Sinag offers a page's under the top bar, the
  * footer links to them all, a video opens in the slide-over, and one of a screen the person does not have is not
- * served. A new shop on the built-in server (dev/router.php).
+ * served. Settings' and Notices' own (Tutorials::SYSTEM_ONLY) are Radiance support's alone (#275). A new shop on the
+ * built-in server (dev/router.php).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
+require_once __DIR__ . '/fixtures/support_pass.php';
 
 final class TutorialsHttpTest extends TestCase
 {
@@ -15,6 +17,7 @@ final class TutorialsHttpTest extends TestCase
     private static string $slug = '';
     private static string $dir = '';
     private static int $port = 0;
+    private static string $secret = '';
 
     public static function setUpBeforeClass(): void
     {
@@ -41,6 +44,7 @@ final class TutorialsHttpTest extends TestCase
             $db->prepare('INSERT INTO grants (permission_id, person_id, menu_group) VALUES (?, ?, ?)')->execute([$permission, $cashier, $group]);
         }
         $db = null;
+        self::$secret = rpos_test_support_key(self::$dir);
         self::$server = [proc_open(
             [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, dirname(__DIR__) . '/dev/router.php'],
             [0 => ['pipe', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
@@ -139,8 +143,10 @@ final class TutorialsHttpTest extends TestCase
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
         // all but what this shop has no screen for (#146): moving stock between branches (one branch), quotes and
-        // invoices, and the time clock (#210, #220; both turned off, as a new shop starts)
-        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), ['transfer', 'quote-invoice', 'time-clock'])), self::ids($page));
+        // invoices, and the time clock (#210, #220; both turned off, as a new shop starts); and changing Settings or posting
+        // a notice, Radiance support's alone now (#275)
+        $none = ['transfer', 'quote-invoice', 'time-clock'];
+        $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), $none, \Radiance\Tutorials::SYSTEM_ONLY)), self::ids($page));
         $this->assertStringContainsString('class="rpos-tutorials-footer"', $page, 'the footer links here');
         [, , $sales] = self::request($jar, 'GET', 'sales');
         $this->assertStringContainsString('data-rpos-tutorials-offer="sales"', $sales);
@@ -154,7 +160,10 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringContainsString('tutorials/show/receiving"', $receivings);
         $this->assertStringContainsString('tutorials/show/supplier-order"', $receivings);
         [, , $config] = self::request($jar, 'GET', 'config');
-        $this->assertStringContainsString('tutorials/show/settings-receipt"', $config, 'Settings offers its own (#146)');
+        $this->assertStringContainsString('tutorials/show/backup"', $config, 'Settings offers its own (#146): Backup still downloads');
+        $this->assertStringNotContainsString('tutorials/show/settings-receipt"', $config, 'never changing a Settings tab (#275)');
+        [$status] = self::request($jar, 'GET', 'tutorials/show/settings-cash', '', ['HX-Request: true']);
+        $this->assertSame(404, $status, 'nor served to the owner');
         [, , $office] = self::request($jar, 'GET', 'office');
         $this->assertStringNotContainsString('data-rpos-tutorials-offer', $office, 'a page with none: no offer');
 
@@ -176,6 +185,20 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringContainsString('<html', $full, 'without HTMX: a page of its own');
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/nope')[0]);
         $this->assertSame(404, self::request($jar, 'GET', 'tutorials/show/..%2F..%2Fcore%2FAuth')[0]);
+    }
+
+    public function test_radiance_support_has_the_settings_and_notices_ones(): void
+    {
+        $jar = sys_get_temp_dir() . '/rpos-tutorials-jar-' . bin2hex(random_bytes(4));
+        [$status] = self::request($jar, 'GET', rpos_test_support_path(self::$secret, self::$slug));
+        $this->assertSame(302, $status, 'Radiance support signed in');
+        [$status, , $page] = self::request($jar, 'GET', 'tutorials');
+        $this->assertSame(200, $status);
+        $this->assertSame([], array_values(array_diff(\Radiance\Tutorials::SYSTEM_ONLY, self::ids($page))), 'every Settings tab\'s and Notices\'');
+        [, , $config] = self::request($jar, 'GET', 'config');
+        $this->assertStringContainsString('tutorials/show/settings-receipt"', $config);
+        $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/settings-cash', '', ['HX-Request: true'])[0]);
+        @unlink($jar);
     }
 
     public function test_a_cashier_has_the_cashiers_only(): void

@@ -277,6 +277,13 @@ final class EmployeeWizardHttpTest extends TestCase
         $this->assertStringNotContainsString('value="custom"', $form, 'no Custom job');
         $this->assertStringContainsString('value="cashier"', $form);
         $this->assertStringContainsString('value="sales"', $form, 'the switches are still in the form, hidden, for the job to tick');
+        $this->assertGreaterThan(0, preg_match_all('/<section class="rpos-perms-section rpos-perms-group"/', $form), 'the switch groups are there');
+        $this->assertSame(0, preg_match('/<section class="rpos-perms-section rpos-perms-group"(?![^>]*\shidden)[^>]*>/', $form), 'every switch group hidden');
+        $this->assertStringContainsString('#rpos .rpos-perms-section[hidden] { display: none !important; }', (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-forms.css'),
+            'and kept hidden on every step: a section is display: grid');
+        $this->assertStringContainsString('The job decides what they may do; only Radiance changes single permissions.', $form, 'the job step says so');
+        $this->assertStringContainsString('Pick a job: it decides what they may do.', $form);
+        $this->assertStringNotContainsString('or tick them yourself', $form);
         $cashier = self::role_ids($form, 'cashier');
         $base = ['csrf_token' => $csrf, 'first_name' => 'Dina', 'last_name' => 'Reyes', 'username' => 'dinareyes', 'password' => 'dina-password-1', 'repeat_password' => 'dina-password-1', 'language' => ':',
             'branches_mode' => 'all', 'branches' => ['1']];

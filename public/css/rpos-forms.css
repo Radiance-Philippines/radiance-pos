@@ -33,6 +33,8 @@
 #rpos .rpos-perms-chip input:disabled + .rpos-perms-face { opacity: .55; cursor: default; }
 #rpos .rpos-perms-all, #rpos .rpos-perms-parts { display: grid; gap: 10px; justify-items: start; }
 #rpos .rpos-perms-all[hidden], #rpos .rpos-perms-parts[hidden], #rpos .rpos-perms-part[hidden] { display: none; }
+/* a hidden section stays hidden: the add wizard's switch groups for everyone but Radiance (#275; display: grid above) */
+#rpos .rpos-perms-section[hidden] { display: none !important; }
 #rpos .rpos-perms-part { display: grid; gap: 6px; }
 #rpos .rpos-perms-part > b { font-size: 13px; color: var(--r-soft); }
 #rpos .rpos-perms-group { padding: 12px 14px 6px; border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); background: var(--rpos-bg); }

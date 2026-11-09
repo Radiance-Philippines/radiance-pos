@@ -62,7 +62,8 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
     </div>
 <?php endif; ?>
 
-<div id="register_wrapper" class="<?php echo $tiles_view ? 'rpos-register-tiles ' : ''; ?>tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
+<?php // data-rpos-mode: Return mode hides the Tiles' own Add item too (public/css/rpos-sales.css; the panel is kept, hx-preserve) ?>
+<div id="register_wrapper" data-rpos-mode="<?php echo rpos_e($mode); ?>" class="<?php echo $tiles_view ? 'rpos-register-tiles ' : ''; ?>tablet:tw-w-[59%] phone:tw-mx-2 phone:tw-w-auto phone:tw-float-none">
 
     <?php // Top register controls ?>
     <form id="mode_form" class="tw-card phone:tw-mb-2 phone:tw-rounded-xl" hx-post="<?php echo rpos_url('sales/change_mode'); ?>" hx-trigger="change">
@@ -151,7 +152,8 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                     <?php endif; ?>
                 </li>
-<?php if (!empty($can_new_item)) : ?>
+<?php // never in Return mode (owner, 2026-11-09): an item just made was never sold, so it is never returned ?>
+<?php if (!empty($can_new_item) && $mode !== 'return') : ?>
                 <li class="tw-float-right <?php echo $li; ?>">
                     <?php // the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
