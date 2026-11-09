@@ -517,6 +517,65 @@ class Config extends Trongate
         $this->ewallets_answer('success', Lang::line($wallet === null ? 'rpos_ewallet_set_added' : 'rpos_ewallet_set_changed', $parsed['wallet']['name']), 200, true, $saved);
     }
 
+    /**
+     * GET config/wallet_fees/<id>: a wallet's fees alone, in the slide-over (owner, 2026-11-09: "Owner may set it"): its
+     * Cash-in and Cash-out percent with their minimum, and whether a cashier may change a fee for one customer
+     */
+    public function wallet_fees(): void
+    {
+        $this->allow();
+        $wallet = (new Wallet_store($this->db()))->wallet($this->segment_id());
+        if (!\Radiance\Wallets::on($this->db()) || $wallet === null || (int) ($wallet['archived'] ?? 0) === 1) {
+            http_response_code(404);
+            echo rpos_t('rpos_ewallet_entry_missing');
+
+            return;
+        }
+        echo $this->view_html('wallet_fees', ['wallet' => $wallet, 'values' => Wallet_rules::values($wallet, Store::locations($this->db())), 'errors' => []]);
+    }
+
+    /**
+     * POST config/save_wallet_fees/<id>: the fees saved by the owner or an admin (the Settings grant; the rest of the
+     * wallet is Radiance support's, core/Support::SYSTEM_ONLY): only the percent, the minimum and the switch are read,
+     * over the wallet as it is, through the wallet's own rules (Wallet_rules::parse); in the activity log as a wallet's
+     * change
+     */
+    public function save_wallet_fees(): void
+    {
+        $this->allow_post(true);
+        $db = $this->db();
+        $store = new Wallet_store($db);
+        $wallet = $store->wallet($this->segment_id());
+        if (!\Radiance\Wallets::on($db) || !$this->may_clock() || $wallet === null || (int) ($wallet['archived'] ?? 0) === 1) {
+            $this->ewallets_answer('danger', Lang::line(\Radiance\Wallets::on($db) ? 'rpos_ewallet_set_viewing' : 'rpos_ewallet_off'), 409);
+
+            return;
+        }
+        $locations = Store::locations($db);
+        $post = Wallet_rules::values($wallet, $locations);
+        foreach (['cash_in_percent', 'cash_in_minimum', 'cash_out_percent', 'cash_out_minimum', 'fee_editable'] as $field) {
+            if (array_key_exists($field, $_POST)) {
+                $post[$field] = $_POST[$field];
+            }
+        }
+        $parsed = Wallet_rules::parse($post, $locations, $wallet, 'services', static fn (): bool => false);
+        $errors = array_intersect_key($parsed['errors'], array_flip(['cash_in_percent', 'cash_in_minimum', 'cash_out_percent', 'cash_out_minimum']));
+        if ($errors !== []) {
+            echo $this->view_html('wallet_fees', ['wallet' => $wallet, 'values' => $parsed['values'], 'errors' => $errors]);
+
+            return;
+        }
+        try {
+            $store->save_wallet((int) $wallet['wallet_id'], $parsed['wallet'], null, $this->person_id(), date('Y-m-d H:i:s'));
+        } catch (\Throwable $e) {
+            error_log('radiance-pos config/save_wallet_fees: ' . $e->getMessage());
+            echo $this->view_html('wallet_fees', ['wallet' => $wallet, 'values' => $parsed['values'], 'errors' => ['_' => ['rpos_ewallet_not_saved', []]]]);
+
+            return;
+        }
+        $this->ewallets_answer('success', Lang::line('rpos_ewallet_fees_saved', (string) $wallet['name']), 200, true, (int) $wallet['wallet_id']);
+    }
+
     /** POST config/archive_wallet/<id>: archived (archived=1) or restored (0); its history stays */
     public function archive_wallet(): void
     {
@@ -570,6 +629,10 @@ class Config extends Trongate
         header('Content-Type: text/html; charset=utf-8');
         if ($status < 400) {
             echo $this->view_html('ewallets', $this->ewallets_data() + ['oob' => true, 'highlight' => $highlight]);
+            // the owners' own fees list (views/wallet_fees_list.php, after the tab they see read-only)
+            if (!$this->radiance_support()) {
+                echo $this->view_html('wallet_fees_list', $this->ewallets_data() + ['oob' => true]);
+            }
         }
     }
 
@@ -958,10 +1021,11 @@ class Config extends Trongate
 
     /**
      * A write: a POST, by the system user alone (Support::SYSTEM_ONLY; the shop's people see Settings read-only).
-     * $on_site: done on the very device it is about, so the owner too (owner's dialog, 2026-11-09: "This PC = BIR
-     * machine"): this PC is a BIR machine, or no longer one
+     * $owner_too: one the owner's dialogs gave back to the shop (the Settings grant), 2026-11-09: "This PC = BIR machine"
+     * (this PC is a BIR machine, or no longer one: done on the very device), and "Owner may set it" (an e-wallet's fees:
+     * "prices are the shop's business")
      */
-    private function allow_post(bool $on_site = false): void
+    private function allow_post(bool $owner_too = false): void
     {
         $this->allow();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
@@ -969,7 +1033,7 @@ class Config extends Trongate
             header('Allow: POST');
             exit;
         }
-        if (!$on_site && !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
+        if (!$owner_too && !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
             http_response_code(403);
             if ($this->htmx()) {
                 header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => Lang::line('common_system_only'), 'type' => 'danger']], JSON_HEX_TAG | JSON_HEX_AMP));
