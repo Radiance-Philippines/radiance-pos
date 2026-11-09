@@ -41,4 +41,5 @@ $lang["rpos_sync_error_own_phone"] = "Hindi mo pwedeng i-approve ang sarili mong
 $lang["rpos_sync_error_passkey"] = "Hindi ka na-sign in ng passkey na iyon. Subukan ulit, o gamitin ang password mo.";
 $lang["rpos_sync_error_challenge"] = "Natagalan o nagamit na ang pagtingin sa passkey. Subukan ulit.";
 $lang["rpos_sync_error_no_passkey"] = "Walang passkey ang taong ito sa shop na ito. Mag-sign in gamit ang password.";
+$lang["rpos_sync_error_page"] = "Hindi mabubuksan ang page na iyon mula sa app. I-update ang app.";
 $lang["rpos_sync_error_other"] = "May nangyaring mali. Subukan ulit.";

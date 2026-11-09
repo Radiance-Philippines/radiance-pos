@@ -41,7 +41,7 @@ if (PHP_SAPI !== 'cli') {
 require_once __DIR__ . '/migrate.php';
 require_once dirname(__DIR__) . '/core/Support.php';
 
-const RPOS_NEW_SHOP_RESERVED = ['css', 'js', 'images', 'fonts', 'uploads', 'admin', 'api', 'hub', 'live', 'www', 'jvm', 'default', 'index', 'cgi-bin', 'well-known', 'super'];
+const RPOS_NEW_SHOP_RESERVED = ['css', 'js', 'images', 'fonts', 'uploads', 'admin', 'api', 'hub', 'live', 'www', 'jvm', 'default', 'index', 'cgi-bin', 'well-known', 'super', 'downloads'];
 
 /**
  * The request, checked and cleaned: [spec, errors]. An error is a field => plain words for the admin.

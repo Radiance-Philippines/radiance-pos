@@ -29,9 +29,11 @@ final class Passkey
     /**
      * The apps' own origins, accepted beside the web's (sync/passkey): an Android app that Credential Manager lets use
      * this RP id (the site's /.well-known/assetlinks.json names it) signs as "android:apk-key-hash:<its signing
-     * certificate's SHA-256, base64url>". Empty until the apps' signing certificates are given (radiance-pos-apps).
+     * certificate's SHA-256, base64url>". The release key of com.radianceph.posv3 (CN=Radiance POS, RSA 4096, the owner's
+     * dialog with the Android session, 2026-11-09), accepted by every shop; a Play-signed build adds its own when Play
+     * shows it.
      */
-    public const APP_ORIGINS = [];
+    public const APP_ORIGINS = ['android:apk-key-hash:tW2yWp6N8LzGz6h9nAR3FChnt_2FMv-FJhxB2TYRZ_w'];
     /**
      * The apps' debug builds (com.radianceph.posv3.debug, ribs02's Android debug key): for testing only, accepted only
      * by a shop whose .env sets PASSKEY_DEBUG_APPS=1 (the demo line's test shops), never by a paying shop
