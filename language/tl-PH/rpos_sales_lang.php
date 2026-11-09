@@ -72,6 +72,8 @@ $lang["rpos_sales_no_branch_open"] = "Buksan ang Mga tauhan";
 $lang["rpos_sales_held_not_yours"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magtuloy nito.";
 // and opened by its number anywhere else (#219: Return, its receipt, invoice and email, Daily Sales' Update), refused
 $lang["rpos_sales_held_not_yours_open"] = "Naka-hold ang bentang ito ng ibang kahera. Siya lang, o ang may-ari, ang pwedeng magbukas nito.";
+// owner, 2026-11-09: hindi pa naibebenta ang item na kagagawa lang sa Bagong item, kaya hindi ito ini-return (Sales::add)
+$lang["rpos_sales_new_item_no_return"] = "Hindi pa naibebenta ang bagong item, kaya hindi ito mai-return. Lumipat sa Benta para ibenta ito.";
 
 // ang Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): ang mga item bilang tile sa ilalim ng "Hanapin o i-scan"
 $lang["rpos_sales_tiles_label"] = "Mga item na pipindutin";

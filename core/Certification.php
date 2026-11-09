@@ -15,10 +15,14 @@ namespace Radiance;
  */
 final class Certification
 {
+    /**
+     * The manager's training leaves out what only Radiance support changes now (Settings' tabs, posting a notice:
+     * Tutorials::SYSTEM_ONLY; owner, 2026-11-09) and checks the cash counts instead (cash-check)
+     */
     public const ROLES = [
         'cashier' => ['benta', 'sc-pwd', 'return', 'cash-count', 'suspend', 'void', 'reprint', 'giftcard', 'shortcuts', 'sale-note', 'quote-invoice', 'email-receipt', 'remittance'],
         'inventory' => ['receiving', 'supplier-order', 'receive-order', 'return-to-supplier', 'receiving-fix', 'transfer', 'update-stock', 'new-item', 'barcodes', 'stock-card', 'special-discounts', 'supplier-papers', 'items-import', 'bulk-edit', 'item-kits', 'new-supplier', 'acknowledge'],
-        'manager' => ['reports', 'heatmap', 'bir-z', 'bir-books', 'employees', 'notices', 'expenses', 'activity-log', 'nte', 'settings-receipt', 'settings-cash', 'settings-payments', 'settings-info', 'settings-invoice', 'settings-reward', 'settings-email', 'bir-setup', 'backup', 'customers', 'home-cards'],
+        'manager' => ['reports', 'heatmap', 'cash-check', 'bir-z', 'bir-books', 'employees', 'expenses', 'activity-log', 'nte', 'backup', 'customers', 'home-cards'],
     ];
     /** the screen a role is about: offered only to someone who has it */
     public const KEY = ['cashier' => 'sales', 'inventory' => 'receivings', 'manager' => 'config'];

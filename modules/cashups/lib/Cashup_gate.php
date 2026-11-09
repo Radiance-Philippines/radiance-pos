@@ -7,7 +7,8 @@
  *   - never for Radiance's "super" account;
  *   - never while the sale has lines (a sale started before the setting was turned on, or before a cash count was
  *     closed, is finished first; a resumed suspended sale too);
- *   - never in Return mode (a return, and the receipt reprint, which is a page of its own, stay open);
+ *   - in Return mode too (owner, 2026-11-09: "bawal mag return pag hindi pa naveverify ang cash count": a return pays
+ *     cash out of the drawer, so its opening cash is verified first; the receipt reprint, a page of its own, stays open);
  *   - only while the cashier has no cash count open (opened by them, not closed: Cashup_store::open_count). Opening one
  *     is one tap on the card, with the sales grant alone (it opens the cashier's own count, now, as the Cash count
  *     screen does).
@@ -16,13 +17,13 @@
 final class Cashup_gate
 {
     /**
+     * Every mode alike (sale, sale_invoice, sale_quote, sale_work_order, return)
      * @param int $lines the lines in the sale
-     * @param string $mode the register's mode (sale, sale_invoice, sale_quote, sale_work_order, return)
      * @param array|null $open the cashier's open cash count, null when none
      */
-    public static function blocks(bool $required, bool $super, int $lines, string $mode, ?array $open): bool
+    public static function blocks(bool $required, bool $super, int $lines, ?array $open): bool
     {
-        return $required && !$super && $lines === 0 && $mode !== 'return' && $open === null;
+        return $required && !$super && $lines === 0 && $open === null;
     }
 
     /** Radiance support, the "super" account (core/Support: the one sign-in every switch lets in, from the admin) */

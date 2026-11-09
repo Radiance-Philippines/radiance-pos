@@ -750,6 +750,12 @@ class Sales extends Trongate
             if ($this->held_by_another($sale)) {
                 $this->refuse(403, $this->held_refusal((int) $sale['sale_id'], 'return'));
             }
+            // an item just made in New item was never sold, so it is never returned (owner, 2026-11-09: "bawal mag return
+            // ng product na hindi pa naman na cecreate"): Return mode hides New item, and a form saved after the mode
+            // changed (another tab) adds nothing (public/js/rpos-sales.js sends new_item)
+            if ($this->post('new_item') === '1' && $this->register->get_mode() === 'return') {
+                $this->refuse(409, Lang::line('rpos_sales_new_item_no_return'));
+            }
             // the opening cash first (#94): a scan from a register drawn before is kept on the card, not lost
             if ($this->cash_blocked()) {
                 $this->cash_item = mb_substr($item, 0, 255);
@@ -1627,12 +1633,12 @@ class Sales extends Trongate
     /** Cashup_gate::blocks for this cashier and the sale as it is now */
     private function cash_blocked(): bool
     {
-        if (!Cashup_settings::required() || $this->register->cart->count() > 0 || $this->register->get_mode() === 'return') {
+        if (!Cashup_settings::required() || $this->register->cart->count() > 0) {
             return false;
         }
         $cash = $this->cash_state();
 
-        return Cashup_gate::blocks($cash['required'], $cash['super'], $this->register->cart->count(), $this->register->get_mode(), $cash['open']);
+        return Cashup_gate::blocks($cash['required'], $cash['super'], $this->register->cart->count(), $cash['open']);
     }
 
     /** The wallets an opening at the register's branch asks (#212): e-wallets on, the branch's and the shop's; [] off */
@@ -1641,7 +1647,7 @@ class Sales extends Trongate
         return \Radiance\Wallets::on($this->db) ? (new Wallet_store($this->db))->wallets($this->register->location) : [];
     }
 
-    /** What views/cash_open.php needs: the default amount, the cashier, the ways out (Return, the last receipt, Daily Sales) */
+    /** What views/cash_open.php needs: the default amount, the cashier, the ways out (the last receipt, Daily Sales) */
     private function cash_card(array $card): array
     {
         if ($card === [] && isset($_SESSION[self::CASH_FLASH]) && is_array($_SESSION[self::CASH_FLASH])) {
