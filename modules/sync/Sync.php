@@ -51,7 +51,7 @@ class Sync extends Trongate
     private array $device = [];
 
     /** The tables Radiance Store manages in linked mode (Guard::LINKED_LOCKS' items, kits and receivings) */
-    private const LINKED_TABLES = ['item_kit_items', 'item_kits', 'items', 'items_taxes', 'receivings', 'receivings_items', 'rpos_order_items', 'rpos_order_received',
+    private const LINKED_TABLES = ['item_kit_items', 'item_kits', 'items', 'items_taxes', 'receivings', 'receivings_items', 'rpos_kits', 'rpos_order_items', 'rpos_order_received',
         'rpos_orders', 'rpos_receiving_dr_links', 'rpos_receiving_draft_lines', 'rpos_receiving_draft_pages', 'rpos_receiving_drafts'];
 
     public function pair(): void

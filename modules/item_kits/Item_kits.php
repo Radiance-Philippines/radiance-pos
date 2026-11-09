@@ -34,6 +34,32 @@ class Item_kits extends Trongate
             'view_file' => 'manage',
             'table_html' => $list->render($this->render('toolbar', []), $list->fetch($this->db(), $_GET)),
             'dialog_html' => $this->table->dialog(),
+            // the Kits v2 report: Radiance support's, who turns the shop's kits_v2 on (core/Support::SYSTEM_ONLY)
+            'system' => \Radiance\Support::edits_modules($this->db(), $this->person_id),
+        ]);
+    }
+
+    /**
+     * GET item_kits/report: the shop's Kits v2 conversion report (#256 W2, lib/Kit_report): every kit today, what the
+     * list and the register charge for one, what it costs once kits_v2 is on, and why. Read-only. Radiance support's
+     * alone (the switch is Radiance's, after the owner sees this report: core/Support::SYSTEM_ONLY); anyone else 404
+     */
+    public function report(): void
+    {
+        $this->open();
+        if (!\Radiance\Support::edits_modules($this->db(), $this->person_id)) {
+            http_response_code(404);
+            exit;
+        }
+        require_once __DIR__ . '/lib/Kit_report.php';
+        \Radiance\Lang::load('rpos_kits');
+        $this->templates->radiance([
+            'title' => \Radiance\Lang::line('rpos_kits_report_title'),
+            'view_module' => 'item_kits',
+            'view_file' => 'report',
+            'menu_module' => 'item_kits',
+            'report' => Kit_report::build($this->db(), $this->person_id, new DateTimeImmutable('now')),
+            'display' => $this->display(),
         ]);
     }
 
@@ -295,7 +321,7 @@ class Item_kits extends Trongate
     /** Every request: the "item_kits" grant (module_id item_kits), and a POST for a write */
     private function open(bool $write = false): void
     {
-        foreach (['item_kits', 'items', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue'] as $file) {
+        foreach (['item_kits', 'items', 'bootstrap_tables', 'error', 'rpos_table', 'rpos_catalogue', 'rpos_kits'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);

@@ -33,6 +33,8 @@ namespace Radiance\Sync;
  * rpos_cash_moves' three triggers (a new insert-only table) and rpos_cash_shifts' three written again with its new
  * column. last_sale_id SYNCS (decided 2026-11-08): it is part of a shift's close, and a shift belongs to the device that
  * opened it (DESIGN §8), so it travels with that shift's row, as the shift's other closing columns do.
+ * Migration 0045 (Kits v2, #256) carries the triggers of its three tables: rpos_kits (a catalogue table, as item_kits:
+ * the Item kits grant, refused in linked mode), rpos_sale_kits and rpos_sale_kit_lines (a sale's own rows, insert-only).
  */
 final class Tables
 {
@@ -126,12 +128,12 @@ final class Tables
     public const COUNTER_KEYS = ['last_used_invoice_number', 'last_used_quote_number', 'last_used_work_order_number'];
 
     /** @var list<string> a sale's own rows, keyed first by its sale_id */
-    public const SALES_FAMILY = ['rpos_discount_buyers', 'rpos_sale_coverage', 'sales', 'sales_items', 'sales_items_taxes', 'sales_payments', 'sales_taxes'];
+    public const SALES_FAMILY = ['rpos_discount_buyers', 'rpos_sale_coverage', 'rpos_sale_kit_lines', 'rpos_sale_kits', 'sales', 'sales_items', 'sales_items_taxes', 'sales_payments', 'sales_taxes'];
 
     /** @var list<string> */
     public const INSERT_ONLY = [
         'customers_points', 'inventory', 'receivings', 'receivings_items', 'rpos_activity', 'rpos_cash_moves', 'rpos_discount_buyers', 'rpos_machine_discounts',
-        'rpos_machine_sales', 'rpos_sale_coverage', 'rpos_voids', 'rpos_wallet_entries', 'rpos_z_readings', 'sales', 'sales_items',
+        'rpos_machine_sales', 'rpos_sale_coverage', 'rpos_sale_kit_lines', 'rpos_sale_kits', 'rpos_voids', 'rpos_wallet_entries', 'rpos_z_readings', 'sales', 'sales_items',
         'sales_items_taxes', 'sales_payments', 'sales_reward_points', 'sales_taxes',
     ];
 
@@ -168,6 +170,8 @@ final class Tables
         'sales' => ['sales'], 'sales_items' => ['sales'], 'sales_items_taxes' => ['sales'], 'sales_payments' => ['sales'], 'sales_taxes' => ['sales'],
         'sales_reward_points' => ['sales'], 'customers_points' => ['sales'], 'rpos_discount_buyers' => ['sales'], 'rpos_discount_buyer_ids' => ['sales', 'customers'],
         'rpos_sale_coverage' => ['sales'], 'rpos_machine_sales' => ['sales'], 'rpos_machine_discounts' => ['sales'], 'rpos_voids' => ['sales'],
+        // a kit rung (Kits v2, #256, migrations/0045): what the sale rang as a kit, its lines
+        'rpos_sale_kits' => ['sales'], 'rpos_sale_kit_lines' => ['sales'],
         'app_config' => ['sales'],
         // stock
         'inventory' => ['sales', 'receivings', 'items'], 'item_quantities' => ['sales', 'receivings', 'items'],
@@ -176,7 +180,7 @@ final class Tables
         'attribute_definitions' => ['items', 'receivings'], 'attribute_values' => ['items', 'receivings'], 'attribute_links' => ['items', 'receivings', 'sales'],
         'rpos_vat_exempt_items' => ['items', 'receivings'],
         'rpos_category_coverage' => ['items'],
-        'item_kits' => ['item_kits'], 'item_kit_items' => ['item_kits'],
+        'item_kits' => ['item_kits'], 'item_kit_items' => ['item_kits'], 'rpos_kits' => ['item_kits'],
         // people
         'customers' => ['customers', 'sales'], 'people' => ['customers', 'sales', 'suppliers', 'receivings'],
         'giftcards' => ['giftcards', 'sales'],
