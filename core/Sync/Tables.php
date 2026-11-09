@@ -47,6 +47,15 @@ final class Tables
     /** The migration whose generated part holds the triggers of every table it found (0041_device_sync.sql) */
     public const TRIGGERS_MIGRATION = 41;
 
+    /**
+     * Each synced table whose triggers a migration after 0041 wrote (a new table, or a table's triggers written again
+     * with a new column): that migration, where its entries' shape begins. A device whose file is older gets 410
+     * too_old for an entry of one (Pull::gap; PM, 2026-11-10: it sends what it has not sent, then takes a new copy).
+     * tests/SyncReviewTest checks it against migrations/.
+     * @var array<string, int>
+     */
+    public const SHAPE_SINCE = ['rpos_cash_moves' => 43, 'rpos_cash_shifts' => 43, 'rpos_kits' => 45, 'rpos_sale_kit_lines' => 45, 'rpos_sale_kits' => 45];
+
     /** @var array<string, string> table => why it is not synced */
     public const SKIP = [
         'migrations' => 'the MySQL import\'s own marker',
