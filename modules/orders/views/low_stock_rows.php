@@ -79,7 +79,7 @@ $supplier_count ??= count(array_filter($groups, static fn (array $g): bool => $g
     <?php endforeach; ?>
 
     <div class="rpos-suggest-pager bootstrap-table bootstrap3"><?php echo $pager ?? ''; ?></div>
-    <?php /* the ticks of every page, kept for this tab (#119, public/js/rpos-orders.js): every line as suggested
+    <?php /* the ticks of every page, kept for this tab (#119, ts/rpos-orders.ts): every line as suggested
              [item, ticked, packs], the settings they belong to, the count and Clear; Create posts them in "ticked" */ ?>
     <script type="application/json" id="rpos-suggest-lines" data-key="<?php echo rpos_e((string) ($ticks_key ?? '')); ?>"><?php echo json_encode($all_lines ?? [], JSON_HEX_TAG | JSON_HEX_AMP); ?></script>
     <input type="hidden" name="ticked" value="" data-rpos-suggest-ticked-field>

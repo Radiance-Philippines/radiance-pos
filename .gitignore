@@ -30,3 +30,5 @@ dev/tenants/*/supplier_papers/
 dev/tenants/*/mail-capture/
 # the local site root of Sinag's update notice (#129, dev/router.php)
 dev/site/
+# POS v3's browser code is ts/ (TypeScript); public/js/rpos*.js is its build (tools/build-js.sh; the release minifies it)
+/public/js/rpos*.js

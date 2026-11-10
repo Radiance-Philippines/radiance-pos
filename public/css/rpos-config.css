@@ -234,7 +234,7 @@
 }
 
 /* ---- Settings > Stock locations: each branch's time clock spot (#204, views/stock_spots.php) and its map in the
-   slide-over (views/spot_form.php, public/js/rpos-spot.js): soft cards, a round pin with a soft ring, nothing sharp */
+   slide-over (views/spot_form.php, ts/rpos-spot.ts): soft cards, a round pin with a soft ring, nothing sharp */
 #rpos .rpos-clock-spots { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--r-line); }
 #rpos .rpos-clock-spots-title { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
 #rpos .rpos-clock-spots-title .glyphicon { color: var(--r-brand); }

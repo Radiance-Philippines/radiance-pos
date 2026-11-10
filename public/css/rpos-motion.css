@@ -1,7 +1,7 @@
 /*
  * Loading states and motion, one system for every screen (owner, 2026-10-24: "apply motions and skeletons to all").
  * The skeleton pieces themselves are in rpos-table.css (the grey .rpos-skeleton-bar / .rpos-skeleton-box with the
- * rpos-shimmer sweep, the list and dialog skeletons, the round module-icon placeholder); public/js/rpos-motion.js puts
+ * rpos-shimmer sweep, the list and dialog skeletons, the round module-icon placeholder); ts/rpos-motion.ts puts
  * these shapes where something loads. The rules:
  * - a skeleton shows only for a slow load: 0.2 s after it starts (the script waits, or a CSS delay), so a fast one
  *   never flashes; it covers what is being redrawn (an overlay) or holds the room of what is coming, so nothing

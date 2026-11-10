@@ -1,5 +1,5 @@
 <?php
-// Sinag's update notice (#129, public/js/rpos-update.js): on every open screen of a shop while its release runs
+// Sinag's update notice (#129, ts/rpos-update.ts): on every open screen of a shop while its release runs
 $lang["rpos_update_title"] = "Just a moment!";
 $lang["rpos_update_text"] = "I'm updating Radiance POS. Let's wait a little, about a minute. Everything already saved is safe.";
 $lang["rpos_update_hold"] = "Don't scan or type yet: this page comes back by itself when it's done.";

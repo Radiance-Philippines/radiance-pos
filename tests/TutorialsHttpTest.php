@@ -276,7 +276,7 @@ final class TutorialsHttpTest extends TestCase
     public function test_every_answer_and_page_name_their_release_for_sinags_update_notice(): void
     {
         // #129: a page from before a release sees the release on its next answer (X-Rpos-Release, modules/guard), and
-        // every page carries its own and where its line's state is read (public/js/rpos-update.js), and Sinag for it
+        // every page carries its own and where its line's state is read (ts/rpos-update.ts), and Sinag for it
         [, $headers] = self::request(sys_get_temp_dir() . '/rpos-tutorials-jar-none', 'GET', 'login');
         $this->assertSame(\Radiance\Release::id(), $headers['x-rpos-release'] ?? null, 'the sign-in page too');
         [$jar] = self::sign_in('carla', 'cashier-password');

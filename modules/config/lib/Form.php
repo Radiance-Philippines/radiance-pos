@@ -7,7 +7,7 @@ use Radiance\Lang;
 
 /**
  * The Settings markup, one structure and set of classes for every tab, so the built Radiance CSS and the floating
- * labels (public/js/rpos-float.js) draw them:
+ * labels (ts/rpos-float.ts) draw them:
  *   <div class="form-group tw-form-group form-group-sm tw-form-group-sm">
  *       <label class="tw-form-label tw-col-2 [required]">…</label>
  *       <div class="tw-col-N">field</div>

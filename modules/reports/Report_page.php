@@ -17,7 +17,7 @@ final class Report_refusal extends RuntimeException
 /**
  * One report for one person: its inputs (the lists the person may choose from, the values of the URL), the
  * engine's answer, and the page drawn for it: the title and dates, the inputs above the report, the table (Report_table) or the
- * chart (Chartist, public/js/rpos-reports.js), the totals under it with "After tax" under Profit (17ace1a).
+ * chart (Chartist, ts/rpos-reports.ts), the totals under it with "After tax" under Profit (17ace1a).
  * Needs a database (Db, or any object with select/row/value), the shop's settings (AppConfig) and wording (Lang).
  */
 final class Report_page
@@ -1027,7 +1027,7 @@ final class Report_page
 
     /**
      * The report's inputs above it: the date range with its presets, then each list,
-     * holding this report's values; changing one opens the report with it (public/js/rpos-reports.js builds the URL
+     * holding this report's values; changing one opens the report with it (ts/rpos-reports.ts builds the URL
      * from the layout). One stock location: no location list.
      */
     private function filters_html(array $values): string

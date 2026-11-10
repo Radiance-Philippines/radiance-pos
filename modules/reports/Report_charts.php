@@ -19,7 +19,7 @@
  * the donut's parts by rank; each measure keeps its own slot on every chart (sales 1, transactions 2, profit 3,
  * quantity 7); a branch keeps its own (Report_branches::slots). The light mode's lighter slots sit under 3:1 on white,
  * so every mark has its words beside it (the legend, the amount on the bar) and the report's table is a link away.
- * Hover / tap: [data-rpos-tip] (public/js/rpos-reports.js) shows the mark's words in a tip.
+ * Hover / tap: [data-rpos-tip] (ts/rpos-reports.ts) shows the mark's words in a tip.
  * Every value given here is already written out (the $text of each); this class only places them.
  */
 final class Report_charts

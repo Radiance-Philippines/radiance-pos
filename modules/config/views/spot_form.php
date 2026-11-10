@@ -4,7 +4,7 @@
  * the search asked of OpenStreetMap's own place search only when Find is pressed, Philippine places first), 2. put the
  * pin on the branch's door (tap the map or drag the pin; or this PC's own location, often rough on a desktop), 3. how far
  * from it a time in may be (30–1000 m). Save: Config::save_spot (TimeClock::set_spot and the activity log, as the app's
- * Set the shop's spot here). public/js/rpos-spot.js draws the map and keeps the hidden lat / lng.
+ * Set the shop's spot here). ts/rpos-spot.ts draws the map and keeps the hidden lat / lng.
  * @var int $location_id
  * @var string $name the branch
  * @var array{lat: float, lng: float, radius: int}|null $spot the stored one

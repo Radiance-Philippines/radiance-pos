@@ -7,13 +7,13 @@
  * and the mouth, its features (shades, brows, fangs) or a toast face in their place, its hat, its held props, the hands,
  * its decor (left out under 56 px), its front.
  *
- * The faces (#108), chosen by data-face on the root (public/js/rpos-toast.js, rpos-update.js, the setup guide):
+ * The faces (#108), chosen by data-face on the root (ts/rpos-toast.ts, rpos-update.js, the setup guide):
  *   ""       Sinag as drawn (the footer's; the costume's own features on)
  *   success  info  warning  danger: each a picture over the face, hidden until its data-face shows it; it hides the
  *            base layers it replaces (data-hide-<face>: "eye-r mouth", and "features" when it replaces the
  *            costume's), so a season's faces suit its costume (Halloween's "oops" is a vampire's "rawr").
- * Motion (public/css/rpos-sinag-motion.css, public/js/rpos-sinag.js): the ring turns, the hands sway, the eyes blink,
- * the footer's eyes follow the mouse (public/js/rpos-footer.js); none for less motion, paused off screen. A held prop
+ * Motion (public/css/rpos-sinag-motion.css, ts/rpos-sinag.ts): the ring turns, the hands sway, the eyes blink,
+ * the footer's eyes follow the mouse (ts/rpos-footer.ts); none for less motion, paused off screen. A held prop
  * moves with its hand, and a new face cross-fades with the one before it (#221).
  *
  * Reads $rpos_sinag: face, class, size (px, as the place's CSS draws it), follow (the footer's: data-rpos-sinag),

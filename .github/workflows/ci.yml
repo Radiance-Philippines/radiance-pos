@@ -1,4 +1,4 @@
-# Every push and pull request: PHP 8.5 syntax of every file, then the unit tests.
+# Every push and pull request: PHP 8.5 syntax of every file, the browser code's types (ts/, strict), then the unit tests.
 name: CI
 on:
   push:
@@ -16,7 +16,13 @@ jobs:
           php-version: '8.5'
           coverage: none
           tools: phpunit:11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
       - name: PHP 8.5 syntax
         run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+      - name: The browser code (tsc strict, then built into public/js for the tests)
+        run: tools/build-js.sh --check
       - name: Unit tests
         run: phpunit

@@ -69,7 +69,7 @@ $action = rpos_url('items/save_inventory/' . (int) $item['item_id']);
         </div>
 
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf<?= isset($errors['newquantity']) ? ' has-error' : '' ?>">
-            <?php // − and + beside it (owner, 2026-10-24: "update stock modal must have + and - buttons as well"; public/js/rpos.js) ?>
+            <?php // − and + beside it (owner, 2026-10-24: "update stock modal must have + and - buttons as well"; ts/rpos.ts) ?>
             <div class="tw-col-4 rpos-stepper rpos-stepper-field">
                 <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" data-rpos-step-for="#newquantity" aria-label="<?= rpos_t('rpos_items_qty_less') ?>">&minus;</button>
                 <div class="rf-host">

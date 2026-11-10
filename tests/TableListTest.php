@@ -218,7 +218,7 @@ final class TableListTest extends TestCase
     {
         $layout = (string) file_get_contents(__DIR__ . '/../modules/templates/views/radiance.php');
         $this->assertStringContainsString('<script src="<?php echo rpos_asset(\'js/rpos-export.js\'); ?>" defer data-jspdf="<?php echo rpos_asset(\'js/lib/jspdf.min.js\'); ?>" data-autotable="<?php echo rpos_asset(\'js/lib/jspdf.plugin.autotable.js\'); ?>"></script>', $layout);
-        $this->assertFileExists(__DIR__ . '/../public/js/rpos-export.js');
+        $this->assertFileExists(__DIR__ . '/../ts/rpos-export.ts');
         // the plugins' own files, byte for byte (bower_components: jspdf 1.3.5 dist/jspdf.min.js, jspdf-autotable 2.0.17)
         $this->assertSame('60777f13c397e68e4672ac871dab37c47de2eda3fccfc2a632b2f758b3097c86', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.min.js'));
         $this->assertSame('1c8380c4d64b8615ca952d0241ef49a1d215f08343008cd4e100c6c13bedb1b4', hash_file('sha256', __DIR__ . '/../public/js/lib/jspdf.plugin.autotable.js'));
@@ -232,7 +232,7 @@ final class TableListTest extends TestCase
             'columns' => ['id' => ['title' => 'ID']],
         ]);
         $this->assertStringNotContainsString('class="export btn-group"', $list->render('', $this->fetched([], [], 0)));
-        $this->assertFalse(method_exists(Table_list::class, 'csv'), 'no server file: the export is the page on screen (public/js/rpos-export.js)');
+        $this->assertFalse(method_exists(Table_list::class, 'csv'), 'no server file: the export is the page on screen (ts/rpos-export.ts)');
     }
 
     public function test_the_multiselect_names_its_choice(): void

@@ -3,7 +3,7 @@
  * The items list's toolbar (#toolbar): Delete the ticked items, no date range any more (owner, 2026-11-08, on the
  * old date picker: "di ko magets", "pede na ba to tangalin???": an item list shows every item), the "[Select]" filters, the stock location (only when the person has more than one).
  * Drawn inside the list's form, so each of them goes with every request. Generate Barcodes opens the ticked items'
- * barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).
+ * barcode sheet in a new tab (modules/barcodes, ts/rpos-barcodes.ts).
  */
 $rpos_filter_labels = array_map(static fn (string $key): string => \Radiance\Lang::line($key), Items_list::FILTERS);
 // "Search attributes" only while the shop shows item attributes (#155)

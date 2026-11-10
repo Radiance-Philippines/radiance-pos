@@ -2,7 +2,7 @@
 /*
  * "Your business with BIR" (#89; Settings > Buwis, and the setup wizard's BIR step, #91): the shop as its BIR
  * Certificate of Registration (Form 2303) names it, each field with where to find it. The TIN line BIR's documents
- * print is shown as it is typed (public/js/rpos-config.js keeps it current). Reads $v / $c (the settings).
+ * print is shown as it is typed (ts/rpos-config.ts keeps it current). Reads $v / $c (the settings).
  */
 use Radiance\Lang;
 use RposConfig\Checks;

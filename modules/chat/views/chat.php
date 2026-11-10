@@ -1,7 +1,7 @@
 <?php
 /*
  * The Chat dialog (the top bar's Chat button): the conversations beside the open one; on a phone the list first, a
- * conversation over it once chosen (.is-thread). public/js/rpos-chat.js runs it (live messages, Enter to send, the
+ * conversation over it once chosen (.is-thread). ts/rpos-chat.ts runs it (live messages, Enter to send, the
  * list's numbers). $list, $people, $thread_html, $open_key
  */
 ?>

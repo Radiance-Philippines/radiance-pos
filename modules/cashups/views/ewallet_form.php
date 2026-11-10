@@ -7,7 +7,7 @@
  * hold enough (a warning, never a block: the app may know less than the phone). 2 Send and reference: what to do in the
  * wallet's app, the reference no. (required; one already used on this wallet is refused) and the customer's last 4
  * digits (optional; nothing more is kept, Data Privacy Act). The footer's buttons are this step's
- * (data-rpos-dialog-buttons, public/js/rpos-dialog.js): Next; Back and "Save and print invoice".
+ * (data-rpos-dialog-buttons, ts/rpos-dialog.ts): Next; Back and "Save and print invoice".
  * @var string $step amount | send
  * @var list<array> $wallets
  * @var array|null $wallet

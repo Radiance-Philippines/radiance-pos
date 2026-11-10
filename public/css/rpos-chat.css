@@ -58,7 +58,7 @@
 #rpos .rpos-chat-avatar.is-branch { color: var(--r-brand-dark); background: var(--r-brand-soft); }
 #rpos .rpos-chat-avatar .glyphicon { font-size: 16px; }
 /* who is online (#105, modules/chat/lib/Chat_presence): the green dot on a person's circle while they are, "Online" in
-   green, "Active 5 min ago" / "Last seen yesterday" muted; public/js/rpos-presence.js moves them as people come and go */
+   green, "Active 5 min ago" / "Last seen yesterday" muted; ts/rpos-presence.ts moves them as people come and go */
 #rpos .rpos-chat-avatar[data-rpos-presence] { position: relative; }
 #rpos .rpos-chat-avatar[data-rpos-presence]::after { content: ''; position: absolute; right: -1px; bottom: -1px; width: 12px; height: 12px; background: #22c55e; border: 2px solid var(--rpos-bg); border-radius: 999px; transform: scale(0); transition: transform .22s cubic-bezier(.3, 1.6, .5, 1); }
 #rpos .rpos-chat-avatar.is-online::after { transform: scale(1); }

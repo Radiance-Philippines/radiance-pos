@@ -6,7 +6,7 @@ use Radiance\Lang;
  * A kit's items in the order dragged (#254; owner: "yung item kit order gawen nalang drag and drop pati sa web
  * version"): the kit form draws each line's handle with its place (1, 2, 3…) and keeps the stored sequence in a hidden
  * item_kit_seq, so what is posted is what Item_kit_rules always read; the browser part moves the lines by pointer
- * (mouse, finger) and by ↑ / ↓ and renumbers them from the order shown (public/js/rpos-catalogue.js).
+ * (mouse, finger) and by ↑ / ↓ and renumbers them from the order shown (ts/rpos-catalogue.ts).
  */
 require_once __DIR__ . '/../modules/item_kits/Item_kit_rules.php';
 if (!defined('BASE_URL')) {
@@ -63,9 +63,9 @@ final class ItemKitsOrderTest extends TestCase
 
     public function test_the_lines_move_by_pointer_and_keys_and_renumber_with_the_motion_rules(): void
     {
-        $js = (string) file_get_contents(dirname(__DIR__) . '/public/js/rpos-catalogue.js');
+        $js = (string) file_get_contents(dirname(__DIR__) . '/ts/rpos-catalogue.ts');
         foreach (["addEventListener('pointerdown'", 'setPointerCapture', "addEventListener('pointercancel', kitDrop)", "e.key !== 'ArrowUp' && e.key !== 'ArrowDown'",
-            'function kitRenumber(table)', "row.style.transition = 'none';", "'(prefers-reduced-motion: reduce)'", "kitSlide(drag.row, dy, 300,"] as $needle) {
+            'function kitRenumber(table: Element)', "row.style.transition = 'none';", "'(prefers-reduced-motion: reduce)'", "kitSlide(drag.row, dy, 300,"] as $needle) {
             $this->assertStringContainsString($needle, $js, $needle);
         }
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-item-kits.css');

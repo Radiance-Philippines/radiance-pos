@@ -343,6 +343,6 @@ input#amount_tendered:disabled { display: none; }
 #rpos .rpos-void-slip-final { margin: 8px 0; text-align: center; font-size: 11px; }
 #rpos .rpos-void-slip-phrase { margin: 8px 0 0; text-align: center; }
 
-/* a scan that came from the person's phone (#172, public/js/rpos-scan.js): the item box glows a moment, soft and round */
+/* a scan that came from the person's phone (#172, ts/rpos-scan.ts): the item box glows a moment, soft and round */
 #rpos #rpos-register #item.is-phone-scan { box-shadow: 0 0 0 4px rgba(99, 102, 241, .35); transition: box-shadow .2s ease; }
 @media (prefers-reduced-motion: reduce) { #rpos #rpos-register #item.is-phone-scan { transition: none; } }

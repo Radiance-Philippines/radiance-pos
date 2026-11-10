@@ -3,7 +3,7 @@ namespace Radiance\Pos;
 
 /**
  * A supplier's DR (delivery receipt) read off its photo (#196; owner, 2026-11-01: an Upload DR in the browser, "no
- * outside service"). The browser's OCR (public/js/rpos-papers-ocr.js' reader, tools/ocr/) gives the page's text lines,
+ * outside service"). The browser's OCR (ts/rpos-papers-ocr.ts' reader, tools/ocr/) gives the page's text lines,
  * top to bottom, each line's words left to right; this turns them into what the DR says:
  *
  *   the header  the DR / order number, the date, the instruction line, "Page 1 of 2";

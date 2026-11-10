@@ -33,7 +33,7 @@ ini_set('display_errors', '0');
 // A dialog's address opened as a page (a tap before the page's scripts were ready, a new tab, a refresh, a bookmark)
 // answers with the bare form the dialog shows. A browser that NAVIGATED there (Sec-Fetch-Mode: navigate; HTMX and
 // fetch() never do) is sent instead to the page behind it, the one it came from or else the module's own page, with
-// ?rpos_open=<the dialog's address>, and public/js/rpos-dialog.js opens the same dialog over it (owner, 2026-10-24:
+// ?rpos_open=<the dialog's address>, and ts/rpos-dialog.ts opens the same dialog over it (owner, 2026-10-24:
 // "when a url for example notice i refresh it the modal doesn't open so as the ui").
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'GET' && ($_SERVER['HTTP_SEC_FETCH_MODE'] ?? '') === 'navigate' && empty($_SERVER['HTTP_HX_REQUEST'])) {
     ob_start(static function (string $out) use ($rpos_path): string {

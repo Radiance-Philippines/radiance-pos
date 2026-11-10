@@ -20,7 +20,7 @@ final class LoadingSinagTest extends TestCase
         $signin = (string) file_get_contents($root . '/modules/login/views/signin.php');
         $this->assertStringNotContainsString('rpos-loading', $signin, 'nothing moves on the sign-in page');
 
-        $motion = (string) file_get_contents($root . '/public/js/rpos-motion.js');
+        $motion = (string) file_get_contents($root . '/ts/rpos-motion.ts');
         $this->assertStringContainsString("var sun = window.rposLoadingSinag ? window.rposLoadingSinag(first === 'suggest') : null;", $motion);
         $css = (string) file_get_contents($root . '/public/css/rpos-loading.css');
         $this->assertStringContainsString('animation: rpos-loading-in 1ms linear 200ms forwards;', $css, 'after 200 ms');

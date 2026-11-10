@@ -4,7 +4,7 @@
  * bebase???", his choice: on the map here, or from a phone standing at the branch): each branch's spot, where its
  * people's phones must be to time in, with a small map of it; "Set on the map" opens the map in the slide-over
  * (spot_form.php). The owner or an admin (the Settings grant) sets it from anywhere; never while viewing as one of the
- * shop's people ($can_spot). Redrawn after a save ($oob). The maps are drawn by public/js/rpos-spot.js.
+ * shop's people ($can_spot). Redrawn after a save ($oob). The maps are drawn by ts/rpos-spot.ts.
  * @var array<int, string> $locations the active branches
  * @var array<int, array{lat: float, lng: float, radius: int, by: string, at: string}> $spots
  */

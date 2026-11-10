@@ -9,7 +9,7 @@
  * open is not drawn; nothing at all: why, and who turns reports on.
  * Bento (Report_catalog::bento, public/css/rpos-reports.css 7.): the whole width, laptop three columns, tablet two,
  * phone one, rows 48 px and more on a phone. The search hides the rows (and tiles) without every typed word, in this
- * language or in English, 300 ms after the last key; Escape clears it (public/js/rpos-reports.js).
+ * language or in English, 300 ms after the last key; Escape clears it (ts/rpos-reports.ts).
  * A person who sees only their own sales (#96, $own_only) reads why first.
  */
 use Radiance\Lang;

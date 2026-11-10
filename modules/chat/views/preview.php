@@ -1,7 +1,7 @@
 <?php
 /*
  * The chat's document preview page (#125, Chat::preview) inside the chat's sandboxed frame: the libraries this kind
- * of document needs (Chat_files::PREVIEWS) and public/js/rpos-chat-preview.js, which waits for the file from the chat
+ * of document needs (Chat_files::PREVIEWS) and ts/rpos-chat-preview.ts, which waits for the file from the chat
  * (rpos-chat.js) and draws it. $nonce, $kind, $libs, $name. Its styles are here: the frame has its own origin, so it
  * takes no stylesheet from the POS.
  */

@@ -1,7 +1,7 @@
 <?php
 /*
  * The suggestions under a register field (jQuery UI autocomplete's classes): one option per match; choosing one
- * puts its value in the field and sends the field's form (public/js/rpos-sales.js). Nothing when nothing matches.
+ * puts its value in the field and sends the field's form (ts/rpos-sales.ts). Nothing when nothing matches.
  */
 ?>
 <?php if ($suggestions !== []) : ?>

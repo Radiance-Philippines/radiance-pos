@@ -1,0 +1,23 @@
+{
+  // POS v3's browser code (ts/): checked only (noEmit); esbuild compiles it (tools/build-js.sh, the release). Each file is a
+  // script of its own, as the page loads it: moduleDetection "force" keeps their names apart, the globals they share are
+  // declared where they are set (declare global) and the vendored libraries in ts/vendor.d.ts. Only syntax that is erased
+  // (erasableSyntaxOnly: no enums, namespaces or parameter properties), so the JavaScript out is the code as written.
+  // The cashier PCs run Chrome 99 to 109 (esbuild --target=chrome99); lib ES2022 + the DOM is what they have.
+  "compilerOptions": {
+    "target": "es2022",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "erasableSyntaxOnly": true,
+    "useDefineForClassFields": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["ts/**/*.ts"]
+}

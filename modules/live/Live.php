@@ -6,7 +6,7 @@ require_once __DIR__ . '/lib/Live_hub.php';
 /**
  * The live stream (owner, 2026-10-23: "plan SSE for internal messaging", scope "Notice Board live + staff chat";
  * #27, #29): GET live, server-sent events of the signed-in person's own updates (core/Events: a notice for them, an
- * acknowledgement, a chat message), read by public/js/rpos-live.js. The guard has already required the sign-in.
+ * acknowledgement, a chat message), read by ts/rpos-live.ts. The guard has already required the sign-in.
  *
  * - The session is closed for writing first, so the stream never blocks the person's other requests.
  * - It starts after the browser's Last-Event-ID (a reconnect) or ?after= (the page's own newest event), so nothing
