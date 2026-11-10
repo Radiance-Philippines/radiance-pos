@@ -97,6 +97,7 @@ $lang["rpos_sales_tiles_empty_tab"] = "Pumili ng ibang kategorya, o i-type ang p
 $lang["rpos_sales_tiles_none_title"] = "Wala pang item";
 $lang["rpos_sales_tiles_none"] = "Idagdag ang mga item ng shop at lalabas sila rito bilang mga tile na pipindutin.";
 $lang["rpos_sales_tiles_none_ask"] = "Hilingin sa may-ari o manager na idagdag ang mga item ng shop sa Mga item. Habang wala pa, gumagana pa rin ang pag-scan ng barcode.";
+$lang["rpos_sales_tiles_none_return"] = "Wala pang maibabalik: ang ibinabalik ay item na nabenta na ng shop.";
 $lang["rpos_sales_tiles_add_item"] = "Magdagdag ng item";
 $lang["rpos_sales_tiles_error_title"] = "Hindi na-load ang mga item";
 $lang["rpos_sales_tiles_error"] = "May nagka-problema habang kinukuha. Subukan ulit; pwede pa ring mag-scan o mag-type ng item sa itaas.";
