@@ -98,6 +98,7 @@ $lang["rpos_sales_tiles_empty_tab"] = "Pick another category, or type the item's
 $lang["rpos_sales_tiles_none_title"] = "No items yet";
 $lang["rpos_sales_tiles_none"] = "Add the shop's items and they show here as tiles to tap.";
 $lang["rpos_sales_tiles_none_ask"] = "Ask the owner or a manager to add the shop's items in Items. Until then, a scanned barcode still works.";
+$lang["rpos_sales_tiles_none_return"] = "Nothing to return yet: a return is for an item the shop has sold.";
 $lang["rpos_sales_tiles_add_item"] = "Add an item";
 $lang["rpos_sales_tiles_error_title"] = "The items didn't load";
 $lang["rpos_sales_tiles_error"] = "Something went wrong on the way. Try again; you can still scan or type an item above.";
