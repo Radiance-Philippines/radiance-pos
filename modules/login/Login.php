@@ -20,6 +20,9 @@
  *                       (?for=reset; the owner's answer: "a forgotten password can be set after a fresh Google sign-in")
  *   GET|POST login/google_password  the new password after a Google sign-in (?for=reset), within 5 minutes, once: the
  *                       person's other sign-ins end, they and the owner are told (a notice), then they are signed in
+ *   GET|POST login/new_password  a shop's admin still on the password the shop was made with sets a new one before
+ *                       anything else (core/NewPassword; owner, 2026-11-10): every sign-in above marks the session, and
+ *                       modules/guard sends every page here until it is saved
  */
 class Login extends Trongate
 {
@@ -356,6 +359,63 @@ class Login extends Trongate
         require __DIR__ . '/views/google_password.php';
     }
 
+    /**
+     * GET|POST login/new_password: the step a shop's admin still on the password the shop was made with can't skip
+     * (core/NewPassword; owner, 2026-11-10: "yung default pass ng admin date sa bawat instance bigyan sila ng force
+     * update password"). The sign-in page's card: the current password, then the new one twice, under Profile's rules and
+     * in its words. A wrong current password changes nothing and is logged as a refused sign-in; it never locks anyone
+     * out, and signing out stays on the page. Saved: the person's device tokens end, the activity line, a new session id,
+     * then Home. Not asked (or set since, in another browser): Home
+     */
+    public function new_password(): void
+    {
+        header('Cache-Control: no-store');
+        $person = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        if ($person <= 0) {
+            redirect(BASE_URL . 'login');
+        }
+        $db = new Db();
+        if (empty($_SESSION[\Radiance\NewPassword::SESSION]) || !\Radiance\NewPassword::due($db, $person)) {
+            unset($_SESSION[\Radiance\NewPassword::SESSION]);
+            redirect(BASE_URL);
+        }
+        foreach (['rpos_new_password', 'employees', 'rpos_people'] as $file) {
+            \Radiance\Lang::load($file);
+        }
+        $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person]) ?? '');
+        $error = '';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            $typed = static fn (string $field): string => is_string($_POST[$field] ?? null) ? $_POST[$field] : '';
+            [$current, $password, $repeat] = [$typed('current_password'), $typed('password'), $typed('repeat_password')];
+            unset($_POST['current_password'], $_POST['password'], $_POST['repeat_password']);
+            $problem = \Radiance\NewPassword::problem($db, $person, $current, $password, $repeat);
+            if ($problem === null) {
+                try {
+                    \Radiance\NewPassword::save($db, $person, $password, time(), 'web');
+                } catch (\Throwable $e) {
+                    error_log('radiance-pos login/new_password: ' . $e->getMessage());
+                    $problem = ['', 'employees_unsuccessful_change_password', []];
+                }
+            } elseif ($problem[0] === 'current_password') {
+                // as a refused sign-in is logged (the username, never what was typed)
+                \Radiance\Activity::log($db, 'auth.failed', 'employees', (string) $person, $username . ' · new password: the current one was wrong', null, null, $person);
+            }
+            if ($problem === null) {
+                // a new id for the session that now has its own password; the mark gone, Home
+                session_regenerate_id(true);
+                unset($_SESSION[\Radiance\NewPassword::SESSION]);
+                $_SESSION[self::PAGE_TOAST] = ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_new_password_done')];
+                redirect(BASE_URL);
+            }
+            $error = \Radiance\Lang::line($problem[1], ...$problem[2]);
+        }
+        $row = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :p', ['p' => $person]);
+        $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+        $data = ['name' => $name !== '' ? $name : $username, 'error' => $error, 'logo' => \Radiance\AppConfig::get('company_logo'), 'company' => \Radiance\AppConfig::get('company')];
+        extract($data, EXTR_SKIP);
+        require __DIR__ . '/views/new_password.php';
+    }
+
     /** After a Google round: a link back to Home with a toast, anything else to the sign-in page with the message once */
     private function google_back(string $purpose, int $person, string $type, string $message): never
     {
@@ -397,8 +457,9 @@ class Login extends Trongate
 
     /**
      * Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's
-     * start, when (a password set again through Google ends the sessions from before, modules/guard), and the Google
-     * link a Google sign-in came with (the session ends with it)
+     * start, when (a password set again through Google ends the sessions from before, modules/guard), the Google link a
+     * Google sign-in came with (the session ends with it), and the mark of a shop's admin still on the password the shop
+     * was made with (core/NewPassword: modules/guard shows only login/new_password until it is set)
      */
     private function signed_in(int $person_id, ?int $google_link = null): void
     {
@@ -411,6 +472,10 @@ class Login extends Trongate
         unset($_SESSION[\Radiance\GoogleLinks::SESSION], $_SESSION[self::GOOGLE], $_SESSION[self::GOOGLE_RESET]);
         if ($google_link !== null) {
             $_SESSION[\Radiance\GoogleLinks::SESSION] = $google_link;
+        }
+        unset($_SESSION[\Radiance\NewPassword::SESSION]);
+        if (\Radiance\NewPassword::due(new Db(), $person_id)) {
+            $_SESSION[\Radiance\NewPassword::SESSION] = 1;
         }
     }
 

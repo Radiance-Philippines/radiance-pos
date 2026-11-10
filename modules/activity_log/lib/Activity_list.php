@@ -43,6 +43,8 @@ final class Activity_list
         'auth.sign_in' => 'rpos_activity_action_auth_sign_in',
         'auth.sign_out' => 'rpos_activity_action_auth_sign_out',
         'auth.failed' => 'rpos_activity_action_auth_failed',
+        // a shop's admin's own password in place of the one the shop was made with (core/NewPassword, the step and sync)
+        'auth.new_password' => 'rpos_activity_action_auth_new_password',
         // passkeys (Profile > Passkeys, core/Passkeys): a sign-in with one is auth.sign_in, its summary naming it
         'passkey.added' => 'rpos_activity_action_passkey_added',
         'passkey.removed' => 'rpos_activity_action_passkey_removed',

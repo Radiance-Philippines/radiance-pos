@@ -13,7 +13,7 @@ declare(strict_types=1);
  *    - every later migration (tools/migrate.php).
  * 2. The request's details: company name, address, phone, e-mail, the first location's name, and the admin's
  *    (person 2) sign-in name and password. The password arrives as a bcrypt hash; the plain password never reaches this
- *    tool or a file.
+ *    tool or a file. Radiance chose it, so the admin sets their own at the first sign-in (core/NewPassword).
  *    The owner's rulings for every shop apply too: Tagalog (C-099) and 10 rows a page.
  *    super (person 1, Radiance support) has no password (#124, core/Support::NO_PASSWORD, in the seed and migrations/
  *    0021): it signs in from admin.radianceph.com with a pass (modules/sso), never on the sign-in page.
@@ -90,8 +90,12 @@ function rpos_new_shop_check(array $in, string $root, string $site): array
     return [$spec, $errors];
 }
 
-/** The shop's SQLite file at $file, from the schema, the install's rows, every migration and the request */
-function rpos_new_shop_build(string $file, array $spec, string $repo): void
+/**
+ * The shop's SQLite file at $file, from the schema, the install's rows, every migration and the request. $new_password:
+ * the admin sets their own password at the first sign-in (core/NewPassword), as for a shop made from a request
+ * (rpos_new_shop); a file built for a test or the demo has a password its builder chose, so nothing is asked
+ */
+function rpos_new_shop_build(string $file, array $spec, string $repo, bool $new_password = false): void
 {
     $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     // the owner's settings on every connection (DECISIONS.md: SQLite); keys are checked once the rows are in
@@ -127,6 +131,15 @@ function rpos_new_shop_build(string $file, array $spec, string $repo): void
         $db->prepare('UPDATE stock_locations SET location_name = ? WHERE location_id = 1')->execute([$spec['location']]);
     }
     $db->prepare('UPDATE employees SET username = ?, password = ?, hash_version = 2 WHERE person_id = 2')->execute([$spec['admin_username'], $spec['admin_password_hash']]);
+    // a request's password is one Radiance chose in the admin: its admin sets their own at the first sign-in (core/
+    // NewPassword; owner, 2026-11-10). Migration 0049 asked it of the seed's admin, whose password this one replaced:
+    // asked again now, or dropped for a file whose builder chose the password
+    if ($new_password) {
+        $db->prepare('INSERT INTO rpos_person_auth (person_id, new_password_due) VALUES (2, ?) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due')
+            ->execute([gmdate('Y-m-d H:i:s')]);
+    } else {
+        $db->exec('UPDATE rpos_person_auth SET new_password_due = NULL WHERE person_id = 2');
+    }
     $db->exec('COMMIT');
 
     $integrity = $db->query('PRAGMA integrity_check')->fetchAll(PDO::FETCH_COLUMN);
@@ -173,7 +186,7 @@ function rpos_new_shop(array $spec, string $root, string $repo, string $base, ca
         }
         $made = true;
         $partial = $tenant . '/pos.sqlite.partial';
-        rpos_new_shop_build($partial, $spec, $repo);
+        rpos_new_shop_build($partial, $spec, $repo, true);
         rename($partial, $tenant . '/pos.sqlite');
         chmod($tenant . '/pos.sqlite', 0600);
         $say('Shop file made: the base install, every migration, the shop\'s details.');

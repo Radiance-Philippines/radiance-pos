@@ -22,6 +22,8 @@
  * - an access key's session (#213, core/AccessKey): checked against the admin's keys file on every request (gone,
  *   revoked or past its end: signed out at once, the reason on the next page); its holder works on through a ban, while
  *   maintenance stops them as everyone.
+ * - a new password first (core/NewPassword; owner, 2026-11-10): a shop's admin signed in while still on the password the
+ *   shop was made with gets only login/new_password until it is saved; signing out stays open.
  * The subscription kill switch (C-051) is a sign-in rule (core/Auth: while application_status is not 1 nobody signs in
  * with a password; Radiance support still gets in with its pass): it closes nothing else, so a signed-in
  * employee keeps working and the bridge stays open.
@@ -215,6 +217,15 @@ class Guard extends Trongate
             }
         }
 
+        // a new password first (core/NewPassword; owner, 2026-11-10): a session its sign-in marked (modules/login
+        // signed_in) gets only the step until it is saved, and signing out; Radiance support's pass goes through as on
+        // the closed page (modules/sso starts a session of its own). A module's assets went through at the top; the apps'
+        // routes keep no session
+        if (!empty($_SESSION['rpos_person_id']) && !empty($_SESSION[\Radiance\NewPassword::SESSION]) && $module !== 'sso'
+            && !($module === 'login' && in_array($method, ['new_password', 'logout'], true))) {
+            self::to_new_password();
+        }
+
         if (in_array($module, self::OPEN, true) || !empty($_SESSION['rpos_person_id'])) {
             return;
         }
@@ -225,6 +236,19 @@ class Guard extends Trongate
             exit;
         }
         redirect(BASE_URL . 'login');
+        exit;
+    }
+
+    /** The new password's step (login/new_password); an HTMX request goes there whole (HX-Redirect), as to the sign-in page */
+    private static function to_new_password(): never
+    {
+        header('Cache-Control: no-store');
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('HX-Redirect: ' . BASE_URL . 'login/new_password');
+            http_response_code(403);
+            exit;
+        }
+        redirect(BASE_URL . 'login/new_password');
         exit;
     }
 
