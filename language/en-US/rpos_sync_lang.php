@@ -30,6 +30,7 @@ $lang["rpos_sync_error_person"] = "Someone has to sign in on this device through
 $lang["rpos_sync_error_copy_wait"] = "This device asked for a new copy of the shop a moment ago. Wait 10 minutes, then try again.";
 $lang["rpos_sync_error_copies_full"] = "The shop's server has no more room for the devices' copies of the shop. The owner sees it in Office > Devices; ask Radiance to make room.";
 $lang["rpos_sync_error_too_old"] = "This device was away so long that the shop no longer has all the changes it missed. Its copy of the shop must be downloaded again: unpair it in Office > Devices and pair it again.";
+$lang["rpos_sync_error_too_old_schema"] = "The shop was updated, and this device needs a new copy of it. Keep it online while the new copy downloads.";
 $lang["rpos_sync_error_grant"] = "Your account doesn't have this part of Office. Ask the owner: Office > Employees > your name > Permissions.";
 $lang["rpos_sync_error_not_found"] = "That isn't there any more. Pull down to refresh the list.";
 $lang["rpos_sync_error_invalid"] = "Some details need fixing. Check the fields marked.";

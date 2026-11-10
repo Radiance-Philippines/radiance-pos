@@ -5,6 +5,7 @@ use Radiance\Sync\Copy;
 use Radiance\Sync\Devices;
 use Radiance\Sync\Ids;
 use Radiance\Sync\Prune;
+use Radiance\Sync\Pull;
 use Radiance\Sync\Push;
 use Radiance\Sync\Refused;
 use Radiance\Sync\Tables;
@@ -237,6 +238,59 @@ final class SyncReviewTest extends TestCase
         $this->assertSame([507, 'copies_full'], Copy::request($this->db, $folder, 3, $now + 9 * 3600));
         $this->assertFileExists($big, 'nothing is deleted for the cap');
         $this->assertFileExists($kept . '/device-1-' . $first['copy_id'] . '.sqlite.gz', 'the copy before is kept in the backups');
+    }
+
+    /** Where each synced table's entries change shape after 0041: exactly the migrations that write its triggers again */
+    public function test_each_tables_shape_since_is_the_migration_that_wrote_its_triggers(): void
+    {
+        $since = [];
+        foreach (glob(__DIR__ . '/../migrations/*.sql') ?: [] as $file) {
+            $version = (int) basename($file);
+            if ($version <= Tables::TRIGGERS_MIGRATION) {
+                continue;
+            }
+            preg_match_all('/CREATE TRIGGER (?:IF NOT EXISTS )?"rpos_sync__([a-z0-9_]+)__i"/', (string) file_get_contents($file), $m);
+            foreach ($m[1] as $table) {
+                $since[$table] = max($since[$table] ?? 0, $version);
+            }
+        }
+        ksort($since);
+        $map = Tables::SHAPE_SINCE;
+        ksort($map);
+        $this->assertSame($since, $map, 'a migration that writes a synced table\'s triggers again goes in Tables::SHAPE_SINCE');
+    }
+
+    /** A pull holding an entry of a table newer than the device's file (PM, 2026-11-10): nothing sent, 410 too_old schema */
+    public function test_a_pull_of_a_table_newer_than_the_devices_file_is_held_back(): void
+    {
+        $log = function (int $origin, string $table, string $pk): void {
+            $this->db->exec('INSERT INTO {rpos_sync_log} (origin, origin_seq, hlc, tbl, op, pk, data, cols, delta, at) VALUES (:o, NULL, 1, :t, :op, :pk, :data, NULL, NULL, :at)',
+                ['o' => $origin, 't' => $table, 'op' => 'I', 'pk' => $pk, 'data' => '{}', 'at' => '2026-11-10 09:00:00']);
+        };
+        $log(0, 'items', '{"item_id":1}');
+        $log(2, 'rpos_kits', '{"kit_id":1}');
+        $log(0, 'items', '{"item_id":2}');
+        $now = time();
+        $this->db->exec('UPDATE {rpos_devices} SET schema = 44, cursor = 0 WHERE device_id = 1');
+        $device = $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1');
+        $this->assertSame(44, Pull::device_schema($this->db, $device));
+        $page = Pull::page($this->db, 1, 0, 100, $now, 44);
+        $this->assertSame(['gap' => ['table' => 'rpos_kits', 'needs' => 45, 'schema' => 44, 'seq' => 2]], $page);
+        $this->assertSame(0, (int) $this->db->value('SELECT cursor FROM {rpos_devices} WHERE device_id = 1'), 'nothing sent: the cursor stays');
+        $this->assertSame([1], array_column(Pull::page($this->db, 1, 0, 1, $now, 44)['ops'], 'seq'), 'a page that stops before it is sent');
+        $this->assertCount(2, Pull::page($this->db, 2, 0, 100, $now, 44)['ops'], 'the device that wrote it has it: its own entries are not sent');
+        $this->assertCount(3, Pull::page($this->db, 1, 0, 100, $now, 45)['ops'], 'a file at 45 has the table');
+        // the file's schema: the app's, raised by a newer app, or its latest copy's, whichever is newer
+        Pull::raise_schema($this->db, 1, 43);
+        $this->assertSame(44, (int) $this->db->value('SELECT schema FROM {rpos_devices} WHERE device_id = 1'), 'never lowered');
+        Pull::raise_schema($this->db, 1, 45);
+        $this->assertSame(45, Pull::device_schema($this->db, $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1')));
+        $this->db->exec('UPDATE {rpos_devices} SET schema = 44 WHERE device_id = 1');
+        $this->db->exec("INSERT INTO {rpos_device_copies} (copy_id, device_id, made_at, file, bytes, sha256, cursor, schema) VALUES ('c1', 1, '2026-11-10 08:00:00', 'c1.sqlite.gz', 1, 'h', 0, 47)");
+        $this->assertSame(47, Pull::device_schema($this->db, $this->db->row('SELECT * FROM {rpos_devices} WHERE device_id = 1')), 'a copy carries the server\'s whole schema');
+        $sync = (string) file_get_contents(__DIR__ . '/../modules/sync/Sync.php');
+        $this->assertStringContainsString("\$this->refuse(410, 'too_old', [], ['reason' => 'schema'] + \$gap, 'rpos_sync_error_too_old_schema');", $sync);
+        $this->assertStringContainsString("\$this->refuse(410, 'too_old', [], ['reason' => 'pruned']);", $sync);
     }
 
     /** Made after its answer (Prefer: respond-async; PM, 2026-11-10: the host's CDN cuts a request at about a minute) */

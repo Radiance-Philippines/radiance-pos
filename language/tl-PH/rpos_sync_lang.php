@@ -30,6 +30,7 @@ $lang["rpos_sync_error_person"] = "Kailangan munang may mag-sign in sa device na
 $lang["rpos_sync_error_copy_wait"] = "Humingi ang device na ito ng bagong kopya ng shop kani-kanina lang. Maghintay ng 10 minuto, saka subukan ulit.";
 $lang["rpos_sync_error_copies_full"] = "Wala nang lugar sa server ng shop para sa mga kopya ng shop ng mga device. Makikita ito ng may-ari sa Office > Mga device; magpatulong sa Radiance para magkalugar.";
 $lang["rpos_sync_error_too_old"] = "Napakatagal na nawala ang device na ito kaya wala na sa shop ang lahat ng pagbabagong hindi nito nakuha. Kailangang i-download ulit ang kopya ng shop: i-unpair ito sa Office > Mga device at i-pair ulit.";
+$lang["rpos_sync_error_too_old_schema"] = "Na-update ang shop, at kailangan ng device na ito ng bagong kopya nito. Panatilihing online habang dina-download ang bagong kopya.";
 $lang["rpos_sync_error_grant"] = "Wala sa account mo ang bahaging ito ng Opisina. Hilingin sa may-ari: Opisina > Mga tauhan > ang pangalan mo > Mga permission.";
 $lang["rpos_sync_error_not_found"] = "Wala na iyon. Hilahin pababa para i-refresh ang listahan.";
 $lang["rpos_sync_error_invalid"] = "May mga detalyeng kailangang ayusin. Tingnan ang mga may marka.";
