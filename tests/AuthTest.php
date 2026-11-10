@@ -39,6 +39,7 @@ final class AuthTest extends TestCase
             ['person_id' => 3, 'username' => 'cashier', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 0],
             ['person_id' => 7, 'username' => 'old', 'password' => md5('legacy'), 'hash_version' => '1', 'deleted' => 0],
             ['person_id' => 9, 'username' => 'gone', 'password' => password_hash('secret', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '2', 'deleted' => 1],
+            ['person_id' => 11, 'username' => 'wrapped', 'password' => password_hash(md5('legacy'), PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => '3', 'deleted' => 0],
         ]);
     }
 
@@ -89,6 +90,64 @@ final class AuthTest extends TestCase
         $this->assertSame(2, $row['hash_version']);
         $this->assertTrue(password_verify('legacy', $row['password']));
         $this->assertSame(['id' => 7], $params);
+    }
+
+    /** The old md5 wrapped in bcrypt (owner, 2026-11-10: "Oo, i-wrap"): it signs in with the old password and is stored as password_hash */
+    public function test_a_wrapped_md5_signs_in_and_is_upgraded_to_bcrypt(): void
+    {
+        $db = $this->db();
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'wrapped', 'wrong'));
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'wrapped', md5('legacy')), 'the md5 itself is not the password');
+        $this->assertSame([], $db->updates);
+        $this->assertSame([Auth::OK, 11], Auth::attempt($db, 'wrapped', 'legacy'));
+        [$table, $row, $params] = $db->updates[0];
+        $this->assertSame(['employees', 2, ['id' => 11]], [$table, $row['hash_version'], $params]);
+        $this->assertTrue(password_verify('legacy', $row['password']));
+    }
+
+    public function test_one_check_for_every_hash_version(): void
+    {
+        $bcrypt = password_hash('legacy', PASSWORD_BCRYPT, ['cost' => 4]);
+        $wrapped = password_hash(md5('legacy'), PASSWORD_BCRYPT, ['cost' => 4]);
+        $this->assertTrue(Auth::matches(['password' => $bcrypt, 'hash_version' => 2], 'legacy'));
+        $this->assertTrue(Auth::matches(['password' => md5('legacy'), 'hash_version' => '1'], 'legacy'));
+        $this->assertTrue(Auth::matches(['password' => $wrapped, 'hash_version' => '3'], 'legacy'));
+        $this->assertFalse(Auth::matches(['password' => $wrapped, 'hash_version' => '3'], 'other'));
+        $this->assertFalse(Auth::matches(['password' => $wrapped, 'hash_version' => '2'], 'legacy'), 'the version decides how it is read');
+        $this->assertFalse(Auth::matches(['password' => '', 'hash_version' => '0'], ''), 'a device copy\'s blank matches nothing');
+        $this->assertFalse(Auth::matches(['password' => $bcrypt, 'hash_version' => '2'], ''));
+        // the password asked again (adding a passkey, the new password's step) is the same check
+        $this->assertStringContainsString('return Auth::matches($row, $password);', (string) file_get_contents(__DIR__ . '/../core/Passkeys.php'));
+    }
+
+    /** A shop arriving from the old system keeps no bare md5 (core/Auth::wrap_md5, run by tools/import-mysql.php) */
+    public function test_the_wrap_leaves_no_bare_md5(): void
+    {
+        $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $pdo->exec('CREATE TABLE employees (person_id INTEGER PRIMARY KEY, username TEXT, password TEXT NOT NULL, hash_version INTEGER NOT NULL)');
+        $bcrypt = password_hash('kept', PASSWORD_BCRYPT, ['cost' => 4]);
+        $insert = $pdo->prepare('INSERT INTO employees VALUES (?, ?, ?, ?)');
+        $insert->execute([2, 'admin', md5('legacy'), 1]);
+        $insert->execute([3, 'ana', strtoupper(md5('other')), 1]);
+        $insert->execute([4, 'none', '', 1]);
+        $insert->execute([5, 'new', $bcrypt, 2]);
+        $this->assertSame(2, Auth::wrap_md5($pdo));
+        $rows = $pdo->query('SELECT person_id, password, hash_version FROM employees ORDER BY person_id')->fetchAll(PDO::FETCH_ASSOC);
+        $this->assertSame([3, 3, 1, 2], array_map(static fn (array $r): int => (int) $r['hash_version'], $rows));
+        $this->assertTrue(Auth::matches($rows[0], 'legacy'));
+        $this->assertTrue(Auth::matches($rows[1], 'other'), 'an md5 kept in capitals still matches');
+        $this->assertFalse(Auth::matches($rows[0], md5('legacy')));
+        $this->assertStringNotContainsString(md5('legacy'), (string) $rows[0]['password'], 'no bare md5 left');
+        $this->assertSame(['', $bcrypt], [$rows[2]['password'], $rows[3]['password']], 'no password and bcrypt are left as they are');
+        $this->assertSame(0, Auth::wrap_md5($pdo), 'run again: nothing more');
+        // the import wraps after its row-for-row check against MySQL, before the file takes its name
+        $import = (string) file_get_contents(__DIR__ . '/../tools/import-mysql.php');
+        $verify = strpos($import, '$failures = rpos_import_verify(');
+        $wrap = strpos($import, '$wrapped = \\Radiance\\Auth::wrap_md5($lite);');
+        $rename = strpos($import, 'if (!rename($partial, $to)) {');
+        $this->assertNotFalse($wrap);
+        $this->assertGreaterThan($verify, $wrap);
+        $this->assertLessThan($rename, $wrap);
     }
 
     public function test_deleted_and_unknown_employees_cannot_sign_in(): void

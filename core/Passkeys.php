@@ -82,7 +82,8 @@ final class Passkeys
             return false;
         }
 
-        return (string) $row['hash_version'] === '2' ? password_verify($password, (string) $row['password']) : hash_equals((string) $row['password'], md5($password));
+        // the sign-in's own check (core/Auth::matches): bcrypt, the old md5, or the md5 wrapped in bcrypt
+        return Auth::matches($row, $password);
     }
 
     /**

@@ -37,6 +37,7 @@ declare(strict_types=1);
  */
 
 require_once __DIR__ . '/schema-from-mysql.php';
+require_once __DIR__ . '/../core/Auth.php';
 
 /** The owner's settings on every SQLite connection: [pragma, value set, value read back] */
 const RPOS_SQLITE_PRAGMAS = [
@@ -1053,6 +1054,14 @@ function rpos_import_main(array $argv): int
 
             return 1;
         }
+        // 4. no bare md5 kept (owner, 2026-11-10: "Oo, i-wrap"): after the row-for-row check against MySQL, every old
+        // md5 password (hash_version 1) becomes bcrypt over that md5 (3); the first right sign-in stores password_hash
+        // (core/Auth::wrap_md5). Only the count is said
+        $lite = rpos_sqlite_open($partial);
+        $wrapped = \Radiance\Auth::wrap_md5($lite);
+        $lite->query('PRAGMA wal_checkpoint(TRUNCATE)')->fetchAll();
+        $lite = null;
+        rpos_out("  md5 passwords wrapped in bcrypt: $wrapped");
         if (file_exists($partial . '-wal') && filesize($partial . '-wal') > 0) {
             throw new RuntimeException("$partial-wal was not checkpointed");
         }
