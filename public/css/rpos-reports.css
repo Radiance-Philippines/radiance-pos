@@ -3,7 +3,7 @@
  * the report rules: .radiance-report-filters chips, slim report rows, the totals, the Chartist colours) and
  * modules/table's (public/css/rpos-table.css):
  * 1. the date range field inside its chip (modules/table's widget, a daterangepicker input);
- * 2. the table: at 768 px and wider it scrolls inside its own box, sized by public/js/rpos-reports.js so the totals
+ * 2. the table: at 768 px and wider it scrolls inside its own box, sized by ts/rpos-reports.ts so the totals
  *    stay under it (d0a62a3), its head sticky at the top of the box; on phones the page scrolls and a copy of the head
  *    stays under the menu (9e81b5e); reports keep their tables on phones (C-092), scrolling sideways in their box;
  * 3. a row's lines (bootstrap-table's detail view) and the + / - button;
@@ -279,7 +279,7 @@
     #rpos .rpos-rc-branches td::before { content: attr(data-label); overflow: hidden; font-size: 12px; font-weight: 500; color: var(--r-muted); text-overflow: ellipsis; }
 }
 
-/* the tip of a hovered (or tapped) mark: public/js/rpos-reports.js; a tip of several lines (every branch at a point)
+/* the tip of a hovered (or tapped) mark: ts/rpos-reports.ts; a tip of several lines (every branch at a point)
    keeps its lines */
 .rpos-rc-tip { position: fixed; z-index: 60; max-width: 280px; padding: 7px 10px; font: 600 13px/1.35 var(--rpos-font-sans, system-ui, sans-serif); color: #fafaf9; background: #1c1917; border-radius: 8px; box-shadow: 0 8px 20px -6px rgba(0, 0, 0, .35); pointer-events: none; white-space: pre-line; }
 #rpos[data-mode=dark] .rpos-rc-tip { color: #1c1917; background: #fafaf9; }

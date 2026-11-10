@@ -5,13 +5,13 @@ use PHPUnit\Framework\TestCase;
  * The register's tiles in their own scroll area (#233; owner, 2026-11-07, on his tablet: "hindi scrollable yung tiles",
  * dialog "Oo, sariling scroll ang tiles"): where the sale sits beside the tiles, only the tiles scroll, in a box as tall
  * as the screen allows, so the search box and the sale stay in view; a phone (one column) scrolls the page.
- * public/js/rpos-tiles.js fit(), public/css/rpos-tiles.css.
+ * ts/rpos-tiles.ts fit(), public/css/rpos-tiles.css.
  */
 final class TilesBoxTest extends TestCase
 {
     public function test_the_tiles_scroll_in_their_own_box_beside_the_sale(): void
     {
-        $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-tiles.js');
+        $js = (string) file_get_contents(__DIR__ . '/../ts/rpos-tiles.ts');
         $css = (string) file_get_contents(__DIR__ . '/../public/css/rpos-tiles.css');
         // only where the sale is beside the tiles; else (a phone) no box
         $this->assertStringContainsString("var beside = !!sale && sale.offsetParent !== null && sale.getBoundingClientRect().left >= p.getBoundingClientRect().right - 1;", $js);

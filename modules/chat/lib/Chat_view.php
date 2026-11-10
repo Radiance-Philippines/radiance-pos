@@ -76,7 +76,7 @@ final class Chat_view
 
     /**
      * A person's circle (their initials in their hue) with the green dot while they are online (#105); marked
-     * [data-rpos-presence] so public/js/rpos-presence.js moves the dot as they come and go
+     * [data-rpos-presence] so ts/rpos-presence.ts moves the dot as they come and go
      * @param array{state: string, text: string}|null $presence Chat_presence::visible()[$id]
      */
     public static function avatar(int $id, string $name, ?array $presence = null, string $class = ''): string
@@ -90,7 +90,7 @@ final class Chat_view
     /**
      * A person's online / active words ("Online", "Active 5 min ago", "Last seen yesterday"), empty and hidden when
      * they were never seen, or $none in its place (a direct conversation's head: "Direct message"); kept current by
-     * public/js/rpos-presence.js ([data-rpos-presence-text])
+     * ts/rpos-presence.ts ([data-rpos-presence-text])
      * @param array{state: string, text: string}|null $presence
      */
     public static function presence_text(int $id, ?array $presence, string $class = '', string $tag = 'span', string $none = ''): string

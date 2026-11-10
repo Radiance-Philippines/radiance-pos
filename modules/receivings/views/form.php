@@ -3,7 +3,7 @@
  * The Edit dialog of a saved receiving (drawn as rpos-float.js leaves it:
  * floating labels inside the fields): Receiving # (the receipt), the date, the supplier (type to search; an emptied
  * box means no supplier), the reference, the employee, the comments. Submit saves; Delete sits in the dialog's footer
- * (public/js/rpos-receivings.js asks first). A problem comes back as this form with the messages in #error_message_box.
+ * (ts/rpos-receivings.ts asks first). A problem comes back as this form with the messages in #error_message_box.
  * More than 24 hours after the receiving was made ($date_late, #199) its date is read-only ($date_locked) unless the
  * person is the owner or an admin, and a line under it says so. Under the receipt's number, its DRs (#205, $drs: each
  * opens its draft), or Attach its DR when it has none.

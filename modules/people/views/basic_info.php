@@ -1,6 +1,6 @@
 <?php
 /*
- * The person fields, their rows, ids and classes; public/js/rpos-float.js
+ * The person fields, their rows, ids and classes; ts/rpos-float.ts
  * floats the labels into the fields. $person: the stored or posted values; $errors:
  * field => [key, args] (the field's row is marked .has-error, as jQuery validate's highlight).
  * Not ported: the Nominatim (OpenStreetMap) look-up of postcode / city / state / country.

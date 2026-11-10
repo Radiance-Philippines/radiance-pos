@@ -1,0 +1,16 @@
+{
+  "name": "radiance-pos-web",
+  "private": true,
+  "description": "POS v3's browser code: TypeScript in ts/, checked by tsc (strict) and compiled to public/js by esbuild (tools/build-js.sh; the release minifies). Run it on ribs02, never the laptop.",
+  "scripts": {
+    "check": "tsc -p tsconfig.json",
+    "build": "tools/build-js.sh"
+  },
+  "devDependencies": {
+    "@types/leaflet": "1.9.22",
+    "esbuild": "0.28.2",
+    "htmx.org": "2.0.4",
+    "qrcode-generator": "2.0.4",
+    "typescript": "7.0.2"
+  }
+}

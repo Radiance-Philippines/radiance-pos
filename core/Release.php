@@ -7,7 +7,7 @@ namespace Radiance;
  * The release this code is (#129): the name of its folder, core/releases/<release> on the host (the shop folders reach
  * it through core/current or core/canary, and PHP's __DIR__ is the folder itself, never the link), the checkout's name
  * locally. Every answer carries it (X-Rpos-Release, modules/guard) and every page too (Templates: the meta Sinag's
- * update notice reads, public/js/rpos-update.js), so a screen left from before a release knows it is.
+ * update notice reads, ts/rpos-update.ts), so a screen left from before a release knows it is.
  */
 final class Release
 {

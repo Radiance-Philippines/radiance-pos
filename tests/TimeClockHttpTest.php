@@ -498,7 +498,7 @@ final class TimeClockHttpTest extends TestCase
                 $this->assertStringNotContainsString('has-clock', $login, $what);
                 $this->assertStringContainsString('radiance-news-list', $login, 'the news stays');
                 $this->assertSame(self::blank($plain), self::blank($login), $what . ': the no-clock page');
-                // the QR it polls: off, 403, so a card already on screen goes away (public/js/rpos-clock.js)
+                // the QR it polls: off, 403, so a card already on screen goes away (ts/rpos-clock.ts)
                 [$status, , $out] = self::request($jar, 'GET', 'clock/qr');
                 $this->assertSame([403, ['ok' => false, 'error' => 'clock_off']], [$status, json_decode($out, true)], $what);
             }

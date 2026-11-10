@@ -4,7 +4,7 @@
  * are online and "Active 5 min ago", found by typing a name), the person's branches' channels, then their direct
  * conversations, the latest first; each with its last message, its time and how many are unread.
  * $list (Chat_store::list), $people (id => name), $open_key (the one open, b<loc> / d<person>),
- * $presence (Chat_presence::visible: who is online, #105; public/js/rpos-presence.js keeps it current)
+ * $presence (Chat_presence::visible: who is online, #105; ts/rpos-presence.ts keeps it current)
  */
 require_once __DIR__ . '/../lib/Chat_view.php';
 $presence ??= [];

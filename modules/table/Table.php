@@ -48,8 +48,8 @@ class Table extends Trongate
     }
 
     /**
-     * Nothing any more: the layout (modules/templates) loads public/css/rpos-table.css, public/js/rpos-table.js and
-     * public/js/rpos-dialog.js on every page, cached by their change time. Kept so a page that prints it still works.
+     * Nothing any more: the layout (modules/templates) loads public/css/rpos-table.css, ts/rpos-table.ts and
+     * ts/rpos-dialog.ts on every page, cached by their change time. Kept so a page that prints it still works.
      */
     public function assets(): string
     {

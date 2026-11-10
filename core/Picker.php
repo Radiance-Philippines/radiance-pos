@@ -6,7 +6,7 @@ namespace Radiance;
  * Destination): a select with class "selectpicker show-menu-arrow" and data-style "btn-default btn-sm", which
  * bootstrap-select 1.13.18 turns into a button and a menu. This draws the markup the plugin generates, so the CSS
  * for it (public/css/lib/bootstrap-select.min.css, the Radiance rules in tailwind.css and widgets.css)
- * draws it the same; public/js/rpos-picker.js opens it. The select stays inside, hidden as the plugin keeps it, and
+ * draws it the same; ts/rpos-picker.ts opens it. The select stays inside, hidden as the plugin keeps it, and
  * holds the value: a pick sets it and sends its change event, so a form still posts it as before.
  */
 final class Picker

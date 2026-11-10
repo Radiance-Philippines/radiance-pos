@@ -81,7 +81,7 @@ $readonly = static fn (string $name, string $label, string $value, string $col =
                         <div class="input-group tw-input-group tw-input-group-sm">
                             <select name="discount_code" id="discount_code" class="tw-input">
                                 <?php foreach (Customer_rules::DISCOUNT_CODES as $code => $text) : ?>
-                                <?php // what the code puts in the discount box (public/js/rpos-people.js) ?>
+                                <?php // what the code puts in the discount box (ts/rpos-people.ts) ?>
                                 <option value="<?= rpos_e($code) ?>" data-rpos-discount="<?= rpos_e(\Radiance\Money::to_decimal(Customer_rules::implied($code), 2)) ?>"<?= $code === $fields['discount_code'] ? ' selected="selected"' : '' ?>><?= rpos_e($text) ?></option>
                                 <?php endforeach; ?>
                             </select>

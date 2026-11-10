@@ -1,8 +1,8 @@
 /*
  * Sinag's motion (#220; owner, 2026-11-07: "Sinag keeps its faces and motion"), as radianceph's app/visuals/Sinag.tsx
  * moves it, in CSS only: the ray ring turns (14 degrees a second), the hands sway and bob from the side that rests on
- * the face, the eyes blink. The footer's eyes follow the mouse (public/js/rpos-footer.js). Nothing moves for a person
- * who asked for less motion, nor a Sinag with data-still; public/js/rpos-sinag.js pauses one that is off screen.
+ * the face, the eyes blink. The footer's eyes follow the mouse (ts/rpos-footer.ts). Nothing moves for a person
+ * who asked for less motion, nor a Sinag with data-still; ts/rpos-sinag.ts pauses one that is off screen.
  * Never loaded on the sign-in page (owner, 2026-11-07: nothing moves on the login page).
  * A held prop sways with the hand that holds it, and a face that changes cross-fades (#221).
  * transform and opacity only, so the compositor runs it (no layout, no paint a frame); no individual rotate/scale

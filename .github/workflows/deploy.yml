@@ -23,6 +23,10 @@ jobs:
           php-version: '8.5'
           coverage: none
           tools: phpunit:11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: reports
@@ -42,6 +46,7 @@ jobs:
       - name: Check
         run: |
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+          tools/build-js.sh --check
           phpunit
       - name: Build the release tree
         run: |
@@ -52,10 +57,12 @@ jobs:
           cp -a bin config core deploy engine language migrations modules public tools LICENSE-trongate.txt VENDOR.md DECISIONS.md "$out/"
           # the app's own CSS and JS go out minified (owner, 2026-10-23: "are the css and js all minified for max speed?");
           # the repository keeps them readable. tailwind.css, radiance-base.css and lib/ are minified already.
-          npx --yes esbuild@0.28.2 "$out"/public/js/rpos*.js --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/js"
-          npx --yes esbuild@0.28.2 "$out"/public/css/rpos*.css --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/css"
-          cp "$RUNNER_TEMP"/min/js/*.js "$out/public/js/" && cp "$RUNNER_TEMP"/min/css/*.css "$out/public/css/"
-          for f in "$out"/public/js/rpos*.js; do node --check "$f"; done
+          # The JS is ts/ (TypeScript, #291), compiled and minified in one step by tools/build-js.sh (which node --checks it)
+          rm -f "$out"/public/js/rpos*.js
+          OUT="$out/public/js" MINIFY=1 tools/build-js.sh
+          test "$(ls ts/rpos*.ts | wc -l)" -eq "$(ls "$out"/public/js/rpos*.js | wc -l)"
+          node_modules/.bin/esbuild "$out"/public/css/rpos*.css --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/css"
+          cp "$RUNNER_TEMP"/min/css/*.css "$out/public/css/"
           printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
           for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report; do test -e "$out/$f"; done
       - name: Commit it to the deploy branch

@@ -1,5 +1,5 @@
 <?php
-/* The top bar's Time clock (#202): the branch's QR card for 60 seconds, a countdown and Close (public/js/rpos-clock.js) */
+/* The top bar's Time clock (#202): the branch's QR card for 60 seconds, a countdown and Close (ts/rpos-clock.ts) */
 ?>
 <dialog id="rpos-clock-dialog" class="rpos-clock-dialog" aria-label="<?php echo rpos_t('rpos_clock_title'); ?>" data-rpos-clock-dialog>
     <?php require APPPATH . 'modules/clock/views/card.php'; ?>

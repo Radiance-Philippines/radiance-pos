@@ -293,7 +293,7 @@ final class Papers
     /**
      * What a DR photo's text says (#144; owner, 2026-10-28: "scanning it will run a ocr model from china most
      * leightweight. with limitation.", dialog: pre-fill + DR photos only): its number, date, total and the supplier
-     * it is from, read from the lines the browser's OCR found (public/js/rpos-papers-ocr.js). Only a guess for the
+     * it is from, read from the lines the browser's OCR found (ts/rpos-papers-ocr.ts). Only a guess for the
      * form to show, never saved by itself; a field not found is ''. A date more than a year back or a week ahead is
      * taken for a misread.
      * @param list<string> $lines the OCR's lines, top to bottom

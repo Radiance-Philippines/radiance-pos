@@ -1,7 +1,7 @@
 <?php
 /*
  * The item kits list's toolbar (#toolbar): Delete the ticked kits, after a confirming
- * question; Generate Barcodes opens their barcode sheet in a new tab (modules/barcodes, public/js/rpos-barcodes.js).
+ * question; Generate Barcodes opens their barcode sheet in a new tab (modules/barcodes, ts/rpos-barcodes.ts).
  */
 ?>
 <div id="toolbar">

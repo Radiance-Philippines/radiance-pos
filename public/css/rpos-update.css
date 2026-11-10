@@ -1,5 +1,5 @@
 /*
- * Sinag's update notice (#129, public/js/rpos-update.js): the whole screen while a release runs: Sinag in the middle,
+ * Sinag's update notice (#129, ts/rpos-update.ts): the whole screen while a release runs: Sinag in the middle,
  * an aurora in the sun's own colours (yellow, amber, orange) drifting around her, her rays of light the footer's soft
  * waves flowing along the bottom (owner: "allergic tayo sa sharp things"), and what she says under her. Soft gradients only (no blur filter) and transforms for the motion, so an old cashier
  * PC (Chrome 99) draws it smoothly; hex/rgba colours only; a still picture for reduced motion.

@@ -2,7 +2,7 @@
 /*
  * The time clock on the branch's PC (#173, modules/clock): the branch, the time, the QR (new every 30 seconds, asked
  * from the server: clock/qr), how long it has left, and what to do. A page of its own, full screen, no one signed in;
- * dark or light as the PC is; soft and round. The QR's asking and drawing: public/js/rpos-clock.js (#202) and rpos-qr.js.
+ * dark or light as the PC is; soft and round. The QR's asking and drawing: ts/rpos-clock.ts (#202) and rpos-qr.js.
  * $device (core/TimeClock::this_pc)
  */
 $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $device['location_id']]) ?? '');

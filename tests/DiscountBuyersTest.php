@@ -109,7 +109,7 @@ final class DiscountBuyersTest extends TestCase
         // a Solo Parent's discount is 10.00, not the 20.00 of the others
         $this->assertSame(['rpos_people_discount_follows_code', []], Customer_rules::parse($post + ['discount_code' => 'SP', 'discount' => '20.00'], $context)['errors']['discount']);
         $this->assertSame(['' => '', 'PWD' => '(PWD) - Person with Disabilities', 'SC' => '(SC) - Senior Citizen', 'NAAC' => '(NAAC) - National Athletes and Coaches', 'SP' => '(SP) - Solo Parent'], Customer_rules::DISCOUNT_CODES);
-        // the form's options carry what each code puts in the read-only box (public/js/rpos-people.js)
+        // the form's options carry what each code puts in the read-only box (ts/rpos-people.ts)
         $form = (string) file_get_contents(dirname(__DIR__) . '/modules/customers/views/form.php');
         $this->assertStringContainsString('data-rpos-discount="<?= rpos_e(\Radiance\Money::to_decimal(Customer_rules::implied($code), 2)) ?>"', $form);
         // what the engine and the books know: the codes, the VAT-exempt ones, BIR's names for the IDs

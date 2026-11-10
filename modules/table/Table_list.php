@@ -3,7 +3,7 @@ use Radiance\Lang;
 /**
  * A list screen's table, drawn on the server: bootstrap-table's markup and classes, so the built Radiance CSS draws
  * them.
- * HTMX asks for the rows (search, sort, page, page size, filters); public/js/rpos-table.js adds what has to run in
+ * HTMX asks for the rows (search, sort, page, page size, filters); ts/rpos-table.ts adds what has to run in
  * the browser (column chooser, select-all, sticky header, phone cards, dropdowns, date range). modules/table/README.md
  * has the API.
  */
@@ -127,7 +127,7 @@ final class Table_list
                 </ul>
             </div>
             <?php if ($this->export_name !== '') : ?>
-            <?php /* bootstrap-table's export button: the page's rows, made in the browser (public/js/rpos-export.js) */ ?>
+            <?php /* bootstrap-table's export button: the page's rows, made in the browser (ts/rpos-export.ts) */ ?>
             <div class="export btn-group" data-rpos-export-name="<?= rpos_e($this->export_name) ?>">
                 <button class="btn btn-default btn-sm dropdown-toggle" aria-label="<?= rpos_t('rpos_table_export') ?>" data-toggle="dropdown" type="button" title="<?= rpos_t('rpos_table_export_data') ?>" aria-haspopup="true" aria-expanded="false">
                     <i class="glyphicon glyphicon-export icon-share"></i>
@@ -172,11 +172,11 @@ final class Table_list
 
     /**
      * A row action or a button that opens a record dialog (class="modal-dlg" links): GET $url into the
-     * slide-over dialog (public/js/rpos-dialog.js), titled $title; $buttons are the footer buttons
+     * slide-over dialog (ts/rpos-dialog.ts), titled $title; $buttons are the footer buttons
      * (['submit' => label, 'new' => label]; none = a Close button), as data-btn-* attributes.
      * $inner is HTML (an icon, or the button's text). $loading names the skeleton the dialog shows while it loads when
      * it is not a form's fields: rows (a table), board (the Notice board), tables (My Remittance), or two of them one
-     * under the other ("fields+rows": the stock card); public/js/rpos-motion.js
+     * under the other ("fields+rows": the stock card); ts/rpos-motion.ts
      * @param array<string, string> $buttons
      */
     /**
@@ -261,7 +261,7 @@ final class Table_list
     /**
      * A toolbar date range: bootstrap-daterangepicker 2.1.27 (alwaysShowCalendars): the "01/01/2010 - 10/21/2026" field opens the preset ranges with Apply / Cancel under
      * them, and beside them the start and end boxes over two linked month calendars (2010-01-01 to today; a shop
-     * reporting by date and time also gets the hour / minute / second selects). public/js/rpos-table.js draws the
+     * reporting by date and time also gets the hour / minute / second selects). ts/rpos-table.ts draws the
      * calendars with the plugin's own markup and classes, so its CSS (public/css/lib/daterangepicker.css) and the
      * Radiance rules in tailwind.css style them. Sends start_date and end_date (YYYY-MM-DD, or with
      * $time_format "YYYY-MM-DD HH:MM:SS") with the list's requests.

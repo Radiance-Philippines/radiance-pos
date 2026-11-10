@@ -307,7 +307,7 @@ final class SinagSeasonTest extends TestCase
             $this->assertStringNotContainsString('&', $sheet);
         }
         // paused off screen
-        $js = (string) file_get_contents($root . '/public/js/rpos-sinag.js');
+        $js = (string) file_get_contents($root . '/ts/rpos-sinag.ts');
         $this->assertStringContainsString('IntersectionObserver', $js);
         $this->assertStringContainsString('data-away', $js);
         $this->assertStringContainsString('.rpos-sinag[data-away] .rpos-sinag-ring', $plain);

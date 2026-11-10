@@ -1,7 +1,7 @@
 <?php
 /*
  * The Taxes page: the four tabs, each tab's content in the page (all loaded at once;
- * public/js/rpos-catalogue.js switches them and keeps the open
+ * ts/rpos-catalogue.ts switches them and keeps the open
  * one in the address's #fragment), and the slide-over dialog of the tax rate form. rpos-float.js puts the labels
  * into the fields.
  */

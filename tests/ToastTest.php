@@ -4,7 +4,7 @@ use PHPUnit\Framework\TestCase;
 /*
  * The toasts, one system said by Sinag (#108; owner, 2026-10-25: "animate the mascot like it will pop up from nowhere
  * ... as if the mascot is the one speaking the notif/toast. like a chat bubble?? then disappear after the notif."):
- * public/js/rpos-toast.js draws every toast in the one region of modules/table/views/dialog.php, with Sinag
+ * ts/rpos-toast.ts draws every toast in the one region of modules/table/views/dialog.php, with Sinag
  * (modules/templates/views/sinag.php) beside the bubbles. Before this, rpos-dialog.js and rpos-config.js both answered
  * the server's "rpos-toast", so a Settings save showed TWO toasts. Here: the server's toast (HX-Trigger) reaches one
  * listener and one region, so it renders once; the motion is transform and opacity only, with a plain fade for less
@@ -18,7 +18,8 @@ require_once __DIR__ . '/../modules/guard/Guard.php';
 
 final class ToastTest extends TestCase
 {
-    private const JS = __DIR__ . '/../public/js';
+    /** The scripts' sources (#291: TypeScript, built into public/js); named here as the pages load them, rpos-toast.js */
+    private const JS = __DIR__ . '/../ts';
 
     public static function setUpBeforeClass(): void
     {
@@ -33,8 +34,8 @@ final class ToastTest extends TestCase
     private static function scripts(): array
     {
         $out = [];
-        foreach (glob(self::JS . '/*.js') ?: [] as $file) {
-            $out[basename($file)] = (string) file_get_contents($file);
+        foreach (glob(self::JS . '/rpos*.ts') ?: [] as $file) {
+            $out[basename($file, '.ts') . '.js'] = (string) file_get_contents($file);
         }
 
         return $out;
@@ -151,7 +152,7 @@ final class ToastTest extends TestCase
             $this->assertStringContainsString('<img class="rpos-sl rpos-sl-' . $layer . '" src="' . BASE_URL . 'images/sinag/' . $layer . '.webp', $toast, $layer);
         }
         $this->assertMatchesRegularExpression('#<img class="rpos-sl rpos-sl-ring" src="[^"]+ring-240\.webp[^"]*" srcset="[^"]+ring-240\.webp[^"]* 240w, [^"]+ring\.webp[^"]* 480w" sizes="77px"#', $toast);
-        // the footer's is the one that follows the mouse (public/js/rpos-footer.js finds the first data-rpos-sinag and
+        // the footer's is the one that follows the mouse (ts/rpos-footer.ts finds the first data-rpos-sinag and
         // turns its body, face and eyes)
         $this->assertStringContainsString(' data-rpos-sinag ', $footer);
         $this->assertStringNotContainsString('data-rpos-sinag', $toast);
@@ -193,7 +194,7 @@ final class ToastTest extends TestCase
         $this->assertStringNotContainsString('srcset', $small);
         $js = self::scripts()['rpos-toast.js'];
         $this->assertStringContainsString("face.setAttribute('data-face', kind)", $js);
-        $this->assertStringContainsString("var RANK = { success: 0, info: 1, warning: 2, danger: 3 };", $js, 'with several, the most serious face');
+        $this->assertStringContainsString("var RANK: Record<Kind, number> = { success: 0, info: 1, warning: 2, danger: 3 };", $js, 'with several, the most serious face');
     }
 
     public function test_motion_is_transform_and_opacity_once_with_a_fade_for_less_motion(): void
@@ -228,8 +229,8 @@ final class ToastTest extends TestCase
     public function test_how_long_a_toast_stays(): void
     {
         $js = self::scripts()['rpos-toast.js'];
-        $this->assertStringContainsString('var BASE = { success: 4000, info: 5000, warning: 6000, danger: 7000 };', $js);
-        $this->assertStringContainsString('var MOST = { success: 12000, info: 12000, warning: 15000, danger: 20000 };', $js);
+        $this->assertStringContainsString('var BASE: Record<Kind, number> = { success: 4000, info: 5000, warning: 6000, danger: 7000 };', $js);
+        $this->assertStringContainsString('var MOST: Record<Kind, number> = { success: 12000, info: 12000, warning: 15000, danger: 20000 };', $js);
         $this->assertStringContainsString('BASE[kind] + Math.max(0, message.length - 40) * 60', $js, 'longer text stays longer');
         // the pointer, the focus or a hidden page holds it; Escape and the x close it
         $this->assertStringContainsString('var paused = function () { return hover !== null || focused || hidden; };', $js);

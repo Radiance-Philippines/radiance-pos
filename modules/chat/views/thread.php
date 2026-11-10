@@ -6,7 +6,7 @@
  * $thread, $title, $count, $messages, $more, $me, $key, $mentionable (who "@" finds here: id => name, #69),
  * $members (the conversation's people), $presence (Chat_presence::visible, #105): the other person's green dot and
  * "Active 5 min ago" in a direct conversation's head (else "Direct message"), "6 people · 3 online" in a branch's, the
- * dot and words in the "@" list; public/js/rpos-presence.js keeps them current
+ * dot and words in the "@" list; ts/rpos-presence.ts keeps them current
  */
 $presence ??= [];
 $members ??= [];

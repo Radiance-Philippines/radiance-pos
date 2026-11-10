@@ -1,7 +1,7 @@
 <?php
 /*
  * The register's keyboard shortcuts, in the slide-over with its Close button: two
- * tabs, System Shortcuts and Helpful Shortcuts (the browser's); public/js/rpos-people.js switches
+ * tabs, System Shortcuts and Helpful Shortcuts (the browser's); ts/rpos-people.ts switches
  * the tabs (Bootstrap's data-toggle="tab").
  */
 $system = [['ESC', 'sales_key_cancel'], ['ALT + 1', 'sales_key_item_search'], ['ALT + 2', 'sales_key_customer_search'], ['ALT + 3', 'sales_key_suspend'],

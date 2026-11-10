@@ -1,7 +1,7 @@
 <?php
 /*
  * The suggestions under the Edit dialog's supplier box (suppliers/suggest there): choosing one puts its name in the
- * box and its id in the hidden field (public/js/rpos-receivings.js).
+ * box and its id in the hidden field (ts/rpos-receivings.ts).
  */
 ?>
 <?php if ($suggestions !== []) : ?>

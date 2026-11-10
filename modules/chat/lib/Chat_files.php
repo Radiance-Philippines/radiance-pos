@@ -43,7 +43,7 @@ final class Chat_files
     /**
      * The preview each document gets in the chat (owner, 2026-10-27: "this is download only no preview", dialog: a
      * browser library, Word / Excel / CSV "+ pdf, md, any other helpful file formats"; #125): served type => [what
-     * public/js/rpos-chat-preview.js draws, the libraries in public/js/lib/preview it needs (VENDOR.md)]. Pictures
+     * ts/rpos-chat-preview.ts draws, the libraries in public/js/lib/preview it needs (VENDOR.md)]. Pictures
      * have their own viewer.
      */
     public const PREVIEWS = [

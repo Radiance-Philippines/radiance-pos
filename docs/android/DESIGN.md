@@ -64,7 +64,7 @@ Radiance Kasama (Kotlin, Compose)      POS v3 (this repo)                       
 - The register or receiving page open on the PC belongs to the person signed in there. The phone sends
   `POST /api/v1/scan {code, to: "register"|"receiving"}`; the server writes an `rpos_events` row of type `scan` for
   that person (core/Events, already per person, already reaching every open tab through SSE / the live hub).
-- public/js/rpos-scan.js listens for it and puts the code in its queue, exactly as a USB scanner's Enter does
+- ts/rpos-scan.ts listens for it and puts the code in its queue, exactly as a USB scanner's Enter does
   (#47: nothing lost, in order). The page shows a small "from your phone" chip. No sale is ever made by the phone.
 
 ## 4. Price check and counting

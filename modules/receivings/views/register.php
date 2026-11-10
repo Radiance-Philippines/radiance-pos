@@ -87,7 +87,7 @@ $tabindex = 0;
                     <label for="item" class="tw-form-label"><?php echo rpos_t($mode === 'return' ? 'receivings_find_or_scan_item_or_receipt' : 'receivings_find_or_scan_item'); ?></label>
                 </li>
                 <li class="rpos-suggest-host tw-float-left rpos-recv-item-box">
-                    <?php // no placeholder; the hint is written into the box when it is left (public/js/rpos-receivings.js) ?>
+                    <?php // no placeholder; the hint is written into the box when it is left (ts/rpos-receivings.ts) ?>
                     <input type="text" name="item" id="item" value="" size="50" tabindex="<?php echo ++$tabindex; ?>" class="tw-input tw-input-sm"
                            data-rpos-hint="<?php echo rpos_t('sales_start_typing_item_name'); ?>"
                            autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go"
@@ -96,7 +96,7 @@ $tabindex = 0;
                     <div id="item_suggestions" class="rpos-suggest" role="listbox" data-for="item"></div>
                 </li>
                 <li class="tw-float-right rpos-recv-new-item">
-                    <?php // the items module's form in the slide-over; saved, the item goes into the receiving (public/js/rpos-receivings.js) ?>
+                    <?php // the items module's form in the slide-over; saved, the item goes into the receiving (ts/rpos-receivings.ts) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
                         \Radiance\Lang::line('sales_new_item'),
@@ -177,7 +177,7 @@ $tabindex = 0;
 
                         <td class="cart-qty">
                             <?php echo $cell_label('receivings_quantity'); ?>
-                            <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; public/js/rpos.js), out of the Tab path ?>
+                            <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; ts/rpos.ts), out of the Tab path ?>
                             <div class="rpos-stepper">
                                 <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" tabindex="-1" aria-label="<?php echo rpos_t('rpos_receivings_qty_less'); ?>">&minus;</button>
                                 <input type="text" name="quantity" value="<?php echo rpos_e($item['quantity_input']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $quantity_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('receivings_quantity'); ?>" autocomplete="off" data-rpos-stepper>
@@ -274,7 +274,7 @@ $tabindex = 0;
                 <div class="form-group tw-form-group rf-caption" id="select_customer">
                     <label id="supplier_label" for="supplier" class="tw-form-label rf-caption-label"><?php echo rpos_t($order_mode ? 'rpos_orders_select_supplier' : 'receivings_select_supplier'); ?></label>
                     <div class="rpos-suggest-host">
-                        <?php // the hint is the box's value (written back when the box is left, public/js/rpos-receivings.js) ?>
+                        <?php // the hint is the box's value (written back when the box is left, ts/rpos-receivings.ts) ?>
                         <input type="text" name="supplier" id="supplier" value="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" class="tw-input tw-input-sm"
                                data-rpos-hint="<?php echo rpos_t('receivings_start_typing_supplier_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="supplier_suggestions"

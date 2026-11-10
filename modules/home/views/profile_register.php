@@ -3,7 +3,7 @@
  * Profile's Sales register view (#188; owner: "the list / tiles is on the user profile"): the person's own List or
  * Tiles, or the shop's default (Configuration > General), one tap each like the language above it. Posted to
  * home/register_view, which answers this block drawn again (and a toast); on the register page itself the page opens
- * again in the chosen view (public/js/rpos-tiles.js).
+ * again in the chosen view (ts/rpos-tiles.ts).
  * @var string $own '' (the shop's default), list or tiles
  * @var string $shop the shop's default (list or tiles)
  * @var array<string, string> $labels choice => its name

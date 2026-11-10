@@ -2,8 +2,8 @@
 /*
  * The Tiles view's items (#188), answered by sales/tiles into views/tiles_panel.php's .rpos-tiles-content (page 1: the
  * tabs or the search's line, the tiles, Show more) or added under the tiles (a later page: its tiles and the next Show
- * more). A tile is a button carrying the value the search would pick (an item id, "KIT 3"); public/js/rpos-tiles.js
- * sends it to sales/add through the scan queue (public/js/rpos-scan.js), so a tap adds exactly what picking it does.
+ * more). A tile is a button carrying the value the search would pick (an item id, "KIT 3"); ts/rpos-tiles.ts
+ * sends it to sales/add through the scan queue (ts/rpos-scan.ts), so a tap adds exactly what picking it does.
  * The states: no item in the shop yet (Add an item for whoever may, else who to ask), nothing found (Clear search),
  * an empty tab.
  * @var bool $page_only  a later page: only its tiles and the next Show more
