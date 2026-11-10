@@ -103,7 +103,14 @@ change every take (a receipt's number) says it without them: `t.say(text, face, 
 rsync -a <raw>/ ribs:/srv/build/tutorials/raw/ && rsync -a tools/tutorials/encode.sh ribs:/srv/build/tutorials/
 ssh ribs 'cd /srv/build/tutorials && VOICE=voice bash encode.sh raw out'   # VOICE: lay in Sinag's voice
 rsync -a --include='*.mp4' --include='*.jpg' --exclude='*' ribs:/srv/build/tutorials/out/ public/images/tutorials/
+ssh ribs 'cd <checkout on ribs02> && php tools/tutorials/keep-timings.php /srv/build/tutorials/raw'   # then commit the timings
 ```
+
+**Keep each published take's timing** (Radiance Academy, radianceph docs/ACADEMY.md §API 4): `<raw>/<id>.json` says
+when each spoken line starts, and the Academy's player starts each step there. `tools/tutorials/keep-timings.php
+<raw dir>` copies the one that made each published video (as the Academy matches it: the same steps, a length within
+1.5 s) into `tools/tutorials/timings/`, committed with the videos. Never delete a raw folder before it has run.
+`tools/tutorials/publish-academy.sh` then makes the Academy's content export with those timings.
 
 A clip over about 2 minutes would pass the 3 MB a shop's line allows (tests/TutorialsTest): encode it alone with
 `FPS=12 VIDEO_KBPS=110 AUDIO_KBPS=32` (the cash count of Shift 1 and Shift 2, #176: 208 s in 2.7 MB, the text still

@@ -30,7 +30,7 @@ $rpos_field = static function (string $field, string $label, string $icon, strin
         <?php require dirname(__DIR__, 2) . '/certification/views/badge.php'; ?>
     <?php endforeach; ?>
     <?php if (count($certified ?? []) < count($cert_roles ?? [])) : ?>
-        <a class="rpos-profile-cert-get" href="<?= rpos_e(rpos_url('certification')) ?>"><?= rpos_t('rpos_cert_get') ?> →</a>
+        <?= \Radiance\AcademyPass::on() ? \Radiance\AcademyPass::link('certified', rpos_t('rpos_cert_get') . ' →', 'rpos-profile-cert-get') : '<a class="rpos-profile-cert-get" href="' . rpos_e(rpos_url('certification')) . '">' . rpos_t('rpos_cert_get') . ' →</a>' ?>
     <?php endif; ?>
 </div>
 <?php endif; ?>
