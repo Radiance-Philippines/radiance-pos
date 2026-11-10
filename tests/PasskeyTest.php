@@ -152,6 +152,28 @@ final class PasskeyTest extends TestCase
         $this->assertTrue(Passkey::verify($good, $c, self::RP, self::ORIGIN, $made['public_key'], Passkey::ES256, 4)['ok']);
     }
 
+    /**
+     * The site's Digital Asset Links (deploy/site/assetlinks.json, put at /.well-known by deploy/site.sh) name exactly the
+     * Android apps whose origins the passkeys take: each package's certificate is one of APP_ORIGINS or
+     * DEBUG_APP_ORIGINS (the Android session, 2026-11-10: com.radianceph.posv3 and its .debug build)
+     */
+    public function test_the_android_apps_in_assetlinks_are_the_origins_taken(): void
+    {
+        $links = json_decode((string) file_get_contents(__DIR__ . '/../deploy/site/assetlinks.json'), true);
+        $this->assertIsArray($links);
+        $seen = [];
+        foreach ($links as $link) {
+            $this->assertContains('delegate_permission/common.get_login_creds', $link['relation']);
+            $this->assertSame('android_app', $link['target']['namespace']);
+            foreach ($link['target']['sha256_cert_fingerprints'] as $fingerprint) {
+                $hash = rtrim(strtr(base64_encode((string) hex2bin(str_replace(':', '', $fingerprint))), '+/', '-_'), '=');
+                $seen[$link['target']['package_name']] = 'android:apk-key-hash:' . $hash;
+            }
+        }
+        $this->assertSame(['com.radianceph.posv3' => Passkey::APP_ORIGINS[0], 'com.radianceph.posv3.debug' => Passkey::DEBUG_APP_ORIGINS[0]], $seen);
+        $this->assertStringContainsString('"$root/.well-known/assetlinks.json"', (string) file_get_contents(__DIR__ . '/../deploy/site.sh'));
+    }
+
     public function test_the_shops_and_the_cbor(): void
     {
         $this->assertNotSame(Passkey::user_handle('jvmpharmacy', 2), Passkey::user_handle('amaris', 2), 'the same person id in two shops: two handles');
