@@ -174,8 +174,12 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                     ));
                     // Help / FAQ (#170): the person's questions, on a page of its own
                     \Radiance\Lang::load('rpos_help');
-                    echo '<a class="radiance-topbar-btn rpos-help-link" href="' . rpos_e(rpos_url('help')) . '"' . ($rpos_current === 'help' ? ' aria-current="page"' : '') . '>'
-                        . '<span class="glyphicon glyphicon-question-sign" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('rpos_help_title') . '</span></a>';
+                    // with Radiance Academy on (core/AcademyPass: its key on this host, never on the demo): that page's questions
+                    // there, in a new tab
+                    $rpos_help_inner = '<span class="glyphicon glyphicon-question-sign" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('rpos_help_title') . '</span>';
+                    echo \Radiance\AcademyPass::on()
+                        ? \Radiance\AcademyPass::link(in_array((string) $rpos_current, ['', 'help', 'home'], true) ? 'help' : 'help/' . $rpos_current, $rpos_help_inner, 'radiance-topbar-btn rpos-help-link')
+                        : '<a class="radiance-topbar-btn rpos-help-link" href="' . rpos_e(rpos_url('help')) . '"' . ($rpos_current === 'help' ? ' aria-current="page"' : '') . '>' . $rpos_help_inner . '</a>';
                     ?>
                     <form method="post" action="<?php echo rpos_url('login/logout'); ?>" class="tw-m-0">
                         <?php echo rpos_csrf_field(); ?>

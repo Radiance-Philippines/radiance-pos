@@ -19,11 +19,15 @@ $rpos_page_name = (string) ($rpos_page_name ?? '') !== '' ? (string) $rpos_page_
     <span class="rpos-tutorials-offer-sun" aria-hidden="true"><?php $rpos_sinag = ['face' => 'info', 'size' => 32, 'season' => 'off']; require dirname(__DIR__, 2) . '/templates/views/sinag.php'; ?></span>
     <span class="rpos-tutorials-offer-ask"><?php echo rpos_t('rpos_tutorials_offer', $rpos_page_name); ?></span>
     <span class="rpos-tutorials-offer-links">
+        <?php // with Radiance Academy on (core/AcademyPass): each video there, in a new tab (the Academy refuses frames) ?>
+        <?php $rpos_academy = \Radiance\AcademyPass::on(); ?>
         <?php foreach (array_slice($rpos_tutorials, 0, 3) as $rpos_id) : ?>
-            <?php echo Tutorials::link($rpos_id, rpos_icon('play') . rpos_t(\Radiance\Tutorials::key($rpos_id) . '_title'), 'modal-dlg rpos-tutorials-offer-go'); ?>
+            <?php $rpos_inner = rpos_icon('play') . rpos_t(\Radiance\Tutorials::key($rpos_id) . '_title'); ?>
+            <?php echo $rpos_academy ? \Radiance\AcademyPass::link('tutorials/' . $rpos_id, $rpos_inner, 'rpos-tutorials-offer-go') : Tutorials::link($rpos_id, $rpos_inner, 'modal-dlg rpos-tutorials-offer-go'); ?>
         <?php endforeach; ?>
         <?php if (count($rpos_tutorials) > 3) : ?>
-            <a class="rpos-tutorials-offer-go rpos-tutorials-offer-more" href="<?php echo rpos_e(rpos_url('tutorials')); ?>"><?php echo rpos_icon('list-video'); ?><?php echo rpos_t('rpos_tutorials_offer_more'); ?></a>
+            <?php $rpos_inner = rpos_icon('list-video') . rpos_t('rpos_tutorials_offer_more'); ?>
+            <?php echo $rpos_academy ? \Radiance\AcademyPass::link('tutorials', $rpos_inner, 'rpos-tutorials-offer-go rpos-tutorials-offer-more') : '<a class="rpos-tutorials-offer-go rpos-tutorials-offer-more" href="' . rpos_e(rpos_url('tutorials')) . '">' . $rpos_inner . '</a>'; ?>
         <?php endif; ?>
     </span>
     <button type="button" class="rpos-tutorials-offer-hide" data-rpos-tutorials-hide><?php echo rpos_icon('eye-off'); ?><?php echo rpos_t('rpos_tutorials_offer_hide'); ?></button>
