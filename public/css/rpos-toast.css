@@ -4,7 +4,7 @@
  * like a chat bubble?? then disappear after the notif.").
  * 1. Sinag's faces (a wink and a grin for success, calm for info, worried for a warning, "oops" for an error): since #220
  *    pictures from radianceph, drawn by modules/templates/views/sinag.php and shown by data-face in public/css/rpos-sinag.css.
- * 2. The toasts (public/js/rpos-toast.js): top centre, just under the top bar and the menu, so their buttons stay
+ * 2. The toasts (ts/rpos-toast.ts): top centre, just under the top bar and the menu, so their buttons stay
  *    clickable; Sinag on the left, the bubbles beside it (the first one's tail points at Sinag), one under the other.
  *    Motion: transform and opacity only, keyframes that run once per toast (Sinag pops in from nothing, hops when it
  *    has another thing to say, and leaves with the last bubble); nothing moves while a toast just sits there, and

@@ -19,7 +19,7 @@ use Radiance\TimeClock;
  * Setting up is for the Settings grant (the shop's owner or admin); it's in the activity log.
  * The shop's time clock off (#210, Settings > Time clock): every one of these says so instead (views/off.php, with the
  * button to the switch for the owner or an admin); clock/qr answers 403 {"ok": false, "error": "clock_off"}, so a QR
- * card already on a screen goes away and the kiosk reloads into its off page (public/js/rpos-clock.js).
+ * card already on a screen goes away and the kiosk reloads into its off page (ts/rpos-clock.ts).
  */
 class Clock extends Trongate
 {

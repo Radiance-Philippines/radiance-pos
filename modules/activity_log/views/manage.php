@@ -1,6 +1,6 @@
 <?php
 /*
- * The activity log (#97): what it is in one line, Print and CSV of what the filter shows (public/js/rpos-activity.js
+ * The activity log (#97): what it is in one line, Print and CSV of what the filter shows (ts/rpos-activity.ts
  * sends the toolbar's dates, person, kind and search), the list (modules/table: newest first, the phone cards).
  * @var string $table_html  @var bool $ready  the shop file has the log (migration 0014)
  */

@@ -79,7 +79,7 @@
 }
 
 /* the record a notice's button opened (#207, data-rpos-focus: the phone's person on Phones): ringed in the brand
-   colour with a soft glow that breathes twice; public/js/rpos.js brings it to the middle of the screen. Over the
+   colour with a soft glow that breathes twice; ts/rpos.ts brings it to the middle of the screen. Over the
    page's own card shadow (its stylesheet comes later): the attribute as well as the class */
 #rpos .rpos-focus[data-rpos-focus] { border-color: var(--r-brand) !important; box-shadow: 0 0 0 2px var(--r-brand), 0 0 0 7px var(--r-brand-soft); animation: rpos-focus-glow 1.4s ease-in-out 2; }
 #rpos .rpos-focus[data-rpos-focus]:focus { outline: none; }

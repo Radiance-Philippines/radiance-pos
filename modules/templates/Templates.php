@@ -102,7 +102,7 @@ class Templates extends Trongate
         if ($data['rpos_page_name'] === '') {
             $data['rpos_page_name'] = \Radiance\Lang::line('module_' . $data['rpos_current']);
         }
-        // Sinag's update notice (#129, public/js/rpos-update.js): this page's release, where its line's release state is
+        // Sinag's update notice (#129, ts/rpos-update.ts): this page's release, where its line's release state is
         // read, and her words in the person's language
         $data['rpos_update'] = self::update_meta();
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
@@ -182,7 +182,7 @@ class Templates extends Trongate
     }
 
     /**
-     * Who is online in the chat (#105, public/js/rpos-presence.js): where the heartbeat goes, whether this person sends
+     * Who is online in the chat (#105, ts/rpos-presence.ts): where the heartbeat goes, whether this person sends
      * one (not Radiance support, core/Support: never shown as online), how often, and how often the open chat looks again
      * @return array{url: string, beat: bool, every: int, poll: int}
      */

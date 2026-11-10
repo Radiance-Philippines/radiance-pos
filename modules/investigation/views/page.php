@@ -55,7 +55,7 @@ $rpos_section = static fn (string $check): string => rpos_url('investigation/sec
     // that #147: "assess mo ba kung ma gegets ko to kung mag iiscroll ako sa isang napaka habang page"): the sections are
     // the steps; the rail beside them (above them on a narrower screen) shows where one is and jumps to any of them; the
     // step is the address's #rpos-rca-<section>, so a refresh or a link keeps it. Each section is asked for when it is
-    // shown, the next one with it (public/js/rpos-investigation.js); without that script they all stand one under another.
+    // shown, the next one with it (ts/rpos-investigation.ts); without that script they all stand one under another.
     $rpos_steps = array_merge(['story', 'scorecard'], $checks);
     $rpos_of = \Radiance\Lang::line('rpos_investigation_step_of', '%1', '%2');
     $rpos_first = rpos_t('rpos_investigation_step_of', '1', (string) count($rpos_steps));

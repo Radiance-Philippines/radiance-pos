@@ -11,7 +11,7 @@ use RposBarcodes\Store;
 
 /**
  * Generate Barcodes: the barcode sheet of the ticked items or kits, laid out by Settings > Barcode, opened in
- * a new tab from the list's toolbar (public/js/rpos-barcodes.js).
+ * a new tab from the list's toolbar (ts/rpos-barcodes.ts).
  *
  *   POST barcodes/items       ids[]: the items' sheet (the "items" grant), at the items list's stock location; an
  *                             item with no item number gets one first when Settings > Barcode says "generate if empty"

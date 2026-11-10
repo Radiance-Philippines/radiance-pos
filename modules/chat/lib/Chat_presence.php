@@ -6,7 +6,7 @@ require_once __DIR__ . '/Chat_store.php';
 
 /**
  * Who is online in the staff chat (owner, 2026-10-25: "add online / active presence"; #105). A person is
- * - "Online" while a POS page of theirs is open in front of them: their browser's heartbeat (public/js/rpos-presence.js,
+ * - "Online" while a POS page of theirs is open in front of them: their browser's heartbeat (ts/rpos-presence.ts,
  *   POST chat/presence, every BEAT_SECONDS while the tab is visible, one for all their tabs) came in the last
  *   ONLINE_SECONDS;
  * - "Active 5 min ago" / "Active 3 hr ago" when it came earlier today (minutes for the first hour, also past midnight);

@@ -14,7 +14,7 @@ What a list gets:
 | pages | page sizes 10 / 25 / 50 / 100 (and the shop's `lines_per_page` if it is another number; it is the default), the menu cut as bootstrap-table's smartDisplay (a size shows if it is the first or the one before it is under the row count: 4 rows offer 10, 30 rows 10 / 25 / 50); "Showing 1 to 25 of 1444 rows"; bootstrap-table's page links (`1 2 3 4 5 ... 58`); a page past the end shows the last page; none of it under an empty list |
 | selection | row checkboxes (`ids[]`), select-all for the page, a click on a row ticks it (clickToSelect), `.selected` rows; toolbar buttons marked `data-rpos-needs-selection` are enabled only with a selection |
 | columns | the column chooser, remembered per employee in localStorage (`localStorage[employee]["rpos-table:<list>"][field]`) |
-| export | the "Export data" menu (bootstrap-table's export extension with exportDataType `basic`): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of the page on screen with the columns shown, made in the browser by `public/js/rpos-export.js` with tableExport.jquery.plugin's rules, byte for byte the plugin's files (PDF: jsPDF + AutoTable), named `<export_name>.<ext>` |
+| export | the "Export data" menu (bootstrap-table's export extension with exportDataType `basic`): JSON, XML, CSV, TXT, SQL, MS-Excel and PDF of the page on screen with the columns shown, made in the browser by `ts/rpos-export.ts` with tableExport.jquery.plugin's rules, byte for byte the plugin's files (PDF: jsPDF + AutoTable), named `<export_name>.<ext>` |
 | sticky header | a copy of the head fixed at the top of the window while the table scrolls under it, as wide as the table's box (the 1170 px cap in tailwind.css is lifted), sorting works from it |
 | phones (< 768 px) | each row is bootstrap-table's card view, built from the cells by `rpos-table.js` and drawn by `widgets.css` / `tailwind.css`: the select box in the corner, every shown column's title over its value (empty values left out), the first shown column whose key ends in `name` as the headline, the untitled columns as bordered buttons under a divider; a tap on the card ticks it, its edit button opens the record; an empty list's message in the dashed box |
 | dialog | `dialog_link()` opens a record form in the slide-over dialog (`modal-dlg`), as a native `<dialog>` |
@@ -29,10 +29,10 @@ What a list gets:
 | `Table_list.php` | the markup: toolbar, table, pagination, toolbar widgets (date range, multi-select), the dialog link, the export menu (`tests/TableListTest.php`) |
 | `views/dialog.php` | the dialog and the toast container: `Table::dialog()` prints them once per request and the layout calls it at the end of the body, so every page has them |
 | `public/css/rpos-table.css` | bootstrap-table's base rules, the sticky header, cards, dialog, toasts, the skeleton bars. The layout loads it on every page |
-| `public/css/rpos-motion.css`, `public/js/rpos-motion.js` | every screen's loading states and motion, one system: the skeleton shapes put where something loads (only after 0.2 s), content coming in, menus opening and closing, the press; all off under reduced motion. The layout loads them on every page |
-| `public/js/rpos-table.js` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
-| `public/js/rpos-dialog.js` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
-| `public/js/rpos-export.js` | the Export data menu's seven files (tableExport.jquery.plugin's algorithm on the table's cells; `window.rposExport.file(list, type)`); the PDF libraries in `public/js/lib` load on the first PDF |
+| `public/css/rpos-motion.css`, `ts/rpos-motion.ts` | every screen's loading states and motion, one system: the skeleton shapes put where something loads (only after 0.2 s), content coming in, menus opening and closing, the press; all off under reduced motion. The layout loads them on every page |
+| `ts/rpos-table.ts` | the browser part of the list: dropdowns, columns, selection, sticky header, phone cards, date range, export, highlight |
+| `ts/rpos-dialog.ts` | the dialog (open, title, footer buttons, Submit / New, Enter, Esc, close), toasts, small form helpers |
+| `ts/rpos-export.ts` | the Export data menu's seven files (tableExport.jquery.plugin's algorithm on the table's cells; `window.rposExport.file(list, type)`); the PDF libraries in `public/js/lib` load on the first PDF |
 
 Wording: `bootstrap_tables_lang.php`, `common_lang.php`, `datepicker_lang.php`, and the module's own
 `rpos_table_lang.php` (en-US and tl-PH, same keys). Load `bootstrap_tables`, `datepicker` and `rpos_table` in the

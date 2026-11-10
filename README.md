@@ -30,7 +30,8 @@ with Radiance Store beside it. Public pages state our own facts only and never n
 | `core/` | plain-PHP domain services (`namespace Radiance`), no framework calls, unit-tested: `Auth`, `Grants`, `AppConfig`, `Lang`, `News`, then money, tax, stock... |
 | `modules/` | one Trongate module per area: `guard` (runs first: headers, CSRF, sign-in), `login`, `home`, `templates` (the Radiance layout), `db` (database access) |
 | `language/` | the wording (`en-US`, `tl-PH`) |
-| `public/` | `boot.php` (a shop's entry), `index.php` (Trongate), CSS, JS (htmx), images |
+| `ts/` | the browser code in TypeScript (strict), one script per file as the pages load it; `ts/types/` the globals they share and the vendored libraries' types. Built into `public/js/rpos*.js` (not in git) by `tools/build-js.sh` |
+| `public/` | `boot.php` (a shop's entry), `index.php` (Trongate), CSS, JS (`public/js/lib`: htmx and the other vendored libraries; `public/js/rpos*.js`: built from `ts/`), images |
 | `deploy/` | `tenant.sh` (a shop's folder), `activate.sh` (switch releases, health check, roll back), `admin-cron.sh` (what admin.radianceph.com asks and shows), `new-shop-seed.sql` (a new shop's first rows) |
 | `tests/` | PHPUnit (`php tools/phpunit.phar`) |
 | `dev/` | local run shaped like Hostinger |
@@ -63,15 +64,20 @@ Radiance support, the owner's account only): the admin signs a 60-second, one-us
 ## Run it locally
 1. A copy of a shop's database in the local MariaDB (never a live one).
 2. `cp dev/tenants/demo/.env.example dev/tenants/demo/.env` and fill in the database.
-3. `dev/serve.sh`, then open http://127.0.0.1:8096/demo/
-4. Tests: `php tools/phpunit.phar` (download `https://phar.phpunit.de/phpunit-11.phar` to `tools/`).
-5. Radiance support, locally: `php tools/dev-support-pass.php demo` prints a sign-in address (a dev key only PHP's
+3. `tools/build-js.sh` (ts/ into public/js; `--check` runs tsc strict first; on ribs02, not the laptop: it needs
+   Node and `npm ci`), then `dev/serve.sh`, then open http://127.0.0.1:8096/demo/
+4. Tests: `tools/build-js.sh --check && php tools/phpunit.phar` (download `https://phar.phpunit.de/phpunit-11.phar` to
+   `tools/`). The tests read the scripts' sources in `ts/`; the pages they load need the build.
+5. The browser code is TypeScript that esbuild only strips (no enums, namespaces or parameter properties:
+   `erasableSyntaxOnly`), so what ships is the code as written. `node tools/js-same.mjs <dir>` compares a release's
+   minified output with an older `public/js` byte for byte (how the move to TypeScript was checked, #291).
+6. Radiance support, locally: `php tools/dev-support-pass.php demo` prints a sign-in address (a dev key only PHP's
    built-in server trusts).
 
 ## Deploy
-A push to `main` runs CI (PHP 8.5 lint, PHPUnit) and builds the `deploy` branch. On the host:
+A push to `main` runs CI (PHP 8.5 lint, tsc strict, PHPUnit) and builds the `deploy` branch (the JS compiled from `ts/` and minified, the CSS minified). On the host:
 `deploy/activate.sh <release>` switches `~/radiance-pos/core/current`, checks every shop's sign-in page answers,
 and goes back to the previous release if one does not. While it runs, every open screen of the line's shops shows
 Sinag's full-screen update notice (#129): it writes `public_html/rpos-update/state.json` (`tools/update-notice.php`),
 "updating" before it migrates (then a 20 s grace, `RPOS_UPDATE_GRACE`), "done" with the line's release when it ends,
-and the pages open again on it (`public/js/rpos-update.js`).
+and the pages open again on it (`ts/rpos-update.ts`).

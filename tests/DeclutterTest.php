@@ -14,7 +14,7 @@ final class DeclutterTest extends TestCase
     public function test_a_touch_screen_shows_less_and_a_pc_keeps_it_all(): void
     {
         $root = __DIR__ . '/..';
-        $tutorials = (string) file_get_contents($root . '/public/js/rpos-tutorials.js');
+        $tutorials = (string) file_get_contents($root . '/ts/rpos-tutorials.ts');
         $this->assertStringContainsString("window.matchMedia('" . self::TOUCH . "')", $tutorials, 'Sinag\'s row folds on a touch screen');
         $this->assertStringContainsString("!offer.classList.contains('is-card')", $tutorials, 'Home\'s card stays');
         $topbar = (string) file_get_contents($root . '/public/css/rpos-topbar.css');
@@ -23,7 +23,7 @@ final class DeclutterTest extends TestCase
 
         $register = (string) file_get_contents($root . '/modules/sales/views/register.php');
         $this->assertStringContainsString('hidden data-rpos-more>', $register, 'More is hidden until a touch screen fills it');
-        $sales = (string) file_get_contents($root . '/public/js/rpos-sales.js');
+        $sales = (string) file_get_contents($root . '/ts/rpos-sales.ts');
         $this->assertStringContainsString("var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_ewallet_button', 'show_keyboard_help'];", $sales);
         $this->assertStringContainsString("window.matchMedia('" . self::TOUCH . "')", $sales);
         foreach (['en-US' => 'More', 'tl-PH' => 'Iba pa'] as $code => $word) {
@@ -32,7 +32,7 @@ final class DeclutterTest extends TestCase
             $this->assertSame($word, $lang['rpos_sales_more'], $code);
         }
 
-        $rpos = (string) file_get_contents($root . '/public/js/rpos.js');
+        $rpos = (string) file_get_contents($root . '/ts/rpos.ts');
         $this->assertStringContainsString("['#rpos-register-machine-notice', 'machine', 'warning']", $rpos);
         $this->assertStringNotContainsString('rpos-balance-bar', substr($rpos, (int) strpos($rpos, 'var NOTICES'), 400), 'money owed never folds');
         $this->assertStringContainsString("var noticeTouch = window.matchMedia ? window.matchMedia('" . self::TOUCH . "')", $rpos);

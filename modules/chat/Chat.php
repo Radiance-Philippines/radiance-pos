@@ -240,7 +240,7 @@ class Chat extends Trongate
     }
 
     /**
-     * POST chat/presence: the heartbeat of a POS page in front of the person (public/js/rpos-presence.js, #105). Their
+     * POST chat/presence: the heartbeat of a POS page in front of the person (ts/rpos-presence.ts, #105). Their
      * row moves on at most once a minute (Chat_presence::touch); with want=1 (the chat is open) the answer is who they
      * may see online, {"people": {"<id>": ["on" | "away" | "seen", "<words>"]}}, so the dots and words follow without a
      * reload. It never waits for anyone: the session is let go at once and left as it was (a heartbeat does not keep a

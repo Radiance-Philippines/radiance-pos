@@ -5,7 +5,7 @@
  * (made, emailed, received, cancelled, by whom), then the order itself as it prints: the shop, the number and date,
  * the supplier and where to deliver, each line with what came and what is still to come, the cost and total (with
  * receivings_change_price), the note. A line started from Low stock says why its quantity (not printed).
- * Controls are print_hide; public/js/rpos-orders.js prints.
+ * Controls are print_hide; ts/rpos-orders.ts prints.
  */
 use Radiance\Lang;
 

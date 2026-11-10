@@ -1,7 +1,7 @@
 <?php
 /*
  * The time clock's QR as a card (#202; owner, 2026-11-01: the time clock unattended, on the POS itself): the branch, the
- * time, the QR new every 30 seconds (public/js/rpos-clock.js asks clock/qr), its bar and what to do. On the sign-in page
+ * time, the QR new every 30 seconds (ts/rpos-clock.ts asks clock/qr), its bar and what to do. On the sign-in page
  * under the form (its own card, #208; shorter on a laptop's short screen, the QR on its left, #209) and in the top bar's
  * Time clock dialog; public/css/rpos-clock.css. $rpos_clock (core/TimeClock::this_pc)
  */

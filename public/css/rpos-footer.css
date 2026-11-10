@@ -1,7 +1,7 @@
 /*
  * The footer's brand (owner, 2026-10-24: "move radiance innovation centers at the bottom left. increase size of the
  * sun. follow mouse movements."): the brand sits at the bottom left with the copyright on the right, the sun is
- * bigger, and public/js/rpos-footer.js turns its face toward the mouse (still for a person who asked for less motion).
+ * bigger, and ts/rpos-footer.ts turns its face toward the mouse (still for a person who asked for less motion).
  * Sinag itself: modules/templates/views/sinag.php, public/css/rpos-sinag.css (#220).
  */
 #rpos .radiance-footer-body { flex-direction: row; align-items: flex-end; justify-content: space-between; gap: 16px; width: 100%; max-width: none; padding: 0 24px; box-sizing: border-box; }

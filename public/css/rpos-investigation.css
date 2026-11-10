@@ -86,7 +86,7 @@
 #rpos .rpos-rca-card:focus { outline: 0; }
 
 /* one section at a time (#185; owner, 2026-10-31: "again long form sabe ko dapat na next next ito"), once
-   public/js/rpos-investigation.js runs (without it every section stands one under another): the rail of steps,
+   ts/rpos-investigation.ts runs (without it every section stands one under another): the rail of steps,
    the section shown, Back / Next above it and under it */
 #rpos .rpos-rca-steps.is-stepped [data-rpos-rca-step]:not(.is-current) { display: none; }
 #rpos .rpos-rca-stage { min-width: 0; }

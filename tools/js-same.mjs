@@ -1,5 +1,8 @@
 // The proof that the move to TypeScript changed nothing a shop runs (#291): each ts/rpos*.ts and the old
-// public/js/rpos*.js of a release, both through the release's own esbuild (minify, chrome99), byte for byte.
+// public/js/rpos*.js of a release, both through the release's own esbuild (chrome99, its syntax and whitespace
+// minifying), byte for byte. Only the minifier's renaming of local names is left out: it picks the short names by how
+// often each letter appears in the source, type text included, so a typed file gets other letters for the same code
+// (checked on ribs02: identical code, only the one-letter names differ). Renaming a local never changes what runs.
 //   git archive <ref> public/js | tar -x -C <dir>      (on ribs02)
 //   node tools/js-same.mjs <dir>/public/js [diffs-dir]
 // Prints "same" or "DIFFERS" per file and exits 1 if any differs. With a diffs dir, each file that differs gets the
@@ -18,7 +21,7 @@ const root = resolve(import.meta.dirname, '..');
 const names = readdirSync(join(root, 'ts')).filter((f) => /^rpos.*\.ts$/.test(f)).map((f) => basename(f, '.ts')).sort();
 const olds = new Set(readdirSync(oldDir).filter((f) => /^rpos.*\.js$/.test(f)).map((f) => basename(f, '.js')));
 const run = async (file, minify) => {
-    const out = await build({ entryPoints: [file], write: false, minify, target: 'chrome99', logLevel: 'silent', absWorkingDir: root,
+    const out = await build({ entryPoints: [file], write: false, minifyWhitespace: minify, minifySyntax: minify, target: 'chrome99', logLevel: 'silent', absWorkingDir: root,
         tsconfigRaw: { compilerOptions: { useDefineForClassFields: true } } });
     return out.outputFiles[0].text;
 };

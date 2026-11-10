@@ -4,7 +4,7 @@
  * bar, Sinag says what they show, with the page's own name ("Watch how to use Home" / "Panoorin kung paano gamitin ang
  * Home", rpos_tutorials_offer; #179, owner 2026-10-31 of the old "Gusto mo bang makita kung paano?": "ang alin???"),
  * and the page's tutorials (core/Tutorials::on_page), each opening its video in the slide-over; Itago hides it on this
- * device for this page (public/js/rpos-tutorials.js, localStorage), and the footer's "Mga tutorial" still has them.
+ * device for this page (ts/rpos-tutorials.ts, localStorage), and the footer's "Mga tutorial" still has them.
  * Drawn by modules/templates; on Home inside its "For you" band instead ($rpos_tutorials_card, modules/home/views/foryou.php).
  * $rpos_tutorials: the ids, $rpos_current: the page, $rpos_page_name: its name (Templates::radiance).
  * At most three (the register has seven, #146): then "All tutorials", the Tutorials page. Every button its icon (#179).

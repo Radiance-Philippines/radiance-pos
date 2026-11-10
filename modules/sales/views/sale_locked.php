@@ -5,7 +5,7 @@
  * as it was issued (receipt, the BIR machine's invoice number, date, customer, cashier, payments, the special-discount
  * buyer, the comment as rung), Receipt / Invoice / Share / Send Invoice, its notes (added to the activity log, never to
  * the sale), and, while it may be voided (completed, its Z not closed, the sales_delete grant), Void: why (the reasons,
- * the text required for "other"), done from the footer's red Void (public/js/rpos-sales-manage.js asks first). A voided
+ * the text required for "other"), done from the footer's red Void (ts/rpos-sales-manage.ts asks first). A voided
  * sale shows its void (number, when, who, why) and its VOID slip.
  */
 use Radiance\Pos\Payment;

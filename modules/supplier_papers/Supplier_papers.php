@@ -150,7 +150,7 @@ class Supplier_papers extends Trongate
     }
 
     /**
-     * supplier_papers/read (POST, #144): the lines the browser's OCR read off a DR photo (public/js/rpos-papers-ocr.js)
+     * supplier_papers/read (POST, #144): the lines the browser's OCR read off a DR photo (ts/rpos-papers-ocr.ts)
      * -> what they say (core/Papers::read_dr) as JSON, for the form to fill in its empty fields. Nothing is kept.
      */
     public function read(): void

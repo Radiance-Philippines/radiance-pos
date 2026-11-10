@@ -6,7 +6,7 @@
  * The password is never sent to the page; blank keeps it. Boxes for permissions the editor does not hold are greyed
  * out (data-rpos-locked); an employee who holds permissions the editor lacks keeps their login as it is.
  * Posted with HTMX into the dialog; a problem comes back as this form again, on the tab of the first field to fix.
- * The tab's browser part: public/js/rpos-people.js (the jobs, the branches, the switches that need another).
+ * The tab's browser part: ts/rpos-people.ts (the jobs, the branches, the switches that need another).
  * A NEW employee is added step by step instead (#253; owner: "add employee gawen na syang step by step wizard", "edit
  * stays the same"): $steps (Employees::wizard_steps) Information, Sign-in, Job and branch, one step per permission
  * group, Review; a rail of them, the footer's Back / Next / Save (data-rpos-dialog-buttons). Every step's fields are in

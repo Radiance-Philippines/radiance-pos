@@ -15,7 +15,7 @@ use Radiance\Money;
  *
  * period: 30, 90 (the default), 180, 365 or all (Report_operations::PERIODS); location: all or one of the person's own
  * stock locations of Sales (a URL naming another is refused, as every report); measure: count or amount, what the
- * heatmap's colour shows (a toggle: both are drawn and public/js/rpos-reports.js swaps them, the URL following).
+ * heatmap's colour shows (a toggle: both are drawn and ts/rpos-reports.ts swaps them, the URL following).
  * The page: the period's figures, the heatmap (Report_charts::heatmap; its table a click away), the suggested opening
  * and closing time with its reasons, and the days of the week side by side. Its grant (Reports::operations_heatmap):
  * Reports, reports_operations and the whole shop's sales (core/Grants::shop_sales). Read only.

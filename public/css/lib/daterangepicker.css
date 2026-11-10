@@ -1,6 +1,6 @@
 /*
  * bootstrap-daterangepicker 2.1.27 (Dan Grossman, MIT, http://www.daterangepicker.com/), its daterangepicker.css.
- * radiance-pos draws the picker's markup in public/js/rpos-table.js; the Radiance rules in tailwind.css and
+ * radiance-pos draws the picker's markup in ts/rpos-table.ts; the Radiance rules in tailwind.css and
  * public/css/rpos-table.css go on top. Unchanged.
  */
 .daterangepicker {

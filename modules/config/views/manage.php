@@ -1,7 +1,7 @@
 <?php
 /*
  * Settings: the tabs and the open tab. Its toasts are the one system's (Sinag says
- * them at the top centre: public/js/rpos-toast.js, #108), in the page's own
+ * them at the top centre: ts/rpos-toast.ts, #108), in the page's own
  * words when a save is refused (data-rpos-failed). This module's own CSS and scripts are loaded here, not in the shared
  * layout.
  */

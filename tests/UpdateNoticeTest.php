@@ -102,7 +102,7 @@ final class UpdateNoticeTest extends TestCase
         $en = $pairs('en-US');
         $tl = $pairs('tl-PH');
         $this->assertSame(array_column($en, 0), array_column($tl, 0));
-        $this->assertSame(['rpos_update_title', 'rpos_update_text', 'rpos_update_hold', 'rpos_update_done_title', 'rpos_update_done_text', 'rpos_update_slow', 'rpos_update_refresh'], array_column($en, 0), 'the words public/js/rpos-update.js says (Templates::update_words)');
+        $this->assertSame(['rpos_update_title', 'rpos_update_text', 'rpos_update_hold', 'rpos_update_done_title', 'rpos_update_done_text', 'rpos_update_slow', 'rpos_update_refresh'], array_column($en, 0), 'the words ts/rpos-update.ts says (Templates::update_words)');
         foreach ($tl as [$key, $value]) {
             $this->assertNotSame('', $value, $key);
             foreach (['/\binventor(y|ies)\b/iu', '/\bcashiers?\b/iu', '/\bstaff\b/iu', '/\bpuwede\b/iu', '/\bkaha\b/iu', '/telepono/iu', '/\brows?\b/iu', '/\bkawani\b/iu', '/\bkustomer\b/iu'] as $re) {

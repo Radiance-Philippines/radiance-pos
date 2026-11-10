@@ -2,7 +2,7 @@
 /*
  * Help / FAQ (#170, Help::index): Sinag and the search box, then the person's questions by group, each a disclosure
  * with its answer and the tutorials it points to (the slide-over); then how to reach Radiance. help#q-<id> opens one
- * (public/js/rpos-help.js). $groups: group => ids, $tutorials: the person's tutorials, $training: may ask for it.
+ * (ts/rpos-help.ts). $groups: group => ids, $tutorials: the person's tutorials, $training: may ask for it.
  */
 ?>
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-tutorials.css')); ?>">

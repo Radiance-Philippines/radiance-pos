@@ -41,7 +41,7 @@ use Radiance\RegisterView;
  *   POST sales/<action>                every register action, sent by HTMX; answers the register again (partial)
  *   GET  sales/item_search?item=       item / kit / receipt suggestions (typed, 300 ms debounce)
  *   GET  sales/tiles?tab=&q=&page=     the Tiles view's items at the register's branch (#188, Sales_tiles); a tile's tap
- *                                      posts sales/add with the value the search would pick (public/js/rpos-tiles.js)
+ *                                      posts sales/add with the value the search would pick (ts/rpos-tiles.ts)
  *   GET  sales/tile_pic/<item id>      a tile's picture (the item's own, made tile-sized once)
  *   GET  sales/customer_search?customer=
  *   GET  sales/suspended, sales/help   the dialogs (New Customer is the customers module's form, customers/view)
@@ -752,7 +752,7 @@ class Sales extends Trongate
             }
             // an item just made in New item was never sold, so it is never returned (owner, 2026-11-09: "bawal mag return
             // ng product na hindi pa naman na cecreate"): Return mode hides New item, and a form saved after the mode
-            // changed (another tab) adds nothing (public/js/rpos-sales.js sends new_item)
+            // changed (another tab) adds nothing (ts/rpos-sales.ts sends new_item)
             if ($this->post('new_item') === '1' && $this->register->get_mode() === 'return') {
                 $this->refuse(409, Lang::line('rpos_sales_new_item_no_return'));
             }

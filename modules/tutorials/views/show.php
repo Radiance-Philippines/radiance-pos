@@ -53,7 +53,7 @@ $rpos_poster = \Radiance\Tutorials::poster($id);
     <script>
     // Sinag's voice (#145; owner, 2026-10-28: "make sinag speak???", dialog: voice on when opened, plays once): the
     // tutorial was opened by a tap, so it starts with its sound; a browser that still refuses sound plays it muted
-    // with a button to turn the voice on. Never looped; closing the slide-over stops it (public/js/rpos-dialog.js).
+    // with a button to turn the voice on. Never looped; closing the slide-over stops it (ts/rpos-dialog.ts).
     // #224 (owner, 2026-11-07: "walang indication kung watched na. or san sya huling natapos", "walang next?"): it picks
     // up where the person stopped (kept per person: a shop's PC is shared), saves the place while it plays, on a pause
     // and when it is closed, forgets it at the end, and then offers the next tutorial, playing it in 5 s unless cancelled.

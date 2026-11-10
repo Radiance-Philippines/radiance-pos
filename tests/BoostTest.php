@@ -3,7 +3,7 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * Moving between POS v3's pages without reloading the whole page, and Sinag while it loads (#222;
- * public/js/rpos-boost.js, public/css/rpos-boost.css, modules/templates): the navigator comes before every other
+ * ts/rpos-boost.ts, public/css/rpos-boost.css, modules/templates): the navigator comes before every other
  * script, the page is one part between the header and the footer, every page's own scripts are ready for a swap,
  * Sinag's start shows once a sign-in (never in a swap or an htmx answer), the loader only after 200 ms, nothing moves
  * for a person who asked for less motion, and all of it works on the cashier PCs' Chrome 99 / 109.
@@ -110,11 +110,11 @@ final class BoostTest extends TestCase
         return $out . substr($css, $at);
     }
 
-    /** @return list<string> READY in public/js/rpos-boost.js */
+    /** @return list<string> READY in ts/rpos-boost.ts */
     private static function ready(): array
     {
-        $boost = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
-        preg_match('/var READY = \{\};\s*\[(.*?)\]\.forEach/s', $boost, $m);
+        $boost = (string) file_get_contents(__DIR__ . '/../ts/rpos-boost.ts');
+        preg_match('/var READY(?:: [^=]+)? = \{\};\s*\[(.*?)\]\.forEach/s', $boost, $m);
         preg_match_all("/'([^']+)'/", $m[1] ?? '', $names);
 
         return $names[1];
@@ -175,7 +175,7 @@ final class BoostTest extends TestCase
                 }
             }
         }
-        $this->assertSame([], $missing, 'a page with a script not in READY comes as a whole page load (public/js/rpos-boost.js)');
+        $this->assertSame([], $missing, 'a page with a script not in READY comes as a whole page load (ts/rpos-boost.ts)');
         foreach ($ready as $js) {
             $this->assertFileExists(__DIR__ . '/../public/js/' . $js);
             if (str_starts_with($js, 'lib/')) {
@@ -193,7 +193,7 @@ final class BoostTest extends TestCase
     {
         // #242: the page's own scripts come after rpos-boost.js; marked when parsed and before each swap, so a page loaded
         // whole, left and opened again by swaps does not load rpos-scan.js again (one tap or scan added the item twice)
-        $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
+        $js = (string) file_get_contents(__DIR__ . '/../ts/rpos-boost.ts');
         $this->assertStringContainsString("markLoaded();\n    document.addEventListener('DOMContentLoaded', markLoaded);", $js);
         $swap = substr($js, (int) strpos($js, 'var swap = function'), 400);
         $this->assertStringContainsString("if (!current) { full(url); return null; }\n        markLoaded();", $swap, 'marked again before the old page goes');
@@ -202,12 +202,12 @@ final class BoostTest extends TestCase
 
     public function test_the_loader_waits_200_ms_and_a_swap_keeps_the_shop_safe(): void
     {
-        $js = (string) file_get_contents(__DIR__ . '/../public/js/rpos-boost.js');
+        $js = (string) file_get_contents(__DIR__ . '/../ts/rpos-boost.ts');
         $this->assertStringContainsString("document.documentElement.classList.add('rpos-is-loading'); }\n            }, 200);", $js, 'a fast load never shows it');
         $this->assertStringContainsString("xhr.addEventListener('loadend', function () { loading(false); }, { once: true });", $js, 'counted on the request: one whose element a swap took away still ends');
         $this->assertStringContainsString("document.addEventListener('htmx:beforeSend', function (e) {", $js, 'counted only once sent: a request the update cover cancels never ends (#238)');
         $this->assertStringNotContainsString("addEventListener('htmx:beforeRequest'", $js);
-        $update = (string) file_get_contents(__DIR__ . '/../public/js/rpos-update.js');
+        $update = (string) file_get_contents(__DIR__ . '/../ts/rpos-update.ts');
         $this->assertStringContainsString("window.setInterval(function () { if (shown === 'updating') { check(); } }, COVERED_MS);", $update, 'the cover checks every 3 s (#238)');
         $this->assertStringContainsString('var COVERED_MS = 3000;', $update);
         $this->assertStringContainsString("headers: { 'X-Rpos-Boost': '1', Accept: 'text/html' }", $js, 'a normal GET: the controller answers its whole page');

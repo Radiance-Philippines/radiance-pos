@@ -1,7 +1,7 @@
 <?php
 /*
  * The suggestions under the Update dialog's customer / employee box (jQuery UI autocomplete there): choosing one
- * puts its name in the box and its id in the hidden field (public/js/rpos-sales-manage.js).
+ * puts its name in the box and its id in the hidden field (ts/rpos-sales-manage.ts).
  */
 ?>
 <?php if ($suggestions !== []) : ?>

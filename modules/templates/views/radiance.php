@@ -13,11 +13,11 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="<?php echo rpos_e(rpos_csrf_token()); ?>">
-    <?php // the shop's address, for the page swaps (#222, public/js/rpos-boost.js) ?>
+    <?php // the shop's address, for the page swaps (#222, ts/rpos-boost.ts) ?>
     <meta name="rpos-base" content="<?php echo rpos_e(BASE_URL); ?>">
     <?php if (!empty($rpos_live)) : ?><meta name="rpos-live" content="<?php echo rpos_e(json_encode($rpos_live, JSON_UNESCAPED_SLASHES)); ?>"><?php endif; ?>
     <?php if (!empty($rpos_person_card)) : ?><meta name="rpos-person-card" content="<?php echo rpos_e($rpos_person_card); ?>"><?php endif; ?>
-    <?php // Sinag's update notice (#129): this page's release and where its line's state is read (public/js/rpos-update.js) ?>
+    <?php // Sinag's update notice (#129): this page's release and where its line's state is read (ts/rpos-update.ts) ?>
     <?php if (!empty($rpos_update)) : ?><meta name="rpos-update" content="<?php echo rpos_e(json_encode($rpos_update, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); ?>"><?php endif; ?>
     <?php require __DIR__ . '/theme_boot.php'; ?>
     <?php // every page: "<shop> | <product> <version>" from app_config (C-059), never the page's name ?>
@@ -304,7 +304,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
         })();
         </script>
 
-        <?php // Sinag's small loader (#222): shown after 200 ms while a page or a panel loads (public/js/rpos-boost.js) ?>
+        <?php // Sinag's small loader (#222): shown after 200 ms while a page or a panel loads (ts/rpos-boost.ts) ?>
         <div class="rpos-loader" aria-hidden="true"><?php $rpos_sinag = ['size' => 36, 'class' => 'rpos-loader-sinag']; require __DIR__ . '/sinag.php'; ?></div>
         <?php // the page: what a page swap replaces (#222); the header above, the footer below and the dialogs stay ?>
         <div id="rpos-page" data-rpos-page="<?php echo rpos_e((string) ($rpos_current ?? '')); ?>">
@@ -359,8 +359,8 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <?php if (!empty($rpos_clock)) : require APPPATH . 'modules/clock/views/dialog.php'; endif; /* the top bar's Time clock (#202) */ ?>
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
-    <?php // Sinag for the update notice (#129, public/js/rpos-update.js): drawn only when a release runs ?>
-    <?php // Sinag while something loads (#241, public/js/rpos-loading.js, rpos-motion.js skeleton()): a big one for a list, a
+    <?php // Sinag for the update notice (#129, ts/rpos-update.ts): drawn only when a release runs ?>
+    <?php // Sinag while something loads (#241, ts/rpos-loading.ts, rpos-motion.js skeleton()): a big one for a list, a
     // tab, a dialog or a card, a small one for a suggestion list or a line; his rays turn at 14°/s, still for less motion ?>
     <template id="rpos-loading-sinag"><?php $rpos_sinag = ['size' => 44, 'class' => 'rpos-loading-sinag']; require __DIR__ . '/sinag.php'; ?></template>
     <template id="rpos-loading-sinag-sm"><?php $rpos_sinag = ['size' => 22, 'class' => 'rpos-loading-sinag']; require __DIR__ . '/sinag.php'; ?></template>

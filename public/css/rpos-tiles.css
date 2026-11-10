@@ -1,6 +1,6 @@
 /*
  * The Sales register's Tiles view (#188; owner, 2026-10-31: "Item tiles to tap"): views/sales/tiles_panel.php and
- * tiles.php, public/js/rpos-tiles.js. Only design tokens, so dark mode follows (a few washes are set for it below).
+ * tiles.php, ts/rpos-tiles.ts. Only design tokens, so dark mode follows (a few washes are set for it below).
  *   - the panel under "Find or scan": the tabs as one segmented track (the look of .tw-tabs; one line that slides
  *     sideways when the categories do not fit), the tiles in a grid (at least 140 px each: 2 a row on a phone, 3 on a
  *     tablet held upright, as many as fit on a laptop), Show more under them;

@@ -1,7 +1,7 @@
 <?php
 /*
  * Profile's Passkeys (owner, 2026-11-09: "Passkey sign-in"; core/Passkeys): the person's passkeys in this shop (name,
- * added, last used, Remove) and Add a passkey, which asks the browser for one (public/js/rpos-passkey.js: home/
+ * added, last used, Remove) and Add a passkey, which asks the browser for one (ts/rpos-passkey.ts: home/
  * passkey_options with the password typed again, navigator.credentials.create, home/passkey_add) and draws this block
  * again; on a desktop browser it asks for a phone or a security key, never the PC's own Windows Hello (a shared PC). Shown only where the
  * browser can make one (the script, loaded by the layout, unhides it). Remove posts home/passkey_remove (HTMX), answering this block.

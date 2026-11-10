@@ -2,7 +2,7 @@
 /*
  * The suggestions under an office form's look-up box (the Customer of a gift card, the Supplier of an expense; jQuery UI
  * autocomplete classes, so the Radiance CSS draws it): choosing one puts its label in the box and
- * its id in the hidden field (public/js/rpos-office.js). Nothing when nothing matches.
+ * its id in the hidden field (ts/rpos-office.ts). Nothing when nothing matches.
  * @var list<array{value: int, label: string}> $suggestions
  * @var string $for the box's id
  */

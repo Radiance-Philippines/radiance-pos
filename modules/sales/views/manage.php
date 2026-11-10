@@ -2,7 +2,7 @@
 /*
  * Daily Sales / Arawang benta: Sales Register and Print above the list, the list
  * (modules/table) with its toolbar, the payments summary under it, the slide-over dialog (Update).
- * public/js/rpos-sales-manage.js: the dialog's Delete / Restore button, the customer and employee boxes, Print.
+ * ts/rpos-sales-manage.ts: the dialog's Delete / Restore button, the customer and employee boxes, Print.
  */
 ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-sales.css'); ?>">

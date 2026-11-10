@@ -3,10 +3,10 @@
  * The receiving screen inside the Radiance layout: the screen itself (views/register.php, redrawn by HTMX into
  * #rpos-register after every action), the slide-over of modules/table for New Item and New Supplier (the items and
  * suppliers modules' forms), the module's CSS (public/css/rpos-receivings.css) and behaviour
- * (public/js/rpos-receivings.js: suggestions, the line edits, the new item / supplier going into the receiving).
+ * (ts/rpos-receivings.ts: suggestions, the line edits, the new item / supplier going into the receiving).
  */
 ?>
-<?php // the pickers: bootstrap-select's own CSS (core/Picker.php draws them, public/js/rpos-picker.js opens them) ?>
+<?php // the pickers: bootstrap-select's own CSS (core/Picker.php draws them, ts/rpos-picker.ts opens them) ?>
 <link rel="stylesheet" href="<?php echo rpos_asset('css/lib/bootstrap-select.min.css'); ?>">
 <link rel="stylesheet" href="<?php echo rpos_asset('css/rpos-receivings.css'); ?>">
 
