@@ -89,6 +89,12 @@ class Templates extends Trongate
         if ($data['rpos_start']) {
             unset($_SESSION['rpos_start']);
         }
+        // a toast on the first whole page after a round away (modules/login PAGE_TOAST: Google linked, a new password)
+        $data['rpos_page_toast'] = null;
+        if (is_array($_SESSION['rpos_page_toast'] ?? null) && empty($_SERVER['HTTP_HX_REQUEST'])) {
+            $data['rpos_page_toast'] = $_SESSION['rpos_page_toast'];
+            unset($_SESSION['rpos_page_toast']);
+        }
         $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
         // the page's own name for Sinag's offer, "Watch how to use <page>" (#179; owner, 2026-10-31, of "Want to see how it
         // is done?": "ang alin???"): the page's title, else its module's name on the menu

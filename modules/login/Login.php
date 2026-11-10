@@ -12,11 +12,27 @@
  *                       page or on the closed page: a good one signs its holder in as the key's label with the owner's
  *                       rights (also while the shop is closed); refused, back to the page it came from with the reason
  *                       once. The key goes in the form's body only, never an address, and is never logged.
+ *   GET  login/google   (?for=reset) "Sign in with Google" (core/Google; migrations/0048): only while the shop takes it
+ *                       (Google::on) and in a browser its person marked as their own device in Profile (the owner's
+ *                       answer: own devices only); the round in the session, then Google (303)
+ *   GET  login/google_return  Google's answer, through the site root's /oauth/google: a sign-in (the account's link
+ *                       gives the person, core/Auth's rules), a link from Profile (home/google_link), or a new password
+ *                       (?for=reset; the owner's answer: "a forgotten password can be set after a fresh Google sign-in")
+ *   GET|POST login/google_password  the new password after a Google sign-in (?for=reset), within 5 minutes, once: the
+ *                       person's other sign-ins end, they and the owner are told (a notice), then they are signed in
  */
 class Login extends Trongate
 {
     /** the refusal shown once by the next sign-in page */
     private const FLASH = 'rpos_login_error';
+    /** a Google round (core/Google::start), one use */
+    private const GOOGLE = 'rpos_google';
+    /** a new password after a Google sign-in: person_id, link_id, until */
+    private const GOOGLE_RESET = 'rpos_google_reset';
+    /** how long the new password's page waits after the Google sign-in (seconds) */
+    private const GOOGLE_RESET_SECONDS = 300;
+    /** A toast on the next whole page (modules/templates) */
+    public const PAGE_TOAST = 'rpos_page_toast';
 
     public function index(): void
     {
@@ -159,14 +175,243 @@ class Login extends Trongate
         redirect(BASE_URL . $pass['page']);
     }
 
-    /** Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's start */
-    private function signed_in(int $person_id): void
+    // ------------------------------------------------------------------ Google (migrations/0048, core/Google)
+
+    /** GET login/google (?for=reset): a Google round started, then Google (303) */
+    public function google(): void
+    {
+        header('Cache-Control: no-store');
+        \Radiance\Lang::load('rpos_google');
+        if (!empty($_SESSION['rpos_person_id'])) {
+            redirect(BASE_URL);
+        }
+        $db = new Db();
+        $now = time();
+        $closed = \Radiance\Auth::gate();
+        $refused = match (true) {
+            !defined('RPOS_TENANT') || !\Radiance\Google::on($db) => 'rpos_google_off',
+            !\Radiance\Google::own_device($_COOKIE) => 'rpos_google_not_own',
+            $closed === \Radiance\Auth::UNPAID => 'rpos_radiance_unpaid',
+            $closed === \Radiance\Auth::STOPPED => 'rpos_mode_signin_stopped',
+            !\Radiance\Google::take('ip:' . self::ip(), 'round', \Radiance\Google::ROUNDS, \Radiance\Google::ROUND_WINDOW, $now) => 'rpos_google_wait',
+            default => null,
+        };
+        if ($refused !== null) {
+            $_SESSION[self::FLASH] = \Radiance\Lang::line($refused);
+            redirect(BASE_URL . 'login');
+        }
+        $start = \Radiance\Google::start(RPOS_TENANT, ($_GET['for'] ?? '') === 'reset' ? 'reset' : 'signin', 0, BASE_URL, $now);
+        $_SESSION[self::GOOGLE] = $start['round'];
+        self::to_google($start['url']);
+    }
+
+    /** Google's address, answered as a 303 (no referrer, never kept) */
+    public static function to_google(string $url): never
+    {
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . $url, true, 303);
+        exit;
+    }
+
+    /**
+     * GET login/google_return: Google's answer. The round's state compared and dropped (one try); the code traded and the
+     * id_token checked (core/Google::verify); then the round's purpose: a sign-in, a link (the same person still signed
+     * in), or a new password (its page). Every refusal in the activity log (google.refused; an account no one here has
+     * as sub#<hash>, never its email) and counted: 5 in 10 minutes from one address and it waits
+     */
+    public function google_return(): void
+    {
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        \Radiance\Lang::load('rpos_google');
+        $db = new Db();
+        $now = time();
+        $ip = 'ip:' . self::ip();
+        $round = $_SESSION[self::GOOGLE] ?? null;
+        unset($_SESSION[self::GOOGLE]);
+        $purpose = is_array($round) && in_array($round['purpose'] ?? null, \Radiance\Google::PURPOSES, true) ? (string) $round['purpose'] : 'signin';
+        $person = is_array($round) ? (int) ($round['person_id'] ?? 0) : 0;
+        $fail = function (string $key, string $why, array $args = []) use ($db, $ip, $now, $purpose, &$person): never {
+            \Radiance\Google::take($ip, 'refused', PHP_INT_MAX, \Radiance\Google::REFUSED_WINDOW, $now);
+            \Radiance\Activity::log($db, 'google.refused', 'employees', $person > 0 ? (string) $person : '', $purpose . ' · ' . $why, null, null, $person > 0 ? $person : 0);
+            $this->google_back($purpose, $person, 'danger', \Radiance\Lang::line($key, ...$args));
+        };
+        if (\Radiance\Google::used_up($ip, 'refused', \Radiance\Google::REFUSED, \Radiance\Google::REFUSED_WINDOW, $now)) {
+            $this->google_back($purpose, $person, 'danger', \Radiance\Lang::line('rpos_google_wait'));
+        }
+        $state = is_string($_GET['state'] ?? null) ? $_GET['state'] : '';
+        if (!is_array($round) || (int) ($round['until'] ?? 0) < $now || !is_string($round['state'] ?? null) || $state === '' || !hash_equals($round['state'], $state)) {
+            $fail('rpos_google_failed', 'state');
+        }
+        if (isset($_GET['error'])) {
+            // the person said no on Google's page (access_denied), or Google refused the round
+            $this->google_back($purpose, $person, 'warning', \Radiance\Lang::line($_GET['error'] === 'access_denied' ? 'rpos_google_cancelled' : 'rpos_google_failed'));
+        }
+        if (!\Radiance\Google::on($db)) {
+            $fail('rpos_google_off', 'switch off');
+        }
+        $config = (array) \Radiance\Google::config();
+        $token = \Radiance\Google::exchange(is_string($_GET['code'] ?? null) ? $_GET['code'] : '', (string) $round['verifier'], BASE_URL);
+        if ($token === null) {
+            $fail('rpos_google_failed', 'the code was refused');
+        }
+        $web = (string) $config['web']['client_id'];
+        $check = \Radiance\Google::verify($token, $web, [$web], (string) $round['nonce'], $now);
+        if (!$check['ok']) {
+            $fail('rpos_google_failed', 'check: ' . $check['error']);
+        }
+        $sub = (string) $check['sub'];
+        $email = (string) $check['email'];
+        $at = date('Y-m-d H:i:s', $now);
+        if ($purpose === 'link') {
+            // the same person, still signed in, links it (Profile: home/google_link asked their password again)
+            if ($person <= 0 || (int) ($_SESSION['rpos_person_id'] ?? 0) !== $person) {
+                $fail('rpos_google_link_signed_out', 'link · signed out');
+            }
+            $linked = \Radiance\GoogleLinks::link($db, $person, $sub, $email, 'web', $at);
+            if (!$linked['ok']) {
+                $fail($linked['error'] === 'taken' ? 'rpos_google_taken' : 'rpos_google_has', $linked['error'] === 'taken' ? 'taken · ' . \Radiance\Google::refused_sub($sub) : 'has one already');
+            }
+            $this->google_back('link', $person, 'success', \Radiance\Lang::line('rpos_google_linked'));
+        }
+        $link = \Radiance\GoogleLinks::by_sub($db, $sub);
+        if ($link === null) {
+            $fail('rpos_google_not_linked', 'not linked · ' . \Radiance\Google::refused_sub($sub), [\Radiance\AppConfig::get('company')]);
+        }
+        $person = $link['person_id'];
+        $username = \Radiance\GoogleLinks::username($db, $person);
+        $closed = \Radiance\Auth::gate();
+        if ($closed !== null) {
+            $fail($closed === \Radiance\Auth::UNPAID ? 'rpos_radiance_unpaid' : 'rpos_mode_signin_stopped', $username . ' · the shop takes no sign-in');
+        }
+        // core/Auth's rules: not deleted, not Radiance support, not an access key's person
+        if (\Radiance\Auth::person($db, $username) !== $person) {
+            $fail('rpos_google_may_not', $username . ' · may not sign in');
+        }
+        \Radiance\GoogleLinks::used($db, $link['link_id'], $email, $at);
+        if ($purpose === 'reset') {
+            $_SESSION[self::GOOGLE_RESET] = ['person_id' => $person, 'link_id' => $link['link_id'], 'until' => $now + self::GOOGLE_RESET_SECONDS];
+            redirect(BASE_URL . 'login/google_password');
+        }
+        \Radiance\Activity::log($db, 'auth.sign_in', 'employees', (string) $person, $username . ' · Google', null, null, $person);
+        $this->signed_in($person, $link['link_id']);
+        redirect(BASE_URL);
+    }
+
+    /**
+     * GET|POST login/google_password: the new password after a Google sign-in for a forgotten one (5 minutes, once). Under
+     * the password's own rules (8 to 72 bytes, typed twice, not the one it was); saved, the person's other sign-ins end
+     * (core/GoogleLinks::reset_password), they and whoever holds Employees are told, and they are signed in
+     */
+    public function google_password(): void
+    {
+        header('Cache-Control: no-store');
+        foreach (['rpos_google', 'employees', 'rpos_people', 'rpos_demo'] as $file) {
+            \Radiance\Lang::load($file);
+        }
+        $db = new Db();
+        $now = time();
+        $reset = $_SESSION[self::GOOGLE_RESET] ?? null;
+        $person = is_array($reset) ? (int) ($reset['person_id'] ?? 0) : 0;
+        $link = $person > 0 ? \Radiance\GoogleLinks::by_id($db, (int) ($reset['link_id'] ?? 0)) : null;
+        $username = $person > 0 ? \Radiance\GoogleLinks::username($db, $person) : '';
+        // still the same person, still linked, still allowed in, still in time
+        if (!is_array($reset) || (int) ($reset['until'] ?? 0) < $now || $link === null || $link['person_id'] !== $person || !\Radiance\Google::on($db)
+            || \Radiance\Auth::gate() !== null || \Radiance\Auth::person($db, $username) !== $person) {
+            unset($_SESSION[self::GOOGLE_RESET]);
+            $_SESSION[self::FLASH] = \Radiance\Lang::line('rpos_google_reset_expired');
+            redirect(BASE_URL . 'login');
+        }
+        $error = '';
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+            require_once dirname(__DIR__) . '/home/lib/Home_profile.php';
+            $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+            $repeat = is_string($_POST['repeat_password'] ?? null) ? $_POST['repeat_password'] : '';
+            $error = match (true) {
+                strlen($password) < Home_profile::PASSWORD_MIN_BYTES => \Radiance\Lang::line('employees_password_minlength'),
+                strlen($password) > Home_profile::PASSWORD_MAX_BYTES => \Radiance\Lang::line('rpos_people_password_too_long', (string) Home_profile::PASSWORD_MAX_BYTES),
+                $repeat !== $password => \Radiance\Lang::line('employees_password_must_match'),
+                \Radiance\Passkeys::password_ok($db, $person, $password) => \Radiance\Lang::line('employees_password_not_must_match'),
+                \Radiance\Demo::is_signin($username) => \Radiance\Demo::line('rpos_demo_signin_locked'),
+                default => '',
+            };
+            unset($_POST['password'], $_POST['repeat_password']);
+            if ($error === '') {
+                unset($_SESSION[self::GOOGLE_RESET]);
+                \Radiance\GoogleLinks::reset_password($db, $person, $link['link_id'], $password, $now);
+                $this->google_reset_notice($db, $person, $now);
+                \Radiance\Activity::log($db, 'auth.sign_in', 'employees', (string) $person, $username . ' · Google, a new password', null, null, $person);
+                $this->signed_in($person, $link['link_id']);
+                // after the reset's own second, so this session is not one of those it ended (core/GoogleLinks::check_session)
+                $_SESSION[\Radiance\GoogleLinks::SIGNED_IN_AT] = $now + 1;
+                $_SESSION[self::PAGE_TOAST] = ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_google_reset_done')];
+                redirect(BASE_URL);
+            }
+        }
+        $row = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :p', ['p' => $person]);
+        $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+        $data = ['name' => $name !== '' ? $name : $username, 'error' => $error, 'logo' => \Radiance\AppConfig::get('company_logo'), 'company' => \Radiance\AppConfig::get('company')];
+        extract($data, EXTR_SKIP);
+        require __DIR__ . '/views/google_password.php';
+    }
+
+    /** After a Google round: a link back to Home with a toast, anything else to the sign-in page with the message once */
+    private function google_back(string $purpose, int $person, string $type, string $message): never
+    {
+        if ($purpose === 'link' && $person > 0 && (int) ($_SESSION['rpos_person_id'] ?? 0) === $person) {
+            $_SESSION[self::PAGE_TOAST] = ['type' => $type, 'message' => $message];
+            redirect(BASE_URL);
+            exit;
+        }
+        $_SESSION[self::FLASH] = $message;
+        redirect(BASE_URL . 'login');
+        exit;
+    }
+
+    /** The person and whoever holds Employees told of a password set again through Google (a WARNING notice, kept) */
+    private function google_reset_notice(Db $db, int $person, int $now): void
+    {
+        try {
+            require_once dirname(__DIR__) . '/notices/lib/Notice_store.php';
+            $row = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :p', ['p' => $person]);
+            $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
+            $name = $name !== '' ? $name : \Radiance\GoogleLinks::username($db, $person);
+            $when = date(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A'), $now);
+            (new Notice_store($db))->save(null, [
+                'category' => 'WARNING',
+                'title' => htmlspecialchars(\Radiance\Lang::line('rpos_google_reset_notice_title'), ENT_QUOTES),
+                'message' => htmlspecialchars(\Radiance\Lang::line('rpos_google_reset_notice_message', $name, $when), ENT_QUOTES),
+                'stock_location' => Notice_store::ALL,
+            ], \Radiance\GoogleLinks::told_of_reset($db, $person), $person, date('Y-m-d H:i:s', $now));
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: the notice of a password set again through Google: ' . $e->getMessage());
+        }
+    }
+
+    /** The address a request came from, as the access keys count it */
+    private static function ip(): string
+    {
+        return mb_substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 64);
+    }
+
+    /**
+     * Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's
+     * start, when (a password set again through Google ends the sessions from before, modules/guard), and the Google
+     * link a Google sign-in came with (the session ends with it)
+     */
+    private function signed_in(int $person_id, ?int $google_link = null): void
     {
         session_regenerate_id(true);
         $_SESSION['rpos_person_id'] = $person_id;
         $_SESSION['rpos_menu_group'] = 'home';
         $_SESSION['rpos_csrf'] = bin2hex(random_bytes(32));
         $_SESSION['rpos_start'] = 1; // Sinag's start on the first page (#222)
+        $_SESSION[\Radiance\GoogleLinks::SIGNED_IN_AT] = time();
+        unset($_SESSION[\Radiance\GoogleLinks::SESSION], $_SESSION[self::GOOGLE], $_SESSION[self::GOOGLE_RESET]);
+        if ($google_link !== null) {
+            $_SESSION[\Radiance\GoogleLinks::SESSION] = $google_link;
+        }
     }
 
     private function passkey_json(int $status, array $data): void
@@ -286,6 +531,13 @@ class Login extends Trongate
         $data['access_key'] = is_array($notice) && is_string($notice['text'] ?? null) ? $notice : null;
         \Radiance\Lang::load('rpos_access_key');
         \Radiance\Lang::load('rpos_passkey');
+        // "Sign in with Google" (core/Google): while the shop takes it, in a browser its person marked as their own device
+        \Radiance\Lang::load('rpos_google');
+        try {
+            $data['google'] = \Radiance\Google::on(new Db()) && \Radiance\Google::own_device($_COOKIE);
+        } catch (\Throwable $e) {
+            $data['google'] = false;
+        }
         $data['news'] =\Radiance\News::posts(defined('RPOS_TENANT_DIR') ? RPOS_TENANT_DIR . '/cache' : APPPATH . 'storage/cache');
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR

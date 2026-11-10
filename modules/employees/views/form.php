@@ -135,6 +135,9 @@ $rpos_last = $wizard && $step_at === count($steps) - 1;
                         </div>
                     </div>
                 </div>
+                <?php if (!empty($google)) : /* their Google link, masked, with Unlink (core/GoogleLinks) */ ?>
+                <?php (function (array $block): void { extract($block, EXTR_SKIP); require __DIR__ . '/google.php'; })($google); ?>
+                <?php endif; ?>
             </fieldset>
         </div>
 

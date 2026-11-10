@@ -30,6 +30,11 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   POST home/phone_link            Profile's My phone (#194): a one-time QR to link the signed-in person's OWN phone
  *                                   (core/Phones); the phone then waits for an owner's or admin's approval
  *   POST home/phone_unlink          the signed-in person unlinks their own phone (and one still waiting)
+ *   POST home/google_link           Profile's Google (core/Google, migrations/0048): the person's password asked again,
+ *                                   then Google (HX-Redirect); its return links the account (modules/login google_return)
+ *   POST home/google_unlink         the signed-in person unlinks their own Google account
+ *   POST home/own_device            (on=1|0) this browser marked as the person's own device, or not: "Sign in with
+ *                                   Google" shows only there (the owner's answer: own devices only)
  *   GET  home/notice                the Notice board: the person's own notices, 20 at a time, newest first
  *   GET  home/notice_list           one page of its cards (search, category, offset): the search, the filter, Show more
  *   GET  home/remittance            My Remittance: the person's own figures for today
@@ -396,6 +401,94 @@ class Home extends Trongate
         return ['passkeys' => \Radiance\Passkeys::of($this->db(), $this->person_id)];
     }
 
+    // ------------------------------------------------------------------ Google (core/Google, core/GoogleLinks)
+
+    /**
+     * POST home/google_link (password): the person's password asked again (as for a passkey), at most 5 links an hour,
+     * then a Google round for them (Google::start, purpose link) answered as HX-Redirect (a 303 without HTMX); refused,
+     * Profile's Google block again with why
+     */
+    public function google_link(): void
+    {
+        $this->open(true);
+        if (!$this->google_shown()) {
+            $this->refuse(\Radiance\Lang::line('rpos_google_off'));
+        }
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+        unset($_POST['password']);
+        $error = match (true) {
+            $password === '' => 'rpos_google_password_needed',
+            !\Radiance\Passkeys::password_ok($this->db(), $this->person_id, $password) => 'rpos_google_password_wrong',
+            \Radiance\GoogleLinks::of($this->db(), $this->person_id) !== null => 'rpos_google_has',
+            !\Radiance\Google::take('person:' . $this->person_id, 'link', \Radiance\Google::LINKS, \Radiance\Google::LINK_WINDOW, time()) => 'rpos_google_link_wait',
+            default => null,
+        };
+        if ($error !== null) {
+            echo $this->render('profile_google', ['error' => \Radiance\Lang::line($error)] + $this->google_data());
+
+            return;
+        }
+        $start = \Radiance\Google::start(RPOS_TENANT, 'link', $this->person_id, BASE_URL, time());
+        $_SESSION['rpos_google'] = $start['round'];
+        if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
+            header('HX-Redirect: ' . $start['url']);
+            header('Cache-Control: no-store');
+
+            return;
+        }
+        header('Cache-Control: no-store');
+        header('Referrer-Policy: no-referrer');
+        header('Location: ' . $start['url'], true, 303);
+        exit;
+    }
+
+    /** POST home/google_unlink: the signed-in person's own Google link removed; Profile's Google block again */
+    public function google_unlink(): void
+    {
+        $this->open(true);
+        if (!$this->google_shown()) {
+            $this->refuse(\Radiance\Lang::line('rpos_google_off'));
+        }
+        $done = \Radiance\GoogleLinks::unlink($this->db(), $this->person_id, $this->person_id, 'self', date('Y-m-d H:i:s'));
+        // this session itself was signed in with that link: it stays, now as a password one would (the person is here)
+        unset($_SESSION[\Radiance\GoogleLinks::SESSION]);
+        $this->trigger(['rpos-toast' => ['type' => $done ? 'success' : 'danger', 'message' => \Radiance\Lang::line($done ? 'rpos_google_unlinked' : 'rpos_google_failed')]]);
+        echo $this->render('profile_google', $this->google_data());
+    }
+
+    /** POST home/own_device (on=1|0): this browser marked as the person's own device (a year), or not; the block again */
+    public function own_device(): void
+    {
+        $this->open(true);
+        if (!$this->google_shown()) {
+            $this->refuse(\Radiance\Lang::line('rpos_google_off'));
+        }
+        $on = ($_POST['on'] ?? '') === '1';
+        $p = session_get_cookie_params();
+        setcookie(\Radiance\Google::own_cookie(), $on ? '1' : '', ['expires' => $on ? time() + \Radiance\Google::OWN_DAYS * 86400 : time() - 42000, 'path' => $p['path'] ?: '/',
+            'secure' => (bool) $p['secure'], 'httponly' => true, 'samesite' => 'Lax']);
+        $_COOKIE[\Radiance\Google::own_cookie()] = $on ? '1' : '';
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line($on ? 'rpos_google_own_on' : 'rpos_google_own_off')]]);
+        echo $this->render('profile_google', $this->google_data());
+    }
+
+    /**
+     * Whether Profile offers Google (the owner's answer: everyone, each person linking their own): while the shop takes
+     * it (core/Google::on), for any of the shop's people, never Radiance support nor an access key's sign-in
+     */
+    private function google_shown(): bool
+    {
+        return defined('RPOS_TENANT') && \Radiance\Google::on($this->db()) && !\Radiance\Support::is($this->db(), $this->person_id) && !\Radiance\AccessKey::is($this->db(), $this->person_id);
+    }
+
+    /** What Profile's Google block shows: the person's link, whether this browser is their own device */
+    private function google_data(): array
+    {
+        \Radiance\Lang::load('rpos_google');
+
+        return ['link' => \Radiance\GoogleLinks::of($this->db(), $this->person_id), 'own' => \Radiance\Google::own_device($_COOKIE), 'error' => ''];
+    }
+
     private function passkey_json(int $status, array $data): void
     {
         http_response_code($status);
@@ -561,6 +654,8 @@ class Home extends Trongate
             'my_phone' => $this->my_phone_shown() ? $this->my_phone_data(null) : null,
             // Passkeys: sign in with the device's fingerprint, face or screen lock (owner, 2026-11-09)
             'passkeys' => $this->passkeys_shown() ? $this->passkeys_data() : null,
+            // Google: link it, unlink it, mark this browser as the person's own device (core/Google)
+            'google' => $this->google_shown() ? $this->google_data() : null,
         ]);
     }
 
@@ -661,7 +756,7 @@ class Home extends Trongate
      */
     private function open(bool $write = false): void
     {
-        foreach (['employees', 'notices', 'sales', 'rpos_people', 'rpos_home', 'rpos_passkey'] as $file) {
+        foreach (['employees', 'notices', 'sales', 'rpos_people', 'rpos_home', 'rpos_passkey', 'rpos_google'] as $file) {
             \Radiance\Lang::load($file);
         }
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);

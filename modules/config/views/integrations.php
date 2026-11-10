@@ -32,3 +32,4 @@ echo Form::open('save_mailchimp', 'mailchimp_config_form');
         </fieldset>
     </div>
 </form>
+<?php require __DIR__ . '/google.php'; ?>
