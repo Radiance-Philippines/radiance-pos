@@ -95,11 +95,15 @@ $rpos_active = $tab === 'cat' ? 'cat:' . $category : $tab;
         <div class="rpos-tiles-state rpos-tiles-state-empty" role="status">
             <span class="rpos-tiles-state-icon" aria-hidden="true"><span class="glyphicon glyphicon-package-plus"></span></span>
             <p class="rpos-tiles-state-title"><?php echo rpos_t('rpos_sales_tiles_none_title'); ?></p>
+            <?php // Return mode (#299): nothing to return in a shop with no items, and no hint to add one (an item just made was
+            // never sold, owner 2026-11-09). The panel is kept as the register redraws, so the register's data-rpos-mode
+            // picks the words (public/css/rpos-tiles.css), as it hides Add item ?>
+            <p class="rpos-tiles-state-text" data-rpos-tiles-return-only><?php echo rpos_t('rpos_sales_tiles_none_return'); ?></p>
             <?php if ($can_new_item) : ?>
-                <p class="rpos-tiles-state-text"><?php echo rpos_t('rpos_sales_tiles_none'); ?></p>
+                <p class="rpos-tiles-state-text" data-rpos-tiles-sale-only><?php echo rpos_t('rpos_sales_tiles_none'); ?></p>
                 <button type="button" class="tw-btn tw-btn-sm tw-btn-primary rpos-tiles-state-btn" data-rpos-tiles-new-item><?php echo rpos_icon('plus'); ?><?php echo rpos_t('rpos_sales_tiles_add_item'); ?></button>
             <?php else : ?>
-                <p class="rpos-tiles-state-text"><?php echo rpos_t('rpos_sales_tiles_none_ask'); ?></p>
+                <p class="rpos-tiles-state-text" data-rpos-tiles-sale-only><?php echo rpos_t('rpos_sales_tiles_none_ask'); ?></p>
             <?php endif; ?>
         </div>
     <?php elseif ($result['tiles'] === [] && $q !== '') : ?>

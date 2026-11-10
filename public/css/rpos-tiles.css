@@ -171,6 +171,9 @@
 /* Return mode: no Add item (owner, 2026-11-09: an item just made was never sold, so it is never returned; the panel is
    kept as the register redraws, so the register's mode decides: views/register.php data-rpos-mode) */
 #rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-new-item] { display: none; }
+/* and its words (#299): in Return mode, nothing to return yet, never how to add an item; elsewhere the Sale words */
+#rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-sale-only] { display: none; }
+#rpos #register_wrapper:not([data-rpos-mode="return"]) [data-rpos-tiles-return-only] { display: none; }
 
 /* ---------------------------------------------------------------- the sale's lines beside the tiles (the ticket) */
 #rpos .rpos-ticket { margin: 12px 0 6px; text-align: left; }

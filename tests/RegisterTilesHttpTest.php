@@ -299,10 +299,15 @@ final class RegisterTilesHttpTest extends TestCase
             $this->assertStringContainsString('No items yet', $html);
             $this->assertStringContainsString('data-rpos-tiles-new-item', $html, 'the owner may add items: Add an item');
             $this->assertStringNotContainsString('rpos-tiles-tabs', $html, 'no tabs over nothing');
+            // #299: Return mode keeps the panel and shows its own words, never how to add an item
+            $this->assertStringContainsString('<p class="rpos-tiles-state-text" data-rpos-tiles-sale-only>Add the shop', $html);
+            $this->assertStringContainsString('<p class="rpos-tiles-state-text" data-rpos-tiles-return-only>Nothing to return yet: a return is for an item the shop has sold.</p>', $html);
             [$kim] = self::sign_in('kim', 'kim-password');
             [, , $html] = self::request($kim, 'GET', 'sales/tiles', [], true);
             $this->assertStringContainsString('Ask the owner or a manager to add the shop', htmlspecialchars_decode($html, ENT_QUOTES));
             $this->assertStringNotContainsString('data-rpos-tiles-new-item', $html, 'a cashier without Items: who to ask, no button');
+            $this->assertStringContainsString('data-rpos-tiles-sale-only>Ask the owner', htmlspecialchars_decode($html, ENT_QUOTES));
+            $this->assertStringContainsString('data-rpos-tiles-return-only>Nothing to return yet', $html);
         } finally {
             self::$db->exec('UPDATE items SET deleted = 0');
             self::$db->exec("INSERT INTO item_kits (item_kit_id, item_kit_number, name, item_id, description) VALUES (1, 'KIT-FLU', 'Flu Care Pack', 0, '')");
@@ -412,6 +417,9 @@ final class RegisterTilesHttpTest extends TestCase
         $this->assertStringContainsString('id="register_wrapper" data-rpos-mode="return"', $html);
         $css = (string) file_get_contents(dirname(__DIR__) . '/public/css/rpos-tiles.css');
         $this->assertStringContainsString('#rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-new-item] { display: none; }', $css, 'the kept Tiles panel follows the mode');
+        // and its empty state's words (#299): one of the two shows, by the mode
+        $this->assertStringContainsString('#rpos #register_wrapper[data-rpos-mode="return"] [data-rpos-tiles-sale-only] { display: none; }', $css);
+        $this->assertStringContainsString('#rpos #register_wrapper:not([data-rpos-mode="return"]) [data-rpos-tiles-return-only] { display: none; }', $css);
 
         // a New item form saved after the mode changed: refused, nothing in the sale
         [$status, $headers, $body] = self::request($owner, 'POST', 'sales/add', ['csrf_token' => $token, 'item' => '5', 'new_item' => '1'], true);
