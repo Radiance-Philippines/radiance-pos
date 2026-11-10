@@ -177,7 +177,13 @@ final class PasskeyTest extends TestCase
     public function test_the_shops_and_the_cbor(): void
     {
         $this->assertNotSame(Passkey::user_handle('jvmpharmacy', 2), Passkey::user_handle('amaris', 2), 'the same person id in two shops: two handles');
-        $this->assertSame(['id' => 'posv3.radianceph.com', 'origin' => 'https://posv3.radianceph.com'], Passkey::rp('https://posv3.radianceph.com/test/'));
+        // one relying party for every Radiance site (radianceph#61): the origin stays the site's own
+        $this->assertSame(['id' => 'radianceph.com', 'origin' => 'https://posv3.radianceph.com'], Passkey::rp('https://posv3.radianceph.com/test/'));
+        $this->assertSame(['id' => 'radianceph.com', 'origin' => 'https://academy.radianceph.com'], Passkey::rp('https://Academy.RadiancePH.com/'));
+        $this->assertSame(['id' => 'radianceph.com', 'origin' => 'https://radianceph.com'], Passkey::rp('https://radianceph.com/'));
+        foreach (['https://evilradianceph.com/x/' => 'evilradianceph.com', 'https://radianceph.com.evil.example/x/' => 'radianceph.com.evil.example'] as $url => $own) {
+            $this->assertSame($own, Passkey::rp($url)['id'], 'not under radianceph.com: its own host');
+        }
         $this->assertSame(['id' => '127.0.0.1', 'origin' => 'http://127.0.0.1:8096'], Passkey::rp('http://127.0.0.1:8096/test/'));
         // {"a": 1, -2: h'7879', 3: [true, null]}
         $this->assertSame(['a' => 1, -2 => 'xy', 3 => [true, null]], Cbor::decode("\xa3\x61\x61\x01\x21\x42xy\x03\x82\xf5\xf6"));

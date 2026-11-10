@@ -92,15 +92,25 @@ final class Passkey
         return self::b64url(random_bytes(32));
     }
 
-    /** The RP id and the origin, from the shop's address (BASE_URL): https://posv3.radianceph.com/<shop>/ */
+    /**
+     * The relying party every Radiance site shares (owner, 2026-11-10, the IAM plan, radianceph#61): one passkey signs in
+     * on posv3, the Academy and Radiance ID. Its apps' link file is https://radianceph.com/.well-known/assetlinks.json.
+     */
+    public const RP_ID = 'radianceph.com';
+
+    /**
+     * The RP id and the origin, from the shop's address (BASE_URL): https://posv3.radianceph.com/<shop>/ is RP_ID with the
+     * origin https://posv3.radianceph.com; any other host (a local run, 127.0.0.1) is its own RP id
+     */
     public static function rp(string $base_url): array
     {
         $parts = parse_url($base_url);
         $host = strtolower((string) ($parts['host'] ?? ''));
         $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
         $port = isset($parts['port']) ? ':' . (int) $parts['port'] : '';
+        $id = $host === self::RP_ID || str_ends_with($host, '.' . self::RP_ID) ? self::RP_ID : $host;
 
-        return ['id' => $host, 'origin' => $scheme . '://' . $host . $port];
+        return ['id' => $id, 'origin' => $scheme . '://' . $host . $port];
     }
 
     /** A person's user handle in this shop: never their id itself, never the same in two shops */
