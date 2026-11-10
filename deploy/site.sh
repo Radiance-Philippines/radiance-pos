@@ -1,5 +1,7 @@
 #!/bin/bash
-# The site root of every website that holds radiance-pos shops (posv3.radianceph.com): our own Not found page (#60).
+# The site root of every website that holds radiance-pos shops (posv3.radianceph.com): our own Not found page (#60), and
+# Google's one redirect for every shop, public_html/oauth/google/index.php (deploy/site/oauth-google.php; "oauth" is a
+# reserved shop name, tools/new-shop.php).
 # Run by deploy/activate.sh when a release goes live on current; by hand: deploy/site.sh [release folder].
 # - public_html/not-found.html is ours and is replaced;
 # - public_html/.htaccess only when there is none or it is ours (its first line names this script); a different one is
@@ -7,11 +9,12 @@
 set -euo pipefail
 RPOS_HOME=${RPOS_HOME:-$HOME/radiance-pos}
 SRC=${1:-$RPOS_HOME/core/current}/deploy/site
-[ -f "$SRC/not-found.html" ] && [ -f "$SRC/htaccess" ] || { echo "site.sh: no $SRC" >&2; exit 1; }
+[ -f "$SRC/not-found.html" ] && [ -f "$SRC/htaccess" ] && [ -f "$SRC/oauth-google.php" ] || { echo "site.sh: no $SRC" >&2; exit 1; }
 for index in "$HOME"/domains/*/public_html/*/index.php; do
 	if grep -q "RPOS_TENANT" "$index" 2>/dev/null; then dirname "$(dirname "$index")"; fi
 done | sort -u | while read -r root; do
 	cp "$SRC/not-found.html" "$root/not-found.html.next" && mv -f "$root/not-found.html.next" "$root/not-found.html"
+	mkdir -p "$root/oauth/google" && cp "$SRC/oauth-google.php" "$root/oauth/google/index.php.next" && mv -f "$root/oauth/google/index.php.next" "$root/oauth/google/index.php"
 	if [ ! -e "$root/.htaccess" ] || head -1 "$root/.htaccess" | grep -q "radiance-pos deploy/site.sh"; then
 		cp "$SRC/htaccess" "$root/.htaccess.next" && mv -f "$root/.htaccess.next" "$root/.htaccess"
 		echo "site $root: our Not found page"

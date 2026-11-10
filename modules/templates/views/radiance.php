@@ -82,6 +82,13 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     <script src="<?php echo rpos_asset('js/rpos-update.js'); ?>" defer></script>
 </head>
 <body hx-headers='<?php echo rpos_e(json_encode(['X-CSRF-Token' => rpos_csrf_token()])); ?>'>
+    <?php if (!empty($rpos_page_toast['message'])) : /* once, after a round away (Google linked, a new password: modules/login) */ ?>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.rposToast) { window.rposToast(<?php echo json_encode((string) $rpos_page_toast['message'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>, <?php echo json_encode(in_array($rpos_page_toast['type'] ?? '', ['success', 'info', 'warning', 'danger'], true) ? $rpos_page_toast['type'] : 'info'); ?>); }
+    });
+    </script>
+    <?php endif; ?>
     <?php if (!empty($rpos_start)) : /* once a sign-in (#222; as the Windows app starts): Sinag rises while Home loads, then the page opens from the centre */ ?>
     <div class="rpos-opening" data-rpos-opening aria-hidden="true">
         <div class="rpos-opening-sun"><?php $rpos_sinag = ['size' => 168, 'class' => 'rpos-opening-sinag']; require __DIR__ . '/sinag.php'; ?></div>

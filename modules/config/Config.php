@@ -385,6 +385,58 @@ class Config extends Trongate
         $this->clock_answer('success', Lang::line($on ? 'rpos_config_clock_saved_on' : 'rpos_config_clock_saved_off'));
     }
 
+    // ---------------------------------------------------------------- the shop's Google sign-in switch (core/Google)
+    // The owner's answer (2026-11-09): on at release, Radiance support may turn it off for a shop, always off on the demo.
+    // Off: no Google button or Profile block, Google's sessions end (modules/guard); the links stay.
+
+    /** POST config/save_google: the switch saved (Radiance support: allow_post, as every Settings save) and logged; a toast, the card again */
+    public function save_google(): void
+    {
+        $this->allow_post();
+        Lang::load('rpos_google');
+        if (\Radiance\Demo::on() || \Radiance\Support::viewing() !== 0) {
+            $this->google_answer('danger', Lang::line('common_system_only'), 403);
+
+            return;
+        }
+        $on = ($_POST[\Radiance\Google::SWITCH] ?? '') === '1';
+        Store::save_config($this->db(), [\Radiance\Google::SWITCH => $on ? '1' : '0']);
+        \Radiance\AppConfig::load($this->db());
+        $this->google_answer('success', Lang::line($on ? 'rpos_google_config_saved_on' : 'rpos_google_config_saved_off'));
+    }
+
+    /** What the Integrations tab's Google card shows (google.php) */
+    private function google_data(): array
+    {
+        Lang::load('rpos_google');
+
+        return ['google_on' => !\Radiance\Demo::on() && \Radiance\Google::switched_on(), 'google_configured' => \Radiance\Google::configured(), 'google_demo' => \Radiance\Demo::on(),
+            'can_google' => \Radiance\Support::edits_modules($this->db(), $this->person_id()) && \Radiance\Support::viewing() === 0];
+    }
+
+    /** The switch's answer: a toast and (HTMX) the card again, out of band; without scripts back to the tab */
+    private function google_answer(string $type, string $message, int $status = 200): void
+    {
+        http_response_code($status);
+        if (!$this->htmx()) {
+            if ($status >= 400) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo $message;
+
+                return;
+            }
+            redirect(rpos_url('config/tab/integrations'));
+
+            return;
+        }
+        header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => $message, 'type' => $type]], JSON_HEX_TAG | JSON_HEX_AMP));
+        header('HX-Reswap: none');
+        header('Content-Type: text/html; charset=utf-8');
+        if ($status < 400) {
+            echo $this->view_html('google', $this->google_data() + ['oob' => true]);
+        }
+    }
+
     /** Who turns the time clock on or off: the Settings grant (allow()), never someone seeing the shop as one of its people (#130) */
     private function may_clock(): bool
     {
@@ -1113,6 +1165,8 @@ class Config extends Trongate
                 $data['mailchimp_list_id'] = Crypt::decrypt($config['mailchimp_list_id'] ?? '', $key) ?? '';
                 // the lists are asked of Mailchimp only when this tab opens (never on every Settings page)
                 $data['mailchimp_lists'] = Mailchimp::lists($data['mailchimp_api_key']);
+                // and the shop's Google sign-in switch (core/Google)
+                $data += $this->google_data();
                 break;
             case 'system_info':
                 $data['info'] = $this->system_info($db);

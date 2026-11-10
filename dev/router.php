@@ -32,6 +32,13 @@ if (preg_match('#^/rpos-ocr/([a-z0-9-]+)/([A-Za-z0-9_.-]+)$#', $uri, $o) === 1) 
     readfile($file);
     return true;
 }
+// Google's one redirect (core/Google, deploy/site/oauth-google.php), as Hostinger serves public_html/oauth/google/: a shop
+// here is dev/tenants/<slug>/.env
+if ($uri === '/oauth/google' || $uri === '/oauth/google/') {
+    $GLOBALS['rpos_oauth_shop'] = static fn (string $slug): bool => is_file(__DIR__ . '/tenants/' . $slug . '/.env');
+    require dirname(__DIR__) . '/deploy/site/oauth-google.php';
+    return true;
+}
 if (!preg_match('#^/([a-z0-9_-]+)(/.*)?$#', $uri, $m)) {
     http_response_code(404);
     echo 'Open /<shop>/ (dev/tenants/<shop>/.env)';
