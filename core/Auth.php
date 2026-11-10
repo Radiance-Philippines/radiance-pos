@@ -4,8 +4,10 @@ namespace Radiance;
 /**
  * Signing in with the shop's own employees ({employees}):
  * - the username must belong to an employee who is not deleted;
- * - hash_version 2 is password_verify (bcrypt); hash_version 1 is the old md5, and a correct md5 password is
- *   upgraded to password_hash on the spot (hash_version 2);
+ * - hash_version 2 is password_verify (bcrypt); hash_version 1 is the old md5 and 3 that md5 wrapped in bcrypt
+ *   (password_hash over the stored md5: owner, 2026-11-10, "Oo, i-wrap"; wrap_md5), and a correct password of either is
+ *   upgraded to password_hash on the spot (hash_version 2). No shop file had an md5 left when version 3 came in (a
+ *   count of all 24); the wrap is for a shop that arrives from the old system later (tools/import-mysql.php);
  * - while the subscription is off (app_config application_status != 1) nobody signs in here; so too while the admin
  *   has the shop on maintenance, closed, or on a balance past its due date (core/ShopMode). Radiance support gets in
  *   through its pass from the admin (modules/sso), which these switches never stop.
@@ -51,16 +53,62 @@ final class Auth
         }
 
         $person_id = (int) $row['person_id'];
-        if ((string) $row['hash_version'] === '2') {
-            return password_verify($password, (string) $row['password']) ? [self::OK, $person_id] : [self::BAD_LOGIN, 0];
+        if (!self::matches($row, $password)) {
+            return [self::BAD_LOGIN, 0];
         }
-        if ((string) $row['hash_version'] === '1' && hash_equals((string) $row['password'], md5($password))) {
+        if ((string) $row['hash_version'] !== '2') {
+            // the old md5 (1) or the md5 wrapped (3): stored as password_hash now, on the spot
             $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id', ['id' => $person_id]);
-
-            return [self::OK, $person_id];
         }
 
-        return [self::BAD_LOGIN, 0];
+        return [self::OK, $person_id];
+    }
+
+    /**
+     * Whether $password is the one an employees row keeps, by its hash_version: 2 bcrypt, 1 the old md5, 3 the old md5
+     * wrapped in bcrypt (wrap_md5); any other (0: a device copy's blank, core/Sync/Copy) matches nothing. The sign-in and
+     * the password asked again (core/Passkeys::password_ok) both check here
+     * @param array<string, mixed> $row with password and hash_version
+     */
+    public static function matches(array $row, string $password): bool
+    {
+        $stored = (string) ($row['password'] ?? '');
+        if ($password === '' || $stored === '') {
+            return false;
+        }
+
+        return match ((string) ($row['hash_version'] ?? '')) {
+            '2' => password_verify($password, $stored),
+            '3' => password_verify(md5($password), $stored),
+            '1' => hash_equals($stored, md5($password)),
+            default => false,
+        };
+    }
+
+    /**
+     * Every md5 password (hash_version 1) in a shop file wrapped as bcrypt over the stored md5 (hash_version 3), in one
+     * transaction (owner, 2026-11-10: "Oo, i-wrap"): no shop file keeps a bare md5. The person's first right sign-in
+     * then stores password_hash (2). tools/import-mysql.php runs it on a shop arriving from the old system, after its
+     * row-for-row check against MySQL. Never prints or logs a password or a hash; an empty one (no password) is left
+     * as it is
+     * @return int the rows wrapped
+     */
+    public static function wrap_md5(\PDO $pdo): int
+    {
+        $pdo->exec('BEGIN IMMEDIATE');
+        try {
+            $rows = $pdo->query("SELECT person_id, password FROM employees WHERE CAST(hash_version AS TEXT) = '1' AND password <> ''")->fetchAll(\PDO::FETCH_ASSOC);
+            $set = $pdo->prepare("UPDATE employees SET password = ?, hash_version = 3 WHERE person_id = ? AND CAST(hash_version AS TEXT) = '1'");
+            foreach ($rows as $row) {
+                $set->execute([password_hash(strtolower((string) $row['password']), PASSWORD_DEFAULT), (int) $row['person_id']]);
+            }
+            $pdo->exec('COMMIT');
+        } catch (\Throwable $e) {
+            $pdo->exec('ROLLBACK');
+            throw $e;
+        }
+
+        return count($rows);
     }
 
     /**
