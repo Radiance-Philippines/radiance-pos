@@ -23,7 +23,7 @@ use Radiance\Sync\Devices;
  *   With the person's own X-Rpos-Person (their Profile on the device):
  *   GET  sync/passkeys                         → {passkeys: [{id, name, created_at, last_used_at, synced}]}
  *   POST sync/passkeys/options {password}      → {challenge_id, expires_at, options: PublicKeyCredentialCreationOptionsJSON};
- *                                                401 login (not their password)
+ *                                                401 login (not their password), 429 wait (the device's 5 in 10 minutes)
  *   POST sync/passkeys/add {challenge_id, name, credential: RegistrationResponseJSON} → {passkeys}; 401 passkey, 409 challenge
  *   POST sync/passkeys/<id>/remove             → {passkeys}; 404 not_found
  * Every refusal of the shop: 402 unpaid, 503 stopped, as sync/signin.
@@ -131,6 +131,11 @@ trait Sync_passkey
 
     private function passkeys_options(int $me, int $now): void
     {
+        // the password asked again counts in the device's 5 in 10 minutes, and is refused at once past them (PASSKEYS.md
+        // §9 item 9: a person's token alone must not let anyone keep guessing that person's password here)
+        if (!Devices::signin_allowed($this->device, $now)) {
+            $this->refuse(429, 'wait');
+        }
         $body = $this->json();
         if (!Passkeys::password_ok($this->db, $me, is_string($body['password'] ?? null) ? $body['password'] : '')) {
             Devices::signin_failed($this->db, $this->device, $now);
