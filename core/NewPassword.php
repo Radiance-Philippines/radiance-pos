@@ -1,0 +1,95 @@
+<?php
+namespace Radiance;
+
+/**
+ * A shop's admin still on the password given when the shop was made sets a new one at their next sign-in (owner, IAM
+ * dialog 2026-11-10: "yung default pass ng admin date sa bawat instance bigyan sila ng force update password";
+ * migrations/0049). rpos_person_auth.new_password_due says since when (UTC; null: nothing asked). Migration 0049 asks it
+ * of person 2, the admin tools/new-shop.php makes with the password typed in admin.radianceph.com, where nothing shows a
+ * password set since; tools/new-shop.php asks it of every new shop's admin. Never of the demo shop (its shown sign-ins
+ * never change, core/Demo), Radiance support (core/Support) or an access key's person (core/AccessKey): none of them
+ * has a password of their own to change.
+ * - The web: a sign-in of someone due marks the session (modules/login signed_in), and modules/guard answers every page
+ *   with the step (login/new_password: the current password, the new one twice) until it is saved. Signing out stays.
+ * - The apps: sync/signin and sync/passkey/signin of someone due answer 403 new_password and give no token;
+ *   sync/new_password sets the new one, then signs them in (modules/sync). Their offline sign-in on a device keeps
+ *   working until then: nothing here ends a token before the new password is saved.
+ * - Any password set clears it (Passkeys::password_changed: this step, Profile, Employees, Google's reset), as the
+ *   migration reads a password set since as done.
+ * Never a password or a hash in a log line or an answer. Tests: tests/NewPasswordTest.php, tests/NewPasswordHttpTest.php.
+ */
+final class NewPassword
+{
+    /** The session's mark: this sign-in sets a new password before anything else (modules/guard) */
+    public const SESSION = 'rpos_new_password';
+
+    /** Whether the person must set a new password before going on */
+    public static function due(object $db, int $person_id): bool
+    {
+        if ($person_id <= 0 || Demo::on() || !self::ready($db) || Support::is($db, $person_id) || AccessKey::is($db, $person_id)) {
+            return false;
+        }
+
+        return $db->value('SELECT a.new_password_due FROM {rpos_person_auth} a JOIN {employees} e ON e.person_id = a.person_id WHERE a.person_id = :p AND e.deleted = 0',
+            ['p' => $person_id]) !== null;
+    }
+
+    /** A new password asked of the person from $now (a new shop's admin: tools/new-shop.php) */
+    public static function set(object $db, int $person_id, int $now): void
+    {
+        if (!self::ready($db)) {
+            return;
+        }
+        $db->exec('INSERT INTO {rpos_person_auth} (person_id, new_password_due) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due',
+            ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
+    }
+
+    /** A password set: nothing more is asked of the person (Passkeys::password_changed calls it on every way one is set) */
+    public static function done(object $db, int $person_id): void
+    {
+        if (self::ready($db)) {
+            $db->exec('UPDATE {rpos_person_auth} SET new_password_due = NULL WHERE person_id = :p AND new_password_due IS NOT NULL', ['p' => $person_id]);
+        }
+    }
+
+    /**
+     * The first problem with a new password, under Profile's rules and in its words (Home_profile::password_problem: the
+     * current password the person's own, the new one 8 to 72 bytes, the same twice, not the current one): [field,
+     * language key, arguments], or null when it may be saved. $repeat null: not asked here (the apps ask it themselves)
+     * @return array{0: string, 1: string, 2: list<string>}|null
+     */
+    public static function problem(object $db, int $person_id, string $current, string $password, ?string $repeat): ?array
+    {
+        require_once dirname(__DIR__) . '/modules/home/lib/Home_profile.php';
+        $post = ['current_password' => $current, 'password' => $password] + ($repeat !== null ? ['repeat_password' => $repeat] : []);
+
+        return \Home_profile::password_problem($post, static fn (string $typed): bool => Passkeys::password_ok($db, $person_id, $typed));
+    }
+
+    /**
+     * The new password saved, in one transaction: employees (Profile's columns), its date and the end of the person's
+     * tokens on every device (Passkeys::password_changed, which also clears what was asked), and the activity line.
+     * $via: where it was set (web, or the device's name)
+     */
+    public static function save(object $db, int $person_id, string $password, int $now, string $via): void
+    {
+        require_once dirname(__DIR__) . '/modules/home/lib/Home_profile.php';
+        $db->transaction(static function (object $db) use ($person_id, $password, $now, $via): void {
+            $db->update('employees', \Home_profile::password_columns($password), 'person_id = :id AND deleted = 0', ['id' => $person_id]);
+            Passkeys::password_changed($db, $person_id, $now);
+            $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '');
+            Activity::log($db, 'auth.new_password', 'employees', (string) $person_id, trim($username . ' · in place of the password the shop was made with · ' . $via, ' ·'), null, null, $person_id);
+        });
+    }
+
+    /** Whether the shop file has the column (migration 0049); a MySQL shop never asks */
+    private static function ready(object $db): bool
+    {
+        if (!method_exists($db, 'driver') || $db->driver() !== 'sqlite') {
+            return false;
+        }
+        $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
+
+        return (int) $db->value("SELECT COUNT(*) FROM pragma_table_info(:t) WHERE name = 'new_password_due'", ['t' => $prefix . 'rpos_person_auth']) === 1;
+    }
+}

@@ -43,4 +43,6 @@ $lang["rpos_sync_error_passkey"] = "That passkey didn't sign you in. Try again, 
 $lang["rpos_sync_error_challenge"] = "The passkey check took too long or was already used. Try again.";
 $lang["rpos_sync_error_no_passkey"] = "There's no passkey for this person in this shop. Sign in with the password.";
 $lang["rpos_sync_error_page"] = "That page can't be opened from the app. Update the app.";
+$lang["rpos_sync_error_new_password"] = "The password given when this shop was made must be replaced. Choose a new one only you know.";
+$lang["rpos_sync_error_not_due"] = "Your password doesn't need to be replaced. Sign in with it.";
 $lang["rpos_sync_error_other"] = "Something went wrong. Try again.";

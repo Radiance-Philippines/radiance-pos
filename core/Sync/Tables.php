@@ -67,7 +67,7 @@ final class Tables
         'rpos_google_challenges' => 'a device\'s Google sign-in in progress: the server\'s alone (sync/google, migrations/0048)',
         'rpos_passkey_challenges' => 'a device\'s passkey sign-in in progress: the server\'s alone (sync/passkey)',
         'rpos_passkeys' => 'the people\'s passkeys: server-only credentials, used online (sync/passkey)',
-        'rpos_person_auth' => 'the people\'s passkey handles and password dates: the server\'s (the sign-in answers carry password_at)',
+        'rpos_person_auth' => 'the people\'s passkey handles, password dates and a new password asked (migrations/0049): the server\'s (the sign-in answers carry password_at)',
         'rpos_person_google' => 'the people\'s Google links (sub, email): the server\'s alone, never on a device (migrations/0048)',
         'rpos_certificates' => 'certification stays in the browser',
         'rpos_chat_files' => 'chat stays online for now (SYNC.md section 11)',

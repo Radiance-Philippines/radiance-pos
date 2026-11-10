@@ -59,9 +59,13 @@ final class Passkeys
         return is_string($at) && $at !== '' ? (int) strtotime($at) : null;
     }
 
-    /** A password set: its date kept, and the person's tokens on every device ended (they sign in online again) */
+    /**
+     * A password set: its date kept, and the person's tokens on every device ended (they sign in online again). A new
+     * password asked of them (core/NewPassword, migrations/0049) is answered by it, whichever way it was set
+     */
     public static function password_changed(object $db, int $person_id, int $now): void
     {
+        NewPassword::done($db, $person_id);
         if (!self::ready($db)) {
             return; // a shop file before migrations 0041 / 0046 (and the tests' small shops): nothing to keep yet
         }
