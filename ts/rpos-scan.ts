@@ -48,8 +48,7 @@
         f.setAttribute('data-rpos-scan', code);
         // a request that never comes back must not hold the queue
         guard = setTimeout(finish, 30000);
-        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
-        htmx.ajax('POST' as Parameters<typeof htmx.ajax>[0], f.getAttribute('hx-post')!, { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
+        htmx.ajax('POST', f.getAttribute('hx-post')!, { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
             .then(finish, function () { restore(code); finish(); });
     };
 

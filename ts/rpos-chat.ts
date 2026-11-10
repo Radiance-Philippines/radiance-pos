@@ -117,8 +117,6 @@
     type ComposeForm = HTMLFormElement & { _rposPeople?: ChatPerson[] };
     /** A picture's box (a div) or a document's (a dialog): only the dialog has open and close */
     type ViewerBox = HTMLElement & { open?: boolean; close?: () => void };
-    /** htmx lowercases the verb it is given; its types list only the lowercase ones */
-    type HtmxVerb = Parameters<typeof htmx.ajax>[0];
     /** What the preview frame (rpos-chat-preview.js) posts to the chat */
     interface FrameMessage {
         rpos: 'preview-ready' | 'preview-drawn' | 'preview-esc';
@@ -176,7 +174,7 @@
     var openThread = function (key: string) {
         var c = chat();
         if (!c || !window.htmx) { return; }
-        htmx.ajax('GET' as HtmxVerb, c.getAttribute('data-open-base') + key, { target: '#rpos-chat-thread', swap: 'innerHTML' });
+        htmx.ajax('GET', c.getAttribute('data-open-base') + key, { target: '#rpos-chat-thread', swap: 'innerHTML' });
     };
 
     var nearBottom = function (el: Element) { return el.scrollHeight - el.scrollTop - el.clientHeight < 90; };
@@ -256,7 +254,7 @@
                 var find = $('[data-rpos-chat-new]', side);
                 if (find && document.activeElement === find) { again(1500); return; }
                 var open = pane() ? pane()!.getAttribute('data-key') : '';
-                htmx.ajax('GET' as HtmxVerb, c.getAttribute('data-list') + (open ? '?open=' + encodeURIComponent(open) : ''), { target: '#rpos-chat-side', swap: 'innerHTML' });
+                htmx.ajax('GET', c.getAttribute('data-list') + (open ? '?open=' + encodeURIComponent(open) : ''), { target: '#rpos-chat-side', swap: 'innerHTML' });
             }, wait);
         };
         return function () { again(250); };
@@ -980,8 +978,7 @@
     });
     document.addEventListener('htmx:afterSwap', function (e) {
         // the earlier page went in where its button was: keep the same message in view
-        // TS-BUG: htmx 2.0.4's requestConfig has no elt: t is always undefined, so this tidy() never runs
-        var t = e.detail && e.detail.requestConfig && (e.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt?: Element }).elt;
+        var t = e.detail && e.detail.requestConfig && e.detail.requestConfig.elt;
         if (t && t.classList && t.classList.contains('rpos-chat-earlier')) { tidy(pane()); }
     });
     var d0 = dialog();
@@ -1015,7 +1012,6 @@
         });
     });
 
-    // TS-BUG: never runs: the server's "badge" events (a read on another tab or device) are not among rpos-live's TYPES
     document.addEventListener('rpos:live:badge', function (e) {
         badges(((e as CustomEvent<RposLiveEvent<{ badge?: ChatBadges }>>).detail.data || {}).badge);
         if (chat()) { refreshList(); }
@@ -1028,11 +1024,11 @@
         if (list && window.htmx && cfg.notice_list) {
             var q = $<HTMLInputElement>('#notice_search');
             var cat = $<HTMLSelectElement>('#category_filter');
-            htmx.ajax('GET' as HtmxVerb, cfg.notice_list + '?search=' + encodeURIComponent(q ? q.value : '') + '&category=' + encodeURIComponent(cat ? cat.value : ''), { target: '#notice_list', swap: 'innerHTML' });
+            htmx.ajax('GET', cfg.notice_list + '?search=' + encodeURIComponent(q ? q.value : '') + '&category=' + encodeURIComponent(cat ? cat.value : ''), { target: '#notice_list', swap: 'innerHTML' });
         }
         var panel = $('.rpos-home-panel-notices');
         if (panel && window.htmx && cfg.notice_panel) {
-            htmx.ajax('GET' as HtmxVerb, cfg.notice_panel, { target: panel, swap: 'innerHTML' });
+            htmx.ajax('GET', cfg.notice_panel, { target: panel, swap: 'innerHTML' });
         }
         if (data.new && !list && !document.hidden && labels.notice) {
             toast(labels.notice.replace('%1', data.title || ''), 'info', '.rpos-notice-link');

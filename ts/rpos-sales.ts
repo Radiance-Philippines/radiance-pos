@@ -183,8 +183,7 @@
         var input = event.target as HTMLInputElement;
         var list = hinted(input) ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null;
         if (!list || input.value.trim() === '' || !window.htmx) { return; }
-        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
-        window.htmx.ajax('GET' as Parameters<typeof htmx.ajax>[0], input.getAttribute('hx-get')!, { source: input, target: list, swap: 'innerHTML' });
+        window.htmx.ajax('GET', input.getAttribute('hx-get')!, { source: input, target: list, swap: 'innerHTML' });
     });
 
     // ---------------------------------------------------------------- suggestions
@@ -293,8 +292,7 @@
         var target = event.detail.target;
         if (target && target.classList && target.classList.contains('rpos-suggest')) {
             var input = $<HTMLInputElement>(target.getAttribute('data-for')!);
-            // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
-            var elt = event.detail.requestConfig ? (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt : null;
+            var elt = event.detail.requestConfig ? event.detail.requestConfig.elt : null;
             if (!input || !elt || !elt.isConnected || input.value.trim() === '' || document.activeElement !== input) {
                 event.detail.shouldSwap = false;
             }
@@ -432,7 +430,6 @@
             $('add_item_form')!.appendChild(flag);
             $<HTMLInputElement>('item')!.value = id;
             $<HTMLFormElement>('add_item_form')!.requestSubmit();
-            // TS-BUG: while an add is still on its way (rpos-scan.js's queue busy) this one is queued and sent later, after the flag is gone: no new_item
             flag.remove();
         } else if (detail.table === 'customers' && $('customer') && $('select_customer_form')) {
             $<HTMLInputElement>('customer')!.value = id;

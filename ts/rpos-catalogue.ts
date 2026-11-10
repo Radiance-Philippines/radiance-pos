@@ -654,7 +654,7 @@ interface CountText {
             }
         } else if (window.htmx) {
             // htmx makes the verb lowercase (its types take only lowercase)
-            htmx.ajax('POST' as Parameters<typeof htmx.ajax>[0], wrap.getAttribute('data-add-url')!, {
+            htmx.ajax('POST', wrap.getAttribute('data-add-url')!, {
                 source: list!, target: '#definition_list_group', swap: 'outerHTML',
                 values: { definition_id: wrap.getAttribute('data-definition-id'), attribute_value: value }
             });
@@ -686,7 +686,7 @@ interface CountText {
             if (wrap.getAttribute('data-new') === '1') {
                 trash.closest('li')!.remove();
             } else if (window.htmx) {
-                htmx.ajax('POST' as Parameters<typeof htmx.ajax>[0], wrap.getAttribute('data-remove-url')!, {
+                htmx.ajax('POST', wrap.getAttribute('data-remove-url')!, {
                     source: valuesList(wrap)!, target: '#definition_list_group', swap: 'outerHTML',
                     values: { definition_id: wrap.getAttribute('data-definition-id'), attribute_value: trash.getAttribute('data-value') }
                 });

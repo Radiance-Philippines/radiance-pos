@@ -267,7 +267,7 @@
             new FormData(form).forEach(function (v, k) { values[k] = v; });
             values.refresh = '1';
             // htmx lowercases the verb (ajaxHelper); its types take only the lowercase ones
-            htmx.ajax('GET' as Parameters<typeof htmx.ajax>[0], form.getAttribute('action')!, { target: '#' + body.id, swap: 'outerHTML', values: values });
+            htmx.ajax('GET', form.getAttribute('action')!, { target: '#' + body.id, swap: 'outerHTML', values: values });
         });
     };
     document.addEventListener('rpos-table-refresh', function () { setTimeout(refresh, 300); });

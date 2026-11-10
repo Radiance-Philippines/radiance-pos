@@ -49,8 +49,7 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
-        // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
-        var elt = event.detail.requestConfig && (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt;
+        var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
         var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
         if (link) { opener = link; }
         syncVoid(link);

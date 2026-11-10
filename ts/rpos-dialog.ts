@@ -201,8 +201,7 @@
         history.replaceState(Object.assign({}, history.state || {}, { rposDialog: address }), '', location.href);
         pushed = false;
         // a request, never a click: a link htmx has not taken over yet would be followed as a page (and come back here)
-        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
-        htmx.ajax('GET' as Parameters<typeof htmx.ajax>[0], '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
+        htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
     };
     // after htmx has taken over the page (its own DOMContentLoaded handler runs before this one)
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
@@ -258,8 +257,7 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
-        // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
-        var elt = event.detail.requestConfig && (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt;
+        var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
         var link = elt && elt.closest ? elt.closest<HTMLElement>('[data-rpos-dialog]') : null;
         if (link && !(dialog() && dialog()!.open)) {
             opener = link;

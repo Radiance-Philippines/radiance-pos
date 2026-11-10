@@ -44,7 +44,7 @@ interface SpotScope extends ParentNode {
 
     /** The map library, once, then each caller */
     function withLeaflet(holder: Element, done: () => void) {
-        // TYPES: vendor.d.ts's L is always there; it is undefined until public/js/lib/leaflet/leaflet.js loads (here, on demand)
+        // vendor.d.ts types L as there, for the code that runs once it is; until leaflet.js loads (here, on demand) it is not
         if (window.L && (window.L.map as typeof L.map | undefined)) { done(); return; }
         waiting.push(done);
         if (loading) { return; }

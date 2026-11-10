@@ -160,8 +160,7 @@
         var target = event.detail.target;
         if (target && target.classList && target.classList.contains('rpos-suggest')) {
             var input = $<HTMLInputElement>(target.getAttribute('data-for')!);
-            // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
-            var elt = event.detail.requestConfig ? (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt : null;
+            var elt = event.detail.requestConfig ? event.detail.requestConfig.elt : null;
             if (!input || !elt || !elt.isConnected || input.value.trim() === '' || document.activeElement !== input) {
                 event.detail.shouldSwap = false;
             }
@@ -222,8 +221,7 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
-        // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
-        var elt = event.detail.requestConfig && (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt;
+        var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
         var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
         var bar = $('rpos-dialog-buttons');
         if (!link || !bar || !link.hasAttribute('data-btn-delete') || !target.querySelector('[data-rpos-receivings-edit]')) { return; }
