@@ -277,6 +277,12 @@ final class PasskeyHttpTest extends TestCase
         $passkey_id = $r['passkeys'][0]['id'];
         [$status, $r] = $signed($device, 'POST', 'sync/passkeys/add', ['challenge_id' => $o['challenge_id'], 'name' => 'S24', 'credential' => $json], $person);
         $this->assertSame([409, 'challenge'], [$status, $r['error']], 'a challenge once');
+        // the password asked again counts in the device's 5 in 10 minutes and is refused past them, even a right one
+        // (PASSKEYS.md §9 item 9: a person's token alone must not let anyone keep guessing their password here)
+        self::pdo()->exec('UPDATE rpos_devices SET signin_fails = 5, signin_fail_at = ' . time() . ' WHERE device_id = ' . $device);
+        [$status, $r] = $signed($device, 'POST', 'sync/passkeys/options', ['password' => 'cashier-password'], $person);
+        $this->assertSame([429, 'wait'], [$status, $r['error'] ?? null]);
+        self::pdo()->exec('UPDATE rpos_devices SET signin_fails = 0, signin_fail_at = 0 WHERE device_id = ' . $device);
 
         // the sign-in: her person tile (person_id) or her username
         [$status, $r] = $signed($device, 'POST', 'sync/passkey/challenge', ['person_id' => 2]);
