@@ -6,7 +6,7 @@
  * everything stacked with the fixed total bar. touch: = coarse pointer or phone (44px targets, 16px inputs).
  * Above it, the BIR machine this device is (#86), or, in a shop with machines, a notice for whoever may set one.
  * Tiles view (#188, core/RegisterView): the items as tiles to tap under "Find or scan" (the panel is kept across the
- * redraws, hx-preserve; public/js/rpos-tiles.js loads it from sales/tiles), and the sale's lines move into the sale's
+ * redraws, hx-preserve; ts/rpos-tiles.ts loads it from sales/tiles), and the sale's lines move into the sale's
  * column above its totals (the cards there at every width, public/css/rpos-tiles.css). Typing narrows the tiles in
  * place of the suggestions; a scan's Enter adds the item as always.
  */
@@ -87,7 +87,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 <?php endif; ?>
 
                 <li class="tw-float-right <?php echo $li; ?> tablet:!tw-ml-auto phone:tw-order-2 phone:tw-min-w-0 phone:tw-flex-1">
-                    <?php // a modal-dlg button, its list in the slide-over with a Close button (public/js/rpos-dialog.js) ?>
+                    <?php // a modal-dlg button, its list in the slide-over with a Close button (ts/rpos-dialog.ts) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" data-rpos-dialog-width="750" id="show_suspended_sales_button"', Table_list::dialog_link(
                         rpos_url('sales/suspended'),
                         \Radiance\Lang::line('sales_suspended_sales'),
@@ -155,7 +155,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
 <?php // never in Return mode (owner, 2026-11-09): an item just made was never sold, so it is never returned ?>
 <?php if (!empty($can_new_item) && $mode !== 'return') : ?>
                 <li class="tw-float-right <?php echo $li; ?>">
-                    <?php // the items module's form in the slide-over; saved, the item goes into the sale (public/js/rpos-sales.js) ?>
+                    <?php // the items module's form in the slide-over; saved, the item goes into the sale (ts/rpos-sales.ts) ?>
                     <?php echo str_replace('<button type="button"', '<button type="button" id="new_item_button"', Table_list::dialog_link(
                         rpos_url('items/view'),
                         \Radiance\Lang::line('sales_new_item'),
@@ -260,7 +260,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                                 <?php echo rpos_e($item_shown['quantity']); ?>
                                 <input type="hidden" name="quantity" value="<?php echo rpos_e($item['quantity']->text()); ?>">
                             <?php else : ?>
-                                <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; public/js/rpos.js), out of the Tab path ?>
+                                <?php // − and + beside it (owner, 2026-10-24: "qty add + and - buttons????"; ts/rpos.ts), out of the Tab path ?>
                                 <div class="rpos-stepper">
                                     <button type="button" class="rpos-stepper-btn" data-rpos-step="-1" tabindex="-1" aria-label="<?php echo rpos_sales_t('rpos_sales_qty_less'); ?>">&minus;</button>
                                     <input type="text" name="quantity" value="<?php echo rpos_e($item_shown['quantity']); ?>" class="<?php echo $cart_input; ?>" inputmode="<?php echo $signed_inputmode; ?>" tabindex="<?php echo ++$tabindex; ?>" onclick="this.select();" aria-label="<?php echo rpos_t('sales_quantity'); ?>" autocomplete="off" data-rpos-stepper>
@@ -405,7 +405,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                 <div class="tw-clearfix" id="select_customer">
                     <label id="customer_label" for="customer" class="sm:tw-pt-[calc(var(--rpos-input-py)_+_1px)] sm:tw-text-right phone:!tw-mb-1.5 phone:!tw-mt-0 phone:tw-block" style="margin-bottom: 1em; margin-top: -1em;"><?php echo rpos_e(\Radiance\Lang::line('sales_select_customer') . ' ' . $customer_required); ?></label>
                     <div class="rpos-suggest-host">
-                        <?php // the hint is the box's value, written back when the box is left (public/js/rpos-sales.js) ?>
+                        <?php // the hint is the box's value, written back when the box is left (ts/rpos-sales.ts) ?>
                         <input type="text" name="customer" id="customer" value="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?> phone:tw-mb-2"
                                data-rpos-hint="<?php echo rpos_t('sales_start_typing_customer_name'); ?>" autocomplete="off" spellcheck="false"
                                role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="customer_suggestions"
@@ -415,7 +415,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
 
                     <?php // owner, 2026-10-21: full width, side by side on desktop; one per row on phones ?>
                     <div class="radiance-customer-actions">
-                        <?php // the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (public/js/rpos-sales.js) ?>
+                        <?php // the customers module's own form (customers/view) in the slide-over; saved, the customer is chosen for the sale (ts/rpos-sales.ts) ?>
 <?php if (!empty($can_new_customer)) : ?>
                         <?php echo str_replace('<button type="button"', '<button type="button" id="new_customer_button"', Table_list::dialog_link(
                             rpos_url('customers/view'),

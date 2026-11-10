@@ -1,6 +1,6 @@
 <?php
 /*
- * A co-worker's card (#73), shown when their name is hovered (tapped on a phone; public/js/rpos-person.js): the chat's
+ * A co-worker's card (#73), shown when their name is hovered (tapped on a phone; ts/rpos-person.ts): the chat's
  * avatar, their name and branches, their sales today (only for people with Reports; a co-worker's only for people who
  * see the whole shop's sales, #96), and Send message (their direct
  * conversation in the chat dialog; not on your own card).

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * tools/update-notice.php: the release state Sinag's update notice reads (#129, public/js/rpos-update.js), written by
+ * tools/update-notice.php: the release state Sinag's update notice reads (#129, ts/rpos-update.ts), written by
  * deploy/activate.sh at the site root of the shops on a line:
  *
  *   php tools/update-notice.php <site root> updating|done <release> <shop folder>...

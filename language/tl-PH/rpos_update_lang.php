@@ -1,5 +1,5 @@
 <?php
-// Ang abiso ni Sinag habang may update (#129, public/js/rpos-update.js): sa bawat bukas na screen ng shop habang tumatakbo ang release
+// Ang abiso ni Sinag habang may update (#129, ts/rpos-update.ts): sa bawat bukas na screen ng shop habang tumatakbo ang release
 $lang["rpos_update_title"] = "Sandali lang po!";
 $lang["rpos_update_text"] = "Ina-update ko ang Radiance POS. Hintayin lang natin, mga isang minuto lang ito. Ligtas ang lahat ng naitala na.";
 $lang["rpos_update_hold"] = "Huwag munang mag-scan o mag-type: kusang babalik ang page na ito pagkatapos.";

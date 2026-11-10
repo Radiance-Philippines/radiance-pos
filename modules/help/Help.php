@@ -6,7 +6,7 @@ use Radiance\Lang;
 
 /**
  * Help / FAQ (owner, 2026-10-30: "add help / faq"; #170): the questions of the person's screens by group, each opening
- * its answer and the tutorials it points to; a search box over them (public/js/rpos-help.js); and how to reach
+ * its answer and the tutorials it points to; a search box over them (ts/rpos-help.ts); and how to reach
  * Radiance. The questions: core/Help.
  *
  *   GET help    the page (the top bar's Help button and the footer link here); help#q-<id> opens one question

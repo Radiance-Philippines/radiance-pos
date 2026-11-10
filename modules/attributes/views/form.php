@@ -2,7 +2,7 @@
 /*
  * The definition form: Add Attribute (the name), Attribute Type, Group, Attribute
  * Visibility, Measurement Unit (DECIMAL), Attribute Values (DROPDOWN). rpos-float.js floats the labels;
- * public/js/rpos-catalogue.js shows each type's fields and runs the
+ * ts/rpos-catalogue.ts shows each type's fields and runs the
  * values (+ / trash: saved at once on a saved dropdown; kept on the page until Submit on a new one).
  * The type list: a new definition starts on GROUP (its own option hidden); DATE, DECIMAL and
  * a saved GROUP cannot change (the list is disabled); DROPDOWN and CHECKBOX hide GROUP, DATE and DECIMAL; TEXT hides

@@ -2,7 +2,7 @@
 /*
  * The Tiles view's panel (#188), inside views/register.php: drawn with every register, but the page keeps the first
  * one (hx-preserve: the tab, the search and the tiles stay as the cashier left them while the sale redraws). Its host
- * carries the register's branch: public/js/rpos-tiles.js loads the tiles again when the branch changes, and fills
+ * carries the register's branch: ts/rpos-tiles.ts loads the tiles again when the branch changes, and fills
  * .rpos-tiles-content from sales/tiles (views/tiles.php). Until then a skeleton of tiles; the <template>s are what the
  * script shows when the items can't come (an error with Try again, offline, signed out).
  * @var int $location

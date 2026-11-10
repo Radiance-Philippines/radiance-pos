@@ -2,7 +2,7 @@
 /*
  * The top bar's clock (modules/templates/views/radiance.php). On a branch's PC (#202: the register was opened there, or
  * the owner set it) it is the Time clock: a tap shows the branch's QR for a minute (modules/clock/views/dialog.php,
- * public/js/rpos-clock.js), for whoever times in or out while someone is signed in here; a seventh top-bar button would
+ * ts/rpos-clock.ts), for whoever times in or out while someone is signed in here; a seventh top-bar button would
  * not fit a tablet. $rpos_clock (core/TimeClock::this_pc, or null), $rpos_now
  */
 ?>

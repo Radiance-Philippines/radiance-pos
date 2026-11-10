@@ -112,7 +112,7 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?= $text('unit_price', $L('items_unit_price'), $v('unit_price'), $money_opts(['required' => true, 'attrs' => ' inputmode="decimal" onclick="this.select();"'])) ?>
 
         <?php if ($destination_tax) : ?>
-        <?php // a type-ahead text field (the shop's tax categories) over the hidden id that is saved; a name typed that is not on the list, or an emptied field, leaves the id as it was (public/js/rpos-dialog.js) ?>
+        <?php // a type-ahead text field (the shop's tax categories) over the hidden id that is saved; a name typed that is not on the list, or an emptied field, leaves the id as it was (ts/rpos-dialog.ts) ?>
         <div class="form-group tw-form-group form-group-sm tw-form-group-sm rf<?= $has_error('tax_category_id') ?>">
             <div class="tw-col-8">
                 <div class="input-group tw-input-group tw-input-group-sm rf-group">

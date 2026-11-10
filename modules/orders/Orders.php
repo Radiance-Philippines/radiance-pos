@@ -231,7 +231,7 @@ class Orders extends Trongate
         $fallback = (int) ($_POST['none_supplier'] ?? 0);
         $picked = is_array($_POST['pick'] ?? null) ? $_POST['pick'] : [];
         $packs = is_array($_POST['packs'] ?? null) ? $_POST['packs'] : [];
-        // the ticked lines of every page (#119; public/js/rpos-orders.js keeps them for the tab): one field, so a long
+        // the ticked lines of every page (#119; ts/rpos-orders.ts keeps them for the tab): one field, so a long
         // list never meets PHP's max_input_vars; each line is checked below as a page's own ticks are
         $all = Order_rules::ticked(is_string($_POST['ticked'] ?? null) ? $_POST['ticked'] : '');
         if ($all !== null) {

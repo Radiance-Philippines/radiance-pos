@@ -4,7 +4,7 @@
  * first band. Its cards side by side (one column on a phone): Sinag's setup list (#158, loaded after the page shows,
  * a skeleton card until then), the free training's offer (#104) and Refer & earn (#171), each with "Hide for now"
  * (Home::hide, Home_cards: 30 days, this person only); then Home's tutorials (#103) as a slim row. The band hides
- * itself when nothing is left in it (public/js/rpos-home.js). $rail, $checklist, $training, $refer, $tutorials (Home::index)
+ * itself when nothing is left in it (ts/rpos-home.ts). $rail, $checklist, $training, $refer, $tutorials (Home::index)
  */
 // the promos as the band's cards, each with "Hide for now" (POST home/hide: the card goes, Sinag says where it still is)
 $rpos_cards = [];

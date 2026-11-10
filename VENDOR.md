@@ -42,7 +42,7 @@
 ## bootstrap-select — public/css/lib/bootstrap-select.min.css
 - bootstrap-select **1.13.18** (SnapAppointments, MIT), `dist/css/bootstrap-select.min.css` exactly as the package
   ships it, sha256 `a58e1dc9c68f4888…`. Only the CSS: the register pages' pickers are drawn with the plugin's markup by
-  `core/Picker.php` and opened by `public/js/rpos-picker.js` (no jQuery).
+  `core/Picker.php` and opened by `ts/rpos-picker.ts` (no jQuery).
 
 ## Radiance's own design — public/css, public/images, language/
 - Radiance's own work, not vendored: the built Radiance CSS (`radiance-base.css`, `tailwind.css` (its dark mode turned
@@ -84,7 +84,7 @@
 
 ## daterangepicker — public/css/lib/daterangepicker.css
 - bootstrap-daterangepicker 2.1.27 (MIT, Dan Grossman): daterangepicker.css exactly as the package ships it.
-  Only the stylesheet: public/js/rpos-table.js draws the plugin's markup (presets, Apply / Cancel,
+  Only the stylesheet: ts/rpos-table.ts draws the plugin's markup (presets, Apply / Cancel,
   the start and end boxes, two linked calendars, the time selects) without jQuery or moment (owner, 2026-10-23:
   "bakit nawala yung date picker???").
 
@@ -97,16 +97,16 @@
 ## jsPDF and jsPDF-AutoTable — public/js/lib/jspdf.min.js, public/js/lib/jspdf.plugin.autotable.js
 - jsPDF 1.3.5 (MIT, © 2010-2016 James Hall; dist/jspdf.min.js, sha256 `60777f13c397e68e…`) and jsPDF-AutoTable 2.0.17
   (MIT, © 2014 Simon Bengtsson; dist/jspdf.plugin.autotable.js, sha256 `1c8380c4d64b8615…`): byte for byte the packages'
-  own files. public/js/rpos-export.js loads them the first time a list's PDF is asked
+  own files. ts/rpos-export.ts loads them the first time a list's PDF is asked
   for (the layout names them: data-jspdf, data-autotable). Licence texts in public/license.
 
-## tableExport.jquery.plugin — ported in public/js/rpos-export.js and modules/reports/Report_export.php
+## tableExport.jquery.plugin — ported in ts/rpos-export.ts and modules/reports/Report_export.php
 - tableExport.jquery.plugin 1.10.22 (MIT, © 2015-2021 hhurz), with bootstrap-table 1.18.3's export extension menu: not
   shipped. Its algorithm for JSON, XML, CSV, TXT, SQL, MS-Excel and PDF is ported without jQuery (the lists, in the
   browser) and to PHP (the reports, on the server), so the files come out as the plugin makes them. Licence text in public/license.
 
 ## The DR reader — public/js/lib/ocr/rpos-ocr.min.js and the site's /rpos-ocr/v6-tiny/ (#144)
-- Loaded only in the supplier paper form (modules/supplier_papers, public/js/rpos-papers-ocr.js), when a DR / invoice
+- Loaded only in the supplier paper form (modules/supplier_papers, ts/rpos-papers-ocr.ts), when a DR / invoice
   photo is chosen; never on the cashier's screens. Built on ribs02 by `tools/ocr/build.sh` (esbuild bundle of
   `tools/ocr/entry.mjs`; versions pinned in `tools/ocr/package.json` + `package-lock.json`).
 - ppu-paddle-ocr **6.6.1** (MIT, PT Perkasa Pilar Utama) `/web` with ppu-ocv **4.0.0** (MIT) and onnxruntime-web
@@ -120,14 +120,14 @@
 
 ## QR Code Generator — public/js/lib/qrcode.js (#171)
 - qrcode-generator **2.0.4** (MIT, © 2009 Kazuhiko Arase; npm `dist/qrcode.js`, sha512 checked against the registry's
-  integrity, sha256 `79ec86f82856005b…`): byte for byte, plain ES5 (the Windows 7 cashier PCs). public/js/rpos-refer.js
+  integrity, sha256 `79ec86f82856005b…`): byte for byte, plain ES5 (the Windows 7 cashier PCs). ts/rpos-refer.ts
   draws the Refer & earn link's QR with it, its corners softened. Licence text in public/license.
 
 ## Leaflet — public/js/lib/leaflet (#204)
 - Leaflet **1.9.4** (BSD-2-Clause, © 2010-2023 Volodymyr Agafonkin, © 2010-2011 CloudMade; npm `dist/leaflet.js` and
   `dist/leaflet.css`, the tarball's sha512 checked against the registry's integrity; sha256 `db49d009c841f5ca…` and `a783710282418482…`),
   byte for byte, plain ES5 (the shops' older PCs). Its LICENSE beside it and in public/license. Loaded only when a
-  time clock spot's map is on the page (public/js/rpos-spot.js, Settings > Stock); its marker images are not shipped
+  time clock spot's map is on the page (ts/rpos-spot.ts, Settings > Stock); its marker images are not shipped
   (the pin is our own round dot).
 - The map's tiles come from OpenStreetMap's tile server and the address search from OpenStreetMap's place search
   (Nominatim), both © OpenStreetMap contributors (ODbL), credited on every map; they are asked from the browser, at the
@@ -145,3 +145,14 @@
 - Upgrading: fetch the new tag on the ribs02 build server, check every file against the tag's git blobs, replace the
   folder, update this entry and public/license/sodium_compat.version, run tests/SupportSsoTest.php (its no-extension test
   runs `php -n`).
+
+## TypeScript, esbuild and the libraries' types: package.json (#291; build tools only, nothing of theirs ships)
+- typescript **7.0.2** (Apache-2.0, Microsoft) checks `ts/` (`tsc`, strict, no emit); esbuild **0.28.2** (MIT, Evan
+  Wallace) strips the types and minifies for the release, the same esbuild the CSS has always gone through. Both run on
+  ribs02 and in CI only (`tools/build-js.sh`); their pinned versions and hashes are in `package-lock.json`.
+- Types only, at the versions in `public/js/lib`: htmx.org **2.0.4** (BSD-0, its own `dist/htmx.esm.d.ts`),
+  qrcode-generator **2.0.4** (MIT, its own `dist/qrcode.d.ts`), @types/leaflet **1.9.22** (MIT, DefinitelyTyped) for
+  Leaflet 1.9.4. Wired in `ts/types/vendor.d.ts`. The pages still load the vendored files; these packages' code is
+  never served.
+- Upgrading a vendored library: move its types package to the same version, or correct the file's own `declare`
+  for Chartist, jsPDF, the DR reader and the chat preview's libraries, then run `tools/build-js.sh --check`.

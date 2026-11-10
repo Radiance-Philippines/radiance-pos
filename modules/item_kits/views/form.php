@@ -3,7 +3,7 @@
  * The kit form: Barcode, Item Kit Name, Kit Item (suggestions of kit-type items),
  * Discount Type, Discount, Price Option, Print Option, Description, Add Item (suggestions of items) and the kit's
  * items (Delete, Order, Item, Quantity; the order by dragging a line's handle, #254: its hidden item_kit_seq is the
- * line's place, 1, 2, 3…, public/js/rpos-catalogue.js). rpos-float.js floats the labels into the
+ * line's place, 1, 2, 3…, ts/rpos-catalogue.ts). rpos-float.js floats the labels into the
  * fields. Posted with HTMX into the dialog; a problem comes back as this form again, with the messages
  * in #error_message_box and the fields marked .has-error.
  * @var int|null $item_kit_id

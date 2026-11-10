@@ -1,7 +1,7 @@
 <?php
 /*
  * The suggestions under the item and supplier boxes (jQuery UI autocomplete's classes): one option per match;
- * choosing one puts its value in the box and sends the box's form (public/js/rpos-receivings.js). Nothing when
+ * choosing one puts its value in the box and sends the box's form (ts/rpos-receivings.ts). Nothing when
  * nothing matches.
  */
 ?>
