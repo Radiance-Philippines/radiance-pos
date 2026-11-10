@@ -11,11 +11,11 @@
             if (e.isIntersecting) { e.target.removeAttribute('data-away'); } else { e.target.setAttribute('data-away', ''); }
         });
     }, { rootMargin: '25% 0px' });
-    var watch = function (root) {
+    var watch = function (root: Element | null) {
         if (!root || !root.querySelectorAll) { return; }
         if (root.matches && root.matches('.rpos-sinag:not([data-still])')) { seen.observe(root); }
-        Array.prototype.forEach.call(root.querySelectorAll('.rpos-sinag:not([data-still])'), function (s) { seen.observe(s); });
+        Array.prototype.forEach.call(root.querySelectorAll('.rpos-sinag:not([data-still])'), function (s: Element) { seen.observe(s); });
     };
     watch(document.documentElement);
-    document.addEventListener('htmx:load', function (e) { watch(e.target); });
+    document.addEventListener('htmx:load', function (e) { watch(e.target as Element | null); });
 })();

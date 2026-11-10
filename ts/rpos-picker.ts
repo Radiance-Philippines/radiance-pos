@@ -11,20 +11,20 @@
 
     var PICKER = '[data-rpos-picker]';
 
-    var px = function (v) { return parseInt(v, 10) || 0; };
-    var items = function (widget) { return Array.prototype.slice.call(widget.querySelectorAll('.dropdown-menu.inner > li > a')); };
-    var part = function (widget, selector) { return widget.querySelector(selector); };
-    var openWidgets = function () { return Array.prototype.slice.call(document.querySelectorAll(PICKER + '.open')); };
+    var px = function (v: string) { return parseInt(v, 10) || 0; };
+    var items = function (widget: Element): HTMLAnchorElement[] { return Array.prototype.slice.call(widget.querySelectorAll('.dropdown-menu.inner > li > a')); };
+    var part = function <T extends Element = HTMLElement>(widget: Element, selector: string) { return widget.querySelector<T>(selector); };
+    var openWidgets = function (): HTMLElement[] { return Array.prototype.slice.call(document.querySelectorAll(PICKER + '.open')); };
 
     // bootstrap-select's setMenuSize: up or down, and the heights that make a long list scroll inside the window
-    var size = function (widget) {
+    var size = function (widget: HTMLElement) {
         var menu = part(widget, '.dropdown-menu.open');
         var inner = part(widget, '.inner');
         var all = items(widget);
         if (!menu || !inner) { return; }
         widget.classList.remove('dropup');
         var cs = window.getComputedStyle(menu);
-        var liHeight = all.length ? all[0].parentElement.offsetHeight : 0;
+        var liHeight = all.length ? all[0].parentElement!.offsetHeight : 0;
         var padding = px(cs.paddingTop) + px(cs.paddingBottom) + px(cs.borderTopWidth) + px(cs.borderBottomWidth);
         var extras = padding + px(cs.marginTop) + px(cs.marginBottom) + 2;
         var top = widget.getBoundingClientRect().top;
@@ -42,19 +42,19 @@
     };
 
     // the option the keyboard is on (bootstrap-select's focusItem: the "active" class)
-    var activate = function (widget, a, focus) {
+    var activate = function (widget: Element, a: HTMLElement | null, focus: boolean) {
         var inner = part(widget, '.inner');
         items(widget).forEach(function (other) {
-            if (other !== a) { other.classList.remove('active'); other.parentElement.classList.remove('active'); }
+            if (other !== a) { other.classList.remove('active'); other.parentElement!.classList.remove('active'); }
         });
         if (!a) { return; }
         a.classList.add('active');
-        a.parentElement.classList.add('active');
+        a.parentElement!.classList.add('active');
         if (inner) { inner.setAttribute('aria-activedescendant', a.id); }
         if (focus) { a.focus(); } else { a.scrollIntoView({ block: 'nearest' }); }
     };
 
-    var close = function (widget, focusButton) {
+    var close = function (widget: Element, focusButton: boolean) {
         if (!widget.classList.contains('open')) { return; }
         widget.classList.remove('open');
         var button = part(widget, '.dropdown-toggle');
@@ -67,7 +67,7 @@
         activate(widget, chosen, false);
     };
 
-    var open = function (widget) {
+    var open = function (widget: HTMLElement) {
         if (widget.classList.contains('disabled')) { return; }
         openWidgets().forEach(function (other) { if (other !== widget) { close(other, false); } });
         widget.classList.add('open');
@@ -79,16 +79,16 @@
         if (inner) { inner.focus({ preventScroll: true }); }
     };
 
-    var choose = function (widget, a) {
-        var select = part(widget, 'select');
+    var choose = function (widget: Element, a: HTMLElement | null) {
+        var select = part<HTMLSelectElement>(widget, 'select');
         if (!select || !a) { return; }
-        var value = a.getAttribute('data-value');
+        var value = a.getAttribute('data-value')!;
         var changed = select.value !== value;
         select.value = value;
         items(widget).forEach(function (other) {
             var on = other === a;
             other.classList.toggle('selected', on);
-            other.parentElement.classList.toggle('selected', on);
+            other.parentElement!.classList.toggle('selected', on);
             other.setAttribute('aria-selected', on ? 'true' : 'false');
         });
         var text = a.textContent;
@@ -101,19 +101,19 @@
     };
 
     document.addEventListener('click', function (event) {
-        var t = event.target;
+        var t = event.target as Element | null;
         if (!t || !t.closest) { return; }
         var toggle = t.closest(PICKER + ' > .dropdown-toggle');
         if (toggle) {
             event.preventDefault();
-            var widget = toggle.parentElement;
+            var widget = toggle.parentElement!;
             if (widget.classList.contains('open')) { close(widget, true); } else { open(widget); }
             return;
         }
-        var a = t.closest(PICKER + ' .dropdown-menu.inner > li > a');
+        var a = t.closest<HTMLElement>(PICKER + ' .dropdown-menu.inner > li > a');
         if (a) {
             event.preventDefault();
-            choose(a.closest(PICKER), a);
+            choose(a.closest(PICKER)!, a);
             return;
         }
         openWidgets().forEach(function (widget) { if (!widget.contains(t)) { close(widget, false); } });
@@ -121,9 +121,9 @@
 
     // a label's click focuses the hidden select: the button takes it, as the plugin does
     document.addEventListener('focusin', function (event) {
-        var select = event.target;
+        var select = event.target as Element | null;
         if (select && select.matches && select.matches(PICKER + ' > select')) {
-            var button = select.parentElement.querySelector('.dropdown-toggle');
+            var button = select.parentElement!.querySelector<HTMLElement>('.dropdown-toggle');
             if (button && !button.classList.contains('disabled')) { button.focus(); }
         }
     });
@@ -132,9 +132,9 @@
     var typedAt = 0;
 
     document.addEventListener('keydown', function (event) {
-        var t = event.target;
+        var t = event.target as Element | null;
         if (!t || !t.closest) { return; }
-        var widget = t.closest(PICKER);
+        var widget = t.closest<HTMLElement>(PICKER);
         if (!widget || widget.classList.contains('disabled')) { return; }
         var key = event.key;
         if (!widget.classList.contains('open')) {
@@ -145,8 +145,8 @@
             return;
         }
         var all = items(widget);
-        var current = all.indexOf(part(widget, '.dropdown-menu.inner > li.active > a'));
-        var go = function (i) { event.preventDefault(); activate(widget, all[Math.max(0, Math.min(all.length - 1, i))], true); };
+        var current = all.indexOf(part(widget, '.dropdown-menu.inner > li.active > a') as HTMLAnchorElement); // none active: null, -1
+        var go = function (i: number) { event.preventDefault(); activate(widget!, all[Math.max(0, Math.min(all.length - 1, i))], true); };
         if (key === 'ArrowDown') { go(current + 1); return; }
         if (key === 'ArrowUp') { go(current < 0 ? all.length - 1 : current - 1); return; }
         if (key === 'Home') { go(0); return; }
@@ -161,7 +161,7 @@
             event.stopPropagation();
             close(widget, true);
             // the register's Esc (cancel the sale, public/js/rpos-sales.js) must not follow this one
-            var button = part(widget, '.dropdown-toggle');
+            var button = part<HTMLElement & { _rposEscaped?: boolean }>(widget, '.dropdown-toggle');
             if (button) { button._rposEscaped = true; }
             return;
         }
@@ -185,9 +185,9 @@
 
     // a data-width="auto" picker is sized once as soon as it is drawn (the plugin's setWidth: liHeight + setMenuSize on
     // "loaded"), so one low on the page already shows the up chevron (dropup) before it is opened
-    var sizeAuto = function (root) {
+    var sizeAuto = function (root: Document | Element) {
         if (!root || !root.querySelectorAll) { return; }
-        Array.prototype.forEach.call(root.querySelectorAll(PICKER), function (widget) {
+        Array.prototype.forEach.call(root.querySelectorAll(PICKER), function (widget: HTMLElement) {
             if (widget.classList.contains('open') || !widget.querySelector('select[data-width="auto"]')) { return; }
             widget.classList.add('open'); // measured while shown, in the same task: nothing is painted open
             size(widget);

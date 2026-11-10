@@ -7,10 +7,10 @@
     'use strict';
     var sun = document.querySelector('[data-rpos-sinag]');
     if (!sun || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { return; }
-    var body = sun.querySelector('.rpos-sinag-body');
-    var face = sun.querySelector('.rpos-sinag-face');
-    var eyes = sun.querySelector('.rpos-sinag-eyes');
-    var frame = null, x = null, y = null;
+    var body = sun.querySelector<HTMLElement>('.rpos-sinag-body')!;
+    var face = sun.querySelector<HTMLElement>('.rpos-sinag-face')!;
+    var eyes = sun.querySelector<HTMLElement>('.rpos-sinag-eyes')!;
+    var frame: number | null = null, x: number | null = null, y: number | null = null;
 
     var look = function () {
         frame = null;
@@ -18,8 +18,8 @@
             body.style.transform = face.style.transform = eyes.style.transform = '';
             return;
         }
-        var box = sun.getBoundingClientRect();
-        var dx = x - (box.left + box.width / 2), dy = y - (box.top + box.height / 2);
+        var box = sun!.getBoundingClientRect();
+        var dx = x - (box.left + box.width / 2), dy = y! - (box.top + box.height / 2);
         var far = Math.max(1, Math.sqrt(dx * dx + dy * dy));
         // how strongly it turns: full once the pointer is a few suns away, gentle when it is close
         var pull = Math.min(1, far / (box.width * 3));
@@ -28,7 +28,7 @@
         face.style.transform = 'translate(' + (ux * 1.6).toFixed(2) + 'px,' + (uy * 1.4).toFixed(2) + 'px)';
         body.style.transform = 'rotate(' + (ux * 8).toFixed(2) + 'deg) translate(' + (ux * 1.2).toFixed(2) + 'px,' + (uy * 0.8).toFixed(2) + 'px)';
     };
-    var follow = function (cx, cy) {
+    var follow = function (cx: number | null, cy: number | null) {
         x = cx; y = cy;
         if (frame === null) { frame = requestAnimationFrame(look); }
     };

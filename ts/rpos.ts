@@ -5,36 +5,38 @@
  */
 (function () {
     'use strict';
+    // the notice bars seen in full (localStorage rpos-notices-seen): this sign-in's (at), by name
+    interface NoticesSeen { at: string; seen: Record<string, number> }
     var root = document.documentElement;
 
     // PHP date() letters the shop's formats use -> today's values
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    var formatDate = function (format, d) {
+    var pad = function (n: number) { return (n < 10 ? '0' : '') + n; };
+    var formatDate = function (format: string, d: Date) {
         var h12 = d.getHours() % 12 || 12;
-        var map = {
+        var map: Record<string, string> = {
             d: pad(d.getDate()), j: String(d.getDate()), m: pad(d.getMonth() + 1), n: String(d.getMonth() + 1),
             Y: String(d.getFullYear()), y: String(d.getFullYear()).slice(-2),
             H: pad(d.getHours()), G: String(d.getHours()), h: pad(h12), g: String(h12),
             i: pad(d.getMinutes()), s: pad(d.getSeconds()), A: d.getHours() < 12 ? 'AM' : 'PM', a: d.getHours() < 12 ? 'am' : 'pm'
         };
-        return format.replace(/[djmnYyHGhgisAa]/g, function (c) { return map[c]; });
+        return format.replace(/[djmnYyHGhgisAa]/g, function (c: string) { return map[c]; });
     };
     // an image with a skeleton (an item picture; the module icons are drawn inline since #115): the grey placeholder goes once it has loaded, or failed to
-    var settle = function (img) { img.classList.add('is-loaded'); };
-    var settleAll = function (root) {
-        Array.prototype.forEach.call((root || document).querySelectorAll('img[data-rpos-skeleton]:not(.is-loaded)'), function (img) {
+    var settle = function (img: HTMLImageElement) { img.classList.add('is-loaded'); };
+    var settleAll = function (root: Document | Element | null) {
+        Array.prototype.forEach.call((root || document).querySelectorAll('img[data-rpos-skeleton]:not(.is-loaded)'), function (img: HTMLImageElement) {
             if (img.complete) { settle(img); }
         });
     };
-    document.addEventListener('load', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
-    document.addEventListener('error', function (event) { if (event.target.matches && event.target.matches('img[data-rpos-skeleton]')) { settle(event.target); } }, true);
-    document.addEventListener('htmx:afterSettle', function (event) { settleAll(event.target); });
+    document.addEventListener('load', function (event) { if ((event.target as Element).matches && (event.target as Element).matches('img[data-rpos-skeleton]')) { settle(event.target as HTMLImageElement); } }, true);
+    document.addEventListener('error', function (event) { if ((event.target as Element).matches && (event.target as Element).matches('img[data-rpos-skeleton]')) { settle(event.target as HTMLImageElement); } }, true);
+    document.addEventListener('htmx:afterSettle', function (event) { settleAll(event.target as Element); });
 
     // now and on every page swapped in (#222, public/js/rpos-boost.js): its pictures, and the record a notice's button
     // opened (#207: data-rpos-focus, ringed by rpos-notices.css), to the middle of the screen with the keyboard's place
     window.rposPage(function (root) {
         settleAll(root);
-        var focused = (root || document).querySelector('[data-rpos-focus]');
+        var focused = (root || document).querySelector<HTMLElement>('[data-rpos-focus]');
         if (focused) {
             focused.scrollIntoView({ block: 'center' });
             if (focused.focus) { focused.focus({ preventScroll: true }); }
@@ -43,7 +45,7 @@
 
     var clock = document.getElementById('liveclock');
     if (clock && clock.getAttribute('data-format')) {
-        setInterval(function () { clock.textContent = formatDate(clock.getAttribute('data-format'), new Date()); }, 1000);
+        setInterval(function () { clock!.textContent = formatDate(clock!.getAttribute('data-format')!, new Date()); }, 1000);
     }
 
     // the notice bars on a touch screen (#246; owner, 2026-11-08: "over load naman sa information ... lalo na sa android
@@ -53,14 +55,14 @@
         ['.radiance-linked-notice', 'linked', 'info'], ['.rpos-demo-bar', 'demo', 'warning']];
     var noticeTouch = window.matchMedia ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)') : null;
     var signIn = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? (m.getAttribute('content') || '').slice(0, 16) : ''; };
-    var seenNotices = function () {
-        try { var s = JSON.parse(window.localStorage.getItem('rpos-notices-seen') || '{}'); return s.at === signIn() ? s : { at: signIn(), seen: {} }; } catch (e) { return { at: signIn(), seen: {} }; }
+    var seenNotices = function (): NoticesSeen {
+        try { var s: NoticesSeen = JSON.parse(window.localStorage.getItem('rpos-notices-seen') || '{}'); return s.at === signIn() ? s : { at: signIn(), seen: {} }; } catch (e) { return { at: signIn(), seen: {} }; }
     };
     var foldNotices = function () {
         if (!noticeTouch || !noticeTouch.matches || signIn() === '') { return; }
         var state = seenNotices();
         NOTICES.forEach(function (n) {
-            var bar = document.querySelector(n[0]);
+            var bar = document.querySelector<HTMLElement & { rposFold?: boolean }>(n[0]);
             if (!bar || bar.rposFold) { return; }
             bar.rposFold = true;
             if (!state.seen[n[1]]) {
@@ -73,11 +75,11 @@
             dot.className = 'rpos-fold-dot is-' + n[2];
             dot.setAttribute('aria-expanded', 'false');
             dot.setAttribute('aria-label', bar.textContent.replace(/\s+/g, ' ').trim().slice(0, 140));
-            dot.title = dot.getAttribute('aria-label');
+            dot.title = dot.getAttribute('aria-label')!;
             dot.innerHTML = '<span class="glyphicon glyphicon-' + (n[2] === 'info' ? 'info-sign' : 'exclamation-sign') + '" aria-hidden="true"></span>';
             bar.classList.add('rpos-folded');
-            bar.parentNode.insertBefore(dot, bar);
-            dot.addEventListener('click', function () { dot.setAttribute('aria-expanded', bar.classList.toggle('rpos-folded') ? 'false' : 'true'); });
+            bar.parentNode!.insertBefore(dot, bar);
+            dot.addEventListener('click', function () { dot.setAttribute('aria-expanded', bar!.classList.toggle('rpos-folded') ? 'false' : 'true'); });
         });
     };
     if (window.rposPage) { window.rposPage(foldNotices); } else if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', foldNotices); } else { foldNotices(); }
@@ -98,7 +100,7 @@
     };
     // the cashier taps the box: its own keyboard again (the tap raises it)
     document.addEventListener('pointerdown', function (event) {
-        var input = event.target && event.target.closest ? event.target.closest('[data-rpos-quiet]') : null;
+        var input = event.target && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-quiet]') : null;
         if (!input) { return; }
         var mode = input.getAttribute('data-rpos-quiet');
         input.removeAttribute('data-rpos-quiet');
@@ -106,7 +108,7 @@
     }, true);
 
     document.addEventListener('click', function (event) {
-        var target = event.target && event.target.closest ? event.target : null;
+        var target = event.target && (event.target as Element).closest ? event.target as Element : null;
         if (!target) { return; }
         var toggle = target.closest('[data-rpos-toggle]');
         if (toggle) {
@@ -123,7 +125,7 @@
             var next = root.getAttribute('data-mode') === 'dark' ? 'light' : 'dark';
             var commit = function () {
                 root.setAttribute('data-mode', next);
-                theme.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
+                theme!.setAttribute('aria-pressed', next === 'dark' ? 'true' : 'false');
                 try { localStorage.setItem('radiance-mode', next); } catch (e) {}
             };
             switchMode(theme, commit);
@@ -133,7 +135,7 @@
     // the new mode grows out of the button in a circle (#221, as radianceph.com's theme button; ANIMATION_BLUEPRINT.md
     // rules 17 and 18). Only where the browser has view transitions (Chrome 111+) and motion is wanted: the cashier PCs'
     // Chrome 99 / 109 change at once, as before, and the button's moon and sun still cross-fade (rpos-motion.css)
-    var switchMode = function (from, commit) {
+    var switchMode = function (from: Element, commit: () => void) {
         var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (typeof document.startViewTransition !== 'function' || reduce || !root.animate) { commit(); return; }
         var r = from.getBoundingClientRect();
@@ -142,7 +144,7 @@
         var radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
         root.setAttribute('data-rpos-switching', '');
         var done = function () { root.removeAttribute('data-rpos-switching'); };
-        var vt;
+        var vt: ViewTransition;
         try { vt = document.startViewTransition(commit); } catch (e) { done(); commit(); return; }
         vt.ready.then(function () {
             root.animate(
@@ -160,13 +162,13 @@
 // 0.4 s after the last tap (its <tbody> posts on "change"); ↑ / ↓ in the field step the same way.
 (function () {
     'use strict';
-    var timers = new WeakMap();
-    var step = function (input, by) {
+    var timers = new WeakMap<HTMLInputElement, number>();
+    var step = function (input: HTMLInputElement, by: number) {
         var text = String(input.value || '').replace(/[,\s]/g, '');
         var num = parseFloat(text);
         if (isNaN(num)) { num = 0; }
         var places = (text.split('.')[1] || '').length;
-        var round = function (v) { return Math.round(v * Math.pow(10, places)) / Math.pow(10, places); };
+        var round = function (v: number) { return Math.round(v * Math.pow(10, places)) / Math.pow(10, places); };
         if (input.getAttribute('data-rpos-stepper') === 'delta') {
             // an amount to add or (below 0) to take away: plain steps, through 0 (Update Inventory)
             input.value = round(num + by).toFixed(places);
@@ -182,26 +184,26 @@
         }, 400));
     };
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest && e.target.closest('[data-rpos-step]');
+        var btn = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-step]');
         if (!btn) { return; }
-        var input = btn.hasAttribute('data-rpos-step-for') ? document.querySelector(btn.getAttribute('data-rpos-step-for')) : btn.parentNode.querySelector('[data-rpos-stepper]');
+        var input = btn.hasAttribute('data-rpos-step-for') ? document.querySelector<HTMLInputElement>(btn.getAttribute('data-rpos-step-for')!) : btn.parentNode!.querySelector<HTMLInputElement>('[data-rpos-stepper]');
         if (!input || input.disabled) { return; }
         e.preventDefault();
-        step(input, parseInt(btn.getAttribute('data-rpos-step'), 10) || 0);
+        step(input, parseInt(btn.getAttribute('data-rpos-step')!, 10) || 0);
     });
     document.addEventListener('keydown', function (e) {
-        if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !e.target.matches || !e.target.matches('[data-rpos-stepper]')) { return; }
+        if ((e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !(e.target as Element).matches || !(e.target as Element).matches('[data-rpos-stepper]')) { return; }
         e.preventDefault();
-        step(e.target, e.key === 'ArrowUp' ? 1 : -1);
+        step(e.target as HTMLInputElement, e.key === 'ArrowUp' ? 1 : -1);
     });
 
     // Update Inventory: the quantity it will be, as the amount is typed or stepped (the location's quantity + it)
-    var newTotal = function (input) {
-        var out = document.querySelector(input.getAttribute('data-rpos-new-total'));
+    var newTotal = function (input: HTMLInputElement) {
+        var out = document.querySelector(input.getAttribute('data-rpos-new-total')!);
         var form = input.form;
-        var select = form && form.querySelector('[data-rpos-quantities]');
+        var select = form && form.querySelector<HTMLSelectElement>('[data-rpos-quantities]');
         if (!out || !select) { return; }
-        var map = {};
+        var map: Record<string, string> = {};
         try { map = JSON.parse(select.getAttribute('data-rpos-quantities') || '{}'); } catch (err) { map = {}; }
         var now = parseFloat(String(map[select.value] || '0').replace(/[,\s]/g, '')) || 0;
         var text = String(input.value || '').replace(/[,\s]/g, '');
@@ -212,12 +214,12 @@
         out.classList.toggle('is-negative', now + add < 0);
     };
     document.addEventListener('input', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-new-total]')) { newTotal(e.target); }
+        if ((e.target as Element).matches && (e.target as Element).matches('[data-rpos-new-total]')) { newTotal(e.target as HTMLInputElement); }
     });
     document.addEventListener('change', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-quantities]')) {
-            var input = e.target.form && e.target.form.querySelector('[data-rpos-new-total]');
-            if (input) { setTimeout(function () { newTotal(input); }, 0); }
+        if ((e.target as Element).matches && (e.target as Element).matches('[data-rpos-quantities]')) {
+            var input = (e.target as HTMLSelectElement).form && (e.target as HTMLSelectElement).form!.querySelector<HTMLInputElement>('[data-rpos-new-total]');
+            if (input) { setTimeout(function () { newTotal(input!); }, 0); }
         }
     });
     // a money box holding only zero (a new gift card's value, an expense's amount: 0.00, #149) empties as one goes into
@@ -225,16 +227,16 @@
     // Nothing else typed is touched; no input event, so nothing is sent while it happens.
     var zeroLike = /^\s*0+(?:[.,]0+)?\s*$/;
     document.addEventListener('focusin', function (e) {
-        var el = e.target;
+        var el = e.target as HTMLInputElement | null;
         if (!el || el.tagName !== 'INPUT' || el.getAttribute('inputmode') !== 'decimal' || el.readOnly || el.disabled || !zeroLike.test(el.value)) { return; }
         el.setAttribute('data-rpos-was', el.value);
         if (!el.getAttribute('placeholder')) { el.setAttribute('placeholder', el.value); }
         el.value = '';
     });
     document.addEventListener('focusout', function (e) {
-        var el = e.target;
+        var el = e.target as HTMLInputElement | null;
         if (!el || !el.hasAttribute || !el.hasAttribute('data-rpos-was')) { return; }
-        if (el.value.trim() === '') { el.value = el.getAttribute('data-rpos-was'); }
+        if (el.value.trim() === '') { el.value = el.getAttribute('data-rpos-was')!; }
         el.removeAttribute('data-rpos-was');
     });
 })();

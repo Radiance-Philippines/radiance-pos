@@ -11,7 +11,7 @@
 (function () {
     'use strict';
 
-    function copied(button) {
+    function copied(button: HTMLButtonElement) {
         var label = button.getAttribute('data-rpos-refer-copied');
         if (window.rposToast && label) {
             window.rposToast(label, 'success');
@@ -22,7 +22,7 @@
         if (words && words.nodeType === 3) {
             var was = words.nodeValue;
             words.nodeValue = ' ' + label;
-            setTimeout(function () { words.nodeValue = was; }, 1800);
+            setTimeout(function () { words!.nodeValue = was; }, 1800);
             return;
         }
         var before = button.innerHTML;
@@ -30,7 +30,7 @@
         setTimeout(function () { button.innerHTML = before; }, 1800);
     }
 
-    function copy(button, input) {
+    function copy(button: HTMLButtonElement, input: HTMLInputElement) {
         var text = input.value;
         var fallback = function () {
             input.focus();
@@ -49,17 +49,17 @@
     function init() {
         var root = document.querySelector('[data-rpos-refer]');
         if (!root) { return; }
-        var input = root.querySelector('[data-rpos-refer-url]');
-        var copyButton = root.querySelector('[data-rpos-refer-copy]');
+        var input = root.querySelector<HTMLInputElement>('[data-rpos-refer-url]');
+        var copyButton = root.querySelector<HTMLButtonElement>('[data-rpos-refer-copy]');
         if (copyButton && input) {
-            copyButton.addEventListener('click', function () { copy(copyButton, input); });
-            input.addEventListener('focus', function () { input.select(); });
+            copyButton.addEventListener('click', function () { copy(copyButton!, input!); });
+            input.addEventListener('focus', function () { input!.select(); });
         }
-        var share = root.querySelector('[data-rpos-refer-share]');
+        var share = root.querySelector<HTMLButtonElement>('[data-rpos-refer-share]');
         if (share && input && navigator.share) {
             share.hidden = false;
             share.addEventListener('click', function () {
-                navigator.share({ title: document.title, text: share.getAttribute('data-rpos-refer-share-text'), url: input.value })['catch'](function () { /* closed */ });
+                navigator.share({ title: document.title, text: share!.getAttribute('data-rpos-refer-share-text')!, url: input!.value })['catch'](function () { /* closed */ });
             });
         }
     }

@@ -6,11 +6,12 @@
     'use strict';
 
     document.addEventListener('click', function (event) {
-        var button = event.target && event.target.closest ? event.target.closest('[data-rpos-activity-open]') : null;
+        var button = event.target && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-activity-open]') : null;
         if (!button) { return; }
         event.preventDefault();
-        var form = document.querySelector('#activity-table [data-rpos-table-form]');
-        var params = form ? new URLSearchParams(new FormData(form)) : new URLSearchParams();
+        var form = document.querySelector<HTMLFormElement>('#activity-table [data-rpos-table-form]');
+        // (the DOM lib leaves FormData out of URLSearchParams' init; the browser takes it as its [name, value] pairs)
+        var params = form ? new URLSearchParams(new FormData(form) as unknown as string[][]) : new URLSearchParams();
         params.delete('daterangepicker');
         params.delete('limit');
         params.delete('offset');

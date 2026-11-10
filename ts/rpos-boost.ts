@@ -23,9 +23,9 @@
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
 
     // ---------------------------------------------------------------- rposPage: a page's start, now and for every page after
-    var hooks = [];
+    var hooks: RposPageStart[] = [];
     var generation = 0;
-    var run = function (fn, root) {
+    var run = function (fn: RposPageStart, root: Document | HTMLElement) {
         try { fn(root); } catch (e) { if (window.console) { console.error(e); } }
     };
     window.rposPage = function (fn) {
@@ -42,7 +42,7 @@
     // a page's own scripts that are ready for a swap: started through rposPage, or only listening on the document (and
     // htmx:load, which a swap triggers on the page), or a library loaded once. A page with any other script of its own
     // comes as a full page load. A new page script joins this list once it is one of those.
-    var READY = {};
+    var READY: Record<string, boolean> = {};
     [
         'rpos-float.js', 'rpos-people.js', 'rpos-scan.js', 'rpos-sales.js', 'rpos-tiles.js', 'rpos-picker.js',
         'rpos-catalogue.js', 'rpos-config.js', 'rpos-drafts.js', 'rpos-help.js', 'rpos-investigation.js', 'rpos-orders.js',
@@ -52,11 +52,11 @@
         'lib/qrcode.js', 'lib/leaflet/leaflet.js', 'lib/ocr/rpos-ocr.min.js'
     ].forEach(function (n) { READY[n] = true; });
 
-    var meta = function (doc, name) { var m = doc.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; };
-    var release = function (doc) { try { return JSON.parse(meta(doc, 'rpos-update') || '{}').release || ''; } catch (e) { return ''; } };
+    var meta = function (doc: Document, name: string) { var m = doc.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; };
+    var release = function (doc: Document) { try { return (JSON.parse(meta(doc, 'rpos-update') || '{}') as { release?: string }).release || ''; } catch (e) { return ''; } };
     var base = function () { return meta(document, 'rpos-base'); };
-    var fileName = function (src) { return String(src).split('?')[0].split('#')[0].replace(/^.*\/js\//, ''); };
-    var addressOf = function (url) {
+    var fileName = function (src: string | null) { return String(src).split('?')[0].split('#')[0].replace(/^.*\/js\//, ''); };
+    var addressOf = function (url: string) {
         // the page's own address, without the slide-over's ?rpos_open (rpos-dialog.js) or a #
         var u = new URL(url, location.href);
         u.searchParams.delete('rpos_open');
@@ -65,7 +65,7 @@
     var shown = addressOf(location.href);
     var NOT_PAGES = /(^|\/)(logout|login|sso|clock|receipt|receipts|slip|print|export|exports|csv|pdf|download|file|page_file|certificate|void_slip|ewallet_slip)(\/|$|\?)|\.(pdf|csv|xlsx?|zip|png|jpe?g|webp|gif|mp4|txt|json)(\?|$)/i;
 
-    var boostable = function (a, event) {
+    var boostable = function (a: HTMLAnchorElement | null, event: MouseEvent): a is HTMLAnchorElement {
         if (!a || !a.href || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) { return false; }
         if ((a.target && a.target !== '_self') || a.hasAttribute('download')) { return false; }
         if (a.closest('[data-rpos-boost="off"], #rpos-dialog, .radiance-to-top')) { return false; }
@@ -82,8 +82,8 @@
 
     // ---------------------------------------------------------------- Sinag's small loader, after 200 ms (modules/templates)
     var waiting = 0;
-    var loaderTimer = null;
-    var loading = function (on) {
+    var loaderTimer: number | null = null;
+    var loading = function (on: boolean) {
         waiting = Math.max(0, waiting + (on ? 1 : -1));
         if (waiting > 0 && !loaderTimer && !document.documentElement.classList.contains('rpos-is-loading')) {
             loaderTimer = setTimeout(function () {
@@ -100,10 +100,10 @@
     // a panel or the slide-over that takes a while (never a poll), the same loader; counted on the request itself, so
     // one whose element a page swap took away still ends, and only once htmx really sends it (htmx:beforeSend): one
     // another listener cancels (rpos-update.js while Sinag's update cover is up) never ends, and kept the loader on (#238)
-    var watched = function (elt) { return elt && !(elt.getAttribute && /every /.test(elt.getAttribute('hx-trigger') || '')); };
+    var watched = function (elt: Element | null) { return elt && !(elt.getAttribute && /every /.test(elt.getAttribute('hx-trigger') || '')); };
     document.addEventListener('htmx:beforeSend', function (e) {
-        var xhr = e.detail && e.detail.xhr;
-        if (!xhr || xhr.rposWaiting || !watched(e.target)) { return; }
+        var xhr: (XMLHttpRequest & { rposWaiting?: boolean }) | null = e.detail && e.detail.xhr;
+        if (!xhr || xhr.rposWaiting || !watched(e.target as Element | null)) { return; }
         xhr.rposWaiting = true;
         loading(true);
         xhr.addEventListener('loadend', function () { loading(false); }, { once: true });
@@ -114,19 +114,19 @@
     // come after it: they are marked once the page is parsed, and again just before every swap (#242: a page loaded
     // whole, left by a swap and opened again by one ran rpos-scan.js, rpos-sales.js and rpos-tiles.js a second time,
     // their listeners twice, so one tile tap or scan added the item twice)
-    var loadedScripts = {};
+    var loadedScripts: Record<string, boolean> = {};
     var markLoaded = function () {
-        Array.prototype.forEach.call(document.scripts, function (s) { if (s.src) { loadedScripts[fileName(s.src)] = true; } });
+        Array.prototype.forEach.call(document.scripts, function (s: HTMLScriptElement) { if (s.src) { loadedScripts[fileName(s.src)] = true; } });
     };
     markLoaded();
     document.addEventListener('DOMContentLoaded', markLoaded);
 
-    var styles = function (next) {
-        var have = {};
-        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l) { have[l.href] = true; });
-        var waits = [];
-        Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l) {
-            var href = new URL(l.getAttribute('href'), location.href).href;
+    var styles = function (next: HTMLElement) {
+        var have: Record<string, boolean> = {};
+        Array.prototype.forEach.call(document.querySelectorAll('link[rel="stylesheet"]'), function (l: HTMLLinkElement) { have[l.href] = true; });
+        var waits: Promise<unknown>[] = [];
+        Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l: HTMLLinkElement) {
+            var href = new URL(l.getAttribute('href')!, location.href).href;
             if (have[href]) { return; }
             have[href] = true;
             var link = document.createElement('link');
@@ -142,9 +142,9 @@
     };
 
     // the page's scripts, in order: a file once (a file already here is skipped), an inline script each time, in place
-    var scripts = function (fresh) {
-        var list = Array.prototype.slice.call(fresh.querySelectorAll('script'));
-        return list.reduce(function (chain, old) {
+    var scripts = function (fresh: HTMLElement) {
+        var list: HTMLScriptElement[] = Array.prototype.slice.call(fresh.querySelectorAll('script'));
+        return list.reduce(function (chain: Promise<unknown>, old) {
             return chain.then(function () {
                 if (!old.parentNode) { return null; }
                 if (old.src) {
@@ -153,26 +153,26 @@
                     loadedScripts[name] = true;
                 }
                 var s = document.createElement('script');
-                Array.prototype.forEach.call(old.attributes, function (at) { s.setAttribute(at.name, at.value); });
+                Array.prototype.forEach.call(old.attributes, function (at: Attr) { s.setAttribute(at.name, at.value); });
                 if (!old.src) { s.textContent = old.textContent; old.parentNode.replaceChild(s, old); return null; }
                 s.async = false;
                 return new Promise(function (done) {
                     s.onload = s.onerror = done;
-                    old.parentNode.replaceChild(s, old);
+                    old.parentNode!.replaceChild(s, old);
                 });
             });
-        }, Promise.resolve());
+        }, Promise.resolve() as Promise<unknown>);
     };
 
-    var syncShell = function (doc) {
+    var syncShell = function (doc: Document) {
         document.title = doc.title;
         // the menu's current page
         var theirs = doc.querySelectorAll('#navbar-collapse a[href]');
-        Array.prototype.forEach.call(document.querySelectorAll('#navbar-collapse a[href]'), function (a, i) {
+        Array.prototype.forEach.call(document.querySelectorAll('#navbar-collapse a[href]'), function (a: Element, i: number) {
             var other = theirs[i];
             if (!other) { return; }
             a.className = other.className;
-            if (other.getAttribute('aria-current')) { a.setAttribute('aria-current', other.getAttribute('aria-current')); } else { a.removeAttribute('aria-current'); }
+            if (other.getAttribute('aria-current')) { a.setAttribute('aria-current', other.getAttribute('aria-current')!); } else { a.removeAttribute('aria-current'); }
         });
         // a phone's open menu closes
         var menu = document.getElementById('navbar-collapse');
@@ -182,17 +182,17 @@
             if (toggle) { toggle.setAttribute('aria-expanded', 'false'); toggle.classList.add('collapsed'); }
         }
         // the top bar's counts as the page drew them (the live stream keeps them after)
-        Array.prototype.forEach.call(doc.querySelectorAll('[data-rpos-badge]'), function (el) {
-            var mine = document.querySelector('[data-rpos-badge="' + el.getAttribute('data-rpos-badge') + '"]');
+        Array.prototype.forEach.call(doc.querySelectorAll('[data-rpos-badge]'), function (el: HTMLElement) {
+            var mine = document.querySelector<HTMLElement>('[data-rpos-badge="' + el.getAttribute('data-rpos-badge') + '"]');
             if (mine) { mine.textContent = el.textContent; mine.hidden = el.hidden; }
         });
     };
 
     var seq = 0;
-    var aborter = null;
-    var full = function (url) { location.assign(url); };
+    var aborter: AbortController | null = null;
+    var full = function (url: string) { location.assign(url); };
 
-    var navigate = function (url, push, y) {
+    var navigate = function (url: string, push: boolean, y: number) {
         var mine = ++seq;
         if (aborter) { try { aborter.abort(); } catch (e) {} }
         aborter = 'AbortController' in window ? new AbortController() : null;
@@ -210,36 +210,36 @@
                 var doc = new DOMParser().parseFromString(html, 'text/html');
                 var next = doc.getElementById('rpos-page');
                 if (!next || meta(doc, 'csrf-token') !== meta(document, 'csrf-token') || release(doc) !== release(document)) { throw new Error('not this shell'); }
-                var unready = Array.prototype.some.call(next.querySelectorAll('script[src]'), function (s) { return !READY[fileName(s.getAttribute('src'))]; });
+                var unready = Array.prototype.some.call(next.querySelectorAll('script[src]'), function (s: Element) { return !READY[fileName(s.getAttribute('src'))]; });
                 if (unready) { throw new Error('a page script not ready'); }
                 return styles(next).then(function () {
                     if (mine !== seq) { return null; }
-                    return swap(doc, next, target, push, y);
+                    return swap(doc, next!, target, push, y);
                 });
             })
-            .then(settle, function (e) {
+            .then(settle, function (e: Error) {
                 settle();
                 if (e && e.name === 'AbortError') { return; }
                 if (mine === seq) { full(target); }
             });
     };
 
-    var swap = function (doc, next, url, push, y) {
+    var swap = function (doc: Document, next: HTMLElement, url: string, push: boolean, y: number) {
         var current = document.getElementById('rpos-page');
         if (!current) { full(url); return null; }
         markLoaded();
         // one slide-over and one toast region, outside the page (Table::dialog() prints them once a request)
         ['rpos-dialog', 'rpos-toasts'].forEach(function (id) {
             var mine = document.getElementById(id);
-            if (mine && current.contains(mine)) { document.body.appendChild(mine); }
+            if (mine && current!.contains(mine)) { document.body.appendChild(mine); }
             var theirs = next.querySelector('#' + id);
-            if (theirs) { theirs.parentNode.removeChild(theirs); }
+            if (theirs) { theirs.parentNode!.removeChild(theirs); }
         });
         // its stylesheets are in the head already
-        Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l) { l.parentNode.removeChild(l); });
+        Array.prototype.forEach.call(next.querySelectorAll('link[rel="stylesheet"]'), function (l: Element) { l.parentNode!.removeChild(l); });
         var fresh = document.importNode(next, true);
         var apply = function () {
-            current.parentNode.replaceChild(fresh, current);
+            current!.parentNode!.replaceChild(fresh, current!);
             syncShell(doc);
             shown = addressOf(url);
             if (push) {
@@ -250,7 +250,7 @@
             var anchor = hash && document.getElementById(decodeURIComponent(hash.slice(1)));
             if (anchor) { anchor.scrollIntoView(); } else { window.scrollTo(0, y || 0); }
         };
-        var transition = null;
+        var transition: ViewTransition | null = null;
         // not while the theme switch's own transition runs (rpos.js, #221: data-rpos-switching on #rpos)
         if (document.startViewTransition && !(reduce && reduce.matches) && !document.documentElement.hasAttribute('data-rpos-switching')) {
             transition = document.startViewTransition(apply);
@@ -263,11 +263,11 @@
             if (window.htmx) { htmx.process(fresh); }
             return scripts(fresh);
         }).then(function () {
-            hooks.forEach(function (fn) { if (fn.rposGeneration < generation) { run(fn, fresh); } });
+            hooks.forEach(function (fn) { if (fn.rposGeneration! < generation) { run(fn, fresh); } });
             if (window.htmx) { htmx.trigger(fresh, 'htmx:load'); }
             document.dispatchEvent(new CustomEvent('rpos:page', { detail: { root: fresh, url: url } }));
             // the page's own title or first field, for a screen reader and the keyboard
-            var focus = fresh.querySelector('[data-rpos-focus]') ? null : (fresh.querySelector('[autofocus]') || fresh.querySelector('h1'));
+            var focus = fresh.querySelector('[data-rpos-focus]') ? null : (fresh.querySelector<HTMLElement>('[autofocus]') || fresh.querySelector('h1'));
             if (focus) {
                 if (!focus.hasAttribute('tabindex') && focus.tagName === 'H1') { focus.setAttribute('tabindex', '-1'); }
                 try { focus.focus({ preventScroll: true }); } catch (e) {}
@@ -279,10 +279,11 @@
         try { history.replaceState(Object.assign({}, history.state || {}, { rposPage: true, y: window.scrollY }), ''); } catch (e) {}
     };
 
-    if (window.history && window.fetch && window.DOMParser && 'replaceState' in history) {
+    // (feature tests: a browser without them gets whole pages)
+    if (window.history && (window as Partial<Window>).fetch && window.DOMParser && 'replaceState' in history) {
         try { history.replaceState(Object.assign({}, history.state || {}, { rposPage: true }), ''); } catch (e) {}
         document.addEventListener('click', function (event) {
-            var a = event.target.closest ? event.target.closest('a[href]') : null;
+            var a = (event.target as Element).closest ? (event.target as Element).closest<HTMLAnchorElement>('a[href]') : null;
             if (!document.getElementById('rpos-page') || !boostable(a, event)) { return; }
             event.preventDefault();
             navigate(a.href, true, 0);
@@ -291,7 +292,7 @@
         // first), so an htmx entry (Settings' tabs, hx-push-url) comes back as its page here too, not as htmx's snapshot of
         // the whole body. The slide-over's own entries (rpos-dialog.js) stay on this page and go on to its listener.
         window.addEventListener('popstate', function (event) {
-            var state = event.state || {};
+            var state: { rposPage?: boolean; htmx?: boolean; y?: number } = event.state || {};
             if (addressOf(location.href) === shown || (!state.rposPage && !state.htmx)) { return; }
             event.stopImmediatePropagation();
             navigate(location.href, false, state.y || 0);

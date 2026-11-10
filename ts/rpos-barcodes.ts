@@ -12,10 +12,10 @@
 
 	function token() {
 		var meta = document.querySelector('meta[name="csrf-token"]');
-		return meta ? meta.getAttribute('content') : '';
+		return meta ? meta.getAttribute('content')! : '';
 	}
 
-	function field(form, name, value) {
+	function field(form: HTMLFormElement, name: string, value: string) {
 		var input = document.createElement('input');
 		input.type = 'hidden';
 		input.name = name;
@@ -24,7 +24,7 @@
 	}
 
 	document.addEventListener('click', function (event) {
-		var button = event.target.closest ? event.target.closest('[data-rpos-barcodes]') : null;
+		var button = (event.target as Element).closest ? (event.target as Element).closest<HTMLButtonElement>('[data-rpos-barcodes]') : null;
 		if (!button || button.disabled) {
 			return;
 		}
@@ -32,13 +32,13 @@
 		// the ticked rows, or the items it names (data-rpos-barcodes-ids="7,8": a new item's "Print its label", #159)
 		var named = (button.getAttribute('data-rpos-barcodes-ids') || '').split(',').filter(function (id) { return /^[0-9]+$/.test(id); });
 		var boxes = named.length ? named.map(function (id) { return { value: id }; })
-			: document.querySelectorAll((button.getAttribute('data-rpos-barcodes-rows') || '') + ' input[name="ids[]"]:checked');
+			: document.querySelectorAll<HTMLInputElement>((button.getAttribute('data-rpos-barcodes-rows') || '') + ' input[name="ids[]"]:checked');
 		if (boxes.length === 0) {
 			return;
 		}
 		var form = document.createElement('form');
 		form.method = 'post';
-		form.action = button.getAttribute('data-rpos-barcodes');
+		form.action = button.getAttribute('data-rpos-barcodes')!;
 		form.target = '_blank';
 		form.hidden = true;
 		field(form, 'csrf_token', token());

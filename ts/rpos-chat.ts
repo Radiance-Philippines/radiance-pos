@@ -11,38 +11,152 @@
  */
 (function () {
     'use strict';
+    /** What the chat reads of the page's rpos-live meta (modules/templates/Templates.php): {} on a page without it */
+    interface ChatLiveConfig {
+        /** the person signed in (a number, read with parseInt) */
+        me?: number | string;
+        notice_list?: string;
+        notice_panel?: string;
+        /** "%1": the notice's title, the sender's name */
+        labels?: { notice?: string; mentioned?: string };
+    }
+    /** The top bar's numbers (core/Badges::counts): with each live event, and a response's HX-Trigger rpos-badges */
+    interface ChatBadges {
+        notice?: number;
+        chat?: number;
+    }
+    /** A "chat" live event's data (Chat_store::send): the new message, in short */
+    interface ChatLiveData {
+        thread_id: number;
+        message_id: number;
+        /** the sender (a number, read with parseInt) */
+        from: number | string;
+        name: string;
+        /** the first words, or what the message carries */
+        body: string;
+        /** the conversation's kind: "location" for a branch's channel */
+        kind: string;
+        /** the branch's name, for a branch's channel */
+        branch: string;
+        files: number;
+        /** the people the message "@"s (numbers, read with parseInt) */
+        mentioned: (number | string)[];
+        badge: ChatBadges;
+    }
+    /** A "notice" live event's data (Notice_store and the modules that post one) */
+    interface NoticeLiveData {
+        notice_id: number;
+        title?: string;
+        /** a notice new to the person (false: one changed) */
+        new?: boolean;
+        removed?: boolean;
+        badge: ChatBadges;
+    }
+    /** A person in the conversation (the compose box's data-people): online state from rpos:presence */
+    interface ChatPerson {
+        /** 0: "@everyone" in a branch's channel */
+        id: number;
+        name: string;
+        alias?: string;
+        /** "@everyone"'s own line */
+        sub?: string;
+        on?: boolean;
+        seen?: string;
+    }
+    /** A record found after "#" (chat/mention, Chat_mentions::search): it rides in the tray */
+    interface RecordMention {
+        key: string;
+        kind: 'item' | 'sale' | 'receiving';
+        group: string;
+        title: string;
+        sub: string;
+        id?: undefined;
+        on?: undefined;
+        seen?: undefined;
+    }
+    /** A person found after "@": their name goes into the text */
+    interface PersonMention {
+        key: string;
+        kind: 'person';
+        id: number;
+        group: string;
+        title: string;
+        sub: string;
+        on: boolean;
+        /** sub is their "Active 5 min ago" */
+        seen: boolean;
+    }
+    type MentionItem = RecordMention | PersonMention;
+    interface MentionResults {
+        results: RecordMention[];
+    }
+    /** A file picked, pasted or dropped; thumb: a picture's object URL */
+    interface TrayFile {
+        file: File;
+        name: string;
+        size: number;
+        thumb: string | null;
+    }
+    interface Tray {
+        files: TrayFile[];
+        mentions: RecordMention[];
+        people: { id: number; name: string }[];
+    }
+    interface MentionState {
+        open: boolean;
+        /** where the "#" or "@" is in the text */
+        start: number;
+        items: MentionItem[];
+        active: number;
+        timer: number | null;
+        seq: number;
+        box: HTMLTextAreaElement | null;
+        mode: '#' | '@';
+    }
+    /** The compose form, with its people read once */
+    type ComposeForm = HTMLFormElement & { _rposPeople?: ChatPerson[] };
+    /** A picture's box (a div) or a document's (a dialog): only the dialog has open and close */
+    type ViewerBox = HTMLElement & { open?: boolean; close?: () => void };
+    /** htmx lowercases the verb it is given; its types list only the lowercase ones */
+    type HtmxVerb = Parameters<typeof htmx.ajax>[0];
+    /** What the preview frame (rpos-chat-preview.js) posts to the chat */
+    interface FrameMessage {
+        rpos: 'preview-ready' | 'preview-drawn' | 'preview-esc';
+        token: string;
+    }
+
     var meta = document.querySelector('meta[name="rpos-live"]');
-    var cfg = {};
+    var cfg: ChatLiveConfig = {};
     try { cfg = JSON.parse((meta && meta.getAttribute('content')) || '{}') || {}; } catch (e) { cfg = {}; }
     var labels = cfg.labels || {};
-    var me = parseInt(cfg.me, 10) || 0;
-    var pendingThread = null;
+    var me = parseInt(cfg.me as string, 10) || 0;
+    var pendingThread: number | null | undefined = null;
     var deferredFetch = false;
 
-    var $ = function (sel, root) { return (root || document).querySelector(sel); };
+    var $ = function <T extends Element = Element>(sel: string, root?: ParentNode | null) { return (root || document).querySelector<T>(sel); };
     // a button's leading icon, then its words (public/css/rpos-icons.css)
-    var iconLabel = function (el, name, text) {
+    var iconLabel = function (el: Element, name: string, text: string) {
         var i = document.createElement('span');
         i.className = 'glyphicon glyphicon-' + name + ' rpos-icon';
         i.setAttribute('aria-hidden', 'true');
         el.appendChild(i);
         el.appendChild(document.createTextNode(text));
     };
-    var dialog = function () { return document.getElementById('rpos-dialog'); };
+    var dialog = function () { return document.getElementById('rpos-dialog') as HTMLDialogElement | null; };
     var chat = function () { var d = dialog(); return d && d.open ? $('[data-rpos-chat]', d) : null; };
     var pane = function () { return $('#rpos-chat-messages'); };
-    var toast = function (message, type, open) { document.dispatchEvent(new CustomEvent('rpos-toast', { detail: { message: message, type: type, open: open } })); };
-    var csrf = function () { var m = $('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : ''; };
+    var toast = function (message: string | null, type: string, open?: string | (() => void)) { document.dispatchEvent(new CustomEvent<RposToastDetail>('rpos-toast', { detail: { message: message, type: type, open: open } })); };
+    var csrf = function () { var m = $('meta[name="csrf-token"]'); return m ? m.getAttribute('content')! : ''; };
 
-    var badges = function (b) {
+    var badges = function (b: ChatBadges | undefined) {
         if (!b || !window.rposLive) { return; }
         if (b.notice !== undefined) { window.rposLive.badge('[data-rpos-badge="notice"]', b.notice); }
         if (b.chat !== undefined) { window.rposLive.badge('[data-rpos-badge="chat"]', b.chat); }
     };
 
     // a response's own numbers (HX-Trigger rpos-badges): htmx dispatches them, a fetch() reads its header here
-    document.addEventListener('rpos-badges', function (e) { badges(e.detail); });
-    var headerBadges = function (r) {
+    document.addEventListener('rpos-badges', function (e) { badges((e as CustomEvent<ChatBadges>).detail); });
+    var headerBadges = function (r: Response) {
         try { badges((JSON.parse(r.headers.get('HX-Trigger') || '{}') || {})['rpos-badges']); } catch (e) {}
     };
 
@@ -59,23 +173,24 @@
         }
     };
 
-    var openThread = function (key) {
+    var openThread = function (key: string) {
         var c = chat();
         if (!c || !window.htmx) { return; }
-        htmx.ajax('GET', c.getAttribute('data-open-base') + key, { target: '#rpos-chat-thread', swap: 'innerHTML' });
+        htmx.ajax('GET' as HtmxVerb, c.getAttribute('data-open-base') + key, { target: '#rpos-chat-thread', swap: 'innerHTML' });
     };
 
-    var nearBottom = function (el) { return el.scrollHeight - el.scrollTop - el.clientHeight < 90; };
-    var toBottom = function (el) { if (el) { el.scrollTop = el.scrollHeight; } };
+    var nearBottom = function (el: Element) { return el.scrollHeight - el.scrollTop - el.clientHeight < 90; };
+    var toBottom = function (el: Element | null) { if (el) { el.scrollTop = el.scrollHeight; } };
 
     // after any change: one copy of each message, one day line per day, the name only above a run, the newest id
-    var tidy = function (el) {
+    var tidy = function (el: Element | null) {
         if (!el) { return; }
-        var seen = {};
-        var day = '';
-        var by = '';
-        var last = parseInt(el.getAttribute('data-last'), 10) || 0;
-        Array.prototype.slice.call(el.children).forEach(function (node) {
+        var seen: Record<string, boolean> = {};
+        var day: string | null = '';
+        var by: string | null = '';
+        // parseInt(null) is NaN: a missing number counts as 0 (the ! at each such parseInt)
+        var last = parseInt(el.getAttribute('data-last')!, 10) || 0;
+        Array.prototype.slice.call(el.children).forEach(function (node: Element) {
             if (node.classList.contains('rpos-chat-day')) {
                 var d = node.getAttribute('data-day');
                 if (d === day) { node.remove(); return; }
@@ -84,7 +199,7 @@
                 return;
             }
             if (!node.classList.contains('rpos-chat-msg')) { return; }
-            var id = node.getAttribute('data-id');
+            var id = node.getAttribute('data-id')!;
             if (seen[id]) { node.remove(); return; }
             seen[id] = true;
             if (node.getAttribute('data-day') !== day) {
@@ -96,7 +211,7 @@
             last = Math.max(last, parseInt(id, 10) || 0);
         });
         el.setAttribute('data-last', String(last));
-        var after = $('[data-rpos-chat-after]');
+        var after = $<HTMLInputElement>('[data-rpos-chat-after]');
         if (after) { after.value = String(last); }
         if (Object.keys(seen).length) {
             var empty = $('[data-rpos-chat-empty]', el);
@@ -104,12 +219,12 @@
         }
     };
 
-    var append = function (el, html, force) {
+    var append = function (el: Element | null, html: string, force: boolean) {
         if (!el || !html) { return; }
         var stick = force || nearBottom(el);
         var box = document.createElement('div');
         box.innerHTML = html;
-        Array.prototype.slice.call(box.children).forEach(function (n) {
+        Array.prototype.slice.call(box.children).forEach(function (n: Element) {
             if (n.classList.contains('rpos-chat-msg')) { n.classList.add('is-new'); }
             el.appendChild(n);
         });
@@ -129,9 +244,10 @@
     };
 
     var refreshList = (function () {
-        var timer = null;
-        var again = function (wait) {
-            clearTimeout(timer);
+        // null until set: clearTimeout(null) does nothing (hence the ! at clearTimeout)
+        var timer: number | null = null;
+        var again = function (wait: number) {
+            clearTimeout(timer!);
             timer = setTimeout(function () {
                 var c = chat();
                 var side = $('#rpos-chat-side');
@@ -139,8 +255,8 @@
                 // someone choosing a person in the box above the list: drawn again once they are done
                 var find = $('[data-rpos-chat-new]', side);
                 if (find && document.activeElement === find) { again(1500); return; }
-                var open = pane() ? pane().getAttribute('data-key') : '';
-                htmx.ajax('GET', c.getAttribute('data-list') + (open ? '?open=' + encodeURIComponent(open) : ''), { target: '#rpos-chat-side', swap: 'innerHTML' });
+                var open = pane() ? pane()!.getAttribute('data-key') : '';
+                htmx.ajax('GET' as HtmxVerb, c.getAttribute('data-list') + (open ? '?open=' + encodeURIComponent(open) : ''), { target: '#rpos-chat-side', swap: 'innerHTML' });
             }, wait);
         };
         return function () { again(250); };
@@ -149,15 +265,15 @@
     // ---------------------------------------------------------------- what goes with a message: files and mentions
     // the tray above the box: the files picked (pasted, dropped) and the records mentioned, each with its × (#49, #52);
     // the people picked after "@" are in the text itself (#69), and go with the message while their "@Name" is there
-    var tray = { files: [], mentions: [], people: [] };
-    var form = function () { return $('[data-rpos-chat-compose]'); };
+    var tray: Tray = { files: [], mentions: [], people: [] };
+    var form = function () { return $<ComposeForm>('[data-rpos-chat-compose]'); };
 
     var renderTray = function () {
         var f = form();
-        var box = f && $('[data-rpos-chat-tray]', f);
+        var box = f && $<HTMLElement>('[data-rpos-chat-tray]', f);
         if (!box) { return; }
         box.textContent = '';
-        var chip = function (label, sub, thumb, kind, remove) {
+        var chip = function (label: string, sub: string, thumb: string | null, kind: string, remove: () => void) {
             var c = document.createElement('span');
             c.className = 'rpos-chat-chip is-' + kind;
             if (thumb) {
@@ -181,11 +297,11 @@
             var x = document.createElement('button');
             x.type = 'button';
             x.className = 'rpos-chat-chip-x';
-            x.setAttribute('aria-label', (f.getAttribute('data-msg-remove') || 'Remove') + ' ' + label);
+            x.setAttribute('aria-label', (f!.getAttribute('data-msg-remove') || 'Remove') + ' ' + label);
             x.innerHTML = '&times;';
             x.addEventListener('click', function () { remove(); renderTray(); });
             c.appendChild(x);
-            box.appendChild(c);
+            box!.appendChild(c);
         };
         tray.files.forEach(function (file, i) {
             chip(file.name, sizeLabel(file.size), file.thumb, 'file', function () { if (file.thumb) { URL.revokeObjectURL(file.thumb); } tray.files.splice(i, 1); });
@@ -196,22 +312,22 @@
         box.hidden = !tray.files.length && !tray.mentions.length;
     };
 
-    var sizeLabel = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
+    var sizeLabel = function (b: number) { return b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; };
 
-    var addFiles = function (list) {
+    var addFiles = function (list: FileList | null | undefined) {
         var f = form();
         if (!f || !list || !list.length) { return; }
         var allowed = (f.getAttribute('data-ext') || '').split(',');
-        var max = parseInt(f.getAttribute('data-max-bytes'), 10) || 10485760;
-        var most = parseInt(f.getAttribute('data-max-files'), 10) || 5;
-        Array.prototype.slice.call(list).forEach(function (file) {
+        var max = parseInt(f.getAttribute('data-max-bytes')!, 10) || 10485760;
+        var most = parseInt(f.getAttribute('data-max-files')!, 10) || 5;
+        Array.prototype.slice.call(list).forEach(function (file: File) {
             var ext = (file.name.split('.').pop() || '').toLowerCase();
             if (!file.name || file.name.indexOf('.') < 0 || allowed.indexOf(ext) < 0) {
                 // a pasted screenshot has no name of its own
-                if (file.type === 'image/png' && !file.name.match(/\.[a-z0-9]+$/i)) { ext = 'png'; } else { toast(f.getAttribute('data-msg-type'), 'danger'); return; }
+                if (file.type === 'image/png' && !file.name.match(/\.[a-z0-9]+$/i)) { ext = 'png'; } else { toast(f!.getAttribute('data-msg-type'), 'danger'); return; }
             }
-            if (file.size > max) { toast(f.getAttribute('data-msg-size'), 'danger'); return; }
-            if (tray.files.length >= most) { toast(f.getAttribute('data-msg-count'), 'danger'); return; }
+            if (file.size > max) { toast(f!.getAttribute('data-msg-size'), 'danger'); return; }
+            if (tray.files.length >= most) { toast(f!.getAttribute('data-msg-count'), 'danger'); return; }
             var named = file;
             if (!file.name || !file.name.match(/\.[a-z0-9]+$/i)) {
                 try { named = new File([file], 'screenshot-' + Date.now() + '.png', { type: file.type }); } catch (e) { named = file; }
@@ -229,28 +345,28 @@
 
     // ---------------------------------------------------------------- sending, in order
     var queue = Promise.resolve();
-    var progress = function (f, share) {
-        var bar = f && $('[data-rpos-chat-progress]', f);
+    var progress = function (f: Element, share: number | null) {
+        var bar = f && $<HTMLElement>('[data-rpos-chat-progress]', f);
         if (!bar) { return; }
         bar.hidden = share === null;
-        if (share !== null) { bar.firstElementChild.style.width = Math.round(share * 100) + '%'; }
+        if (share !== null) { (bar.firstElementChild as HTMLElement).style.width = Math.round(share * 100) + '%'; }
     };
-    var send = function (f) {
-        var box = $('[data-rpos-chat-body]', f);
+    var send = function (f: HTMLFormElement) {
+        var box = $<HTMLTextAreaElement>('[data-rpos-chat-body]', f);
         var text = box ? box.value : '';
         var picked = tray;
         if (!text.trim() && !picked.files.length && !picked.mentions.length) { return; }
-        box.value = '';
+        box!.value = '';
         grow(box);
         tray = { files: [], mentions: [], people: [] };
         renderTray();
-        var url = f.getAttribute('action');
+        var url = f.getAttribute('action')!;
         var restore = function () {
             if (box && !box.value) { box.value = text; grow(box); }
             if (!tray.files.length && !tray.mentions.length) { tray = picked; renderTray(); }
         };
         queue = queue.then(function () {
-            return new Promise(function (resolve) {
+            return new Promise<void>(function (resolve) {
                 var el = pane();
                 var data = new FormData();
                 data.append('body', text);
@@ -273,18 +389,18 @@
                     if (xhr.status < 200 || xhr.status >= 300) {
                         var msg = '';
                         try { msg = (JSON.parse(xhr.getResponseHeader('HX-Trigger') || '{}')['rpos-toast'] || {}).message || ''; } catch (e) { msg = ''; }
-                        toast(msg || (dialog() && dialog().getAttribute('data-error-label')) || 'Error', 'danger');
+                        toast(msg || (dialog() && dialog()!.getAttribute('data-error-label')) || 'Error', 'danger');
                         restore();
                         resolve();
                         return;
                     }
                     picked.files.forEach(function (file) { if (file.thumb) { URL.revokeObjectURL(file.thumb); } });
-                    if (pane() && url.indexOf('/' + pane().getAttribute('data-thread')) > -1) { append(pane(), xhr.responseText, true); }
+                    if (pane() && url.indexOf('/' + pane()!.getAttribute('data-thread')) > -1) { append(pane(), xhr.responseText, true); }
                     resolve();
                 });
                 xhr.addEventListener('error', function () {
                     progress(f, null);
-                    toast((dialog() && dialog().getAttribute('data-error-label')) || 'Error', 'danger');
+                    toast((dialog() && dialog()!.getAttribute('data-error-label')) || 'Error', 'danger');
                     restore();
                     resolve();
                 });
@@ -293,21 +409,21 @@
         });
     };
 
-    var grow = function (box) {
+    var grow = function (box: HTMLTextAreaElement | null) {
         if (!box) { return; }
         box.style.height = 'auto';
         box.style.height = Math.min(box.scrollHeight + 2, 140) + 'px';
     };
 
     document.addEventListener('submit', function (e) {
-        var f = e.target.closest && e.target.closest('[data-rpos-chat-compose]');
+        var f = (e.target as Element).closest && (e.target as Element).closest<HTMLFormElement>('[data-rpos-chat-compose]');
         if (!f) { return; }
         e.preventDefault();
         if (mention.open) { mention.pick(); return; }
         send(f);
     });
     document.addEventListener('keydown', function (e) {
-        var box = e.target.closest && e.target.closest('[data-rpos-chat-body]');
+        var box = (e.target as Element).closest && (e.target as Element).closest<HTMLTextAreaElement>('[data-rpos-chat-body]');
         if (!box) { return; }
         if (mention.open && mention.key(e)) { return; }
         if (e.key !== 'Enter' || e.shiftKey || e.isComposing) { return; }
@@ -315,34 +431,34 @@
         if (window.matchMedia('(pointer: coarse)').matches) { return; }
         e.preventDefault();
         e.stopPropagation();
-        send(box.form);
+        send(box.form!);
     }, true);
     document.addEventListener('input', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-body]')) { grow(e.target); mention.watch(e.target); }
+        if ((e.target as HTMLTextAreaElement).matches && (e.target as HTMLTextAreaElement).matches('[data-rpos-chat-body]')) { grow(e.target as HTMLTextAreaElement); mention.watch(e.target as HTMLTextAreaElement); }
     });
     document.addEventListener('change', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-pick]')) {
-            addFiles(e.target.files);
-            e.target.value = '';
+        if ((e.target as HTMLInputElement).matches && (e.target as HTMLInputElement).matches('[data-rpos-chat-pick]')) {
+            addFiles((e.target as HTMLInputElement).files);
+            (e.target as HTMLInputElement).value = '';
         }
     });
     document.addEventListener('paste', function (e) {
-        if (!e.target.closest || !e.target.closest('[data-rpos-chat-body]')) { return; }
+        if (!(e.target as Element).closest || !(e.target as Element).closest('[data-rpos-chat-body]')) { return; }
         var files = e.clipboardData && e.clipboardData.files;
         if (files && files.length) { e.preventDefault(); addFiles(files); }
     });
     document.addEventListener('dragover', function (e) {
-        var main = e.target.closest && e.target.closest('.rpos-chat-main');
+        var main = (e.target as Element).closest && (e.target as Element).closest('.rpos-chat-main');
         if (!main || !form()) { return; }
         e.preventDefault();
         main.classList.add('is-drop');
     });
     document.addEventListener('dragleave', function (e) {
-        var main = e.target.closest && e.target.closest('.rpos-chat-main');
-        if (main && !main.contains(e.relatedTarget)) { main.classList.remove('is-drop'); }
+        var main = (e.target as Element).closest && (e.target as Element).closest('.rpos-chat-main');
+        if (main && !main.contains(e.relatedTarget as Node | null)) { main.classList.remove('is-drop'); }
     });
     document.addEventListener('drop', function (e) {
-        var main = e.target.closest && e.target.closest('.rpos-chat-main');
+        var main = (e.target as Element).closest && (e.target as Element).closest('.rpos-chat-main');
         if (!main || !form()) { return; }
         e.preventDefault();
         main.classList.remove('is-drop');
@@ -351,17 +467,17 @@
 
     // ---------------------------------------------------------------- mentions: # then a few letters (#52), @ then a name (#69)
     var mention = (function () {
-        var state = { open: false, start: -1, items: [], active: 0, timer: null, seq: 0, box: null, mode: '#' };
+        var state: MentionState = { open: false, start: -1, items: [], active: 0, timer: null, seq: 0, box: null, mode: '#' };
         // the conversation's people (the box's data-people), found here as the name is typed: no request per letter
-        var people = function () {
+        var people = function (): ChatPerson[] {
             var f = form();
             if (!f) { return []; }
             if (f._rposPeople === undefined) {
                 try { f._rposPeople = JSON.parse(f.getAttribute('data-people') || '[]') || []; } catch (e) { f._rposPeople = []; }
             }
-            return f._rposPeople;
+            return f._rposPeople!;
         };
-        var findPeople = function (q) {
+        var findPeople = function (q: string) {
             var f = form();
             var needle = q.toLowerCase();
             var hits = people().filter(function (p) {
@@ -369,12 +485,12 @@
                 if (!needle || name.indexOf(needle) === 0 || (p.alias && p.alias.indexOf(needle) === 0)) { return true; }
                 return needle.indexOf(' ') < 0 && name.split(/\s+/).some(function (w) { return w.indexOf(needle) === 0; });
             });
-            return hits.slice(0, 8).map(function (p) {
+            return hits.slice(0, 8).map(function (p): PersonMention {
                 // with their green dot and "Active 5 min ago" (#105; "@everyone" keeps its own line)
-                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f.getAttribute('data-people-group') || '', title: p.name, sub: p.sub || p.seen || '', on: !!p.on, seen: !p.sub && !!p.seen };
+                return { key: 'person:' + p.id, kind: 'person', id: p.id, group: f!.getAttribute('data-people-group') || '', title: p.name, sub: p.sub || p.seen || '', on: !!p.on, seen: !p.sub && !!p.seen };
             });
         };
-        var pop = function () { var f = form(); return f ? $('[data-rpos-chat-mention]', f) : null; };
+        var pop = function () { var f = form(); return f ? $<HTMLElement>('[data-rpos-chat-mention]', f) : null; };
         var close = function () {
             state.open = false;
             state.items = [];
@@ -388,7 +504,7 @@
             if (!state.items.length) {
                 var none = document.createElement('p');
                 none.className = 'rpos-chat-mention-none';
-                none.textContent = (state.mode === '@' ? form().getAttribute('data-people-none') : p.getAttribute('data-none')) || '';
+                none.textContent = (state.mode === '@' ? form()!.getAttribute('data-people-none') : p.getAttribute('data-none')) || '';
                 p.appendChild(none);
             }
             var group = '';
@@ -398,7 +514,7 @@
                     var h = document.createElement('div');
                     h.className = 'rpos-chat-mention-group';
                     h.textContent = it.group;
-                    p.appendChild(h);
+                    p!.appendChild(h);
                 }
                 var b = document.createElement('button');
                 b.type = 'button';
@@ -429,19 +545,19 @@
                     b.appendChild(sub);
                 }
                 b.addEventListener('mousedown', function (ev) { ev.preventDefault(); state.active = i; pick(); });
-                p.appendChild(b);
+                p!.appendChild(b);
             });
             p.hidden = false;
         };
-        var search = function (q) {
+        var search = function (q: string) {
             var f = form();
             if (!f) { return; }
             var seq = ++state.seq;
-            clearTimeout(state.timer);
+            clearTimeout(state.timer!);
             // one request per typed burst (SEARCH_DEBOUNCE_MS, 300 ms)
             state.timer = setTimeout(function () {
-                fetch(f.getAttribute('data-mention-url') + '?q=' + encodeURIComponent(q), { headers: { 'HX-Request': 'true' }, credentials: 'same-origin' })
-                    .then(function (r) { return r.ok ? r.json() : { results: [] }; })
+                fetch(f!.getAttribute('data-mention-url') + '?q=' + encodeURIComponent(q), { headers: { 'HX-Request': 'true' }, credentials: 'same-origin' })
+                    .then(function (r): Promise<MentionResults> | MentionResults { return r.ok ? r.json() : { results: [] }; })
                     .then(function (json) {
                         if (seq !== state.seq || !state.open) { return; }
                         state.items = json.results || [];
@@ -451,7 +567,7 @@
                     .catch(function () {});
             }, 300);
         };
-        var watch = function (box) {
+        var watch = function (box: HTMLTextAreaElement) {
             state.box = box;
             var upto = box.value.slice(0, box.selectionStart);
             // "@" then a name (a first name and a space and a last name too)
@@ -459,7 +575,7 @@
             if (at) {
                 var found = findPeople(at[2]);
                 if (!found.length && at[2].indexOf(' ') > -1) { if (state.open) { close(); } return; }
-                clearTimeout(state.timer);
+                clearTimeout(state.timer!);
                 state.seq++;
                 state.mode = '@';
                 state.open = true;
@@ -502,14 +618,14 @@
             box.value = box.value.slice(0, state.start) + box.value.slice(end);
             box.setSelectionRange(state.start, state.start);
             if (!tray.mentions.some(function (m) { return m.key === it.key; })) {
-                if (tray.mentions.length >= 5) { toast(form().getAttribute('data-msg-mentions'), 'danger'); } else { tray.mentions.push(it); }
+                if (tray.mentions.length >= 5) { toast(form()!.getAttribute('data-msg-mentions'), 'danger'); } else { tray.mentions.push(it); }
             }
             close();
             renderTray();
             grow(box);
             box.focus();
         };
-        var key = function (e) {
+        var key = function (e: KeyboardEvent) {
             if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return true; }
             if (!state.items.length) { return false; }
             if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -523,7 +639,7 @@
         };
         // who is online now (rpos-presence.js, #105): the conversation's people take it, the next list shows it
         document.addEventListener('rpos:presence', function (e) {
-            var map = e.detail || {};
+            var map = (e as CustomEvent<RposPresenceMap>).detail || {};
             people().forEach(function (p) {
                 if (!p.id) { return; }
                 var now = map[String(p.id)];
@@ -535,9 +651,9 @@
     })();
 
     document.addEventListener('click', function (e) {
-        var btn = e.target.closest && e.target.closest('[data-rpos-chat-hash], [data-rpos-chat-at]');
+        var btn = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-chat-hash], [data-rpos-chat-at]');
         if (!btn) { return; }
-        var box = $('[data-rpos-chat-body]');
+        var box = $<HTMLTextAreaElement>('[data-rpos-chat-body]');
         if (!box) { return; }
         var sign = btn.hasAttribute('data-rpos-chat-at') ? '@' : '#';
         var at = box.selectionStart || box.value.length;
@@ -549,8 +665,8 @@
     });
 
     // ---------------------------------------------------------------- a picture, full size, over the chat
-    var viewer = null;
-    var unhook = null;
+    var viewer: ViewerBox | null = null;
+    var unhook: (() => void) | null = null;
     var closeViewer = function () {
         if (unhook) { unhook(); unhook = null; }
         if (!viewer) { return; }
@@ -560,7 +676,7 @@
         v.remove();
     };
     document.addEventListener('click', function (e) {
-        var pic = e.target.closest && e.target.closest('[data-rpos-chat-pic]');
+        var pic = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-chat-pic]');
         if (!pic || e.ctrlKey || e.metaKey || e.shiftKey) { return; }
         e.preventDefault();
         closeViewer();
@@ -570,8 +686,8 @@
         viewer.className = 'rpos-chat-viewer';
         viewer.setAttribute('role', 'dialog');
         var img = document.createElement('img');
-        img.src = pic.getAttribute('href');
-        img.alt = (pic.querySelector('img') || {}).alt || '';
+        img.src = pic.getAttribute('href')!;
+        img.alt = (pic.querySelector('img') || {} as { alt?: string }).alt || '';
         var x = document.createElement('button');
         x.type = 'button';
         x.className = 'rpos-chat-viewer-x';
@@ -579,7 +695,7 @@
         x.innerHTML = '&times;';
         var open = document.createElement('a');
         open.className = 'rpos-chat-viewer-open';
-        open.href = pic.getAttribute('href');
+        open.href = pic.getAttribute('href')!;
         open.target = '_blank';
         open.rel = 'noopener';
         iconLabel(open, 'download-alt', c.getAttribute('data-download') || 'Download');
@@ -598,17 +714,18 @@
     // the chat, so Esc closes it before the chat: the browser gives Esc to the top dialog (newer Chrome also when the
     // focus is in the frame); where it does not, the frame says Esc itself and the preview closes a moment later.
     document.addEventListener('click', function (e) {
-        var doc = e.target.closest && e.target.closest('[data-rpos-chat-preview]');
-        if (!doc || e.ctrlKey || e.metaKey || e.shiftKey || e.button || e.target.closest('[data-rpos-chat-doc-download]')) { return; }
+        var doc = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-chat-preview]');
+        if (!doc || e.ctrlKey || e.metaKey || e.shiftKey || e.button || (e.target as Element).closest('[data-rpos-chat-doc-download]')) { return; }
         e.preventDefault();
         closeViewer();
         var c = chat();
         if (!c) { return; }
-        var file = doc.getAttribute('href');
+        var file = doc.getAttribute('href')!;
         var name = doc.getAttribute('data-name') || '';
         var words = new Uint8Array(16);
-        (window.crypto || window.msCrypto).getRandomValues(words);
-        var token = Array.prototype.map.call(words, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        // msCrypto: Internet Explorer 11's
+        (window.crypto || (window as Window & { msCrypto?: Crypto }).msCrypto).getRandomValues(words);
+        var token = Array.prototype.map.call(words, function (b: number) { return ('0' + b.toString(16)).slice(-2); }).join('');
         var bytes = fetch(file, { credentials: 'same-origin' }).then(function (r) {
             if (!r.ok) { throw new Error('HTTP ' + r.status); }
             return r.arrayBuffer();
@@ -651,8 +768,8 @@
         frame.title = name;
         frame.src = doc.getAttribute('data-rpos-chat-preview') + '#' + token;
         var sent = false;
-        var listen = function (ev) {
-            var d = ev.data;
+        var listen = function (ev: MessageEvent) {
+            var d: FrameMessage | null = ev.data;
             if (viewer !== box || ev.source !== frame.contentWindow || !d || d.token !== token) { return; }
             if (d.rpos === 'preview-esc') { setTimeout(function () { if (viewer === box) { closeViewer(); } }, 150); return; }
             if (d.rpos === 'preview-drawn') { print.disabled = false; return; }
@@ -668,7 +785,7 @@
             if (!print.disabled && frame.contentWindow) { frame.contentWindow.postMessage({ rpos: 'preview-print', token: token }, '*'); }
         };
         // Ctrl+P while the preview is open prints the document, not the POS page behind it
-        var keys = function (ev) {
+        var keys = function (ev: KeyboardEvent) {
             if (viewer === box && (ev.ctrlKey || ev.metaKey) && !ev.altKey && String(ev.key).toLowerCase() === 'p') { ev.preventDefault(); printNow(); }
         };
         window.addEventListener('message', listen);
@@ -698,25 +815,25 @@
 
     // ---------------------------------------------------------------- Share in chat (#62): find a branch or a person
     document.addEventListener('input', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-rpos-share-find]')) { return; }
-        var box = e.target.closest('[data-rpos-share]');
+        if (!(e.target as HTMLInputElement).matches || !(e.target as HTMLInputElement).matches('[data-rpos-share-find]')) { return; }
+        var box = (e.target as HTMLInputElement).closest('[data-rpos-share]');
         if (!box) { return; }
-        var words = e.target.value.toLowerCase().split(/\s+/).filter(Boolean);
+        var words = (e.target as HTMLInputElement).value.toLowerCase().split(/\s+/).filter(Boolean);
         var shown = 0;
-        box.querySelectorAll('.rpos-share-choice').forEach(function (c) {
+        box.querySelectorAll<HTMLElement>('.rpos-share-choice').forEach(function (c) {
             var name = c.getAttribute('data-rpos-share-name') || '';
             var hit = words.every(function (w) { return name.indexOf(w) !== -1; });
             c.hidden = !hit;
             if (hit) { shown++; }
         });
         // a section's heading goes with its last choice
-        box.querySelectorAll('.rpos-share-choices > h3').forEach(function (h) {
-            var n = h.nextElementSibling;
+        box.querySelectorAll<HTMLElement>('.rpos-share-choices > h3').forEach(function (h) {
+            var n = h.nextElementSibling as HTMLElement | null;
             var any = false;
-            while (n && n.tagName !== 'H3' && !n.hasAttribute('data-rpos-share-none')) { if (!n.hidden) { any = true; } n = n.nextElementSibling; }
+            while (n && n.tagName !== 'H3' && !n.hasAttribute('data-rpos-share-none')) { if (!n.hidden) { any = true; } n = n.nextElementSibling as HTMLElement | null; }
             h.hidden = !any;
         });
-        var none = box.querySelector('[data-rpos-share-none]');
+        var none = box.querySelector<HTMLElement>('[data-rpos-share-none]');
         if (none) { none.hidden = shown > 0; }
     });
 
@@ -725,14 +842,14 @@
     // online, "Active 5 min ago"), typing finds by any part of the name, the arrows move, Enter or a click opens the
     // conversation, Escape or a click elsewhere closes it
     var picker = (function () {
-        var box = function () { return $('[data-rpos-chat-new]'); };
-        var list = function () { return $('#rpos-chat-people'); };
-        var shown = function () {
+        var box = function () { return $<HTMLInputElement>('[data-rpos-chat-new]'); };
+        var list = function () { return $<HTMLElement>('#rpos-chat-people'); };
+        var shown = function (): HTMLElement[] {
             var l = list();
-            return l ? Array.prototype.slice.call(l.querySelectorAll('[data-rpos-chat-person]')).filter(function (o) { return !o.hidden; }) : [];
+            return l ? Array.prototype.slice.call(l.querySelectorAll('[data-rpos-chat-person]')).filter(function (o: HTMLElement) { return !o.hidden; }) : [];
         };
-        var active = function () { var l = list(); return l ? $('.rpos-chat-person.is-active', l) : null; };
-        var activate = function (o) {
+        var active = function () { var l = list(); return l ? $<HTMLElement>('.rpos-chat-person.is-active', l) : null; };
+        var activate = function (o: HTMLElement | null) {
             var b = box();
             shown().forEach(function (x) { x.classList.toggle('is-active', x === o); x.setAttribute('aria-selected', x === o ? 'true' : 'false'); });
             if (b) { if (o) { b.setAttribute('aria-activedescendant', o.id); } else { b.removeAttribute('aria-activedescendant'); } }
@@ -744,13 +861,13 @@
             if (!b || !l) { return; }
             var words = b.value.toLowerCase().split(/\s+/).filter(Boolean);
             var n = 0;
-            l.querySelectorAll('[data-rpos-chat-person]').forEach(function (o) {
+            l.querySelectorAll<HTMLElement>('[data-rpos-chat-person]').forEach(function (o) {
                 var name = o.getAttribute('data-name') || '';
                 var hit = words.every(function (w) { return name.indexOf(w) !== -1; });
                 o.hidden = !hit;
                 if (hit) { n++; }
             });
-            var none = $('[data-rpos-chat-people-none]', l);
+            var none = $<HTMLElement>('[data-rpos-chat-people-none]', l);
             if (none) { none.hidden = n > 0; }
             activate(words.length ? shown()[0] || null : null);
         };
@@ -767,7 +884,7 @@
             l.hidden = true;
             if (b) { b.setAttribute('aria-expanded', 'false'); b.removeAttribute('aria-activedescendant'); }
         };
-        var pick = function (o) {
+        var pick = function (o: Element | null) {
             if (!o) { return; }
             var b = box();
             close();
@@ -776,7 +893,7 @@
         };
         // Esc closes the list first, the chat after (the dialog's rpos-dialog-esc asks tookEsc)
         var escAt = 0;
-        var key = function (e) {
+        var key = function (e: KeyboardEvent) {
             var l = list();
             if (e.key === 'Escape') {
                 if (l && !l.hidden) { e.preventDefault(); close(); escAt = Date.now(); }
@@ -788,7 +905,7 @@
                 var all = shown();
                 if (!all.length) { return; }
                 var down = e.key === 'ArrowDown';
-                var i = all.indexOf(active());
+                var i = all.indexOf(active()!); // none active: -1
                 activate(i < 0 ? all[down ? 0 : all.length - 1] : all[(i + (down ? 1 : all.length - 1)) % all.length]);
                 return;
             }
@@ -796,7 +913,7 @@
                 // the dialog's own Enter (its default button) is not for this box
                 e.preventDefault();
                 e.stopPropagation();
-                var a = active() || (box() && box().value.trim() ? shown()[0] : null);
+                var a = active() || (box() && box()!.value.trim() ? shown()[0] : null);
                 if (a) { pick(a); } else { open(); }
             }
         };
@@ -805,34 +922,34 @@
             tookEsc: function () { return Date.now() - escAt < 400; } };
     })();
     document.addEventListener('focusin', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.open(); }
+        if ((e.target as Element).matches && (e.target as Element).matches('[data-rpos-chat-new]')) { picker.open(); }
     });
     document.addEventListener('input', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.open(); picker.filter(); }
+        if ((e.target as Element).matches && (e.target as Element).matches('[data-rpos-chat-new]')) { picker.open(); picker.filter(); }
     });
     document.addEventListener('keydown', function (e) {
-        if (e.target.matches && e.target.matches('[data-rpos-chat-new]')) { picker.key(e); }
+        if ((e.target as Element).matches && (e.target as Element).matches('[data-rpos-chat-new]')) { picker.key(e); }
     }, true);
     document.addEventListener('mousedown', function (e) {
         // a pick keeps the focus in the box until the conversation opens
-        if (e.target.closest && e.target.closest('[data-rpos-chat-person]')) { e.preventDefault(); }
+        if ((e.target as Element).closest && (e.target as Element).closest('[data-rpos-chat-person]')) { e.preventDefault(); }
     });
     document.addEventListener('click', function (e) {
-        if (!e.target.closest) { return; }
-        var o = e.target.closest('[data-rpos-chat-person]');
+        if (!(e.target as Element).closest) { return; }
+        var o = (e.target as Element).closest('[data-rpos-chat-person]');
         if (o) { picker.pick(o); return; }
-        if (e.target.closest('[data-rpos-chat-new]')) { picker.open(); return; }
-        if (!e.target.closest('[data-rpos-chat-people]')) { picker.close(); }
+        if ((e.target as Element).closest('[data-rpos-chat-new]')) { picker.open(); return; }
+        if (!(e.target as Element).closest('[data-rpos-chat-people]')) { picker.close(); }
     });
     document.addEventListener('focusout', function (e) {
-        if (!e.target.matches || !e.target.matches('[data-rpos-chat-new]')) { return; }
+        if (!(e.target as Element).matches || !(e.target as Element).matches('[data-rpos-chat-new]')) { return; }
         // Tab away (not a click on the list, which keeps the focus)
         setTimeout(function () { var b = $('[data-rpos-chat-new]'); if (!b || document.activeElement !== b) { picker.close(); } }, 0);
     });
 
     // ---------------------------------------------------------------- the panes
     document.addEventListener('click', function (e) {
-        var back = e.target.closest && e.target.closest('[data-rpos-chat-back]');
+        var back = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-chat-back]');
         if (back) {
             var c = chat();
             if (c) { c.classList.remove('is-thread'); }
@@ -856,18 +973,19 @@
                 b.classList.toggle('is-open', b.getAttribute('data-rpos-chat-open') === key);
                 if (b.getAttribute('data-rpos-chat-open') === key) { b.classList.remove('has-unread'); var u = $('.rpos-chat-unread', b); if (u) { u.remove(); } }
             });
-            if (!window.matchMedia('(pointer: coarse)').matches) { var box = $('[data-rpos-chat-body]'); if (box) { box.focus(); } }
+            if (!window.matchMedia('(pointer: coarse)').matches) { var box = $<HTMLTextAreaElement>('[data-rpos-chat-body]'); if (box) { box.focus(); } }
         }
         if (target.classList && target.classList.contains('rpos-chat-messages')) { tidy(target); }
         if (target.closest && target.closest('#rpos-chat-messages')) { tidy(pane()); }
     });
     document.addEventListener('htmx:afterSwap', function (e) {
         // the earlier page went in where its button was: keep the same message in view
-        var t = e.detail && e.detail.requestConfig && e.detail.requestConfig.elt;
+        // TS-BUG: htmx 2.0.4's requestConfig has no elt: t is always undefined, so this tidy() never runs
+        var t = e.detail && e.detail.requestConfig && (e.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt?: Element }).elt;
         if (t && t.classList && t.classList.contains('rpos-chat-earlier')) { tidy(pane()); }
     });
     var d0 = dialog();
-    if (d0) { d0.addEventListener('close', function () { d0.classList.remove('rpos-dialog-chat'); }); }
+    if (d0) { d0.addEventListener('close', function () { d0!.classList.remove('rpos-dialog-chat'); }); }
 
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden && deferredFetch) { deferredFetch = false; fetchNew(); }
@@ -875,45 +993,46 @@
 
     // ---------------------------------------------------------------- live events
     document.addEventListener('rpos:live:chat', function (e) {
-        var data = e.detail.data || {};
+        var data: Partial<ChatLiveData> = (e as CustomEvent<RposLiveEvent<ChatLiveData>>).detail.data || {};
         badges(data.badge);
         var el = pane();
         // "@" the person in the message (#69): told even with the chat open on another conversation
-        var mentioned = !!labels.mentioned && (data.mentioned || []).map(function (id) { return parseInt(id, 10); }).indexOf(me) > -1;
+        var mentioned = !!labels.mentioned && (data.mentioned || []).map(function (id) { return parseInt(id as string, 10); }).indexOf(me) > -1;
         var here = !!el && String(data.thread_id) === el.getAttribute('data-thread');
         if (chat()) {
             if (here) { fetchNew(); }
             refreshList();
             if (!mentioned || here) { return; }
         }
-        if (parseInt(data.from, 10) === me || document.hidden) { return; }
+        if (parseInt(data.from as string, 10) === me || document.hidden) { return; }
         var where = data.kind === 'location' && data.branch ? ' · ' + data.branch : '';
-        var who = (mentioned ? labels.mentioned.replace('%1', data.name || '') : (data.name || '')) + where;
+        var who = (mentioned ? labels.mentioned!.replace('%1', data.name || '') : (data.name || '')) + where;
         toast(who + ': ' + (data.body || ''), 'info', function () {
             if (chat()) { openThread('t' + data.thread_id); return; }
             pendingThread = data.thread_id;
-            var link = $('.rpos-chat-link');
+            var link = $<HTMLElement>('.rpos-chat-link');
             if (link) { link.click(); }
         });
     });
 
+    // TS-BUG: never runs: the server's "badge" events (a read on another tab or device) are not among rpos-live's TYPES
     document.addEventListener('rpos:live:badge', function (e) {
-        badges((e.detail.data || {}).badge);
+        badges(((e as CustomEvent<RposLiveEvent<{ badge?: ChatBadges }>>).detail.data || {}).badge);
         if (chat()) { refreshList(); }
     });
 
     document.addEventListener('rpos:live:notice', function (e) {
-        var data = e.detail.data || {};
+        var data: Partial<NoticeLiveData> = (e as CustomEvent<RposLiveEvent<NoticeLiveData>>).detail.data || {};
         badges(data.badge);
         var list = $('#notice_list');
         if (list && window.htmx && cfg.notice_list) {
-            var q = $('#notice_search');
-            var cat = $('#category_filter');
-            htmx.ajax('GET', cfg.notice_list + '?search=' + encodeURIComponent(q ? q.value : '') + '&category=' + encodeURIComponent(cat ? cat.value : ''), { target: '#notice_list', swap: 'innerHTML' });
+            var q = $<HTMLInputElement>('#notice_search');
+            var cat = $<HTMLSelectElement>('#category_filter');
+            htmx.ajax('GET' as HtmxVerb, cfg.notice_list + '?search=' + encodeURIComponent(q ? q.value : '') + '&category=' + encodeURIComponent(cat ? cat.value : ''), { target: '#notice_list', swap: 'innerHTML' });
         }
         var panel = $('.rpos-home-panel-notices');
         if (panel && window.htmx && cfg.notice_panel) {
-            htmx.ajax('GET', cfg.notice_panel, { target: panel, swap: 'innerHTML' });
+            htmx.ajax('GET' as HtmxVerb, cfg.notice_panel, { target: panel, swap: 'innerHTML' });
         }
         if (data.new && !list && !document.hidden && labels.notice) {
             toast(labels.notice.replace('%1', data.title || ''), 'info', '.rpos-notice-link');

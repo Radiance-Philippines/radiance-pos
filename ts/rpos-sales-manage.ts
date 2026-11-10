@@ -11,10 +11,10 @@
 (function () {
     'use strict';
 
-    var $ = function (id) { return document.getElementById(id); };
+    var $ = function <T extends HTMLElement = HTMLElement>(id: string) { return document.getElementById(id) as T | null; };
 
     document.addEventListener('click', function (event) {
-        if (event.target.closest && event.target.closest('[data-rpos-print]')) {
+        if ((event.target as Element).closest && (event.target as Element).closest('[data-rpos-print]')) {
             event.preventDefault();
             window.print();
         }
@@ -24,7 +24,7 @@
     // a completed sale opens read-only; its footer gets a red Void (data-btn-void on the row's link) while the sale may
     // be voided (the form's data-rpos-can-void="1": completed, its Z not closed, the sales_delete grant). The dialog
     // drawn again after a void (or a refusal) says whether it still may be, and the button follows.
-    var syncVoid = function (link) {
+    var syncVoid = function (link: Element | null) {
         var bar = $('rpos-dialog-buttons');
         if (!bar) { return; }
         var form = document.querySelector('#rpos-dialog-message [data-rpos-sale-locked]');
@@ -42,14 +42,15 @@
         b.setAttribute('data-rpos-dialog-action', 'void');
         // its leading icon (#179), as the dialog's own footer buttons (rpos-dialog.js)
         b.innerHTML = '<span class="glyphicon glyphicon-ban rpos-icon" aria-hidden="true"></span>';
-        b.appendChild(document.createTextNode(link.getAttribute('data-btn-void')));
+        b.appendChild(document.createTextNode(link.getAttribute('data-btn-void')!));
         bar.appendChild(b);
     };
-    var opener = null;
+    var opener: Element | null = null;
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
-        var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
+        // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
+        var elt = event.detail.requestConfig && (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt;
         var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
         if (link) { opener = link; }
         syncVoid(link);
@@ -68,7 +69,7 @@
     // Void: a reason first (the fieldset is shown and the first reason focused), then asked once; runs before the
     // dialog's own click handler (public/js/rpos-dialog.js posts the form with rpos_action void). The server checks it all again.
     document.addEventListener('click', function (event) {
-        var button = event.target.closest ? event.target.closest('#rpos-dialog-buttons [data-rpos-dialog-action="void"]') : null;
+        var button = (event.target as Element).closest ? (event.target as Element).closest('#rpos-dialog-buttons [data-rpos-dialog-action="void"]') : null;
         if (!button) { return; }
         var form = document.querySelector('#rpos-dialog-message [data-rpos-sale-locked]');
         if (!form) { return; }
@@ -79,7 +80,7 @@
             event.stopImmediatePropagation();
             fieldset.classList.add('rpos-void-attention');
             fieldset.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            var first = fieldset.querySelector('input[name="void_reason"]');
+            var first = fieldset.querySelector<HTMLInputElement>('input[name="void_reason"]');
             if (first) { first.focus({ preventScroll: true }); }
             var box = $('error_message_box');
             if (box) {
@@ -101,41 +102,41 @@
         }
     }, true);
     document.addEventListener('change', function (event) {
-        if (event.target && event.target.name === 'void_reason') {
-            var fieldset = event.target.closest('#rpos-sale-void');
+        if (event.target && (event.target as HTMLInputElement).name === 'void_reason') {
+            var fieldset = (event.target as HTMLInputElement).closest('#rpos-sale-void');
             if (fieldset) { fieldset.classList.remove('rpos-void-attention'); }
         }
     });
 
     // ---------------------------------------------------------------- customer / employee boxes
-    var listOf = function (input) { return input ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null; };
-    var items = function (list) { return list ? Array.prototype.slice.call(list.querySelectorAll('.rpos-suggest-item')) : []; };
-    var closeList = function (list) {
+    var listOf = function (input: HTMLInputElement | null) { return input ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null; };
+    var items = function (list: Element | null): HTMLElement[] { return list ? Array.prototype.slice.call(list.querySelectorAll('.rpos-suggest-item')) : []; };
+    var closeList = function (list: Element | null) {
         if (!list) { return; }
         list.innerHTML = '';
-        var input = $(list.getAttribute('data-for'));
+        var input = $(list.getAttribute('data-for')!);
         if (input) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
     };
-    var pick = function (input, option) {
-        var hidden = $(input.getAttribute('data-rpos-pick'));
-        input.value = option.getAttribute('data-name');
-        if (hidden) { hidden.value = option.getAttribute('data-value'); }
+    var pick = function (input: HTMLInputElement, option: Element) {
+        var hidden = $<HTMLInputElement>(input.getAttribute('data-rpos-pick')!);
+        input.value = option.getAttribute('data-name')!;
+        if (hidden) { hidden.value = option.getAttribute('data-value')!; }
         closeList(listOf(input));
         input.dispatchEvent(new Event('rpos-picked', { bubbles: true }));
     };
 
     document.addEventListener('input', function (event) {
-        var input = event.target;
+        var input = event.target as HTMLInputElement;
         if (!input.matches || !input.matches('[data-rpos-pick]')) { return; }
         if (input.value.trim() === '') {
-            var hidden = $(input.getAttribute('data-rpos-pick'));
+            var hidden = $<HTMLInputElement>(input.getAttribute('data-rpos-pick')!);
             if (hidden) { hidden.value = ''; }
             closeList(listOf(input));
         }
     });
 
     document.addEventListener('keydown', function (event) {
-        var input = event.target;
+        var input = event.target as HTMLInputElement;
         if (!input.matches || !input.matches('[data-rpos-pick]')) { return; }
         var list = listOf(input);
         var all = items(list);
@@ -159,19 +160,19 @@
     }, true);
 
     document.addEventListener('mousedown', function (event) {
-        if (event.target.closest && event.target.closest('#sales_edit_form .rpos-suggest-item')) { event.preventDefault(); }
+        if ((event.target as Element).closest && (event.target as Element).closest('#sales_edit_form .rpos-suggest-item')) { event.preventDefault(); }
     });
 
     document.addEventListener('click', function (event) {
-        var option = event.target.closest ? event.target.closest('#sales_edit_form .rpos-suggest-item') : null;
+        var option = (event.target as Element).closest ? (event.target as Element).closest('#sales_edit_form .rpos-suggest-item') : null;
         if (option) {
             var list = option.closest('.rpos-suggest');
-            var input = list ? $(list.getAttribute('data-for')) : null;
+            var input = list ? $<HTMLInputElement>(list.getAttribute('data-for')!) : null;
             if (input) { pick(input, option); }
             return;
         }
         document.querySelectorAll('#sales_edit_form .rpos-suggest').forEach(function (list) {
-            if (!list.contains(event.target)) { closeList(list); }
+            if (!list.contains(event.target as Node | null)) { closeList(list); }
         });
     });
 
@@ -179,14 +180,14 @@
     document.addEventListener('htmx:beforeSwap', function (event) {
         var target = event.detail.target;
         if (!target || !target.closest || !target.closest('#sales_edit_form') || !target.classList.contains('rpos-suggest')) { return; }
-        var input = $(target.getAttribute('data-for'));
+        var input = $<HTMLInputElement>(target.getAttribute('data-for')!);
         if (!input || input.value.trim() === '' || document.activeElement !== input) { event.detail.shouldSwap = false; }
     });
 
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail.target;
         if (!target || !target.classList || !target.classList.contains('rpos-suggest') || !target.closest('#sales_edit_form')) { return; }
-        var input = $(target.getAttribute('data-for'));
+        var input = $(target.getAttribute('data-for')!);
         if (input) { input.setAttribute('aria-expanded', items(target).length ? 'true' : 'false'); }
     });
 })();

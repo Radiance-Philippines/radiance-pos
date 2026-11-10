@@ -32,34 +32,53 @@
  */
 (function () {
     'use strict';
+    type Kind = 'success' | 'info' | 'warning' | 'danger';
+    // one message, waiting its turn (el: null) or on screen
+    interface Toast {
+        message: string;
+        kind: Kind;
+        open: string | (() => void) | null;
+        next: RposToastNext | RposToastNext[] | null;
+        /** ms it has still to show, from since (clock()) while its timer runs */
+        left: number;
+        timer: number | null;
+        since: number;
+        leaving: boolean;
+        el: HTMLDivElement | null;
+        /** the timer that takes it away once it has faded */
+        gone?: number;
+        /** its height, as the ResizeObserver last told it */
+        height?: number;
+    }
     if (window.rposToast) { return; }
 
     var GAP = 8;
-    var BASE = { success: 4000, info: 5000, warning: 6000, danger: 7000 };
-    var MOST = { success: 12000, info: 12000, warning: 15000, danger: 20000 };
-    var RANK = { success: 0, info: 1, warning: 2, danger: 3 };
+    var BASE: Record<Kind, number> = { success: 4000, info: 5000, warning: 6000, danger: 7000 };
+    var MOST: Record<Kind, number> = { success: 12000, info: 12000, warning: 15000, danger: 20000 };
+    var RANK: Record<Kind, number> = { success: 0, info: 1, warning: 2, danger: 3 };
     var OUT = 200, LEAVE = 260, FADE = 150;
-    var media = function (q) { return window.matchMedia ? window.matchMedia(q) : { matches: false }; };
+    var media = function (q: string) { return window.matchMedia ? window.matchMedia(q) : { matches: false }; };
     var reduced = media('(prefers-reduced-motion: reduce)');
     var phone = media('(max-width: 767px)');
     var popover = typeof HTMLElement === 'function' && typeof HTMLElement.prototype.showPopover === 'function';
     var clock = function () { return window.performance && performance.now ? performance.now() : Date.now(); };
     var X_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
-    var region = null, stack = null, sun = null, face = null;
-    var shown = [];   // on screen, in order (the ones leaving too, flagged)
-    var waiting = []; // their turn comes when one leaves
-    var hover = null, focused = false, hidden = false;
-    var leaveTimer = null, hop = false, back = null, placed = '', widest = 0;
+    // region and stack: set by ready(), which every toast goes through first (so taken as there, !, after it)
+    var region: HTMLElement | null = null, stack: HTMLElement | null = null, sun: Element | null = null, face: Element | null = null;
+    var shown: Toast[] = [];   // on screen, in order (the ones leaving too, flagged)
+    var waiting: Toast[] = []; // their turn comes when one leaves
+    var hover: Element | null = null, focused = false, hidden = false;
+    var leaveTimer: number | null = null, hop = false, back: HTMLElement | null = null, placed = '', widest = 0;
 
-    var kindOf = function (type) {
+    var kindOf = function (type: string | null | undefined): Kind {
         if (type === 'danger' || type === 'error') { return 'danger'; }
         return type === 'warning' || type === 'info' ? type : 'success';
     };
-    var duration = function (kind, message) { return Math.min(MOST[kind], BASE[kind] + Math.max(0, message.length - 40) * 60); };
-    var label = function (name, fallback) { return (region && region.getAttribute('data-' + name)) || fallback; };
+    var duration = function (kind: Kind, message: string) { return Math.min(MOST[kind], BASE[kind] + Math.max(0, message.length - 40) * 60); };
+    var label = function (name: string, fallback: string) { return (region && region.getAttribute('data-' + name)) || fallback; };
     var visible = function () { return shown.filter(function (t) { return !t.leaving; }); };
-    var dialogOpen = function () { var d = document.getElementById('rpos-dialog'); return d && d.open ? d : null; };
+    var dialogOpen = function () { var d = document.getElementById('rpos-dialog') as HTMLDialogElement | null; return d && d.open ? d : null; };
 
     // ---------------------------------------------------------------- the region (modules/table/views/dialog.php)
     var ready = function () {
@@ -75,7 +94,7 @@
             region.setAttribute('aria-live', 'polite');
             if (popover) { region.setAttribute('popover', 'manual'); }
         }
-        stack = region.querySelector('.rpos-toast-stack');
+        stack = region.querySelector<HTMLElement>('.rpos-toast-stack');
         if (!stack) {
             stack = document.createElement('div');
             stack.className = 'rpos-toast-stack';
@@ -87,30 +106,30 @@
         // outside the page's .wrapper, as bootstrap-notify appended to <body>
         if (region.parentNode !== document.body) { document.body.appendChild(region); }
         region.addEventListener('pointerover', function (e) {
-            var el = e.target && e.target.closest ? e.target.closest('.rpos-toast') : null;
+            var el = e.target && (e.target as Element).closest ? (e.target as Element).closest('.rpos-toast') : null;
             if (el && hover !== el) { hover = el; hold(); }
         });
         region.addEventListener('pointerout', function (e) {
-            var to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.rpos-toast') : null;
-            if (to && region.contains(to)) { hover = to; return; }
+            var to = e.relatedTarget && (e.relatedTarget as Element).closest ? (e.relatedTarget as Element).closest('.rpos-toast') : null;
+            if (to && region!.contains(to)) { hover = to; return; }
             if (hover) { hover = null; hold(); }
         });
         region.addEventListener('focusin', function (e) {
-            if (!focused) { back = e.relatedTarget && !region.contains(e.relatedTarget) ? e.relatedTarget : back; }
+            if (!focused) { back = e.relatedTarget && !region!.contains(e.relatedTarget as Node) ? e.relatedTarget as HTMLElement : back; }
             focused = true;
             hold();
         });
         region.addEventListener('focusout', function (e) {
-            if (e.relatedTarget && region.contains(e.relatedTarget)) { return; }
+            if (e.relatedTarget && region!.contains(e.relatedTarget as Node)) { return; }
             focused = false;
             hold();
         });
         region.addEventListener('click', function (e) {
-            var x = e.target && e.target.closest ? e.target.closest('.rpos-toast-close') : null;
+            var x = e.target && (e.target as Element).closest ? (e.target as Element).closest('.rpos-toast-close') : null;
             if (x) { dismiss(find(x), true); }
         });
         region.addEventListener('animationend', function (e) {
-            if (e.target === sun) { sun.classList.remove('is-hop-a', 'is-hop-b'); region.classList.remove('is-popping'); }
+            if (e.target === sun) { sun!.classList.remove('is-hop-a', 'is-hop-b'); region!.classList.remove('is-popping'); }
         });
         return true;
     };
@@ -120,14 +139,14 @@
     var place = function () {
         var top = 12, left = 0, right = 0;
         var d = dialogOpen();
-        var panel = d && d.querySelector('.modal-dialog');
+        var panel = d && d.querySelector<HTMLElement>('.modal-dialog');
         if (panel) {
             var room = panel.offsetLeft;
             if (room >= 420) {
                 right = Math.max(0, window.innerWidth - room);
                 top = 16;
             } else {
-                var head = panel.querySelector('.modal-header');
+                var head = panel.querySelector<HTMLElement>('.modal-header');
                 top = panel.offsetTop + (head ? head.offsetTop + head.offsetHeight : 0) + GAP;
             }
         } else {
@@ -137,15 +156,15 @@
         var key = top + ' ' + left + ' ' + right;
         if (key === placed) { return; }
         placed = key;
-        region.style.setProperty('--rpos-toast-top', top + 'px');
-        region.style.setProperty('--rpos-toast-left', left + 'px');
-        region.style.setProperty('--rpos-toast-right', right + 'px');
+        region!.style.setProperty('--rpos-toast-top', top + 'px');
+        region!.style.setProperty('--rpos-toast-left', left + 'px');
+        region!.style.setProperty('--rpos-toast-right', right + 'px');
     };
     var framed = false;
     var replace = function () {
         if (framed || !region || !region.classList.contains('is-on')) { return; }
         framed = true;
-        requestAnimationFrame(function () { framed = false; if (region.classList.contains('is-on')) { place(); } });
+        requestAnimationFrame(function () { framed = false; if (region!.classList.contains('is-on')) { place(); } });
     };
     window.addEventListener('scroll', replace, { passive: true });
     window.addEventListener('resize', replace, { passive: true });
@@ -154,35 +173,35 @@
     // (outside it, a modal dialog makes everything inert: a bubble there could be seen but not closed; and without
     // popover, Chrome before 114, the dialog is the top layer). The caller has placed it first, while nothing of it was
     // redrawn yet.
-    var mount = function (again) {
+    var mount = function (again: boolean) {
         var host = dialogOpen() || document.body;
-        if (region.parentNode !== host) { host.appendChild(region); }
-        region.classList.add('is-on');
+        if (region!.parentNode !== host) { host.appendChild(region!); }
+        region!.classList.add('is-on');
         if (popover) {
             try {
-                var open = region.matches(':popover-open');
-                if (open && again) { region.hidePopover(); open = false; }
-                if (!open) { region.showPopover(); }
+                var open = region!.matches(':popover-open');
+                if (open && again) { region!.hidePopover(); open = false; }
+                if (!open) { region!.showPopover(); }
             } catch (e) {}
         }
     };
     var unmount = function () {
-        region.classList.remove('is-on', 'is-popping', 'is-leaving');
+        region!.classList.remove('is-on', 'is-popping', 'is-leaving');
         if (sun) { sun.classList.remove('is-hop-a', 'is-hop-b'); }
-        if (popover) { try { if (region.matches(':popover-open')) { region.hidePopover(); } } catch (e) {} }
-        if (region.parentNode !== document.body) { document.body.appendChild(region); }
-        stack.style.minWidth = '';
+        if (popover) { try { if (region!.matches(':popover-open')) { region!.hidePopover(); } } catch (e) {} }
+        if (region!.parentNode !== document.body) { document.body.appendChild(region!); }
+        stack!.style.minWidth = '';
         widest = 0;
     };
 
     // ---------------------------------------------------------------- one toast
-    var find = function (el) {
+    var find = function (el: Element | null) {
         var item = el && el.closest ? el.closest('.rpos-toast') : null;
         for (var i = 0; i < shown.length; i++) { if (shown[i].el === item) { return shown[i]; } }
         return null;
     };
 
-    var build = function (t) {
+    var build = function (t: Toast) {
         var el = document.createElement('div');
         el.className = 'rpos-toast rpos-toast-' + t.kind;
         el.setAttribute('role', t.kind === 'danger' ? 'alert' : 'status');
@@ -192,11 +211,11 @@
         text.className = 'rpos-toast-text' + (t.open ? ' rpos-toast-open' : '');
         text.textContent = t.message;
         if (t.open) {
-            text.type = 'button';
+            (text as HTMLButtonElement).type = 'button';
             text.addEventListener('click', function () {
                 dismiss(t, true);
                 if (typeof t.open === 'function') { t.open(); return; }
-                var link = document.querySelector(t.open);
+                var link = document.querySelector<HTMLElement>(t.open!);
                 if (link) { link.click(); }
             });
         }
@@ -229,7 +248,7 @@
                 go.setAttribute('hx-post', step.post);
                 go.setAttribute('hx-swap', 'none');
             } else {
-                go.href = step.href || step.dialog;
+                (go as HTMLAnchorElement).href = (step.href || step.dialog)!;
             }
             if (step.dialog) {
                 go.className += ' modal-dlg';
@@ -252,7 +271,7 @@
     // the face of the most serious message on screen
     var mood = function () {
         if (!face) { return; }
-        var kind = 'success';
+        var kind: Kind = 'success';
         visible().forEach(function (t) { if (RANK[t.kind] > RANK[kind]) { kind = t.kind; } });
         if (face.getAttribute('data-face') !== kind) { face.setAttribute('data-face', kind); }
     };
@@ -265,8 +284,8 @@
     };
 
     var paused = function () { return hover !== null || focused || hidden; };
-    var start = function (t) {
-        clearTimeout(t.timer);
+    var start = function (t: Toast) {
+        clearTimeout(t.timer!); // (null too: nothing to clear)
         t.timer = null;
         if (t.leaving || paused()) { return; }
         t.since = clock();
@@ -289,25 +308,25 @@
         });
     };
 
-    var present = function (t) {
-        var first = !region.classList.contains('is-on') || region.classList.contains('is-leaving');
+    var present = function (t: Toast) {
+        var first = !region!.classList.contains('is-on') || region!.classList.contains('is-leaving');
         // where it goes, read before anything of it is drawn again
         if (first) { place(); }
-        if (region.classList.contains('is-leaving')) {
+        if (region!.classList.contains('is-leaving')) {
             // a new message while Sinag was leaving: it stays (the last bubble's leave is over at once)
-            clearTimeout(leaveTimer);
+            clearTimeout(leaveTimer!);
             leaveTimer = null;
-            region.classList.remove('is-leaving');
+            region!.classList.remove('is-leaving');
             shown.filter(function (s) { return s.leaving; }).forEach(function (s) { remove(s); });
         }
         t.el = build(t);
         t.el.classList.add('is-in');
-        stack.appendChild(t.el);
+        stack!.appendChild(t.el);
         shown.push(t);
         if (first) {
             if (sun) { sun.classList.remove('is-hop-a', 'is-hop-b'); }
             mount(false);
-            region.classList.add('is-popping');
+            region!.classList.add('is-popping');
         } else {
             talk();
         }
@@ -324,10 +343,10 @@
         entries.forEach(function (entry) {
             if (entry.target === stack) {
                 var w = entry.contentRect.width;
-                if (!region.classList.contains('is-on') || w <= widest) { return; }
-                if (widest && !reduced.matches) { slide(region, (w - widest) / 2, 'X'); }
+                if (!region!.classList.contains('is-on') || w <= widest) { return; }
+                if (widest && !reduced.matches) { slide(region!, (w - widest) / 2, 'X'); }
                 widest = w;
-                stack.style.minWidth = w + 'px';
+                stack!.style.minWidth = w + 'px';
                 return;
             }
             var t = find(entry.target);
@@ -336,7 +355,7 @@
     }) : null;
 
     // FLIP: an element drawn at its new place, moved back by d px with a transform, then let go (no layout read)
-    var slide = function (el, d, axis) {
+    var slide = function (el: HTMLElement, d: number, axis: 'X' | 'Y') {
         el.classList.remove('is-sliding');
         el.style.transform = 'translate' + axis + '(' + d + 'px)';
         requestAnimationFrame(function () {
@@ -348,8 +367,8 @@
         });
     };
 
-    var remove = function (t) {
-        clearTimeout(t.timer);
+    var remove = function (t: Toast) {
+        clearTimeout(t.timer!);
         clearTimeout(t.gone);
         if (t.el && sizes) { sizes.unobserve(t.el); }
         if (t.el && t.el.parentNode) { t.el.parentNode.removeChild(t.el); }
@@ -357,19 +376,19 @@
         if (i >= 0) { shown.splice(i, 1); }
     };
 
-    var dismiss = function (t, byPerson) {
+    var dismiss = function (t: Toast | null, byPerson: boolean) {
         if (!t || t.leaving) { return; }
-        var hadFocus = region.contains(document.activeElement);
+        var hadFocus = region!.contains(document.activeElement);
         t.leaving = true;
-        clearTimeout(t.timer);
+        clearTimeout(t.timer!);
         t.timer = null;
         if (hover === t.el) { hover = null; }
         if (visible().length === 0 && waiting.length === 0) {
             // the last one: Sinag and the bubble leave together
-            t.el.classList.add('is-out');
-            region.classList.remove('is-popping');
+            t.el!.classList.add('is-out');
+            region!.classList.remove('is-popping');
             if (sun) { sun.classList.remove('is-hop-a', 'is-hop-b'); }
-            region.classList.add('is-leaving');
+            region!.classList.add('is-leaving');
             leaveTimer = setTimeout(function () {
                 leaveTimer = null;
                 shown.slice().forEach(remove);
@@ -379,14 +398,14 @@
             }, reduced.matches ? FADE : LEAVE);
         } else {
             // its height as the ResizeObserver last told it (read here only without one: Chrome before 64)
-            var height = (t.height !== undefined ? t.height : t.el.offsetHeight) + GAP;
-            t.el.classList.add('is-out');
+            var height = (t.height !== undefined ? t.height : t.el!.offsetHeight) + GAP;
+            t.el!.classList.add('is-out');
             t.gone = setTimeout(function () {
-                var below = [];
-                var next = t.el.nextElementSibling;
+                var below: Element[] = [];
+                var next = t.el!.nextElementSibling;
                 while (next) { below.push(next); next = next.nextElementSibling; }
                 remove(t);
-                if (!reduced.matches) { below.forEach(function (el) { slide(el, height, 'Y'); }); }
+                if (!reduced.matches) { below.forEach(function (el) { slide(el as HTMLElement, height, 'Y'); }); }
                 pump();
             }, reduced.matches ? FADE : OUT);
             mood();
@@ -394,7 +413,7 @@
         // the focus was on this one: to the next bubble's x, or back where it came from
         if (hadFocus && byPerson) {
             var rest = visible();
-            var target = rest.length ? rest[0].el.querySelector('.rpos-toast-close') : (back && document.documentElement.contains(back) ? back : null);
+            var target = rest.length ? rest[0].el!.querySelector<HTMLElement>('.rpos-toast-close') : (back && document.documentElement.contains(back) ? back : null);
             if (target) { target.focus({ preventScroll: true }); }
             if (!rest.length) { focused = false; back = null; }
         }
@@ -403,7 +422,7 @@
     var pump = function () {
         var room = (phone.matches ? 2 : 3) - visible().length;
         while (room > 0 && waiting.length) {
-            present(waiting.shift());
+            present(waiting.shift()!);
             room--;
         }
     };
@@ -426,9 +445,9 @@
         for (var j = 0; j < waiting.length; j++) {
             if (waiting[j].kind === kind && waiting[j].message === message) { return; }
         }
-        waiting.push({ message: message, kind: kind, open: open || null, next: next || null, left: duration(kind, message) + (next ? 3000 : 0), timer: null, since: 0, leaving: false, el: null });
+        waiting.push({ message: message as string, kind: kind, open: open || null, next: next || null, left: duration(kind, message as string) + (next ? 3000 : 0), timer: null, since: 0, leaving: false, el: null });
         pump();
-    };
+    } as RposToast;
     // shown again above a dialog opened after it (rpos-dialog.js), placed for it
     toast.raise = function () {
         if (!region || !region.classList.contains('is-on')) { return; }
@@ -438,7 +457,7 @@
     window.rposToast = toast;
 
     document.addEventListener('rpos-toast', function (event) {
-        var detail = event.detail || {};
+        var detail = (event as CustomEvent<RposToastDetail>).detail || {};
         toast(detail.message, detail.type, detail.open, detail.next);
     });
 
@@ -461,16 +480,16 @@
 
     // a slide-over dialog closed: the bubbles go back out of it (no popover) and take their place again
     document.addEventListener('close', function (event) {
-        if (event.target && event.target.id === 'rpos-dialog' && region && region.classList.contains('is-on')) { place(); mount(false); }
+        if (event.target && (event.target as Element).id === 'rpos-dialog' && region && region.classList.contains('is-on')) { place(); mount(false); }
     }, true);
 
     // ---------------------------------------------------------------- a request that failed without saying why
-    var plain = function (xhr) {
+    var plain = function (xhr: XMLHttpRequest | undefined) {
         if (!xhr || !/^text\/plain/i.test(xhr.getResponseHeader('Content-Type') || '')) { return ''; }
         var text = String(xhr.responseText || '').trim();
         return text.length <= 300 ? text : '';
     };
-    var pageWords = function (elt) {
+    var pageWords = function (elt: Element | undefined) {
         var el = elt && elt.closest ? elt.closest('[data-rpos-failed]') : null;
         return el ? el.getAttribute('data-rpos-failed') : '';
     };

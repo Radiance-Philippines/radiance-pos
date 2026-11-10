@@ -7,10 +7,12 @@
  */
 (function () {
     'use strict';
+    // a placeholder the server drew (rposLoading: it has its Sinag)
+    type Host = HTMLElement & { rposLoading?: boolean };
     var HOSTS = '.fixed-table-loading, .rpos-home-panel-skeleton, .rpos-home-card-loading, .rpos-tiles-skeleton, .rpos-skeleton-inline, '
         + 'tbody.rpos-skeleton-line > tr:first-child > td:first-child, .rpos-skeleton-more';
-    var art = function (small) {
-        var t = document.getElementById(small ? 'rpos-loading-sinag-sm' : 'rpos-loading-sinag');
+    var art = function (small?: boolean) {
+        var t = document.getElementById(small ? 'rpos-loading-sinag-sm' : 'rpos-loading-sinag') as HTMLTemplateElement | null;
         return t && t.content ? document.importNode(t.content, true) : null;
     };
     window.rposLoadingSinag = function (small) {
@@ -22,7 +24,7 @@
         wrap.appendChild(piece);
         return wrap;
     };
-    var dress = function (host) {
+    var dress = function (host: Host) {
         if (!host || host.rposLoading) { return; }
         host.rposLoading = true;
         for (var i = 0; i < host.children.length; i++) { if (host.children[i].classList.contains('rpos-loading')) { return; } }
@@ -32,10 +34,10 @@
         if (window.getComputedStyle(host).position === 'static') { host.classList.add('rpos-loading-host'); }
         host.appendChild(sun);
     };
-    var scan = function (root) {
+    var scan = function (root: Node | null) {
         if (!root || root.nodeType !== 1) { return; }
-        if (root.matches && root.matches(HOSTS)) { dress(root); }
-        Array.prototype.forEach.call(root.querySelectorAll(HOSTS), dress);
+        if ((root as Element).matches && (root as Element).matches(HOSTS)) { dress(root as Host); }
+        Array.prototype.forEach.call((root as Element).querySelectorAll(HOSTS), dress);
     };
     var start = function () {
         scan(document.body);

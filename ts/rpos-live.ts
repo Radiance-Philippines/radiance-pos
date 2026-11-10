@@ -16,25 +16,29 @@
  */
 (function () {
     'use strict';
+    // what this file reads of the rpos-live meta (modules/templates/Templates.php): after, the newest event id (a number
+    // the code reads with parseInt); hub and ticket only with the live hub on
+    interface LiveConfig { url: string; after: number | string; key: string; hub?: string; ticket?: string }
     var meta = document.querySelector('meta[name="rpos-live"]');
     if (!meta || !window.EventSource) { return; }
-    var cfg;
+    var cfg: LiveConfig;
     try { cfg = JSON.parse(meta.getAttribute('content') || ''); } catch (e) { return; }
     if (!cfg || !cfg.url || !cfg.key) { return; }
 
-    var TYPES = ['notice', 'chat', 'chat_read', 'scan'];
+    // TS-BUG: the server sends "badge" (Chat.php, Home.php emit_with_badges), never "chat_read": badge events are dropped
+    var TYPES: RposLiveType[] = ['notice', 'chat', 'chat_read', 'scan'];
     var HIDDEN_GRACE_MS = 60000;
     var name = 'rpos-live:' + cfg.key;
-    var last = parseInt(cfg.after, 10) || 0;
-    var delivered = {};
+    var last = parseInt(cfg.after as string, 10) || 0;
+    var delivered: Record<number, boolean> = {};
     var channel = window.BroadcastChannel ? new BroadcastChannel(name) : null;
-    var source = null;
-    var release = null;
-    var waiting = null;
-    var hiddenTimer = null;
+    var source: EventSource | null = null;
+    var release: (() => void) | null = null;
+    var waiting: AbortController | null = null;
+    var hiddenTimer: number | null = null;
     var stopped = false;
 
-    var deliver = function (ev) {
+    var deliver = function (ev: RposLiveEvent) {
         if (!ev || !ev.id || delivered[ev.id]) { return; }
         delivered[ev.id] = true;
         if (ev.id > last) { last = ev.id; }
@@ -42,10 +46,10 @@
         document.dispatchEvent(new CustomEvent('rpos:live:' + ev.type, { detail: ev }));
     };
 
-    var onEvent = function (e) {
-        var data = {};
+    var onEvent = function (e: MessageEvent<string>) {
+        var data: unknown = {};
         try { data = JSON.parse(e.data || '{}'); } catch (err) { return; }
-        var ev = { id: parseInt(e.lastEventId, 10) || 0, type: e.type, data: data };
+        var ev: RposLiveEvent = { id: parseInt(e.lastEventId, 10) || 0, type: e.type as RposLiveType, data: data };
         deliver(ev);
         if (channel) { channel.postMessage(ev); }
     };
@@ -57,10 +61,10 @@
     var open = function () {
         if (source || stopped) { return; }
         var hub = useHub && cfg.hub;
-        var base = hub ? cfg.hub : cfg.url;
+        var base = hub ? cfg.hub! : cfg.url;
         var opened = false;
         source = new EventSource(base + (base.indexOf('?') < 0 ? '?' : '&') + 'after=' + last);
-        TYPES.forEach(function (type) { source.addEventListener(type, onEvent); });
+        TYPES.forEach(function (type) { source!.addEventListener(type, onEvent); });
         source.addEventListener('open', function () { opened = true; hubMisses = 0; });
         source.addEventListener('error', function () {
             if (!source) { return; }
@@ -86,7 +90,7 @@
                 // the hub said no (its ticket ran out, 401): a new ticket from posv3, else posv3's own line
                 fetch(cfg.ticket, { credentials: 'same-origin', headers: { 'HX-Request': 'true' } })
                     .then(function (r) { return r.status === 200 ? r.json() : null; })
-                    .then(function (json) {
+                    .then(function (json: { hub?: string } | null) {
                         if (json && json.hub) { cfg.hub = json.hub; } else { useHub = false; }
                         open();
                     })
@@ -116,7 +120,7 @@
         waiting = new AbortController();
         navigator.locks.request(name, { signal: waiting.signal }, function () {
             waiting = null;
-            return new Promise(function (resolve) {
+            return new Promise<void>(function (resolve) {
                 release = resolve;
                 open();
             });
@@ -124,15 +128,15 @@
     };
 
     if (channel) {
-        channel.onmessage = function (e) { deliver(e.data); };
+        channel.onmessage = function (e: MessageEvent<RposLiveEvent>) { deliver(e.data); };
     }
 
     document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
-            clearTimeout(hiddenTimer);
+            clearTimeout(hiddenTimer!); // (null too: nothing to clear)
             hiddenTimer = setTimeout(stepDown, HIDDEN_GRACE_MS);
         } else {
-            clearTimeout(hiddenTimer);
+            clearTimeout(hiddenTimer!);
             lead();
         }
     });
@@ -143,8 +147,8 @@
     window.rposLive = {
         last: function () { return last; },
         badge: function (selector, count) {
-            document.querySelectorAll(selector).forEach(function (el) {
-                var n = Math.max(0, parseInt(count, 10) || 0);
+            document.querySelectorAll<HTMLElement>(selector).forEach(function (el) {
+                var n = Math.max(0, parseInt(count as string, 10) || 0); // (a number too: parseInt reads its String())
                 el.textContent = n > 99 ? '99+' : String(n);
                 el.hidden = n === 0;
                 if (n > 0) {

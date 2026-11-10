@@ -25,13 +25,115 @@
  * the file comes out the same here without that.
  * Ported from tableExport.jquery.plugin 1.10.22, MIT, Copyright (c) 2015-2021 hhurz (public/license/tableexport.license).
  */
+
+// ---------------------------------------------------------------- types
+/** A cell as bootstrap-table hands it over: the cell on the page (null: a column the row has no cell for), its HTML, its
+ * spans (0: none) */
+interface Cell { el: HTMLTableCellElement | null; html: string; colspan: number; rowspan: number }
+/** The list as the files read it: the heading row and the rows, one Cell per shown column */
+interface Model { root: Element; grid: HTMLTableElement; name: string; head: Cell[][]; body: Cell[][] }
+/** A span seen so far (ForEachVisibleCell's ranges): its start and end row (r) and column (c) */
+interface Span { s: { r: number; c: number }; e: { r: number; c: number } }
+interface SpanState { ranges: Span[] }
+type Writer = (m: Model, type: RposExportType) => string;
+
+/** getCellStyles' look of a cell (an empty one for a column a span covers; hidden: the filler columns) */
+interface PdfStyle { align?: string; bcolor?: number[]; color?: number[]; fstyle?: string; hidden?: boolean }
+interface PdfRect { width: number; height: number }
+/** A div drawn as a box, an image as an image, each with what it holds (elementsOf) */
+interface PdfBox { bcolor: number[]; lcolor: number[]; lwidth: number; left: number; top: number; width: number; height: number }
+interface PdfImg { src: string; width: number; height: number }
+interface PdfElement { div: PdfBox | null; img: PdfImg | null; children: PdfElement[] }
+/** A child node of a cell as drawAutotableText walks it (textTags) */
+interface PdfTag { txt: string; br: boolean; b: boolean; i: boolean }
+/**
+ * A cell's options for the drawing hooks (the plugin's teCells): its look, spans and box, a body cell's elements and
+ * text nodes. The copy for a column a span covers is the cell before it with colspan -1 (just {colspan: -1} at a row's
+ * start), so all may be missing.
+ */
+interface PdfCell { style?: PdfStyle; colspan?: number; rowspan?: number; rect?: PdfRect; elements?: PdfElement[]; tags?: PdfTag[] }
+/** A heading cell, which becomes an AutoTable column (teOptions.columns): also its title, key and row; a filler
+ * column (a body row longer than the heading) is only {title: '', key, style: {hidden: true}} */
+interface PdfColumn extends PdfCell { style: PdfStyle; title?: string | number; key?: number; rowIndex?: number }
+/** A body cell: its text and its options (null for a column a span covers) */
+interface PdfBodyCell { text: string | number; obj: PdfCell | null }
+/** The image as fetched (url) and as drawn (src: a PNG data URL once it is on a canvas) */
+interface PdfImageFile { url: string; src: string }
+/** The plugin's teOptions for the PDF */
+interface TeOptions {
+    images: { [hash: string]: PdfImageFile | undefined };
+    columns: PdfColumn[];
+    rows: (string | number)[][];
+    teCells: { [at: string]: PdfCell | undefined };
+    wScaleFactor: number;
+    hScaleFactor: number;
+    doc?: JsPdfDoc;
+    heightRatio?: number;
+}
+
+// jsPDF 1.3.5 and jsPDF-AutoTable 2.0.17 (public/js/lib) ship no types: what writePdf calls of them
+interface JsPdfDoc {
+    internal: { getFontSize(): number };
+    addImage(data: string, x: number, y: number, width: number, height: number): JsPdfDoc;
+    /** one number (grey) or three (RGB) */
+    setDrawColor(...channels: number[]): JsPdfDoc;
+    setFillColor(...channels: number[]): JsPdfDoc;
+    setLineWidth(width: number): JsPdfDoc;
+    /** style: 'S', 'F', 'FD'... */
+    rect(x: number, y: number, width: number, height: number, style: string): JsPdfDoc;
+    setFontType(style: string): JsPdfDoc;
+    getStringUnitWidth(text: string): number;
+    output(type: 'blob'): Blob;
+    autoTable(columns: PdfColumn[], rows: (string | number)[][], options: AtOptions): JsPdfDoc;
+    autoTableText(text: string | string[], x: number, y: number, styles: { halign?: string; valign?: string }): void;
+}
+interface JsPdfStatic {
+    new (orientation: string, unit: string, format: string): JsPdfDoc;
+    API: { autoTable?: JsPdfDoc['autoTable'] };
+}
+/** AutoTable's styles as its hooks get them (a cell's, a row's) */
+interface AtStyles { halign?: string; valign: string; rowHeight: number; fontSize: number; fillStyle: string }
+/** AutoTable's style settings (styles, headerStyles, alternateRowStyles) */
+interface AtStyleOptions {
+    cellPadding?: number; rowHeight?: number; fontSize?: number; fillColor?: number | number[]; textColor?: number | number[];
+    fontStyle?: string; overflow?: string; halign?: string; valign?: string;
+}
+interface AtCell {
+    x: number; y: number; width: number; height: number; contentWidth: number;
+    /** the lines once the cell is made (a string before) */
+    text: string | string[];
+    textPos: { x: number; y: number };
+    styles: AtStyles;
+}
+/** dataKey: the column's key (PdfColumn.key) */
+interface AtColumn { dataKey: number; width: number }
+interface AtRow { index: number; height: number; styles: AtStyles }
+/** The heading row: its raw is the columns given */
+interface AtHeaderRow extends AtRow { raw: PdfColumn[] }
+interface AtTable { columns: AtColumn[]; rows: AtRow[]; headerRow: AtRow; height: number }
+interface AtOptions {
+    styles: AtStyleOptions;
+    headerStyles: AtStyleOptions;
+    alternateRowStyles: AtStyleOptions;
+    margin: { left: number; right: number; top: number; bottom: number };
+    beforePageContent: (data: { table: AtTable; pageCount: number }) => void;
+    createdHeaderCell: (cell: AtCell, data: { row: AtHeaderRow; column: AtColumn }) => void;
+    createdCell: (cell: AtCell, data: { row: AtRow; column: AtColumn }) => void;
+    /** false: AutoTable does not draw the cell (the hook has) */
+    drawHeaderCell: (cell: AtCell, data: AtDrawData) => boolean;
+    drawCell: (cell: AtCell, data: AtDrawData) => boolean;
+}
+interface AtDrawData { table: AtTable; row: AtRow; column: AtColumn }
+/** jsPDF sets window.jsPDF once it has loaded (loadLibs) */
+declare var window: Window & typeof globalThis & { jsPDF?: JsPdfStatic };
+
 (function () {
     'use strict';
 
-    var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
+    var each = function <T>(list: ArrayLike<T>, fn: (item: T) => void) { Array.prototype.forEach.call(list, fn); };
 
     // saveToFile's type and charset, and the file's extension
-    var FILES = {
+    var FILES: Record<RposExportType, [string, string]> = {
         json: ['json', 'application/json;charset=utf-8'],
         xml: ['xml', 'application/xml;charset=utf-8'],
         csv: ['csv', 'text/csv;charset=utf-8'],
@@ -45,31 +147,32 @@
     var LIBS = script ? [script.getAttribute('data-jspdf'), script.getAttribute('data-autotable')] : [];
 
     // ---------------------------------------------------------------- jQuery 2.1.4's helpers the plugin relies on
-    var jqTrim = function (text) { return text == null ? '' : (text + '').replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, ''); };
-    var isNumeric = function (obj) { return !Array.isArray(obj) && (obj - parseFloat(obj) + 1) >= 0; };
+    var jqTrim = function (text: string) { return text == null ? '' : (text + '').replace(/^[\s\uFEFF\xA0]+|[\s\uFEFF\xA0]+$/g, ''); };
+    // a string: its '-' makes it a number, as in jQuery
+    var isNumeric = function (obj: string) { return !Array.isArray(obj) && ((obj as unknown as number) - parseFloat(obj) + 1) >= 0; };
     // Sizzle.getText: an element's textContent, a text node's value, nothing for a comment
-    var getText = function (node) {
+    var getText = function (node: Node) {
         var type = node.nodeType;
         if (type === 1 || type === 9 || type === 11) { return node.textContent; }
         if (type === 3 || type === 4) { return node.nodeValue; }
         return '';
     };
-    var isTag = function (node, name) { return node.nodeType === 1 && node.nodeName.toLowerCase() === name; };
+    var isTag = function <K extends keyof HTMLElementTagNameMap>(node: Node, name: K): node is HTMLElementTagNameMap[K] { return node.nodeType === 1 && node.nodeName.toLowerCase() === name; };
 
     // ---------------------------------------------------------------- the plugin's own helpers
-    var escapeRegExp = function (string) { return string == null ? '' : string.toString().replace(/([.*+?^=!:${}()|\[\]\/\\])/g, '\\$1'); };
-    var replaceAll = function (string, find, replace) { return string == null ? '' : string.toString().replace(new RegExp(escapeRegExp(find), 'g'), replace); };
-    var trimLeft = function (string) { return string == null ? '' : string.toString().replace(/^\s+/, ''); };
-    var trimRight = function (string) { return string == null ? '' : string.toString().replace(/\s+$/, ''); };
-    var parseNumber = function (value) {
+    var escapeRegExp = function (string: string) { return string == null ? '' : string.toString().replace(/([.*+?^=!:${}()|\[\]\/\\])/g, '\\$1'); };
+    var replaceAll = function (string: string, find: string, replace: string) { return string == null ? '' : string.toString().replace(new RegExp(escapeRegExp(find), 'g'), replace); };
+    var trimLeft = function (string: string) { return string == null ? '' : string.toString().replace(/^\s+/, ''); };
+    var trimRight = function (string: string) { return string == null ? '' : string.toString().replace(/\s+$/, ''); };
+    var parseNumber = function (value: string) {
         value = value || '0';
         value = replaceAll(value, ',', '');
         return typeof value === 'number' || isNumeric(value) !== false ? value : false;
     };
-    var preventInjection = function (str) {
+    var preventInjection = function (str: string) {
         return str.length > 0 && '=+-@'.indexOf(str.charAt(0)) >= 0 ? '\'' + str : str;
     };
-    var strHashCode = function (str) {
+    var strHashCode = function (str: string) {
         var hash = 0;
         for (var i = 0; i < str.length; i++) {
             hash = ((hash << 5) - hash) + str.charCodeAt(i);
@@ -79,25 +182,25 @@
     };
 
     // HTML parsed where nothing in it can run or load (jQuery.parseHTML / .html() parsed in the page)
-    var parse = function (html) {
+    var parse = function (html: string) {
         var template = document.createElement('template');
         template.innerHTML = html;
         return template.content;
     };
 
     // jQuery.parseHTML(html): the top-level nodes, scripts taken out
-    var topNodes = function (html) {
+    var topNodes = function (html: string): Node[] {
         var content = parse(html);
-        each(content.querySelectorAll('script'), function (s) { s.parentNode.removeChild(s); });
+        each(content.querySelectorAll('script'), function (s) { s.parentNode!.removeChild(s); });
         return Array.prototype.slice.call(content.childNodes);
     };
 
     // An item's picture link: <a class="rollover" href><img src></a>, its <img> also carrying its size and lazy
     // loading; the file gets a plain <img src="...">
-    var pictureHtml = function (link) {
-        var copy = link.cloneNode(true);
+    var pictureHtml = function (link: HTMLAnchorElement) {
+        var copy = link.cloneNode(true) as HTMLAnchorElement;
         each(copy.querySelectorAll('img'), function (img) {
-            each(Array.prototype.slice.call(img.attributes), function (attribute) {
+            each(Array.prototype.slice.call(img.attributes) as Attr[], function (attribute) {
                 if (attribute.name !== 'src') { img.removeAttribute(attribute.name); }
             });
         });
@@ -106,36 +209,38 @@
 
     // ---------------------------------------------------------------- the table bootstrap-table hands over
     // A cell: el (the cell on the page), html (its HTML), colspan, rowspan
-    var cellOf = function (el, colspan) {
+    // no span attribute: parseInt(null) is NaN, so 0
+    var cellOf = function (el: HTMLTableCellElement | null, colspan?: number): Cell {
         return {
             el: el,
             html: el ? el.innerHTML : '',
-            colspan: colspan !== undefined ? colspan : (el ? parseInt(el.getAttribute('data-tableexport-colspan') || el.getAttribute('colspan'), 10) || 0 : 0),
-            rowspan: el ? parseInt(el.getAttribute('data-tableexport-rowspan') || el.getAttribute('rowspan'), 10) || 0 : 0
+            colspan: colspan !== undefined ? colspan : (el ? parseInt((el.getAttribute('data-tableexport-colspan') || el.getAttribute('colspan')) as string, 10) || 0 : 0),
+            rowspan: el ? parseInt((el.getAttribute('data-tableexport-rowspan') || el.getAttribute('rowspan')) as string, 10) || 0 : 0
         };
     };
 
-    var model = function (root) {
-        var grid = root.querySelector('[data-rpos-grid]');
-        var hidden = {};
-        each(root.querySelectorAll('.columns .keep-open input[data-field]'), function (box) {
-            if (!box.checked) { hidden[box.getAttribute('data-field')] = true; }
+    var model = function (root: Element): Model {
+        var grid = root.querySelector<HTMLTableElement>('[data-rpos-grid]')!;
+        var hidden: { [field: string]: boolean } = {};
+        each(root.querySelectorAll<HTMLInputElement>('.columns .keep-open input[data-field]'), function (box) {
+            if (!box.checked) { hidden[box.getAttribute('data-field')!] = true; }
         });
-        var heads = [];
-        each(grid.tHead.rows[0].cells, function (th) {
-            var field = th.getAttribute('data-field');
+        var heads: HTMLTableCellElement[] = [];
+        // every heading has its data-field (Table_list)
+        each(grid.tHead!.rows[0].cells, function (th) {
+            var field = th.getAttribute('data-field')!;
             if (field === 'checkbox' || th.classList.contains('bs-checkbox') || hidden[field]) { return; }
             heads.push(th);
         });
-        var fields = heads.map(function (th) { return th.getAttribute('data-field'); });
-        var body = [];
+        var fields = heads.map(function (th) { return th.getAttribute('data-field')!; });
+        var body: Cell[][] = [];
         each(grid.tBodies[0].rows, function (tr) {
             if (tr.classList.contains('no-records-found')) {
                 // bootstrap-table's message row spans the columns it shows
                 body.push([cellOf(tr.cells[0], fields.length)]);
                 return;
             }
-            var byField = {};
+            var byField: { [field: string]: HTMLTableCellElement | undefined } = {};
             each(tr.cells, function (td) {
                 var field = td.getAttribute('data-col');
                 if (field !== null) { byField[field] = td; }
@@ -153,8 +258,9 @@
     };
 
     // ---------------------------------------------------------------- tableExport's parseString
-    var parseString = function (cell, type) {
-        var result = '';
+    // a JSON file's figure comes back as a number
+    var parseString = function (cell: Cell | null, type: string) {
+        var result: string | number = '';
         if (cell === null) { return result; }
         var htmlData = cell.html;
         if (htmlData !== '') {
@@ -177,9 +283,9 @@
                 } else {
                     if (node.nodeType !== 1) {
                         htmlData += getText(node);
-                    } else if (!node.classList.contains('fht-cell') && !node.classList.contains('filterControl') && !node.classList.contains('rpos-export-skip') && !inDetail) {
+                    } else if (!(node as Element).classList.contains('fht-cell') && !(node as Element).classList.contains('filterControl') && !(node as Element).classList.contains('rpos-export-skip') && !inDetail) {
                         // rpos-export-skip: a mark on the screen only, not the record's value (the "VAT-exempt by law?" chip, #101)
-                        htmlData += isTag(node, 'a') && node.classList.contains('rollover') ? pictureHtml(node) : node.innerHTML;
+                        htmlData += isTag(node, 'a') && node.classList.contains('rollover') ? pictureHtml(node) : (node as Element).innerHTML;
                     }
                     if (isTag(node, 'a')) {
                         // htmlHyperlink 'content': the link's HTML as it is
@@ -192,7 +298,7 @@
         if (htmlData && htmlData !== '') {
             // the gathered HTML read again as HTML ($('<div/>').html(text).contents().text()): line breaks kept apart
             var text = '';
-            getText(parse(htmlData.replace(/\n/g, '\u2028').replace(/(<\s*br([^>]*)>)/gi, '\u2060'))).split('\u2028').forEach(function (v, i) {
+            getText(parse(htmlData.replace(/\n/g, '\u2028').replace(/(<\s*br([^>]*)>)/gi, '\u2060')))!.split('\u2028').forEach(function (v, i) {
                 if (i > 0) { text += ' '; }
                 v = trimLeft(v);
                 text += trimRight(v);
@@ -214,10 +320,10 @@
 
     // ---------------------------------------------------------------- tableExport's ForEachVisibleCell
     // every cell, a null for each column a span covers; state.ranges are the spans seen so far
-    var forEachCell = function (cells, rowIndex, state, callback) {
+    var forEachCell = function (cells: Cell[], rowIndex: number, state: SpanState, callback: (cell: Cell | null, rowIndex: number, colIndex: number) => void) {
         var colCount = 0;
-        var c;
-        var skip = function (range, strict) {
+        var c: number;
+        var skip = function (range: Span, strict: boolean) {
             if ((strict ? rowIndex > range.s.r : rowIndex >= range.s.r) && rowIndex <= range.e.r && colCount >= range.s.c && colCount <= range.e.c) {
                 for (c = 0; c <= range.e.c - range.s.c; ++c) { callback(null, rowIndex, colCount++); }
             }
@@ -240,11 +346,11 @@
     };
 
     // ---------------------------------------------------------------- the writers
-    var writeCsv = function (m, type) {
-        var state = { ranges: [] };
+    var writeCsv = function (m: Model, type: RposExportType) {
+        var state: SpanState = { ranges: [] };
         var csvData = '';
         var rowIndex = 0;
-        var csvString = function (cell) {
+        var csvString = function (cell: Cell | null) {
             var result = '';
             if (cell !== null) {
                 var dataString = parseString(cell, type);
@@ -255,7 +361,7 @@
             }
             return result;
         };
-        var collect = function (rows) {
+        var collect = function (rows: Cell[][]) {
             rows.forEach(function (cells) {
                 var trData = '';
                 forEachCell(cells, rowIndex, state, function (cell) { trData += csvString(cell) + ','; });
@@ -272,13 +378,13 @@
         return csvData + '\n';
     };
 
-    var writeSql = function (m) {
-        var state = { ranges: [] };
+    var writeSql = function (m: Model) {
+        var state: SpanState = { ranges: [] };
         var rowIndex = 0;
         var tdData = 'INSERT INTO `Table` (';
         m.head.forEach(function (cells) {
             forEachCell(cells, rowIndex, state, function (cell) {
-                var colName = parseString(cell, 'sql') || '';
+                var colName = parseString(cell, 'sql') as string || ''; // only JSON's figures are numbers
                 if (colName.indexOf('`') > -1) { colName = replaceAll(colName.toString(), '`', '``'); }
                 tdData += '`' + colName + '`,';
             });
@@ -289,7 +395,7 @@
         m.body.forEach(function (cells) {
             var trData = '';
             forEachCell(cells, rowIndex, state, function (cell) {
-                var dataString = parseString(cell, 'sql') || '';
+                var dataString = parseString(cell, 'sql') as string || '';
                 if (dataString.indexOf('\'') > -1) { dataString = replaceAll(dataString.toString(), '\'', '\'\''); }
                 trData += '\'' + dataString + '\',';
             });
@@ -304,18 +410,18 @@
         return tdData + ';';
     };
 
-    var writeJson = function (m) {
-        var state = { ranges: [] };
+    var writeJson = function (m: Model) {
+        var state: SpanState = { ranges: [] };
         var rowIndex = 0;
-        var header = [];
+        var header: (string | number)[][] = [];
         m.head.forEach(function (cells) {
-            var line = [];
+            var line: (string | number)[] = [];
             forEachCell(cells, rowIndex, state, function (cell) { line.push(parseString(cell, 'json')); });
             header.push(line);
         });
-        var data = [];
+        var data: { [heading: string]: string | number }[] = [];
         m.body.forEach(function (cells) {
-            var object = {};
+            var object: { [heading: string]: string | number } = {};
             var colIndex = 0;
             var any = false;
             forEachCell(cells, rowIndex, state, function (cell) {
@@ -329,8 +435,8 @@
         return JSON.stringify({ header: header, data: data });
     };
 
-    var writeXml = function (m) {
-        var state = { ranges: [] };
+    var writeXml = function (m: Model) {
+        var state: SpanState = { ranges: [] };
         var rowIndex = 0;
         var xml = '<?xml version="1.0" encoding="utf-8"?><tabledata><fields>';
         m.head.forEach(function (cells) {
@@ -355,12 +461,12 @@
         return xml + '</data></tabledata>';
     };
 
-    var spans = function (cell) {
+    var spans = function (cell: Cell) {
         return (cell.colspan > 0 ? ' colspan="' + cell.colspan + '"' : '') + (cell.rowspan > 0 ? ' rowspan="' + cell.rowspan + '"' : '');
     };
 
-    var writeExcel = function (m) {
-        var state = { ranges: [] };
+    var writeExcel = function (m: Model) {
+        var state: SpanState = { ranges: [] };
         var rowIndex = 0;
         var docData = '<table><thead>';
         m.head.forEach(function (cells) {
@@ -406,13 +512,14 @@
     var PX2PT = 0.264583 * 72 / 25.4;
 
     // jsPDF, then its AutoTable plugin, once (the layout names the files: data-jspdf, data-autotable)
-    var loaded = null;
+    var loaded: Promise<unknown> | null = null;
     var loadLibs = function () {
         if (window.jsPDF && window.jsPDF.API && window.jsPDF.API.autoTable) { return Promise.resolve(); }
         if (!loaded) {
-            loaded = LIBS.reduce(function (chain, src) {
+            // each one after the one before (the plugin needs jsPDF), resolved with its load event
+            loaded = LIBS.reduce<Promise<unknown>>(function (chain, src) {
                 return chain.then(function () {
-                    return new Promise(function (resolve, reject) {
+                    return new Promise<Event>(function (resolve, reject) {
                         if (!src) { reject(new Error('radiance-pos: the PDF libraries are not named')); return; }
                         var tag = document.createElement('script');
                         tag.src = src;
@@ -421,7 +528,7 @@
                         document.head.appendChild(tag);
                     });
                 });
-            }, Promise.resolve()).catch(function (error) {
+            }, Promise.resolve()).catch(function (error: unknown) {
                 loaded = null;
                 throw error;
             });
@@ -429,36 +536,37 @@
         return loaded;
     };
 
-    var rgb2array = function (rgb, fallback) {
+    var rgb2array = function (rgb: string, fallback: number[]) {
         var bits = /^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/.exec(rgb);
         return bits ? [parseInt(bits[1], 10), parseInt(bits[2], 10), parseInt(bits[3], 10)] : fallback;
     };
 
     // getPropertyUnitValue(el, prop, 'pt'): the CSS length's number, converted to points against the parent
-    var unitValue = function (el, prop) {
+    var unitValue = function (el: Element, prop: string) {
         var numeric = getComputedStyle(el).getPropertyValue(prop).match(/\d+/);
         if (numeric === null) { return 0; }
         var temp = document.createElement('div');
         temp.style.overflow = 'hidden';
         temp.style.visibility = 'hidden';
-        el.parentElement.appendChild(temp);
+        el.parentElement!.appendChild(temp);
         temp.style.width = '100pt';
         var factor = 100 / temp.offsetWidth;
-        el.parentElement.removeChild(temp);
-        return numeric[0] * factor;
+        el.parentElement!.removeChild(temp);
+        return (numeric[0] as unknown as number) * factor; // the digits: * makes them a number
     };
 
     // getCellStyles: alignment, colours, bold / italic, the box
-    var cellStyles = function (cell) {
-        var style = getComputedStyle(cell.el);
+    // only for a cell on the page (cell.el)
+    var cellStyles = function (cell: Cell) {
+        var style = getComputedStyle(cell.el!);
         var align = style.getPropertyValue('text-align');
         var weight = style.getPropertyValue('font-weight');
         var f = '';
         if (align === 'start') { align = style.getPropertyValue('direction') === 'rtl' ? 'right' : 'left'; }
-        if (weight >= 700) { f = 'bold'; }
+        if ((weight as unknown as number) >= 700) { f = 'bold'; } // '700' >= 700: compared as numbers
         if (style.getPropertyValue('font-style') === 'italic') { f += 'italic'; }
         if (f === '') { f = 'normal'; }
-        var r = cell.el.getBoundingClientRect();
+        var r = cell.el!.getBoundingClientRect();
         return {
             style: { align: align, bcolor: rgb2array(style.getPropertyValue('background-color'), [255, 255, 255]), color: rgb2array(style.getPropertyValue('color'), [0, 0, 0]), fstyle: f },
             colspan: cell.colspan,
@@ -468,9 +576,9 @@
     };
 
     // what the drawing hooks read from a cell's child elements (divs are drawn as boxes, images as images)
-    var elementsOf = function (el) {
-        return Array.prototype.map.call(el.children, function (child) {
-            var item = { div: null, img: null, children: elementsOf(child) };
+    var elementsOf = function (el: Element): PdfElement[] {
+        return Array.prototype.map.call(el.children, function (child: Element) {
+            var item: PdfElement = { div: null, img: null, children: elementsOf(child) };
             var r = child.getBoundingClientRect();
             if (isTag(child, 'div')) {
                 var style = getComputedStyle(child);
@@ -484,27 +592,28 @@
                 item.img = { src: child.src, width: r.width, height: r.height };
             }
             return item;
-        });
+        }) as PdfElement[];
     };
 
     // the nodes drawAutotableText walks: every child node of the cell, with its text
-    var textTags = function (el) {
-        return Array.prototype.map.call(el.childNodes, function (node) {
-            return { txt: node.innerText || node.textContent || '', br: isTag(node, 'br'), b: isTag(node, 'b'), i: isTag(node, 'i') };
-        });
+    var textTags = function (el: Element) {
+        // a text node has no innerText
+        return Array.prototype.map.call(el.childNodes, function (node: ChildNode) {
+            return { txt: (node as ChildNode & { innerText?: string }).innerText || node.textContent || '', br: isTag(node, 'br'), b: isTag(node, 'b'), i: isTag(node, 'i') };
+        }) as PdfTag[];
     };
 
     // The table measured as the plugin met it: only the exported cells in it (bootstrap-table re-draws the table
     // without the select column, and without the hidden columns, so the first and last cells take the :first-child /
     // :last-child rules), the message spanning those columns, and on a phone a table rather than cards (bootstrap-table
     // turns its card view off for the export). Everything is put back before the browser paints.
-    var measured = function (m, fn) {
+    var measured = function <T>(m: Model, fn: () => T) {
         var grid = m.grid;
-        var removed = [];
-        var keep = new Set();
+        var removed: [HTMLTableCellElement, HTMLTableRowElement, ChildNode | null][] = [];
+        var keep = new Set<Element>();
         m.head.concat(m.body).forEach(function (cells) { cells.forEach(function (cell) { if (cell.el) { keep.add(cell.el); } }); });
-        each(grid.querySelectorAll(':scope > thead > tr, :scope > tbody > tr'), function (tr) {
-            each(Array.prototype.slice.call(tr.cells), function (cell) {
+        each(grid.querySelectorAll<HTMLTableRowElement>(':scope > thead > tr, :scope > tbody > tr'), function (tr) {
+            each(Array.prototype.slice.call(tr.cells) as HTMLTableCellElement[], function (cell) {
                 if (!keep.has(cell)) {
                     removed.push([cell, tr, cell.nextSibling]);
                     tr.removeChild(cell);
@@ -525,18 +634,18 @@
         }
     };
 
-    var writePdf = function (m) {
-        var teOptions = { images: {}, columns: [], rows: [], teCells: {}, wScaleFactor: 1, hScaleFactor: 1 };
-        var heads = [];
-        var cells = [];
+    var writePdf = function (m: Model) {
+        var teOptions: TeOptions = { images: {}, columns: [], rows: [], teCells: {}, wScaleFactor: 1, hScaleFactor: 1 };
+        var heads: PdfColumn[][] = [];
+        var cells: PdfBodyCell[][] = [];
         // the measurements, taken while the table is laid out for the export
         measured(m, function () {
-            var state = { ranges: [] };
+            var state: SpanState = { ranges: [] };
             var rowIndex = 0;
             m.head.forEach(function (row) {
-                var line = [];
+                var line: PdfColumn[] = [];
                 forEachCell(row, rowIndex, state, function (cell) {
-                    var obj = cell !== null ? cellStyles(cell) : { style: {}, colspan: 0, rowspan: 0 };
+                    var obj: PdfColumn = cell !== null ? cellStyles(cell) : { style: {}, colspan: 0, rowspan: 0 };
                     obj.title = parseString(cell, 'pdf');
                     line.push(obj);
                 });
@@ -544,10 +653,10 @@
                 rowIndex++;
             });
             m.body.forEach(function (row) {
-                var line = [];
+                var line: PdfBodyCell[] = [];
                 forEachCell(row, rowIndex, state, function (cell) {
                     if (cell !== null && cell.el) {
-                        var obj = cellStyles(cell);
+                        var obj: PdfCell = cellStyles(cell);
                         obj.elements = elementsOf(cell.el);
                         obj.tags = textTags(cell.el);
                         line.push({ text: parseString(cell, 'pdf'), obj: obj });
@@ -561,18 +670,18 @@
         });
 
         // collectImages: every <img> in a cell
-        var collect = function (elements) {
+        var collect = function (elements: PdfElement[]) {
             elements.forEach(function (item) {
                 if (item.img) { teOptions.images[strHashCode(item.img.src)] = { url: item.img.src, src: item.img.src }; }
                 collect(item.children);
             });
         };
-        cells.forEach(function (line) { line.forEach(function (c) { if (c.obj) { collect(c.obj.elements); } }); });
+        cells.forEach(function (line) { line.forEach(function (c) { if (c.obj) { collect(c.obj.elements!); } }); }); // every body cell's has them
 
         // loadImages: each one drawn onto a canvas, as a PNG
         var images = Object.keys(teOptions.images).map(function (id) {
-            var image = teOptions.images[id];
-            return new Promise(function (resolve) {
+            var image = teOptions.images[id]!;
+            return new Promise<void>(function (resolve) {
                 var img = new Image();
                 img.crossOrigin = 'Anonymous';
                 img.onerror = img.onload = function () {
@@ -581,7 +690,7 @@
                             var canvas = document.createElement('canvas');
                             canvas.width = img.width;
                             canvas.height = img.height;
-                            canvas.getContext('2d').drawImage(img, 0, 0);
+                            canvas.getContext('2d')!.drawImage(img, 0, 0);
                             image.src = canvas.toDataURL('image/png');
                         } catch (e) {}
                     }
@@ -592,7 +701,7 @@
         });
 
         return Promise.all([loadLibs()].concat(images)).then(function () {
-            var doc = new window.jsPDF('p', 'pt', 'a4');
+            var doc = new window.jsPDF!('p', 'pt', 'a4');
             teOptions.doc = doc;
 
             // the heading row: its last line gives the columns
@@ -602,13 +711,13 @@
             var lastrow = heads.length - 1;
             while (lastrow >= 0) {
                 heads[lastrow].forEach(function (obj) {
-                    if (lastrow > 0 && obj.rect === null) { obj = heads[lastrow - 1][obj.key]; }
-                    if (obj !== null && obj.rowIndex >= 0 && obj.style.hidden !== true) { teOptions.columns.push(obj); }
+                    if (lastrow > 0 && obj.rect === null) { obj = heads[lastrow - 1][obj.key!]; }
+                    if (obj !== null && obj.rowIndex! >= 0 && obj.style.hidden !== true) { teOptions.columns.push(obj); }
                 });
                 lastrow = teOptions.columns.length > 0 ? -1 : lastrow - 1;
             }
             cells.forEach(function (line) {
-                var rowData = [];
+                var rowData: (string | number)[] = [];
                 var rowCount = teOptions.rows.length;
                 line.forEach(function (c, colKey) {
                     if (teOptions.columns[colKey] === undefined) {
@@ -618,7 +727,7 @@
                     if (c.obj) {
                         teOptions.teCells[rowCount + ':' + colKey] = c.obj;
                     } else {
-                        var copy = JSON.parse(JSON.stringify(teOptions.teCells[rowCount + ':' + (colKey - 1)] || {}));
+                        var copy: PdfCell = JSON.parse(JSON.stringify(teOptions.teCells[rowCount + ':' + (colKey - 1)] || {}));
                         copy.colspan = -1;
                         teOptions.teCells[rowCount + ':' + colKey] = copy;
                     }
@@ -626,8 +735,9 @@
                 if (rowData.length) { teOptions.rows.push(rowData); }
             });
 
-            var prepareText = function (cell, data, cellopt) {
-                var cs = cellopt !== undefined ? cellopt.colspan : 0;
+            // cellopt: a heading's or a body cell's options (their spans are there whenever they are read)
+            var prepareText = function (cell: AtCell, data: AtDrawData, cellopt: PdfCell | undefined) {
+                var cs = cellopt !== undefined ? cellopt.colspan! : 0;
                 if (cs < 0) { return false; }
                 var cellWidth = cell.width;
                 var textPosX = cell.textPos.x;
@@ -638,7 +748,7 @@
                 }
                 cell.width = cellWidth;
                 cell.textPos.x = textPosX;
-                if (cellopt !== undefined && cellopt.rowspan > 1) { cell.height = cell.height * cellopt.rowspan; }
+                if (cellopt !== undefined && cellopt.rowspan! > 1) { cell.height = cell.height * cellopt.rowspan!; }
                 if (cell.styles.valign === 'middle' || cell.styles.valign === 'bottom') {
                     var lines = typeof cell.text === 'string' ? cell.text.split(/\r\n|\r|\n/g) : cell.text;
                     var lineCount = lines.length || 1;
@@ -647,7 +757,7 @@
                 return true;
             };
 
-            var drawImage = function (cell, item) {
+            var drawImage = function (cell: AtCell, item: PdfElement & { img: PdfImg }) {
                 var image = teOptions.images[strHashCode(item.img.src)];
                 if (image === undefined) { return; }
                 var arCell = cell.width / cell.height;
@@ -669,7 +779,7 @@
                 cell.textPos.x += imgWidth;
             };
 
-            var drawElements = function (cell, elements) {
+            var drawElements = function (cell: AtCell, elements: PdfElement[]) {
                 elements.forEach(function (item) {
                     if (item.div) {
                         var d = item.div;
@@ -678,13 +788,13 @@
                         doc.setLineWidth(d.lwidth);
                         doc.rect(cell.x + d.left * teOptions.wScaleFactor, cell.y + d.top * teOptions.hScaleFactor, d.width * teOptions.wScaleFactor, d.height * teOptions.hScaleFactor, d.lwidth ? 'FD' : 'F');
                     } else if (item.img) {
-                        drawImage(cell, item);
+                        drawImage(cell, item as PdfElement & { img: PdfImg });
                     }
                     drawElements(cell, item.children);
                 });
             };
 
-            var drawText = function (cell, tags) {
+            var drawText = function (cell: AtCell, tags: PdfTag[] | null | undefined) {
                 var x = cell.textPos.x;
                 var y = cell.textPos.y;
                 var style = { halign: cell.styles.halign, valign: cell.styles.valign };
@@ -725,7 +835,7 @@
                 cell.textPos.y = y;
             };
 
-            var atOptions = {
+            var atOptions: AtOptions = {
                 styles: { cellPadding: 2, rowHeight: 12, fontSize: 8, fillColor: 255, textColor: 50, fontStyle: 'normal', overflow: 'ellipsize', halign: 'inherit', valign: 'middle' },
                 headerStyles: { fillColor: [52, 73, 94], textColor: 255, fontStyle: 'bold', halign: 'inherit', valign: 'middle' },
                 alternateRowStyles: { fillColor: 245 },
@@ -750,10 +860,10 @@
                         var rh;
                         cell.contentWidth = col.rect.width;
                         if (teOptions.heightRatio === undefined || teOptions.heightRatio === 0) {
-                            rh = raw.rowspan ? raw.rect.height / raw.rowspan : raw.rect.height;
+                            rh = raw.rowspan ? raw.rect!.height / raw.rowspan : raw.rect!.height;
                             teOptions.heightRatio = cell.styles.rowHeight / rh;
                         }
-                        rh = raw.rect.height * teOptions.heightRatio;
+                        rh = raw.rect!.height * teOptions.heightRatio;
                         if (rh > cell.styles.rowHeight) { cell.styles.rowHeight = rh; }
                     }
                     cell.styles.halign = 'center';
@@ -768,16 +878,16 @@
                 },
                 drawHeaderCell: function (cell, data) {
                     var colopt = teOptions.columns[data.column.dataKey];
-                    return colopt.style.hidden !== true && colopt.rowIndex >= 0 ? prepareText(cell, data, colopt) : false;
+                    return colopt.style.hidden !== true && colopt.rowIndex! >= 0 ? prepareText(cell, data, colopt) : false;
                 },
                 drawCell: function (cell, data) {
                     var tecell = teOptions.teCells[data.row.index + ':' + data.column.dataKey];
                     if (prepareText(cell, data, tecell)) {
                         doc.rect(cell.x, cell.y, cell.width, cell.height, cell.styles.fillStyle);
                         if (tecell !== undefined && tecell.elements && tecell.elements.length) {
-                            var hScale = cell.height / tecell.rect.height;
+                            var hScale = cell.height / tecell.rect!.height;
                             if (hScale > teOptions.hScaleFactor) { teOptions.hScaleFactor = hScale; }
-                            teOptions.wScaleFactor = cell.width / tecell.rect.width;
+                            teOptions.wScaleFactor = cell.width / tecell.rect!.width;
                             var ySave = cell.textPos.y;
                             drawElements(cell, tecell.elements);
                             cell.textPos.y = ySave;
@@ -795,10 +905,10 @@
     };
 
     // ---------------------------------------------------------------- the file
-    var WRITERS = { csv: writeCsv, txt: writeCsv, sql: writeSql, json: writeJson, xml: writeXml, excel: writeExcel };
+    var WRITERS: Record<Exclude<RposExportType, 'pdf'>, Writer> = { csv: writeCsv, txt: writeCsv, sql: writeSql, json: writeJson, xml: writeXml, excel: writeExcel };
 
     /** The file of one type for the list root (a [data-rpos-table]): a promise of {name, type, data (text or Blob)} */
-    var file = function (root, type) {
+    var file = function (root: Element, type: RposExportType): Promise<RposExportFile> {
         var m = model(root);
         var spec = FILES[type];
         var name = m.name + '.' + spec[0];
@@ -809,7 +919,7 @@
     };
 
     // FileSaver's saveAs in Chrome: an object URL on a link with download, clicked
-    var save = function (result) {
+    var save = function (result: RposExportFile) {
         var blob = result.data instanceof Blob ? result.data : new Blob([result.data], { type: result.type });
         var link = document.createElement('a');
         link.download = result.name;
@@ -820,13 +930,13 @@
     };
 
     document.addEventListener('click', function (event) {
-        var link = event.target && event.target.closest ? event.target.closest('[data-rpos-export-type]') : null;
+        var link = event.target && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-export-type]') : null;
         if (!link) { return; }
         event.preventDefault();
         var root = link.closest('[data-rpos-table]');
-        var type = link.getAttribute('data-rpos-export-type');
+        var type = link.getAttribute('data-rpos-export-type') as RposExportType; // checked against FILES below
         if (!root || !root.querySelector('[data-rpos-grid]') || !FILES[type]) { return; }
-        file(root, type).then(save, function (error) {
+        file(root, type).then(save, function (error: unknown) {
             if (window.console) { console.error(error); }
         });
     });

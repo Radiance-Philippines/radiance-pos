@@ -16,14 +16,45 @@
 (function () {
     'use strict';
 
-    var PHONE = window.matchMedia('(max-width: 767px)');
-    var pendingHighlight = {};
+    /** A list's column choices (localStorage[employee]["rpos-table:<list>"]): false for a hidden field */
+    interface ColumnPrefs { [field: string]: boolean }
+    /** One date range's state (pickerOf): max and shown are set as it is made, start, end and left when it opens */
+    interface Picker {
+        format: string;
+        timeFormat: string;
+        min: Date;
+        max: Date;
+        firstDay: number;
+        months: string[];
+        days: string[];
+        /** the boxes' format: the date's, and the time's after it */
+        shown: string;
+        start: Date;
+        /** null while only the start is picked */
+        end: Date | null;
+        /** the left calendar's month (null until updateMonths) */
+        left: Date | null;
+    }
+    /** A row drawn as a card: its cells, and where each cell's nodes went */
+    interface Carded {
+        cells: HTMLTableCellElement[];
+        moved: [HTMLTableCellElement, HTMLElement][];
+    }
+    /** The rpos-table-refresh event's detail (the server's HX-Trigger: a form of the slide-over was saved) */
+    interface TableRefreshDetail {
+        table?: string;
+        /** the saved row's id (a few: "id:id") */
+        highlight?: string;
+    }
 
-    var each = function (list, fn) { Array.prototype.forEach.call(list, fn); };
-    var tableOf = function (el) { return el && el.closest ? el.closest('[data-rpos-table]') : null; };
+    var PHONE = window.matchMedia('(max-width: 767px)');
+    var pendingHighlight: { [list: string]: string } = {};
+
+    var each = function <T>(list: ArrayLike<T>, fn: (item: T) => void) { Array.prototype.forEach.call(list, fn); };
+    var tableOf = function (el: Element | null) { return el && el.closest ? el.closest('[data-rpos-table]') : null; };
 
     // ---------------------------------------------------------------- dropdowns
-    var closeMenus = function (except) {
+    var closeMenus = function (except: Element | null) {
         each(document.querySelectorAll('[data-rpos-table] .open, .rpos-daterange.open, .fixed-table-pagination .open'), function (group) {
             if (group !== except && !(except && group.contains(except))) {
                 group.classList.remove('open');
@@ -34,13 +65,13 @@
     };
 
     document.addEventListener('click', function (event) {
-        var target = event.target;
+        var target = event.target as Element | null;
         if (!target || !target.closest) { return; }
         var toggle = target.closest('[data-toggle="dropdown"]');
         // a list's menus, and the page-size menu of the bar other screens borrow (Table_list::pager: the stock card,
         // Orders > Low stock, #119)
         if (toggle && (tableOf(toggle) || toggle.closest('.fixed-table-pagination'))) {
-            var group = toggle.parentElement;
+            var group = toggle.parentElement!;
             var open = !group.classList.contains('open');
             closeMenus(group);
             group.classList.toggle('open', open);
@@ -59,19 +90,19 @@
     });
 
     // ---------------------------------------------------------------- columns
-    var prefsKey = function (table) { return table.getAttribute('data-storage-key') || 'rpos'; };
+    var prefsKey = function (table: Element) { return table.getAttribute('data-storage-key') || 'rpos'; };
 
-    var loadPrefs = function (table) {
+    var loadPrefs = function (table: Element): ColumnPrefs {
         try {
-            var all = JSON.parse(localStorage.getItem(prefsKey(table)) || '{}');
+            var all: { [list: string]: ColumnPrefs } = JSON.parse(localStorage.getItem(prefsKey(table)) || '{}');
             return all['rpos-table:' + table.getAttribute('data-rpos-table')] || {};
         } catch (e) { return {}; }
     };
 
-    var savePref = function (table, field, shown) {
+    var savePref = function (table: Element, field: string, shown: boolean) {
         try {
             var key = prefsKey(table);
-            var all = JSON.parse(localStorage.getItem(key) || '{}');
+            var all: { [list: string]: ColumnPrefs } = JSON.parse(localStorage.getItem(key) || '{}');
             var list = 'rpos-table:' + table.getAttribute('data-rpos-table');
             all[list] = all[list] || {};
             all[list][field] = shown;
@@ -79,13 +110,13 @@
         } catch (e) {}
     };
 
-    var cssEscape = function (value) { return window.CSS && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&'); };
+    var cssEscape = function (value: string) { return window.CSS && CSS.escape ? CSS.escape(value) : value.replace(/["\\]/g, '\\$&'); };
 
-    var applyColumns = function (table) {
+    var applyColumns = function (table: Element) {
         var prefs = loadPrefs(table);
-        var rules = [];
-        each(table.querySelectorAll('.columns .keep-open input[data-field]'), function (box) {
-            var field = box.getAttribute('data-field');
+        var rules: string[] = [];
+        each(table.querySelectorAll<HTMLInputElement>('.columns .keep-open input[data-field]'), function (box) {
+            var field = box.getAttribute('data-field')!;
             var shown = prefs[field] !== false;
             box.checked = shown;
             // two ids, so a hidden column also stays out of the phone cards (their field rule has one id)
@@ -100,78 +131,80 @@
         style.textContent = rules.length ? rules.join(',') + '{display:none !important}' : '';
     };
 
-    var visibleColumns = function (table) {
+    var visibleColumns = function (table: Element) {
         var prefs = loadPrefs(table);
-        var fields = [];
+        var fields: string[] = [];
         each(table.querySelectorAll('.columns .keep-open input[data-field]'), function (box) {
-            if (prefs[box.getAttribute('data-field')] !== false) { fields.push(box.getAttribute('data-field')); }
+            if (prefs[box.getAttribute('data-field')!] !== false) { fields.push(box.getAttribute('data-field')!); }
         });
         return fields;
     };
 
     // ---------------------------------------------------------------- selection
-    var syncSelection = function (table) {
-        var boxes = table.querySelectorAll('tbody input[name="ids[]"]');
+    var syncSelection = function (table: Element) {
+        var boxes = table.querySelectorAll<HTMLInputElement>('tbody input[name="ids[]"]');
         var checked = 0;
         each(boxes, function (box) {
             if (box.checked) { checked++; }
             var row = box.closest('tr');
             if (row) { row.classList.toggle('selected', box.checked); }
         });
-        each(table.querySelectorAll('[data-rpos-select-all]'), function (all) {
+        each(table.querySelectorAll<HTMLInputElement>('[data-rpos-select-all]'), function (all) {
             all.checked = boxes.length > 0 && checked === boxes.length;
             all.indeterminate = checked > 0 && checked < boxes.length;
         });
-        each(table.querySelectorAll('[data-rpos-needs-selection]'), function (button) {
+        each(table.querySelectorAll<HTMLButtonElement>('[data-rpos-needs-selection]'), function (button) {
             button.disabled = checked === 0;
         });
     };
 
     document.addEventListener('change', function (event) {
-        var target = event.target;
+        var target = event.target as HTMLInputElement;
         var table = tableOf(target);
         if (!table) { return; }
         if (target.matches('[data-rpos-select-all]')) {
-            each(table.querySelectorAll('tbody input[name="ids[]"]'), function (box) { box.checked = target.checked; });
+            each(table.querySelectorAll<HTMLInputElement>('tbody input[name="ids[]"]'), function (box) { box.checked = target.checked; });
             syncSelection(table);
         } else if (target.matches('tbody input[name="ids[]"]')) {
             syncSelection(table);
         } else if (target.matches('.columns .keep-open input[data-field]')) {
-            savePref(table, target.getAttribute('data-field'), target.checked);
+            savePref(table, target.getAttribute('data-field')!, target.checked);
             applyColumns(table);
             // a hidden name column hands the headline to the next one (bootstrap-table redraws the cards)
             cards(table, true);
             sticky.rebuild(table);
         } else if (target.closest('[data-rpos-multiselect]')) {
-            multiselectLabel(target.closest('[data-rpos-multiselect]'));
+            multiselectLabel(target.closest('[data-rpos-multiselect]')!);
         }
     });
 
     // clickToSelect: a click on a row (on a phone, anywhere on its card) ticks it; its links and buttons (the card's
     // edit button) do their own thing
     document.addEventListener('click', function (event) {
-        var target = event.target;
+        var target = event.target as Element | null;
         if (!target || !target.closest) { return; }
         var cell = target.closest('[data-rpos-table] tbody td');
         if (!cell || target.closest('a, button, input, label, select, textarea, [role="button"]')) { return; }
-        var row = cell.parentElement;
-        var box = row.querySelector('input[name="ids[]"]');
+        var row = cell.parentElement!;
+        var box = row.querySelector<HTMLInputElement>('input[name="ids[]"]');
         if (box) {
             box.checked = !box.checked;
-            syncSelection(tableOf(row));
+            syncSelection(tableOf(row)!);
         }
     });
 
     // ---------------------------------------------------------------- the toolbar's own controls
-    var multiselectLabel = function (widget) {
-        var chosen = [];
-        each(widget.querySelectorAll('input[type="checkbox"]'), function (box) {
+    var multiselectLabel = function (widget: Element) {
+        var chosen: string[] = [];
+        each(widget.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'), function (box) {
             var item = box.closest('li');
             if (item) { item.classList.toggle('selected', box.checked); }
-            if (box.checked) { chosen.push(box.parentElement.textContent.trim()); }
+            if (box.checked) { chosen.push(box.parentElement!.textContent.trim()); }
         });
-        var label = chosen.length === 0 ? widget.getAttribute('data-none') : (chosen.length === 1 ? chosen[0] : widget.getAttribute('data-count').replace('{0}', chosen.length));
-        var button = widget.querySelector('.dropdown-toggle');
+        // data-none and data-count are on every one (Table_list::multiselect, config's general view); replace() writes the
+        // count's digits
+        var label = chosen.length === 0 ? widget.getAttribute('data-none')! : (chosen.length === 1 ? chosen[0] : widget.getAttribute('data-count')!.replace('{0}', chosen.length as unknown as string));
+        var button = widget.querySelector<HTMLElement>('.dropdown-toggle');
         var text = widget.querySelector('.filter-option-inner-inner');
         if (text) { text.textContent = label; }
         if (button) {
@@ -186,22 +219,22 @@
     // the range), the boxes above them take a typed date, Apply sends the range, Cancel closes. The markup and classes
     // are the plugin's, so public/css/lib/daterangepicker.css and the Radiance rules draw it the same way.
     var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-    var ymd = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
-    var hms = function (d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
-    var startOfDay = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
-    var endOfDay = function (d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59); };
-    var monthIndex = function (d) { return d.getFullYear() * 12 + d.getMonth(); };
+    var pad = function (n: number) { return (n < 10 ? '0' : '') + n; };
+    var ymd = function (d: Date) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var hms = function (d: Date) { return pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+    var startOfDay = function (d: Date) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+    var endOfDay = function (d: Date) { return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59); };
+    var monthIndex = function (d: Date) { return d.getFullYear() * 12 + d.getMonth(); };
     // "2026-10-23" or "2026-10-23 13:05:00" (the hidden start_date / end_date, a preset's data-start / data-end)
-    var parseValue = function (value) {
+    var parseValue = function (value: string | null) {
         var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(value || '');
         return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null;
     };
 
     // PHP date() letters of the shop's date and time formats
-    var formatDate = function (d, format, months) {
+    var formatDate = function (d: Date, format: string, months: string[]) {
         var h12 = d.getHours() % 12 || 12;
-        var map = {
+        var map: { [letter: string]: string } = {
             d: pad(d.getDate()), j: String(d.getDate()), m: pad(d.getMonth() + 1), n: String(d.getMonth() + 1),
             Y: String(d.getFullYear()), y: String(d.getFullYear()).slice(-2), F: months[d.getMonth()], M: months[d.getMonth()].slice(0, 3),
             H: pad(d.getHours()), G: String(d.getHours()), h: pad(h12), g: String(h12), i: pad(d.getMinutes()), s: pad(d.getSeconds()),
@@ -217,8 +250,8 @@
     };
 
     // a date typed in that format back to a Date, or null when it does not read as one
-    var parseDate = function (text, format, months) {
-        var pattern = '', keys = [];
+    var parseDate = function (text: string, format: string, months: string[]) {
+        var pattern = '', keys: string[] = [];
         for (var i = 0; i < format.length; i++) {
             var c = format.charAt(i);
             if ('djmnHGhgis'.indexOf(c) >= 0) { pattern += '(\\d{1,2})'; keys.push(c); }
@@ -233,7 +266,7 @@
         if (!m) { return null; }
         var v = { Y: 0, n: 0, j: 0, H: 0, i: 0, s: 0, A: '' };
         keys.forEach(function (key, index) {
-            var part = m[index + 1];
+            var part = m![index + 1];
             if (key === 'Y') { v.Y = +part; } else if (key === 'y') { v.Y = 2000 + +part; }
             else if (key === 'm' || key === 'n') { v.n = +part; } else if (key === 'd' || key === 'j') { v.j = +part; }
             else if (key === 'F' || key === 'M') {
@@ -247,11 +280,12 @@
         return v.Y && v.n && v.j && date.getMonth() === v.n - 1 && date.getDate() === v.j ? date : null;
     };
 
-    var pickers = new WeakMap();
-    var pickerOf = function (widget) {
+    var pickers = new WeakMap<Element, Picker>();
+    var pickerOf = function (widget: Element) {
         var p = pickers.get(widget);
         if (!p) {
-            var json = function (name, fallback) { try { return JSON.parse(widget.getAttribute(name)) || fallback; } catch (e) { return fallback; } };
+            // no attribute: JSON.parse(null) is null, so the fallback
+            var json = function (name: string, fallback: string[]): string[] { try { return JSON.parse(widget.getAttribute(name) as string) || fallback; } catch (e) { return fallback; } };
             p = {
                 format: widget.getAttribute('data-format') || 'm/d/Y',
                 timeFormat: widget.getAttribute('data-time-format') || '',
@@ -259,7 +293,7 @@
                 firstDay: +(widget.getAttribute('data-first-day') || 0),
                 months: json('data-months', MONTHS),
                 days: json('data-days', ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'])
-            };
+            } as Picker;
             p.max = endOfDay(parseValue(widget.getAttribute('data-max')) || new Date());
             p.shown = p.timeFormat ? p.format + ' ' + p.timeFormat : p.format;
             pickers.set(widget, p);
@@ -267,22 +301,22 @@
         return p;
     };
 
-    var clamp = function (p, d) { return d < p.min ? new Date(p.min) : (d > p.max ? new Date(p.max) : d); };
-    var valueOf = function (p, d) { return p.timeFormat ? ymd(d) + ' ' + hms(d) : ymd(d); };
+    var clamp = function (p: Picker, d: Date) { return d < p.min ? new Date(p.min) : (d > p.max ? new Date(p.max) : d); };
+    var valueOf = function (p: Picker, d: Date) { return p.timeFormat ? ymd(d) + ' ' + hms(d) : ymd(d); };
 
     // the calendars show the start's month and the next one; never a month after today's (updateMonthsInView)
-    var updateMonths = function (p) {
-        var inView = function (d) { return p.left && (monthIndex(d) === monthIndex(p.left) || monthIndex(d) === monthIndex(p.left) + 1); };
+    var updateMonths = function (p: Picker) {
+        var inView = function (d: Date) { return p.left && (monthIndex(d) === monthIndex(p.left) || monthIndex(d) === monthIndex(p.left) + 1); };
         if (!(inView(p.start) && (!p.end || inView(p.end)))) {
             p.left = new Date(p.start.getFullYear(), p.start.getMonth(), 1);
         }
-        if (monthIndex(p.left) + 1 > monthIndex(p.max)) {
+        if (monthIndex(p.left!) + 1 > monthIndex(p.max)) {
             p.left = new Date(p.max.getFullYear(), p.max.getMonth() - 1, 1);
         }
     };
 
-    var renderCalendar = function (widget, p, side) {
-        var month = side === 'left' ? p.left : new Date(p.left.getFullYear(), p.left.getMonth() + 1, 1);
+    var renderCalendar = function (widget: Element, p: Picker, side: string) {
+        var month = side === 'left' ? p.left! : new Date(p.left!.getFullYear(), p.left!.getMonth() + 1, 1);
         var year = month.getFullYear(), m = month.getMonth();
         var daysInLastMonth = new Date(year, m, 0).getDate();
         var dayOfWeek = month.getDay();
@@ -302,7 +336,7 @@
         for (var row = 0; row < 6; row++) {
             html += '<tr>';
             for (var col = 0; col < 7; col++) {
-                var key = ymd(day), classes = [];
+                var key = ymd(day), classes: string[] = [];
                 if (key === today) { classes.push('today'); }
                 if (day.getDay() === 0 || day.getDay() === 6) { classes.push('weekend'); }
                 if (day.getMonth() !== m) { classes.push('off'); }
@@ -317,17 +351,17 @@
             }
             html += '</tr>';
         }
-        widget.querySelector('.calendar.' + side + ' .calendar-table').innerHTML = html + '</tbody></table>';
+        widget.querySelector('.calendar.' + side + ' .calendar-table')!.innerHTML = html + '</tbody></table>';
     };
 
     // a shop reporting by date and time: hour (1-12), minute, second and AM / PM under each box (timePicker,
     // timePickerSeconds, 12-hour); the end's are off until an end is picked
-    var renderTime = function (widget, p, side) {
+    var renderTime = function (widget: Element, p: Picker, side: string) {
         var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
         if (!holder) { return; }
         var d = side === 'left' ? p.start : (p.end || p.start);
         var off = side === 'right' && !p.end ? ' disabled' : '';
-        var select = function (cls, from, to, current, twoDigits) {
+        var select = function (cls: string, from: number, to: number, current: number, twoDigits: boolean) {
             var out = '<select class="' + cls + '" data-rpos-local="1"' + off + '>';
             for (var i = from; i <= to; i++) { out += '<option value="' + i + '"' + (i === current ? ' selected' : '') + '>' + (twoDigits ? pad(i) : i) + '</option>'; }
             return out + '</select>';
@@ -338,16 +372,16 @@
             + '<select class="ampmselect" data-rpos-local="1"' + off + '><option value="AM"' + (pm ? '' : ' selected') + '>AM</option><option value="PM"' + (pm ? ' selected' : '') + '>PM</option></select>';
     };
 
-    var timeOf = function (widget, side, fallback) {
+    var timeOf = function (widget: Element, side: string, fallback: number[]) {
         var holder = widget.querySelector('[data-rpos-time="' + side + '"]');
-        var get = function (cls) { var el = holder && holder.querySelector('.' + cls); return el ? el.value : null; };
+        var get = function (cls: string) { var el = holder && holder.querySelector<HTMLSelectElement>('.' + cls); return el ? el.value : null; };
         if (!holder || get('hourselect') === null) { return fallback; }
-        var hour = +get('hourselect') % 12 + (get('ampmselect') === 'PM' ? 12 : 0);
-        return [hour, +get('minuteselect'), +get('secondselect')];
+        var hour = +get('hourselect')! % 12 + (get('ampmselect') === 'PM' ? 12 : 0);
+        return [hour, +get('minuteselect')!, +get('secondselect')!];
     };
 
-    var updateBoxes = function (widget, p) {
-        each(widget.querySelectorAll('[data-rpos-box]'), function (box) {
+    var updateBoxes = function (widget: Element, p: Picker) {
+        each(widget.querySelectorAll<HTMLInputElement>('[data-rpos-box]'), function (box) {
             if (document.activeElement === box) { return; }
             var d = box.getAttribute('data-rpos-box') === 'left' ? p.start : p.end;
             box.value = d ? formatDate(d, p.shown, p.months) : '';
@@ -356,11 +390,11 @@
         each(widget.querySelectorAll('[data-rpos-box]'), function (box) {
             box.classList.toggle('active', (box.getAttribute('data-rpos-box') === 'left') === !!p.end);
         });
-        widget.querySelector('[data-rpos-apply]').disabled = !(p.end && p.start <= p.end);
+        widget.querySelector<HTMLButtonElement>('[data-rpos-apply]')!.disabled = !(p.end && p.start <= p.end);
     };
 
     // the preset the range is, else Custom (calculateChosenLabel); none while only a start is picked
-    var markPreset = function (widget, p) {
+    var markPreset = function (widget: Element, p: Picker) {
         var items = widget.querySelectorAll('.rpos-daterange-ranges li');
         var found = false;
         each(items, function (item) {
@@ -372,7 +406,7 @@
         if (p.end && !found && items.length) { items[items.length - 1].classList.add('active'); }
     };
 
-    var render = function (widget) {
+    var render = function (widget: Element) {
         var p = pickerOf(widget);
         renderCalendar(widget, p, 'left');
         renderCalendar(widget, p, 'right');
@@ -382,18 +416,18 @@
     };
 
     // the menu stays inside the window (the plugin's "opens" placement)
-    var place = function (widget) {
-        var menu = widget.querySelector('.rpos-daterange-menu');
+    var place = function (widget: Element) {
+        var menu = widget.querySelector<HTMLElement>('.rpos-daterange-menu')!;
         menu.style.left = '';
         var box = menu.getBoundingClientRect();
         var over = box.right - (document.documentElement.clientWidth - 8);
         if (over > 0) { menu.style.left = -Math.min(over, Math.max(0, box.left - 8)) + 'px'; }
     };
 
-    var openPicker = function (widget) {
+    var openPicker = function (widget: Element) {
         var p = pickerOf(widget);
-        p.start = clamp(p, parseValue(widget.querySelector('[data-rpos-start]').value) || startOfDay(new Date()));
-        p.end = clamp(p, parseValue(widget.querySelector('[data-rpos-end]').value) || p.start);
+        p.start = clamp(p, parseValue(widget.querySelector<HTMLInputElement>('[data-rpos-start]')!.value) || startOfDay(new Date()));
+        p.end = clamp(p, parseValue(widget.querySelector<HTMLInputElement>('[data-rpos-end]')!.value) || p.start);
         if (!p.timeFormat) { p.start = startOfDay(p.start); p.end = endOfDay(p.end); }
         if (p.end < p.start) { p.end = p.timeFormat ? new Date(p.start) : endOfDay(p.start); }
         p.left = null;
@@ -402,11 +436,11 @@
         place(widget);
     };
 
-    var setRange = function (widget, start, end, label) {
-        var startInput = widget.querySelector('[data-rpos-start]');
-        widget.querySelector('[data-rpos-end]').value = end;
+    var setRange = function (widget: Element, start: string, end: string, label: string) {
+        var startInput = widget.querySelector<HTMLInputElement>('[data-rpos-start]')!;
+        widget.querySelector<HTMLInputElement>('[data-rpos-end]')!.value = end;
         startInput.value = start;
-        widget.querySelector('#daterangepicker, input[type="text"]').value = label;
+        widget.querySelector<HTMLInputElement>('#daterangepicker, input[type="text"]')!.value = label;
         each(widget.querySelectorAll('.rpos-daterange-ranges li'), function (item) {
             var b = item.querySelector('[data-start]');
             item.classList.toggle('active', !!b && b.getAttribute('data-start') === start && b.getAttribute('data-end') === end);
@@ -416,7 +450,7 @@
     };
 
     // a first click picks the start, the next (on or after it) the end (clickDate)
-    var pickDay = function (widget, p, day) {
+    var pickDay = function (widget: Element, p: Picker, day: Date) {
         if (p.end || day < startOfDay(p.start)) {
             var t = p.timeFormat ? timeOf(widget, 'left', [0, 0, 0]) : [0, 0, 0];
             p.start = clamp(p, new Date(day.getFullYear(), day.getMonth(), day.getDate(), t[0], t[1], t[2]));
@@ -431,9 +465,9 @@
     };
 
     // a date typed in a box (formInputsChanged): both boxes must read; an end before the start moves the start
-    var typed = function (widget, p, box) {
-        var start = parseDate(widget.querySelector('[data-rpos-box="left"]').value, p.shown, p.months);
-        var end = parseDate(widget.querySelector('[data-rpos-box="right"]').value, p.shown, p.months);
+    var typed = function (widget: Element, p: Picker, box: HTMLElement) {
+        var start = parseDate(widget.querySelector<HTMLInputElement>('[data-rpos-box="left"]')!.value, p.shown, p.months);
+        var end = parseDate(widget.querySelector<HTMLInputElement>('[data-rpos-box="right"]')!.value, p.shown, p.months);
         if (start && end) {
             if (!p.timeFormat) { start = startOfDay(start); end = endOfDay(end); }
             if (box.getAttribute('data-rpos-box') === 'right' && end < start) { start = p.timeFormat ? new Date(end) : startOfDay(end); }
@@ -446,29 +480,29 @@
     };
 
     document.addEventListener('click', function (event) {
-        var target = event.target;
+        var target = event.target as Element | null;
         if (!target || !target.closest) { return; }
         var widget = target.closest('[data-rpos-daterange]');
         if (!widget) { return; }
         var p = pickerOf(widget);
         if (target.closest('[data-toggle="dropdown"]')) {
             // after the dropdown code has opened or closed it
-            setTimeout(function () { if (widget.classList.contains('open')) { openPicker(widget); } }, 0);
+            setTimeout(function () { if (widget!.classList.contains('open')) { openPicker(widget!); } }, 0);
             return;
         }
         var preset = target.closest('[data-start]');
         var cell = target.closest('td.available');
         if (preset) {
-            setRange(widget, preset.getAttribute('data-start'), preset.getAttribute('data-end'), preset.getAttribute('data-label'));
+            setRange(widget, preset.getAttribute('data-start')!, preset.getAttribute('data-end')!, preset.getAttribute('data-label')!);
         } else if (target.closest('[data-rpos-custom]')) {
-            widget.querySelector('[data-rpos-box="left"]').focus();
+            widget.querySelector<HTMLElement>('[data-rpos-box="left"]')!.focus();
         } else if (cell) {
-            pickDay(widget, p, parseValue(cell.getAttribute('data-date')));
+            pickDay(widget, p, parseValue(cell.getAttribute('data-date'))!);
         } else if (target.closest('th.prev.available')) {
-            p.left = new Date(p.left.getFullYear(), p.left.getMonth() - 1, 1);
+            p.left = new Date(p.left!.getFullYear(), p.left!.getMonth() - 1, 1);
             render(widget);
         } else if (target.closest('th.next.available')) {
-            p.left = new Date(p.left.getFullYear(), p.left.getMonth() + 1, 1);
+            p.left = new Date(p.left!.getFullYear(), p.left!.getMonth() + 1, 1);
             render(widget);
         } else if (target.closest('[data-rpos-apply]')) {
             if (!(p.end && p.start <= p.end)) { return; }
@@ -483,42 +517,42 @@
     // would overwrite the boxes on a phone
     document.addEventListener('pointerover', function (event) {
         if (event.pointerType !== 'mouse') { return; }
-        var target = event.target;
+        var target = event.target as Element;
         var widget = target && target.closest ? target.closest('[data-rpos-daterange].open') : null;
         if (!widget) { return; }
         var p = pickerOf(widget);
         var cell = target.closest('td.available');
         var preset = target.closest('.rpos-daterange-ranges [data-start]');
         if (cell) {
-            var day = parseValue(cell.getAttribute('data-date'));
-            var box = widget.querySelector('[data-rpos-box="' + (p.end ? 'left' : 'right') + '"]');
+            var day = parseValue(cell.getAttribute('data-date'))!;
+            var box = widget.querySelector<HTMLInputElement>('[data-rpos-box="' + (p.end ? 'left' : 'right') + '"]')!;
             if (document.activeElement !== box) { box.value = formatDate(day, p.shown, p.months); }
             if (!p.end) {
                 each(widget.querySelectorAll('.calendar tbody td'), function (td) {
-                    var date = td.getAttribute('data-date');
+                    var date = td.getAttribute('data-date')!;
                     td.classList.toggle('in-range', (date > ymd(p.start) && date < ymd(day)) || date === ymd(day));
                 });
             }
         } else if (preset) {
             var from = parseValue(preset.getAttribute('data-start')), to = parseValue(preset.getAttribute('data-end'));
             if (from && to) {
-                widget.querySelector('[data-rpos-box="left"]').value = formatDate(from, p.shown, p.months);
-                widget.querySelector('[data-rpos-box="right"]').value = formatDate(to, p.shown, p.months);
+                widget.querySelector<HTMLInputElement>('[data-rpos-box="left"]')!.value = formatDate(from, p.shown, p.months);
+                widget.querySelector<HTMLInputElement>('[data-rpos-box="right"]')!.value = formatDate(to, p.shown, p.months);
             }
         }
     });
 
     document.addEventListener('pointerout', function (event) {
         if (event.pointerType !== 'mouse') { return; }
-        var target = event.target;
+        var target = event.target as Element;
         var widget = target && target.closest ? target.closest('[data-rpos-daterange].open') : null;
-        if (widget && target.closest('.rpos-daterange-ranges [data-start]') && !(event.relatedTarget && event.relatedTarget.closest && event.relatedTarget.closest('.rpos-daterange-ranges [data-start]'))) {
+        if (widget && target.closest('.rpos-daterange-ranges [data-start]') && !(event.relatedTarget && (event.relatedTarget as Element).closest && (event.relatedTarget as Element).closest('.rpos-daterange-ranges [data-start]'))) {
             updateBoxes(widget, pickerOf(widget));
         }
     });
 
     document.addEventListener('change', function (event) {
-        var target = event.target;
+        var target = event.target as HTMLElement;
         var widget = target && target.closest ? target.closest('[data-rpos-daterange]') : null;
         if (!widget || !widget.classList.contains('open')) { return; }
         var p = pickerOf(widget);
@@ -526,7 +560,7 @@
             typed(widget, p, target);
         } else if (target.matches('.calendar-time select')) {
             // timeChanged: the start's or the end's time
-            var side = target.closest('[data-rpos-time]').getAttribute('data-rpos-time');
+            var side = target.closest('[data-rpos-time]')!.getAttribute('data-rpos-time')!;
             var t = timeOf(widget, side, [0, 0, 0]);
             if (side === 'left') {
                 p.start = clamp(p, new Date(p.start.getFullYear(), p.start.getMonth(), p.start.getDate(), t[0], t[1], t[2]));
@@ -541,9 +575,9 @@
 
     // Enter or Tab in a box reads it (formInputsKeydown); Enter never submits the toolbar
     document.addEventListener('keydown', function (event) {
-        var box = event.target && event.target.matches && event.target.matches('[data-rpos-box]') ? event.target : null;
+        var box = event.target && (event.target as Element).matches && (event.target as Element).matches('[data-rpos-box]') ? event.target as HTMLElement : null;
         if (!box || (event.key !== 'Enter' && event.key !== 'Tab')) { return; }
-        var widget = box.closest('[data-rpos-daterange]');
+        var widget = box.closest('[data-rpos-daterange]')!;
         if (event.key === 'Enter') { event.preventDefault(); }
         typed(widget, pickerOf(widget), box);
     });
@@ -554,33 +588,34 @@
 
     // Enter in the search box (or any toolbar field) never reloads the page: the list follows as you type
     document.addEventListener('submit', function (event) {
-        if (event.target.matches && event.target.matches('[data-rpos-table-form]')) { event.preventDefault(); }
+        if ((event.target as Element).matches && (event.target as Element).matches('[data-rpos-table-form]')) { event.preventDefault(); }
     });
 
     // CSV export of the current filter, with the columns the person shows
     document.addEventListener('click', function (event) {
-        var link = event.target && event.target.closest ? event.target.closest('[data-rpos-export]') : null;
+        var link = event.target && (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-export]') : null;
         if (!link) { return; }
         var table = tableOf(link);
-        var form = table && table.querySelector('[data-rpos-table-form]');
+        var form = table && table.querySelector<HTMLFormElement>('[data-rpos-table-form]');
         if (!form) { return; }
         event.preventDefault();
-        var params = new URLSearchParams(new FormData(form));
+        // the toolbar has no file field, so every entry is a string (lib.dom's URLSearchParams takes no FormData)
+        var params = new URLSearchParams(new FormData(form) as unknown as string[][]);
         params.delete('daterangepicker');
-        params.set('columns', visibleColumns(table).join(','));
+        params.set('columns', visibleColumns(table!).join(','));
         closeMenus(null);
         window.location.href = link.getAttribute('data-rpos-export') + '?' + params.toString();
     });
 
     // ---------------------------------------------------------------- sticky header
     var sticky = (function () {
-        var frame = null;
+        var frame: number | null = null;
 
         // inside .fixed-table-body, where bootstrap-table puts it, so the table's head styles apply to the copy
-        var holderOf = function (table) {
+        var holderOf = function (table: Element) {
             var scroller = table.querySelector('.fixed-table-body');
             if (!scroller) { return null; }
-            var holder = scroller.querySelector(':scope > .sticky-header-container');
+            var holder = scroller.querySelector<HTMLElement>(':scope > .sticky-header-container');
             if (!holder) {
                 holder = document.createElement('div');
                 holder.className = 'sticky-header-container';
@@ -590,8 +625,8 @@
             return holder;
         };
 
-        var rebuild = function (table) {
-            var grid = table.querySelector('[data-rpos-grid]');
+        var rebuild = function (table: Element) {
+            var grid = table.querySelector<HTMLTableElement>('[data-rpos-grid]');
             var holder = holderOf(table);
             if (!holder) { return; }
             holder.innerHTML = '';
@@ -608,22 +643,22 @@
             measure(table);
         };
 
-        var measure = function (table) {
-            var grid = table.querySelector('[data-rpos-grid]');
+        var measure = function (table: Element) {
+            var grid = table.querySelector<HTMLTableElement>('[data-rpos-grid]');
             var holder = table.querySelector('.fixed-table-body > .sticky-header-container');
             var copy = holder && holder.querySelector('table');
             if (!grid || !copy) { return; }
             copy.style.width = grid.offsetWidth + 'px';
-            var from = grid.tHead.rows[0].cells;
-            var to = copy.tHead.rows[0].cells;
+            var from = grid.tHead!.rows[0].cells;
+            var to = copy.tHead!.rows[0].cells;
             for (var i = 0; i < from.length && i < to.length; i++) {
                 var w = from[i].getBoundingClientRect().width + 'px';
                 to[i].style.width = w;
                 to[i].style.minWidth = w;
                 to[i].style.maxWidth = w;
             }
-            copy.tHead.querySelectorAll('[data-rpos-select-all]').forEach(function (box, i) {
-                var original = grid.tHead.querySelectorAll('[data-rpos-select-all]')[i];
+            copy.tHead!.querySelectorAll<HTMLInputElement>('[data-rpos-select-all]').forEach(function (box, i) {
+                var original = grid!.tHead!.querySelectorAll<HTMLInputElement>('[data-rpos-select-all]')[i];
                 if (original) { box.checked = original.checked; box.indeterminate = original.indeterminate; }
             });
         };
@@ -631,13 +666,13 @@
         var place = function () {
             frame = null;
             each(document.querySelectorAll('[data-rpos-table]'), function (table) {
-                var grid = table.querySelector('[data-rpos-grid]');
-                var holder = table.querySelector('.fixed-table-body > .sticky-header-container');
+                var grid = table.querySelector<HTMLTableElement>('[data-rpos-grid]');
+                var holder = table.querySelector<HTMLElement>('.fixed-table-body > .sticky-header-container');
                 var box = table.querySelector('.fixed-table-container');
                 var scroller = table.querySelector('.fixed-table-body');
                 if (!grid || !holder || !holder.firstChild || !box || PHONE.matches) { return; }
                 var rect = grid.getBoundingClientRect();
-                var head = grid.tHead.getBoundingClientRect();
+                var head = grid.tHead!.getBoundingClientRect();
                 // under the page's own sticky header (modules/templates), not behind it
                 var top = window.radiance_sticky_offset ? window.radiance_sticky_offset() : 0;
                 var show = rect.top < top && rect.bottom > top + head.height * 2;
@@ -652,7 +687,7 @@
                 holder.style.top = top + 'px';
                 holder.style.left = outer.left + 'px';
                 holder.style.width = outer.width + 'px';
-                holder.firstChild.style.transform = 'translateX(' + (-scroller.scrollLeft) + 'px)';
+                (holder.firstChild as HTMLTableElement).style.transform = 'translateX(' + (-scroller!.scrollLeft) + 'px)';
                 measure(table);
             });
         };
@@ -664,7 +699,7 @@
             schedule();
         });
         document.addEventListener('scroll', function (event) {
-            if (event.target && event.target.classList && event.target.classList.contains('fixed-table-body')) { schedule(); }
+            if (event.target && (event.target as Element).classList && (event.target as Element).classList.contains('fixed-table-body')) { schedule(); }
         }, { passive: true, capture: true });
 
         return { rebuild: rebuild, schedule: schedule };
@@ -672,10 +707,10 @@
 
     // the head copy's select-all ticks the real one
     document.addEventListener('change', function (event) {
-        var target = event.target;
+        var target = event.target as HTMLInputElement;
         if (!target.matches || !target.matches('.sticky-header-container [data-rpos-select-all]')) { return; }
         var table = tableOf(target);
-        var real = table && table.querySelector('[data-rpos-grid] [data-rpos-select-all]');
+        var real = table && table.querySelector<HTMLInputElement>('[data-rpos-grid] [data-rpos-select-all]');
         if (real && real !== target) {
             real.checked = target.checked;
             real.dispatchEvent(new Event('change', { bubbles: true }));
@@ -689,31 +724,31 @@
     // "name" is the headline, the untitled ones (edit, receipt, stock...) the action strip. Built here from the
     // server's cells, so the rules in widgets.css and tailwind.css draw the cards; the cells (with the same nodes, so
     // their checkbox and links keep their state) come back when the window widens.
-    var carded = new WeakMap();
+    var carded = new WeakMap<HTMLTableRowElement, Carded>();
 
-    var cardTitles = function (grid) {
-        var titles = {};
+    var cardTitles = function (grid: HTMLTableElement) {
+        var titles: { [field: string]: string } = {};
         each(grid.tHead ? grid.tHead.querySelectorAll('th[data-col]') : [], function (th) {
             var inner = th.querySelector('.th-inner');
-            titles[th.getAttribute('data-col')] = (inner ? inner.textContent : '').trim();
+            titles[th.getAttribute('data-col')!] = (inner ? inner.textContent : '').trim();
         });
         return titles;
     };
 
     // the headline: the first visible field matching /name$/i
-    var headlineOf = function (table, grid) {
+    var headlineOf = function (table: Element, grid: HTMLTableElement) {
         var prefs = loadPrefs(table);
-        var found = null;
+        var found = null as string | null; // set in the loop below (a plain annotation would stay null after it)
         each(grid.tHead ? grid.tHead.querySelectorAll('th[data-col]') : [], function (th) {
-            var field = th.getAttribute('data-col');
+            var field = th.getAttribute('data-col')!;
             if (found === null && prefs[field] !== false && /name$/i.test(field)) { found = field; }
         });
         return found;
     };
 
-    var toCard = function (row, titles, headline, span) {
-        var cells = Array.prototype.slice.call(row.cells);
-        var moved = [];
+    var toCard = function (row: HTMLTableRowElement, titles: { [field: string]: string }, headline: string | null, span: number) {
+        var cells: HTMLTableCellElement[] = Array.prototype.slice.call(row.cells);
+        var moved: [HTMLTableCellElement, HTMLElement][] = [];
         var td = document.createElement('td');
         var views = document.createElement('div');
         td.colSpan = span;
@@ -721,7 +756,7 @@
         cells.forEach(function (cell) {
             if (cell.getAttribute('data-card') === 'line') { return; }
             var view = document.createElement('div');
-            var holder = view;
+            var holder: HTMLElement = view;
             if (cell.classList.contains('bs-checkbox')) {
                 view.className = 'card-view' + (cell.classList.contains('print_hide') ? ' print_hide' : '');
             } else {
@@ -750,7 +785,7 @@
         row.appendChild(td);
     };
 
-    var fromCard = function (row) {
+    var fromCard = function (row: HTMLTableRowElement) {
         var saved = carded.get(row);
         if (!saved) { return; }
         saved.moved.forEach(function (pair) {
@@ -762,8 +797,8 @@
     };
 
     // a list's rows as cards on a phone, as table cells otherwise; rebuild: draw the cards again (columns changed)
-    var cards = function (table, rebuild) {
-        var grid = table.querySelector('[data-rpos-grid]');
+    var cards = function (table: Element, rebuild: boolean) {
+        var grid = table.querySelector<HTMLTableElement>('[data-rpos-grid]');
         var body = grid && grid.tBodies[0];
         var container = grid && grid.closest('.fixed-table-container');
         if (!body || !container) { return; }
@@ -774,21 +809,21 @@
             if (carded.has(row) && (!phone || rebuild)) { fromCard(row); }
         });
         if (!phone) { return; }
-        var titles = cardTitles(grid);
-        var headline = headlineOf(table, grid);
-        var span = grid.tHead && grid.tHead.rows[0] ? grid.tHead.rows[0].cells.length : 1;
+        var titles = cardTitles(grid!);
+        var headline = headlineOf(table, grid!);
+        var span = grid!.tHead && grid!.tHead.rows[0] ? grid!.tHead.rows[0].cells.length : 1;
         each(body.rows, function (row) {
             if (row.hasAttribute('data-index') && !carded.has(row)) { toCard(row, titles, headline, span); }
         });
     };
 
     // ---------------------------------------------------------------- after every load of rows
-    var highlight = function (table) {
-        var ids = pendingHighlight[table.getAttribute('data-rpos-table')];
+    var highlight = function (table: Element) {
+        var ids = pendingHighlight[table.getAttribute('data-rpos-table')!];
         if (!ids) { return; }
-        delete pendingHighlight[table.getAttribute('data-rpos-table')];
+        delete pendingHighlight[table.getAttribute('data-rpos-table')!];
         String(ids).split(':').forEach(function (id) {
-            each(table.querySelectorAll('tbody tr[data-uniqueid="' + cssEscape(id) + '"]'), function (row) {
+            each(table.querySelectorAll<HTMLTableRowElement>('tbody tr[data-uniqueid="' + cssEscape(id) + '"]'), function (row) {
                 row.classList.remove('rpos-highlight');
                 void row.offsetWidth;
                 row.classList.add('rpos-highlight');
@@ -809,18 +844,18 @@
     };
 
     document.addEventListener('rpos-table-refresh', function (event) {
-        var detail = event.detail || {};
+        var detail = (event as CustomEvent<TableRefreshDetail | null>).detail || {};
         if (detail.table && detail.highlight) { pendingHighlight[detail.table] = detail.highlight; }
     });
 
     // new rows become cards as they are swapped in, before the browser paints them (settling comes 20 ms later)
     document.addEventListener('htmx:afterSwap', function (event) {
-        var table = tableOf(event.target);
+        var table = tableOf(event.target as Element);
         if (table) { cards(table, false); }
     });
 
     document.addEventListener('htmx:afterSettle', function (event) {
-        if (tableOf(event.target) || (event.target && event.target.id && /-body$/.test(event.target.id))) { init(); }
+        if (tableOf(event.target as Element) || (event.target && (event.target as Element).id && /-body$/.test((event.target as Element).id))) { init(); }
     });
 
     if (PHONE.addEventListener) {

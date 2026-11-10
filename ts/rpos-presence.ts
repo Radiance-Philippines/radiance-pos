@@ -15,16 +15,19 @@
  */
 (function () {
     'use strict';
+    // what this file reads of the rpos-live meta (modules/templates/Templates.php::presence): every and poll in seconds,
+    // numbers the code reads with parseInt
+    interface PresenceConfig { key?: string; presence?: { url: string; beat: boolean; every: number | string; poll: number | string } }
     var meta = document.querySelector('meta[name="rpos-live"]');
-    var cfg = null;
+    var cfg: PresenceConfig | null = null;
     try { cfg = JSON.parse((meta && meta.getAttribute('content')) || 'null'); } catch (e) { cfg = null; }
     var p = cfg && cfg.presence;
     if (!p || !p.url || !window.fetch || !window.FormData) { return; }
 
-    var EVERY = (parseInt(p.every, 10) || 65) * 1000;
-    var POLL = (parseInt(p.poll, 10) || 30) * 1000;
-    var KEY = 'rpos-presence:' + (cfg.key || '');
-    var map = {};
+    var EVERY = (parseInt(p.every as string, 10) || 65) * 1000;
+    var POLL = (parseInt(p.poll as string, 10) || 30) * 1000;
+    var KEY = 'rpos-presence:' + (cfg!.key || '');
+    var map: RposPresenceMap = {};
     var memo = 0;
     var busy = false;
     var lastPoll = 0;
@@ -32,25 +35,26 @@
     var stopped = false;
 
     var stamp = function () {
-        try { return parseInt(window.localStorage.getItem(KEY), 10) || 0; } catch (e) { return memo; }
+        // (none kept yet: parseInt(null) is NaN, so 0)
+        try { return parseInt(window.localStorage.getItem(KEY)!, 10) || 0; } catch (e) { return memo; }
     };
-    var mark = function (t) {
+    var mark = function (t: number) {
         memo = t;
         try { window.localStorage.setItem(KEY, String(t)); } catch (e) { /* private mode: this tab's own time */ }
     };
-    var csrf = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content') : ''; };
+    var csrf = function () { var m = document.querySelector('meta[name="csrf-token"]'); return m ? m.getAttribute('content')! : ''; };
     var chatOpen = function () { return !!document.querySelector('#rpos-dialog[open] [data-rpos-chat]'); };
-    var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+    var all = function (sel: string): HTMLElement[] { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
 
     // the map from the server: person id => [state ("on" | "away" | "seen"), the words]
-    var apply = function (people) {
+    var apply = function (people: RposPresenceMap | undefined) {
         map = people || {};
         all('[data-rpos-presence]').forEach(function (el) {
-            var e = map[el.getAttribute('data-rpos-presence')];
+            var e = map[el.getAttribute('data-rpos-presence')!];
             el.classList.toggle('is-online', !!e && e[0] === 'on');
         });
         all('[data-rpos-presence-text]').forEach(function (el) {
-            var e = map[el.getAttribute('data-rpos-presence-text')];
+            var e = map[el.getAttribute('data-rpos-presence-text')!];
             var text = e ? e[1] : (el.getAttribute('data-rpos-presence-none') || '');
             if (el.textContent !== text) { el.textContent = text; }
             el.hidden = text === '';
@@ -65,19 +69,19 @@
         document.dispatchEvent(new CustomEvent('rpos:presence', { detail: map }));
     };
 
-    var send = function (want) {
+    var send = function (want: boolean) {
         if (busy) { return; }
         busy = true;
-        if (p.beat) { mark(Date.now()); }
+        if (p!.beat) { mark(Date.now()); }
         var body = new FormData();
         if (want) { body.append('want', '1'); }
-        fetch(p.url, { method: 'POST', body: body, credentials: 'same-origin', keepalive: true, priority: 'low', headers: { 'X-CSRF-Token': csrf(), 'HX-Request': 'true' } })
+        fetch(p!.url, { method: 'POST', body: body, credentials: 'same-origin', keepalive: true, priority: 'low', headers: { 'X-CSRF-Token': csrf(), 'HX-Request': 'true' } })
             .then(function (r) {
                 // signed out, or the page's token is no longer this sign-in's (signed in again elsewhere): this page stops
                 if (r.status === 401 || r.status === 403) { stopped = true; }
                 return want && r.status === 200 ? r.json() : null;
             })
-            .then(function (json) { if (json && json.people && chatOpen()) { apply(json.people); } })
+            .then(function (json: { people?: RposPresenceMap } | null) { if (json && json.people && chatOpen()) { apply(json.people); } })
             .catch(function () { /* the next beat */ })
             .then(function () { busy = false; });
     };
@@ -89,11 +93,11 @@
         if (open && !wasOpen) {
             // the chat was just drawn with what is true now: the next look in POLL
             lastPoll = now;
-            if (p.beat && now - stamp() >= EVERY) { send(false); }
+            if (p!.beat && now - stamp() >= EVERY) { send(false); }
         } else if (open && now - lastPoll >= POLL) {
             lastPoll = now;
             send(true);
-        } else if (!open && p.beat && now - stamp() >= EVERY) {
+        } else if (!open && p!.beat && now - stamp() >= EVERY) {
             send(false);
         }
         wasOpen = open;

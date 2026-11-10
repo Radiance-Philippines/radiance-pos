@@ -9,13 +9,32 @@
  */
 (function () {
     'use strict';
-    var queue = [];
+    /** The rpos:add-item event's detail (a tile tapped, ts/rpos-tiles.ts): the tile's value */
+    interface AddItemDetail {
+        code: string;
+    }
+    /** A live "scan" event's data (modules/api scan: Api.php): the code, the screen it is for, the phone, when (unix s) */
+    interface ScanData {
+        code: string;
+        to: string;
+        phone: number;
+        at: number;
+    }
+    /** What was typed in the item box while the cart redraws */
+    interface KeptBox {
+        value: string;
+        focused: boolean;
+        start: number | null;
+        end: number | null;
+    }
+    var queue: string[] = [];
     var busy = false;
-    var guard = null;
-    var form = function () { return document.querySelector('#rpos-register #add_item_form'); };
+    // null until set: clearTimeout(null) does nothing (hence the ! at clearTimeout)
+    var guard: number | null = null;
+    var form = function () { return document.querySelector<HTMLFormElement>('#rpos-register #add_item_form'); };
 
     var finish = function () {
-        clearTimeout(guard);
+        clearTimeout(guard!);
         busy = false;
         pump();
     };
@@ -24,32 +43,33 @@
         if (busy || !queue.length || !window.htmx) { return; }
         var f = form();
         if (!f) { queue = []; return; }
-        var code = queue.shift();
+        var code = queue.shift()!;
         busy = true;
         f.setAttribute('data-rpos-scan', code);
         // a request that never comes back must not hold the queue
         guard = setTimeout(finish, 30000);
-        htmx.ajax('POST', f.getAttribute('hx-post'), { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
+        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
+        htmx.ajax('POST' as Parameters<typeof htmx.ajax>[0], f.getAttribute('hx-post')!, { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
             .then(finish, function () { restore(code); finish(); });
     };
 
-    var restore = function (code) {
-        var box = document.querySelector('#rpos-register #item');
+    var restore = function (code: string) {
+        var box = document.querySelector<HTMLInputElement>('#rpos-register #item');
         if (box && !box.value) { box.value = code; }
     };
 
     document.addEventListener('submit', function (event) {
-        var f = event.target;
+        var f = event.target as HTMLFormElement | null;
         if (!f || f.id !== 'add_item_form' || !f.closest('#rpos-register') || !window.htmx) { return; }
         event.preventDefault();
         event.stopImmediatePropagation();
-        var box = f.querySelector('#item');
+        var box = f.querySelector<HTMLInputElement>('#item');
         var code = box ? box.value.trim() : '';
         // the suggestions close as the item is sent (what rpos-sales.js / rpos-receivings.js did on submit)
         f.querySelectorAll('.rpos-suggest').forEach(function (list) { list.innerHTML = ''; });
         if (box) { box.setAttribute('aria-expanded', 'false'); }
         if (code === '' || (box && code === box.getAttribute('data-rpos-hint'))) { return; }
-        box.value = '';
+        box!.value = '';
         queue.push(code);
         pump();
     }, true);
@@ -57,7 +77,7 @@
     // a tile tapped in the register's Tiles view (#188, rpos-tiles.js): its value (an item id, "KIT 3") joins the same
     // queue as a scan, so it is added exactly as a picked suggestion is, in order with the scans around it
     document.addEventListener('rpos:add-item', function (event) {
-        var code = event.detail && typeof event.detail.code === 'string' ? event.detail.code.trim() : '';
+        var code = (event as CustomEvent<AddItemDetail | null>).detail && typeof (event as CustomEvent<AddItemDetail | null>).detail!.code === 'string' ? (event as CustomEvent<AddItemDetail | null>).detail!.code.trim() : '';
         if (code === '' || !form() || !window.htmx) { return; }
         queue.push(code);
         pump();
@@ -73,7 +93,7 @@
     document.addEventListener('htmx:afterRequest', function (event) {
         var elt = event.detail.elt;
         if (elt && elt.id === 'add_item_form' && elt.hasAttribute('data-rpos-scan') && !event.detail.successful) {
-            restore(elt.getAttribute('data-rpos-scan'));
+            restore(elt.getAttribute('data-rpos-scan')!);
         }
     });
 
@@ -82,11 +102,11 @@
     // visible tab takes it, and only one (a Web Lock named for the event, held a while: two open registers never both
     // add it), and only while it is fresh: one sent more than a minute ago (a tab catching up after it was hidden) is
     // dropped. The age is the server's: the page says the server's time when it was drawn (data-rpos-now).
-    var offset = null;
+    var offset: number | null = null;
     var skew = function () {
         if (offset === null) {
             var reg = document.getElementById('rpos-register');
-            var now = reg ? parseInt(reg.getAttribute('data-rpos-now'), 10) : NaN;
+            var now = reg ? parseInt(reg.getAttribute('data-rpos-now')!, 10) : NaN;
             offset = isNaN(now) ? 0 : now - Date.now() / 1000;
         }
 
@@ -96,16 +116,16 @@
         var box = document.querySelector('#rpos-register #item');
         if (!box) { return; }
         box.classList.add('is-phone-scan');
-        setTimeout(function () { box.classList.remove('is-phone-scan'); }, 700);
+        setTimeout(function () { box!.classList.remove('is-phone-scan'); }, 700);
     };
     document.addEventListener('rpos:live:scan', function (e) {
-        var ev = e.detail || {};
-        var data = ev.data || {};
+        var ev: Partial<RposLiveEvent<ScanData>> = (e as CustomEvent<RposLiveEvent<ScanData> | null>).detail || {};
+        var data: Partial<ScanData> = ev.data || {};
         var reg = document.getElementById('rpos-register');
         if (!reg || !form() || typeof data.code !== 'string' || data.code === '' || document.visibilityState !== 'visible') { return; }
         if (data.to !== (reg.hasAttribute('data-receivings-url') ? 'receiving' : 'register')) { return; }
         if (typeof data.at === 'number' && Date.now() / 1000 + skew() - data.at > 60) { return; }
-        var take = function () { queue.push(data.code); pump(); glow(); };
+        var take = function () { queue.push(data.code!); pump(); glow(); };
         if (navigator.locks && navigator.locks.request) {
             navigator.locks.request('rpos-phone-scan-' + ev.id, { ifAvailable: true }, function (lock) {
                 if (!lock) { return undefined; }
@@ -118,15 +138,15 @@
     });
 
     // what is typed while the cart redraws stays in the box, with its cursor
-    var kept = null;
+    var kept: KeptBox | null = null;
     document.addEventListener('htmx:beforeSwap', function (event) {
-        var box = document.querySelector('#rpos-register #item');
+        var box = document.querySelector<HTMLInputElement>('#rpos-register #item');
         if (!box || event.detail.target !== document.getElementById('rpos-register')) { kept = null; return; }
         kept = box.value ? { value: box.value, focused: document.activeElement === box, start: box.selectionStart, end: box.selectionEnd } : null;
     });
     document.addEventListener('htmx:afterSwap', function (event) {
         if (!kept || event.detail.target !== document.getElementById('rpos-register')) { return; }
-        var box = document.querySelector('#rpos-register #item');
+        var box = document.querySelector<HTMLInputElement>('#rpos-register #item');
         if (box && !box.value) {
             box.value = kept.value;
             if (kept.focused) {

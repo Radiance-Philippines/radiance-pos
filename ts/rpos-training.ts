@@ -4,7 +4,7 @@
 (function () {
     'use strict';
     document.addEventListener('submit', function (e) {
-        var form = e.target.closest && e.target.closest('[data-rpos-training-confirm]');
-        if (form && !window.confirm(form.getAttribute('data-rpos-training-confirm'))) { e.preventDefault(); }
+        var form = (e.target as Element).closest && (e.target as Element).closest('[data-rpos-training-confirm]');
+        if (form && !window.confirm(form.getAttribute('data-rpos-training-confirm')!)) { e.preventDefault(); }
     });
 }());

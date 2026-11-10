@@ -6,16 +6,21 @@
  * (qrcode-generator 2.0.4, MIT) makes the code.
  * Chrome 99/109 (the Windows 7 cashier PCs) and old iPads: ES5.
  */
+// setAttribute takes a number too: the DOM makes it its text ("6", "1.8")
+interface SvgShape extends Element {
+    setAttribute(qualifiedName: string, value: string | number): void;
+}
+
 (function () {
     'use strict';
 
     var SVG = 'http://www.w3.org/2000/svg';
 
-    function qr(box) {
+    function qr(box: Element) {
         if (box.getAttribute('data-rpos-qr-drawn') === box.getAttribute('data-rpos-qr')) { return; }
         if (typeof window.qrcode !== 'function') { return; }
         var code = window.qrcode(0, 'M');
-        code.addData(box.getAttribute('data-rpos-qr'), 'Byte');
+        code.addData(box.getAttribute('data-rpos-qr')!, 'Byte');
         code.make();
         var n = code.getModuleCount();
         var quiet = 2;
@@ -24,7 +29,7 @@
         svg.setAttribute('viewBox', '0 0 ' + size + ' ' + size);
         svg.setAttribute('aria-hidden', 'true');
         svg.setAttribute('focusable', 'false');
-        var finder = function (r, c) {
+        var finder = function (r: number, c: number) {
             return (r < 7 && c < 7) || (r < 7 && c >= n - 7) || (r >= n - 7 && c < 7);
         };
         var path = '';
@@ -47,7 +52,7 @@
         for (var i = 0; i < eyes.length; i++) {
             var ex = eyes[i][1] + quiet;
             var ey = eyes[i][0] + quiet;
-            var ring = document.createElementNS(SVG, 'rect');
+            var ring = document.createElementNS(SVG, 'rect') as SvgShape;
             ring.setAttribute('x', ex + 0.5);
             ring.setAttribute('y', ey + 0.5);
             ring.setAttribute('width', 6);
@@ -57,7 +62,7 @@
             ring.setAttribute('stroke', '#0f172a');
             ring.setAttribute('stroke-width', 1);
             svg.appendChild(ring);
-            var dot = document.createElementNS(SVG, 'rect');
+            var dot = document.createElementNS(SVG, 'rect') as SvgShape;
             dot.setAttribute('x', ex + 2);
             dot.setAttribute('y', ey + 2);
             dot.setAttribute('width', 3);
@@ -68,10 +73,10 @@
         }
         box.innerHTML = '';
         box.appendChild(svg);
-        box.setAttribute('data-rpos-qr-drawn', box.getAttribute('data-rpos-qr'));
+        box.setAttribute('data-rpos-qr-drawn', box.getAttribute('data-rpos-qr')!);
     }
 
-    function all(root) {
+    function all(root: Document | Element) {
         var boxes = (root || document).querySelectorAll('[data-rpos-qr]');
         for (var i = 0; i < boxes.length; i++) { qr(boxes[i]); }
     }
@@ -82,11 +87,11 @@
     } else {
         all(document);
     }
-    document.addEventListener('htmx:load', function (e) { all(e.target); });
+    document.addEventListener('htmx:load', function (e) { all(e.target as Element); });
     if (window.MutationObserver) {
         new MutationObserver(function (changes) {
             for (var i = 0; i < changes.length; i++) {
-                if (changes[i].type === 'attributes' && changes[i].target.hasAttribute('data-rpos-qr')) { qr(changes[i].target); }
+                if (changes[i].type === 'attributes' && (changes[i].target as Element).hasAttribute('data-rpos-qr')) { qr(changes[i].target as Element); }
             }
         }).observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ['data-rpos-qr'] });
     }

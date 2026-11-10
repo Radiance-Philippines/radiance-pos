@@ -9,7 +9,7 @@
 (function () {
 	'use strict';
 
-	function init(root) {
+	function init(root: Document | Element) {
 		var box = (root && root.querySelector) ? root.querySelector('[data-rpos-sysinfo]') : null;
 		if (!box || box.getAttribute('data-rpos-ready') === '1') {
 			return;
@@ -23,14 +23,14 @@
 		var theirs = box.querySelector('#timezoneE');
 		if (mine) { mine.textContent = zone; }
 		if (theirs) { theirs.textContent = zone; }
-		var error = box.querySelector('#TimeError');
+		var error = box.querySelector<HTMLElement>('#TimeError');
 		if (error && zone !== (box.getAttribute('data-rpos-timezone') || '')) {
 			error.hidden = false;
 		}
 	}
 
-	function text(target) {
-		var parts = target.querySelectorAll('[data-rpos-copy-part]');
+	function text(target: HTMLElement) {
+		var parts = target.querySelectorAll<HTMLElement>('[data-rpos-copy-part]');
 		var out = [];
 		for (var i = 0; i < parts.length; i++) {
 			out.push(parts[i].innerText.replace(/\s+$/, ''));
@@ -38,10 +38,10 @@
 		return (out.length ? out.join('\n\n') : target.innerText).replace(/^\s+/, '');
 	}
 
-	function fallback(target) {
+	function fallback(target: Node) {
 		var range = document.createRange();
 		range.selectNodeContents(target);
-		var selection = window.getSelection();
+		var selection = window.getSelection()!;
 		selection.removeAllRanges();
 		selection.addRange(range);
 		var done = false;
@@ -50,7 +50,7 @@
 		return done;
 	}
 
-	function copied(link) {
+	function copied(link: HTMLElement) {
 		var box = document.querySelector('[data-rpos-sysinfo]');
 		var message = box ? box.getAttribute('data-rpos-copied') : '';
 		if (message && window.rposToast) {
@@ -62,18 +62,18 @@
 	if (!window.rposSysinfoReady) {
 		window.rposSysinfoReady = true;
 		document.addEventListener('click', function (event) {
-			var link = event.target.closest ? event.target.closest('[data-rpos-copy]') : null;
+			var link = (event.target as Element).closest ? (event.target as Element).closest<HTMLElement>('[data-rpos-copy]') : null;
 			if (!link) {
 				return;
 			}
 			event.preventDefault();
-			var target = document.querySelector(link.getAttribute('data-rpos-copy'));
+			var target = document.querySelector<HTMLElement>(link.getAttribute('data-rpos-copy')!);
 			if (!target) {
 				return;
 			}
 			if (navigator.clipboard && window.isSecureContext) {
-				navigator.clipboard.writeText(text(target)).then(function () { copied(link); }, function () {
-					if (fallback(target)) { copied(link); }
+				navigator.clipboard.writeText(text(target)).then(function () { copied(link!); }, function () {
+					if (fallback(target!)) { copied(link!); }
 				});
 			} else if (fallback(target)) {
 				copied(link);

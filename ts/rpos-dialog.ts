@@ -26,11 +26,15 @@
  */
 (function () {
     'use strict';
+    // a footer button: the link's data-btn-* (setup) or one of a form's [data-rpos-dialog-buttons] (footer)
+    interface FooterButton { id: string; label?: string; icon?: string; css?: string }
+    // what remember() keeps of a dialog's link (sessionStorage), for reopen()
+    interface SavedDialog { title?: string; btn?: Record<string, string>; wide?: boolean; loading?: string; width?: string }
 
-    var dialog = function () { return document.getElementById('rpos-dialog'); };
-    var opener = null;
+    var dialog = function () { return document.getElementById('rpos-dialog') as HTMLDialogElement | null; };
+    var opener: HTMLElement | null = null;
     var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-    var closing = null;
+    var closing: number | null = null;
 
     var lift = function () {
         var el = document.getElementById('rpos-dialog');
@@ -38,16 +42,16 @@
     };
     if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', lift); } else { lift(); }
 
-    var buttonSpecs = function (link) {
-        var specs = [];
-        if (link.hasAttribute('data-btn-submit')) { specs.push({ id: 'submit', label: link.getAttribute('data-btn-submit'), css: 'btn btn-primary', icon: 'ok' }); }
-        if (link.hasAttribute('data-btn-new')) { specs.push({ id: 'new', label: link.getAttribute('data-btn-new'), css: 'btn btn-default', icon: 'plus' }); }
-        if (specs.length === 0) { specs.push({ id: 'close', label: dialog().getAttribute('data-close-label') || 'Close', css: 'btn btn-primary', icon: 'remove' }); }
+    var buttonSpecs = function (link: Element) {
+        var specs: Required<FooterButton>[] = [];
+        if (link.hasAttribute('data-btn-submit')) { specs.push({ id: 'submit', label: link.getAttribute('data-btn-submit')!, css: 'btn btn-primary', icon: 'ok' }); }
+        if (link.hasAttribute('data-btn-new')) { specs.push({ id: 'new', label: link.getAttribute('data-btn-new')!, css: 'btn btn-default', icon: 'plus' }); }
+        if (specs.length === 0) { specs.push({ id: 'close', label: dialog()!.getAttribute('data-close-label') || 'Close', css: 'btn btn-primary', icon: 'remove' }); }
         return specs;
     };
 
     // a footer button: its leading icon (#179: every button carries one, public/css/rpos-icons.css), then its words
-    var labelled = function (button, icon, label) {
+    var labelled = function <T extends HTMLElement>(button: T, icon: string, label: string): T {
         var glyph = document.createElement('span');
         glyph.className = 'glyphicon glyphicon-' + icon + ' rpos-icon';
         glyph.setAttribute('aria-hidden', 'true');
@@ -58,10 +62,10 @@
     };
     window.rpos_button_label = labelled;
 
-    var setup = function (link) {
-        var d = dialog();
-        document.getElementById('rpos-dialog-title').textContent = link.getAttribute('title') || '';
-        var bar = document.getElementById('rpos-dialog-buttons');
+    var setup = function (link: Element) {
+        var d = dialog()!;
+        document.getElementById('rpos-dialog-title')!.textContent = link.getAttribute('title') || '';
+        var bar = document.getElementById('rpos-dialog-buttons')!;
         bar.innerHTML = '';
         buttonSpecs(link).forEach(function (spec) {
             var b = document.createElement('button');
@@ -80,7 +84,7 @@
     };
 
     var show = function () {
-        var d = dialog();
+        var d = dialog()!;
         if (closing) { clearTimeout(closing); closing = null; }
         if (!d.open) {
             lift();
@@ -96,19 +100,19 @@
         if (title && d.contains(document.activeElement) === false) { title.focus({ preventScroll: true }); }
     };
 
-    var close = function (fromHistory) {
+    var close = function (fromHistory?: boolean) {
         var d = dialog();
         if (!d || !d.open) { return; }
         if (fromHistory !== true) { leaveHistory(); }
         // a tutorial's video (Sinag's voice, #145) or any sound in it stops at once, not after the panel's fade
-        d.querySelectorAll('video, audio').forEach(function (m) { try { m.pause(); } catch (e) {} });
+        d.querySelectorAll<HTMLMediaElement>('video, audio').forEach(function (m) { try { m.pause(); } catch (e) {} });
         d.classList.remove('in');
         var done = function () {
             closing = null;
-            d.close();
-            d.style.display = '';
+            d!.close();
+            d!.style.display = '';
             document.body.classList.remove('modal-open');
-            document.getElementById('rpos-dialog-message').innerHTML = '';
+            document.getElementById('rpos-dialog-message')!.innerHTML = '';
             if (opener && document.contains(opener)) { opener.focus({ preventScroll: true }); }
             opener = null;
         };
@@ -121,30 +125,30 @@
     var pushed = false;
     var shop = function () { return location.pathname.split('/').filter(Boolean)[0] || ''; };
     // a dialog's address relative to the shop: "https://…/pgt/home/notice?x" -> "home/notice?x"
-    var addressOf = function (link) {
+    var addressOf = function (link: Element) {
         var a = document.createElement('a');
         a.href = link.getAttribute('hx-get') || link.getAttribute('href') || '';
         return a.pathname.replace(new RegExp('^/' + shop() + '/'), '') + (a.search || '');
     };
-    var withOpen = function (address) {
+    var withOpen = function (address: string) {
         var url = new URL(location.href);
         if (address) { url.searchParams.set(OPEN, address); } else { url.searchParams.delete(OPEN); }
         return url.pathname + url.search + url.hash;
     };
-    var remember = function (link, address) {
+    var remember = function (link: Element, address: string) {
         try {
-            var specs = {};
-            Array.prototype.forEach.call(link.attributes, function (at) { if (/^data-btn-/.test(at.name)) { specs[at.name] = at.value; } });
+            var specs: Record<string, string> = {};
+            Array.prototype.forEach.call(link.attributes, function (at: Attr) { if (/^data-btn-/.test(at.name)) { specs[at.name] = at.value; } });
             sessionStorage.setItem('rpos-dialog:' + address, JSON.stringify({ title: link.getAttribute('title') || '', btn: specs, wide: link.classList.contains('modal-dlg-wide'), loading: link.getAttribute('data-rpos-loading') || '', width: link.getAttribute('data-rpos-dialog-width') || '' }));
         } catch (e) {}
     };
     // a new entry for the dialog, so Back closes it; but only on a page of its own: over an HTMX history entry (a
     // Settings tab) Back would make HTMX redraw that page from its cache, so there the address is only rewritten
-    var enterHistory = function (link) {
+    var enterHistory = function (link: Element) {
         var address = addressOf(link);
         if (!address) { return; }
         remember(link, address);
-        var state = history.state || {};
+        var state: { rposDialog?: string; htmx?: boolean } = history.state || {};
         if (pushed || state.rposDialog || state.htmx) {
             history.replaceState(Object.assign({}, state, { rposDialog: address }), '', withOpen(address));
         } else {
@@ -159,7 +163,7 @@
             return;
         }
         pushed = false;
-        var state = Object.assign({}, history.state || {});
+        var state: { rposDialog?: string } = Object.assign({}, history.state || {});
         delete state.rposDialog;
         history.replaceState(Object.keys(state).length ? state : null, '', withOpen(''));
     };
@@ -174,19 +178,19 @@
     var reopen = function () {
         var address = new URL(location.href).searchParams.get(OPEN);
         if (!address || !window.htmx) { return; }
-        var found = null;
-        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-dialog][hx-get]'), function (link) {
+        var found: HTMLElement | null = null;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-dialog][hx-get]'), function (link: HTMLElement) {
             if (!found && addressOf(link) === address) { found = link; }
         });
         if (!found) {
-            var saved = {};
+            var saved: SavedDialog = {};
             try { saved = JSON.parse(sessionStorage.getItem('rpos-dialog:' + address) || '{}'); } catch (e) {}
             found = document.createElement('button');
-            found.type = 'button';
+            (found as HTMLButtonElement).type = 'button';
             found.hidden = true;
             found.setAttribute('data-rpos-dialog', '');
             found.setAttribute('title', saved.title || '');
-            Object.keys(saved.btn || {}).forEach(function (name) { found.setAttribute(name, saved.btn[name]); });
+            Object.keys(saved.btn || {}).forEach(function (name) { found!.setAttribute(name, saved.btn![name]); });
             if (saved.wide) { found.classList.add('modal-dlg-wide'); }
             if (saved.loading) { found.setAttribute('data-rpos-loading', saved.loading); }
             if (saved.width) { found.setAttribute('data-rpos-dialog-width', saved.width); }
@@ -197,7 +201,8 @@
         history.replaceState(Object.assign({}, history.state || {}, { rposDialog: address }), '', location.href);
         pushed = false;
         // a request, never a click: a link htmx has not taken over yet would be followed as a page (and come back here)
-        htmx.ajax('GET', '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
+        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
+        htmx.ajax('GET' as Parameters<typeof htmx.ajax>[0], '/' + shop() + '/' + address, { source: found, target: '#rpos-dialog-message', swap: 'innerHTML' });
     };
     // after htmx has taken over the page (its own DOMContentLoaded handler runs before this one)
     var whenReady = function () { setTimeout(function () { if (window.htmx) { reopen(); } }, 0); };
@@ -207,10 +212,10 @@
     // over a box, five of them), or what the link names in data-rpos-loading (rows: a table such as Suspended or the
     // stock card; board: the Notice board; tables: My Remittance; "fields+rows" one under the other), drawn by
     // public/js/rpos-motion.js
-    var skeleton = function (shape) {
+    var skeleton = function (shape: string | null) {
         var html = '<div class="rpos-dialog-loading" role="status" aria-live="polite"><span class="rpos-sr">' + loadingLabel() + '</span>';
         // every loading state is Sinag (#241): rpos-motion.js gives him for any shape, a form's fields too
-        if (window.rposMotion && (shape || window.rposLoadingSinag)) {
+        if (window.rposMotion && (shape || (window as Partial<Window>).rposLoadingSinag)) {
             return html + '<div aria-hidden="true">' + window.rposMotion.skeleton(shape || 'fields') + '</div></div>';
         }
         [28, 36, 22, 40, 30].forEach(function (w) {
@@ -220,12 +225,12 @@
     };
 
     // a dialog link was pressed: the dialog opens now, the skeleton in it until the form arrives
-    var loadingLabel = function () { return (dialog() && dialog().getAttribute('data-loading-label')) || 'Loading…'; };
+    var loadingLabel = function () { return (dialog() && dialog()!.getAttribute('data-loading-label')) || 'Loading…'; };
     document.addEventListener('htmx:beforeRequest', function (event) {
         var target = event.detail && event.detail.target;
         var elt = event.detail && event.detail.elt;
         if (!target || target.id !== 'rpos-dialog-message' || !elt || !elt.closest) { return; }
-        var link = elt.closest('[data-rpos-dialog]');
+        var link = elt.closest<HTMLElement>('[data-rpos-dialog]');
         if (!link) { return; }
         opener = link;
         setup(link);
@@ -235,7 +240,7 @@
     });
 
     // the form did not come: say so inside the dialog instead of leaving it loading
-    var failed = function (event) {
+    var failed = function (event: CustomEvent<RposHtmxDetail>) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message' || !target.querySelector('.rpos-dialog-loading')) { return; }
         var xhr = event.detail.xhr;
@@ -253,9 +258,10 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail && event.detail.target;
         if (!target || target.id !== 'rpos-dialog-message') { return; }
-        var elt = event.detail.requestConfig && event.detail.requestConfig.elt;
-        var link = elt && elt.closest ? elt.closest('[data-rpos-dialog]') : null;
-        if (link && !(dialog() && dialog().open)) {
+        // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
+        var elt = event.detail.requestConfig && (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt;
+        var link = elt && elt.closest ? elt.closest<HTMLElement>('[data-rpos-dialog]') : null;
+        if (link && !(dialog() && dialog()!.open)) {
             opener = link;
             setup(link);
             show();
@@ -273,34 +279,34 @@
     var defaultAction = function () {
         var wrap = document.querySelector('#rpos-dialog-message [data-rpos-dialog-default]');
         var wanted = wrap ? wrap.getAttribute('data-rpos-dialog-default') : 'submit';
-        return document.querySelector('#rpos-dialog-buttons [data-rpos-dialog-action="' + wanted + '"]')
-            || document.querySelector('#rpos-dialog-buttons [data-rpos-dialog-action]');
+        return document.querySelector<HTMLElement>('#rpos-dialog-buttons [data-rpos-dialog-action="' + wanted + '"]')
+            || document.querySelector<HTMLElement>('#rpos-dialog-buttons [data-rpos-dialog-action]');
     };
 
-    var submit = function (action) {
-        var form = document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
+    var submit = function (action: string) {
+        var form = document.querySelector<HTMLFormElement>('#rpos-dialog-message [data-rpos-dialog-form]');
         if (!form) { close(); return; }
         // a form that moves through its steps in the browser takes its own Back / Next (rpos-people.js, #253)
-        if (!form.dispatchEvent(new CustomEvent('rpos-dialog-action', { bubbles: true, cancelable: true, detail: { action: action } }))) { return; }
+        if (!form.dispatchEvent(new CustomEvent<RposDialogActionDetail>('rpos-dialog-action', { bubbles: true, cancelable: true, detail: { action: action } }))) { return; }
         // a form that asks first when some fields are filled (bulk edit: typing a tax replaces every item's taxes)
         var when = form.getAttribute('data-rpos-confirm-when');
         if (when) {
-            var filled = Array.prototype.some.call(form.querySelectorAll(when), function (f) { return f.value.trim() !== ''; });
-            if (filled && !window.confirm(form.getAttribute('data-rpos-confirm'))) { return; }
+            var filled = Array.prototype.some.call(form.querySelectorAll(when), function (f: HTMLInputElement) { return f.value.trim() !== ''; });
+            if (filled && !window.confirm(form.getAttribute('data-rpos-confirm')!)) { return; }
         }
-        var field = form.querySelector('[data-rpos-action]');
+        var field = form.querySelector<HTMLInputElement>('[data-rpos-action]');
         if (field) { field.value = action; }
         if (form.requestSubmit) { form.requestSubmit(); } else if (window.htmx) { htmx.trigger(form, 'submit'); }
     };
 
     document.addEventListener('click', function (event) {
-        var target = event.target;
+        var target = event.target as Element;
         if (!target || !target.closest) { return; }
         var d = dialog();
         if (!d) { return; }
         var action = target.closest('[data-rpos-dialog-action]');
         if (action) {
-            var name = action.getAttribute('data-rpos-dialog-action');
+            var name = action.getAttribute('data-rpos-dialog-action')!;
             if (name === 'close') { close(); } else { submit(name); }
             return;
         }
@@ -313,16 +319,16 @@
         if (event.target !== dialog()) { return; }
         event.preventDefault();
         // something inside may take Esc for itself first (the chat's picture viewer, its # list): rpos-dialog-esc
-        if (!event.target.dispatchEvent(new CustomEvent('rpos-dialog-esc', { cancelable: true }))) { return; }
+        if (!event.target!.dispatchEvent(new CustomEvent('rpos-dialog-esc', { cancelable: true }))) { return; }
         close();
     }, true);
 
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Enter' || event.isComposing) { return; }
-        var t = event.target;
+        var t = event.target as HTMLInputElement;
         if (!t || !t.closest) { return; }
         // the focus still on the title, where the dialog put it: Enter presses the default button
-        var onTitle = t.id === 'rpos-dialog-title' && dialog() && dialog().open && !!document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
+        var onTitle = t.id === 'rpos-dialog-title' && dialog() && dialog()!.open && !!document.querySelector('#rpos-dialog-message [data-rpos-dialog-form]');
         if (!onTitle && !t.closest('#rpos-dialog-message')) { return; }
         if (t.tagName === 'TEXTAREA' || t.tagName === 'BUTTON' || t.tagName === 'A' || t.type === 'file' || t.type === 'checkbox' || t.type === 'radio') { return; }
         if (t.tagName === 'SELECT') { return; }
@@ -336,37 +342,37 @@
     // ---------------------------------------------------------------- toasts, top centre (C-091)
     // one system, Sinag's (public/js/rpos-toast.js): the server's "rpos-toast", a request that failed outright (server
     // error, connection lost) and every script's toast are drawn there, once
-    var unexpected = function () { return (dialog() && dialog().getAttribute('data-error-label')) || 'Unexpected error'; };
+    var unexpected = function () { return (dialog() && dialog()!.getAttribute('data-error-label')) || 'Unexpected error'; };
 
     // ---------------------------------------------------------------- form helpers
 
     // a type-ahead text field over a hidden id (the item's Tax Category): a name
     // picked from its list puts that option's id in the hidden field; anything else leaves the id as it was
-    var datalistId = function (t) {
+    var datalistId = function (t: HTMLInputElement) {
         var name = t && t.getAttribute && t.getAttribute('data-rpos-datalist-id');
         if (!name || !t.form || !t.list) { return; }
-        var hidden = t.form.querySelector('input[type="hidden"][name="' + name + '"]');
+        var hidden = t.form.querySelector<HTMLInputElement>('input[type="hidden"][name="' + name + '"]');
         if (!hidden) { return; }
-        Array.prototype.forEach.call(t.list.options, function (option) {
-            if (option.value === t.value) { hidden.value = option.getAttribute('data-id'); }
+        Array.prototype.forEach.call(t.list.options, function (option: HTMLOptionElement) {
+            if (option.value === t.value) { hidden!.value = option.getAttribute('data-id')!; }
         });
     };
-    document.addEventListener('input', function (event) { datalistId(event.target); });
+    document.addEventListener('input', function (event) { datalistId(event.target as HTMLInputElement); });
 
     // a field that opens once others have something, checked when one of them is left (bulk edit's Tax 2 after Tax 1);
     // emptied again, it closes again
     document.addEventListener('focusout', function (event) {
-        var t = event.target;
+        var t = event.target as HTMLInputElement;
         if (!t || !t.form || !t.matches) { return; }
-        Array.prototype.forEach.call(t.form.querySelectorAll('[data-rpos-open-after]'), function (field) {
-            var sources = field.getAttribute('data-rpos-open-after');
+        Array.prototype.forEach.call(t.form.querySelectorAll('[data-rpos-open-after]'), function (field: HTMLInputElement) {
+            var sources = field.getAttribute('data-rpos-open-after')!;
             if (!t.matches(sources)) { return; }
-            var filled = Array.prototype.some.call(t.form.querySelectorAll(sources), function (f) { return f.value !== ''; });
+            var filled = Array.prototype.some.call(t.form!.querySelectorAll(sources), function (f: HTMLInputElement) { return f.value !== ''; });
             field.disabled = !filled;
         });
     });
 
-    var prepare = function (root) {
+    var prepare = function (root: Element) {
         if (!root || !root.querySelectorAll) { return; }
         Array.prototype.forEach.call(root.querySelectorAll('[data-provides="fileinput"]'), function (box) {
             box.setAttribute('data-had-picture', box.classList.contains('fileinput-exists') ? '1' : '0');
@@ -381,9 +387,9 @@
         var spec = document.querySelector('#rpos-dialog-message [data-rpos-dialog-buttons]');
         var bar = document.getElementById('rpos-dialog-buttons');
         if (!spec || !bar) { return; }
-        var list = [];
+        var list: FooterButton[] = [];
         try { list = JSON.parse(spec.getAttribute('data-rpos-dialog-buttons') || '[]'); } catch (e) { list = []; }
-        if (!list.length) { list = [{ id: 'close', label: (dialog() && dialog().getAttribute('data-close-label')) || 'Close', icon: 'remove', css: 'btn btn-default' }]; }
+        if (!list.length) { list = [{ id: 'close', label: (dialog() && dialog()!.getAttribute('data-close-label')) || 'Close', icon: 'remove', css: 'btn btn-default' }]; }
         bar.innerHTML = '';
         list.forEach(function (one) {
             var b = document.createElement('button');
@@ -392,16 +398,16 @@
             b.id = 'rpos-dialog-' + one.id;
             b.setAttribute('data-rpos-dialog-action', one.id);
             labelled(b, one.icon || 'ok', one.label || '');
-            bar.appendChild(b);
+            bar!.appendChild(b);
         });
     };
 
     document.addEventListener('change', function (event) {
-        var t = event.target;
+        var t = event.target as HTMLInputElement;
         if (!t || !t.closest) { return; }
         if (t.type === 'file' && t.closest('[data-provides="fileinput"]')) {
-            var box = t.closest('[data-provides="fileinput"]');
-            var img = box.querySelector('[data-rpos-preview]');
+            var box = t.closest('[data-provides="fileinput"]')!;
+            var img = box.querySelector<HTMLImageElement>('[data-rpos-preview]');
             var name = box.querySelector('[data-rpos-filename]');
             var file = t.files && t.files[0];
             if (file) {
@@ -410,7 +416,7 @@
                 if (name) { name.textContent = file.name; }
                 box.classList.remove('fileinput-new');
                 box.classList.add('fileinput-exists');
-                var remove = box.querySelector('[data-rpos-remove-image]');
+                var remove = box.querySelector<HTMLInputElement>('[data-rpos-remove-image]');
                 if (remove) { remove.disabled = true; }
             }
         }
@@ -418,21 +424,21 @@
         var map = t.getAttribute && t.getAttribute('data-rpos-quantities');
         if (map) {
             try {
-                var values = JSON.parse(map);
-                var field = document.querySelector(t.getAttribute('data-rpos-quantity-target'));
+                var values: Record<string, string> = JSON.parse(map);
+                var field = document.querySelector<HTMLInputElement>(t.getAttribute('data-rpos-quantity-target')!);
                 if (field) { field.value = values[t.value] !== undefined ? values[t.value] : '0'; }
             } catch (e) {}
         }
     });
 
     document.addEventListener('click', function (event) {
-        var t = event.target;
+        var t = event.target as Element;
         if (!t || !t.closest) { return; }
         var dismiss = t.closest('[data-provides="fileinput"] [data-dismiss="fileinput"]');
         if (dismiss) {
             event.preventDefault();
-            var box = dismiss.closest('[data-provides="fileinput"]');
-            var input = box.querySelector('input[type="file"]');
+            var box = dismiss.closest('[data-provides="fileinput"]')!;
+            var input = box.querySelector<HTMLInputElement>('input[type="file"]');
             if (input) { input.value = ''; }
             var img = box.querySelector('[data-rpos-preview]');
             if (img) { img.removeAttribute('src'); }
@@ -440,7 +446,7 @@
             if (shown) { shown.textContent = ''; }
             box.classList.remove('fileinput-exists');
             box.classList.add('fileinput-new');
-            var remove = box.querySelector('[data-rpos-remove-image]');
+            var remove = box.querySelector<HTMLInputElement>('[data-rpos-remove-image]');
             if (remove) { remove.disabled = box.getAttribute('data-had-picture') !== '1'; }
             return;
         }
@@ -452,9 +458,9 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if ((event.key === 'Enter' || event.key === ' ') && event.target.matches && event.target.matches('[data-rpos-remove-group]')) {
+        if ((event.key === 'Enter' || event.key === ' ') && (event.target as Element).matches && (event.target as Element).matches('[data-rpos-remove-group]')) {
             event.preventDefault();
-            event.target.click();
+            (event.target as HTMLElement).click();
         }
     });
 })();

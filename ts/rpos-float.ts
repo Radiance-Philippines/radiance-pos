@@ -24,33 +24,39 @@
 (function () {
 	'use strict';
 
+	type Field = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+	/** A row's label once enhanced: rfField is its field (an expando: cloneNode does not copy it) */
+	interface FloatLabel extends HTMLLabelElement {
+		rfField?: Field;
+	}
+
 	var TEXT_TYPES = /^(text|number|email|tel|password|search|url|date|datetime-local|time|month|week)$/i;
 	var COLUMN = /(^|\s)(tw-)?col-/;
 	// --rf-left on each label = where its field's box starts inside the label's positioned parent (the column's
 	// padding, or the addon in front in an input group); measured again whenever the box is laid out or resized
-	var boxes = typeof WeakMap === 'function' ? new WeakMap() : null;
+	var boxes = typeof WeakMap === 'function' ? new WeakMap<HTMLElement, FloatLabel>() : null;
 	var sizer = typeof ResizeObserver === 'function'
 		? new ResizeObserver(function (entries) {
-			entries.forEach(function (entry) { place(entry.target); });
+			entries.forEach(function (entry) { place(entry.target as HTMLElement); });
 		})
 		: null;
 
-	function boxOf(label) {
+	function boxOf(label: FloatLabel) {
 		var field = label.rfField;
 		if (!field) {
 			return null;
 		}
-		return field.tagName === 'SELECT' && field.closest('.bootstrap-select') ? field.closest('.bootstrap-select') : field;
+		return field.tagName === 'SELECT' && field.closest('.bootstrap-select') ? field.closest<HTMLElement>('.bootstrap-select')! : field;
 	}
 
-	function place(box) {
+	function place(box: HTMLElement) {
 		var label = boxes && boxes.get(box);
 		if (label && box.offsetWidth) {
 			label.style.setProperty('--rf-left', box.offsetLeft + 'px');
 		}
 	}
 
-	function track(label) {
+	function track(label: FloatLabel) {
 		var box = boxOf(label);
 		if (!box || !boxes) {
 			return;
@@ -62,23 +68,23 @@
 		}
 	}
 
-	function fieldsIn(column) {
+	function fieldsIn(column: Element): Field[] {
 		return Array.prototype.filter.call(
 			column.querySelectorAll('input, select, textarea'),
-			function (el) { return el.type !== 'hidden' && !el.closest('.dropdown-menu'); }
+			function (el: Field) { return el.type !== 'hidden' && !el.closest('.dropdown-menu'); }
 		);
 	}
 
 	// A row copied from an enhanced one (config's "+" on stock locations, rewards, tables, tax codes…) arrives with
 	// the .rf tags but its label is a fresh element (cloneNode does not copy rfField), and the page's own script has
 	// usually reset that label's class. Undo the copy's tags so the row is enhanced like the first one.
-	function unclone(row) {
-		var label = row.querySelector('label.rf-label, label.tw-form-label, label.control-label');
+	function unclone(row: Element) {
+		var label = row.querySelector<FloatLabel>('label.rf-label, label.tw-form-label, label.control-label');
 		if (!label || label.rfField) {
 			return false;
 		}
 		row.classList.remove('rf', 'rf-picker');
-		Array.prototype.forEach.call(row.querySelectorAll('.rf-host, .rf-group'), function (el) {
+		Array.prototype.forEach.call(row.querySelectorAll('.rf-host, .rf-group'), function (el: Element) {
 			el.classList.remove('rf-host', 'rf-group');
 		});
 		label.classList.remove('rf-label');
@@ -92,7 +98,7 @@
 	// a repeating row (stock locations, rewards, tables, tax codes …) ends in its own + / − buttons: tagged so
 	// resources/radiance.css lays the field(s) and buttons out on one line
 	var ROW_BUTTON = /(^|\s)(add|remove)_[a-z_]+/;
-	function tagRowButtons(row) {
+	function tagRowButtons(row: Element) {
 		for (var i = 0; i < row.children.length; i++) {
 			if (ROW_BUTTON.test(row.children[i].className || '')) {
 				row.classList.add('rf-row-actions');
@@ -101,7 +107,7 @@
 		}
 	}
 
-	function enhance(row) {
+	function enhance(row: Element) {
 		if (row.closest('.rf-skip, .tw-form-inline, .form-inline, table')) {
 			return;
 		}
@@ -117,25 +123,25 @@
 		if (row.classList.contains('rf') && !unclone(row)) {
 			return;
 		}
-		var label = null;
+		var label: FloatLabel | null = null;
 		for (var i = 0; i < row.children.length; i++) {
 			var child = row.children[i];
 			if (child.tagName === 'LABEL' && (child.classList.contains('tw-form-label') || child.classList.contains('control-label'))) {
-				label = child;
+				label = child as FloatLabel;
 				break;
 			}
 		}
 		if (!label) {
 			return;
 		}
-		var columns = Array.prototype.filter.call(row.children, function (el) {
+		var columns: Element[] = Array.prototype.filter.call(row.children, function (el: Element) {
 			return el !== label && el.tagName === 'DIV' && COLUMN.test(el.className);
 		});
 		var fields = columns.length ? fieldsIn(columns[0]) : [];
 		var single = columns.length === 1 && fields.length === 1;
 		var field = single ? fields[0] : null;
 		var text = field && (field.tagName === 'TEXTAREA' || (field.tagName === 'INPUT' && TEXT_TYPES.test(field.type || 'text')));
-		var picker = field && field.tagName === 'SELECT' && !field.multiple;
+		var picker = field && field.tagName === 'SELECT' && !(field as HTMLSelectElement).multiple;
 
 		if (!text && !picker) {
 			row.classList.add('rf-caption');
@@ -145,29 +151,30 @@
 
 		row.classList.add('rf');
 		label.classList.add('rf-label');
-		label.rfField = field;
-		var host = field.parentNode;
+		// a text field or a picker: field is there
+		label.rfField = field!;
+		var host = field!.parentNode as Element;
 		var group = host.classList && (host.classList.contains('tw-input-group') || host.classList.contains('input-group')) ? host : null;
 		if (picker) {
 			row.classList.add('rf-picker');
 			// bootstrap-select wraps the select later; the label then follows its wrapper in the column
-			host = field.closest('.bootstrap-select') ? field.closest('.bootstrap-select').parentNode : field.parentNode;
+			host = field!.closest('.bootstrap-select') ? field!.closest('.bootstrap-select')!.parentNode as Element : field!.parentNode as Element;
 			host.classList.add('rf-host');
 			host.appendChild(label);
 			track(label);
 			// bootstrap-select may wrap the select after this runs: measure its box again then
-			setTimeout(function () { track(label); }, 0);
+			setTimeout(function () { track(label!); }, 0);
 			return;
 		}
-		if (!field.hasAttribute('placeholder') || field.getAttribute('placeholder') === '') {
-			field.setAttribute('placeholder', ' ');
+		if (!field!.hasAttribute('placeholder') || field!.getAttribute('placeholder') === '') {
+			field!.setAttribute('placeholder', ' ');
 		}
 		host.classList.add(group ? 'rf-group' : 'rf-host');
-		field.insertAdjacentElement('afterend', label);
+		field!.insertAdjacentElement('afterend', label);
 		track(label);
 	}
 
-	function scan(root) {
+	function scan(root: Element) {
 		if (!root || !root.querySelectorAll) {
 			return;
 		}
@@ -182,9 +189,9 @@
 		if (typeof MutationObserver === 'function') {
 			new MutationObserver(function (mutations) {
 				mutations.forEach(function (m) {
-					Array.prototype.forEach.call(m.addedNodes, function (node) {
+					Array.prototype.forEach.call(m.addedNodes, function (node: Node) {
 						if (node.nodeType === 1) {
-							scan(node);
+							scan(node as Element);
 						}
 					});
 				});

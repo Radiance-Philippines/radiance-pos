@@ -14,30 +14,33 @@
     var meta = document.querySelector('meta[name="rpos-person-card"]');
     if (!meta) { return; }
     var base = meta.getAttribute('content') || '';
-    var cache = {};
-    var card = null;
-    var owner = null;
-    var openTimer = null;
-    var hideTimer = null;
+    /** chat/person/<id>'s card (at: when it came), or none: a 403/404 or a failed fetch */
+    type PersonCard = { none: true; html?: undefined; at?: undefined } | { none?: undefined; html: string; at: number };
+    var cache: Record<string, PersonCard> = {};
+    var card: HTMLDivElement | null = null;
+    var owner: Element | null = null;
+    // null until set: clearTimeout(null) does nothing (hence the ! at clearTimeout)
+    var openTimer: number | null = null;
+    var hideTimer: number | null = null;
     var coarse = window.matchMedia('(pointer: coarse)');
 
     document.documentElement.classList.add('rpos-person-cards');
 
-    var host = function (el) { return el.closest('dialog') || document.body; };
+    var host = function (el: Element): HTMLElement { return el.closest('dialog') || document.body; };
 
     var close = function () {
-        clearTimeout(hideTimer);
+        clearTimeout(hideTimer!);
         if (card) { card.remove(); }
         card = null;
         owner = null;
     };
 
     var soonClose = function () {
-        clearTimeout(hideTimer);
+        clearTimeout(hideTimer!);
         hideTimer = setTimeout(close, 250);
     };
 
-    var place = function (el) {
+    var place = function (el: Element) {
         var r = el.getBoundingClientRect();
         var h = host(el);
         var dx = 0;
@@ -47,27 +50,27 @@
             var t = window.getComputedStyle(h).transform;
             if (t && t !== 'none') { var hr = h.getBoundingClientRect(); dx = hr.left; dy = hr.top; }
         }
-        var w = card.offsetWidth;
-        var ch = card.offsetHeight;
+        var w = card!.offsetWidth;
+        var ch = card!.offsetHeight;
         var left = Math.min(Math.max(8, r.left), window.innerWidth - w - 8);
         var top = r.bottom + 6;
         if (top + ch > window.innerHeight - 8) { top = Math.max(8, r.top - ch - 6); }
-        card.style.left = (left - dx) + 'px';
-        card.style.top = (top - dy) + 'px';
+        card!.style.left = (left - dx) + 'px';
+        card!.style.top = (top - dy) + 'px';
     };
 
-    var load = function (id) {
+    var load = function (id: string): Promise<PersonCard> {
         var c = cache[id];
         if (c && (c.none || Date.now() - c.at < 60000)) { return Promise.resolve(c); }
         return fetch(base + encodeURIComponent(id), { credentials: 'same-origin', headers: { 'HX-Request': 'true' } })
-            .then(function (res) {
+            .then(function (res): PersonCard | Promise<PersonCard> {
                 if (!res.ok) { cache[id] = { none: true }; return cache[id]; }
                 return res.text().then(function (html) { cache[id] = { html: html, at: Date.now() }; return cache[id]; });
             })
-            .catch(function () { return { none: true }; });
+            .catch(function (): PersonCard { return { none: true }; });
     };
 
-    var open = function (el) {
+    var open = function (el: Element) {
         var id = el.getAttribute('data-rpos-person');
         if (!id || id === '0') { return; }
         load(id).then(function (c) {
@@ -81,38 +84,38 @@
             owner = el;
             if (window.htmx) { window.htmx.process(card); }
             place(el);
-            card.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
+            card.addEventListener('mouseenter', function () { clearTimeout(hideTimer!); });
             card.addEventListener('mouseleave', soonClose);
         });
     };
 
     document.addEventListener('mouseover', function (e) {
-        if (coarse.matches || !e.target.closest) { return; }
-        var el = e.target.closest('[data-rpos-person]');
+        if (coarse.matches || !(e.target as Element).closest) { return; }
+        var el = (e.target as Element).closest('[data-rpos-person]');
         if (!el) { return; }
-        clearTimeout(hideTimer);
+        clearTimeout(hideTimer!);
         if (el === owner) { return; }
-        clearTimeout(openTimer);
-        openTimer = setTimeout(function () { open(el); }, 350);
+        clearTimeout(openTimer!);
+        openTimer = setTimeout(function () { open(el!); }, 350);
     });
     document.addEventListener('mouseout', function (e) {
-        if (coarse.matches || !e.target.closest) { return; }
-        var el = e.target.closest('[data-rpos-person]');
-        if (!el || (e.relatedTarget && el.contains(e.relatedTarget))) { return; }
-        clearTimeout(openTimer);
+        if (coarse.matches || !(e.target as Element).closest) { return; }
+        var el = (e.target as Element).closest('[data-rpos-person]');
+        if (!el || (e.relatedTarget && el.contains(e.relatedTarget as Node))) { return; }
+        clearTimeout(openTimer!);
         if (el === owner) { soonClose(); }
     });
     document.addEventListener('click', function (e) {
-        if (!e.target.closest) { return; }
-        var el = e.target.closest('[data-rpos-person]');
+        if (!(e.target as Element).closest) { return; }
+        var el = (e.target as Element).closest('[data-rpos-person]');
         if (el) {
-            if (owner === el) { close(); } else { clearTimeout(openTimer); open(el); }
+            if (owner === el) { close(); } else { clearTimeout(openTimer!); open(el); }
             return;
         }
         if (!card) { return; }
-        if (!card.contains(e.target)) { close(); return; }
+        if (!card.contains(e.target as Node)) { close(); return; }
         // Send message opens the chat in the dialog: the card's work is done
-        if (e.target.closest('[data-rpos-dialog]')) { setTimeout(close, 0); }
+        if ((e.target as Element).closest('[data-rpos-dialog]')) { setTimeout(close, 0); }
     });
     document.addEventListener('rpos-dialog-esc', function (e) {
         if (card) { e.preventDefault(); close(); }

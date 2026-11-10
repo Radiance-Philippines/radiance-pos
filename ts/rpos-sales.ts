@@ -9,23 +9,52 @@
 (function () {
     'use strict';
 
-    var $ = function (id) { return document.getElementById(id); };
+    /** What the register's draw leaves in #payment_details' data-payment (modules/sales/views/register.php) */
+    interface PaymentState {
+        cash_mode: string;
+        total: string;
+        non_cash_total: string;
+        amount_due: string;
+        cash_amount_due: string;
+        tendered: string;
+        tendered_cash: string;
+        giftcard: string;
+        cash: string;
+        label_tendered: string;
+        label_giftcard: string;
+        signed_inputmode: string;
+    }
+    /** #item, #customer, #amount_tendered: what this file keeps on the box between its events */
+    interface SuggestBox extends HTMLInputElement {
+        /** a typing delay's timer (set by none now: choose() still clears it) */
+        _rposTimer?: number;
+        /** Esc closed its suggestions: the keyup that follows must not cancel the sale */
+        _rposEscaped?: boolean;
+    }
+    /** The rpos-table-refresh event's detail (the server's HX-Trigger: a form of the slide-over was saved) */
+    interface TableRefreshDetail {
+        table?: string;
+        /** the saved row's id (a few: "id:id") */
+        highlight?: string;
+    }
+
+    var $ = function <T extends HTMLElement = HTMLElement>(id: string) { return document.getElementById(id) as T | null; };
     var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
     var completeAfterPayment = false;
 
     // ---------------------------------------------------------------- the register after every draw
 
-    var paymentState = function () {
+    var paymentState = function (): PaymentState | null {
         var box = $('payment_details');
         if (!box || !box.dataset.payment) { return null; }
-        try { return JSON.parse(box.dataset.payment); } catch (e) { return null; }
+        try { return JSON.parse(box.dataset.payment) as PaymentState; } catch (e) { return null; }
     };
 
     // the total, the change and the tendered box follow the payment type
     var checkPaymentType = function () {
         var state = paymentState();
-        var select = $('payment_types');
-        var input = $('amount_tendered');
+        var select = $<HTMLSelectElement>('payment_types');
+        var input = $<HTMLInputElement>('amount_tendered');
         if (!state || !select || !input) { return; }
         var label = $('amount_tendered_label');
         var total = $('sale_total');
@@ -52,7 +81,7 @@
 
     // the slide-over (Suspended, Shortcuts, New Customer, New Item) is open
     var anyDialogOpen = function () {
-        var slide = $('rpos-dialog');
+        var slide = $<HTMLDialogElement>('rpos-dialog');
         return !!(slide && slide.open);
     };
 
@@ -65,13 +94,13 @@
     var MORE = ['show_suspended_sales_button', 'sales_takings_button', 'rpos_ewallet_button', 'show_keyboard_help'];
     var touchScreen = window.matchMedia ? window.matchMedia('(max-width: 767px), (hover: none) and (pointer: coarse)') : null;
     var gather = function () {
-        var more = document.querySelector('[data-rpos-more]');
+        var more = document.querySelector<HTMLElement>('[data-rpos-more]');
         if (!more || !touchScreen || !touchScreen.matches) { return; }
-        var menu = more.querySelector('[data-rpos-more-menu]');
+        var menu = more.querySelector('[data-rpos-more-menu]')!;
         MORE.forEach(function (id) {
             var button = $(id);
             if (!button || menu.contains(button)) { return; }
-            var holder = button.parentNode;
+            var holder = button.parentNode as HTMLElement | null;
             button.setAttribute('role', 'menuitem');
             button.classList.remove('touch:tw-hidden');
             menu.appendChild(button);
@@ -79,38 +108,38 @@
         });
         more.hidden = menu.children.length === 0;
     };
-    var moreOpen = function (more, on) {
-        var menu = more.querySelector('[data-rpos-more-menu]');
+    var moreOpen = function (more: Element, on: boolean) {
+        var menu = more.querySelector<HTMLElement>('[data-rpos-more-menu]')!;
         menu.hidden = !on;
-        more.querySelector('[data-rpos-more-open]').setAttribute('aria-expanded', on ? 'true' : 'false');
+        more.querySelector('[data-rpos-more-open]')!.setAttribute('aria-expanded', on ? 'true' : 'false');
     };
     document.addEventListener('click', function (event) {
-        var open = event.target.closest ? event.target.closest('[data-rpos-more-open]') : null;
-        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more) {
-            if (open && more.contains(open)) { moreOpen(more, more.querySelector('[data-rpos-more-menu]').hidden); return; }
+        var open = (event.target as Element).closest ? (event.target as Element).closest('[data-rpos-more-open]') : null;
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more: Element) {
+            if (open && more.contains(open)) { moreOpen(more, more.querySelector<HTMLElement>('[data-rpos-more-menu]')!.hidden as boolean); return; }
             // anything else, a choice in the menu too: it closes (the choice still does its work)
             moreOpen(more, false);
         });
     });
     document.addEventListener('keydown', function (event) {
         if (event.key !== 'Escape') { return; }
-        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more) {
-            if (!more.querySelector('[data-rpos-more-menu]').hidden) { moreOpen(more, false); more.querySelector('[data-rpos-more-open]').focus(); }
+        Array.prototype.forEach.call(document.querySelectorAll('[data-rpos-more]'), function (more: Element) {
+            if (!more.querySelector<HTMLElement>('[data-rpos-more-menu]')!.hidden) { moreOpen(more, false); more.querySelector<HTMLElement>('[data-rpos-more-open]')!.focus(); }
         });
     });
 
     var drawn = function () {
         gather();
         checkPaymentType();
-        var missing = document.querySelector('#rpos-buyer input[aria-invalid="true"]');
+        var missing = document.querySelector<HTMLInputElement>('#rpos-buyer input[aria-invalid="true"]');
         if (missing && !anyDialogOpen()) {
             missing.focus();
         } else if ($('item') && !anyDialogOpen()) {
             // Tiles (#188): the box takes the focus where it is, the page stays at the tile just tapped
-            (window.rposQuietFocus || function (el, o) { el.focus(o); })($('item'), $('item').hasAttribute('data-rpos-tiles-search') ? { preventScroll: true } : undefined);
+            (window.rposQuietFocus || function (el, o) { el!.focus(o); })($<HTMLInputElement>('item'), $('item')!.hasAttribute('data-rpos-tiles-search') ? { preventScroll: true } : undefined);
         }
         // "Open the cash count first" (#94): the opening cash is ready to type (or to confirm with Enter)
-        var opening = $('rpos-cash-open-amount');
+        var opening = $<HTMLInputElement>('rpos-cash-open-amount');
         if (opening && !anyDialogOpen()) {
             opening.focus();
             if (opening.select) { opening.select(); }
@@ -126,11 +155,11 @@
 
     // leaving #item or #customer writes its hint into the box, and a click empties a box that holds a hint (the value
     // matched against the item or customer hint)
-    var hinted = function (input) {
+    var hinted = function (input: HTMLInputElement | null) {
         return input && input.matches && input.matches('#rpos-register #item[data-rpos-hint], #rpos-register #customer[data-rpos-hint]');
     };
-    var holdsHint = function (value) {
-        var hints = [$('item'), $('customer')].filter(Boolean).map(function (box) { return box.getAttribute('data-rpos-hint'); });
+    var holdsHint = function (value: string) {
+        var hints = ([$('item'), $('customer')].filter(Boolean) as HTMLElement[]).map(function (box) { return box.getAttribute('data-rpos-hint')!; });
         try {
             return new RegExp(hints.join('|')).test(value);
         } catch (e) {
@@ -138,43 +167,44 @@
         }
     };
     document.addEventListener('focusout', function (event) {
-        if (hinted(event.target)) { event.target.value = event.target.getAttribute('data-rpos-hint'); }
+        if (hinted(event.target as HTMLInputElement)) { (event.target as HTMLInputElement).value = (event.target as HTMLInputElement).getAttribute('data-rpos-hint')!; }
     });
     document.addEventListener('click', function (event) {
-        if (hinted(event.target) && holdsHint(event.target.value)) { event.target.value = ''; }
+        if (hinted(event.target as HTMLInputElement) && holdsHint((event.target as HTMLInputElement).value)) { (event.target as HTMLInputElement).value = ''; }
     });
     // and the first key typed or scanned into a box that shows only its hint (the focus put back in it): the hint goes
     // first, so a scan is never written into the hint (#103)
     document.addEventListener('keydown', function (event) {
-        var input = event.target;
+        var input = event.target as HTMLInputElement;
         if (hinted(input) && input.value !== '' && input.value === input.getAttribute('data-rpos-hint') && event.key && event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) { input.value = ''; }
     }, true);
     // and a double click searches the box's text again ($(this).autocomplete('search'): jQuery UI needs one character)
     document.addEventListener('dblclick', function (event) {
-        var input = event.target;
+        var input = event.target as HTMLInputElement;
         var list = hinted(input) ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null;
         if (!list || input.value.trim() === '' || !window.htmx) { return; }
-        window.htmx.ajax('GET', input.getAttribute('hx-get'), { source: input, target: list, swap: 'innerHTML' });
+        // TYPES: htmx.ajax takes the verb in any case (it lowercases it); htmx.org's HttpVerb is the lowercase ones only
+        window.htmx.ajax('GET' as Parameters<typeof htmx.ajax>[0], input.getAttribute('hx-get')!, { source: input, target: list, swap: 'innerHTML' });
     });
 
     // ---------------------------------------------------------------- suggestions
 
-    var listFor = function (input) {
+    var listFor = function (input: HTMLInputElement | null) {
         return input ? document.querySelector('.rpos-suggest[data-for="' + input.id + '"]') : null;
     };
 
-    var closeSuggestions = function (list) {
+    var closeSuggestions = function (list: Element | null) {
         if (!list) { return; }
         list.innerHTML = '';
-        var input = $(list.getAttribute('data-for'));
+        var input = $(list.getAttribute('data-for')!);
         if (input) { input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
     };
 
-    var options = function (list) {
+    var options = function (list: Element | null): HTMLElement[] {
         return list ? Array.prototype.slice.call(list.querySelectorAll('.rpos-suggest-item')) : [];
     };
 
-    var highlight = function (input, list, step) {
+    var highlight = function (input: HTMLInputElement, list: Element | null, step: number) {
         var all = options(list);
         if (all.length === 0) { return; }
         var current = all.findIndex(function (o) { return o.getAttribute('aria-selected') === 'true'; });
@@ -184,17 +214,17 @@
         input.setAttribute('aria-activedescendant', all[next].id);
     };
 
-    var choose = function (input, value) {
+    var choose = function (input: SuggestBox, value: string) {
         var list = listFor(input);
         if (input._rposTimer) { clearTimeout(input._rposTimer); }
         input.value = value;
         closeSuggestions(list);
-        var form = input.id === 'amount_tendered' ? $('add_payment_form') : input.form;
+        var form = input.id === 'amount_tendered' ? $<HTMLFormElement>('add_payment_form') : input.form;
         if (form) { form.requestSubmit(); }
     };
 
     document.addEventListener('keydown', function (event) {
-        var input = event.target;
+        var input = event.target as SuggestBox | null;
         if (!input || !input.matches || !input.matches('#item, #customer, #amount_tendered')) { return; }
         var list = listFor(input);
         var all = options(list);
@@ -215,45 +245,45 @@
             event.preventDefault();
             // the typed text is not a customer: Enter takes the highlighted one, or the first suggestion
             picked = picked || all[0];
-            if (picked) { choose(input, picked.getAttribute('data-value')); }
+            if (picked) { choose(input, picked.getAttribute('data-value')!); }
             return;
         }
         if (picked) {
             event.preventDefault();
-            choose(input, picked.getAttribute('data-value'));
+            choose(input, picked.getAttribute('data-value')!);
             return;
         }
         // a scan or a typed number: the form is sent as it is (Enter adds the item / adds the payment)
         closeSuggestions(list);
         if (input.id === 'amount_tendered') {
             event.preventDefault();
-            $('add_payment_form').requestSubmit();
+            $<HTMLFormElement>('add_payment_form')!.requestSubmit();
         }
     }, true);
 
     // mousedown keeps the focus in the field while an option is picked
     document.addEventListener('mousedown', function (event) {
-        var option = event.target.closest ? event.target.closest('.rpos-suggest-item') : null;
+        var option = (event.target as Element).closest ? (event.target as Element).closest('.rpos-suggest-item') : null;
         if (option) { event.preventDefault(); }
     });
 
     document.addEventListener('click', function (event) {
-        var option = event.target.closest ? event.target.closest('.rpos-suggest-item') : null;
+        var option = (event.target as Element).closest ? (event.target as Element).closest('.rpos-suggest-item') : null;
         if (option) {
             var list = option.closest('.rpos-suggest');
-            var input = list ? $(list.getAttribute('data-for')) : null;
-            if (input) { choose(input, option.getAttribute('data-value')); }
+            var input = list ? $<SuggestBox>(list.getAttribute('data-for')!) : null;
+            if (input) { choose(input, option.getAttribute('data-value')!); }
             return;
         }
         // a click elsewhere closes any open suggestions
         document.querySelectorAll('.rpos-suggest').forEach(function (list) {
-            if (!list.contains(event.target) && event.target !== $(list.getAttribute('data-for'))) { closeSuggestions(list); }
+            if (!list.contains(event.target as Node | null) && event.target !== $(list.getAttribute('data-for')!)) { closeSuggestions(list); }
         });
     });
 
     // an emptied field shows nothing; a stale answer (the field changed or went away) is dropped
     document.addEventListener('input', function (event) {
-        var input = event.target;
+        var input = event.target as HTMLInputElement | null;
         if (input && input.matches && input.matches('#item, #customer, #amount_tendered') && input.value.trim() === '') {
             closeSuggestions(listFor(input));
         }
@@ -262,8 +292,9 @@
     document.addEventListener('htmx:beforeSwap', function (event) {
         var target = event.detail.target;
         if (target && target.classList && target.classList.contains('rpos-suggest')) {
-            var input = $(target.getAttribute('data-for'));
-            var elt = event.detail.requestConfig ? event.detail.requestConfig.elt : null;
+            var input = $<HTMLInputElement>(target.getAttribute('data-for')!);
+            // TYPES: htmx's HtmxRequestConfig lacks elt (htmx:configRequest's triggerEvent writes it into the config, its detail)
+            var elt = event.detail.requestConfig ? (event.detail.requestConfig as RposHtmxDetail['requestConfig'] & { elt: Element }).elt : null;
             if (!input || !elt || !elt.isConnected || input.value.trim() === '' || document.activeElement !== input) {
                 event.detail.shouldSwap = false;
             }
@@ -273,27 +304,27 @@
     document.addEventListener('htmx:afterSwap', function (event) {
         var target = event.detail.target;
         if (target && target.classList && target.classList.contains('rpos-suggest')) {
-            var input = $(target.getAttribute('data-for'));
+            var input = $(target.getAttribute('data-for')!);
             if (input) { input.setAttribute('aria-expanded', options(target).length ? 'true' : 'false'); }
         }
     });
 
     // the add form: the suggestions close as soon as the item is sent
     document.addEventListener('submit', function (event) {
-        if (event.target && event.target.id === 'add_item_form') { closeSuggestions($('item_suggestions')); }
+        if (event.target && (event.target as Element).id === 'add_item_form') { closeSuggestions($('item_suggestions')); }
     }, true);
 
     // ---------------------------------------------------------------- payment type, pay bar
 
     document.addEventListener('change', function (event) {
-        if (event.target && event.target.id === 'payment_types') { checkPaymentType(); }
+        if (event.target && (event.target as Element).id === 'payment_types') { checkPaymentType(); }
     });
 
     document.addEventListener('click', function (event) {
-        var bar = event.target.closest ? event.target.closest('[data-scroll-to]') : null;
+        var bar = (event.target as Element).closest ? (event.target as Element).closest('[data-scroll-to]') : null;
         if (bar) {
             event.preventDefault();
-            var to = $(bar.getAttribute('data-scroll-to'));
+            var to = $(bar.getAttribute('data-scroll-to')!);
             if (to) { to.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
         }
     });
@@ -302,7 +333,7 @@
 
     // closes the slide-over (rpos-dialog.js listens for this event)
     var closeDialog = function () {
-        var dialog = $('rpos-dialog');
+        var dialog = $<HTMLDialogElement>('rpos-dialog');
         if (dialog && dialog.open) { document.dispatchEvent(new CustomEvent('rpos-dialog-close')); }
     };
 
@@ -315,13 +346,13 @@
     // Esc closes the dialog (on keydown); its keyup must not then cancel the sale
     var escapedDialog = false;
     document.addEventListener('cancel', function (event) {
-        if (event.target && event.target.id === 'rpos-dialog') { escapedDialog = true; }
+        if (event.target && (event.target as Element).id === 'rpos-dialog') { escapedDialog = true; }
     }, true);
 
     // closed: the focus goes back to the button that opened it; when that button is gone (the register was redrawn:
     // a new customer chosen, a sale unsuspended) the register takes it again
     document.addEventListener('close', function (event) {
-        if (!event.target || event.target.id !== 'rpos-dialog' || !$('rpos-register')) { return; }
+        if (!event.target || (event.target as Element).id !== 'rpos-dialog' || !$('rpos-register')) { return; }
         setTimeout(function () {
             var active = document.activeElement;
             if (!active || active === document.body || !document.contains(active)) { drawn(); }
@@ -349,8 +380,8 @@
 
     // ---------------------------------------------------------------- keyboard shortcuts
 
-    var click = function (id) { var el = $(id); if (el && !el.disabled) { el.click(); } };
-    var focusSelect = function (id) { var el = $(id); if (el && !el.disabled) { el.focus(); if (el.select) { el.select(); } } };
+    var click = function (id: string) { var el = $<HTMLButtonElement>(id); if (el && !el.disabled) { el.click(); } };
+    var focusSelect = function (id: string) { var el = $<HTMLInputElement>(id); if (el && !el.disabled) { el.focus(); if (el.select) { el.select(); } } };
 
     document.addEventListener('keyup', function (event) {
         if (!$('rpos-register')) { return; }
@@ -371,7 +402,8 @@
             return;
         }
         if (event.key === 'Escape') {
-            var input = event.target;
+            // the box whose Esc closed its suggestions (and a picker's button, public/js/rpos-picker.js)
+            var input = event.target as (EventTarget & { _rposEscaped?: boolean }) | null;
             if (input && input._rposEscaped) { input._rposEscaped = false; return; }
             if (escapedDialog) { escapedDialog = false; return; }
             if (anyDialogOpen()) { return; }
@@ -387,7 +419,7 @@
     // it when the mode changed meanwhile (another tab).
     // The customer form of New Customer was saved: the new customer is chosen for the sale (#select_customer_form).
     document.addEventListener('rpos-table-refresh', function (event) {
-        var detail = event.detail || {};
+        var detail: TableRefreshDetail = (event as CustomEvent<TableRefreshDetail | null>).detail || {};
         if (!detail.highlight) { return; }
         var id = String(detail.highlight).split(':')[0];
         var wrapper = $('register_wrapper');
@@ -397,20 +429,21 @@
             flag.type = 'hidden';
             flag.name = 'new_item';
             flag.value = '1';
-            $('add_item_form').appendChild(flag);
-            $('item').value = id;
-            $('add_item_form').requestSubmit();
+            $('add_item_form')!.appendChild(flag);
+            $<HTMLInputElement>('item')!.value = id;
+            $<HTMLFormElement>('add_item_form')!.requestSubmit();
+            // TS-BUG: while an add is still on its way (rpos-scan.js's queue busy) this one is queued and sent later, after the flag is gone: no new_item
             flag.remove();
         } else if (detail.table === 'customers' && $('customer') && $('select_customer_form')) {
-            $('customer').value = id;
-            $('select_customer_form').requestSubmit();
+            $<HTMLInputElement>('customer')!.value = id;
+            $<HTMLFormElement>('select_customer_form')!.requestSubmit();
         }
     });
 
     // ---------------------------------------------------------------- receipt
 
     document.addEventListener('click', function (event) {
-        if (event.target.closest && event.target.closest('[data-print]')) {
+        if ((event.target as Element).closest && (event.target as Element).closest('[data-print]')) {
             event.preventDefault();
             window.print();
         }
@@ -422,7 +455,7 @@
         window.addEventListener('load', function () {
             window.print();
             // after the print, back to the register (print_delay_autoreturn seconds)
-            setTimeout(function () { window.location.href = page.dataset.salesUrl; }, (parseInt(page.dataset.autoreturn, 10) || 0) * 1000);
+            setTimeout(function () { window.location.href = page!.dataset.salesUrl!; }, (parseInt(page!.dataset.autoreturn!, 10) || 0) * 1000);
         });
     };
 

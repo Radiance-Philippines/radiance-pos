@@ -5,9 +5,9 @@
 (function () {
     'use strict';
 
-    function apply(input) {
+    function apply(input: HTMLInputElement) {
         var term = input.value.trim().toLowerCase();
-        var rows = document.querySelectorAll('#rpos-cover-rows .rpos-cover-row');
+        var rows = document.querySelectorAll<HTMLElement>('#rpos-cover-rows .rpos-cover-row');
         var shown = 0;
         rows.forEach(function (row) {
             var match = term === '' || (row.getAttribute('data-rpos-cover-name') || '').indexOf(term) !== -1;
@@ -16,19 +16,19 @@
                 shown++;
             }
         });
-        var nothing = document.querySelector('[data-rpos-cover-nothing]');
+        var nothing = document.querySelector<HTMLElement>('[data-rpos-cover-nothing]');
         if (nothing) {
             nothing.hidden = shown > 0 || rows.length === 0;
         }
     }
 
     document.addEventListener('input', function (e) {
-        if (e.target && e.target.matches && e.target.matches('[data-rpos-cover-filter]')) {
-            apply(e.target);
+        if (e.target && (e.target as Element).matches && (e.target as Element).matches('[data-rpos-cover-filter]')) {
+            apply(e.target as HTMLInputElement);
         }
     });
     document.addEventListener('htmx:afterSwap', function () {
-        var input = document.querySelector('[data-rpos-cover-filter]');
+        var input = document.querySelector<HTMLInputElement>('[data-rpos-cover-filter]');
         if (input && input.value !== '') {
             apply(input);
         }
