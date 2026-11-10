@@ -432,9 +432,13 @@ final class RegisterTilesHttpTest extends TestCase
         $this->assertStringContainsString('sales/delete_item/', $html);
         self::request($owner, 'POST', 'sales/cancel', ['csrf_token' => $token], true);
 
-        $js = (string) file_get_contents(dirname(__DIR__) . '/public/js/rpos-sales.js');
+        $js = (string) file_get_contents(dirname(__DIR__) . '/ts/rpos-sales.ts');
         $this->assertStringContainsString("if (wrapper && wrapper.getAttribute('data-rpos-mode') === 'return') { return; }", $js, 'the form saved in Return mode adds nothing');
         $this->assertStringContainsString("flag.name = 'new_item';", $js);
+        // the flag goes with its code into the scan queue, and with the add however long it waited behind another (#291)
+        $scan = (string) file_get_contents(dirname(__DIR__) . '/ts/rpos-scan.ts');
+        $this->assertStringContainsString("queue.push({ code: code, newItem: !!f.querySelector('input[name=\"new_item\"]') });", $scan);
+        $this->assertStringContainsString("values: next.newItem ? { item: code, new_item: '1' } : { item: code } })", $scan);
     }
 
     /**

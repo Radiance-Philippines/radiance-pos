@@ -429,6 +429,7 @@
             flag.value = '1';
             $('add_item_form')!.appendChild(flag);
             $<HTMLInputElement>('item')!.value = id;
+            // rpos-scan.js takes the flag with the code at this Enter, so it holds even when the add waits its turn
             $<HTMLFormElement>('add_item_form')!.requestSubmit();
             flag.remove();
         } else if (detail.table === 'customers' && $('customer') && $('select_customer_form')) {

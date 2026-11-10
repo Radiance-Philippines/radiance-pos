@@ -1012,6 +1012,7 @@
         });
     });
 
+    // a read on another tab or device (the server's "badge"): the counts drop here too
     document.addEventListener('rpos:live:badge', function (e) {
         badges(((e as CustomEvent<RposLiveEvent<{ badge?: ChatBadges }>>).detail.data || {}).badge);
         if (chat()) { refreshList(); }

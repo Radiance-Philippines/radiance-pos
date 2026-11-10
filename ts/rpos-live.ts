@@ -25,8 +25,9 @@
     try { cfg = JSON.parse(meta.getAttribute('content') || ''); } catch (e) { return; }
     if (!cfg || !cfg.url || !cfg.key) { return; }
 
-    // TS-BUG: the server sends "badge" (Chat.php, Home.php emit_with_badges), never "chat_read": badge events are dropped
-    var TYPES: RposLiveType[] = ['notice', 'chat', 'chat_read', 'scan'];
+    // the types the server sends (Events::emit / emit_with_badges; tests/LiveTypesTest): an EventSource drops a named
+    // event nobody listens to. "badge": a read on another tab or device (Chat.php, Home.php), its counts in the payload
+    var TYPES: RposLiveType[] = ['notice', 'chat', 'badge', 'scan'];
     var HIDDEN_GRACE_MS = 60000;
     var name = 'rpos-live:' + cfg.key;
     var last = parseInt(cfg.after as string, 10) || 0;

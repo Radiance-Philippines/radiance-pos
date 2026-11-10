@@ -27,7 +27,11 @@
         start: number | null;
         end: number | null;
     }
-    var queue: string[] = [];
+    // a code waiting its turn; newItem: the New Item dialog's item (rpos-sales.js puts new_item in the form for its
+    // Enter). It goes with its code, so sales/add hears it even when the add waits behind another and is sent after
+    // the form's flag is gone (sales/add refuses a new item in Return mode)
+    interface Queued { code: string; newItem: boolean }
+    var queue: Queued[] = [];
     var busy = false;
     // null until set: clearTimeout(null) does nothing (hence the ! at clearTimeout)
     var guard: number | null = null;
@@ -43,12 +47,13 @@
         if (busy || !queue.length || !window.htmx) { return; }
         var f = form();
         if (!f) { queue = []; return; }
-        var code = queue.shift()!;
+        var next = queue.shift()!;
+        var code = next.code;
         busy = true;
         f.setAttribute('data-rpos-scan', code);
         // a request that never comes back must not hold the queue
         guard = setTimeout(finish, 30000);
-        htmx.ajax('POST', f.getAttribute('hx-post')!, { source: f, target: '#rpos-register', swap: 'innerHTML', values: { item: code } })
+        htmx.ajax('POST', f.getAttribute('hx-post')!, { source: f, target: '#rpos-register', swap: 'innerHTML', values: next.newItem ? { item: code, new_item: '1' } : { item: code } })
             .then(finish, function () { restore(code); finish(); });
     };
 
@@ -69,7 +74,7 @@
         if (box) { box.setAttribute('aria-expanded', 'false'); }
         if (code === '' || (box && code === box.getAttribute('data-rpos-hint'))) { return; }
         box!.value = '';
-        queue.push(code);
+        queue.push({ code: code, newItem: !!f.querySelector('input[name="new_item"]') });
         pump();
     }, true);
 
@@ -78,7 +83,7 @@
     document.addEventListener('rpos:add-item', function (event) {
         var code = (event as CustomEvent<AddItemDetail | null>).detail && typeof (event as CustomEvent<AddItemDetail | null>).detail!.code === 'string' ? (event as CustomEvent<AddItemDetail | null>).detail!.code.trim() : '';
         if (code === '' || !form() || !window.htmx) { return; }
-        queue.push(code);
+        queue.push({ code: code, newItem: false });
         pump();
     });
 
@@ -124,7 +129,7 @@
         if (!reg || !form() || typeof data.code !== 'string' || data.code === '' || document.visibilityState !== 'visible') { return; }
         if (data.to !== (reg.hasAttribute('data-receivings-url') ? 'receiving' : 'register')) { return; }
         if (typeof data.at === 'number' && Date.now() / 1000 + skew() - data.at > 60) { return; }
-        var take = function () { queue.push(data.code!); pump(); glow(); };
+        var take = function () { queue.push({ code: data.code!, newItem: false }); pump(); glow(); };
         if (navigator.locks && navigator.locks.request) {
             navigator.locks.request('rpos-phone-scan-' + ev.id, { ifAvailable: true }, function (lock) {
                 if (!lock) { return undefined; }
