@@ -1,0 +1,18 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.radianceph.posv3",
+      "sha256_cert_fingerprints": ["B5:6D:B2:5A:9E:8D:F0:BC:C6:CF:A8:7D:9C:04:77:14:28:67:B7:FD:85:32:FF:85:26:1C:41:D9:36:11:67:FC"]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.radianceph.posv3.debug",
+      "sha256_cert_fingerprints": ["FC:DF:E6:85:A4:3A:9D:B1:A1:B9:B2:8A:50:A8:AA:E4:4E:80:3A:84:B7:05:1F:29:00:E6:5F:59:B0:35:D5:9A"]
+    }
+  }
+]

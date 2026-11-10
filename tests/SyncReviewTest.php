@@ -293,6 +293,33 @@ final class SyncReviewTest extends TestCase
         $this->assertStringContainsString("\$this->refuse(410, 'too_old', [], ['reason' => 'pruned']);", $sync);
     }
 
+    /** A recent copy is answered again only while it still serves (PM, 2026-11-10: after a 410 too_old) */
+    public function test_a_recent_copy_is_made_again_after_a_migration_or_a_prune_past_it(): void
+    {
+        $folder = $this->tenant() . '/sync-copies';
+        $now = time();
+        $pdo = $this->db->pdo();
+        $pdo->exec("INSERT OR IGNORE INTO rpos_migrations (version, name, applied_at) VALUES (47, '0047_web_passes', '2026-11-09 00:00:00')");
+        $this->assertSame(Copy::server_schema($this->db), 47);
+        [, $first] = Copy::request($this->db, $folder, 1, $now);
+        $this->assertSame(47, $first['schema']);
+        $this->assertTrue(Copy::still_whole($this->db, $first));
+        $this->assertSame([200, $first], Copy::request($this->db, $folder, 1, $now + 60), 'nothing changed: the same copy');
+        // a migration since: a new one (once the device may make one again)
+        $pdo->exec("INSERT INTO rpos_migrations (version, name, applied_at) VALUES (48, '0048_next', '2026-11-10 00:00:00')");
+        $this->assertFalse(Copy::still_whole($this->db, $first));
+        $this->assertSame([429, 'wait'], Copy::request($this->db, $folder, 1, $now + 120), 'within the device\'s 10 minutes');
+        [$status, $second] = Copy::request($this->db, $folder, 1, $now + Copy::DEVICE_EVERY + 1);
+        $this->assertSame([200, 48], [$status, $second['schema']]);
+        $this->assertNotSame($first['copy_id'], $second['copy_id']);
+        // the log pruned past its cursor: a new one
+        $this->db->exec("INSERT INTO {rpos_sync_marks} (name, at) VALUES ('log_pruned_seq', :s) ON CONFLICT (name) DO UPDATE SET at = :s", ['s' => $second['cursor'] + 10]);
+        $this->assertFalse(Copy::still_whole($this->db, $second));
+        [$status, $third] = Copy::request($this->db, $folder, 1, $now + 2 * Copy::DEVICE_EVERY + 2);
+        $this->assertSame(200, $status);
+        $this->assertNotSame($second['copy_id'], $third['copy_id']);
+    }
+
     /** Made after its answer (Prefer: respond-async; PM, 2026-11-10: the host's CDN cuts a request at about a minute) */
     public function test_a_copy_made_after_its_answer_building_ready_failed_or_killed(): void
     {

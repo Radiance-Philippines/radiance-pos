@@ -20,7 +20,8 @@ namespace Radiance\Sync;
  * fails leaves the old gzip where it was.
  *
  * request(): what POST sync/copy does (the review of 2026-11-08: a looping app must never fill the shop's disk): this
- * device's latest copy again while it is younger than REUSE (no new VACUUM); else a new one, at most one per device in
+ * device's latest copy again while it is younger than REUSE and still whole (still_whole: no migration since, the log
+ * not pruned past its cursor; no new VACUUM); else a new one, at most one per device in
  * DEVICE_EVERY and SHOP_PER_HOUR in an hour for the shop (429 'wait'), and none while the shop's copies on disk (its
  * copies here and in backups/device-copies) reach CAP_BYTES (507 'copies_full': the device is told, Office > Devices
  * shows the owner; nothing is ever deleted to make room).
@@ -69,7 +70,7 @@ final class Copy
     public static function request(object $db, string $folder, int $device_id, int $now, bool $async = false): array
     {
         $latest = self::latest($db, $folder, $device_id);
-        if ($latest !== null && $now - (int) strtotime((string) $latest['made_at']) < self::REUSE) {
+        if ($latest !== null && $now - (int) strtotime((string) $latest['made_at']) < self::REUSE && self::still_whole($db, $latest)) {
             return [200, self::manifest($latest)];
         }
         $building = self::building($folder, $device_id, $now);
@@ -177,6 +178,27 @@ final class Copy
         $mark = json_decode((string) @file_get_contents($file), true);
 
         return is_array($mark) && is_int($mark['device_id'] ?? null) && is_int($mark['at'] ?? null) ? ['device_id' => $mark['device_id'], 'at' => $mark['at']] : null;
+    }
+
+    /**
+     * Whether a recent copy still serves its device (PM, 2026-11-10, after a 410 too_old: an older copy than it needs was
+     * answered again): no migration since it was made (a pull of a table newer than it would be refused again) and the
+     * log not pruned past its cursor (its pull would be too_old again); else a new one is made
+     */
+    public static function still_whole(object $db, array $copy): bool
+    {
+        return (int) $copy['schema'] >= self::server_schema($db) && !Pull::too_old($db, (int) $copy['cursor']);
+    }
+
+    /** The shop's own schema: its last migration, read as trim() reads a copy's */
+    public static function server_schema(object $db): int
+    {
+        $pdo = $db->pdo();
+        if ($pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rpos_migrations'")->fetchColumn() == 0) {
+            return 0;
+        }
+
+        return (int) $pdo->query('SELECT coalesce(max(version), 0) FROM rpos_migrations')->fetchColumn();
     }
 
     /** What the shop's device copies take on its disk: the latest ones here and the older ones in backups/device-copies */
