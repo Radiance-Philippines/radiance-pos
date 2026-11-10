@@ -13,6 +13,7 @@ $lang["rpos_activity_action_access_key_signed_in"] = "Signed in with an access k
 $lang["rpos_activity_action_activity_exported"] = "Activity log exported (CSV)";
 $lang["rpos_activity_action_activity_printed"] = "Activity log printed";
 $lang["rpos_activity_action_auth_failed"] = "Sign-in refused";
+$lang["rpos_activity_action_auth_new_password"] = "Own password set in place of the one the shop was made with";
 $lang["rpos_activity_action_auth_sign_in"] = "Signed in";
 $lang["rpos_activity_action_auth_sign_out"] = "Signed out";
 $lang["rpos_activity_action_cashup_cash_in"] = "Cash put into the drawer";

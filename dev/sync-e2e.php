@@ -11,6 +11,8 @@ declare(strict_types=1);
  *                                                     branch, the owner manager / manager-password, the cashier carla /
  *                                                     cashier-password who sells and opens Items); prints it as JSON
  *   php dev/sync-e2e.php pair-code <slug>             a pairing code, made as Office > Devices makes it: {"code": "..."}
+ *   php dev/sync-e2e.php admin-due <slug>             the owner must set a new password at the next sign-in, as a new
+ *                                                     shop's admin must (core/NewPassword): {"person_id": 2, "due": true}
  *   php dev/sync-e2e.php web-price <slug> <item> <p>  the item's selling price changed as the browser's item form saves it
  *                                                     (the items module's own store): {"item_id", "unit_price"}
  *   php dev/sync-e2e.php sale <slug> <sale_id>        the sale's rows and its check by the server's engine, as JSON
@@ -80,6 +82,8 @@ switch ($what) {
         $port = (int) ($argv[3] ?? 8096);
         mkdir($dir, 0700, true);
         file_put_contents($dir . '/.env', 'BASE_URL=http://127.0.0.1:' . $port . '/' . $slug . "/\nENV=local\nDB_DRIVER=sqlite\n");
+        // the owner's password is the test's own: nothing asked of them at sign-in (core/NewPassword; admin-due asks it, as
+        // of a shop made from a request)
         rpos_new_shop_build($dir . '/pos.sqlite', ['company' => 'Sync Test Pharmacy', 'address' => 'Lipa City', 'phone' => '', 'email' => '', 'location' => '',
             'admin_username' => 'manager', 'admin_password_hash' => password_hash('manager-password', PASSWORD_BCRYPT, ['cost' => 4])], $repo);
         $pdo = new PDO('sqlite:' . $dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -120,6 +124,12 @@ switch ($what) {
         $db = e2e_db(e2e_dir($repo, (string) $slug));
         $code = \Radiance\Sync\Devices::make_code($db, 2, new DateTimeImmutable('now'));
         e2e_out(['code' => \Radiance\Sync\Devices::grouped($code)]);
+
+    case 'admin-due':
+        // the owner asked for a new password at the next sign-in, as a new shop's admin is (core/NewPassword)
+        $db = e2e_db(e2e_dir($repo, (string) $slug));
+        \Radiance\NewPassword::set($db, 2, time());
+        e2e_out(['person_id' => 2, 'due' => \Radiance\NewPassword::due($db, 2)]);
 
     case 'web-price':
         $db = e2e_db(e2e_dir($repo, (string) $slug));
@@ -207,6 +217,6 @@ switch ($what) {
         ]);
 
     default:
-        fwrite(STDERR, "usage: php dev/sync-e2e.php make-shop|pair-code|web-price|sale|device|log|device-sell <slug> ...\n");
+        fwrite(STDERR, "usage: php dev/sync-e2e.php make-shop|pair-code|admin-due|web-price|sale|device|log|device-sell <slug> ...\n");
         exit(2);
 }
