@@ -1038,6 +1038,144 @@
      "Ilagay ang kanyang contact number"
     ]
    }
+  },
+  {
+   "id": "manager-16",
+   "source": "settings-info",
+   "answer": 0,
+   "en": {
+    "q": "Where on the receipt does the return policy from the Information tab print?",
+    "choices": [
+     "At the foot of the receipt",
+     "At the top, beside the logo",
+     "On a separate slip",
+     "Only on the VOID slip"
+    ]
+   },
+   "tl": {
+    "q": "Saan sa resibo lumalabas ang return policy mula sa tab na Impormasyon?",
+    "choices": [
+     "Sa ilalim ng resibo",
+     "Sa itaas, katabi ng logo",
+     "Sa hiwalay na slip",
+     "Sa VOID slip lang"
+    ]
+   }
+  },
+  {
+   "id": "manager-17",
+   "source": "settings-cash",
+   "answer": 0,
+   "en": {
+    "q": "On the General tab, under Cash count, you tick Ask for the opening cash before selling. What happens at the start of each shift?",
+    "choices": [
+     "The register asks for the opening cash before the first sale",
+     "The register prints a Z-Reading",
+     "The drawer opens by itself",
+     "The day's sales are closed"
+    ]
+   },
+   "tl": {
+    "q": "Sa tab na Pangkalahatan, sa Cash count, na-check mo ang Hingin ang Panimulang cash bago magbenta. Ano ang mangyayari sa simula ng bawat shift?",
+    "choices": [
+     "Hihingin muna ng Kahera ang panimulang cash bago ang unang benta",
+     "Magpi-print ang Kahera ng Z-Reading",
+     "Kusang bubukas ang drawer",
+     "Maisasara ang benta ng araw"
+    ]
+   }
+  },
+  {
+   "id": "manager-18",
+   "source": "settings-payments",
+   "answer": 0,
+   "en": {
+    "q": "Where do you set which payment buttons the register shows?",
+    "choices": [
+     "Settings, Language and region tab: Payment button order",
+     "Settings, Receipt tab",
+     "Settings, Tax tab",
+     "Employees, the person's job"
+    ]
+   },
+   "tl": {
+    "q": "Saan itatakda kung aling mga button ng bayad ang nasa Kahera?",
+    "choices": [
+     "Mga setting, tab na Wika at rehiyon: Pagkakasunod ng mga paraan ng bayad",
+     "Mga setting, tab na Resibo",
+     "Mga setting, tab na Buwis",
+     "Mga tauhan, ang trabaho ng tao"
+    ]
+   }
+  },
+  {
+   "id": "manager-19",
+   "source": "settings-receipt",
+   "answer": 0,
+   "en": {
+    "q": "On the Receipt tab, why can't BIR be chosen yet as the Receipt layout?",
+    "choices": [
+     "The TIN, VAT, MIN, serial or PTU is not set yet",
+     "The shop's logo is missing",
+     "The printer is turned off",
+     "The return policy is empty"
+    ]
+   },
+   "tl": {
+    "q": "Sa tab na Resibo, bakit hindi pa mapipili ang BIR sa Template ng resibo?",
+    "choices": [
+     "Kulang pa ang TIN, VAT, MIN, serial o PTU",
+     "Wala pang logo ang shop",
+     "Naka-off ang printer",
+     "Walang laman ang return policy"
+    ]
+   }
+  },
+  {
+   "id": "manager-20",
+   "source": "settings-invoice",
+   "answer": 0,
+   "en": {
+    "q": "On the Invoice tab, you tick Invoices and save. Where do you then make a quote or an invoice?",
+    "choices": [
+     "At the register, in Sale type",
+     "In Reports, the sales summary",
+     "In Settings, the Receipt tab",
+     "On the customer's record"
+    ]
+   },
+   "tl": {
+    "q": "Sa tab na Invoice, na-check mo ang I-on ang pag-invoice at na-save. Saan ka na gagawa ng quotation o invoice?",
+    "choices": [
+     "Sa Kahera, sa Transaksyon",
+     "Sa Mga report, sa buod ng benta",
+     "Sa Mga setting, tab na Resibo",
+     "Sa record ng customer"
+    ]
+   }
+  },
+  {
+   "id": "manager-21",
+   "source": "settings-reward",
+   "answer": 0,
+   "en": {
+    "q": "On the Reward tab, Customer rewards is ticked and a package is saved. How does a customer start earning its points?",
+    "choices": [
+     "Choose the Rewards package on their customer record",
+     "Type the points on each receipt",
+     "Turn on Invoices on the Invoice tab",
+     "Add them in Employees"
+    ]
+   },
+   "tl": {
+    "q": "Sa tab na Reward, naka-check ang I-on ang rewards ng customer at may naka-save na package. Paano magsisimulang magkapuntos ang isang customer?",
+    "choices": [
+     "Piliin ang Package ng rewards sa record niya bilang customer",
+     "I-type ang puntos sa bawat resibo",
+     "I-on ang pag-invoice sa tab na Invoice",
+     "Idagdag siya sa Mga tauhan"
+    ]
+   }
   }
  ]
 }
