@@ -241,7 +241,7 @@ final class RadianceIdExportTest extends TestCase
         }
     }
 
-    /** The tool as the host runs it: the code's keys are empty, so it reads nothing; the demo and a file are refused */
+    /** The tool as the host runs it: with Radiance ID's keys in the code it exports into a pipe; the demo and a file are refused */
     public function test_the_command_line(): void
     {
         $run = function (array $args, bool $to_file = false): array {
@@ -253,7 +253,10 @@ final class RadianceIdExportTest extends TestCase
 
             return [$code, $to_file ? (string) file_get_contents($file) : $out, $err];
         };
-        $this->assertSame([1, '', "iam-export: lmt: Radiance ID is not set up: its intake key is not in core/RadianceId yet; nothing read\n"], $run(['lmt']));
+        [$code, $out, $err] = $run(['lmt']);
+        $this->assertSame(0, $code, $err);
+        $this->assertSame('lmt', json_decode($out, true)['shop'] ?? null, 'the export, sealed to the intake key in the code');
+        $this->assertStringNotContainsString('not set up', $err);
         $this->assertSame([1, '', "iam-export: demo: never the demo shop: it stays local\n"], $run(['demo']));
         $this->assertSame(2, $run([])[0]);
         $this->assertSame(2, $run(['lmt', 'pgt'])[0], 'one shop per run');

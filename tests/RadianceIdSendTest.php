@@ -308,10 +308,10 @@ final class RadianceIdSendTest extends TestCase
         [, $out] = $this->send();
         $this->assertStringContainsString('lmt: 2 waiting, 2 sent in 1 call(s), acked through 2, 2 deleted, 0 left', $out);
 
-        // not set up here (no keys in the code): nothing is sent at all
+        // not set up here (no keys, as before iam:keys ran): nothing is sent at all
         $this->shop('pgt', 2);
         $calls = (int) $this->state()->query('SELECT COUNT(*) FROM calls')->fetchColumn();
-        RadianceId::use(['url' => 'http://127.0.0.1:' . self::$port, 'home' => self::$root]);
+        RadianceId::use(['url' => 'http://127.0.0.1:' . self::$port, 'home' => self::$root, 'intake' => '', 'answer' => []]);
         [$code, $out] = $this->send();
         $this->assertSame([0, "iam-send: Radiance ID is not set up here (its keys in core/RadianceId, or run/keys/iam-host): nothing sent for 2 shop(s); the next run tries again\n"], [$code, $out]);
         $this->assertSame($calls, (int) $this->state()->query('SELECT COUNT(*) FROM calls')->fetchColumn());
