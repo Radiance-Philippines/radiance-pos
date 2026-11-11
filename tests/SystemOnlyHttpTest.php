@@ -4,9 +4,11 @@ use PHPUnit\Framework\TestCase;
 /*
  * The shop's modules are Radiance's to change (owner, 2026-11-09: "oh no do not allow others to edit the modules. only
  * system users", "All of the above"; core/Support::SYSTEM_ONLY), through the real app on a throwaway shop:
- * - Settings: the owner sees every tab read-only under the note, every save refused (403, the toast says to ask Radiance
- *   support); Radiance support saves; the BIR machine's "Use on this device" stays the owner's (owner's dialog);
- * - the setup guide (it saves Settings): Radiance support's alone, the owner never sent there;
+ * - Settings since #320 (owner, 2026-11-11: "Ilang tab lang", "Anyone with Settings"; core/SettingsTabs): the owner
+ *   sees Tax, Stock and Setup read-only under the note, their saves refused (403, the toast says to ask Radiance
+ *   support), and saves the shop's tabs; Radiance support saves every tab; the BIR machine's "Use on this device" stays
+ *   the owner's (owner's dialog). Every tab, the web and a paired device: SettingsTabsHttpTest;
+ * - the setup guide (it saves Settings): step by step by its tabs, the BIR steps read-only to the owner;
  * - Notices: the owner reads the list and a notice (no New, no Delete, no Submit), a write refused; Radiance support
  *   writes one;
  * - Item attributes (turned on for the shop): the same.
@@ -143,28 +145,34 @@ final class SystemOnlyHttpTest extends TestCase
         return (string) (json_decode($headers['hx-trigger'] ?? '{}', true)['rpos-toast']['message'] ?? '');
     }
 
-    public function test_settings_are_read_only_to_the_owner_and_saved_by_radiance_support(): void
+    public function test_tax_stock_and_setup_are_read_only_to_the_owner_and_saved_by_radiance_support(): void
     {
         [$owner, $csrf] = self::owner();
-        foreach (['info', 'general', 'tax', 'receipt', 'stock', 'clock', 'ewallets'] as $tab) {
+        foreach (['tax', 'stock', 'system', 'email', 'integrations', 'license'] as $tab) {
             [$status, , $page] = self::request($owner, 'GET', 'config/tab/' . $tab);
             $this->assertSame(200, $status, $tab);
             $this->assertStringContainsString('You can look, but only Radiance can make changes here.', $page, $tab);
             $this->assertStringContainsString('<fieldset class="rpos-system-only-fields" disabled>', $page, $tab);
         }
-        $company = (string) self::$db->query("SELECT value FROM app_config WHERE key = 'company'")->fetchColumn();
+        // the shop's tabs are the owner's again (#320): no note, the fields live
+        foreach (['info', 'general', 'receipt', 'clock', 'ewallets'] as $tab) {
+            [, , $page] = self::request($owner, 'GET', 'config/tab/' . $tab);
+            $this->assertStringNotContainsString('rpos-system-only-fields', $page, $tab);
+        }
+        $smtp = (string) (self::$db->query("SELECT value FROM app_config WHERE key = 'smtp_host'")->fetchColumn() ?: '');
         foreach ([true, false] as $htmx) {
-            [$status, $headers, $body] = self::request($owner, 'POST', 'config/save_info', ['csrf_token' => $csrf, 'company' => 'Renamed'], $htmx);
+            [$status, $headers, $body] = self::request($owner, 'POST', 'config/save_email', ['csrf_token' => $csrf, 'smtp_host' => 'smtp.example.com'], $htmx);
             $this->assertSame(403, $status);
             $this->assertSame('Only Radiance can change this. Ask Radiance support.', $htmx ? self::toast($headers) : trim($body));
         }
-        $this->assertSame($company, (string) self::$db->query("SELECT value FROM app_config WHERE key = 'company'")->fetchColumn(), 'nothing saved');
+        $this->assertSame($smtp, (string) (self::$db->query("SELECT value FROM app_config WHERE key = 'smtp_host'")->fetchColumn() ?: ''), 'nothing saved');
         [$status] = self::request($owner, 'POST', 'config/save_ewallets', ['csrf_token' => $csrf, 'rpos_ewallets' => '1'], true);
-        $this->assertSame(403, $status);
+        $this->assertSame(200, $status, 'E-wallets: the owner\'s again (#320)');
+        self::request($owner, 'POST', 'config/save_ewallets', ['csrf_token' => $csrf], true);
 
         // Radiance support: no note, the fields live, a save done
         [$support, $support_csrf] = self::support();
-        [, , $page] = self::request($support, 'GET', 'config/tab/general');
+        [, , $page] = self::request($support, 'GET', 'config/tab/tax');
         $this->assertStringNotContainsString('rpos-system-only-fields', $page);
         [$status, $headers] = self::request($support, 'POST', 'config/save_ewallets', ['csrf_token' => $support_csrf, 'rpos_ewallets' => '1'], true);
         $this->assertSame(200, $status);
@@ -196,22 +204,34 @@ final class SystemOnlyHttpTest extends TestCase
         $this->assertSame(200, $status);
     }
 
-    public function test_the_setup_guide_is_radiance_supports(): void
+    public function test_the_setup_guide_follows_each_steps_tabs(): void
     {
         self::$db->exec("INSERT INTO app_config (key, value) VALUES ('rpos_setup_wizard', '1') ON CONFLICT (key) DO UPDATE SET value = excluded.value");
         try {
+            // the owner (#320): the shop's steps live, BIR, VAT and the branch read-only under the note; Next goes on
             [$owner, $csrf] = self::owner();
-            [$status, $headers] = self::request($owner, 'GET', 'setup');
-            $this->assertSame(302, $status, 'the owner is sent home');
-            $this->assertStringNotContainsString('/setup', $headers['location'] ?? '');
-            [, , $home] = self::request($owner, 'GET', 'home');
-            $this->assertStringNotContainsString('/setup"', $home, 'no setup banner or link');
-            [$status] = self::request($owner, 'POST', 'setup/skip', ['csrf_token' => $csrf]);
-            $this->assertSame(403, $status);
-            [$support] = self::support();
-            [$status, , $page] = self::request($support, 'GET', 'setup');
+            [$status, , $page] = self::request($owner, 'GET', 'setup/step/business');
+            $this->assertSame(200, $status, 'the owner opens the setup');
+            $this->assertStringContainsString('<fieldset class="rpos-sectioned">', $page, 'Your shop: live');
+            $this->assertStringNotContainsString('rpos-system-only', $page);
+            [$status, , $page] = self::request($owner, 'GET', 'setup/step/bir');
             $this->assertSame(200, $status);
-            $this->assertStringContainsString('rpos-setup', $page);
+            $this->assertStringContainsString('<fieldset class="rpos-sectioned" disabled>', $page, 'BIR: read-only');
+            $this->assertStringContainsString('You can look, but only Radiance can make changes here.', $page);
+            $this->assertStringContainsString('formaction="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/setup/later/bir"', $page, 'Next goes on, saving nothing');
+            $tin = (string) (self::$db->query("SELECT value FROM app_config WHERE key = 'business_tin'")->fetchColumn() ?: '');
+            [$status, , $body] = self::request($owner, 'POST', 'setup/save/bir', ['csrf_token' => $csrf, 'business_tin' => '123-456-789-00000']);
+            $this->assertSame([403, 'Only Radiance can change this. Ask Radiance support.'], [$status, trim($body)]);
+            $this->assertSame($tin, (string) (self::$db->query("SELECT value FROM app_config WHERE key = 'business_tin'")->fetchColumn() ?: ''), 'nothing saved');
+            [$status, $headers] = self::request($owner, 'POST', 'setup/later/bir', ['csrf_token' => $csrf]);
+            $this->assertSame(302, $status);
+            $this->assertStringEndsWith('/setup/step/vat', $headers['location'] ?? '');
+            [$status] = self::request($owner, 'POST', 'setup/save/language', ['csrf_token' => $csrf, 'language' => 'en-US:english']);
+            $this->assertSame(302, $status, 'the language step: the owner\'s, saved');
+            [$support] = self::support();
+            [$status, , $page] = self::request($support, 'GET', 'setup/step/bir');
+            $this->assertSame(200, $status);
+            $this->assertStringContainsString('<fieldset class="rpos-sectioned">', $page, 'Radiance support: every step live');
         } finally {
             self::$db->exec("UPDATE app_config SET value = '0' WHERE key = 'rpos_setup_wizard'");
         }

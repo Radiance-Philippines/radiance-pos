@@ -4,8 +4,10 @@ Owner, 2026-10-28: "the tutorial vids are not enough"; dialog: Cashier extras, I
 owner, and "pls check all capabilities / menus / how the behaviour changes in the config/office/settings. The office
 is not yet covered for admins / owners." Each clip is recorded in Taglish and English (`<id>.mp4`, `<id>.en.mp4`)
 with Sinag's voice (#145), and shown only to the people with its screen (`core/Tutorials::ALL`: the module it needs).
-Changing a Settings tab or posting a notice is Radiance support's alone since #275 (owner, 2026-11-09): those clips
-(`core/Tutorials::SYSTEM_ONLY`, marked "support" below) are offered to the system user only.
+Posting a notice and the Settings tabs Tax and Email are Radiance support's alone (#275, owner, 2026-11-09): those clips
+(`core/Tutorials::SYSTEM_ONLY`, marked "support" below) are offered to the system user only. The shop's own Settings tabs
+are anyone's with Settings again since #320 (owner, 2026-11-11: "Ilang tab lang", "Anyone with Settings";
+`core/SettingsTabs`): their clips are offered to whoever may save the tab (`Tutorials::SETTINGS_TABS`).
 
 Built from a read of every menu, screen and setting, then a read-only sweep of every screen as the owner and as a
 cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded with Sinag's voice (#145) in both languages.
@@ -62,9 +64,9 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | reports | The reports: today, a range, by item / person / payment; export and print | reports | ✅ |
 | remittance | My Remittance and Daily Sales: each person's takings | everyone / reports_sales | ✅ |
 | employees | A new employee, step by step (#253): sign-in, language, the job and the branch; the job decides what they may do (#275) | employees | ✅ |
-| settings-receipt | Receipt settings: the receipt type, print after sale, auto-return | config, support | ✅ |
-| settings-cash | The opening fund: ask for the opening cash before selling | config, support | ✅ |
-| settings-payments | The register's payment buttons (Cash / GCash) and cash rounding | config, support | ✅ |
+| settings-receipt | Receipt settings: the receipt type, print after sale, auto-return | config | ✅ |
+| settings-cash | The opening fund: ask for the opening cash before selling | config | ✅ |
+| settings-payments | The register's payment buttons (Cash / GCash) and cash rounding | config | ✅ |
 | bir-setup | BIR setup: the shop's TIN and VAT, the machines, "Use this device", the footer's BIR badge | config, support | ✅ |
 | notices | Post a notice on the Notice Board, and who sees it | notices, support | ✅ |
 | expenses | Record an expense and its category | expenses | ✅ |
@@ -74,9 +76,9 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 | home-cards | The Home screen: today, the week, low stock to order, best sellers, when the shop sells | anyone | ✅ |
 | heatmap | When the shop sells: the suggested opening and closing time | reports_operations | ✅ |
 | bir-books | The BIR books: X-Reading per cashier, SC/PWD/NAAC/SP sales books, 2550Q, 2551Q, 2307, the inventory list | reports | ✅ |
-| settings-info | The shop's information on every receipt: name, address, logo, return policy | config, support | ✅ |
-| settings-invoice | Turn on quotes, invoices and work orders, and their numbers | config, support | ✅ |
-| settings-reward | Customer rewards: packages and points | config, support | ✅ |
+| settings-info | The shop's information on every receipt: name, address, logo, return policy | config | ✅ |
+| settings-invoice | Turn on quotes, invoices and work orders, and their numbers | config | ✅ |
+| settings-reward | Customer rewards: packages and points | config | ✅ |
 | settings-email | Email for receipts and supplier orders (Setup & Conf > Email) | config, support | ✅ |
 | backup | Download a backup of the shop now (General) | config | ✅ |
 

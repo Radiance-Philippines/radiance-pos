@@ -76,11 +76,19 @@ final class Tutorials
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
     /**
-     * The tutorials about changing what only Radiance support changes now (core/Support::SYSTEM_ONLY; owner, 2026-11-09):
-     * Settings' tabs and posting a notice. Offered to the system user alone; the rest see Settings read-only and read and
-     * acknowledge notices (acknowledge), and Backup still downloads (backup)
+     * The Settings tutorials => the tab each changes: offered to whoever may save that tab (core/SettingsTabs, #320; owner,
+     * 2026-11-11: "Ilang tab lang", "Anyone with Settings"): the shop's tabs to anyone with Settings, Tax and Email to
+     * Radiance support alone (SYSTEM_ONLY)
      */
-    public const SYSTEM_ONLY = ['notices', 'settings-receipt', 'settings-cash', 'settings-payments', 'bir-setup', 'settings-info', 'settings-invoice', 'settings-reward', 'settings-email'];
+    public const SETTINGS_TABS = ['settings-receipt' => 'receipt', 'settings-cash' => 'general', 'settings-payments' => 'locale', 'bir-setup' => 'tax',
+        'settings-info' => 'info', 'settings-invoice' => 'invoice', 'settings-reward' => 'reward', 'settings-email' => 'email'];
+    /**
+     * The tutorials about changing what only Radiance support changes (core/Support::SYSTEM_ONLY; owner, 2026-11-09):
+     * posting a notice, and the Settings tabs that stay Radiance support's (SETTINGS_TABS on core/SettingsTabs::SUPPORT:
+     * BIR setup on Tax, Email on Setup). Offered to the system user alone; the rest read and acknowledge notices
+     * (acknowledge), and Backup still downloads (backup)
+     */
+    public const SYSTEM_ONLY = ['notices', 'bir-setup', 'settings-email'];
     /** A place in a tutorial worth picking up from (#224): from 5 s in; a tutorial is a few minutes at most */
     public const RESUME_MIN = 5.0;
     public const RESUME_MAX = 3600.0;
@@ -95,10 +103,16 @@ final class Tutorials
         };
 
         $system = null;
+        $tabs = [];
 
-        return array_values(array_filter(array_keys(self::ALL), static function (string $id) use ($db, $person_id, $may, &$system): bool {
+        return array_values(array_filter(array_keys(self::ALL), static function (string $id) use ($db, $person_id, $may, &$system, &$tabs): bool {
             if (self::video($id) === null || !$may(self::ALL[$id][0]) || !self::shop_has($db, $id)) {
                 return false;
+            }
+            // a Settings tab's: whoever may save it (core/SettingsTabs, #320)
+            $tab = self::SETTINGS_TABS[$id] ?? null;
+            if ($tab !== null) {
+                return $tabs[$tab] ??= SettingsTabs::may_edit($db, $person_id, $tab);
             }
 
             return !in_array($id, self::SYSTEM_ONLY, true) || ($system ??= Support::edits_modules($db, $person_id));

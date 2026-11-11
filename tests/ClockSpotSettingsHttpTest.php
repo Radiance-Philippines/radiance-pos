@@ -6,7 +6,7 @@ use PHPUnit\Framework\TestCase;
  * location talaga tayo amg bebase???", his choice: the map here and a phone at the branch), over HTTP on a throwaway
  * shop under dev/tenants served by `php -S` with dev/router.php:
  * - Radiance support sees each branch's spot ("Not set yet" first) and its "Set on the map"; the map's form in the
- *   slide-over (Settings are the system user's, core/Support::SYSTEM_ONLY: the owner's save refused; the owner sets a
+ *   slide-over (the Stock tab stays Radiance support's, core/SettingsTabs, #320: the owner's save refused; the owner sets a
  *   spot from the phone at the branch, modules/api);
  * - a save: the spot through TimeClock::set_spot, the radius kept within 30–1000 m, the activity log's clock.spot_set;
  *   the page then shows it with its small map; a pin off the globe or no pin: the form again with what to fix, nothing
@@ -142,7 +142,7 @@ final class ClockSpotSettingsHttpTest extends TestCase
         return [$jar, $m[1]];
     }
 
-    /** Radiance support, who alone changes Settings (core/Support::SYSTEM_ONLY): [cookie jar, CSRF token] */
+    /** Radiance support, who alone saves the Stock tab (core/SettingsTabs): [cookie jar, CSRF token] */
     private static function support(): array
     {
         $jar = sys_get_temp_dir() . '/rpos-spot-jar-' . bin2hex(random_bytes(4));

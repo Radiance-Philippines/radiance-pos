@@ -1,7 +1,7 @@
 <?php
 /*
  * Settings > E-wallets' fees for the shop's owner or admin (owner, 2026-11-09: "Owner may set it"): drawn after the tab
- * the rest of the shop sees read-only (views/page.php; Settings are the system user's, core/Support::SYSTEM_ONLY), one
+ * to whoever sees it read-only (views/page.php; who saves which tab: core/SettingsTabs, #320), one
  * line a wallet with its Cash-in and Cash-out fee and "Set fees" (views/wallet_fees.php). Redrawn out of band after a
  * save ($oob).
  * @var bool $ewallets_on

@@ -56,7 +56,20 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *   POST sync/office/web-pass {page}         → {url, expires_at}: a page the app doesn't draw, opened in the browser
  *                                         already signed in (core/WebPass: once, within 60 seconds, a path in this shop
  *                                         only; 422 page otherwise)
+ *   POST sync/office/settings {tab, fields}  a Settings tab the shop saves (#320; owner, 2026-11-11: "Ilang tab lang",
+ *                                         "Anyone with Settings"; core/SettingsTabs::SHOP: info, general, locale,
+ *                                         barcode, receipt, invoice, reward, table, clock, ewallets), fields what the
+ *                                         web tab's form posts (a JSON object: text, numbers read as the form's text,
+ *                                         true as "1", false as "" (an unticked box), null left out; lists and rows as
+ *                                         the form's name[] and name[id]), saved by the web's own save
+ *                                         (RposConfig\Saves: the same rules, writes and activity lines, by the person)
+ *                                         → {tab, values: {key: text}, warnings, editable} (Reward and Table also
+ *                                         rows: the table's rows as the pull carries them); 422 invalid {errors: {field:
+ *                                         words}} (nothing saved); 403 system_only (Tax, Stock, Setup: Radiance
+ *                                         support's, on the web); 422 tab (no such tab); 403 grant (no Settings)
  * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
+ * The tabs a person may save from a device are in the pull's answer (sync/pull: settings.editable, Sync::pull) and in
+ * each settings answer (editable).
  */
 trait Sync_office
 {
@@ -71,7 +84,7 @@ trait Sync_office
         }
         $part = static fn (int $i): string => explode('?', (string) (SEGMENTS[$i] ?? ''))[0];
         [$page, $a, $b] = [$part(3), $part(4), $part(5)];
-        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass'], true)) {
+        if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass', 'settings'], true)) {
             $this->refuse(404, 'unknown');
         }
         if (!$this->office_may($page, $me)) {
@@ -101,6 +114,7 @@ trait Sync_office
             $method === 'GET' && $page === 'refer' && $a === '' => $this->answer($this->office_refer($me)),
             $method === 'POST' && $page === 'refer' && $a === 'gcash' => $this->office_refer_gcash($me),
             $method === 'POST' && $page === 'web-pass' && $a === '' => $this->office_web_pass($me, $now),
+            $method === 'POST' && $page === 'settings' && $a === '' => $this->office_settings_save($me),
             default => $this->refuse(404, 'unknown'),
         };
     }
@@ -117,6 +131,8 @@ trait Sync_office
             // Refer & earn: any of the shop's people (as modules/refer); a web pass: someone who signs in by themselves
             'refer' => defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && !\Radiance\Support::is($this->db, $me) && !\Radiance\AccessKey::is($this->db, $me),
             'web-pass' => \Radiance\Auth::person($this->db, (string) ($this->db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $me]) ?? '')) === $me,
+            // Settings: its page's own grant (Config::allow), or Radiance support; which tab, office_settings_save
+            'settings' => Grants::has_module($this->db, $me, 'config') || \Radiance\Support::is($this->db, $me),
             default => false,
         };
     }
@@ -420,6 +436,78 @@ trait Sync_office
         $at = $now->getTimestamp();
         $token = \Radiance\WebPass::make($this->db, $me, (int) $this->device['device_id'], $page, $at);
         $this->answer(['url' => BASE_URL . 'login/pass?t=' . $token, 'expires_at' => $at + \Radiance\WebPass::SECONDS]);
+    }
+
+    /**
+     * POST settings {tab, fields}: a tab the shop saves (core/SettingsTabs::SHOP), as the web's Settings saves it
+     * (RposConfig\Saves: the same rules, writes and activity lines, by the person); never a tab that stays Radiance
+     * support's (403 system_only), a tab not there (422 tab), nor by someone who may not save it (403 grant)
+     */
+    private function office_settings_save(int $me): void
+    {
+        require_once dirname(__DIR__, 2) . '/config/lib/Saves.php';
+        foreach (\RposConfig\Saves::LANG as $file) {
+            Lang::load($file);
+        }
+        $body = $this->json();
+        $tab = is_string($body['tab'] ?? null) ? $body['tab'] : '';
+        if (in_array($tab, \Radiance\SettingsTabs::SUPPORT, true)) {
+            $this->refuse(403, 'system_only');
+        }
+        if (!in_array($tab, \Radiance\SettingsTabs::SHOP, true)) {
+            $this->refuse(422, 'tab');
+        }
+        if (!\Radiance\SettingsTabs::may_edit($this->db, $me, $tab)) {
+            $this->refuse(403, 'grant');
+        }
+        $fields = $body['fields'] ?? [];
+        if (!is_array($fields) || ($fields !== [] && array_is_list($fields))) {
+            $this->refuse(400, 'body');
+        }
+        $result = \RposConfig\Saves::save($this->db, $tab, self::office_fields($fields), $me);
+        if (!$result['saved']) {
+            $this->refuse(422, 'invalid', [], ['errors' => array_map('strval', $result['errors'])]);
+        }
+        // what was saved, read back as the pull carries it: app_config's key and value (never a secret, as the pull),
+        // and a tab of rows its table's rows
+        $stored = \RposConfig\Store::config($this->db);
+        $values = [];
+        foreach (array_keys($result['values']) as $key) {
+            if (!in_array((string) $key, \Radiance\Sync\Tables::SECRET_CONFIG_KEYS, true)) {
+                $values[(string) $key] = $stored[(string) $key] ?? '';
+            }
+        }
+        $answer = ['tab' => $tab, 'values' => $values, 'warnings' => array_values(array_map('strval', $result['warnings']))];
+        if ($tab === 'reward' || $tab === 'table') {
+            $answer['rows'] = $tab === 'reward'
+                ? array_map(static fn (array $r): array => ['package_id' => (int) $r['package_id'], 'package_name' => (string) $r['package_name'], 'points_percent' => (float) $r['points_percent'], 'deleted' => (int) $r['deleted']],
+                    $this->db->select('SELECT package_id, package_name, points_percent, deleted FROM {customers_packages} WHERE deleted = 0 ORDER BY package_id'))
+                : array_map(static fn (array $r): array => ['dinner_table_id' => (int) $r['dinner_table_id'], 'name' => (string) $r['name'], 'status' => (int) $r['status'], 'deleted' => (int) $r['deleted']],
+                    $this->db->select('SELECT dinner_table_id, name, status, deleted FROM {dinner_tables} WHERE deleted = 0 ORDER BY dinner_table_id'));
+        }
+        $this->answer($answer + ['editable' => \Radiance\SettingsTabs::editable($this->db, $me, true)]);
+    }
+
+    /**
+     * A tab's fields as its web form posts them: text as it is, a number as its text, true "1" and false "" (a box left
+     * unticked posts its hidden ""), null not posted at all; lists and rows (name[], name[id]) the same, inside
+     */
+    private static function office_fields(array $fields): array
+    {
+        $post = [];
+        foreach ($fields as $key => $value) {
+            if ($value === null) {
+                continue;
+            }
+            $post[$key] = match (true) {
+                is_array($value) => self::office_fields($value),
+                is_bool($value) => $value ? '1' : '',
+                is_int($value), is_float($value) => (string) $value,
+                default => $value,
+            };
+        }
+
+        return $post;
     }
 
     private function office_name(int $me): string
