@@ -2,7 +2,7 @@
 /*
  * Settings > Integrations > Google sign-in (core/Google; the owner's answer: on at release, Radiance support may turn it
  * off for a shop, always off on the demo). The switch, saved as it is flipped (POST config/save_google: Radiance
- * support only, as every Settings save, core/Support::SYSTEM_ONLY; a toast and this card again, out of band); what it
+ * support only, the Integrations pill's rule, core/SettingsTabs; a toast and this card again, out of band); what it
  * does; when the server has no Google keys yet (run/keys/google-oauth.json), that nothing of it shows; the demo's note.
  * $google_on (the switch), $google_configured, $google_demo, $can_google, $oob (a save's answer)
  */

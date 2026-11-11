@@ -1,7 +1,9 @@
 <?php
 /*
  * The tab pills and the open tab (manage.php's tw-tabs). A pill loads its tab with HTMX into #config_page and puts
- * config/tab/<tab> in the address bar, so a reload or a bookmark opens the same tab.
+ * config/tab/<tab> in the address bar, so a reload or a bookmark opens the same tab. The tab is live for whoever may save
+ * it ($can_edit: core/SettingsTabs, #320: the shop's tabs for anyone with Settings, Tax, Stock and Setup for Radiance
+ * support), else read-only under the note.
  */
 $v = static fn (string $key, string $default = ''): string => array_key_exists($key, $c) ? (string) $c[$key] : $default;
 ?>
@@ -15,7 +17,7 @@ $v = static fn (string $key, string $default = ''): string => array_key_exists($
 
 <div class="tab-content">
     <div class="tab-pane active" id="<?php echo rpos_e($tab); ?>_tab" role="tabpanel">
-        <?php if (empty($super)) : /* Settings are the system user's to change (core/Support::SYSTEM_ONLY): the rest see them */ ?>
+        <?php if (empty($can_edit)) : /* a tab Radiance support alone saves (core/SettingsTabs::SUPPORT): the rest see it */ ?>
         <p class="rpos-note rpos-note-info rpos-system-only" role="note"><?php echo rpos_t('common_system_only_note'); ?></p>
         <?php $machines_outside = isset($machines); /* Tax: "Use on this device" is the owner's too, outside the read-only fields */ ?>
         <fieldset class="rpos-system-only-fields" disabled>

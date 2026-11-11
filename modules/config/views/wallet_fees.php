@@ -3,7 +3,7 @@
  * A wallet's fees alone (owner, 2026-11-09: "then mag add nalang ng input sa settings somewhere kung ilang percent yung
  * charge", and his dialog: "Owner may set it"), in the slide-over: Cash-in and Cash-out, each a percent of the amount
  * with its minimum, and whether a cashier may change a fee for one customer. The rest of the wallet stays Radiance
- * support's (Settings are the system user's, core/Support::SYSTEM_ONLY). POST config/save_wallet_fees/<id>.
+ * support's for whoever may not save the E-wallets tab (core/SettingsTabs, #320). POST config/save_wallet_fees/<id>.
  * @var array $wallet
  * @var array<string, string> $values Wallet_rules::values() / parse()
  * @var array<string, array{0: string, 1: list<string>}> $errors

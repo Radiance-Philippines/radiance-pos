@@ -72,6 +72,8 @@ final class Support
      * attributes, Notices, and who holds which module (Employees > Permissions; a new employee's job when added is the
      * one exception, owner's dialog: "Role on add only"). Everyone else with the page's grant sees them, read-only.
      * Each module's menu group is fixed for everyone already (Employee_rules::MENU_MAP, #177).
+     * Settings since 2026-11-11 (#320; owner: "Ilang tab lang", "Anyone with Settings"): only its Tax, Stock and Setup
+     * tabs stay here; the shop's tabs are anyone's with Settings again. Who saves which tab: core/SettingsTabs.
      */
     public const SYSTEM_ONLY = ['config', 'attributes', 'notices'];
 

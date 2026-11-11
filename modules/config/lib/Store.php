@@ -31,12 +31,12 @@ final class Store
 
     /**
      * Appconfig::batch_save, all or nothing; the keys that changed are logged, old -> new (core/Activity::settings,
-     * #97: a password or key only as "changed")
+     * #97: a password or key only as "changed"), by $person_id (null: the signed-in person; a paired device's, #320)
      */
-    public static function save_config(object $db, array $values): void
+    public static function save_config(object $db, array $values, ?int $person_id = null): void
     {
-        $db->transaction(static function ($db) use ($values): void {
-            \Radiance\Activity::settings($db, array_intersect_key(self::config($db), $values), $values);
+        $db->transaction(static function ($db) use ($values, $person_id): void {
+            \Radiance\Activity::settings($db, array_intersect_key(self::config($db), $values), $values, $person_id);
             foreach ($values as $key => $value) {
                 $key = (string) $key;
                 $value = $value === null ? '' : (string) $value;
@@ -313,11 +313,12 @@ final class Store
      * Config::save_rewards: customer_reward_enable always; when it is on, the posted packages are saved (a new one
      * inserted) and every other package marked deleted. Off: the packages are left as they are.
      * @param array<int, array{id: int|null, name: string, points: float}> $rows
+     * @param int|null $person_id who saved them (null: the signed-in person; a paired device's, #320)
      */
-    public static function save_rewards(object $db, bool $enabled, array $rows): void
+    public static function save_rewards(object $db, bool $enabled, array $rows, ?int $person_id = null): void
     {
-        $db->transaction(static function ($db) use ($enabled, $rows): void {
-            self::save_config($db, ['customer_reward_enable' => $enabled ? '1' : '0']);
+        $db->transaction(static function ($db) use ($enabled, $rows, $person_id): void {
+            self::save_config($db, ['customer_reward_enable' => $enabled ? '1' : '0'], $person_id);
             if (!$enabled) {
                 return;
             }
@@ -337,7 +338,7 @@ final class Store
                     $db->update('customers_packages', ['deleted' => 1], 'package_id = :id', ['id' => $id]);
                 }
             }
-            \Radiance\Activity::log($db, 'settings.saved', 'customers_packages', '', implode('; ', array_map(static fn (array $r): string => $r['name'] . ' ' . $r['points'] . '%', $rows)), ['packages' => $before], ['packages' => $rows]); // the activity log (#97)
+            \Radiance\Activity::log($db, 'settings.saved', 'customers_packages', '', implode('; ', array_map(static fn (array $r): string => $r['name'] . ' ' . $r['points'] . '%', $rows)), ['packages' => $before], ['packages' => $rows], $person_id); // the activity log (#97)
         });
     }
 
@@ -352,11 +353,14 @@ final class Store
         return $rows;
     }
 
-    /** Config::save_tables: dinner_table_enable always; when on, the posted tables are saved and the rest deleted */
-    public static function save_tables(object $db, bool $enabled, array $rows): void
+    /**
+     * Config::save_tables: dinner_table_enable always; when on, the posted tables are saved and the rest deleted
+     * @param int|null $person_id who saved them (null: the signed-in person; a paired device's, #320)
+     */
+    public static function save_tables(object $db, bool $enabled, array $rows, ?int $person_id = null): void
     {
-        $db->transaction(static function ($db) use ($enabled, $rows): void {
-            self::save_config($db, ['dinner_table_enable' => $enabled ? '1' : '0']);
+        $db->transaction(static function ($db) use ($enabled, $rows, $person_id): void {
+            self::save_config($db, ['dinner_table_enable' => $enabled ? '1' : '0'], $person_id);
             if (!$enabled) {
                 return;
             }
@@ -375,7 +379,7 @@ final class Store
                     $db->update('dinner_tables', ['deleted' => 1], 'dinner_table_id = :id', ['id' => $id]);
                 }
             }
-            \Radiance\Activity::log($db, 'settings.saved', 'dinner_tables', '', implode('; ', array_column($rows, 'name')), ['tables' => $before], ['tables' => array_column($rows, 'name')]); // the activity log (#97)
+            \Radiance\Activity::log($db, 'settings.saved', 'dinner_tables', '', implode('; ', array_column($rows, 'name')), ['tables' => $before], ['tables' => array_column($rows, 'name')], $person_id); // the activity log (#97)
         });
     }
 

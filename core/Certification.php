@@ -16,8 +16,10 @@ namespace Radiance;
 final class Certification
 {
     /**
-     * The manager's training leaves out what only Radiance support changes now (Settings' tabs, posting a notice:
-     * Tutorials::SYSTEM_ONLY; owner, 2026-11-09) and checks the cash counts instead (cash-check)
+     * The manager's training leaves out what only Radiance support changes (posting a notice, the Tax and Email tabs:
+     * Tutorials::SYSTEM_ONLY; owner, 2026-11-09) and checks the cash counts instead (cash-check). The shop's own Settings
+     * tabs are anyone's with Settings again (core/SettingsTabs, #320, 2026-11-11): their tutorials are offered to the
+     * manager (Tutorials::SETTINGS_TABS), outside this training and its exam until the owner says otherwise
      */
     public const ROLES = [
         'cashier' => ['benta', 'sc-pwd', 'return', 'cash-count', 'suspend', 'void', 'reprint', 'giftcard', 'shortcuts', 'sale-note', 'quote-invoice', 'email-receipt', 'remittance'],
