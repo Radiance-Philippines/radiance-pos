@@ -6,6 +6,7 @@ use PHPUnit\Framework\TestCase;
  * from their website folders; a shop without a folder, or whose file cannot be read, is still listed with the reason.
  */
 require_once __DIR__ . '/../tools/shops.php';
+require_once __DIR__ . '/../tools/shop-index.php';
 
 final class ShopsListTest extends TestCase
 {
@@ -31,7 +32,9 @@ final class ShopsListTest extends TestCase
             $db = null;
             if ($line !== null) {
                 mkdir($site . '/' . $slug, 0755, true);
-                file_put_contents($site . '/' . $slug . '/index.php', "<?php\ndefine('RPOS_TENANT', '$slug');\ndefine('RPOS_TENANT_DIR', '$root/tenants/$slug');\nrequire '$root/core/$line/public/boot.php';\n");
+                // demo: the index.php that reads its line's link (#330, tools/shop-index.php); lr: the one before it
+                file_put_contents($site . '/' . $slug . '/index.php', $slug === 'demo' ? rpos_shop_index($slug, "$root/tenants/$slug", "$root/core", $line)
+                    : "<?php\ndefine('RPOS_TENANT', '$slug');\ndefine('RPOS_TENANT_DIR', '$root/tenants/$slug');\nrequire '$root/core/$line/public/boot.php';\n");
             }
         }
         mkdir($site . '/otherapp', 0755, true);

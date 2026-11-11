@@ -1,8 +1,11 @@
 <?php
 /*
- * One shop on radiance-pos. Its folder (deploy/tenant.sh) holds a 4-line index.php:
+ * One shop on radiance-pos. Its folder (deploy/tenant.sh) holds a short index.php:
  *   define('RPOS_TENANT', '<slug>'); define('RPOS_TENANT_DIR', '<home>/radiance-pos/tenants/<slug>');
- *   require '<home>/radiance-pos/core/current/public/boot.php';
+ *   $rpos_line = '<home>/radiance-pos/core/current';
+ *   require <home>/radiance-pos/core/releases/<the release the line's link points at>/public/boot.php
+ *   (the link read on every request, #330: tools/shop-index.php; the index.php before it required
+ *   core/<line>/public/boot.php, which a PHP worker could keep on the old release for ~2 minutes after a switch)
  * Its settings (.env), sessions, cache and logs live in RPOS_TENANT_DIR, outside public_html.
  * Here, before Trongate starts the session: the shop's own session cookie (name rpos_<slug>, path /<slug>/,
  * HttpOnly, Secure on https, SameSite=Lax) and its own session files, so two shops open in one browser never share
