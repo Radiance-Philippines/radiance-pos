@@ -66,7 +66,10 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *                                         → {tab, values: {key: text}, warnings, editable} (Reward and Table also
  *                                         rows: the table's rows as the pull carries them); 422 invalid {errors: {field:
  *                                         words}} (nothing saved); 403 system_only (Tax, Stock, Setup: Radiance
- *                                         support's, on the web); 422 tab (no such tab); 403 grant (no Settings)
+ *                                         support's, on the web); 422 tab (no such tab); 403 grant (no Settings);
+ *                                         403 feature_off {feature} (a tab of a feature the admin has off, #326)
+ * A feature the admin has off for the shop (#326, core/Features): the timesheet and punches (time_clock) and Refer &
+ * earn (refer) answer 403 feature_off {feature}, before the grant is asked.
  * A page or an action not here: 404 unknown; an id not found (or nothing to change): 404 not_found / 422 not_fixed.
  * The tabs a person may save from a device are in the pull's answer (sync/pull: settings.editable, Sync::pull) and in
  * each settings answer (editable).
@@ -86,6 +89,11 @@ trait Sync_office
         [$page, $a, $b] = [$part(3), $part(4), $part(5)];
         if (!in_array($page, ['devices', 'phones', 'timesheet', 'punches', 'training', 'employees', 'refer', 'web-pass', 'settings'], true)) {
             $this->refuse(404, 'unknown');
+        }
+        // a page of a feature the admin has off for the shop (#326, core/Features): it isn't the shop's at all
+        $feature = ['timesheet' => 'time_clock', 'punches' => 'time_clock', 'refer' => 'refer'][$page] ?? null;
+        if ($feature !== null && !\Radiance\Features::on($feature)) {
+            $this->feature_off($feature);
         }
         if (!$this->office_may($page, $me)) {
             $this->refuse(403, 'grant');
@@ -456,6 +464,10 @@ trait Sync_office
         }
         if (!in_array($tab, \Radiance\SettingsTabs::SHOP, true)) {
             $this->refuse(422, 'tab');
+        }
+        // the tab of a feature the admin has off for the shop (#326: Time clock, E-wallets, Invoice): not the shop's
+        if (!\Radiance\Features::tab_on($tab)) {
+            $this->feature_off(\Radiance\Features::TABS[$tab]);
         }
         if (!\Radiance\SettingsTabs::may_edit($this->db, $me, $tab)) {
             $this->refuse(403, 'grant');

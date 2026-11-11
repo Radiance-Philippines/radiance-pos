@@ -67,6 +67,10 @@ final class Grants
         );
         $menu = [];
         foreach ($rows as $row) {
+            // a module of a feature the admin has off for the shop (#326, core/Features) is on no menu, its grant kept
+            if (!Features::module_on((string) $row['module_id'])) {
+                continue;
+            }
             if (in_array(self::MENU_MAP[(string) $row['module_id']] ?? (string) $row['menu_group'], $groups, true)) {
                 unset($row['menu_group']);
                 $menu[] = $row;
@@ -99,10 +103,15 @@ final class Grants
 
     /**
      * Employee::has_grant: an exact permission. Read once a request per person and permission (#330: \Db::memo(), until
-     * anything is written, so a grant given or taken in the same request is seen)
+     * anything is written, so a grant given or taken in the same request is seen). A permission of a feature the admin
+     * has off for the shop (#326, core/Features) is held by no one while it's off: the grant is kept as it is
      */
     public static function has(object $db, int $person_id, string $permission_id): bool
     {
+        if (!Features::permission_on($permission_id)) {
+            return false;
+        }
+
         return \Db::kept($db, 'grants.has:' . $person_id . ':' . $permission_id, static fn (object $db): bool
             => (int) $db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND permission_id = :perm', ['person' => $person_id, 'perm' => $permission_id]) > 0);
     }
@@ -111,10 +120,14 @@ final class Grants
      * Employee::has_module_grant: a grant of any permission that belongs to the module (permissions.module_id). A
      * name prefix is not enough: "expenses_categories" starts with "expenses_", so the categories grant alone opened
      * Expenses (security, 2026-10-22); a grant of a permission that no longer exists counts for nothing. Read once a
-     * request per person and module, as has().
+     * request per person and module, as has(). A module of a feature the admin has off (#326) is no one's while it's off.
      */
     public static function has_module(object $db, int $person_id, string $module_id): bool
     {
+        if (!Features::module_on($module_id)) {
+            return false;
+        }
+
         return \Db::kept($db, 'grants.module:' . $person_id . ':' . $module_id, static fn (object $db): bool => (int) $db->value(
             // an archived stock location's permission (#123: kept, for its reports) opens nothing
             'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id LEFT JOIN {stock_locations} l ON l.location_id = p.location_id

@@ -16,8 +16,20 @@ final class Wallets
     /** "Cash-in and cash-out" (Employees > Permissions > Selling, migrations/0039): who records them */
     public const PERMISSION = 'cashups_ewallet';
 
-    /** Whether the switch is on; read once a request (#330: \Db::memo(), until anything is written, so turn() is seen) */
+    /**
+     * Whether the shop uses e-wallets: the feature in the shop (core/Features, #326: the admin's switch wins) and the
+     * shop's switch on
+     */
     public static function on(object $db): bool
+    {
+        return Features::on('ewallets') && self::switched_on($db);
+    }
+
+    /**
+     * The shop's own switch (Settings > E-wallets), whatever the admin says; read once a request (#330: \Db::memo(),
+     * until anything is written, so turn() is seen)
+     */
+    public static function switched_on(object $db): bool
     {
         return \Db::kept($db, 'app_config:' . self::SWITCH, static function (object $db): bool {
             try {

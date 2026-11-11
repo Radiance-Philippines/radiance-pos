@@ -38,6 +38,11 @@ final class Events
         if ($ids === [] || !preg_match('/^[a-z_]{1,32}$/', $type)) {
             return 0;
         }
+        // a chat message or a notice while the admin has that feature off for the shop (#326, core/Features::EVENTS):
+        // nobody's screen shows it, so nothing is sent (the notice itself is kept, and on its board when it's on again)
+        if (!Features::event_on($type)) {
+            return 0;
+        }
         $json = (string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         try {
             foreach (array_keys($ids) as $id) {

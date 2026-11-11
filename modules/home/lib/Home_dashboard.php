@@ -70,7 +70,10 @@ final class Home_dashboard
         } elseif (!$shop && $own) {
             $panels[] = 'my_week';
         }
-        $panels[] = 'notices';
+        // the notices' panel: while the admin has Notices on for the shop (#326, core/Features)
+        if (\Radiance\Features::on('notices')) {
+            $panels[] = 'notices';
+        }
         if ($can('reports_inventory')) {
             array_push($panels, 'low_stock', 'expiring');
         }

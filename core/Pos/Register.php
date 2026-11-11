@@ -74,10 +74,13 @@ final class Register
         $this->payments = new Payments($this->shop);
     }
 
-    /** A request starts: the settings are read again (a document number taken changes them) */
+    /**
+     * A request starts: the settings are read again (a document number taken changes them), a switch of a feature the
+     * admin has off for the shop as off (#326, core/Features::effective: invoices, quotes and work orders)
+     */
     private function boot(): void
     {
-        $this->shop = new Shop($this->store->config());
+        $this->shop = new Shop(\Radiance\Features::effective($this->store->config()));
         $this->tax = new Tax($this->shop, $this->store);
         $this->totals = new Totals($this->shop);
         $this->display = new Display($this->shop);
@@ -994,10 +997,10 @@ final class Register
         return false;
     }
 
-    /** Whether the text names a kit ("KIT 12" or a kit number) */
+    /** Whether the text names a kit ("KIT 12" or a kit number); never while the admin has Item kits off (#326) */
     private function is_valid_item_kit(string $key): bool
     {
-        if ($key === '' || $key === '0') {
+        if ($key === '' || $key === '0' || !\Radiance\Features::on('item_kits')) {
             return false;
         }
         $pieces = explode(' ', $key);

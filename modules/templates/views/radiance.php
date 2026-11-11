@@ -152,26 +152,31 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
                     // the Notice and Chat counts (core/Badges): drawn now, kept current by the live stream (rpos-live.js)
                     $rpos_badge = static fn (string $kind): string => '<span class="radiance-topbar-count" data-rpos-badge="' . $kind . '"' . (($rpos_badges[$kind] ?? 0) > 0 ? '' : ' hidden') . '>'
                         . (($rpos_badges[$kind] ?? 0) > 99 ? '99+' : (int) ($rpos_badges[$kind] ?? 0)) . '</span>';
-                    echo Table_list::dialog_link(
-                        rpos_url('home/notice'),
-                        \Radiance\Lang::line('rpos_notice_board_title'),
-                        '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>' . $rpos_badge('notice'),
-                        [],
-                        'a',
-                        'modal-dlg radiance-topbar-btn rpos-notice-link',
-                        'board'
-                    );
+                    // the Notice board and the chat: only while the admin has them on for the shop (#326, core/Features)
+                    if (!empty($rpos_has['notices'])) {
+                        echo Table_list::dialog_link(
+                            rpos_url('home/notice'),
+                            \Radiance\Lang::line('rpos_notice_board_title'),
+                            '<span class="glyphicon glyphicon-bell" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('radiance_notice') . '</span>' . $rpos_badge('notice'),
+                            [],
+                            'a',
+                            'modal-dlg radiance-topbar-btn rpos-notice-link',
+                            'board'
+                        );
+                    }
                     // staff chat (#32): every signed-in employee, as the Notice board
                     \Radiance\Lang::load('rpos_chat');
-                    echo str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
-                        rpos_url('chat'),
-                        \Radiance\Lang::line('rpos_chat_title'),
-                        '<span class="glyphicon glyphicon-comment" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('rpos_chat_title') . '</span>' . $rpos_badge('chat'),
-                        [],
-                        'a',
-                        'modal-dlg radiance-topbar-btn rpos-chat-link',
-                        'cards'
-                    ));
+                    if (!empty($rpos_has['chat'])) {
+                        echo str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
+                            rpos_url('chat'),
+                            \Radiance\Lang::line('rpos_chat_title'),
+                            '<span class="glyphicon glyphicon-comment" aria-hidden="true"></span><span class="radiance-topbar-label">' . rpos_t('rpos_chat_title') . '</span>' . $rpos_badge('chat'),
+                            [],
+                            'a',
+                            'modal-dlg radiance-topbar-btn rpos-chat-link',
+                            'cards'
+                        ));
+                    }
                     // Help / FAQ (#170): the person's questions, on a page of its own
                     \Radiance\Lang::load('rpos_help');
                     // with Radiance Academy on (core/AcademyPass: its key on this host, never on the demo): that page's questions

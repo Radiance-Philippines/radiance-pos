@@ -35,6 +35,7 @@ $lang["rpos_sync_error_grant"] = "Wala sa account mo ang bahaging ito ng Opisina
 $lang["rpos_sync_error_not_found"] = "Wala na iyon. Hilahin pababa para i-refresh ang listahan.";
 $lang["rpos_sync_error_invalid"] = "May mga detalyeng kailangang ayusin. Tingnan ang mga may marka.";
 $lang["rpos_sync_error_clock_off"] = "Naka-off ang Time clock sa shop na ito. Pakiusapan ang may-ari, o ang may hawak ng Mga setting, na i-on ito sa Mga setting > Time clock.";
+$lang["rpos_sync_error_feature_off"] = "%1: wala sa POS v3 ng shop na ito. Kung kailangan ito ng shop, pakiusapan ang may-ari na sabihan ang Radiance.";
 $lang["rpos_sync_error_training_open"] = "May bukas nang training request ang shop na ito. I-cancel muna iyon, o hintaying matapos.";
 $lang["rpos_sync_error_not_cancelled"] = "Hindi na pwedeng i-cancel ang training request na iyon. Magpatulong sa Radiance.";
 $lang["rpos_sync_error_not_fixed"] = "Walang nabago. Tingnan ang punch at ang dahilan, saka subukan ulit.";
