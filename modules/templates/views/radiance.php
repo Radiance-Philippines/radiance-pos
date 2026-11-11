@@ -357,6 +357,7 @@ $rpos_name = trim(($rpos_user['first_name'] ?? '') . ' ' . ($rpos_user['last_nam
     })();
     </script>
     <?php if (!empty($rpos_clock)) : require APPPATH . 'modules/clock/views/dialog.php'; endif; /* the top bar's Time clock (#202) */ ?>
+    <?php if (!empty($rpos_new_password)) : require APPPATH . 'modules/login/views/new_password_modal.php'; endif; /* a new password, asked after signing in (#331, core/NewPassword) */ ?>
     <?php // the slide-over dialog and the toasts, unless the page printed them already (Table::dialog(): once per request) ?>
     <?php echo $this->table->dialog(); ?>
     <?php // Sinag for the update notice (#129, ts/rpos-update.ts): drawn only when a release runs ?>

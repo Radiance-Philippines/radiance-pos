@@ -1,8 +1,9 @@
 <?php
 /*
- * A new password before anything else (login/new_password, core/NewPassword; owner, 2026-11-10): a shop's admin still on
- * the password the shop was made with. The sign-in page's card: who is signed in, why (the password given when the shop
- * was made must be replaced), the current password, the new one twice, and signing out under it. No script: a plain
+ * A new password, its plain page (login/new_password, core/NewPassword; owner, 2026-11-10; the layout's modal asks for it
+ * after signing in since #331, and links here without a script): a shop's admin still on the password the shop was made
+ * with. The sign-in page's card: who is signed in, why (the password given when the shop was made should be replaced),
+ * the current password, the new one twice, and signing out under it. No script: a plain
  * form that posts to itself (the CSRF token in it); sign-out is its own form, as everywhere (a POST, never a link).
  * @var string $name the person signed in
  * @var string $error what to fix, '' nothing

@@ -20,9 +20,12 @@
  *                       (?for=reset; the owner's answer: "a forgotten password can be set after a fresh Google sign-in")
  *   GET|POST login/google_password  the new password after a Google sign-in (?for=reset), within 5 minutes, once: the
  *                       person's other sign-ins end, they and the owner are told (a notice), then they are signed in
- *   GET|POST login/new_password  a shop's admin still on the password the shop was made with sets a new one before
- *                       anything else (core/NewPassword; owner, 2026-11-10): every sign-in above marks the session, and
- *                       modules/guard sends every page here until it is saved
+ *   GET|POST login/new_password  a shop's admin still on the password the shop was made with sets a new one
+ *                       (core/NewPassword): every sign-in above marks the session, and the layout asks in a modal after
+ *                       signing in (#331; owner, 2026-11-12: "makakalogin paren sila tapos modal lang ... and remind me
+ *                       later"), whose Save posts here; this is also a plain page of its own. Nothing is ever held for it
+ *   POST login/new_password_later  the modal's "Remind me later": the mark gone for this session only, the modal back at
+ *                       the next sign-in while the shop file still asks (rpos_person_auth.new_password_due)
  */
 class Login extends Trongate
 {
@@ -360,12 +363,14 @@ class Login extends Trongate
     }
 
     /**
-     * GET|POST login/new_password: the step a shop's admin still on the password the shop was made with can't skip
+     * GET|POST login/new_password: a new password for a shop's admin still on the one the shop was made with
      * (core/NewPassword; owner, 2026-11-10: "yung default pass ng admin date sa bawat instance bigyan sila ng force
-     * update password"). The sign-in page's card: the current password, then the new one twice, under Profile's rules and
-     * in its words. A wrong current password changes nothing and is logged as a refused sign-in; it never locks anyone
-     * out, and signing out stays on the page. Saved: the person's device tokens end, the activity line, a new session id,
-     * then Home. Not asked (or set since, in another browser): Home
+     * update password"; asked, never forced, since 2026-11-12, #331). The current password, then the new one twice, under
+     * Profile's rules and in its words. A wrong current password changes nothing and is logged as a refused sign-in; it
+     * never locks anyone out. Saved: the person's device tokens end, the activity line, a new session id, the mark gone,
+     * a toast. From the layout's modal (from=modal): saved or not, back to the page it was on, where a problem shows in
+     * the modal again; else this page, the sign-in page's card, with signing out under it. Not asked (or set since, in
+     * another browser): Home
      */
     public function new_password(): void
     {
@@ -375,10 +380,12 @@ class Login extends Trongate
             redirect(BASE_URL . 'login');
         }
         $db = new Db();
-        if (empty($_SESSION[\Radiance\NewPassword::SESSION]) || !\Radiance\NewPassword::due($db, $person)) {
+        // the page opens while the shop file asks, after "Remind me later" too (the modal's mark is this session's only)
+        if (!\Radiance\NewPassword::due($db, $person)) {
             unset($_SESSION[\Radiance\NewPassword::SESSION]);
             redirect(BASE_URL);
         }
+        $modal = ($_POST['from'] ?? '') === 'modal';
         foreach (['rpos_new_password', 'employees', 'rpos_people'] as $file) {
             \Radiance\Lang::load($file);
         }
@@ -401,19 +408,65 @@ class Login extends Trongate
                 \Radiance\Activity::log($db, 'auth.failed', 'employees', (string) $person, $username . ' · new password: the current one was wrong', null, null, $person);
             }
             if ($problem === null) {
-                // a new id for the session that now has its own password; the mark gone, Home
+                // a new id for the session that now has its own password; the mark gone, Home (or the modal's page)
                 session_regenerate_id(true);
-                unset($_SESSION[\Radiance\NewPassword::SESSION]);
+                unset($_SESSION[\Radiance\NewPassword::SESSION], $_SESSION[\Radiance\NewPassword::ERROR]);
                 $_SESSION[self::PAGE_TOAST] = ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_new_password_done')];
-                redirect(BASE_URL);
+                redirect($modal ? self::back() : BASE_URL);
             }
             $error = \Radiance\Lang::line($problem[1], ...$problem[2]);
+            if ($modal) {
+                // the modal again on its page, with what to fix (modules/templates); the mark back if it was put off
+                $_SESSION[\Radiance\NewPassword::SESSION] = 1;
+                $_SESSION[\Radiance\NewPassword::ERROR] = $error;
+                redirect(self::back());
+            }
         }
         $row = $db->row('SELECT first_name, last_name FROM {people} WHERE person_id = :p', ['p' => $person]);
         $name = trim(($row['first_name'] ?? '') . ' ' . ($row['last_name'] ?? ''));
         $data = ['name' => $name !== '' ? $name : $username, 'error' => $error, 'logo' => \Radiance\AppConfig::get('company_logo'), 'company' => \Radiance\AppConfig::get('company')];
         extract($data, EXTR_SKIP);
         require __DIR__ . '/views/new_password.php';
+    }
+
+    /**
+     * POST login/new_password_later: the new password's modal put off, "Remind me later" (#331; owner, 2026-11-12): the
+     * session's mark gone, so no page shows the modal again until the next sign-in; the shop file still asks
+     * (rpos_person_auth.new_password_due), and login/new_password and Profile still set it. The modal's script asks for
+     * JSON ({ok, message}: the toast); a plain form comes back to its page with the toast
+     */
+    public function new_password_later(): void
+    {
+        header('Cache-Control: no-store');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            redirect(BASE_URL);
+        }
+        if ((int) ($_SESSION['rpos_person_id'] ?? 0) <= 0) {
+            redirect(BASE_URL . 'login');
+        }
+        unset($_SESSION[\Radiance\NewPassword::SESSION], $_SESSION[\Radiance\NewPassword::ERROR]);
+        \Radiance\Lang::load('rpos_new_password');
+        $message = \Radiance\Lang::line('rpos_new_password_later_done');
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => true, 'message' => $message], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+
+            return;
+        }
+        $_SESSION[self::PAGE_TOAST] = ['type' => 'info', 'message' => $message];
+        redirect(self::back());
+    }
+
+    /**
+     * The page the new password's modal was on (its form's "back": the address after the shop's own, modules/templates):
+     * only a plain address inside this shop and never the sign-in pages; anything else is Home
+     */
+    private static function back(): string
+    {
+        $back = is_string($_POST['back'] ?? null) ? ltrim($_POST['back'], '/') : '';
+
+        return preg_match('~^[A-Za-z0-9_\-]+(?:/[A-Za-z0-9_\-]+)*$~', $back) === 1 && preg_match('~^(login|sso)(/|$)~i', $back) !== 1
+            ? BASE_URL . $back : BASE_URL;
     }
 
     /** After a Google round: a link back to Home with a toast, anything else to the sign-in page with the message once */
@@ -459,7 +512,7 @@ class Login extends Trongate
      * Signed in: a new session id (an id seen before signing in is worthless), its CSRF token, Home's menu, Sinag's
      * start, when (a password set again through Google ends the sessions from before, modules/guard), the Google link a
      * Google sign-in came with (the session ends with it), and the mark of a shop's admin still on the password the shop
-     * was made with (core/NewPassword: modules/guard shows only login/new_password until it is set)
+     * was made with (core/NewPassword: the layout's modal asks for a new one, #331; every page still opens)
      */
     private function signed_in(int $person_id, ?int $google_link = null): void
     {
