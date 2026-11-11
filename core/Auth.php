@@ -58,7 +58,17 @@ final class Auth
         }
         if ((string) $row['hash_version'] !== '2') {
             // the old md5 (1) or the md5 wrapped (3): stored as password_hash now, on the spot
-            $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id', ['id' => $person_id]);
+            $upgrade = static fn (object $db): int => $db->update('employees', ['password' => password_hash($password, PASSWORD_DEFAULT), 'hash_version' => 2], 'person_id = :id', ['id' => $person_id]);
+            if (RadianceIdOutbox::on($db)) {
+                // and Radiance ID's copy with it, in one transaction (#321: a password_set, while the shop's switch is on)
+                $db->transaction(static function (object $db) use ($upgrade, $person_id): void {
+                    $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
+                    $upgrade($db);
+                    RadianceIdOutbox::changed($db, $person_id, $mirrored, time());
+                });
+            } else {
+                $upgrade($db);
+            }
         }
 
         return [self::OK, $person_id];
