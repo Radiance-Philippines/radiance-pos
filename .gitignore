@@ -32,3 +32,5 @@ dev/tenants/*/mail-capture/
 dev/site/
 # POS v3's browser code is ts/ (TypeScript); public/js/rpos*.js is its build (tools/build-js.sh; the release minifies it)
 /public/js/rpos*.js
+# made at release (#330, deploy.yml): the built-in VAT-exempt list's index (tools/vat-exempt-index.php)
+/modules/items/data/vat_exempt_index.php
