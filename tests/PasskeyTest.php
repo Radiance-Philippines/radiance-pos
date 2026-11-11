@@ -163,7 +163,8 @@ final class PasskeyTest extends TestCase
         $this->assertIsArray($links);
         $seen = [];
         foreach ($links as $link) {
-            $this->assertContains('delegate_permission/common.get_login_creds', $link['relation']);
+            // both relations, as Google's own example names them (Google Password Manager refused the app with only the second)
+            $this->assertSame(['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'], $link['relation']);
             $this->assertSame('android_app', $link['target']['namespace']);
             foreach ($link['target']['sha256_cert_fingerprints'] as $fingerprint) {
                 $hash = rtrim(strtr(base64_encode((string) hex2bin(str_replace(':', '', $fingerprint))), '+/', '-_'), '=');
