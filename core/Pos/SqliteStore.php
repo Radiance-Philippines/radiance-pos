@@ -39,13 +39,16 @@ final class SqliteStore implements Store
 
     public function config(): array
     {
-        // read every time: inside a sale's transaction a number another cashier just took must be seen
-        $config = [];
-        foreach ($this->db->select('SELECT `key`, `value` FROM {app_config} ORDER BY rowid') as $row) {
-            $config[(string) $row['key']] = (string) $row['value'];
-        }
+        // read every time inside a transaction (a sale's: a number another cashier just took must be seen); outside one,
+        // once a request until anything is written (#330: \Db::memo())
+        return \Db::kept($this->db, 'app_config', static function (object $db): array {
+            $config = [];
+            foreach ($db->select('SELECT `key`, `value` FROM {app_config} ORDER BY rowid') as $row) {
+                $config[(string) $row['key']] = (string) $row['value'];
+            }
 
-        return $config;
+            return $config;
+        });
     }
 
     public function find_item(string $id_or_number, bool $include_deleted): ?array

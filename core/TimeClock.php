@@ -50,10 +50,14 @@ final class TimeClock
         return $encryption_key === '' ? '' : hash_hkdf('sha256', $encryption_key, 32, self::LABEL);
     }
 
-    /** Whether the shop uses the time clock (#210): its switch on in Settings > Time clock; no value is off */
+    /**
+     * Whether the shop uses the time clock (#210): its switch on in Settings > Time clock; no value is off. Read once a
+     * request (#330: \Db::memo(), until anything is written, so turn() in the same request is seen)
+     */
     public static function on(object $db): bool
     {
-        return (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1';
+        return \Db::kept($db, 'app_config:' . self::SWITCH, static fn (object $db): bool
+            => (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1');
     }
 
     /**
