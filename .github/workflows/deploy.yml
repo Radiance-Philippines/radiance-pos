@@ -64,7 +64,12 @@ jobs:
           node_modules/.bin/esbuild "$out"/public/css/rpos*.css --minify --target=chrome99 --log-level=warning --outdir="$RUNNER_TEMP/min/css"
           cp "$RUNNER_TEMP"/min/css/*.css "$out/public/css/"
           printf '%s %s\n' "${GITHUB_SHA::7}" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$out/public/build.txt"
-          for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report; do test -e "$out/$f"; done
+          # the built-in VAT-exempt list made searchable once, here, instead of in every Items request (#330)
+          php "$out/tools/vat-exempt-index.php"
+          # every static file versioned by its content (rpos_asset reads public/asset-hashes.php; the CSS's url()s too) and
+          # kept a year by browsers and the CDN (deploy/assets.htaccess in css, js, images, fonts), after the minifying (#330)
+          php "$out/tools/asset-hashes.php" "$out/public"
+          for f in public/boot.php public/index.php engine/ignition.php modules/guard/Guard.php deploy/activate.sh bin/rpos-report modules/items/data/vat_exempt_index.php public/asset-hashes.php public/css/.htaccess public/js/.htaccess public/images/.htaccess public/fonts/.htaccess; do test -e "$out/$f"; done
       - name: Commit it to the deploy branch
         run: |
           set -euo pipefail

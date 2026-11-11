@@ -1,8 +1,11 @@
 <?php
 /*
- * One shop on radiance-pos. Its folder (deploy/tenant.sh) holds a 4-line index.php:
+ * One shop on radiance-pos. Its folder (deploy/tenant.sh) holds a short index.php:
  *   define('RPOS_TENANT', '<slug>'); define('RPOS_TENANT_DIR', '<home>/radiance-pos/tenants/<slug>');
- *   require '<home>/radiance-pos/core/current/public/boot.php';
+ *   $rpos_line = '<home>/radiance-pos/core/current';
+ *   require <home>/radiance-pos/core/releases/<the release the line's link points at>/public/boot.php
+ *   (the link read on every request, #330: tools/shop-index.php; the index.php before it required
+ *   core/<line>/public/boot.php, which a PHP worker could keep on the old release for ~2 minutes after a switch)
  * Its settings (.env), sessions, cache and logs live in RPOS_TENANT_DIR, outside public_html.
  * Here, before Trongate starts the session: the shop's own session cookie (name rpos_<slug>, path /<slug>/,
  * HttpOnly, Secure on https, SameSite=Lax) and its own session files, so two shops open in one browser never share
@@ -23,6 +26,12 @@ foreach (['sessions', 'cache', 'logs'] as $rpos_dir) {
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 ini_set('session.gc_maxlifetime', '7200');
+// the old session files cleared 1 request in 100 (#330 LOW-6: the host's own 1 in 1000 let a shop's sessions folder
+// grow; every cookie-less sign-in page makes one). One pass reads every file's time: 500 files 3 ms on ribs02 (12 ms
+// when half are old and removed), 0.03 ms a request on average; a folder grown for weeks is cleared once (10,000
+// files: 0.23 s for that one request)
+ini_set('session.gc_probability', '1');
+ini_set('session.gc_divisor', '100');
 session_name('rpos_' . preg_replace('/[^a-z0-9]/', '', RPOS_TENANT));
 session_set_cookie_params(['lifetime' => 0, 'path' => $rpos_path, 'secure' => $rpos_https, 'httponly' => true, 'samesite' => 'Lax']);
 session_save_path(RPOS_TENANT_DIR . '/sessions');

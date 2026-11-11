@@ -141,7 +141,7 @@ final class ReceivingDraftsHttpTest extends TestCase
         [$status, , $lines_step] = self::request($ivan, 'GET', 'receiving_drafts/edit/' . $id . '?step=lines');
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-drafts-ocr', $lines_step);
-        $this->assertMatchesRegularExpression('#data-bundle="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=\d+" data-base="/rpos-ocr/v6-tiny/"#', $lines_step);
+        $this->assertMatchesRegularExpression('#data-bundle="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=[0-9a-f]+" data-base="/rpos-ocr/v6-tiny/"#', $lines_step);
 
         // the browser's reader sends the page's lines: the shop's parser makes them the draft's
         // (boxes that do not read are left aside: the lines are read as they are)

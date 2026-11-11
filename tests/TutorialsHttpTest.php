@@ -177,7 +177,7 @@ final class TutorialsHttpTest extends TestCase
         [$status, , $show] = self::request($jar, 'GET', 'tutorials/show/benta', '', ['HX-Request: true']);
         $this->assertSame(200, $status);
         // an English shop: the English video (#142)
-        $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video" src="[^"]*/images/tutorials/benta\.en\.mp4\?v=\d+" poster="[^"]*/images/tutorials/benta\.en\.jpg\?v=\d+"#', $show);
+        $this->assertMatchesRegularExpression('#<video class="rpos-tutorial-video" src="[^"]*/images/tutorials/benta\.en\.mp4\?v=[0-9a-f]+" poster="[^"]*/images/tutorials/benta\.en\.jpg\?v=[0-9a-f]+"#', $show);
         $this->assertStringContainsString('The shop in the videos is a SAMPLE.', $show);
         $this->assertStringContainsString('<li>Open Register in the menu.</li>', $show, 'the steps as Sinag says them in English');
         // with Sinag's voice (#145): it plays once with its sound, never looped; a button if the browser keeps it muted

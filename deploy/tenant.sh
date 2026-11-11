@@ -12,7 +12,9 @@
 #   ~/radiance-pos/core/releases/<release>/   one deployed release (the deploy branch)
 #   ~/radiance-pos/core/current -> releases/<release>
 #   ~/radiance-pos/tenants/<slug>/{.env,sessions,cache,logs}
-#   <public_html>/<slug>/index.php            4 lines: the shop, its settings folder, then public/boot.php
+#   <public_html>/<slug>/index.php            the shop, its settings folder, its line; then the public/boot.php of the
+#                                             release the line's link points at, read on every request (#330), so a
+#                                             new release answers at once (tools/shop-index.php rewrites an older one)
 #   <public_html>/<slug>/.htaccess            every address that is not a file goes to index.php
 #   <public_html>/<slug>/{css,js,images,fonts} links into core/current/public
 set -euo pipefail
@@ -34,12 +36,15 @@ new_tenant() {
 	mkdir -p "$tenant/sessions" "$tenant/cache" "$tenant/logs"
 	chmod 700 "$tenant" "$tenant/sessions" "$tenant/cache"; chmod 750 "$tenant/logs"; chmod 600 "$tenant/.env"
 	mkdir -p "$folder"
+	# the same text as tools/shop-index.php's rpos_shop_index() (tests/ShopIndexTest)
 	cat > "$folder/index.php" <<PHP
 <?php
-// $slug, one shop on radiance-pos (deploy/tenant.sh). Its .env, sessions and logs: RPOS_TENANT_DIR.
+// $slug, one shop on radiance-pos (deploy/tenant.sh). Its .env, sessions and logs: RPOS_TENANT_DIR. Its release:
+// the one its line's link points at, read on every request, so a new release answers at once (#330).
 define('RPOS_TENANT', '$slug');
 define('RPOS_TENANT_DIR', '$tenant');
-require '$CORE/public/boot.php';
+\$rpos_line = '$CORE';
+require (function_exists('readlink') && (\$rpos_release = readlink(\$rpos_line)) ? dirname(\$rpos_line) . '/releases/' . basename(\$rpos_release) : \$rpos_line) . '/public/boot.php';
 PHP
 	cp "$CORE/deploy/tenant.htaccess" "$folder/.htaccess"
 	for name in css js images fonts; do ln -s "$CORE/public/$name" "$folder/$name"; done
@@ -57,7 +62,9 @@ set_channel() {
 	case $channel in current|canary) ;; *) die "line must be current or canary" ;; esac
 	[ -f "$folder/index.php" ] && grep -q "RPOS_TENANT" "$folder/index.php" || die "$folder is not a radiance-pos shop folder"
 	[ -f "$RPOS_HOME/core/$channel/public/boot.php" ] || die "no release on core/$channel yet (deploy/activate.sh <release> $channel first)"
-	sed -i -E "s#$RPOS_HOME/core/(current|canary)/public/boot.php#$RPOS_HOME/core/$channel/public/boot.php#" "$folder/index.php"
+	# the line in either index.php: the one that reads the link ($rpos_line = '<home>/core/<line>';) or the one before it
+	sed -i -E -e "s#^\\\$rpos_line = '$RPOS_HOME/core/(current|canary)';\$#\\\$rpos_line = '$RPOS_HOME/core/$channel';#" \
+		-e "s#$RPOS_HOME/core/(current|canary)/public/boot.php#$RPOS_HOME/core/$channel/public/boot.php#" "$folder/index.php"
 	for name in css js images fonts; do ln -sfn "$RPOS_HOME/core/$channel/public/$name" "$folder/$name"; done
 	echo "$folder runs core/$channel"
 }
@@ -66,7 +73,7 @@ case ${1:-} in
 	new) shift; new_tenant "$@" ;;
 	channel) shift; set_channel "$@" ;;
 	list) for index in $(grep -l "RPOS_TENANT" "$HOME"/domains/*/public_html/*/index.php 2>/dev/null); do
-			echo "${index%/index.php} $(grep -oE 'core/(current|canary)/public/boot.php' "$index" | cut -d/ -f2)"
+			echo "${index%/index.php} $(grep -oE "core/(current|canary)(/public/boot\.php)?';$" "$index" | head -n 1 | cut -d/ -f2 | tr -d "';")"
 		done ;;
 	*) sed -n '2,13p' "$0"; exit 1 ;;
 esac

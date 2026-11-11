@@ -322,7 +322,7 @@ final class TimeClockTest extends TestCase
         // #210 (owner, 2026-11-02: "only show if the time clock feature is enabled"): no value is off, as every shop starts
         $now = strtotime('2026-11-02 08:00:00');
         $this->assertTrue(TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now), $now, self::KEY)['ok']);
-        $this->db->pdo()->exec("DELETE FROM shop_app_config WHERE \"key\" = 'rpos_time_clock'");
+        $this->db->exec("DELETE FROM shop_app_config WHERE \"key\" = 'rpos_time_clock'");
         $this->assertFalse(TimeClock::on($this->db), 'no value: off');
         $kept = fn (): array => [
             $this->db->pdo()->query('SELECT COUNT(*), MAX(hash) FROM shop_rpos_punches')->fetch(PDO::FETCH_NUM),
@@ -337,10 +337,10 @@ final class TimeClockTest extends TestCase
         // no PC is a time clock while off (the sign-in page and the top bar as a shop without one): over HTTP, with the
         // shop's own key, in TimeClockHttpTest
         foreach (['0', '', 'yes', 'true'] as $value) {
-            $this->db->pdo()->exec("INSERT OR REPLACE INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '$value')");
+            $this->db->exec("INSERT OR REPLACE INTO shop_app_config (\"key\", \"value\") VALUES ('rpos_time_clock', '$value')");
             $this->assertFalse(TimeClock::on($this->db), $value . ': only 1 is on');
         }
-        $this->db->pdo()->exec("UPDATE shop_app_config SET \"value\" = '1' WHERE \"key\" = 'rpos_time_clock'");
+        $this->db->exec("UPDATE shop_app_config SET \"value\" = '1' WHERE \"key\" = 'rpos_time_clock'");
         $this->assertTrue(TimeClock::on($this->db));
         $this->assertSame('out', TimeClock::punch($this->db, self::SLUG, self::phone(), self::body($now + 3600), $now + 3600, self::KEY)['kind'], 'on again: as before');
         $this->assertNull(TimeClock::broken($this->db), 'the chain whole');

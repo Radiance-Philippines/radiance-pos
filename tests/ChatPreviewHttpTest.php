@@ -170,7 +170,7 @@ final class ChatPreviewHttpTest extends TestCase
             $this->assertStringContainsString("frame-ancestors 'self'", $csp, 'framed by the POS only');
             $this->assertSame('no-referrer', $headers['referrer-policy'] ?? '');
             $this->assertStringContainsString('no-store', $headers['cache-control'] ?? '');
-            preg_match_all('#<script nonce="([^"]+)" src="[^"]*/js/(?:lib/preview/)?([a-z.-]+\.js)\?v=\d+"#', $page, $scripts, PREG_SET_ORDER);
+            preg_match_all('#<script nonce="([^"]+)" src="[^"]*/js/(?:lib/preview/)?([a-z.-]+\.js)\?v=[0-9a-f]+"#', $page, $scripts, PREG_SET_ORDER);
             $this->assertSame(array_merge($libs, ['rpos-chat-preview.js']), array_column($scripts, 2), $key . ': its libraries, then the renderer');
             $this->assertSame([$n[1]], array_values(array_unique(array_column($scripts, 1))), 'every script carries the nonce');
             $this->assertSame(count($scripts), substr_count($page, '<script nonce='), 'no script without it');

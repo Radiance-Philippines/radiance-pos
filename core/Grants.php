@@ -97,24 +97,29 @@ final class Grants
         return $menu;
     }
 
-    /** Employee::has_grant: an exact permission */
+    /**
+     * Employee::has_grant: an exact permission. Read once a request per person and permission (#330: \Db::memo(), until
+     * anything is written, so a grant given or taken in the same request is seen)
+     */
     public static function has(object $db, int $person_id, string $permission_id): bool
     {
-        return (int) $db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND permission_id = :perm', ['person' => $person_id, 'perm' => $permission_id]) > 0;
+        return \Db::kept($db, 'grants.has:' . $person_id . ':' . $permission_id, static fn (object $db): bool
+            => (int) $db->value('SELECT COUNT(*) FROM {grants} WHERE person_id = :person AND permission_id = :perm', ['person' => $person_id, 'perm' => $permission_id]) > 0);
     }
 
     /**
      * Employee::has_module_grant: a grant of any permission that belongs to the module (permissions.module_id). A
      * name prefix is not enough: "expenses_categories" starts with "expenses_", so the categories grant alone opened
-     * Expenses (security, 2026-10-22); a grant of a permission that no longer exists counts for nothing.
+     * Expenses (security, 2026-10-22); a grant of a permission that no longer exists counts for nothing. Read once a
+     * request per person and module, as has().
      */
     public static function has_module(object $db, int $person_id, string $module_id): bool
     {
-        return (int) $db->value(
+        return \Db::kept($db, 'grants.module:' . $person_id . ':' . $module_id, static fn (object $db): bool => (int) $db->value(
             // an archived stock location's permission (#123: kept, for its reports) opens nothing
             'SELECT COUNT(*) FROM {grants} g JOIN {permissions} p ON p.permission_id = g.permission_id LEFT JOIN {stock_locations} l ON l.location_id = p.location_id
              WHERE g.person_id = :person AND p.module_id = :module AND (p.location_id IS NULL OR l.deleted = 0)',
             ['person' => $person_id, 'module' => $module_id]
-        ) > 0;
+        ) > 0);
     }
 }

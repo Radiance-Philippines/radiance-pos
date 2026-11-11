@@ -1,0 +1,11 @@
+# radiance-pos deploy/assets.htaccess (#330): a release's public/css, js, images and fonts (tools/asset-hashes.php puts
+# it in each). The shops' css/js/images/fonts links lead here, so a shop has it as soon as its line runs that release.
+# Every address of these files carries ?v=<the hash of its content> (rpos_asset, public/asset-hashes.php; the CSS's own
+# url()s too): it changes whenever the file does, so a browser and the CDN keep each one for a year and never ask again.
+# Static files only, by name: no HTML or PHP answer is ever made cacheable (a shop's pages come from its index.php; its
+# uploads/ are not under this rule).
+<FilesMatch "\.(css|js|png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|mp4|webm)$">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </IfModule>
+</FilesMatch>

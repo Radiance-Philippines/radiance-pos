@@ -16,13 +16,16 @@ final class Wallets
     /** "Cash-in and cash-out" (Employees > Permissions > Selling, migrations/0039): who records them */
     public const PERMISSION = 'cashups_ewallet';
 
+    /** Whether the switch is on; read once a request (#330: \Db::memo(), until anything is written, so turn() is seen) */
     public static function on(object $db): bool
     {
-        try {
-            return (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1';
-        } catch (\PDOException $e) {
-            return false;
-        }
+        return \Db::kept($db, 'app_config:' . self::SWITCH, static function (object $db): bool {
+            try {
+                return (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1';
+            } catch (\PDOException $e) {
+                return false;
+            }
+        });
     }
 
     /**

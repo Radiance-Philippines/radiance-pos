@@ -37,8 +37,9 @@ with Radiance Store beside it. Public pages state our own facts only and never n
 | `dev/` | local run shaped like Hostinger |
 
 ## One code, many shops
-A shop is a folder on the website (`stay.radianceph.com/<slug>/`) holding a 4-line `index.php` that names the
-shop and its settings folder, then loads `public/boot.php` from the current release. Its `.env`, sessions, cache
+A shop is a folder on the website (`stay.radianceph.com/<slug>/`) holding a short `index.php` that names the
+shop, its settings folder and its release line, then loads `public/boot.php` from the release the line's link points
+at, read on every request so a new release answers at once (#330; `tools/shop-index.php` rewrites an older one). Its `.env`, sessions, cache
 and logs are in `~/radiance-pos/tenants/<slug>/`, never in `public_html`. The shop's data is
 `~/radiance-pos/tenants/<slug>/pos.sqlite` (DECISIONS.md: SQLite); a shop coming from MySQL is copied in by `tools/import-mysql.php`.
 
@@ -76,8 +77,9 @@ Radiance support, the owner's account only): the admin signs a 60-second, one-us
 
 ## Deploy
 A push to `main` runs CI (PHP 8.5 lint, tsc strict, PHPUnit) and builds the `deploy` branch (the JS compiled from `ts/` and minified, the CSS minified). On the host:
-`deploy/activate.sh <release>` switches `~/radiance-pos/core/current`, checks every shop's sign-in page answers,
-and goes back to the previous release if one does not. While it runs, every open screen of the line's shops shows
+`deploy/activate.sh <release>` switches `~/radiance-pos/core/current`, checks every shop's sign-in page answers
+(and waits, up to 150 s, until each answers from the new release: its `X-Rpos-Release` header; one that doesn't is
+reported), and goes back to the previous release if one does not answer. While it runs, every open screen of the line's shops shows
 Sinag's full-screen update notice (#129): it writes `public_html/rpos-update/state.json` (`tools/update-notice.php`),
 "updating" before it migrates (then a 20 s grace, `RPOS_UPDATE_GRACE`), "done" with the line's release when it ends,
 and the pages open again on it (`ts/rpos-update.ts`).
