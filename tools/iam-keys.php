@@ -36,11 +36,17 @@ if (!is_dir($dir) && !mkdir($dir, 0700, true) && !is_dir($dir)) {
 }
 $pair = sodium_crypto_sign_keypair();
 $old = umask(0077);
-$tmp = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
-// the secret goes to its own file first (0600), then takes the name with link(), which never replaces a file that is
-// there: never a half-written key, never over another one
-$ok = file_put_contents($tmp, base64_encode(sodium_crypto_sign_secretkey($pair)) . "\n") !== false && chmod($tmp, 0600) && @link($tmp, $file);
-@unlink($tmp);
+// fopen 'x' makes the file only when no file has the name (never over another key), 0600 under this umask; no temp
+// file, so a failure leaves nothing behind. (Hostinger disables link(): the first version left its temp files there.)
+$fh = @fopen($file, 'x');
+$ok = $fh !== false && fwrite($fh, base64_encode(sodium_crypto_sign_secretkey($pair)) . "\n") !== false && fflush($fh);
+if ($fh !== false) {
+    fclose($fh);
+    if (!$ok) {
+        @unlink($file); // our own half-written file, never someone else's (fopen 'x' made it)
+    }
+}
+$ok = $ok && chmod($file, 0600);
 umask($old);
 if (!$ok) {
     fwrite(STDERR, "iam-keys: $file could not be written\n");

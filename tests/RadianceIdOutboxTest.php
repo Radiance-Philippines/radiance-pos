@@ -127,7 +127,8 @@ final class RadianceIdOutboxTest extends TestCase
         // off, as every shop is today
         $this->assertFalse(RadianceIdOutbox::on($db));
         $store->save(null, self::person('Off', 'Line'), $employee, []);
-        // on, but Radiance ID's intake key isn't in the code: never a hash unsealed, so nothing
+        // on, but without Radiance ID's intake key (as before iam:keys ran): never a hash unsealed, so nothing
+        RadianceId::use(['intake' => '', 'answer' => []]);
         RadianceIdOutbox::use_switch(true);
         $this->assertFalse(RadianceIdOutbox::on($db));
         $store->save(null, self::person('No', 'Key'), ['username' => 'nokey1'] + $employee, []);

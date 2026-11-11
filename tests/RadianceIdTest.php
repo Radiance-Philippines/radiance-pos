@@ -126,15 +126,19 @@ final class RadianceIdTest extends TestCase
         }
     }
 
-    public function test_nothing_is_set_up_while_the_keys_arent_in_the_code(): void
+    public function test_the_keys_in_the_code_and_nothing_without_them(): void
     {
-        $this->assertSame('', RadianceId::INTAKE_KEY, 'iam:keys has not run: the intake key is not in the code');
-        $this->assertSame([], RadianceId::ANSWER_KEYS);
+        // Radiance ID's public halves (iam:keys on the admin's host, 2026-11-11), each with the key id the PM gave
+        $this->assertSame('5137b58a45e76d8a', substr(hash('sha256', (string) base64_decode(RadianceId::INTAKE_KEY, true)), 0, 16));
+        $this->assertCount(1, RadianceId::ANSWER_KEYS);
+        $this->assertSame('0573a6eaaddb3461', substr(hash('sha256', (string) base64_decode(RadianceId::ANSWER_KEYS[0], true)), 0, 16));
+        // without them (as before the keys were made), nothing is set up
+        RadianceId::use(['intake' => '', 'answer' => []]);
         $this->assertNull(RadianceId::intake());
         $this->assertSame([], RadianceId::answer_keys());
         // a home with no key file
         $home = $this->paths[] = sys_get_temp_dir() . '/rpos-rid-home-' . bin2hex(random_bytes(4));
-        RadianceId::use(['home' => $home, 'transport' => function (): array {
+        RadianceId::use(['intake' => '', 'answer' => [], 'home' => $home, 'transport' => function (): array {
             $this->fail('nothing is sent while not set up');
         }]);
         $this->assertFalse(RadianceId::ready());

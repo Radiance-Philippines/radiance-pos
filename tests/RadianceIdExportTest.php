@@ -241,7 +241,7 @@ final class RadianceIdExportTest extends TestCase
         }
     }
 
-    /** The tool as the host runs it: the code's keys are empty, so it reads nothing; the demo and a file are refused */
+    /** The tool as the host runs it: with Radiance ID's keys in the code it exports into a pipe; the demo and a file are refused */
     public function test_the_command_line(): void
     {
         $run = function (array $args, bool $to_file = false): array {
@@ -253,7 +253,10 @@ final class RadianceIdExportTest extends TestCase
 
             return [$code, $to_file ? (string) file_get_contents($file) : $out, $err];
         };
-        $this->assertSame([1, '', "iam-export: lmt: Radiance ID is not set up: its intake key is not in core/RadianceId yet; nothing read\n"], $run(['lmt']));
+        [$code, $out, $err] = $run(['lmt']);
+        $this->assertSame(0, $code, $err);
+        $this->assertSame('lmt', json_decode($out, true)['shop'] ?? null, 'the export, sealed to the intake key in the code');
+        $this->assertStringNotContainsString('not set up', $err);
         $this->assertSame([1, '', "iam-export: demo: never the demo shop: it stays local\n"], $run(['demo']));
         $this->assertSame(2, $run([])[0]);
         $this->assertSame(2, $run(['lmt', 'pgt'])[0], 'one shop per run');
@@ -265,7 +268,8 @@ final class RadianceIdExportTest extends TestCase
     public function test_the_host_key_is_made_once_closed_to_others(): void
     {
         $run = function (): array {
-            $p = proc_open([PHP_BINARY, dirname(__DIR__) . '/tools/iam-keys.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['RPOS_HOME' => $this->root, 'PATH' => (string) getenv('PATH')]);
+            // as Hostinger runs it: link() disabled (the first version used it, and left its temp files there)
+            $p = proc_open([PHP_BINARY, '-d', 'disable_functions=link', dirname(__DIR__) . '/tools/iam-keys.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['RPOS_HOME' => $this->root, 'PATH' => (string) getenv('PATH')]);
             $out = (string) stream_get_contents($pipes[1]);
             $err = (string) stream_get_contents($pipes[2]);
 

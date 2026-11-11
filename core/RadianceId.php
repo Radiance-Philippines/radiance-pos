@@ -34,11 +34,14 @@ final class RadianceId
 {
     public const URL = 'https://id.radianceph.com';
 
-    /** Radiance ID's intake key, X25519 public half (base64 of 32 bytes): '' until `php artisan iam:keys` has run */
-    public const INTAKE_KEY = '';
+    /**
+     * Radiance ID's intake key, X25519 public half (base64 of 32 bytes; key id 5137b58a45e76d8a), made by
+     * `php artisan iam:keys` on the admin's host 2026-11-11 19:31 UTC; put here after the owner's dialog (2026-11-12)
+     */
+    public const INTAKE_KEY = 'JY91+zjuM01gM7zO7BtQlqQrd+0nfI1SCp59cVQExQc=';
 
-    /** @var list<string> Radiance ID's answer keys, Ed25519 public halves (base64 of 32 bytes): none until iam:keys has run */
-    public const ANSWER_KEYS = [];
+    /** @var list<string> Radiance ID's answer keys, Ed25519 public halves (base64 of 32 bytes; key id 0573a6eaaddb3461) */
+    public const ANSWER_KEYS = ['xxRZxdSfdX/PHNxNdLooRfgQED6rcsc8MGJk4FkbjvA='];
 
     /** POS v3's host key: the secret half's file in run/keys of the radiance-pos home (no ".json", as academy-pass) */
     public const KEY_FILE = 'iam-host';
