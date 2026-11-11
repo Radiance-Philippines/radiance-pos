@@ -5,7 +5,8 @@ use PHPUnit\Framework\TestCase;
  * The tutorials through the web server (#103, modules/tutorials): each person sees the tutorials of their own screens
  * (a cashier the Kahera's and the chat, the shop's admin all of them), Sinag offers a page's under the top bar, the
  * footer links to them all, a video opens in the slide-over, and one of a screen the person does not have is not
- * served. Settings' and Notices' own (Tutorials::SYSTEM_ONLY) are Radiance support's alone (#275). A new shop on the
+ * served. Posting a notice and the Settings tabs that stay Radiance support's (Tutorials::SYSTEM_ONLY: BIR setup, Email)
+ * are Radiance support's alone (#275); the shop's own Settings tabs' are the owner's again (#320). A new shop on the
  * built-in server (dev/router.php).
  */
 require_once __DIR__ . '/../tools/new-shop.php';
@@ -143,9 +144,10 @@ final class TutorialsHttpTest extends TestCase
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
         // all but what this shop has no screen for (#146): moving stock between branches (one branch), quotes and
-        // invoices, and the time clock (#210, #220; both turned off, as a new shop starts); and changing Settings or posting
-        // a notice, Radiance support's alone now (#275)
+        // invoices, and the time clock (#210, #220; both turned off, as a new shop starts); and posting a notice or the
+        // Settings tabs that stay Radiance support's (#275); the shop's own Settings tabs' are back (#320)
         $none = ['transfer', 'quote-invoice', 'time-clock'];
+        $this->assertSame(['notices', 'bir-setup', 'settings-email'], \Radiance\Tutorials::SYSTEM_ONLY);
         $this->assertSame(array_values(array_diff(array_keys(\Radiance\Tutorials::ALL), $none, \Radiance\Tutorials::SYSTEM_ONLY)), self::ids($page));
         $this->assertStringContainsString('class="rpos-tutorials-footer"', $page, 'the footer links here');
         [, , $sales] = self::request($jar, 'GET', 'sales');
@@ -160,10 +162,14 @@ final class TutorialsHttpTest extends TestCase
         $this->assertStringContainsString('tutorials/show/receiving"', $receivings);
         $this->assertStringContainsString('tutorials/show/supplier-order"', $receivings);
         [, , $config] = self::request($jar, 'GET', 'config');
-        $this->assertStringContainsString('tutorials/show/backup"', $config, 'Settings offers its own (#146): Backup still downloads');
-        $this->assertStringNotContainsString('tutorials/show/settings-receipt"', $config, 'never changing a Settings tab (#275)');
-        [$status] = self::request($jar, 'GET', 'tutorials/show/settings-cash', '', ['HX-Request: true']);
-        $this->assertSame(404, $status, 'nor served to the owner');
+        // Settings offers its own (#146), the first three: the shop's tabs', the owner's again (#320); Backup is on the
+        // Tutorials page
+        $this->assertStringContainsString('tutorials/show/settings-receipt"', $config, 'a shop\'s tab: the owner\'s again (#320)');
+        $this->assertContains('backup', self::ids($page), 'Backup still downloads');
+        $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/settings-cash', '', ['HX-Request: true'])[0], 'and served to the owner');
+        $this->assertStringNotContainsString('tutorials/show/bir-setup"', $config, 'never the Tax tab\'s (#275)');
+        [$status] = self::request($jar, 'GET', 'tutorials/show/settings-email', '', ['HX-Request: true']);
+        $this->assertSame(404, $status, 'nor the Email pill\'s, served to the owner');
         [, , $office] = self::request($jar, 'GET', 'office');
         $this->assertStringNotContainsString('data-rpos-tutorials-offer', $office, 'a page with none: no offer');
 
@@ -194,10 +200,10 @@ final class TutorialsHttpTest extends TestCase
         $this->assertSame(302, $status, 'Radiance support signed in');
         [$status, , $page] = self::request($jar, 'GET', 'tutorials');
         $this->assertSame(200, $status);
-        $this->assertSame([], array_values(array_diff(\Radiance\Tutorials::SYSTEM_ONLY, self::ids($page))), 'every Settings tab\'s and Notices\'');
+        $this->assertSame([], array_values(array_diff(array_merge(\Radiance\Tutorials::SYSTEM_ONLY, array_keys(\Radiance\Tutorials::SETTINGS_TABS)), self::ids($page))), 'every Settings tab\'s and Notices\'');
         [, , $config] = self::request($jar, 'GET', 'config');
         $this->assertStringContainsString('tutorials/show/settings-receipt"', $config);
-        $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/settings-cash', '', ['HX-Request: true'])[0]);
+        $this->assertSame(200, self::request($jar, 'GET', 'tutorials/show/settings-email', '', ['HX-Request: true'])[0]);
         @unlink($jar);
     }
 

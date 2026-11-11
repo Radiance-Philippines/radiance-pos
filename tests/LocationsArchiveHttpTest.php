@@ -167,7 +167,7 @@ final class LocationsArchiveHttpTest extends TestCase
         foreach ([true, false] as $htmx) {
             [$status, $headers, $body] = self::request($admin, 'POST', 'config/archive_location/' . $id, ['csrf_token' => $csrf_admin], $htmx);
             $this->assertSame(403, $status);
-            // every Settings save is the system user's (core/Support::SYSTEM_ONLY): refused before the location's own rule
+            // the Stock tab is Radiance support's (core/SettingsTabs): refused before the location's own rule
             $this->assertStringContainsString($htmx ? 'rpos-toast' : 'Only Radiance can change this.', $htmx ? ($headers['hx-trigger'] ?? '') : $body);
         }
         $this->assertSame(0, self::deleted($id));

@@ -1,7 +1,7 @@
 <?php
 /*
  * Cash count with e-wallets on but no wallet at this drawer yet (#212): said, with the way to Settings > E-wallets for
- * the system user (core/Support::SYSTEM_ONLY), who to ask for anyone else.
+ * whoever may save that tab (core/SettingsTabs, #320: anyone with Settings), who to ask for anyone else.
  * @var bool $can_settings
  */
 ?>

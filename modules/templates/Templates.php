@@ -38,8 +38,8 @@ class Templates extends Trongate
             require_once dirname(__DIR__) . '/setup/lib/Setup_state.php';
             $data['rpos_check_banner'] = \Setup_state::offers_check(
                 ['rpos_setup_wizard' => '1', 'rpos_setup_done' => \Radiance\AppConfig::get('rpos_setup_done'), 'rpos_setup_checked_at' => \Radiance\AppConfig::get('rpos_setup_checked_at')],
-                // the setup saves Settings: offered to the system user alone (core/Support::SYSTEM_ONLY)
-                $person_id > 0 && \Radiance\Grants::has($db, $person_id, 'config') && \Radiance\Support::edits_modules($db, $person_id),
+                // the setup saves Settings: offered to whoever may save a step of it (core/SettingsTabs::may_open_setup)
+                $person_id > 0 && \Radiance\Grants::has($db, $person_id, 'config') && \Radiance\SettingsTabs::may_open_setup($db, $person_id),
                 static fn (): bool => \Setup_state::fresh($db)
             );
         }
@@ -158,8 +158,9 @@ class Templates extends Trongate
                 return null;
             }
 
-            // the setup is the system user's alone; the rest see what is missing on Settings > Tax
-            $setup = \Radiance\AppConfig::get('rpos_setup_wizard') === '1' && \Radiance\Support::edits_modules($db, $person_id);
+            // the badge's checks are the Tax tab's: whoever saves it fixes them in the setup; the rest see what is missing on
+            // Settings > Tax (core/SettingsTabs)
+            $setup = \Radiance\AppConfig::get('rpos_setup_wizard') === '1' && \Radiance\SettingsTabs::may_edit($db, $person_id, 'tax');
 
             return $shown + ['href' => $shown['ok'] ? null : rpos_url($setup ? 'setup' : 'config/tab/tax')];
         } catch (\Throwable $e) {

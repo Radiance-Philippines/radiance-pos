@@ -115,8 +115,9 @@ final class Activity
      * only as "(changed)". Nothing changed: no row.
      * @param array<string, string> $old the stored values of the keys being saved (a key not stored yet: absent)
      * @param array<string, mixed> $new the values saved
+     * @param int|null $person_id who saved them, when not the signed-in person (a paired device's, #320)
      */
-    public static function settings(object $db, array $old, array $new): ?int
+    public static function settings(object $db, array $old, array $new, ?int $person_id = null): ?int
     {
         $before = [];
         $after = [];
@@ -142,7 +143,7 @@ final class Activity
             return null;
         }
 
-        return self::log($db, 'settings.saved', 'app_config', count($parts) === 1 ? (string) array_key_first($after) : '', implode('; ', $parts), $before, $after);
+        return self::log($db, 'settings.saved', 'app_config', count($parts) === 1 ? (string) array_key_first($after) : '', implode('; ', $parts), $before, $after, $person_id);
     }
 
     /**

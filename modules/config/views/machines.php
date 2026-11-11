@@ -9,7 +9,7 @@
  * @var int|null $device_machine this device's machine
  * @var bool $can_sign the shop's .env has an ENCRYPTION_KEY (a device can be set)
  * @var bool $machines_ready the shop file has migration 0010
- * @var bool $system the system user: Add, Edit and Remove are its alone (core/Support::SYSTEM_ONLY); "Use on this
+ * @var bool $system who saves the Tax tab: Add, Edit and Remove are Radiance support's (core/SettingsTabs); "Use on this
  *                   device" / "Stop using" are anyone's with Settings (owner's dialog, 2026-11-09)
  */
 use Radiance\Lang;

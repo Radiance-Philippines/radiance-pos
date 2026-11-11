@@ -2,8 +2,8 @@
 /*
  * The shop's time clock is off (#210; owner, 2026-11-02: "only show if the time clock feature is enabled"): what a
  * time-clock page (the timesheet, the time-clock PC's page and its setup) says instead, never a blank page. What off
- * means and that past clock-ins are kept; the system user ($can_turn_on: Settings are its alone, core/Support::
- * SYSTEM_ONLY) gets the button to the switch, Settings > Time clock; anyone else is told to ask Radiance support. rpos-phones.css's head, as the clock's pages.
+ * means and that past clock-ins are kept; whoever may save Settings > Time clock ($can_turn_on: core/SettingsTabs,
+ * #320: anyone with Settings) gets the button to the switch; anyone else is told who to ask. rpos-phones.css's head, as the clock's pages.
  */
 ?>
 <link rel="stylesheet" href="<?php echo rpos_e(rpos_asset('css/rpos-phones.css')); ?>">
