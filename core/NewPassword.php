@@ -40,8 +40,13 @@ final class NewPassword
         if (!self::ready($db)) {
             return;
         }
-        $db->exec('INSERT INTO {rpos_person_auth} (person_id, new_password_due) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due',
-            ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
+        $db->transaction(static function (object $db) use ($person_id, $now): void {
+            $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
+            $db->exec('INSERT INTO {rpos_person_auth} (person_id, new_password_due) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due',
+                ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
+            // Radiance ID's copy follows (#321: updated, new_password_due, while the shop's switch is on)
+            RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
+        });
     }
 
     /** A password set: nothing more is asked of the person (Passkeys::password_changed calls it on every way one is set) */
@@ -75,8 +80,11 @@ final class NewPassword
     {
         require_once dirname(__DIR__) . '/modules/home/lib/Home_profile.php';
         $db->transaction(static function (object $db) use ($person_id, $password, $now, $via): void {
+            $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             $db->update('employees', \Home_profile::password_columns($password), 'person_id = :id AND deleted = 0', ['id' => $person_id]);
             Passkeys::password_changed($db, $person_id, $now);
+            // Radiance ID's copy follows (#321: a password_set, new_password_due false, while the shop's switch is on)
+            RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
             $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '');
             Activity::log($db, 'auth.new_password', 'employees', (string) $person_id, trim($username . ' · in place of the password the shop was made with · ' . $via, ' ·'), null, null, $person_id);
         });

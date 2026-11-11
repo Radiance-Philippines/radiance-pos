@@ -63,6 +63,12 @@ final class NewPasswordTest extends TestCase
         return $db;
     }
 
+    /** The latest migration's number (49 when 0049 came in) */
+    private static function latest(): int
+    {
+        return max(array_keys(rpos_migration_files(dirname(__DIR__) . '/migrations')));
+    }
+
     private static function migrate(PDO $db): array
     {
         return rpos_migrate($db, dirname(__DIR__) . '/migrations');
@@ -85,7 +91,7 @@ final class NewPasswordTest extends TestCase
     public function test_0049_asks_a_fresh_admin_once(): void
     {
         $db = $this->shop_before();
-        $this->assertSame(['applied 0049_new_password'], array_map(static fn (string $l): string => (string) preg_replace('/ \(.*$/', '', $l), self::migrate($db)));
+        $this->assertSame(['applied 0049_new_password'], array_slice(array_map(static fn (string $l): string => (string) preg_replace('/ \(.*$/', '', $l), self::migrate($db)), 0, 1), 'then the ones after it (0050: Radiance ID\'s outbox)');
         $at = self::due($db);
         $this->assertNotNull($at, 'the install\'s admin, nothing changed since: asked');
         $this->assertMatchesRegularExpression('/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', $at);
@@ -143,7 +149,7 @@ final class NewPasswordTest extends TestCase
         $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0001_schema.sql'));
         $db->prepare('INSERT INTO rpos_migrations (version, name, applied_at) VALUES (1, ?, ?)')->execute(['0001_schema', gmdate('Y-m-d H:i:s')]);
         self::migrate($db);
-        $this->assertSame(49, (int) $db->query('SELECT max(version) FROM rpos_migrations')->fetchColumn());
+        $this->assertSame(self::latest(), (int) $db->query('SELECT max(version) FROM rpos_migrations')->fetchColumn());
         $this->assertSame(0, (int) $db->query('SELECT COUNT(*) FROM rpos_person_auth')->fetchColumn());
     }
 
@@ -181,7 +187,7 @@ final class NewPasswordTest extends TestCase
             'admin_password_hash' => password_hash('manager-password', PASSWORD_BCRYPT, ['cost' => 4])], dirname(__DIR__));
         $db = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $this->assertNull(self::due($db));
-        $this->assertSame(49, (int) $db->query('SELECT max(version) FROM rpos_migrations')->fetchColumn());
+        $this->assertSame(self::latest(), (int) $db->query('SELECT max(version) FROM rpos_migrations')->fetchColumn());
     }
 
     /** A test shop file with the tests' shop_ prefix (as tests/GoogleLinksTest builds one), up to 0049 */

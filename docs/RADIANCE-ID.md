@@ -1,0 +1,53 @@
+# Radiance ID, phase 1 (Shadow): POS v3's side
+
+Radiance ID replaces the shops' local accounts quietly: the same username, the same password, the same screens, and
+nobody is asked or told anything (the owner, 2026-11-10: "yung radiance id na nga yung papalit sa local account nila
+eh", "same username and pass pa rin sila"). In **Shadow**, Radiance ID keeps a copy of each shop's people and **the shop
+still decides every sign-in**. The plan and the contract are radianceph `docs/IAM.md` (§4.5, §4.6 and §API, branch
+`iam-p1`); the issue is #321. Nothing here runs on a live shop until the owner's dialogs below.
+
+## The pieces
+
+| Piece | What it does |
+| --- | --- |
+| `core/RadianceId.php` | The client. It signs every request with POS v3's host key (`rid-request-v1`: the key id, the time, a new nonce, the SHA-256 of the body) and trusts an answer only when Radiance ID's answer key signed it over our own nonce (`rid-answer-v1`). It seals hashes and passwords to Radiance ID's intake key (`sodium_crypto_box_seal`, standard base64). It POSTs JSON with timeouts (compare 3 s, import and changes 30 s) and maps every §7 error to what the caller does: `done`, `later`, `gap`, `not_imported`, `export_again`, `fix`. It works with or without PHP's sodium extension (core/lib's sodium_compat), and is held to the doc's test vector byte for byte (tests/RadianceIdTest.php). |
+| `tools/iam-keys.php` | Makes POS v3's host key once: `~/radiance-pos/run/keys/iam-host` (Ed25519 secret half, base64, 0600, in a 0700 folder; never over a file that is there). It prints only the public half and its key id, for radianceph `admin/config/iam.php` `pos_keys`. The client reads the file only when it is closed to everyone but its owner. |
+| `tools/iam-export.php <slug>` | The first copy (or a re-copy) of one shop, read-only: the shop file is opened as a `file:` URI with `mode=ro` and nothing is written. It carries every person but Radiance support, an access key's person and anyone without a password of their own (deleted people too, closed there), each hash sealed as it is read, counts that match the list, a batch id of its own, and `outbox_seq` (the outbox's last number ever given). The JSON goes only into a pipe (`\| php artisan iam:import`); standard error says counts only. Never the demo shop. |
+| `migrations/0050_iam_outbox.sql` | `rpos_iam_outbox`: seq (never given twice), at, type (`made`, `renamed`, `password_set`, `updated`, `deleted`), person_id and the change's JSON (a hash only sealed). Never synced to devices and emptied in a device's copy (`core/Sync/Tables` SKIP and COPY_EMPTY). |
+| `core/RadianceIdOutbox.php` | Writes the outbox inside each account change's own transaction: a snapshot of the person before, the change, then `changed()` writes what differs. Its callers are listed below. |
+| `tools/iam-send.php` | The sender, for a cron. For each shop with the switch on, it sends the outbox oldest first, at most 500 changes a call, and deletes everything up to `acked_through`. On `409 gap` it sends again from `expected`; when the outbox no longer has that number, the shop needs a re-copy. `not_imported`, `not_set_up`, an untrusted answer and the rest stop that shop until the next run. It is safe to run twice (Radiance ID applies a number once; a second run at the same time leaves). It prints counts only. |
+
+Where the outbox is written (each inside the change's own transaction):
+
+| Change | Where | Type |
+| --- | --- | --- |
+| Employees: a new person, a username, a password, the name or the email | `Employee_store::save` (web Employees and the apps' Office > Employees) | `made`, `renamed`, `password_set`, `updated` |
+| Employees: Delete (archive) | `Employee_store::delete` | `deleted` |
+| Someone brought back, or given a password of their own | any caller, by the same diff | `made` |
+| Profile's own password | `Home::save_password` | `password_set` |
+| The new password step (web and the apps) | `NewPassword::save` | `password_set` (`new_password_due` false) |
+| A new password asked | `NewPassword::set` | `updated` (`new_password_due` true) |
+| Google's reset | `GoogleLinks::reset_password` | `password_set` |
+| The md5 or md5-wrapped upgrade at sign-in | `Auth::attempt` | `password_set` |
+
+## The switch
+
+A shop's `.env` line `RADIANCE_ID=shadow` turns its outbox and its sender on. It is a host setting, made after the
+owner's dialog for that shop: `/test` first, then the canary shops, then the paying shops one by one. It is never on
+for the demo shop. Even with the switch on, nothing is written or sent until Radiance ID's public keys (the intake key
+and the answer key) are in `core/RadianceId.php` (`INTAKE_KEY`, `ANSWER_KEYS`), so a hash is never written unsealed.
+To turn a shop off, remove the line: the outbox stops filling, and what it holds waits.
+
+Order for a shop: the keys in the code, then the switch, then the first copy (`tools/iam-export.php <slug> | php artisan
+iam:import`), then the sender. Changes made between the switch and the copy are in both, and Radiance ID counts the ones
+up to the copy's `outbox_seq` as done.
+
+## What waits for the owner
+
+1. `php artisan iam:keys` on the admin's host, then Radiance ID's two public halves committed to `core/RadianceId.php`.
+2. `tools/iam-keys.php` on the POS v3 host, and its public half in radianceph `admin/config/iam.php` `pos_keys`.
+3. The `id.radianceph.com` alias (a host setting he clicks).
+4. Each shop's `RADIANCE_ID=shadow`.
+5. The first copy of each shop's hashes (`/test` first).
+6. The cron for `tools/iam-send.php`.
+7. Step 6 of #321, the compare after each sign-in, is not built yet.
