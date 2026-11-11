@@ -75,7 +75,7 @@ $lang["rpos_config_register_view"] = "Itsura ng Kahera";
 $lang["rpos_config_register_list"] = "Listahan";
 $lang["rpos_config_register_tiles"] = "Mga tile";
 $lang["rpos_config_register_view_help"] = "Listahan: hanapin o i-scan ang bawat item; nasa table sa ilalim ng box ang mga linya nito, gaya ng dati. Mga tile: pindutin ang mga item, una ang Pinakamabenta, saka ang bawat kategorya; katabi nila ang benta, at gumagana pa rin ang paghahanap at pag-scan.";
-// a branch's time clock spot on the map (#204, Settings > Stock / Lokasyon)
+// a branch's time clock spot on the map (#204, Settings > Time clock since #328; on Settings > Stock / Lokasyon before)
 $lang["rpos_config_spot_title"] = "Lugar ng time clock";
 $lang["rpos_config_spot_intro"] = "Kung saan dapat nandoon ang mga tao ng bawat branch, dala ang sarili nilang phone, para mag-time in at out. Itakda ito sa mapa kahit nasaan ka, o mula sa phone na nasa branch.";
 $lang["rpos_config_spot_unset"] = "Wala pa: walang makakapag-time in sa branch na ito";
@@ -109,6 +109,8 @@ $lang["rpos_config_spot_js_short"] = "Mag-type ng hindi bababa sa 3 letra ng add
 $lang["rpos_config_spot_js_locating"] = "Tinatanong ang PC na ito kung nasaan ito…";
 $lang["rpos_config_spot_js_accuracy"] = "Lokasyon ng PC na ito, humigit-kumulang %1 m. Ilipat ang pin kung mali.";
 $lang["rpos_config_spot_js_here_failed"] = "Hindi ibinigay ng PC na ito ang lokasyon nito. Hanapin na lang ang address o i-tap ang mapa.";
+$lang["rpos_config_spot_moved"] = "Nasa tab na Time clock na ang lugar ng time clock ng bawat branch, para sa may hawak ng Mga setting.";
+$lang["rpos_config_spot_moved_button"] = "Buksan ang Time clock";
 // ang switch ng Time clock ng shop (#210, Mga setting > Time clock): naka-on o naka-off, ng may-ari o admin
 $lang["rpos_config_clock_tab"] = "Time clock";
 $lang["rpos_config_clock_tab_title"] = "I-on o i-off ang time clock";
@@ -122,7 +124,7 @@ $lang["rpos_config_clock_on_qr"] = "Ang QR card sa ilalim ng sign-in card, sa ba
 $lang["rpos_config_clock_on_topbar"] = "Ang Time clock na button sa itaas ng PC na iyon, para sa magta-time in habang may naka-sign in";
 $lang["rpos_config_clock_on_timesheet"] = "Opisina > Time clock: ang oras, mga ayos at mga tinanggihang subok ng bawat tao";
 $lang["rpos_config_clock_on_phone"] = "Ang Time in at Time out sa Radiance Kasama ng bawat naka-link na phone";
-$lang["rpos_config_clock_on_spots"] = "Ang lugar ng time clock ng bawat branch, sa Mga setting > Lokasyon";
+$lang["rpos_config_clock_on_spots"] = "Ang lugar ng time clock ng bawat branch, sa ibaba ng tab na ito";
 $lang["rpos_config_clock_when_off"] = "Kapag naka-off";
 $lang["rpos_config_clock_off_hidden"] = "Nakatago ang lahat ng ito at walang makakapag-time in o out. Ang balita at ang sign-in card lang ang nasa sign-in page.";
 $lang["rpos_config_clock_off_kept"] = "Walang binubura: naiingatan ang mga dating time in at out, mga ayos at lugar ng mga branch, at lalabas ulit kapag in-on mo ito ulit. Patuloy na nakakapag-scan, nakakapag-check ng presyo at nakakapagbilang ng stock ang mga naka-link na phone.";
