@@ -21,12 +21,30 @@ function rpos_url(string $path = ''): string
     return BASE_URL . ltrim($path, '/');
 }
 
-/** A file in public/, with its change time so a new release is never served from an old cache */
+/**
+ * A file in public/, with its version so a new release is never served from an old cache (#330): the hash of its
+ * content from public/asset-hashes.php (tools/asset-hashes.php writes it at release), so the address changes only when
+ * the file does and a browser keeps it for a year (deploy/assets.htaccess); a file it doesn't list (a checkout) has its
+ * change time, as before
+ */
 function rpos_asset(string $path): string
 {
-    $file = APPPATH . 'public/' . ltrim($path, '/');
+    static $hashes = null;
+    $hashes ??= is_file(APPPATH . 'public/asset-hashes.php') ? (array) (include APPPATH . 'public/asset-hashes.php') : [];
 
-    return BASE_URL . ltrim($path, '/') . (is_file($file) ? '?v=' . filemtime($file) : '');
+    return rpos_asset_url($path, $hashes, APPPATH . 'public/', BASE_URL);
+}
+
+/** rpos_asset() with what it reads given: $hashes (path => hash), else the file's change time in $public, else none */
+function rpos_asset_url(string $path, array $hashes, string $public, string $base): string
+{
+    $path = ltrim($path, '/');
+    if (isset($hashes[$path])) {
+        return $base . $path . '?v=' . $hashes[$path];
+    }
+    $file = $public . $path;
+
+    return $base . $path . (is_file($file) ? '?v=' . filemtime($file) : '');
 }
 
 function rpos_csrf_token(): string

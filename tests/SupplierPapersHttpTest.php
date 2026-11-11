@@ -228,7 +228,7 @@ final class SupplierPapersHttpTest extends TestCase
 
         // the DR reader (#144): the browser's OCR lines in, what they say out; nothing kept; the reader's files offered
         [, , $form] = self::request($jar, 'GET', 'supplier_papers/add', [], true);
-        $this->assertMatchesRegularExpression('#data-src="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=\d+" data-base="/rpos-ocr/v6-tiny/"#', $form);
+        $this->assertMatchesRegularExpression('#data-src="[^"]*js/lib/ocr/rpos-ocr\.min\.js\?v=[0-9a-f]+" data-base="/rpos-ocr/v6-tiny/"#', $form);
         $this->assertStringContainsString('js/rpos-papers-ocr.js', $form);
         // #205: a new paper is a monthly statement; the form says where a DR goes now
         $this->assertStringContainsString('name="kind" value="statement" checked', $form);
