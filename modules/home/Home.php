@@ -612,9 +612,12 @@ class Home extends Trongate
         }
         try {
             $this->db()->transaction(function (Db $db): void {
+                $mirrored = \Radiance\RadianceIdOutbox::snapshot($db, $this->person_id);
                 $db->update('employees', Home_profile::password_columns((string) $_POST['password']), 'person_id = :id AND deleted = 0', ['id' => $this->person_id]);
                 // the password's date for the devices' 30 days; the person's device tokens end (radiance-pos-apps docs/PASSKEYS.md)
                 \Radiance\Passkeys::password_changed($db, $this->person_id, time());
+                // Radiance ID's copy follows (#321, core/RadianceIdOutbox: a password_set, while the shop's switch is on)
+                \Radiance\RadianceIdOutbox::changed($db, $this->person_id, $mirrored, time());
             });
         } catch (Throwable $e) {
             error_log('radiance-pos home/save_password: ' . $e->getMessage());

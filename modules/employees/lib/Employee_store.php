@@ -4,7 +4,9 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
 /**
  * The employee writes: the person, the employee and the grants in one Db::transaction()
  * (the grants are replaced by the form's), and the delete (the grants removed, the employee
- * marked deleted). Password hashes are written here and never read back to a page.
+ * marked deleted). Password hashes are written here and never read back to a page. Each also
+ * writes Radiance ID's outbox in its transaction while the shop's switch is on (#321,
+ * core/RadianceIdOutbox).
  */
 final class Employee_store
 {
@@ -104,6 +106,8 @@ final class Employee_store
             }
             $new = $person_id === null;
             $before = $new ? null : ['employee' => array_intersect_key((array) $this->employee($person_id), array_flip(['username', 'language_code', 'language', 'deleted'])), 'grants' => array_keys($this->grants($person_id))];
+            // Radiance ID's copy (#321, core/RadianceIdOutbox: only while the shop's switch is on): the account before
+            $mirrored = $new ? null : \Radiance\RadianceIdOutbox::snapshot($db, $person_id);
             $person_id = People_store::save($db, $person_id, $person);
             if ($new) {
                 $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
@@ -123,6 +127,8 @@ final class Employee_store
             $removed = array_values(array_diff($before['grants'] ?? [], array_map('strval', array_keys($grants))));
             \Radiance\Activity::log($db, 'employee.saved', 'employees', $person_id, (string) ($employee['username'] ?? $before['employee']['username'] ?? '') . ($new ? ' (new)' : '') . ($added !== [] ? ' · +' . implode(', +', $added) : '') . ($removed !== [] ? ' · −' . implode(', −', $removed) : '') . (isset($employee['password']) ? ' · password changed' : ''),
                 $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])], $by);
+            // ... and what changed in it, in this transaction: made (or back), renamed, password_set, updated (name, email)
+            \Radiance\RadianceIdOutbox::changed($db, $person_id, $mirrored, time());
 
             return $person_id;
         });
@@ -138,6 +144,7 @@ final class Employee_store
         return $this->db->transaction(function (object $db) use ($person_ids, $by): int {
             $done = 0;
             foreach ($person_ids as $id) {
+                $mirrored = \Radiance\RadianceIdOutbox::snapshot($db, (int) $id);
                 \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1], $by);
                 $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
                 $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
@@ -145,6 +152,8 @@ final class Employee_store
                 if (\Radiance\GoogleLinks::ready($db)) {
                     \Radiance\GoogleLinks::unlink($db, (int) $id, (int) ($by ?? 0), 'person_removed', date('Y-m-d H:i:s'));
                 }
+                // Radiance ID's copy is closed with it (#321, core/RadianceIdOutbox: deleted, in this transaction)
+                \Radiance\RadianceIdOutbox::changed($db, (int) $id, $mirrored, time());
             }
 
             return $done;
