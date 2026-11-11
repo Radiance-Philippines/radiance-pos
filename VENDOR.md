@@ -127,7 +127,7 @@
 - Leaflet **1.9.4** (BSD-2-Clause, © 2010-2023 Volodymyr Agafonkin, © 2010-2011 CloudMade; npm `dist/leaflet.js` and
   `dist/leaflet.css`, the tarball's sha512 checked against the registry's integrity; sha256 `db49d009c841f5ca…` and `a783710282418482…`),
   byte for byte, plain ES5 (the shops' older PCs). Its LICENSE beside it and in public/license. Loaded only when a
-  time clock spot's map is on the page (ts/rpos-spot.ts, Settings > Stock); its marker images are not shipped
+  time clock spot's map is on the page (ts/rpos-spot.ts, Settings > Time clock); its marker images are not shipped
   (the pin is our own round dot).
 - The map's tiles come from OpenStreetMap's tile server and the address search from OpenStreetMap's place search
   (Nominatim), both © OpenStreetMap contributors (ODbL), credited on every map; they are asked from the browser, at the

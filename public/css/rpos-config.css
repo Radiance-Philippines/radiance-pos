@@ -233,9 +233,15 @@
 	#rpos .rpos-confirm-actions .tw-btn { width: 100%; }
 }
 
-/* ---- Settings > Stock locations: each branch's time clock spot (#204, views/stock_spots.php) and its map in the
-   slide-over (views/spot_form.php, ts/rpos-spot.ts): soft cards, a round pin with a soft ring, nothing sharp */
+/* ---- Settings > Time clock (on Stock until #328): each branch's time clock spot (#204, views/stock_spots.php, in the
+   Time clock card under the switch) and its map in the slide-over (views/spot_form.php, ts/rpos-spot.ts): soft cards, a
+   round pin with a soft ring, nothing sharp. On Stock, a line and the way to them (views/stock.php) */
 #rpos .rpos-clock-spots { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--r-line); }
+#rpos .rpos-time-clock .rpos-clock-spots { margin-top: 0; scroll-margin-top: 72px; }
+#rpos .rpos-clock-spots-moved { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 18px 0 0; padding: 12px 14px; font-size: 14px; color: var(--r-text); background: var(--r-wash); border: 1px solid var(--r-line-soft); border-radius: var(--r-radius); }
+#rpos .rpos-clock-spots-moved > span { display: inline-flex; align-items: center; gap: 7px; }
+#rpos .rpos-clock-spots-moved > span .rpos-icon { flex: none; margin: 0; color: var(--r-brand); }
+#rpos .rpos-clock-spots-moved .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
 #rpos .rpos-clock-spots-title { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; font-size: 15px; font-weight: 700; color: var(--r-ink); }
 #rpos .rpos-clock-spots-title .glyphicon { color: var(--r-brand); }
 #rpos .rpos-clock-spots-intro, #rpos .rpos-clock-spots-phone { margin: 0 0 10px; font-size: 13px; line-height: 1.45; color: var(--r-muted); }
@@ -288,7 +294,11 @@
 	#rpos .rpos-spot-find { flex-wrap: wrap; }
 	#rpos .rpos-spot-find .tw-btn { flex: 1 1 100%; justify-content: center; }
 }
+@media screen and (max-width: 767px) {
+	#rpos .rpos-clock-spots-moved .tw-btn { flex: 1 1 100%; justify-content: center; }
+}
 @media screen and (max-width: 767px), screen and (pointer: coarse) {
+	#rpos .rpos-clock-spots-moved .tw-btn,
 	#rpos .rpos-clock-spot-actions .tw-btn, #rpos .rpos-spot-find .tw-btn, #rpos .rpos-spot-here .tw-btn, #rpos .rpos-spot-result { min-height: 44px; }
 	#rpos .rpos-spot-find .tw-input { height: 44px; font-size: max(16px, 1em); }
 }

@@ -546,6 +546,7 @@ final class TimeClockHttpTest extends TestCase
             $this->assertStringContainsString('Nothing is deleted: past clock-ins, fixes and branch spots are kept', $tab);
             $this->assertStringContainsString('Only someone with Settings can turn it on or off.', $tab);
             $this->assertStringNotContainsString('data-rpos-time-clock-next', $tab, 'no next step while off');
+            $this->assertStringNotContainsString('id="rpos-clock-spots"', $tab, 'nor the spots');
             $this->assertMatchesRegularExpression('#<a href="[^"]*/config/tab/clock" hx-get="[^"]*/config/tab/clock"[^>]*>Time clock</a>#', $tab, 'its own tab');
 
             // a cashier: the timesheet says it's off and to ask; the switch is not theirs to see or flip
@@ -593,7 +594,9 @@ final class TimeClockHttpTest extends TestCase
         $this->assertStringContainsString('How do I time in and out?', self::request($owner, 'GET', 'help')[2]);
         [, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
         $this->assertStringContainsString('value="1" checked aria-describedby="rpos-time-clock-explained"', $tab);
-        $this->assertMatchesRegularExpression('#<a class="tw-btn tw-btn-default tw-btn-sm" href="[^"]*/config/tab/stock\#rpos-clock-spots"><span class="glyphicon glyphicon-map-pin rpos-icon" aria-hidden="true"></span>Set each branch&\#039;s spot</a>#', $tab);
+        // the next step goes down to each branch's spot, on this very tab (#328; on Stock before)
+        $this->assertMatchesRegularExpression('#<a class="tw-btn tw-btn-default tw-btn-sm" href="\#rpos-clock-spots"><span class="glyphicon glyphicon-map-pin rpos-icon" aria-hidden="true"></span>Set each branch&\#039;s spot</a>#', $tab);
+        $this->assertStringContainsString('<section id="rpos-clock-spots"', $tab);
         $this->assertSame($kept, self::kept(), 'off and on again: nothing touched');
     }
 

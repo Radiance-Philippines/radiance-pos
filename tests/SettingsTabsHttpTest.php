@@ -244,7 +244,6 @@ final class SettingsTabsHttpTest extends TestCase
             ['config/save_locations', ['stock_location' => [1 => 'Renamed']]],
             ['config/archive_location/1', []],
             ['config/restore_location/1', []],
-            ['config/save_spot/1', ['lat' => '13.9411', 'lng' => '121.1631', 'radius' => '100']],
             ['config/save_machine/0', ['name' => 'Counter 9', 'location_id' => '1', 'min' => '987654321', 'serial_no' => 'SN-9', 'ptu_no' => 'PTU-9', 'ptu_date' => '2026-01-02']],
             ['config/remove_machine/1', []],
             ['config/save_email', ['smtp_host' => 'smtp.example.com']],
@@ -261,6 +260,13 @@ final class SettingsTabsHttpTest extends TestCase
         $this->assertSame($before, self::pdo()->query('SELECT key, value FROM app_config ORDER BY key')->fetchAll(PDO::FETCH_KEY_PAIR), 'nothing saved');
         $this->assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_machines')->fetchColumn());
         $this->assertSame('stock', (string) self::pdo()->query('SELECT location_name FROM stock_locations WHERE location_id = 1')->fetchColumn());
+        // a branch's time clock spot is the Time clock tab's (#328): not refused as Radiance's; with the time clock off
+        // (just above) it waits for the switch, nothing saved (the spot's own tests: ClockSpotSettingsHttpTest)
+        $spots = self::pdo()->query('SELECT * FROM rpos_clock_spots ORDER BY location_id')->fetchAll();
+        [$status, $headers] = self::request($owner, 'POST', 'config/save_spot/1', ['csrf_token' => $csrf, 'lat' => '13.9411', 'lng' => '121.1631', 'radius' => '100'], true);
+        $this->assertSame([409, 'danger'], [$status, self::toast($headers)['type'] ?? ''], 'config/save_spot/1');
+        $this->assertStringContainsString('The time clock is off in this shop.', self::toast($headers)['message'] ?? '');
+        $this->assertSame($spots, self::pdo()->query('SELECT * FROM rpos_clock_spots ORDER BY location_id')->fetchAll());
     }
 
     public function test_someone_without_settings_is_refused_and_radiance_support_saves_every_tab(): void

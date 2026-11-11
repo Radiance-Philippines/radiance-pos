@@ -59,8 +59,12 @@ final class SettingsTabsTest extends TestCase
             $this->assertContains($tab, $all, $endpoint);
         }
         $this->assertSame([], array_diff(SettingsTabs::OWNER_TOO, array_keys(SettingsTabs::ENDPOINTS)));
-        // the time clock's spots are on the Stock tab: Radiance support's (the conflict reported to the owner, #320)
-        $this->assertSame('stock', SettingsTabs::ENDPOINTS['save_spot']);
+        // each branch's time clock spot is the Time clock tab's, the shop's (#328; owner, 2026-11-12: "Move them to Time
+        // clock"); the branches themselves stay Stock's, Radiance support's
+        $this->assertSame('clock', SettingsTabs::ENDPOINTS['save_spot']);
+        foreach (['save_locations', 'archive_location', 'restore_location'] as $endpoint) {
+            $this->assertSame('stock', SettingsTabs::ENDPOINTS[$endpoint], $endpoint);
+        }
     }
 
     public function test_the_setup_guide_and_the_tutorials_follow_the_same_tabs(): void
@@ -113,7 +117,12 @@ final class SettingsTabsTest extends TestCase
             $this->assertTrue(SettingsTabs::may_post($db, 2, 'save_wallet'));
             $this->assertFalse(SettingsTabs::may_post($db, 2, 'save_tax'));
             $this->assertFalse(SettingsTabs::may_post($db, 2, 'save_machine'));
-            $this->assertFalse(SettingsTabs::may_post($db, 2, 'save_spot'));
+            $this->assertTrue(SettingsTabs::may_post($db, 2, 'save_spot'), 'a branch\'s time clock spot (#328)');
+            $this->assertFalse(SettingsTabs::may_post($db, 3, 'save_spot'), 'not without Settings');
+            foreach (['save_locations', 'archive_location', 'restore_location'] as $endpoint) {
+                $this->assertFalse(SettingsTabs::may_post($db, 2, $endpoint), $endpoint . ': Stock stays Radiance support\'s');
+                $this->assertTrue(SettingsTabs::may_post($db, 1, $endpoint), $endpoint);
+            }
             $this->assertFalse(SettingsTabs::may_post($db, 2, 'save_google'));
             foreach (SettingsTabs::OWNER_TOO as $endpoint) {
                 $this->assertTrue(SettingsTabs::may_post($db, 2, $endpoint), $endpoint);
@@ -148,9 +157,9 @@ final class SettingsTabsTest extends TestCase
             return $out;
         };
         $changed = [
-            'rpos_api' => ['rpos_api_error_clock_off'],
+            'rpos_api' => ['rpos_api_error_clock_off', 'rpos_api_error_no_spot'],
             'rpos_clock' => ['rpos_clock_off_ask'],
-            'rpos_config' => ['rpos_config_clock_who'],
+            'rpos_config' => ['rpos_config_clock_who', 'rpos_config_clock_on_spots', 'rpos_config_spot_moved', 'rpos_config_spot_moved_button'],
             'rpos_ewallet' => ['rpos_ewallet_none_ask', 'rpos_ewallet_off', 'rpos_ewallet_set_viewing', 'rpos_ewallet_set_who', 'rpos_ewallet_fees_lead', 'rpos_ewallet_fees_steps'],
             'rpos_help' => ['rpos_help_ask_opening_a'],
             'rpos_sync' => ['rpos_sync_error_clock_off', 'rpos_sync_error_system_only', 'rpos_sync_error_tab'],
@@ -171,6 +180,9 @@ final class SettingsTabsTest extends TestCase
                     $this->assertStringNotContainsString('Radiance support', $en[$key], $key);
                     $this->assertStringNotContainsString('Radiance support', $tl[$key], $key);
                 }
+                // nor the time clock's spots on Stock (#328)
+                $this->assertStringNotContainsString('Settings > Stock', $en[$key], $key);
+                $this->assertStringNotContainsString('Mga setting > Lokasyon', $tl[$key], $key);
             }
         }
     }

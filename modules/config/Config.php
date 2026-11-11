@@ -49,11 +49,12 @@ use RposConfig\SystemInfo;
  *   POST config/save_machine/<id>, config/remove_machine/<id>   save it, remove it (kept with its numbers)
  *   POST config/use_machine/<id>, config/stop_machine            this device is the machine / is no machine any more
  *   GET  config/spot/<location id> a branch's time-clock spot on a map (#204), in the slide-over: find its address, drop
- *                                  or drag the pin, how far (30–1000 m); POST config/save_spot/<location id> saves it
+ *                                  or drag the pin, how far (30–1000 m); POST config/save_spot/<location id> saves it.
+ *                                  The spots are on the Time clock tab (#328), the shop's: anyone with Settings
  *   POST config/save_clock         the shop's Time clock switch (#210, the Time clock tab): on or off, by the owner or an
  *                                  admin (the Settings grant, never while viewing as one of the shop's people); in the
  *                                  activity log (clock.turned_on / clock.turned_off). Off hides every time-clock screen
- *                                  (the branches' spots on Stock too); nothing of it is deleted
+ *                                  (the branches' spots on that tab too); nothing of it is deleted
  *   POST config/save_ewallets      the shop's "Track GCash / e-wallets" switch (#212, the E-wallets tab): on or off, by
  *                                  the owner or an admin, in the activity log (wallet.turned_on / _off). Off: no
  *                                  wallet, no Cash-in / Cash-out anywhere, GCash just a payment type; nothing deleted
@@ -335,13 +336,16 @@ class Config extends Trongate
         return \Radiance\Support::is($this->db(), $this->person_id());
     }
 
-    /** What Settings > Stock locations shows (stock.php, stock_rows.php, stock_archived.php) */
+    /**
+     * What Settings > Stock locations shows (stock.php, stock_rows.php, stock_archived.php); clock_on: the line that says
+     * the branches' time clock spots are on the Time clock tab now (#328)
+     */
     private function stock_data(): array
     {
         $db = $this->db();
 
         return ['locations' => Store::locations($db), 'archived' => Store::archived_locations($db), 'can_archive' => $this->radiance_support(), 'can_restore' => $this->radiance_support(),
-            'spots' => Store::clock_spots($db), 'can_spot' => $this->may_spot(), 'clock_on' => \Radiance\TimeClock::on($db)];
+            'clock_on' => \Radiance\TimeClock::on($db)];
     }
 
     // ---------------------------------------------------------------- the shop's Time clock switch (#210)
@@ -421,10 +425,10 @@ class Config extends Trongate
         return \Radiance\Support::viewing() === 0;
     }
 
-    /** What the Time clock tab shows (clock.php) */
+    /** What the Time clock tab shows (clock.php): the switch, and while it is on each branch's spot (stock_spots.php, #328) */
     private function clock_data(): array
     {
-        return ['clock_on' => \Radiance\TimeClock::on($this->db()), 'can_clock' => $this->may_clock()];
+        return ['clock_on' => \Radiance\TimeClock::on($this->db()), 'can_clock' => $this->may_clock()] + $this->spots_data();
     }
 
     /** The switch's answer: a toast and (HTMX) the tab's card again, out of band; without scripts back to the tab */
@@ -669,6 +673,8 @@ class Config extends Trongate
     // ---------------------------------------------------------------- a branch's time-clock spot (#204)
     // Owner, 2026-11-01: "sa address and location talaga tayo amg bebase???", his choice: the map here AND a phone at the
     // branch (the app's Set the shop's spot here, modules/api clock_spot). The same TimeClock::set_spot and activity log.
+    // On the Time clock tab since #328 (owner, 2026-11-12: "Move them to Time clock"): anyone with Settings sets them
+    // (core/SettingsTabs: save_spot is the clock tab's); they were on Stock, which stays Radiance support's.
 
     /** config/spot/<location id>: the branch's spot on a map, in the slide-over */
     public function spot(): void
@@ -743,6 +749,14 @@ class Config extends Trongate
         return \Radiance\Support::viewing() === 0;
     }
 
+    /** What the branches' spots show (stock_spots.php, on the Time clock tab): the active branches, their spots, the button */
+    private function spots_data(): array
+    {
+        $db = $this->db();
+
+        return ['locations' => Store::locations($db), 'spots' => Store::clock_spots($db), 'can_spot' => $this->may_spot()];
+    }
+
     /** A spot's answer: a toast and the branches' spots again (out of band); $close: the dialog closes too */
     private function spot_answer(string $type, string $message, int $status = 200, bool $close = false): void
     {
@@ -754,7 +768,7 @@ class Config extends Trongate
 
                 return;
             }
-            redirect(rpos_url('config/tab/stock'));
+            redirect(rpos_url('config/tab/clock'));
 
             return;
         }
@@ -762,17 +776,16 @@ class Config extends Trongate
         header('HX-Reswap: none');
         header('Content-Type: text/html; charset=utf-8');
         if ($status < 400) {
-            echo $this->view_html('stock_spots', $this->stock_data() + ['oob' => true]);
+            echo $this->view_html('stock_spots', $this->spots_data() + ['oob' => true]);
         }
     }
 
-    /** The rows and the archived list again, out of band; the spots too while the time clock is on (#210) */
+    /** The rows and the archived list again, out of band (the branches' spots are on the Time clock tab, #328) */
     private function stock_html(bool $oob): string
     {
         $data = $this->stock_data();
 
-        return $this->view_html('stock_rows', $data + ['oob' => $oob]) . $this->view_html('stock_archived', $data + ['oob' => $oob])
-            . ($data['clock_on'] ? $this->view_html('stock_spots', $data + ['oob' => $oob]) : '');
+        return $this->view_html('stock_rows', $data + ['oob' => $oob]) . $this->view_html('stock_archived', $data + ['oob' => $oob]);
     }
 
     /** An archive's or a restore's answer: a toast and (HTMX) the rows and the archived list redrawn; else back to the tab */
