@@ -26,6 +26,12 @@ foreach (['sessions', 'cache', 'logs'] as $rpos_dir) {
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
 ini_set('session.gc_maxlifetime', '7200');
+// the old session files cleared 1 request in 100 (#330 LOW-6: the host's own 1 in 1000 let a shop's sessions folder
+// grow; every cookie-less sign-in page makes one). One pass reads every file's time: 500 files 3 ms on ribs02 (12 ms
+// when half are old and removed), 0.03 ms a request on average; a folder grown for weeks is cleared once (10,000
+// files: 0.23 s for that one request)
+ini_set('session.gc_probability', '1');
+ini_set('session.gc_divisor', '100');
 session_name('rpos_' . preg_replace('/[^a-z0-9]/', '', RPOS_TENANT));
 session_set_cookie_params(['lifetime' => 0, 'path' => $rpos_path, 'secure' => $rpos_https, 'httponly' => true, 'samesite' => 'Lax']);
 session_save_path(RPOS_TENANT_DIR . '/sessions');
