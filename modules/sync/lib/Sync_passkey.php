@@ -19,8 +19,9 @@ use Radiance\Sync\Devices;
  *          who signs in here)
  *   POST sync/passkey/signin {challenge_id, credential: AuthenticationResponseJSON}
  *        → sync/signin's answer + method "passkey"; 409 challenge (none, used, expired, another device's), 401 passkey (a
- *          WebAuthn check failed), 401 login (the person may no longer sign in), 403 new_password {username} as
- *          sync/signin (a shop's admin still on the password the shop was made with: sync/new_password, with it typed)
+ *          WebAuthn check failed), 401 login (the person may no longer sign in); new_password_due (and
+ *          new_password_message) as sync/signin (a shop's admin still on the password the shop was made with: signed in,
+ *          then sync/new_password with it typed, #331)
  *   With the person's own X-Rpos-Person (their Profile on the device):
  *   GET  sync/passkeys                         → {passkeys: [{id, name, created_at, last_used_at, synced}]}
  *   POST sync/passkeys/options {password}      → {challenge_id, expires_at, options: PublicKeyCredentialCreationOptionsJSON};
