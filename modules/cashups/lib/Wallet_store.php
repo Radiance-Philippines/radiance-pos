@@ -57,19 +57,18 @@ final class Wallet_store
     {
     }
 
-    /** Whether the shop file has the wallets' tables (migrations/0039) */
+    /** Whether the shop file has the wallets' tables (migrations/0039); asked once a request (#330: Db::memo()) */
     public function ready(): bool
     {
-        if ($this->ready === null) {
+        return $this->ready ??= Db::kept($this->db, 'wallets.ready', static function (object $db): bool {
             try {
-                $this->db->value('SELECT 1 FROM {rpos_wallets} LIMIT 1');
-                $this->ready = true;
-            } catch (\PDOException $e) {
-                $this->ready = false;
-            }
-        }
+                $db->value('SELECT 1 FROM {rpos_wallets} LIMIT 1');
 
-        return $this->ready;
+                return true;
+            } catch (\PDOException $e) {
+                return false;
+            }
+        });
     }
 
     // ------------------------------------------------------------------ the wallets
@@ -91,10 +90,12 @@ final class Wallet_store
             $params['loc'] = $location;
         }
 
-        return array_map([self::class, 'decoded'], $this->db->select(
+        // read once a request for each place and archive choice (#330: Db::memo(), until anything is written, so a wallet
+        // added, changed or archived in the same request is seen)
+        return Db::kept($this->db, 'wallets:' . ($params['loc'] ?? 0) . ':' . (int) $archived, static fn (object $db): array => array_map([self::class, 'decoded'], $db->select(
             'SELECT w.*, l.location_name FROM {rpos_wallets} w LEFT JOIN {stock_locations} l ON l.location_id = w.location_id WHERE ' . $where . ' ORDER BY w.archived, w.wallet_id',
             $params
-        ));
+        )));
     }
 
     public function wallet(int $wallet_id): ?array

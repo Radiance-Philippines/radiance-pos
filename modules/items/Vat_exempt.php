@@ -27,6 +27,15 @@
  * /api/vat-exempt/current). It is used when its version is above the built-in list's (data/vat_exempt_drugs.php,
  * version 1) and it passes the same checks the apps' core makes (checked()); a missing, unreadable or failing file
  * leaves the built-in list. Newer wins by the version alone.
+ *
+ * Made once, kept for OPcache (#330: the index cost 13 ms and the admin's file 6.5 ms on every Items list, search and
+ * form): a kept list or index is a PHP file of var_export() only (never anything from the data as code), read with
+ * include, so OPcache serves it from memory.
+ * - The built-in list's index (BUILT_INDEX) is written at release (tools/vat-exempt-index.php, deploy.yml).
+ * - The admin's list, checked, with its index (cached()): under the radiance-pos home's run/cache/vat-exempt, named by
+ *   the SHA-256 of current.json and this code (a release or an edit makes its own), written whole (a temp file, then
+ *   renamed).
+ * Without them (a checkout, a folder that can't be written) it is made in the request, as before.
  */
 final class Vat_exempt
 {
@@ -36,6 +45,15 @@ final class Vat_exempt
 
     /** The admin's list, under the radiance-pos home (the account's ~/radiance-pos; dev/ locally) */
     public const ADMIN_FILE = '/run/vat-exempt/current.json';
+
+    /** The built-in list's index, written at release (tools/vat-exempt-index.php; not in git) */
+    public const BUILT_INDEX = __DIR__ . '/data/vat_exempt_index.php';
+
+    /** Where the admin's list is kept checked and indexed (cached()), under the radiance-pos home */
+    public const CACHE_DIR = '/run/cache/vat-exempt';
+
+    /** What a kept list or index holds: a change to checked() or index() makes it 2, so one kept before is never read */
+    public const INDEX_FORMAT = 1;
 
     /** Salts, esters and water named after the medicine, which item names leave out (key()) */
     public const SALTS = [
@@ -74,26 +92,165 @@ final class Vat_exempt
      */
     public static function list(): array
     {
-        return self::$list ??= self::load(defined('RPOS_TENANT_DIR') ? \Radiance\ShopMode::home(RPOS_TENANT_DIR) . self::ADMIN_FILE : null);
+        if (self::$list === null) {
+            $home = defined('RPOS_TENANT_DIR') ? \Radiance\ShopMode::home(RPOS_TENANT_DIR) : null;
+            [self::$list, self::$default] = self::loaded($home === null ? null : $home . self::ADMIN_FILE, $home === null ? null : $home . self::CACHE_DIR);
+        }
+
+        return self::$list;
     }
 
     /** The list from the admin's file $admin_file when it is newer than the built-in one and passes checked(), else the built-in one */
     public static function load(?string $admin_file): array
     {
+        return self::loaded($admin_file, null)[0];
+    }
+
+    /**
+     * load()'s list and its index (null: match() makes it when it needs it): the admin's list kept checked and indexed in
+     * $cache_dir (cached(); null keeps nothing), the built-in one's index from the release (BUILT_INDEX)
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}
+     */
+    public static function loaded(?string $admin_file, ?string $cache_dir): array
+    {
         $built_in = require self::DATA;
         $built_in['version'] ??= self::DATA_VERSION;
-        if ($admin_file === null || !is_file($admin_file) || (int) @filesize($admin_file) > 8388608) {
-            return $built_in;
+        $admin = $admin_file !== null ? self::admin($admin_file, $cache_dir) : null;
+        if ($admin !== null && $admin[0]['version'] > (int) $built_in['version']) {
+            return $admin;
         }
-        $json = json_decode((string) @file_get_contents($admin_file), true);
+
+        return [$built_in, self::built_index()];
+    }
+
+    /**
+     * The admin's list and its index when the file is there and passes checked(), else null (a failing one is logged,
+     * every time, as before #330): from $cache_dir when it was kept for this very file (its SHA-256) and this code,
+     * else checked, indexed and kept there (a temp file renamed into place; one that can't be written leaves it made in
+     * this request, as before)
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>|null}|null
+     */
+    private static function admin(string $file, ?string $cache_dir): ?array
+    {
+        if (!is_file($file) || (int) @filesize($file) > 8388608) {
+            return null;
+        }
+        $raw = (string) @file_get_contents($file);
+        $sha = hash('sha256', $raw);
+        $kept = $cache_dir !== null ? self::cached($cache_dir, $sha) : null;
+        if ($kept !== null) {
+            return $kept;
+        }
+        $json = json_decode($raw, true);
         $list = is_array($json) ? self::checked($json) : null;
         if ($list === null) {
-            error_log('radiance-pos: the admin\'s VAT-exempt list ' . $admin_file . ' failed its checks; the built-in list stays');
+            error_log('radiance-pos: the admin\'s VAT-exempt list ' . $file . ' failed its checks; the built-in list stays');
 
-            return $built_in;
+            return null;
+        }
+        if ($cache_dir === null) {
+            return [$list, null];
+        }
+        $index = self::index($list);
+        if (self::export($cache_dir . '/' . self::cache_name($sha), ['format' => self::INDEX_FORMAT, 'sha256' => $sha, 'list' => $list, 'index' => $index])) {
+            // a kept list nobody wrote for a week (an older list, a release gone): its own code would write it again
+            foreach (glob($cache_dir . '/admin-*.php') ?: [] as $old) {
+                if ($old !== $cache_dir . '/' . self::cache_name($sha) && (int) @filemtime($old) < time() - 7 * 86400) {
+                    @unlink($old);
+                }
+            }
         }
 
-        return $list['version'] > (int) $built_in['version'] ? $list : $built_in;
+        return [$list, $index];
+    }
+
+    /**
+     * The admin's list kept in $dir for the file whose SHA-256 is $sha, by this code, with its index; null when there is
+     * none (or it is not whole)
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}|null
+     */
+    public static function cached(string $dir, string $sha): ?array
+    {
+        $kept = self::read($dir . '/' . self::cache_name($sha));
+        if (!is_array($kept) || ($kept['format'] ?? null) !== self::INDEX_FORMAT || ($kept['sha256'] ?? null) !== $sha
+            || !is_array($kept['list'] ?? null) || !is_array($kept['index'] ?? null)) {
+            return null;
+        }
+
+        return [$kept['list'], $kept['index']];
+    }
+
+    /**
+     * The kept file's name for the admin's file $sha: its SHA-256, then this code (INDEX_FORMAT, and this file's time and
+     * size: each release, and each local edit, keeps its own, so code that reads the list differently never reads one
+     * kept by another)
+     */
+    public static function cache_name(string $sha): string
+    {
+        return 'admin-' . preg_replace('/[^0-9a-f]/', '', strtolower($sha)) . '-' . self::INDEX_FORMAT . '-' . dechex((int) @filemtime(__FILE__)) . '-' . dechex((int) @filesize(__FILE__)) . '.php';
+    }
+
+    /**
+     * The built-in list's index as tools/vat-exempt-index.php wrote it at release (BUILT_INDEX), null when there is none
+     * or it was made from another data file or code (by their sizes: a checkout where it was written before an edit)
+     * @return array<string, mixed>|null
+     */
+    private static function built_index(): ?array
+    {
+        $built = self::read(self::BUILT_INDEX);
+        if (!is_array($built) || ($built['format'] ?? null) !== self::INDEX_FORMAT || ($built['data_bytes'] ?? null) !== (int) @filesize(self::DATA)
+            || ($built['code_bytes'] ?? null) !== (int) @filesize(__FILE__) || !is_array($built['index'] ?? null)) {
+            return null;
+        }
+
+        return $built['index'];
+    }
+
+    /** A kept file's value (OPcache serves it), null when there is none or it is not whole (cut short, not PHP) */
+    private static function read(string $file): mixed
+    {
+        if (!is_file($file)) {
+            return null;
+        }
+        try {
+            return @include $file;
+        } catch (\Throwable $e) {
+            return null; // a ParseError: written again (export() renames a whole one over it)
+        }
+    }
+
+    /**
+     * What BUILT_INDEX holds (tools/vat-exempt-index.php): the built-in list's index, with what it was made from
+     * @return array<string, mixed>
+     */
+    public static function built(): array
+    {
+        $built_in = require self::DATA;
+
+        return ['format' => self::INDEX_FORMAT, 'data_bytes' => (int) filesize(self::DATA), 'code_bytes' => (int) filesize(__FILE__),
+            'data_sha256' => (string) hash_file('sha256', self::DATA), 'index' => self::index($built_in)];
+    }
+
+    /**
+     * $data written to $file as PHP OPcache keeps: "<?php return <var_export($data)>;" (values only: nothing in the data
+     * is ever code), whole or not at all (a temp file beside it, renamed into place). false when it can't be written.
+     */
+    public static function export(string $file, array $data): bool
+    {
+        $dir = dirname($file);
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true) && !is_dir($dir)) {
+            return false;
+        }
+        $php = "<?php\n// radiance-pos modules/items/Vat_exempt.php (#330): made by the code from the VAT-exempt list; never edited\nreturn "
+            . var_export($data, true) . ";\n";
+        $tmp = $dir . '/.' . basename($file) . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($tmp, $php) !== strlen($php) || !@rename($tmp, $file)) {
+            @unlink($tmp);
+
+            return false;
+        }
+
+        return true;
     }
 
     /**
@@ -173,7 +330,12 @@ final class Vat_exempt
      */
     public static function match(string $name, string $description = '', ?array $list = null): ?array
     {
-        $index = $list === null ? (self::$default ??= self::index(self::list())) : self::index($list);
+        if ($list === null) {
+            $list = self::list(); // its index too, when one was kept (loaded())
+            $index = self::$default ??= self::index($list);
+        } else {
+            $index = self::index($list);
+        }
         foreach (['name' => $name, 'description' => $description] as $via => $text) {
             $text = self::plain($text);
             if ($text === '') {

@@ -28,7 +28,9 @@ function rpos_shops_folders(string $site_glob): array
     foreach (glob($site_glob . '/*/index.php') ?: [] as $index) {
         $php = (string) @file_get_contents($index, false, null, 0, 2000);
         if (preg_match("/define\\('RPOS_TENANT', '([a-z0-9_-]+)'\\)/", $php, $m) === 1) {
-            $line = preg_match('#/core/(current|canary)/public/boot\.php#', $php, $l) === 1 ? $l[1] : null;
+            // the line: $rpos_line = '<home>/core/<line>'; (tools/shop-index.php, #330), or the index.php before it,
+            // require '<home>/core/<line>/public/boot.php';
+            $line = preg_match("#/core/(current|canary)(?:/public/boot\\.php)?';\$#m", $php, $l) === 1 ? $l[1] : null;
             $out[$m[1]] = ['folder' => dirname($index), 'line' => $line];
         }
     }

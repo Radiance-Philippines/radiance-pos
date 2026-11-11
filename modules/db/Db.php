@@ -14,7 +14,9 @@
  * - transaction() takes the write lock first (SQLite BEGIN IMMEDIATE), so a sale never fails half-way on a lock
  *   upgrade; in_batches() is the only way bulk writes are done: about 200 rows per commit, then a short pause, so
  *   a cashier's sale never waits behind an import (measured: 4.2-4.8 s without the pause, 60 ms with it);
- * - money columns hold whole centavos (INTEGER) and quantities thousandths: core/ does the arithmetic on integers.
+ * - money columns hold whole centavos (INTEGER) and quantities thousandths: core/ does the arithmetic on integers;
+ * - memo() keeps a read for the request until anything is written through the connection (#330: grants, wallets,
+ *   app_config switches were read up to 14 times a page).
  */
 class Db
 {
@@ -40,6 +42,10 @@ class Db
     private static array $depth = [];
     /** @var array<string, array<int, string>> */
     private static array $columns = [];
+    /** @var array<string, int> per connection: the statements this request that may have written (memo()) */
+    private static array $writes = [];
+    /** @var array<string, array<string, array{0: int, 1: mixed}>> per connection: memo()'s answers, each with $writes when read */
+    private static array $memos = [];
 
     private string $group;
 
@@ -52,7 +58,7 @@ class Db
     public static function connect(string $group, array $config): self
     {
         $GLOBALS['databases'][$group] = $config;
-        unset(self::$connections[$group], self::$depth[$group]);
+        unset(self::$connections[$group], self::$depth[$group], self::$memos[$group], self::$writes[$group]);
 
         return new self(null, $group);
     }
@@ -63,7 +69,46 @@ class Db
      */
     public static function disconnect(string $group): void
     {
-        unset(self::$connections[$group], self::$depth[$group], self::$columns[$group], $GLOBALS['databases'][$group]);
+        unset(self::$connections[$group], self::$depth[$group], self::$columns[$group], self::$memos[$group], self::$writes[$group], $GLOBALS['databases'][$group]);
+    }
+
+    /**
+     * $read($db)'s answer, kept for this request on this connection (#330 LOW-7: a page asked the same grant, the wallets
+     * and the same app_config key up to 14 times): asked again, the kept answer, until anything is written through this
+     * connection (every statement but a SELECT, and a transaction's begin, commit or roll-back), so a write in the same
+     * request is always seen by the next read. Inside a transaction it is read every time (a number another cashier just
+     * took must be seen). A write made around this class (on pdo() itself) must call forget().
+     * @template T
+     * @param callable(self): T $read
+     * @return T
+     */
+    public function memo(string $key, callable $read): mixed
+    {
+        if ((self::$depth[$this->group] ?? 0) > 0 || $this->pdo()->inTransaction()) {
+            return $read($this);
+        }
+        $writes = self::$writes[$this->group] ?? 0;
+        $kept = self::$memos[$this->group][$key] ?? null;
+        if ($kept !== null && $kept[0] === $writes) {
+            return $kept[1];
+        }
+        $value = $read($this);
+        self::$memos[$this->group][$key] = [$writes, $value];
+
+        return $value;
+    }
+
+    /** memo() on $db when it is a Db, else $read($db) as it is (another store's object, a test's) */
+    public static function kept(object $db, string $key, callable $read): mixed
+    {
+        return $db instanceof self ? $db->memo($key, $read) : $read($db);
+    }
+
+    /** Every memo() answer of this connection forgotten: after a write made on pdo() itself */
+    public function forget(): void
+    {
+        self::$writes[$this->group] = (self::$writes[$this->group] ?? 0) + 1;
+        unset(self::$memos[$this->group]);
     }
 
     public function driver(): string
@@ -297,6 +342,7 @@ class Db
 
     private function begin(): void
     {
+        self::$writes[$this->group] = (self::$writes[$this->group] ?? 0) + 1;
         if ($this->driver() === 'mysql') {
             $this->pdo()->beginTransaction();
         } else {
@@ -306,6 +352,7 @@ class Db
 
     private function commit(): void
     {
+        self::$writes[$this->group] = (self::$writes[$this->group] ?? 0) + 1;
         if ($this->driver() === 'mysql') {
             $this->pdo()->commit();
         } else {
@@ -315,6 +362,7 @@ class Db
 
     private function rollback(): void
     {
+        self::$writes[$this->group] = (self::$writes[$this->group] ?? 0) + 1;
         try {
             if ($this->driver() === 'mysql') {
                 if ($this->pdo()->inTransaction()) {
@@ -362,6 +410,10 @@ class Db
 
     private function run_raw(string $sql, array $params): PDOStatement
     {
+        // anything but a SELECT may write (memo()): INSERT, UPDATE, DELETE, a WITH ... and the schema's own statements
+        if (strncasecmp(ltrim($sql), 'SELECT', 6) !== 0) {
+            self::$writes[$this->group] = (self::$writes[$this->group] ?? 0) + 1;
+        }
         $statement = $this->pdo()->prepare($sql);
         foreach ($params as $name => $value) {
             $key = is_int($name) ? $name + 1 : ':' . ltrim((string) $name, ':');
