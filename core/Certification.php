@@ -10,21 +10,27 @@ namespace Radiance;
  * card and the chat, in Employees, and as a certificate to print.
  * A role's training is its curated tutorials (ROLES) the person may watch (Tutorials::for_person: their screens, the
  * shop's), and a role is offered only to someone with its screen (KEY). Nobody needs a badge to work.
- * The questions: certification_questions.json beside this file (role => 15 questions, each with its English and Taglish
- * words, the right choice's index); the tables: migrations/0023.
+ * The questions: certification_questions.json beside this file (role => its questions, 15 a role and 21 for the manager
+ * since #329, each with its English and Taglish words, the right choice's index); the tables: migrations/0023.
+ * A certificate is kept as earned (rpos_certificates): a course that gains tutorials later never takes a badge back,
+ * it only asks more of whoever has not passed yet.
  */
 final class Certification
 {
     /**
      * The manager's training leaves out what only Radiance support changes (posting a notice, the Tax and Email tabs:
-     * Tutorials::SYSTEM_ONLY; owner, 2026-11-09) and checks the cash counts instead (cash-check). The shop's own Settings
-     * tabs are anyone's with Settings again (core/SettingsTabs, #320, 2026-11-11): their tutorials are offered to the
-     * manager (Tutorials::SETTINGS_TABS), outside this training and its exam until the owner says otherwise
+     * Tutorials::SYSTEM_ONLY; owner, 2026-11-09) and checks the cash counts too (cash-check). The shop's own Settings
+     * tabs are anyone's with Settings again (core/SettingsTabs, #320), so their tutorials are back in this training and
+     * their questions in its exam (#329; owner, 2026-11-12: "Yes, put them back"), in Settings' order: Information,
+     * General (the opening cash), Language and region (the payment buttons), Receipt, Invoice, Reward
+     * (Tutorials::SETTINGS_TABS on core/SettingsTabs::SHOP; Barcode, Table, Time clock and E-wallets have no tutorial).
+     * Tax, Stock and Setup stay out
      */
     public const ROLES = [
         'cashier' => ['benta', 'sc-pwd', 'return', 'cash-count', 'suspend', 'void', 'reprint', 'giftcard', 'shortcuts', 'sale-note', 'quote-invoice', 'email-receipt', 'remittance'],
         'inventory' => ['receiving', 'supplier-order', 'receive-order', 'return-to-supplier', 'receiving-fix', 'transfer', 'update-stock', 'new-item', 'barcodes', 'stock-card', 'special-discounts', 'supplier-papers', 'items-import', 'bulk-edit', 'item-kits', 'new-supplier', 'acknowledge'],
-        'manager' => ['reports', 'heatmap', 'cash-check', 'bir-z', 'bir-books', 'employees', 'expenses', 'activity-log', 'nte', 'backup', 'customers', 'home-cards'],
+        'manager' => ['reports', 'heatmap', 'cash-check', 'bir-z', 'bir-books', 'employees', 'expenses', 'activity-log', 'nte',
+            'settings-info', 'settings-cash', 'settings-payments', 'settings-receipt', 'settings-invoice', 'settings-reward', 'backup', 'customers', 'home-cards'],
     ];
     /** the screen a role is about: offered only to someone who has it */
     public const KEY = ['cashier' => 'sales', 'inventory' => 'receivings', 'manager' => 'config'];

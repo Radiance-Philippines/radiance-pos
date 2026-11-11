@@ -40,5 +40,5 @@ $lang["rpos_api_error_mock"] = "The phone is using a fake location. Turn it off,
 $lang["rpos_api_error_no_location"] = "The phone's location is off. Turn on Location, or connect to the shop's Wi-Fi, then try again.";
 $lang["rpos_api_error_stale_location"] = "The phone's location is old. Wait a moment for a new one, or connect to the shop's Wi-Fi, then try again.";
 $lang["rpos_api_error_weak_location"] = "The phone can't tell where it is well enough here. Step near a window or the door, or connect to the shop's Wi-Fi, then try again.";
-$lang["rpos_api_error_no_spot"] = "The owner hasn't set where this branch is yet. Connect to the shop's Wi-Fi, or ask the owner to set it from the app at the shop (or Radiance support, on the map in Settings > Stock).";
+$lang["rpos_api_error_no_spot"] = "The owner hasn't set where this branch is yet. Connect to the shop's Wi-Fi, or ask the owner to set it from the app at the shop, or on the map in Settings > Time clock.";
 $lang["rpos_api_error_far"] = "You're %1 from the shop. Time in at the shop.";

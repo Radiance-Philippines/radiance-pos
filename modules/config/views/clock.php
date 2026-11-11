@@ -3,9 +3,12 @@
  * Settings > Time clock (#210; owner, 2026-11-02: "only show if the time clock feature is enabled"; his dialog: the
  * switch here, the owner or an admin only, every shop starting off, the demo on). What the time clock is; the switch,
  * saved as it is flipped (POST config/save_clock: a toast and this card again, out of band; a Save button only without
- * scripts); what on shows and off hides; that nothing is deleted; who may change it; while on, the next step (each
- * branch's spot, on the Stock tab). The whole width (owner, 2026-10-31: no narrow column in the middle).
- * $clock_on, $can_clock (false while viewing as one of the shop's people, #130), $oob (a save's answer)
+ * scripts); what on shows and off hides; that nothing is deleted; who may change it; while on, the next step and each
+ * branch's spot under it (stock_spots.php: here since #328; owner, 2026-11-12: "Move them to Time clock"; they were on
+ * the Stock tab, which stays Radiance support's), so a flip shows or hides them with the card. The whole width (owner,
+ * 2026-10-31: no narrow column in the middle).
+ * $clock_on, $can_clock (false while viewing as one of the shop's people, #130), $oob (a save's answer); the spots':
+ * $locations, $spots, $can_spot
  */
 use Radiance\TimeClock;
 
@@ -56,7 +59,8 @@ $rpos_on = !empty($clock_on);
     <?php if ($rpos_on) : ?>
     <p class="rpos-time-clock-next" data-rpos-time-clock-next>
         <span><?php echo rpos_t('rpos_config_clock_next'); ?></span>
-        <a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/tab/stock') . '#rpos-clock-spots'); ?>"><?php echo rpos_icon('map-pin'); ?><?php echo rpos_t('rpos_config_clock_spots_button'); ?></a>
+        <a class="tw-btn tw-btn-default tw-btn-sm" href="#rpos-clock-spots"><?php echo rpos_icon('map-pin'); ?><?php echo rpos_t('rpos_config_clock_spots_button'); ?></a>
     </p>
+    <?php $oob = false; /* the card's own answer is out of band, never the spots inside it */ require __DIR__ . '/stock_spots.php'; ?>
     <?php endif; ?>
 </section>

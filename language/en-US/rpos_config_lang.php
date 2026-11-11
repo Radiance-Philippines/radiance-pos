@@ -75,7 +75,7 @@ $lang["rpos_config_register_view"] = "Register view";
 $lang["rpos_config_register_list"] = "List";
 $lang["rpos_config_register_tiles"] = "Tiles";
 $lang["rpos_config_register_view_help"] = "List: find or scan each item; its lines show in a table under the box, as before. Tiles: tap the items, Best sellers first, then each category; the sale shows beside them, and finding or scanning still works.";
-// a branch's time clock spot on the map (#204, Settings > Stock / Lokasyon)
+// a branch's time clock spot on the map (#204, Settings > Time clock since #328; on Settings > Stock / Lokasyon before)
 $lang["rpos_config_spot_title"] = "Time clock spot";
 $lang["rpos_config_spot_intro"] = "Where each branch's people must be, with their own phone, to time in and out. Set it on the map from anywhere, or from a phone standing at the branch.";
 $lang["rpos_config_spot_unset"] = "Not set yet: no one can time in at this branch";
@@ -109,6 +109,8 @@ $lang["rpos_config_spot_js_short"] = "Type at least 3 letters of the address.";
 $lang["rpos_config_spot_js_locating"] = "Asking this PC where it is…";
 $lang["rpos_config_spot_js_accuracy"] = "This PC's location, give or take %1 m. Move the pin if it's off.";
 $lang["rpos_config_spot_js_here_failed"] = "This PC didn't give its location. Find the address or tap the map instead.";
+$lang["rpos_config_spot_moved"] = "Each branch's time clock spot is on the Time clock tab now, for anyone with Settings.";
+$lang["rpos_config_spot_moved_button"] = "Open Time clock";
 // the shop's Time clock switch (#210, Settings > Time clock): on or off, by the owner or an admin
 $lang["rpos_config_clock_tab"] = "Time clock";
 $lang["rpos_config_clock_tab_title"] = "Turn the time clock on or off";
@@ -122,7 +124,7 @@ $lang["rpos_config_clock_on_qr"] = "The QR card under the sign-in card, on each 
 $lang["rpos_config_clock_on_topbar"] = "The Time clock button in the top bar of that PC, for whoever times in while someone is signed in";
 $lang["rpos_config_clock_on_timesheet"] = "Office > Time clock: each person's hours, fixes and refused tries";
 $lang["rpos_config_clock_on_phone"] = "Time in and Time out in Radiance Kasama on each linked phone";
-$lang["rpos_config_clock_on_spots"] = "Each branch's time clock spot, in Settings > Stock";
+$lang["rpos_config_clock_on_spots"] = "Each branch's time clock spot, below on this tab";
 $lang["rpos_config_clock_when_off"] = "When it's off";
 $lang["rpos_config_clock_off_hidden"] = "All of these are hidden and no one can time in or out. The sign-in page shows only the news and the sign-in card.";
 $lang["rpos_config_clock_off_kept"] = "Nothing is deleted: past clock-ins, fixes and branch spots are kept, and show again when you turn it back on. Linked phones keep scanning, checking prices and counting stock.";

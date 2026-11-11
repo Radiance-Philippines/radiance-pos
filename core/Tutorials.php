@@ -77,8 +77,8 @@ final class Tutorials
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
     /**
      * The Settings tutorials => the tab each changes: offered to whoever may save that tab (core/SettingsTabs, #320; owner,
-     * 2026-11-11: "Ilang tab lang", "Anyone with Settings"): the shop's tabs to anyone with Settings, Tax and Email to
-     * Radiance support alone (SYSTEM_ONLY)
+     * 2026-11-11: "Ilang tab lang", "Anyone with Settings"): the shop's tabs to anyone with Settings (and in the Certified
+     * Manager training, core/Certification::ROLES, #329), Tax and Email to Radiance support alone (SYSTEM_ONLY)
      */
     public const SETTINGS_TABS = ['settings-receipt' => 'receipt', 'settings-cash' => 'general', 'settings-payments' => 'locale', 'bir-setup' => 'tax',
         'settings-info' => 'info', 'settings-invoice' => 'invoice', 'settings-reward' => 'reward', 'settings-email' => 'email'];
