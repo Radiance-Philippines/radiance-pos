@@ -40,5 +40,5 @@ $lang["rpos_api_error_mock"] = "Pekeng lokasyon ang gamit ng phone. Patayin ito,
 $lang["rpos_api_error_no_location"] = "Nakapatay ang lokasyon ng phone. Buksan ang Location, o kumonekta sa Wi-Fi ng shop, saka subukan ulit.";
 $lang["rpos_api_error_stale_location"] = "Luma na ang lokasyon ng phone. Maghintay sandali para sa bago, o kumonekta sa Wi-Fi ng shop, saka subukan ulit.";
 $lang["rpos_api_error_weak_location"] = "Hindi matiyak ng phone kung nasaan ito dito. Lumapit sa bintana o pinto, o kumonekta sa Wi-Fi ng shop, saka subukan ulit.";
-$lang["rpos_api_error_no_spot"] = "Hindi pa naitatakda ng may-ari kung nasaan ang branch na ito. Kumonekta sa Wi-Fi ng shop, o patakdaan ito sa may-ari mula sa app habang nasa shop (o sa Radiance support, sa mapa sa Mga setting > Lokasyon).";
+$lang["rpos_api_error_no_spot"] = "Hindi pa naitatakda ng may-ari kung nasaan ang branch na ito. Kumonekta sa Wi-Fi ng shop, o patakdaan ito sa may-ari mula sa app habang nasa shop, o sa mapa sa Mga setting > Time clock.";
 $lang["rpos_api_error_far"] = "%1 ka mula sa shop. Mag-time in sa shop.";

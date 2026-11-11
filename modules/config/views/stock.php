@@ -19,6 +19,9 @@ echo Form::open('save_locations', 'location_config_form');
     </div>
 </form>
 <?php require __DIR__ . '/stock_archived.php'; ?>
-<?php if (!empty($clock_on)) : /* the branches' time clock spots, while the shop's time clock is on (#210, the Time clock tab) */ ?>
-<?php $oob = false; require __DIR__ . '/stock_spots.php'; ?>
+<?php if (!empty($clock_on)) : /* the branches' time clock spots moved to the Time clock tab (#328; owner, 2026-11-12: "Move them to Time clock"): the way there, while it is on */ ?>
+<p class="rpos-clock-spots-moved" data-rpos-clock-spots-moved>
+    <span><?php echo rpos_icon('map-pin'); ?><?php echo rpos_t('rpos_config_spot_moved'); ?></span>
+    <a class="tw-btn tw-btn-default tw-btn-sm" href="<?php echo rpos_e(rpos_url('config/tab/clock') . '#rpos-clock-spots'); ?>"><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_config_spot_moved_button'); ?></a>
+</p>
 <?php endif; ?>

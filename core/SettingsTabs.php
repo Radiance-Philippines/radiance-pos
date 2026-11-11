@@ -8,9 +8,10 @@ namespace Radiance;
  * for Settings' tabs alone:
  * - SHOP: the tabs the shop saves again, by anyone who holds the Settings permission (the "config" module grant):
  *   Shop (Information, General, Language and region, Barcode), Selling (Receipt, Invoice, Reward, Table), Time clock
- *   and E-wallets;
+ *   (with each branch's time clock spot on the map since #328; owner, 2026-11-12: "Move them to Time clock") and
+ *   E-wallets;
  * - SUPPORT: the tabs that stay Radiance support's: Tax (VAT, TIN, the BIR machines: the no-penalty rule), Stock (the
- *   branches, and with them the time clock's spots on the map) and Setup (System info, Email, Integrations, License).
+ *   branches: added, renamed, archived, restored) and Setup (System info, Email, Integrations, License).
  * Radiance support (core/Support::is) saves every tab. Item attributes and Notices stay the system user's
  * (Support::SYSTEM_ONLY); this is about Settings' tabs only.
  * Every write of modules/config is named here with its tab (ENDPOINTS: Config::allow_post asks may_post with the
@@ -31,8 +32,8 @@ final class SettingsTabs
     /**
      * Every POST of modules/config (Config's method => the tab it saves). A tab's form, its rows and its slide-overs:
      * the Information tab's logo, the Language and region tab's number check, the E-wallets tab's wallets and their
-     * fees, the Tax tab's BIR machines, the Stock tab's branches and the time clock's spots (they are on the Stock tab,
-     * views/stock_spots.php), the Integrations pill's Mailchimp check and Google switch
+     * fees, the Tax tab's BIR machines, the Stock tab's branches, the Time clock tab's spots (views/stock_spots.php on the
+     * Time clock tab since #328), the Integrations pill's Mailchimp check and Google switch
      */
     public const ENDPOINTS = [
         'save_info' => 'info', 'remove_logo' => 'info',
@@ -40,12 +41,12 @@ final class SettingsTabs
         'save_tax' => 'tax', 'save_machine' => 'tax', 'remove_machine' => 'tax', 'use_machine' => 'tax', 'stop_machine' => 'tax',
         'save_locale' => 'locale', 'check_number_locale' => 'locale',
         'save_barcode' => 'barcode',
-        'save_locations' => 'stock', 'archive_location' => 'stock', 'restore_location' => 'stock', 'save_spot' => 'stock',
+        'save_locations' => 'stock', 'archive_location' => 'stock', 'restore_location' => 'stock',
         'save_receipt' => 'receipt',
         'save_invoice' => 'invoice',
         'save_rewards' => 'reward',
         'save_tables' => 'table',
-        'save_clock' => 'clock',
+        'save_clock' => 'clock', 'save_spot' => 'clock',
         'save_ewallets' => 'ewallets', 'save_wallet' => 'ewallets', 'archive_wallet' => 'ewallets', 'save_wallet_fees' => 'ewallets',
         'save_email' => 'email',
         'save_mailchimp' => 'integrations', 'check_mailchimp_api_key' => 'integrations', 'save_google' => 'integrations',

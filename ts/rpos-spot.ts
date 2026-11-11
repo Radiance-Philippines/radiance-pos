@@ -1,5 +1,5 @@
 /*
- * A branch's time-clock spot on a map (#204, Settings > Stock locations; modules/config views/stock_spots.php and
+ * A branch's time-clock spot on a map (#204, Settings > Time clock since #328; modules/config views/stock_spots.php and
  * spot_form.php). The map library (public/js/lib/leaflet, OpenStreetMap's tiles) is loaded only when a map is on the
  * page. The small maps show each branch's spot; the slide-over's map sets it: find the address (OpenStreetMap's place
  * search, asked only when Find is pressed, at most once a second, Philippine places first), tap the map or drag the pin,
