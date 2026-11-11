@@ -22,11 +22,12 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *   POST sync/pair       {code, public_key, key_store, name, platform, app_version, schema} → {device_id, id_base, shop,
  *                        server_time}; signed with the key in the body (X-Rpos-Device: 0)
  *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key, person_token,
- *                        token_expires_at}: the online sign-in that gives a person their 30-day offline sign-in on the
- *                        device and their token for it (5 wrong in 10 minutes: 429 wait). A shop's admin still on the
- *                        password the shop was made with (core/NewPassword; owner, 2026-11-10): 403 new_password
- *                        {username}, no token, the right password still counted as passed; the app then asks for a new
- *                        one (twice, itself) and sends
+ *                        token_expires_at, ..., new_password_due}: the online sign-in that gives a person their 30-day
+ *                        offline sign-in on the device and their token for it (5 wrong in 10 minutes: 429 wait).
+ *                        new_password_due is always there: true for a shop's admin still on the password the shop was
+ *                        made with (core/NewPassword), with new_password_message (the shop's words), signed in all the
+ *                        same (#331; owner, 2026-11-12: a modal with "Remind me later", never forced); the app asks for a
+ *                        new one (twice, itself) and sends
  *   POST sync/new_password {username, password, new_password} → sync/signin's answer, once the new password is set (the
  *                        person's tokens on every device end first, as on the web); 401 login (wrong username or password,
  *                        counted as signin counts it), 409 not_due (nothing asked of them), 422 password {message: the
@@ -57,7 +58,7 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  * X-Rpos-Person header as sent ("" without one), five lines. A pull from below what the log's pruning took out is 410
  * too_old (the device needs a new copy).
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400, 401
- * (not paired, not signed, revoked, person), 402, 403 (closed, new_password), 404, 409 (chain, refused, code_used,
+ * (not paired, not signed, revoked, person), 402, 403 (closed), 404, 409 (chain, refused, code_used,
  * code_expired, not_due), 416, 422 (password), 423 (linked mode), 426 (the app is older than the shop: update it), 429
  * (wait), 503 (maintenance), 507 (copies_full).
  */
@@ -122,7 +123,7 @@ class Sync extends Trongate
 
     /**
      * POST sync/new_password {username, password, new_password}: the new password of a shop's admin still on the one the
-     * shop was made with (signin's 403 new_password; core/NewPassword), under Profile's rules; then signed in as signin
+     * shop was made with (signin's new_password_due; core/NewPassword), under Profile's rules; then signed in as signin
      * signs in. The right password counts as passed even when the new one is refused
      */
     public function new_password(): void
@@ -179,16 +180,15 @@ class Sync extends Trongate
      * the activity line, and the answer the device keeps (its 30-day offline sign-in: the unlock key)
      * Beside the token and the unlock key (radiance-pos-apps docs/PASSKEYS.md): when the person's password was last set
      * (password_at, unix seconds or null), how they signed in (method), and this device's switch (device.platform_unlock)
-     * A shop's admin still on the password the shop was made with (core/NewPassword) gets no token: 403 new_password with
-     * their username, the sign-in still counted as passed (the right password is no wrong try), until sync/new_password
+     * A shop's admin still on the password the shop was made with (core/NewPassword) is signed in as anyone, with
+     * new_password_due true and new_password_message, the shop's words for the app's own ask (#331: never refused for it
+     * again); new_password_due is false for everyone else, and after sync/new_password
      * @param string|null $how null for the password; the passkey's name for a passkey
      */
     private function signed_in(int $person_id, int $now, ?string $how): void
     {
         Devices::signin_passed($this->db, $this->device);
-        if (\Radiance\NewPassword::due($this->db, $person_id)) {
-            $this->refuse(403, 'new_password', [], ['username' => (string) ($this->db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '')]);
-        }
+        $due = \Radiance\NewPassword::due($this->db, $person_id);
         [$token, $expires] = Devices::mint_token($this->db, (int) $this->device['device_id'], $person_id, $now);
         $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
         $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
@@ -205,7 +205,8 @@ class Sync extends Trongate
             'password_at' => \Radiance\Passkeys::password_at($this->db, $person_id),
             'method' => $how !== null ? 'passkey' : 'password',
             'device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1],
-        ]);
+            'new_password_due' => $due,
+        ] + ($due ? ['new_password_message' => Lang::line('rpos_sync_new_password_due')] : []));
     }
 
     public function hello(): void
