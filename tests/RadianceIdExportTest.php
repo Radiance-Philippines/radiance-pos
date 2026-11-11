@@ -268,7 +268,8 @@ final class RadianceIdExportTest extends TestCase
     public function test_the_host_key_is_made_once_closed_to_others(): void
     {
         $run = function (): array {
-            $p = proc_open([PHP_BINARY, dirname(__DIR__) . '/tools/iam-keys.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['RPOS_HOME' => $this->root, 'PATH' => (string) getenv('PATH')]);
+            // as Hostinger runs it: link() disabled (the first version used it, and left its temp files there)
+            $p = proc_open([PHP_BINARY, '-d', 'disable_functions=link', dirname(__DIR__) . '/tools/iam-keys.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['RPOS_HOME' => $this->root, 'PATH' => (string) getenv('PATH')]);
             $out = (string) stream_get_contents($pipes[1]);
             $err = (string) stream_get_contents($pipes[2]);
 
