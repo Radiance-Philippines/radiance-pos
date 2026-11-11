@@ -5,8 +5,8 @@ use Radiance\NewPassword;
 use Radiance\Sync\Triggers;
 
 /*
- * A shop's admin still on the password the shop was made with sets their own at the next sign-in (owner, 2026-11-10;
- * migrations/0049, core/NewPassword, tools/new-shop.php): the migration asks it of person 2 only when nothing shows a
+ * A shop's admin still on the password the shop was made with is asked for their own after signing in (owner, 2026-11-10;
+ * a modal with "Remind me later" since 2026-11-12, #331; migrations/0049, core/NewPassword, tools/new-shop.php): the migration asks it of person 2 only when nothing shows a
  * password set since (password_at, or an Employees save that changed it), on any shop file of the line and once; a new
  * shop's admin is asked; it is never asked of Radiance support, an access key's person, someone deleted, or anyone on
  * the demo shop; any password set answers it; the words in both languages. Through the app: NewPasswordHttpTest.
@@ -296,13 +296,20 @@ final class NewPasswordTest extends TestCase
                 $this->assertDoesNotMatchRegularExpression($re, $tl[$key], $key);
             }
         }
-        // every line is used: the step's view and controller
-        $code = (string) file_get_contents(dirname(__DIR__) . '/modules/login/views/new_password.php') . (string) file_get_contents(dirname(__DIR__) . '/modules/login/Login.php');
+        // every line is used: the modal (#331), its plain page and the controller
+        $code = '';
+        foreach (['modules/login/views/new_password_modal.php', 'modules/login/views/new_password.php', 'modules/login/Login.php'] as $file) {
+            $code .= (string) file_get_contents(dirname(__DIR__) . '/' . $file);
+        }
         foreach (array_keys($en) as $key) {
             $this->assertStringContainsString("'" . $key . "'", $code, $key . ' is not used');
         }
-        // the sync's two refusals and the activity line's name, in both
-        foreach (['rpos_sync' => ['rpos_sync_error_new_password', 'rpos_sync_error_not_due'], 'rpos_activity' => ['rpos_activity_action_auth_new_password']] as $file => $keys) {
+        // "Remind me later" in the owner's words (#331), and asked, never "must"
+        $this->assertSame(['Remind me later', 'Ipaalala sa susunod'], [$en['rpos_new_password_later'], $tl['rpos_new_password_later']]);
+        $this->assertStringContainsString('should be replaced', $en['rpos_new_password_lead']);
+        // the sync's words for a sign-in asked for a new password (#331: no refusal any more), its refusal, and the
+        // activity line's name, in both
+        foreach (['rpos_sync' => ['rpos_sync_new_password_due', 'rpos_sync_error_not_due'], 'rpos_activity' => ['rpos_activity_action_auth_new_password']] as $file => $keys) {
             foreach ($keys as $key) {
                 $this->assertArrayHasKey($key, $pairs('en-US', $file));
                 $this->assertArrayHasKey($key, $pairs('tl-PH', $file));

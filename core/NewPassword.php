@@ -2,26 +2,32 @@
 namespace Radiance;
 
 /**
- * A shop's admin still on the password given when the shop was made sets a new one at their next sign-in (owner, IAM
+ * A shop's admin still on the password given when the shop was made is asked for a new one after signing in (owner, IAM
  * dialog 2026-11-10: "yung default pass ng admin date sa bawat instance bigyan sila ng force update password";
- * migrations/0049). rpos_person_auth.new_password_due says since when (UTC; null: nothing asked). Migration 0049 asks it
+ * migrations/0049), never held for it (#331; owner, 2026-11-12: "akala ko ba makakalogin paren sila tapos modal lang yung
+ * mag palit ng password and remind me later?", his choice "Modal + Remind me later"). rpos_person_auth.new_password_due says since when (UTC; null: nothing asked). Migration 0049 asks it
  * of person 2, the admin tools/new-shop.php makes with the password typed in admin.radianceph.com, where nothing shows a
  * password set since; tools/new-shop.php asks it of every new shop's admin. Never of the demo shop (its shown sign-ins
  * never change, core/Demo), Radiance support (core/Support) or an access key's person (core/AccessKey): none of them
  * has a password of their own to change.
- * - The web: a sign-in of someone due marks the session (modules/login signed_in), and modules/guard answers every page
- *   with the step (login/new_password: the current password, the new one twice) until it is saved. Signing out stays.
- * - The apps: sync/signin and sync/passkey/signin of someone due answer 403 new_password and give no token;
- *   sync/new_password sets the new one, then signs them in (modules/sync). Their offline sign-in on a device keeps
- *   working until then: nothing here ends a token before the new password is saved.
+ * - The web: a sign-in of someone due marks the session (modules/login signed_in); every page opens, and every whole page
+ *   shows the modal (modules/login/views/new_password_modal.php: the current password, the new one twice, Save and
+ *   "Remind me later") while the session is marked. "Remind me later" (login/new_password_later) takes the mark off this
+ *   session only: the next sign-in shows it again while new_password_due stays. login/new_password is its plain page.
+ * - The apps: sync/signin and sync/passkey/signin of someone due sign them in as anyone (200, the token and all) with
+ *   new_password_due true and new_password_message (the shop's words); the app asks, and sync/new_password sets the new
+ *   one, then signs them in again (modules/sync). Nothing here ends a token before the new password is saved.
  * - Any password set clears it (Passkeys::password_changed: this step, Profile, Employees, Google's reset), as the
  *   migration reads a password set since as done.
  * Never a password or a hash in a log line or an answer. Tests: tests/NewPasswordTest.php, tests/NewPasswordHttpTest.php.
  */
 final class NewPassword
 {
-    /** The session's mark: this sign-in sets a new password before anything else (modules/guard) */
+    /** The session's mark: this sign-in's pages show the new password's modal (modules/templates), until saved or put off */
     public const SESSION = 'rpos_new_password';
+
+    /** What to fix, once, in the modal on the page its Save came back to (modules/login new_password, modules/templates) */
+    public const ERROR = 'rpos_new_password_error';
 
     /** Whether the person must set a new password before going on */
     public static function due(object $db, int $person_id): bool

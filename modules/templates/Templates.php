@@ -95,6 +95,26 @@ class Templates extends Trongate
             $data['rpos_page_toast'] = $_SESSION['rpos_page_toast'];
             unset($_SESSION['rpos_page_toast']);
         }
+        // a shop's admin still on the password the shop was made with (#331, core/NewPassword): the modal on every whole page
+        // of a sign-in that marked the session, until it is saved or put off ("Remind me later"); never in a page swap or an
+        // htmx answer (it sits outside #rpos-page), and gone once the password was set another way (Profile, another browser)
+        $data['rpos_new_password'] = null;
+        if (!empty($_SESSION[\Radiance\NewPassword::SESSION]) && empty($_SERVER['HTTP_HX_REQUEST']) && empty($_SERVER['HTTP_X_RPOS_BOOST'])) {
+            if (\Radiance\NewPassword::due($db, $person_id)) {
+                $base = (string) parse_url(BASE_URL, PHP_URL_PATH);
+                $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+                $name = trim(($data['rpos_user']['first_name'] ?? '') . ' ' . ($data['rpos_user']['last_name'] ?? ''));
+                $data['rpos_new_password'] = [
+                    'name' => $name !== '' ? $name : (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? ''),
+                    'error' => is_string($_SESSION[\Radiance\NewPassword::ERROR] ?? null) ? $_SESSION[\Radiance\NewPassword::ERROR] : '',
+                    // the page it is on, for Save and "Remind me later" to come back to (modules/login back())
+                    'back' => $base !== '' && str_starts_with($path, $base) ? substr($path, strlen($base)) : '',
+                ];
+            } else {
+                unset($_SESSION[\Radiance\NewPassword::SESSION]);
+            }
+            unset($_SESSION[\Radiance\NewPassword::ERROR]);
+        }
         $data['rpos_tutorials_any'] = $person_id > 0 && empty($data['rpos_bare']) && \Radiance\Tutorials::for_person($db, $person_id) !== [];
         // the page's own name for Sinag's offer, "Watch how to use <page>" (#179; owner, 2026-10-31, of "Want to see how it
         // is done?": "ang alin???"): the page's title, else its module's name on the menu
