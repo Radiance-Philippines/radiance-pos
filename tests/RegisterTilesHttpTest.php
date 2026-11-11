@@ -372,18 +372,11 @@ final class RegisterTilesHttpTest extends TestCase
         $this->assertSame(403, $status);
         $this->assertSame('', self::view_of(7));
 
-        // the shop's default: Configuration > General, Radiance support's (Settings are the system user's,
-        // core/Support::SYSTEM_ONLY: the owner sees it, a save refused)
-        [$manager, $manager_token] = self::sign_in('manager', 'manager-password');
-        [$status, $headers] = self::request($manager, 'POST', 'config/save_general', ['csrf_token' => $manager_token, 'rpos_register_view' => 'tiles'], true);
-        $this->assertSame(403, $status);
-        $this->assertSame('Only Radiance can change this. Ask Radiance support.', self::toast($headers)['message'] ?? '');
-        $owner = sys_get_temp_dir() . '/rpos-tiles-jar-' . bin2hex(random_bytes(4));
-        $this->assertSame(302, self::request($owner, 'GET', rpos_test_support_path(self::$secret, self::$slug))[0], 'Radiance support signed in');
+        // the shop's default: Settings > General, the owner's (whoever has Settings: a shop's tab again since #320,
+        // core/SettingsTabs)
+        [$owner, $owner_token] = self::sign_in('manager', 'manager-password');
         [, , $general] = self::request($owner, 'GET', 'config/tab/general', [], true);
-        [, , $page] = self::request($owner, 'GET', 'home');
-        preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
-        $owner_token = $m[1] ?? '';
+        $this->assertStringNotContainsString('rpos-system-only-fields', $general, 'live for the owner');
         $this->assertStringContainsString('id="rpos-config-register"', $general);
         $this->assertMatchesRegularExpression('/name="rpos_register_view" id="rpos_register_view_list" value="list" checked/', $general, 'List until it is saved');
         [$status, $headers] = self::request($owner, 'POST', 'config/save_general', ['csrf_token' => $owner_token, 'rpos_register_view' => 'tiles'], true);

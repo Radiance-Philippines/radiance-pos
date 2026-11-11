@@ -3,8 +3,8 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * GCash and the other e-wallets through the web server (#212; owner's dialog 2026-11-02): off by default, nothing of it
- * shows (Cash count, the register, the expense form, the employee's permissions, the reports); only Radiance support
- * turns it on and sets the wallets up (three steps; Settings are the system user's, core/Support::SYSTEM_ONLY, the owner
+ * shows (Cash count, the register, the expense form, the employee's permissions, the reports); whoever has Settings
+ * turns it on and sets the wallets up (three steps; a shop's tab again since #320, core/SettingsTabs; a cashier
  * refused); the cashier opens the shift with the wallet's balance, records a
  * cash-in in two steps (its fee invoiced, its reference used once), may not move money or void without the Void
  * permission; the owner voids it (its invoice too); the closing goes Cash · the wallet · Check, a remark asked when one
@@ -157,7 +157,7 @@ final class WalletHttpTest extends TestCase
         return self::sign_in('carla', 'cashier-password');
     }
 
-    /** Radiance support, who alone changes Settings (core/Support::SYSTEM_ONLY): [cookie jar, CSRF token] */
+    /** Radiance support, who saves every Settings tab (core/SettingsTabs): [cookie jar, CSRF token] */
     private static function support(): array
     {
         $jar = sys_get_temp_dir() . '/rpos-wallet-jar-' . bin2hex(random_bytes(4));
@@ -196,31 +196,32 @@ final class WalletHttpTest extends TestCase
         $this->assertStringNotContainsString('rpos-ew-wallets', $tab);
     }
 
-    public function test_2_only_radiance_support_turns_it_on(): void
+    public function test_2_whoever_has_settings_turns_it_on(): void
     {
         $cashier = self::cashier();
         [$status] = self::post($cashier, 'config/save_ewallets', ['rpos_ewallets' => '1']);
         $this->assertSame(403, $status);
-        $owner = self::owner();
-        [$status, $headers] = self::post($owner, 'config/save_ewallets', ['rpos_ewallets' => '1']);
-        $this->assertSame(403, $status, 'Settings are the system user\'s');
-        $this->assertSame('Only Radiance can change this. Ask Radiance support.', self::toast($headers));
         $this->assertFalse(self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
-        [$status, $headers, $card] = self::post(self::support(), 'config/save_ewallets', ['rpos_ewallets' => '1']);
+        // the owner (the Settings permission): E-wallets is a shop's tab again (#320)
+        $owner = self::owner();
+        [$status, $headers, $card] = self::post($owner, 'config/save_ewallets', ['rpos_ewallets' => '1']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('E-wallets are on', self::toast($headers));
         $this->assertStringContainsString('hx-swap-oob="true"', $card);
         $this->assertStringContainsString('rpos-ew-add', $card, 'Add a wallet');
         $this->assertSame('1', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_ewallets'")->fetchColumn());
         $this->assertSame(1, (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'wallet.turned_on'")->fetchColumn());
-        // on, without a wallet yet: Cash count says so, with the way to Settings
+        $this->assertSame('manager', (string) self::$db->query("SELECT e.username FROM rpos_activity a JOIN employees e ON e.person_id = a.person_id WHERE a.action = 'wallet.turned_on'")->fetchColumn(), 'by the owner');
+        // on, without a wallet yet: Cash count says so, with the way to Settings (the owner's to add one, #320)
         [, , $page] = self::request($owner[0], 'GET', 'cashups');
         $this->assertStringContainsString('rpos-ew-none', $page);
+        $this->assertStringContainsString('config/tab/ewallets', $page, 'Add a wallet in Settings');
     }
 
     public function test_3_a_wallet_in_three_steps(): void
     {
-        $owner = self::support();
+        // the owner sets it up (a shop's tab again, #320)
+        $owner = self::owner();
         [$status, , $form] = self::request($owner[0], 'GET', 'config/wallet/0', '', ['HX-Request: true']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('data-rpos-dialog-buttons', $form);
@@ -248,15 +249,15 @@ final class WalletHttpTest extends TestCase
 
     public function test_3b_the_owner_sets_a_wallets_fees(): void
     {
-        // owner, 2026-11-09: "Owner may set it" (an exception to #276: the rest of Settings stays Radiance support's)
+        // owner, 2026-11-09: "Owner may set it" (an exception to #276); since #320 the whole tab is the owner's again, and
+        // the fees' own slide-over still saves the fees alone
         $owner = self::owner();
         $id = (int) self::$db->query('SELECT wallet_id FROM rpos_wallets ORDER BY wallet_id LIMIT 1')->fetchColumn();
         $before = self::$db->query('SELECT name, payment_type, takes_sales, location_id, partner_outlet FROM rpos_wallets WHERE wallet_id = ' . $id)->fetch(PDO::FETCH_ASSOC);
         [, , $tab] = self::request($owner[0], 'GET', 'config/tab/ewallets');
-        $this->assertStringContainsString('<fieldset class="rpos-system-only-fields" disabled>', $tab, 'the tab read-only');
-        $this->assertStringContainsString('id="rpos-ew-fees"', $tab, 'the fees, after it');
-        $this->assertGreaterThan(strrpos($tab, '</fieldset>'), strpos($tab, 'id="rpos-ew-fees"'), 'outside the read-only fields');
-        $this->assertStringContainsString('config/wallet_fees/' . $id, $tab);
+        $this->assertStringNotContainsString('rpos-system-only-fields', $tab, 'the tab live for the owner');
+        $this->assertStringNotContainsString('id="rpos-ew-fees"', $tab, 'no fees list of its own: the wallets are the owner\'s');
+        $this->assertStringContainsString('config/wallet/' . $id, $tab, 'Edit');
         [$status, , $form] = self::request($owner[0], 'GET', 'config/wallet_fees/' . $id, '', ['HX-Request: true']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('name="cash_in_percent"', $form);
@@ -274,12 +275,12 @@ final class WalletHttpTest extends TestCase
         $this->assertSame(0, (int) self::$db->query('SELECT fee_editable FROM rpos_wallets WHERE wallet_id = ' . $id)->fetchColumn());
         $this->assertSame($before, self::$db->query('SELECT name, payment_type, takes_sales, location_id, partner_outlet FROM rpos_wallets WHERE wallet_id = ' . $id)->fetch(PDO::FETCH_ASSOC));
         $this->assertSame(1, (int) self::$db->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'wallet.changed'")->fetchColumn());
-        // the whole wallet stays Radiance support's
-        [$status] = self::post($owner, 'config/save_wallet/' . $id, ['step' => 'services', 'rpos_action' => 'submit', 'name' => 'Renamed']);
+        // the cashier: no Settings at all, neither the wallet nor its fees
+        [$status] = self::post(self::cashier(), 'config/save_wallet/' . $id, ['step' => 'services', 'rpos_action' => 'submit', 'name' => 'Renamed']);
         $this->assertSame(403, $status);
-        // the cashier: no Settings at all
         [$status] = self::post(self::cashier(), 'config/save_wallet_fees/' . $id, ['cash_in_percent' => '9']);
         $this->assertSame(403, $status);
+        $this->assertSame($before, self::$db->query('SELECT name, payment_type, takes_sales, location_id, partner_outlet FROM rpos_wallets WHERE wallet_id = ' . $id)->fetch(PDO::FETCH_ASSOC));
         // back to GCash's suggested fees for the tests after this one
         self::post($owner, 'config/save_wallet_fees/' . $id, ['cash_in_percent' => '1', 'cash_in_minimum' => '10', 'cash_out_percent' => '2', 'cash_out_minimum' => '10', 'fee_editable' => '1']);
     }

@@ -7,8 +7,8 @@ use PHPUnit\Framework\TestCase;
  * shop times in and out with the QR; a phone that can't prove itself, an old QR or a phone away from the shop is
  * refused and the owner sees it; the timesheet, its fixes and its CSV. The shop's Time clock switch (#210, Settings >
  * Time clock; every shop starts off, so it is turned on here): off, no screen shows the time clock, not even on its
- * PCs; the phone is told and its punch refused; only Radiance support flips it (Settings are the system user's,
- * core/Support::SYSTEM_ONLY: the owner sees it read-only and is told to ask); nothing kept is touched.
+ * PCs; the phone is told and its punch refused; whoever has Settings flips it (a shop's tab again since #320,
+ * core/SettingsTabs: the owner and Radiance support; a cashier is told to ask); nothing kept is touched.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 require_once __DIR__ . '/fixtures/support_pass.php';
@@ -422,7 +422,8 @@ final class TimeClockHttpTest extends TestCase
         $this->assertStringContainsString('Shop Wi-Fi', $csv);
     }
     // ---- the shop's Time clock switch (#210; owner, 2026-11-02: "only show if the time clock feature is enabled"; his
-    // dialog: a switch in Settings, every shop starting off, the demo on; only Radiance support flips it since 2026-11-09)
+    // dialog: a switch in Settings, every shop starting off, the demo on; only Radiance support flipped it from 2026-11-09,
+    // whoever has Settings again since 2026-11-11, #320)
 
     /** Radiance support flips the switch in Settings > Time clock, as its page does (HTMX): [status, headers, body] */
     private static function switch_clock(bool $on): array
@@ -477,7 +478,7 @@ final class TimeClockHttpTest extends TestCase
             $this->assertStringContainsString('hx-swap-oob="true"', $out, 'the card again');
             $this->assertSame('0', self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_time_clock'")->fetchColumn());
             $log = self::$db->query("SELECT a.action, a.summary, a.before_json, a.after_json, e.username FROM rpos_activity a JOIN employees e ON e.person_id = a.person_id WHERE a.action LIKE 'clock.turned_%' ORDER BY a.activity_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-            // flipped by Radiance support (the switch is Settings, core/Support::SYSTEM_ONLY): the line says so
+            // flipped by Radiance support: the line says so
             $this->assertSame(['action' => 'clock.turned_off', 'summary' => 'on → off · Radiance support (villenabassi@gmail.com)', 'before_json' => '{"rpos_time_clock":"1"}', 'after_json' => '{"rpos_time_clock":"0"}', 'username' => 'super'], $log);
 
             // signed in on the register's PC: the top bar's clock is the plain clock, no Time clock and no dialog
@@ -512,8 +513,8 @@ final class TimeClockHttpTest extends TestCase
             [, , $other] = self::request($stranger, 'GET', 'clock');
             $this->assertStringNotContainsString('http-equiv="refresh"', $other, 'a PC that never was one: no reload');
 
-            // the owner: no Time clock in Office; the timesheet and the clock's setup say it's off, and to ask Radiance support
-            // (the switch is Settings, the system user's)
+            // the owner: no Time clock in Office; the timesheet and the clock's setup say it's off, with the way to the
+            // switch (Settings > Time clock: a shop's tab again, #320)
             [$owner, $csrf] = self::sign_in('manager', 'manager-password');
             [, , $office] = self::request($owner, 'GET', 'office');
             $this->assertStringContainsString('href="http://127.0.0.1:' . self::$port . '/' . self::$slug . '/phones"', $office, 'Office as before');
@@ -522,24 +523,28 @@ final class TimeClockHttpTest extends TestCase
                 [$status, $headers, $page] = self::request($owner, 'GET', $path);
                 $this->assertSame(409, $status, $path);
                 $this->assertStringContainsString('data-rpos-clock-off-page', $page, $path);
-                $this->assertStringNotContainsString('data-rpos-clock-turn-on', $page, $path);
-                $this->assertStringContainsString('Ask Radiance support to turn it on in Settings &gt; Time clock.', $page, $path);
+                $this->assertStringContainsString('data-rpos-clock-turn-on', $page, $path);
+                $this->assertStringContainsString('You can turn it on in Settings &gt; Time clock.', $page, $path);
                 $this->assertStringNotContainsString('text/csv', $headers['content-type'][0] ?? '', $path);
             }
             [$status] = self::request($owner, 'POST', 'timesheet/add', http_build_query(['csrf_token' => $csrf, 'person_id' => 3, 'location_id' => 1, 'kind' => 'in', 'date' => date('Y-m-d', strtotime('-1 day')), 'time' => '08:00', 'reason' => 'x']));
             $this->assertSame(409, $status, 'no fix while off');
             [$status] = self::request($owner, 'POST', 'clock/use', http_build_query(['csrf_token' => $csrf, 'location_id' => 1]));
             $this->assertSame(409, $status, 'no PC set while off');
-            // the owner's switch: off, saying what off hides and that nothing is deleted
+            // the owner's switch: off, saying what off hides and that nothing is deleted; the owner's to flip (#320)
             [$status, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
             $this->assertSame(200, $status);
             $this->assertMatchesRegularExpression('#<input type="checkbox" role="switch" id="rpos_time_clock" name="rpos_time_clock" value="1" aria-describedby="rpos-time-clock-explained">#', $tab, 'off');
-            $this->assertStringContainsString('<fieldset class="rpos-system-only-fields" disabled>', $tab, 'read-only to the owner');
-            [$status] = self::request($owner, 'POST', 'config/save_clock', http_build_query(['csrf_token' => $csrf, 'rpos_time_clock' => '1']), ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
-            $this->assertSame(403, $status, 'the owner is refused: Settings are the system user\'s');
+            $this->assertStringNotContainsString('rpos-system-only-fields', $tab, 'live for the owner');
+            foreach (['1' => 'clock.turned_on', '' => 'clock.turned_off'] as $value => $action) {
+                [$status] = self::request($owner, 'POST', 'config/save_clock', http_build_query(['csrf_token' => $csrf] + ($value !== '' ? ['rpos_time_clock' => $value] : [])), ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
+                $this->assertSame(200, $status, 'the owner flips it');
+                $log = self::$db->query("SELECT a.action, a.summary, e.username FROM rpos_activity a JOIN employees e ON e.person_id = a.person_id WHERE a.action LIKE 'clock.turned_%' ORDER BY a.activity_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+                $this->assertSame([$action, 'manager'], [$log['action'], $log['username']], 'by the owner, in the activity log');
+            }
             $this->assertStringContainsString('data-rpos-time-clock="off"', $tab);
             $this->assertStringContainsString('Nothing is deleted: past clock-ins, fixes and branch spots are kept', $tab);
-            $this->assertStringContainsString('Only Radiance support can turn it on or off.', $tab);
+            $this->assertStringContainsString('Only someone with Settings can turn it on or off.', $tab);
             $this->assertStringNotContainsString('data-rpos-time-clock-next', $tab, 'no next step while off');
             $this->assertMatchesRegularExpression('#<a href="[^"]*/config/tab/clock" hx-get="[^"]*/config/tab/clock"[^>]*>Time clock</a>#', $tab, 'its own tab');
 
@@ -548,7 +553,7 @@ final class TimeClockHttpTest extends TestCase
             [$status, , $page] = self::request($cashier, 'GET', 'timesheet');
             $this->assertSame(409, $status);
             $this->assertStringContainsString('data-rpos-clock-off-ask', $page);
-            $this->assertStringContainsString('Ask Radiance support to turn it on in Settings &gt; Time clock.', $page);
+            $this->assertStringContainsString('Ask the owner, or whoever has Settings, to turn it on in Settings &gt; Time clock.', $page);
             $this->assertStringNotContainsString('data-rpos-clock-turn-on', $page);
             $this->assertSame(403, self::request($cashier, 'GET', 'config/tab/clock')[0]);
             [$status] = self::request($cashier, 'POST', 'config/save_clock', http_build_query(['csrf_token' => $cashier_csrf, 'rpos_time_clock' => '1']), ['X-CSRF-Token: ' . $cashier_csrf, 'HX-Request: true']);
@@ -614,7 +619,7 @@ final class TimeClockHttpTest extends TestCase
             $this->assertTrue($me['can']['scan_register'], 'the phone still scans');
             foreach ([['POST', 'api/v1/punch', ['qr' => $qr] + $at], ['GET', 'api/v1/clock', []], ['POST', 'api/v1/clock_spot', ['location_id' => 1, 'lat' => self::SPOT[0], 'lng' => self::SPOT[1], 'accuracy' => 8]]] as [$method, $path, $json]) {
                 [$status, $r] = self::phone($key, $id, $method, $path, $json);
-                $this->assertSame([409, 'clock_off', 'The time clock is off in this shop. Radiance support turns it on in Settings > Time clock.'], [$status, $r['error'] ?? null, $r['message'] ?? null], $path);
+                $this->assertSame([409, 'clock_off', 'The time clock is off in this shop. Whoever has Settings turns it on in Settings > Time clock.'], [$status, $r['error'] ?? null, $r['message'] ?? null], $path);
             }
             $this->assertSame($refusals, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punch_refusals')->fetchColumn(), 'no try kept: there is no time clock');
             $this->assertSame($punches, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punches')->fetchColumn());

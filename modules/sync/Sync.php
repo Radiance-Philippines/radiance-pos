@@ -34,7 +34,9 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *   GET  sync/hello      [?schema=<the app's>] {device_id, server_time, schema, applied_seq, applied_hash, cursor}
  *   POST sync/push       {device, schema, core, people: {"<person_id>": "<token>"}, ops: [{..., person}]} → {applied_seq,
  *                        applied_hash, applied, checks}; at most 200 entries
- *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more}; 410 too_old {reason: "pruned"}, or
+ *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more, device: {platform_unlock}, settings:
+ *                        {editable: [the Settings tabs the person (X-Rpos-Person) may save from the device, #320:
+ *                        core/SettingsTabs::editable, POST sync/office/settings]}}; 410 too_old {reason: "pruned"}, or
  *                        {reason: "schema", table, needs, schema, seq}: an entry of a table newer than the device's file
  *                        (core/Sync/Pull: the app's schema or its latest copy's, whichever is newer)
  *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
@@ -43,7 +45,8 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *                        while it is made after the answer; asked again, 202 until the 200 manifest; 500 copy once
  *                        when it failed (core/Sync/Copy::build; the host's CDN cuts a request at about a minute)
  *   GET  sync/copy/<id>  the copy (application/gzip); Range: bytes=N- answered 206 (a download resumed)
- *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273)
+ *   sync/office/...      Office > Devices, Phones, Timesheet and Training for the apps' own pages (lib/Sync_office, #273),
+ *                        and the Settings tabs the shop saves (sync/office/settings, #320)
  *   sync/passkey/...     the online sign-in with a passkey instead of the password (lib/Sync_passkey)
  *   sync/passkeys/...    the person's own passkeys, from their Profile on the device (lib/Sync_passkey)
  * pull, copy and copy/<id> need X-Rpos-Person: "<person_id>.<token>", a person signed in online on this device (401
@@ -257,7 +260,7 @@ class Sync extends Trongate
     {
         $this->verified('GET');
         $this->live();
-        $this->person();
+        $me = $this->person();
         $after = $_GET['after'] ?? '0';
         $limit = $_GET['limit'] ?? (string) Pull::LIMIT;
         if (!is_string($after) || !ctype_digit($after) || strlen($after) > 18 || !is_string($limit) || !ctype_digit($limit) || strlen($limit) > 5) {
@@ -277,8 +280,10 @@ class Sync extends Trongate
             $this->refuse(410, 'too_old', [], ['reason' => 'schema'] + $gap, 'rpos_sync_error_too_old_schema');
         }
         $this->prune();
-        // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once
-        $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1]]);
+        // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once; and the
+        // Settings tabs the person may save from here (POST sync/office/settings; core/SettingsTabs, #320): [] for none
+        $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1],
+            'settings' => ['editable' => \Radiance\SettingsTabs::editable($this->db, $me, true)]]);
     }
 
     /** POST: the device's copy made (its manifest); GET sync/copy/<copy_id>: the copy itself, from a byte on */

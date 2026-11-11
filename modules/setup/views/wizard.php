@@ -7,8 +7,10 @@
  * Sinag sits by each step (#108; owner, 2026-10-25: "mascot should help the setup guide"): a short tip in its bubble
  * (what the step is for, what to have at hand), its face worried while the step has problems, "oops" when a save was
  * refused, happy when it passes; the one inline SVG of modules/templates/views/sinag.php.
+ * A step that saves a tab Radiance support alone saves (BIR, VAT, the branch: core/SettingsTabs, #320) is shown
+ * read-only to the rest, under Settings' note, and its Next goes on without saving ($read_only).
  * Reads: $mode ('wizard' | 'check'), $step, $steps, $c, $vat, $problems, $all_problems, $badge, $fixed, $coverage, $errors, $locations,
- * $finished.
+ * $finished, $read_only.
  */
 use RposConfig\Form;
 use RposConfig\Sections;
@@ -155,9 +157,13 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
         <?php else : ?>
             <?php echo Form::checks('setup', $problems, false, $rpos_fields, false); ?>
             <?php echo Form::errors('setup', $errors); ?>
+            <?php $rpos_read_only = !empty($read_only); ?>
+            <?php if ($rpos_read_only) : ?>
+                <p class="rpos-note rpos-note-info rpos-system-only" role="note"><?php echo rpos_t('common_system_only_note'); ?></p>
+            <?php endif; ?>
             <form method="post" action="<?php echo rpos_e(rpos_url('setup/save/' . $step)); ?>" id="setup_<?php echo rpos_e($step); ?>_form" accept-charset="utf-8" data-rpos-config-form<?php echo $step === 'business' ? ' enctype="multipart/form-data"' : ''; ?> novalidate>
                 <?php echo rpos_csrf_field(); ?>
-                <fieldset class="rpos-sectioned">
+                <fieldset class="rpos-sectioned"<?php echo $rpos_read_only ? ' disabled' : ''; ?>>
                     <?php if ($step === 'location') : ?>
                         <?php foreach ($locations as $rpos_id => $rpos_name) : ?>
                             <?php echo Form::text_row('config_stock_location', 'stock_location[' . (int) $rpos_id . ']', (string) $rpos_name, 'tw-col-6', true, ['id' => 'stock_location_' . (int) $rpos_id, 'class' => 'stock_location valid_chars tw-input tw-input-sm'], help: 'rpos_setup_help_stock_location'); ?>
@@ -175,13 +181,17 @@ $rpos_step_of = static function (string $field) use ($steps): ?string {
                         <span></span>
                     <?php endif; ?>
                     <div class="rpos-setup-forward">
+                        <?php if ($rpos_read_only) : /* nothing of it is theirs to save: Next goes on (setup/later) */ ?>
+                            <button type="submit" class="tw-btn tw-btn-primary rpos-setup-next" formaction="<?php echo rpos_e(rpos_url('setup/later/' . $step)); ?>" formnovalidate><?php echo rpos_icon('arrow-right'); ?><?php echo rpos_t('rpos_setup_next'); ?></button>
+                        <?php else : ?>
                         <?php if (($mode === 'wizard' && $rpos_def[4]) || $mode === 'check') : ?>
                             <button type="submit" class="tw-btn tw-btn-default" formaction="<?php echo rpos_e(rpos_url('setup/later/' . $step)); ?>" formnovalidate><?php echo rpos_icon($mode === 'wizard' ? 'time' : 'skip-forward'); ?><?php echo rpos_t($mode === 'wizard' ? 'rpos_setup_later' : 'rpos_setup_skip_step'); ?></button>
                         <?php endif; ?>
                         <button type="submit" class="tw-btn tw-btn-primary rpos-setup-next"><?php echo rpos_icon($rpos_next === null ? 'ok' : 'arrow-right'); ?><?php echo rpos_t($rpos_next === null ? 'rpos_setup_finish' : 'rpos_setup_next'); ?></button>
+                        <?php endif; ?>
                     </div>
                 </div>
-                <?php if ($mode === 'wizard' && $rpos_def[4]) : ?>
+                <?php if ($mode === 'wizard' && $rpos_def[4] && !$rpos_read_only) : ?>
                     <p class="rpos-help rpos-setup-later-note"><?php echo rpos_t('rpos_setup_later_note'); ?></p>
                 <?php endif; ?>
             </form>

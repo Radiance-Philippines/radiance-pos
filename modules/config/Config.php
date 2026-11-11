@@ -14,11 +14,13 @@ require_once dirname(__DIR__) . '/reports/bir/Bir_format.php';
 require_once dirname(__DIR__) . '/reports/bir/Bir_device.php';
 require_once __DIR__ . '/lib/Checks.php';
 require_once __DIR__ . '/lib/Sections.php';
+require_once __DIR__ . '/lib/Saves.php';
 require_once dirname(__DIR__) . '/cashups/lib/Wallet_rules.php';
 
 use Radiance\AppConfig;
 use Radiance\Grants;
 use Radiance\Lang;
+use Radiance\SettingsTabs;
 use RposConfig\Checks;
 use RposConfig\Crypt;
 use RposConfig\Form;
@@ -26,9 +28,9 @@ use RposConfig\Licenses;
 use RposConfig\Logo;
 use RposConfig\Mailchimp;
 use RposConfig\NumberLocale;
-use RposConfig\Options;
 use RposConfig\ReservedName;
 use RposConfig\Rules;
+use RposConfig\Saves;
 use RposConfig\Store;
 use RposConfig\SystemInfo;
 
@@ -59,8 +61,11 @@ use RposConfig\SystemInfo;
  *                                  config/save_wallet/<id> goes Back / Next and saves it; POST config/archive_wallet/<id>
  *                                  archives or restores it (never deleted)
  * Only an employee with the "config" grant may open it (others get the no-access page, 403). Every write is a POST with
- * the CSRF token (modules/guard) and runs in one Db::transaction(), by the system user alone (owner, 2026-11-09: "only
- * system users", core/Support::SYSTEM_ONLY): the shop's people see every tab read-only, a save refused 403.
+ * the CSRF token (modules/guard) and runs in one Db::transaction(), by whoever may save its tab (core/SettingsTabs,
+ * #320; owner, 2026-11-11: "Ilang tab lang", "Anyone with Settings"): the shop's tabs (Information, General, Language
+ * and region, Barcode, Receipt, Invoice, Reward, Table, Time clock, E-wallets) by anyone with the Settings permission,
+ * Tax, Stock and Setup by Radiance support alone (#275, "only system users"): to the rest those are read-only, a save
+ * refused 403. The shop's tabs save through RposConfig\Saves, as a paired device does (POST sync/office/settings).
  */
 class Config extends Trongate
 {
@@ -95,7 +100,7 @@ class Config extends Trongate
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'error', 'rpos_extra', 'rpos_bir', 'rpos_setup', 'rpos_ewallet', 'cashups', 'rpos_cashups', 'common'] as $file) {
+        foreach (Saves::LANG as $file) {
             Lang::load($file);
         }
     }
@@ -125,37 +130,24 @@ class Config extends Trongate
 
     public function save_info(): void
     {
-        $this->allow_post();
-        $result = Rules::info($_POST);
-        $errors = $result['errors'];
-        $logo = null;
-        if ($errors === [] && \Radiance\Demo::on() && is_array($_FILES['company_logo'] ?? null) && (int) ($_FILES['company_logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-            $errors['company_logo'] = \Radiance\Demo::line('rpos_demo_no_upload'); // the demo shop takes no file (#169)
-        } elseif ($errors === []) {
-            [$logo, $upload_error] = Logo::store($_FILES['company_logo'] ?? [], Logo::dir());
-            if ($upload_error !== null) {
-                $errors['company_logo'] = $upload_error;
+        $this->allow_post(__FUNCTION__);
+        // the logo, once the rest passed: the demo shop takes no file (#169); C-058: no new logo keeps the stored one
+        // (never cleared by a save); Remove Image is its own request
+        $logo = static function (): array {
+            if (\Radiance\Demo::on() && is_array($_FILES['company_logo'] ?? null) && (int) ($_FILES['company_logo']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+                return [null, \Radiance\Demo::line('rpos_demo_no_upload')];
             }
-        }
-        $values = $result['values'];
-        // C-058: no new logo keeps the stored one (never cleared by a save); Remove Image is its own request
-        if ($logo !== null) {
-            $values['company_logo'] = $logo;
-        }
-        $oob = '';
-        if ($errors === []) {
-            Store::save_config($this->db(), $values);
-            if ($logo !== null) {
-                $oob = $this->view_html('logo', ['logo' => $logo, 'oob' => true]);
-            }
-        }
-        $this->saved('info', $errors, [], $oob);
+
+            return Logo::store($_FILES['company_logo'] ?? [], Logo::dir());
+        };
+        $result = Saves::save($this->db(), 'info', $_POST, $this->person_id(), $logo);
+        $this->saved('info', $result['errors'], [], $result['logo'] !== null ? $this->view_html('logo', ['logo' => $result['logo'], 'oob' => true]) : '');
     }
 
     public function remove_logo(): void
     {
-        $this->allow_post();
-        Store::save_config($this->db(), ['company_logo' => '']);
+        $this->allow_post(__FUNCTION__);
+        Store::save_config($this->db(), ['company_logo' => ''], $this->person_id());
         $this->saved('info', [], [], $this->view_html('logo', ['logo' => '', 'oob' => true]));
     }
 
@@ -178,20 +170,8 @@ class Config extends Trongate
 
     public function save_general(): void
     {
-        $this->allow_post();
-        $result = Rules::general($_POST, $this->radiance_support(), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'));
-        if ($result['errors'] === []) {
-            $this->db()->transaction(function (Db $db) use ($result): void {
-                if ($result['office_group'] !== null) {
-                    Store::set_office_group($db, $result['office_group']);
-                }
-                if ($result['category_dropdown'] !== null) {
-                    Store::set_category_dropdown($db, $result['category_dropdown']);
-                }
-                Store::save_config($db, $result['values']);
-            });
-        }
-        $this->saved('general', $result['errors'], $result['warnings']);
+        $this->allow_post(__FUNCTION__);
+        $this->save_values('general', Saves::save($this->db(), 'general', $_POST, $this->person_id()));
     }
 
     /**
@@ -200,24 +180,24 @@ class Config extends Trongate
      */
     public function save_tax(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $stored = Store::config($db);
         $result = Rules::tax($_POST, Store::tax_code_options($db), Store::tax_category_options($db), Store::tax_jurisdiction_options($db), AppConfig::get('number_locale', 'en_PH'), AppConfig::enabled('thousands_separator'),
             $stored, Store::vat_facts($db, $stored), date('Y-m-d'), Store::machines($db));
-        $this->save_checked('tax', $result);
+        $this->save_checked('tax', Saves::checked($db, 'tax', $result, $this->person_id()));
     }
 
     public function save_locale(): void
     {
-        $this->allow_post();
-        $this->save_checked('locale', Rules::locale($_POST, Store::config($this->db())));
+        $this->allow_post(__FUNCTION__);
+        $this->save_checked('locale', Saves::save($this->db(), 'locale', $_POST, $this->person_id()));
     }
 
     /** Config::ajax_check_number_locale (the example beside Localization, and the currency a locale brings) */
     public function check_number_locale(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $result = NumberLocale::check(
             (string) ($_POST['number_locale'] ?? ''),
             (string) ($_POST['save_number_locale'] ?? ''),
@@ -230,39 +210,39 @@ class Config extends Trongate
 
     public function save_barcode(): void
     {
-        $this->allow_post();
-        $this->save_values('barcode', Rules::barcode($_POST, $this->barcode_fonts()));
+        $this->allow_post(__FUNCTION__);
+        $this->save_values('barcode', Saves::save($this->db(), 'barcode', $_POST, $this->person_id()));
     }
 
     public function save_receipt(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         // the BIR receipt (invoice) only with what it prints (Checks, #89)
-        $this->save_values('receipt', Rules::receipt($_POST, Store::config($this->db()), Store::machines($this->db())));
+        $this->save_values('receipt', Saves::save($this->db(), 'receipt', $_POST, $this->person_id()));
     }
 
     public function save_invoice(): void
     {
-        $this->allow_post();
-        $this->save_values('invoice', Rules::invoice($_POST));
+        $this->allow_post(__FUNCTION__);
+        $this->save_values('invoice', Saves::save($this->db(), 'invoice', $_POST, $this->person_id()));
     }
 
     public function save_email(): void
     {
-        $this->allow_post();
-        $this->save_values('email', Rules::email($_POST, Crypt::key()));
+        $this->allow_post(__FUNCTION__);
+        $this->save_values('email', $this->write_values(Rules::email($_POST, Crypt::key())));
     }
 
     public function save_mailchimp(): void
     {
-        $this->allow_post();
-        $this->save_values('integrations', Rules::mailchimp($_POST, Crypt::key()));
+        $this->allow_post(__FUNCTION__);
+        $this->save_values('integrations', $this->write_values(Rules::mailchimp($_POST, Crypt::key())));
     }
 
     /** Config::ajax_check_mailchimp_api_key: the lists of a typed key, and whether the key works */
     public function check_mailchimp_api_key(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $lists = Mailchimp::lists(trim((string) ($_POST['mailchimp_api_key'] ?? '')));
         $this->json([
             'success' => $lists !== [],
@@ -273,7 +253,7 @@ class Config extends Trongate
 
     public function save_locations(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         // C-033: only person 1 adds, renames or removes stock locations; person 1 is the
         // super user, Radiance support (core/Support, #124)
         if (!$this->radiance_support()) {
@@ -307,7 +287,7 @@ class Config extends Trongate
      */
     public function archive_location(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         if (!$this->radiance_support()) {
             $this->location_answer('danger', Lang::line('rpos_config_stock_archive_refused'), 403);
 
@@ -329,7 +309,7 @@ class Config extends Trongate
      */
     public function restore_location(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         if (!$this->radiance_support()) {
             $this->location_answer('danger', Lang::line('rpos_config_stock_restore_refused'), 403);
 
@@ -365,23 +345,21 @@ class Config extends Trongate
     }
 
     // ---------------------------------------------------------------- the shop's Time clock switch (#210)
-    // Owner, 2026-11-02: "only show if the time clock feature is enabled"; his dialog: a switch here that only the owner or
-    // an admin changes, every shop starting off (no stored value), the demo on. Off: no QR on the sign-in page or in the
-    // top bar, no timesheet, the phone's time clock refused (core/TimeClock::this_pc, ::punch, modules/api); the
-    // punches, fixes, phones, PCs and spots are never touched.
+    // Owner, 2026-11-02: "only show if the time clock feature is enabled"; his dialog: a switch here that the owner or an
+    // admin changes (the Settings permission: a shop's tab again since #320), every shop starting off (no stored value),
+    // the demo on. Off: no QR on the sign-in page or in the top bar, no timesheet, the phone's time clock refused
+    // (core/TimeClock::this_pc, ::punch, modules/api); the punches, fixes, phones, PCs and spots are never touched.
 
-    /** POST config/save_clock: the switch saved and logged (core/TimeClock::turn); a toast, and the tab redrawn */
+    /** POST config/save_clock: the switch saved and logged (core/TimeClock::turn, through Saves); a toast, and the tab redrawn */
     public function save_clock(): void
     {
-        $this->allow_post();
-        $db = $this->db();
+        $this->allow_post(__FUNCTION__);
         if (!$this->may_clock()) {
             $this->clock_answer('danger', Lang::line('rpos_config_clock_viewing'), 403);
 
             return;
         }
-        $on = ($_POST[\Radiance\TimeClock::SWITCH] ?? '') === '1';
-        \Radiance\TimeClock::turn($db, $on, $this->person_id());
+        $on = Saves::save($this->db(), 'clock', $_POST, $this->person_id())['on'];
         $this->clock_answer('success', Lang::line($on ? 'rpos_config_clock_saved_on' : 'rpos_config_clock_saved_off'));
     }
 
@@ -392,7 +370,7 @@ class Config extends Trongate
     /** POST config/save_google: the switch saved (Radiance support: allow_post, as every Settings save) and logged; a toast, the card again */
     public function save_google(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         Lang::load('rpos_google');
         if (\Radiance\Demo::on() || \Radiance\Support::viewing() !== 0) {
             $this->google_answer('danger', Lang::line('common_system_only'), 403);
@@ -411,7 +389,7 @@ class Config extends Trongate
         Lang::load('rpos_google');
 
         return ['google_on' => !\Radiance\Demo::on() && \Radiance\Google::switched_on(), 'google_configured' => \Radiance\Google::configured(), 'google_demo' => \Radiance\Demo::on(),
-            'can_google' => \Radiance\Support::edits_modules($this->db(), $this->person_id()) && \Radiance\Support::viewing() === 0];
+            'can_google' => SettingsTabs::may_edit($this->db(), $this->person_id(), 'integrations') && \Radiance\Support::viewing() === 0];
     }
 
     /** The switch's answer: a toast and (HTMX) the card again, out of band; without scripts back to the tab */
@@ -473,21 +451,21 @@ class Config extends Trongate
     }
 
     // ---------------------------------------------------------------- GCash and e-wallets (#212)
-    // Owner, 2026-11-02, his dialog: optional, off by default (no stored value), a switch here that only the owner or an
-    // admin changes, the demo on. On, the wallets are set up here (several per branch: GCash, Maya, a partner-outlet
-    // wallet), each in three steps: the wallet, its services and fees, the balance it starts with.
+    // Owner, 2026-11-02, his dialog: optional, off by default (no stored value), a switch here that the owner or an admin
+    // changes (the Settings permission: a shop's tab again since #320), the demo on. On, the wallets are set up here
+    // (several per branch: GCash, Maya, a partner-outlet wallet), each in three steps: the wallet, its services and
+    // fees, the balance it starts with.
 
-    /** POST config/save_ewallets: the switch saved and logged (core/Wallets::turn); a toast, and the tab redrawn */
+    /** POST config/save_ewallets: the switch saved and logged (core/Wallets::turn, through Saves); a toast, and the tab redrawn */
     public function save_ewallets(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         if (!$this->may_clock()) {
             $this->ewallets_answer('danger', Lang::line('rpos_ewallet_set_viewing'), 403);
 
             return;
         }
-        $on = ($_POST[\Radiance\Wallets::SWITCH] ?? '') === '1';
-        \Radiance\Wallets::turn($this->db(), $on, $this->person_id());
+        $on = Saves::save($this->db(), 'ewallets', $_POST, $this->person_id())['on'];
         $this->ewallets_answer('success', Lang::line($on ? 'rpos_ewallet_set_saved_on' : 'rpos_ewallet_set_saved_off'));
     }
 
@@ -515,7 +493,7 @@ class Config extends Trongate
      */
     public function save_wallet(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $store = new Wallet_store($db);
         $id = $this->segment_id();
@@ -587,14 +565,14 @@ class Config extends Trongate
     }
 
     /**
-     * POST config/save_wallet_fees/<id>: the fees saved by the owner or an admin (the Settings grant; the rest of the
-     * wallet is Radiance support's, core/Support::SYSTEM_ONLY): only the percent, the minimum and the switch are read,
-     * over the wallet as it is, through the wallet's own rules (Wallet_rules::parse); in the activity log as a wallet's
-     * change
+     * POST config/save_wallet_fees/<id>: the fees saved by the owner or an admin (the Settings grant: the owner's
+     * exception of 2026-11-09, SettingsTabs::OWNER_TOO; the whole wallet is the shop's again since #320): only the
+     * percent, the minimum and the switch are read, over the wallet as it is, through the wallet's own rules
+     * (Wallet_rules::parse); in the activity log as a wallet's change
      */
     public function save_wallet_fees(): void
     {
-        $this->allow_post(true);
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $store = new Wallet_store($db);
         $wallet = $store->wallet($this->segment_id());
@@ -631,7 +609,7 @@ class Config extends Trongate
     /** POST config/archive_wallet/<id>: archived (archived=1) or restored (0); its history stays */
     public function archive_wallet(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $store = new Wallet_store($db);
         $wallet = $store->wallet($this->segment_id());
@@ -681,8 +659,8 @@ class Config extends Trongate
         header('Content-Type: text/html; charset=utf-8');
         if ($status < 400) {
             echo $this->view_html('ewallets', $this->ewallets_data() + ['oob' => true, 'highlight' => $highlight]);
-            // the owners' own fees list (views/wallet_fees_list.php, after the tab they see read-only)
-            if (!$this->radiance_support()) {
+            // the fees list of someone who sees the tab read-only (views/wallet_fees_list.php, after the tab)
+            if (!SettingsTabs::may_edit($this->db(), $this->person_id(), 'ewallets')) {
                 echo $this->view_html('wallet_fees_list', $this->ewallets_data() + ['oob' => true]);
             }
         }
@@ -717,7 +695,7 @@ class Config extends Trongate
     /** POST config/save_spot/<location id>: the form again with what to fix, or a toast and the spots again (it closes) */
     public function save_spot(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $location_id = $this->segment_id();
         $locations = Store::locations($db);
@@ -822,27 +800,17 @@ class Config extends Trongate
 
     public function save_rewards(): void
     {
-        $this->allow_post();
-        $db = $this->db();
-        $enabled = \RposConfig\Batch::flag_value($_POST, 'customer_reward_enable') === '1';
-        $result = $enabled ? Rules::rewards($_POST, Store::rewards($db)) : ['rows' => [], 'errors' => []];
-        if ($result['errors'] === []) {
-            Store::save_rewards($db, $enabled, $result['rows']);
-        }
-        $oob = $result['errors'] === [] ? $this->view_html('reward_rows', ['rewards' => Store::rewards($db), 'enabled' => $enabled, 'oob' => true]) : '';
+        $this->allow_post(__FUNCTION__);
+        $result = Saves::save($this->db(), 'reward', $_POST, $this->person_id());
+        $oob = $result['saved'] ? $this->view_html('reward_rows', ['rewards' => $result['rows'], 'enabled' => $result['enabled'], 'oob' => true]) : '';
         $this->saved('reward', $result['errors'], [], $oob);
     }
 
     public function save_tables(): void
     {
-        $this->allow_post();
-        $db = $this->db();
-        $enabled = \RposConfig\Batch::flag_value($_POST, 'dinner_table_enable') === '1';
-        $result = $enabled ? Rules::tables($_POST, Store::tables($db)) : ['rows' => [], 'errors' => []];
-        if ($result['errors'] === []) {
-            Store::save_tables($db, $enabled, $result['rows']);
-        }
-        $oob = $result['errors'] === [] ? $this->view_html('table_rows', ['tables' => Store::tables($db), 'enabled' => $enabled, 'oob' => true]) : '';
+        $this->allow_post(__FUNCTION__);
+        $result = Saves::save($this->db(), 'table', $_POST, $this->person_id());
+        $oob = $result['saved'] ? $this->view_html('table_rows', ['tables' => $result['rows'], 'enabled' => $result['enabled'], 'oob' => true]) : '';
         $this->saved('table', $result['errors'], [], $oob);
     }
 
@@ -949,7 +917,7 @@ class Config extends Trongate
     /** POST config/save_machine/<id>: the form again with what to fix, or a toast and the list (the dialog closes) */
     public function save_machine(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $db = $this->db();
         $id = $this->segment_id();
         $store = new Bir_machines($db);
@@ -973,7 +941,7 @@ class Config extends Trongate
     /** POST config/remove_machine/<id>: marked removed; its numbers, sales and readings stay */
     public function remove_machine(): void
     {
-        $this->allow_post();
+        $this->allow_post(__FUNCTION__);
         $machine = (new Bir_machines($this->db()))->get($this->segment_id());
         if ($machine === null || $machine['deleted'] === 1) {
             $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
@@ -987,7 +955,7 @@ class Config extends Trongate
     /** POST config/use_machine/<id>: this device is the machine (Bir_device: a signed cookie; the device before it is no longer) */
     public function use_machine(): void
     {
-        $this->allow_post(true);
+        $this->allow_post(__FUNCTION__);
         $machine = (new Bir_machines($this->db()))->get($this->segment_id());
         if ($machine === null || $machine['deleted'] === 1) {
             $this->machine_toast('danger', Lang::line('rpos_bir_machine_not_found'));
@@ -1006,7 +974,7 @@ class Config extends Trongate
     /** POST config/stop_machine: this device is no BIR machine any more */
     public function stop_machine(): void
     {
-        $this->allow_post(true);
+        $this->allow_post(__FUNCTION__);
         Bir_device::clear($this->db(), date('Y-m-d H:i:s'));
         $this->machine_toast('success', Lang::line('rpos_bir_machine_device_cleared'));
     }
@@ -1022,8 +990,8 @@ class Config extends Trongate
             'device_machine' => $device !== null ? (int) $device['machine_id'] : null,
             'can_sign' => Bir_device::key() !== '',
             'machines_ready' => Bir_machines::ready($db),
-            // adding, editing and removing a machine: the system user's (Support::SYSTEM_ONLY); "Use on this device": anyone here
-            'system' => $this->radiance_support(),
+            // adding, editing and removing a machine: the Tax tab's, Radiance support's (SettingsTabs); "Use on this device": anyone here
+            'system' => SettingsTabs::may_edit($db, $this->person_id(), 'tax'),
         ];
     }
 
@@ -1072,12 +1040,13 @@ class Config extends Trongate
     }
 
     /**
-     * A write: a POST, by the system user alone (Support::SYSTEM_ONLY; the shop's people see Settings read-only).
-     * $owner_too: one the owner's dialogs gave back to the shop (the Settings grant), 2026-11-09: "This PC = BIR machine"
-     * (this PC is a BIR machine, or no longer one: done on the very device), and "Owner may set it" (an e-wallet's fees:
-     * "prices are the shop's business")
+     * A write: a POST, by whoever may save its tab (core/SettingsTabs::may_post, #320): $endpoint is the method's own name
+     * (__FUNCTION__), each one named there with its tab: the shop's tabs by anyone with the Settings permission, Tax,
+     * Stock and Setup by Radiance support alone (the rest see them read-only), the owner's two exceptions of 2026-11-09
+     * ("This PC = BIR machine", "Owner may set it": an e-wallet's fees) for the Settings permission; a write not named
+     * there is Radiance support's. Refused: 403 and "Only Radiance can change this" (the toast, or the text)
      */
-    private function allow_post(bool $owner_too = false): void
+    private function allow_post(string $endpoint): void
     {
         $this->allow();
         if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
@@ -1085,7 +1054,7 @@ class Config extends Trongate
             header('Allow: POST');
             exit;
         }
-        if (!$owner_too && !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
+        if (!SettingsTabs::may_post($this->db(), $this->person_id(), $endpoint)) {
             http_response_code(403);
             if ($this->htmx()) {
                 header('HX-Trigger: ' . json_encode(['rpos-toast' => ['message' => Lang::line('common_system_only'), 'type' => 'danger']], JSON_HEX_TAG | JSON_HEX_AMP));
@@ -1116,13 +1085,17 @@ class Config extends Trongate
     {
         $db = $this->db();
         $config = Store::config($db);
-        $data = ['tab' => $tab, 'sub' => null, 'c' => $config, 'person_id' => $this->person_id(), 'super' => $this->radiance_support()];
+        $data = ['tab' => $tab, 'sub' => null, 'c' => $config, 'person_id' => $this->person_id(), 'super' => $this->radiance_support(),
+            // the setup guide, from Settings (#95): a step of it saves a shop's tab (core/SettingsTabs::SETUP_STEPS)
+            'can_setup' => SettingsTabs::may_open_setup($db, $this->person_id())];
         if (isset(self::SYSTEM_TABS[$tab])) {
             $data['tab'] = 'system';
             $data['sub'] = $tab;
         } elseif ($tab === 'system') {
             $data['sub'] = 'system_info';
         }
+        // the tab's form is live for whoever may save it, else read-only under the note (views/page.php; #320)
+        $data['can_edit'] = SettingsTabs::may_edit($db, $this->person_id(), $data['sub'] ?? $data['tab']);
         switch ($data['sub'] ?? $tab) {
             case 'general':
                 $data['office_group'] = Store::office_group_shown($db);
@@ -1207,44 +1180,35 @@ class Config extends Trongate
         ];
     }
 
+    /** The barcode fonts offered (Saves: a font the shop saved that this install does not have stays selectable) */
     private function barcode_fonts(): array
     {
-        $fonts = Options::barcode_fonts(APPPATH . 'public/fonts');
-        // a font the shop saved that this install does not have stays selectable, so saving keeps it
-        $stored = AppConfig::get('barcode_font');
-        if ($stored !== '' && !isset($fonts[$stored])) {
-            $fonts[$stored] = $stored;
-        }
-
-        return $fonts;
+        return Saves::barcode_fonts();
     }
 
     /**
-     * Save a sectioned tab (Rules::sections: tax, locale) and answer with its checks redrawn from the settings as they
-     * now are; a save that leaves problems says so in its toast (the list is at the top of the tab)
+     * The answer to a sectioned tab's save (Saves::checked: tax, locale), with its checks redrawn from the settings as
+     * they now are; a save that leaves problems says so in its toast (the list is at the top of the tab)
      */
     private function save_checked(string $tab, array $result): void
     {
-        $db = $this->db();
-        if ($result['errors'] === [] && $result['values'] !== []) {
-            Store::save_config($db, $result['values']);
-        }
-        $config = Store::config($db);
-        $problems = $tab === 'tax' ? Store::bir_badge($db, $config)['problems'] : Checks::locale($config);
-        $warnings = $result['warnings'];
-        if ($problems !== []) {
-            $warnings[] = Lang::line('rpos_setup_saved_with_checks', (string) count($problems));
-        }
-        $this->saved($tab, $result['errors'], $warnings, Form::checks($tab, $problems, true, null, true, $tab === 'tax'));
+        $this->saved($tab, $result['errors'], $result['warnings'], Form::checks($tab, $result['problems'], true, null, true, $tab === 'tax'));
     }
 
-    /** Save a tab's app_config values (one transaction) and answer */
+    /** The answer to a tab's save (Saves::save, or write_values) */
     private function save_values(string $tab, array $result): void
     {
-        if ($result['errors'] === [] && $result['values'] !== []) {
-            Store::save_config($this->db(), $result['values']);
-        }
         $this->saved($tab, $result['errors'], $result['warnings']);
+    }
+
+    /** A Setup pill's app_config values (Email, Integrations: Radiance support's, not the shop's Saves) written in one transaction */
+    private function write_values(array $result): array
+    {
+        if ($result['errors'] === [] && $result['values'] !== []) {
+            Store::save_config($this->db(), $result['values'], $this->person_id());
+        }
+
+        return $result;
     }
 
     /**

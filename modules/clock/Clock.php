@@ -156,8 +156,8 @@ class Clock extends Trongate
         $me = (int) ($_SESSION['rpos_person_id'] ?? 0);
         if ($me > 0) {
             $this->templates->radiance(['title' => Lang::line('rpos_clock_title'), 'view_module' => 'clock', 'view_file' => 'off', 'menu_module' => 'office',
-                // the switch is Settings: the system user's (core/Support::SYSTEM_ONLY)
-                'can_turn_on' => self::may($this->db, $me) && \Radiance\Support::edits_modules($this->db, $me)]);
+                // the switch is Settings > Time clock: whoever may save that tab (core/SettingsTabs, #320)
+                'can_turn_on' => self::may($this->db, $me) && \Radiance\SettingsTabs::may_edit($this->db, $me, 'clock')]);
 
             return;
         }

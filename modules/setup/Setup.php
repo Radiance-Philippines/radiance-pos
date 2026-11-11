@@ -29,11 +29,15 @@ use RposConfig\Store;
  *   GET  setup                    the first step (a new shop: Your shop; a running shop: what to check)
  *   GET  setup/step/<step>        a step
  *   POST setup/save/<step>        save it, then the next step (the last one finishes: rpos_setup_done / _checked_at)
- *   POST setup/later/<step>       a step the new shop may leave for later (BIR): the next one, nothing saved
+ *   POST setup/later/<step>       a step the new shop may leave for later (BIR), or one shown read-only: the next one,
+ *                                 nothing saved
  *   POST setup/skip               the new shop's setup is over without finishing it (rpos_setup_done = skipped)
  *   POST setup/not_now            this sign-in only (anyone, so "super" can always look around)
- * Only with the shop's switch on (rpos_setup_wizard = '1'), the "config" grant, and the system user (it saves Settings,
- * core/Support::SYSTEM_ONLY: owner, 2026-11-09); otherwise there is no setup.
+ * Only with the shop's switch on (rpos_setup_wizard = '1') and the "config" grant; otherwise there is no setup. It saves
+ * Settings, so each step follows the tabs it saves (core/SettingsTabs::SETUP_STEPS, #320; owner, 2026-11-11: "Ilang
+ * tab lang", "Anyone with Settings"): the shop's own (Your shop, the receipt, the cash, the language) by anyone with
+ * Settings; BIR, VAT and the branch (Tax, Stock) by Radiance support, shown read-only to the rest (Next goes on, a save
+ * is refused 403).
  */
 class Setup extends Trongate
 {
@@ -67,8 +71,8 @@ class Setup extends Trongate
             return;
         }
         $person = (int) ($_SESSION['rpos_person_id'] ?? 0);
-        // the setup saves Settings: the system user's alone (core/Support::SYSTEM_ONLY), so only the system user is sent there
-        if (Setup_state::sends($config, $_SERVER, $_SESSION, $module, fn (): bool => Grants::has($this->db(), $person, 'config') && \Radiance\Support::edits_modules($this->db(), $person), fn (): bool => Setup_state::fresh($this->db()))) {
+        // the setup saves Settings: whoever may save a step of it is sent there (core/SettingsTabs::may_open_setup)
+        if (Setup_state::sends($config, $_SERVER, $_SESSION, $module, fn (): bool => Grants::has($this->db(), $person, 'config') && \Radiance\SettingsTabs::may_open_setup($this->db(), $person), fn (): bool => Setup_state::fresh($this->db()))) {
             redirect(rpos_url('setup'));
             exit;
         }
@@ -98,6 +102,14 @@ class Setup extends Trongate
         $step = (string) segment(3);
         if (!in_array($step, Setup_state::steps($mode), true)) {
             redirect(rpos_url('setup'));
+
+            return;
+        }
+        // a step that saves a tab Radiance support alone saves (Tax, Stock: core/SettingsTabs) is the rest's to look at
+        if (!\Radiance\SettingsTabs::may_save_step($this->db(), $this->person_id(), $step)) {
+            http_response_code(403);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo Lang::line('common_system_only');
 
             return;
         }
@@ -166,7 +178,7 @@ class Setup extends Trongate
     private function allow(bool $post = false): string
     {
         $config = Store::config($this->db());
-        if ($this->person_id() <= 0 || !Setup_state::enabled($config) || !Grants::has($this->db(), $this->person_id(), 'config') || !\Radiance\Support::edits_modules($this->db(), $this->person_id())) {
+        if ($this->person_id() <= 0 || !Setup_state::enabled($config) || !Grants::has($this->db(), $this->person_id(), 'config') || !\Radiance\SettingsTabs::may_open_setup($this->db(), $this->person_id())) {
             if ($post) {
                 http_response_code(403);
                 exit;
@@ -179,7 +191,7 @@ class Setup extends Trongate
             header('Allow: POST');
             exit;
         }
-        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'rpos_bir', 'rpos_setup', 'customers', 'rpos_vat_exempt'] as $file) {
+        foreach (['config', 'rpos_config', 'items', 'sales', 'suppliers', 'enum', 'rpos_bir', 'rpos_setup', 'customers', 'rpos_vat_exempt', 'common'] as $file) {
             Lang::load($file);
         }
 
@@ -284,6 +296,8 @@ class Setup extends Trongate
             'locations' => $step === 'location' ? Store::locations($db) : [],
             'example' => '',
             'finished' => isset($_GET['finished']),
+            // a step that saves a tab Radiance support alone saves: shown read-only, Next goes on (core/SettingsTabs)
+            'read_only' => !\Radiance\SettingsTabs::may_save_step($db, $this->person_id(), $step),
             // the free training's offer (#104) on the setup check's first page
             'training' => $step === 'overview' ? Training::offer($db, (int) ($_SESSION['rpos_person_id'] ?? 0)) : null,
         ]);

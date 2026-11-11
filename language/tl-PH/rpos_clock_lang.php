@@ -30,5 +30,5 @@ $lang["rpos_clock_off_lead"] = "Naka-off ang time clock sa shop na ito.";
 $lang["rpos_clock_off_what"] = "Habang naka-off, walang makakapag-time in o out, at nakatago ang QR sa sign-in page, ang Time clock sa itaas, at ang timesheet. Naiingatan ang mga dating time in at out, at lalabas ulit kapag in-on ito ulit.";
 $lang["rpos_clock_off_owner"] = "Maaari mo itong i-on sa Mga setting > Time clock.";
 $lang["rpos_clock_off_turn_on"] = "I-on sa Mga setting";
-$lang["rpos_clock_off_ask"] = "Pakiusapan ang Radiance support na i-on ito sa Mga setting > Time clock.";
+$lang["rpos_clock_off_ask"] = "Pakiusapan ang may-ari, o ang may hawak ng Mga setting, na i-on ito sa Mga setting > Time clock.";
 $lang["rpos_clock_off_sign_in"] = "Mag-sign in";
