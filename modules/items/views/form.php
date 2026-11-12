@@ -207,4 +207,5 @@ $money_opts = static fn (array $o) => ($currency_after ? ['after' => $money_addo
         <?php // no Deleted box (owner, 2026-11-08): the list's Delete moves an item to Archived, Restore brings it back ?>
     </fieldset>
 </form>
+<?= $scan_photos_html ?? '' /* #338: "Photos for the scan" (views/scan_photos.php), outside the form: each slot posts on its own */ ?>
 </div>
