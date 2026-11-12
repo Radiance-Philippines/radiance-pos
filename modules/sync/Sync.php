@@ -8,6 +8,7 @@ use Radiance\Sync\Prune;
 use Radiance\Sync\Pull;
 use Radiance\Sync\Push;
 use Radiance\Sync\Tables;
+use Radiance\Sync\Triggers;
 
 require_once __DIR__ . '/lib/Sync_office.php';
 require_once __DIR__ . '/lib/Sync_passkey.php';
@@ -20,7 +21,9 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  * pages; linked mode refuses a device's changes to what Radiance Store manages (items, kits, receivings).
  *
  *   POST sync/pair       {code, public_key, key_store, name, platform, app_version, schema} → {device_id, id_base, shop,
- *                        server_time}; signed with the key in the body (X-Rpos-Device: 0)
+ *                        server_time}; signed with the key in the body (X-Rpos-Device: 0). The shop's sync triggers
+ *                        are made in the pairing's transaction when it has none (#330: a shop without a device keeps
+ *                        none)
  *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key, person_token,
  *                        token_expires_at, ..., new_password_due}: the online sign-in that gives a person their 30-day
  *                        offline sign-in on the device and their token for it (5 wrong in 10 minutes: 429 wait).
@@ -469,6 +472,13 @@ class Sync extends Trongate
             $this->refuse(401, (string) $check['error']);
         }
         $this->device = $check['device'];
+        // a paired device: the shop has its sync triggers (#330). One read of their state; a shop file that says it has
+        // none (a device paired by the release before this one, between this release's migration and its switch) gets
+        // them now, before anything of the device is applied, pulled or copied
+        if (!Triggers::marked_present($this->db->pdo(), Triggers::db_prefix())) {
+            $this->db->transaction(static fn (object $db): bool => Triggers::create($db->pdo(), Triggers::db_prefix(), time()));
+            error_log('radiance-pos: device ' . (int) $this->device['device_id'] . ' is paired but the shop had no sync triggers: made again');
+        }
     }
 
     /** @return array<string, mixed> the body's JSON object */

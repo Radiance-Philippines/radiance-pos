@@ -35,6 +35,9 @@ namespace Radiance\Sync;
  * opened it (DESIGN §8), so it travels with that shift's row, as the shift's other closing columns do.
  * Migration 0045 (Kits v2, #256) carries the triggers of its three tables: rpos_kits (a catalogue table, as item_kits:
  * the Item kits grant, refused in linked mode), rpos_sale_kits and rpos_sale_kit_lines (a sale's own rows, insert-only).
+ * Since 0052 (#330) a shop keeps its triggers only while a device is paired (core/Sync/Triggers: create, drop, settle);
+ * a migration still writes a new table's or a changed table's triggers as above, and tools/migrate.php takes them out
+ * again right after it on a shop without a device.
  */
 final class Tables
 {
@@ -104,6 +107,7 @@ final class Tables
         'rpos_sync_marks' => 'the sync\'s own',
         'rpos_sync_sale_checks' => 'the sync\'s own',
         'rpos_sync_self' => 'the sync\'s own',
+        'rpos_sync_triggers' => 'the sync\'s own: whether this file has its triggers, and their epoch (migrations/0052)',
         'rpos_tutorial_progress' => 'the tutorials are the browser\'s',
         'rpos_tutorial_watched' => 'the tutorials are the browser\'s',
         'rpos_web_passes' => 'the app\'s one-time passes to the web: the server\'s alone',
@@ -161,7 +165,7 @@ final class Tables
         'rpos_person_google',
         'rpos_phone_links', 'rpos_phone_sigs', 'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches',
         'rpos_push_queue', 'rpos_sync_conflicts', 'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_marks', 'rpos_sync_sale_checks',
-        'rpos_tutorial_progress', 'rpos_tutorial_watched', 'sessions',
+        'rpos_sync_triggers', 'rpos_tutorial_progress', 'rpos_tutorial_watched', 'sessions',
     ];
 
     /**

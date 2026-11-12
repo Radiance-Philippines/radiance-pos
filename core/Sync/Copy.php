@@ -19,9 +19,16 @@ namespace Radiance\Sync;
  * never deleted (the nightly snapshots' window counts only its own pos-*.sqlite and never touches them); a move that
  * fails leaves the old gzip where it was.
  *
+ * The sync's triggers (#330, batch 2; the PM's rules, 2026-11-12): a shop without a paired device has none
+ * (core/Sync/Triggers), and the device logs its own changes through the triggers its copy carries. So make() makes any
+ * that are missing (Triggers::create, in its own transaction) before its snapshot, refuses a snapshot without every one
+ * of them (trim() checks it), and keeps the snapshot's trigger epoch with the copy (rpos_device_copies.epoch). A copy
+ * whose epoch is older than the shop's (a drop and a create since: its log may have a gap) is never served again: not
+ * answered by request() (still_whole) and not sent by file().
+ *
  * request(): what POST sync/copy does (the review of 2026-11-08: a looping app must never fill the shop's disk): this
  * device's latest copy again while it is younger than REUSE and still whole (still_whole: no migration since, the log
- * not pruned past its cursor; no new VACUUM); else a new one, at most one per device in
+ * not pruned past its cursor, no trigger epoch since; no new VACUUM); else a new one, at most one per device in
  * DEVICE_EVERY and SHOP_PER_HOUR in an hour for the shop (429 'wait'), and none while the shop's copies on disk (its
  * copies here and in backups/device-copies) reach CAP_BYTES (507 'copies_full': the device is told, Office > Devices
  * shows the owner; nothing is ever deleted to make room).
@@ -182,12 +189,25 @@ final class Copy
 
     /**
      * Whether a recent copy still serves its device (PM, 2026-11-10, after a 410 too_old: an older copy than it needs was
-     * answered again): no migration since it was made (a pull of a table newer than it would be refused again) and the
-     * log not pruned past its cursor (its pull would be too_old again); else a new one is made
+     * answered again): no migration since it was made (a pull of a table newer than it would be refused again), the log
+     * not pruned past its cursor (its pull would be too_old again), and the sync's triggers not taken out and made again
+     * since (its epoch the shop's: #330; the PM's rule, a later pairing never gets a copy whose log has a gap); else a new
+     * one is made
      */
     public static function still_whole(object $db, array $copy): bool
     {
-        return (int) $copy['schema'] >= self::server_schema($db) && !Pull::too_old($db, (int) $copy['cursor']);
+        return (int) $copy['schema'] >= self::server_schema($db) && !Pull::too_old($db, (int) $copy['cursor']) && self::epoch_current($db, $copy);
+    }
+
+    /**
+     * Whether a copy was made at the shop's trigger epoch (no drop and create of the triggers since): its row's epoch,
+     * read by its copy_id when $copy is its manifest (the apps' manifest carries no epoch)
+     */
+    public static function epoch_current(object $db, array $copy): bool
+    {
+        $epoch = $copy['epoch'] ?? $db->value('SELECT epoch FROM {rpos_device_copies} WHERE copy_id = :id', ['id' => (string) ($copy['copy_id'] ?? '')]);
+
+        return (int) ($epoch ?? 0) >= Triggers::epoch($db->pdo(), Triggers::db_prefix());
     }
 
     /** The shop's own schema: its last migration, read as trim() reads a copy's */
@@ -278,9 +298,14 @@ final class Copy
         $copy_id ??= bin2hex(random_bytes(12));
         $plain = $folder . '/' . $copy_id . '.sqlite';
         $gz = $folder . '/' . $copy_id . '.sqlite.gz';
+        // the sync's triggers before the snapshot (#330; the PM's rule: never a copy made while they were absent). The
+        // pairing made them; one missing here (a shop file changed since) is made now, the epoch moved on
+        if ($db->transaction(static fn (object $db): bool => Triggers::create($db->pdo(), Triggers::db_prefix(), $now))) {
+            error_log('radiance-pos: the sync triggers were missing when device ' . $device_id . '\'s copy was made: made again');
+        }
         try {
             $db->pdo()->exec("VACUUM INTO '" . str_replace("'", "''", $plain) . "'");
-            [$cursor, $schema] = self::trim($plain, date('Y-m-d H:i:s', $now - self::HISTORY_DAYS * 86400));
+            [$cursor, $schema, $epoch] = self::trim($plain, date('Y-m-d H:i:s', $now - self::HISTORY_DAYS * 86400));
             self::gzip($plain, $gz . '.part');
             rename($gz . '.part', $gz);
         } finally {
@@ -297,11 +322,11 @@ final class Copy
             'made_at' => date('Y-m-d H:i:s', $now),
         ];
         $before = $db->select('SELECT copy_id, file FROM {rpos_device_copies} WHERE device_id = :d', ['d' => $device_id]);
-        $db->transaction(static function (object $db) use ($device_id, $manifest, $gz): void {
+        $db->transaction(static function (object $db) use ($device_id, $manifest, $gz, $epoch): void {
             $db->exec('DELETE FROM {rpos_device_copies} WHERE device_id = :d', ['d' => $device_id]);
-            $db->exec('INSERT INTO {rpos_device_copies} (copy_id, device_id, made_at, file, bytes, sha256, cursor, schema) VALUES (:id, :d, :at, :f, :b, :h, :c, :s)', [
+            $db->exec('INSERT INTO {rpos_device_copies} (copy_id, device_id, made_at, file, bytes, sha256, cursor, schema, epoch) VALUES (:id, :d, :at, :f, :b, :h, :c, :s, :e)', [
                 'id' => $manifest['copy_id'], 'd' => $device_id, 'at' => $manifest['made_at'], 'f' => basename($gz), 'b' => $manifest['bytes'],
-                'h' => $manifest['sha256'], 'c' => $manifest['cursor'], 's' => $manifest['schema'],
+                'h' => $manifest['sha256'], 'c' => $manifest['cursor'], 's' => $manifest['schema'], 'e' => $epoch,
             ]);
         });
         // the copies before: the device downloads only its latest; the ones before are kept in the shop's backups/
@@ -338,13 +363,19 @@ final class Copy
     }
 
     /**
-     * The plain copy trimmed in place; [cursor, schema]
+     * The plain copy trimmed in place; [cursor, schema, epoch]. A snapshot without every sync trigger is refused (thrown:
+     * the copy fails, nothing is served): the device would log none of its own changes (#330; the PM's rule)
      */
     public static function trim(string $file, string $cutoff): array
     {
         $pdo = new \PDO('sqlite:' . $file, null, null, [\PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION]);
         $pdo->exec('PRAGMA foreign_keys = OFF');
         $pdo->exec('PRAGMA journal_mode = DELETE');
+        $missing = Triggers::missing($pdo, Triggers::db_prefix());
+        if ($missing !== []) {
+            throw new \RuntimeException('the copy lacks the sync triggers of ' . count($missing) . ' tables (' . implode(', ', array_slice($missing, 0, 5)) . '): not served');
+        }
+        $epoch = Triggers::epoch($pdo, Triggers::db_prefix());
         $tables = array_flip($pdo->query("SELECT name FROM sqlite_master WHERE type = 'table'")->fetchAll(\PDO::FETCH_COLUMN));
         $cursor = isset($tables['rpos_sync_log']) ? (int) $pdo->query('SELECT coalesce(max(seq), 0) FROM rpos_sync_log')->fetchColumn() : 0;
         $schema = isset($tables['rpos_migrations']) ? (int) $pdo->query('SELECT coalesce(max(version), 0) FROM rpos_migrations')->fetchColumn() : 0;
@@ -404,7 +435,7 @@ final class Copy
         $pdo->exec('VACUUM');
         $pdo = null;
 
-        return [$cursor, $schema];
+        return [$cursor, $schema, $epoch];
     }
 
     private static function gzip(string $from, string $to): void
@@ -425,14 +456,17 @@ final class Copy
         gzclose($out);
     }
 
-    /** The copy's file for a device, or null (not its copy, or gone) */
+    /**
+     * The copy's file for a device, or null (not its copy, gone, or made before the sync's triggers were taken out and
+     * made again: never sent, #330)
+     */
     public static function file(object $db, string $folder, int $device_id, string $copy_id): ?array
     {
         if (preg_match('/^[0-9a-f]{24}$/D', $copy_id) !== 1) {
             return null;
         }
         $row = $db->row('SELECT * FROM {rpos_device_copies} WHERE copy_id = :id AND device_id = :d', ['id' => $copy_id, 'd' => $device_id]);
-        if ($row === null) {
+        if ($row === null || !self::epoch_current($db, $row)) {
             return null;
         }
         $file = $folder . '/' . basename((string) $row['file']);
