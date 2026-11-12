@@ -43,6 +43,14 @@ The admin writes `~/radiance-pos/run/features/<slug>.json`, atomically (`run/fea
   and AJAX or a POST gets `{"success": false, "error": "feature_off", "feature": "<id>", "message": "..."}`.
 - **Its grants count as not held** (`Grants::has`, `Grants::has_module`) and leave Employees > Permissions. Whoever
   holds them keeps them; a save keeps them, and keeps Office for someone whose Office module is hidden.
+- **A job is given in full** (#342; the owner, 2026-11-12, in the dialog on #326: "Ibigay pa rin, nakatago"). A new
+  employee given a job (on the web or from a device), or an employee the system user gives another job, gets the job's
+  grants of a feature that's off too: the Cashier's Gift cards and Cash-in and cash-out, the Inventory job's Item kits
+  and Notices, the Manager's and the Owner's all of them (Expenses, Expense types and the Expenses report among them),
+  with Office for an Office module. They're in the database, hidden on the tab, and work at once when the feature is
+  back (`Employee_rules::with_hidden`: the job's switches and reports on the tab as if every feature were on, less
+  those the tab shows; only what the editor may give). No other grant is added, taken or changed; an employee whose job
+  stays the same (a save of them) gets nothing added.
 
 ## What each id hides when it's off
 
@@ -90,4 +98,6 @@ The app hides what the web hides from `features.off`, and reads the shop's own s
 
 `tests/FeaturesTest.php` (the file, the maps, the grants, the menus, Settings, Help and the tutorials, the words) and
 `tests/FeaturesHttpTest.php` (a shop served by `php -S`: each feature off on the web and on a paired device, the other
-shop unchanged, a bad file, the core ids, and the shop's own switches back when it's on again).
+shop unchanged, a bad file, the core ids, and the shop's own switches back when it's on again; a Cashier added on the
+web while Gift cards are off and a Manager added from a device while Expenses are off, #342). A job given in full:
+`tests/EmployeesRulesTest.php`.

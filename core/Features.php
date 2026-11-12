@@ -23,7 +23,8 @@ namespace Radiance;
  * - its addresses (ROUTES) answer "not in this shop" before the module runs (modules/guard), as a refused module does;
  * - its modules (MODULES) leave every menu, Home's tiles and Office's tiles (core/Grants::menu), and their grants and
  *   its permissions (PERMISSIONS) count as not held (core/Grants::has, has_module) and leave the Permissions tab
- *   (modules/employees Employee_store), kept as they are;
+ *   (modules/employees Employee_store), kept as they are; a job given while it's off gives them all the same, hidden
+ *   (#342, Employee_rules::with_hidden);
  * - its Settings tab (TABS) and fields (FIELDS) leave Settings and are never saved (core/SettingsTabs, RposConfig\Saves);
  * - its Help questions (HELP) and tutorials (TUTORIALS) leave the person's lists (core/Help, core/Tutorials);
  * - its live events (EVENTS) and top-bar counts (core/Badges) stop;

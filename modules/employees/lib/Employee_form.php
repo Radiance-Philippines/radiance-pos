@@ -9,7 +9,9 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_store.php';
  * #273) alike: the permissions as this editor may change them, save's checks (the person, the login, the grants), who
  * may not be deleted. Who holds which module is the system user's (core/Support::SYSTEM_ONLY; owner, 2026-11-09): to
  * anyone else an employee's grants stay as they are, and a new employee gets one of the jobs exactly ("Role on add
- * only").
+ * only"). A job is given in full, its grants of a feature that's off for the shop too, hidden until it's back (#342;
+ * owner, 2026-11-12: "Ibigay pa rin, nakatago"; Employee_rules::with_hidden): a new employee's job, and another job the
+ * system user gives an employee.
  */
 final class Employee_form
 {
@@ -28,15 +30,18 @@ final class Employee_form
         return \Radiance\Support::edits_modules($this->db, $this->editor);
     }
 
-    /** The permissions editor's rows for this employee ($target: what they hold), as this editor may change them */
-    public function tree(array $target): array
+    /**
+     * The permissions editor's rows for this employee ($target: what they hold), as this editor may change them;
+     * $all_features: as if the admin had every feature on (a job's grants given in full, #342), never drawn
+     */
+    public function tree(array $target, bool $all_features = false): array
     {
         // the wording of every module and sub-permission (all these language files)
         foreach (['module', 'reports', 'sales', 'items', 'receivings', 'item_kits', 'giftcards', 'expenses', 'expenses_categories', 'cashups', 'taxes', 'attributes', 'notices', 'config'] as $file) {
             \Radiance\Lang::load($file);
         }
         $store = $this->store();
-        $modules_of = $store->offered_permissions();
+        $modules_of = $store->offered_permissions($all_features);
         $permissions = [];
         foreach ($modules_of as $permission => $module) {
             $permissions[] = ['permission_id' => (string) $permission, 'module_id' => $module];
@@ -44,7 +49,7 @@ final class Employee_form
 
         $own = Employee_rules::OWN_PERMISSIONS;
         // a module radiance-pos no longer has (the SMS texting, Guard::RETIRED) is not on the form: whoever holds it keeps it
-        $modules = array_values(array_filter($store->modules(), static fn (array $m): bool => !in_array((string) $m['module_id'], \Guard::RETIRED, true)));
+        $modules = array_values(array_filter($store->modules($all_features), static fn (array $m): bool => !in_array((string) $m['module_id'], \Guard::RETIRED, true)));
         $locations = $store->locations();
         $branches = $store->branches();
 
@@ -114,12 +119,15 @@ final class Employee_form
         } else {
             $tree = $this->tree($target);
             $grants = Employee_rules::parse_grants($post, $tree, $target, $store->permissions());
-            // a new employee from the shop's people: one of the jobs exactly (owner's dialog: "Role on add only")
-            if ($id === null && !$super && $grants['errors'] === []) {
-                $role = Employee_rules::layout(self::with_ticked($tree, $post), $store->branches(), ($post['branches_mode'] ?? null) === 'parts', true)['role'];
-                if (!isset(Employee_rules::ROLES[(string) $role])) {
-                    $grants['errors']['grants'] = ['rpos_people_role_only', []];
-                }
+            // the job the posted tab is exactly (null: nothing ticked; else "custom")
+            $role = $grants['errors'] === [] ? (string) Employee_rules::layout(self::with_ticked($tree, $post), $store->branches(), ($post['branches_mode'] ?? null) === 'parts', $id === null)['role'] : '';
+            if ($id === null && !$super && $grants['errors'] === [] && !isset(Employee_rules::ROLES[$role])) {
+                // a new employee from the shop's people: one of the jobs exactly (owner's dialog: "Role on add only")
+                $grants['errors']['grants'] = ['rpos_people_role_only', []];
+            } elseif (isset(Employee_rules::ROLES[$role]) && \Radiance\Features::off_list() !== [] && ($id === null || $role !== Employee_rules::layout($tree, [])['role'])) {
+                // a job given (a new employee's, or another job for an employee, the system user's) while a feature is off
+                // for the shop: its grants of that feature too, hidden until it's back (#342; owner: "Ibigay pa rin, nakatago")
+                $grants['grants'] = Employee_rules::with_hidden($role, $grants['grants'], $tree, $this->tree($target, true));
             }
         }
 

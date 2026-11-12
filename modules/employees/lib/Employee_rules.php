@@ -32,6 +32,11 @@ require_once dirname(__DIR__, 2) . '/people/lib/People_rules.php';
  * module shows in the menu is MENU_MAP's, the same for everyone, written when an employee is saved (the menu group
  * dropdowns are gone; the rows of employees not saved since stay as they are). The posted form is still the source of
  * truth: the job's name is never posted, every box is checked here as before, and a part with branches needs one.
+ *
+ * Changed by the owner (2026-11-12, #342; his dialog on #326: "Ibigay pa rin, nakatago"): a job given while a feature
+ * is off for the shop (core/Features) still gives that feature's grants of its template (the Cashier's Gift cards, the
+ * Manager's Expenses), the tab as if every feature were on (with_hidden()). They stay off the tab and count as not held
+ * while it's off, and work at once when it's back; no other grant is taken or changed.
  */
 final class Employee_rules
 {
@@ -70,7 +75,8 @@ final class Employee_rules
      * The jobs (owner, 2026-10-31, the demo's own roles, tools/seed-demo.php): the switches and reports each ticks.
      * "*" = every switch and report the shop has; "-x" leaves x out. A job never sets the branches. Inventory receives
      * and reads the receivings report but never changes or deletes a saved receiving (receivings_edit, #199): the owner's
-     * and the manager's "*" have it.
+     * and the manager's "*" have it. A job is given in full: its grants of a feature the admin has off for the shop too,
+     * hidden until it's back (#342, with_hidden()).
      */
     public const ROLES = [
         'cashier' => ['sales', 'cashups', \Radiance\Wallets::PERMISSION, 'giftcards', 'customers'],
@@ -542,6 +548,53 @@ final class Employee_rules
         }
 
         return 'custom';
+    }
+
+    /**
+     * A job given in full (#342; owner, 2026-11-12, his dialog on #326: "Ibigay pa rin, nakatago"): $grants (what the
+     * posted tab gives, parse_grants()) with $role's switches and reports that the tab doesn't show because their feature
+     * is off for the shop (core/Features), that is the job's in $full (the tab as if every feature were on) that $tree
+     * (the tab as it is) lacks. Each only as the tab would give it: one the editor may give (can_grant), a module with
+     * MENU_MAP's menu group, a sub-permission with its module, Office with an Office module (AUTOMATIC). Nothing else is
+     * added, taken or changed. They count as not held and stay off the tab while the feature is off (core/Grants::has,
+     * Employee_store), and work at once when it's back.
+     * @param array<string, string> $grants permission => menu group
+     * @return array<string, string>
+     */
+    public static function with_hidden(string $role, array $grants, array $tree, array $full): array
+    {
+        $hidden = array_diff(self::roles(self::layout($full, []))[$role] ?? [], self::roles(self::layout($tree, []))[$role] ?? []);
+        $modules = array_column($full, null, 'module_id');
+        $subs = [];
+        foreach ($full as $module) {
+            foreach ($module['subs'] as $sub) {
+                $subs[$sub['permission_id']] = $sub + ['module_id' => $module['module_id']];
+            }
+        }
+        // only what is hidden for a feature that's off (a module of it, a permission of it inside another module)
+        $off = static fn (string $id, string $module): bool => !\Radiance\Features::module_on($module) || !\Radiance\Features::permission_on($id);
+        $office = false;
+        // the modules first, then the sub-permissions, each with its module
+        foreach ($hidden as $id) {
+            $row = $modules[$id] ?? null;
+            if ($row === null || isset($grants[$id]) || in_array($id, self::AUTOMATIC, true) || !$row['can_grant'] || !$off($id, $id)) {
+                continue;
+            }
+            $grants[$id] = self::MENU_MAP[$id] ?? 'home';
+            $office = $office || $grants[$id] === 'office';
+        }
+        foreach ($hidden as $id) {
+            $sub = $subs[$id] ?? null;
+            if ($sub === null || isset($grants[$id]) || !$sub['can_grant'] || !isset($grants[$sub['module_id']]) || !$off($id, $sub['module_id'])) {
+                continue;
+            }
+            $grants[$id] = '--';
+        }
+        if ($office && !isset($grants['office']) && !empty($modules['office']['can_grant'])) {
+            $grants['office'] = self::MENU_MAP['office'] ?? 'home';
+        }
+
+        return $grants;
     }
 
     /** The editor may not change the login of an employee who holds a permission the editor does not (super may) */

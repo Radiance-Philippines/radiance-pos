@@ -313,6 +313,112 @@ final class EmployeesRulesTest extends TestCase
         $this->assertSame([true, false], array_column($layout['branches'], 'can_grant'));
     }
 
+    // ------------------------------------------------------------------ a job given in full (#342)
+
+    /**
+     * The shop above with Cash-in and cash-out and the Expenses report too, as Employee_form builds its two tabs: [the
+     * tab as it is (a feature that's off left out, as Employee_store leaves it out), the tab as if every feature were on,
+     * every permission's module]; $without: modules this shop hasn't
+     * @return array{0: list<array>, 1: list<array>, 2: array<string, string>}
+     */
+    private static function shop_with_features(array $target, array $editor = [], bool $super = true, array $without = []): array
+    {
+        $subs = self::SHOP_SUBS;
+        $subs['cashups'] = [\Radiance\Wallets::PERMISSION => null];
+        $subs['reports']['reports_expenses_categories'] = null;
+        $modules = array_values(array_diff(self::SHOP_MODULES, $without));
+        $permissions = [];
+        $locations = [];
+        foreach ($modules as $m) {
+            $permissions[] = ['permission_id' => $m, 'module_id' => $m];
+            foreach ($subs[$m] ?? [] as $id => $location) {
+                $permissions[] = ['permission_id' => $id, 'module_id' => $m];
+                if ($location !== null) {
+                    $locations[$id] = $location;
+                }
+            }
+        }
+        $tree = static fn (array $modules, array $permissions): array => Employee_rules::tree(array_map(static fn (string $m): array => ['module_id' => $m], $modules), $permissions, $target, $editor, $super,
+            static fn (string $p): string => strtoupper($p), null, $locations);
+        $shown_modules = array_values(array_filter($modules, static fn (string $m): bool => \Radiance\Features::module_on($m)));
+        $shown = array_values(array_filter($permissions, static fn (array $p): bool => \Radiance\Features::module_on($p['module_id']) && \Radiance\Features::permission_on($p['permission_id'])));
+
+        return [$tree($shown_modules, $shown), $tree($modules, $permissions), array_column($permissions, 'module_id', 'permission_id')];
+    }
+
+    /** What a job's boxes (as the tab ticks them, the first branch) give, then the job given in full: [parse_grants' grants, with_hidden's] */
+    private static function given_job(string $role, array $shop): array
+    {
+        [$tree, $full, $of] = $shop;
+        $boxes = Employee_rules::layout($tree, self::BRANCHES, false, true)['roles'][$role];
+        $parsed = Employee_rules::parse_grants(['branches_mode' => 'all', 'branches' => ['1'], 'grants' => $boxes], $tree, [], $of);
+        TestCase::assertSame([], $parsed['errors'], $role);
+
+        return [$parsed['grants'], Employee_rules::with_hidden($role, $parsed['grants'], $tree, $full)];
+    }
+
+    public function testAJobGivenWhileItsFeatureIsOffKeepsThatFeaturesGrantsHidden(): void
+    {
+        try {
+            // Gift cards off: the Cashier's boxes are without it, and the job gives it all the same (owner: "Ibigay pa rin, nakatago")
+            \Radiance\Features::given(['giftcards']);
+            $shop = self::shop_with_features([]);
+            $this->assertSame(['sales', 'cashups', \Radiance\Wallets::PERMISSION, 'customers'], Employee_rules::layout($shop[0], self::BRANCHES, false, true)['roles']['cashier']);
+            $this->assertContains('giftcards', Employee_rules::layout($shop[1], self::BRANCHES, false, true)['roles']['cashier'], 'the tab as if every feature were on');
+            [$parsed, $given] = self::given_job('cashier', $shop);
+            $this->assertSame(['home' => 'both', 'customers' => 'home', 'sales' => 'home', 'sales_stock' => '--', 'cashups' => 'home', \Radiance\Wallets::PERMISSION => '--'], $parsed);
+            $this->assertSame($parsed + ['giftcards' => 'home'], $given, 'Gift cards added with its menu group, nothing else changed');
+
+            // E-wallets off too: Cash-in and cash-out, with its Cash count
+            \Radiance\Features::given(['ewallets', 'giftcards']);
+            [$parsed, $given] = self::given_job('cashier', self::shop_with_features([]));
+            $this->assertArrayNotHasKey(\Radiance\Wallets::PERMISSION, $parsed);
+            $this->assertSame($parsed + ['giftcards' => 'home', \Radiance\Wallets::PERMISSION => '--'], $given);
+
+            // a feature off that isn't in the job: nothing added (Expenses off, a Cashier)
+            \Radiance\Features::given(['expenses']);
+            $shop = self::shop_with_features([]);
+            [$parsed, $given] = self::given_job('cashier', $shop);
+            $this->assertSame($parsed, $given);
+            // the Manager with Expenses off: Expenses, Expense types and the Expenses report, the rest as the tab gives it
+            $this->assertSame([], array_intersect(['expenses', 'expenses_categories', 'reports_expenses_categories'], Employee_rules::layout($shop[0], self::BRANCHES, false, true)['roles']['manager']));
+            [$parsed, $given] = self::given_job('manager', $shop);
+            $this->assertSame('home', $parsed['office'] ?? null, 'Office already, with Reports');
+            $this->assertSame(['expenses' => 'home', 'expenses_categories' => 'office', 'reports_expenses_categories' => '--'], array_diff_key($given, $parsed));
+            $this->assertSame($parsed, array_intersect_key($given, $parsed), 'no other grant changed');
+            // every feature the Owner's "*" has, all off at once
+            \Radiance\Features::given(\Radiance\Features::MAY_BE_OFF);
+            [$parsed, $given] = self::given_job('owner', self::shop_with_features([]));
+            $added = array_keys(array_diff_key($given, $parsed));
+            sort($added);
+            $this->assertSame(['cashups_ewallet', 'expenses', 'expenses_categories', 'giftcards', 'item_kits', 'notices', 'reports_expenses_categories'], $added);
+
+            // never what the editor doesn't hold: an editor without Gift cards adds a Cashier without it
+            \Radiance\Features::given(['giftcards']);
+            $editor = ['home' => 'both', 'sales' => 'home', 'sales_stock' => '--', 'cashups' => 'home', \Radiance\Wallets::PERMISSION => '--', 'customers' => 'home'];
+            [$parsed, $given] = self::given_job('cashier', self::shop_with_features([], $editor, false));
+            $this->assertSame($parsed, $given);
+            $editor['giftcards'] = 'home';
+            [$parsed, $given] = self::given_job('cashier', self::shop_with_features([], $editor, false));
+            $this->assertSame($parsed + ['giftcards' => 'home'], $given, 'one who holds it gives it');
+
+            // Office comes with an Office module that's hidden: Inventory in a shop without Reports, Notices off
+            \Radiance\Features::given(['notices']);
+            [$parsed, $given] = self::given_job('inventory', self::shop_with_features([], [], true, ['reports']));
+            $this->assertArrayNotHasKey('office', $parsed);
+            $this->assertSame(['notices' => 'office', 'office' => 'home'], array_diff_key($given, $parsed));
+
+            // every feature on: the two tabs are one, nothing to add
+            \Radiance\Features::given([]);
+            $shop = self::shop_with_features([]);
+            $this->assertSame($shop[0], $shop[1]);
+            [$parsed, $given] = self::given_job('owner', $shop);
+            $this->assertSame($parsed, $given);
+        } finally {
+            \Radiance\Features::given(null);
+        }
+    }
+
     public function testOutranks(): void
     {
         $this->assertTrue(Employee_rules::outranks(['config' => 'office', 'home' => 'both'], ['home' => 'both'], false));
