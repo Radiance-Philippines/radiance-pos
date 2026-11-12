@@ -76,6 +76,8 @@ final class Activity_list
         'item.import' => 'rpos_activity_action_item_import',
         'item.deleted' => 'rpos_activity_action_item_deleted',
         'item.restored' => 'rpos_activity_action_item_restored',
+        'item.scan_photo_added' => 'rpos_activity_action_item_scan_photo_added',
+        'item.scan_photo_removed' => 'rpos_activity_action_item_scan_photo_removed',
         'customer.discount' => 'rpos_activity_action_customer_discount',
         'employee.saved' => 'rpos_activity_action_employee_saved',
         'employee.deleted' => 'rpos_activity_action_employee_deleted',

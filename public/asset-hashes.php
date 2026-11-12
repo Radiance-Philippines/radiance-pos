@@ -1,7 +1,7 @@
 <?php
 // radiance-pos tools/asset-hashes.php (#330): each file in public/ => its content's hash, for rpos_asset(); made at release
 return array (
-  'build.txt' => '16a67dc8eb51',
+  'build.txt' => '94940febb1e7',
   'css/lib/bootstrap-select.min.css' => 'a58e1dc9c68f',
   'css/lib/daterangepicker.css' => '35d0fe24127e',
   'css/login.min.css' => '27a14c17f4b7',
@@ -47,6 +47,7 @@ return array (
   'css/rpos-refer.css' => '2d3b4e8d109c',
   'css/rpos-reports.css' => '4811def4953f',
   'css/rpos-sales.css' => '656dde1e57d7',
+  'css/rpos-scan-photos.css' => 'f98053f1efc1',
   'css/rpos-setup.css' => 'e794ee03e71b',
   'css/rpos-sinag-motion.css' => 'a5ba544f52a7',
   'css/rpos-sinag.css' => 'bd1132c67138',
@@ -454,7 +455,7 @@ return array (
   'js/lib/qrcode.js' => '79ec86f82856',
   'js/rpos-activity.js' => 'a45f0f238a6d',
   'js/rpos-barcodes.js' => '2485ba4ef363',
-  'js/rpos-boost.js' => 'd214c5278401',
+  'js/rpos-boost.js' => '92dce551f501',
   'js/rpos-catalogue.js' => 'e96b7da99faa',
   'js/rpos-chat-preview.js' => 'e90926ac4ff0',
   'js/rpos-chat.js' => 'ab3e4bd5f2f7',
@@ -486,6 +487,7 @@ return array (
   'js/rpos-reports.js' => '356d4129dde4',
   'js/rpos-sales-manage.js' => '3504475eea2a',
   'js/rpos-sales.js' => '9a929a8a3cea',
+  'js/rpos-scan-photos.js' => '7d57922befbf',
   'js/rpos-scan.js' => '35e4d192893a',
   'js/rpos-sinag.js' => '480782dab5d7',
   'js/rpos-spot.js' => '8d94c0b86c74',

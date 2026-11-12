@@ -9,6 +9,7 @@ require_once __DIR__ . '/Item_store.php';
 require_once __DIR__ . '/Item_import.php';
 require_once __DIR__ . '/Item_coverage.php';
 require_once __DIR__ . '/Vat_exempt_store.php';
+require_once __DIR__ . '/Item_scan_photos.php';
 
 /**
  * Items: the list, the item form, deleting, the
@@ -34,6 +35,9 @@ require_once __DIR__ . '/Vat_exempt_store.php';
  *   the notice again, POST items/vat_exempt_save/{id} the change, POST items/vat_exempt_dismiss/{id} "Not this one",
  *   POST items/vat_exempt_restore/{id} the suggestion back, GET items/vat_exempt_bulk + POST items/vat_exempt_bulk_save
  *   the ticked items (or all suggestions)
+ *   Photos for the scan by photo (#337, step A #338, Item_scan_photos): GET items/scan_photos/{id} the item form's section,
+ *   POST items/scan_photo_add/{id} one photo of one side (kind, photo), POST items/scan_photo_remove/{photo_id},
+ *   GET items/scan_photo/{photo_id} the photo
  */
 class Items extends Trongate
 {
@@ -486,6 +490,83 @@ class Items extends Trongate
     {
         $this->open();
         $this->send_picture(true);
+    }
+
+    // ------------------------------------------------------------------ photos for the scan (#337, step A #338)
+
+    /** GET items/scan_photos/{id}: the item form's "Photos for the scan" section again */
+    public function scan_photos(): void
+    {
+        $this->open();
+        echo $this->scan_section($this->found_item());
+    }
+
+    /**
+     * POST items/scan_photo_add/{id}: one photo of one side (kind, photo; the form shrinks it first). The section again,
+     * with what went wrong in it (nothing kept), or with the photo and a toast
+     */
+    public function scan_photo_add(): void
+    {
+        $this->open(true);
+        $item = $this->found_item();
+        if (!Item_scan_photos::ready($this->db())) {
+            http_response_code(409);
+            exit;
+        }
+        $kind = is_string($_POST['kind'] ?? null) ? $_POST['kind'] : '';
+        $file = $_FILES['photo'] ?? null;
+        $error = is_array($file) ? (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) : UPLOAD_ERR_NO_FILE;
+        $tmp = is_array($file) ? (string) ($file['tmp_name'] ?? '') : '';
+        if ($error === UPLOAD_ERR_NO_FILE) {
+            echo $this->scan_section($item, 'rpos_items_scan_no_photo');
+
+            return;
+        }
+        if ($error === UPLOAD_ERR_OK && !is_uploaded_file($tmp)) {
+            $error = UPLOAD_ERR_NO_TMP_DIR;
+        }
+        $kept = $this->scan_store()->add((int) $item['item_id'], $kind, $tmp, $error, date('Y-m-d H:i:s'));
+        if (is_string($kept)) {
+            echo $this->scan_section($item, $kept);
+
+            return;
+        }
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_items_scan_saved', \Radiance\Lang::line('rpos_items_scan_kind_' . $kept['kind']))]]);
+        echo $this->scan_section($item);
+    }
+
+    /** POST items/scan_photo_remove/{photo_id}: remove it (kept, as the shop's rows are); the section again */
+    public function scan_photo_remove(): void
+    {
+        $this->open(true);
+        $id = $this->segment_id();
+        $photo = $id !== null && Item_scan_photos::ready($this->db()) ? $this->scan_store()->photo($id) : null;
+        $item = $photo !== null ? $this->store()->item((int) $photo['item_id']) : null;
+        if ($photo === null || $item === null) {
+            http_response_code(404);
+            exit;
+        }
+        $this->scan_store()->remove((int) $photo['photo_id']);
+        $this->trigger(['rpos-toast' => ['type' => 'success', 'message' => \Radiance\Lang::line('rpos_items_scan_removed', \Radiance\Lang::line('rpos_items_scan_kind_' . $photo['kind']))]]);
+        echo $this->scan_section($item);
+    }
+
+    /** GET items/scan_photo/{photo_id}: the photo (a new photo is a new id, so the browser keeps it) */
+    public function scan_photo(): void
+    {
+        $this->open();
+        $id = $this->segment_id();
+        $photo = $id !== null && Item_scan_photos::ready($this->db()) ? $this->scan_store()->photo($id) : null;
+        $path = $photo !== null ? $this->scan_store()->path($photo) : null;
+        if ($path === null) {
+            http_response_code(404);
+
+            return;
+        }
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: private, max-age=2592000, immutable');
+        header('Content-Length: ' . filesize($path));
+        readfile($path);
     }
 
     // ------------------------------------------------------------------ VAT-exempt by law (#101)
@@ -976,6 +1057,7 @@ class Items extends Trongate
             'attributes_html' => \Radiance\ItemAttributes::shown() ? $this->attributes_block($item_id, $attributes, -1, $errors) : '',
             'coverage_html' => $this->coverage_block($item, $posted),
             'vat_exempt_html' => $item !== null ? $this->vat_exempt_section($item) : '',
+            'scan_photos_html' => $this->scan_section($item),
         ]);
     }
 
@@ -1362,6 +1444,33 @@ class Items extends Trongate
             'webp' => imagewebp($out, $target),
             default => imagejpeg($out, $target, 85),
         };
+    }
+
+    private function scan_store(): Item_scan_photos
+    {
+        return new Item_scan_photos($this->db(), Item_scan_photos::default_dir(), $this->person_id);
+    }
+
+    /**
+     * The item form's "Photos for the scan" section (views/scan_photos.php) for a stored $item; $error: a language key of
+     * what went wrong with the last photo. '' for a new item (null: its form, also the Register's and Receiving's "New
+     * item", stays as it was; the photos are taken once it is saved and opened from Items) and on a shop file without
+     * migration 0051.
+     */
+    private function scan_section(?array $item, string $error = ''): string
+    {
+        if ($item === null || !Item_scan_photos::ready($this->db())) {
+            return '';
+        }
+        $demo = \Radiance\Demo::on();
+        $message = $error === '' ? '' : ($error === 'rpos_demo_no_upload' ? \Radiance\Demo::line($error) : \Radiance\Lang::line($error, (string) (int) (Item_scan_photos::MAX_BYTES / 1048576), (string) Item_scan_photos::OTHER_MAX));
+
+        return $this->render('scan_photos', [
+            'item_id' => (int) $item['item_id'],
+            'photos' => $this->scan_store()->photos((int) $item['item_id']),
+            'demo' => $demo,
+            'error' => $message,
+        ]);
     }
 
     // ------------------------------------------------------------------ plumbing
