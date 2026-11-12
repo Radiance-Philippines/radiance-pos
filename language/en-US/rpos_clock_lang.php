@@ -31,3 +31,7 @@ $lang["rpos_clock_off_owner"] = "You can turn it on in Settings > Time clock.";
 $lang["rpos_clock_off_turn_on"] = "Turn it on in Settings";
 $lang["rpos_clock_off_ask"] = "Ask the owner, or whoever has Settings, to turn it on in Settings > Time clock.";
 $lang["rpos_clock_off_sign_in"] = "Sign in";
+// Radiance Kasama retired (#344, core/Phones::RETIRED): phones can't time in until the Radiance POS app for Android has it
+$lang["rpos_clock_paused_title"] = "Time clock paused";
+$lang["rpos_clock_paused"] = "Radiance Kasama is being replaced, so phones can't time in for now. Time in with the Radiance POS app for Android when it's ready.";
+$lang["rpos_clock_paused_kept"] = "Everyone's hours, fixes and branch spots are kept in Office > Time clock.";

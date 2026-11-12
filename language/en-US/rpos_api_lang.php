@@ -28,6 +28,7 @@ $lang["rpos_api_error_unknown"] = "The app asked for something this shop doesn't
 $lang["rpos_api_error_other"] = "Something went wrong. Try again.";
 $lang["rpos_api_error_push_token"] = "This phone's alert code couldn't be read. Open the app again.";
 $lang["rpos_api_error_phone_waiting"] = "This phone is waiting for an owner or admin to approve it. Once they do, tap Check again.";
+$lang["rpos_api_error_kasama_retired"] = "Radiance Kasama is replaced by the Radiance POS app for Android, so this app no longer works for the shop. Time in and out with the Radiance POS app when it's ready.";
 $lang["rpos_api_punched_in"] = "Timed in at %1 · %2.";
 $lang["rpos_api_punched_out"] = "Timed out at %1 · %2.";
 $lang["rpos_api_punched_wifi"] = "Proven by the shop's Wi-Fi.";

@@ -6,7 +6,7 @@ use Radiance\TimeClock;
 
 /**
  * The time clock on a branch's PC (#173; docs/android/DESIGN.md section 6): a full-screen page with the branch's QR,
- * new every 30 seconds, that each person scans with their own linked phone (Radiance Kasama) to time in and
+ * new every 30 seconds, that each person scans with their own linked phone (Radiance Kasama, retired #344) to time in and
  * out. The QR shows on the PC the owner set as that branch's time clock (a cookie, HttpOnly, 400 days; its token kept
  * hashed), and on a PC where the register was opened at a branch (#202: core/TimeClock::remember_pc, a signed cookie;
  * its sign-in page and its top bar show the same QR); that PC needs no one signed in.
@@ -20,6 +20,10 @@ use Radiance\TimeClock;
  * The shop's time clock off (#210, Settings > Time clock): every one of these says so instead (views/off.php, with the
  * button to the switch for the owner or an admin); clock/qr answers 403 {"ok": false, "error": "clock_off"}, so a QR
  * card already on a screen goes away and the kiosk reloads into its off page (ts/rpos-clock.ts).
+ * While phones can't time in (#344, core/TimeClock::PHONES_PAUSED; Radiance Kasama is retired): no QR anywhere. The
+ * kiosk and the top bar's dialog say it's paused (views/paused.php), the setup page says so in place of its steps, and
+ * clock/qr answers 403 {"ok": false, "error": "phones_paused"} (a card already on a screen goes away, a kiosk reloads
+ * into its paused page). Setting a PC up still works; nothing kept is touched.
  */
 class Clock extends Trongate
 {
@@ -79,6 +83,13 @@ class Clock extends Trongate
         if (!TimeClock::on($this->db)) {
             http_response_code(403);
             echo json_encode(['ok' => false, 'error' => 'clock_off']);
+
+            return;
+        }
+        // phones can't time in (#344): no QR is made
+        if (\Radiance\TimeClock::PHONES_PAUSED) {
+            http_response_code(403);
+            echo json_encode(['ok' => false, 'error' => 'phones_paused']);
 
             return;
         }

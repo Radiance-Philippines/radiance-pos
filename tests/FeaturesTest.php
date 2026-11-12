@@ -350,7 +350,8 @@ final class FeaturesTest extends TestCase
                 Features::given([$id]);
                 $this->assertFalse($tutorial->invoke(null, $db, $id_tutorial), $id_tutorial);
                 Features::given(null);
-                $this->assertTrue($tutorial->invoke(null, $db, $id_tutorial), $id_tutorial . ' with every feature on');
+                // the time clock's, while phones can't time in (#344, core/TimeClock::PHONES_PAUSED): not even then
+                $this->assertSame(!($id_tutorial === 'time-clock' && Radiance\TimeClock::PHONES_PAUSED), $tutorial->invoke(null, $db, $id_tutorial), $id_tutorial . ' with every feature on');
             }
             // the person's own list: Help questions about gift cards and expenses gone, the rest as it was
             Features::given(null);

@@ -32,3 +32,7 @@ $lang["rpos_clock_off_owner"] = "Maaari mo itong i-on sa Mga setting > Time cloc
 $lang["rpos_clock_off_turn_on"] = "I-on sa Mga setting";
 $lang["rpos_clock_off_ask"] = "Pakiusapan ang may-ari, o ang may hawak ng Mga setting, na i-on ito sa Mga setting > Time clock.";
 $lang["rpos_clock_off_sign_in"] = "Mag-sign in";
+// retirado na ang Radiance Kasama (#344, core/Phones::RETIRED): hindi muna makakapag-time in ang mga phone hanggang magkaroon nito ang Radiance POS app para sa Android
+$lang["rpos_clock_paused_title"] = "Naka-pause ang time clock";
+$lang["rpos_clock_paused"] = "Papalitan na ang Radiance Kasama, kaya hindi muna makakapag-time in gamit ang phone. Mag-time in sa Radiance POS app para sa Android kapag handa na ito.";
+$lang["rpos_clock_paused_kept"] = "Naiingatan sa Opisina > Time clock ang oras ng bawat isa, ang mga ayos at ang lugar ng bawat branch.";

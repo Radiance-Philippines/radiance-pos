@@ -34,7 +34,11 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
  *                            admin's Time clock off for the shop (#326, core/Features): 403 feature_off {feature} first.
  *                            me says features.off: the features the admin has off, as the sync's pull
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400,
- * 401 (not linked or not signed), 403 (a grant), 404, 409, 423 (linked mode), 503 (maintenance).
+ * 401 (not linked or not signed), 403 (a grant), 404, 409, 410 (retired), 423 (linked mode), 503 (maintenance).
+ * Radiance Kasama retired (#344, core/Phones::RETIRED): every route, linking too, signed or not, answers 410
+ * {"ok":false,"error":"kasama_retired","message":"<the shop's language>"} before anything else, and nothing is read
+ * or kept; the app shows that message on its Home (and on its Link screen) with Try again. A camera that opens a link
+ * QR gets the same words as a page.
  */
 class Api extends Trongate
 {
@@ -66,6 +70,10 @@ class Api extends Trongate
         Lang::load('rpos_api');
         $what = explode('?', (string) (SEGMENTS[3] ?? ''))[0];
         $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+        // Radiance Kasama is retired (#344): every route refuses plainly, before the shop's mode, the signature or the body
+        if (Phones::RETIRED) {
+            $this->retired($method === 'GET' && $what === 'link');
+        }
         $stop = \Radiance\ShopMode::stop(\Radiance\ShopMode::current());
         if ($stop !== null) {
             $this->refuse($stop === 'ban' ? 403 : 503, 'shop_' . $stop);
@@ -108,6 +116,30 @@ class Api extends Trongate
             'POST push' => $this->push($json),
             default => $this->refuse(404, 'unknown'),
         };
+    }
+
+    /**
+     * Radiance Kasama is retired (#344, core/Phones::RETIRED): 410 kasama_retired, the app's JSON; a camera that opened a
+     * link QR (GET link, $page) the same words as a short page
+     */
+    private function retired(bool $page): never
+    {
+        // in the shop's language: modules/guard sets none for the API, and Lang::load() reads a file once, in the language
+        // of its first load, so Lang::in()
+        $code = \Guard::language_code($this->db, 0);
+        $text = Lang::in($code, 'rpos_api', 'rpos_api_error_kasama_retired');
+        http_response_code(410);
+        if (!$page) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => false, 'error' => 'kasama_retired', 'message' => $text], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+        $title = rpos_e(Lang::in($code, 'rpos_api', 'rpos_api_link_title'));
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>' . $title . '</title>'
+            . '<body style="font: 16px/1.5 system-ui, sans-serif; max-width: 32em; margin: 3em auto; padding: 0 1em; color: #1e293b">'
+            . '<h1 style="font-size: 20px">' . $title . '</h1><p data-rpos-api-retired>' . rpos_e($text) . '</p></body>';
+        exit;
     }
 
     private function link_page(): void

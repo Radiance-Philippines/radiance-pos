@@ -87,6 +87,6 @@ cashier (`sweep.cjs`, #151: 166 screens, 45 dialogs), 2026-10-28. ✅ = recorded
 |---|---|---|---|
 | chat | The team's chat | anyone | ✅ |
 | profile | Your profile: your language and your password | anyone | ✅ |
-| time-clock | Time in and out on the branch's PC with your own phone (Radiance Kasama scans the QR), and where the owner sees the hours (#220) | anyone, while the shop's time clock is on | ✅ |
+| time-clock | Time in and out on the branch's PC with your own phone (Radiance Kasama scans the QR), and where the owner sees the hours (#220) | anyone, while the shop's time clock is on and phones may time in (hidden while `TimeClock::PHONES_PAUSED`, #344) | ✅ |
 
 Left for Radiance (not the shop's): the setup wizard switch, branches, support access, the shop modes.

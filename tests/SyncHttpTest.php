@@ -573,7 +573,8 @@ final class SyncHttpTest extends TestCase
         [$jar] = self::sign_in('manager', 'manager-password');
         foreach (['sync/hello', 'sync/pull?after=0', 'api/v1/me'] as $path) {
             [$status] = self::request($jar, 'GET', $path);
-            $this->assertSame(401, $status, $path);
+            // Radiance Kasama retired (#344, core/Phones::RETIRED): its API answers 410 before anything else
+            $this->assertSame($path === 'api/v1/me' && \Radiance\Phones::RETIRED ? 410 : 401, $status, $path);
             [$status, $headers] = self::request($jar, 'GET', 'home');
             $this->assertSame(200, $status, 'still signed in after ' . $path . ' (' . ($headers['location'] ?? '') . ')');
         }

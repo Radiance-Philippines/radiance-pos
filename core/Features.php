@@ -118,7 +118,7 @@ final class Features
     public const HELP = [
         'gift-card' => 'giftcards', 'quote' => 'invoices', 'what-to-order' => 'supplier_orders', 'short-delivery' => 'supplier_orders',
         'acknowledge' => 'notices', 'expenses' => 'expenses', 'recurring' => 'expenses', 'chat' => 'chat', 'tell-everyone' => 'chat',
-        'refer' => 'refer', 'time-clock' => 'time_clock',
+        'refer' => 'refer', 'time-clock' => 'time_clock', 'time-clock-paused' => 'time_clock',
     ];
 
     /** The tutorials about a feature (core/Tutorials::ALL) */

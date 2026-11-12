@@ -46,5 +46,7 @@ $rpos_spot_date = static fn (string $at): string => $at === '' ? '' : date(\Radi
             </li>
         <?php endforeach; ?>
     </ul>
+    <?php if (!\Radiance\Phones::RETIRED) : /* the app's own way, while Radiance Kasama isn't retired (#344) */ ?>
     <p class="rpos-clock-spots-phone"><span class="glyphicon glyphicon-smartphone" aria-hidden="true"></span> <?php echo rpos_t('rpos_config_spot_phone'); ?></p>
+    <?php endif; ?>
 </section>

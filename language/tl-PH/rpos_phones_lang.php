@@ -48,3 +48,9 @@ $lang["rpos_phones_qr_help"] = "Sa Radiance Kasama: I-link ang phone na ito. Gag
 $lang["rpos_phones_qr_approval"] = "Pagkatapos, i-a-approve ito ng may-ari o admin sa Mga phone.";
 $lang["rpos_phones_qr_alone"] = "Wala nang ibang makakapag-approve dito, kaya gagana ito agad pagka-link.";
 $lang["rpos_phones_qr_once"] = "Isang phone lang ang mali-link nito, isang beses. Huwag itong ipadala kaninuman: dito lang sa screen ipakita.";
+// Retirado na ang Radiance Kasama (#344, core/Phones::RETIRED): Opisina > Mga phone, Ang phone ko sa Profile at ang mga pagtanggi nila
+$lang["rpos_phones_retired_lead"] = "Ang mga phone na na-link ng mga tao mo gamit ang Radiance Kasama. I-unlink ang hindi na kailangan.";
+$lang["rpos_phones_retired_note"] = "Papalitan na ng Radiance POS app para sa Android ang Radiance Kasama. Wala nang bagong phone na mali-link, at hindi muna makakapag-scan, makakatingin ng presyo, makakabilang ng stock o makakapag-time in ang mga naka-link na phone.";
+$lang["rpos_phones_retired_kept"] = "Walang binubura: naiingatan ang mga phone, ang oras ng bawat isa, ang mga ayos at ang lugar ng bawat branch.";
+$lang["rpos_phones_retired_refused"] = "Hindi na maa-approve ang mga phone ngayon: papalitan na ng Radiance POS app para sa Android ang Radiance Kasama.";
+$lang["rpos_phones_mine_retired"] = "Papalitan na ng Radiance POS app para sa Android ang Radiance Kasama, kaya wala munang bagong phone na mali-link.";

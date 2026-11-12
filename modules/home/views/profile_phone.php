@@ -11,7 +11,10 @@
  * @var bool $alone no one else can approve it: linked, it works at once
  * @var int $minutes how long the QR works
  * @var bool $clock the shop's time clock is on (#210): off, the line without a phone leaves the time clock out
+ * @var bool $retired Radiance Kasama retired (#344, core/Phones::RETIRED): no Link my phone, its note instead; the
+ *                    phone linked before stays shown, with Unlink my phone
  */
+$retired = !empty($retired);
 $rpos_when = static function (?string $at): string {
     $d = is_string($at) ? DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $at) : false;
 
@@ -29,14 +32,19 @@ $rpos_when = static function (?string $at): string {
         <?php if ($phone !== null) : ?>
             <span class="rpos-phones-chip <?= $phone['attested'] !== '' ? 'is-proven' : 'is-scan-only' ?>" data-rpos-my-phone-linked><?= rpos_t($phone['attested'] !== '' ? 'rpos_phones_proven' : 'rpos_phones_scan_only') ?></span>
             <small><?= rpos_e(trim((string) $phone['model'] . ' · ' . \Radiance\Lang::line('rpos_phones_linked_on', $rpos_when($phone['linked_at'])), ' ·')) ?></small>
-        <?php elseif ($waiting === null) : ?>
+        <?php elseif ($waiting === null && !$retired) : ?>
             <span><?= rpos_t(($clock ?? false) ? 'rpos_phones_mine_none' : 'rpos_phones_mine_none_no_clock') ?></span>
         <?php endif; ?>
     </div>
+    <?php if ($retired) : ?>
+    <p class="radiance-profile-hint" role="status" data-rpos-my-phone-retired><?= rpos_t('rpos_phones_mine_retired') ?></p>
+    <?php endif; ?>
     <div class="rpos-profile-phone-actions">
+        <?php if (!$retired) : ?>
         <button type="button" class="tw-btn tw-btn-primary tw-btn-sm" hx-post="<?= rpos_e(rpos_url('home/phone_link')) ?>" hx-target="#rpos-profile-phone" hx-swap="outerHTML" data-rpos-my-phone-link>
             <span class="glyphicon glyphicon-qr-code" aria-hidden="true"></span> <?= rpos_t($phone === null && $waiting === null ? 'rpos_phones_mine_link' : 'rpos_phones_mine_link_new') ?>
         </button>
+        <?php endif; ?>
         <?php if ($phone !== null || $waiting !== null) : ?>
         <button type="button" class="tw-btn tw-btn-default tw-btn-sm" hx-post="<?= rpos_e(rpos_url('home/phone_unlink')) ?>" hx-target="#rpos-profile-phone" hx-swap="outerHTML" hx-confirm="<?= rpos_t('rpos_phones_mine_unlink_confirm') ?>" data-rpos-my-phone-unlink>
             <span class="glyphicon glyphicon-unlink" aria-hidden="true"></span> <?= rpos_t('rpos_phones_mine_unlink') ?>
@@ -63,7 +71,7 @@ $rpos_when = static function (?string $at): string {
         add(<?= json_encode(rpos_asset('js/lib/qrcode.js')) ?>, function () { if (window.rposQr) { draw(); } else { add(<?= json_encode(rpos_asset('js/rpos-qr.js')) ?>, draw); } });
     }());
     </script>
-    <?php else : ?>
+    <?php elseif (!$retired) : ?>
     <p class="radiance-profile-hint"><?= rpos_t('rpos_phones_mine_how') ?></p>
     <?php endif; ?>
 </div>

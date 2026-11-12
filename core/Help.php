@@ -74,9 +74,13 @@ final class Help
         'tell-everyone' => ['', 'account', ['notices']],
         'certified' => ['', 'account', []],
         'refer' => ['', 'account', []],
-        // Radiance Kasama, the phone app (#172, #173); each person links their own phone (#194)
+        // Radiance Kasama, the phone app (#172, #173); each person links their own phone (#194). Kasama retired (#344,
+        // core/Phones::RETIRED): kasama-retired in place of link-phone; phones can't time in (TimeClock::PHONES_PAUSED):
+        // time-clock-paused in place of time-clock
         'link-phone' => ['', 'account', []],
+        'kasama-retired' => ['', 'account', []],
         'time-clock' => ['', 'account', []],
+        'time-clock-paused' => ['', 'account', []],
         'updating' => ['', 'account', []],
     ];
     public const GROUPS = ['cashier', 'cash', 'stock', 'customers', 'owner', 'bir', 'account'];
@@ -113,8 +117,13 @@ final class Help
             'certified' => Certification::ready($db) && Certification::roles($db, $person_id) !== [],
             // Refer & earn (#171): the shop's people, not Radiance support
             'refer' => !Support::is($db, $person_id),
-            // timing in and out: while the shop's time clock is on (#210, Settings > Time clock)
-            'time-clock' => TimeClock::on($db),
+            // linking a phone, or what took Radiance Kasama's place (#344): one of the two, by core/Phones::RETIRED
+            'link-phone' => !Phones::RETIRED,
+            'kasama-retired' => Phones::RETIRED,
+            // timing in and out: while the shop's time clock is on (#210, Settings > Time clock); while phones can't time
+            // in (#344, TimeClock::PHONES_PAUSED), why not, in its place
+            'time-clock' => TimeClock::on($db) && !TimeClock::PHONES_PAUSED,
+            'time-clock-paused' => TimeClock::on($db) && TimeClock::PHONES_PAUSED,
             default => true,
         };
     }

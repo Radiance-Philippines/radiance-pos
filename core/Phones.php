@@ -25,6 +25,16 @@ namespace Radiance;
  */
 final class Phones
 {
+    /**
+     * Radiance Kasama, the phone app, is retired (#344; owner, 2026-11-12: "decommission kasama app all in one na yung
+     * posv3 sa android", "Ngayon na"): the Radiance POS app for Android takes its place. The one switch for Kasama:
+     * every api/v1 route (linking too) answers 410 kasama_retired in the shop's language (modules/api); Profile's Link
+     * my phone and Office > Phones' Approve are refused (also from a paired device), and the phones stay listed and
+     * unlinkable, with a note (modules/home, modules/phones, modules/sync); Help swaps its linking question for one
+     * that says so (core/Help). Nothing is deleted: the phones, their links and their alerts stay. false brings it
+     * back. The time clock's pause (no QR, the PC's Time clock says paused) is its own switch: TimeClock::PHONES_PAUSED.
+     */
+    public const RETIRED = true;
     public const PACKAGE = 'com.radianceph.pos';
     public const LINK_MINUTES = 10;
     public const SKEW = 120;

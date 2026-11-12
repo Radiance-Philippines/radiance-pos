@@ -660,9 +660,9 @@ class Login extends Trongate
         $data['logo'] = \Radiance\AppConfig::get('company_logo');
         // the time clock on this PC (#202): the branch the register was opened at here (or the PC the owner set), its QR
         // under the form, its own card, the news kept (#208), while no one is signed in; nothing when it cannot be worked
-        // out
+        // out, nor while phones can't time in (#344, core/TimeClock::PHONES_PAUSED): only that card goes
         try {
-            $data['clock'] = \Radiance\TimeClock::this_pc(new Db(), $_COOKIE);
+            $data['clock'] = \Radiance\TimeClock::PHONES_PAUSED ? null : \Radiance\TimeClock::this_pc(new Db(), $_COOKIE);
         } catch (\Throwable $e) {
             error_log('radiance-pos: the sign-in page\'s time clock: ' . $e->getMessage());
             $data['clock'] = null;

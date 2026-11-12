@@ -19,11 +19,11 @@ module.exports = {
             await t.point(view, { ms: 1500 });
             await t.unbox();
         }
-        // #194: My phone, the person's own phone linked with Radiance Kasama, approved by the owner or an admin
+        // #194: My phone, the person's own phone linked with Radiance Kasama; Kasama retired (#344): no new phone links
         const phone = t.page.locator('#rpos-dialog #rpos-profile-phone');
         if (await phone.count()) {
             await phone.scrollIntoViewIfNeeded().catch(() => {});
-            await t.say(l('Sa bahaging <b>Ang phone ko</b>, ikinakabit mo ang sarili mong phone gamit ang Radiance Kasama. Ang may-ari o admin ang mag-a-approve.', 'In <b>My phone</b>, you link your own phone with Radiance Kasama. The owner or an admin approves it.'), 'info', { side: 'left', ms: 2000 });
+            await t.say(l('Sa bahaging <b>Ang phone ko</b> makikita ang phone na na-link mo dati. Papalitan na ng Radiance POS app para sa Android ang Radiance Kasama, kaya wala munang bagong phone na mali-link.', '<b>My phone</b> shows the phone you linked before. Radiance Kasama is being replaced by the Radiance POS app for Android, so no new phone links for now.'), 'info', { side: 'left', ms: 2400 });
             await t.point(phone, { ms: 1500 });
             await t.unbox();
         }

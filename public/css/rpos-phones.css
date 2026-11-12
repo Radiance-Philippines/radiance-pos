@@ -105,6 +105,9 @@
 #rpos .rpos-clock-off-card p { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 15px; line-height: 1.5; color: var(--r-text); }
 #rpos .rpos-clock-off-card p > .rpos-icon { flex: none; margin: 3px 0 0; color: var(--r-muted); }
 #rpos .rpos-clock-off-actions .tw-btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; }
+/* Radiance Kasama retired (#344): the note in place of how to link a phone, and the time clock's "paused" (Office >
+   Phones, the time clock's setup, the timesheet), the off card's look */
+#rpos .rpos-phones-retired { margin: 0 0 16px; }
 @media screen and (max-width: 767px) {
     #rpos .rpos-phones.rpos-clock-off { padding: 0 12px; }
     #rpos .rpos-clock-off-actions .tw-btn { flex: 1 1 100%; justify-content: center; min-height: 44px; }
