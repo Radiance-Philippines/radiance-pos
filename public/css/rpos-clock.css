@@ -20,6 +20,10 @@
 #rpos[data-mode=dark] .rpos-clock-card-branch, #rpos[data-mode=dark] .rpos-clock-card-how { color: #d6d3d1; }
 #rpos[data-mode=dark] .rpos-clock-card-bar { background: #292524; }
 #rpos[data-mode=dark] .rpos-clock-card-title .glyphicon { color: #fbbf24; }
+/* the time clock paused (#344, modules/clock/views/paused.php): the same card, no QR, what to do instead */
+#rpos .rpos-clock-paused-title { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px !important; padding: 6px 14px; font-size: 16px; font-weight: 700; color: #b45309; background: #fef3c7; border-radius: 999px; }
+#rpos .rpos-clock-paused-title .rpos-icon { margin: 0; }
+#rpos[data-mode=dark] .rpos-clock-paused-title { color: #fcd34d; background: rgba(251, 191, 36, .14); }
 
 /*
  * the sign-in page (#208, owner 2026-11-01: under the form, "pero hindi same card"): the QR is its own card under the

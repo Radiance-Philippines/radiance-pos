@@ -8,6 +8,8 @@ use PHPUnit\Framework\TestCase;
  * sent to their register (a live "scan" event for them only), price check, a count through Update stock's own change.
  * A waiting phone does nothing; its approvers get a notice and an alert. No session or cookie for the phone; the
  * browser's CSRF rule untouched for everyone else.
+ * Radiance Kasama retired (#344, core/Phones::RETIRED): what needs a phone linking and asking is skipped while it is
+ * (tests/KasamaRetiredHttpTest has the refusals instead); the Phones page's own rules run either way.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 
@@ -83,6 +85,14 @@ final class PhonesApiHttpTest extends TestCase
     {
         if (self::$server === null) {
             $this->markTestSkipped('needs proc_open and curl');
+        }
+    }
+
+    /** A phone linking and asking through the app (#344, core/Phones::RETIRED) */
+    private function needs_kasama(): void
+    {
+        if (\Radiance\Phones::RETIRED) {
+            $this->markTestSkipped('Radiance Kasama is retired (#344, core/Phones::RETIRED)');
         }
     }
 
@@ -186,6 +196,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_a_person_links_their_own_phone_the_owner_approves_it_and_it_is_signed_from_then_on(): void
     {
+        $this->needs_kasama();
         [$key, $phone_id, $r, $code, $jar] = $this->link_carla();
         $this->assertTrue($r['ok']);
         $this->assertSame(3, $r['person']['id']);
@@ -234,6 +245,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_a_scan_goes_to_the_persons_register_and_price_check_reads_the_item(): void
     {
+        $this->needs_kasama();
         [$key, $phone_id] = $this->link_carla();
         $before = (int) self::$db->query("SELECT COALESCE(MAX(event_id), 0) FROM rpos_events")->fetchColumn();
         [$status, $r] = self::phone($key, $phone_id, 'POST', 'api/v1/scan', ['code' => '4800016644115', 'to' => 'register']);
@@ -262,6 +274,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_a_count_is_update_stocks_own_change_and_unlinking_ends_the_phone(): void
     {
+        $this->needs_kasama();
         foreach (['items', 'items_stock'] as $permission) {
             self::$db->prepare("INSERT OR IGNORE INTO grants (permission_id, person_id, menu_group) SELECT permission_id, 3, 'home' FROM permissions WHERE permission_id = ?")->execute([$permission]);
         }
@@ -290,6 +303,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_the_app_turns_alerts_on_the_owner_sends_a_test_and_the_admins_file_is_written(): void
     {
+        $this->needs_kasama();
         // #175: the token (api/v1/push), the test alert, run/push/out/<slug>/ and run/push/tokens/<slug>.json
         $run = dirname(__DIR__) . '/dev/run';
         $made = !is_dir($run) && mkdir($run, 0700, true);
@@ -363,11 +377,13 @@ final class PhonesApiHttpTest extends TestCase
         $this->assertSame(404, $status);
         [, , $page] = self::request($jar, 'GET', 'phones');
         $this->assertStringNotContainsString('phones/link/', $page);
-        $this->assertStringContainsString('My phone', $page, 'the page says where a person links their own');
+        // the page says where a person links their own; Radiance Kasama retired (#344): that none is linked now
+        $this->assertStringContainsString(\Radiance\Phones::RETIRED ? 'data-rpos-phones-retired' : 'My phone', $page);
     }
 
     public function test_a_waiting_phone_does_nothing_until_approved_and_its_approvers_are_told(): void
     {
+        $this->needs_kasama();
         $run = dirname(__DIR__) . '/dev/run';
         $made = !is_dir($run) && mkdir($run, 0700, true);
         $out = $run . '/push/out/' . self::$slug;
@@ -470,6 +486,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_a_new_phone_waits_while_the_approved_one_works_and_a_rejected_one_never_does(): void
     {
+        $this->needs_kasama();
         [$key, $phone_id] = $this->link_carla();
         [$key2, $phone2, $r] = $this->self_link('carla', 'cashier-password', 'Redmi 13');
         $this->assertTrue($r['waiting']);
@@ -504,6 +521,7 @@ final class PhonesApiHttpTest extends TestCase
 
     public function test_an_owners_own_phone_is_approved_by_another_or_at_once_when_alone(): void
     {
+        $this->needs_kasama();
         // the manager is the shop's only owner or admin: their phone works as soon as it's linked, noted in the log
         [$key, $phone_id, $r] = $this->self_link('manager', 'manager-password', 'Pixel 8');
         $this->assertFalse($r['waiting']);

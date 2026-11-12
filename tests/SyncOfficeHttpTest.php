@@ -241,15 +241,32 @@ final class SyncOfficeHttpTest extends TestCase
         $this->assertSame(200, $status, json_encode($r));
         $this->assertSame(2, $r['me']);
         $this->assertEqualsCanonicalizing([2, 3], array_column($r['people'], 'person_id'));
+        $this->assertSame(\Radiance\Phones::RETIRED, $r['retired'] ?? false, 'Radiance Kasama retired (#344): the app is told');
         $own = self::phone(2, 'Owner Phone', 1);
         $carla = self::phone(3, 'Pixel 8', 1);
-        [$status, $r] = $post('phones/' . $own . '/approve');
-        $this->assertSame([403, 'own_phone'], [$status, $r['error']]);
-        [$status, $r] = $post('phones/' . $carla . '/approve');
-        $this->assertSame(200, $status, json_encode($r));
-        $this->assertSame(0, (int) self::pdo()->query('SELECT waiting FROM rpos_phones WHERE phone_id = ' . $carla)->fetchColumn());
-        $this->assertSame(['person_id' => 2, 'what_table' => 'rpos_phones', 'what_id' => (string) $carla, 'summary' => 'Carla Cruz · Pixel 8'], self::logged('phone.approved')[0]);
+        if (\Radiance\Phones::RETIRED) {
+            // Radiance Kasama retired (#344, core/Phones::RETIRED): the note for the app's page, and no phone approved
+            $this->assertStringContainsString('Radiance POS app for Android', (string) ($r['note'] ?? ''));
+            foreach ([$own, $carla] as $id) {
+                [$status, $r] = $post('phones/' . $id . '/approve');
+                $this->assertSame([410, 'kasama_retired'], [$status, $r['error']], json_encode($r));
+                $this->assertStringContainsString('Radiance POS app for Android', $r['message']);
+                $this->assertSame(1, (int) self::pdo()->query('SELECT waiting FROM rpos_phones WHERE phone_id = ' . $id)->fetchColumn(), 'still waiting');
+            }
+            $this->assertSame([], self::logged('phone.approved'));
+            // Carla's phone as approved before the retirement, for what follows
+            self::pdo()->exec('UPDATE rpos_phones SET waiting = 0, approved_at = ' . self::pdo()->quote(date('Y-m-d H:i:s')) . ', approved_by = 2 WHERE phone_id = ' . $carla);
+            [$status, $r] = $get('phones');
+        } else {
+            [$status, $r] = $post('phones/' . $own . '/approve');
+            $this->assertSame([403, 'own_phone'], [$status, $r['error']]);
+            [$status, $r] = $post('phones/' . $carla . '/approve');
+            $this->assertSame(200, $status, json_encode($r));
+            $this->assertSame(0, (int) self::pdo()->query('SELECT waiting FROM rpos_phones WHERE phone_id = ' . $carla)->fetchColumn());
+            $this->assertSame(['person_id' => 2, 'what_table' => 'rpos_phones', 'what_id' => (string) $carla, 'summary' => 'Carla Cruz · Pixel 8'], self::logged('phone.approved')[0]);
+        }
         $json = json_encode($r);
+        $this->assertStringContainsString('Pixel 8', $json);
         $this->assertStringNotContainsString('test-key-', $json, 'no phone key in an answer');
         $this->assertStringNotContainsString('push_token', $json);
         [$status, $r] = $post('phones/' . $carla . '/approve');

@@ -1,5 +1,10 @@
 # Radiance Kasama, the phone app (#172), its time clock (#173) and employee rewards (#174)
 
+**Retired, 2026-11-12 (#344; owner: "decommission kasama app all in one na yung posv3 sa android", "Ngayon na").** The
+Radiance POS app for Android takes its place. POS v3 answers every `api/v1` route 410 `kasama_retired` (`core/Phones::RETIRED`),
+and phone clock-in pauses (`core/TimeClock::PHONES_PAUSED`) until the Radiance POS app has the time clock. Nothing kept is
+deleted. What follows is the design as it was built.
+
 Owner, 2026-11-04 (dialogs, #214): the phone app is named **Radiance Kasama** (repo Radiance-Philippines/radiance-kasama,
 renamed from radiance-pos-android; app id com.radianceph.pos kept). It is the helper next to the shop's PC POS, not a POS.
 Kasama is for staff. The real Radiance POS apps (owner, same day: "i dont want chromium based app", "a store manager

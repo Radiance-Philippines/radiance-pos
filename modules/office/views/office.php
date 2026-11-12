@@ -34,7 +34,7 @@
         </div>
     <?php endif; ?>
     <?php if (!empty($phones)) : /* the shop's phones (#172): who has the Employees grant */ ?>
-        <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t('rpos_phones_lead'); ?>">
+        <div class="tw-inline-block tw-min-w-[7em] tw-text-center phone:tw-min-w-0" title="<?php echo rpos_t(\Radiance\Phones::RETIRED ? 'rpos_phones_retired_lead' : 'rpos_phones_lead'); ?>">
             <a class="tw-block" href="<?php echo rpos_url('phones'); ?>">
                 <?php echo rpos_module_icon('phones', \Radiance\Lang::line('rpos_phones_title')); ?>
             </a>

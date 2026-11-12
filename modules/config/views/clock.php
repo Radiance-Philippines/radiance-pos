@@ -9,6 +9,8 @@
  * 2026-10-31: no narrow column in the middle).
  * $clock_on, $can_clock (false while viewing as one of the shop's people, #130), $oob (a save's answer); the spots':
  * $locations, $spots, $can_spot
+ * While phones can't time in (#344, core/TimeClock::PHONES_PAUSED): a short note under the switch, and the phone's line
+ * says it's paused; the switch, the spots and what's kept as they are.
  */
 use Radiance\TimeClock;
 
@@ -38,6 +40,9 @@ $rpos_on = !empty($clock_on);
     <?php if (empty($can_clock)) : ?>
     <p class="rpos-note" role="note" data-rpos-time-clock-viewing><?php echo rpos_t('rpos_config_clock_viewing'); ?></p>
     <?php endif; ?>
+    <?php if (\Radiance\TimeClock::PHONES_PAUSED) : ?>
+    <p class="rpos-note rpos-note-warn" role="status" data-rpos-time-clock-paused><?php echo rpos_t('rpos_config_clock_paused'); ?></p>
+    <?php endif; ?>
     <div class="rpos-time-clock-grid" id="rpos-time-clock-explained">
         <div class="rpos-time-clock-col">
             <h4><?php echo rpos_icon('circle-check'); ?><?php echo rpos_t('rpos_config_clock_when_on'); ?></h4>
@@ -45,7 +50,7 @@ $rpos_on = !empty($clock_on);
                 <li><?php echo rpos_t('rpos_config_clock_on_qr'); ?></li>
                 <li><?php echo rpos_t('rpos_config_clock_on_topbar'); ?></li>
                 <li><?php echo rpos_t('rpos_config_clock_on_timesheet'); ?></li>
-                <li><?php echo rpos_t('rpos_config_clock_on_phone'); ?></li>
+                <li><?php echo rpos_t(\Radiance\TimeClock::PHONES_PAUSED ? 'rpos_config_clock_on_phone_paused' : 'rpos_config_clock_on_phone'); ?></li>
                 <li><?php echo rpos_t('rpos_config_clock_on_spots'); ?></li>
             </ul>
         </div>

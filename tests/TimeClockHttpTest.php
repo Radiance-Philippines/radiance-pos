@@ -11,6 +11,9 @@ use PHPUnit\Framework\TestCase;
  * core/SettingsTabs: the owner and Radiance support; a cashier is told to ask); nothing kept is touched. The admin's
  * Time clock off for the shop (#326, core/Features): the phone is refused 403 feature_off and told features.off, the
  * shop's own switch kept and on again when the admin turns it back on.
+ * Radiance Kasama retired (#344): what needs the QR (core/TimeClock::PHONES_PAUSED) or a phone timing in through the
+ * app (core/Phones::RETIRED) is skipped while its switch is on (tests/KasamaRetiredHttpTest has what shows instead);
+ * the switch's own test runs either way.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 require_once __DIR__ . '/fixtures/support_pass.php';
@@ -96,6 +99,23 @@ final class TimeClockHttpTest extends TestCase
         }
     }
 
+    /** The time clock's QR, shown while phones may time in (#344, core/TimeClock::PHONES_PAUSED) */
+    private function needs_qr(): void
+    {
+        if (\Radiance\TimeClock::PHONES_PAUSED) {
+            $this->markTestSkipped('phones can\'t time in for now (#344, core/TimeClock::PHONES_PAUSED)');
+        }
+    }
+
+    /** A phone timing in with the QR through Radiance Kasama (#344, core/Phones::RETIRED) */
+    private function needs_kasama(): void
+    {
+        $this->needs_qr();
+        if (\Radiance\Phones::RETIRED) {
+            $this->markTestSkipped('Radiance Kasama is retired (#344, core/Phones::RETIRED)');
+        }
+    }
+
     private static function request(?string $jar, string $method, string $path, string $body = '', array $headers = []): array
     {
         $ch = curl_init('http://127.0.0.1:' . self::$port . '/' . self::$slug . '/' . $path);
@@ -176,6 +196,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_only_the_pc_the_owner_set_shows_the_qr_and_it_needs_no_sign_in(): void
     {
+        $this->needs_qr();
         // a PC that isn't one, signed out: a short page; the QR: refused
         $stranger = sys_get_temp_dir() . '/rpos-clock-jar-' . bin2hex(random_bytes(4));
         [$status, , $page] = self::request($stranger, 'GET', 'clock');
@@ -209,6 +230,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_the_register_s_branch_puts_the_time_clock_on_the_sign_in_page_and_the_top_bar(): void
     {
+        $this->needs_qr();
         // #202 (owner, 2026-11-01: the time clock unattended, on the POS itself; his dialog: "On the POS sign-in page",
         // "From who signs in there")
         $key = \Radiance\TimeClock::key(self::$enc);
@@ -292,6 +314,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_a_proven_phone_at_the_shop_times_in_and_out_and_the_cheats_are_refused(): void
     {
+        $this->needs_kasama();
         $pc = self::clock_pc();
         self::$db->exec('DELETE FROM rpos_clock_spots');
         $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
@@ -400,6 +423,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_on_the_shop_wifi_a_phone_with_its_location_off_times_in_and_the_owner_sees_how(): void
     {
+        $this->needs_kasama();
         // #203 (owner, 2026-11-01: "Location O shop Wi-Fi"): the PC and the phone on the same network (here, this
         // machine); the phone sends no location
         $pc = self::clock_pc();
@@ -576,7 +600,12 @@ final class TimeClockHttpTest extends TestCase
                     self::$db->prepare('INSERT INTO rpos_phones (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
                 }
             }
-            $this->assertStringContainsString('No phone linked yet. Link yours to scan for your PC, check prices and count stock.', $profile);
+            if (\Radiance\Phones::RETIRED) {
+                // Radiance Kasama retired (#344): no phone is linked here, the note says why
+                $this->assertStringContainsString('data-rpos-my-phone-retired', $profile);
+            } else {
+                $this->assertStringContainsString('No phone linked yet. Link yours to scan for your PC, check prices and count stock.', $profile);
+            }
             $this->assertStringNotContainsString('use the time clock on it', $profile);
 
             $this->assertSame($kept, self::kept(), 'nothing of the time clock touched');
@@ -588,12 +617,18 @@ final class TimeClockHttpTest extends TestCase
         $this->assertSame('The time clock is on. Its QR shows on each branch PC where the register was opened.', json_decode($headers['hx-trigger'][0] ?? '{}', true)['rpos-toast']['message'] ?? null);
         $this->assertSame('clock.turned_on', self::$db->query("SELECT action FROM rpos_activity WHERE action LIKE 'clock.turned_%' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
         [, , $login] = self::request($register_pc, 'GET', 'login');
-        $this->assertStringContainsString('radiance-login-layout has-clock', $login);
-        $this->assertStringContainsString('data-rpos-signin-clock', $login);
-        $this->assertSame(200, self::request($register_pc, 'GET', 'clock/qr')[0]);
+        if (\Radiance\TimeClock::PHONES_PAUSED) {
+            // phones can't time in (#344): the sign-in page keeps no QR card, the QR is refused, Help says why
+            $this->assertStringNotContainsString('data-rpos-signin-clock', $login);
+            $this->assertSame([403, ['ok' => false, 'error' => 'phones_paused']], [self::request($register_pc, 'GET', 'clock/qr')[0], json_decode(self::request($register_pc, 'GET', 'clock/qr')[2], true)]);
+        } else {
+            $this->assertStringContainsString('radiance-login-layout has-clock', $login);
+            $this->assertStringContainsString('data-rpos-signin-clock', $login);
+            $this->assertSame(200, self::request($register_pc, 'GET', 'clock/qr')[0]);
+        }
         [$owner] = self::sign_in('manager', 'manager-password');
         $this->assertSame(200, self::request($owner, 'GET', 'timesheet')[0]);
-        $this->assertStringContainsString('How do I time in and out?', self::request($owner, 'GET', 'help')[2]);
+        $this->assertStringContainsString(\Radiance\TimeClock::PHONES_PAUSED ? 'Why can&#039;t I time in with my phone?' : 'How do I time in and out?', self::request($owner, 'GET', 'help')[2]);
         [, , $tab] = self::request($owner, 'GET', 'config/tab/clock');
         $this->assertStringContainsString('value="1" checked aria-describedby="rpos-time-clock-explained"', $tab);
         // the next step goes down to each branch's spot, on this very tab (#328; on Stock before)
@@ -604,6 +639,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_the_phone_is_told_whether_the_time_clock_is_on_and_off_refuses_its_punch(): void
     {
+        $this->needs_kasama();
         $pc = self::clock_pc();
         self::$db->exec('DELETE FROM rpos_clock_spots');
         self::$db->exec('INSERT INTO rpos_clock_spots (location_id, lat, lng, radius, set_by, set_at) VALUES (1, ' . self::SPOT[0] . ', ' . self::SPOT[1] . ", 100, 2, '2026-10-31 08:00:00')");
@@ -640,6 +676,7 @@ final class TimeClockHttpTest extends TestCase
 
     public function test_the_admins_time_clock_off_refuses_the_phone_with_feature_off_and_keeps_the_shops_switch(): void
     {
+        $this->needs_kasama();
         $pc = self::clock_pc();
         [$key, $id] = self::proven_phone();
         $file = \Radiance\Features::file(dirname(__DIR__) . '/dev', self::$slug);

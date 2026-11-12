@@ -25,8 +25,10 @@ require_once dirname(__DIR__, 2) . '/employees/lib/Employee_form.php';
  *   POST sync/office/devices/code            {code: "XXXX-XXXX-XXXX", minutes}: a pairing code, shown once
  *   POST sync/office/devices/<id>/unpair     {devices, copies_full, link_minutes}
  *   POST sync/office/devices/<id>/unlock     {on: bool} → {devices, …}: the device's fingerprint unlock switch
- *   GET  sync/office/phones                  {people: [Phone_list::people], me: <the person's own id>}
- *   POST sync/office/phones/<id>/approve     {people, me} (a waiting phone; never one's own: 403 own_phone)
+ *   GET  sync/office/phones                  {people: [Phone_list::people], me: <the person's own id>}; Radiance Kasama
+ *                                         retired (#344, core/Phones::RETIRED): also {retired: true, note: words}
+ *   POST sync/office/phones/<id>/approve     {people, me} (a waiting phone; never one's own: 403 own_phone; Kasama
+ *                                         retired: 410 kasama_retired, the phone keeps waiting, to be rejected)
  *   POST sync/office/phones/<id>/reject      {people, me} (a waiting phone)
  *   POST sync/office/phones/<id>/unlink      {people, me}
  *   GET  sync/office/timesheet?from&to&location   {from, to, location, branches, people, sheet, refusals, broken}
@@ -107,7 +109,8 @@ trait Sync_office
             $method === 'POST' && $page === 'devices' && $a === 'code' => $this->office_device_code($me, $now),
             $method === 'POST' && $page === 'devices' && ctype_digit($a) && $b === 'unpair' => $this->office_device_unpair((int) $a, $me, $now),
             $method === 'POST' && $page === 'devices' && ctype_digit($a) && $b === 'unlock' => $this->office_device_unlock((int) $a, $me),
-            $method === 'GET' && $page === 'phones' && $a === '' => $this->answer(['people' => Phone_list::people($this->db), 'me' => $me]),
+            $method === 'GET' && $page === 'phones' && $a === '' => $this->answer(['people' => Phone_list::people($this->db), 'me' => $me]
+                + (\Radiance\Phones::RETIRED ? ['retired' => true, 'note' => Lang::line('rpos_phones_retired_note')] : [])),
             $method === 'POST' && $page === 'phones' && ctype_digit($a) && in_array($b, ['approve', 'reject', 'unlink'], true) => $this->office_phone((int) $a, $b, $me, $now),
             $method === 'GET' && $page === 'timesheet' && $a === '' => $this->answer($this->office_timesheet()),
             $method === 'POST' && $page === 'punches' && ctype_digit($a) && $b === 'void' => $this->office_punch_void((int) $a, $me),
@@ -186,6 +189,10 @@ trait Sync_office
         $waiting = $phone !== null && (int) $phone['waiting'] === 1 && $phone['revoked_at'] === null;
         if ($person === null || ($action !== 'unlink' && !$waiting)) {
             $this->refuse(404, 'not_found');
+        }
+        // Radiance Kasama retired (#344): no phone is approved; it may still be rejected or unlinked
+        if ($action === 'approve' && \Radiance\Phones::RETIRED) {
+            $this->refuse(410, 'kasama_retired', [], [], 'rpos_phones_retired_refused');
         }
         if ($action === 'approve' && (int) $phone['person_id'] === $me) {
             $this->refuse(403, 'own_phone');

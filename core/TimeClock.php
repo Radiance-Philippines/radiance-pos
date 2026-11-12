@@ -28,6 +28,18 @@ namespace Radiance;
  */
 final class TimeClock
 {
+    /**
+     * Phones can't time in for now (#344; owner, 2026-11-12: Radiance Kasama decommissioned, "Ngayon na", so phone
+     * clock-in pauses until the Radiance POS app for Android has it). Its own switch, apart from Kasama's
+     * (core/Phones::RETIRED): the time clock moves into the Radiance POS app (its own sync route, next), and turning
+     * this off brings the QR back for it without touching Kasama's refusal. While true: no QR anywhere (the sign-in
+     * page's card is gone, clock/qr refuses 403 kasama_retired); the PC's Time clock button, its kiosk, its setup, the
+     * timesheet and Settings > Time clock say it's paused (modules/clock, modules/login, modules/timesheet,
+     * modules/config); Help and the tutorials swap their time clock pages for that (core/Help, core/Tutorials). The
+     * hours, fixes, refusals, spots and PCs stay as they are. Before turning it off, word the QR's "how" lines
+     * (rpos_clock_kiosk_how, Help's and the tutorial's time-clock) for the Radiance POS app.
+     */
+    public const PHONES_PAUSED = true;
     /** app_config: the shop's Time clock switch (#210, Settings > Time clock) */
     public const SWITCH = 'rpos_time_clock';
     public const WINDOW = 30;

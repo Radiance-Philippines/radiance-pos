@@ -73,7 +73,7 @@ The Certified Radiance trainings follow the tutorials: a tutorial that's hidden 
 ```
 
 `settings.editable` drops a tab whose feature is off (`clock`, `ewallets`, `invoice`). Kasama's `GET api/v1/me` carries
-the same `features.off`.
+the same `features.off`. (Radiance Kasama is retired, #344: every `api/v1` route answers 410 `kasama_retired` while `core/Phones::RETIRED`.)
 
 A device route of a feature that's off, and a push with a change of one of its tables, answer 403 in the shop's
 language (a push also says the entry, as linked mode's 423 does; nothing of the batch is applied):

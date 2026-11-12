@@ -28,7 +28,8 @@ require_once __DIR__ . '/lib/Home_cards.php';
  *   POST home/register_view         the signed-in person's own Sales register view (view=list|tiles|'' the shop's
  *                                   default, #188, core/RegisterView); answers Profile's switch drawn again
  *   POST home/phone_link            Profile's My phone (#194): a one-time QR to link the signed-in person's OWN phone
- *                                   (core/Phones); the phone then waits for an owner's or admin's approval
+ *                                   (core/Phones); the phone then waits for an owner's or admin's approval. Radiance
+ *                                   Kasama retired (#344, core/Phones::RETIRED): refused, 410
  *   POST home/phone_unlink          the signed-in person unlinks their own phone (and one still waiting)
  *   POST home/google_link           Profile's Google (core/Google, migrations/0048): the person's password asked again,
  *                                   then Google (HX-Redirect); its return links the account (modules/login google_return)
@@ -521,13 +522,18 @@ class Home extends Trongate
      * POST: a one-time QR to link the signed-in person's own phone (#194; owner, 2026-11-01: "dapat sa sarili nilang
      * account sila mag lilink phone"): never for anyone else (nothing reads a person from the request). Answers Profile's
      * My phone drawn again with the QR; the phone then waits until an owner or admin approves it (modules/phones), unless
-     * this person is one and no one else can (core/Phones::needs_approval). Not for Radiance support.
+     * this person is one and no one else can (core/Phones::needs_approval). Not for Radiance support. Radiance Kasama
+     * retired (#344, core/Phones::RETIRED): refused, 410, its toast; no code is made.
      */
     public function phone_link(): void
     {
         $this->open(true);
         if (!$this->my_phone_shown()) {
             $this->refuse(\Radiance\Lang::line('rpos_phones_mine_failed'));
+        }
+        if (\Radiance\Phones::RETIRED) {
+            \Radiance\Lang::load('rpos_phones');
+            $this->refuse(\Radiance\Lang::line('rpos_phones_mine_retired'), 410);
         }
         $code = \Radiance\Phones::make_link($this->db(), $this->person_id, $this->person_id, new DateTimeImmutable('now'));
         \Radiance\Activity::log($this->db(), 'phone.link_shown', 'employees', (string) $this->person_id, (string) $this->db()->value('SELECT username FROM {employees} WHERE person_id = :id', ['id' => $this->person_id]));
@@ -571,6 +577,8 @@ class Home extends Trongate
             'alone' => !\Radiance\Phones::needs_approval($this->db(), $this->person_id),
             'minutes' => \Radiance\Phones::LINK_MINUTES,
             'clock' => \Radiance\TimeClock::on($this->db()),
+            // Radiance Kasama retired (#344): no Link my phone, a note instead; Unlink my phone stays
+            'retired' => \Radiance\Phones::RETIRED,
         ];
     }
 
@@ -776,9 +784,9 @@ class Home extends Trongate
     }
 
     /** 403 with a reason: a toast for HTMX, plain text otherwise */
-    private function refuse(string $message): never
+    private function refuse(string $message, int $status = 403): never
     {
-        http_response_code(403);
+        http_response_code($status);
         if (!empty($_SERVER['HTTP_HX_REQUEST'])) {
             $this->trigger(['rpos-toast' => ['type' => 'danger', 'message' => $message]]);
             header('HX-Reswap: none');

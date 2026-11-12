@@ -4,6 +4,8 @@
  * days (in, out, hours, the fixes), a missed punch added, a wrong one set aside, and the punches refused. Settings' rows
  * and rpos-phones.css's cards. $from, $to, $location, $branches, $people, $sheet (core/TimeClock::timesheet),
  * $refusals, $broken (null or where), $clock_setup (may set the time-clock PC), $done
+ * While phones can't time in (#344, core/TimeClock::PHONES_PAUSED): a short note under the head; the hours, the fixes
+ * and the refused tries stay as they are.
  */
 $rpos_hm = static fn (string $at): string => date(str_replace(':s', '', \Radiance\AppConfig::get('timeformat', 'h:i A')), strtotime($at));
 $rpos_day = static function (string $day): string {
@@ -25,6 +27,11 @@ $rpos_q = '&from=' . rawurlencode($from) . '&to=' . rawurlencode($to) . ($locati
             <p><?php echo rpos_t('rpos_timesheet_lead'); ?></p>
         </div>
     </header>
+    <?php if (\Radiance\TimeClock::PHONES_PAUSED) : ?>
+    <div class="rpos-clock-off-card rpos-phones-retired" role="status" data-rpos-clock-paused>
+        <p><?php echo rpos_icon('pause'); ?><span><b><?php echo rpos_t('rpos_clock_paused_title'); ?>.</b> <?php echo rpos_t('rpos_clock_paused'); ?></span></p>
+    </div>
+    <?php endif; ?>
     <?php $rpos_done = $done !== null && in_array($done, ['voided', 'added', 'nothing'], true) ? rpos_t('rpos_timesheet_done_' . $done) : null; ?>
     <?php if ($rpos_done !== null && !isset($sheet[(int) ($done_person ?? 0)])) : ?>
     <p class="rpos-note" role="status"><?php echo $rpos_done; ?></p>

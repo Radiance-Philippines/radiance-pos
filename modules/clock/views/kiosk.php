@@ -4,7 +4,10 @@
  * from the server: clock/qr), how long it has left, and what to do. A page of its own, full screen, no one signed in;
  * dark or light as the PC is; soft and round. The QR's asking and drawing: ts/rpos-clock.ts (#202) and rpos-qr.js.
  * $device (core/TimeClock::this_pc)
+ * While phones can't time in (#344, core/TimeClock::PHONES_PAUSED): the branch, and that it's paused, with no QR and
+ * nothing asked of the server
  */
+$rpos_paused = \Radiance\TimeClock::PHONES_PAUSED;
 $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_locations} WHERE location_id = :l', ['l' => $device['location_id']]) ?? '');
 ?><!doctype html>
 <html lang="<?php echo rpos_e(substr(\Radiance\Lang::code(), 0, 2)); ?>">
@@ -28,12 +31,23 @@ $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_loca
     .bar span { display: block; height: 100%; background: linear-gradient(90deg, #fbbf24, #ea580c); border-radius: 999px; transition: width 1s linear; }
     .how { max-width: 34em; margin: 0; color: var(--muted); }
     .off { color: #e11d48; font-weight: 600; }
+    .paused { margin: 8px 0 0; font-size: clamp(22px, 2.6vw, 30px); font-weight: 700; color: var(--brand); }
 </style>
+<?php if (!$rpos_paused) : ?>
 <script src="<?php echo rpos_asset('js/lib/qrcode.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-qr.js'); ?>" defer></script>
 <script src="<?php echo rpos_asset('js/rpos-clock.js'); ?>" defer></script>
+<?php endif; ?>
 </head>
 <body>
+<?php if ($rpos_paused) : ?>
+<main role="status" data-rpos-clock-paused>
+    <h1><?php echo rpos_t('rpos_clock_kiosk_title'); ?></h1>
+    <p class="branch"><?php echo rpos_e($rpos_branch); ?><?php echo $device['name'] !== '' ? ' · ' . rpos_e($device['name']) : ''; ?></p>
+    <p class="paused"><?php echo rpos_t('rpos_clock_paused_title'); ?></p>
+    <p class="how"><?php echo rpos_t('rpos_clock_paused'); ?></p>
+</main>
+<?php else : ?>
 <main data-rpos-clock="<?php echo rpos_e(rpos_url('clock/qr')); ?>" data-rpos-clock-reload>
     <h1><?php echo rpos_t('rpos_clock_kiosk_title'); ?></h1>
     <p class="branch"><?php echo rpos_e($rpos_branch); ?><?php echo $device['name'] !== '' ? ' · ' . rpos_e($device['name']) : ''; ?></p>
@@ -43,5 +57,6 @@ $rpos_branch = (string) ($this->db->value('SELECT location_name FROM {stock_loca
     <p class="how"><?php echo rpos_t('rpos_clock_kiosk_how'); ?></p>
     <p class="how off" data-rpos-clock-off hidden><?php echo rpos_t('rpos_clock_kiosk_off'); ?></p>
 </main>
+<?php endif; ?>
 </body>
 </html>

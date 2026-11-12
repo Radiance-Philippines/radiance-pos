@@ -18,6 +18,8 @@ require_once __DIR__ . '/lib/Phone_list.php';
  *   POST phones/test/<phone_id>    a test alert to that phone (#175, core/Push), when its app takes alerts
  * For whoever has the Employees grant (the shop's owner or admin), as people are made there. Not Radiance support's
  * own person. Approving, rejecting and unlinking are in the activity log.
+ * Radiance Kasama retired (#344, core/Phones::RETIRED): a note in place of how to link one, no Approve (refused, 410);
+ * the list, Reject, Unlink and the test alert stay.
  */
 class Phones extends Trongate
 {
@@ -52,10 +54,19 @@ class Phones extends Trongate
         return (int) ($this->db->value('SELECT person_id FROM {rpos_phones} WHERE phone_id = :id', ['id' => (int) $id]) ?? 0);
     }
 
-    /** A waiting phone approved (#194): by an owner or admin, never for their own phone */
+    /**
+     * A waiting phone approved (#194): by an owner or admin, never for their own phone. Radiance Kasama retired (#344,
+     * core/Phones::RETIRED): refused, 410 with its toast; the phone keeps waiting, to be rejected
+     */
     public function approve(): void
     {
         $this->open(true);
+        if (\Radiance\Phones::RETIRED) {
+            http_response_code(410);
+            header('HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'danger', 'message' => Lang::line('rpos_phones_retired_refused')]], JSON_HEX_TAG | JSON_HEX_AMP));
+            header('HX-Reswap: none');
+            exit;
+        }
         $phone = $this->waiting_phone();
         if ($phone === null || (int) $phone['person_id'] === $this->me || !\Radiance\Phones::approve($this->db, (int) $phone['phone_id'], $this->me, new DateTimeImmutable('now'))) {
             http_response_code(404);

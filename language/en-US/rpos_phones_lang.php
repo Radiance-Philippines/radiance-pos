@@ -48,3 +48,9 @@ $lang["rpos_phones_qr_help"] = "In Radiance Kasama: Link this phone. The QR work
 $lang["rpos_phones_qr_approval"] = "Then an owner or admin approves it on the Phones page.";
 $lang["rpos_phones_qr_alone"] = "No one else here can approve it, so it works as soon as it's linked.";
 $lang["rpos_phones_qr_once"] = "It links one phone, once. Don't send it to anyone: show it on this screen only.";
+// Radiance Kasama retired (#344, core/Phones::RETIRED): Office > Phones, Profile's My phone and their refusals
+$lang["rpos_phones_retired_lead"] = "The phones your people linked with Radiance Kasama. Unlink any you no longer need.";
+$lang["rpos_phones_retired_note"] = "Radiance Kasama is being replaced by the Radiance POS app for Android. No new phone can be linked, and the phones linked already can't scan, check prices, count stock or time in for now.";
+$lang["rpos_phones_retired_kept"] = "Nothing is deleted: the phones, everyone's hours, fixes and branch spots are kept.";
+$lang["rpos_phones_retired_refused"] = "Phones can't be approved now: Radiance Kasama is being replaced by the Radiance POS app for Android.";
+$lang["rpos_phones_mine_retired"] = "Radiance Kasama is being replaced by the Radiance POS app for Android, so no new phone can be linked for now.";

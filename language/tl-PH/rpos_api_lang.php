@@ -28,6 +28,7 @@ $lang["rpos_api_error_unknown"] = "May hiniling ang app na wala sa shop na ito. 
 $lang["rpos_api_error_other"] = "May nagkamali. Subukan ulit.";
 $lang["rpos_api_error_push_token"] = "Hindi mabasa ang alert code ng phone. Buksan ulit ang app.";
 $lang["rpos_api_error_phone_waiting"] = "Hinihintay pa ng phone na ito ang approval ng may-ari o admin. Kapag na-approve na, i-tap ang Tingnan ulit.";
+$lang["rpos_api_error_kasama_retired"] = "Pinalitan na ng Radiance POS app para sa Android ang Radiance Kasama, kaya hindi na gumagana ang app na ito para sa shop. Mag-time in at out sa Radiance POS app kapag handa na ito.";
 $lang["rpos_api_punched_in"] = "Naka-time in nang %1 · %2.";
 $lang["rpos_api_punched_out"] = "Naka-time out nang %1 · %2.";
 $lang["rpos_api_punched_wifi"] = "Napatunayan sa Wi-Fi ng shop.";

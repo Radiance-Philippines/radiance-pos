@@ -71,7 +71,8 @@ final class Tutorials
         'chat' => ['', ['home'], 'team'],
         'profile' => ['', ['home'], 'team'],
         'home-cards' => ['', ['home'], 'team'],
-        // time in and out on the branch's PC with Radiance Kasama (#220), while the shop's time clock is on (#210)
+        // time in and out on the branch's PC with Radiance Kasama (#220), while the shop's time clock is on (#210) and
+        // phones may time in (#344, TimeClock::PHONES_PAUSED)
         'time-clock' => ['', ['home', 'timesheet'], 'team'],
     ];
     public const GROUPS = ['cashier', 'stock', 'customers', 'owner', 'team'];
@@ -122,7 +123,8 @@ final class Tutorials
     /**
      * A tutorial about something the shop may not have: one about a feature the admin has off for the shop (#326,
      * core/Features::TUTORIALS) never; moving stock between branches needs two branches, a quote or an invoice needs them
-     * turned on (Settings > Invoice), the time clock its switch on (Settings > Time clock, #210); the others always
+     * turned on (Settings > Invoice), the time clock its switch on (Settings > Time clock, #210) and phones able to time in
+     * (#344, TimeClock::PHONES_PAUSED); the others always
      */
     private static function shop_has(object $db, string $id): bool
     {
@@ -133,7 +135,7 @@ final class Tutorials
         return match ($id) {
             'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
             'quote-invoice' => AppConfig::enabled('invoice_enable'),
-            'time-clock' => TimeClock::on($db),
+            'time-clock' => TimeClock::on($db) && !TimeClock::PHONES_PAUSED,
             default => true,
         };
     }
