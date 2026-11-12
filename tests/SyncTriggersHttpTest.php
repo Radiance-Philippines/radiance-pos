@@ -4,12 +4,13 @@ use Radiance\Sync\Triggers;
 
 /*
  * The sync's triggers only while a device is paired, through the web server (#330, batch 2; the PM's rules for the
- * device sync), on a shop made as dev/sync-e2e.php makes one (the apps' end-to-end tests use the same): a new shop has
- * no trigger; a pairing makes every one before the device's copy, which carries them;
+ * device sync) and the admin's status file (#343), on a shop made as dev/sync-e2e.php makes one (the apps' end-to-end
+ * tests use the same): a new shop has no trigger; a pairing makes every one before the device's copy, which carries them;
  * a change pushed from the device is logged; a second device paired and unpaired leaves them; the last one unpaired
  * takes them out, the log and its sequence as they were, the epoch on; paired again they are back and the device gets a
  * fresh copy; a copy older than the epoch is neither sent nor answered again; a shop that lost them while a device is
- * paired gets them back at the device's next request.
+ * paired gets them back at the device's next request. run/status/<slug>.json counts the paired devices after each step;
+ * tools/shop-status.php writes it for shops that already exist.
  */
 final class SyncTriggersHttpTest extends TestCase
 {
@@ -55,6 +56,7 @@ final class SyncTriggersHttpTest extends TestCase
             proc_terminate(self::$server[0]);
             proc_close(self::$server[0]);
         }
+        @unlink(self::status_file());
         foreach (self::$remove as $path) {
             if (is_file($path)) {
                 @unlink($path);
@@ -93,6 +95,20 @@ final class SyncTriggersHttpTest extends TestCase
     private static function pdo(): PDO
     {
         return new PDO('sqlite:' . self::$dir . '/pos.sqlite', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    }
+
+    /** The dev shops' radiance-pos home is dev/ (core/ShopMode::home): dev/run/status/<slug>.json */
+    private static function status_file(): string
+    {
+        return self::$repo . '/dev/run/status/' . self::$slug . '.json';
+    }
+
+    /** @return array<string, mixed>|null the status file, or null when there is none */
+    private static function status_json(): ?array
+    {
+        $raw = @file_get_contents(self::status_file());
+
+        return $raw === false ? null : json_decode($raw, true);
     }
 
     /** @return array{0: int, 1: int, 2: int} the log's entries, its last seq, its sqlite_sequence */
@@ -221,18 +237,31 @@ final class SyncTriggersHttpTest extends TestCase
         return [$manifest, $file];
     }
 
-    public function test_the_triggers_follow_the_paired_devices(): void
+    private function assertStatus(int $paired, string $why): void
+    {
+        $status = self::status_json();
+        $this->assertIsArray($status, 'run/status/<slug>.json is there: ' . $why);
+        $this->assertSame(['v', 'paired_devices', 'at'], array_keys($status), $why);
+        $this->assertSame([1, $paired], [$status['v'], $status['paired_devices']], $why);
+        $this->assertEqualsWithDelta(time(), $status['at'], 60, $why);
+        $this->assertSame('0644', substr(sprintf('%o', fileperms(self::status_file())), -4), 'readable by the admin: ' . $why);
+        $this->assertSame([], glob(dirname(self::status_file()) . '/.' . self::$slug . '.json.*') ?: [], 'no temporary file left: ' . $why);
+    }
+
+    public function test_the_triggers_follow_the_paired_devices_and_the_status_counts_them(): void
     {
         $wanted = self::wanted();
         $this->assertGreaterThan(200, $wanted);
         // a new shop: no device, no trigger (tools/new-shop.php migrates it: 0052 settles them)
         $this->assertSame([0, 2, false], self::triggers(), 'a new shop has no device and keeps no trigger');
+        $this->assertNull(self::status_json(), 'nothing paired yet, nothing written');
 
         // paired: every trigger made in the pairing, before any copy is asked for
         [$key, $a, $person] = self::paired('COUNTER-A');
         $this->assertSame([$wanted, 3, true], self::triggers());
         $this->assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_device_copies')->fetchColumn(), 'no copy yet');
         $this->assertSame('1', (string) self::pdo()->query('SELECT enabled FROM rpos_sync_self')->fetchColumn());
+        $this->assertStatus(1, 'the first device paired');
 
         // its copy carries them, with the pairing's epoch
         [$manifest, $copy] = self::copied($key, $a, $person, time());
@@ -259,10 +288,12 @@ final class SyncTriggersHttpTest extends TestCase
         // a second device: the triggers stay as they are
         [$key_b, $b] = self::paired('COUNTER-B');
         $this->assertSame([$wanted, 3, true], self::triggers(), 'already there: nothing made, the epoch the same');
+        $this->assertStatus(2, 'two devices');
         [$jar, $csrf] = self::sign_in('manager', 'manager-password');
         [$status] = self::request($jar, 'POST', 'devices/revoke/' . $b, '', ['X-CSRF-Token: ' . $csrf, 'HX-Request: true']);
         $this->assertSame(200, $status);
         $this->assertSame([$wanted, 3, true], self::triggers(), 'one of two unpaired: they stay');
+        $this->assertStatus(1, 'one of two unpaired');
         [$status, , $r] = self::signed($key_b, $b, 'GET', 'sync/hello');
         $this->assertSame([401, 'revoked'], [$status, $r['error']]);
 
@@ -274,6 +305,7 @@ final class SyncTriggersHttpTest extends TestCase
         $this->assertSame([0, 4, false], self::triggers());
         $this->assertSame($marks, self::log_marks(), 'the log and its sequence untouched');
         $this->assertSame('0', (string) self::pdo()->query('SELECT enabled FROM rpos_sync_self')->fetchColumn());
+        $this->assertStatus(0, 'the last device unpaired');
         // the browser's change now logs nothing (no trigger), and is still saved
         self::cli(['web-price', self::$slug, '1', '7.75']);
         $this->assertSame($marks, self::log_marks());
@@ -281,6 +313,7 @@ final class SyncTriggersHttpTest extends TestCase
         // paired again: the triggers back, a fresh copy at the new epoch, the log going on from its sequence
         [$key_c, $c_id, $person_c] = self::paired('COUNTER-C');
         $this->assertSame([$wanted, 5, true], self::triggers());
+        $this->assertStatus(1, 'paired again');
         [$fresh, $fresh_file] = self::copied($key_c, $c_id, $person_c, time());
         $this->assertNotSame($manifest['copy_id'], $fresh['copy_id']);
         $this->assertSame(5, (int) self::pdo()->query("SELECT epoch FROM rpos_device_copies WHERE copy_id = '" . $fresh['copy_id'] . "'")->fetchColumn());
@@ -313,5 +346,42 @@ final class SyncTriggersHttpTest extends TestCase
         [$status] = self::signed($key_c, $c_id, 'GET', 'sync/hello', null, [], time() + 5);
         $this->assertSame(200, $status);
         $this->assertSame([$wanted, 7, true], self::triggers());
+    }
+
+    /** tools/shop-status.php: the file for shops that already exist, one or every one (RPOS_HOME) */
+    public function test_the_tool_writes_the_status_of_existing_shops(): void
+    {
+        $home = sys_get_temp_dir() . '/rpos-status-home-' . bin2hex(random_bytes(4));
+        self::$remove[] = $home;
+        mkdir($home . '/tenants/with-one', 0700, true);
+        mkdir($home . '/tenants/old-line', 0700, true);
+        $one = new PDO('sqlite:' . $home . '/tenants/with-one/pos.sqlite');
+        $one->exec((string) Triggers::head((string) file_get_contents(self::$repo . '/migrations/0041_device_sync.sql')));
+        $one->exec("INSERT INTO rpos_devices (device_id, public_key, unlock_key, paired_at) VALUES (1, 'k', 'u', '2026-11-12 09:00:00'), (2, 'k', 'u', '2026-11-12 09:00:00')");
+        $one->exec("INSERT INTO rpos_devices (device_id, public_key, unlock_key, paired_at, revoked_at) VALUES (3, 'k', 'u', '2026-11-12 09:00:00', '2026-11-12 10:00:00')");
+        $one = null;
+        // a shop on the current line, before 0041: no device table, no device
+        $old = new PDO('sqlite:' . $home . '/tenants/old-line/pos.sqlite');
+        $old->exec('CREATE TABLE app_config (key TEXT PRIMARY KEY, value TEXT)');
+        $old = null;
+        $run = static function (array $args) use ($home): array {
+            $p = proc_open(array_merge([PHP_BINARY, self::$repo . '/tools/shop-status.php'], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, null, ['RPOS_HOME' => $home] + getenv());
+            $out = stream_get_contents($pipes[1]);
+            $err = stream_get_contents($pipes[2]);
+
+            return [proc_close($p), $out, $err];
+        };
+        $this->assertSame(2, $run([])[0], 'usage');
+        [$code, $out] = $run(['with-one']);
+        $this->assertSame([0, "with-one: 2 paired devices\n"], [$code, $out]);
+        $this->assertSame(['v' => 1, 'paired_devices' => 2], array_intersect_key(json_decode((string) file_get_contents($home . '/run/status/with-one.json'), true), ['v' => 1, 'paired_devices' => 1]));
+        $this->assertFileDoesNotExist($home . '/run/status/old-line.json');
+        [$code, $out] = $run(['--all']);
+        $this->assertSame([0, "old-line: 0 paired devices\nwith-one: 2 paired devices\n"], [$code, $out]);
+        $this->assertSame(0, json_decode((string) file_get_contents($home . '/run/status/old-line.json'), true)['paired_devices']);
+        $this->assertSame('0644', substr(sprintf('%o', fileperms($home . '/run/status/old-line.json')), -4));
+        [$code, , $err] = $run(['no-such-shop']);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('no-such-shop: not written', $err);
     }
 }

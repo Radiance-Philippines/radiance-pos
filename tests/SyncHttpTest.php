@@ -59,6 +59,8 @@ final class SyncHttpTest extends TestCase
             proc_terminate(self::$server[0]);
             proc_close(self::$server[0]);
         }
+        // the paired devices' count the pairings wrote (#343)
+        @unlink(self::$repo . '/dev/run/status/' . self::$slug . '.json');
         foreach ([self::$dir, self::$state['device_dir'] ?? ''] as $dir) {
             if ($dir !== '' && is_dir($dir)) {
                 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

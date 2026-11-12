@@ -23,7 +23,7 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *   POST sync/pair       {code, public_key, key_store, name, platform, app_version, schema} → {device_id, id_base, shop,
  *                        server_time}; signed with the key in the body (X-Rpos-Device: 0). The shop's sync triggers
  *                        are made in the pairing's transaction when it has none (#330: a shop without a device keeps
- *                        none)
+ *                        none), and run/status/<slug>.json counts its paired devices (#343, core/ShopStatus)
  *   POST sync/signin     {username, password} → {person_id, name, username, signed_in_at, unlock_key, person_token,
  *                        token_expires_at, ..., new_password_due}: the online sign-in that gives a person their 30-day
  *                        offline sign-in on the device and their token for it (5 wrong in 10 minutes: 429 wait).

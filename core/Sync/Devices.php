@@ -13,7 +13,7 @@ use Radiance\Phones;
  *   pair()       the device's first request: the code, its public key, its name; signed with that same key (it proves
  *                the device holds it). The first pairing turns the shop's sync on (rpos_sync_self.enabled = 1); in the
  *                same transaction the sync's triggers are made, if the shop has none (Triggers::create, #330), so they
- *                are there before the device's copy is made
+ *                are there before the device's copy is made; then run/status/<slug>.json (core/ShopStatus, #343)
  *   verify()     every later request: X-Rpos-Device, X-Rpos-Time (±120 s) and X-Rpos-Sig, a DER ECDSA-SHA256 signature
  *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))\nPERSON" in strict base64, PERSON the X-Rpos-Person
  *                header exactly as sent ("" without one: always five lines, pairing too); each signed text accepted
@@ -26,8 +26,8 @@ use Radiance\Phones;
  *   revoke()     an owner or admin unpairs a device: it is refused from its next request, its people's tokens with it;
  *                the shop's last device unpaired turns its sync off (nothing is logged until the next pairing) and, in
  *                the same transaction, takes the sync's triggers out (Triggers::drop, #330: a shop without a device
- *                keeps none; the log and its seq stay as they are)
- *   paired()     how many devices the shop has paired (not unpaired): what the triggers follow
+ *                keeps none; the log and its seq stay as they are); then run/status/<slug>.json (#343)
+ *   paired()     how many devices the shop has paired (not unpaired): what the triggers and the status file follow
  * Unit-tested: tests/SyncDevicesTest.php; over HTTP: tests/SyncHttpTest.php.
  */
 final class Devices
@@ -154,6 +154,7 @@ final class Devices
         if ($device_id === 0) {
             return ['ok' => false, 'error' => 'code_used'];
         }
+        \Radiance\ShopStatus::update($db, $now);
 
         return ['ok' => true, 'device_id' => $device_id, 'made_by' => (int) $row['made_by'], 'unlock_key' => $unlock];
     }
@@ -345,6 +346,7 @@ final class Devices
         });
         Ids::forget();
         if ($done) {
+            \Radiance\ShopStatus::update($db, $now->getTimestamp());
             // the unpaired device no longer holds the log back: what every other device has, older than a month, goes now
             try {
                 Prune::run($db, $now->getTimestamp());
@@ -358,7 +360,7 @@ final class Devices
 
     /**
      * How many devices the shop has paired and not unpaired (rpos_devices without revoked_at): what the sync's triggers
-     * follow (Triggers::settle). 0 on a file without the table (before
+     * (Triggers::settle) and the admin's status file (core/ShopStatus) follow. 0 on a file without the table (before
      * migrations/0041). Kasama's phones are not devices here: nothing of theirs reads the log (core/Phones)
      */
     public static function paired(\PDO $pdo, string $prefix = ''): int

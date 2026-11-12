@@ -59,6 +59,8 @@ final class SyncOfficeHttpTest extends TestCase
         if (self::$slug === '') {
             return;
         }
+        // the paired devices' count a pairing wrote (#343)
+        @unlink(self::$repo . '/dev/run/status/' . self::$slug . '.json');
         // the shop and what it wrote in this checkout's dev/ home (run/training/<slug>, the push queue)
         foreach (array_merge([self::$dir], glob(self::$repo . '/dev/run/*/' . self::$slug) ?: []) as $dir) {
             if (is_dir($dir)) {
