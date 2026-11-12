@@ -6,6 +6,7 @@ declare global {
         rposConfig?: boolean; // ts/rpos-config.ts
         rposDrafts?: boolean; // ts/rpos-drafts.ts
         rposPapersOcr?: boolean; // ts/rpos-papers-ocr.ts
+        rposScanPhotos?: boolean; // ts/rpos-scan-photos.ts
         rposSysinfoReady?: boolean; // ts/rpos-system-info.ts
     }
 }
