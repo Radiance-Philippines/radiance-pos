@@ -18,7 +18,7 @@ $discard = !$is_invoice && $r['animate'];
     <div class="print_hide phone:tw-mx-2 phone:tw-mb-3 phone:tw-flex phone:tw-flex-wrap phone:tw-gap-2 phone:[&>a]:tw-flex-[1_1_30%] phone:[&>button]:tw-flex-[1_1_30%] phone:[&>form]:tw-flex-[1_1_30%]" id="control_buttons" style="text-align:right">
         <a href="#" data-print><div class="<?php echo $btn; ?>" id="show_print_button"><span class="glyphicon glyphicon-print">&nbsp;</span><?php echo rpos_t('common_print'); ?></div></a>
         <?php \Radiance\Lang::load('rpos_chat'); /* Share in chat (#62) */ ?>
-        <?php echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=sale:' . (int) $r['sale_id'], \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share">&nbsp;</span>' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', $btn); ?>
+        <?php if (\Radiance\Features::on('chat')) { echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=sale:' . (int) $r['sale_id'], \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share">&nbsp;</span>' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', $btn); } /* only while the admin has the chat on (#326) */ ?>
         <?php if ($r['can_send']) : ?>
             <button type="button" class="<?php echo $btn; ?>" id="show_email_button" hx-post="<?php echo rpos_e(rpos_url('sales/send_pdf/' . (int) $r['sale_id'] . '/' . $send_type)); ?>" hx-swap="none"<?php echo $r['auto_email'] ? ' hx-trigger="click, load"' : ''; ?>>
                 <span class="glyphicon glyphicon-envelope">&nbsp;</span><?php echo rpos_t($send_label); ?>

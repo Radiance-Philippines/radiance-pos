@@ -8,7 +8,9 @@ use PHPUnit\Framework\TestCase;
  * refused and the owner sees it; the timesheet, its fixes and its CSV. The shop's Time clock switch (#210, Settings >
  * Time clock; every shop starts off, so it is turned on here): off, no screen shows the time clock, not even on its
  * PCs; the phone is told and its punch refused; whoever has Settings flips it (a shop's tab again since #320,
- * core/SettingsTabs: the owner and Radiance support; a cashier is told to ask); nothing kept is touched.
+ * core/SettingsTabs: the owner and Radiance support; a cashier is told to ask); nothing kept is touched. The admin's
+ * Time clock off for the shop (#326, core/Features): the phone is refused 403 feature_off and told features.off, the
+ * shop's own switch kept and on again when the admin turns it back on.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 require_once __DIR__ . '/fixtures/support_pass.php';
@@ -634,5 +636,41 @@ final class TimeClockHttpTest extends TestCase
         $qr = json_decode(self::request($pc, 'GET', 'clock/qr')[2], true)['qr'];
         [$status, $r] = self::phone($key, $id, 'POST', 'api/v1/punch', ['qr' => $qr] + $at);
         $this->assertSame(200, $status, json_encode($r));
+    }
+
+    public function test_the_admins_time_clock_off_refuses_the_phone_with_feature_off_and_keeps_the_shops_switch(): void
+    {
+        $pc = self::clock_pc();
+        [$key, $id] = self::proven_phone();
+        $file = \Radiance\Features::file(dirname(__DIR__) . '/dev', self::$slug);
+        @mkdir(dirname($file), 0775, true);
+        $punches = (int) self::$db->query('SELECT COUNT(*) FROM rpos_punches')->fetchColumn();
+        $refusals = (int) self::$db->query('SELECT COUNT(*) FROM rpos_punch_refusals')->fetchColumn();
+        try {
+            file_put_contents($file, json_encode(['v' => 1, 'off' => ['time_clock'], 'by' => 'staff@radianceph.com', 'at' => time()]));
+            [$status, $me] = self::phone($key, $id, 'GET', 'api/v1/me');
+            $this->assertSame(200, $status);
+            $this->assertFalse($me['can']['time_clock'], 'the app hides its Time clock');
+            $this->assertSame(['off' => ['time_clock']], $me['features'], 'and hears what the admin has off');
+            $this->assertTrue($me['can']['scan_register'], 'the phone still scans');
+            foreach ([['POST', 'api/v1/punch', ['qr' => 'x', 'lat' => self::SPOT[0], 'lng' => self::SPOT[1], 'accuracy' => 15, 'age' => 2, 'mock' => false]], ['GET', 'api/v1/clock', []],
+                ['POST', 'api/v1/clock_spot', ['location_id' => 1, 'lat' => self::SPOT[0], 'lng' => self::SPOT[1], 'accuracy' => 8]]] as [$method, $path, $json]) {
+                [$status, $r] = self::phone($key, $id, $method, $path, $json);
+                $this->assertSame([403, false, 'feature_off', 'time_clock', 'Time clock: not in this shop\'s POS v3. If the shop needs it, ask the owner to tell Radiance.'],
+                    [$status, $r['ok'] ?? null, $r['error'] ?? null, $r['feature'] ?? null, $r['message'] ?? null], $path);
+            }
+            $this->assertSame($punches, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punches')->fetchColumn(), 'no punch');
+            $this->assertSame($refusals, (int) self::$db->query('SELECT COUNT(*) FROM rpos_punch_refusals')->fetchColumn(), 'no try kept');
+            // the PC that is the branch's time clock: no QR (a card on screen goes away, the kiosk reloads)
+            $this->assertSame(403, self::request($pc, 'GET', 'clock/qr')[0]);
+            $this->assertSame('1', (string) self::$db->query("SELECT value FROM app_config WHERE key = 'rpos_time_clock'")->fetchColumn(), 'the shop\'s own switch kept');
+        } finally {
+            @unlink($file);
+        }
+        [, $me] = self::phone($key, $id, 'GET', 'api/v1/me');
+        $this->assertTrue($me['can']['time_clock'], 'back as the shop left it');
+        $this->assertSame(['off' => []], $me['features']);
+        $this->assertSame(200, self::phone($key, $id, 'GET', 'api/v1/clock')[0]);
+        $this->assertSame(200, self::request($pc, 'GET', 'clock/qr')[0]);
     }
 }

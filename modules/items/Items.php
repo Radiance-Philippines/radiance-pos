@@ -790,11 +790,12 @@ class Items extends Trongate
                     'value' => fn (array $r): string => $this->thumbnail((string) ($r['pic_filename'] ?? '')),
                 ],
                 // Share in chat (owner, 2026-10-24: "add share button to entities -> share in internal chat only.", #62), the
-                // first of the row's buttons (2026-10-25: "move share in chat button at most left.", #70)
-                'share' => [
+                // first of the row's buttons (2026-10-25: "move share in chat button at most left.", #70); none while the
+                // admin has the chat off for the shop (#326, core/Features)
+            ] + (\Radiance\Features::on('chat') ? ['share' => [
                     'title' => '',
                     'value' => static fn (array $r): string => Table_list::dialog_link(rpos_url('chat/share') . '?ref=item:' . (int) $r['item_id'], $L('rpos_chat_share'), '<span class="glyphicon glyphicon-share"></span>', ['submit' => $L('rpos_chat_share_send')]),
-                ],
+                ]] : []) + [
                 'inventory' => $action('items/inventory', $L('items_count'), 'glyphicon-pushpin', $submit),
                 'stock' => $action('items/count_details', $L('items_details_count'), 'glyphicon-list-alt', [], 'fields+rows'),
                 'edit' => ['card' => 'open'] + $action('items/view', $L('items_update'), 'glyphicon-edit', $submit),

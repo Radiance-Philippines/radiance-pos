@@ -49,9 +49,10 @@ final class Sales_tiles
             || $this->has_kits();
     }
 
+    /** Whether the shop has kits to sell: some, and the admin has Item kits on for the shop (#326, core/Features) */
     public function has_kits(): bool
     {
-        return $this->db->value('SELECT 1 FROM {item_kits} LIMIT 1') !== null;
+        return \Radiance\Features::on('item_kits') && $this->db->value('SELECT 1 FROM {item_kits} LIMIT 1') !== null;
     }
 
     /**
@@ -114,7 +115,7 @@ final class Sales_tiles
         if ($q !== '') {
             return $this->search($q, $offset);
         }
-        if ($tab === 'kits') {
+        if ($tab === 'kits' && $this->has_kits()) {
             $total = (int) $this->db->value('SELECT COUNT(*) FROM {item_kits}');
 
             return $this->result($this->kits('', $offset, self::PAGE), $total, $offset);
@@ -149,13 +150,13 @@ final class Sales_tiles
         $where = "(i.name LIKE :like ESCAPE '!' OR i.item_number LIKE :like ESCAPE '!')";
         $params = ['like' => $like];
         $items = (int) $this->db->value('SELECT COUNT(*) FROM {items} i WHERE i.deleted = 0 AND i.item_type IN (0, 2)' . $this->not . ' AND ' . $where, $params);
-        $kits = (int) $this->db->value("SELECT COUNT(*) FROM {item_kits} WHERE name LIKE :like ESCAPE '!' OR item_kit_number LIKE :like ESCAPE '!'", $params);
+        $kits = \Radiance\Features::on('item_kits') ? (int) $this->db->value("SELECT COUNT(*) FROM {item_kits} WHERE name LIKE :like ESCAPE '!' OR item_kit_number LIKE :like ESCAPE '!'", $params) : 0;
         $tiles = [];
         if ($offset < $items) {
             $order = "(COALESCE(i.item_number, '') = :exact COLLATE NOCASE) DESC, (i.name LIKE :prefix ESCAPE '!') DESC, ";
             $tiles = $this->items($where, $params + ['exact' => $q, 'prefix' => self::escape($q) . '%'], $order, $offset, self::PAGE);
         }
-        if (count($tiles) < self::PAGE) {
+        if (count($tiles) < self::PAGE && $kits > 0) {
             $tiles = array_merge($tiles, $this->kits($like, max(0, $offset - $items), self::PAGE - count($tiles)));
         }
 

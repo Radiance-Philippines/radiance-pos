@@ -68,13 +68,14 @@ $rpos_picker = $rpos_with_picker ? str_replace(
             <div class="tw-col-8">
                 <div class="input-group tw-input-group">
                     <span class="tw-input-group-addon tw-input-group-addon-sm"><span class="glyphicon glyphicon-tag"></span></span>
-                    <select name="category" class="tw-input" id="category" aria-describedby="category_chat">
+                    <select name="category" class="tw-input" id="category"<?= \Radiance\Features::on('chat') ? ' aria-describedby="category_chat"' : '' ?>>
                         <?php foreach ($rpos_categories as $rpos_value => $rpos_text) : ?>
                         <option value="<?= rpos_e((string) $rpos_value) ?>"<?= (string) $rpos_value === $rpos_category ? ' selected="selected"' : '' ?>><?= rpos_e($rpos_text) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
-                <?php /* a notice to picked people is a chat message now (#107): the chat, in this dialog */ ?>
+                <?php /* a notice to picked people is a chat message now (#107): the chat, in this dialog (while the admin has it on, #326) */ ?>
+                <?php if (\Radiance\Features::on('chat')) : ?>
                 <p class="rpos-notice-chat" id="category_chat"><?= str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
                     rpos_url('chat'),
                     \Radiance\Lang::line('rpos_chat_title'),
@@ -84,6 +85,7 @@ $rpos_picker = $rpos_with_picker ? str_replace(
                     'modal-dlg',
                     'cards'
                 )) ?></p>
+                <?php endif; ?>
             </div>
         </div>
 

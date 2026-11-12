@@ -214,7 +214,8 @@ class Employees extends Persons
             $db = $this->db();
             $now = date('Y-m-d H:i:s');
             // the Referrer badges (#171), the whole shop's at once
-            $referrers = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') ? \Radiance\Referrals::levels(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT) : [];
+            // (none while the admin has Refer & earn off for the shop, #326)
+            $referrers = defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && \Radiance\Features::on('refer') ? \Radiance\Referrals::levels(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT) : [];
             if ($referrers !== []) {
                 \Radiance\Lang::load('rpos_refer');
             }

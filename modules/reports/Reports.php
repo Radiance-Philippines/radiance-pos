@@ -102,8 +102,10 @@ class Reports extends Trongate
     /** @return list<string> the signed-in person's permission ids, in the order the Reports page lists them */
     private function grants(): array
     {
-        return array_map(static fn (array $r): string => (string) $r['permission_id'],
-            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id]));
+        // a report of a feature the admin has off for the shop (#326, core/Features: Expenses) is no one's while it's off
+        return array_values(array_filter(array_map(static fn (array $r): string => (string) $r['permission_id'],
+            $this->db->select('SELECT permission_id FROM {grants} WHERE person_id = :person ORDER BY permission_id', ['person' => $this->person_id])),
+            static fn (string $permission): bool => \Radiance\Features::permission_on($permission)));
     }
 
     /**

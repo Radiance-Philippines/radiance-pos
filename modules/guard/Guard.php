@@ -22,6 +22,8 @@
  * - an access key's session (#213, core/AccessKey): checked against the admin's keys file on every request (gone,
  *   revoked or past its end: signed out at once, the reason on the next page); its holder works on through a ban, while
  *   maintenance stops them as everyone.
+ * - a feature the admin has off for the shop (#326, core/Features): its addresses answer "This shop's POS v3 doesn't
+ *   have …" (403) to whoever is signed in, before its module runs; nothing of it is touched.
  * - a shop's admin still on the password the shop was made with (core/NewPassword) is never held here: every page opens,
  *   and the layout asks for a new one in a modal with "Remind me later" (#331; owner, 2026-11-12, changing the forced
  *   step of #297).
@@ -218,6 +220,16 @@ class Guard extends Trongate
             }
         }
 
+        // a feature the admin has off for the shop (#326, core/Features::ROUTES): its addresses answer "not in this shop"
+        // before the module runs, as a module without its grant is refused; signed out, the sign-in comes first (and the
+        // time clock's own page stays its off page, core/TimeClock::on)
+        if (!empty($_SESSION['rpos_person_id'])) {
+            $feature = \Radiance\Features::route_off($module, $method);
+            if ($feature !== null) {
+                $this->refuse_feature($feature);
+            }
+        }
+
         if (in_array($module, self::OPEN, true) || !empty($_SESSION['rpos_person_id'])) {
             return;
         }
@@ -229,6 +241,54 @@ class Guard extends Trongate
         }
         redirect(BASE_URL . 'login');
         exit;
+    }
+
+    /**
+     * The answer to an address of a feature the admin has off for the shop (#326): 403 and "This shop's POS v3 doesn't
+     * have …", as feature_response() says it
+     */
+    private function refuse_feature(string $feature): never
+    {
+        $response = self::feature_response($feature, $_SERVER);
+        http_response_code($response['status']);
+        header('Cache-Control: no-store');
+        foreach ($response['headers'] as $header) {
+            header($header);
+        }
+        if ($response['body'] !== null) {
+            echo $response['body'];
+            exit;
+        }
+        // a whole page: the shop's layout (its menu, without the feature) and the words, with the way back Home; no
+        // tutorials offered on it (the feature's own are hidden, another page's would not be about this one)
+        $this->templates->radiance(['title' => \Radiance\Features::name($feature), 'view_module' => 'templates', 'view_file' => 'feature_off',
+            'rpos_feature' => $feature, 'rpos_tutorials_here' => true]);
+        exit;
+    }
+
+    /**
+     * What a feature that's off answers (#326): JSON {"success": false, "error": "feature_off", "feature": <id>,
+     * "message"} to an HTMX, AJAX or POST request (an HTMX one also gets the message as a toast and keeps its page, as
+     * linked mode answers), a whole page otherwise (body null: the layout's views/feature_off.php)
+     * @return array{status: int, headers: list<string>, body: ?string}
+     */
+    public static function feature_response(string $feature, array $server): array
+    {
+        $message = \Radiance\Features::refusal($feature);
+        $htmx = !empty($server['HTTP_HX_REQUEST']);
+        $ajax = strtolower((string) ($server['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+        if ($htmx || $ajax || ($server['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+            $headers = ['Content-Type: application/json; charset=utf-8'];
+            if ($htmx) {
+                $headers[] = 'HX-Trigger: ' . json_encode(['rpos-toast' => ['type' => 'warning', 'message' => $message]], JSON_HEX_TAG | JSON_HEX_AMP);
+                $headers[] = 'HX-Reswap: none';
+            }
+
+            return ['status' => 403, 'headers' => $headers,
+                'body' => (string) json_encode(['success' => false, 'error' => 'feature_off', 'feature' => $feature, 'message' => $message], JSON_UNESCAPED_UNICODE)];
+        }
+
+        return ['status' => 403, 'headers' => [], 'body' => null];
     }
 
     /** A change while viewing as an employee (#130): refused, said as a toast to HTMX, the page left as it is */

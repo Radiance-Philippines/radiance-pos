@@ -45,6 +45,9 @@ final class Employee_store
     public function modules(): array
     {
         $modules = $this->db->select('SELECT module_id, sort FROM {modules} ORDER BY sort, module_id');
+        // a module of a feature the admin has off for the shop (#326, core/Features): not on the form, so whoever holds it
+        // keeps it (Employee_rules::parse_grants keeps what the form does not list), and has it again when it's back
+        $modules = array_values(array_filter($modules, static fn (array $m): bool => \Radiance\Features::module_on((string) $m['module_id'])));
 
         // item attributes hidden (#155): not on the form either
         return \Radiance\ItemAttributes::shown() ? $modules : array_values(array_filter($modules, static fn (array $m): bool => $m['module_id'] !== 'attributes'));
@@ -70,6 +73,10 @@ final class Employee_store
         if (!\Radiance\Wallets::on($this->db)) {
             unset($offered[\Radiance\Wallets::PERMISSION]);
         }
+        // a feature the admin has off for the shop (#326, core/Features): its permissions are not offered (Expenses'
+        // report too), so whoever holds them keeps them
+        $offered = array_filter($offered, static fn (string $module, int|string $permission): bool => \Radiance\Features::module_on($module) && \Radiance\Features::permission_on((string) $permission),
+            ARRAY_FILTER_USE_BOTH);
 
         // item attributes hidden (#155): the Attributes permission is not offered, so whoever holds it keeps it
         return \Radiance\ItemAttributes::shown() ? $offered : array_filter($offered, static fn (string $module): bool => $module !== 'attributes');

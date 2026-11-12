@@ -2,7 +2,8 @@
 namespace Radiance;
 
 /**
- * The shop's settings table ({app_config}: key, value), read once per request.
+ * The shop's settings table ({app_config}: key, value), read once per request. A switch of a feature the admin has off
+ * (core/Features::SWITCHES: Time clock, E-wallets, Invoice) reads as '0' here while it's off; its value is kept as it is.
  */
 final class AppConfig
 {
@@ -28,6 +29,10 @@ final class AppConfig
     {
         if (self::$values === null) {
             throw new \LogicException('radiance-pos: AppConfig::load() first');
+        }
+        // the admin has its feature off (#326): the shop's own switch matters only while the feature is on
+        if (isset(Features::SWITCHES[$key]) && Features::masked($key)) {
+            return '0';
         }
 
         return self::$values[$key] ?? $default;

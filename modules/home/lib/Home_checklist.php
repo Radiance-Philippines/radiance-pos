@@ -50,10 +50,12 @@ final class Home_checklist
         if ($marked === 0 && !\Radiance\AppConfig::enabled(self::COVER_REVIEWED)) {
             $lines[] = ['line' => 'rpos_home_check_special_discounts', 'count' => 1, 'url' => rpos_url('items/categories'), 'button' => 'rpos_home_check_special_discounts_go', 'icon' => 'badge-percent'];
         }
-        if ($count('SELECT COUNT(*) FROM {expense_categories} WHERE deleted = 0') === 0) {
+        // the expenses' lines: while the admin has Expenses on for the shop (#326, core/Features)
+        $expenses = \Radiance\Features::on('expenses');
+        if ($expenses && $count('SELECT COUNT(*) FROM {expense_categories} WHERE deleted = 0') === 0) {
             $lines[] = ['line' => 'rpos_home_check_expense_category', 'count' => 1, 'url' => rpos_url('expenses_categories'), 'button' => 'rpos_home_check_expense_category_go', 'icon' => 'folder-plus'];
         }
-        $due = count((new Expense_schedules($db))->due(date('Y-m-d')));
+        $due = $expenses ? count((new Expense_schedules($db))->due(date('Y-m-d'))) : 0;
         if ($due > 0) {
             $lines[] = ['line' => 'rpos_home_check_expenses_due', 'count' => $due, 'url' => rpos_url('expenses'), 'button' => 'rpos_home_check_expenses_due_go', 'icon' => 'wallet'];
         }

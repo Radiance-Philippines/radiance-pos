@@ -263,6 +263,14 @@ final class Employee_rules
                 $office = true;
             }
         }
+        // an Office module the form does not list (a feature the admin has off for the shop, #326) that the employee
+        // holds is kept (below), so Office stays theirs with it: it opens again when the feature is back
+        foreach (array_keys($target) as $id) {
+            if (!isset($rows[$id]) && ($permission_modules[$id] ?? null) === $id && !in_array($id, self::AUTOMATIC, true) && (self::MENU_MAP[$id] ?? 'home') === 'office'
+                && !\Radiance\Features::module_on($id)) {
+                $office = true;
+            }
+        }
         if (isset($rows['home']) && $rows['home']['can_grant']) {
             $posted['home'] = true;
         }

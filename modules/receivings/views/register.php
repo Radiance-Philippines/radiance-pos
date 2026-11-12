@@ -70,8 +70,10 @@ $tabindex = 0;
                     <?php // Upload DR (#196) and the DRs waiting for approval (#195): modules/receiving_drafts answers its own
                     // buttons, put in this button's place (outerHTML), so every button here is one of the same grid (#206) ?>
                     <a href="<?php echo rpos_e(rpos_url('receiving_drafts/upload')); ?>" class="tw-btn tw-btn-primary tw-btn-sm" id="rpos-upload-dr" hx-get="<?php echo rpos_e(rpos_url('receiving_drafts/badge')); ?>" hx-trigger="load" hx-target="this" hx-swap="outerHTML"><?php \Radiance\Lang::load('rpos_drafts'); echo rpos_icon('camera') . rpos_t('rpos_drafts_upload'); ?></a>
+                    <?php if (\Radiance\Features::on('supplier_orders')) : /* while the admin has Supplier orders on for the shop (#326) */ ?>
                     <a href="<?php echo rpos_e(rpos_url('orders/low_stock')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-low-stock-order"><span class="glyphicon glyphicon-stats">&nbsp;</span><?php echo rpos_t('rpos_orders_start_low_stock'); ?></a>
                     <a href="<?php echo rpos_e(rpos_url('orders')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-orders-list"><span class="glyphicon glyphicon-list-alt">&nbsp;</span><?php echo rpos_t('rpos_orders_title'); ?></a>
+                    <?php endif; ?>
                     <?php if (!empty($can_papers)) : ?>
                         <a href="<?php echo rpos_e(rpos_url('supplier_papers')); ?>" class="tw-btn tw-btn-default tw-btn-sm" id="rpos-supplier-papers"><span class="glyphicon glyphicon-file">&nbsp;</span><?php echo rpos_e(\Radiance\Lang::line('rpos_papers_open')); ?></a>
                     <?php endif; ?>

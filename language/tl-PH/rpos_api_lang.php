@@ -33,6 +33,7 @@ $lang["rpos_api_punched_out"] = "Naka-time out nang %1 · %2.";
 $lang["rpos_api_punched_wifi"] = "Napatunayan sa Wi-Fi ng shop.";
 $lang["rpos_api_error_no_clock"] = "Hindi pa maaaring magka-time clock ang shop na ito. Magtanong sa Radiance.";
 $lang["rpos_api_error_clock_off"] = "Naka-off ang time clock sa shop na ito. Ang may hawak ng Mga setting ang nag-o-on nito sa Mga setting > Time clock.";
+$lang["rpos_api_error_feature_off"] = "%1: wala sa POS v3 ng shop na ito. Kung kailangan ito ng shop, pakiusapan ang may-ari na sabihan ang Radiance.";
 $lang["rpos_api_error_not_proven"] = "Hindi napatunayan ng phone na ito na sa iyo ito at walang binago, kaya hindi ka makakapag-time in dito. Mag-link ng phone na kaya ito, mula sa Profile mo > Ang phone ko.";
 $lang["rpos_api_error_qr"] = "Hindi ito ang QR ng time clock ng shop na ito. I-scan ang QR sa PC ng time clock.";
 $lang["rpos_api_error_qr_expired"] = "Luma na ang QR na iyan. I-scan ang nasa PC ngayon.";

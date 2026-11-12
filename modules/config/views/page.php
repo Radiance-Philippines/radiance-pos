@@ -8,7 +8,7 @@
 $v = static fn (string $key, string $default = ''): string => array_key_exists($key, $c) ? (string) $c[$key] : $default;
 ?>
 <ul class="tw-tabs" data-tabs="tabs" role="tablist" aria-label="<?php echo rpos_t('module_config'); ?>">
-    <?php foreach (Config::TABS as $rpos_id => [$rpos_name, $rpos_title]) : ?>
+    <?php foreach (Config::tabs() as $rpos_id => [$rpos_name, $rpos_title]) : /* never a tab of a feature the admin has off (#326) */ ?>
         <li class="<?php echo $rpos_id === $tab ? 'active' : ''; ?>" role="presentation">
             <a href="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-get="<?php echo rpos_e(rpos_url('config/tab/' . $rpos_id)); ?>" hx-target="#config_page" hx-push-url="true" role="tab" aria-selected="<?php echo $rpos_id === $tab ? 'true' : 'false'; ?>" title="<?php echo rpos_t($rpos_title); ?>"><?php echo rpos_t($rpos_name); ?></a>
         </li>

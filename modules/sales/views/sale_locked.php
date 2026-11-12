@@ -110,7 +110,7 @@ if ((string) ($sale['comment'] ?? '') !== '') {
             <a class="tw-btn tw-btn-info tw-btn-sm" href="<?php echo rpos_e(rpos_url('sales/invoice/' . $sale_id)); ?>" target="_blank" rel="noopener" id="rpos-sale-invoice"><span class="glyphicon glyphicon-list-alt" aria-hidden="true"></span> <?php echo rpos_t('sales_show_invoice'); ?></a>
         <?php endif; ?>
         <?php /* Share in chat (#62): the share form takes this dialog's place */ ?>
-        <?php echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=sale:' . $sale_id, \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share" aria-hidden="true"></span> ' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', 'tw-btn tw-btn-info tw-btn-sm'); ?>
+        <?php if (\Radiance\Features::on('chat')) { echo Table_list::dialog_link(rpos_url('chat/share') . '?ref=sale:' . $sale_id, \Radiance\Lang::line('rpos_chat_share'), '<span class="glyphicon glyphicon-share" aria-hidden="true"></span> ' . rpos_t('rpos_chat_share'), ['submit' => \Radiance\Lang::line('rpos_chat_share_send')], 'button', 'tw-btn tw-btn-info tw-btn-sm'); } /* only while the admin has the chat on (#326) */ ?>
         <?php if ($can_mail && !empty($sale['invoice_number']) && $form['customer_email'] !== '') : ?>
             <button type="button" class="tw-btn tw-btn-info tw-btn-sm" id="send_invoice" hx-post="<?php echo rpos_e(rpos_url('sales/send_pdf/' . $sale_id . '/invoice')); ?>" hx-swap="none"
                     hx-confirm="<?php echo rpos_e(\Radiance\Lang::line('sales_invoice_confirm') . ' ' . $form['customer_email']); ?>"><span class="glyphicon glyphicon-envelope" aria-hidden="true"></span> <?php echo rpos_t('sales_send_invoice'); ?></button>

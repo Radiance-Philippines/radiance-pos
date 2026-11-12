@@ -288,7 +288,8 @@ final class Referrals
     /** This shop's level for one person (RPOS_TENANT), null without a shop or a level */
     public static function level_of(int $person_id): ?string
     {
-        if (!defined('RPOS_TENANT') || !defined('RPOS_TENANT_DIR')) {
+        // Refer & earn off for the shop from the admin (#326, core/Features): no badge shows (the referrals are kept)
+        if (!defined('RPOS_TENANT') || !defined('RPOS_TENANT_DIR') || !Features::on('refer')) {
             return null;
         }
 
