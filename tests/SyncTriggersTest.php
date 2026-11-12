@@ -1,5 +1,6 @@
 <?php
 use PHPUnit\Framework\TestCase;
+use Radiance\Sync\Devices;
 use Radiance\Sync\Tables;
 use Radiance\Sync\Triggers;
 
@@ -177,6 +178,113 @@ final class SyncTriggersTest extends TestCase
         // 0042's column travels with its shift's row (decided 2026-11-08: a shift is its device's, DESIGN section 8)
         $this->assertStringContainsString("'last_sale_id', NEW.\"last_sale_id\"", $have['rpos_sync__rpos_cash_shifts__u']);
         $this->assertArrayHasKey('rpos_sync__rpos_cash_moves__i', $have);
+    }
+
+    /** @return array<string, string> name => SQL of every trigger of the file, by name */
+    private static function triggers(PDO $pdo): array
+    {
+        return array_column($pdo->query("SELECT name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name")->fetchAll(), 'sql', 'name');
+    }
+
+    /** @return array{0: int, 1: int, 2: int} the log's entries, its last seq and its sqlite_sequence */
+    private static function log_marks(PDO $pdo): array
+    {
+        return [
+            (int) $pdo->query('SELECT COUNT(*) FROM rpos_sync_log')->fetchColumn(),
+            (int) $pdo->query('SELECT coalesce(max(seq), 0) FROM rpos_sync_log')->fetchColumn(),
+            (int) $pdo->query("SELECT coalesce(max(seq), 0) FROM sqlite_sequence WHERE name = 'rpos_sync_log'")->fetchColumn(),
+        ];
+    }
+
+    /** @param callable(): mixed $work */
+    private static function locked(PDO $pdo, callable $work): mixed
+    {
+        $pdo->exec('BEGIN IMMEDIATE');
+        $out = $work();
+        $pdo->exec('COMMIT');
+
+        return $out;
+    }
+
+    /**
+     * #330, batch 2: the triggers only while a device is paired. drop() takes out every rpos_sync__* trigger and nothing
+     * else (the sale locks, the BIR and roll-up triggers stay), never touches the log or its sequence, and moves the
+     * epoch on; create() makes them again from the file's schema: byte for byte what the migrations wrote (the one
+     * place the trigger text comes from); each a second time changes nothing
+     */
+    public function test_drop_and_create_take_out_and_make_exactly_the_migrations_triggers(): void
+    {
+        $pdo = self::shop();
+        $pdo->exec('UPDATE rpos_sync_self SET enabled = 1');
+        $pdo->exec("INSERT INTO app_config (key, value) VALUES ('company', 'Lipa Pharmacy')");
+        $pdo->exec("UPDATE app_config SET value = 'Lipa Drug' WHERE key = 'company'");
+        $pdo->exec('UPDATE rpos_sync_self SET enabled = 0');
+        $migrated = self::triggers($pdo);
+        $sync = array_filter($migrated, static fn (string $name): bool => str_starts_with($name, Triggers::NAME), ARRAY_FILTER_USE_KEY);
+        $others = array_diff_key($migrated, $sync);
+        $this->assertGreaterThan(200, count($sync));
+        $this->assertNotEmpty($others, 'the shop has other triggers (the sale locks, the BIR days)');
+        $this->assertSame(3 * count(Triggers::tables($pdo)), count($sync), 'three per synced table');
+        $this->assertSame([], Triggers::missing($pdo));
+        $marks = self::log_marks($pdo);
+        $this->assertSame([2, 2, 2], $marks);
+        $this->assertSame(['epoch' => 1, 'present' => true], array_intersect_key(Triggers::state($pdo), ['epoch' => 1, 'present' => 1]), '0052 starts at the first epoch, with the triggers');
+
+        $this->assertTrue(self::locked($pdo, static fn (): bool => Triggers::drop($pdo, '', 1762900000)));
+        $this->assertSame($others, self::triggers($pdo), 'only the sync\'s triggers are taken out');
+        $this->assertSame([], Triggers::present($pdo));
+        $this->assertSame($marks, self::log_marks($pdo), 'the log and its sequence are not touched');
+        $this->assertSame(['epoch' => 2, 'present' => false, 'changed_at' => 1762900000], Triggers::state($pdo));
+        $this->assertFalse(self::locked($pdo, static fn (): bool => Triggers::drop($pdo)), 'nothing more to take out');
+        $this->assertSame(2, Triggers::epoch($pdo));
+
+        $this->assertTrue(self::locked($pdo, static fn (): bool => Triggers::create($pdo, '', 1762900060)));
+        $this->assertSame($migrated, self::triggers($pdo), 'made again: the migrations\' own text, every one');
+        $this->assertSame(['epoch' => 3, 'present' => true, 'changed_at' => 1762900060], Triggers::state($pdo));
+        $this->assertFalse(self::locked($pdo, static fn (): bool => Triggers::create($pdo)), 'nothing missing');
+        $this->assertSame(3, Triggers::epoch($pdo));
+        $this->assertSame($marks, self::log_marks($pdo));
+        // the log goes on from its sequence: never a seq given twice
+        $pdo->exec('UPDATE rpos_sync_self SET enabled = 1');
+        $pdo->exec("UPDATE app_config SET value = 'Lipa Drugstore' WHERE key = 'company'");
+        $this->assertSame([3, 3, 3], self::log_marks($pdo));
+    }
+
+    /** One table's trigger missing (a later migration's DROP): create() makes that table's, the others stay as they are */
+    public function test_create_makes_only_what_is_missing(): void
+    {
+        $pdo = self::shop();
+        $before = self::triggers($pdo);
+        $pdo->exec('DROP TRIGGER "rpos_sync__items__u"');
+        $this->assertSame(['items'], Triggers::missing($pdo));
+        $this->assertTrue(self::locked($pdo, static fn (): bool => Triggers::create($pdo)));
+        $this->assertSame($before, self::triggers($pdo));
+        $this->assertSame(2, Triggers::epoch($pdo), 'a change of the set: the epoch moves on');
+    }
+
+    /**
+     * settle() follows the paired devices (Devices::paired: not revoked): none paired, every trigger out; one paired, every
+     * one in; two paired and one unpaired, they stay
+     */
+    public function test_settle_follows_the_paired_devices(): void
+    {
+        $pdo = self::shop();
+        $device = static fn (int $id, ?string $revoked) => $pdo->prepare("INSERT INTO rpos_devices (device_id, public_key, unlock_key, paired_at, revoked_at) VALUES (?, 'k', 'u', '2026-11-12 09:00:00', ?)")->execute([$id, $revoked]);
+        $this->assertSame(0, Devices::paired($pdo));
+        $this->assertSame('dropped', self::locked($pdo, static fn (): ?string => Triggers::settle($pdo)));
+        $this->assertSame(null, self::locked($pdo, static fn (): ?string => Triggers::settle($pdo)), 'settled: nothing changes');
+        $device(1, '2026-11-12 10:00:00');
+        $this->assertSame(null, self::locked($pdo, static fn (): ?string => Triggers::settle($pdo)), 'an unpaired device is no device');
+        $this->assertSame([], Triggers::present($pdo));
+        $device(2, null);
+        $device(3, null);
+        $this->assertSame(2, Devices::paired($pdo));
+        $this->assertSame('made', self::locked($pdo, static fn (): ?string => Triggers::settle($pdo)));
+        $this->assertSame([], Triggers::missing($pdo));
+        $pdo->exec("UPDATE rpos_devices SET revoked_at = '2026-11-12 11:00:00' WHERE device_id = 2");
+        $this->assertSame(null, self::locked($pdo, static fn (): ?string => Triggers::settle($pdo)), 'one of two unpaired: they stay');
+        $this->assertSame([], Triggers::missing($pdo));
+        $this->assertSame(['epoch' => 3, 'present' => true], array_intersect_key(Triggers::state($pdo), ['epoch' => 1, 'present' => 1]));
     }
 
     /** A drawer move and a shift's last sale are logged once the sync is on (0042's table and column, 0043's triggers) */

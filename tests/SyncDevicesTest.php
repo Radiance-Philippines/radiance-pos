@@ -22,6 +22,8 @@ final class SyncDevicesTest extends TestCase
         $this->db = Db::connect('syncdevices', ['driver' => 'sqlite', 'path' => $this->file, 'create' => true]);
         $head = \Radiance\Sync\Triggers::head((string) file_get_contents(__DIR__ . '/../migrations/0041_device_sync.sql'));
         $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', $head));
+        // the triggers' state and the copies' epoch (#330)
+        $this->db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0052_sync_triggers.sql')));
     }
 
     protected function tearDown(): void

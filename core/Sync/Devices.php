@@ -11,7 +11,9 @@ use Radiance\Phones;
  *   make_code()  a one-time pairing code an owner or admin makes in Office > Devices: 12 characters of Crockford's
  *                base32 (60 bits; typed on the PC, so shown as K7QM-2XRP-9WTD), 10 minutes, once; kept hashed
  *   pair()       the device's first request: the code, its public key, its name; signed with that same key (it proves
- *                the device holds it). The first pairing turns the shop's sync on (rpos_sync_self.enabled = 1)
+ *                the device holds it). The first pairing turns the shop's sync on (rpos_sync_self.enabled = 1); in the
+ *                same transaction the sync's triggers are made, if the shop has none (Triggers::create, #330), so they
+ *                are there before the device's copy is made; then run/status/<slug>.json (core/ShopStatus, #343)
  *   verify()     every later request: X-Rpos-Device, X-Rpos-Time (±120 s) and X-Rpos-Sig, a DER ECDSA-SHA256 signature
  *                of "METHOD\nREQUEST_URI\nTIME\nhex(sha256(body))\nPERSON" in strict base64, PERSON the X-Rpos-Person
  *                header exactly as sent ("" without one: always five lines, pairing too); each signed text accepted
@@ -22,7 +24,10 @@ use Radiance\Phones;
  *   mint_token() the online sign-in gives the person a token for this device (30 days, kept hashed): a device's
  *                changes and its pulls carry a person who signed in on it (person(), token_ok())
  *   revoke()     an owner or admin unpairs a device: it is refused from its next request, its people's tokens with it;
- *                the shop's last device unpaired turns its sync off (nothing is logged until the next pairing)
+ *                the shop's last device unpaired turns its sync off (nothing is logged until the next pairing) and, in
+ *                the same transaction, takes the sync's triggers out (Triggers::drop, #330: a shop without a device
+ *                keeps none; the log and its seq stay as they are); then run/status/<slug>.json (#343)
+ *   paired()     how many devices the shop has paired (not unpaired): what the triggers and the status file follow
  * Unit-tested: tests/SyncDevicesTest.php; over HTTP: tests/SyncHttpTest.php.
  */
 final class Devices
@@ -119,7 +124,7 @@ final class Devices
         $platform = in_array($body['platform'] ?? null, self::PLATFORMS, true) ? (string) $body['platform'] : '';
         $unlock = base64_encode(random_bytes(32));
         $device_id = 0;
-        $db->transaction(static function (object $db) use ($row, $public, $store, $platform, $text, $unlock, $schema, $at, &$device_id): void {
+        $db->transaction(static function (object $db) use ($row, $public, $store, $platform, $text, $unlock, $schema, $at, $now, &$device_id): void {
             // used once: a second device with the same code finds it used, inside this one transaction
             if ($db->exec('UPDATE {rpos_device_links} SET used_at = :at WHERE code_hash = :h AND used_at IS NULL', ['at' => $at, 'h' => $row['code_hash']]) !== 1) {
                 return;
@@ -139,6 +144,9 @@ final class Devices
                     // a shop file before 0046: no switch yet
                 }
             }
+            // the sync's triggers first (#330: a shop without a device has none), so the device's copy, made after this
+            // answer, carries them and logs the device's own changes; a shop that has them keeps them as they are
+            Triggers::create($db->pdo(), Triggers::db_prefix(), $now);
             // the shop's first device turns its sync on: from now on its own changes go into the log
             $db->exec('UPDATE {rpos_sync_self} SET enabled = 1 WHERE id = 1 AND enabled = 0');
         });
@@ -146,6 +154,7 @@ final class Devices
         if ($device_id === 0) {
             return ['ok' => false, 'error' => 'code_used'];
         }
+        \Radiance\ShopStatus::update($db, $now);
 
         return ['ok' => true, 'device_id' => $device_id, 'made_by' => (int) $row['made_by'], 'unlock_key' => $unlock];
     }
@@ -316,7 +325,8 @@ final class Devices
 
     /**
      * An owner or admin unpairs a device: whether it was paired. Its people's tokens go with it; the shop's last device
-     * unpaired turns the sync off (nothing is logged until a device pairs again)
+     * unpaired turns the sync off (nothing is logged until a device pairs again) and takes the sync's triggers out (#330;
+     * the PM's rule: only when no paired device remains). The log's entries and its seq are left as they are
      */
     public static function revoke(object $db, int $device_id, int $by, \DateTimeImmutable $now): bool
     {
@@ -327,14 +337,16 @@ final class Devices
                 return false;
             }
             $db->exec('UPDATE {rpos_device_people} SET revoked_at = :at WHERE device_id = :id AND revoked_at IS NULL', ['at' => $now->getTimestamp(), 'id' => $device_id]);
-            if ((int) $db->value('SELECT COUNT(*) FROM {rpos_devices} WHERE revoked_at IS NULL') === 0) {
+            if (self::paired($db->pdo(), Triggers::db_prefix()) === 0) {
                 $db->exec('UPDATE {rpos_sync_self} SET enabled = 0 WHERE id = 1');
+                Triggers::drop($db->pdo(), Triggers::db_prefix(), $now->getTimestamp());
             }
 
             return true;
         });
         Ids::forget();
         if ($done) {
+            \Radiance\ShopStatus::update($db, $now->getTimestamp());
             // the unpaired device no longer holds the log back: what every other device has, older than a month, goes now
             try {
                 Prune::run($db, $now->getTimestamp());
@@ -344,6 +356,20 @@ final class Devices
         }
 
         return $done;
+    }
+
+    /**
+     * How many devices the shop has paired and not unpaired (rpos_devices without revoked_at): what the sync's triggers
+     * (Triggers::settle) and the admin's status file (core/ShopStatus) follow. 0 on a file without the table (before
+     * migrations/0041). Kasama's phones are not devices here: nothing of theirs reads the log (core/Phones)
+     */
+    public static function paired(\PDO $pdo, string $prefix = ''): int
+    {
+        try {
+            return (int) $pdo->query('SELECT COUNT(*) FROM "' . $prefix . 'rpos_devices" WHERE revoked_at IS NULL')->fetchColumn();
+        } catch (\PDOException) {
+            return 0;
+        }
     }
 
     /** A problem the device met, for Office > Devices (cleared by its next good push) */

@@ -67,6 +67,8 @@ final class SettingsTabsHttpTest extends TestCase
         if (self::$slug === '') {
             return;
         }
+        // the paired devices' count a pairing wrote (#343)
+        @unlink(self::$repo . '/dev/run/status/' . self::$slug . '.json');
         foreach (array_merge([self::$dir], glob(self::$repo . '/dev/run/*/' . self::$slug) ?: []) as $dir) {
             if (is_dir($dir)) {
                 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);

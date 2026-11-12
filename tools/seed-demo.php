@@ -2807,6 +2807,14 @@ function rpos_demo_reset(string $shop_dir, string $until): array
     } finally {
         @unlink($marker);
     }
+    // the visitors' devices went with their file: the admin's status file says what the new one has (#343)
+    try {
+        $count = new PDO('sqlite:' . $live, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        \Radiance\ShopStatus::write(\Radiance\ShopMode::home($shop_dir), basename($shop_dir), \Radiance\Sync\Devices::paired($count, ''), time());
+        $count = null;
+    } catch (Throwable $e) {
+        fwrite(STDERR, 'run/status not written after the reset: ' . $e->getMessage() . "\n");
+    }
 
     return ['made' => $made, 'signins_set' => $signins];
 }

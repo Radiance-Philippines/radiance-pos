@@ -18,6 +18,9 @@ declare(strict_types=1);
  * DROP lines before the ALTER, the CREATE after). A table a later migration CREATEs gets its three triggers in that
  * migration (or one after it): write its CREATE TABLE, then run this with --tables=<table> --create and paste what it
  * prints after it; tests/SyncTriggersTest checks every synced table of the migrated schema has exactly its triggers.
+ * Since migrations/0052 (#330) a shop has the triggers only while a device is paired: tools/migrate.php settles them
+ * after every migration (core/Sync/Triggers::settle), so such a migration's CREATE is taken out again on a shop without
+ * a device, and a pairing makes them all from the shop's schema (Triggers::create: the same text as this tool's).
  */
 
 if (PHP_SAPI !== 'cli') {

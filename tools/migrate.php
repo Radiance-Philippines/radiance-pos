@@ -11,12 +11,17 @@ declare(strict_types=1);
  * file is additive (new tables, indexes, triggers; IF NOT EXISTS) and is applied once, in number order, each in its
  * own BEGIN IMMEDIATE transaction recorded in rpos_migrations, so a cashier's sale waits at most for one migration
  * and a failed one leaves nothing behind. deploy/activate.sh runs it for every shop when a release goes live.
+ * The sync's triggers (#330, batch 2; migrations/0052): from 0052 on, each migration's transaction ends with the
+ * triggers settled by the shop's paired devices (core/Sync/Triggers::settle): none on a shop without a paired device
+ * (a later migration's own CREATE TRIGGER taken out again), every one on a shop with one; the log is not touched. The
+ * migration's line says what changed.
  * Exit 0 up to date (or done), 1 a migration failed, 2 not a radiance-pos shop file.
  */
 
 if (PHP_SAPI !== 'cli') {
     exit(2);
 }
+require_once dirname(__DIR__) . '/core/autoload.php';
 
 /** @return array<int, string> version => file, every migrations/NNNN_name.sql in number order */
 function rpos_migration_files(string $dir): array
@@ -53,16 +58,26 @@ function rpos_migrate(PDO $db, string $dir, bool $dry_run = false): array
         }
         $started = hrtime(true);
         $db->exec('BEGIN IMMEDIATE');
+        $settled = null;
         try {
             $db->exec((string) file_get_contents($file));
             // a migration may record itself (0002 does, so it can also be applied by hand); OR IGNORE keeps that row
             $db->prepare('INSERT OR IGNORE INTO rpos_migrations (version, name, applied_at) VALUES (?, ?, ?)')->execute([$version, $name, gmdate('Y-m-d H:i:s')]);
+            // the sync's triggers as the paired devices want them (#330), once the file has their state (0052): a shop
+            // file never has a table prefix
+            if (\Radiance\Sync\Triggers::state($db) !== null) {
+                $settled = \Radiance\Sync\Triggers::settle($db, '');
+            }
             $db->exec('COMMIT');
         } catch (Throwable $e) {
             $db->exec('ROLLBACK');
             throw new RuntimeException("$name failed (nothing of it was kept): " . $e->getMessage(), 0, $e);
         }
-        $lines[] = sprintf('applied %s (%.0f ms)', $name, (hrtime(true) - $started) / 1e6);
+        $lines[] = sprintf('applied %s (%.0f ms%s)', $name, (hrtime(true) - $started) / 1e6, match ($settled) {
+            'dropped' => '; sync triggers dropped: no paired device',
+            'made' => '; sync triggers made: a device is paired',
+            default => '',
+        });
     }
 
     return $lines;

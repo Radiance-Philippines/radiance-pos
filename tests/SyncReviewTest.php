@@ -43,6 +43,8 @@ final class SyncReviewTest extends TestCase
         $db->pdo()->exec(preg_replace_callback('/"([a-z_]+)"/', static fn (array $m): string => in_array($m[1], $tables, true) ? '"shop_' . $m[1] . '"' : $m[0], (string) file_get_contents(__DIR__ . '/../migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', Triggers::head((string) file_get_contents(__DIR__ . '/../migrations/0041_device_sync.sql'))));
+        // the triggers' state and the copies' epoch (#330)
+        $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', (string) file_get_contents(__DIR__ . '/../migrations/0052_sync_triggers.sql')));
         $person = static fn (string $first, string $last): array => ['first_name' => $first, 'last_name' => $last, 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
         foreach ([[1, 'Olivia', 'Owner'], [2, 'Rose', 'Manager'], [3, 'Carla', 'Cruz']] as [$id, $first, $last]) {
             $db->insert('people', ['person_id' => $id] + $person($first, $last));
@@ -238,6 +240,62 @@ final class SyncReviewTest extends TestCase
         $this->assertSame([507, 'copies_full'], Copy::request($this->db, $folder, 3, $now + 9 * 3600));
         $this->assertFileExists($big, 'nothing is deleted for the cap');
         $this->assertFileExists($kept . '/device-1-' . $first['copy_id'] . '.sqlite.gz', 'the copy before is kept in the backups');
+    }
+
+    /**
+     * The sync's triggers and the copies (#330, batch 2; the PM's rules): a copy is made only with every trigger (made
+     * first when one is missing), keeps its snapshot's epoch, and once the triggers were taken out and made again it is
+     * neither answered again nor sent: the next ask makes a new one. A snapshot without them is refused
+     */
+    public function test_a_copy_made_before_a_drop_and_a_create_is_never_served(): void
+    {
+        $folder = $this->tenant() . '/sync-copies';
+        $now = time();
+        $pdo = $this->db->pdo();
+        $this->assertNotSame([], Triggers::missing($pdo, 'shop_'), 'this test shop starts without its triggers');
+        [$status, $first] = Copy::request($this->db, $folder, 1, $now);
+        $this->assertSame(200, $status);
+        $this->assertSame([], Triggers::missing($pdo, 'shop_'), 'made before the copy');
+        $epoch = Triggers::epoch($pdo, 'shop_');
+        $row = $this->db->row('SELECT * FROM {rpos_device_copies} WHERE copy_id = :c', ['c' => $first['copy_id']]);
+        $this->assertSame($epoch, (int) $row['epoch'], 'the copy keeps its snapshot\'s epoch');
+        $plain = dirname($folder) . '/first.sqlite';
+        file_put_contents($plain, gzdecode((string) file_get_contents($folder . '/' . $first['copy_id'] . '.sqlite.gz')));
+        $copy = new PDO('sqlite:' . $plain, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $this->assertSame([], Triggers::missing($copy, 'shop_'), 'the copy carries every trigger');
+        $copy = null;
+        $this->assertTrue(Copy::still_whole($this->db, $row));
+        $this->assertNotNull(Copy::file($this->db, $folder, 1, $first['copy_id']));
+
+        // every device unpaired and one paired again: the triggers out and back, two epochs on
+        $this->db->transaction(static function (object $db) use ($now): void {
+            Triggers::drop($db->pdo(), 'shop_', $now);
+            Triggers::create($db->pdo(), 'shop_', $now);
+        });
+        $this->assertSame($epoch + 2, Triggers::epoch($pdo, 'shop_'));
+        $this->assertFalse(Copy::still_whole($this->db, $row), 'its log may have a gap');
+        $this->assertNull(Copy::file($this->db, $folder, 1, $first['copy_id']), 'never sent again');
+        $this->assertSame([429, 'wait'], Copy::request($this->db, $folder, 1, $now + 60), 'not answered again: a new one, once the device may make one');
+        [$status, $second] = Copy::request($this->db, $folder, 1, $now + Copy::DEVICE_EVERY + 1);
+        $this->assertSame(200, $status);
+        $this->assertNotSame($first['copy_id'], $second['copy_id']);
+        $this->assertSame($epoch + 2, (int) $this->db->value('SELECT epoch FROM {rpos_device_copies} WHERE copy_id = :c', ['c' => $second['copy_id']]));
+        $this->assertNotNull(Copy::file($this->db, $folder, 1, $second['copy_id']));
+
+        // a snapshot without the triggers is never a copy
+        $this->db->transaction(static fn (object $db): bool => Triggers::drop($db->pdo(), 'shop_', $now));
+        $bare = dirname($folder) . '/bare.sqlite';
+        $pdo->exec("VACUUM INTO '" . $bare . "'");
+        try {
+            Copy::trim($bare, '2026-01-01 00:00:00');
+            $this->fail('a snapshot without the triggers was trimmed');
+        } catch (RuntimeException $e) {
+            $this->assertStringContainsString('lacks the sync triggers', $e->getMessage());
+        }
+        // and a copy made now makes them first
+        $third = Copy::make($this->db, $folder, 2, $now + 2 * Copy::DEVICE_EVERY);
+        $this->assertSame([], Triggers::missing($pdo, 'shop_'));
+        $this->assertSame($epoch + 4, (int) $this->db->value('SELECT epoch FROM {rpos_device_copies} WHERE copy_id = :c', ['c' => $third['copy_id']]));
     }
 
     /** Where each synced table's entries change shape after 0041: exactly the migrations that write its triggers again */

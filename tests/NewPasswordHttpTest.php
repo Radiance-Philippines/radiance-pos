@@ -54,6 +54,8 @@ final class NewPasswordHttpTest extends TestCase
             proc_terminate(self::$server[0]);
             proc_close(self::$server[0]);
         }
+        // the paired devices' count a pairing wrote (#343)
+        @unlink(self::$repo . '/dev/run/status/' . self::$slug . '.json');
         if (self::$dir !== '' && is_dir(self::$dir)) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::$dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
             foreach ($it as $f) {
