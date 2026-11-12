@@ -4,7 +4,8 @@ use PHPUnit\Framework\TestCase;
 /*
  * The item form's "Photos for the scan" over HTTP (#337, step A #338), on a throwaway shop under dev/tenants served by
  * `php -S` with dev/router.php:
- * - the item form shows the section under the form (a new item: saved first), with its script;
+ * - the item form shows the section under the form, with its script; a new item's form has none (the Register's and
+ *   Receiving's "New item" open the same form: nothing more to do there);
  * - a photo posted to a side: kept under the shop's uploads/item_scan, the section again with it, a toast, the activity
  *   log's item.scan_photo_added; served back as a JPEG to whoever has the Items permission;
  * - a side that isn't one: the section with what to fix, nothing kept; no photo: the same;
@@ -174,7 +175,8 @@ final class ItemScanPhotosHttpTest extends TestCase
         $this->assertStringContainsString('js/rpos-scan-photos.js', $form);
         $this->assertStringContainsString('css/rpos-scan-photos.css', $form);
         [, , $new] = self::request($jar, 'GET', 'items/view', [], true);
-        $this->assertStringContainsString('Save the item first, then open it again', $new);
+        $this->assertStringContainsString('id="item_form"', $new);
+        $this->assertStringNotContainsString('rpos_scan_photos', $new, "a new item's form stays as it was");
 
         // a photo of the box's front
         [$status, $headers, $section] = self::request($jar, 'POST', 'items/scan_photo_add/' . $id, ['kind' => 'box_front', 'photo' => self::photo(1200, 900)], true, $csrf);
@@ -187,7 +189,7 @@ final class ItemScanPhotosHttpTest extends TestCase
         $photo = (int) $rows[0]['photo_id'];
         $this->assertStringContainsString('items/scan_photo/' . $photo . '"', $section);
         $this->assertStringContainsString('items/scan_photo_remove/' . $photo . '"', $section);
-        $this->assertStringContainsString('1 of 3 to 5 photos', $section);
+        $this->assertStringContainsString('Photos: 1 · best 3 to 5', $section);
         $person = (int) self::$db->query("SELECT person_id FROM employees WHERE username = 'manager'")->fetchColumn();
         $this->assertSame($person, (int) $rows[0]['created_by']);
         $log = self::$db->query("SELECT summary, person_id FROM rpos_activity WHERE action = 'item.scan_photo_added' ORDER BY activity_id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);

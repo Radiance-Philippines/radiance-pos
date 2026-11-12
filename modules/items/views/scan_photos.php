@@ -5,8 +5,10 @@
  * per side (Item_scan_photos::KINDS), each with its photo or an empty frame, "Take photo" (the tablet's back camera; a
  * PC picks a file) and, once there is one, "Retake" and "Remove". "Other side" holds up to OTHER_MAX, one empty slot after
  * them. A photo is shrunk in the browser before it goes (js/rpos-scan-photos.js) and written again on the server.
- * States: a new item (saved first), the demo shop (read-only: it takes no uploads), offline (the buttons wait), saving,
- * slow, a refused photo (what to fix, nothing kept), not sent (the internet). Reads $item_id, $photos, $demo, $error.
+ * A stored item only (Items::scan_section): a new item's form, also the Register's and Receiving's "New item", has none.
+ * States: the demo shop (read-only: it takes no uploads), empty, offline (the buttons wait), saving, slow, a refused
+ * photo (what to fix in the section, nothing kept), not sent or refused without a reason (the toast, in the section's
+ * data-rpos-failed words: one message per failure). Reads $item_id, $photos, $demo, $error.
  */
 $L = static fn (string $key, string ...$args): string => \Radiance\Lang::line($key, ...$args);
 $rpos_by_kind = [];
@@ -26,32 +28,27 @@ foreach (Item_scan_photos::KINDS as $rpos_kind => $rpos_icon) {
     }
     $rpos_slots[] = [$rpos_kind, $rpos_icon, $rpos_by_kind[$rpos_kind][0] ?? null];
 }
-$rpos_live = $item_id !== null && !$demo;
+$rpos_live = !$demo;
 ?>
 <section id="rpos_scan_photos" class="rpos-scanph" aria-labelledby="rpos_scan_photos_title" data-rpos-scan-photos
-    data-rpos-scan-sending="<?= rpos_t('rpos_items_scan_sending') ?>" data-rpos-scan-slow="<?= rpos_t('rpos_items_scan_slow') ?>" data-rpos-scan-failed="<?= rpos_t('rpos_items_scan_send_failed') ?>">
+    data-rpos-scan-sending="<?= rpos_t('rpos_items_scan_sending') ?>" data-rpos-scan-slow="<?= rpos_t('rpos_items_scan_slow') ?>" data-rpos-failed="<?= rpos_t('rpos_items_scan_send_failed') ?>">
     <link rel="stylesheet" href="<?= rpos_e(rpos_asset('css/rpos-scan-photos.css')) ?>">
     <div class="rpos-scanph-head">
         <h3 class="rpos-scanph-title" id="rpos_scan_photos_title"><?= rpos_icon('camera') ?><?= rpos_t('rpos_items_scan_title') ?></h3>
-        <?php if ($item_id !== null) : ?>
         <span class="rpos-scanph-count" data-rpos-scan-count><?= rpos_t('rpos_items_scan_count', (string) count($photos)) ?></span>
-        <?php endif; ?>
     </div>
     <p class="rpos-scanph-help"><?= rpos_t('rpos_items_scan_help') ?></p>
 
-    <?php if ($item_id === null) : ?>
-    <p class="rpos-scanph-note" data-rpos-scan-state="new"><?= rpos_icon('save') ?><?= rpos_t('rpos_items_scan_save_first') ?></p>
-    <?php else : ?>
-        <?php if ($demo) : ?>
+    <?php if ($demo) : ?>
     <p class="rpos-scanph-note" data-rpos-scan-state="demo"><?= rpos_icon('lock') ?><?= rpos_t('rpos_items_scan_demo') ?></p>
-        <?php else : ?>
+    <?php else : ?>
     <p class="rpos-scanph-tip"><?= rpos_icon('info-sign') ?><?= rpos_t('rpos_items_scan_tip') ?></p>
-        <?php endif; ?>
+    <?php endif; ?>
     <p class="rpos-scanph-note rpos-scanph-offline" data-rpos-scan-offline hidden><?= rpos_icon('wifi-off') ?><?= rpos_t('rpos_items_scan_offline') ?></p>
     <p class="rpos-scanph-error" role="alert" data-rpos-scan-error<?= $error === '' ? ' hidden' : '' ?>><?= rpos_icon('circle-alert') ?><span data-rpos-scan-error-text><?= rpos_e($error) ?></span></p>
-        <?php if ($photos === [] && !$demo) : ?>
+    <?php if ($photos === [] && !$demo) : ?>
     <p class="rpos-scanph-empty" data-rpos-scan-state="empty"><?= rpos_t('rpos_items_scan_empty') ?></p>
-        <?php endif; ?>
+    <?php endif; ?>
 
     <ul class="rpos-scanph-slots">
         <?php foreach ($rpos_slots as [$rpos_kind, $rpos_icon, $rpos_photo]) : ?>
@@ -89,6 +86,5 @@ $rpos_live = $item_id !== null && !$demo;
         </li>
         <?php endforeach; ?>
     </ul>
-    <?php endif; ?>
     <script src="<?= rpos_e(rpos_asset('js/rpos-scan-photos.js')) ?>" defer></script>
 </section>

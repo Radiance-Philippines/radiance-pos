@@ -11,9 +11,9 @@ use PHPUnit\Framework\TestCase;
  *   item that is archived or not there;
  * - removing keeps the row (deleted 1) and its file; a stored name that leaves the folder is never served;
  * - the table is the server's alone (core/Sync/Tables SKIP and COPY_EMPTY);
- * - the section: a new item is saved first; the demo shop is read-only (no form); a slot per side with "Take photo"
- *   (the back camera), "Retake" and "Remove" once filled, each with its leading icon; "Other side" one empty slot after
- *   its photos; the states the script fills (offline, error, saving, slow) are there.
+ * - the section: the demo shop is read-only (no form); a slot per side with "Take photo" (the back camera), "Retake"
+ *   and "Remove" once filled, each with its leading icon; "Other side" one empty slot after its photos; the states the
+ *   script fills (offline, error, saving, slow) and the toast's words for a failure (data-rpos-failed) are there.
  */
 require_once __DIR__ . '/ItemsStoreTest.php';
 require_once __DIR__ . '/../modules/items/Item_scan_photos.php';
@@ -190,7 +190,7 @@ final class ItemScanPhotosTest extends TestCase
         $this->assertContains('rpos_item_scan_photos', \Radiance\Sync\Tables::COPY_EMPTY);
     }
 
-    private static function section(?int $item_id, array $photos, bool $demo, string $error = ''): string
+    private static function section(int $item_id, array $photos, bool $demo, string $error = ''): string
     {
         if (!defined('BASE_URL')) {
             define('BASE_URL', 'http://shop.test/demo/');
@@ -207,10 +207,6 @@ final class ItemScanPhotosTest extends TestCase
 
     public function test_the_section_in_each_state(): void
     {
-        $new = self::section(null, [], false);
-        $this->assertStringContainsString('data-rpos-scan-state="new"', $new, 'a new item: saved first');
-        $this->assertStringNotContainsString('<form', $new);
-
         $demo = self::section($this->item, [], true);
         $this->assertStringContainsString('data-rpos-scan-state="demo"', $demo, 'the demo shop: read-only');
         $this->assertStringNotContainsString('<form', $demo);
@@ -232,6 +228,8 @@ final class ItemScanPhotosTest extends TestCase
         $this->assertMatchesRegularExpression('/data-rpos-scan-error>.*The photo is larger than 15 MB\./', $live);
         $this->assertStringContainsString('data-rpos-scan-sending=', $live);
         $this->assertStringContainsString('data-rpos-scan-slow=', $live);
+        $this->assertStringContainsString('data-rpos-failed="The photo was not saved. Take it again;', $live, 'the toast says a failure once, in these words');
+        $this->assertStringContainsString('Photos: 2 · best 3 to 5', $live);
         $this->assertStringContainsString('js/rpos-scan-photos.js', $live);
         $this->assertStringNotContainsString('data-rpos-scan-state="empty"', $live);
         $this->assertStringContainsString('data-rpos-scan-state="empty"', self::section($this->item, [], false), 'no photos yet');

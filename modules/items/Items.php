@@ -1451,20 +1451,22 @@ class Items extends Trongate
     }
 
     /**
-     * The item form's "Photos for the scan" section (views/scan_photos.php) for a stored $item (null: a new item, saved
-     * first); $error: a language key of what went wrong with the last photo. '' on a shop file without migration 0051.
+     * The item form's "Photos for the scan" section (views/scan_photos.php) for a stored $item; $error: a language key of
+     * what went wrong with the last photo. '' for a new item (null: its form, also the Register's and Receiving's "New
+     * item", stays as it was; the photos are taken once it is saved and opened from Items) and on a shop file without
+     * migration 0051.
      */
     private function scan_section(?array $item, string $error = ''): string
     {
-        if (!Item_scan_photos::ready($this->db())) {
+        if ($item === null || !Item_scan_photos::ready($this->db())) {
             return '';
         }
         $demo = \Radiance\Demo::on();
         $message = $error === '' ? '' : ($error === 'rpos_demo_no_upload' ? \Radiance\Demo::line($error) : \Radiance\Lang::line($error, (string) (int) (Item_scan_photos::MAX_BYTES / 1048576), (string) Item_scan_photos::OTHER_MAX));
 
         return $this->render('scan_photos', [
-            'item_id' => $item !== null ? (int) $item['item_id'] : null,
-            'photos' => $item !== null ? $this->scan_store()->photos((int) $item['item_id']) : [],
+            'item_id' => (int) $item['item_id'],
+            'photos' => $this->scan_store()->photos((int) $item['item_id']),
             'demo' => $demo,
             'error' => $message,
         ]);

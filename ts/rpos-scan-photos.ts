@@ -2,8 +2,9 @@
  * The item form's "Photos for the scan" (#337, step A #338, modules/items/views/scan_photos.php). A photo taken in a
  * slot is shrunk here first (at most EDGE px on its long side, JPEG, upright as the camera held it), then its slot's form
  * posts it (htmx, the custom rpos-scan-photo-ready trigger); the section comes back with it. While it goes: the slot
- * turns busy, "Still saving" after SLOW_MS; not sent: what to do, in the section. Offline: the buttons wait, a line says
- * why. The section's own <script> loads this once (the flag), wherever the item form opens (Items, the Register, Receiving).
+ * turns busy, "Still saving" after SLOW_MS. Not sent, or refused without the section back: the slot as it was, and the
+ * toast says it once (ts/rpos-toast.ts: the server's own words, else the section's data-rpos-failed). Offline: the
+ * buttons wait, a line says why. The section's own <script> loads this once (the flag).
  */
 (function () {
     'use strict';
@@ -123,14 +124,13 @@
         if (slot && !slot.classList.contains('is-busy')) { busy(slot, true); }
     });
 
-    // not sent (the internet) or refused by the server: the slot as it was, and what to do
+    // not sent (the internet) or refused (an expired form, a photo already removed): the slot as it was; the toast says why
     var failed = function (event: CustomEvent<RposHtmxDetail>) {
         var slot = slotOf(event.detail.elt);
         if (!slot) { return; }
         busy(slot, false);
         var input = slot.querySelector<HTMLInputElement>('[data-rpos-scan-input]');
         if (input) { input.value = ''; }
-        error(text('failed'));
         offline();
     };
     document.addEventListener('htmx:sendError', failed);
