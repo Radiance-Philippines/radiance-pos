@@ -41,13 +41,18 @@ final class Employee_store
         ) > 0;
     }
 
-    /** @return list<array{module_id: string, sort: int}> Module::get_all_modules */
-    public function modules(): array
+    /**
+     * Module::get_all_modules; $all_features: as if the admin had every feature on (a job's grants given in full, #342)
+     * @return list<array{module_id: string, sort: int}>
+     */
+    public function modules(bool $all_features = false): array
     {
         $modules = $this->db->select('SELECT module_id, sort FROM {modules} ORDER BY sort, module_id');
         // a module of a feature the admin has off for the shop (#326, core/Features): not on the form, so whoever holds it
         // keeps it (Employee_rules::parse_grants keeps what the form does not list), and has it again when it's back
-        $modules = array_values(array_filter($modules, static fn (array $m): bool => \Radiance\Features::module_on((string) $m['module_id'])));
+        if (!$all_features) {
+            $modules = array_values(array_filter($modules, static fn (array $m): bool => \Radiance\Features::module_on((string) $m['module_id'])));
+        }
 
         // item attributes hidden (#155): not on the form either
         return \Radiance\ItemAttributes::shown() ? $modules : array_values(array_filter($modules, static fn (array $m): bool => $m['module_id'] !== 'attributes'));
@@ -61,22 +66,26 @@ final class Employee_store
 
     /**
      * The permissions the form offers: all but an archived stock location's (#123: nobody is given a branch that no one
-     * works in; who held it keeps it, as a permission the form does not list stays as it was, Employee_rules::parse_grants)
+     * works in; who held it keeps it, as a permission the form does not list stays as it was, Employee_rules::parse_grants).
+     * $all_features: as if the admin had every feature on (a job's grants given in full, #342), the shop's own e-wallets
+     * switch read as it is
      * @return array<string, string> permission => its module
      */
-    public function offered_permissions(): array
+    public function offered_permissions(bool $all_features = false): array
     {
         $offered = array_map('strval', array_column($this->db->select('SELECT p.permission_id, p.module_id FROM {permissions} p
             LEFT JOIN {stock_locations} l ON l.location_id = p.location_id WHERE p.location_id IS NULL OR l.deleted = 0'), 'module_id', 'permission_id'));
 
         // e-wallets off (#212, core/Wallets): "Cash-in and cash-out" is not offered, so whoever holds it keeps it
-        if (!\Radiance\Wallets::on($this->db)) {
+        if (!($all_features ? \Radiance\Wallets::switched_on($this->db) : \Radiance\Wallets::on($this->db))) {
             unset($offered[\Radiance\Wallets::PERMISSION]);
         }
         // a feature the admin has off for the shop (#326, core/Features): its permissions are not offered (Expenses'
         // report too), so whoever holds them keeps them
-        $offered = array_filter($offered, static fn (string $module, int|string $permission): bool => \Radiance\Features::module_on($module) && \Radiance\Features::permission_on((string) $permission),
-            ARRAY_FILTER_USE_BOTH);
+        if (!$all_features) {
+            $offered = array_filter($offered, static fn (string $module, int|string $permission): bool => \Radiance\Features::module_on($module) && \Radiance\Features::permission_on((string) $permission),
+                ARRAY_FILTER_USE_BOTH);
+        }
 
         // item attributes hidden (#155): the Attributes permission is not offered, so whoever holds it keeps it
         return \Radiance\ItemAttributes::shown() ? $offered : array_filter($offered, static fn (string $module): bool => $module !== 'attributes');

@@ -10,7 +10,10 @@ use PHPUnit\Framework\TestCase;
  *   the sync pull lists it, and its device routes and pushes answer 403 feature_off; on again, all of it is back;
  * - the other shop is unaffected; a bad file is every feature on; the core's ids are ignored;
  * - nothing is deleted or changed: the shop's own switches stay as they were and come back when it's on again, a
- *   Settings save and an employee's save keep what is hidden.
+ *   Settings save and an employee's save keep what is hidden;
+ * - a job given while a feature is off gives its grants of it too, hidden until it's back, then used at once (#342;
+ *   owner, 2026-11-12: "Ibigay pa rin, nakatago"): a Cashier added on the web with Gift cards off, another job given by
+ *   Radiance support, a Manager added from a device with Expenses off.
  */
 require_once __DIR__ . '/../tools/new-shop.php';
 require_once __DIR__ . '/fixtures/support_pass.php';
@@ -183,18 +186,23 @@ final class FeaturesHttpTest extends TestCase
     private static function owner(?string $slug = null): array
     {
         $slug ??= self::$slug;
-        if (isset(self::$jars['owner:' . $slug])) {
-            return self::$jars['owner:' . $slug];
-        }
+
+        return self::$jars['owner:' . $slug] ??= self::sign_in('manager', 'manager-password', $slug);
+    }
+
+    /** Someone signed in on a shop: [cookie jar, CSRF token] */
+    private static function sign_in(string $username, string $password, ?string $slug = null): array
+    {
+        $slug ??= self::$slug;
         $jar = sys_get_temp_dir() . '/rpos-features-jar-' . bin2hex(random_bytes(4));
         [, , $page] = self::request($jar, 'GET', 'login', [], false, $slug);
         preg_match('/name="csrf_token" value="([0-9a-f]+)"/', $page, $m);
-        [$status] = self::request($jar, 'POST', 'login/submit', ['username' => 'manager', 'password' => 'manager-password', 'csrf_token' => $m[1] ?? ''], false, $slug);
-        TestCase::assertSame(302, $status, 'the owner signed in on ' . $slug);
+        [$status] = self::request($jar, 'POST', 'login/submit', ['username' => $username, 'password' => $password, 'csrf_token' => $m[1] ?? ''], false, $slug);
+        TestCase::assertSame(302, $status, $username . ' signed in on ' . $slug);
         [, , $page] = self::request($jar, 'GET', 'home', [], false, $slug);
         preg_match('/<meta name="csrf-token" content="([0-9a-f]+)"/', $page, $m);
 
-        return self::$jars['owner:' . $slug] = [$jar, $m[1] ?? ''];
+        return [$jar, $m[1] ?? ''];
     }
 
     /** Radiance support (the system user, who alone changes an employee's modules): [cookie jar, CSRF token] */
@@ -368,6 +376,107 @@ final class FeaturesHttpTest extends TestCase
         $this->assertMatchesRegularExpression('/data-rpos-perm="giftcards"[^>]*checked/', $form, 'Carla\'s Gift cards on her tab again');
     }
 
+    // ---- a job given while its feature is off (#342; owner, 2026-11-12, on #326: "Ibigay pa rin, nakatago")
+
+    /** @return list<string> the person's grants in the shop's file */
+    private static function held(int $person_id): array
+    {
+        return self::pdo(self::$slug)->query('SELECT permission_id FROM grants WHERE person_id = ' . $person_id . ' ORDER BY permission_id')->fetchAll(PDO::FETCH_COLUMN);
+    }
+
+    private static function person(string $username): int
+    {
+        return (int) self::pdo(self::$slug)->query("SELECT person_id FROM employees WHERE username = '$username'")->fetchColumn();
+    }
+
+    /** @return array<string, list<string>> each job's boxes as the employee form ticks them (data-rpos-role-ids) */
+    private static function jobs(string $form): array
+    {
+        preg_match_all('/name="perm_role" value="([a-z]+)"[^>]*data-rpos-role-ids=\'([^\']*)\'/', $form, $m, PREG_SET_ORDER);
+        $jobs = [];
+        foreach ($m as [, $job, $ids]) {
+            $jobs[$job] = (array) json_decode(html_entity_decode($ids, ENT_QUOTES | ENT_HTML5), true);
+        }
+
+        return $jobs;
+    }
+
+    /** A sorted list, to compare grants */
+    private static function sorted(array $ids): array
+    {
+        sort($ids);
+
+        return array_values(array_unique($ids));
+    }
+
+    public function test_a_cashier_added_while_gift_cards_are_off_holds_it_hidden_and_uses_it_when_they_are_back(): void
+    {
+        [$owner, $csrf] = self::owner();
+        [$support, $support_csrf] = self::support();
+        $person = static fn (string $first, string $username): array => ['first_name' => $first, 'last_name' => 'Reyes', 'username' => $username, 'password' => $username . '-password-1',
+            'repeat_password' => $username . '-password-1', 'language' => ':', 'branches_mode' => 'all', 'branches' => ['1']];
+
+        // Gift cards on: the Cashier job's boxes, Gil added by Radiance support as a Cashier without Gift cards (Other)
+        $with = self::jobs(self::request($owner, 'GET', 'employees/view')[2])['cashier'] ?? [];
+        $this->assertContains('giftcards', $with);
+        self::request($support, 'POST', 'employees/save', ['csrf_token' => $support_csrf, 'grants' => array_values(array_diff($with, ['giftcards']))] + $person('Gil', 'gilreyes'));
+        $gil = self::person('gilreyes');
+        $this->assertGreaterThan(0, $gil);
+        $this->assertNotContains('giftcards', self::held($gil));
+
+        // Gift cards off: the Cashier's boxes are without it; the owner adds Dana as a Cashier with them
+        self::off(['giftcards']);
+        $cashier = self::jobs(self::request($owner, 'GET', 'employees/view')[2])['cashier'] ?? [];
+        $this->assertSame(array_values(array_diff($with, ['giftcards'])), $cashier, 'the job\'s boxes without Gift cards');
+        [$status, , $out] = self::request($owner, 'POST', 'employees/save', ['csrf_token' => $csrf, 'perm_role' => 'cashier', 'grants' => $cashier] + $person('Dana', 'danareyes'));
+        $this->assertSame(200, $status, $out);
+        $dana = self::person('danareyes');
+        $this->assertGreaterThan(0, $dana, $out);
+        $expected = self::sorted(array_merge($with, ['home', 'sales_stock']));
+        $this->assertSame($expected, self::held($dana), 'the whole Cashier job: Gift cards in the database too');
+        $log = self::pdo(self::$slug)->query("SELECT summary FROM rpos_activity WHERE action = 'employee.saved' AND what_id = '$dana' ORDER BY activity_id DESC")->fetchColumn();
+        $this->assertStringContainsString('+giftcards', (string) $log, 'the activity log says she got it');
+
+        // hidden: not on her Permissions tab, where she is a Cashier; Gift cards is "not in this shop" for her
+        [, , $form] = self::request($owner, 'GET', 'employees/view/' . $dana);
+        $this->assertStringNotContainsString('data-rpos-perm="giftcards"', $form);
+        $this->assertMatchesRegularExpression('/name="perm_role" value="cashier" checked/', $form);
+        [$jar] = self::sign_in('danareyes', 'danareyes-password-1');
+        [$status, , $body] = self::request($jar, 'GET', 'giftcards');
+        $this->assertSame(403, $status);
+        $this->assertStringContainsString('data-rpos-feature-off="giftcards"', $body);
+
+        // a save of her keeps it: the owner's (her grants as they are) and Radiance support's (the tab as it shows)
+        self::request($owner, 'POST', 'employees/save/' . $dana, ['csrf_token' => $csrf, 'first_name' => 'Dana', 'last_name' => 'Reyes', 'phone_number' => '0917 555 0142', 'username' => 'danareyes', 'language' => ':']);
+        $this->assertSame('0917 555 0142', (string) self::pdo(self::$slug)->query('SELECT phone_number FROM people WHERE person_id = ' . $dana)->fetchColumn(), 'the owner\'s save went through');
+        $this->assertSame($expected, self::held($dana));
+        [$status, , $out] = self::request($support, 'POST', 'employees/save/' . $dana, ['csrf_token' => $support_csrf, 'first_name' => 'Dana', 'last_name' => 'Reyes', 'username' => 'danareyes', 'language' => ':',
+            'branches_mode' => 'all', 'branches' => ['1'], 'grants' => $cashier]);
+        $this->assertSame(200, $status, $out);
+        $this->assertSame($expected, self::held($dana), 'kept while hidden');
+
+        // a job given later, by Radiance support: Fe (Other) made a Cashier has it too; Gil, a Cashier on the tab already, is unchanged
+        self::request($support, 'POST', 'employees/save', ['csrf_token' => $support_csrf, 'grants' => ['customers']] + $person('Fe', 'fereyes'));
+        $fe = self::person('fereyes');
+        $this->assertSame(['customers', 'home'], self::held($fe));
+        [, , $out] = self::request($support, 'POST', 'employees/save/' . $fe, ['csrf_token' => $support_csrf, 'grants' => $cashier, 'password' => '', 'repeat_password' => ''] + $person('Fe', 'fereyes'));
+        $this->assertSame($expected, self::held($fe), 'Fe given the Cashier job: Gift cards too');
+        $gil_before = self::held($gil);
+        self::request($support, 'POST', 'employees/save/' . $gil, ['csrf_token' => $support_csrf, 'grants' => $cashier, 'password' => '', 'repeat_password' => ''] + $person('Gil', 'gilreyes'));
+        $this->assertSame($gil_before, self::held($gil), 'Gil\'s job did not change: no grant added or taken');
+        $this->assertNotContains('giftcards', self::held($gil));
+
+        // Gift cards on again: on her tab, ticked, still a Cashier, and she opens Gift cards at once
+        self::off(null);
+        [, , $form] = self::request($owner, 'GET', 'employees/view/' . $dana);
+        $this->assertMatchesRegularExpression('/data-rpos-perm="giftcards"[^>]*checked/', $form);
+        $this->assertMatchesRegularExpression('/name="perm_role" value="cashier" checked/', $form);
+        [$status, , $body] = self::request($jar, 'GET', 'giftcards');
+        $this->assertSame(200, $status, 'Dana opens Gift cards');
+        $this->assertStringNotContainsString('data-rpos-feature-off', $body);
+        $this->assertMatchesRegularExpression('/name="perm_role" value="cashier" checked/', self::request($owner, 'GET', 'employees/view/' . $fe)[2]);
+    }
+
     public function test_the_other_shop_a_bad_file_and_the_cores_ids_change_nothing(): void
     {
         [$owner] = self::owner();
@@ -513,5 +622,61 @@ final class FeaturesHttpTest extends TestCase
         $this->assertSame(\Radiance\SettingsTabs::SHOP, $r['settings']['editable']);
         [, $r] = $pull();
         $this->assertSame(\Radiance\Features::MAY_BE_OFF, $r['features']['off'], 'this shop: every one, in the admin\'s order');
+    }
+
+    public function test_a_manager_added_from_a_device_while_expenses_are_off_holds_them_hidden_and_uses_them_when_they_are_back(): void
+    {
+        $expenses = ['expenses', 'expenses_categories', 'reports_expenses_categories'];
+        [$key, $device, $by] = $this->paired('JOBS');
+        // Expenses on: the Manager job's switches, as the device is told them
+        [$status, $r] = self::signed($key, $device, 'GET', 'sync/office/employees', null, $by);
+        $this->assertSame(200, $status, json_encode($r));
+        $with = $r['jobs']['manager'];
+        $this->assertSame($expenses, array_values(array_intersect($with, $expenses)));
+
+        // Expenses off: the job is without them; Eli added as a Manager from the device has them all the same
+        self::off(['expenses']);
+        [, $r] = self::signed($key, $device, 'GET', 'sync/office/employees', null, $by);
+        $this->assertSame(array_values(array_diff($with, $expenses)), $r['jobs']['manager']);
+        [$status, $r] = self::signed($key, $device, 'POST', 'sync/office/employees', ['first_name' => 'Eli', 'last_name' => 'Tan', 'email' => '', 'phone_number' => '', 'username' => 'elitan',
+            'password' => 'eli-password-1', 'repeat_password' => 'eli-password-1', 'language' => ':', 'job' => 'manager', 'branches' => ['1']], $by);
+        $this->assertSame(200, $status, json_encode($r));
+        $eli = (int) $r['employee']['person_id'];
+        $held = self::held($eli);
+        foreach ($expenses as $id) {
+            $this->assertContains($id, $held, $id . ': the Manager job\'s, in the database');
+        }
+        $this->assertSame(self::sorted(array_merge($with, ['home', 'office', 'items_stock', 'receivings_stock', 'sales_stock'])), $held, 'the whole Manager job, nothing more');
+
+        // hidden: off her Permissions tab, where she is a Manager; Expenses is "not in this shop" for her
+        [$owner] = self::owner();
+        [, , $form] = self::request($owner, 'GET', 'employees/view/' . $eli);
+        foreach ($expenses as $id) {
+            $this->assertStringNotContainsString('data-rpos-perm="' . $id . '"', $form, $id);
+        }
+        $this->assertMatchesRegularExpression('/name="perm_role" value="manager" checked/', $form);
+        [$jar] = self::sign_in('elitan', 'eli-password-1');
+        foreach (['expenses', 'expenses_categories'] as $path) {
+            [$status, , $body] = self::request($jar, 'GET', $path);
+            $this->assertSame(403, $status, $path);
+            $this->assertStringContainsString('data-rpos-feature-off="expenses"', $body, $path);
+        }
+        // a change of her from the device (never her grants) keeps them
+        [$status, $r] = self::signed($key, $device, 'POST', 'sync/office/employees/' . $eli, ['last_name' => 'Tan-Cruz'], $by);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame($held, self::held($eli));
+
+        // Expenses on again: ticked on her tab, still a Manager, and she opens Expenses and Expense types at once
+        self::off(null);
+        [, , $form] = self::request($owner, 'GET', 'employees/view/' . $eli);
+        foreach ($expenses as $id) {
+            $this->assertMatchesRegularExpression('/data-rpos-perm="' . $id . '"[^>]*checked/', $form, $id);
+        }
+        $this->assertMatchesRegularExpression('/name="perm_role" value="manager" checked/', $form);
+        foreach (['expenses', 'expenses_categories'] as $path) {
+            [$status, , $body] = self::request($jar, 'GET', $path);
+            $this->assertSame(200, $status, $path);
+            $this->assertStringNotContainsString('data-rpos-feature-off', $body, $path);
+        }
     }
 }
