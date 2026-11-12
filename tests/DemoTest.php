@@ -50,7 +50,7 @@ final class DemoTest extends TestCase
         // each guard reads core/Demo where it refuses
         foreach ([
             'modules/chat/Chat.php' => 'rpos_demo_no_upload', 'modules/supplier_papers/Supplier_papers.php' => 'rpos_demo_no_upload',
-            'modules/items/Items.php' => 'rpos_demo_no_upload', 'modules/config/Config.php' => 'rpos_demo_no_backup',
+            'modules/items/Items.php' => 'rpos_demo_no_upload', 'modules/items/Item_scan_photos.php' => 'rpos_demo_no_upload', 'modules/config/Config.php' => 'rpos_demo_no_backup',
             'modules/home/Home.php' => 'rpos_demo_signin_locked', 'modules/employees/lib/Employee_form.php' => 'Demo::is_signin',
             'modules/login/views/signin.php' => 'Demo::signins', 'modules/templates/views/radiance.php' => 'rpos_demo_bar',
         ] as $file => $needle) {

@@ -69,6 +69,7 @@ final class Tables
         'rpos_cert_attempts' => 'certification stays in the browser',
         'rpos_google_challenges' => 'a device\'s Google sign-in in progress: the server\'s alone (sync/google, migrations/0048)',
         'rpos_iam_outbox' => 'the people\'s account changes waiting for Radiance ID (sealed hashes): the server\'s alone, sent by tools/iam-send.php (migrations/0050)',
+        'rpos_item_scan_photos' => 'the items\' scan photos and their vectors (migrations/0051): the server\'s for now, a device takes the vectors from items/scan_gallery (#337)',
         'rpos_passkey_challenges' => 'a device\'s passkey sign-in in progress: the server\'s alone (sync/passkey)',
         'rpos_passkeys' => 'the people\'s passkeys: server-only credentials, used online (sync/passkey)',
         'rpos_person_auth' => 'the people\'s passkey handles, password dates and a new password asked (migrations/0049): the server\'s (the sign-in answers carry password_at)',
@@ -161,7 +162,7 @@ final class Tables
     public const COPY_EMPTY = [
         'radiance_nonces', 'rpos_cert_attempts', 'rpos_chat_files', 'rpos_chat_mentions', 'rpos_chat_messages', 'rpos_chat_people',
         'rpos_chat_reads', 'rpos_chat_threads', 'rpos_clock_devices', 'rpos_clock_seen', 'rpos_clock_spots', 'rpos_device_copies',
-        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_outbox', 'rpos_notice_seen',
+        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_outbox', 'rpos_item_scan_photos', 'rpos_notice_seen',
         'rpos_person_google',
         'rpos_phone_links', 'rpos_phone_sigs', 'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches',
         'rpos_push_queue', 'rpos_sync_conflicts', 'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_marks', 'rpos_sync_sale_checks',
