@@ -70,7 +70,10 @@ use RposConfig\SystemInfo;
  */
 class Config extends Trongate
 {
-    /** tab id => [name key, title key, save method] (manage.php's tabs, then the System tab's own) */
+    /**
+     * tab id => [name key, title key, save method] (manage.php's tabs, then the System tab's own); a tab of a feature the
+     * admin has off for the shop (#326, core/Features::TABS: Time clock, E-wallets, Invoice) is left out (tabs())
+     */
     public const TABS = [
         'info' => ['config_info', 'config_info_configuration'],
         'general' => ['config_general', 'config_general_configuration'],
@@ -98,6 +101,15 @@ class Config extends Trongate
 
     private ?Db $db = null;
 
+    /**
+     * The tabs the shop's Settings shows: TABS without those of a feature the admin has off (#326)
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function tabs(): array
+    {
+        return array_filter(self::TABS, static fn (string $tab): bool => \Radiance\Features::tab_on($tab), ARRAY_FILTER_USE_KEY);
+    }
+
     public function __construct(?string $module_name = null)
     {
         parent::__construct($module_name);
@@ -116,7 +128,8 @@ class Config extends Trongate
     {
         $this->allow();
         $tab = strtolower((string) segment(3));
-        if (!isset(self::TABS[$tab]) && !isset(self::SYSTEM_TABS[$tab])) {
+        // a tab of a feature the admin has off for the shop (#326, core/Features::TABS) is not there, as an unknown one
+        if ((!isset(self::TABS[$tab]) && !isset(self::SYSTEM_TABS[$tab])) || !\Radiance\Features::tab_on($tab)) {
             $tab = 'info';
         }
         if ($this->htmx() && empty($_SERVER['HTTP_HX_HISTORY_RESTORE_REQUEST'])) {

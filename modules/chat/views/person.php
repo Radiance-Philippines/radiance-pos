@@ -34,7 +34,7 @@ require_once dirname(__DIR__, 2) . '/table/Table_list.php';
         <span><?php echo rpos_e($sales['count'] === 1 ? \Radiance\Lang::line('rpos_chat_person_one_sale') : \Radiance\Lang::line('rpos_chat_person_sales', number_format($sales['count']))); ?></span>
     </div>
     <?php endif; ?>
-    <?php if ($person['id'] !== $me) : ?>
+    <?php if ($person['id'] !== $me && \Radiance\Features::on('chat')) : /* Message: only while the admin has the chat on (#326) */ ?>
     <?php echo str_replace(' data-rpos-dialog', ' data-rpos-dialog-width="980" data-rpos-dialog', Table_list::dialog_link(
         rpos_url('chat') . '?open=d' . (int) $person['id'],
         \Radiance\Lang::line('rpos_chat_title'),

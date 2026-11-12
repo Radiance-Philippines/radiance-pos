@@ -1906,7 +1906,7 @@ class Sales extends Trongate
 
     /**
      * Sale::get_payment_options(): the locale's order ("cashgcash": Cash, GCash; Due and Check are not
-     * offered, DECISIONS Q1), Gift Card always, Withholding Tax with a customer on a sale or invoice (#84), Reward Points
+     * offered, DECISIONS Q1), Gift Card always (but while the admin has it off, #326), Withholding Tax with a customer on a sale or invoice (#84), Reward Points
      * with a customer when rewards are on, the deposits for a work order. The labels are the stored payment types (English in every language).
      */
     private function payment_options(): array
@@ -1923,7 +1923,10 @@ class Sales extends Trongate
             $order[] = 'sales_upi';
         }
         $base = count($order);
-        $order[] = 'sales_giftcard';
+        // a gift card: while the admin has Gift cards on for the shop (#326, core/Features); add_payment takes only these
+        if (\Radiance\Features::on('giftcards')) {
+            $order[] = 'sales_giftcard';
+        }
         // a buyer that withholds tax gives the shop a 2307 in its name, so it is a customer of a sale or invoice (#84)
         if ($this->register->customer_id !== -1 && in_array($this->register->get_mode(), ['sale', 'sale_invoice'], true)) {
             $order[] = 'sales_withholding';
@@ -2051,10 +2054,16 @@ class Sales extends Trongate
         return $ids === [] ? '' : ' AND ' . $alias . 'item_id NOT IN (' . implode(', ', array_map('intval', $ids)) . ')';
     }
 
-    /** Item_kit::get_search_suggestions(): "KIT 3" by kit id, else by name or kit number */
+    /**
+     * Item_kit::get_search_suggestions(): "KIT 3" by kit id, else by name or kit number; none while the admin has Item kits
+     * off for the shop (#326, core/Features)
+     */
     private function kit_suggestions(string $term): array
     {
         $out = [];
+        if (!\Radiance\Features::on('item_kits')) {
+            return $out;
+        }
         if (stripos($term, 'KIT ') !== false) {
             $like = '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], str_ireplace('KIT ', '', $term)) . '%';
             foreach ($this->db->select("SELECT item_kit_id FROM {item_kits} WHERE CAST(item_kit_id AS TEXT) LIKE :t ESCAPE '!' ORDER BY item_kit_id LIMIT 25", ['t' => $like]) as $row) {

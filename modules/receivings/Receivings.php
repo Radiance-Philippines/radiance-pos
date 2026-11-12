@@ -785,7 +785,8 @@ class Receivings extends Trongate
     private function linked_order(): ?array
     {
         $id = (int) ($_SESSION[self::ORDER] ?? 0);
-        if ($id <= 0) {
+        // none while the admin has Supplier orders off for the shop (#326): the cart is a plain receiving, the order untouched
+        if ($id <= 0 || !\Radiance\Features::on('supplier_orders')) {
             return null;
         }
         $order = (new Order_store($this->db))->order($id);
@@ -1111,8 +1112,11 @@ class Receivings extends Trongate
         if (count($this->locations) > 1) {
             $modes['requisition'] = Lang::line('receivings_requisition');
         }
-        // radiance-pos: an order to the supplier (owner, 2026-10-25: "Order mode in Receivings (Recommended)", #77)
-        $modes['order'] = Lang::line('rpos_orders_mode');
+        // radiance-pos: an order to the supplier (owner, 2026-10-25: "Order mode in Receivings (Recommended)", #77), while
+        // the admin has Supplier orders on for the shop (#326, core/Features): off, a cart left in Order mode is a receiving
+        if (\Radiance\Features::on('supplier_orders')) {
+            $modes['order'] = Lang::line('rpos_orders_mode');
+        }
 
         return $modes;
     }
@@ -1194,10 +1198,13 @@ class Receivings extends Trongate
         return (string) (Schema::text($table, $column, $value) ?? '');
     }
 
-    /** Item_kit::get_search_suggestions(): "KIT 3" by kit id, else by name or kit number */
+    /** Item_kit::get_search_suggestions(): "KIT 3" by kit id, else by name or kit number; none while Item kits are off (#326) */
     private function kit_suggestions(string $term): array
     {
         $out = [];
+        if (!\Radiance\Features::on('item_kits')) {
+            return $out;
+        }
         if (stripos($term, 'KIT ') !== false) {
             foreach ($this->db->select("SELECT item_kit_id FROM {item_kits} WHERE CAST(item_kit_id AS TEXT) LIKE :t ESCAPE '!' ORDER BY item_kit_id LIMIT 25", ['t' => Table_query::like(str_ireplace('KIT ', '', $term))]) as $row) {
                 $out[] = ['value' => 'KIT ' . $row['item_kit_id'], 'label' => 'KIT ' . $row['item_kit_id']];

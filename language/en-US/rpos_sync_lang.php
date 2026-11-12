@@ -35,6 +35,7 @@ $lang["rpos_sync_error_grant"] = "Your account doesn't have this part of Office.
 $lang["rpos_sync_error_not_found"] = "That isn't there any more. Pull down to refresh the list.";
 $lang["rpos_sync_error_invalid"] = "Some details need fixing. Check the fields marked.";
 $lang["rpos_sync_error_clock_off"] = "Time clock is off for this shop. Ask the owner, or whoever has Settings, to turn it on in Settings > Time clock.";
+$lang["rpos_sync_error_feature_off"] = "%1: not in this shop's POS v3. If the shop needs it, ask the owner to tell Radiance.";
 $lang["rpos_sync_error_training_open"] = "This shop already has a training request open. Cancel it first, or wait until it's done.";
 $lang["rpos_sync_error_not_cancelled"] = "That training request can't be cancelled any more. Ask Radiance for help.";
 $lang["rpos_sync_error_not_fixed"] = "Nothing was changed. Check the punch and the reason, then try again.";

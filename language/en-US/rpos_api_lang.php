@@ -33,6 +33,7 @@ $lang["rpos_api_punched_out"] = "Timed out at %1 · %2.";
 $lang["rpos_api_punched_wifi"] = "Proven by the shop's Wi-Fi.";
 $lang["rpos_api_error_no_clock"] = "This shop can't have a time clock yet. Ask Radiance.";
 $lang["rpos_api_error_clock_off"] = "The time clock is off in this shop. Whoever has Settings turns it on in Settings > Time clock.";
+$lang["rpos_api_error_feature_off"] = "%1: not in this shop's POS v3. If the shop needs it, ask the owner to tell Radiance.";
 $lang["rpos_api_error_not_proven"] = "This phone couldn't prove it's yours and untouched, so it can't time you in. Link a phone that can, from your Profile > My phone.";
 $lang["rpos_api_error_qr"] = "That isn't this shop's time clock QR. Scan the QR on the time-clock PC.";
 $lang["rpos_api_error_qr_expired"] = "That QR is old. Scan the one on the PC now.";

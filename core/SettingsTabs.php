@@ -74,10 +74,14 @@ final class SettingsTabs
         'language' => ['locale'],
     ];
 
-    /** Whether $person_id may save $tab: Radiance support any tab; anyone with the Settings permission a SHOP tab */
+    /**
+     * Whether $person_id may save $tab: Radiance support any tab; anyone with the Settings permission a SHOP tab. A tab of
+     * a feature the admin has off for the shop (#326, core/Features::TABS: Time clock, E-wallets, Invoice) is nobody's
+     * while it's off: it isn't in Settings, nor in a device's settings.editable
+     */
     public static function may_edit(object $db, int $person_id, string $tab): bool
     {
-        if ($person_id <= 0) {
+        if ($person_id <= 0 || !Features::tab_on($tab)) {
             return false;
         }
         if (Support::is($db, $person_id)) {
@@ -96,6 +100,9 @@ final class SettingsTabs
         $tab = self::ENDPOINTS[$endpoint] ?? null;
         if ($tab === null) {
             return $person_id > 0 && Support::is($db, $person_id);
+        }
+        if (!Features::tab_on($tab)) {
+            return false;
         }
         if (in_array($endpoint, self::OWNER_TOO, true)) {
             return $person_id > 0 && (Support::is($db, $person_id) || Grants::has_module($db, $person_id, 'config'));

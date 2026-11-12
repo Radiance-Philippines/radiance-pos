@@ -13,10 +13,13 @@ final class Badges
 {
     public const CHAT_DAYS = 30;
 
-    /** @return array{notice: int, chat: int} */
+    /**
+     * Both counts; 0 for a feature the admin has off for the shop (#326, core/Features: Notices, Chat), nothing read
+     * @return array{notice: int, chat: int}
+     */
     public static function counts(object $db, int $person_id): array
     {
-        return ['notice' => self::notices($db, $person_id), 'chat' => self::chat($db, $person_id)];
+        return ['notice' => Features::on('notices') ? self::notices($db, $person_id) : 0, 'chat' => Features::on('chat') ? self::chat($db, $person_id) : 0];
     }
 
     public static function notices(object $db, int $person_id): int

@@ -30,7 +30,9 @@ require_once dirname(__DIR__) . '/notices/lib/Notice_links.php';
  *   POST api/v1/punch        {qr, kind?, lat, lng, accuracy, age, mock} → a time in or out (core/TimeClock checks it all)
  *   POST api/v1/clock_spot   {location_id, lat, lng, accuracy, radius?} → the branch's spot, from a phone standing there
  *                            (the Settings grant)
- *                            The shop's time clock off (#210): clock, punch and clock_spot refused, 409 clock_off
+ *                            The shop's time clock off (#210): clock, punch and clock_spot refused, 409 clock_off; the
+ *                            admin's Time clock off for the shop (#326, core/Features): 403 feature_off {feature} first.
+ *                            me says features.off: the features the admin has off, as the sync's pull
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400,
  * 401 (not linked or not signed), 403 (a grant), 404, 409, 423 (linked mode), 503 (maintenance).
  */
@@ -191,9 +193,11 @@ class Api extends Trongate
                 'scan_receiving' => Grants::has_module($this->db, $this->person_id, 'receivings'),
                 'price_check' => Grants::has_module($this->db, $this->person_id, 'sales') || Grants::has_module($this->db, $this->person_id, 'items'),
                 'count' => Grants::has_module($this->db, $this->person_id, 'items') && $this->count_locations() !== [],
-                // the shop's time clock on (#210): the app's Time clock is shown only then
+                // the shop's time clock on (#210): the app's Time clock is shown only then (never while the admin has it off, #326)
                 'time_clock' => \Radiance\TimeClock::on($this->db),
             ],
+            // the features the admin has off for the shop (#326, core/Features), as the sync's pull says them
+            'features' => ['off' => \Radiance\Features::off_list()],
             // the branches whose stock they may count (Items' own rule)
             'count_branches' => array_map(static fn (int|string $id, string $name): array => ['location_id' => (int) $id, 'name' => $name], array_keys($this->count_locations()), array_values($this->count_locations())),
             'phone' => ['phone_id' => (int) $this->phone['phone_id'], 'attested' => (string) $this->phone['attested']],
@@ -468,6 +472,10 @@ class Api extends Trongate
      */
     private function clock_on(): void
     {
+        // the admin has the time clock off for the shop (#326, core/Features): it isn't the shop's at all
+        if (!\Radiance\Features::on('time_clock')) {
+            $this->refuse(403, 'feature_off', [\Radiance\Features::name('time_clock')], ['feature' => 'time_clock']);
+        }
         if (!\Radiance\TimeClock::on($this->db)) {
             $this->refuse(409, 'clock_off');
         }
@@ -525,13 +533,14 @@ class Api extends Trongate
         echo json_encode(['ok' => true] + $data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
-    private function refuse(int $status, string $error, array $args = []): never
+    /** @param array<string, mixed> $extra fields sent with the refusal (feature_off: which feature) */
+    private function refuse(int $status, string $error, array $args = [], array $extra = []): never
     {
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         $key = 'rpos_api_error_' . $error;
         $text = Lang::line($key, ...$args);
-        echo json_encode(['ok' => false, 'error' => $error, 'message' => $text === $key ? Lang::line('rpos_api_error_other') : $text], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        echo json_encode(['ok' => false, 'error' => $error, 'message' => $text === $key ? Lang::line('rpos_api_error_other') : $text] + $extra, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
 }
