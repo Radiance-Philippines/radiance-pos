@@ -193,8 +193,9 @@ class Home extends Trongate
             $data['total'] = $store->board_count($this->person_id, '', '');
         } elseif ($name === 'low_stock') {
             $data['stock'] = (new Home_dashboard($this->db()))->low_stock();
-            // Start from Low stock (#78): an order from the sales history, for who may receive (not in linked mode)
-            $data['can_order'] = \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings') && !Guard::linked();
+            // Start from Low stock (#78): an order from the sales history, for who may receive (not in linked mode), while the
+            // admin has Supplier orders on for the shop (#326, core/Features)
+            $data['can_order'] = \Radiance\Grants::has_module($this->db(), $this->person_id, 'receivings') && !Guard::linked() && \Radiance\Features::on('supplier_orders');
         } elseif ($name === 'expiring') {
             $data['stock'] = (new Home_dashboard($this->db()))->expiring($today);
         } elseif ($name === 'operations') {

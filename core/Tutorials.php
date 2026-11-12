@@ -120,12 +120,16 @@ final class Tutorials
     }
 
     /**
-     * A tutorial about something the shop may not have: moving stock between branches needs two of them, a quote or an
-     * invoice needs them turned on (Settings > Invoice), the time clock its switch on (Settings > Time clock, #210);
-     * the others always
+     * A tutorial about something the shop may not have: one about a feature the admin has off for the shop (#326,
+     * core/Features::TUTORIALS) never; moving stock between branches needs two branches, a quote or an invoice needs them
+     * turned on (Settings > Invoice), the time clock its switch on (Settings > Time clock, #210); the others always
      */
     private static function shop_has(object $db, string $id): bool
     {
+        if (!Features::tutorial_on($id)) {
+            return false;
+        }
+
         return match ($id) {
             'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
             'quote-invoice' => AppConfig::enabled('invoice_enable'),

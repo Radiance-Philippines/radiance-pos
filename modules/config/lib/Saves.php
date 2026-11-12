@@ -42,6 +42,13 @@ final class Saves
      */
     public static function save(object $db, string $tab, array $post, int $person_id, ?callable $logo = null): array
     {
+        // a feature the admin has off for the shop (#326, core/Features): its own tab is never saved (the callers refuse it
+        // first), and its fields on another tab (Settings > General) are not read, so their values stay as they were
+        if (!\Radiance\Features::tab_on($tab)) {
+            throw new \InvalidArgumentException('radiance-pos: the Settings tab ' . $tab . ' is of a feature that is off');
+        }
+        $post = \Radiance\Features::strip($post);
+
         return match ($tab) {
             'info' => self::info($db, $post, $person_id, $logo),
             'general' => self::general($db, $post, $person_id),

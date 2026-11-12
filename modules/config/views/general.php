@@ -72,15 +72,22 @@ echo Form::open('save_general', 'general_config_form');
             <?php echo Form::checkbox_row('config_enforce_privacy', 'enforce_privacy', $v('enforce_privacy') === '1', 'config_enforce_privacy_tooltip'); ?>
             <?php echo Form::checkbox_row('config_receiving_calculate_average_price', 'receiving_calculate_average_price', $v('receiving_calculate_average_price') === '1'); ?>
             <?php echo Form::checkbox_row('rpos_config_live', 'rpos_live', $v('rpos_live') !== '0', 'rpos_config_live_tooltip'); ?>
+            <?php // a field of a feature the admin has off for the shop (#326, core/Features::FIELDS) is not shown, nor saved ?>
+            <?php if (\Radiance\Features::on('chat')) : ?>
             <?php require_once dirname(__DIR__, 2) . '/chat/lib/Chat_store.php'; ?>
             <?php echo Form::text_row('rpos_config_chat_retention', 'rpos_chat_retention_months', $v('rpos_chat_retention_months') !== '' ? $v('rpos_chat_retention_months') : (string) Chat_store::RETENTION_MONTHS, 'tw-col-2', true, ['type' => 'number', 'min' => '1', 'max' => '24']); ?>
+            <?php endif; ?>
+            <?php if (\Radiance\Features::on('notices')) : ?>
             <?php // Update notices (stock, SRP, receiving) kept for this many months, removed nightly; the other categories stay (#107) ?>
             <?php require_once dirname(__DIR__, 2) . '/notices/lib/Notice_store.php'; ?>
             <?php echo Form::text_row('rpos_config_notice_update_months', Notice_store::UPDATE_RETENTION_SETTING, (string) Notice_store::update_retention_months($v(Notice_store::UPDATE_RETENTION_SETTING)), 'tw-col-2', true, ['type' => 'number', 'min' => '1', 'max' => '24', 'step' => '1'], null, null, 'rpos_config_notice_update_months_help'); ?>
+            <?php endif; ?>
+            <?php if (\Radiance\Features::on('supplier_orders')) : ?>
             <?php // orders to suppliers, Start from Low stock (#78): Radiance Store's lead time default (7), store-loco's cover (14) ?>
             <?php require_once dirname(__DIR__, 2) . '/orders/lib/Order_rules.php'; ?>
             <?php echo Form::text_row('rpos_config_order_lead_days', 'rpos_order_lead_days', (string) Order_rules::days($v('rpos_order_lead_days'), Order_rules::LEAD_DAYS), 'tw-col-2', true, ['type' => 'number', 'min' => '0', 'max' => '365', 'step' => '1']); ?>
             <?php echo Form::text_row('rpos_config_order_cover_days', 'rpos_order_cover_days', (string) Order_rules::days($v('rpos_order_cover_days'), Order_rules::COVER_DAYS), 'tw-col-2', true, ['type' => 'number', 'min' => '0', 'max' => '365', 'step' => '1']); ?>
+            <?php endif; ?>
 
             <?php echo Form::text_row('config_lines_per_page', 'lines_per_page', $v('lines_per_page'), 'tw-col-2', true, ['type' => 'number', 'min' => '10', 'max' => '1000']); ?>
 
@@ -133,6 +140,7 @@ echo Form::open('save_general', 'general_config_form');
                 </div>
             </div>
 
+            <?php if (\Radiance\Features::on('giftcards')) : ?>
             <div class="<?php echo Form::ROW; ?>">
                 <?php echo Form::label('config_giftcard_number', 'giftcard_number'); ?>
                 <div class="tw-col-8">
@@ -140,6 +148,7 @@ echo Form::open('save_general', 'general_config_form');
                     <?php echo Form::radio('giftcard_number', 'random', $v('giftcard_number') === 'random', 'config_giftcard_random'); ?>
                 </div>
             </div>
+            <?php endif; ?>
 
             <?php echo Form::checkbox_row('config_derive_sale_quantity', 'derive_sale_quantity', $v('derive_sale_quantity') === '1', 'config_derive_sale_quantity_tooltip'); ?>
             <?php echo Form::checkbox_row('config_show_office_group', 'show_office_group', $office_group); ?>

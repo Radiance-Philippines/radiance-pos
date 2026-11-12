@@ -37,7 +37,9 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *                        applied_hash, applied, checks}; at most 200 entries
  *   GET  sync/pull       ?after=<cursor>&limit=<n> → {ops: [...], cursor, more, device: {platform_unlock}, settings:
  *                        {editable: [the Settings tabs the person (X-Rpos-Person) may save from the device, #320:
- *                        core/SettingsTabs::editable, POST sync/office/settings]}}; 410 too_old {reason: "pruned"}, or
+ *                        core/SettingsTabs::editable, POST sync/office/settings; never a tab of a feature that's off]},
+ *                        features: {off: [the features the admin has off for the shop, #326: core/Features ids]}};
+ *                        410 too_old {reason: "pruned"}, or
  *                        {reason: "schema", table, needs, schema, seq}: an entry of a table newer than the device's file
  *                        (core/Sync/Pull: the app's schema or its latest copy's, whichever is newer)
  *   POST sync/copy       → the device's copy: its latest again while younger than 3 hours, else a new one (P2.5)
@@ -57,8 +59,11 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  * Every route but pair is signed as core/Sync/Devices says: METHOD, REQUEST_URI, TIME, hex(sha256(body)) and the
  * X-Rpos-Person header as sent ("" without one), five lines. A pull from below what the log's pruning took out is 410
  * too_old (the device needs a new copy).
+ * A feature the admin has off for the shop (#326, core/Features): its routes answer 403 feature_off {feature} (the
+ * timesheet and punches, Refer & earn, a Settings tab of it), and a push with a change of one of its tables
+ * (Features::TABLES) is refused 403 feature_off {feature, seq}, nothing of the batch applied (as linked mode's 423).
  * Answers: 200 {"ok":true,...}; a refusal {"ok":false,"error":"<word>","message":"<the shop's language>"} with 400, 401
- * (not paired, not signed, revoked, person), 402, 403 (closed), 404, 409 (chain, refused, code_used,
+ * (not paired, not signed, revoked, person), 402, 403 (closed, feature_off), 404, 409 (chain, refused, code_used,
  * code_expired, not_due), 416, 422 (password), 423 (linked mode), 426 (the app is older than the shop: update it), 429
  * (wait), 503 (maintenance), 507 (copies_full).
  */
@@ -249,6 +254,14 @@ class Sync extends Trongate
                 }
             }
         }
+        // a change of a table of a feature the admin has off for the shop (#326, core/Features::TABLES: gift cards, kits,
+        // expenses, supplier orders, e-wallets): refused as linked mode refuses, with the entry's seq; nothing applied
+        foreach ($entries as $e) {
+            $feature = \Radiance\Features::table_off($e['tbl']);
+            if ($feature !== null && $e['seq'] > (int) $this->device['applied_seq']) {
+                $this->feature_off($feature, ['seq' => $e['seq']]);
+            }
+        }
         [$status, $answer] = Push::run($this->db, $this->device, $entries, $people, time());
         if ($status !== 200) {
             $this->refuse($status, (string) $answer['error'], [], array_diff_key($answer, ['error' => true]));
@@ -281,10 +294,12 @@ class Sync extends Trongate
             $this->refuse(410, 'too_old', [], ['reason' => 'schema'] + $gap, 'rpos_sync_error_too_old_schema');
         }
         $this->prune();
-        // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once; and the
-        // Settings tabs the person may save from here (POST sync/office/settings; core/SettingsTabs, #320): [] for none
+        // this device's switch (Office > Devices): turned off, the device drops every fingerprint unlock at once; the
+        // Settings tabs the person may save from here (POST sync/office/settings; core/SettingsTabs, #320): [] for none;
+        // and the features the admin has off for the shop (#326, core/Features), for the app to hide as the web does
         $this->answer($page + ['device' => ['platform_unlock' => (int) ($this->device['platform_unlock'] ?? 0) === 1],
-            'settings' => ['editable' => \Radiance\SettingsTabs::editable($this->db, $me, true)]]);
+            'settings' => ['editable' => \Radiance\SettingsTabs::editable($this->db, $me, true)],
+            'features' => ['off' => \Radiance\Features::off_list()]]);
     }
 
     /** POST: the device's copy made (its manifest); GET sync/copy/<copy_id>: the copy itself, from a byte on */
@@ -526,6 +541,16 @@ class Sync extends Trongate
         } elseif (function_exists('fastcgi_finish_request')) {
             fastcgi_finish_request();
         }
+    }
+
+    /**
+     * A feature the admin has off for the shop (#326, core/Features): 403 {"error": "feature_off", "feature": <id>,
+     * "message": in the shop's language}, and $extra (a push's seq)
+     * @param array<string, mixed> $extra
+     */
+    private function feature_off(string $feature, array $extra = []): never
+    {
+        $this->refuse(403, 'feature_off', [\Radiance\Features::name($feature)], ['feature' => $feature] + $extra);
     }
 
     /**

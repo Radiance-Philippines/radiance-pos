@@ -133,7 +133,8 @@ final class AcademyPass
              WHERE g.person_id = :person AND (p.location_id IS NULL OR l.deleted = 0) ORDER BY p.module_id',
             ['person' => $person_id]
         );
-        $grants = array_values(array_filter(array_map(static fn (array $r): string => (string) $r['m'], $modules), static fn (string $m): bool => preg_match('/^[a-z0-9_]{1,32}$/D', $m) === 1));
+        // a module of a feature the admin has off for the shop (#326, core/Features) is not theirs there either
+        $grants = array_values(array_filter(array_map(static fn (array $r): string => (string) $r['m'], $modules), static fn (string $m): bool => preg_match('/^[a-z0-9_]{1,32}$/D', $m) === 1 && Features::module_on($m)));
         $branches = null;
         if (Grants::has_module($db, $person_id, 'config')) {
             $branches = array_map(static fn (array $r): array => ['id' => (int) $r['location_id'], 'name' => (string) $r['location_name']],

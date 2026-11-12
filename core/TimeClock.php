@@ -51,10 +51,20 @@ final class TimeClock
     }
 
     /**
-     * Whether the shop uses the time clock (#210): its switch on in Settings > Time clock; no value is off. Read once a
-     * request (#330: \Db::memo(), until anything is written, so turn() in the same request is seen)
+     * Whether the shop uses the time clock (#210): the feature in the shop (core/Features, #326: the admin's switch wins)
+     * and its switch on in Settings > Time clock; no value is off. Read once a request (#330: \Db::memo(), until anything
+     * is written, so turn() in the same request is seen)
      */
     public static function on(object $db): bool
+    {
+        return Features::on('time_clock') && self::switched_on($db);
+    }
+
+    /**
+     * The shop's own switch (Settings > Time clock), whatever the admin says: kept while the feature is off, and what
+     * comes back when it's on again
+     */
+    public static function switched_on(object $db): bool
     {
         return \Db::kept($db, 'app_config:' . self::SWITCH, static fn (object $db): bool
             => (string) ($db->value('SELECT `value` FROM {app_config} WHERE `key` = :k', ['k' => self::SWITCH]) ?? '') === '1');

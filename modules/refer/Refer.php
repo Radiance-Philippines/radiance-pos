@@ -68,10 +68,13 @@ class Refer extends Trongate
         return \Radiance\Demo::on() || Referrals::person(\Radiance\ShopMode::home(RPOS_TENANT_DIR), RPOS_TENANT, $person_id) === null;
     }
 
-    /** A person of the shop's (signed in, in a shop); never Radiance support itself, nor an access key's sign-in (#213) */
+    /**
+     * A person of the shop's (signed in, in a shop); never Radiance support itself, nor an access key's sign-in (#213);
+     * never while the admin has Refer & earn off for the shop (#326, core/Features: Home's card, the profile's link)
+     */
     public static function may(object $db, int $person_id): bool
     {
-        return $person_id > 0 && defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && !\Radiance\Support::is($db, $person_id) && !\Radiance\AccessKey::is($db, $person_id);
+        return $person_id > 0 && defined('RPOS_TENANT') && defined('RPOS_TENANT_DIR') && \Radiance\Features::on('refer') && !\Radiance\Support::is($db, $person_id) && !\Radiance\AccessKey::is($db, $person_id);
     }
 
     private function page(array $post, array $errors, ?string $done = null): void

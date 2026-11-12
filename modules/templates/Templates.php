@@ -127,8 +127,10 @@ class Templates extends Trongate
         $data['rpos_update'] = self::update_meta();
         $data['rpos_company'] = \Radiance\AppConfig::get('company');
         $data['rpos_now'] = date($this->date_format(\Radiance\AppConfig::get('dateformat', 'm/d/Y') . ' ' . \Radiance\AppConfig::get('timeformat', 'h:i:s A')));
-        // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27)
+        // the top bar's Notice and Chat counts, and where the live stream starts (core/Badges, core/Events; #27); the Notice
+        // and Chat buttons only while the admin has them on for the shop (#326, core/Features)
         $data['rpos_badges'] = \Radiance\Badges::counts($db, $person_id);
+        $data['rpos_has'] = ['notices' => \Radiance\Features::on('notices'), 'chat' => \Radiance\Features::on('chat')];
         // a co-worker's card on hovering their name (chat/person, #73): for people with Employees or Reports
         $data['rpos_person_card'] = $person_id > 0 && (\Radiance\Grants::has_module($db, $person_id, 'employees') || \Radiance\Grants::has_module($db, $person_id, 'reports'))
             ? rpos_url('chat/person/') : '';
@@ -211,8 +213,8 @@ class Templates extends Trongate
     {
         require_once dirname(__DIR__) . '/chat/lib/Chat_presence.php';
 
-        // nor while Radiance support views the shop as someone (#130): that person is not online
-        return ['url' => rpos_url('chat/presence'), 'beat' => !\Radiance\Support::is($db, $person_id) && \Radiance\Support::viewing() === 0,
+        // nor while Radiance support views the shop as someone (#130): that person is not online; nor without the chat (#326)
+        return ['url' => rpos_url('chat/presence'), 'beat' => !\Radiance\Support::is($db, $person_id) && \Radiance\Support::viewing() === 0 && \Radiance\Features::on('chat'),
             'every' => Chat_presence::BEAT_SECONDS, 'poll' => Chat_presence::POLL_SECONDS];
     }
 

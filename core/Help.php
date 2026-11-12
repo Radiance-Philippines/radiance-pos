@@ -96,12 +96,17 @@ final class Help
     }
 
     /**
-     * A question about something the shop may not have: a branch's own cash count and moving stock need two branches,
-     * a quote needs it turned on (Settings > Invoice), the time clock too (Settings > Time clock), the badges their
-     * exams, Refer & earn a person of the shop's; the others always
+     * A question about something the shop may not have: one about a feature the admin has off for the shop (#326,
+     * core/Features::HELP) never; a branch's own cash count and moving stock need two branches, a quote needs it turned on
+     * (Settings > Invoice), the time clock too (Settings > Time clock), the badges their exams, Refer & earn a person of
+     * the shop's; the others always
      */
     private static function shop_has(object $db, int $person_id, string $id): bool
     {
+        if (!Features::help_on($id)) {
+            return false;
+        }
+
         return match ($id) {
             'branch-count', 'transfer' => (int) $db->value('SELECT COUNT(*) FROM {stock_locations} WHERE deleted = 0') > 1,
             'quote' => AppConfig::enabled('invoice_enable'),
