@@ -1,0 +1,65 @@
+/*
+ * The item form's "Photos for the scan" (#337, step A #338, modules/items/views/scan_photos.php): a grid of soft, rounded
+ * slots, one per side. The theme's own colours (radiance-base.css, rpos-dark.css), so dark mode follows; 44 px targets
+ * on phones and touch screens; the busy turn stops under reduced motion.
+ */
+.rpos-scanph {
+    margin: 16px 0 4px; padding: 14px; font-size: 14px; line-height: 1.45; color: var(--r-text);
+    background: var(--r-wash); border: 1px solid var(--r-line); border-radius: var(--r-radius);
+}
+.rpos-scanph-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin-bottom: 4px; }
+.rpos-scanph-title { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--r-ink); }
+.rpos-scanph-count { font-size: 13px; color: var(--r-soft); font-variant-numeric: tabular-nums; }
+.rpos-scanph-help { margin: 0 0 8px; color: var(--r-soft); }
+.rpos-scanph-tip, .rpos-scanph-note, .rpos-scanph-error, .rpos-scanph-empty { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--r-radius-sm); }
+.rpos-scanph-tip { color: var(--r-brand-ink); background: var(--r-brand-wash); border: 1px solid var(--r-brand-line); }
+.rpos-scanph-note { color: var(--r-text); background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); }
+.rpos-scanph-offline { color: var(--r-warning-ink); background: var(--r-warning-wash); border-color: var(--r-warning-line); }
+.rpos-scanph-error { font-weight: 600; color: var(--r-danger-ink); background: var(--r-danger-wash); border: 1px solid var(--r-danger-line); }
+.rpos-scanph-empty { padding: 0; color: var(--r-muted); }
+.rpos-scanph [hidden] { display: none !important; }
+
+.rpos-scanph-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.rpos-scanph-slot {
+    display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px;
+    background: var(--rpos-bg, #fff); border: 1px solid var(--r-line); border-radius: var(--r-radius-sm);
+    transition: border-color .15s, box-shadow .15s;
+}
+.rpos-scanph-slot.is-filled { border-color: var(--r-success-line); }
+.rpos-scanph-slot:focus-within { border-color: var(--r-brand); box-shadow: var(--r-ring); }
+.rpos-scanph-frame {
+    position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; overflow: hidden;
+    background: var(--r-wash-2); border: 1px dashed var(--r-field); border-radius: var(--r-radius-xs);
+}
+.rpos-scanph-slot.is-filled .rpos-scanph-frame { border-style: solid; border-color: var(--r-line); }
+.rpos-scanph-frame img { width: 100%; height: 100%; object-fit: contain; border-radius: var(--r-radius-xs); }
+.rpos-scanph-placeholder { font-size: 26px; color: var(--r-faint); }
+.rpos-scanph-busy {
+    position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+    background: var(--rpos-bg, #fff); opacity: .85; border-radius: var(--r-radius-xs); font-size: 22px; color: var(--r-brand);
+}
+.rpos-scanph-slot.is-busy .rpos-scanph-busy { display: flex; }
+.rpos-scanph-slot.is-busy .rpos-scanph-busy .glyphicon { animation: rpos-scanph-turn 1s linear infinite; }
+.rpos-scanph-label { font-weight: 600; font-size: 13px; color: var(--r-ink); overflow-wrap: anywhere; }
+.rpos-scanph-status { min-height: 0; font-size: 12.5px; color: var(--r-soft); }
+.rpos-scanph-status:empty { display: none; }
+.rpos-scanph-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; }
+.rpos-scanph-actions form { display: contents; }
+.rpos-scanph-take, .rpos-scanph-remove { position: relative; flex: 1 1 auto; min-height: 34px; justify-content: center; }
+/* the real file input covers its button (so a tap anywhere on it opens the camera) and stays focusable */
+.rpos-scanph-input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.rpos-scanph-take:focus-within { box-shadow: var(--r-ring); }
+.rpos-scanph-slot.is-busy .rpos-scanph-actions, .rpos-scanph.is-offline .rpos-scanph-actions { opacity: .5; pointer-events: none; }
+
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+    .rpos-scanph-take, .rpos-scanph-remove { min-height: 44px; }
+}
+@media screen and (max-width: 420px) {
+    .rpos-scanph-slots { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .rpos-scanph { padding: 12px 10px; }
+}
+@keyframes rpos-scanph-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .rpos-scanph-slot { transition: none; }
+    .rpos-scanph-slot.is-busy .rpos-scanph-busy .glyphicon { animation: none; }
+}
