@@ -57,6 +57,7 @@ use Radiance\RegisterView;
  *   POST sales/delete, sales/restore   refused, 409 (#97: no edits after completion; a void is final)
  *   POST sales/send_receipt/<id>, send_pdf/<id>/<type>: email
  *   POST sales/open_cash               the opening cash (#94): opens the cashier's cash count, then the register
+ *   POST sales/set_return, check_return  a return's original receipt and reason (#350), kept as typed / checked now
  *
  * With Settings > General > Cash count "Ask for the opening cash before selling" on (Cashup_settings, off by default),
  * while the shop has no shift open the register shows "I-verify ang opening cash - Shift n" in place of the sale
@@ -86,6 +87,11 @@ use Radiance\RegisterView;
  * that offers them (the dialog is Cash count's, cashups/ewallet: its fee is rung on a register state of its own, never
  * this cart); a wallet that takes this branch's sales adds its payment type (Maya) to the payments offered; the fee
  * items (category "E-wallet services") are kept out of the item search and the tiles. Off: the register is as before.
+ *
+ * Every return (Return mode, or a minus line in a sale or invoice) needs its reason and its original receipt beside
+ * Complete (#350; owner, 2026-11-15: "Cashiers keep Return + alert"; core/Pos/Returns): checked on the server against
+ * that receipt (completed, holds the item, no more than it sold less the returns before), kept (migrations/0054), logged
+ * (sale.returned names both) and told to the owner's phone as a void is. Without them nothing is saved and the cart stays.
  *
  * A device set as one of the shop's BIR machines (#86, Settings > Tax > Machines: Bir_device) gives each completed sale
  * that machine's next invoice number in the same transaction (Bir_counter); the register shows the machine's name. On
@@ -931,6 +937,22 @@ class Sales extends Trongate
         $this->quiet(fn () => $this->register->set_invoice_number(mb_substr($this->post('sales_invoice_number'), 0, 32)));
     }
 
+    /** #350: a return's receipt and reason as typed beside Complete (kept; checked at Complete) */
+    public function set_return(): void
+    {
+        $this->quiet(fn () => $this->register->set_return(...$this->posted_return()));
+    }
+
+    /** #350: the return's Check (or a scan's Enter in its receipt box): kept, then checked against the receipt now */
+    public function check_return(): void
+    {
+        $this->act(function (): array {
+            $this->register->set_return(...$this->posted_return());
+
+            return $this->register->check_return();
+        });
+    }
+
     public function set_price_work_orders(): void
     {
         $this->quiet(fn () => $this->register->set_price_work_orders($this->post('price_work_orders') === 'true' ? 'true' : 'false'));
@@ -963,6 +985,10 @@ class Sales extends Trongate
         }
         // the buyer fields as they are on screen (Complete sends them: a field typed just before the click counts)
         $this->register->set_buyer($this->posted_buyer());
+        // and a return's receipt and reason (#350), the same way
+        if (array_key_exists('return_receipt', $_POST)) {
+            $this->register->set_return(...$this->posted_return());
+        }
         $page = $this->write(fn () => $this->register->complete());
         if ($page === null) {
             $page = $this->register->index();
@@ -1315,6 +1341,7 @@ class Sales extends Trongate
     {
         Lang::load('rpos_void');
         Lang::load('rpos_chat');
+        Lang::load('rpos_return');
         $sale = $form['sale'];
         $completed = (int) $sale['sale_status'] === SaveRows::COMPLETED;
         $info = $form['info'];
@@ -1493,7 +1520,7 @@ class Sales extends Trongate
     {
         $this->person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
         $this->db = new Db();
-        foreach (['sales', 'rpos_sales', 'giftcards', 'customers', 'employees'] as $file) {
+        foreach (['sales', 'rpos_sales', 'rpos_return', 'giftcards', 'customers', 'employees'] as $file) {
             Lang::load($file);
         }
         if (!Grants::has_module($this->db, $this->person_id, 'sales')) {
@@ -1526,6 +1553,8 @@ class Sales extends Trongate
         }
         $this->machine = Bir_device::machine($this->db);
         $this->register->machine = $this->machine !== null ? new Bir_counter($this->db, (int) $this->machine['machine_id']) : null;
+        // #350: every return here needs its reason and original receipt, checked, logged and told to the owner
+        $this->register->return_rules = true;
     }
 
     /** A register action: the engine's page drawn again (the register partial for HTMX, else back to the page) */
@@ -2110,6 +2139,12 @@ class Sales extends Trongate
         }
 
         return $typed;
+    }
+
+    /** #350: a return's fields as posted (receipt, reason code, its words) */
+    private function posted_return(): array
+    {
+        return [$this->post('return_receipt'), $this->post('return_reason'), $this->post('return_text')];
     }
 
     private function post(string $field): string

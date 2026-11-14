@@ -57,6 +57,7 @@ $rule = '<tr><td style="font-weight: bold;text-align:center;">------------------
             <td><?php echo rpos_e($r['employee']); ?></td>
         </tr>
     </table>
+    <?php require __DIR__ . '/return_mark.php'; /* a return names the receipt it returns and why (#350) */ ?>
 
     <div>&nbsp;</div>
 

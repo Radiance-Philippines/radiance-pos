@@ -39,6 +39,21 @@ input#amount_tendered:disabled { display: none; }
 #rpos .rpos-buyer-field label { display: block; margin: 0 0 2px; font-size: 12px; font-weight: 700; }
 #rpos .rpos-buyer-field.has-error input { border-color: var(--r-danger, #dc2626); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
 
+/* a return's original receipt and reason beside Complete (#350): the buyer's box, in a warm wash (money goes out); the
+   field to fix is marked as the buyer's ID is */
+#rpos .rpos-return { clear: both; margin: .5em 0; padding: 8px 10px; text-align: left; background: var(--r-warning-wash, #fffbeb); border: 1px solid var(--r-warning-line, #fde68a); border-radius: var(--r-radius-lg, 10px); }
+#rpos .rpos-return-title { display: flex; align-items: center; margin: 0 0 2px; font-size: 14px; font-weight: 700; }
+#rpos .rpos-return-help { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--r-muted, #475569); }
+#rpos .rpos-return-field { margin-bottom: 6px; }
+#rpos .rpos-return-field label { display: block; margin: 0 0 2px; font-size: 12px; font-weight: 700; }
+#rpos .rpos-return-field .bootstrap-select { display: block; }
+#rpos .rpos-return-field.has-error input, #rpos .rpos-return-field.has-error .dropdown-toggle { border-color: var(--r-danger, #dc2626); box-shadow: 0 0 0 3px rgba(220, 38, 38, .15); }
+#rpos .rpos-return-check { display: inline-flex; align-items: center; margin-top: 2px; border-radius: 999px; }
+#rpos .rpos-return-said { display: flex; align-items: flex-start; gap: 0; margin: 0 0 8px; padding: 6px 8px; font-size: 13px; font-weight: 600; line-height: 1.4; border-radius: var(--r-radius, 8px); }
+#rpos .rpos-return-said .rpos-icon { flex: none; margin-top: 2px; }
+#rpos .rpos-return-said.is-error { color: var(--r-danger-ink, #9f1239); background: var(--r-danger-wash, #fff1f2); border: 1px solid var(--r-danger-line, #fecdd3); }
+#rpos .rpos-return-said.is-ok { color: var(--r-success-ink, #065f46); background: var(--r-success-wash, #ecfdf5); border: 1px solid var(--r-success-line, #a7f3d0); }
+
 /* the payments list, drawn like the cart table */
 #rpos #payment_list { margin-top: 8px; border-collapse: separate; border-spacing: 0; background: var(--rpos-bg); border: 1px solid var(--r-line); border-radius: var(--r-radius-lg); box-shadow: var(--r-shadow); }
 #rpos #payment_list th { height: 40px; padding: 10px 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; text-align: center; color: var(--r-muted); background: var(--r-wash); border-bottom: 1px solid var(--r-line); }
@@ -330,6 +345,8 @@ input#amount_tendered:disabled { display: none; }
 #rpos .rpos-void-mark-title { font-size: 26px; font-weight: 900; letter-spacing: .3em; }
 #rpos .rpos-document-page .rpos-void-mark { max-width: 800px; }
 #rpos .rpos-void-mark a { color: inherit; text-decoration: underline; }
+/* a return's receipt names the receipt it returns and why (#350) */
+#rpos .rpos-return-mark { margin: 4px 0; font-weight: 700; }
 #rpos .rpos-voided #receipt_wrapper { position: relative; }
 #rpos .rpos-voided #receipt_wrapper::after { content: "VOID"; position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) rotate(-28deg); font-size: 64px; font-weight: 900; letter-spacing: .2em; color: rgba(185, 28, 28, .18); pointer-events: none; }
 #rpos .rpos-void-slip #receipt_header { text-align: center; }

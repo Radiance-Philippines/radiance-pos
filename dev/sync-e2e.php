@@ -21,7 +21,9 @@ declare(strict_types=1);
  *   php dev/sync-e2e.php device-sell <copy> <items> <cash> [person] [time]
  *                                                     the PHP tests' stand-in for a device: a sale rung by the server's
  *                                                     own engine on a device's copy (rpos_sync_self.node set; items as
- *                                                     "1:2,3"), and the copy's new log entries: {"sale_id", "ops"}
+ *                                                     "1:2,3", a minus quantity "2:-1" rings a Return; cash "due"
+ *                                                     tenders what the register offers), and the copy's new log entries:
+ *                                                     {"sale_id", "ops"}
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -197,13 +199,24 @@ switch ($what) {
         $before = (int) $db->value('SELECT coalesce(max(seq), 0) FROM {rpos_sync_log}');
         $store = new \Radiance\Pos\SqliteStore($db);
         $register = new \Radiance\Pos\Register($store, (int) ($argv[5] ?? 3), new DateTimeImmutable((string) ($argv[6] ?? 'now')));
-        foreach (explode(',', (string) ($argv[3] ?? '')) as $wanted) {
-            [$item, $quantity] = explode(':', $wanted . ':1');
-            for ($i = 0; $i < max(1, (int) $quantity); $i++) {
+        $wanted = explode(',', (string) ($argv[3] ?? ''));
+        // a minus quantity ("2:-1") rings a Return, as a device's Return mode does (#350: the apps send no receipt or
+        // reason yet)
+        foreach ($wanted as $one) {
+            if ((int) (explode(':', $one . ':1')[1]) < 0) {
+                $register->change_mode('return');
+                break;
+            }
+        }
+        foreach ($wanted as $one) {
+            [$item, $quantity] = explode(':', $one . ':1');
+            for ($i = 0; $i < max(1, abs((int) $quantity)); $i++) {
                 $register->add($item);
             }
         }
-        $register->add_payment('Cash', (string) ($argv[4] ?? '0'));
+        // "due": what the register offers to tender (a return: exactly what goes back)
+        $cash = (string) ($argv[4] ?? '0');
+        $register->add_payment('Cash', $cash === 'due' ? (string) $register->index()['ui']['amount_tendered'] : $cash);
         $store->transaction(static fn () => $register->complete());
         [$first, $last] = \Radiance\Sync\Tables::block($node);
         $seller = (int) ($argv[5] ?? 3);

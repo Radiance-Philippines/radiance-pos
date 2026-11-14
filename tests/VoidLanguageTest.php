@@ -3,8 +3,9 @@ use PHPUnit\Framework\TestCase;
 
 /*
  * language/*\/rpos_void_lang.php and rpos_activity_lang.php (#97: a completed sale is never changed, Void with a
- * reason, the activity log): the same keys in the same order (sorted) in en-US and tl-PH, the same placeholders, every
- * line used by the code and every line the code uses there, none of the words the Taglish checker bans (Kahera,
+ * reason, the activity log), and rpos_return_lang.php (#350: a return's receipt and reason): the same keys in the same
+ * order (sorted) in en-US and tl-PH, the same placeholders, every line used by the code and every line the code uses
+ * there, none of the words the Taglish checker bans (Kahera,
  * not cashier; Sumatotal, not total; Imbentaryo, not inventory; Tauhan, not staff), and Tagalog wherever the English is
  * not a word kept as it is.
  */
@@ -20,7 +21,21 @@ final class VoidLanguageTest extends TestCase
     private const FILES = [
         'rpos_void' => ['rpos_void_', ['modules/sales', 'modules/reports', 'core/Pos']],
         'rpos_activity' => ['rpos_activity_', ['modules/activity_log', 'modules/office', 'modules/reports']],
+        // #350: every return names its original receipt and its reason (core/Pos/Returns, the register, a device's push)
+        'rpos_return' => ['rpos_return_', ['modules/sales', 'core/Pos', 'core/Sync']],
     ];
+
+    /** The reasons named by their code: 'rpos_void_reason_' . $code (Voids::REASONS), 'rpos_return_reason_' . $code (Returns) */
+    private static function reason(string $key): bool
+    {
+        foreach (['rpos_void_reason_' => \Radiance\Pos\Voids::REASONS, 'rpos_return_reason_' => \Radiance\Pos\Returns::REASONS] as $prefix => $codes) {
+            if (str_starts_with($key, $prefix) && in_array(substr($key, strlen($prefix)), $codes, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /** @return list<array{0: string, 1: string}> key, value in file order */
     private static function pairs(string $file, string $code): array
@@ -73,9 +88,8 @@ final class VoidLanguageTest extends TestCase
             }
             $keys = array_column(self::pairs($file, 'en-US'), 0);
             foreach ($keys as $key) {
-                // the reasons are named by their code (Voids::REASONS): 'rpos_void_reason_' . $code
-                $reason = str_starts_with($key, 'rpos_void_reason_') && in_array(substr($key, strlen('rpos_void_reason_')), \Radiance\Pos\Voids::REASONS, true);
-                if (!$reason) {
+                // the reasons are named by their code (Voids::REASONS, Returns::REASONS)
+                if (!self::reason($key)) {
                     $this->assertStringContainsString("'" . $key . "'", $code, $key . ' is not used');
                 }
             }
@@ -84,6 +98,9 @@ final class VoidLanguageTest extends TestCase
         }
         foreach (\Radiance\Pos\Voids::REASONS as $code) {
             $this->assertContains('rpos_void_reason_' . $code, array_column(self::pairs('rpos_void', 'en-US'), 0), $code);
+        }
+        foreach (\Radiance\Pos\Returns::REASONS as $code) {
+            $this->assertContains('rpos_return_reason_' . $code, array_column(self::pairs('rpos_return', 'en-US'), 0), $code);
         }
         // every action the activity log can hold has its name
         require_once __DIR__ . '/../modules/table/Table_query.php';

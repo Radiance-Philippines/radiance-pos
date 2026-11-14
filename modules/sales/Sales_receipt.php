@@ -198,6 +198,8 @@ final class Sales_receipt
             'vat_exempt' => $vat_exempt,
             'buyer' => $buyer,
             'special' => $special,
+            // #350: a return names the receipt it returns and why ("Return for POS 40658", the reason)
+            'return_mark' => \Radiance\Pos\Returns::mark($this->db, $sale_id),
             'bir' => $template === 'receipt_bir' ? Sales_print::bir($this->store, $shop, $sale_id, $page, $vat_exempt) : null,
             'bir_settings' => $bir_settings,
             // a reprint of a machine's invoice says so, with when (RR 7-2024 Sec. 6(B)(20)): Sales::receipt sets it

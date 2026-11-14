@@ -109,6 +109,8 @@ final class Sales_edit
             'void' => (int) $sale['sale_status'] === SaveRows::CANCELED ? Voids::latest($this->db, $sale_id) : null,
             'closed_z' => (int) $sale['sale_status'] === SaveRows::COMPLETED ? $this->closed_z($sale_id) : null,
             'notes' => \Radiance\Activity::notes($this->db, $sale_id),
+            // #350: a return's original receipt and reason (Returns::mark), null for a sale
+            'return' => \Radiance\Pos\Returns::mark($this->db, $sale_id),
         ];
     }
 

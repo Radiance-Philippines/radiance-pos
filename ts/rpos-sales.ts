@@ -131,7 +131,10 @@
     var drawn = function () {
         gather();
         checkPaymentType();
-        var missing = document.querySelector<HTMLInputElement>('#rpos-buyer input[aria-invalid="true"]');
+        // and a return refused for its receipt or reason (#350) puts the cashier in the field to fix (the reason's picker
+        // button, its select being hidden)
+        var missing = document.querySelector<HTMLInputElement>('#rpos-buyer input[aria-invalid="true"]')
+            || document.querySelector<HTMLInputElement>('#rpos-return .has-error input, #rpos-return .has-error .dropdown-toggle');
         if (missing && !anyDialogOpen()) {
             missing.focus();
         } else if ($('item') && !anyDialogOpen()) {

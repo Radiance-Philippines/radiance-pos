@@ -47,6 +47,7 @@ $money = static fn ($n): string => rpos_e($d->currency($n));
                 <div id="machine_reprint">REPRINT <?php echo rpos_e($r['machine']['reprint']); ?></div>
             <?php endif; ?>
         <?php endif; ?>
+        <?php require __DIR__ . '/return_mark.php'; /* a return names the receipt it returns and why (#350) */ ?>
     </div>
 
     <table id="receipt_items">
