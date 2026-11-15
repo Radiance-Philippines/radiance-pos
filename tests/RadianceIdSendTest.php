@@ -62,6 +62,7 @@ final class RadianceIdSendTest extends TestCase
         $db->exec('CREATE TABLE calls (id INTEGER PRIMARY KEY, path TEXT, at INTEGER, bytes INTEGER, status INTEGER, error TEXT, changes INTEGER, first_seq INTEGER, epoch TEXT)');
         $db->exec('CREATE TABLE imports (id INTEGER PRIMARY KEY, shop TEXT, batch TEXT, epoch TEXT, outbox_seq INTEGER, people INTEGER, opened INTEGER, restarted INTEGER)');
         $db->exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
+        $db->exec('CREATE TABLE compares (id INTEGER PRIMARY KEY, shop TEXT, username TEXT, result TEXT, hash_version INTEGER, address TEXT, at INTEGER, method TEXT, pw_len INTEGER, pw_sha TEXT)');
         $db = null;
 
         $socket = stream_socket_server('tcp://127.0.0.1:0');
@@ -108,7 +109,7 @@ final class RadianceIdSendTest extends TestCase
         }
         RadianceId::use(['url' => 'http://127.0.0.1:' . self::$port, 'intake' => base64_encode(sodium_crypto_box_publickey(self::$intake)),
             'answer' => [base64_encode(sodium_crypto_sign_publickey(self::$answer))], 'home' => self::$root]);
-        $this->state()->exec('DELETE FROM shops; DELETE FROM applied; DELETE FROM calls; DELETE FROM settings; DELETE FROM imports');
+        $this->state()->exec('DELETE FROM shops; DELETE FROM applied; DELETE FROM calls; DELETE FROM settings; DELETE FROM imports; DELETE FROM compares');
         foreach (array_merge(glob(self::$root . '/tenants/*', GLOB_ONLYDIR) ?: [], [self::$root . '/run/iam']) as $dir) {
             exec('rm -rf ' . escapeshellarg($dir));
         }
@@ -596,5 +597,67 @@ final class RadianceIdSendTest extends TestCase
         // nor in the stand-in's state (it keeps numbers and types, never a hash)
         $state = (string) file_get_contents(self::$state) . (is_file(self::$state . '-wal') ? (string) file_get_contents(self::$state . '-wal') : '');
         $this->assertNothingSecret($state);
+    }
+
+    /** The shop's compares queued as sign-ins queue them (core/RadianceIdCompare): [username, result, version, password] */
+    private function compares(PDO $db, array $rows): void
+    {
+        $insert = $db->prepare('INSERT INTO rpos_iam_compare (at, username, result, hash_version, password_sealed, address) VALUES (?, ?, ?, ?, ?, ?)');
+        foreach ($rows as $i => [$user, $result, $version, $password]) {
+            $insert->execute([time() - 5 + $i, $user, $result, $version, RadianceId::seal($password), '203.0.113.9']);
+        }
+    }
+
+    public function test_the_compares_go_after_the_changes_and_are_deleted_once_acknowledged(): void
+    {
+        $db = $this->shop('lmt', 3);
+        $this->imported('lmt');
+        $this->compares($db, [['maria', 'ok', 2, 'maria-typed-pw'], ['ghost', 'denied', null, 'ghost-typed-pw']]);
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('lmt: 3 waiting, 3 sent in 1 call(s), acked through 3, 3 deleted, 0 left; compares: 2 sent, 0 waiting, 0 dropped', $out);
+        $this->assertSame([], $db->query('SELECT id FROM rpos_iam_compare')->fetchAll());
+        $paths = array_column($this->state()->query('SELECT path FROM calls ORDER BY id')->fetchAll(), 'path');
+        $this->assertSame(['/iam/shadow/changes', '/iam/shadow/compare', '/iam/shadow/compare'], $paths, 'the changes first');
+        $got = $this->state()->query('SELECT username, result, hash_version, address, method, pw_sha FROM compares ORDER BY id')->fetchAll();
+        $this->assertSame([['maria', 'ok', 2], ['ghost', 'denied', null]], array_map(static fn (array $r): array => [$r['username'], $r['result'], $r['hash_version'] === null ? null : (int) $r['hash_version']], $got));
+        $this->assertSame(['203.0.113.9', 'password', hash('sha256', 'maria-typed-pw')], [$got[0]['address'], $got[0]['method'], $got[0]['pw_sha']]);
+        // run again: nothing left, nothing sent
+        $calls = count($this->calls());
+        $this->send();
+        $this->assertCount($calls, $this->calls());
+        // never a typed password in the shop file or the stand-in's log
+        clearstatcache();
+        $everything = (string) file_get_contents(self::$log) . (string) file_get_contents(self::$root . '/tenants/lmt/pos.sqlite');
+        $this->assertStringNotContainsString('maria-typed-pw', $everything);
+        $this->assertStringNotContainsString('ghost-typed-pw', $everything);
+    }
+
+    public function test_the_compares_alone_are_sent_and_a_rate_limited_radiance_id_leaves_them(): void
+    {
+        $db = $this->shop('lmt', 0);
+        $this->imported('lmt');
+        $this->send(); // Radiance ID takes the file's epoch first (an empty batch)
+        $this->compares($db, [['maria', 'ok', 2, 'pw-one']]);
+        // Radiance ID rate limits: kept for the next run (one try counted)
+        $this->mode('force', json_encode(['status' => 429, 'error' => 'rate_limited']));
+        [, $out] = $this->send();
+        $this->assertStringContainsString('compares: 0 sent, 1 waiting, 0 dropped (stopped: rate_limited)', $out);
+        $this->assertSame(1, (int) $db->query('SELECT tries FROM rpos_iam_compare')->fetchColumn());
+        $db->exec('UPDATE rpos_iam_compare SET claimed_at = claimed_at - 3600');
+        [, $out] = $this->send();
+        $this->assertStringContainsString('compares: 1 sent, 0 waiting, 0 dropped', $out);
+    }
+
+    public function test_the_compares_wait_while_the_changes_have_not_all_gone(): void
+    {
+        $db = $this->shop('lmt', 2);
+        // Radiance ID has not copied the shop yet: the changes stop (not_imported), so the compares are not sent
+        $this->compares($db, [['maria', 'ok', 2, 'pw-one']]);
+        [, $out] = $this->send();
+        $this->assertStringContainsString('stopped: not_imported', $out);
+        $this->assertStringContainsString('1 compare(s) wait for the changes to go first', $out);
+        $this->assertSame([], $this->state()->query("SELECT id FROM calls WHERE path = '/iam/shadow/compare'")->fetchAll());
+        $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_iam_compare')->fetchColumn());
     }
 }
