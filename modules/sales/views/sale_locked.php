@@ -61,6 +61,14 @@ if (!empty($form['buyer'])) {
 if ((string) ($sale['comment'] ?? '') !== '') {
     $rows[] = [rpos_t('sales_comment'), nl2br(rpos_e((string) $sale['comment']))];
 }
+// #350: a return's original receipt and reason, each in its own row as the VOID slip prints a reason (one colon, never two)
+if (!empty($form['return'])) {
+    $r_mark = $form['return'];
+    if ($r_mark['for'] !== null) {
+        $rows[] = [rpos_t('rpos_return_receipt_label'), rpos_e($r_mark['for'])];
+    }
+    $rows[] = [rpos_t('rpos_return_reason_label'), rpos_e($r_mark['reason'])];
+}
 ?>
 <div id="sales_edit_wrap" data-rpos-dialog-default="close">
 <ul id="error_message_box" class="error_message_box"<?php echo $errors === [] ? ' hidden' : ''; ?> role="alert">

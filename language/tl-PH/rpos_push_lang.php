@@ -3,6 +3,9 @@
 // Ang mga alert sa phone (#175, core/Push). Parehong keys, parehong ayos ng en-US/rpos_push_lang.php.
 $lang["rpos_push_void_title"] = "Na-void ang benta · %1\$s";
 $lang["rpos_push_void_body"] = "POS %1\$s, ni %2\$s · %3\$s";
+$lang["rpos_push_return_title"] = "Pag-return · %1\$s";
+$lang["rpos_push_return_body"] = "POS %1\$s para sa POS %2\$s, ni %3\$s · %4\$s";
+$lang["rpos_push_return_body_none"] = "POS %1\$s, ni %2\$s · %3\$s";
 $lang["rpos_push_short_title"] = "Pagsara sa %1\$s: kulang %2\$s";
 $lang["rpos_push_over_title"] = "Pagsara sa %1\$s: sobra %2\$s";
 $lang["rpos_push_cash_body"] = "Shift %1\$s, binilang ni %2\$s";

@@ -116,6 +116,16 @@
             choose(a.closest(PICKER)!, a);
             return;
         }
+        // a click or tap on a picker's label puts the cashier on its button, as the plugin does when its select takes the
+        // focus (#350): straight to the button, never through the hidden select (0.5 px, see-through) that the label's
+        // own click would focus first
+        var label = t.closest<HTMLLabelElement>('label[for]');
+        var labelled = label ? document.getElementById(label.htmlFor) : null;
+        if (labelled && labelled.matches(PICKER + ' > select')) {
+            event.preventDefault();
+            var labelButton = labelled.parentElement!.querySelector<HTMLElement>('.dropdown-toggle');
+            if (labelButton && !labelButton.classList.contains('disabled')) { labelButton.focus(); }
+        }
         openWidgets().forEach(function (widget) { if (!widget.contains(t)) { close(widget, false); } });
     });
 

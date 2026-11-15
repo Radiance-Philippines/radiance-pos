@@ -38,10 +38,13 @@ if ($selected_payment === null || !isset($payment_options[$selected_payment])) {
 $tabindex = 0;
 $money = static fn (?Num $n): string => $n === null ? '' : $display->currency($n);
 $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView::TILES;
+// #350: a return refused for its receipt or reason is said once, in its box beside the fields (below), not here too;
+// every other message of the register stays here
+$return_refused = $cart_count > 0 && !empty($page['return']) && $page['return']['error'] !== '';
 ?>
 <div id="rpos-register-messages">
     <?php foreach ($messages as [$kind, $text]) : ?>
-        <?php if ($text !== '') : ?>
+        <?php if ($text !== '' && !($return_refused && $kind === 'danger')) : ?>
             <div class="<?php echo $alert; ?> tw-alert-<?php echo $kind; ?>" role="<?php echo $kind === 'danger' ? 'alert' : 'status'; ?>"><?php echo rpos_e($text); ?></div>
         <?php endif; ?>
     <?php endforeach; ?>
@@ -532,6 +535,62 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                     </table>
                 </form>
 
+                <?php if (!empty($page['return'])) : ?>
+                    <?php
+                    // #350 (owner, 2026-11-15: "Cashiers keep Return + alert"): a return (Return mode, or a minus line in a
+                    // sale) names its original receipt and why, here beside Complete. Each field is kept as typed
+                    // (sales/set_return, the three sent together, as the buyer's fields are: never on the form, whose
+                    // children would inherit it); a scan's Enter (or a typed one) in the receipt box checks them against
+                    // the receipt now (sales/check_return; no button: the cashier's flow gains only the fields); Complete
+                    // sends them and the server checks them again. The field to fix is marked. The three fields come in
+                    // the register's own Tab order, after the payment's and before Complete.
+                    $return = $page['return'];
+                    $return_keep = ' hx-post="' . rpos_e(rpos_url('sales/set_return')) . '" hx-include="#rpos-return-form" hx-swap="none" hx-sync="this:replace"';
+                    $return_bad = static fn (string $field): bool => $return['error'] === $field || ($return['error'] === 'both' && $field !== 'text');
+                    $return_reasons = ['' => \Radiance\Lang::line('rpos_return_reason_choose'), 'wrong_item' => \Radiance\Lang::line('rpos_return_reason_wrong_item'),
+                        'defective' => \Radiance\Lang::line('rpos_return_reason_defective'), 'changed_mind' => \Radiance\Lang::line('rpos_return_reason_changed_mind'),
+                        'exchange' => \Radiance\Lang::line('rpos_return_reason_exchange'), 'other' => \Radiance\Lang::line('rpos_return_reason_other')];
+                    ?>
+                    <div id="rpos-return" class="rpos-return">
+                        <form id="rpos-return-form" hx-post="<?php echo rpos_url('sales/check_return'); ?>" hx-trigger="keydown[key=='Enter'] from:#rpos-return-receipt" autocomplete="off">
+                            <p class="rpos-return-title"><?php echo rpos_icon('receipt-text'); ?><?php echo rpos_t('rpos_return_heading'); ?></p>
+                            <p class="rpos-return-help" id="rpos-return-help"><?php echo rpos_t('rpos_return_help'); ?></p>
+                            <?php
+                            // what the register said of these fields, said here beside them (a refusal only here: the
+                            // register's top is out of sight on a phone or a tablet)
+                            $return_said = '';
+                            foreach ($messages as [$return_kind, $return_text]) {
+                                if ($return_said === '' && (($return['error'] !== '' && $return_kind === 'danger') || ($return['checked'] && $return_kind === 'success'))) {
+                                    $return_said = (string) $return_text;
+                                }
+                            }
+                            ?>
+                            <?php if ($return_said !== '') : ?>
+                                <p class="rpos-return-said <?php echo $return['error'] !== '' ? 'is-error' : 'is-ok'; ?>" id="rpos-return-said" role="<?php echo $return['error'] !== '' ? 'alert' : 'status'; ?>"><?php echo rpos_icon($return['error'] !== '' ? 'circle-alert' : 'circle-check'); ?><?php echo rpos_e($return_said); ?></p>
+                            <?php endif; ?>
+                            <div class="rpos-return-field<?php echo $return_bad('receipt') ? ' has-error' : ''; ?>">
+                                <label for="rpos-return-receipt" class="required"><?php echo rpos_t('rpos_return_receipt_label'); ?></label>
+                                <input type="text" name="return_receipt" id="rpos-return-receipt" value="<?php echo rpos_e($return['receipt']); ?>" maxlength="<?php echo \Radiance\Pos\Returns::RECEIPT_MAX; ?>"
+                                       placeholder="<?php echo rpos_t('rpos_return_receipt_hint'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?>" tabindex="<?php echo ++$tabindex; ?>" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"
+                                       aria-required="true" aria-describedby="rpos-return-help"<?php echo $return_bad('receipt') ? ' aria-invalid="true"' : ''; ?>
+                                       <?php echo $return_keep; ?> hx-trigger="input changed delay:300ms, change">
+                            </div>
+                            <div class="rpos-return-field<?php echo $return_bad('reason') ? ' has-error' : ''; ?>">
+                                <?php // a tap on the label puts the cashier on the picker's button, as the plugin does (ts/rpos-picker.ts) ?>
+                                <label for="rpos-return-reason" class="required"><?php echo rpos_t('rpos_return_reason_label'); ?></label>
+                                <?php // the picker's hidden select sends its change event: kept from here. As wide as the two boxes ?>
+                                <div<?php echo $return_keep; ?> hx-trigger="change"><?php echo \Radiance\Picker::select('return_reason', (string) $return['code'], $return_reasons, ['id' => 'rpos-return-reason', 'width' => '100%', 'tabindex' => ++$tabindex]); ?></div>
+                            </div>
+                            <div class="rpos-return-field<?php echo $return_bad('text') ? ' has-error' : ''; ?>">
+                                <label for="rpos-return-text"><?php echo rpos_t('rpos_return_text_label'); ?></label>
+                                <input type="text" name="return_text" id="rpos-return-text" value="<?php echo rpos_e($return['text']); ?>" maxlength="<?php echo \Radiance\Pos\Returns::TEXT_MAX; ?>"
+                                       placeholder="<?php echo rpos_t('rpos_return_text_hint'); ?>" class="tw-input tw-input-sm <?php echo $touch_input; ?>" tabindex="<?php echo ++$tabindex; ?>" autocomplete="off"<?php echo $return_bad('text') ? ' aria-invalid="true"' : ''; ?>
+                                       <?php echo $return_keep; ?> hx-trigger="input changed delay:300ms, change">
+                            </div>
+                        </form>
+                    </div>
+                <?php endif; ?>
+
                 <?php if ($cover) : ?>
                     <?php
                     // Only in sale or return mode; a Due payment needs a customer (Due is not offered, Q1)
@@ -542,7 +601,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                     ?>
                     <?php if ($pos_mode && (!$due_payment || $customer !== null)) : ?>
                         <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="finish_sale_button" tabindex="<?php echo ++$tabindex; ?>"
-                                hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t('sales_complete_sale'); ?></button>
+                                hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer, #rpos-return-form" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_t('sales_complete_sale'); ?></button>
                     <?php endif; ?>
                 <?php else : ?>
                     <button type="submit" form="add_payment_form" class="tw-btn tw-btn-sm tw-btn-success tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-mb-1 phone:tw-mt-2.5 phone:tw-block phone:tw-w-full phone:!tw-float-none phone:tw-py-[13px] phone:tw-text-base" id="add_payment_button" tabindex="<?php echo ++$tabindex; ?>"><span class="glyphicon glyphicon-credit-card">&nbsp;</span><?php echo rpos_t('sales_add_payment'); ?></button>
@@ -579,7 +638,7 @@ $tiles_view = ($view ?? \Radiance\RegisterView::LIST) === \Radiance\RegisterView
                         hx-post="<?php echo rpos_url('sales/suspend'); ?>"><span class="glyphicon glyphicon-align-justify">&nbsp;</span><?php echo rpos_t('sales_suspend_sale'); ?></button>
                 <?php if (!$pos_mode && $customer !== null) : ?>
                     <button type="button" class="tw-btn tw-btn-sm tw-btn-success tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1" id="finish_invoice_quote_button"
-                            hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_e($mode_label); ?></button>
+                            hx-post="<?php echo rpos_url('sales/complete'); ?>" hx-include="#rpos-buyer, #rpos-return-form" hx-disabled-elt="this"><span class="glyphicon glyphicon-ok">&nbsp;</span><?php echo rpos_e($mode_label); ?></button>
                 <?php endif; ?>
                 <button type="button" class="tw-btn tw-btn-sm tw-btn-danger tw-float-right tw-my-[.5em] <?php echo $touch_btn; ?> phone:tw-m-0 phone:tw-flex-1 phone:!tw-float-none" id="cancel_sale_button"
                         hx-post="<?php echo rpos_url('sales/cancel'); ?>" hx-confirm="<?php echo rpos_t('sales_confirm_cancel_sale'); ?>"><span class="glyphicon glyphicon-remove">&nbsp;</span><?php echo rpos_t('sales_cancel_sale'); ?></button>

@@ -4,6 +4,9 @@
 // 100 characters, body at most 240 (the phone's lock screen).
 $lang["rpos_push_void_title"] = "Sale voided · %1\$s";
 $lang["rpos_push_void_body"] = "POS %1\$s, by %2\$s · %3\$s";
+$lang["rpos_push_return_title"] = "Return · %1\$s";
+$lang["rpos_push_return_body"] = "POS %1\$s for POS %2\$s, by %3\$s · %4\$s";
+$lang["rpos_push_return_body_none"] = "POS %1\$s, by %2\$s · %3\$s";
 $lang["rpos_push_short_title"] = "%1\$s closing: short %2\$s";
 $lang["rpos_push_over_title"] = "%1\$s closing: over %2\$s";
 $lang["rpos_push_cash_body"] = "Shift %1\$s, counted by %2\$s";

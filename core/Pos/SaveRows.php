@@ -20,6 +20,9 @@ namespace Radiance\Pos;
  * A completed sale is never saved again (#97: "no edits after completion"): save() refuses a sale id that is not a
  * suspended sale (-1), and a completed sale's only change left is its void, with a reason (delete_sale). Every save
  * and every void writes its row of the activity log (core/Activity) in the same transaction.
+ *
+ * A return checked by the register's rules (#350, $return: Returns::check) keeps its original receipt and reason
+ * (rpos_sale_returns), logs sale.returned naming both, and queues the owner's alert, all in the same transaction.
  */
 final class SaveRows
 {
@@ -46,6 +49,13 @@ final class SaveRows
      * whatever its status, so a resumed sale, a return and the BIR books read the sale as it was rung
      */
     public array $coverage = [];
+    /**
+     * #350: a return's original receipt and reason, checked (Returns::check): ['of' => sale id, 'code' => ..., 'text' =>
+     * ..., 'source' => Returns::REGISTER]; null: not a return, or rung without the rules (the engine's tests, the seeds).
+     * Kept with the completed sale in its own transaction (rpos_sale_returns), named in its sale.returned log row, and
+     * told to the owner's phone (Returns::alert)
+     */
+    public ?array $return = null;
 
     public function __construct(private Shop $shop, private Store $store, private string $now)
     {
@@ -196,7 +206,20 @@ final class SaveRows
                     }
                 }
                 $this->machine?->saved($sale_id, $status, $sale['sale_type'], $this->now);
-                \Radiance\Activity::log($this->store, self::action($status, (int) $sale['sale_type']), 'sales', $sale_id, self::summary($sale_id, $lines, $payments), null, ['status' => $status, 'type' => (int) $sale['sale_type'], 'customer_id' => $sale['customer_id'], 'lines' => count($lines), 'payments' => self::paid($payments)], $employee_id);
+                // #350: a return keeps its receipt and reason, its log row names them, the owner's phone is told
+                $return = $status === self::COMPLETED ? $this->return : null;
+                if ($return !== null) {
+                    Returns::record($this->store, $sale_id, $return['of'], $return['code'], (string) $return['text'], (string) ($return['source'] ?? Returns::REGISTER), null, $employee_id, $this->now);
+                }
+                $summary = self::summary($sale_id, $lines, $payments) . ($return !== null ? ' · ' . Returns::summary($return['of'], $return['code'], (string) $return['text'], (string) ($return['source'] ?? Returns::REGISTER)) : '');
+                $after = ['status' => $status, 'type' => (int) $sale['sale_type'], 'customer_id' => $sale['customer_id'], 'lines' => count($lines), 'payments' => self::paid($payments)];
+                if ($return !== null) {
+                    $after += ['return_of' => $return['of'], 'reason' => ['code' => $return['code'], 'text' => (string) $return['text']]];
+                }
+                \Radiance\Activity::log($this->store, $return !== null ? 'sale.returned' : self::action($status, (int) $sale['sale_type']), 'sales', $sale_id, $summary, null, $after, $employee_id);
+                if ($return !== null) {
+                    Returns::alert($this->store, $sale_id, $return['of'], $return['code'], (string) $return['text'], $employee_id, $this->now);
+                }
 
                 return $sale_id;
             });

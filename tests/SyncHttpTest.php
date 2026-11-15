@@ -59,7 +59,8 @@ final class SyncHttpTest extends TestCase
             proc_terminate(self::$server[0]);
             proc_close(self::$server[0]);
         }
-        foreach ([self::$dir, self::$state['device_dir'] ?? ''] as $dir) {
+        // and the alerts written out for the admin, if the local run folder is there (#350's return alert)
+        foreach ([self::$dir, self::$state['device_dir'] ?? '', self::$slug !== '' ? self::$repo . '/dev/run/push/out/' . self::$slug : ''] as $dir) {
             if ($dir !== '' && is_dir($dir)) {
                 $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
                 foreach ($it as $f) {
@@ -67,6 +68,9 @@ final class SyncHttpTest extends TestCase
                 }
                 rmdir($dir);
             }
+        }
+        if (self::$slug !== '') {
+            @unlink(self::$repo . '/dev/run/push/tokens/' . self::$slug . '.json');
         }
         foreach (glob(sys_get_temp_dir() . '/rpos-sync-jar-*') ?: [] as $jar) {
             @unlink($jar);
@@ -375,6 +379,36 @@ final class SyncHttpTest extends TestCase
         $this->assertSame([['sale_id' => $next['sale_id'], 'status' => 'ok']], $r['checks']);
         $this->assertSame('', (string) self::pdo()->query('SELECT last_error FROM rpos_devices WHERE device_id = 1')->fetchColumn(), 'a good push clears the problem');
         $head = end($ops2);
+
+        // a return rung on the device (#350): the apps send no receipt or reason yet, and a push is never refused for it
+        // (that would hold the device's entries); it is noted as a return without them, logged and told to the owner
+        self::pdo()->exec("INSERT INTO rpos_phones (person_id, public_key, linked_at, push_token) VALUES (2, 'k', '2026-11-15 08:00:00', 'fcm-owner:" . str_repeat('A', 40) . "')");
+        $back = self::cli(['device-sell', $copy, '2:-1', 'due']);
+        $ops3 = self::chained($back['ops'], $head['hash']);
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $ops3]);
+        $this->assertSame(200, $status, json_encode($r));
+        $this->assertSame(count($ops3), $r['applied']);
+        $pdo = self::pdo();
+        $this->assertSame(4, (int) $pdo->query('SELECT sale_type FROM sales WHERE sale_id = ' . $back['sale_id'])->fetchColumn(), 'a Return');
+        $kept = $pdo->query('SELECT * FROM rpos_sale_returns WHERE sale_id = ' . $back['sale_id'])->fetch();
+        $this->assertSame([null, null, '', 'device', 1, 3], [$kept['return_of'], $kept['reason_code'], $kept['reason_text'], $kept['source'], (int) $kept['device_id'], (int) $kept['created_by']]);
+        $this->assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'sale.returned' AND what_id = '" . $back['sale_id'] . "' AND summary LIKE '%no reason or receipt (from a device)%'")->fetchColumn());
+        // queued, or written out for the admin after the request's answer (Push::soon): keyed by push id, so an alert
+        // read in both places in between counts once
+        $alerts = $pdo->query("SELECT push_id, body FROM rpos_push_queue WHERE tag = 'sale_returned-" . $back['sale_id'] . "' AND person_id = 2")->fetchAll(PDO::FETCH_KEY_PAIR);
+        foreach (glob(self::$repo . '/dev/run/push/out/' . self::$slug . '/*.json') ?: [] as $file) {
+            foreach (json_decode((string) file_get_contents($file), true)['messages'] ?? [] as $m) {
+                if ($m['tag'] === 'sale_returned-' . $back['sale_id']) {
+                    $alerts[(int) $m['id']] = $m['body'];
+                }
+            }
+        }
+        $this->assertSame(['POS ' . $back['sale_id'] . ', by Carla Cruz · No reason or receipt (from a device)'], array_values($alerts), 'the owner is told, once');
+        // sent again: nothing new
+        [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $ops3], [], time() + 1);
+        $this->assertSame([200, 0], [$status, $r['applied']]);
+        $this->assertSame(1, (int) self::pdo()->query('SELECT COUNT(*) FROM rpos_sale_returns WHERE sale_id = ' . $back['sale_id'])->fetchColumn());
+        $head = end($ops3);
 
         // refusals: a table changed online only; a new row outside the device's block
         $refused = static fn (array $op) => self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => self::chained([$op + ['person' => 3]], $head['hash'])]);

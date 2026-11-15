@@ -40,6 +40,7 @@ $d = $r['display'];
         <?php if (($r['machine'] ?? null) !== null) : ?>
             <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
         <?php endif; ?>
+        <?php require __DIR__ . '/return_mark.php'; /* a return names the receipt it returns and why (#350) */ ?>
         <div id="employee"><?php echo rpos_e(\Radiance\Lang::line('employees_employee') . ': ' . $r['employee']); ?></div>
     </div>
 

@@ -98,6 +98,7 @@ final class Tables
         'rpos_punch_refusals' => 'the time clock is Kasama\'s and the server\'s',
         'rpos_punches' => 'the time clock is Kasama\'s and the server\'s',
         'rpos_push_queue' => 'the phone alerts the server sends',
+        'rpos_sale_returns' => 'a return\'s original receipt and reason (migrations/0054, #350): the server\'s for now; the apps don\'t send them yet and a device\'s return is noted on its push (docs/RETURNS.md)',
         'rpos_sync_conflicts' => 'the sync\'s own',
         'rpos_sync_ctx' => 'the sync\'s own',
         'rpos_sync_ids' => 'the sync\'s own',
