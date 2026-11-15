@@ -13,6 +13,10 @@
  *   row, printed or written. Without the intake key in the code nothing is read ("not set up").
  * - counts that match the list (people, hashes, md5: hash_version 1 or 3), a batch id of its own, outbox_seq = the
  *   shop's outbox's last number (0: none yet, or no outbox), so Radiance ID counts the changes up to it as done.
+ * - epoch: the shop file's own id (core/RadianceIdEpoch, migrations/0056; #354), read in the same snapshot. A file
+ *   without one (not migrated yet), or one that looks restored to this host (run/iam/<slug>.json: its outbox numbers
+ *   went back, or another epoch), is refused before anyone is read: `php tools/iam-epoch.php <slug>` makes its epoch,
+ *   a new one for a restored file, and the export goes after it.
  * - The JSON goes to standard output, which must be a pipe (never a screen or a file); standard error says counts only.
  * Tests: tests/RadianceIdExportTest.php.
  */
@@ -53,7 +57,7 @@ function rpos_iam_open_ro(string $file): PDO
 /**
  * The export of one shop (§API 4), read in one snapshot. Throws RuntimeException with a message that is safe to print
  * (never a row, a name or a hash)
- * @return array{0: array<string, mixed>, 1: array{people: int, hashes: int, md5: int, left_out: int, outbox_seq: int}}
+ * @return array{0: array<string, mixed>, 1: array{people: int, hashes: int, md5: int, left_out: int, outbox_seq: int, epoch: string}}
  */
 function rpos_iam_export(string $root, string $slug, int $now): array
 {
@@ -75,6 +79,16 @@ function rpos_iam_export(string $root, string $slug, int $now): array
     // one read snapshot: the people and the outbox's last number agree with each other
     $pdo->exec('BEGIN');
     try {
+        // the file's epoch and its outbox's last number first: a file without an epoch, or one that looks restored,
+        // is refused before anyone is read
+        $outbox_seq = \Radiance\RadianceIdOutbox::last_seq($pdo);
+        $epoch = \Radiance\RadianceIdEpoch::read($pdo);
+        if ($epoch === null) {
+            throw new RuntimeException('the shop file has no Radiance ID epoch yet: php tools/iam-epoch.php ' . $slug . ' makes it; nothing read');
+        }
+        if (\Radiance\RadianceIdEpoch::restored(\Radiance\RadianceIdEpoch::seen($root, $slug), $epoch, $outbox_seq)) {
+            throw new RuntimeException('the shop file looks restored (its account changes\' numbers went back, or it is not the file this host saw last): php tools/iam-epoch.php ' . $slug . ' gives it a new epoch first; nothing read');
+        }
         $config = $pdo->query("SELECT key, value FROM app_config WHERE key IN ('company', 'timezone')")->fetchAll(PDO::FETCH_KEY_PAIR);
         $zone = trim((string) ($config['timezone'] ?? ''));
         $zone = $zone !== '' && in_array($zone, timezone_identifiers_list(), true) ? $zone : 'Asia/Manila';
@@ -109,7 +123,6 @@ function rpos_iam_export(string $root, string $slug, int $now): array
             }
         }
         $statement = null;
-        $outbox_seq = \Radiance\RadianceIdOutbox::last_seq($pdo);
     } finally {
         $pdo->exec('COMMIT');
         $pdo = null;
@@ -128,11 +141,12 @@ function rpos_iam_export(string $root, string $slug, int $now): array
         'shop_name' => $company !== '' ? $company : null,
         'exported_at' => $now,
         'outbox_seq' => $outbox_seq,
+        'epoch' => $epoch,
         'people' => $people,
         'counts' => $counts,
     ];
 
-    return [$export, $counts + ['left_out' => $left_out, 'outbox_seq' => $outbox_seq]];
+    return [$export, $counts + ['left_out' => $left_out, 'outbox_seq' => $outbox_seq, 'epoch' => $epoch]];
 }
 
 /** Whether a stream is a pipe or a socket (never a screen or a file) */
@@ -178,8 +192,8 @@ function rpos_iam_export_main(array $argv, $out, $err, bool $pipe_only = true): 
     $env = @file_get_contents(rtrim($root, '/') . '/tenants/' . $slug . '/.env');
     $on = is_string($env) && \Radiance\RadianceIdOutbox::switched_on(\Radiance\Env::parse($env));
     fwrite($out, $json);
-    fwrite($err, sprintf("iam-export: %s: %d people (%d hashes, %d md5), %d left out (Radiance support, access keys, no password of their own), outbox_seq %d\n",
-        $slug, $counts['people'], $counts['hashes'], $counts['md5'], $counts['left_out'], $counts['outbox_seq']));
+    fwrite($err, sprintf("iam-export: %s: %d people (%d hashes, %d md5), %d left out (Radiance support, access keys, no password of their own), outbox_seq %d, epoch %s\n",
+        $slug, $counts['people'], $counts['hashes'], $counts['md5'], $counts['left_out'], $counts['outbox_seq'], \Radiance\RadianceIdEpoch::short($counts['epoch'])));
     if (!$on) {
         fwrite($err, 'iam-export: ' . $slug . ": its RADIANCE_ID switch is off, so its changes after this copy are not kept for Radiance ID\n");
     }

@@ -5,15 +5,19 @@
  *   PHP_CLI_SERVER_WORKERS=4 FAKE_RID_DB=<state.sqlite> FAKE_RID_POS=<b64> FAKE_RID_ANSWER=<b64> FAKE_RID_INTAKE=<b64> \
  *     php -S 127.0.0.1:<port> tests/fixtures/fake_radiance_id.php
  *
- * POST /iam/shadow/changes as docs/IAM.md §API 3, 5 and 7 say, written apart from core/RadianceId (the signing as the
- * admin's App\Support\Iam\IamSignature, the queue as its ShadowChanges): the signing headers checked (the POS key's id,
- * ±60 s, the nonce once, the Ed25519 signature over the method, path, time, nonce and the body's SHA-256), the shop's
- * changes applied in order (not_imported before its first copy, out_of_order, 409 gap with `expected`, numbers already
- * applied acknowledged again and not applied twice), every sealed hash opened with the intake key, in memory only, and
- * every answer signed back with the answer key over the request's nonce.
+ * POST /iam/shadow/changes and /iam/shadow/import as docs/IAM.md §API 3, 4, 5 and 7 say, written apart from
+ * core/RadianceId (the signing as the admin's App\Support\Iam\IamSignature, the queue as its ShadowChanges, the copy as
+ * its ShadowImport): the signing headers checked (the POS key's id, ±60 s, the nonce once, the Ed25519 signature over
+ * the method, path, time, nonce and the body's SHA-256), the shop file's epoch checked on both (the admin's pattern
+ * /^[A-Za-z0-9_-]{16,64}$/D, else 422 invalid naming `epoch`; #354), the shop's changes applied in order (not_imported
+ * before its first copy, 409 epoch_changed from another epoch than the last copy's, out_of_order, 409 gap with
+ * `expected`, numbers already applied acknowledged again and not applied twice), a copy taken (its counts checked, a new
+ * epoch taken whatever its outbox_seq, else stale when older than the changes applied), every sealed hash opened with
+ * the intake key, in memory only, and every answer signed back with the answer key over the request's nonce.
  *
- * Its state (FAKE_RID_DB, the test's own scratch file): shops (slug, imported, last), the nonces, what was applied
- * (seq, type, person, whether its seal opened: never a hash or a sealed value), each call, and the test's modes:
+ * Its state (FAKE_RID_DB, the test's own scratch file): shops (slug, imported, last, epoch), the nonces, what was
+ * applied (seq, type, person, whether its seal opened: never a hash or a sealed value), the copies taken (imports:
+ * batch, epoch, outbox_seq, people, seals opened, whether the epoch was new), each call, and the test's modes:
  *   answer   good | bad_signature (signed with another key) | lost (applied, then a 502 nobody signed)
  *   force    a JSON answer {"status": n, ...} given once, before anything is applied
  * Keys: FAKE_RID_POS (POS v3's host key, public), FAKE_RID_ANSWER (the answer key's 64-byte secret), FAKE_RID_INTAKE
@@ -72,7 +76,7 @@ $refuse = static function (int $status, string $error, array $extra = []) use ($
     exit;
 };
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || $path !== '/iam/shadow/changes') {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import'], true)) {
     http_response_code(404);
     exit;
 }
@@ -119,17 +123,91 @@ if ($force !== null) {
     $refuse($status, (string) ($forced['error'] ?? 'unknown'), array_diff_key($forced, ['error' => 1]));
 }
 
-// the shop's changes, in order (§API 5)
 $data = json_decode($body, true);
+$intake = (string) base64_decode((string) getenv('FAKE_RID_INTAKE'), true);
+// the shop file's epoch (§API 4, 5: the admin's ShadowImport::EPOCH), on a copy and on every batch
+$epoch = is_array($data) ? ($data['epoch'] ?? null) : null;
+if (is_array($data) && (!is_string($epoch) || preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $epoch) !== 1)) {
+    $refuse(422, 'invalid', ['field' => 'epoch']);
+}
+if (is_string($epoch)) {
+    $db->prepare('UPDATE calls SET epoch = ? WHERE id = ?')->execute([$epoch, $call]);
+}
+
+if ($path === '/iam/shadow/import') {
+    // a shop's copy (§API 4): the counts it says match its list, every seal opens, a new epoch taken whatever its
+    // outbox_seq, else stale when older than the changes applied
+    if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || preg_match('/^[a-z0-9_-]{1,64}$/D', $data['shop']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'shop']);
+    }
+    if ($data['shop'] === 'demo') {
+        $refuse(422, 'demo');
+    }
+    if (!is_string($data['batch'] ?? null) || preg_match('/^[A-Za-z0-9._:-]{8,80}$/D', $data['batch']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'batch']);
+    }
+    if (!is_int($data['outbox_seq'] ?? null) || $data['outbox_seq'] < 0 || !is_int($data['exported_at'] ?? null)) {
+        $refuse(422, 'invalid', ['field' => 'outbox_seq']);
+    }
+    if (!is_array($data['people'] ?? null) || !array_is_list($data['people']) || !is_array($data['counts'] ?? null)) {
+        $refuse(422, 'invalid', ['field' => 'people']);
+    }
+    $people = $data['people'];
+    $hashes = 0;
+    $opened = 0;
+    foreach ($people as $i => $p) {
+        if (!is_array($p) || !is_int($p['person'] ?? null) || !is_string($p['username'] ?? null)) {
+            $refuse(422, 'invalid', ['field' => 'people.' . $i]);
+        }
+        if (($p['hash_sealed'] ?? null) !== null) {
+            $hashes++;
+            $bytes = is_string($p['hash_sealed']) && strlen($p['hash_sealed']) <= 1024 ? base64_decode($p['hash_sealed'], true) : false;
+            $plain = is_string($bytes) ? @sodium_crypto_box_seal_open($bytes, $intake) : false;
+            if (!is_string($plain) || $plain === '') {
+                $refuse(422, 'seal', ['field' => 'people.' . $i . '.hash_sealed']);
+            }
+            $opened += preg_match('/^(\$2y\$|\$argon2|[0-9a-f]{32}$)/', $plain) === 1 ? 1 : 0;
+            $plain = '';
+        }
+    }
+    if (($data['counts']['people'] ?? null) !== count($people) || ($data['counts']['hashes'] ?? null) !== $hashes) {
+        $refuse(422, 'counts_differ', ['count' => 'people']);
+    }
+    $shop = $data['shop'];
+    $db->exec('BEGIN IMMEDIATE');
+    $row = $db->query('SELECT imported, last, epoch FROM shops WHERE slug = ' . $db->quote($shop))->fetch();
+    $was = $row === false ? null : $row['epoch'];
+    $restarted = $was !== null && $was !== $epoch;
+    $last = $row === false ? 0 : (int) $row['last'];
+    if (!$restarted && $data['outbox_seq'] < $last) {
+        $db->exec('ROLLBACK');
+        $refuse(409, 'stale', ['changes_seq' => $last]);
+    }
+    $last = $restarted ? $data['outbox_seq'] : max($last, $data['outbox_seq']);
+    $db->prepare('INSERT INTO shops (slug, imported, last, epoch) VALUES (?, 1, ?, ?) ON CONFLICT (slug) DO UPDATE SET imported = 1, last = excluded.last, epoch = excluded.epoch')->execute([$shop, $last, $epoch]);
+    $db->prepare('INSERT INTO imports (shop, batch, epoch, outbox_seq, people, opened, restarted) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$shop, $data['batch'], $epoch, $data['outbox_seq'], count($people), $opened, $restarted ? 1 : 0]);
+    $db->prepare('UPDATE calls SET status = 200, changes = ? WHERE id = ?')->execute([count($people), $call]);
+    $db->exec('COMMIT');
+    fake_rid_answer(200, ['ok' => true, 'shop' => $shop, 'batch' => $data['batch'], 'repeat' => false, 'counts' => ['people' => count($people), 'hashes' => $hashes]], $nonce, $answer_secret);
+    exit;
+}
+
+// the shop's changes, in order (§API 5)
 if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || !is_array($data['changes'] ?? null)) {
     $refuse(422, 'invalid', ['field' => 'changes']);
 }
 $shop = $data['shop'];
 $db->exec('BEGIN IMMEDIATE');
-$row = $db->query('SELECT imported, last FROM shops WHERE slug = ' . $db->quote($shop))->fetch();
-if ($row === false || (int) $row['imported'] !== 1) {
+$row = $db->query('SELECT imported, last, epoch FROM shops WHERE slug = ' . $db->quote($shop))->fetch();
+if ($row === false || (int) $row['imported'] !== 1 || $row['epoch'] === null) {
     $db->exec('ROLLBACK');
     $refuse(409, 'not_imported');
+}
+if (!hash_equals((string) $row['epoch'], $epoch)) {
+    // another epoch than the shop's last copy: a restored shop file, a full re-copy first
+    $db->exec('ROLLBACK');
+    $refuse(409, 'epoch_changed');
 }
 $last = (int) $row['last'];
 $next = null;
@@ -156,7 +234,6 @@ foreach ($data['changes'] as $i => $change) {
     }
     $todo[] = $change;
 }
-$intake = (string) base64_decode((string) getenv('FAKE_RID_INTAKE'), true);
 $applied = $db->prepare('INSERT INTO applied (shop, seq, type, person, sealed, opened) VALUES (?, ?, ?, ?, ?, ?)');
 foreach ($todo as $i => $change) {
     $sealed = array_key_exists('hash_sealed', $change) && $change['hash_sealed'] !== null;

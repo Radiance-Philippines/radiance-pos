@@ -1,6 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 use Radiance\RadianceId;
+use Radiance\RadianceIdEpoch;
 
 /*
  * Radiance ID's first copy and POS v3's host key (radiance-pos #321; radianceph docs/IAM.md §4.6, §API 1 and 4):
@@ -9,10 +10,15 @@ use Radiance\RadianceId;
  *     and anyone without a password of their own; each hash sealed; counts that match; a batch of its own; outbox_seq;
  *     the JSON only into a pipe, counts only on standard error; nothing read while Radiance ID's key isn't in the code.
  *   tools/iam-keys.php: run/keys/iam-host written once, 0600, the public half and its key id printed, never the secret.
+ *   The shop file's epoch (#354; migrations/0056, core/RadianceIdEpoch, tools/iam-epoch.php): in the export, Radiance
+ *     ID's pattern, the same export after export, different per shop file; a file without one, or one that looks
+ *     restored to the host, refused before anyone is read; tools/iam-epoch.php makes it, a new one for a restored file,
+ *     each in the activity log; the export still writes nothing, not even the host's memory of the file.
  * Every file here is the test's own (sys_get_temp_dir), never a real shop or the real run/keys.
  */
 require_once dirname(__DIR__) . '/tools/new-shop.php';
 require_once dirname(__DIR__) . '/tools/iam-export.php';
+require_once dirname(__DIR__) . '/tools/iam-epoch.php';
 
 final class RadianceIdExportTest extends TestCase
 {
@@ -102,7 +108,7 @@ final class RadianceIdExportTest extends TestCase
     {
         $hashes = $this->hashes();
         [$export, $counts] = rpos_iam_export($this->root, 'lmt', 1794787200);
-        $this->assertSame(['v', 'batch', 'shop', 'shop_name', 'exported_at', 'outbox_seq', 'people', 'counts'], array_keys($export));
+        $this->assertSame(['v', 'batch', 'shop', 'shop_name', 'exported_at', 'outbox_seq', 'epoch', 'people', 'counts'], array_keys($export));
         $this->assertSame([1, 'lmt', 'Botika Ni Ana', 1794787200, 3], [$export['v'], $export['shop'], $export['shop_name'], $export['exported_at'], $export['outbox_seq']],
             'outbox_seq: the last number ever given, though the outbox is empty now');
         $this->assertMatchesRegularExpression('/^lmt-20261116T000000-[0-9a-f]{8}$/D', $export['batch']);
@@ -112,7 +118,7 @@ final class RadianceIdExportTest extends TestCase
         // super (1), the access key's person (8) and no password (7) left out; the deleted one carried, closed
         $this->assertSame([2, 3, 4, 5, 6], array_column($export['people'], 'person'));
         $this->assertSame(['people' => 5, 'hashes' => 5, 'md5' => 2], $export['counts']);
-        $this->assertSame(['people' => 5, 'hashes' => 5, 'md5' => 2, 'left_out' => 3, 'outbox_seq' => 3], $counts);
+        $this->assertSame(['people' => 5, 'hashes' => 5, 'md5' => 2, 'left_out' => 3, 'outbox_seq' => 3, 'epoch' => $export['epoch']], $counts);
         $by = array_column($export['people'], null, 'person');
         $this->assertSame(['person', 'username', 'name', 'email', 'hash_version', 'hash_sealed', 'password_at', 'new_password_due', 'deleted'], array_keys($by[3]));
         $this->assertSame(['maria', 'Maria Santos', 'maria@example.com', 2, (new DateTimeImmutable('2026-11-10 10:00:00', new DateTimeZone('Asia/Manila')))->getTimestamp(), false, false],
@@ -212,7 +218,8 @@ final class RadianceIdExportTest extends TestCase
             $said = (string) stream_get_contents($err);
             $export = json_decode($json, true);
             $this->assertSame(5, $export['counts']['people'] ?? null);
-            $this->assertSame("iam-export: lmt: 5 people (5 hashes, 2 md5), 3 left out (Radiance support, access keys, no password of their own), outbox_seq 3\n", $said);
+            $this->assertSame("iam-export: lmt: 5 people (5 hashes, 2 md5), 3 left out (Radiance support, access keys, no password of their own), outbox_seq 3, epoch " . substr($export['epoch'], 0, 8) . "…\n", $said);
+            $this->assertStringNotContainsString($export['epoch'], $said, 'its first 8 characters only');
             foreach (array_merge(array_values($this->hashes()), ['maria', 'Santos', $export['people'][0]['hash_sealed']]) as $secret) {
                 if ($secret !== '') {
                     $this->assertStringNotContainsString($secret, $said);
@@ -263,6 +270,150 @@ final class RadianceIdExportTest extends TestCase
         [$code, $written, $err] = $run(['lmt'], true);
         $this->assertSame([2, ''], [$code, $written]);
         $this->assertStringContainsString('must be a pipe', $err);
+    }
+
+    /** [exit, stdout, stderr] of tools/iam-epoch.php for the test's home */
+    private function epoch_tool(array $args): array
+    {
+        putenv('RPOS_HOME=' . $this->root);
+        try {
+            $out = fopen('php://memory', 'w+');
+            $err = fopen('php://memory', 'w+');
+            $code = rpos_iam_epoch_main(array_merge(['iam-epoch.php'], $args), $out, $err);
+            rewind($out);
+            rewind($err);
+
+            return [$code, (string) stream_get_contents($out), (string) stream_get_contents($err)];
+        } finally {
+            putenv('RPOS_HOME');
+        }
+    }
+
+    /** The export's refusal, or '' when it was made */
+    private function refusal(): string
+    {
+        try {
+            rpos_iam_export($this->root, 'lmt', time());
+
+            return '';
+        } catch (RuntimeException $e) {
+            return $e->getMessage();
+        }
+    }
+
+    public function test_the_export_carries_the_shop_files_epoch_made_once_and_kept(): void
+    {
+        [$first] = rpos_iam_export($this->root, 'lmt', 1794787200);
+        [$second] = rpos_iam_export($this->root, 'lmt', 1794787300);
+        $epoch = $first['epoch'];
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{16,64}$/D', $epoch, 'the admin\'s ShadowImport::EPOCH');
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $epoch, 'the shape of bin2hex(random_bytes(16))');
+        $this->assertSame($epoch, $second['epoch'], 'the same export after export');
+        $this->assertNotSame($first['batch'], $second['batch']);
+        $row = $this->pdo()->query('SELECT epoch, why FROM rpos_iam_epoch')->fetchAll();
+        $this->assertSame([['epoch' => $epoch, 'why' => 'first']], $row, 'one row, made by migration 0056 when the shop file was built');
+        // the export writes nothing: not even the host's memory of the file
+        $this->assertDirectoryDoesNotExist($this->root . '/run');
+
+        // every shop file its own: migration 0056 on two new files
+        $made = [];
+        foreach ([1, 2] as $i) {
+            $db = new PDO('sqlite::memory:');
+            $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0056_iam_epoch.sql'));
+            $db->exec((string) file_get_contents(dirname(__DIR__) . '/migrations/0056_iam_epoch.sql'));
+            $made[] = (string) $db->query('SELECT epoch FROM rpos_iam_epoch')->fetchColumn();
+            $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_iam_epoch')->fetchColumn(), 'applied twice: still the first');
+        }
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $made[0]);
+        $this->assertNotSame($made[0], $made[1]);
+        $this->assertNotContains($epoch, $made);
+
+        // the tool keeps it, says so, and remembers the file for the host
+        [$code, $out] = $this->epoch_tool(['lmt']);
+        $this->assertSame([0, 'iam-epoch: lmt: epoch ' . substr($epoch, 0, 8) . "… kept, outbox_seq 3\n"], [$code, $out]);
+        $this->assertSame(['epoch' => $epoch, 'seq' => 3, 'told' => false], RadianceIdEpoch::seen($this->root, 'lmt'));
+        $this->assertSame($epoch, rpos_iam_export($this->root, 'lmt', time())[0]['epoch']);
+        $this->assertSame(0, (int) $this->pdo()->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'iam.epoch'")->fetchColumn());
+    }
+
+    public function test_a_restored_shop_file_is_refused_until_it_has_a_new_epoch(): void
+    {
+        $epoch = (string) RadianceIdEpoch::read($this->pdo());
+        // the host saw this file's outbox give up to 5; the file says 3: it was put back from a backup
+        $this->assertTrue(RadianceIdEpoch::remember($this->root, 'lmt', $epoch, 5, true));
+        $before = $this->files();
+        $this->assertSame('the shop file looks restored (its account changes\' numbers went back, or it is not the file this host saw last): php tools/iam-epoch.php lmt gives it a new epoch first; nothing read', $this->refusal());
+        $this->assertSame($before['pos.sqlite'], $this->files()['pos.sqlite'], 'refused before anyone was read, nothing written');
+
+        [$code, $out] = $this->epoch_tool(['lmt']);
+        $new = (string) RadianceIdEpoch::read($this->pdo());
+        $this->assertSame([0, 'iam-epoch: lmt: epoch ' . substr($new, 0, 8) . '… new (the shop file looks restored, it was ' . substr($epoch, 0, 8) . "…), outbox_seq 3; Radiance ID gets a full re-copy with it (tools/iam-send.php on epoch_changed, or tools/iam-export.php)\n"], [$code, $out]);
+        $this->assertNotSame($epoch, $new);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $new);
+        $this->assertSame([['why' => 'restored']], $this->pdo()->query('SELECT why FROM rpos_iam_epoch')->fetchAll());
+        $this->assertSame(['epoch' => $new, 'seq' => 3, 'told' => false], RadianceIdEpoch::seen($this->root, 'lmt'));
+        $this->assertSame(0600, fileperms(RadianceIdEpoch::seen_file($this->root, 'lmt')) & 0777);
+        [$export] = rpos_iam_export($this->root, 'lmt', time());
+        $this->assertSame([$new, 3], [$export['epoch'], $export['outbox_seq']], 'a new epoch: Radiance ID takes this copy whatever its outbox_seq');
+        $log = $this->pdo()->query("SELECT at, person_id, what_table, summary, before_json, after_json, device FROM rpos_activity WHERE action = 'iam.epoch'")->fetchAll();
+        $this->assertCount(1, $log);
+        $this->assertSame(['rpos_iam_epoch', 'cli', 0], [$log[0]['what_table'], $log[0]['device'], (int) $log[0]['person_id']]);
+        $this->assertSame('Radiance ID: this shop file\'s epoch new: the shop file was restored (its account changes\' numbers went back, or it is not the file the host saw last); a full re-copy of its people follows', $log[0]['summary']);
+        $this->assertSame([['epoch' => substr($epoch, 0, 8) . '…'], ['epoch' => substr($new, 0, 8) . '…', 'why' => 'restored']], [json_decode((string) $log[0]['before_json'], true), json_decode((string) $log[0]['after_json'], true)]);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/D', (string) $log[0]['at'], 'the shop\'s local time, as every row');
+
+        // another epoch than the host saw (a file from before an earlier restore): restored too
+        RadianceIdEpoch::remember($this->root, 'lmt', str_repeat('ef', 16), 0);
+        $this->assertStringContainsString('looks restored', $this->refusal());
+        [$code, $out] = $this->epoch_tool(['lmt']);
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('new (the shop file looks restored, it was ' . substr($new, 0, 8) . '…)', $out);
+        $this->assertSame('', $this->refusal());
+
+        // said by a person who put a backup in place: --new, logged as such; run again, kept
+        $third = (string) RadianceIdEpoch::read($this->pdo());
+        [$code, $out] = $this->epoch_tool(['lmt', '--new']);
+        $this->assertSame(0, $code);
+        $this->assertStringContainsString('new (said restored, it was ' . substr($third, 0, 8) . '…)', $out);
+        $this->assertSame([['why' => 'by_hand']], $this->pdo()->query('SELECT why FROM rpos_iam_epoch')->fetchAll());
+        $this->assertNotSame($third, RadianceIdEpoch::read($this->pdo()));
+        $this->assertStringContainsString(' kept, outbox_seq 3', $this->epoch_tool(['lmt'])[1]);
+        $this->assertSame(3, (int) $this->pdo()->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'iam.epoch'")->fetchColumn());
+    }
+
+    public function test_a_shop_file_without_an_epoch_is_refused_and_the_tool_makes_it(): void
+    {
+        // its row gone: refused before anyone is read; the tool makes it, logged
+        $this->pdo()->exec('DELETE FROM rpos_iam_epoch');
+        $before = $this->files();
+        $this->assertSame('the shop file has no Radiance ID epoch yet: php tools/iam-epoch.php lmt makes it; nothing read', $this->refusal());
+        $this->assertSame($before['pos.sqlite'], $this->files()['pos.sqlite']);
+        [$code, $out] = $this->epoch_tool(['lmt']);
+        $epoch = (string) RadianceIdEpoch::read($this->pdo());
+        $this->assertSame([0, 'iam-epoch: lmt: epoch ' . substr($epoch, 0, 8) . "… made, outbox_seq 3\n"], [$code, $out]);
+        $this->assertSame([['why' => 'first']], $this->pdo()->query('SELECT why FROM rpos_iam_epoch')->fetchAll());
+        $this->assertSame('Radiance ID: this shop file\'s epoch made', (string) $this->pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'iam.epoch'")->fetchColumn());
+        $this->assertSame($epoch, rpos_iam_export($this->root, 'lmt', time())[0]['epoch']);
+
+        // a file the release's migrations haven't reached: the export refuses, the tool says migrate first
+        $this->pdo()->exec('DROP TABLE rpos_iam_epoch');
+        $this->assertStringContainsString('no Radiance ID epoch yet', $this->refusal());
+        [$code, , $err] = $this->epoch_tool(['lmt']);
+        $this->assertSame(2, $code);
+        $this->assertSame('iam-epoch: lmt: the shop file has no Radiance ID epoch table yet (migration 0056): php tools/migrate.php ' . $this->root . "/tenants/lmt/pos.sqlite first\n", $err);
+        // tools/migrate.php brings it, with a new epoch of its own
+        $db = $this->pdo();
+        $db->exec('DELETE FROM rpos_migrations WHERE version = 56');
+        $this->assertSame(['applied 0056_iam_epoch'], array_map(static fn (string $l): string => (string) preg_replace('/ \(.*$/', '', $l), rpos_migrate($db, dirname(__DIR__) . '/migrations')));
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', (string) RadianceIdEpoch::read($db));
+        $this->assertNotSame($epoch, RadianceIdEpoch::read($db));
+
+        // never the demo, one shop, a slug
+        $this->assertSame([2, '', "iam-epoch: demo: never the demo shop: it stays local\n"], $this->epoch_tool(['demo']));
+        $this->assertSame(2, $this->epoch_tool([])[0]);
+        $this->assertSame(2, $this->epoch_tool(['lmt', 'pgt'])[0]);
+        $this->assertSame(2, $this->epoch_tool(['../lmt'])[0]);
+        $this->assertSame([2, '', "iam-epoch: no shop file for nowhere\n"], $this->epoch_tool(['nowhere']));
     }
 
     public function test_the_host_key_is_made_once_closed_to_others(): void

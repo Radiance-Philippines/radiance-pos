@@ -19,7 +19,8 @@ namespace Radiance;
  * - Sealing (§API 2): every hash and password sent is base64(sodium_crypto_box_seal(<plain>, <intake key>)), standard
  *   base64 with padding, at most 1024 characters. Only Radiance ID's intake key opens it.
  * - Timeouts: compare 3 seconds, import and changes 30 (TIMEOUTS). POST JSON, never a redirect followed.
- * - Every §7 error is mapped to what the caller does (ERRORS, `next`): done, later, gap, not_imported, export_again, fix.
+ * - Every §7 error is mapped to what the caller does (ERRORS, `next`): done, later, gap, not_imported, export_again,
+ *   recopy, fix.
  *
  * Radiance ID's public keys (the intake key, X25519, and the answer key, Ed25519) live here in the code, never in a
  * shop's .env or database. They are made by `php artisan iam:keys` on the admin's host, which hasn't run yet: until
@@ -78,6 +79,12 @@ final class RadianceId
     public const EXPORT_AGAIN = 'export_again';
     /** the request itself is wrong (the signer, a field, the keys' configuration): a person has to look */
     public const FIX = 'fix';
+    /**
+     * Radiance ID needs a full re-copy of the shop (§API 5 and 7): its changes come from another epoch than its last copy
+     * (a restored shop file, core/RadianceIdEpoch), or a gap the outbox can't fill. tools/iam-send.php sends the re-copy
+     * for epoch_changed itself (a shop copied before: never a first copy) and leaves a gap to a person
+     */
+    public const RECOPY = 'recopy';
 
     /**
      * §API 7: each error Radiance ID answers => [its HTTP status, what POS v3 does]. Besides these, the client's own:
@@ -96,6 +103,7 @@ final class RadianceId
         'stale' => [409, self::EXPORT_AGAIN],
         'gap' => [409, self::GAP],
         'not_imported' => [409, self::NOT_IMPORTED],
+        'epoch_changed' => [409, self::RECOPY],
         'too_large' => [413, self::FIX],
         'invalid' => [422, self::FIX],
         'counts_differ' => [422, self::EXPORT_AGAIN],

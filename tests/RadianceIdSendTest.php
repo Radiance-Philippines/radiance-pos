@@ -1,6 +1,7 @@
 <?php
 use PHPUnit\Framework\TestCase;
 use Radiance\RadianceId;
+use Radiance\RadianceIdEpoch;
 use Radiance\RadianceIdOutbox;
 
 /*
@@ -11,9 +12,14 @@ use Radiance\RadianceIdOutbox;
  * fill it; not_imported and not_set_up stop the shop and the next run goes on; an answer whose signature doesn't check
  * deletes nothing; never the demo or a shop with the switch off; counts only, never a hash or a sealed value, in its
  * output or the stand-in's log. The host key is the one tools/iam-keys.php makes in the test's own home.
+ * The shop file's epoch (#354; core/RadianceIdEpoch, migrations/0056): on every batch, Radiance ID's pattern, the same
+ * run after run; 409 epoch_changed answered with a full re-copy with the file's epoch, then the changes go on; a
+ * restored file (its numbers went back, seen by the host or by Radiance ID's acked_through) gets a new epoch, in its
+ * activity log, and Radiance ID is asked at once, so the re-copy comes even with nothing waiting.
  */
 require_once dirname(__DIR__) . '/tools/new-shop.php';
 require_once dirname(__DIR__) . '/tools/iam-send.php';
+require_once dirname(__DIR__) . '/tools/iam-epoch.php';
 
 final class RadianceIdSendTest extends TestCase
 {
@@ -50,10 +56,11 @@ final class RadianceIdSendTest extends TestCase
         self::$state = self::$root . '/fake-rid.sqlite';
         $db = new PDO('sqlite:' . self::$state, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $db->exec('PRAGMA journal_mode = WAL');
-        $db->exec('CREATE TABLE shops (slug TEXT PRIMARY KEY, imported INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0)');
+        $db->exec('CREATE TABLE shops (slug TEXT PRIMARY KEY, imported INTEGER NOT NULL DEFAULT 0, last INTEGER NOT NULL DEFAULT 0, epoch TEXT)');
         $db->exec('CREATE TABLE nonces (nonce TEXT PRIMARY KEY)');
         $db->exec('CREATE TABLE applied (id INTEGER PRIMARY KEY, shop TEXT, seq INTEGER, type TEXT, person INTEGER, sealed INTEGER, opened INTEGER)');
-        $db->exec('CREATE TABLE calls (id INTEGER PRIMARY KEY, path TEXT, at INTEGER, bytes INTEGER, status INTEGER, error TEXT, changes INTEGER, first_seq INTEGER)');
+        $db->exec('CREATE TABLE calls (id INTEGER PRIMARY KEY, path TEXT, at INTEGER, bytes INTEGER, status INTEGER, error TEXT, changes INTEGER, first_seq INTEGER, epoch TEXT)');
+        $db->exec('CREATE TABLE imports (id INTEGER PRIMARY KEY, shop TEXT, batch TEXT, epoch TEXT, outbox_seq INTEGER, people INTEGER, opened INTEGER, restarted INTEGER)');
         $db->exec('CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)');
         $db = null;
 
@@ -101,8 +108,8 @@ final class RadianceIdSendTest extends TestCase
         }
         RadianceId::use(['url' => 'http://127.0.0.1:' . self::$port, 'intake' => base64_encode(sodium_crypto_box_publickey(self::$intake)),
             'answer' => [base64_encode(sodium_crypto_sign_publickey(self::$answer))], 'home' => self::$root]);
-        $this->state()->exec('DELETE FROM shops; DELETE FROM applied; DELETE FROM calls; DELETE FROM settings');
-        foreach (glob(self::$root . '/tenants/*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $this->state()->exec('DELETE FROM shops; DELETE FROM applied; DELETE FROM calls; DELETE FROM settings; DELETE FROM imports');
+        foreach (array_merge(glob(self::$root . '/tenants/*', GLOB_ONLYDIR) ?: [], [self::$root . '/run/iam']) as $dir) {
             exec('rm -rf ' . escapeshellarg($dir));
         }
         putenv('RPOS_HOME=' . self::$root);
@@ -163,9 +170,44 @@ final class RadianceIdSendTest extends TestCase
         return array_map('intval', $db->query('SELECT seq FROM rpos_iam_outbox ORDER BY seq')->fetchAll(PDO::FETCH_COLUMN));
     }
 
-    private function imported(string $slug, int $last = 0): void
+    /** Radiance ID has the shop's copy: up to $last, with $epoch (null: the shop file's own) */
+    private function imported(string $slug, int $last = 0, ?string $epoch = null): void
     {
-        $this->state()->prepare('INSERT INTO shops (slug, imported, last) VALUES (?, 1, ?) ON CONFLICT (slug) DO UPDATE SET imported = 1, last = excluded.last')->execute([$slug, $last]);
+        $epoch ??= (string) RadianceIdEpoch::read($this->pdo($slug));
+        $this->state()->prepare('INSERT INTO shops (slug, imported, last, epoch) VALUES (?, 1, ?, ?) ON CONFLICT (slug) DO UPDATE SET imported = 1, last = excluded.last, epoch = excluded.epoch')
+            ->execute([$slug, $last, $epoch]);
+    }
+
+    /** What Radiance ID keeps of a shop: [imported, last, epoch] */
+    private function rid_shop(string $slug): array
+    {
+        $s = $this->state()->prepare('SELECT imported, last, epoch FROM shops WHERE slug = ?');
+        $s->execute([$slug]);
+        $row = $s->fetch();
+
+        return $row === false ? [] : [(int) $row['imported'], (int) $row['last'], $row['epoch']];
+    }
+
+    /** @return list<array<string, mixed>> the copies Radiance ID took */
+    private function imports(string $slug): array
+    {
+        $s = $this->state()->prepare('SELECT batch, epoch, outbox_seq, people, opened, restarted FROM imports WHERE shop = ? ORDER BY id');
+        $s->execute([$slug]);
+
+        return $s->fetchAll();
+    }
+
+    /** @return list<array{0: string, 1: ?string, 2: ?string}> each call: [path, error, epoch] */
+    private function calls(): array
+    {
+        return array_map(static fn (array $r): array => [(string) $r['path'], $r['error'], $r['epoch']], $this->state()->query('SELECT path, error, epoch FROM calls ORDER BY id')->fetchAll());
+    }
+
+    /** A person of the shop file, with a password of their own */
+    private static function person(PDO $db, int $id, string $username): void
+    {
+        $db->prepare("INSERT INTO people (person_id, first_name, last_name, phone_number, email, address_1, address_2, city, state, zip, country, comments) VALUES (?, 'P', ?, '', '', '', '', '', '', '', '', '')")->execute([$id, (string) $id]);
+        $db->prepare("INSERT INTO employees (username, password, person_id, deleted, hash_version, language, language_code) VALUES (?, ?, ?, 0, 2, '', '')")->execute([$username, self::seeded(), $id]);
     }
 
     private function mode(string $key, ?string $value): void
@@ -367,6 +409,180 @@ final class RadianceIdSendTest extends TestCase
             flock($lock, LOCK_UN);
             fclose($lock);
         }
+    }
+
+    public function test_every_batch_carries_the_shop_files_epoch_the_same_run_after_run(): void
+    {
+        $db = $this->shop('lmt', 3);
+        $epoch = (string) RadianceIdEpoch::read($db);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $epoch, 'bin2hex(random_bytes(16)), made by migration 0056');
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{16,64}$/D', $epoch, 'the admin\'s ShadowImport::EPOCH');
+        $this->imported('lmt');
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('lmt: 3 waiting, 3 sent in 1 call(s), acked through 3, 3 deleted, 0 left', $out);
+        $this->assertStringNotContainsString('epoch', $out, 'nothing to say about a file the host knows');
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (1, 'deleted', 3, '{}')");
+        $this->send();
+        $this->assertSame([['/iam/shadow/changes', null, $epoch], ['/iam/shadow/changes', null, $epoch]], $this->calls(), 'the same epoch on every batch');
+        $this->assertSame($epoch, RadianceIdEpoch::read($db), 'kept in the file');
+        // what the host saw of the file: its epoch, the outbox's last number, Radiance ID has it; closed to others
+        $seen = RadianceIdEpoch::seen_file(self::$root, 'lmt');
+        $this->assertSame(['epoch' => $epoch, 'seq' => 4, 'told' => true], RadianceIdEpoch::seen(self::$root, 'lmt'));
+        $this->assertSame(0600, fileperms($seen) & 0777);
+        $this->assertSame(0700, fileperms(dirname($seen)) & 0777);
+
+        // Radiance ID refuses a batch without one (what the first live copy met, #354), naming the field only
+        $r = RadianceId::post('changes', (string) json_encode(['v' => 1, 'shop' => 'lmt', 'changes' => []]));
+        $this->assertSame([422, 'invalid', RadianceId::FIX, 'epoch'], [$r['status'], $r['error'], $r['next'], $r['answer']['field'] ?? null]);
+        $this->assertSame('invalid', RadianceId::post('changes', (string) json_encode(['v' => 1, 'shop' => 'lmt', 'epoch' => 'short', 'changes' => []]))['error']);
+    }
+
+    public function test_epoch_changed_is_answered_with_a_full_recopy_then_the_changes_go_on(): void
+    {
+        // Radiance ID's last copy came with another epoch (a restored file it heard of first): it refuses these changes
+        $db = $this->shop('lmt', 4);
+        self::person($db, 3, 'maria');
+        $epoch = (string) RadianceIdEpoch::read($db);
+        $this->imported('lmt', 2, str_repeat('ab', 16));
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('lmt: 4 waiting, 4 sent in 3 call(s), acked through 4, 4 deleted, 0 left; re-copied with its epoch (2 people)', $out);
+        $this->assertSame([['/iam/shadow/changes', 'epoch_changed', $epoch], ['/iam/shadow/import', null, $epoch], ['/iam/shadow/changes', null, $epoch]], $this->calls());
+        // the copy: the file's epoch, taken whatever its outbox_seq (a new epoch), its seals opened
+        $copy = $this->imports('lmt');
+        $this->assertCount(1, $copy);
+        $this->assertSame([$epoch, 4, 2, 2, 1], [$copy[0]['epoch'], (int) $copy[0]['outbox_seq'], (int) $copy[0]['people'], (int) $copy[0]['opened'], (int) $copy[0]['restarted']]);
+        $this->assertSame([1, 4, $epoch], $this->rid_shop('lmt'));
+        // the changes up to the copy's outbox_seq are in it: acknowledged, never applied one by one
+        $this->assertSame([], $this->applied('lmt'));
+        $this->assertSame([], self::seqs($db));
+        $this->assertTrue(RadianceIdEpoch::seen(self::$root, 'lmt')['told']);
+
+        // a re-copy that can't be made (two people share a username): stopped, nothing deleted, a person looks
+        $db->exec('DROP INDEX employees__username');
+        self::person($db, 4, 'MARIA');
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (1, 'deleted', 3, '{}')");
+        $this->imported('lmt', 4, str_repeat('cd', 16));
+        [$code, $out] = $this->send();
+        $this->assertSame(1, $code, $out);
+        $this->assertStringContainsString('lmt: 1 waiting, 0 sent in 1 call(s), acked through 0, 0 deleted, 1 left; stopped: epoch_changed (its re-copy: two people share a username (any case): people 3 and 4; fix the shop first; a person has to look)', $out);
+        $this->assertSame([5], self::seqs($db));
+        $this->assertCount(1, $this->imports('lmt'));
+    }
+
+    public function test_a_restored_shop_file_gets_a_new_epoch_and_radiance_id_a_full_recopy(): void
+    {
+        // the nightly backup holds the outbox at 3; two more changes after it; all five sent
+        $db = $this->shop('lmt', 3);
+        self::person($db, 3, 'maria');
+        $db = null;
+        $file = self::$root . '/tenants/lmt/pos.sqlite';
+        $backup = self::$root . '/tenants/lmt/pos-backup.sqlite';
+        copy($file, $backup);
+        $db = $this->pdo('lmt');
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (1, 'deleted', 3, '{}'), (2, 'deleted', 3, '{}')");
+        $old = (string) RadianceIdEpoch::read($db);
+        $this->imported('lmt');
+        $this->send();
+        $this->assertSame([1, 5, $old], $this->rid_shop('lmt'));
+        $this->assertSame(['epoch' => $old, 'seq' => 5, 'told' => true], RadianceIdEpoch::seen(self::$root, 'lmt'));
+
+        // the backup put back as the shop file: its outbox numbers start again from 3, so its next change is a 4
+        // Radiance ID already applied; without a new epoch it would be acknowledged and lost
+        $db = null;
+        copy($backup, $file);
+        $db = $this->pdo('lmt');
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (9, 'updated', 3, '{\"name\":\"After the restore\"}')");
+        $this->assertSame([1, 2, 3, 4], self::seqs($db));
+        $calls = count($this->calls());
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('lmt: 4 waiting, 4 sent in 3 call(s), acked through 4, 4 deleted, 0 left; a new epoch (the shop file was restored: its numbers went back, or it is not the file this host saw last); re-copied with its epoch (2 people)', $out);
+        $new = (string) RadianceIdEpoch::read($db);
+        $this->assertMatchesRegularExpression('/^[0-9a-f]{32}$/D', $new);
+        $this->assertNotSame($old, $new);
+        $this->assertSame(['restored'], $db->query('SELECT why FROM rpos_iam_epoch')->fetchAll(PDO::FETCH_COLUMN));
+        $log = $db->query("SELECT person_id, summary, before_json, after_json, device FROM rpos_activity WHERE action = 'iam.epoch'")->fetchAll();
+        $this->assertCount(1, $log, 'the new epoch is in the shop\'s activity log');
+        $this->assertSame([0, 'cli'], [(int) $log[0]['person_id'], $log[0]['device']]);
+        $this->assertStringContainsString('the shop file was restored', $log[0]['summary']);
+        $this->assertSame(['epoch' => substr($old, 0, 8) . '…'], json_decode((string) $log[0]['before_json'], true));
+        $this->assertStringNotContainsString($new, (string) $log[0]['after_json'], 'only its first 8 characters');
+        $this->assertSame([['/iam/shadow/changes', 'epoch_changed', $new], ['/iam/shadow/import', null, $new], ['/iam/shadow/changes', null, $new]], array_slice($this->calls(), $calls));
+        $copy = $this->imports('lmt');
+        $this->assertSame([$new, 4, 1], [$copy[0]['epoch'], (int) $copy[0]['outbox_seq'], (int) $copy[0]['restarted']], 'taken though Radiance ID had applied up to 5');
+        $this->assertSame([1, 4, $new], $this->rid_shop('lmt'));
+        $this->assertSame([1, 2, 3, 4, 5], array_column($this->applied('lmt'), 'seq'), 'nothing applied twice: the copy carries the file as it is');
+        $this->assertSame(['epoch' => $new, 'seq' => 4, 'told' => true], RadianceIdEpoch::seen(self::$root, 'lmt'));
+
+        // the next change numbers on in the new epoch, applied as usual
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (10, 'deleted', 3, '{}')");
+        [, $out] = $this->send();
+        $this->assertStringContainsString('lmt: 1 waiting, 1 sent in 1 call(s), acked through 5, 1 deleted, 0 left', $out);
+        $this->assertSame($new, RadianceIdEpoch::read($db), 'made once: kept until the next restore');
+        @unlink($backup);
+    }
+
+    public function test_radiance_id_ahead_of_the_file_means_a_new_epoch_too(): void
+    {
+        // a whole-host restore: the file and this host's memory of it went back together; Radiance ID has up to 7
+        $db = $this->shop('lmt', 2);
+        $old = (string) RadianceIdEpoch::read($db);
+        $this->imported('lmt', 7);
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('lmt: 2 waiting, 2 sent in 4 call(s), acked through 2, 2 deleted, 0 left; a new epoch (the shop file was restored: Radiance ID has changes it never numbered); re-copied with its epoch (1 person)', $out);
+        $new = (string) RadianceIdEpoch::read($db);
+        $this->assertNotSame($old, $new);
+        $this->assertSame(['answer'], $db->query('SELECT why FROM rpos_iam_epoch')->fetchAll(PDO::FETCH_COLUMN));
+        $this->assertSame([['/iam/shadow/changes', null, $old], ['/iam/shadow/changes', 'epoch_changed', $new], ['/iam/shadow/import', null, $new], ['/iam/shadow/changes', null, $new]], $this->calls(),
+            'nothing deleted on the answer that was ahead: the re-copy carries the file');
+        $this->assertSame([1, 2, $new], $this->rid_shop('lmt'));
+    }
+
+    public function test_a_new_epoch_said_on_the_host_reaches_radiance_id_with_nothing_waiting(): void
+    {
+        // copied and quiet: nothing waits, nothing is sent
+        $db = $this->shop('lmt', 1);
+        $old = (string) RadianceIdEpoch::read($db);
+        $this->imported('lmt');
+        $this->send();
+        $calls = count($this->calls());
+        $this->send();
+        $this->assertCount($calls, $this->calls());
+
+        // a person restored the file and said so (tools/iam-epoch.php --new): Radiance ID is asked at once, an empty
+        // batch, and its epoch_changed brings the re-copy now, not at the shop's next account change
+        $out = fopen('php://memory', 'w+');
+        $err = fopen('php://memory', 'w+');
+        $this->assertSame(0, rpos_iam_epoch_main(['iam-epoch.php', 'lmt', '--new'], $out, $err));
+        rewind($out);
+        $new = (string) RadianceIdEpoch::read($db);
+        $this->assertSame('iam-epoch: lmt: epoch ' . substr($new, 0, 8) . '… new (said restored, it was ' . substr($old, 0, 8) . "…), outbox_seq 1; Radiance ID gets a full re-copy with it (tools/iam-send.php on epoch_changed, or tools/iam-export.php)\n",
+            stream_get_contents($out));
+        $this->assertSame(['by_hand'], $db->query('SELECT why FROM rpos_iam_epoch')->fetchAll(PDO::FETCH_COLUMN));
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('lmt: 0 waiting, 0 sent in 2 call(s), acked through 0, 0 deleted, 0 left; re-copied with its epoch (1 person)', $out);
+        $this->assertSame([['/iam/shadow/changes', 'epoch_changed', $new], ['/iam/shadow/import', null, $new]], array_slice($this->calls(), $calls));
+        $this->assertSame([1, 1, $new], $this->rid_shop('lmt'));
+        // taken: quiet again
+        $calls = count($this->calls());
+        $this->send();
+        $this->assertCount($calls, $this->calls());
+    }
+
+    public function test_a_shop_file_without_migration_0056_stops_and_says_so(): void
+    {
+        $db = $this->shop('lmt', 2);
+        $this->imported('lmt');
+        $db->exec('DROP TABLE rpos_iam_epoch');
+        [$code, $out] = $this->send();
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('lmt: 2 waiting, 0 sent in 0 call(s), acked through 0, 0 deleted, 2 left; stopped: no_epoch (the shop file has no migration 0056 yet: tools/migrate.php; a person has to look)', $out);
+        $this->assertSame([1, 2], self::seqs($db));
+        $this->assertSame([], $this->calls());
     }
 
     public function test_no_hash_or_seal_in_the_stand_ins_log(): void
