@@ -46,6 +46,18 @@ final class Register
     public int $employee = -1;
     /** In return mode, the receipt ("POS 123") the lines came from: a machine's return document names it (#86) */
     public ?int $return_of = null;
+    /**
+     * #350: a return's two fields as the cashier typed them beside Complete (Returns): the original receipt (its POS number,
+     * scanned or typed; a receipt scanned in Return mode fills it), the reason's code and its words
+     */
+    public string $return_receipt = '';
+    public string $return_code = '';
+    public string $return_text = '';
+    /**
+     * #350: the return rules (Returns::check before a return completes, and its record, log and alert), set by the register
+     * page for each request; off for the engine's own tests and the seeds, which ring returns as before
+     */
+    public bool $return_rules = false;
     /** The device's BIR machine (#86), set by the page for each request, never kept with the sale: null = none */
     public ?MachineCounter $machine = null;
     /**
@@ -162,6 +174,34 @@ final class Register
         $this->invoice_number = $number;
 
         return null;
+    }
+
+    /** #350: a return's receipt and reason as typed beside Complete (kept until the sale ends; checked at Complete) */
+    public function set_return(string $receipt, string $code, string $text): ?array
+    {
+        $this->return_receipt = mb_substr(trim($receipt), 0, Returns::RECEIPT_MAX);
+        $this->return_code = in_array($code, Returns::REASONS, true) ? $code : '';
+        $this->return_text = mb_substr(Returns::line($text), 0, Returns::TEXT_MAX * 2);
+
+        return null;
+    }
+
+    /**
+     * #350: the return's receipt and reason checked now, against what the cart returns (a scan's or a typed Enter in the
+     * receipt box): the register again with what to fix, or that they match
+     */
+    public function check_return(): array
+    {
+        $this->boot();
+        if (!Returns::is_return($this->get_mode(), $this->cart->lines)) {
+            return $this->reload();
+        }
+        $checked = Returns::check($this->store, $this->return_receipt, $this->return_code, $this->return_text, $this->cart->lines, $this->shop->on('invoice_enable'));
+        if ($checked['error'] !== null) {
+            return $this->reload(['error' => ['key' => $checked['error']['key'], 'args' => $checked['error']['args']], 'return_error' => $checked['error']['field']]);
+        }
+
+        return $this->reload(['success' => ['key' => 'rpos_return_ok', 'args' => ['POS ' . $checked['link']['of']]], 'return_checked' => true]);
     }
 
     public function set_price_work_orders(?string $value): ?array
@@ -520,6 +560,17 @@ final class Register
             // RR 13-2020, RR 1-2023)
             return $this->reload(['error' => ['key' => 'rpos_sales_buyer_id_required', 'args' => [$buyer['id_label']]]]);
         }
+        // #350: a return (Return mode, or a minus line in a sale or invoice) completes only with its reason and its original
+        // receipt, checked against that receipt here, inside the sale's write lock; anything missing or not matching saves
+        // nothing and says what to fix (the cart stays)
+        $return = null;
+        if ($this->return_rules && Returns::is_return($this->get_mode(), $this->cart->lines)) {
+            $checked = Returns::check($this->store, $this->return_receipt, $this->return_code, $this->return_text, $this->cart->lines, $this->shop->on('invoice_enable'));
+            if ($checked['error'] !== null) {
+                return $this->reload(['error' => ['key' => $checked['error']['key'], 'args' => $checked['error']['args']], 'return_error' => $checked['error']['field']]);
+            }
+            $return = $checked['link'] + ['source' => Returns::REGISTER];
+        }
         $sale_id = $this->sale_id;
         $data = ['vat_exempt' => $vat_exempt];
         $customer_id = $this->get_customer();
@@ -561,7 +612,9 @@ final class Register
         $data['print_price_info'] = true;
         $saver = new SaveRows($this->shop, $this->store, $this->now->format('Y-m-d H:i:s'));
         $saver->machine = $this->machine;
-        $this->machine?->returning($this->get_mode() === 'return' ? $this->return_of : null);
+        // the return document names the receipt it returns (#86): the one checked (#350), else the one scanned
+        $this->machine?->returning($this->get_mode() === 'return' ? ($return['of'] ?? $this->return_of) : null);
+        $saver->return = $return;
         // kept only when the sale is completed (a quote or work order keeps none); a return without an ID keeps none
         $saver->buyer = $buyer !== null && $buyer['id_number'] !== '' ? $buyer : null;
         $saver->coverage = $this->coverage_record();
@@ -946,6 +999,9 @@ final class Register
         $this->payments->clear();
         $this->customer_id = -1;
         $this->return_of = null;
+        $this->return_receipt = '';
+        $this->return_code = '';
+        $this->return_text = '';
         $this->payments->cash_rounding = null;
         $this->payments->cash_mode = null;
         $this->selected_payment_type = null;
@@ -1061,6 +1117,8 @@ final class Register
         $this->cart->lines = [];
         $this->customer_id = -1;
         $this->return_of = $sale_id;
+        // #350: the receipt scanned is the return's original receipt
+        $this->return_receipt = 'POS ' . $sale_id;
         foreach ($this->sale_items_ordered($sale_id) as $entry) {
             $row = $entry['row'];
             $discount = Schema::num('sales_items', 'discount', $row['discount']);
@@ -1191,6 +1249,18 @@ final class Register
         $data['quote_number'] = $this->quote_number;
         $data['work_order_number'] = $this->work_order_number;
         $data['buyer'] = $this->buyer();
+        // #350: the return's two fields beside Complete, while the cart is a return (only with the rules on: the engine's
+        // own pages stay as they were)
+        if ($this->return_rules) {
+            $data['return'] = Returns::is_return($data['mode'], $this->cart->lines) ? [
+                'receipt' => $this->return_receipt,
+                'code' => $this->return_code,
+                'text' => $this->return_text,
+                'error' => (string) ($data['return_error'] ?? ''),
+                'checked' => !empty($data['return_checked']),
+            ] : null;
+        }
+        unset($data['return_error'], $data['return_checked']);
 
         $page = $this->page('sales/register', $data, $this->cart->lines);
         // the page's own forms: Complete offered, the amount tendered field
@@ -1346,7 +1416,7 @@ final class Register
     private function page(string $view, array $data, array $lines): array
     {
         $page = ['view' => $view];
-        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'success', 'pos_mode', 'customer_rewards', 'vat_exempt', 'buyer'] as $key) {
+        foreach (['mode', 'subtotal', 'tax_exclusive_subtotal', 'discount', 'discount_code', 'prediscount_subtotal', 'total', 'non_cash_total', 'cash_total', 'amount_due', 'non_cash_amount_due', 'cash_amount_due', 'amount_change', 'payments_total', 'payments_cover_total', 'cash_rounding', 'cash_mode', 'item_count', 'total_units', 'selected_payment_type', 'invoice_number', 'quote_number', 'work_order_number', 'sale_id', 'sale_id_num', 'sale_status', 'cur_giftcard_value', 'cur_rewards_value', 'customer_id', 'customer_discount', 'customer_discount_type', 'customer_discount_code', 'customer_total', 'price_work_orders', 'print_price_info', 'error', 'warning', 'success', 'pos_mode', 'customer_rewards', 'vat_exempt', 'buyer', 'return'] as $key) {
             if (array_key_exists($key, $data)) {
                 $page[$key] = $data[$key];
             }

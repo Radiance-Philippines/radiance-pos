@@ -19,6 +19,8 @@ namespace Radiance\Sync;
  *   other devices to pull), by Apply's rules; a change that lost to a later one is kept (rpos_sync_conflicts) and logged.
  * - Then every completed sale the batch brought is worked out again by the server's engine (Recheck): the sale stays as
  *   it was issued, a difference is recorded.
+ * - And every completed return it brought (a Return, or a minus line in a sale) is noted as a return without a receipt
+ *   or reason (core/Pos/Returns::from_device, #350): logged and told to the owner, never refused.
  */
 final class Push
 {
@@ -95,10 +97,11 @@ final class Push
     {
         $device_id = (int) $device['device_id'];
         $sales = [];
+        $returns = [];
         $conflicts = [];
         $ahead = false;
         try {
-            $done = $db->transaction(static function (object $db) use ($device_id, $entries, $people, $now, &$sales, &$conflicts, &$ahead): array {
+            $done = $db->transaction(static function (object $db) use ($device_id, $entries, $people, $now, &$sales, &$returns, &$conflicts, &$ahead): array {
                 $mark = $db->row('SELECT applied_seq, applied_hash FROM {rpos_devices} WHERE device_id = :id', ['id' => $device_id]);
                 $applied = (int) $mark['applied_seq'];
                 $seq = $applied;
@@ -143,6 +146,10 @@ final class Push
                     if ($e['tbl'] === 'sales' && $e['op'] !== 'D') {
                         $sales[self::first_key($e['pk'])] = true;
                     }
+                    // #350: a sale's lines may come in a later batch than its row; either one looks at it as a return
+                    if (($e['tbl'] === 'sales' || $e['tbl'] === 'sales_items') && $e['op'] !== 'D') {
+                        $returns[self::first_key($e['pk'])] = true;
+                    }
                 }
                 $db->exec('DELETE FROM {rpos_sync_ctx}');
                 $at = date('Y-m-d H:i:s', $now);
@@ -184,6 +191,11 @@ final class Push
             if ($result !== null) {
                 $checks[] = ['sale_id' => (int) $sale_id, 'status' => $result];
             }
+        }
+        // #350: a completed return the batch brought is kept as it came (the apps send no receipt or reason yet), logged and
+        // told to the owner; never refused, so nothing is held on the device (docs/RETURNS.md)
+        foreach (array_keys($returns) as $sale_id) {
+            \Radiance\Pos\Returns::from_device($db, (int) $sale_id, $device_id, date('Y-m-d H:i:s', $now));
         }
 
         return [200, ['applied_seq' => $done['applied_seq'], 'applied_hash' => $done['applied_hash'], 'applied' => $done['applied'], 'checks' => $checks]];

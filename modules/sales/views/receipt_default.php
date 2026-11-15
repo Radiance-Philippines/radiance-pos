@@ -47,6 +47,7 @@ $lines = $r['lines'];
         <?php if (($r['machine'] ?? null) !== null) : ?>
             <div id="machine_invoice"><?php echo rpos_e($r['machine']['text']); ?></div>
         <?php endif; ?>
+        <?php require __DIR__ . '/return_mark.php'; /* a return names the receipt it returns and why (#350) */ ?>
         <?php if ($r['is_document'] && !empty($r['quote_number'])) : ?>
             <div id="quote_number"><?php echo rpos_e(\Radiance\Lang::line('sales_quote_number') . ': ' . $r['quote_number']); ?></div>
         <?php endif; ?>

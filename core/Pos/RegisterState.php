@@ -3,9 +3,10 @@ namespace Radiance\Pos;
 
 /**
  * The register's sale between two requests: the cart lines, the payments with their cash rounding flags, the
- * customer, mode, document numbers and remainders, the special-discount buyer typed. Saved as text for $_SESSION
- * (the session starts before the autoloader, so objects are never stored as such) and read back with only the
- * engine's own value classes allowed; anything else, or a damaged value, starts a fresh sale.
+ * customer, mode, document numbers and remainders, the special-discount buyer typed, a return's receipt and reason
+ * typed (#350). Saved as text for $_SESSION (the session starts before the autoloader, so objects are never stored as
+ * such) and read back with only the engine's own value classes allowed; anything else, or a damaged value, starts a
+ * fresh sale.
  *
  * The prices in it come from the engine (the item, or an edit the controller allowed), never from the browser.
  */
@@ -22,6 +23,9 @@ final class RegisterState
      */
     private const BUYER_FIELDS = ['buyer_code', 'buyer_id', 'buyer_name', 'buyer_tin', 'buyer_child', 'buyer_child_birth'];
 
+    /** A return's receipt and reason as typed (#350), text; a sale saved before they existed has none ('') */
+    private const RETURN_FIELDS = ['return_receipt', 'return_code', 'return_text'];
+
     public static function save(Register $register): string
     {
         $state = ['v' => self::VERSION, 'lines' => $register->cart->lines, 'payments' => $register->payments->list,
@@ -32,6 +36,10 @@ final class RegisterState
         }
         // added later (#86): a sale saved before it has none, so it is read on its own and never makes a sale invalid
         $state['return_of'] = $register->return_of;
+        // #350, the same way: a return's receipt and reason as typed
+        foreach (self::RETURN_FIELDS as $field) {
+            $state[$field] = $register->$field;
+        }
 
         return serialize($state);
     }
@@ -56,6 +64,9 @@ final class RegisterState
             $register->$field = $state[$field];
         }
         $register->return_of = is_int($state['return_of'] ?? null) ? $state['return_of'] : null;
+        foreach (self::RETURN_FIELDS as $field) {
+            $register->$field = is_string($state[$field] ?? null) ? $state[$field] : '';
+        }
         foreach (self::BUYER_FIELDS as $field) {
             $register->$field = $state[$field] ?? null;
         }
