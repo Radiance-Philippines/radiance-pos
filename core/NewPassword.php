@@ -19,6 +19,10 @@ namespace Radiance;
  *   one, then signs them in again (modules/sync). Nothing here ends a token before the new password is saved.
  * - Any password set clears it (Passkeys::password_changed: this step, Profile, Employees, Google's reset), as the
  *   migration reads a password set since as done.
+ * - "Don't ask me again" (#358; owner, 2026-11-16): a third button on the modal (login/new_password_decline) and
+ *   sync/new_password {action: "decline"} for the apps: new_password_due emptied for good and new_password_declined set
+ *   (migration 0058), logged as auth.new_password_declined; Radiance ID's copy carries new_password "declined". An admin
+ *   asking again, or any password set, clears it.
  * Never a password or a hash in a log line or an answer. Tests: tests/NewPasswordTest.php, tests/NewPasswordHttpTest.php.
  */
 final class NewPassword
@@ -50,6 +54,10 @@ final class NewPassword
             $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
             $db->exec('INSERT INTO {rpos_person_auth} (person_id, new_password_due) VALUES (:p, :at) ON CONFLICT (person_id) DO UPDATE SET new_password_due = excluded.new_password_due',
                 ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
+            // asked again by an admin: an earlier "Don't ask me again" no longer holds (#358)
+            if (self::declinable($db)) {
+                $db->exec('UPDATE {rpos_person_auth} SET new_password_declined = NULL WHERE person_id = :p', ['p' => $person_id]);
+            }
             // Radiance ID's copy follows (#321: updated, new_password_due, while the shop's switch is on)
             RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
         });
@@ -60,7 +68,44 @@ final class NewPassword
     {
         if (self::ready($db)) {
             $db->exec('UPDATE {rpos_person_auth} SET new_password_due = NULL WHERE person_id = :p AND new_password_due IS NOT NULL', ['p' => $person_id]);
+            if (self::declinable($db)) {
+                $db->exec('UPDATE {rpos_person_auth} SET new_password_declined = NULL WHERE person_id = :p AND new_password_declined IS NOT NULL', ['p' => $person_id]);
+            }
         }
+    }
+
+    /**
+     * "Don't ask me again" (#358; owner, 2026-11-16): the person is never asked again, the password unchanged. Sign-in shows
+     * no modal and the apps get new_password_due false, until an admin asks again (set) or a password is set (done). One
+     * transaction: the column, Radiance ID's copy (updated, new_password "declined") and the activity line
+     * auth.new_password_declined. $via: where it was chosen (web, or the device's name). False when nothing was asked of them
+     */
+    public static function decline(object $db, int $person_id, int $now, string $via): bool
+    {
+        if (!self::due($db, $person_id) || !self::declinable($db)) {
+            return false;
+        }
+        $db->transaction(static function (object $db) use ($person_id, $now, $via): void {
+            $mirrored = RadianceIdOutbox::snapshot($db, $person_id);
+            $db->exec('UPDATE {rpos_person_auth} SET new_password_due = NULL, new_password_declined = :at WHERE person_id = :p',
+                ['p' => $person_id, 'at' => gmdate('Y-m-d H:i:s', $now)]);
+            RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
+            $username = (string) ($db->value('SELECT username FROM {employees} WHERE person_id = :p', ['p' => $person_id]) ?? '');
+            Activity::log($db, 'auth.new_password_declined', 'employees', (string) $person_id, trim($username . ' · declined the new-password reminder · ' . $via, ' ·'), null, null, $person_id);
+        });
+
+        return true;
+    }
+
+    /** Whether the shop file has the declined column (migration 0058) */
+    private static function declinable(object $db): bool
+    {
+        if (!self::ready($db)) {
+            return false;
+        }
+        $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
+
+        return (int) $db->value("SELECT COUNT(*) FROM pragma_table_info(:t) WHERE name = 'new_password_declined'", ['t' => $prefix . 'rpos_person_auth']) === 1;
     }
 
     /**

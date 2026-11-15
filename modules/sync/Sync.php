@@ -32,6 +32,12 @@ require_once __DIR__ . '/lib/Sync_passkey.php';
  *                        person's tokens on every device end first, as on the web); 401 login (wrong username or password,
  *                        counted as signin counts it), 409 not_due (nothing asked of them), 422 password {message: the
  *                        rule it breaks, Profile's words}, 429 wait, 402 / 503 as signin
+ *   POST sync/new_password {action: "decline"} → {ok: true, new_password_due: false}: "Don't ask me again" (#358; owner,
+ *                        2026-11-16). For the person signed in on this device (X-Rpos-Person: "<person_id>.<token>", as pull;
+ *                        no password, no username): nothing is asked of them again, the password unchanged, the token kept,
+ *                        logged as auth.new_password_declined (the device's name), Radiance ID's copy "declined". 401 person,
+ *                        409 not_due (nothing asked of them, or already declined), 429 / 402 / 503 as signin. Later sign-ins
+ *                        answer new_password_due false; an admin asking again, or a password set, ends it
  *   GET  sync/hello      [?schema=<the app's>] {device_id, server_time, schema, applied_seq, applied_hash, cursor}
  *   POST sync/push       {device, schema, core, people: {"<person_id>": "<token>"}, ops: [{..., person}]} → {applied_seq,
  *                        applied_hash, applied, checks}; at most 200 entries
@@ -135,10 +141,15 @@ class Sync extends Trongate
     {
         $this->verified('POST');
         $now = time();
+        $body = $this->json();
+        if (($body['action'] ?? null) === 'decline') {
+            $this->decline_new_password($now);
+
+            return;
+        }
         if (!Devices::signin_allowed($this->device, $now)) {
             $this->refuse(429, 'wait');
         }
-        $body = $this->json();
         $password = is_string($body['password'] ?? null) ? $body['password'] : '';
         $new = is_string($body['new_password'] ?? null) ? $body['new_password'] : '';
         $person_id = $this->password_person(is_string($body['username'] ?? null) ? $body['username'] : '', $password, $now);
@@ -155,6 +166,19 @@ class Sync extends Trongate
         }
         \Radiance\NewPassword::save($this->db, $person_id, $new, $now, (string) $this->device['name']);
         $this->signed_in($person_id, $now, null);
+    }
+
+    /**
+     * POST sync/new_password {action: "decline"}: "Don't ask me again" for the person signed in on this device (X-Rpos-Person),
+     * core/NewPassword::decline; 409 not_due when nothing is asked of them
+     */
+    private function decline_new_password(int $now): void
+    {
+        $person_id = $this->person();
+        if (!\Radiance\NewPassword::decline($this->db, $person_id, $now, (string) $this->device['name'])) {
+            $this->refuse(409, 'not_due');
+        }
+        $this->answer(['new_password_due' => false]);
     }
 
     /**

@@ -203,7 +203,7 @@ final class NewPasswordTest extends TestCase
         $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', Triggers::head((string) file_get_contents($root . '/migrations/0041_device_sync.sql'))));
-        foreach (['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql'] as $migration) {
+        foreach (['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql', '0058_new_password_declined.sql'] as $migration) {
             $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/' . $migration)));
         }
         $person = static fn (string $first): array => ['first_name' => $first, 'last_name' => 'Test', 'phone_number' => '', 'email' => '', 'address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip' => '', 'country' => '', 'comments' => ''];
@@ -250,6 +250,30 @@ final class NewPasswordTest extends TestCase
         // a password set another way (Profile, Employees, Google's reset: Passkeys::password_changed) answers it too
         \Radiance\Passkeys::password_changed($db, 3, time());
         $this->assertFalse(NewPassword::due($db, 3));
+    }
+
+    public function test_declining_clears_the_ask_for_good_and_is_logged(): void
+    {
+        $db = $this->db();
+        NewPassword::set($db, 2, time());
+        $this->assertTrue(NewPassword::due($db, 2));
+        $this->assertTrue(NewPassword::decline($db, 2, 1794787200, 'S24'));
+        $this->assertFalse(NewPassword::due($db, 2), 'never asked at the next sign-in');
+        $this->assertSame('2026-11-16 00:00:00', (string) $db->value('SELECT new_password_declined FROM {rpos_person_auth} WHERE person_id = 2'));
+        $this->assertSame('olivia · declined the new-password reminder · S24', (string) $db->value("SELECT summary FROM {rpos_activity} WHERE action = 'auth.new_password_declined' AND person_id = 2"));
+        $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action = 'auth.new_password_declined'"));
+        // the password is untouched
+        $this->assertTrue(\Radiance\Passkeys::password_ok($db, 2, 'olivia-pw'));
+        // nothing asked of the cashier: nothing to decline, nothing logged
+        $this->assertFalse(NewPassword::decline($db, 3, time(), 'web'));
+        $this->assertSame(1, (int) $db->value("SELECT COUNT(*) FROM {rpos_activity} WHERE action = 'auth.new_password_declined'"));
+        // an admin asking again, or any password set, ends the decline
+        NewPassword::set($db, 2, time());
+        $this->assertNull($db->value('SELECT new_password_declined FROM {rpos_person_auth} WHERE person_id = 2'));
+        $this->assertTrue(NewPassword::due($db, 2));
+        NewPassword::decline($db, 2, time(), 'web');
+        \Radiance\Passkeys::password_changed($db, 2, time());
+        $this->assertNull($db->value('SELECT new_password_declined FROM {rpos_person_auth} WHERE person_id = 2'));
     }
 
     public function test_a_shop_file_without_0049_asks_nothing(): void

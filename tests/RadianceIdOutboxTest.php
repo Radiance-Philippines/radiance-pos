@@ -73,7 +73,7 @@ final class RadianceIdOutboxTest extends TestCase
         $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/0001_schema.sql')));
         rpos_test_live_tables($db);
         $db->pdo()->exec(str_replace('"rpos_', '"shop_rpos_', Triggers::head((string) file_get_contents($root . '/migrations/0041_device_sync.sql'))));
-        foreach (array_merge(['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql'], $outbox ? ['0050_iam_outbox.sql'] : []) as $migration) {
+        foreach (array_merge(['0046_passkeys.sql', '0048_google_signin.sql', '0049_new_password.sql', '0058_new_password_declined.sql'], $outbox ? ['0050_iam_outbox.sql'] : []) as $migration) {
             $db->pdo()->exec($prefixed((string) file_get_contents($root . '/migrations/' . $migration)));
         }
         $db->insert('modules', ['name_lang_key' => 'module_home', 'desc_lang_key' => 'module_home_desc', 'sort' => 1, 'module_id' => 'home']);
@@ -228,7 +228,7 @@ final class RadianceIdOutboxTest extends TestCase
         $db = $this->db();
         // new_password_due asked (core/NewPassword::set): updated
         \Radiance\NewPassword::set($db, 2, time());
-        $this->assertSame([['updated', ['new_password_due' => true]]], array_map(static fn (array $c): array => [$c['type'], $c['change']], self::outbox($db)));
+        $this->assertSame([['updated', ['new_password_due' => true, 'new_password' => 'due']]], array_map(static fn (array $c): array => [$c['type'], $c['change']], self::outbox($db)));
 
         // the new password step (core/NewPassword::save): password_set, nothing asked any more
         $seq = self::last($db);
@@ -260,6 +260,57 @@ final class RadianceIdOutboxTest extends TestCase
         // a wrong password upgrades nothing
         $this->assertSame([\Radiance\Auth::BAD_LOGIN, 0], \Radiance\Auth::attempt($db, 'wrapped', 'not-it'));
         $this->assertCount(2, self::outbox($db, $seq));
+    }
+
+    public function test_declining_the_new_password_reminder_lands_as_updated_declined(): void
+    {
+        // a shop in Shadow (#358; the fixed contract with Radiance ID: new_password "due" | "declined" | "none")
+        $this->on();
+        $db = $this->db();
+        \Radiance\NewPassword::set($db, 2, time());
+        $seq = self::last($db);
+        $this->assertTrue(\Radiance\NewPassword::decline($db, 2, time(), 'web'));
+        $this->assertSame([['updated', ['new_password_due' => false, 'new_password' => 'declined']]], array_map(static fn (array $c): array => [$c['type'], $c['change']], self::outbox($db, $seq)));
+        $this->assertFalse(\Radiance\NewPassword::due($db, 2));
+        $this->assertSame('olivia · declined the new-password reminder · web', (string) $db->value("SELECT summary FROM {rpos_activity} WHERE action = 'auth.new_password_declined'"));
+        // nothing asked now: declining again changes nothing and writes nothing
+        $seq = self::last($db);
+        $this->assertFalse(\Radiance\NewPassword::decline($db, 2, time(), 'web'));
+        $this->assertSame([], self::outbox($db, $seq));
+        // an admin asking again ends it: "due"
+        \Radiance\NewPassword::set($db, 2, time());
+        $this->assertSame([['updated', ['new_password_due' => true, 'new_password' => 'due']]], array_map(static fn (array $c): array => [$c['type'], $c['change']], self::outbox($db, $seq)));
+        // declined, then a password set: password_set (new_password_due false), the declined mark gone
+        \Radiance\NewPassword::decline($db, 2, time(), 'web');
+        $seq = self::last($db);
+        \Radiance\NewPassword::set($db, 2, time());
+        \Radiance\NewPassword::decline($db, 2, time(), 'web');
+        \Radiance\Passkeys::password_changed($db, 2, time());
+        $this->assertNull($db->value('SELECT new_password_declined FROM {rpos_person_auth} WHERE person_id = 2'));
+        // "none" after the declined person's state is cleared by hand (a restore): declined -> none
+        $db->exec("INSERT INTO {rpos_person_auth} (person_id, new_password_declined) VALUES (3, '2026-11-16 00:00:00')");
+        $before = RadianceIdOutbox::snapshot($db, 3);
+        $db->exec('UPDATE {rpos_person_auth} SET new_password_declined = NULL WHERE person_id = 3');
+        $this->assertSame([['updated', ['new_password_due' => false, 'new_password' => 'none']]], RadianceIdOutbox::diff($before, RadianceIdOutbox::snapshot($db, 3)));
+    }
+
+    public function test_declining_writes_no_outbox_row_outside_shadow_and_on_the_demo(): void
+    {
+        $db = $this->db();
+        \Radiance\NewPassword::set($db, 2, time());
+        // the switch off (as every shop is today): the decline works, the outbox stays empty
+        $this->assertFalse(RadianceIdOutbox::on($db));
+        $this->assertTrue(\Radiance\NewPassword::decline($db, 2, time(), 'web'));
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_outbox}'));
+        $this->assertFalse(\Radiance\NewPassword::due($db, 2));
+        // a shop file without 0058: nothing declined, still asked
+        $this->on();
+        $old = $this->db();
+        $old->pdo()->exec('ALTER TABLE "shop_rpos_person_auth" DROP COLUMN "new_password_declined"');
+        \Radiance\RadianceIdOutbox::use_switch(true);
+        \Radiance\NewPassword::set($old, 2, time());
+        $this->assertFalse(\Radiance\NewPassword::decline($old, 2, time(), 'web'));
+        $this->assertTrue(\Radiance\NewPassword::due($old, 2));
     }
 
     public function test_never_for_radiance_support_an_access_key_or_no_password_of_their_own(): void
@@ -320,7 +371,7 @@ final class RadianceIdOutboxTest extends TestCase
         $this->assertSame([['deleted', []]], RadianceIdOutbox::diff($p, $deleted));
         $this->assertSame('made', RadianceIdOutbox::diff($deleted, $p)[0][0], 'restored');
         $this->assertSame([['updated', ['name' => 'Maria S.']]], RadianceIdOutbox::diff($deleted, ['name' => 'Maria S.'] + $deleted), 'a closed person\'s change, still closed');
-        $this->assertSame([['updated', ['new_password_due' => true]]], RadianceIdOutbox::diff($p, ['new_password_due' => true] + $p));
+        $this->assertSame([['updated', ['new_password_due' => true, 'new_password' => 'due']]], RadianceIdOutbox::diff($p, ['new_password_due' => true] + $p));
         $this->assertSame(['password_set'], array_column(RadianceIdOutbox::diff($p, ['hash_version' => 3] + $p), 0), 'the same hash under another version');
     }
 

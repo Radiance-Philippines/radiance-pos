@@ -24,6 +24,8 @@
  *                       (core/NewPassword): every sign-in above marks the session, and the layout asks in a modal after
  *                       signing in (#331; owner, 2026-11-12: "makakalogin paren sila tapos modal lang ... and remind me
  *                       later"), whose Save posts here; this is also a plain page of its own. Nothing is ever held for it
+ *   POST login/new_password_decline  the modal's "Don't ask me again" (#358): never asked again, logged
+ *                       (core/NewPassword::decline); JSON for the modal's script, else back to its page with the toast
  *   POST login/new_password_later  the modal's "Remind me later": the mark gone for this session only, the modal back at
  *                       the next sign-in while the shop file still asks (rpos_person_auth.new_password_due)
  */
@@ -447,6 +449,41 @@ class Login extends Trongate
         unset($_SESSION[\Radiance\NewPassword::SESSION], $_SESSION[\Radiance\NewPassword::ERROR]);
         \Radiance\Lang::load('rpos_new_password');
         $message = \Radiance\Lang::line('rpos_new_password_later_done');
+        if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['ok' => true, 'message' => $message], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
+
+            return;
+        }
+        $_SESSION[self::PAGE_TOAST] = ['type' => 'info', 'message' => $message];
+        redirect(self::back());
+    }
+
+    /**
+     * POST login/new_password_decline: "Don't ask me again" (#358; owner, 2026-11-16: "diba dapat sa modal may dont ask me
+     * again option"): new_password_due emptied for good (the password unchanged), the activity line, and the session's mark
+     * gone. Same answers as new_password_later. Someone not asked (any more) only has the mark taken off
+     */
+    public function new_password_decline(): void
+    {
+        header('Cache-Control: no-store');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+            redirect(BASE_URL);
+        }
+        $person = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        if ($person <= 0) {
+            redirect(BASE_URL . 'login');
+        }
+        \Radiance\Lang::load('rpos_new_password');
+        try {
+            \Radiance\NewPassword::decline(new Db(), $person, time(), 'web');
+        } catch (\Throwable $e) {
+            error_log('radiance-pos login/new_password_decline: ' . get_class($e));
+            $_SESSION[self::PAGE_TOAST] = ['type' => 'error', 'message' => \Radiance\Lang::line('rpos_new_password_decline_failed')];
+            redirect(self::back());
+        }
+        unset($_SESSION[\Radiance\NewPassword::SESSION], $_SESSION[\Radiance\NewPassword::ERROR]);
+        $message = \Radiance\Lang::line('rpos_new_password_decline_done');
         if (str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['ok' => true, 'message' => $message], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG);
