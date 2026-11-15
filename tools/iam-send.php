@@ -25,7 +25,12 @@
  *   does a shop file without migration 0056 (no_epoch: tools/migrate.php).
  * - Safe to run twice: Radiance ID applies a number once and acknowledges it again, and a second run at the same time
  *   waits for nothing (run/iam-send.lock: it says so and leaves).
- * Prints counts only, never a change, a hash or a sealed value. Exit 0, or 1 when a shop needs a person to look (fix,
+ * - The compares (#321 step 6, migrations/0057, core/RadianceIdCompare): after a shop's changes, when they all went (nothing
+ *   left and nothing stopped, so Radiance ID's copy is current), the password sign-ins the shop queued and the sign-in's
+ *   own request could not send (a host without litespeed_finish_request or fastcgi_finish_request, or Radiance ID slow
+ *   or down) are sent, oldest first, at most 200 a run. A compare older than an hour or tried 3 times is dropped (counted
+ *   in the error log), one Radiance ID acknowledged is deleted. Counts only: how many sent, waiting, dropped.
+ * Prints counts only, never a change, a hash, a password or a sealed value. Exit 0, or 1 when a shop needs a person to look (fix,
  * export_again, a gap the outbox can't fill). Tests: tests/RadianceIdSendTest.php (a stand-in Radiance ID on php -S).
  */
 if (PHP_SAPI !== 'cli') {
@@ -277,6 +282,35 @@ function rpos_iam_send_batch(PDOStatement $read, string $slug, string $epoch, in
     return ['', 0, 0];
 }
 
+/**
+ * One shop's compares sent (core/RadianceIdCompare): what to add to its line, counts only ($send false: only how many wait)
+ */
+function rpos_iam_send_compares(string $slug, string $file, string $root, bool $send = true): string
+{
+    try {
+        $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        if (!\Radiance\RadianceIdCompare::table($pdo)) {
+            return '';
+        }
+        if (!$send) {
+            // the changes didn't all go: Radiance ID's copy may be behind, so the compares wait (counted)
+            $waiting = \Radiance\RadianceIdCompare::waiting($pdo, '');
+
+            return $waiting > 0 ? sprintf('; %d compare(s) wait for the changes to go first', $waiting) : '';
+        }
+        $c = \Radiance\RadianceIdCompare::send($pdo, '', $slug, time(), \Radiance\RadianceIdCompare::SENDER_ROWS);
+        $pdo = null;
+    } catch (Throwable) {
+        return '; compares: the shop file could not be read or written';
+    }
+    if ($c['sent'] === 0 && $c['left'] === 0 && $c['dropped'] === 0) {
+        return '';
+    }
+
+    return sprintf('; compares: %d sent, %d waiting, %d dropped%s', $c['sent'], $c['left'], $c['dropped'], $c['stopped'] !== null ? ' (stopped: ' . $c['stopped'] . ')' : '');
+}
+
 /** The tool: every switched-on shop (or one), counts on $out; problems on $err */
 function rpos_iam_send_main(array $argv, $out, $err): int
 {
@@ -337,6 +371,11 @@ function rpos_iam_send_main(array $argv, $out, $err): int
                     : ($r['why'] !== null ? $r['why'] . '; ' : '') . ($person ? 'a person has to look' : 'the next run tries again');
                 $line .= '; stopped: ' . $r['stopped'] . ' (' . $why . ')';
                 $look = $look || $person;
+            }
+            if ($r['stopped'] === null && $r['left'] === 0) {
+                $line .= rpos_iam_send_compares($slug, $file, $root);
+            } elseif ($r['stopped'] !== 'no_outbox') {
+                $line .= rpos_iam_send_compares($slug, $file, $root, false);
             }
             fwrite($out, $line . "\n");
         }

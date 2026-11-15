@@ -15,11 +15,18 @@
  * epoch taken whatever its outbox_seq, else stale when older than the changes applied), every sealed hash opened with
  * the intake key, in memory only, and every answer signed back with the answer key over the request's nonce.
  *
+ * POST /iam/shadow/compare (#321 step 6, §API 6) as the admin's ShadowCompare checks it: v 1, the shop, the username (1 to
+ * 160), result ok|denied, method password, hash_version 1 to 3 or null, at, address (an IP or null), the shop copied
+ * before (else 409 not_imported), the password opened with the intake key in memory only and written down as its length
+ * and SHA-256 (the test's own scratch file: a real Radiance ID forgets it) so a test can tell it is the one typed; the
+ * answer {ok, recorded, outcome}. A `compares` table in the state file (shop, username, result, hash_version, address,
+ * at, method, pw_len, pw_sha: never the sealed value).
  * Its state (FAKE_RID_DB, the test's own scratch file): shops (slug, imported, last, epoch), the nonces, what was
  * applied (seq, type, person, whether its seal opened: never a hash or a sealed value), the copies taken (imports:
  * batch, epoch, outbox_seq, people, seals opened, whether the epoch was new), each call, and the test's modes:
  *   answer   good | bad_signature (signed with another key) | lost (applied, then a 502 nobody signed)
  *   force    a JSON answer {"status": n, ...} given once, before anything is applied
+ *   delay    seconds (a number) every call sleeps before it answers: a slow Radiance ID
  * Keys: FAKE_RID_POS (POS v3's host key, public), FAKE_RID_ANSWER (the answer key's 64-byte secret), FAKE_RID_INTAKE
  * (the intake key pair, crypto_box keypair), base64; made up by the test, never real ones.
  */
@@ -76,7 +83,7 @@ $refuse = static function (int $status, string $error, array $extra = []) use ($
     exit;
 };
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import'], true)) {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import', '/iam/shadow/compare'], true)) {
     http_response_code(404);
     exit;
 }
@@ -109,6 +116,12 @@ try {
     $refuse(409, 'replayed');
 }
 
+// a slow Radiance ID (the test's `delay`)
+$delay = fake_rid_setting($db, 'delay');
+if ($delay !== null && is_numeric($delay)) {
+    usleep((int) ((float) $delay * 1000000));
+}
+
 // the test's one forced answer
 $db->exec('BEGIN IMMEDIATE');
 $force = fake_rid_setting($db, 'force');
@@ -125,6 +138,54 @@ if ($force !== null) {
 
 $data = json_decode($body, true);
 $intake = (string) base64_decode((string) getenv('FAKE_RID_INTAKE'), true);
+if ($path === '/iam/shadow/compare') {
+    // a sign-in's compare (§API 6): the admin's ShadowCompare validators, then the password opened in memory only
+    if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || preg_match('/^[a-z0-9_-]{1,64}$/D', $data['shop']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'shop']);
+    }
+    $username = $data['username'] ?? null;
+    if (!is_string($username) || $username === '' || mb_strlen($username) > 160) {
+        $refuse(422, 'invalid', ['field' => 'username']);
+    }
+    if (!in_array($data['result'] ?? null, ['ok', 'denied'], true)) {
+        $refuse(422, 'invalid', ['field' => 'result']);
+    }
+    if (array_key_exists('method', $data) && $data['method'] !== null && $data['method'] !== 'password') {
+        $refuse(422, 'invalid', ['field' => 'method']);
+    }
+    $version = $data['hash_version'] ?? null;
+    if ($version !== null && (!is_int($version) || $version < 1 || $version > 3)) {
+        $refuse(422, 'invalid', ['field' => 'hash_version']);
+    }
+    $at = $data['at'] ?? null;
+    if ($at !== null && (!is_int($at) || $at < 0)) {
+        $refuse(422, 'invalid', ['field' => 'at']);
+    }
+    $address = $data['address'] ?? null;
+    if ($address !== null && (!is_string($address) || strlen($address) > 45 || filter_var($address, FILTER_VALIDATE_IP) === false)) {
+        $refuse(422, 'invalid', ['field' => 'address']);
+    }
+    if ($data['shop'] === 'demo') {
+        $refuse(422, 'demo');
+    }
+    $row = $db->query('SELECT imported FROM shops WHERE slug = ' . $db->quote($data['shop']))->fetch();
+    if ($row === false || (int) $row['imported'] !== 1) {
+        $refuse(409, 'not_imported');
+    }
+    $sealed = $data['password_sealed'] ?? null;
+    $bytes = is_string($sealed) && $sealed !== '' && strlen($sealed) <= 1024 ? base64_decode($sealed, true) : false;
+    $plain = is_string($bytes) ? @sodium_crypto_box_seal_open($bytes, $intake) : false;
+    if (!is_string($plain) || $plain === '') {
+        $refuse(422, 'seal', ['field' => 'password_sealed']);
+    }
+    $db->prepare('INSERT INTO compares (shop, username, result, hash_version, address, at, method, pw_len, pw_sha) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$data['shop'], $username, $data['result'], $version, $address, $at, $data['method'] ?? 'password', strlen($plain), hash('sha256', $plain)]);
+    $recorded = (int) $db->lastInsertId();
+    $plain = '';
+    $db->prepare('UPDATE calls SET status = 200 WHERE id = ?')->execute([$call]);
+    fake_rid_answer(200, ['ok' => true, 'recorded' => $recorded, 'outcome' => 'match'], $nonce, $answer_secret);
+    exit;
+}
 // the shop file's epoch (§API 4, 5: the admin's ShadowImport::EPOCH), on a copy and on every batch
 $epoch = is_array($data) ? ($data['epoch'] ?? null) : null;
 if (is_array($data) && (!is_string($epoch) || preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $epoch) !== 1)) {
