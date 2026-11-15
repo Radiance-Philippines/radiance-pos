@@ -212,6 +212,24 @@ final class RadianceIdCompareHttpTest extends TestCase
         $this->assertNothingPlain(['cashier-password', 'app-wrong-password', 'app-ghost-password', 'off-page-password']);
     }
 
+    public function test_a_shop_set_to_decide_where_radiance_id_is_not_set_up_signs_in_as_ever_and_never_slower(): void
+    {
+        // P2 (#360): RADIANCE_ID=decide, but this host has no host key (so Radiance ID can't be asked): the shop's own
+        // answer, at once, on the web and in the apps' path (core/Auth is the same); the P1 compare still queues
+        $env = 'BASE_URL=http://127.0.0.1:' . self::$port . '/' . self::$slug . "/\nENV=local\nDB_DRIVER=sqlite\nRADIANCE_ID=decide\nRADIANCE_ID_TEST_INTAKE=" . base64_encode(sodium_crypto_box_publickey(self::$intake)) . "\n";
+        file_put_contents(self::$dir . '/.env', $env);
+        [$status, $took, $to] = self::sign_in('carla', 'cashier-password');
+        $this->assertSame(302, $status);
+        $this->assertLessThan(3.0, $took);
+        $this->assertStringNotContainsString('login', $to, 'signed in');
+        [, , $to] = self::sign_in('carla', 'not-her-password');
+        $this->assertStringContainsString('login', $to, 'refused as ever');
+        $this->assertCount(2, $this->queue());
+        // the activity log says nothing about Radiance ID when it had no part
+        $log = (string) self::pdo()->query("SELECT group_concat(summary, '|') FROM rpos_activity WHERE action IN ('auth.sign_in', 'auth.failed')")->fetchColumn();
+        $this->assertStringNotContainsString('Radiance ID', $log);
+    }
+
     /** @param list<string> $passwords */
     private function assertNothingPlain(array $passwords): void
     {

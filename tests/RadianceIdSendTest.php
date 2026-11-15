@@ -1,6 +1,8 @@
 <?php
 use PHPUnit\Framework\TestCase;
 use Radiance\RadianceId;
+use Radiance\RadianceIdCompare;
+use Radiance\RadianceIdDecide;
 use Radiance\RadianceIdEpoch;
 use Radiance\RadianceIdOutbox;
 
@@ -659,5 +661,129 @@ final class RadianceIdSendTest extends TestCase
         $this->assertStringContainsString('1 compare(s) wait for the changes to go first', $out);
         $this->assertSame([], $this->state()->query("SELECT id FROM calls WHERE path = '/iam/shadow/compare'")->fetchAll());
         $this->assertSame(1, (int) $db->query('SELECT COUNT(*) FROM rpos_iam_compare')->fetchColumn());
+    }
+
+    // ---- P2 (#360, B1): the heartbeat, the counter and the fallbacks on every batch, the sender right after a change ----
+
+    /** @return list<array{shop: string, outbox_seq: int, fallbacks: array<string, int>, changes: int}> the batches' extras the stand-in kept */
+    private function beats(): array
+    {
+        $this->state()->exec('CREATE TABLE IF NOT EXISTS beats (id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT, outbox_seq INTEGER, fallbacks TEXT, changes INTEGER, at INTEGER)');
+
+        return array_map(static fn (array $r): array => ['shop' => (string) $r['shop'], 'outbox_seq' => (int) $r['outbox_seq'], 'fallbacks' => (array) json_decode((string) $r['fallbacks'], true), 'changes' => (int) $r['changes']],
+            $this->state()->query('SELECT shop, outbox_seq, fallbacks, changes FROM beats ORDER BY id')->fetchAll());
+    }
+
+    public function test_a_heartbeat_goes_every_five_minutes_when_nothing_else_does_with_the_counter_and_the_fallbacks(): void
+    {
+        $this->state()->exec('DROP TABLE IF EXISTS beats');
+        $db = $this->shop('lmt', 0, "RADIANCE_ID=decide\n");
+        $this->imported('lmt');
+        $this->send(); // the first run: Radiance ID takes the file's epoch (an empty batch, which is also a heartbeat)
+        $zero = ['unreachable' => 0, 'behind' => 0, 'disagree' => 0, 'limited' => 0, 'local_no' => 0];
+        $this->assertSame([['shop' => 'lmt', 'outbox_seq' => 0, 'fallbacks' => $zero, 'changes' => 0]], $this->beats());
+        // a minute later: nothing to say, nothing sent
+        $this->send();
+        $this->assertCount(1, $this->beats());
+        // a change goes at once; the counter is AUTOINCREMENT's, not MAX
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (1, 'deleted', 3, '{}')");
+        $this->send();
+        $this->assertSame(1, $this->beats()[1]['outbox_seq']);
+        // five minutes after the last batch: an empty one again, with the counter as it is
+        $db->exec('INSERT OR IGNORE INTO rpos_iam_decide (id) VALUES (1)');
+        $db->exec('UPDATE rpos_iam_decide SET heartbeat_at = ' . (time() - RadianceIdDecide::HEARTBEAT - 1));
+        $this->send();
+        $this->assertSame([['shop' => 'lmt', 'outbox_seq' => 1, 'fallbacks' => $zero, 'changes' => 0]], array_slice($this->beats(), 2));
+        // a Shadow shop's too (the button needs a report); never the demo or a shop that is off
+        $this->shop('mars', 0, "RADIANCE_ID=shadow\n");
+        $this->imported('mars');
+        $this->shop('venus', 0, "RADIANCE_ID=off\n");
+        $this->shop('demo', 0, "ENV=demo\nRADIANCE_ID=decide\n");
+        $this->send();
+        $this->assertSame(['lmt', 'lmt', 'lmt', 'mars'], array_column($this->beats(), 'shop'));
+    }
+
+    public function test_every_batch_carries_the_fallback_counts_and_what_was_acknowledged_is_taken_off(): void
+    {
+        $this->state()->exec('DROP TABLE IF EXISTS beats');
+        $db = $this->shop('lmt', 3, "RADIANCE_ID=decide\n");
+        $this->imported('lmt');
+        $db->exec('INSERT OR IGNORE INTO rpos_iam_decide (id) VALUES (1)');
+        $db->exec('UPDATE rpos_iam_decide SET c_unreachable = 2, c_behind = 1, c_disagree = 3, c_limited = 5, c_local_no = 4');
+        [, $out] = $this->send();
+        $this->assertStringContainsString('3 sent', $out);
+        $this->assertSame([['shop' => 'lmt', 'outbox_seq' => 3, 'fallbacks' => ['unreachable' => 2, 'behind' => 1, 'disagree' => 3, 'limited' => 5, 'local_no' => 4], 'changes' => 3]], $this->beats());
+        // acknowledged: counted once, not again
+        $this->assertSame([0, 0, 0, 0, 0], array_map('intval', $db->query('SELECT c_unreachable, c_behind, c_disagree, c_limited, c_local_no FROM rpos_iam_decide')->fetch(PDO::FETCH_NUM)));
+        // a batch Radiance ID did not take keeps them
+        $db->exec('UPDATE rpos_iam_decide SET c_behind = 7');
+        $db->exec("INSERT INTO rpos_iam_outbox (at, type, person_id, change_json) VALUES (1, 'deleted', 3, '{}')");
+        $this->mode('answer', 'bad_signature');
+        $this->send();
+        $this->assertSame(7, (int) $db->query('SELECT c_behind FROM rpos_iam_decide')->fetchColumn());
+        $this->mode('answer', null);
+        $this->send();
+        $this->assertSame(0, (int) $db->query('SELECT c_behind FROM rpos_iam_decide')->fetchColumn());
+    }
+
+    public function test_a_shop_file_without_the_decide_tables_sends_its_batches_as_before(): void
+    {
+        $this->state()->exec('DROP TABLE IF EXISTS beats');
+        $db = $this->shop('lmt', 2, "RADIANCE_ID=shadow\n");
+        $db->exec('DROP TABLE rpos_iam_decide; DROP TABLE rpos_iam_mismatch');
+        $this->imported('lmt');
+        [$code, $out] = $this->send();
+        $this->assertSame(0, $code, $out);
+        $this->assertStringContainsString('2 sent', $out);
+        $this->assertSame([], $this->beats(), 'no counter or counts: the batch of P1');
+    }
+
+    public function test_the_shop_marked_out_of_step_is_in_step_once_its_changes_all_went(): void
+    {
+        $db = $this->shop('lmt', 1, "RADIANCE_ID=decide\n");
+        $db->exec('INSERT OR IGNORE INTO rpos_iam_decide (id, out_of_step_at, out_of_step_why) VALUES (1, 1, \'local_no\')');
+        $this->send(); // not copied yet: stopped, still out of step
+        $this->assertSame('local_no', $db->query('SELECT out_of_step_why FROM rpos_iam_decide')->fetchColumn());
+        $this->imported('lmt');
+        $this->send();
+        $this->assertNull($db->query('SELECT out_of_step_at FROM rpos_iam_decide')->fetchColumn());
+    }
+
+    public function test_the_sender_runs_for_a_shop_right_after_its_change_behind_the_same_lock(): void
+    {
+        $db = $this->shop('lmt', 3, "RADIANCE_ID=decide\n");
+        $this->imported('lmt');
+        RadianceIdOutbox::use_switch(true);
+        RadianceIdCompare::use_shop('lmt');
+        try {
+            $file = self::$root . '/tenants/lmt/pos.sqlite';
+            @mkdir(self::$root . '/run', 0700, true);
+            // another run is sending: left to it (the cron takes the change)
+            $lock = fopen(self::$root . '/run/iam-send.lock', 'c');
+            $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+            rpos_iam_send_now('lmt', $file, self::$root);
+            $this->assertSame([1, 2, 3], self::seqs($db));
+            flock($lock, LOCK_UN);
+            fclose($lock);
+            // never the demo shop
+            rpos_iam_send_now('demo', $file, self::$root);
+            $this->assertSame([1, 2, 3], self::seqs($db));
+            // and now: the outbox goes out
+            rpos_iam_send_now('lmt', $file, self::$root);
+            $this->assertSame([], self::seqs($db));
+            $this->assertSame(range(1, 3), array_column($this->applied('lmt'), 'seq'));
+        } finally {
+            RadianceIdOutbox::use_switch(null);
+            RadianceIdCompare::use_shop(null);
+        }
+    }
+
+    public function test_changes_ask_for_the_send_after_the_answer_only_where_the_host_can_close_the_connection(): void
+    {
+        $source = (string) file_get_contents(dirname(__DIR__) . '/core/RadianceIdOutbox.php');
+        // the hooks that write the outbox end in send_soon (changed() and the self-repair resend())
+        $this->assertSame(2, substr_count($source, 'self::send_soon($db);'));
+        $this->assertStringContainsString('RadianceIdCompare::can_finish()', $source);
+        $this->assertStringContainsString('register_shutdown_function', $source);
     }
 }

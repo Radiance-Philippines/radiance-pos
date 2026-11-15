@@ -15,6 +15,7 @@ $lang["rpos_activity_action_activity_printed"] = "Na-print ang talaan ng gawain"
 $lang["rpos_activity_action_auth_failed"] = "Tinanggihang pag-sign in";
 $lang["rpos_activity_action_auth_new_password"] = "Pinalitan ng sariling password ang password noong ginawa ang shop";
 $lang["rpos_activity_action_auth_new_password_declined"] = "Tumanggi sa paalala ng bagong password";
+$lang["rpos_activity_action_iam_mismatch"] = "Radiance ID: oo, ang tindahan: hindi (tinanggihan)";
 $lang["rpos_activity_action_auth_sign_in"] = "Nag-sign in";
 $lang["rpos_activity_action_auth_sign_out"] = "Nag-sign out";
 $lang["rpos_activity_action_cashup_cash_in"] = "Perang ipinasok sa drawer";

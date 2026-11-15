@@ -21,6 +21,14 @@
  * and SHA-256 (the test's own scratch file: a real Radiance ID forgets it) so a test can tell it is the one typed; the
  * answer {ok, recorded, outcome}. A `compares` table in the state file (shop, username, result, hash_version, address,
  * at, method, pw_len, pw_sha: never the sealed value).
+ * POST /iam/check (P2, #360, §API (P2) 1): v 1, shop (never demo: 422 demo), username 1 to 160, password_sealed (opened with the
+ * intake key in memory only, kept as its length and SHA-256), epoch (the pattern), outbox_seq (int >= 0), hash_version 1 to
+ * 3 or null, address (an IP or null), device web|windows|android|unknown, at; the shop copied before (else 409
+ * not_imported). The answer {ok, step, answer, current, reason?, recorded} comes from the test's settings: `check` (JSON
+ * {answer, current, step}: given to every check until changed) or, when `check_sha` (a password's SHA-256) is set, yes
+ * when the password typed is that one and no (reason password_differs) when not; current is true unless `check` says. Each
+ * check is a row in `checks` (shop, username, device, epoch, outbox_seq, hash_version, pw_len, pw_sha). A changes batch
+ * may carry outbox_seq and fallbacks (checked, kept in `beats`: shop, outbox_seq, fallbacks JSON, changes).
  * Its state (FAKE_RID_DB, the test's own scratch file): shops (slug, imported, last, epoch), the nonces, what was
  * applied (seq, type, person, whether its seal opened: never a hash or a sealed value), the copies taken (imports:
  * batch, epoch, outbox_seq, people, seals opened, whether the epoch was new), each call, and the test's modes:
@@ -83,7 +91,7 @@ $refuse = static function (int $status, string $error, array $extra = []) use ($
     exit;
 };
 
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import', '/iam/shadow/compare'], true)) {
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !in_array($path, ['/iam/shadow/changes', '/iam/shadow/import', '/iam/shadow/compare', '/iam/check'], true)) {
     http_response_code(404);
     exit;
 }
@@ -138,6 +146,63 @@ if ($force !== null) {
 
 $data = json_decode($body, true);
 $intake = (string) base64_decode((string) getenv('FAKE_RID_INTAKE'), true);
+if ($path === '/iam/check') {
+    $db->exec('CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT, username TEXT, device TEXT, epoch TEXT, outbox_seq INTEGER, hash_version INTEGER, pw_len INTEGER, pw_sha TEXT, at INTEGER)');
+    if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || preg_match('/^[a-z0-9_-]{1,64}$/D', $data['shop']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'shop']);
+    }
+    $username = $data['username'] ?? null;
+    if (!is_string($username) || $username === '' || mb_strlen($username) > 160) {
+        $refuse(422, 'invalid', ['field' => 'username']);
+    }
+    if (!is_string($data['epoch'] ?? null) || preg_match('/^[A-Za-z0-9_-]{16,64}$/D', $data['epoch']) !== 1) {
+        $refuse(422, 'invalid', ['field' => 'epoch']);
+    }
+    if (!is_int($data['outbox_seq'] ?? null) || $data['outbox_seq'] < 0) {
+        $refuse(422, 'invalid', ['field' => 'outbox_seq']);
+    }
+    $version = $data['hash_version'] ?? null;
+    if ($version !== null && (!is_int($version) || $version < 1 || $version > 3)) {
+        $refuse(422, 'invalid', ['field' => 'hash_version']);
+    }
+    $address = $data['address'] ?? null;
+    if ($address !== null && (!is_string($address) || filter_var($address, FILTER_VALIDATE_IP) === false)) {
+        $refuse(422, 'invalid', ['field' => 'address']);
+    }
+    if (!in_array($data['device'] ?? null, ['web', 'windows', 'android', 'unknown'], true) || !is_int($data['at'] ?? null)) {
+        $refuse(422, 'invalid', ['field' => 'device']);
+    }
+    if ($data['shop'] === 'demo') {
+        $refuse(422, 'demo');
+    }
+    $row = $db->query('SELECT imported FROM shops WHERE slug = ' . $db->quote($data['shop']))->fetch();
+    if ($row === false || (int) $row['imported'] !== 1) {
+        $refuse(409, 'not_imported');
+    }
+    $sealed = $data['password_sealed'] ?? null;
+    $bytes = is_string($sealed) && $sealed !== '' && strlen($sealed) <= 1024 ? base64_decode($sealed, true) : false;
+    $plain = is_string($bytes) ? @sodium_crypto_box_seal_open($bytes, $intake) : false;
+    if (!is_string($plain) || $plain === '') {
+        $refuse(422, 'seal', ['field' => 'password_sealed']);
+    }
+    $sha = hash('sha256', $plain);
+    $db->prepare('INSERT INTO checks (shop, username, device, epoch, outbox_seq, hash_version, pw_len, pw_sha, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        ->execute([$data['shop'], $username, $data['device'], $data['epoch'], $data['outbox_seq'], $version, strlen($plain), $sha, $data['at']]);
+    $recorded = (int) $db->lastInsertId();
+    $plain = '';
+    $set = (array) json_decode((string) fake_rid_setting($db, 'check'), true);
+    $known = fake_rid_setting($db, 'check_sha');
+    $reply = ['ok' => true, 'step' => (string) ($set['step'] ?? 'decide'), 'answer' => (string) ($set['answer'] ?? 'yes'), 'current' => (bool) ($set['current'] ?? true), 'recorded' => $recorded];
+    if ($known !== null && !isset($set['answer'])) {
+        $reply['answer'] = hash_equals($known, $sha) ? 'yes' : 'no';
+    }
+    if ($reply['answer'] === 'no') {
+        $reply['reason'] = 'password_differs';
+    }
+    $db->prepare('UPDATE calls SET status = 200 WHERE id = ?')->execute([$call]);
+    fake_rid_answer(200, $reply, $nonce, $answer_secret);
+    exit;
+}
 if ($path === '/iam/shadow/compare') {
     // a sign-in's compare (§API 6): the admin's ShadowCompare validators, then the password opened in memory only
     if (!is_array($data) || ($data['v'] ?? null) !== 1 || !is_string($data['shop'] ?? null) || preg_match('/^[a-z0-9_-]{1,64}$/D', $data['shop']) !== 1) {
@@ -294,6 +359,15 @@ foreach ($data['changes'] as $i => $change) {
         $refuse(409, 'gap', ['expected' => $last + 1]);
     }
     $todo[] = $change;
+}
+if (array_key_exists('outbox_seq', $data) || array_key_exists('fallbacks', $data)) {
+    if (!is_int($data['outbox_seq'] ?? null) || $data['outbox_seq'] < 0 || (isset($data['fallbacks']) && !is_array($data['fallbacks']))) {
+        $db->exec('ROLLBACK');
+        $refuse(422, 'invalid', ['field' => 'outbox_seq']);
+    }
+    $db->exec('CREATE TABLE IF NOT EXISTS beats (id INTEGER PRIMARY KEY AUTOINCREMENT, shop TEXT, outbox_seq INTEGER, fallbacks TEXT, changes INTEGER, at INTEGER)');
+    $db->prepare('INSERT INTO beats (shop, outbox_seq, fallbacks, changes, at) VALUES (?, ?, ?, ?, ?)')
+        ->execute([$shop, $data['outbox_seq'], json_encode($data['fallbacks'] ?? null), count($data['changes']), time()]);
 }
 $applied = $db->prepare('INSERT INTO applied (shop, seq, type, person, sealed, opened) VALUES (?, ?, ?, ?, ?, ?)');
 foreach ($todo as $i => $change) {

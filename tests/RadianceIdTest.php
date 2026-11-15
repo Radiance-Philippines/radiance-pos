@@ -71,6 +71,44 @@ final class RadianceIdTest extends TestCase
         $this->assertFalse(RadianceId::trusted(['x-rid-signature' => self::SIGNATURE] + $headers, self::ANSWER_BODY, self::NONCE, 200, $keys), 'the request\'s signature is not the answer\'s');
     }
 
+    /** iam/check's fixed vector (the admin's CheckTest pins it; the PM's contract, 2026-11-16): the same keys and nonce */
+    public function test_the_check_vector_byte_for_byte(): void
+    {
+        $body = '{"v":1,"shop":"lmt","username":"maria","password_sealed":"c2VhbGVk","epoch":"6f1c0e2a9b7d4c3e8a5f2b1d0c9e7a64","outbox_seq":1234,"hash_version":2,"address":"203.0.113.7","device":"web","at":1794787200}';
+        $signature = 'i52urbUOqaBAkX1Hb3xXt3oLlIy8pNiQtASL8tGO661-fIX9vMcXS6RcOf2AhcAQvm9qPlPozbO4KFF1YQkzAA';
+        $answer_body = '{"ok":true,"step":"decide","answer":"yes","current":true,"recorded":5120}';
+        $answer_signature = 'rzPbl5kHWnq_BJsjQSrOWk4MVXf5kd2CyQFoOKU49XWgSMyQm67MHluYdwwNcuLDHThs1TpglP1b77r5QdvsDA';
+        $this->assertSame('/iam/check', RadianceId::PATHS['check']);
+        $this->assertSame('83cac21b5e1271c4ed32b16ec1804a632de76c6eb9398f1e5991a7959db8fe49', hash('sha256', $body));
+        $pair = self::host();
+        $this->assertSame($signature, RadianceId::sign(RadianceId::request_message('POST', RadianceId::PATHS['check'], 1794787200, self::NONCE, $body), sodium_crypto_sign_secretkey($pair)));
+        $answer = self::answer();
+        $message = RadianceId::answer_message(self::NONCE, 200, 1794787201, $answer_body);
+        $this->assertSame($answer_signature, RadianceId::sign($message, sodium_crypto_sign_secretkey($answer)));
+        $keys = [RadianceId::key_id(sodium_crypto_sign_publickey($answer)) => sodium_crypto_sign_publickey($answer)];
+        $headers = ['x-rid-key' => RadianceId::key_id(sodium_crypto_sign_publickey($answer)), 'x-rid-time' => '1794787201', 'x-rid-signature' => $answer_signature];
+        $this->assertTrue(RadianceId::trusted($headers, $answer_body, self::NONCE, 200, $keys));
+        $this->assertFalse(RadianceId::trusted($headers, str_replace('"yes"', '"no"', $answer_body), self::NONCE, 200, $keys), 'a changed answer is not trusted');
+        // the client takes the answer through post(): its fields come back, the 3 s cap is the check's
+        $this->assertSame(3, RadianceId::TIMEOUTS['check']);
+        RadianceId::use(['intake' => base64_encode(sodium_crypto_box_publickey(sodium_crypto_box_keypair())), 'answer' => [base64_encode(sodium_crypto_sign_publickey($answer))],
+            'secret' => sodium_crypto_sign_secretkey($pair),
+            'transport' => function (string $url, array $headers_sent, string $sent, float|int $timeout) use ($answer, $answer_body): array {
+                $nonce = $headers_sent['X-Rid-Nonce'];
+                $time = 1794787201;
+                $signed = RadianceId::sign(RadianceId::answer_message($nonce, 200, $time, $answer_body), sodium_crypto_sign_secretkey($answer));
+
+                return [200, ['X-Rid-Key' => RadianceId::key_id(sodium_crypto_sign_publickey($answer)), 'X-Rid-Time' => (string) $time, 'X-Rid-Signature' => $signed], $answer_body];
+            }]);
+        try {
+            $reply = RadianceId::post('check', $body, 1794787200);
+        } finally {
+            RadianceId::forget();
+        }
+        $this->assertTrue($reply['ok']);
+        $this->assertSame(['ok' => true, 'step' => 'decide', 'answer' => 'yes', 'current' => true, 'recorded' => 5120], $reply['answer']);
+    }
+
     /**
      * #178: Hostinger's PHP has no sodium extension; core/lib's sodium_compat gives the same bytes (php -n, every module
      * this PHP loads but sodium)

@@ -188,7 +188,7 @@ class Sync extends Trongate
     private function password_person(string $username, string $password, int $now): int
     {
         // reCAPTCHA is the browser's: a paired device that signs its requests is let past it (5 wrong in 10 minutes instead)
-        [$result, $person_id] = Auth::attempt($this->db, $username, $password, static fn (string $response): bool => true);
+        [$result, $person_id] = Auth::attempt($this->db, $username, $password, static fn (string $response): bool => true, '', (string) ($this->device['platform'] ?? 'unknown'));
         if ($result !== Auth::OK || $person_id <= 0) {
             if ($result === Auth::BAD_LOGIN) {
                 Devices::signin_failed($this->db, $this->device, $now);
@@ -222,7 +222,7 @@ class Sync extends Trongate
         $person = $this->db->row('SELECT p.first_name, p.last_name, e.username FROM {employees} e JOIN {people} p ON p.person_id = e.person_id WHERE e.person_id = :p', ['p' => $person_id]) ?? [];
         $name = trim(((string) ($person['first_name'] ?? '')) . ' ' . ((string) ($person['last_name'] ?? '')));
         \Radiance\Activity::log($this->db, 'device.signed_in', 'rpos_devices', (string) $this->device['device_id'],
-            trim($name . ' · ' . (string) $this->device['name'] . ($how !== null ? ' · passkey: ' . $how : ''), ' ·'), null, null, $person_id);
+            trim($name . ' · ' . (string) $this->device['name'] . ($how !== null ? ' · passkey: ' . $how : ((string) Auth::how() !== '' ? ' · password · ' . Auth::how() : '')), ' ·'), null, null, $person_id);
         $this->answer([
             'person_id' => $person_id,
             'name' => $name,
