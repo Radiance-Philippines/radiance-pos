@@ -48,12 +48,17 @@ final class Auth
         $row = self::row($db, $username);
         if ($row === null) {
             password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
+            // Radiance ID's Shadow compares this too (#321 step 6: an unknown name is "denied", no version); it never waits for it
+            RadianceIdCompare::record($db, $username, $password, 'denied', null);
 
             return [self::BAD_LOGIN, 0];
         }
 
         $person_id = (int) $row['person_id'];
+        $version = in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below
         if (!self::matches($row, $password)) {
+            RadianceIdCompare::record($db, $username, $password, 'denied', $version);
+
             return [self::BAD_LOGIN, 0];
         }
         if ((string) $row['hash_version'] !== '2') {
@@ -70,6 +75,7 @@ final class Auth
                 $upgrade($db);
             }
         }
+        RadianceIdCompare::record($db, $username, $password, 'ok', $version); // #321 step 6: queued, sent after the answer; never throws
 
         return [self::OK, $person_id];
     }
