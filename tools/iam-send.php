@@ -10,8 +10,19 @@
  * - Acknowledged: everything up to acked_through is deleted from the outbox (Radiance ID has it).
  * - 409 gap: sent again from `expected`, once a batch. When the outbox no longer has `expected` (Radiance ID lost what
  *   it had acked: a restore), nothing can fill it here: that shop stops and needs a re-copy (tools/iam-export.php).
+ * - The shop file's epoch (core/RadianceIdEpoch, migrations/0056; #354) goes with every batch. Before sending, the file
+ *   is checked against what this host saw of it last (run/iam/<slug>.json): a file whose outbox numbers went back, or
+ *   with another epoch, is a restored one and gets a new epoch (in its activity log). Radiance ID acknowledging numbers
+ *   the file never gave (acked_through above its counter) means the same: a new epoch too. Until Radiance ID has taken
+ *   the file's epoch (an answer with it, or a re-copy), it is asked at once (an empty batch when nothing waits), so after
+ *   a new epoch the re-copy below comes now.
+ * - 409 epoch_changed (§API 5 and 7: changes from another epoch than the shop's last copy): a full re-copy with the new
+ *   epoch, the read-only export (tools/iam-export.php) sent to iam/shadow/import, once a run; then the changes go on (the
+ *   ones up to the copy's outbox_seq are acknowledged as done). Radiance ID only says epoch_changed to a shop it has
+ *   copied before, so this is never a first copy (that one stays the owner's dialog). A re-copy refused stops the shop.
  * - not_imported, not_set_up, rate_limited, unreachable, an answer whose signature doesn't check (untrusted): that shop
- *   stops, nothing is deleted, and the next run tries again. A request Radiance ID calls wrong (fix) stops it too.
+ *   stops, nothing is deleted, and the next run tries again. A request Radiance ID calls wrong (fix) stops it too, and so
+ *   does a shop file without migration 0056 (no_epoch: tools/migrate.php).
  * - Safe to run twice: Radiance ID applies a number once and acknowledges it again, and a second run at the same time
  *   waits for nothing (run/iam-send.lock: it says so and leaves).
  * Prints counts only, never a change, a hash or a sealed value. Exit 0, or 1 when a shop needs a person to look (fix,
@@ -21,6 +32,7 @@ if (PHP_SAPI !== 'cli') {
     exit(1);
 }
 require_once dirname(__DIR__) . '/core/autoload.php';
+require_once __DIR__ . '/iam-export.php';
 
 /** Changes a call at most (§API 5), the body's limit (§API 8) and the calls a shop gets in one run */
 const RPOS_IAM_SEND_BATCH = 500;
@@ -56,12 +68,14 @@ function rpos_iam_send_shops(string $root, ?string $only = null): array
 }
 
 /**
- * One shop's outbox sent, as far as it goes this run
- * @return array{waiting: int, sent: int, calls: int, acked_through: int, deleted: int, left: int, stopped: ?string, next: ?string}
+ * One shop's outbox sent, as far as it goes this run. $root: the radiance-pos home (its run/iam keeps what this host saw
+ * of the shop file); null: the one the file is in (<home>/tenants/<slug>/pos.sqlite)
+ * @return array{waiting: int, sent: int, calls: int, acked_through: int, deleted: int, left: int, stopped: ?string, next: ?string, renewed: ?string, recopied: ?int, why: ?string}
  */
-function rpos_iam_send_shop(string $slug, string $file): array
+function rpos_iam_send_shop(string $slug, string $file, ?string $root = null): array
 {
-    $result = ['waiting' => 0, 'sent' => 0, 'calls' => 0, 'acked_through' => 0, 'deleted' => 0, 'left' => 0, 'stopped' => null, 'next' => null];
+    $result = ['waiting' => 0, 'sent' => 0, 'calls' => 0, 'acked_through' => 0, 'deleted' => 0, 'left' => 0, 'stopped' => null, 'next' => null, 'renewed' => null, 'recopied' => null, 'why' => null];
+    $root ??= dirname($file, 3);
     $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('PRAGMA busy_timeout = 5000');
     if ((int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rpos_iam_outbox'")->fetchColumn() !== 1) {
@@ -69,14 +83,35 @@ function rpos_iam_send_shop(string $slug, string $file): array
     }
     $count = static fn (): int => (int) $pdo->query('SELECT COUNT(*) FROM rpos_iam_outbox')->fetchColumn();
     $result['waiting'] = $count();
+    if (!\Radiance\RadianceIdEpoch::has_table($pdo)) {
+        return ['stopped' => 'no_epoch', 'next' => \Radiance\RadianceId::FIX, 'why' => 'the shop file has no migration 0056 yet: tools/migrate.php', 'left' => $result['waiting']] + $result;
+    }
+    // the file's epoch, a new one when it is not the file this host saw last (a restored file)
+    $check = \Radiance\RadianceIdEpoch::check($pdo, $root, $slug, time());
+    $epoch = $check['epoch'];
+    $result['renewed'] = $check['renewed'];
     $read = $pdo->prepare('SELECT seq, at, type, person_id, change_json FROM rpos_iam_outbox WHERE seq >= :from ORDER BY seq LIMIT :n');
     $from = 0;
     $gap_tried = false;
-    while ($result['calls'] < RPOS_IAM_SEND_CALLS) {
-        [$body, $sent, $last] = rpos_iam_send_batch($read, $slug, $from);
-        if ($sent === 0) {
-            break;
+    // an epoch Radiance ID hasn't taken yet (a new one, or this host's first run): asked now even with nothing waiting,
+    // so its epoch_changed (and the re-copy) comes now
+    $told = $check['told'];
+    $probe = !$told;
+    $recopied = false;
+    $taken = static function () use ($pdo, $root, $slug, &$epoch, &$told): void {
+        if (!$told) {
+            $told = \Radiance\RadianceIdEpoch::remember($root, $slug, $epoch, \Radiance\RadianceIdOutbox::last_seq($pdo), true);
         }
+    };
+    while ($result['calls'] < RPOS_IAM_SEND_CALLS) {
+        [$body, $sent, $last] = rpos_iam_send_batch($read, $slug, $epoch, $from);
+        if ($sent === 0) {
+            if (!$probe) {
+                break;
+            }
+            $body = rpos_iam_send_body($slug, $epoch, []);
+        }
+        $probe = false;
         $answer = \Radiance\RadianceId::post('changes', $body);
         $body = '';
         $result['calls']++;
@@ -87,11 +122,31 @@ function rpos_iam_send_shop(string $slug, string $file): array
                 $result['next'] = \Radiance\RadianceId::FIX;
                 break;
             }
+            if ($through > \Radiance\RadianceIdOutbox::last_seq($pdo)) {
+                // Radiance ID has numbers this file never gave: the file went back (restored, and this host's memory
+                // with it). Nothing is deleted on that answer: a new epoch, and the re-copy carries the file as it is
+                if ($result['renewed'] === 'answer') {
+                    $result['stopped'] = 'ahead';
+                    $result['next'] = \Radiance\RadianceId::FIX;
+                    break;
+                }
+                $epoch = rpos_iam_send_renew($pdo, $root, $slug, $epoch);
+                $result['renewed'] = 'answer';
+                $told = false;
+                $probe = true;
+                $from = 0;
+                $gap_tried = false;
+                continue;
+            }
+            $taken();
             $delete = $pdo->prepare('DELETE FROM rpos_iam_outbox WHERE seq <= :through');
             $delete->execute(['through' => $through]);
             $result['deleted'] += $delete->rowCount();
             $result['sent'] += $sent;
             $result['acked_through'] = max($result['acked_through'], $through);
+            if ($sent === 0) {
+                break;
+            }
             if ($through < $last) {
                 // Radiance ID applies a batch whole or not at all: less acknowledged than sent is not its answer
                 $result['stopped'] = 'not_all_acked';
@@ -113,7 +168,24 @@ function rpos_iam_send_shop(string $slug, string $file): array
                 continue;
             }
             $result['stopped'] = 'gap';
-            $result['next'] = 'recopy';
+            $result['next'] = \Radiance\RadianceId::RECOPY;
+            break;
+        }
+        if (($answer['error'] ?? null) === 'epoch_changed' && !$recopied && $result['calls'] < RPOS_IAM_SEND_CALLS) {
+            // §API 5: a full re-copy with this file's epoch, then the changes again
+            $recopied = true;
+            $copy = rpos_iam_send_recopy($root, $slug);
+            $result['calls'] += $copy['called'] ? 1 : 0;
+            if ($copy['ok']) {
+                $taken();
+                $result['recopied'] = $copy['people'];
+                $from = 0;
+                $gap_tried = false;
+                continue;
+            }
+            $result['stopped'] = 'epoch_changed';
+            $result['next'] = $copy['next'];
+            $result['why'] = 'its re-copy: ' . $copy['why'];
             break;
         }
         $result['stopped'] = (string) ($answer['error'] ?? 'unknown');
@@ -126,12 +198,63 @@ function rpos_iam_send_shop(string $slug, string $file): array
     return $result;
 }
 
+/** A new epoch for a file Radiance ID says went back (acked_through above its counter): `answer`, in its activity log */
+function rpos_iam_send_renew(PDO $pdo, string $root, string $slug, string $before): string
+{
+    $pdo->exec('BEGIN IMMEDIATE');
+    try {
+        $epoch = \Radiance\RadianceIdEpoch::write($pdo, 'answer', $before, time());
+        $seq = \Radiance\RadianceIdOutbox::last_seq($pdo);
+        $pdo->exec('COMMIT');
+    } catch (Throwable $e) {
+        try {
+            $pdo->exec('ROLLBACK');
+        } catch (\PDOException) {
+            // no transaction left to roll back
+        }
+        throw $e;
+    }
+    \Radiance\RadianceIdEpoch::remember($root, $slug, $epoch, $seq);
+
+    return $epoch;
+}
+
+/**
+ * The shop's full re-copy (§API 4) for Radiance ID's 409 epoch_changed: the read-only export (tools/iam-export.php,
+ * the file opened mode=ro, every hash sealed as it is read) sent to iam/shadow/import. Never a body or a row in what it
+ * returns: counts and Radiance ID's error code, or the export's own words (safe to print)
+ * @return array{ok: bool, called: bool, people: int, next: string, why: string}
+ */
+function rpos_iam_send_recopy(string $root, string $slug): array
+{
+    try {
+        [$export, $counts] = rpos_iam_export($root, $slug, time());
+        $json = json_encode($export, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        $export = null;
+    } catch (Throwable $e) {
+        return ['ok' => false, 'called' => false, 'people' => 0, 'next' => \Radiance\RadianceId::FIX, 'why' => $e instanceof RuntimeException ? $e->getMessage() : 'the shop file could not be read'];
+    }
+    if (strlen($json) > RPOS_IAM_EXPORT_MAX_BYTES) {
+        return ['ok' => false, 'called' => false, 'people' => 0, 'next' => \Radiance\RadianceId::FIX, 'why' => 'over 2 MB, more than Radiance ID takes at once'];
+    }
+    $answer = \Radiance\RadianceId::post('import', $json);
+    $json = '';
+
+    return ['ok' => $answer['ok'], 'called' => true, 'people' => $counts['people'], 'next' => $answer['next'], 'why' => (string) ($answer['error'] ?? 'taken')];
+}
+
+/** A changes batch's body (§API 5): the shop, its file's epoch, the changes */
+function rpos_iam_send_body(string $slug, string $epoch, array $changes): string
+{
+    return json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'changes' => $changes], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+}
+
 /**
  * The next batch's body from $from (0: the oldest): [body, changes in it, its last seq]; at most RPOS_IAM_SEND_BATCH
  * changes, fewer when the body would pass Radiance ID's limit
  * @return array{0: string, 1: int, 2: int}
  */
-function rpos_iam_send_batch(PDOStatement $read, string $slug, int $from): array
+function rpos_iam_send_batch(PDOStatement $read, string $slug, string $epoch, int $from): array
 {
     for ($limit = RPOS_IAM_SEND_BATCH; $limit >= 1; $limit = intdiv($limit, 2)) {
         $read->bindValue('from', $from, PDO::PARAM_INT);
@@ -145,7 +268,7 @@ function rpos_iam_send_batch(PDOStatement $read, string $slug, int $from): array
         if ($changes === []) {
             return ['', 0, 0];
         }
-        $body = json_encode(['v' => 1, 'shop' => $slug, 'changes' => $changes], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        $body = rpos_iam_send_body($slug, $epoch, $changes);
         if (strlen($body) <= RPOS_IAM_SEND_MAX_BYTES || $limit === 1) {
             return [$body, count($changes), $changes[array_key_last($changes)]['seq']];
         }
@@ -188,7 +311,7 @@ function rpos_iam_send_main(array $argv, $out, $err): int
     try {
         foreach ($shops as $slug => $file) {
             try {
-                $r = rpos_iam_send_shop($slug, $file);
+                $r = rpos_iam_send_shop($slug, $file, $root);
             } catch (Throwable) {
                 // SQLite's own words could name a path, never a row; still, only that it failed
                 fwrite($err, "iam-send: $slug: its shop file could not be read or written\n");
@@ -199,14 +322,21 @@ function rpos_iam_send_main(array $argv, $out, $err): int
                 $totals[$k] = $v + $r[$k];
             }
             $line = sprintf('iam-send: %s: %d waiting, %d sent in %d call(s), acked through %d, %d deleted, %d left', $slug, $r['waiting'], $r['sent'], $r['calls'], $r['acked_through'], $r['deleted'], $r['left']);
+            $line .= match ($r['renewed']) {
+                null => '',
+                'first' => '; its epoch made (the shop file had none)',
+                'answer' => '; a new epoch (the shop file was restored: Radiance ID has changes it never numbered)',
+                default => '; a new epoch (the shop file was restored: its numbers went back, or it is not the file this host saw last)',
+            };
+            if ($r['recopied'] !== null) {
+                $line .= '; re-copied with its epoch (' . $r['recopied'] . ($r['recopied'] === 1 ? ' person)' : ' people)');
+            }
             if ($r['stopped'] !== null) {
-                $why = match ($r['next']) {
-                    'recopy' => 'a gap the outbox can\'t fill: export the shop again (tools/iam-export.php)',
-                    \Radiance\RadianceId::FIX, \Radiance\RadianceId::EXPORT_AGAIN => 'a person has to look',
-                    default => 'the next run tries again',
-                };
+                $person = in_array($r['next'], [\Radiance\RadianceId::RECOPY, \Radiance\RadianceId::FIX, \Radiance\RadianceId::EXPORT_AGAIN], true);
+                $why = $r['stopped'] === 'gap' ? 'a gap the outbox can\'t fill: export the shop again (tools/iam-export.php)'
+                    : ($r['why'] !== null ? $r['why'] . '; ' : '') . ($person ? 'a person has to look' : 'the next run tries again');
                 $line .= '; stopped: ' . $r['stopped'] . ' (' . $why . ')';
-                $look = $look || in_array($r['next'], ['recopy', \Radiance\RadianceId::FIX, \Radiance\RadianceId::EXPORT_AGAIN], true);
+                $look = $look || $person;
             }
             fwrite($out, $line . "\n");
         }
