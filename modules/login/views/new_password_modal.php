@@ -11,6 +11,8 @@
  * - "Remind me later" posts to login/new_password_later: the session's mark gone, so no page shows it again until the next
  *   sign-in (the shop file still asks). Esc is the same. Its script asks for JSON and closes the modal in place; without
  *   it the form posts and comes back to this page;
+ * - "Don't ask me again" (#358; owner, 2026-11-16) posts to login/new_password_decline, after "Remind me later": the
+ *   shop file stops asking this person for good (core/NewPassword::decline); its script is the same as "Remind me later"'s;
  * - signing out stays under them, a form of its own (a POST, never a link);
  * - no script at all: a line with the link to the plain page (login/new_password).
  * @var array{name: string, error: string, back: string} $rpos_new_password
@@ -48,10 +50,15 @@ $rpos_np = $rpos_new_password;
         <p class="rpos-np-note" role="note"><?php echo rpos_t('rpos_new_password_note'); ?></p>
         <div class="rpos-np-actions">
             <button class="tw-btn tw-btn-default rpos-np-later" type="submit" form="rpos-np-later" formnovalidate data-rpos-new-password-later><?php echo rpos_icon('time'); ?><?php echo rpos_t('rpos_new_password_later'); ?></button>
+            <button class="tw-btn tw-btn-default rpos-np-decline" type="submit" form="rpos-np-decline" formnovalidate data-rpos-new-password-decline><?php echo rpos_icon('ban'); ?><?php echo rpos_t('rpos_new_password_decline'); ?></button>
             <button class="tw-btn tw-btn-primary rpos-np-save" type="submit"><?php echo rpos_icon('save'); ?><?php echo rpos_t('rpos_new_password_modal_save'); ?></button>
         </div>
     </form>
     <form id="rpos-np-later" method="post" action="<?php echo rpos_e(rpos_url('login/new_password_later')); ?>" accept-charset="utf-8" hidden>
+        <?php echo rpos_csrf_field(); ?>
+        <input type="hidden" name="back" value="<?php echo rpos_e($rpos_np['back']); ?>">
+    </form>
+    <form id="rpos-np-decline" method="post" action="<?php echo rpos_e(rpos_url('login/new_password_decline')); ?>" accept-charset="utf-8" hidden>
         <?php echo rpos_csrf_field(); ?>
         <input type="hidden" name="back" value="<?php echo rpos_e($rpos_np['back']); ?>">
     </form>
@@ -65,20 +72,24 @@ $rpos_np = $rpos_new_password;
     var dialog = document.querySelector('[data-rpos-new-password-modal]');
     if (!dialog || typeof dialog.showModal !== 'function') { return; }
     var later = document.getElementById('rpos-np-later');
+    var decline = document.getElementById('rpos-np-decline');
     var put_off = false;
-    // "Remind me later": the session's mark gone (JSON: the modal closes here, with the toast); a failure posts the form
-    later.addEventListener('submit', function (event) {
-        if (!window.fetch || put_off) { return; }
-        event.preventDefault();
-        put_off = true;
-        fetch(later.action, { method: 'POST', body: new FormData(later), credentials: 'same-origin', headers: { Accept: 'application/json' } })
-            .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-            .then(function (answer) {
-                dialog.close();
-                dialog.parentNode.removeChild(dialog);
-                if (answer && answer.message && window.rposToast) { window.rposToast(answer.message, 'info'); }
-            })
-            .catch(function () { later.submit(); });
+    // "Remind me later" (the session's mark gone) and "Don't ask me again" (the shop file stops asking): JSON, the modal
+    // closes here with the toast; a failure posts the form
+    [later, decline].forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (!window.fetch || put_off) { return; }
+            event.preventDefault();
+            put_off = true;
+            fetch(form.action, { method: 'POST', body: new FormData(form), credentials: 'same-origin', headers: { Accept: 'application/json' } })
+                .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+                .then(function (answer) {
+                    dialog.close();
+                    dialog.parentNode.removeChild(dialog);
+                    if (answer && answer.message && window.rposToast) { window.rposToast(answer.message, 'info'); }
+                })
+                .catch(function () { form.submit(); });
+        });
     });
     // Esc is "Remind me later" too
     dialog.addEventListener('cancel', function (event) {

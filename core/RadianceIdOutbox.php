@@ -19,7 +19,7 @@ namespace Radiance;
  *       RadianceIdOutbox::changed($db, $person_id, $before, $now);   after it
  *   changed() compares the two (diff()) and writes what Radiance ID needs, in this order: made (someone new, someone
  *   restored, or someone who now has a password of their own: the whole person), renamed, password_set (the hash sealed),
- *   updated (name, email, new_password_due), deleted (or no longer mirrored). Its callers: Employee_store (save, delete),
+ *   updated (name, email, new_password_due with new_password "due" | "declined" | "none", #358), deleted (or no longer mirrored). Its callers: Employee_store (save, delete),
  *   Profile's password (modules/home), core/NewPassword (save, set), core/GoogleLinks::reset_password and the md5
  *   upgrade at sign-in (core/Auth::attempt).
  * - Each row: seq (never reused), at (Unix seconds), type, person_id and change_json, what the change carries beyond
@@ -40,7 +40,7 @@ final class RadianceIdOutbox
 
     /** @var bool|null the tests' switch (null: the shop's .env) */
     private static ?bool $switch = null;
-    /** @var \WeakMap<\PDO, array{outbox: bool, password_at: bool, new_password_due: bool}>|null per connection: which tables and columns it has */
+    /** @var \WeakMap<\PDO, array{outbox: bool, password_at: bool, new_password_due: bool, new_password_declined: bool}>|null per connection: which tables and columns it has */
     private static ?\WeakMap $schema = null;
 
     /** Whether the shop's settings turn Radiance ID's Shadow on: RADIANCE_ID=shadow (any case, trimmed) */
@@ -87,7 +87,7 @@ final class RadianceIdOutbox
             return null;
         }
         $schema = self::schema($db);
-        $columns = array_keys(array_filter(['password_at' => $schema['password_at'], 'new_password_due' => $schema['new_password_due']]));
+        $columns = array_keys(array_filter(['password_at' => $schema['password_at'], 'new_password_due' => $schema['new_password_due'], 'new_password_declined' => $schema['new_password_declined']]));
         if ($columns !== []) {
             $row += (array) $db->row('SELECT ' . implode(', ', $columns) . ' FROM {rpos_person_auth} WHERE person_id = :p', ['p' => $person_id]);
         }
@@ -145,8 +145,10 @@ final class RadianceIdOutbox
                 $updated[$field] = $after[$field];
             }
         }
-        if (!$password && $after['new_password_due'] !== $before['new_password_due']) {
+        if (!$password && ($after['new_password_due'] !== $before['new_password_due'] || $after['new_password_declined'] !== $before['new_password_declined'])) {
+            // new_password: "due" | "declined" | "none" (#358, the fixed contract with Radiance ID); new_password_due stays beside it
             $updated['new_password_due'] = $after['new_password_due'];
+            $updated['new_password'] = $after['new_password_declined'] ? 'declined' : ($after['new_password_due'] ? 'due' : 'none');
         }
         if ($updated !== []) {
             $out[] = ['updated', $updated];
@@ -191,6 +193,7 @@ final class RadianceIdOutbox
             'hash' => $hash,
             'password_at' => self::time($row['password_at'] ?? null, $timezone),
             'new_password_due' => ($row['new_password_due'] ?? null) !== null && (string) $row['new_password_due'] !== '',
+            'new_password_declined' => ($row['new_password_declined'] ?? null) !== null && (string) $row['new_password_declined'] !== '',
             'deleted' => (int) ($row['deleted'] ?? 0) !== 0,
         ];
     }
@@ -257,7 +260,7 @@ final class RadianceIdOutbox
 
     /**
      * Which of the outbox and rpos_person_auth's two columns the shop file has (read once per connection)
-     * @return array{outbox: bool, password_at: bool, new_password_due: bool}
+     * @return array{outbox: bool, password_at: bool, new_password_due: bool, new_password_declined: bool}
      */
     private static function schema(object $db): array
     {
@@ -267,7 +270,8 @@ final class RadianceIdOutbox
             $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
             $outbox = (int) $db->value("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = :t", ['t' => $prefix . self::TABLE]) === 1;
             $auth = array_map('strval', array_column($db->select('SELECT name FROM pragma_table_info(:t)', ['t' => $prefix . 'rpos_person_auth']), 'name'));
-            self::$schema[$pdo] = ['outbox' => $outbox, 'password_at' => in_array('password_at', $auth, true), 'new_password_due' => in_array('new_password_due', $auth, true)];
+            self::$schema[$pdo] = ['outbox' => $outbox, 'password_at' => in_array('password_at', $auth, true), 'new_password_due' => in_array('new_password_due', $auth, true),
+                'new_password_declined' => in_array('new_password_declined', $auth, true)];
         }
 
         return self::$schema[$pdo];
