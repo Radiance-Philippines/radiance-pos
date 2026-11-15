@@ -192,6 +192,10 @@ final class NewPasswordHttpTest extends TestCase
         $this->assertStringContainsString('<input type="hidden" name="back" value="sales">', $page);
         $this->assertStringContainsString('action="' . self::url('login/new_password_later') . '"', $page);
         $this->assertMatchesRegularExpression('#<button class="tw-btn tw-btn-default rpos-np-later" type="submit" form="rpos-np-later"[^>]*><span class="glyphicon glyphicon-time rpos-icon" aria-hidden="true"></span>Remind me later</button>#', $page, 'its leading icon');
+        $this->assertSame(3, preg_match_all('#<button class="tw-btn #', $page), 'Save, Remind me later and Dont ask me again: three buttons');
+        $this->assertStringContainsString('action="' . self::url('login/new_password_decline') . '"', $page);
+        $this->assertMatchesRegularExpression('#<button class="tw-btn tw-btn-default rpos-np-decline" type="submit" form="rpos-np-decline"[^>]*><span class="glyphicon glyphicon-ban rpos-icon" aria-hidden="true"></span>Don\'t ask me again</button>#', str_replace('&#039;', "'", $page), 'its leading icon, after Remind me later');
+        $this->assertGreaterThan(strpos($page, 'rpos-np-later" type'), strpos($page, 'rpos-np-decline" type'));
         $this->assertMatchesRegularExpression('#<button class="tw-btn tw-btn-primary rpos-np-save" type="submit"><span class="glyphicon glyphicon-save rpos-icon" aria-hidden="true"></span>Save</button>#', $page);
         $this->assertMatchesRegularExpression('#data-rpos-new-password-out>\s*<input type="hidden" name="csrf_token"[^>]+>\s*<button class="rpos-np-out-btn" type="submit"><span class="glyphicon glyphicon-log-out rpos-icon"#', $page, 'signing out stays');
         $this->assertStringContainsString('href="' . self::url('login/new_password') . '"', $page, 'no script: the plain page');
@@ -309,6 +313,46 @@ final class NewPasswordHttpTest extends TestCase
         $this->assertStringNotContainsString(self::MODAL, $page);
     }
 
+    public function test_dont_ask_me_again_in_the_modal_is_for_good(): void
+    {
+        $jar = self::sign_in('manager', 'manager-password');
+        [, $page] = self::request($jar, 'GET', 'sales');
+        $this->assertStringContainsString(self::MODAL, $page);
+        $token = self::token($page);
+        $hash = (string) self::pdo()->query('SELECT password FROM employees WHERE person_id = 2')->fetchColumn();
+        [$status] = self::request($jar, 'POST', 'login/new_password_decline', ['back' => 'sales']);
+        $this->assertSame(403, $status, 'the CSRF token as every form');
+        $this->assertTrue(self::asked());
+        // the script's JSON: the toast's words; the shop file stops asking; the password is unchanged
+        [$status, $body, $head] = self::request($jar, 'POST', 'login/new_password_decline', ['back' => 'sales', 'csrf_token' => $token], ['Accept: application/json']);
+        $this->assertSame([200, 'application/json; charset=utf-8', ['ok' => true, 'message' => "We won't ask again. Your password stays as it is."]], [$status, $head['content-type'] ?? null, json_decode($body, true)]);
+        $this->assertFalse(self::asked());
+        $this->assertNotNull(self::pdo()->query('SELECT new_password_declined FROM rpos_person_auth WHERE person_id = 2')->fetchColumn());
+        $this->assertSame($hash, (string) self::pdo()->query('SELECT password FROM employees WHERE person_id = 2')->fetchColumn());
+        $this->assertSame('manager · declined the new-password reminder · web', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'auth.new_password_declined' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+        foreach (['', 'home', 'sales'] as $path) {
+            [$status, $page] = self::request($jar, 'GET', $path);
+            $this->assertSame(200, $status, $path);
+            $this->assertStringNotContainsString(self::MODAL, $page, $path);
+        }
+        // the next sign-in does not bring it back, and the old password still signs in
+        $other = self::sign_in('manager', 'manager-password');
+        [, $page] = self::request($other, 'GET', 'items');
+        $this->assertStringNotContainsString(self::MODAL, $page, 'never again');
+        // without the script: back to its page with the toast (asked again by an admin first)
+        $this->assertSame(['person_id' => 2, 'due' => true], self::cli(['admin-due', self::$slug]));
+        $this->assertNull(self::pdo()->query('SELECT new_password_declined FROM rpos_person_auth WHERE person_id = 2')->fetchColumn(), 'an admin asking again ends it');
+        $third = self::sign_in('manager', 'manager-password');
+        [, $page] = self::request($third, 'GET', 'items');
+        $this->assertStringContainsString(self::MODAL, $page, 'asked again');
+        [$status, , $head] = self::request($third, 'POST', 'login/new_password_decline', ['back' => 'items', 'csrf_token' => self::token($page)]);
+        $this->assertSame([302, self::url('items')], [$status, $head['location'] ?? null]);
+        [, $page] = self::request($third, 'GET', 'items');
+        $this->assertStringNotContainsString(self::MODAL, $page);
+        $this->assertStringContainsString(self::toast("We won't ask again. Your password stays as it is."), $page, 'the toast');
+        $this->assertFalse(self::asked());
+    }
+
     public function test_a_password_set_in_profile_ends_the_modal(): void
     {
         $jar = self::sign_in('manager', 'manager-password');
@@ -412,6 +456,32 @@ final class NewPasswordHttpTest extends TestCase
         // the cashier was never asked
         [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['username' => 'carla', 'password' => 'cashier-password', 'new_password' => 'carla-own-password']);
         $this->assertSame([409, 'not_due'], [$status, $r['error'] ?? null]);
+
+        // "Don't ask me again" (#358): sync/new_password {action: decline} for the signed-in person (X-Rpos-Person), no password
+        [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['action' => 'decline']);
+        $this->assertSame([401, 'person'], [$status, $r['error'] ?? null], 'a person signed in on this device');
+        [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['action' => 'decline'], '2.' . str_repeat('x', 43));
+        $this->assertSame([401, 'person'], [$status, $r['error'] ?? null], 'a wrong token');
+        $carla = $signed($device, 'POST', 'sync/signin', ['username' => 'carla', 'password' => 'cashier-password'])[1];
+        [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['action' => 'decline'], $carla['person_id'] . '.' . $carla['person_token']);
+        $this->assertSame([409, 'not_due'], [$status, $r['error'] ?? null], 'nothing asked of the cashier');
+        $this->assertTrue(self::asked());
+        [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['action' => 'decline'], $due);
+        $this->assertSame([200, true, false], [$status, $r['ok'] ?? null, $r['new_password_due'] ?? null], json_encode($r));
+        $this->assertFalse(self::asked());
+        $this->assertSame('manager · declined the new-password reminder · S24', (string) self::pdo()->query("SELECT summary FROM rpos_activity WHERE action = 'auth.new_password_declined' ORDER BY activity_id DESC LIMIT 1")->fetchColumn());
+        [$status] = $signed($device, 'GET', 'sync/passkeys', null, $due);
+        $this->assertSame(200, $status, 'the token is kept');
+        [$status, $r] = $signed($device, 'POST', 'sync/new_password', ['action' => 'decline'], $due);
+        $this->assertSame([409, 'not_due'], [$status, $r['error'] ?? null], 'once');
+        [$status, $r] = $signed($device, 'POST', 'sync/signin', ['username' => 'manager', 'password' => 'manager-password']);
+        $this->assertSame([200, false, false], [$status, $r['new_password_due'], array_key_exists('new_password_message', $r)], 'never asked again');
+        // an admin asks again: the rest of this test goes on from there
+        $this->assertSame(['person_id' => 2, 'due' => true], self::cli(['admin-due', self::$slug]));
+        [, $r] = $signed($device, 'POST', 'sync/signin', ['username' => 'manager', 'password' => 'manager-password']);
+        $this->assertTrue($r['new_password_due']);
+        $due = '2.' . $r['person_token'];
+        $minted = $token_hash();
 
         // set: signin's own answer with a new token (nothing asked now); the token from before ended, the activity line
         // names the device
