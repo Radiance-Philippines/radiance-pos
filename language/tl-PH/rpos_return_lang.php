@@ -6,12 +6,10 @@
  */
 
 $lang["rpos_return_both_required"] = "Kailangan po ng dahilan at ng numero ng orihinal na resibo para sa return na ito.";
-$lang["rpos_return_check"] = "Suriin";
 $lang["rpos_return_from_device"] = "Walang dahilan o resibo (mula sa device)";
 $lang["rpos_return_heading"] = "Detalye ng return";
 $lang["rpos_return_help"] = "Kailangan po ng orihinal na resibo at dahilan sa bawat return, at aabisuhan ang may-ari.";
 $lang["rpos_return_mark_for"] = "Return para sa %1";
-$lang["rpos_return_mark_reason"] = "Dahilan: %1";
 $lang["rpos_return_not_on_receipt"] = "Wala po ang %1 sa %2: ang nabenta lang sa resibong iyon ang mai-return.";
 $lang["rpos_return_ok"] = "Tugma po ang resibo at ang mga item: return para sa %1.";
 $lang["rpos_return_reason_changed_mind"] = "Nagbago ang isip ng customer";

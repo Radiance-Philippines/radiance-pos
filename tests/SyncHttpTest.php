@@ -393,15 +393,17 @@ final class SyncHttpTest extends TestCase
         $kept = $pdo->query('SELECT * FROM rpos_sale_returns WHERE sale_id = ' . $back['sale_id'])->fetch();
         $this->assertSame([null, null, '', 'device', 1, 3], [$kept['return_of'], $kept['reason_code'], $kept['reason_text'], $kept['source'], (int) $kept['device_id'], (int) $kept['created_by']]);
         $this->assertSame(1, (int) $pdo->query("SELECT COUNT(*) FROM rpos_activity WHERE action = 'sale.returned' AND what_id = '" . $back['sale_id'] . "' AND summary LIKE '%no reason or receipt (from a device)%'")->fetchColumn());
-        $alerts = $pdo->query("SELECT body FROM rpos_push_queue WHERE tag = 'sale_returned-" . $back['sale_id'] . "' AND person_id = 2")->fetchAll(PDO::FETCH_COLUMN);
+        // queued, or written out for the admin after the request's answer (Push::soon): keyed by push id, so an alert
+        // read in both places in between counts once
+        $alerts = $pdo->query("SELECT push_id, body FROM rpos_push_queue WHERE tag = 'sale_returned-" . $back['sale_id'] . "' AND person_id = 2")->fetchAll(PDO::FETCH_KEY_PAIR);
         foreach (glob(self::$repo . '/dev/run/push/out/' . self::$slug . '/*.json') ?: [] as $file) {
             foreach (json_decode((string) file_get_contents($file), true)['messages'] ?? [] as $m) {
                 if ($m['tag'] === 'sale_returned-' . $back['sale_id']) {
-                    $alerts[] = $m['body'];
+                    $alerts[(int) $m['id']] = $m['body'];
                 }
             }
         }
-        $this->assertSame(['POS ' . $back['sale_id'] . ', by Carla Cruz · No reason or receipt (from a device)'], $alerts, 'the owner is told, once');
+        $this->assertSame(['POS ' . $back['sale_id'] . ', by Carla Cruz · No reason or receipt (from a device)'], array_values($alerts), 'the owner is told, once');
         // sent again: nothing new
         [$status, , $r] = self::signed($key, $device, 'POST', 'sync/push', ['device' => $device, 'schema' => 41, 'core' => 'php-test', 'people' => $people, 'ops' => $ops3], [], time() + 1);
         $this->assertSame([200, 0], [$status, $r['applied']]);

@@ -6,12 +6,10 @@
  */
 
 $lang["rpos_return_both_required"] = "This return needs its reason and the original receipt number.";
-$lang["rpos_return_check"] = "Check";
 $lang["rpos_return_from_device"] = "No reason or receipt (from a device)";
 $lang["rpos_return_heading"] = "Return details";
 $lang["rpos_return_help"] = "Every return needs the original receipt and a reason, and the owner is told.";
 $lang["rpos_return_mark_for"] = "Return for %1";
-$lang["rpos_return_mark_reason"] = "Reason: %1";
 $lang["rpos_return_not_on_receipt"] = "%1 is not on %2: only what that receipt sold can be returned.";
 $lang["rpos_return_ok"] = "The receipt and the items match: return for %1.";
 $lang["rpos_return_reason_changed_mind"] = "Customer changed their mind";

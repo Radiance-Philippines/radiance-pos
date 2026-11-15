@@ -187,8 +187,8 @@ final class Register
     }
 
     /**
-     * #350: the return's receipt and reason checked now, against what the cart returns (the register's Check beside them):
-     * the register again with what to fix, or that they match
+     * #350: the return's receipt and reason checked now, against what the cart returns (a scan's or a typed Enter in the
+     * receipt box): the register again with what to fix, or that they match
      */
     public function check_return(): array
     {

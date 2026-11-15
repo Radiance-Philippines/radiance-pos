@@ -49,7 +49,13 @@ Beside it, in the same transaction:
   (`rpos_push_return_*`, in each person's language). Kind `sale_voided` (admin.radianceph.com's `PushSender::KINDS` has
   no `sale_returned` yet), tag `sale_returned-<sale_id>`, path `sales/receipt/<sale_id>`.
 
-The return's receipt (every template) and its Daily Sales dialog print "Return for POS 40658" and "Reason: ...".
+The return's receipt (every template) prints "Return for POS 40658" and the reason as the VOID slip prints its own: the
+label "Reason", then the reason with its words ("Exchange for another item: words"). Its Daily Sales dialog shows the
+same in two rows, "Original receipt" and "Reason".
+
+On the register the two fields add nothing else to the cashier's flow: no button. A scan's Enter (or a typed one) in the
+receipt box checks them against the receipt at once (`sales/check_return`) and says so in the box; Complete checks them
+again on the server. A refusal is said once, in the box beside the fields.
 
 ## Devices: what the server does today
 The apps don't send these fields yet, and **a push is never refused for them** (a refusal holds every later entry on

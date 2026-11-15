@@ -943,7 +943,7 @@ class Sales extends Trongate
         $this->quiet(fn () => $this->register->set_return(...$this->posted_return()));
     }
 
-    /** #350: the return's Check (or a scan's Enter in its receipt box): kept, then checked against the receipt now */
+    /** #350: a scan's Enter (or a typed one) in the return's receipt box: kept, then checked against the receipt now */
     public function check_return(): void
     {
         $this->act(function (): array {

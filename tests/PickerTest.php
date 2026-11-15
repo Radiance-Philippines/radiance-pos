@@ -66,6 +66,23 @@ final class PickerTest extends TestCase
         $this->assertSame('Cash', $x->query('//select/option[@selected]')->item(0)->getAttribute('value'));
     }
 
+    public function test_a_css_width_and_a_place_in_the_tab_order(): void
+    {
+        // #350: the return's reason, as wide as the boxes around it and in the register's numbered Tab order
+        $x = $this->dom(Picker::select('return_reason', '', ['' => 'Choose a reason', 'other' => 'Other'], ['id' => 'rpos-return-reason', 'width' => '100%', 'tabindex' => 7]));
+        $wrapper = $x->query('//div[@data-rpos-picker]')->item(0);
+        $this->assertSame('dropdown bootstrap-select show-menu-arrow bs3', $wrapper->getAttribute('class'), 'neither fit-width nor auto');
+        $this->assertSame('width: 100%;', $wrapper->getAttribute('style'));
+        $this->assertSame('100%', $x->query('//select')->item(0)->getAttribute('data-width'));
+        $this->assertSame('-1', $x->query('//select')->item(0)->getAttribute('tabindex'), 'the select stays out of the Tab order');
+        $this->assertSame('7', $x->query('//button')->item(0)->getAttribute('tabindex'));
+        $this->assertSame('', $x->query('//div[@class="dropdown-menu open"]')->item(0)->getAttribute('style'));
+        // a disabled picker is never in the Tab order; and without the option the button keeps its natural place
+        $this->assertSame('-1', $this->dom(Picker::select('r', '', ['' => 'A'], ['tabindex' => 7, 'disabled' => true]))->query('//button')->item(0)->getAttribute('tabindex'));
+        $this->assertFalse($this->dom(Picker::select('r', '', ['' => 'A']))->query('//button')->item(0)->hasAttribute('tabindex'));
+        $this->assertFalse($this->dom(Picker::select('r', '', ['' => 'A'], ['width' => 'auto']))->query('//div[@data-rpos-picker]')->item(0)->hasAttribute('style'));
+    }
+
     public function test_numeric_keys_and_escaping(): void
     {
         $html = Picker::select('stock_location', '2', [1 => 'Main <Store>', 2 => 'Branch "B" & Co'], ['id' => 'rpos-location']);

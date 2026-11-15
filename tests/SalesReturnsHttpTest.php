@@ -204,39 +204,62 @@ final class SalesReturnsHttpTest extends TestCase
 
     /**
      * The alerts queued, or already written out for the admin (dev/run/push/out, when that folder exists): each with the
-     * person it is for
+     * person it is for, once, in the order they were queued. The request writes its queue out after its answer (Push::soon,
+     * at shutdown, in a transaction), so a read in between can find an alert in both places, or a new one still queued
+     * beside an older one written out: each is keyed by its push id
      * @return list<array{person_id: int, kind: string, title: string, body: string, tag: string}>
      */
     private static function alerts(): array
     {
         $out = [];
-        foreach (self::$db->query('SELECT person_id, kind, title, body, tag FROM rpos_push_queue ORDER BY push_id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $out[] = ['person_id' => (int) $row['person_id']] + $row;
+        foreach (self::$db->query('SELECT push_id, person_id, kind, title, body, tag FROM rpos_push_queue ORDER BY push_id')->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $out[(int) $row['push_id']] = ['person_id' => (int) $row['person_id'], 'kind' => $row['kind'], 'title' => $row['title'], 'body' => $row['body'], 'tag' => $row['tag']];
         }
         foreach (glob(dirname(__DIR__) . '/dev/run/push/out/' . self::$slug . '/*.json') ?: [] as $file) {
             foreach (json_decode((string) file_get_contents($file), true)['messages'] ?? [] as $m) {
                 $person = self::$db->prepare('SELECT person_id FROM rpos_phones WHERE push_token = ?');
                 $person->execute([$m['token']]);
-                $out[] = ['person_id' => (int) $person->fetchColumn(), 'kind' => $m['kind'], 'title' => $m['title'], 'body' => $m['body'], 'tag' => $m['tag']];
+                $out[(int) $m['id']] = ['person_id' => (int) $person->fetchColumn(), 'kind' => $m['kind'], 'title' => $m['title'], 'body' => $m['body'], 'tag' => $m['tag']];
             }
         }
+        ksort($out);
 
-        return $out;
+        return array_values($out);
     }
 
     public function test_a_return_without_its_reason_or_its_receipt_saves_nothing(): void
     {
-        // a sale's register has no such box
+        // a sale's register has no such box; and its own refusals stay at the register's top
         $plain = self::sign_in('jeana', 'cashier-password');
         [, , $body] = self::act($plain, 'sales/add', ['item' => '1']);
         $this->assertStringNotContainsString('id="rpos-return"', $body);
+        [, , $body] = self::act($plain, 'sales/add', ['item' => 'no-such-item-350']);
+        $this->assertMatchesRegularExpression('/<div id="rpos-register-messages">\s*<div class="[^"]*tw-alert-danger" role="alert">/', $body, 'an item refused: said at the top as before');
 
         $jeana = self::return_cart([1], '-11.00');
+        // a scan's Enter (or a typed one) in the receipt box checks the fields (sales/check_return)
         [, , $body] = self::act($jeana, 'sales/check_return', ['return_receipt' => '', 'return_reason' => '', 'return_text' => '']);
         $this->assertStringContainsString('id="rpos-return"', $body, 'the two fields beside Complete in Return mode');
         $this->assertStringContainsString('name="return_receipt"', $body);
         $this->assertStringContainsString('name="return_reason"', $body);
-        $this->assertStringContainsString('glyphicon-circle-check', $body, 'Check carries its icon');
+        $this->assertStringContainsString('hx-post="' . 'http://127.0.0.1:' . self::$port . '/' . self::$slug . '/sales/check_return" hx-trigger="keydown[key==\'Enter\'] from:#rpos-return-receipt"', $body, 'the receipt box\'s Enter checks');
+        // no button of its own (the reason's picker is the box's only button): the cashier's flow gains only the fields
+        $start = (int) strpos($body, 'id="rpos-return"');
+        $box = substr($body, $start, (int) strpos($body, '</form>', $start) - $start);
+        $this->assertSame(1, substr_count($box, '<button'), 'only the picker');
+        $this->assertStringContainsString('<button type="button" class="btn dropdown-toggle', $box);
+        $this->assertStringNotContainsString('rpos-return-check', $body);
+        // in the register's own Tab order: after the amount, the receipt, the reason's button, the details, then Complete
+        $tab = static function (string $pattern) use ($body): int {
+            TestCase::assertSame(1, preg_match($pattern, $body, $m), $pattern);
+
+            return (int) $m[1];
+        };
+        $receipt = $tab('/id="rpos-return-receipt"[^>]*tabindex="(\d+)"/s');
+        $this->assertGreaterThan($tab('/id="amount_tendered"[^>]*tabindex="(\d+)"/s'), $receipt);
+        $this->assertSame([$receipt + 1, $receipt + 2, $receipt + 3], [$tab('/data-id="rpos-return-reason" tabindex="(\d+)"/'), $tab('/id="rpos-return-text"[^>]*tabindex="(\d+)"/s'), $tab('/id="finish_sale_button"[^>]*tabindex="(\d+)"/s')]);
+        // the reason's picker as wide as the boxes
+        $this->assertMatchesRegularExpression('/<div class="dropdown bootstrap-select show-menu-arrow bs3" style="width: 100%;" data-rpos-picker><select name="return_reason" id="rpos-return-reason"/', $body);
         $sales = self::rows_of('SELECT COUNT(*) FROM sales');
         $cases = [
             [[], 'This return needs its reason and the original receipt number.', 'rpos-return-receipt'],
@@ -250,7 +273,10 @@ final class SalesReturnsHttpTest extends TestCase
             $this->assertArrayNotHasKey('hx-redirect', $headers, 'no receipt: nothing was completed');
             $this->assertStringContainsString($said, $text, json_encode($post));
             $this->assertStringContainsString('Mefenamic 500mg', $text, 'the cart stays');
-            $this->assertMatchesRegularExpression('/id="rpos-return-said" role="alert">.*' . preg_quote(htmlspecialchars($said, ENT_QUOTES), '/') . '/', $body, 'said beside the fields too');
+            $this->assertMatchesRegularExpression('/id="rpos-return-said" role="alert">.*' . preg_quote(htmlspecialchars($said, ENT_QUOTES), '/') . '/', $body, 'said beside the fields');
+            // and only there: not again at the register's top
+            $this->assertSame(1, substr_count($text, $said), 'said once');
+            $this->assertMatchesRegularExpression('/<div id="rpos-register-messages">\s*<\/div>/', $body, 'nothing at the top');
             if ($marked !== null) {
                 $this->assertMatchesRegularExpression('/id="' . $marked . '"[^>]*aria-invalid="true"/s', $body, 'the field to fix is marked');
             }
@@ -275,7 +301,8 @@ final class SalesReturnsHttpTest extends TestCase
         $other = self::return_cart([3], '-45.00');
         [, , , $text] = self::act($other, 'sales/complete', ['return_receipt' => 'POS 10', 'return_reason' => 'wrong_item', 'return_text' => '']);
         $this->assertStringContainsString('Efficascent 25ml is not on POS 10: only what that receipt sold can be returned.', $text);
-        // Check says the same before Complete, and a scan's text is read as the barcode prints it
+        // the receipt box's Enter (sales/check_return) says the same before Complete, and a scan's text is read as the
+        // barcode prints it
         [$status, , , $text] = self::act($other, 'sales/check_return', ['return_receipt' => 'pos10', 'return_reason' => 'wrong_item', 'return_text' => '']);
         $this->assertSame(200, $status);
         $this->assertStringContainsString('Efficascent 25ml is not on POS 10', $text);
@@ -340,9 +367,19 @@ final class SalesReturnsHttpTest extends TestCase
         $this->assertSame(200, $status);
         $text = html_entity_decode(strip_tags($receipt), ENT_QUOTES);
         $this->assertStringContainsString('Return for POS 10', $text);
-        $this->assertStringContainsString('Reason: Exchange for another item: pinapalitan ng wideneck', $text);
+        // the reason as the VOID slip prints one: its label, then the reason with its words (one colon, never two)
+        $this->assertStringContainsString('<dt>Reason</dt><dd id="rpos-return-mark-reason">Exchange for another item: pinapalitan ng wideneck</dd>', $receipt);
+        $this->assertStringNotContainsString('Reason:', $text);
+        // the register's reason picker keeps its id to itself
+        $this->assertStringNotContainsString('id="rpos-return-reason"', $receipt);
         [, , $plain] = self::request($jeana[0], 'GET', 'sales/receipt/10');
         $this->assertStringNotContainsString('id="rpos-return-mark"', $plain, 'a sale says nothing of returns');
+        // and the owner's Daily Sales dialog of it: the original receipt and the reason, a row each
+        $owner = self::sign_in('manager', 'manager-password');
+        [$status, , $dialog] = self::request($owner[0], 'GET', 'sales/edit/' . $id, [], true);
+        $this->assertSame(200, $status);
+        $this->assertStringContainsString('<dt>Original receipt</dt><dd>POS 10</dd>', $dialog);
+        $this->assertStringContainsString('<dt>Reason</dt><dd>Exchange for another item: pinapalitan ng wideneck</dd>', $dialog);
 
         // that Best Nipple is back now: a second return of it against POS 10 is refused
         $again = self::return_cart([2], '-35.00');
