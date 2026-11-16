@@ -374,7 +374,7 @@ final class FlowTest extends TestCase
     public function testTheAllowListHasTheDocumentedNamesAndTypedParams(): void
     {
         $all = Handlers::all('/home/x/radiance-pos');
-        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.compare', 'flow.selftest'], array_keys($all));
+        $this->assertEqualsCanonicalizing(['posv3.live-forward', 'posv3.new-shop', 'posv3.shops', 'posv3.shop-views', 'posv3.admin-tools', 'posv3.snapshot', 'posv3.live-prune', 'posv3.rollup', 'posv3.demo-seed', 'posv3.compare', 'flow.selftest', 'flow.probe', 'flow.probe-report'], array_keys($all));
         foreach (['posv3.snapshot', 'posv3.live-prune', 'posv3.rollup'] as $name) {
             $this->assertTrue($all[$name]['per_shop'], $name);
             $this->assertTrue($all[$name]['heavy'], $name);
@@ -400,6 +400,34 @@ final class FlowTest extends TestCase
         $this->assertTrue($r['ok']);
         $this->assertSame(['echo' => 'ping'], $ctx->outputs());
         $this->assertSame(['log', 'checkpoint', 'log', 'output', 'log'], array_column($lines, 'type'));
+    }
+
+    public function testTheProbeTicksRecordsAndReports(): void
+    {
+        $lines = [];
+        $ctx = new Context(['tag' => 'p1', 'seconds' => '3', 'every' => '1'], '', '', time() + 60, static function (array $l) use (&$lines): void {
+            $lines[] = $l;
+        });
+        $slept = [];
+        $r = Handlers::probe($ctx, $this->home, static function (int $s) use (&$slept): void {
+            $slept[] = $s;
+        });
+        $this->assertTrue($r['ok']);
+        $this->assertSame([1, 1, 1], array_slice($slept, 0, 3));
+        $this->assertContains('heartbeat', array_column($lines, 'type'));
+        $rec = json_decode((string) file_get_contents($this->home . '/run/flow-probe/p1.json'), true);
+        $this->assertTrue($rec['done']);
+        $this->assertGreaterThanOrEqual(3, $rec['ticks']);
+        $report = new Context(['tag' => 'p1'], '', '', time() + 60, static function (array $l): void {
+        });
+        $this->assertTrue(Handlers::probeReport($report, $this->home, null)['ok']);
+        $out = $report->outputs();
+        $this->assertSame('1', $out['probe_done']);
+        $this->assertSame(PHP_VERSION, $out['php_version']);
+        $this->assertArrayHasKey('proc_open', $out);
+        $this->assertSame('1', $out['cli_php_runs']);
+        unlink($this->home . '/run/flow-probe/p1.json');
+        rmdir($this->home . '/run/flow-probe');
     }
 
     public function testAScriptHandlerRunsItsArgvAndPassesTheExitCodeThrough(): void

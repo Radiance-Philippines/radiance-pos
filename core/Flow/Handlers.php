@@ -100,6 +100,24 @@ final class Handlers
                     return ['ok' => true];
                 },
             ],
+            // Phase 2's Hostinger check (owner, 2026-11-16: "Merge #362 for the test"): how long a request may stay open,
+            // whether PHP keeps going after the line drops, and what the host offers (curl, proc_open, the CLI php)
+            'flow.probe' => [
+                'script' => '(built in: holds the request open, a log line and a heartbeat every few seconds)',
+                'params' => [
+                    'tag' => ['pattern' => '^[a-z0-9-]{1,32}$', 'required' => true],
+                    'seconds' => ['pattern' => '^[0-9]{1,3}$', 'required' => true],
+                    'every' => ['pattern' => '^[0-9]{1,2}$', 'required' => false],
+                ],
+                'per_shop' => false, 'heavy' => false, 'locks' => [],
+                'run' => static fn (Context $c): array => self::probe($c, $home),
+            ],
+            'flow.probe-report' => [
+                'script' => '(built in: what a probe recorded, and the host\'s PHP)',
+                'params' => ['tag' => ['pattern' => '^[a-z0-9-]{1,32}$', 'required' => true]],
+                'per_shop' => false, 'heavy' => false, 'locks' => [],
+                'run' => static fn (Context $c): array => self::probeReport($c, $home, $config),
+            ],
         ];
         foreach ($config?->handlers ?? [] as $name => $override) {
             if (isset($entries[$name]) && ($override['enabled'] ?? true) === false) {
@@ -108,6 +126,86 @@ final class Handlers
         }
 
         return $entries;
+    }
+
+    /**
+     * Holds the request open for `seconds`, a log line and a heartbeat every `every` seconds (default 10), and records
+     * its progress in run/flow-probe/<tag>.json after every tick, so a cut line can be told apart from a killed PHP.
+     * @return array{ok: bool}
+     */
+    public static function probe(Context $c, string $home, ?callable $sleep = null): array
+    {
+        $p = $c->params();
+        $seconds = min(900, max(1, (int) $p['seconds']));
+        $every = min(60, max(1, (int) ($p['every'] ?? 10)));
+        $sleep ??= static function (int $s): void {
+            sleep($s);
+        };
+        $dir = $home . '/run/flow-probe';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0700, true);
+        }
+        $file = $dir . '/' . $p['tag'] . '.json';
+        $start = microtime(true);
+        $ticks = 0;
+        $abortedAt = null;
+        $record = static function (bool $done) use ($file, $start, &$ticks, &$abortedAt, $seconds): void {
+            @file_put_contents($file, json_encode([
+                'seconds' => $seconds,
+                'started' => gmdate('c', (int) $start),
+                'elapsed' => round(microtime(true) - $start, 1),
+                'ticks' => $ticks,
+                'aborted_at' => $abortedAt,
+                'done' => $done,
+            ]), LOCK_EX);
+        };
+        $record(false);
+        while (($elapsed = microtime(true) - $start) < $seconds) {
+            $sleep(max(1, min($every, (int) ceil($seconds - $elapsed))));
+            $ticks++;
+            $c->log(sprintf('tick %d at %.1f s', $ticks, microtime(true) - $start));
+            $c->heartbeat();
+            if ($abortedAt === null && connection_aborted() === 1) {
+                $abortedAt = round(microtime(true) - $start, 1);
+            }
+            $record(false);
+        }
+        $record(true);
+        $c->output('elapsed', (string) round(microtime(true) - $start, 1));
+        $c->output('ticks', (string) $ticks);
+        $c->output('aborted_at', $abortedAt === null ? '' : (string) $abortedAt);
+
+        return ['ok' => true];
+    }
+
+    /**
+     * What a probe recorded, and what this host's PHP offers to Flow's jobs.
+     * @return array{ok: bool, error?: string, no_retry?: bool}
+     */
+    public static function probeReport(Context $c, string $home, ?Config $config): array
+    {
+        $file = $home . '/run/flow-probe/' . $c->params()['tag'] . '.json';
+        $rec = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
+        foreach (is_array($rec) ? $rec : [] as $k => $v) {
+            $c->output('probe_' . $k, is_bool($v) ? ($v ? '1' : '0') : (string) $v);
+        }
+        $disabled = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+        $c->output('php_version', PHP_VERSION);
+        $c->output('sapi', PHP_SAPI);
+        $c->output('php_binary', PHP_BINARY);
+        $c->output('cli_php', self::php($config));
+        $c->output('curl', function_exists('curl_init') ? '1' : '0');
+        $c->output('proc_open', function_exists('proc_open') && !in_array('proc_open', $disabled, true) ? '1' : '0');
+        $c->output('max_execution_time', (string) ini_get('max_execution_time'));
+        $c->output('output_buffering', (string) ini_get('output_buffering'));
+        $c->output('zlib_output_compression', (string) ini_get('zlib.output_compression'));
+        $c->output('remote_addr', (string) ($_SERVER['REMOTE_ADDR'] ?? ''));
+        $c->output('forwarded_for', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''));
+        $c->output('server_software', (string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+        $r = self::commands($c, [['argv' => [self::php($config), '-r', 'echo PHP_VERSION, " ", PHP_SAPI;'], 'cwd' => $home, 'env' => []]]);
+        $c->output('cli_php_runs', $r['ok'] ? '1' : '0');
+
+        return ['ok' => true];
     }
 
     /**
