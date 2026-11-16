@@ -14,6 +14,9 @@ declare(strict_types=1);
  *   (no backlog). A push that fails is sent again the next second, so nothing is skipped.
  * - One at a time: a run that finds the lock held leaves (the previous minute's run is still going).
  * - The hub (url, secret) is the account's hub file (run/live-hub.json, "push" for the push address).
+ * - Radiance Flow (#362): with "via": "flow" in run/live-hub.json each round goes to Flow's Events/PublishBatch instead
+ *   (core/Flow/Client; url and token from run/flow.json): topic pos.live, key the shop, offset the event id, audience the
+ *   person, payload the row's JSON. Without "via" (or "push") nothing is different from before.
  * - What it is doing goes to run/live-status.json (owner, 2026-10-24: "i should be able to see the status of the event
  *   loop worker on the admin.radianceph.com"): this run, today's totals, each shop's cursor and the time of its last
  *   forwarded event, the last error, and every 15 seconds the hub's own signed /status (lines per shop, memory, CPU,
@@ -63,6 +66,31 @@ function rpos_forward_round(array $shops, array $cursors, array &$handles, int $
     }
 
     return [$batch, $moved, $at];
+}
+
+/**
+ * A round's batch as Flow's events (Events/PublishBatch, PROTOCOL §1): the key is the shop, the offset its own event id,
+ * the audience the person (a string), the payload the row's JSON text (the client sends it as base64)
+ * @param array<string, list<array{id: int, person: int, type: string, payload: mixed}>> $batch
+ * @return list<array{topic: string, key: string, offset: int, type: string, audience: string, payload: string}>
+ */
+function rpos_forward_flow_events(array $batch): array
+{
+    $events = [];
+    foreach ($batch as $slug => $rows) {
+        foreach ($rows as $r) {
+            $events[] = [
+                'topic' => 'pos.live',
+                'key' => (string) $slug,
+                'offset' => $r['id'],
+                'type' => $r['type'],
+                'audience' => (string) $r['person'],
+                'payload' => (string) json_encode($r['payload'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+            ];
+        }
+    }
+
+    return $events;
 }
 
 /** The push's headers: X-Live-Time and the HMAC-SHA256 of "<time>.<body>" (live-hub/server.mjs verifyPush) */
@@ -181,7 +209,16 @@ function rpos_forward_main(array $argv): int
     $config = json_decode((string) @file_get_contents($root . '/run/live-hub.json'), true);
     $push = is_array($config) ? (string) ($config['push'] ?? (rtrim((string) ($config['url'] ?? ''), '/') . '/push')) : '';
     $secret = is_array($config) ? (string) ($config['secret'] ?? '') : '';
-    if ($push === '/push' || strlen($secret) < 32) {
+    $flow = null;
+    if (is_array($config) && ($config['via'] ?? 'push') === 'flow') {
+        require_once dirname(__DIR__) . '/core/autoload.php';
+        $flow = Radiance\Flow\Config::load($root)?->client();
+        if ($flow === null) {
+            fwrite(STDERR, "live-forward: via flow, but no run/flow.json\n");
+
+            return 1;
+        }
+    } elseif ($push === '/push' || strlen($secret) < 32) {
         fwrite(STDERR, "live-forward: no hub (run/live-hub.json)\n");
 
         return 1;
@@ -215,7 +252,15 @@ function rpos_forward_main(array $argv): int
         [$batch, $moved, $at] = rpos_forward_round($shops, $cursors, $handles);
         $ok = true;
         $error = null;
-        if ($batch !== []) {
+        if ($batch !== [] && $flow !== null) {
+            try {
+                $flow->publishBatch(rpos_forward_flow_events($batch));
+            } catch (Radiance\Flow\FlowException $e) {
+                $ok = false;
+                $error = 'flow answered ' . $e->connectCode;
+            }
+            $sent += $ok ? array_sum(array_map('count', $batch)) : 0;
+        } elseif ($batch !== []) {
             $body = (string) json_encode(['shops' => $batch], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
             [$code] = rpos_forward_http('POST', $push, $body, rpos_forward_sign($body, $secret), 5);
             $ok = $code === 200;
@@ -229,7 +274,7 @@ function rpos_forward_main(array $argv): int
         }
         $status = rpos_forward_status_round($status, $shops, $batch, $cursors, $at, $ok, $error, (microtime(true) - $tick) * 1000, time());
         // the hub's own state every 15 seconds (2 s at most: a round must not wait long for it)
-        if (microtime(true) - $asked >= 15) {
+        if ($flow === null && microtime(true) - $asked >= 15) {
             $asked = microtime(true);
             [$code, $answer] = rpos_forward_http('GET', $statusUrl, '', rpos_forward_sign('status', $secret), 2);
             $hub = $code === 200 ? json_decode((string) $answer, true) : null;
