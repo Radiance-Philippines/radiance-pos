@@ -294,6 +294,20 @@ final class RadianceIdCacheTest extends IamP3Case
         $this->assertSame($now + 1, (int) RadianceIdCache::state($db)['check_sent_at']);
     }
 
+    public function test_check_sent_at_is_set_only_when_the_reply_is_ok_not_after_a_signed_error(): void
+    {
+        $db = $this->retired_db();
+        $now = time();
+        foreach ([[500, 'boom'], [429, 'rate_limited'], [409, 'epoch_changed'], [503, 'not_set_up'], [422, 'seal_key']] as [$status, $error]) {
+            $this->setting('force', json_encode(['status' => $status, 'error' => $error]));
+            $r = RadianceIdPull::run($db, 'lmt', self::$root, 'retired', $now, ['check' => true]);
+            $this->assertNotNull($r['stopped'], $error);
+            $this->assertSame(0, (int) RadianceIdCache::state($db)['check_sent_at'], "$error: the check is still due");
+        }
+        $this->assertTrue(RadianceIdPull::run($db, 'lmt', self::$root, 'retired', $now + 1, ['check' => true])['passed']);
+        $this->assertSame($now + 1, (int) RadianceIdCache::state($db)['check_sent_at']);
+    }
+
     public function test_cache_ahead_sends_the_newer_rows_back_as_made_through_restore_then_pulls_from_zero(): void
     {
         $db = $this->retired_db();

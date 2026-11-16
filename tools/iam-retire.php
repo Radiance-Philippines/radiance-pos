@@ -141,6 +141,31 @@ function rpos_iam_retire_say($out, string $text): void
  */
 function rpos_iam_retire(string $root, string $slug, bool $new_key, $out, $err, ?int $now = null): int
 {
+    // a new key takes the sender's lock, as the step back does: no cron pull seals rows with the old key during the switch
+    if ($new_key) {
+        $lock = rpos_iam_retire_lock(rtrim($root, '/'));
+        if ($lock === null) {
+            fwrite($err, "iam-retire: another run is sending; this one leaves it to that: try again in a minute; nothing changed\n");
+
+            return 1;
+        }
+        try {
+            return rpos_iam_retire_run($root, $slug, true, $out, $err, $now);
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    return rpos_iam_retire_run($root, $slug, false, $out, $err, $now);
+}
+
+/**
+ * @param resource $out
+ * @param resource $err
+ */
+function rpos_iam_retire_run(string $root, string $slug, bool $new_key, $out, $err, ?int $now = null): int
+{
     $now ??= time();
     $root = rtrim($root, '/');
     $refuse = static function (string $why) use ($err, $slug): int {
@@ -232,8 +257,8 @@ function rpos_iam_retire(string $root, string $slug, bool $new_key, $out, $err, 
         // a new key for rows that exist: every row opened with the old key and sealed again with the new one in ONE transaction, the old
         // key file kept until that has succeeded. No Radiance ID needed
         $done = \Radiance\RadianceIdCache::rotate_key($db, $root, $slug);
-        if ($done === null) {
-            return $refuse('the cache key could not be rotated (the old key and rows are as they were)');
+        if (is_string($done)) {
+            return $refuse($done);
         }
         $key = \Radiance\RadianceIdCache::read_key($root, $slug);
         $rotated = true;

@@ -353,6 +353,59 @@ final class RadianceIdRetireTest extends IamP3Case
         }
     }
 
+    public function test_a_new_key_takes_the_senders_lock_and_leaves_when_another_run_holds_it(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        $old = (string) file_get_contents(RadianceIdCache::key_path(self::$root, 'lmt'));
+        $rows = $this->pdo()->query('SELECT person_id, box FROM rpos_iam_cache ORDER BY person_id')->fetchAll();
+        $lock = fopen(self::$root . '/run/iam-send.lock', 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        [$code, $out, $err] = $this->tool('retire-new-key');
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('another run is sending', $out . $err);
+        $this->assertSame($old, (string) file_get_contents(RadianceIdCache::key_path(self::$root, 'lmt')));
+        $this->assertSame($rows, $this->pdo()->query('SELECT person_id, box FROM rpos_iam_cache ORDER BY person_id')->fetchAll());
+        $this->assertSame(0, $this->tool('retire-new-key')[0], 'and goes through when nobody holds it');
+    }
+
+    public function test_a_failed_rotation_never_leaves_the_shop_without_a_key_and_says_what_is_true(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        $path = RadianceIdCache::key_path(self::$root, 'lmt');
+        $old = (string) file_get_contents($path);
+        $rows = $this->pdo()->query('SELECT person_id, box FROM rpos_iam_cache ORDER BY person_id')->fetchAll();
+        $idBefore = $this->pdo()->query('SELECT key_id FROM rpos_iam_cache_state')->fetchColumn();
+        // the new key can't be written (its file name is taken by a folder): nothing changed
+        mkdir($path . '.new');
+        [$code, , $err] = $this->tool('retire-new-key');
+        rmdir($path . '.new');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('new key could not be written', $err);
+        // a row can't be sealed again (a trigger): the transaction rolls back, the key file is the old one, nothing is left aside
+        $this->pdo()->exec("CREATE TRIGGER no_reseal BEFORE UPDATE ON rpos_iam_cache BEGIN SELECT RAISE(ABORT, 'no'); END");
+        [$code, , $err] = $this->tool('retire-new-key');
+        $this->pdo()->exec('DROP TRIGGER no_reseal');
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('nothing changed: the old key and the old rows are as they were', $err);
+        foreach ([$err] as $text) {
+            $this->assertStringNotContainsString('$2y$', $text);
+        }
+        $this->assertSame($old, (string) file_get_contents($path), 'the key file is still the old one');
+        $this->assertFileDoesNotExist($path . '.new');
+        $this->assertSame([], glob($path . '.old-*') ?: [], 'nothing kept aside for a rotation that did not happen');
+        $this->assertSame($rows, $this->pdo()->query('SELECT person_id, box FROM rpos_iam_cache ORDER BY person_id')->fetchAll());
+        $this->assertSame($idBefore, $this->pdo()->query('SELECT key_id FROM rpos_iam_cache_state')->fetchColumn());
+        // and it can be done after
+        $this->assertSame(0, $this->tool('retire-new-key')[0]);
+        $this->assertNotSame($old, (string) file_get_contents($path));
+        $this->assertCount(1, glob($path . '.old-*'));
+        $this->assertSame($old, (string) file_get_contents(glob($path . '.old-*')[0]), 'the old key kept aside');
+    }
+
     public function test_the_step_back_gives_a_paused_person_no_hash_and_names_them(): void
     {
         $this->shop();

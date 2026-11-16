@@ -238,6 +238,29 @@ final class RadianceIdAccountTest extends IamP3Case
         $this->assertSame(['sent' => 1, 'left' => 0], RadianceIdAccount::send_undos($db, time()));
     }
 
+    public function test_a_file_without_the_limiter_and_undo_tables_never_throws_inside_the_stores_catch(): void
+    {
+        $db = $this->retired_db();
+        $db->pdo()->exec('DROP TABLE shop_rpos_iam_cache_tries');
+        $db->pdo()->exec('DROP TABLE shop_rpos_iam_cache_undo');
+        $people = (int) $db->value('SELECT COUNT(*) FROM {people}');
+        $this->setting('lost_account', '1');
+        try {
+            $this->store($db)->save(null, $this->person('Kai'), ['username' => 'kai', 'password' => password_hash('kai-pw', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => 2, 'language' => '', 'language_code' => ''], ['home' => 'home']);
+            $this->fail('no answer');
+        } catch (RadianceIdAccountRefused $e) {
+            $this->assertSame('later', $e->reason, 'the refusal, not a PDOException');
+        }
+        $this->setting('lost_account', null);
+        $this->assertSame($people, (int) $db->value('SELECT COUNT(*) FROM {people}'), 'no reserved people row left behind');
+        $this->assertFalse(RadianceIdAccount::undo_pending($db, 'kai'));
+        $this->assertSame(['sent' => 0, 'left' => 0], RadianceIdAccount::send_undos($db, time()));
+        // and the cache answers a wrong try without a limiter table
+        $this->setting('down', '1');
+        $this->assertSame([\Radiance\Auth::BAD_LOGIN, 0], \Radiance\Auth::attempt($db, 'carla', 'wrong'));
+        $this->assertSame([\Radiance\Auth::OK, 3], \Radiance\Auth::attempt($db, 'carla', 'carla-pw'));
+    }
+
     public function test_deleting_a_list_goes_one_person_at_a_time_and_stops_at_the_first_that_cannot_be_sent(): void
     {
         $db = $this->retired_db();

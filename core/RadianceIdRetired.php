@@ -118,6 +118,11 @@ final class RadianceIdRetired
     private static function call(object $db, string $username, string $password, string $device, string $purpose, int $now): array
     {
         $none = ['decision' => null, 'fail' => false, 'refuse' => false, 'data' => []];
+        // amendment D, BEFORE every early return (skipped, no epoch, no keys): a password too long to seal is refused outright, a wrong
+        // one's words and time, and never reaches the cache or its hash check
+        if (strlen($password) > RadianceId::MAX_PLAIN) {
+            return ['refuse' => true] + $none;
+        }
         $pdo = $db->pdo();
         $prefix = RadianceIdDecide::prefix();
         $state = RadianceIdDecide::state($pdo, $prefix);

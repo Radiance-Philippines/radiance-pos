@@ -64,6 +64,9 @@ final class RadianceId
     /** The longest sealed value Radiance ID reads (§API 2) */
     public const MAX_SEALED = 1024;
 
+    /** The longest plain value that can be sealed (sealed: 48 bytes more, base64, at most MAX_SEALED characters) */
+    public const MAX_PLAIN = 720;
+
     /** The longest answer read */
     public const MAX_ANSWER = 65536;
 

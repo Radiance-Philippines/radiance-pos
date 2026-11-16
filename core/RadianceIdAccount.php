@@ -133,7 +133,7 @@ final class RadianceIdAccount
      */
     public static function queue_undo(object $db, int $person_id, string $username, int $now): void
     {
-        if (RadianceIdCache::table($db) && $person_id > 0) {
+        if (RadianceIdCache::has($db, 'rpos_iam_cache_undo') && $person_id > 0) {
             $db->exec('INSERT OR IGNORE INTO {rpos_iam_cache_undo} (person_id, username, at, tries) VALUES (:p, :u, :at, 0)', ['p' => $person_id, 'u' => mb_strtolower(trim($username)), 'at' => $now]);
         }
     }
@@ -141,7 +141,7 @@ final class RadianceIdAccount
     /** Whether an undo for this username (any case) is still waiting (amendment H3: a username_taken then means "try again in a minute") */
     public static function undo_pending(object $db, string $username): bool
     {
-        return RadianceIdCache::table($db) && (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo} WHERE username = :u', ['u' => mb_strtolower(trim($username))]) > 0;
+        return RadianceIdCache::has($db, 'rpos_iam_cache_undo') && (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo} WHERE username = :u', ['u' => mb_strtolower(trim($username))]) > 0;
     }
 
     /**
@@ -152,7 +152,7 @@ final class RadianceIdAccount
     public static function send_undos(object $db, int $now): array
     {
         $sent = 0;
-        if (!RadianceIdCache::table($db)) {
+        if (!RadianceIdCache::has($db, 'rpos_iam_cache_undo')) {
             return ['sent' => 0, 'left' => 0];
         }
         $pdo = $db->pdo();

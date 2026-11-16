@@ -74,8 +74,8 @@ final class RadianceIdPull
             $result['called'] = true;
             $data = $reply['answer'];
             RadianceIdCache::learn_step($db, $data['step'] ?? null, $now);
-            if ($list !== null && $page === 0 && !in_array($reply['error'] ?? null, ['unreachable', 'untrusted'], true)) {
-                RadianceIdCache::put($db, ['check_sent_at' => $now]); // only after a SIGNED answer: a failed 02:00 check is tried again
+            if ($list !== null && $page === 0 && $reply['ok']) {
+                RadianceIdCache::put($db, ['check_sent_at' => $now]); // only on an OK reply (not a signed 5xx, 429, epoch_changed...): a failed 02:00 check is tried again
             }
             if (!$reply['ok']) {
                 if (($reply['error'] ?? null) === 'cache_ahead' && !$restored_once && $key !== null && is_int($data['cache_seq'] ?? null)) {

@@ -292,6 +292,35 @@ final class RadianceIdRetiredTest extends IamP3Case
         $this->assertNull(Auth::how());
     }
 
+    public function test_the_length_check_comes_before_every_early_return_skipped_no_epoch_or_no_keys(): void
+    {
+        $db = $this->retired_db();
+        $long = str_repeat('x', 1500);
+        $cases = [
+            'skipped' => function () use ($db): void {
+                $db->exec('UPDATE {rpos_iam_decide} SET skip_until = :u', ['u' => time() + 60]);
+            },
+            'no epoch' => function () use ($db): void {
+                $db->exec('UPDATE {rpos_iam_decide} SET skip_until = 0');
+                $db->exec('DELETE FROM {rpos_iam_epoch}');
+            },
+            'no keys' => function () use ($db): void {
+                $db->exec("INSERT INTO {rpos_iam_epoch} (id, epoch, made_at, why) VALUES (1, '" . self::EPOCH . "', 1, 'first')");
+                $this->on(['intake' => '', 'answer' => []]);
+            },
+        ];
+        foreach ($cases as $why => $make) {
+            $make();
+            $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', $long), $why);
+            $this->assertNull(Auth::how(), $why);
+            $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_tries}'), "$why: never reached the cache");
+            $this->assertSame(['cache' => 0, 'cache_stale' => 0, 'cache_missing' => 0, 'change_wait' => 0], $this->counts($db), $why);
+        }
+        // a password that fits is still the cache's (the limit is the seal's: 720 bytes)
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', str_repeat('y', 720)));
+        $this->assertSame(1, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_tries} WHERE kind = :k', ['k' => 'u']), 'the longest that fits is a wrong try at the cache');
+    }
+
     public function test_a_local_failure_after_a_signed_no_or_paused_still_refuses_and_never_falls_to_the_cache(): void
     {
         $db = $this->retired_db();

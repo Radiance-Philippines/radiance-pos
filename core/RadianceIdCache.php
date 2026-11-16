@@ -64,6 +64,32 @@ final class RadianceIdCache
         return self::$has[$pdo];
     }
 
+    /** @var \WeakMap<object, array<string, bool>>|null per connection: the tables of migration 0070 that were looked for */
+    private static ?\WeakMap $extra = null;
+
+    /**
+     * Whether the shop file has one more table of migration 0070 (the limiter's tries, the undo queue), read once per connection: a file
+     * without it never throws from the methods that use it (they do nothing), so no caller's catch can be left half done
+     */
+    public static function has(object $db, string $name): bool
+    {
+        if (!method_exists($db, 'pdo')) {
+            return false;
+        }
+        self::$extra ??= new \WeakMap();
+        $pdo = $db->pdo();
+        $known = self::$extra[$pdo] ?? [];
+        if (!isset($known[$name])) {
+            $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
+            $stmt = $pdo->prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?");
+            $stmt->execute([$prefix . $name]);
+            $known[$name] = (int) $stmt->fetchColumn() === 1;
+            self::$extra[$pdo] = $known;
+        }
+
+        return $known[$name];
+    }
+
     /**
      * The one state row, made when it is not there yet; null when the shop file has no table (or is not SQLite)
      * @return array<string, mixed>|null
@@ -369,7 +395,7 @@ final class RadianceIdCache
      */
     public static function limited_minutes(object $db, string $username, string $address, int $now): int
     {
-        if (!self::table($db)) {
+        if (!self::has($db, self::TRIES)) {
             return 0;
         }
         $wait = 0;
@@ -392,7 +418,7 @@ final class RadianceIdCache
     /** One wrong try answered by the cache, for the username and the address (the old ones trimmed) */
     public static function wrong_try(object $db, string $username, string $address, int $now): void
     {
-        if (!self::table($db)) {
+        if (!self::has($db, self::TRIES)) {
             return;
         }
         $db->exec('DELETE FROM {' . self::TRIES . '} WHERE at < :old', ['old' => $now - 4 * self::TRY_WINDOW]);
@@ -404,34 +430,44 @@ final class RadianceIdCache
     }
 
     /**
-     * The cache key rotated locally (tools/iam-retire.php --new-key; fix 4): every row opened with the old key and sealed again with
-     * a new one in ONE transaction, the state's key_id switched with it, and only then the key file replaced (the old one kept as
-     * <slug>.key.old-<time>). Works with Radiance ID down. A row that does not open (damaged) is left as it is and counted: the next
-     * pull repairs it. Returns [rows resealed, rows damaged], or null when it could not be done (nothing changed)
-     * @return array{0: int, 1: int}|null
+     * The cache key rotated locally (tools/iam-retire.php --new-key; the caller holds the sender's lock, so no pull seals rows beside it).
+     * In this order, each step leaving the shop with a key file that opens its rows:
+     *   1. the new key written to <slug>.key.new (0600);  2. the old key copied to <slug>.key.old-<time> (kept);
+     *   3. ONE transaction: every row opened with the old key and sealed with the new one, key_id switched, and the new key file moved
+     *      over the old one (an atomic rename) before the commit: a failure anywhere rolls the rows back and leaves the old file.
+     * Works with Radiance ID down. A row that does not open (damaged) is left and counted: the next pull repairs it.
+     * @return array{0: int, 1: int}|string [rows resealed, rows damaged], or what is true about a failure (nothing changed)
      */
-    public static function rotate_key(object $db, string $home, string $slug): ?array
+    public static function rotate_key(object $db, string $home, string $slug): array|string
     {
         SupportPass::sodium();
         $old = self::read_key($home, $slug);
-        $dir = self::key_dir($home);
         if ($old === null || preg_match('/^[a-z0-9_-]{1,64}$/D', $slug) !== 1) {
-            return null;
+            return 'there is no cache key file to rotate (nothing changed)';
         }
         $new = sodium_crypto_aead_xchacha20poly1305_ietf_keygen();
         $path = self::key_path($home, $slug);
         $next = $path . '.new';
+        $aside = $path . '.old-' . time();
         $umask = umask(0077);
         $written = @file_put_contents($next, base64_encode($new) . "\n") !== false && @chmod($next, 0600);
         umask($umask);
         if (!$written) {
             @unlink($next);
 
-            return null;
+            return 'the new key could not be written (nothing changed: the old key and the old rows are as they were)';
+        }
+        $umask = umask(0077);
+        $kept = !file_exists($aside) && @copy($path, $aside) && @chmod($aside, 0600);
+        umask($umask);
+        if (!$kept) {
+            @unlink($next);
+
+            return 'the old key could not be kept aside (nothing changed: the old key and the old rows are as they were)';
         }
         $count = [0, 0];
         try {
-            $db->transaction(static function (object $db) use ($old, $new, $slug, &$count): void {
+            $db->transaction(static function (object $db) use ($old, $new, $slug, &$count, $next, $path): void {
                 foreach ($db->select('SELECT * FROM {' . self::TABLE . '}') as $row) {
                     $secrets = self::open_box($old, $slug, $row, (string) $row['box']);
                     if ($secrets === null) {
@@ -443,15 +479,21 @@ final class RadianceIdCache
                     $count[0]++;
                 }
                 self::put($db, ['key_id' => self::key_id($new)]);
+                // the new key in place BEFORE the commit: if this fails the rows roll back and the old file is untouched
+                if (!@rename($next, $path)) {
+                    throw new \RuntimeException('the new key file could not be put in place');
+                }
             });
         } catch (\Throwable) {
+            // rolled back: the rows and key_id are the old ones. If the rename went through and only the commit failed, the old key is put back
+            if (self::read_key($home, $slug) !== $old) {
+                @copy($aside, $path);
+                @chmod($path, 0600);
+            }
             @unlink($next);
+            @unlink($aside); // the rotation did not happen: nothing to keep aside
 
-            return null; // nothing changed: the old key and the old rows are as they were
-        }
-        // the new key in place only after the rows are sealed with it; the old one kept aside
-        if (!@rename($path, $path . '.old-' . time()) || !@rename($next, $path)) {
-            return null; // key_id says the new key: the .new file holds it (a person puts it in place)
+            return 'the rows could not be sealed again or the new key put in place (nothing changed: the old key and the old rows are as they were)';
         }
 
         return $count;
