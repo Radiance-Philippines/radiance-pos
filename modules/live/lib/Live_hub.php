@@ -47,6 +47,25 @@ final class Live_hub
         return $body . '.' . self::b64(hash_hmac('sha256', $body, $secret, true));
     }
 
+    /**
+     * A ticket's shop and person when it is ours and has not run out (the hub's own check, for the JSON poll, #362)
+     * @return array{s: string, p: int, e: int}|null
+     */
+    public static function verify(string $ticket, string $secret, ?int $now = null): ?array
+    {
+        $parts = explode('.', $ticket);
+        if (count($parts) !== 2 || !hash_equals(self::b64(hash_hmac('sha256', $parts[0], $secret, true)), $parts[1])) {
+            return null;
+        }
+        $data = json_decode((string) base64_decode(strtr($parts[0], '-_', '+/'), true), true);
+        if (!is_array($data) || !is_string($data['s'] ?? null) || !is_int($data['p'] ?? null) || !is_int($data['e'] ?? null)
+            || $data['p'] <= 0 || $data['e'] < ($now ?? time())) {
+            return null;
+        }
+
+        return ['s' => $data['s'], 'p' => $data['p'], 'e' => $data['e']];
+    }
+
     /** The screen's live line on the hub */
     public static function stream_url(array $config, string $shop, int $person_id): string
     {
