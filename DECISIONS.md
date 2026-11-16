@@ -668,3 +668,19 @@ the modes; it never opens a shop's file. The rulings, asked and answered on 2026
   - Who attaches: whoever may change receivings (`receivings_edit`), the owner/admin (Settings), Radiance support, or the person who made the receiving (its first stock row) within 24 h of making it. Activity: `receiving.draft.attached`.
   - Upload DR no longer files a draft's photo in Supplier papers. Supplier papers takes the monthly **statements** only; a DR posted there is refused with where it goes now; the DRs filed before stay readable and matched (nothing deleted). A receiving with its own DR is not "a receiving with no paper".
   - The DR-lines check reads attached DRs like historical ones, and a receiving linked to a DR answers that DR first (whatever the window) and never another DR's line.
+
+## Live updates push-based, on a WebSocket (owner, 2026-11-17: "also replace SSE with real websocket", "push based tayo"; radiance-flow#8, #15)
+- **Publish on write** (`core/LivePublish`): `Events::emit` remembers each row's id; when the response is out, one shutdown
+  function re-reads exactly those ids from the shop's file (a rolled-back row is not there) and sends them to Flow's
+  `Events/PublishBatch` in `tools/live-forward.php`'s mapping, in event_id order, at most 500 a call. Best effort, never
+  throws into the request. On only with a valid `run/flow.json` and `"publish_on_write": true` in `run/live-hub.json`.
+- **live-forward stays as the safety net**: its cursor and Flow's offsets are both `rpos_events.event_id`, and Flow drops
+  an offset at or below the last, so a row sent twice shows once. `--once` is one sweep (rounds without a pause until caught
+  up, then exit) for Flow to run every 5 minutes instead of a 55 s loop every minute.
+- **Screens**: `.env` `LIVE_TRANSPORT=ws|sse` (default `sse`: nothing changes). With `ws`, `ts/rpos-live.ts` loads the vendored
+  protobuf-es client (`public/js/lib/flow-live.js`, VENDOR.md) and subscribes to Flow's `/ws` with topic `pos.live`, the same
+  `Live_hub` ticket (`live/ticket` now also answers `{"t", "ws"}` for it) and the last offset; two failed connects in a row
+  go to the SSE line (and its own fall-backs), the socket is tried again in 5 minutes. `Live_stream`, `GET live` and
+  `live/poll` stay until every shop is on `ws`.
+- Flow side: the ticket key is the `[compat] secret_file` (= `run/live-hub.json` "secret", `LIVE_SECRET`), and the site's
+  address must be on `[ws] origins`. Nothing else is new there.
