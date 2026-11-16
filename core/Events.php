@@ -10,6 +10,8 @@ namespace Radiance;
  *   an event exists exactly when its change does. It never throws: a live update must never stop a sale, a
  *   receiving or a notice (a shop file without the table, during a release, only logs it).
  * - after() is all the stream reads: the person's own rows after the last one their browser has, oldest first.
+ * - With publish_on_write on (run/live-hub.json) each row is also sent to Radiance Flow right after the response
+ *   (core/LivePublish); tools/live-forward.php stays the slower safety net.
  * - prune() runs nightly (deploy/snapshot-all.sh): rows older than KEEP_DAYS go; event ids are never reused.
  * Payloads carry ids and short plain text only; the browser puts text in with textContent, never as HTML.
  * Unit-tested: tests/EventsTest.php.
@@ -48,6 +50,8 @@ final class Events
             foreach (array_keys($ids) as $id) {
                 $db->exec('INSERT INTO {rpos_events} (person_id, type, payload, created_at) VALUES (:person, :type, :payload, :at)',
                     ['person' => $id, 'type' => $type, 'payload' => $json, 'at' => $now]);
+                // sent to Radiance Flow when the request ends, if the caller's transaction kept the row (core/LivePublish)
+                LivePublish::wrote($db);
             }
         } catch (\Throwable $e) {
             error_log('radiance-pos events: ' . $type . ' not written: ' . $e->getMessage());
