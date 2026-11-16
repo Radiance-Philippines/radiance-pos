@@ -77,6 +77,10 @@ final class Passkeys
     /** Whether $password is the person's own (the password asked again before a passkey is added) */
     public static function password_ok(object $db, int $person_id, string $password): bool
     {
+        // P3a (#366): at a Retired shop the employees hold a marker: Radiance ID answers (purpose confirm), its cache when it can't
+        if (RadianceIdCache::is_retired($db)) {
+            return RadianceIdRetired::confirm($db, $person_id, $password);
+        }
         $row = $db->row('SELECT password, hash_version FROM {employees} WHERE person_id = :p AND deleted = 0', ['p' => $person_id]);
         if ($row === null || $password === '') {
             return false;
@@ -138,6 +142,14 @@ final class Passkeys
      */
     public static function sign_in(object $db, int $person_id, array $assertion, string $challenge, string $rp_id, array $origins, string $now): array
     {
+        // P3a (#366): at a Retired shop a person whose cache row says paused or deleted is refused, in the same words as any
+        // refusal (the shop keeps checking the passkey itself until P3b); a pause reaches the cache within a minute
+        if ($person_id > 0 && RadianceIdCache::is_retired($db)) {
+            $why = RadianceIdCache::refuses($db, $person_id);
+            if ($why !== null) {
+                return ['ok' => false, 'error' => $why];
+            }
+        }
         $assertion = Passkey::flat($assertion);
         $id = is_string($assertion['id'] ?? null) ? $assertion['id'] : '';
         $row = $person_id > 0 && $id !== ''

@@ -30,6 +30,11 @@
  *   own request could not send (a host without litespeed_finish_request or fastcgi_finish_request, or Radiance ID slow
  *   or down) are sent, oldest first, at most 200 a run. A compare older than an hour or tried 3 times is dropped (counted
  *   in the error log), one Radiance ID acknowledged is deleted. Counts only: how many sent, waiting, dropped.
+ * - P3a (#366, radianceph docs/IAM.md §API (P3) 4, 8): a shop whose FILE is retired (rpos_iam_cache_state.retired_at, whatever its
+ *   .env says now) sends no outbox, no changes batch, no heartbeat and no compare. Instead it PULLS (core/RadianceIdPull: the
+ *   entries that changed, the fallback counts, the nightly check) every run; when either switch is below `retired` (its .env, or a
+ *   SIGNED answer's step) the step back runs (tools/iam-retire.php --back); a shop that has stepped back and not yet told Radiance
+ *   ID sends its `back` pull until acknowledged. `.env` RADIANCE_ID=retired does everything decide does until the retirement tool ran.
  * Prints counts only, never a change, a hash, a password or a sealed value. Exit 0, or 1 when a shop needs a person to look (fix,
  * export_again, a gap the outbox can't fill). Tests: tests/RadianceIdSendTest.php (a stand-in Radiance ID on php -S).
  */
@@ -38,7 +43,9 @@ if (PHP_SAPI !== 'cli' && !defined('RPOS_IAM_SEND_FROM_APP')) {
     exit(1);
 }
 require_once dirname(__DIR__) . '/core/autoload.php';
+require_once dirname(__DIR__) . '/modules/db/Db.php';
 require_once __DIR__ . '/iam-export.php';
+require_once __DIR__ . '/iam-retire.php';
 
 /** Changes a call at most (§API 5), the body's limit (§API 8) and the calls a shop gets in one run */
 const RPOS_IAM_SEND_BATCH = 500;
@@ -63,7 +70,11 @@ function rpos_iam_send_shops(string $root, ?string $only = null): array
             continue;
         }
         $env = \Radiance\Env::parse($text);
-        if (strtolower(trim((string) ($env['ENV'] ?? ''))) === 'demo' || !\Radiance\RadianceIdOutbox::switched_on($env)) {
+        if (strtolower(trim((string) ($env['ENV'] ?? ''))) === 'demo') {
+            continue;
+        }
+        $flags = rpos_iam_cache_flags($file);
+        if (!\Radiance\RadianceIdOutbox::switched_on($env) && !$flags['retired'] && !$flags['back_pending']) {
             continue;
         }
         $out[$slug] = $file;
@@ -71,6 +82,92 @@ function rpos_iam_send_shops(string $root, ?string $only = null): array
     ksort($out);
 
     return $out;
+}
+
+/**
+ * Whether a shop file is retired, or owes Radiance ID its step back (migration 0070's state), read without writing
+ * @return array{retired: bool, back_pending: bool}
+ */
+function rpos_iam_cache_flags(string $file): array
+{
+    $none = ['retired' => false, 'back_pending' => false];
+    try {
+        $pdo = new PDO('sqlite:' . $file, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+        $pdo->exec('PRAGMA busy_timeout = 5000');
+        if ((int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'rpos_iam_cache_state'")->fetchColumn() !== 1) {
+            return $none;
+        }
+        $row = $pdo->query('SELECT retired_at, back_pending FROM rpos_iam_cache_state WHERE id = 1')->fetch();
+        $pdo = null;
+
+        return is_array($row) ? ['retired' => $row['retired_at'] !== null, 'back_pending' => (int) $row['back_pending'] === 1 && $row['retired_at'] === null] : $none;
+    } catch (Throwable) {
+        return $none;
+    }
+}
+
+/**
+ * One retired shop's turn (P3a): the step back when either switch says less than retired, else a pull (entries, the counts, the
+ * nightly check when due); or, for a shop that has stepped back, its `back` pull until acknowledged. Counts only
+ * @return array{line: string, look: bool, retired: bool}
+ */
+function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now = null): array
+{
+    $now ??= time();
+    $flags = rpos_iam_cache_flags($file);
+    if (!$flags['retired'] && !$flags['back_pending']) {
+        return ['line' => '', 'look' => false, 'retired' => false];
+    }
+    $db = Db::connect('iam_pull_' . $slug . '_' . bin2hex(random_bytes(3)), ['driver' => 'sqlite', 'path' => $file]);
+    \Radiance\RadianceIdCompare::use_shop($slug);
+    $state = \Radiance\RadianceIdCache::state($db);
+    if ($state === null) {
+        return ['line' => '', 'look' => false, 'retired' => false];
+    }
+    $text = is_file(dirname($file) . '/.env') ? @file_get_contents(dirname($file) . '/.env') : false;
+    $read = is_string($text) && trim($text) !== ''; // a failed read says nothing: it never triggers a step back (only a good read below retired, or a signed step)
+    $mode = \Radiance\RadianceIdDecide::mode($read ? \Radiance\Env::parse($text) : []);
+    if ($state['retired_at'] === null) {
+        if ((int) $state['back_pending'] !== 1) {
+            return ['line' => '', 'look' => false, 'retired' => false];
+        }
+        $r = \Radiance\RadianceIdPull::run($db, $slug, $root, 'back', $now, ['fallbacks' => false]);
+
+        return ['line' => 'iam-send: ' . $slug . ': the step back ' . ($r['stopped'] === null ? 'is acknowledged by Radiance ID' : 'is not told yet (' . $r['stopped'] . '); the next run tries again'), 'look' => false, 'retired' => false];
+    }
+    // amendment H1: accounts made in Radiance ID whose answer was lost are closed again, until acknowledged
+    $undo = \Radiance\RadianceIdAccount::send_undos($db, $now);
+    $below = static fn (array $s): bool => ($read && $mode !== \Radiance\RadianceIdDecide::RETIRED) || in_array((string) $s['signed_step'], ['local', 'shadow', 'decide'], true);
+    $pulled = null;
+    if (!$below($state)) {
+        // a pull; its signed answer may itself say the owner's step went back, and then the step back runs in this same run
+        $pulled = \Radiance\RadianceIdPull::run($db, $slug, $root, 'retired', $now, ['check' => \Radiance\RadianceIdCache::check_due($db, $now)]);
+        $state = \Radiance\RadianceIdCache::state($db) ?? $state;
+    }
+    if ($below($state)) {
+        $sink = fopen('php://memory', 'w+');
+        $code = rpos_iam_retire_back($root, $slug, $sink, $sink, $now, true); // the cron's main already holds the sender's lock
+        fclose($sink);
+
+        return ['line' => 'iam-send: ' . $slug . ': a switch is below retired: the step back ' . ($code === 0 ? 'ran' : 'could not run (the shop stays Retired)'), 'look' => $code !== 0, 'retired' => true];
+    }
+    $r = $pulled;
+    $line = sprintf('iam-send: %s: retired; pulled %d entries in %d page(s)', $slug, $r['applied'], $r['pages']);
+    if ($undo['sent'] > 0 || $undo['left'] > 0) {
+        $line .= sprintf('; undo: %d sent, %d waiting', $undo['sent'], $undo['left']);
+    }
+    if ($r['passed'] !== null) {
+        $line .= '; nightly check ' . ($r['passed'] ? 'passed' : 'did not pass (repaired by this pull)');
+    }
+    if ($r['restored'] > 0) {
+        $line .= '; ' . $r['restored'] . ' row(s) sent back (Radiance ID went back)';
+    }
+    $stopped = $r['stopped'] !== null;
+    if ($stopped) {
+        $line .= '; stopped: ' . $r['stopped'] . (in_array($r['stopped'], ['unreachable', 'untrusted', 'rate_limited', 'not_set_up', 'replayed', 'expired'], true) ? ' (the next run tries again)' : ' (a person has to look)');
+    }
+
+    return ['line' => $line, 'look' => $stopped && !in_array($r['stopped'], ['unreachable', 'untrusted', 'rate_limited', 'not_set_up', 'replayed', 'expired', 'not_retired'], true), 'retired' => true];
 }
 
 /**
@@ -346,7 +443,11 @@ function rpos_iam_send_compares(string $slug, string $file, string $root, bool $
  */
 function rpos_iam_send_now(string $slug, string $file, string $root): void
 {
-    if ($slug === 'demo' || !is_file($file) || !\Radiance\RadianceId::ready() || !\Radiance\RadianceIdOutbox::switched_on()) {
+    if ($slug === 'demo' || !is_file($file) || !\Radiance\RadianceId::ready()) {
+        return;
+    }
+    $flags = rpos_iam_cache_flags($file);
+    if (!\Radiance\RadianceIdOutbox::switched_on() && !$flags['retired'] && !$flags['back_pending']) {
         return;
     }
     @mkdir($root . '/run', 0700, true);
@@ -355,9 +456,13 @@ function rpos_iam_send_now(string $slug, string $file, string $root): void
         return; // the cron's run is sending; it takes this change too
     }
     try {
-        $r = rpos_iam_send_shop($slug, $file, $root);
-        if ($r['stopped'] === null && $r['left'] === 0) {
-            rpos_iam_send_compares($slug, $file, $root);
+        // P3a: after an answer that showed the shop behind, a retired file pulls (no outbox, no compare)
+        $pull = $flags['retired'] || $flags['back_pending'] ? rpos_iam_pull_shop($slug, $file, $root) : ['retired' => false];
+        if (!$pull['retired']) {
+            $r = rpos_iam_send_shop($slug, $file, $root);
+            if ($r['stopped'] === null && $r['left'] === 0) {
+                rpos_iam_send_compares($slug, $file, $root);
+            }
         }
     } finally {
         flock($lock, LOCK_UN);
@@ -378,7 +483,7 @@ function rpos_iam_send_main(array $argv, $out, $err): int
     $root = rtrim((string) (getenv('RPOS_HOME') ?: $home . '/radiance-pos'), '/');
     $shops = rpos_iam_send_shops($root, $only);
     if ($shops === []) {
-        fwrite($out, "iam-send: no shop has RADIANCE_ID=shadow or decide; nothing to send\n");
+        fwrite($out, "iam-send: no shop has RADIANCE_ID=shadow, decide or retired (or a retired file); nothing to send\n");
 
         return 0;
     }
@@ -398,6 +503,21 @@ function rpos_iam_send_main(array $argv, $out, $err): int
     $totals = ['sent' => 0, 'deleted' => 0, 'left' => 0];
     try {
         foreach ($shops as $slug => $file) {
+            try {
+                // P3a: a retired file pulls (no outbox, no heartbeat, no compare); a shop owing its step back says it first
+                $pull = rpos_iam_pull_shop($slug, $file, $root);
+                if ($pull['line'] !== '') {
+                    fwrite($out, $pull['line'] . "\n");
+                    $look = $look || $pull['look'];
+                }
+                if ($pull['retired']) {
+                    continue;
+                }
+            } catch (Throwable) {
+                fwrite($err, "iam-send: $slug: its shop file could not be read or written\n");
+                $look = true;
+                continue;
+            }
             try {
                 $r = rpos_iam_send_shop($slug, $file, $root);
             } catch (Throwable) {

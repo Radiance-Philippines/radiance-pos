@@ -57,10 +57,11 @@ function rpos_iam_open_ro(string $file): PDO
 
 /**
  * The export of one shop (§API 4), read in one snapshot. Throws RuntimeException with a message that is safe to print
- * (never a row, a name or a hash)
+ * (never a row, a name or a hash). $for: `retire` (P3a, #366: tools/iam-retire.php's re-copy, so Radiance ID keeps EXACTLY the shop's
+ * hashes before the cache is pulled) goes in the body as "for"; null for every other copy
  * @return array{0: array<string, mixed>, 1: array{people: int, hashes: int, md5: int, left_out: int, outbox_seq: int, epoch: string}}
  */
-function rpos_iam_export(string $root, string $slug, int $now): array
+function rpos_iam_export(string $root, string $slug, int $now, ?string $for = null): array
 {
     if (preg_match('/^[a-z0-9_-]{1,64}$/D', $slug) !== 1) {
         throw new RuntimeException('not a shop slug');
@@ -145,7 +146,7 @@ function rpos_iam_export(string $root, string $slug, int $now): array
         'epoch' => $epoch,
         'people' => $people,
         'counts' => $counts,
-    ];
+    ] + ($for !== null ? ['for' => $for] : []);
 
     return [$export, $counts + ['left_out' => $left_out, 'outbox_seq' => $outbox_seq, 'epoch' => $epoch]];
 }

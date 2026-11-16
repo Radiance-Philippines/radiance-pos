@@ -164,7 +164,11 @@ class Sync extends Trongate
             Lang::load('rpos_people');
             $this->refuse(422, 'password', $problem[2], [], $problem[1]);
         }
-        \Radiance\NewPassword::save($this->db, $person_id, $new, $now, (string) $this->device['name']);
+        try {
+            \Radiance\NewPassword::save($this->db, $person_id, $new, $now, (string) $this->device['name'], (string) ($this->device['platform'] ?? 'web'));
+        } catch (\Radiance\RadianceIdAccountRefused) {
+            $this->account_later(); // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed
+        }
         $this->signed_in($person_id, $now, null);
     }
 
@@ -175,10 +179,22 @@ class Sync extends Trongate
     private function decline_new_password(int $now): void
     {
         $person_id = $this->person();
-        if (!\Radiance\NewPassword::decline($this->db, $person_id, $now, (string) $this->device['name'])) {
+        try {
+            $declined = \Radiance\NewPassword::decline($this->db, $person_id, $now, (string) $this->device['name'], (string) ($this->device['platform'] ?? 'web'));
+        } catch (\Radiance\RadianceIdAccountRefused) {
+            $this->account_later();
+        }
+        if (!$declined) {
             $this->refuse(409, 'not_due');
         }
         $this->answer(['new_password_due' => false]);
+    }
+
+    /** P3a (#366), a Retired shop: Radiance ID didn't take an account change: 409 account_later with the shop's words, nothing was changed */
+    private function account_later(): never
+    {
+        Lang::load('rpos_iam');
+        $this->refuse(409, 'account_later', [], [], 'rpos_iam_account_later');
     }
 
     /**
@@ -192,6 +208,14 @@ class Sync extends Trongate
         if ($result !== Auth::OK || $person_id <= 0) {
             if ($result === Auth::BAD_LOGIN) {
                 Devices::signin_failed($this->db, $this->device, $now);
+            }
+            // P3a (#366), a Retired shop: Radiance ID and its cache could not check anyone (409 signin_later, the shop's words in
+            // `message`), or Radiance ID says too many tries (429 wait with its words)
+            if ($result === Auth::SIGNIN_LATER) {
+                $this->refuse(409, 'signin_later', [], [], Auth::SIGNIN_LATER);
+            }
+            if ($result === Auth::LIMITED) {
+                $this->refuse(429, 'wait', [(string) Auth::wait()], [], Auth::LIMITED);
             }
             [$status, $word] = match ($result) {
                 Auth::UNPAID => [402, 'unpaid'],
