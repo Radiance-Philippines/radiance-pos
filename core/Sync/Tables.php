@@ -67,6 +67,7 @@ final class Tables
         'rpos_google_challenges' => 'a device\'s Google sign-in in progress: the server\'s alone (sync/google, migrations/0048)',
         'rpos_iam_cache' => 'a retired shop\'s accounts for the times Radiance ID can\'t be reached (the secrets encrypted under a key outside the shop folder): the server\'s alone (migrations/0070)',
         'rpos_iam_cache_tries' => 'the wrong tries the retired shop\'s cache answered, for its limiter (usernames and addresses, times): the server\'s alone (migrations/0070)',
+        'rpos_iam_cache_undo' => 'accounts made in Radiance ID whose answer was lost, to be closed again (amendment H): the server\'s alone (migrations/0070)',
         'rpos_iam_cache_state' => 'the retired shop\'s cache cursor, key id and counts: the server\'s alone (migrations/0070)',
         'rpos_iam_compare' => 'the password sign-ins waiting to be compared by Radiance ID (passwords sealed): the server\'s alone, sent after the answer or by tools/iam-send.php (migrations/0057)',
         'rpos_iam_decide' => 'the shop\'s memory of Radiance ID deciding its sign-ins (the owner\'s step, failures in a row, fallback counts): the server\'s alone (migrations/0060)',
@@ -166,7 +167,7 @@ final class Tables
     public const COPY_EMPTY = [
         'radiance_nonces', 'rpos_cert_attempts', 'rpos_chat_files', 'rpos_chat_mentions', 'rpos_chat_messages', 'rpos_chat_people',
         'rpos_chat_reads', 'rpos_chat_threads', 'rpos_clock_devices', 'rpos_clock_seen', 'rpos_clock_spots', 'rpos_device_copies',
-        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_cache', 'rpos_iam_cache_state', 'rpos_iam_cache_tries', 'rpos_iam_compare', 'rpos_iam_decide', 'rpos_iam_epoch', 'rpos_iam_mismatch', 'rpos_iam_outbox', 'rpos_item_scan_photos', 'rpos_notice_seen',
+        'rpos_device_copy_makes', 'rpos_device_links', 'rpos_device_people', 'rpos_device_sigs', 'rpos_devices', 'rpos_events', 'rpos_google_challenges', 'rpos_iam_cache', 'rpos_iam_cache_state', 'rpos_iam_cache_tries', 'rpos_iam_cache_undo', 'rpos_iam_compare', 'rpos_iam_decide', 'rpos_iam_epoch', 'rpos_iam_mismatch', 'rpos_iam_outbox', 'rpos_item_scan_photos', 'rpos_notice_seen',
         'rpos_person_google',
         'rpos_phone_links', 'rpos_phone_sigs', 'rpos_phones', 'rpos_presence', 'rpos_punch_fixes', 'rpos_punch_refusals', 'rpos_punches',
         'rpos_push_queue', 'rpos_sync_conflicts', 'rpos_sync_ctx', 'rpos_sync_ids', 'rpos_sync_log', 'rpos_sync_marks', 'rpos_sync_sale_checks',

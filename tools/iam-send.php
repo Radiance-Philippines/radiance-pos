@@ -135,6 +135,8 @@ function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now 
 
         return ['line' => 'iam-send: ' . $slug . ': the step back ' . ($r['stopped'] === null ? 'is acknowledged by Radiance ID' : 'is not told yet (' . $r['stopped'] . '); the next run tries again'), 'look' => false, 'retired' => false];
     }
+    // amendment H1: accounts made in Radiance ID whose answer was lost are closed again, until acknowledged
+    $undo = \Radiance\RadianceIdAccount::send_undos($db, $now);
     $below = static fn (array $s): bool => ($read && $mode !== \Radiance\RadianceIdDecide::RETIRED) || in_array((string) $s['signed_step'], ['local', 'shadow', 'decide'], true);
     $pulled = null;
     if (!$below($state)) {
@@ -151,6 +153,9 @@ function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now 
     }
     $r = $pulled;
     $line = sprintf('iam-send: %s: retired; pulled %d entries in %d page(s)', $slug, $r['applied'], $r['pages']);
+    if ($undo['sent'] > 0 || $undo['left'] > 0) {
+        $line .= sprintf('; undo: %d sent, %d waiting', $undo['sent'], $undo['left']);
+    }
     if ($r['passed'] !== null) {
         $line .= '; nightly check ' . ($r['passed'] ? 'passed' : 'did not pass (repaired by this pull)');
     }

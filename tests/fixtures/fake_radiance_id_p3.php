@@ -433,13 +433,17 @@ foreach ($data['changes'] as $change) {
         $db->exec('ROLLBACK');
         $refuse(409, 'unknown_person');
     }
-    if ($type !== 'made' && (int) $p['deleted'] === 1) {
+    if ($type === 'made' && $p !== null && ($data['via'] ?? '') !== 'restore') {
+        $db->exec('ROLLBACK');
+        $refuse(409, 'exists');
+    }
+    if ($type !== 'made' && $type !== 'deleted' && (int) $p['deleted'] === 1) {
         $db->exec('ROLLBACK');
         $refuse(409, 'closed');
     }
     $p ??= ['person' => $person, 'username' => '', 'deleted' => 0, 'paused' => 0, 'kind' => null, 'hash' => null, 'password_at' => null, 'new_password' => 'none', 'mfa' => 0, 'totp' => null, 'seq' => 0, 'name' => null, 'email' => null];
     if (isset($change['username'])) {
-        $taken = $db->query('SELECT COUNT(*) FROM people WHERE shop = ' . $db->quote($slug) . ' AND username = ' . $db->quote((string) $change['username']) . ' COLLATE NOCASE AND person != ' . $person)->fetchColumn();
+        $taken = $db->query('SELECT COUNT(*) FROM people WHERE shop = ' . $db->quote($slug) . ' AND username = ' . $db->quote((string) $change['username']) . ' COLLATE NOCASE AND deleted = 0 AND person != ' . $person)->fetchColumn();
         if ((int) $taken > 0) {
             $db->exec('ROLLBACK');
             $refuse(409, 'username_taken');
@@ -477,4 +481,10 @@ foreach ($data['changes'] as $change) {
 $p['seq'] = $bump();
 $put($p);
 $db->exec('COMMIT');
+if (fk_setting($db, 'lost_account') === '1') {
+    $db->prepare('UPDATE calls SET status = 502 WHERE id = ?')->execute([$call]);
+    http_response_code(502); // committed, but the answer never arrives as Radiance ID's
+    echo 'Bad Gateway';
+    exit;
+}
 $ok(['shop' => $slug, 'person' => $person, 'applied' => count($data['changes']), 'cache_seq' => (int) $p['seq'], 'entry' => fk_entry($slug, $p, $seal_public)]);

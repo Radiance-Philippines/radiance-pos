@@ -420,6 +420,12 @@ final class RadianceIdCompareTest extends TestCase
         $this->assertGreaterThan(2.5, $took);
         $this->assertLessThan(4.5, $took, 'the compare is forgotten after 3 s (TIMEOUTS)');
         $this->state()->exec('DELETE FROM settings');
+        // the stand-in is still asleep on the call the client gave up on and records it when it wakes (about 6 s): let it finish, or its
+        // row lands in whichever test runs then (the intermittent stray 'olivia' in test_two_senders_never_take_the_same_compare)
+        for ($i = 0; $i < 100 && (int) $this->state()->query("SELECT COUNT(*) FROM calls WHERE path = '/iam/shadow/compare' AND status IS NULL")->fetchColumn() > 0; $i++) {
+            usleep(100000);
+        }
+        $this->state()->exec('DELETE FROM compares');
     }
 
     public function test_the_sign_in_never_waits_the_compare_leaves_after_the_connection_is_closed(): void

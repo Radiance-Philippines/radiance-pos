@@ -55,4 +55,14 @@ CREATE TABLE IF NOT EXISTS "rpos_iam_cache_tries" (
     "kind" TEXT NOT NULL CHECK ("kind" IN ('u', 'a')),
     "name_key" TEXT NOT NULL CHECK (length("name_key") BETWEEN 1 AND 160)
 ) STRICT;
+--   rpos_iam_cache_undo   an account made in Radiance ID whose ANSWER was lost (amendment H): the reserved person's row was released, so
+--                         a `deleted` for that person (via undo) waits here until iam-send's minute cron has sent it and Radiance
+--                         ID acknowledged it (200, or 409 unknown_person). Meanwhile a 409 username_taken for that username shows
+--                         "try again in a minute", not the taken words. Never synced to devices.
+CREATE TABLE IF NOT EXISTS "rpos_iam_cache_undo" (
+    "person_id" INTEGER PRIMARY KEY,
+    "username" TEXT NOT NULL,
+    "at" INTEGER NOT NULL,
+    "tries" INTEGER NOT NULL DEFAULT 0
+) STRICT;
 CREATE INDEX IF NOT EXISTS "rpos_iam_cache_tries_key" ON "rpos_iam_cache_tries" ("kind", "name_key", "at");

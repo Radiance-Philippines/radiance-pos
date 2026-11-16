@@ -161,10 +161,87 @@ final class RadianceIdAccountTest extends IamP3Case
         $this->assertSame('carla', $db->value('SELECT username FROM {employees} WHERE person_id = 3'));
     }
 
+    public function test_a_made_whose_answer_is_lost_queues_an_undo_and_the_retry_is_never_wedged_by_username_taken(): void
+    {
+        $db = $this->retired_db();
+        $store = $this->store($db);
+        $employee = ['username' => 'ivy', 'password' => password_hash('ivy-pw', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => 2, 'language' => '', 'language_code' => ''];
+        $people = (int) $db->value('SELECT COUNT(*) FROM {people}');
+        // Radiance ID commits, the answer is lost: "try again in a minute", the reserved row released, an undo queued in the shop file
+        $this->setting('lost_account', '1');
+        try {
+            $store->save(null, $this->person('Ivy'), $employee, ['home' => 'home']);
+            $this->fail('no answer');
+        } catch (RadianceIdAccountRefused $e) {
+            $this->assertSame('later', $e->reason);
+        }
+        $this->setting('lost_account', null);
+        $this->assertSame($people, (int) $db->value('SELECT COUNT(*) FROM {people}'));
+        $undo = $db->select('SELECT person_id, username FROM {rpos_iam_cache_undo}');
+        $this->assertCount(1, $undo);
+        $lost = (int) $undo[0]['person_id'];
+        $this->assertSame('ivy', $undo[0]['username']);
+        $this->assertSame('ivy', $this->state()->query("SELECT username FROM people WHERE person = $lost")->fetchColumn(), 'account N sits in Radiance ID with no shop person behind it');
+        // the retry (id N+1, the same username): username_taken, but an undo for that username is pending: the "try again" words
+        $this->state()->exec('UPDATE shops SET cache_seq = cache_seq');
+        try {
+            $store->save(null, $this->person('Ivy'), $employee, ['home' => 'home']);
+            $this->fail('username_taken');
+        } catch (RadianceIdAccountRefused $e) {
+            $this->assertSame('later', $e->reason, 'not the taken words while an undo for that name is pending');
+        }
+        $this->assertSame($people, (int) $db->value('SELECT COUNT(*) FROM {people}'));
+        // the cron's sender sends the undo (deleted, via undo) until acknowledged; the account is closed, the row gone
+        $this->db_skip_reset($db);
+        $sent = RadianceIdAccount::send_undos($db, time());
+        $this->assertSame(['sent' => 1, 'left' => 0], $sent);
+        $this->assertSame(1, (int) $this->state()->query("SELECT deleted FROM people WHERE person = $lost")->fetchColumn());
+        $this->assertSame('undo', $this->state()->query('SELECT via FROM account_calls ORDER BY id DESC')->fetchColumn());
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo}'));
+        // the retry now goes through: username_taken ignores the closed account
+        $id = $store->save(null, $this->person('Ivy'), $employee, ['home' => 'home']);
+        $this->assertGreaterThan($lost, $id);
+        $this->assertSame([\Radiance\Auth::OK, $id], \Radiance\Auth::attempt($db, 'ivy', 'ivy-pw'));
+        $this->assertNoPlain($db, 'ivy-pw');
+    }
+
+    private function db_skip_reset(Db $db): void
+    {
+        $db->exec('UPDATE {rpos_iam_decide} SET skip_until = 0, fails = 0');
+    }
+
+    public function test_the_undo_is_acknowledged_by_200_or_unknown_person_kept_on_anything_else_and_a_clear_refusal_queues_none(): void
+    {
+        $db = $this->retired_db();
+        $store = $this->store($db);
+        $employee = ['username' => 'jon', 'password' => password_hash('jon-pw', PASSWORD_BCRYPT, ['cost' => 4]), 'hash_version' => 2, 'language' => '', 'language_code' => ''];
+        // a clear refusal (a signed 409) or no call at all (skipped) leaves nothing to undo: Radiance ID did not take it
+        $this->setting('force', json_encode(['status' => 409, 'error' => 'not_retired']));
+        try {
+            $store->save(null, $this->person('Jon'), $employee, ['home' => 'home']);
+        } catch (RadianceIdAccountRefused) {
+        }
+        $this->assertSame(0, (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo}'));
+        // an undo for a person Radiance ID never had: 409 unknown_person acknowledges it
+        $db->exec("INSERT INTO {rpos_iam_cache_undo} (person_id, username, at, tries) VALUES (9999, 'ghost', 1, 0)");
+        $this->assertSame(['sent' => 1, 'left' => 0], RadianceIdAccount::send_undos($db, time()));
+        // Radiance ID down: kept, tried again by the next run
+        $db->exec("INSERT INTO {rpos_iam_cache_undo} (person_id, username, at, tries) VALUES (9998, 'ghost2', 1, 0)");
+        $this->setting('down', '1');
+        $this->assertSame(['sent' => 0, 'left' => 1], RadianceIdAccount::send_undos($db, time()));
+        $this->setting('down', null);
+        $this->db_skip_reset($db);
+        $this->assertSame(['sent' => 1, 'left' => 0], RadianceIdAccount::send_undos($db, time()));
+        // a deleted for an already-closed person counts as done (200)
+        $this->rid_person(70, 'old.closed', 'x-pw', 'bcrypt', false, true);
+        $db->exec("INSERT INTO {rpos_iam_cache_undo} (person_id, username, at, tries) VALUES (70, 'old.closed', 1, 0)");
+        $this->assertSame(['sent' => 1, 'left' => 0], RadianceIdAccount::send_undos($db, time()));
+    }
+
     public function test_deleting_a_list_goes_one_person_at_a_time_and_stops_at_the_first_that_cannot_be_sent(): void
     {
         $db = $this->retired_db();
-        $this->rid_set(5, ['deleted' => 1]); // Radiance ID has it closed: a deletion for it is refused (closed), the next pull would make the shop follow
+        $this->state()->exec('DELETE FROM people WHERE person = 5'); // Radiance ID doesn't have it: 409 unknown_person, the change waits
         $db->exec("INSERT INTO {grants} (permission_id, person_id, menu_group) VALUES ('home', 3, 'home'), ('home', 6, 'home')");
         try {
             $this->store($db)->delete([3, 5, 6]);

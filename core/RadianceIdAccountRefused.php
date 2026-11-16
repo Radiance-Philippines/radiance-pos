@@ -8,7 +8,7 @@ namespace Radiance;
  */
 final class RadianceIdAccountRefused extends \RuntimeException
 {
-    public function __construct(public readonly string $reason = 'later', public int $done = 0)
+    public function __construct(public readonly string $reason = 'later', public int $done = 0, public readonly bool $unanswered = false)
     {
         parent::__construct('radiance-pos: Radiance ID did not take the account change (' . $reason . ')');
     }

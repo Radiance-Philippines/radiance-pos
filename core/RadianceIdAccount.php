@@ -74,13 +74,13 @@ final class RadianceIdAccount
         }
         $pdo = $db->pdo();
         $prefix = RadianceIdDecide::prefix();
-        $wait = static function (string $reason = 'later') use ($db): never {
+        $wait = static function (string $reason = 'later', bool $unanswered = false) use ($db): never {
             try {
                 RadianceIdCache::count($db, 'change_wait');
             } catch (\Throwable) {
                 // counting never breaks the answer
             }
-            throw new RadianceIdAccountRefused($reason);
+            throw new RadianceIdAccountRefused($reason, 0, $unanswered);
         };
         $state = RadianceIdDecide::state($pdo, $prefix);
         if ($state !== null && (int) $state['skip_until'] > $now) {
@@ -98,7 +98,7 @@ final class RadianceIdAccount
         }
         $body = json_encode([
             'v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'seal_key' => RadianceIdCache::seal_id($pair), 'person' => $person_id, 'changes' => $list,
-            'by' => $by !== null && $by > 0 ? $by : null, 'via' => in_array($via, ['web', 'windows', 'android', 'tool', 'restore'], true) ? $via : 'web', 'at' => $now,
+            'by' => $by !== null && $by > 0 ? $by : null, 'via' => in_array($via, ['web', 'windows', 'android', 'tool', 'restore', 'undo'], true) ? $via : 'web', 'at' => $now,
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         $list = [];
         $reply = RadianceId::post('account', $body, $now);
@@ -122,7 +122,63 @@ final class RadianceIdAccount
         if ($error === 'epoch_changed') {
             RadianceIdOutbox::send_soon($db); // a pull first (a retired shop's pull takes the new epoch), then the person tries again
         }
-        $wait();
+        // NO ANSWER (timeout, refused, 5xx, unsigned, badly signed): Radiance ID may have committed (amendment H): the caller of a `made`
+        // queues an undo
+        $wait('later', in_array($error, ['unreachable', 'untrusted'], true) || (int) $reply['status'] >= 500);
+    }
+
+    /**
+     * A `made` whose answer was lost (amendment H1): the reserved person's id is released here, but Radiance ID may hold the account, so
+     * `deleted` for that person (via undo) waits in the shop file until iam-send has sent it and Radiance ID acknowledged it
+     */
+    public static function queue_undo(object $db, int $person_id, string $username, int $now): void
+    {
+        if (RadianceIdCache::table($db) && $person_id > 0) {
+            $db->exec('INSERT OR IGNORE INTO {rpos_iam_cache_undo} (person_id, username, at, tries) VALUES (:p, :u, :at, 0)', ['p' => $person_id, 'u' => mb_strtolower(trim($username)), 'at' => $now]);
+        }
+    }
+
+    /** Whether an undo for this username (any case) is still waiting (amendment H3: a username_taken then means "try again in a minute") */
+    public static function undo_pending(object $db, string $username): bool
+    {
+        return RadianceIdCache::table($db) && (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo} WHERE username = :u', ['u' => mb_strtolower(trim($username))]) > 0;
+    }
+
+    /**
+     * The undos sent, oldest first (iam-send's minute cron, for a retired shop): `deleted` for the person, via undo. A 200 or a 409
+     * `unknown_person` acknowledges it (the row goes); anything else keeps it for the next run. Counts only
+     * @return array{sent: int, left: int}
+     */
+    public static function send_undos(object $db, int $now): array
+    {
+        $sent = 0;
+        if (!RadianceIdCache::table($db)) {
+            return ['sent' => 0, 'left' => 0];
+        }
+        $pdo = $db->pdo();
+        $prefix = RadianceIdDecide::prefix();
+        foreach ($db->select('SELECT person_id FROM {rpos_iam_cache_undo} ORDER BY at, person_id LIMIT 50') as $row) {
+            $state = RadianceIdDecide::state($pdo, $prefix);
+            $slug = RadianceIdCompare::shop();
+            $epoch = RadianceIdEpoch::read($pdo, $prefix);
+            $pair = RadianceIdCache::seal_pair();
+            if (($state !== null && (int) $state['skip_until'] > $now) || $slug === null || $slug === 'demo' || $epoch === null || $pair === null || !RadianceId::ready()) {
+                break;
+            }
+            $db->exec('UPDATE {rpos_iam_cache_undo} SET tries = tries + 1 WHERE person_id = :p', ['p' => (int) $row['person_id']]);
+            $body = json_encode(['v' => 1, 'shop' => $slug, 'epoch' => $epoch, 'seal_key' => RadianceIdCache::seal_id($pair), 'person' => (int) $row['person_id'],
+                'changes' => [['type' => 'deleted']], 'by' => null, 'via' => 'undo', 'at' => $now], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            $reply = RadianceId::post('account', $body, $now);
+            if ($reply['ok'] || ($reply['error'] ?? null) === 'unknown_person') {
+                $db->exec('DELETE FROM {rpos_iam_cache_undo} WHERE person_id = :p', ['p' => (int) $row['person_id']]);
+                $sent++;
+            } elseif (in_array($reply['error'] ?? null, ['unreachable', 'untrusted'], true) || (int) $reply['status'] >= 500) {
+                RadianceIdDecide::failed($pdo, $prefix, $now);
+                break;
+            }
+        }
+
+        return ['sent' => $sent, 'left' => (int) $db->value('SELECT COUNT(*) FROM {rpos_iam_cache_undo}')];
     }
 
     /**

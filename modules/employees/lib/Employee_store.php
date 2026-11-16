@@ -134,6 +134,14 @@ final class Employee_store
                 $entry = \Radiance\RadianceIdAccount::first($this->db, $person_id,
                     \Radiance\RadianceIdAccount::plan($this->db, $person_id, $set, $now, ['deleted' => 0]), $by, $via, $now);
             } catch (\Throwable $e) {
+                if ($e instanceof \Radiance\RadianceIdAccountRefused && $reserved !== null) {
+                    if ($e->unanswered) {
+                        // Radiance ID may have made the account: an undo (deleted, via undo) waits for iam-send's cron (amendment H1)
+                        \Radiance\RadianceIdAccount::queue_undo($this->db, $reserved, (string) ($employee['username'] ?? ''), $now);
+                    } elseif ($e->reason === 'username_taken' && \Radiance\RadianceIdAccount::undo_pending($this->db, (string) ($employee['username'] ?? ''))) {
+                        $e = new \Radiance\RadianceIdAccountRefused('later'); // H3: the name is held by an account being undone
+                    }
+                }
                 $this->release($reserved);
                 throw $e;
             }
