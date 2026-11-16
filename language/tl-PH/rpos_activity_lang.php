@@ -51,6 +51,7 @@ $lang["rpos_activity_action_google_password_reset"] = "Binago ang password pagka
 $lang["rpos_activity_action_google_refused"] = "Tinanggihan ang sign-in gamit ang Google";
 $lang["rpos_activity_action_google_session_ended"] = "Natapos ang sign-in gamit ang Google (na-unlink, na-off, o binago ang password)";
 $lang["rpos_activity_action_google_unlinked"] = "Na-unlink ang Google account";
+$lang["rpos_activity_action_iam_mismatch"] = "Radiance ID: oo, ang tindahan: hindi (tinanggihan)";
 $lang["rpos_activity_action_item_bulk"] = "Sabay-sabay na binago ang mga item (bulk edit)";
 $lang["rpos_activity_action_item_cover_reviewed"] = "Sinabing tama ang mga special discount";
 $lang["rpos_activity_action_item_created"] = "Nagdagdag ng item";

@@ -33,6 +33,8 @@ final class RadianceIdOutbox
     /** The shop's switch: its .env key, and the value that turns Shadow on */
     public const ENV = 'RADIANCE_ID';
     public const SHADOW = 'shadow';
+    /** P2 (#360): `decide` implies everything shadow does (core/RadianceIdDecide) */
+    public const DECIDE = 'decide';
     /** @var list<string> the change types of §API 5 */
     public const TYPES = ['made', 'renamed', 'password_set', 'updated', 'deleted'];
     /** Radiance ID's longest username and name (§API 4) */
@@ -43,7 +45,7 @@ final class RadianceIdOutbox
     /** @var \WeakMap<\PDO, array{outbox: bool, password_at: bool, new_password_due: bool, new_password_declined: bool}>|null per connection: which tables and columns it has */
     private static ?\WeakMap $schema = null;
 
-    /** Whether the shop's settings turn Radiance ID's Shadow on: RADIANCE_ID=shadow (any case, trimmed) */
+    /** Whether the shop's settings turn Radiance ID's Shadow on: RADIANCE_ID=shadow or decide (any case, trimmed; decide does all shadow does) */
     public static function switched_on(?array $env = null): bool
     {
         if ($env === null && self::$switch !== null) {
@@ -51,7 +53,7 @@ final class RadianceIdOutbox
         }
         $env ??= $GLOBALS['rpos_env'] ?? [];
 
-        return strtolower(trim((string) ($env[self::ENV] ?? ''))) === self::SHADOW;
+        return in_array(strtolower(trim((string) ($env[self::ENV] ?? ''))), [self::SHADOW, self::DECIDE], true);
     }
 
     /** For the tests: the switch on or off whatever the .env says (null: the .env again) */
@@ -109,8 +111,95 @@ final class RadianceIdOutbox
             $db->insert(self::TABLE, ['at' => $now, 'type' => $type, 'person_id' => $person_id,
                 'change_json' => json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)]);
         }
+        if ($changes !== []) {
+            self::send_soon($db);
+        }
 
         return count($changes);
+    }
+
+    /**
+     * The person's CURRENT record queued again for Radiance ID (P2's self-repair, #360): a password_set with the hash
+     * sealed (a deleted one: deleted), unless a change for them already waits (it carries the latest by the order of the
+     * outbox). Returns whether a row was written. Never a hash in a log
+     */
+    public static function resend(object $db, int $person_id, int $now): bool
+    {
+        if ($person_id <= 0 || !self::on($db)) {
+            return false;
+        }
+        $person = self::snapshot($db, $person_id);
+        if ($person === null) {
+            return false;
+        }
+        $prefix = defined('DB_PREFIX') ? (string) DB_PREFIX : '';
+        $pdo = $db->pdo();
+        $waiting = $pdo->prepare('SELECT COUNT(*) FROM "' . $prefix . self::TABLE . '" WHERE person_id = ? AND type IN (\'password_set\', \'made\', \'deleted\')');
+        $waiting->execute([$person_id]);
+        if ((int) $waiting->fetchColumn() > 0) {
+            return false;
+        }
+        [$type, $fields] = $person['deleted'] ? ['deleted', []]
+            : ['password_set', ['hash_version' => $person['hash_version'], 'hash_sealed' => RadianceId::seal((string) $person['hash']),
+                'password_at' => $person['password_at'], 'new_password_due' => $person['new_password_due']]];
+        $db->insert(self::TABLE, ['at' => $now, 'type' => $type, 'person_id' => $person_id,
+            'change_json' => json_encode($fields, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR)]);
+        self::send_soon($db);
+
+        return true;
+    }
+
+    /** @var bool a send is waiting already this request */
+    private static bool $soon = false;
+
+    /**
+     * After the request's answer is out, the outbox sent right away (besides the cron; B1 of #360): best effort, in the
+     * background, for a host that can close the connection (core/RadianceIdCompare::can_finish); the cron's tools/iam-send.php
+     * does it for any other. Once a request. Never throws, never waits for Radiance ID before the answer
+     */
+    public static function send_soon(object $db): void
+    {
+        try {
+            $slug = RadianceIdCompare::shop();
+            $file = (string) $db->pdo()->query("SELECT file FROM pragma_database_list WHERE name = 'main'")->fetchColumn();
+            if (self::$soon || $slug === null || $slug === 'demo' || $file === '' || !RadianceIdCompare::can_finish() || !RadianceId::ready()) {
+                return;
+            }
+            $home = RadianceId::home();
+            if ($home === null) {
+                return;
+            }
+            self::$soon = true;
+            register_shutdown_function(static function () use ($slug, $file, $home): void {
+                try {
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        session_write_close();
+                    }
+                    if (!RadianceIdCompare::close_connection()) {
+                        return;
+                    }
+                    if (PHP_SAPI !== 'cli') {
+                        @set_time_limit(40);
+                    }
+                    ignore_user_abort(true);
+                    if (!defined('RPOS_IAM_SEND_FROM_APP')) {
+                        define('RPOS_IAM_SEND_FROM_APP', true);
+                    }
+                    require_once dirname(__DIR__) . '/tools/iam-send.php';
+                    rpos_iam_send_now($slug, $file, $home);
+                } catch (\Throwable $e) {
+                    error_log('radiance-pos: Radiance ID changes not sent (' . get_class($e) . ')');
+                }
+            });
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: Radiance ID changes not queued to send (' . get_class($e) . ')');
+        }
+    }
+
+    /** For the tests: no send waiting */
+    public static function forget_soon(): void
+    {
+        self::$soon = false;
     }
 
     /**

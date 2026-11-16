@@ -26,13 +26,28 @@ final class Auth
     public const BAD_CAPTCHA = 'login_invalid_gcaptcha';
     /** the shop is on maintenance or closed from the admin (core/ShopMode): only Radiance support, from the admin */
     public const STOPPED = 'stopped';
+    /** @var string|null how the last attempt was decided, when Radiance ID had a part in it: see how() */
+    private static ?string $how = null;
+
+    /**
+     * What Radiance ID had to do with the last attempt (#360, core/RadianceIdDecide): "Radiance ID", "local fallback
+     * (behind|disagree|limited|unreachable|throttled)", "paused in Radiance ID", "refused (shop says no)"; null as today.
+     * Words only, never a password or a hash. The callers add it to their activity line
+     */
+    public static function how(): ?string
+    {
+        return self::$how;
+    }
+
     /**
      * @param object $db modules/db Db
+     * @param string $device where the sign-in comes from, for Radiance ID's check: web, windows or android
      * @param callable|null $captcha fn(string $response): bool, called only when the shop turned reCAPTCHA on
      * @return array{0: string, 1: int} [result, person_id]
      */
-    public static function attempt(object $db, string $username, string $password, ?callable $captcha = null, string $captcha_response = ''): array
+    public static function attempt(object $db, string $username, string $password, ?callable $captcha = null, string $captcha_response = '', string $device = 'web'): array
     {
+        self::$how = null;
         $username = trim($username);
         if ($username === '' || $password === '') {
             return [self::BAD_LOGIN, 0];
@@ -46,18 +61,27 @@ final class Auth
         }
 
         $row = self::row($db, $username);
+        $person_id = $row === null ? 0 : (int) $row['person_id'];
+        $version = $row !== null && in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below
         if ($row === null) {
             password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a real bcrypt hash of a random value: an unknown name takes as long as a wrong password
-            // Radiance ID's Shadow compares this too (#321 step 6: an unknown name is "denied", no version); it never waits for it
-            RadianceIdCompare::record($db, $username, $password, 'denied', null);
-
-            return [self::BAD_LOGIN, 0];
         }
-
-        $person_id = (int) $row['person_id'];
-        $version = in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below
-        if (!self::matches($row, $password)) {
-            RadianceIdCompare::record($db, $username, $password, 'denied', $version);
+        $local = $row !== null && self::matches($row, $password); // the shop's own check ALWAYS runs
+        // P2 (#360): at a shop whose RADIANCE_ID is decide, Radiance ID is asked too and the table of core/RadianceIdDecide
+        // applies (the shop's no decides a mismatch). Never for Radiance support or an access key's name
+        $plan = RadianceIdDecide::plan($db);
+        $let_in = $local;
+        if ($plan === RadianceIdDecide::PLAN_ASK && !Support::is_name($username) && !AccessKey::is_name($username)) {
+            [$let_in, self::$how] = RadianceIdDecide::judge($db, $username, $password, $local, $person_id, $version, $device);
+        }
+        // the P1 compare is sent at every plan (the PM's contract, 2026-11-16: a mismatch goes as `denied`, so the admin counts
+        // the wrong try); record() queues nothing while the shop's switch is off
+        $compares = true;
+        if (!$let_in) {
+            if ($compares) {
+                // an unknown name is "denied", no version (#321 step 6); it never waits for it
+                RadianceIdCompare::record($db, $username, $password, 'denied', $version);
+            }
 
             return [self::BAD_LOGIN, 0];
         }
@@ -75,7 +99,9 @@ final class Auth
                 $upgrade($db);
             }
         }
-        RadianceIdCompare::record($db, $username, $password, 'ok', $version); // #321 step 6: queued, sent after the answer; never throws
+        if ($compares) {
+            RadianceIdCompare::record($db, $username, $password, 'ok', $version); // #321 step 6: queued, sent after the answer; never throws
+        }
 
         return [self::OK, $person_id];
     }

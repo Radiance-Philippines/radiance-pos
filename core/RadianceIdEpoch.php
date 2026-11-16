@@ -46,18 +46,18 @@ final class RadianceIdEpoch
     }
 
     /** Whether the shop file has migration 0056's table */
-    public static function has_table(\PDO $pdo): bool
+    public static function has_table(\PDO $pdo, string $prefix = ''): bool
     {
-        return (int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '" . self::TABLE . "'")->fetchColumn() === 1;
+        return (int) $pdo->query("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = '" . $prefix . self::TABLE . "'")->fetchColumn() === 1;
     }
 
     /** The shop file's epoch, or null: no table (not migrated), no row, or not Radiance ID's pattern */
-    public static function read(\PDO $pdo): ?string
+    public static function read(\PDO $pdo, string $prefix = ''): ?string
     {
-        if (!self::has_table($pdo)) {
+        if (!self::has_table($pdo, $prefix)) {
             return null;
         }
-        $epoch = $pdo->query('SELECT epoch FROM ' . self::TABLE . ' WHERE id = 1')->fetchColumn();
+        $epoch = $pdo->query('SELECT epoch FROM "' . $prefix . self::TABLE . '" WHERE id = 1')->fetchColumn();
 
         return is_string($epoch) && preg_match(self::PATTERN, $epoch) === 1 ? $epoch : null;
     }

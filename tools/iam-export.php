@@ -20,7 +20,8 @@
  * - The JSON goes to standard output, which must be a pipe (never a screen or a file); standard error says counts only.
  * Tests: tests/RadianceIdExportTest.php.
  */
-if (PHP_SAPI !== 'cli') {
+// the shop's own request may load the sender after its answer (core/RadianceIdOutbox::send_soon, #360), never a URL
+if (PHP_SAPI !== 'cli' && !defined('RPOS_IAM_SEND_FROM_APP')) {
     exit(1);
 }
 require_once dirname(__DIR__) . '/core/autoload.php';
