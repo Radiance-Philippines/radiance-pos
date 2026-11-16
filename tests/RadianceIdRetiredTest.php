@@ -162,7 +162,6 @@ final class RadianceIdRetiredTest extends IamP3Case
         return [
             'a signed 409' => [$force(409, 'replayed'), '409'],
             'a signed 422' => [$force(422, 'seal'), '422'],
-            'a signed 429' => [$force(429, 'rate_limited'), '429'],
             'a signed 503 not_set_up' => [$force(503, 'not_set_up'), '503'],
             'a signed 401' => [$force(401, 'signature'), '401'],
             'a signed ok:false of a code nobody knows' => [$force(200, 'whatever'), '200'],
@@ -216,6 +215,111 @@ final class RadianceIdRetiredTest extends IamP3Case
         $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'carla', 'carla-pw'));
         $this->assertSame('Radiance ID', Auth::how());
         $this->assertSame(0, (int) RadianceIdDecide::state($db->pdo(), 'shop_')['fails']);
+    }
+
+    // ---- the review's amendments A to D and fix 2 --------------------------------------------------------------------------------
+
+    public function test_a_signed_rate_limited_is_a_decision_refused_like_limited_never_the_cache_and_never_counted_toward_the_skip(): void
+    {
+        $db = $this->retired_db();
+        foreach ([300 => 5, 9000 => 15, 5 => 1] as $retry => $minutes) {
+            $this->setting('force', json_encode(['status' => 429, 'error' => 'rate_limited', 'retry_after' => $retry]));
+            $this->assertSame([Auth::LIMITED, 0], Auth::attempt($db, 'carla', 'carla-pw'), "retry_after $retry");
+            $this->assertSame($minutes, Auth::wait());
+            $this->assertSame('limited in Radiance ID', Auth::how());
+        }
+        $this->assertSame(0, $this->counts($db)['cache'], 'never the cache');
+        $state = RadianceIdDecide::state($db->pdo(), 'shop_');
+        $this->assertSame([0, 0], [(int) $state['fails'], (int) $state['skip_until']], 'never counted toward the 3-in-a-row skip');
+    }
+
+    public function test_only_no_answer_counts_toward_the_skip_a_signed_4xx_lets_the_cache_answer_that_one_try(): void
+    {
+        $db = $this->retired_db();
+        for ($i = 0; $i < 4; $i++) {
+            $this->setting('force', json_encode(['status' => 401, 'error' => 'expired', 'server_time' => time()]));
+            $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'carla', 'carla-pw'));
+            $this->assertSame('cache', Auth::how());
+        }
+        $state = RadianceIdDecide::state($db->pdo(), 'shop_');
+        $this->assertSame([0, 0], [(int) $state['fails'], (int) $state['skip_until']], 'a signed 4xx is not "no answer"');
+        $this->assertCount(4, $this->calls('/iam/check'), 'Radiance ID was asked every time');
+        // a 5xx, unsigned, bad signature: those do count
+        $this->setting('force', json_encode(['status' => 500, 'error' => 'boom']));
+        Auth::attempt($db, 'carla', 'carla-pw');
+        $this->assertSame(1, (int) RadianceIdDecide::state($db->pdo(), 'shop_')['fails']);
+    }
+
+    public function test_a_shop_side_limiter_applies_whenever_the_cache_answers_per_username_and_per_address(): void
+    {
+        $db = $this->retired_db();
+        $this->dead();
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+        for ($i = 0; $i < 10; $i++) {
+            $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', 'wrong-' . $i));
+        }
+        // the 11th try, even with the right password, is limited: the words and a wait, never longer than 15 minutes
+        $this->assertSame([Auth::LIMITED, 0], Auth::attempt($db, 'carla', 'carla-pw'));
+        $this->assertSame(15, Auth::wait());
+        $this->assertSame('limited (cache)', Auth::how());
+        // another person at the same address is not limited by the username's tries
+        $this->assertSame([Auth::OK, 5], Auth::attempt($db, 'oldtimer', 'legacy-pw'));
+        // per address: 30 wrong tries in all (10 are carla's already, 20 more on other names, unknown ones too) and that address is limited
+        for ($i = 0; $i < 20; $i++) {
+            Auth::attempt($db, 'nobody.' . $i, 'x');
+        }
+        $this->assertSame([Auth::LIMITED, 0], Auth::attempt($db, 'dora', 'dora-pw'));
+        // another address is not
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.10';
+        $this->assertSame([Auth::OK, 6], Auth::attempt($db, 'dora', 'dora-pw'));
+        // the tries older than 15 minutes no longer count
+        $db->exec('UPDATE {rpos_iam_cache_tries} SET at = at - 1000');
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+        $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'carla', 'carla-pw'));
+        // and a right password is never counted
+        $this->assertSame(30, (int) $db->value("SELECT COUNT(*) FROM {rpos_iam_cache_tries} WHERE kind = 'a'"));
+    }
+
+    public function test_a_password_too_long_to_seal_is_refused_outright_and_never_reaches_the_cache(): void
+    {
+        $db = $this->retired_db();
+        $long = str_repeat('x', 1500);
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', $long));
+        $this->assertSame([], $this->checks(), 'never sent');
+        $this->dead();
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', $long));
+        $this->assertSame(['cache' => 0, 'cache_stale' => 0, 'cache_missing' => 0, 'change_wait' => 0], $this->counts($db), 'never the cache');
+        $this->assertNull(Auth::how());
+    }
+
+    public function test_a_local_failure_after_a_signed_no_or_paused_still_refuses_and_never_falls_to_the_cache(): void
+    {
+        $db = $this->retired_db();
+        // Radiance ID changed carla's password: it says no; the cache still holds carla-pw
+        $this->state()->prepare('UPDATE people SET hash = ? WHERE person = 3')->execute([password_hash('carla-new', PASSWORD_BCRYPT, ['cost' => 4])]);
+        $db->pdo()->exec('CREATE TRIGGER boom BEFORE UPDATE ON shop_rpos_iam_decide BEGIN SELECT RAISE(ABORT, \'boom\'); END');
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', 'carla-pw'), 'bookkeeping failed after a signed no: still refused');
+        $this->assertSame(0, $this->counts($db)['cache']);
+        $this->rid_set(3, ['paused' => 1]);
+        $this->assertSame([Auth::BAD_LOGIN, 0], Auth::attempt($db, 'carla', 'carla-new'));
+        $this->assertSame(0, $this->counts($db)['cache']);
+        $this->assertSame('paused in Radiance ID', Auth::how());
+        $db->pdo()->exec('DROP TRIGGER boom');
+    }
+
+    public function test_the_state_row_is_read_first_and_a_sign_in_at_a_shop_that_is_not_retired_writes_nothing_for_it(): void
+    {
+        $db = $this->retired_db();
+        RadianceIdCache::put($db, ['retired_at' => null]);
+        $db->pdo()->exec('CREATE TRIGGER no_insert BEFORE INSERT ON shop_rpos_iam_cache_state BEGIN SELECT RAISE(ABORT, \'no write\'); END');
+        $db->pdo()->exec('CREATE TRIGGER no_update BEFORE UPDATE ON shop_rpos_iam_cache_state BEGIN SELECT RAISE(ABORT, \'no write\'); END');
+        $this->assertNotNull(RadianceIdCache::state($db));
+        $this->assertFalse(RadianceIdCache::is_retired($db));
+        RadianceIdDecide::use_mode('off');
+        $db->exec('UPDATE {employees} SET password = :h, hash_version = 2 WHERE person_id = 3', ['h' => password_hash('carla-pw', PASSWORD_BCRYPT, ['cost' => 4])]);
+        $this->assertSame([Auth::OK, 3], Auth::attempt($db, 'carla', 'carla-pw'));
+        $db->pdo()->exec('DROP TRIGGER no_insert');
+        $db->pdo()->exec('DROP TRIGGER no_update');
     }
 
     // ---- §7: when the cache answers ----------------------------------------------------------------------------------------

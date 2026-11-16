@@ -73,9 +73,14 @@ final class RadianceIdCache
         if (!method_exists($db, 'driver') || $db->driver() !== 'sqlite' || !self::table($db)) {
             return null;
         }
-        $db->exec('INSERT OR IGNORE INTO {' . self::STATE . '} (id) VALUES (1)');
+        // read first: a sign-in at a shop that is not retired writes nothing here; the row is made only when it is missing
+        $row = $db->row('SELECT * FROM {' . self::STATE . '} WHERE id = 1');
+        if ($row === null) {
+            $db->exec('INSERT OR IGNORE INTO {' . self::STATE . '} (id) VALUES (1)');
+            $row = $db->row('SELECT * FROM {' . self::STATE . '} WHERE id = 1');
+        }
 
-        return $db->row('SELECT * FROM {' . self::STATE . '} WHERE id = 1');
+        return $row;
     }
 
     /** @param array<string, int|string|null> $set column => value (our own column names only) */
@@ -343,6 +348,113 @@ final class RadianceIdCache
             'argon2id' => defined('PASSWORD_ARGON2ID') && in_array('argon2id', password_algos(), true),
             default => false,
         };
+    }
+
+    // ---- the shop-side limiter whenever the cache answers (amendment B) ---------------------------------------------------------
+
+    public const TRIES = 'rpos_iam_cache_tries';
+    /** Wrong tries in WINDOW seconds before the `limited` words: per shop + username, and per shop + address */
+    public const TRY_WINDOW = 900;
+    public const TRY_LIMIT_USER = 10;
+    public const TRY_LIMIT_ADDRESS = 30;
+
+    private static function try_keys(string $username, string $address): array
+    {
+        return ['u' => mb_substr(mb_strtolower(trim($username)), 0, 160), 'a' => $address !== '' && filter_var($address, FILTER_VALIDATE_IP) !== false ? $address : ''];
+    }
+
+    /**
+     * The minutes to wait (1 to 15) when this username or this address has had too many wrong tries answered by the cache in the last 15
+     * minutes (10 for the username, 30 for the address); 0 when not limited
+     */
+    public static function limited_minutes(object $db, string $username, string $address, int $now): int
+    {
+        if (!self::table($db)) {
+            return 0;
+        }
+        $wait = 0;
+        foreach (self::try_keys($username, $address) as $kind => $key) {
+            if ($key === '') {
+                continue;
+            }
+            $limit = $kind === 'u' ? self::TRY_LIMIT_USER : self::TRY_LIMIT_ADDRESS;
+            $rows = $db->select('SELECT at FROM {' . self::TRIES . '} WHERE kind = :k AND name_key = :n AND at > :since ORDER BY at', ['k' => $kind, 'n' => $key, 'since' => $now - self::TRY_WINDOW]);
+            if (count($rows) >= $limit) {
+                // free again when the oldest try that counts leaves the window
+                $left = (int) $rows[count($rows) - $limit]['at'] + self::TRY_WINDOW - $now;
+                $wait = max($wait, max(1, min(15, (int) ceil($left / 60))));
+            }
+        }
+
+        return $wait;
+    }
+
+    /** One wrong try answered by the cache, for the username and the address (the old ones trimmed) */
+    public static function wrong_try(object $db, string $username, string $address, int $now): void
+    {
+        if (!self::table($db)) {
+            return;
+        }
+        $db->exec('DELETE FROM {' . self::TRIES . '} WHERE at < :old', ['old' => $now - 4 * self::TRY_WINDOW]);
+        foreach (self::try_keys($username, $address) as $kind => $key) {
+            if ($key !== '') {
+                $db->exec('INSERT INTO {' . self::TRIES . '} (at, kind, name_key) VALUES (:at, :k, :n)', ['at' => $now, 'k' => $kind, 'n' => $key]);
+            }
+        }
+    }
+
+    /**
+     * The cache key rotated locally (tools/iam-retire.php --new-key; fix 4): every row opened with the old key and sealed again with
+     * a new one in ONE transaction, the state's key_id switched with it, and only then the key file replaced (the old one kept as
+     * <slug>.key.old-<time>). Works with Radiance ID down. A row that does not open (damaged) is left as it is and counted: the next
+     * pull repairs it. Returns [rows resealed, rows damaged], or null when it could not be done (nothing changed)
+     * @return array{0: int, 1: int}|null
+     */
+    public static function rotate_key(object $db, string $home, string $slug): ?array
+    {
+        SupportPass::sodium();
+        $old = self::read_key($home, $slug);
+        $dir = self::key_dir($home);
+        if ($old === null || preg_match('/^[a-z0-9_-]{1,64}$/D', $slug) !== 1) {
+            return null;
+        }
+        $new = sodium_crypto_aead_xchacha20poly1305_ietf_keygen();
+        $path = self::key_path($home, $slug);
+        $next = $path . '.new';
+        $umask = umask(0077);
+        $written = @file_put_contents($next, base64_encode($new) . "\n") !== false && @chmod($next, 0600);
+        umask($umask);
+        if (!$written) {
+            @unlink($next);
+
+            return null;
+        }
+        $count = [0, 0];
+        try {
+            $db->transaction(static function (object $db) use ($old, $new, $slug, &$count): void {
+                foreach ($db->select('SELECT * FROM {' . self::TABLE . '}') as $row) {
+                    $secrets = self::open_box($old, $slug, $row, (string) $row['box']);
+                    if ($secrets === null) {
+                        $count[1]++;
+                        continue;
+                    }
+                    $db->exec('UPDATE {' . self::TABLE . '} SET box = :b WHERE person_id = :p', ['b' => self::seal_box($new, $slug, $row, $secrets), 'p' => (int) $row['person_id']]);
+                    $secrets = ['hash' => null, 'totp' => null];
+                    $count[0]++;
+                }
+                self::put($db, ['key_id' => self::key_id($new)]);
+            });
+        } catch (\Throwable) {
+            @unlink($next);
+
+            return null; // nothing changed: the old key and the old rows are as they were
+        }
+        // the new key in place only after the rows are sealed with it; the old one kept aside
+        if (!@rename($path, $path . '.old-' . time()) || !@rename($next, $path)) {
+            return null; // key_id says the new key: the .new file holds it (a person puts it in place)
+        }
+
+        return $count;
     }
 
     // ---- the rows ---------------------------------------------------------------------------------------------------

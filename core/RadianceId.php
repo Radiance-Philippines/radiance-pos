@@ -335,7 +335,7 @@ final class RadianceId
      * POST a body to one of Radiance ID's endpoints, signed, and its answer checked. Never logs, returns or throws the
      * body. `answer` is the trusted answer's JSON (counts, acked_through, expected, ...), [] otherwise
      * @param string $endpoint import, changes, compare, check, pull or account
-     * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>}
+     * @return array{ok: bool, status: int, error: ?string, next: string, answer: array<string, mixed>, retry_after?: ?int}
      */
     public static function post(string $endpoint, string $body, ?int $now = null): array
     {
@@ -368,8 +368,12 @@ final class RadianceId
             return self::result(200, null, $data);
         }
         $error = is_string($data['error'] ?? null) && isset(self::ERRORS[$data['error']]) ? $data['error'] : 'unknown';
+        $result = self::result((int) $status, $error, $data);
+        // a trusted answer's Retry-After (seconds), for a 429 whose body doesn't say: the caller reads it with `retry_after`
+        $after = $answer_headers['retry-after'] ?? null;
+        $result['retry_after'] = is_string($after) && preg_match('/^\d{1,6}$/D', $after) === 1 ? (int) $after : null;
 
-        return self::result((int) $status, $error, $data);
+        return $result;
     }
 
     /**

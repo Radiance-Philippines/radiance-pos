@@ -227,16 +227,33 @@ function rpos_iam_retire(string $root, string $slug, bool $new_key, $out, $err, 
     }
     // ---- step 3: the cache key
     $key = \Radiance\RadianceIdCache::read_key($root, $slug);
-    if ($key === null || $new_key) {
+    $rotated = false;
+    if ($new_key && $key !== null && \Radiance\RadianceIdCache::rows_count($db) > 0) {
+        // a new key for rows that exist: every row opened with the old key and sealed again with the new one in ONE transaction, the old
+        // key file kept until that has succeeded. No Radiance ID needed
+        $done = \Radiance\RadianceIdCache::rotate_key($db, $root, $slug);
+        if ($done === null) {
+            return $refuse('the cache key could not be rotated (the old key and rows are as they were)');
+        }
+        $key = \Radiance\RadianceIdCache::read_key($root, $slug);
+        $rotated = true;
+        rpos_iam_retire_say($out, sprintf('the cache key rotated: %d rows sealed again%s (id %s); the old key is kept aside', $done[0], $done[1] > 0 ? ', ' . $done[1] . ' damaged (the next pull repairs them)' : '', \Radiance\RadianceIdCache::key_id((string) $key)));
+    } elseif ($key === null || $new_key) {
         $key = \Radiance\RadianceIdCache::make_key($root, $slug, $key !== null);
         if ($key === null) {
             return $refuse('the cache key could not be made');
         }
         rpos_iam_retire_say($out, 'a cache key made (id ' . \Radiance\RadianceIdCache::key_id($key) . ')');
     }
-    \Radiance\RadianceIdCache::put($db, ['key_id' => \Radiance\RadianceIdCache::key_id($key)] + ($new_key || !$retired ? ['cursor' => 0] : []));
+    \Radiance\RadianceIdCache::put($db, ['key_id' => \Radiance\RadianceIdCache::key_id($key)] + (($new_key && !$rotated) || !$retired ? ['cursor' => 0] : []));
     // ---- step 4: the pull (a full one when retiring or with a new key)
-    $pull = \Radiance\RadianceIdPull::run($db, $slug, $root, $retired ? 'retired' : 'retiring', $now, ['cursor' => $new_key || !$retired ? 0 : null]);
+    $pull = \Radiance\RadianceIdPull::run($db, $slug, $root, $retired ? 'retired' : 'retiring', $now, ['cursor' => ($new_key && !$rotated) || !$retired ? 0 : null]);
+    if ($pull['stopped'] !== null && $rotated) {
+        // the rotation is done locally: a pull that can't go now is only the next run's
+        rpos_iam_retire_say($out, 'the pull could not go now (' . $pull['stopped'] . '): the cron\'s next pull brings what is new');
+
+        return 0;
+    }
     if ($pull['stopped'] !== null) {
         return $refuse('the pull stopped (' . $pull['stopped'] . ')');
     }
@@ -304,14 +321,55 @@ function rpos_iam_retire(string $root, string $slug, bool $new_key, $out, $err, 
 }
 
 /**
- * The step back (§API (P3) 8). $by_hand only changes the words said
+ * The sender's lock (run/iam-send.lock of the radiance-pos home): the step back by hand takes it, so it never runs beside a pull or a
+ * send; the cron's own run already holds it and says so ($locked)
+ * @return resource|null the lock to release, or null when another run holds it
+ */
+function rpos_iam_retire_lock(string $root)
+{
+    @mkdir($root . '/run', 0700, true);
+    $lock = @fopen($root . '/run/iam-send.lock', 'c');
+    if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
+        return null;
+    }
+
+    return $lock;
+}
+
+/**
+ * The step back (§API (P3) 8): by hand it takes the sender's lock first and leaves (1) when another run holds it; the cron passes
+ * $locked because its run already holds it
  * @param resource $out
  * @param resource $err
  */
-function rpos_iam_retire_back(string $root, string $slug, $out, $err, ?int $now = null): int
+function rpos_iam_retire_back(string $root, string $slug, $out, $err, ?int $now = null, bool $locked = false): int
 {
-    $now ??= time();
     $root = rtrim($root, '/');
+    $lock = null;
+    if (!$locked) {
+        $lock = rpos_iam_retire_lock($root);
+        if ($lock === null) {
+            fwrite($err, "iam-retire: another run is sending; this one leaves it to that: try again in a minute\n");
+
+            return 1;
+        }
+    }
+    try {
+        return rpos_iam_retire_back_locked($root, $slug, $out, $err, $now ?? time());
+    } finally {
+        if ($lock !== null) {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+}
+
+/**
+ * @param resource $out
+ * @param resource $err
+ */
+function rpos_iam_retire_back_locked(string $root, string $slug, $out, $err, int $now): int
+{
     if (preg_match('/^[a-z0-9_-]{1,64}$/D', $slug) !== 1 || $slug === 'demo') {
         fwrite($err, "iam-retire: never the demo shop (or not a shop slug)\n");
 
@@ -348,40 +406,55 @@ function rpos_iam_retire_back(string $root, string $slug, $out, $err, ?int $now 
         $pull = \Radiance\RadianceIdPull::run($db, $slug, $root, 'retired', $now, ['cursor' => 0, 'fallbacks' => false]);
         $reached = $pull['stopped'] === null;
     }
-    // 2: one transaction: each live employee's hash back from the cache
-    $given = 0;
-    $damaged = 0;
-    $plan = [];
-    foreach ($db->select('SELECT person_id FROM {employees} WHERE deleted = 0 AND password = :m', ['m' => \Radiance\RadianceIdCache::MARKER]) as $employee) {
-        $row = \Radiance\RadianceIdCache::row($db, (int) $employee['person_id']);
-        if ($row === null || $row['kind'] === null) {
-            continue; // no password of their own
-        }
-        $secrets = $key !== null ? \Radiance\RadianceIdCache::open_box($key, $slug, $row, (string) $row['box']) : null;
-        if ($secrets === null || $secrets['hash'] === null || $secrets['hash'] === '') {
-            $damaged++;
-            continue;
-        }
-        $plan[(int) $employee['person_id']] = [$secrets['hash'], $row['kind'] === 'md5_wrapped' ? 3 : 2];
-        $secrets = ['hash' => null, 'totp' => null];
-    }
-    if ($damaged > 0 && !$reached) {
-        fwrite($err, "iam-retire: Radiance ID could not be reached and $damaged cache row(s) are damaged or the key is missing: the shop stays Retired (Radiance ID decides again as soon as it answers)\n");
-        $plan = [];
-
-        return 1;
-    }
+    // 2: the plan is READ and WRITTEN in one BEGIN IMMEDIATE transaction (a pull or a change can't land between): each live employee's
+    // hash back from the cache; a person whose cache row says paused gets NO hash (their marker stays: the owner lifts the pause, then
+    // the shop admin sets them a new password); nothing is written when Radiance ID can't be reached and a row is damaged
     $db->pdo()->exec('PRAGMA secure_delete = ON');
-    $db->transaction(static function (Db $db) use ($plan, $now, &$given): void {
+    $result = $db->transaction(static function (Db $db) use ($key, $slug, $reached, $now): array {
+        $plan = [];
+        $paused = [];
+        $damaged = 0;
+        foreach ($db->select('SELECT person_id FROM {employees} WHERE deleted = 0 AND password = :m', ['m' => \Radiance\RadianceIdCache::MARKER]) as $employee) {
+            $row = \Radiance\RadianceIdCache::row($db, (int) $employee['person_id']);
+            if ($row === null || $row['kind'] === null) {
+                continue; // no password of their own
+            }
+            $secrets = $key !== null ? \Radiance\RadianceIdCache::open_box($key, $slug, $row, (string) $row['box']) : null;
+            if ($secrets === null || $secrets['hash'] === null || $secrets['hash'] === '') {
+                $damaged++;
+                continue;
+            }
+            if ((int) $row['paused'] === 1) {
+                $paused[] = (int) $employee['person_id'];
+                $secrets = ['hash' => null, 'totp' => null];
+                continue;
+            }
+            $plan[(int) $employee['person_id']] = [$secrets['hash'], $row['kind'] === 'md5_wrapped' ? 3 : 2];
+            $secrets = ['hash' => null, 'totp' => null];
+        }
+        if ($damaged > 0 && !$reached) {
+            return ['stopped' => $damaged, 'given' => 0, 'paused' => []]; // nothing written
+        }
+        $given = 0;
         foreach ($plan as $id => [$hash, $version]) {
             $given += $db->exec('UPDATE {employees} SET password = :h, hash_version = :v WHERE person_id = :p AND password = :m', ['h' => $hash, 'v' => $version, 'p' => $id, 'm' => \Radiance\RadianceIdCache::MARKER]);
         }
         \Radiance\RadianceIdCache::put($db, ['retired_at' => null, 'back_at' => $now, 'back_pending' => 1]);
         $db->exec('DELETE FROM {' . \Radiance\RadianceIdCache::TABLE . '}'); // emptied; the key stays for a later retirement
-        \Radiance\Activity::log($db, 'iam.unretired', 'employees', '', 'Radiance ID: the step back: ' . count($plan) . ' people have their hash again', null, null, 0);
+        \Radiance\Activity::log($db, 'iam.unretired', 'employees', '', 'Radiance ID: the step back: ' . $given . ' people have their hash again, ' . count($paused) . ' paused (no hash back)', null, null, 0);
+        $plan = [];
+
+        return ['stopped' => 0, 'given' => $given, 'paused' => $paused];
     });
-    $plan = [];
-    rpos_iam_retire_say($out, sprintf('stepped back: %d people have their own hash again; the shop decides at Decides from the next request', $given));
+    if ($result['stopped'] > 0) {
+        fwrite($err, 'iam-retire: Radiance ID could not be reached and ' . $result['stopped'] . " cache row(s) are damaged or the key is missing: the shop stays Retired (Radiance ID decides again as soon as it answers)\n");
+
+        return 1;
+    }
+    rpos_iam_retire_say($out, sprintf('stepped back: %d people have their own hash again; the shop decides at Decides from the next request', $result['given']));
+    if ($result['paused'] !== []) {
+        rpos_iam_retire_say($out, sprintf('paused in Radiance ID: %d person(s) get no hash back (person ids %s): after the owner lifts the pause, the shop admin sets them a new password', count($result['paused']), implode(', ', array_slice($result['paused'], 0, 50))));
+    }
     // 3: Radiance ID told, until acknowledged
     $told = \Radiance\RadianceIdPull::run($db, $slug, $root, 'back', $now);
     rpos_iam_retire_say($out, $told['stopped'] === null ? 'Radiance ID has the step back' : 'Radiance ID could not be told now (' . $told['stopped'] . '): the cron sends it until acknowledged');

@@ -124,8 +124,9 @@ function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now 
     if ($state === null) {
         return ['line' => '', 'look' => false, 'retired' => false];
     }
-    $text = @file_get_contents(dirname($file) . '/.env');
-    $mode = \Radiance\RadianceIdDecide::mode(is_string($text) ? \Radiance\Env::parse($text) : []);
+    $text = is_file(dirname($file) . '/.env') ? @file_get_contents(dirname($file) . '/.env') : false;
+    $read = is_string($text) && trim($text) !== ''; // a failed read says nothing: it never triggers a step back (only a good read below retired, or a signed step)
+    $mode = \Radiance\RadianceIdDecide::mode($read ? \Radiance\Env::parse($text) : []);
     if ($state['retired_at'] === null) {
         if ((int) $state['back_pending'] !== 1) {
             return ['line' => '', 'look' => false, 'retired' => false];
@@ -134,7 +135,7 @@ function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now 
 
         return ['line' => 'iam-send: ' . $slug . ': the step back ' . ($r['stopped'] === null ? 'is acknowledged by Radiance ID' : 'is not told yet (' . $r['stopped'] . '); the next run tries again'), 'look' => false, 'retired' => false];
     }
-    $below = static fn (array $s): bool => $mode !== \Radiance\RadianceIdDecide::RETIRED || in_array((string) $s['signed_step'], ['local', 'shadow', 'decide'], true);
+    $below = static fn (array $s): bool => ($read && $mode !== \Radiance\RadianceIdDecide::RETIRED) || in_array((string) $s['signed_step'], ['local', 'shadow', 'decide'], true);
     $pulled = null;
     if (!$below($state)) {
         // a pull; its signed answer may itself say the owner's step went back, and then the step back runs in this same run
@@ -143,7 +144,7 @@ function rpos_iam_pull_shop(string $slug, string $file, string $root, ?int $now 
     }
     if ($below($state)) {
         $sink = fopen('php://memory', 'w+');
-        $code = rpos_iam_retire_back($root, $slug, $sink, $sink, $now);
+        $code = rpos_iam_retire_back($root, $slug, $sink, $sink, $now, true); // the cron's main already holds the sender's lock
         fclose($sink);
 
         return ['line' => 'iam-send: ' . $slug . ': a switch is below retired: the step back ' . ($code === 0 ? 'ran' : 'could not run (the shop stays Retired)'), 'look' => $code !== 0, 'retired' => true];

@@ -227,3 +227,14 @@ pull repairs it. The shop follows Radiance ID for what both keep: the username, 
 
 Older backups of a shop still hold the hashes they held then (the retirement zeroes the old bytes in the live file, `secure_delete`, and
 checkpoints the journal); they are the owner's to keep or retire.
+
+## P3a amendments after the security review
+
+- **A signed 429 `rate_limited` is a decision**: refused like `limited` (the "Too many tries" words, `retry_after` from the body or Retry-After, at most 15 minutes), never the cache, never counted toward the skip.
+- **Only "no answer" counts toward the 3-in-a-row 60-second skip**: a timeout, a refused connection, a 5xx, an unsigned or badly signed answer. A signed 4xx other than `rate_limited` (`expired` from clock skew, say) lets the cache answer that one try and does not count.
+- **A shop-side limiter whenever the cache answers**: per username 10 wrong tries and per address 30 in 15 minutes (`rpos_iam_cache_tries`), then the `limited` words (`… · limited (cache)`); the web and the apps both pass `core/Auth`.
+- **A password too long to seal** is refused with a wrong password's words and time, never sent to the cache.
+- **Decide first, then the bookkeeping**: only the network call and the check of its answer decide; the step heard, the failure counts and the pull-when-behind run apart, and a local error there can never turn a signed no, paused or limited into a cache answer.
+- **`--new-key` rotates locally**: every row opened with the old key and sealed again with the new one in one transaction (key_id switched with it), then the key file replaced, the old one kept as `<slug>.key.old-<time>`. It works with Radiance ID down.
+- **The step back** reads and writes its plan in one `BEGIN IMMEDIATE` transaction and, by hand, takes the sender's lock (`run/iam-send.lock`; it leaves when another run holds it). A person whose cache row says `paused` gets **no hash back** (they keep `!radiance-id`); the tool prints their count and person ids and the `iam.unretired` line counts them. After the owner lifts the pause, the shop admin sets them a new password.
+- The nightly check's `check_sent_at` is set only after a signed answer, so a failed 02:00 check is tried again; a failed `.env` read (missing, a directory, empty) never triggers the cron's step back.

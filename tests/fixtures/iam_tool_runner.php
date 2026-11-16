@@ -21,6 +21,12 @@ $code = match ($what) {
     'retire-new-key' => rpos_iam_retire($root, $slug, true, STDOUT, STDERR),
     'back' => rpos_iam_retire_back($root, $slug, STDOUT, STDERR),
     'send' => rpos_iam_send_main(['iam-send.php'], STDOUT, STDERR),
+    'pull' => (static function () use ($root, $slug): int {
+        $r = rpos_iam_pull_shop($slug, $root . '/tenants/' . $slug . '/pos.sqlite', $root);
+        fwrite(STDOUT, $r['line'] . "\n");
+
+        return $r['look'] ? 1 : 0;
+    })(),
     default => 2,
 };
 exit($code);

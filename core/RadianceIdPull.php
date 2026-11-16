@@ -54,7 +54,6 @@ final class RadianceIdPull
         $list = null;
         if (($options['check'] ?? false) && $key !== null && $shop_step === 'retired') {
             $list = RadianceIdCache::check_list($db, $slug, $key);
-            RadianceIdCache::put($db, ['check_sent_at' => $now]);
         }
         $restored_once = false;
         for ($page = 0; $page < self::MAX_PAGES; $page++) {
@@ -75,6 +74,9 @@ final class RadianceIdPull
             $result['called'] = true;
             $data = $reply['answer'];
             RadianceIdCache::learn_step($db, $data['step'] ?? null, $now);
+            if ($list !== null && $page === 0 && !in_array($reply['error'] ?? null, ['unreachable', 'untrusted'], true)) {
+                RadianceIdCache::put($db, ['check_sent_at' => $now]); // only after a SIGNED answer: a failed 02:00 check is tried again
+            }
             if (!$reply['ok']) {
                 if (($reply['error'] ?? null) === 'cache_ahead' && !$restored_once && $key !== null && is_int($data['cache_seq'] ?? null)) {
                     $restored_once = true;

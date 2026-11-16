@@ -279,6 +279,21 @@ final class RadianceIdCacheTest extends IamP3Case
         $this->assertNoPlain($db, 'olivia-pw', 'carla-pw', 'legacy-pw', 'dora-pw');
     }
 
+    public function test_a_failed_nightly_check_is_retried_check_sent_at_is_set_only_after_a_signed_answer(): void
+    {
+        $db = $this->retired_db();
+        $now = time();
+        $this->setting('down', '1');
+        $r = RadianceIdPull::run($db, 'lmt', self::$root, 'retired', $now, ['check' => true]);
+        $this->assertSame('untrusted', $r['stopped']);
+        $this->assertSame(0, (int) RadianceIdCache::state($db)['check_sent_at'], 'no signed answer: the check is still due');
+        $this->assertTrue(RadianceIdCache::check_due($db, $now));
+        $this->setting('down', null);
+        $r = RadianceIdPull::run($db, 'lmt', self::$root, 'retired', $now + 1, ['check' => true]);
+        $this->assertTrue($r['passed']);
+        $this->assertSame($now + 1, (int) RadianceIdCache::state($db)['check_sent_at']);
+    }
+
     public function test_cache_ahead_sends_the_newer_rows_back_as_made_through_restore_then_pulls_from_zero(): void
     {
         $db = $this->retired_db();

@@ -44,25 +44,38 @@ final class RadianceIdRetired
     public static function sign_in(object $db, string $username, string $password, string $device = 'web', string $purpose = 'signin', ?int $now = null): array
     {
         $now ??= time();
+        // 1. ONLY the network call and the check of its answer decide. Anything local that goes wrong is no reason to ask the cache
+        //    after a signed no, paused or limited: that refuses (never a fall to the cache)
+        $call = ['decision' => null, 'fail' => false, 'refuse' => false, 'data' => []];
         try {
-            $got = self::ask($db, $username, $password, $device, $purpose, $now);
-            if ($got !== null) {
-                self::behind($db, $got['cache_seq']);
-                switch ($got['answer']) {
-                    case 'yes':
-                        return self::may($db, (int) $got['person']) ? [self::IN, (int) $got['person'], 'Radiance ID', 0] : [self::REFUSED, 0, null, 0];
-                    case 'paused':
-                        return [self::REFUSED, 0, 'paused in Radiance ID', 0];
-                    case 'limited':
-                        $minutes = max(1, min(self::MAX_WAIT_MINUTES, (int) ceil(((int) ($got['retry_after'] ?? 60)) / 60)));
-
-                        return [self::LIMITED, 0, 'limited in Radiance ID', $minutes];
-                    default:
-                        return [self::REFUSED, 0, null, 0]; // no: never the cache on a no
-                }
-            }
+            $call = self::call($db, $username, $password, $device, $purpose, $now);
         } catch (\Throwable $e) {
             error_log('radiance-pos: Radiance ID check at a retired shop failed (' . get_class($e) . ')'); // never a message: it could carry a value
+        }
+        if ($call['refuse']) {
+            password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // a password too long to seal: a wrong one's time
+            return [self::REFUSED, 0, null, 0];
+        }
+        $got = $call['decision'];
+        // 2. the bookkeeping, apart: it can never change the decision
+        try {
+            self::bookkeeping($db, $call, $now);
+        } catch (\Throwable $e) {
+            error_log('radiance-pos: Radiance ID bookkeeping at a retired shop failed (' . get_class($e) . ')');
+        }
+        if ($got !== null) {
+            switch ($got['answer']) {
+                case 'yes':
+                    return self::may($db, (int) $got['person']) ? [self::IN, (int) $got['person'], 'Radiance ID', 0] : [self::REFUSED, 0, null, 0];
+                case 'paused':
+                    return [self::REFUSED, 0, 'paused in Radiance ID', 0];
+                case 'limited':
+                    $minutes = max(1, min(self::MAX_WAIT_MINUTES, (int) ceil(((int) ($got['retry_after'] ?? 60)) / 60)));
+
+                    return [self::LIMITED, 0, 'limited in Radiance ID', $minutes];
+                default:
+                    return [self::REFUSED, 0, null, 0]; // no: never the cache on a no
+            }
         }
 
         return self::from_cache($db, $username, $password, $now);
@@ -93,27 +106,33 @@ final class RadianceIdRetired
     }
 
     /**
-     * iam/check at a retired shop (§API (P3) 6): Radiance ID's signed decision, or null when it gave none (no answer in time,
-     * refused, an HTTP error, a signed ok:false, unsigned or badly signed, no epoch, skipped now): the cache answers then
-     * @return array{answer: string, person: int, cache_seq: ?int, retry_after: ?int}|null
+     * iam/check at a retired shop (§API (P3) 6): the network call and the check of its answer, nothing else. Returns
+     *   decision  Radiance ID's signed decision {answer, person, cache_seq, retry_after}, or null: no decision, the cache answers
+     *   fail      true when there was NO ANSWER (timeout, refused, 5xx, unsigned, badly signed): only these count toward the 3-in-a-row skip
+     *   refuse    true for a password too long to seal: refused outright, never sent to the cache (amendment D)
+     *   data      the trusted answer's JSON, for the bookkeeping
+     * A signed 429 `rate_limited` IS a decision (amendment A): refused like `limited`, `retry_after` from its body or Retry-After. A
+     * signed 4xx other than that (`expired` from clock skew, say) gives no decision but is not "no answer" (amendment C)
+     * @return array{decision: ?array{answer: string, person: int, cache_seq: ?int, retry_after: ?int}, fail: bool, refuse: bool, data: array<string, mixed>, skipped?: bool}
      */
-    private static function ask(object $db, string $username, string $password, string $device, string $purpose, int $now): ?array
+    private static function call(object $db, string $username, string $password, string $device, string $purpose, int $now): array
     {
+        $none = ['decision' => null, 'fail' => false, 'refuse' => false, 'data' => []];
         $pdo = $db->pdo();
         $prefix = RadianceIdDecide::prefix();
         $state = RadianceIdDecide::state($pdo, $prefix);
         if ($state !== null && (int) $state['skip_until'] > $now) {
-            return null; // 3 failures in a row: skipped for 60 s, the cache answers at once
+            return $none; // 3 failures in a row: skipped for 60 s, the cache answers at once
         }
         $slug = RadianceIdCompare::shop();
         $epoch = RadianceIdEpoch::read($pdo, $prefix);
         if ($slug === null || $slug === 'demo' || $epoch === null || !RadianceId::ready()) {
-            return null;
+            return $none;
         }
         try {
             $sealed = RadianceId::seal($password); // at once: the plain one is not kept past this line
         } catch (\LengthException) {
-            return null;
+            return ['refuse' => true] + $none; // too long to seal: a wrong password's words and time, never the cache
         }
         $address = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
         $cache = RadianceIdCache::state($db);
@@ -128,19 +147,43 @@ final class RadianceIdRetired
         $reply = RadianceId::post('check', $body, $now);
         $body = '';
         $data = $reply['answer'];
-        RadianceIdCache::learn_step($db, $data['step'] ?? null, $now); // any trusted answer says the step
+        $none['data'] = $data;
+        $error = (string) ($reply['error'] ?? '');
+        // amendment A: a signed 429 is a decision
+        if ($error === 'rate_limited' && $reply['status'] === 429) {
+            $after = is_int($data['retry_after'] ?? null) ? $data['retry_after'] : ($reply['retry_after'] ?? null);
+
+            return ['decision' => ['answer' => 'limited', 'person' => 0, 'cache_seq' => null, 'retry_after' => is_int($after) ? $after : 900], 'data' => $data] + $none;
+        }
         $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited'], true)
             && in_array($data['step'] ?? null, RadianceIdDecide::ANSWERED, true)
             && ($data['answer'] !== 'yes' || (is_int($data['person'] ?? null) && $data['person'] >= 1));
         if (!$good) {
-            RadianceIdDecide::failed($pdo, $prefix, $now);
+            // amendment C: only "no answer" counts toward the skip
+            $none['fail'] = in_array($error, ['unreachable', 'untrusted'], true) || (int) $reply['status'] >= 500;
 
-            return null;
+            return $none;
         }
-        RadianceIdDecide::succeeded($pdo, $prefix, (string) $data['step'], $now);
 
-        return ['answer' => (string) $data['answer'], 'person' => (int) ($data['person'] ?? 0),
-            'cache_seq' => is_int($data['cache_seq'] ?? null) ? $data['cache_seq'] : null, 'retry_after' => is_int($data['retry_after'] ?? null) ? $data['retry_after'] : null];
+        return ['decision' => ['answer' => (string) $data['answer'], 'person' => (int) ($data['person'] ?? 0),
+            'cache_seq' => is_int($data['cache_seq'] ?? null) ? $data['cache_seq'] : null, 'retry_after' => is_int($data['retry_after'] ?? null) ? $data['retry_after'] : null],
+            'data' => $data, 'fail' => false, 'refuse' => false];
+    }
+
+    /** What the call leaves behind (the step heard, the run of failures, a pull when behind): never changes the decision */
+    private static function bookkeeping(object $db, array $call, int $now): void
+    {
+        $pdo = $db->pdo();
+        $prefix = RadianceIdDecide::prefix();
+        RadianceIdCache::learn_step($db, $call['data']['step'] ?? null, $now); // any trusted answer says the step
+        if ($call['fail']) {
+            RadianceIdDecide::failed($pdo, $prefix, $now);
+        } elseif ($call['decision'] !== null && ($call['data']['step'] ?? null) !== null) {
+            RadianceIdDecide::succeeded($pdo, $prefix, (string) $call['data']['step'], $now);
+        }
+        if ($call['decision'] !== null) {
+            self::behind($db, $call['decision']['cache_seq']);
+        }
     }
 
     /** The cache's turn (§7): Radiance ID gave no signed decision */
@@ -152,9 +195,16 @@ final class RadianceIdRetired
             if ($key === null || $slug === null) {
                 return self::missing($db);
             }
+            // amendment B: the shop-side limiter, whenever the cache answers (per username and per address)
+            $address = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+            $wait = RadianceIdCache::limited_minutes($db, $username, $address, $now);
+            if ($wait > 0) {
+                return [self::LIMITED, 0, 'limited (cache)', $wait];
+            }
             $rows = RadianceIdCache::by_username($db, trim($username));
             if ($rows === []) {
                 password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy'); // an unknown name takes as long as a wrong password
+                RadianceIdCache::wrong_try($db, $username, $address, $now);
 
                 return [self::REFUSED, 0, null, 0];
             }
@@ -179,6 +229,8 @@ final class RadianceIdRetired
             }
             $secrets = ['hash' => null, 'totp' => null];
             if (!$right) {
+                RadianceIdCache::wrong_try($db, $username, $address, $now);
+
                 return [self::REFUSED, 0, null, 0];
             }
             $person = (int) $row['person_id'];

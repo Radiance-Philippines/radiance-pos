@@ -45,3 +45,14 @@ CREATE TABLE IF NOT EXISTS "rpos_iam_cache_state" (
     "c_change_wait" INTEGER NOT NULL DEFAULT 0
 ) STRICT;
 INSERT OR IGNORE INTO "rpos_iam_cache_state" ("id") VALUES (1);
+
+--   rpos_iam_cache_tries  the wrong tries the cache answered (a username in lower case, or an address, and a time), for the shop-side
+--                         limiter that applies whenever the cache answers: 10 a username and 30 an address in 15 minutes, then the
+--                         `limited` words. Trimmed to the last hour. Never a password.
+CREATE TABLE IF NOT EXISTS "rpos_iam_cache_tries" (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "at" INTEGER NOT NULL,
+    "kind" TEXT NOT NULL CHECK ("kind" IN ('u', 'a')),
+    "name_key" TEXT NOT NULL CHECK (length("name_key") BETWEEN 1 AND 160)
+) STRICT;
+CREATE INDEX IF NOT EXISTS "rpos_iam_cache_tries_key" ON "rpos_iam_cache_tries" ("kind", "name_key", "at");

@@ -328,6 +328,75 @@ final class RadianceIdRetireTest extends IamP3Case
         $this->assertCount(4, $this->marked($this->pdo()));
     }
 
+    public function test_a_new_cache_key_is_rotated_locally_in_one_transaction_while_radiance_id_is_down(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        $old = (string) RadianceIdCache::read_key(self::$root, 'lmt');
+        $rows = $this->pdo()->query('SELECT person_id, seq, fp FROM rpos_iam_cache ORDER BY person_id')->fetchAll();
+        $this->setting('down', '1');
+        $calls = count($this->calls());
+        [$code, $out, $err] = $this->tool('retire-new-key');
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertSame($calls + 1 >= count($this->calls()), true, 'at most the best-effort pull');
+        $new = (string) RadianceIdCache::read_key(self::$root, 'lmt');
+        $this->assertNotSame($old, $new);
+        $this->assertCount(1, glob(RadianceIdCache::key_dir(self::$root) . '/lmt.key.old-*'), 'the old key is kept');
+        $db = $this->pdo();
+        $this->assertSame(RadianceIdCache::key_id($new), $db->query('SELECT key_id FROM rpos_iam_cache_state')->fetchColumn());
+        $this->assertSame($rows, $db->query('SELECT person_id, seq, fp FROM rpos_iam_cache ORDER BY person_id')->fetchAll(), 'the same entries, resealed');
+        foreach ($db->query('SELECT * FROM rpos_iam_cache')->fetchAll() as $row) {
+            $secrets = RadianceIdCache::open_box($new, 'lmt', $row, (string) $row['box']);
+            $this->assertNotNull($secrets, $row['username']);
+            $this->assertNull(RadianceIdCache::open_box($old, 'lmt', $row, (string) $row['box']));
+            $this->assertNotNull($secrets['hash']);
+        }
+    }
+
+    public function test_the_step_back_gives_a_paused_person_no_hash_and_names_them(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        $this->rid_set(3, ['paused' => 1]);
+        $this->assertSame(0, $this->tool('send')[0]); // the pull brings the pause into the cache
+        [$code, $out, $err] = $this->tool('back');
+        $this->assertSame(0, $code, $out . $err);
+        $this->assertStringContainsString('paused in Radiance ID: 1 person(s) get no hash back (person ids 3)', $out);
+        $db = $this->pdo();
+        $this->assertSame(['carla:0'], $this->marked($db), 'the paused person keeps the marker');
+        $this->assertTrue(password_verify('admin-password', (string) $db->query("SELECT password FROM employees WHERE username = 'admin'")->fetchColumn()));
+        $this->assertStringContainsString('1 paused', (string) $db->query("SELECT summary FROM rpos_activity WHERE action = 'iam.unretired'")->fetchColumn());
+    }
+
+    public function test_the_step_back_by_hand_takes_the_senders_lock_and_leaves_when_another_run_holds_it(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        @mkdir(self::$root . '/run', 0700, true);
+        $lock = fopen(self::$root . '/run/iam-send.lock', 'c');
+        $this->assertTrue(flock($lock, LOCK_EX | LOCK_NB));
+        [$code, $out, $err] = $this->tool('back');
+        flock($lock, LOCK_UN);
+        fclose($lock);
+        $this->assertSame(1, $code);
+        $this->assertStringContainsString('another run is sending', $out . $err);
+        $this->assertCount(4, $this->marked($this->pdo()), 'nothing changed');
+        $this->assertSame(0, $this->tool('back')[0]);
+    }
+
+    public function test_an_env_that_cannot_be_read_never_triggers_a_step_back(): void
+    {
+        $this->shop();
+        $this->assertSame(0, $this->tool('retire')[0]);
+        unlink(self::$root . '/tenants/lmt/.env');
+        mkdir(self::$root . '/tenants/lmt/.env'); // a failed read (a directory is not a file)
+        [$code, $out, $err] = $this->tool('pull');
+        $this->assertStringNotContainsString('step back', $out . $err);
+        $this->assertStringContainsString('retired; pulled', $out);
+        $this->assertNotNull($this->pdo()->query('SELECT retired_at FROM rpos_iam_cache_state')->fetchColumn());
+        $this->assertCount(4, $this->marked($this->pdo()));
+    }
+
     public function test_a_shop_file_restored_from_a_backup_is_retired_again_from_radiance_id_with_nothing_sent_to_it(): void
     {
         $this->shop();
