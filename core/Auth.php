@@ -26,8 +26,20 @@ final class Auth
     public const BAD_CAPTCHA = 'login_invalid_gcaptcha';
     /** the shop is on maintenance or closed from the admin (core/ShopMode): only Radiance support, from the admin */
     public const STOPPED = 'stopped';
+    /** P3a (#366): a Retired shop whose Radiance ID and cache could not check anyone: the language key of "try again in a few minutes" */
+    public const SIGNIN_LATER = 'rpos_iam_signin_later';
+    /** P3a: Radiance ID says too many tries: the language key of "Too many tries. Try again in %1 minutes." (wait() has the minutes) */
+    public const LIMITED = 'rpos_iam_limited';
     /** @var string|null how the last attempt was decided, when Radiance ID had a part in it: see how() */
     private static ?string $how = null;
+    /** @var int the minutes Radiance ID said to wait (LIMITED) */
+    private static int $wait = 0;
+
+    /** The minutes to wait after a LIMITED refusal (Radiance ID's `retry_after`, at most 15) */
+    public static function wait(): int
+    {
+        return self::$wait;
+    }
 
     /**
      * What Radiance ID had to do with the last attempt (#360, core/RadianceIdDecide): "Radiance ID", "local fallback
@@ -60,6 +72,25 @@ final class Auth
             return [self::BAD_CAPTCHA, 0];
         }
 
+        // P3a (#366): at a Retired shop the employees hold a marker, never a hash: Radiance ID decides alone and its encrypted cache
+        // answers only when it gives no signed decision (core/RadianceIdRetired). Radiance support's and an access key's names are never asked
+        if (RadianceIdDecide::plan($db) === RadianceIdDecide::PLAN_RETIRED) {
+            Lang::load('rpos_iam');
+            if (Support::is_name($username) || AccessKey::is_name($username)) {
+                password_verify($password, '$2y$10$gFUzOYCfwK9urqBb4aF4YeKWTGe9kDvUaJeVvzpUo45xb.dv7mJWy');
+
+                return [self::BAD_LOGIN, 0];
+            }
+            [$answer, $person, self::$how, self::$wait] = RadianceIdRetired::sign_in($db, $username, $password, $device);
+
+            return match ($answer) {
+                RadianceIdRetired::IN => [self::OK, $person],
+                RadianceIdRetired::LATER => [self::SIGNIN_LATER, 0],
+                RadianceIdRetired::LIMITED => [self::LIMITED, 0],
+                default => [self::BAD_LOGIN, 0],
+            };
+        }
+        self::$wait = 0;
         $row = self::row($db, $username);
         $person_id = $row === null ? 0 : (int) $row['person_id'];
         $version = $row !== null && in_array((int) $row['hash_version'], [1, 2, 3], true) ? (int) $row['hash_version'] : null; // as it is before any upgrade below

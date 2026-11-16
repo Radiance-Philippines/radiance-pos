@@ -359,7 +359,16 @@ trait Sync_office
         if ($checked['errors'] !== []) {
             $this->refuse(422, 'invalid', [], ['errors' => array_map(static fn (array $e): string => People_rules::message($e), $checked['errors'])]);
         }
-        $saved = $store->save($id, $checked['person']['person'], $checked['login']['employee'], $checked['grants']['grants'], $me);
+        try {
+            $saved = $store->save($id, $checked['person']['person'], $checked['login']['employee'], $checked['grants']['grants'], $me, (string) ($this->device['platform'] ?? 'web'));
+        } catch (\Radiance\RadianceIdAccountRefused $e) {
+            // IAM P3a (#366), a Retired shop: Radiance ID didn't take it: 409 account_later (the shop's words in `message`), or the username's own words
+            Lang::load('rpos_iam');
+            if ($e->reason === 'username_taken') {
+                $this->refuse(422, 'invalid', [], ['errors' => [Lang::line('employees_username_duplicate')]]);
+            }
+            $this->refuse(409, 'account_later', [], [], 'rpos_iam_account_later');
+        }
         $this->answer(['employee' => $this->office_employee($store, $saved)]);
     }
 
@@ -374,7 +383,12 @@ trait Sync_office
         if ($form->undeletable([$id])) {
             $this->refuse(409, 'not_deleted', [], [], 'employees_cannot_be_deleted');
         }
-        $form->store()->delete([$id], $me);
+        try {
+            $form->store()->delete([$id], $me, (string) ($this->device['platform'] ?? 'web'));
+        } catch (\Radiance\RadianceIdAccountRefused) {
+            Lang::load('rpos_iam');
+            $this->refuse(409, 'account_later', [], [], 'rpos_iam_account_later');
+        }
         $this->answer([]);
     }
 

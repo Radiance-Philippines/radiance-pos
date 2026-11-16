@@ -100,70 +100,161 @@ final class Employee_store
 
     /**
      * Employee::save_employee: $person_id null (or not an employee) adds one
+     * At a Retired shop (IAM P3a, #366: core/RadianceIdAccount) Radiance ID is told FIRST, in its own call with no shop transaction
+     * open, and the shop writes only when it said ok: a password becomes the marker (never a hash here), the answer's entry goes into
+     * the cache. Refused or unreachable: nothing is written (a reserved people row is deleted again) and RadianceIdAccountRefused is
+     * thrown ("try again in a minute", or reason username_taken). What Radiance ID doesn't keep (grants, language, phone) never waits.
      * @param array<string, mixed> $employee username, language, and password + hash_version when one was typed
      * @param array<string, string> $grants permission => menu group, replacing the employee's
      * @param int|null $by who saves it, in the activity log (null: the session's person; a paired device names its person)
+     * @param string $via where from, for Radiance ID: web, windows or android
      * @return int the employee's person id
+     * @throws \Radiance\RadianceIdAccountRefused
      */
-    public function save(?int $person_id, array $person, array $employee, array $grants, ?int $by = null): int
+    public function save(?int $person_id, array $person, array $employee, array $grants, ?int $by = null, string $via = 'web'): int
     {
-        return $this->db->transaction(function (object $db) use ($person_id, $person, $employee, $grants, $by): int {
+        $now = time();
+        $retired = \Radiance\RadianceIdAccount::active($this->db);
+        $entry = null;
+        $reserved = null;
+        if ($retired) {
             if ($person_id !== null && $this->employee($person_id) === null) {
                 $person_id = null;
             }
-            $new = $person_id === null;
-            $before = $new ? null : ['employee' => array_intersect_key((array) $this->employee($person_id), array_flip(['username', 'language_code', 'language', 'deleted'])), 'grants' => array_keys($this->grants($person_id))];
-            // Radiance ID's copy (#321, core/RadianceIdOutbox: only while the shop's switch is on): the account before
-            $mirrored = $new ? null : \Radiance\RadianceIdOutbox::snapshot($db, $person_id);
-            $person_id = People_store::save($db, $person_id, $person);
-            if ($new) {
-                $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
-            } else {
-                $db->update('employees', $employee, 'person_id = :id', ['id' => $person_id]);
+            if ($person_id === null) {
+                // a new person: their id reserved first, the people row alone in its own short transaction (nothing refers to it yet)
+                $reserved = (int) $this->db->transaction(static fn (object $db): int => People_store::save($db, null, $person));
+                $person_id = $reserved;
+            }
+            $set = array_intersect_key($person, array_flip(['first_name', 'last_name', 'email'])) + array_intersect_key($employee, array_flip(['username']));
+            if (isset($employee['password'])) {
+                $set += ['password' => (string) $employee['password'], 'hash_version' => 2];
+            }
+            try {
+                $entry = \Radiance\RadianceIdAccount::first($this->db, $person_id,
+                    \Radiance\RadianceIdAccount::plan($this->db, $person_id, $set, $now, ['deleted' => 0]), $by, $via, $now);
+            } catch (\Throwable $e) {
+                $this->release($reserved);
+                throw $e;
             }
             if (isset($employee['password'])) {
-                // a password set: its date for the devices' 30 days, the person's device tokens ended (core/Passkeys)
-                \Radiance\Passkeys::password_changed($db, $person_id, time());
+                $employee['password'] = \Radiance\RadianceIdCache::MARKER;
+                $employee['hash_version'] = 0;
             }
-            $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => $person_id]);
-            foreach ($grants as $permission => $menu_group) {
-                $db->insert('grants', ['permission_id' => (string) $permission, 'person_id' => $person_id, 'menu_group' => $menu_group]);
-            }
-            // the activity log (#97): who got or lost which permission, a username or password changed (never the password)
-            $added = array_values(array_diff(array_map('strval', array_keys($grants)), $before['grants'] ?? []));
-            $removed = array_values(array_diff($before['grants'] ?? [], array_map('strval', array_keys($grants))));
-            \Radiance\Activity::log($db, 'employee.saved', 'employees', $person_id, (string) ($employee['username'] ?? $before['employee']['username'] ?? '') . ($new ? ' (new)' : '') . ($added !== [] ? ' · +' . implode(', +', $added) : '') . ($removed !== [] ? ' · −' . implode(', −', $removed) : '') . (isset($employee['password']) ? ' · password changed' : ''),
-                $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])], $by);
-            // ... and what changed in it, in this transaction: made (or back), renamed, password_set, updated (name, email)
-            \Radiance\RadianceIdOutbox::changed($db, $person_id, $mirrored, time());
+        }
+        try {
+            $saved = $this->db->transaction(function (object $db) use ($person_id, $person, $employee, $grants, $by, $now, $retired, $entry, $reserved): int {
+                if ($retired) {
+                    \Radiance\RadianceIdAccount::land($db, $entry, $now); // the file stepped back meanwhile: nothing is written
+                }
+                // a person reserved first (their people row only) is the new employee's id: never a second people row
+                $new = $person_id === null || $person_id === $reserved;
+                if (!$new && $this->employee($person_id) === null) {
+                    $person_id = null;
+                    $new = true;
+                }
+                $before = $new ? null : ['employee' => array_intersect_key((array) $this->employee($person_id), array_flip(['username', 'language_code', 'language', 'deleted'])), 'grants' => array_keys($this->grants($person_id))];
+                // Radiance ID's copy (#321, core/RadianceIdOutbox: only while the shop's switch is on): the account before
+                $mirrored = $new ? null : \Radiance\RadianceIdOutbox::snapshot($db, $person_id);
+                $person_id = People_store::save($db, $person_id, $person);
+                if ($new) {
+                    $db->insert('employees', ['person_id' => $person_id, 'deleted' => 0] + $employee + ['hash_version' => 2]);
+                } else {
+                    $db->update('employees', $employee, 'person_id = :id', ['id' => $person_id]);
+                }
+                if (isset($employee['password'])) {
+                    // a password set: its date for the devices' 30 days, the person's device tokens ended (core/Passkeys)
+                    \Radiance\Passkeys::password_changed($db, $person_id, $now);
+                }
+                $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => $person_id]);
+                foreach ($grants as $permission => $menu_group) {
+                    $db->insert('grants', ['permission_id' => (string) $permission, 'person_id' => $person_id, 'menu_group' => $menu_group]);
+                }
+                // the activity log (#97): who got or lost which permission, a username or password changed (never the password)
+                $added = array_values(array_diff(array_map('strval', array_keys($grants)), $before['grants'] ?? []));
+                $removed = array_values(array_diff($before['grants'] ?? [], array_map('strval', array_keys($grants))));
+                \Radiance\Activity::log($db, 'employee.saved', 'employees', $person_id, (string) ($employee['username'] ?? $before['employee']['username'] ?? '') . ($new ? ' (new)' : '') . ($added !== [] ? ' · +' . implode(', +', $added) : '') . ($removed !== [] ? ' · −' . implode(', −', $removed) : '') . (isset($employee['password']) ? ' · password changed' : '') . ($retired && $entry !== null ? ' · Radiance ID' : ''),
+                    $before, ['employee' => array_diff_key($employee, array_flip(['password', 'hash_version'])), 'grants' => array_map('strval', array_keys($grants)), 'password_changed' => isset($employee['password'])], $by);
+                // ... and what changed in it, in this transaction: made (or back), renamed, password_set, updated (name, email)
+                \Radiance\RadianceIdOutbox::changed($db, $person_id, $mirrored, $now);
 
-            return $person_id;
-        });
+                return $person_id;
+            });
+        } catch (\Throwable $e) {
+            $this->release($reserved);
+            throw $e;
+        }
+        if ($retired) {
+            \Radiance\RadianceIdAccount::afterwards($this->db, $entry);
+        }
+
+        return $saved;
     }
 
-    /** Employee::delete_list: their grants removed and the employees marked deleted, all or none ($by: as save()'s) */
-    public function delete(array $person_ids, ?int $by = null): int
+    /** A people row reserved for a new person at a Retired shop, deleted again because the change wasn't made (nothing refers to it) */
+    private function release(?int $reserved): void
+    {
+        if ($reserved !== null && (int) $this->db->value('SELECT COUNT(*) FROM {employees} WHERE person_id = :p', ['p' => $reserved]) === 0) {
+            $this->db->exec('DELETE FROM {people} WHERE person_id = :p', ['p' => $reserved]);
+        }
+    }
+
+    /**
+     * Employee::delete_list: their grants removed and the employees marked deleted, all or none ($by: as save()'s). At a Retired
+     * shop (#366) a list goes ONE PERSON AT A TIME, Radiance ID first, and stops at the first that can't be sent: the thrown
+     * RadianceIdAccountRefused says how many were deleted (`done`)
+     * @throws \Radiance\RadianceIdAccountRefused
+     */
+    public function delete(array $person_ids, ?int $by = null, string $via = 'web'): int
     {
         if ($person_ids === []) {
             return 0;
+        }
+        if (\Radiance\RadianceIdAccount::active($this->db)) {
+            $done = 0;
+            foreach ($person_ids as $id) {
+                $now = time();
+                try {
+                    $entry = \Radiance\RadianceIdAccount::first($this->db, (int) $id, \Radiance\RadianceIdAccount::plan($this->db, (int) $id, ['deleted' => 1], $now), $by, $via, $now);
+                    $done += $this->db->transaction(function (object $db) use ($id, $by, $now, $entry): int {
+                        \Radiance\RadianceIdAccount::land($db, $entry, $now);
+
+                        return $this->delete_one($db, (int) $id, $by, $now, true);
+                    });
+                    \Radiance\RadianceIdAccount::afterwards($this->db, $entry);
+                } catch (\Radiance\RadianceIdAccountRefused $e) {
+                    $e->done = $done;
+                    throw $e;
+                }
+            }
+
+            return $done;
         }
 
         return $this->db->transaction(function (object $db) use ($person_ids, $by): int {
             $done = 0;
             foreach ($person_ids as $id) {
-                $mirrored = \Radiance\RadianceIdOutbox::snapshot($db, (int) $id);
-                \Radiance\Activity::log($db, 'employee.deleted', 'employees', (int) $id, (string) ($this->employee((int) $id)['username'] ?? ''), ['grants' => array_keys($this->grants((int) $id))], ['deleted' => 1], $by);
-                $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => (int) $id]);
-                $done += $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => (int) $id]);
-                // their Google link goes with them (core/GoogleLinks: removed, never deleted; its Google sign-ins end)
-                if (\Radiance\GoogleLinks::ready($db)) {
-                    \Radiance\GoogleLinks::unlink($db, (int) $id, (int) ($by ?? 0), 'person_removed', date('Y-m-d H:i:s'));
-                }
-                // Radiance ID's copy is closed with it (#321, core/RadianceIdOutbox: deleted, in this transaction)
-                \Radiance\RadianceIdOutbox::changed($db, (int) $id, $mirrored, time());
+                $done += $this->delete_one($db, (int) $id, $by, time(), false);
             }
 
             return $done;
         });
+    }
+
+    /** One employee deleted inside the caller's transaction (grants and Google link removed, the employee marked deleted) */
+    private function delete_one(object $db, int $id, ?int $by, int $now, bool $retired): int
+    {
+        $mirrored = \Radiance\RadianceIdOutbox::snapshot($db, $id);
+        \Radiance\Activity::log($db, 'employee.deleted', 'employees', $id, (string) ($this->employee($id)['username'] ?? '') . ($retired ? ' · Radiance ID' : ''), ['grants' => array_keys($this->grants($id))], ['deleted' => 1], $by);
+        $db->exec('DELETE FROM {grants} WHERE person_id = :id', ['id' => $id]);
+        $done = $db->exec('UPDATE {employees} SET deleted = 1 WHERE person_id = :id', ['id' => $id]);
+        // their Google link goes with them (core/GoogleLinks: removed, never deleted; its Google sign-ins end)
+        if (\Radiance\GoogleLinks::ready($db)) {
+            \Radiance\GoogleLinks::unlink($db, $id, (int) ($by ?? 0), 'person_removed', date('Y-m-d H:i:s'));
+        }
+        // Radiance ID's copy is closed with it (#321, core/RadianceIdOutbox: deleted, in this transaction)
+        \Radiance\RadianceIdOutbox::changed($db, $id, $mirrored, $now);
+
+        return $done;
     }
 }

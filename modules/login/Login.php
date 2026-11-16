@@ -72,6 +72,7 @@ class Login extends Trongate
             $_SESSION[self::FLASH] = match ($result) {
                 \Radiance\Auth::UNPAID => \Radiance\Lang::line('rpos_radiance_unpaid'),
                 \Radiance\Auth::STOPPED => \Radiance\Lang::line('rpos_mode_signin_stopped'),
+                \Radiance\Auth::LIMITED => \Radiance\Lang::line(\Radiance\Auth::LIMITED, (string) \Radiance\Auth::wait()),
                 default => \Radiance\Lang::line($result),
             };
             redirect(BASE_URL . 'login');
@@ -297,6 +298,11 @@ class Login extends Trongate
         if (\Radiance\Auth::person($db, $username) !== $person) {
             $fail('rpos_google_may_not', $username . ' · may not sign in');
         }
+        // P3a (#366): at a Retired shop a person whose cache row says paused or deleted is refused (the same words as any refusal)
+        $paused = \Radiance\RadianceIdCache::is_retired($db) ? \Radiance\RadianceIdCache::refuses($db, $person) : null;
+        if ($paused !== null) {
+            $fail('rpos_google_may_not', $username . ' · Google · ' . $paused);
+        }
         \Radiance\GoogleLinks::used($db, $link['link_id'], $email, $at);
         if ($purpose === 'reset') {
             $_SESSION[self::GOOGLE_RESET] = ['person_id' => $person, 'link_id' => $link['link_id'], 'until' => $now + self::GOOGLE_RESET_SECONDS];
@@ -346,8 +352,16 @@ class Login extends Trongate
             };
             unset($_POST['password'], $_POST['repeat_password']);
             if ($error === '') {
+                try {
+                    \Radiance\GoogleLinks::reset_password($db, $person, $link['link_id'], $password, $now);
+                } catch (\Radiance\RadianceIdAccountRefused) {
+                    // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed, the page again with the words
+                    \Radiance\Lang::load('rpos_iam');
+                    $error = \Radiance\Lang::line('rpos_iam_account_later');
+                }
+            }
+            if ($error === '') {
                 unset($_SESSION[self::GOOGLE_RESET]);
-                \Radiance\GoogleLinks::reset_password($db, $person, $link['link_id'], $password, $now);
                 $this->google_reset_notice($db, $person, $now);
                 \Radiance\Activity::log($db, 'auth.sign_in', 'employees', (string) $person, $username . ' · Google, a new password', null, null, $person);
                 $this->signed_in($person, $link['link_id']);
@@ -401,8 +415,12 @@ class Login extends Trongate
             if ($problem === null) {
                 try {
                     \Radiance\NewPassword::save($db, $person, $password, time(), 'web');
+                } catch (\Radiance\RadianceIdAccountRefused) {
+                    // P3a (#366): a Retired shop, Radiance ID didn't take it: nothing was changed (the contract's words)
+                    \Radiance\Lang::load('rpos_iam');
+                    $problem = ['', 'rpos_iam_account_later', []];
                 } catch (\Throwable $e) {
-                    error_log('radiance-pos login/new_password: ' . $e->getMessage());
+                    error_log('radiance-pos login/new_password: ' . get_class($e));
                     $problem = ['', 'employees_unsuccessful_change_password', []];
                 }
             } elseif ($problem[0] === 'current_password') {
@@ -479,7 +497,8 @@ class Login extends Trongate
             \Radiance\NewPassword::decline(new Db(), $person, time(), 'web');
         } catch (\Throwable $e) {
             error_log('radiance-pos login/new_password_decline: ' . get_class($e));
-            $_SESSION[self::PAGE_TOAST] = ['type' => 'error', 'message' => \Radiance\Lang::line('rpos_new_password_decline_failed')];
+            \Radiance\Lang::load('rpos_iam');
+            $_SESSION[self::PAGE_TOAST] = ['type' => 'error', 'message' => $e instanceof \Radiance\RadianceIdAccountRefused ? \Radiance\Lang::line('rpos_iam_account_later') : \Radiance\Lang::line('rpos_new_password_decline_failed')];
             redirect(self::back());
         }
         unset($_SESSION[\Radiance\NewPassword::SESSION], $_SESSION[\Radiance\NewPassword::ERROR]);

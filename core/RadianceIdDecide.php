@@ -45,15 +45,19 @@ final class RadianceIdDecide
     public const LOCAL = 'local';
     public const SHADOW = 'shadow';
     public const DECIDE = 'decide';
-    public const STEPS = [self::OFF, self::LOCAL, self::SHADOW, self::DECIDE];
+    /** P3a (#366): Radiance ID decides alone, its encrypted cache answers when it can't (core/RadianceIdRetired, core/RadianceIdCache) */
+    public const RETIRED = 'retired';
+    public const STEPS = [self::OFF, self::LOCAL, self::SHADOW, self::DECIDE, self::RETIRED];
     /** what Radiance ID may say in `step` */
-    public const ANSWERED = [self::LOCAL, self::SHADOW, self::DECIDE];
+    public const ANSWERED = [self::LOCAL, self::SHADOW, self::DECIDE, self::RETIRED];
 
     /** What judge()'s caller does at a sign-in: not Radiance ID's business, the P1 compare, ask Radiance ID, or the shop alone */
     public const PLAN_OFF = 'off';
     public const PLAN_SHADOW = 'shadow';
     public const PLAN_ASK = 'ask';
     public const PLAN_HOLD = 'hold';
+    /** P3a: the shop is Retired (core/RadianceIdRetired decides, the cache answers when Radiance ID gives no signed decision) */
+    public const PLAN_RETIRED = 'retired';
 
     public const TABLE = 'rpos_iam_decide';
     public const MISMATCH = 'rpos_iam_mismatch';
@@ -99,7 +103,7 @@ final class RadianceIdDecide
         $env ??= $GLOBALS['rpos_env'] ?? [];
         $value = strtolower(trim((string) ($env[RadianceIdOutbox::ENV] ?? '')));
 
-        return in_array($value, [self::SHADOW, self::DECIDE], true) ? $value : self::OFF;
+        return in_array($value, [self::SHADOW, self::DECIDE, self::RETIRED], true) ? $value : self::OFF;
     }
 
     /** The lower of two steps (off < shadow < decide) */
@@ -118,6 +122,16 @@ final class RadianceIdDecide
     public static function effective(object $db, ?int $now = null): string
     {
         $mode = self::mode();
+        // P3a (§API (P3) 1): a shop whose FILE is retired is Retired until the step back has run, whatever either switch says now
+        // (its employees hold the marker, never a hash: only Radiance ID or its cache can check a password). Never the demo
+        if ($mode !== self::OFF || RadianceIdCache::table($db)) {
+            if (!Demo::on() && RadianceIdCache::is_retired($db)) {
+                return self::RETIRED;
+            }
+        }
+        if ($mode === self::RETIRED) {
+            $mode = self::DECIDE; // both retired, the file not yet: Decides, as built, until tools/iam-retire.php has run
+        }
         if ($mode !== self::DECIDE) {
             return $mode;
         }
@@ -142,6 +156,9 @@ final class RadianceIdDecide
     {
         $now ??= time();
         $step = self::effective($db, $now);
+        if ($step === self::RETIRED) {
+            return self::PLAN_RETIRED;
+        }
         if ($step === self::LOCAL) {
             return self::PLAN_HOLD; // Radiance ID says local: the shop alone, nothing queued
         }
@@ -263,6 +280,9 @@ final class RadianceIdDecide
         $data = $reply['answer'];
         $good = $reply['ok'] && in_array($data['answer'] ?? null, ['yes', 'no', 'paused', 'limited'], true)
             && is_bool($data['current'] ?? null) && in_array($data['step'] ?? null, self::ANSWERED, true);
+        if ($good && $data['step'] === self::RETIRED) {
+            $data['step'] = self::DECIDE; // both retired but the file not yet: Radiance ID decides as at Decides
+        }
         if (!$good) {
             self::failed($pdo, $prefix, $now);
 
@@ -335,6 +355,9 @@ final class RadianceIdDecide
         if (!in_array($step, self::ANSWERED, true)) {
             return;
         }
+        // admin_step's CHECK (migration 0060) knows local, shadow and decide: a signed `retired` is kept as decide here (at or above
+        // it) and as it is in rpos_iam_cache_state.signed_step (core/RadianceIdCache::learn_step)
+        $step = $step === self::RETIRED ? self::DECIDE : $step;
         self::put($pdo, $prefix, ['admin_step' => $step, 'admin_step_at' => $now] + ($reset ? ['fails' => 0, 'skip_until' => 0] : []));
     }
 
