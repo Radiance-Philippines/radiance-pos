@@ -17,6 +17,13 @@ namespace Radiance\Flow;
 final class Run
 {
     public const PATH = '/_flow/run';
+
+    /**
+     * The paths a call may be signed for. The installed copy is a folder (public_html/_flow/run/index.php), and the web
+     * server redirects "/_flow/run" to "/_flow/run/", a redirect that would turn Flow's POST into a GET; so on Hostinger
+     * Flow calls "/_flow/run/" itself and signs that path (the runner's URL carries it).
+     */
+    public const PATHS = ['/_flow/run', '/_flow/run/'];
     public const SKEW = 120;
 
     /** @var callable(): int */
@@ -38,17 +45,20 @@ final class Run
     }
 
     /** The signature header's value for a call (what Flow computes; the tests and the integration script sign with it) */
-    public static function sign(string $secret, string $time, string $raw): string
+    public static function sign(string $secret, string $time, string $raw, string $path = self::PATH): string
     {
-        return 'sha256=' . hash_hmac('sha256', "POST\n" . self::PATH . "\n" . $time . "\n" . hash('sha256', $raw), $secret);
+        return 'sha256=' . hash_hmac('sha256', "POST\n" . $path . "\n" . $time . "\n" . hash('sha256', $raw), $secret);
     }
 
     /**
      * @param array<string, string> $headers lower-case names
      * @return array{status: int, error?: string, lease?: string, job_id?: string, name?: string, shop?: string, params?: array<string, string>, payload?: string, checkpoint?: string, deadline?: int, entry?: array<string, mixed>, locks?: list<resource>}
      */
-    public function prepare(string $method, string $ip, array $headers, string $raw): array
+    public function prepare(string $method, string $ip, array $headers, string $raw, string $path = self::PATH): array
     {
+        if (!in_array($path, self::PATHS, true)) {
+            return ['status' => 404, 'error' => 'not here'];
+        }
         if ($method !== 'POST') {
             return ['status' => 405, 'error' => 'POST only'];
         }
@@ -59,7 +69,7 @@ final class Run
         if (preg_match('/^[0-9]{1,12}$/', $time) !== 1 || abs(($this->clock)() - (int) $time) > self::SKEW) {
             return ['status' => 401, 'error' => 'bad time'];
         }
-        if (!hash_equals(self::sign($this->config->runner_secret, $time, $raw), $headers['x-flow-signature'] ?? '')) {
+        if (!hash_equals(self::sign($this->config->runner_secret, $time, $raw, $path), $headers['x-flow-signature'] ?? '')) {
             return ['status' => 401, 'error' => 'bad signature'];
         }
         $a = json_decode($raw, true);
@@ -181,7 +191,8 @@ final class Run
             }
         }
         // REMOTE_ADDR, as the rest of this repo does (Login, Activity, Sync_auth); X-Forwarded-For is never trusted
-        $p = $this->prepare((string) ($_SERVER['REQUEST_METHOD'] ?? ''), (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $headers, (string) file_get_contents('php://input'));
+        $path = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? self::PATH), PHP_URL_PATH);
+        $p = $this->prepare((string) ($_SERVER['REQUEST_METHOD'] ?? ''), (string) ($_SERVER['REMOTE_ADDR'] ?? ''), $headers, (string) file_get_contents('php://input'), $path);
         header('Cache-Control: no-store');
         if ($p['status'] !== 200) {
             http_response_code($p['status']);

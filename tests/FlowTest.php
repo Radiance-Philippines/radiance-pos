@@ -402,6 +402,17 @@ final class FlowTest extends TestCase
         $this->assertSame(['log', 'checkpoint', 'log', 'output', 'log'], array_column($lines, 'type'));
     }
 
+    public function testTheTrailingSlashPathIsSignedForAndNoOtherPath(): void
+    {
+        $body = json_encode(['job' => ['id' => 'J1', 'spec' => ['name' => 'test.echo', 'params' => (object) []]], 'lease' => 'slash-lease', 'deadline' => (self::NOW + 60) * 1000]);
+        $time = (string) self::NOW;
+        $slash = ['x-flow-time' => $time, 'x-flow-signature' => Run::sign($this->config()->runner_secret, $time, $body, '/_flow/run/')];
+        $this->assertSame(200, $this->runner()->prepare('POST', '203.0.113.7', $slash, $body, '/_flow/run/')['status']);
+        // a signature for one path never passes on the other
+        $this->assertSame(401, $this->runner()->prepare('POST', '203.0.113.7', $slash, $body, '/_flow/run')['status']);
+        $this->assertSame(404, $this->runner()->prepare('POST', '203.0.113.7', $slash, $body, '/elsewhere')['status']);
+    }
+
     public function testTheProbeTicksRecordsAndReports(): void
     {
         $lines = [];
