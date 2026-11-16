@@ -2,6 +2,7 @@
 require_once __DIR__ . '/lib/Live_stream.php';
 require_once __DIR__ . '/lib/Live_slots.php';
 require_once __DIR__ . '/lib/Live_hub.php';
+require_once __DIR__ . '/lib/Live_poll.php';
 
 /**
  * The live stream (owner, 2026-10-23: "plan SSE for internal messaging", scope "Notice Board live + staff chat";
@@ -89,6 +90,39 @@ class Live extends Trongate
         header('Content-Type: application/json; charset=utf-8');
         header('Cache-Control: no-store');
         echo json_encode(['hub' => Live_hub::stream_url($config, RPOS_TENANT, $person_id)], JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
+    /**
+     * GET live/poll?after=<last event id>[&t=<ticket>]: the JSON fallback of the screens' WebSocket (#362; the plan is
+     * WebSocket first, this every 15 s as the fallback, the SSE stream above retired later). The person is the one signed
+     * in, or the one a Live_hub ticket of this shop names; the answer is that person's events of this shop after
+     * `after`, at most Live_poll::LIMIT: {"events": [{"id", "type", "data"}], "last": <the newest id, or after>}.
+     */
+    public function poll(): void
+    {
+        $person_id = (int) ($_SESSION['rpos_person_id'] ?? 0);
+        $after = max(0, (int) ($_GET['after'] ?? 0));
+        $ticket = is_string($_GET['t'] ?? null) ? $_GET['t'] : '';
+        session_write_close();
+        $config = Live_hub::config();
+        if ($ticket !== '') {
+            $t = $config === null ? null : Live_hub::verify($ticket, $config['secret']);
+            $person_id = $t !== null && defined('RPOS_TENANT') && $t['s'] === RPOS_TENANT ? $t['p'] : 0;
+        }
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store');
+        $path = (string) ($GLOBALS['databases']['default']['path'] ?? '');
+        if ($person_id <= 0 || !self::enabled()) {
+            http_response_code($ticket !== '' ? 401 : 204);
+            exit;
+        }
+        if (($GLOBALS['databases']['default']['driver'] ?? 'sqlite') !== 'sqlite' || $path === '' || !is_file($path)) {
+            http_response_code(204);
+            exit;
+        }
+        $db = Db::connect('live', ['driver' => 'sqlite', 'path' => $path, 'readonly' => true]);
+        echo json_encode(Live_poll::answer(static fn (int $from): array => Radiance\Events::after($db, $person_id, $from), $after), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
         exit;
     }
 
